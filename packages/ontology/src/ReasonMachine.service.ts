@@ -192,9 +192,12 @@ const machine = Effect.gen(function* () {
         const written = yield* Effect.orElseSucceed(fs.readFileString(report), () => "")
         return ProcessResult.match(ran, {
           Exited: ({ code, stdout, stderr }) =>
-            RobotResult.make({ code, output: A.join(A.filter([stdout, stderr, written], Str.isNonEmpty), "\n") }),
+            RobotResult.cases.Exited.make({
+              code,
+              output: A.join(A.filter([stdout, stderr, written], Str.isNonEmpty), "\n")
+            }),
           Stopped: ({ reason }) =>
-            RobotResult.make({ code: 1, output: A.join(A.filter([written, reason], Str.isNonEmpty), "\n") })
+            RobotResult.cases.Stopped.make({ output: A.join(A.filter([written, reason], Str.isNonEmpty), "\n") })
         })
       })
     )

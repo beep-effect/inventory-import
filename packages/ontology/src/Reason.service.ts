@@ -201,19 +201,39 @@ export declare namespace JarFound {
   }
 }
 
-/** What a command of ROBOT came to: its exit code and everything it printed. */
-export class RobotResult extends S.Opaque<RobotResult, { readonly brand: unique symbol }>()(
-  S.Struct({
-    code: S.Int.pipe(S.annotateKey({ description: "The exit code; a command that never ran, or was stopped, has 1" })),
-    output: S.String.pipe(S.annotateKey({ description: "Everything the command printed, both streams" }))
-  }).pipe($I.annoteSchema("RobotResult", { description: "What one command of ROBOT came to" }))
+/** A command of ROBOT that ran to its end: its exit code and everything it printed. */
+class RobotExited extends S.Opaque<RobotExited, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("Exited", {
+    code: S.Int.pipe(S.annotateKey({ description: "The exit code ROBOT ended with" })),
+    output: S.String.pipe(S.annotateKey({ description: "Everything the command printed, both streams and the report" }))
+  }).pipe($I.annoteSchema("RobotExited", { description: "A command of ROBOT that ran to its exit" }))
 ) {}
+
+/**
+ * A command of ROBOT that never reached an exit: Java did not start, or the run was stopped at its limit. It has no
+ * exit code, so nothing it printed can stand for the reasoner's answer.
+ */
+class RobotStopped extends S.Opaque<RobotStopped, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("Stopped", {
+    output: S.String.pipe(S.annotateKey({ description: "What was written before the stop, and why it stopped" }))
+  }).pipe($I.annoteSchema("RobotStopped", { description: "A command of ROBOT that did not reach an exit" }))
+) {}
+
+/** What a command of ROBOT came to: an exit with its code and output, or a stop with no exit code. */
+export const RobotResult = S.Union([
+  RobotExited.annotateKey({ description: "ROBOT ran to its exit" }).pipe(S.Opaque<RobotExited>()),
+  RobotStopped.annotateKey({ description: "ROBOT did not reach an exit" }).pipe(S.Opaque<RobotStopped>())
+]).pipe(
+  S.toTaggedUnion("_tag"),
+  $I.annoteSchema("RobotResult", { description: "What one command of ROBOT came to: an exit, or a stop" })
+)
+/** Runtime type of {@link RobotResult}. */
+export type RobotResult = typeof RobotResult.Type
 /** `RobotResult` on the wire. */
 export declare namespace RobotResult {
-  export interface Encoded {
-    readonly code: number
-    readonly output: string
-  }
+  export type Encoded =
+    | { readonly _tag: "Exited"; readonly code: number; readonly output: string }
+    | { readonly _tag: "Stopped"; readonly output: string }
 }
 
 /**
@@ -466,16 +486,21 @@ export declare namespace ReasonOutcome {
 
 /**
  * A reasoner's result read as its outcome: an exit of 0 is consistent; another exit is an inconsistency when ROBOT
- * says so, and a stop for another reason when it does not. The outcome is not written back as a result.
+ * says so, and a stop for another reason when it does not. A run that never reached an exit is a stop, whatever it
+ * printed: only the reasoner's own exit can establish an inconsistency. The outcome is not written back as a result.
  */
 export const ReasonOutcomeFromResult = RobotResult.pipe(
   S.decodeTo(ReasonOutcome, {
-    decode: SchemaGetter.transform((result: RobotResult) =>
-      result.code === 0
-        ? ReasonOutcome.Enum.consistent
-        : Str.includes("The ontology is inconsistent")(result.output)
-          ? ReasonOutcome.Enum.inconsistent
-          : ReasonOutcome.Enum.stopped
+    decode: SchemaGetter.transform(
+      RobotResult.match({
+        Exited: ({ code, output }) =>
+          code === 0
+            ? ReasonOutcome.Enum.consistent
+            : Str.includes("The ontology is inconsistent")(output)
+              ? ReasonOutcome.Enum.inconsistent
+              : ReasonOutcome.Enum.stopped,
+        Stopped: () => ReasonOutcome.Enum.stopped
+      })
     ),
     encode: SchemaGetter.forbidden(() => "an outcome is not written back as the reasoner's output")
   }),
@@ -702,7 +727,8 @@ const reasonOne: {
     const machine = yield* Machine
     const document = Run.documentOf(run)
     const profile = yield* machine.robot(RobotRequest.make({ java, command: "validate-profile", document }))
-    if (profile.code !== 0) {
+    // Only a profile check that ran to an exit of 0 passes: one that never reached an exit did not check the files.
+    if (RobotResult.match(profile, { Exited: ({ code }) => code !== 0, Stopped: () => true })) {
       return yield* RunRefused.make({
         run: run.name,
         reason: "the joined files must be in the OWL 2 DL profile, and the profile check refused them",
