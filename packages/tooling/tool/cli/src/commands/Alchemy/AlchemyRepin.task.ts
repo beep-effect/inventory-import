@@ -12,8 +12,9 @@
  * 10. `bun run check:full -- --force`, unless `--no-full-check`.
  *
  * A step from 1 to 9 that fails puts every file it changed back as it was, and runs `bun install` again once
- * `bun install` had run. Step 10 failing leaves the pin moved and says which files to restore. The move starts only
- * when every file it rewrites is as committed. Nothing is committed.
+ * `bun install` had run. Step 10 failing leaves the pin moved and says which files to restore; a move that passed
+ * says the same line, to leave it. The move starts only when every file it rewrites is as committed. Nothing is
+ * committed.
  *
  * The archive a rewritten package is kept as is the script's byte for byte up to its deflate stream, which is the
  * `Deflate` service's (`Deflate.service.ts` says how it differs).
@@ -521,6 +522,18 @@ const wentBack = Effect.fn("AlchemyRepin.wentBack")(function* ({
   }
 })
 
+/**
+ * The line that takes a moved pin back to the commit the move began on: the files it changed outside the kept
+ * archives from git, the archives folder from git with the new archives removed, then `bun install`.
+ */
+const wayBack = Effect.fn("AlchemyRepin.wayBack")(function* (
+  before: Snapshot
+): Effect.fn.Return<string, RepoError, Repo> {
+  const changed = yield* changedSince(before)
+  const tracked = A.filter(changed, (file) => !(Str.startsWith(`${vendorFolder}/`)(file) && Str.endsWith(".tgz")(file)))
+  return `git checkout HEAD -- ${A.join(tracked, " ")} vendor/alchemy && git clean -f -- vendor/alchemy && bun install`
+})
+
 /** Step 10: `bun run check:full -- --force`; when it fails, the pin stays moved and the line that goes back is said. */
 const fullChecked = Effect.fn("AlchemyRepin.fullChecked")(function* ({
   commit,
@@ -533,10 +546,9 @@ const fullChecked = Effect.fn("AlchemyRepin.fullChecked")(function* ({
   yield* Console.error("10. bun run check:full -- --force")
   const code = yield* inTerminal({ command: "bun", args: ["run", "check:full", "--", "--force"], cwd: repo.root })
   if (code === 0) return
-  const changed = yield* changedSince(before)
-  const tracked = A.filter(changed, (file) => !(Str.startsWith(`${vendorFolder}/`)(file) && Str.endsWith(".tgz")(file)))
+  const back = yield* wayBack(before)
   return yield* stop(
-    `The pin has moved to ${commit} and passed its own checks; \`bun run check:full -- --force\` then failed. That is the library's change to answer in the code. To go back instead (the files were as committed when the move began, so nothing else is lost): \`git checkout HEAD -- ${A.join(tracked, " ")} vendor/alchemy && git clean -f -- vendor/alchemy && bun install\`.`
+    `The pin has moved to ${commit} and passed its own checks; \`bun run check:full -- --force\` then failed. That is the library's change to answer in the code. To go back instead (the files were as committed when the move began, so nothing else is lost): \`${back}\`.`
   )
 })
 
@@ -582,5 +594,9 @@ export const alchemyRepin = Effect.fn("AlchemyRepin.alchemyRepin")(function* ({
   }
   if (fullCheck) yield* fullChecked({ commit, before })
   else yield* Console.error("10. Left out (--no-full-check): run `bun run check:full -- --force` before committing")
-  yield* Console.error("Nothing is committed. Read `git status` and `git diff`, then commit.")
+  // A move that passed can still be one to leave: a rehearsal, or a build whose changes are not wanted yet.
+  const back = yield* wayBack(before)
+  yield* Console.error(
+    `Nothing is committed. Read \`git status\` and \`git diff\`, then commit. To leave the move instead: \`${back}\`.`
+  )
 })
