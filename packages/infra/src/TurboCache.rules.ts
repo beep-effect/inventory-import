@@ -16,6 +16,8 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { $InfraId } from "./internal/identity.ts"
 
 const $I = $InfraId.create("TurboCache")
@@ -64,6 +66,18 @@ export const cacheWriteTokenVariable = "TURBO_CACHE_WRITE_TOKEN"
  */
 export const cacheWriteEnvironment = "turbo-cache-write"
 
+/** The three settings that must be supplied together. */
+const CacheVariable = LiteralKit([cacheApiVariable, cacheReadTokenVariable, cacheWriteTokenVariable]).pipe(
+  $I.annoteSchema("CacheVariable", { description: "A required setting of the shared turbo cache" })
+)
+
+type CacheVariable = typeof CacheVariable.Type
+
+const MissingCacheVariables = S.Union([
+  S.Tuple([CacheVariable]),
+  S.Tuple([CacheVariable, CacheVariable]).check(S.isUnique())
+]).pipe($I.annoteSchema("MissingCacheVariables", { description: "One or two distinct missing cache settings" }))
+
 /**
  * The repository's stack was given some of the cache's settings and not all of them.
  *
@@ -74,7 +88,7 @@ export class IncompleteCacheSettings extends S.TaggedError<IncompleteCacheSettin
 )(
   "IncompleteCacheSettings",
   {
-    missing: S.Array(S.String).pipe(S.annotateKey({ description: "The variables that were not given" }))
+    missing: MissingCacheVariables.pipe(S.annotateKey({ description: "The variables that were not given" }))
   },
   $I.annoteError<IncompleteCacheSettings>("IncompleteCacheSettings", {
     description: "The repository's stack was given the shared cache's settings in part"
@@ -101,7 +115,7 @@ export class IncompleteCacheSettings extends S.TaggedError<IncompleteCacheSettin
 export declare namespace IncompleteCacheSettings {
   export interface Encoded {
     readonly _tag: "IncompleteCacheSettings"
-    readonly missing: ReadonlyArray<string>
+    readonly missing: readonly [CacheVariable] | readonly [CacheVariable, CacheVariable]
   }
 }
 
@@ -125,14 +139,20 @@ export const cacheSettingsOf = <Token>(given: {
   O.Option<{ readonly api: string; readonly read: Token; readonly write: Token }>,
   IncompleteCacheSettings
 > => {
-  const absent: ReadonlyArray<readonly [string, boolean]> = [
+  const absent: ReadonlyArray<readonly [CacheVariable, boolean]> = [
     [cacheApiVariable, O.isNone(given.api)],
     [cacheReadTokenVariable, O.isNone(given.read)],
     [cacheWriteTokenVariable, O.isNone(given.write)]
   ]
   const missing = A.filterMap(absent, ([variable, isAbsent]) => (isAbsent ? Result.succeed(variable) : Result.failVoid))
-  if (missing.length === 3) return Result.succeed(O.none())
-  return A.isReadonlyArrayEmpty(missing)
-    ? Result.succeed(O.all({ api: given.api, read: given.read, write: given.write }))
-    : Result.fail(IncompleteCacheSettings.make({ missing }))
+  if (missing.length === absent.length) return Result.succeed(O.none())
+  return A.matchLeft(missing, {
+    onEmpty: () => Result.succeed(O.all({ api: given.api, read: given.read, write: given.write })),
+    onNonEmpty: (first, rest) =>
+      Result.fail(
+        IncompleteCacheSettings.make({
+          missing: O.match(A.head(rest), { onNone: () => [first], onSome: (second) => [first, second] })
+        })
+      )
+  })
 }

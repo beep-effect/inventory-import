@@ -49,7 +49,7 @@ import { rememberReviewWaiting } from "./Draft.atoms.ts"
 import type { LinePick } from "./Draft.state.ts"
 import { Keep, Side } from "./Draft.state.ts"
 import { toRegionDecisions } from "./ImportReview.rules.ts"
-import { importView } from "./Imports.atoms.ts"
+import { importView, importReview as liveReview } from "./Imports.atoms.ts"
 import { staysAfterUndo } from "./UndoStays.rules.ts"
 import type { QueuedReviewAct } from "./internal/QueuedReviewAct.schema.ts"
 import { ReviewActEntry } from "./internal/QueuedReviewAct.schema.ts"
@@ -81,9 +81,7 @@ type QueueFailure =
 const reads = (id: ImportId) => ({ keep: "page" as const, reactivityKeys: [catalogKeys.import(id)] })
 
 /** The review at the last place its projection wrote. */
-export const liveReview = perKey((id: ImportId) =>
-  catalogModel.queried((client, _get, atLeast) => client.ImportReview({ importId: id }, { atLeast }), reads(id))
-)
+export { liveReview }
 
 const history = perKey((id: ImportId) =>
   catalogModel.queried((client) => readReviewHistory({ client, importId: id }), reads(id))
