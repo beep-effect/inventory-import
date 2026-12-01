@@ -10,10 +10,10 @@
  *
  * `ledgers/pattern-keys.json` in each package lists the file each of today's exact keys names, with how many keys name
  * it, which only falls, held against the files there are and against main (`internal/ledger.ts`): a line is keyed by
- * the file, so a `git mv` of it with its key re-pointed carries the line. The client, the review region, the
- * kit and the form package each open the kinds other packages read of them, counted at each one's step of
- * goals/ui-grammar (8 to 10; explorations/ideal-architecture, 2026-11-30); until then they open none, and every one
- * of their keys is a line.
+ * the file, so a `git mv` of it with its key re-pointed carries the line. The kit and the form package (a library)
+ * open the kinds other packages read of either, counted at step 8 of goals/ui-grammar; the client and the review
+ * region open theirs at their steps (9 and 10; explorations/ideal-architecture, 2026-11-30), and until then they open
+ * none, and every one of their keys is a line.
  *
  * @packageDocumentation
  */

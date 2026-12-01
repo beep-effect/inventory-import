@@ -437,10 +437,12 @@ ledger part, so a base from before the marker is still a base.
   `package.json` with what to write instead. Kept by name: `./package.json`, the kit's two stylesheets and
   `./StorageTwin`, catalog-web's `./CsvCorpus` and `./XlsxParityCases`, the client's `./TestWorld`, review's `./fixtures/*`
   (`patternKeysExceptions`), and the kit's keys into its vendored folders, which `laws exports` holds exact. Today's
-  exact keys are each package's `ledgers/pattern-keys.json`, a line for each file a key names, which only goes. The
-  client, the review region, the kit and the form package open no kind until each one's step counts what other packages
-  read of it (goals/ui-grammar,
-  steps 8 to 10), so every one of their keys is a line. No source file is read. Its tests are
+  exact keys are each package's `ledgers/pattern-keys.json`, a line for each file a key names, which only goes. A
+  library (the kit and the form package) opens the kinds other packages read of either, counted at step 8 of
+  goals/ui-grammar: component, atoms, rules, browser, data, hook, value and runtime, each package writing only the keys
+  it is read by (the kit `./*.component`, `./*.atoms`, `./*.rules`, `./*.browser`, `./*.data` and `./*.hook`, so its
+  values and runtime files are read by path in its own tests). The client and the review region open no kind until
+  each one's step counts what other packages read of it (steps 9 and 10), so every one of their keys is a line. No source file is read. Its tests are
   `packages/tooling/tool/cli/test/PatternKeys.test.ts`.
 
 **Not checked by the profile**, and still rules:

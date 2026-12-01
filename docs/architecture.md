@@ -332,7 +332,9 @@ apps/model/             @inventory/model-app: the model's Worker (Benjamin, 2026
                         kept (`src/Retention.data.ts`) and how long a deploy waits for a new view (`src/BackfillWait.data.ts`).
                         Its tests call it through its own `fetch` in process; `*.slow.test.ts` needs D1.
 packages/foundation/ui-system/ui/             @inventory/ui: the vendored shadcn, Dice UI and tablecn components and hooks (as published, one
-                        exact export each), the theme (`theme.css`, the Tailwind entry) and the shared screen pieces.
+                        exact export each), the theme (`theme.css`, the Tailwind entry) and the shared screen pieces,
+                        flat, each file named for its kind and read by its kind's pattern key
+                        (`@inventory/ui/TableSkeleton.component`, `@inventory/ui/Route.browser`).
 packages/foundation/ui-system/form/  @inventory/form: the layer between TanStack Form and Effect (a form declared once from
                         the schema of its boxes, its submit an atom, a refusal put back on its boxes) and TanStack's
                         form hook bound to the kit's fields. The one module that reads TanStack's store
