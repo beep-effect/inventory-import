@@ -53,9 +53,9 @@ depends on. Packages in one wave run at once, at most four at a time. The vendor
 | D | `@inventory/ontology` (session B) | #371 | 4 | done |
 | E | `@inventory/access-host` (session C) | #380 | 4 | done |
 | E | `@inventory/catalog-host` (session A) | #388 | 4 | done |
-| E | `@inventory/catalog-web` | | | todo |
+| E | `@inventory/catalog-web` (session B, then this session), walked once | #443 | 4 | done |
 | F | `@inventory/model-app` (`apps/model`) (session C) | #402 | 4 | done |
-| G | `@beep/infra` (session C) | #410: round 1 only; rounds 2 to 4 reviewed nothing (Codex out of quota) and are running again on Claude Opus 5.5 | 1 | doing |
+| G | `@beep/infra` (session C) | #410 (round 1), #434 (rounds 2 to 4, on Claude Opus 5.5) | 4 | done |
 | H | `@inventory/app` (`apps/inventory`, its `scripts/` included) | | | todo |
 | I | The root's scripts and configs: `alchemy.run.ts`, `vitest.shared.ts`, `turbo.json`, the `tsconfig` files | | | todo |
 
@@ -107,7 +107,7 @@ vocabulary 10, openrouter 8, better-auth 5, d1 2. Each would change what a perso
 verifier's call, not checked one by one); none was changed. Ten of csv's closed on 2026-11-29, when the code they
 were in (the streaming channels and `Csv.decodeSchema`) was deleted, so 76 remain, csv 12. Two more went on the refresh after #222: the machine's state now keeps each cell's text and quotation flag together, and the streaming reader with its cumulative positions is gone; the header-row codec's half of a third stays, its streaming writer's half went. So 74 remain, csv 10, each cited at today's lines.
 
-Wave A's repo-cli (#242) held 25 and wave B 26 (kernel 2, review 24), in the same file. Waves C and D so far held 58 (access-contract 6, catalog-contract 28, access-domain 9, ontology 15; usage-contract and usage-domain none), each re-cited against `main` after its pull request merged, and each still standing. The rest of waves C to E so far held 48 more (client 15, form 11, access-host 5, catalog-domain 6, catalog-host 2, access-web 9), re-cited against `main` on 2026-11-30 and each still standing; 34 had moved to other lines, none was fixed or gone. client's two Fallow warnings on #374 are written beside its findings. Waves F and G so far held 10 (model-app 3; infra 7, from its round 1 alone), re-cited against `main` on 2026-11-30 and each still standing; 7 had moved to other lines, none was fixed or gone.
+Wave A's repo-cli (#242) held 25 and wave B 26 (kernel 2, review 24), in the same file. Waves C and D so far held 58 (access-contract 6, catalog-contract 28, access-domain 9, ontology 15; usage-contract and usage-domain none), each re-cited against `main` after its pull request merged, and each still standing. The rest of waves C to E so far held 48 more (client 15, form 11, access-host 5, catalog-domain 6, catalog-host 2, access-web 9), re-cited against `main` on 2026-11-30 and each still standing; 34 had moved to other lines, none was fixed or gone. client's two Fallow warnings on #374 are written beside its findings. Waves F and G so far held 10 (model-app 3; infra 7, from its round 1 alone), re-cited against `main` on 2026-11-30 and each still standing; 7 had moved to other lines, none was fixed or gone. Infra's rounds 2 to 4 (#434) held 3 more, so infra holds 10; one of them, `SIGN_UP` installed as plain text, is answered by #437, which binds it as a secret (Benjamin, 2026-11-30), so 9 are open. catalog-web (#443) held 8, all from session B's round 1, re-checked against `main` when this session took it over and cited at #443's head.
 
 ### Decided
 
@@ -125,7 +125,16 @@ None yet.
 
 ### Law candidates (seen in three packages or more)
 
-None yet.
+Four, all from rounds on Claude Opus 5.5: one from infra's round 3, three from catalog-web's round 3. Each is a pattern a reviewer saw as mechanical enough for `bun run check` to refuse. The counts are a trial `git grep` on `main` at 0f29a013 (2026-11-30), not a law's own count, so they include some false positives.
+
+| Candidate | Seen first | Trial count on `main` | The law would print |
+| --- | --- | --- | --- |
+| A test narrows a `Result`, `Exit` or `Option` with `assertTrue(Result.isSuccess(x))` (and `isFailure`, `isSome`, `isNone`), then reads `x.success` by hand | infra, `packages/infra/test/StagePlan.test.ts:210` | 365 lines in 15 packages; catalog-web 103, the app 82, catalog-host 41 | `assertSuccess`, `assertFailure`, `assertSome` or `assertNone` with the expected value |
+| A test asserts `expect(O.isSome(x)).toBe(true)` (and `Exit`, `Result`, `S` `.is*`, `true` or `false`) | catalog-web, `packages/catalog/web/test/Draft.state.test.ts:241` (fixed in round 4) | 344 lines in 28 packages; catalog-domain 69, repo-cli 62, catalog-web 31 | the matching assert (`assertSome`, `assertNone`, `assertExitSuccess`, `assertExitFailure`, `assertTrue`) |
+| `O.match(x, { onNone: () => y, onSome: identity })`, or `onSome: (a) => a`: always `O.getOrElse(x, () => y)` | catalog-web, `packages/catalog/web/src/Catalog.runtime.ts:104` | 348 lines in 22 packages; catalog-web 112, catalog-domain 37, repo-cli 32, ui 27 | `O.getOrElse` |
+| An object literal typed as an `S.Opaque` or `S.Class` class, built by spreading one (`const opened: Draft = { ...draft, onScreen: true }`): the brand survives the spread, so only `X.make` should build one (SF-9, R6) | catalog-web, `packages/catalog/web/src/internal/draftEvents.ts:89` (now built with `Draft.make`, round 4) | not counted: it needs the types, so it is a typed lint law, not a `git grep` | the `X.make(...)` call to write |
+
+The first two are one rule in two spellings and could be one law. Each would be a new entry under `packages/tooling/tool/cli/ledgers/` with today's count, and that is Benjamin's to start (SPEC, answer 11).
 
 ## Choices made along the way
 
@@ -159,6 +168,8 @@ None yet.
   repair commit, and `check:changed` now runs after `git add -A`.
 - **A merged branch is not pushed again.** access-domain's re-push after #349 had merged opened #356, which added
   nothing and was closed; the close step now stops when the branch's pull request has merged.
+- **catalog-web changed hands** (2026-11-30): session B ran its rounds 1 and 2 on Codex, then stalled. This session took the package over on Claude Opus 5.5, left B's branch (`5db6411b`) untouched, merged `main` into a branch of its own (11 conflicts, `main`'s structure kept), re-checked B's 92 fixes against the merged code (91 present; one, `effect-CW-EF-07`, never applied) and ran rounds 3 and 4. Its walk on a fresh database read 200 rows, 155 Ready, 24 Needs a decision, 21 Cannot import, then "Import 155 items", then Imported 155, and the Items page "155 items". The live reads' WebSocket fails under plain Vite since #429 made `bun run dev` start Alchemy's stack; that is expected there and is not catalog-web's. The walk did not reach the Match step's choices, a decision row by row, Take back, or a second import of the same file.
+- **The held findings are asked at the end** (Benjamin, 2026-11-30, by dialog: "Ranked shortlist at the end (Recommended)"): no held finding is asked while the waves run. At the final hand-back they go to him as a ranked shortlist, four questions a round, the recommendation first, with the law candidates. Anything live on a deployed stage, as `SIGN_UP` was, is said at once (it was asked and fixed in #437).
 - **Screens outside a package's scope.** The ui walks noted things on catalog screens (the result names one "Not
   imported" part, not the five outcomes; "Clear the search" in the empty Items table drops focus). They are left for
   wave E (catalog-web).
