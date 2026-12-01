@@ -307,7 +307,61 @@ describe("create-package's first module", () => {
             : []
         )
       ).toStrictEqual(O.some([["moduleName", module]]))
+      // The module's test imports the constant from the data file, so fallow's audit reaches the file from a test.
+      const test = A.findFirst(filesOf(made({ name: "pricing", family: "context", layer: "web", module })), (each) =>
+        Str.endsWith("Identity.test.ts")(each.path)
+      )
+      const parsedTest = O.map(test, (each) => parseSync(each.path, each.text, { sourceType: "module", lang: "ts" }))
+      expect(O.map(parsedTest, (result) => result.errors)).toStrictEqual(O.some([]))
+      expect(
+        O.map(parsedTest, (result) =>
+          A.flatMap(result.program.body, (statement) =>
+            statement.type === "ImportDeclaration" &&
+            A.some(statement.specifiers, (each) => each.local.name === "moduleName")
+              ? [statement.source.value]
+              : []
+          )
+        )
+      ).toStrictEqual(O.some([`../../src/${module}/${module}.data.ts`]))
+      expect(O.map(test, (each) => each.text)).toStrictEqual(
+        O.some(expect.stringContaining(`expect(moduleName).toBe("${Str.replace(/([\\"])/g, "\\$1")(module)}")`))
+      )
     }
+  })
+
+  it("reads the module's name from its data file in the module's test, which fallow then reaches", () => {
+    const test = A.findFirst(
+      filesOf(made({ name: "pricing", family: "context", layer: "web", module: "Prices" })),
+      (each) => Str.endsWith("Identity.test.ts")(each.path)
+    )
+    expect(test).toStrictEqual(
+      O.some({
+        path: "test/Prices/Identity.test.ts",
+        text: lines([
+          "/**",
+          " * `@inventory/pricing-web` resolves, its identity composes and its first module's data file names the",
+          " * module: the package's first test.",
+          " *",
+          " * @packageDocumentation",
+          " */",
+          "",
+          'import { describe, expect, it } from "@effect/vitest"',
+          "",
+          'import { moduleName } from "../../src/Prices/Prices.data.ts"',
+          'import { $PricingWebId } from "../../src/internal/identity.ts"',
+          "",
+          'describe("@inventory/pricing-web", () => {',
+          '  it("composes its identifiers under its own path", () => {',
+          '    expect($PricingWebId.make("Smoke")).toBe("@beep/inventory/pricing/web/Smoke")',
+          "  })",
+          "",
+          '  it("names its first module as its folder is named", () => {',
+          '    expect(moduleName).toBe("Prices")',
+          "  })",
+          "})"
+        ])
+      })
+    )
   })
 
   it("is none for any other package, whose beep block lists no modules and whose test stays at test/", () => {

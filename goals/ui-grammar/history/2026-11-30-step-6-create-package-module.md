@@ -106,6 +106,13 @@ Each line is there for a reason:
   accepts holds no line break, so nothing else needs it). A test parses the file with `oxc-parser` for nine odd names
   and reads back one declaration, `moduleName`, holding the name exactly.
 
+The module's test, `test/<Module>/Identity.test.ts`, also imports `moduleName` from the data file and checks it is
+the module's name (a fixer's change, after a reviewer's finding). A file nothing imports is dead code to fallow's
+pull-request audit, which fails a pull request that adds any: in a scratch clone, a file of this shape in
+`packages/catalog/web/src/Notices/` that nothing imported gave "Unused files (1) ... Files not reachable from any entry
+point", and the same file imported by a test under `test/Notices/` gave "No issues in 2 changed files". A test parses
+the module's test for the nine odd names and reads its import's path back.
+
 The builder's first trial (before the question) used the same file, a constant holding the module's name, and passed
 the 28 laws the slow test ran then; this run's slow test passes 34.
 
@@ -127,24 +134,21 @@ One of the six refused the temporary repository, not the shell: `laws atom-build
 for it.
 
 `bun run --cwd packages/tooling/tool/cli test:slow -- test/CreatePackage.slow.test.ts` passed: "Test Files 1 passed
-(1)", "Tests 1 passed (1)", 73 s on this machine under load (23 s in an earlier run).
+(1)", "Tests 1 passed (1)", 73 s on this machine under load (23 s in an earlier run), and again after the
+fixer's change to the module's test: "Test Files 1 passed (1)", "Tests 1 passed (1)", 23.44 s.
 
 ## Parity
 
 `test/CreatePackageParity.test.ts` compared top-level keys and script names. It now also compares the `beep` keys
 (`beep.family`, `beep.context`, `beep.layer`, `beep.kind`, `beep.modules`), so `modules` is a key the web and review
-shells and their siblings (catalog-web `["Notices"]`, review `[]`) both have. No allowed difference was added there:
-every sibling's `beep` keys equal its shell's.
+shells and their siblings both have. No allowed difference was added there: every sibling's `beep` keys equal its
+shell's.
 
-Sources are not compared, but the web and review shells now write one more file, in `src/`, so the test holds that
-file to its sibling by a rule: the files of the shell's first module, its name written `<Module>`
-(`src/<Module>/<Module>.data.ts`), are held by every module the sibling lists in `beep.modules`, and one that is not is
-named with its reason (`moduleFiles`, a new field of each case, `{}` for all but one). catalog-web's one listed
-module, `Notices`, holds `Notices.data.ts`, so the web shell matches with nothing named. The review region lists no
-module yet, so no module of it holds a data file: that one difference is named, "the review region lists no module
-yet (its beep.modules is []), so none of its modules holds a data file; a new review package starts with one, as a
-web package does". A test fails if a named difference stops being one, so the entry goes when the review region lists
-its first module.
+Sources are not compared, the new data file among them. The builder held the shell's module files to every module the
+sibling lists, naming the review region's empty list as a difference; a reviewer found that this pinned a fact of the
+real repository another pull request can move (a catalog-web module listed without a data file, or the review
+region's first module), so the fixer took that check out. The data file is held by `test/CreatePackage.test.ts` and
+by the slow test's laws (`module-folders`, `block-files`), not by a sibling.
 
 ## Laws before and after
 
@@ -169,7 +173,7 @@ Each by breaking it once, seeing the tests fail, and restoring it:
 
 And for the data file:
 
-- the shell writing no data file: 7 fast tests failed (the parity of the web and review shells, the three data-file
+- the shell writing no data file: 7 fast tests failed (then: the parity of the web and review shells, the three data-file
   tests, the web dry run and the web write), and the slow test failed on module-folders' "lists the module "Prices",
   but packages/pricing/web/src/Prices/ holds no file" and the same for Charts;
 - the constant named `moduleWords`: the slow test failed on `laws words` ("a ...Words value is not a table in a
@@ -179,7 +183,9 @@ And for the data file:
 - `fitsAFileName` accepting every name: 2 tests failed (the refusal, and the command's run that writes nothing);
   counting characters instead of bytes: 1 failed (124 `Ü` are 248 bytes);
 - the review case's named difference taken off: its parity test failed; the same difference named on catalog-web,
-  where none is: its parity test failed.
+  where none is: its parity test failed (that check was later taken out, see Parity);
+- the module's test without its import of `moduleName`: 2 fast tests failed (the module's test text, and the odd
+  names' import path).
 
 ## What was not checked
 

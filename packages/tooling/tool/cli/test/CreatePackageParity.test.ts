@@ -3,10 +3,10 @@
  * `src/`, `test/` and `ledgers/` that git holds in the sibling's folder, and the top-level keys, script names and
  * `beep` keys of its `package.json` (a package with module folders lists `beep.modules`, and so does its shell). A
  * sibling's entry the empty shell does not have is named with its reason, and so is one only the shell has; nothing
- * else may differ. Sources are not compared, a sibling's code being its own, but for one rule of a package with module
- * folders: the files the shell writes in its first module's `src/<Module>/` (its data file, `<Module>.data.ts`, decision
- * of 2026-11-30) are held by every module the sibling lists (catalog-web's `Notices` holds `Notices.data.ts`), and one
- * that is not, or a sibling that lists no module (the review region), is named with its reason.
+ * else may differ. Sources are not compared: a sibling's code is its own, and what its modules hold changes as its
+ * screens are built. So the first module's data file a web or review shell writes (`src/<Module>/<Module>.data.ts`,
+ * decision of 2026-11-30) is held here by no sibling: `test/CreatePackage.test.ts` holds that it is written, and the
+ * slow test that a made package passes the laws, `module-folders` and `block-files` among them.
  *
  * @packageDocumentation
  */
@@ -26,7 +26,7 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { filesOf, manifestOf } from "../src/commands/CreatePackage/CreatePackage.data.ts"
-import { moduleOf, targetOf } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
+import { targetOf } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
 import { PackageJson, PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
 
 const here = new URL("../../../../../", import.meta.url).pathname
@@ -42,12 +42,6 @@ interface Case {
   readonly shellFiles: Readonly<Record<string, string>>
   /** Top-level `package.json` keys, script names and `beep` keys of the sibling the shell has not, with the reason. */
   readonly siblingKeys: Readonly<Record<string, string>>
-  /**
-   * Files of the shell's first module (`src/<Module>/`, its name written `<Module>`) that not every module the sibling
-   * lists in `beep.modules` holds, or that no module holds because it lists none, with the reason. None for a package
-   * with no module folders, whose shell has no module.
-   */
-  readonly moduleFiles: Readonly<Record<string, string>>
 }
 
 const cases: ReadonlyArray<Case> = [
@@ -57,8 +51,7 @@ const cases: ReadonlyArray<Case> = [
     sibling: "packages/catalog/contract",
     siblingFiles: {},
     shellFiles: {},
-    siblingKeys: {},
-    moduleFiles: {}
+    siblingKeys: {}
   },
   {
     label: "context domain",
@@ -73,8 +66,7 @@ const cases: ReadonlyArray<Case> = [
       "scripts.explore": "the nightly's longer search: the catalog's alone",
       "scripts.mutants": "comes with mutants/",
       "scripts.mutants:sample": "comes with mutants/"
-    },
-    moduleFiles: {}
+    }
   },
   {
     label: "context host",
@@ -82,8 +74,7 @@ const cases: ReadonlyArray<Case> = [
     sibling: "packages/catalog/host",
     siblingFiles: {},
     shellFiles: {},
-    siblingKeys: {},
-    moduleFiles: {}
+    siblingKeys: {}
   },
   {
     label: "context web",
@@ -91,8 +82,7 @@ const cases: ReadonlyArray<Case> = [
     sibling: "packages/catalog/web",
     siblingFiles: {},
     shellFiles: {},
-    siblingKeys: { "scripts.fold": "the review region's long property: the catalog's alone" },
-    moduleFiles: {}
+    siblingKeys: { "scripts.fold": "the review region's long property: the catalog's alone" }
   },
   {
     label: "drivers",
@@ -104,8 +94,7 @@ const cases: ReadonlyArray<Case> = [
       peerDependencies: "the Cloudflare packages the D1 driver expects of its host",
       peerDependenciesMeta: "which of those are optional",
       "scripts.test:slow": "comes with the first slow test"
-    },
-    moduleFiles: {}
+    }
   },
   {
     label: "drivers",
@@ -113,8 +102,7 @@ const cases: ReadonlyArray<Case> = [
     sibling: "packages/drivers/openrouter",
     siblingFiles: {},
     shellFiles: {},
-    siblingKeys: {},
-    moduleFiles: {}
+    siblingKeys: {}
   },
   {
     label: "foundation modeling",
@@ -122,8 +110,7 @@ const cases: ReadonlyArray<Case> = [
     sibling: "packages/foundation/modeling/csv",
     siblingFiles: { ".oxlintrc.json": "the csv reader's own lint settings" },
     shellFiles: {},
-    siblingKeys: {},
-    moduleFiles: {}
+    siblingKeys: {}
   },
   {
     label: "foundation modeling",
@@ -131,8 +118,7 @@ const cases: ReadonlyArray<Case> = [
     sibling: "packages/foundation/modeling/vocabulary",
     siblingFiles: {},
     shellFiles: {},
-    siblingKeys: {},
-    moduleFiles: {}
+    siblingKeys: {}
   },
   {
     label: "tooling",
@@ -144,8 +130,7 @@ const cases: ReadonlyArray<Case> = [
       "vitest.slow.config.ts": "comes with the first slow test"
     },
     shellFiles: {},
-    siblingKeys: { bin: "the `beep` command", "scripts.test:slow": "comes with the first slow test" },
-    moduleFiles: {}
+    siblingKeys: { bin: "the `beep` command", "scripts.test:slow": "comes with the first slow test" }
   },
   {
     label: "ui-system review",
@@ -153,11 +138,7 @@ const cases: ReadonlyArray<Case> = [
     sibling: "packages/review",
     siblingFiles: {},
     shellFiles: {},
-    siblingKeys: {},
-    moduleFiles: {
-      "src/<Module>/<Module>.data.ts":
-        "the review region lists no module yet (its beep.modules is []), so none of its modules holds a data file; a new review package starts with one, as a web package does"
-    }
+    siblingKeys: {}
   },
   {
     label: "ui-system library",
@@ -169,8 +150,7 @@ const cases: ReadonlyArray<Case> = [
       "tsconfig.base.json": "the kit's compiler settings, which its consumers extend"
     },
     shellFiles: { "tsconfig.test.json": "the kit compiles its tests in its one project; a new package keeps two" },
-    siblingKeys: {},
-    moduleFiles: {}
+    siblingKeys: {}
   }
 ]
 
@@ -198,27 +178,6 @@ const blockKeys =
       O.map(R.keys),
       O.match({ onNone: A.empty<string>, onSome: (names) => A.map(names, (name) => `${block}.${name}`) })
     )
-
-/**
- * A path of a module's source with the module's name written `<Module>`, so modules of two names compare: in
- * `Notices`, `src/Notices/Notices.data.ts` is `src/<Module>/<Module>.data.ts`. None for a path outside its folder.
- */
-const inModule =
-  (module: string) =>
-  (path: string): O.Option<string> =>
-    O.map(O.liftPredicate(Str.startsWith(`src/${module}/`))(path), (inside) => {
-      const rest = Str.slice(Str.length(`src/${module}/`))(inside)
-      return `src/<Module>/${Str.startsWith(`${module}.`)(rest) ? `<Module>${Str.slice(Str.length(module))(rest)}` : rest}`
-    })
-
-/** The modules a manifest lists in `beep.modules`: none when it lists none. */
-const listedModules = (manifest: Readonly<Record<string, unknown>>): ReadonlyArray<string> =>
-  R.get(manifest, "beep").pipe(
-    O.flatMap(O.liftPredicate(S.is(S.Record(S.String, S.Unknown)))),
-    O.flatMap((beep) => R.get(beep, "modules")),
-    O.flatMap(O.liftPredicate(S.is(S.Array(S.String)))),
-    O.getOrElse(A.empty<string>)
-  )
 
 /** A manifest's top-level keys, script names and `beep` keys, as `scripts.<name>` and `beep.<key>`. */
 const keysOf = (manifest: Readonly<Record<string, unknown>>): ReadonlyArray<string> =>
@@ -249,10 +208,12 @@ layer(real)("create-package parity", (it) => {
           )
         )
         const listed = yield* repo.run("git", ["ls-files", "--", each.sibling], { cwd: repo.root })
-        const siblingPaths = A.map(A.filter(Str.split("\n")(listed.stdout), Str.isNonEmpty), (path) =>
-          Str.slice(Str.length(each.sibling) + 1)(path)
+        const siblingFiles = A.filter(
+          A.map(A.filter(Str.split("\n")(listed.stdout), Str.isNonEmpty), (path) =>
+            Str.slice(Str.length(each.sibling) + 1)(path)
+          ),
+          isShell
         )
-        const siblingFiles = A.filter(siblingPaths, isShell)
         const shellFiles = A.filter(
           A.append(
             A.map(filesOf(target), (file) => file.path),
@@ -278,33 +239,6 @@ layer(real)("create-package parity", (it) => {
         )
 
         const sibling = yield* repo.json(Manifest)(repo.join(repo.root, each.sibling, "package.json"))
-
-        // The shell's first module holds what every module the sibling lists holds, but the named files.
-        const shellModule = O.match(moduleOf(target), {
-          onNone: A.empty<string>,
-          onSome: (module) =>
-            A.getSomes(
-              A.map(
-                A.map(filesOf(target), (file) => file.path),
-                inModule(module)
-              )
-            )
-        })
-        const siblingModules = A.map(listedModules(sibling), (module) =>
-          A.getSomes(A.map(siblingPaths, inModule(module)))
-        )
-        expect(shellModule).toStrictEqual(
-          O.match(moduleOf(target), { onNone: A.empty<string>, onSome: () => ["src/<Module>/<Module>.data.ts"] })
-        )
-        expect(
-          sorted(
-            A.filter(
-              shellModule,
-              (path) =>
-                A.isReadonlyArrayEmpty(siblingModules) || !A.every(siblingModules, (files) => A.contains(files, path))
-            )
-          )
-        ).toStrictEqual(sorted(R.keys(each.moduleFiles)))
         const shell = yield* S.encodeEffect(PackageJson)(manifestOf({ target, description: O.none() }))
         expect(
           A.filter(

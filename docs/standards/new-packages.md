@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: A new package is made by the command
-description: A package of an offered family (context, drivers, foundation, tooling, ui-system) is made with `bun run beep create-package`, never by copying a sibling; a package with module folders (a context's web layer, a review package) is made with its first module (`--module`), listed in `beep.modules`, its data file `src/<Module>/<Module>.data.ts` holding the module's name and its first test in `test/<Module>/`. Every shell passes `bun run check` with no edit by hand, and the command's slow test holds every family to the laws.
+description: A package of an offered family (context, drivers, foundation, tooling, ui-system) is made with `bun run beep create-package`, never by copying a sibling; a package with module folders (a context's web layer, a review package) is made with its first module (`--module`), listed in `beep.modules`, its data file `src/<Module>/<Module>.data.ts` holding the module's name and its first test in `test/<Module>/`, which reads that name. No shell needs an edit by hand, and the command's slow test holds every family to the 34 laws it lists.
 tags: [engineering]
 status: draft
 ---
@@ -47,7 +47,8 @@ or odd name is written as given. A refused run writes nothing.
   lists its first module in `package.json` (`"beep": { …, "modules": ["<Module>"] }`), writes the module's data
   file `src/<Module>/<Module>.data.ts` (a header and one constant, `export const moduleName = "<Module>"`, the
   module's name under a name that is an identifier whatever the module is called) and puts the test at
-  `test/<Module>/Identity.test.ts`. A package with screens (a context's web layer, every ui-system package) adds
+  `test/<Module>/Identity.test.ts`, which also reads `moduleName` from the data file, so fallow's audit reaches the
+  file from a test and does not count it as dead code. A package with screens (a context's web layer, every ui-system package) adds
   `components.json` and `.oxlintrc.json`. A domain adds the three-project vitest config and a `turbo.json` naming the
   prove and verify inputs, and has no `prove` or `verify` script until its first proof: vitest fails a project that
   matches no file (round four).
@@ -73,23 +74,24 @@ family the command does not offer is a design question for Benjamin, not a copy.
 ## The check
 
 - `bun run --cwd packages/tooling/tool/cli test:slow` runs `test/CreatePackage.slow.test.ts`. It makes one package of
-  every family and layer or kind in a temporary repository, through the command's own task, and runs 34 laws, every
-  law of the UI grammar among them (`atom-builds`, `atom-names`, `block-files`, `event-props`, `module-folders`,
-  `pattern-keys`, `props-types`, `words`), `config-sync --check`, the formatter's check, and each package's `check`,
-  `lint` and `test` over them.
+  every family and layer or kind in a temporary repository, through the command's own task, and runs the 34 laws it
+  lists, the UI grammar's laws in this branch among them (`atom-builds`, `atom-names`, `block-files`, `event-props`,
+  `module-folders`, `pattern-keys`, `props-types`, `words`; a law of it that lands later joins the list),
+  `config-sync --check`, the formatter's check, and each package's `check`, `lint` and `test` over them. It does not
+  run every task of `bun run check`, nor fallow.
 - A fast test (`test/CreatePackageParity.test.ts`) holds each family's file list and manifest keys (the top-level
   keys, the scripts and the `beep` keys, `beep.modules` among them) equal to a real sibling's, every allowed
-  difference named with its reason; a web or review shell's module source is held to what every module its sibling
-  lists holds (catalog-web's `Notices` holds `Notices.data.ts`; the review region lists no module yet, which is
-  named).
+  difference named with its reason. Sources are not compared, the first module's data file among them: what a
+  sibling's modules hold changes as its screens are built, so the data file is held by `test/CreatePackage.test.ts`
+  and by the slow test's laws, not by a sibling.
 - `test/CreatePackage.test.ts` and `test/CreatePackageCommand.test.ts` prove each refusal from a planted case,
   writing nothing.
 
 A package with module folders lists its modules and every test sits in a module's test folder, so the command names
 the first module of a web or review package and puts its test there (`bun run module-folders:check`). The law also
 refuses a listed module whose `src/<Module>/` holds no file, so the shell writes the module's data file there, the
-smallest file of a kind both the web and the review layer hold, which invents no UI. There is no exception: every
-shell the command makes passes `bun run check` with no edit by hand, and the slow test runs the laws over the web and
-review shells with nothing set aside.
+smallest file of a kind both the web and the review layer hold, which invents no UI. There is no exception: no shell
+the command makes needs an edit by hand, and the slow test runs its laws over the web and review shells with nothing
+set aside.
 
 What no check sees: a package made by copying. Its laws still run on it, but nothing says it was copied.

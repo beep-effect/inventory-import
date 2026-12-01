@@ -14,6 +14,7 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
@@ -428,27 +429,57 @@ const moduleData = (target: PackageTarget): ReadonlyArray<PackageFile> =>
 /**
  * The package's first test, `test/<Module>/Identity.test.ts` in its first module's folder where it has module folders
  * (every test of such a package sits in one), `test/Identity.test.ts` otherwise; its import climbs from where it sits.
+ * Where there is a module, the test also reads its data file's constant, so the file is reached from a test and
+ * fallow's audit does not count it as dead code.
  */
 const smokeTest = (target: PackageTarget): PackageFile => {
   const module = moduleOf(target)
+  const identityImport = `import { ${composerOf(target)} } from "${O.isSome(module) ? "../../" : "../"}src/internal/identity.ts"`
+  // The imports in the order the formatter sorts them, by the path they name.
+  const imports = O.match(module, {
+    onNone: () => [identityImport],
+    onSome: (name) => {
+      const from = literal(`../../${moduleDataPathOf(name)}`)
+      const dataImport = `import { moduleName } from ${from}`
+      return Order.String(from, `"../../src/internal/identity.ts"`) < 0
+        ? [dataImport, identityImport]
+        : [identityImport, dataImport]
+    }
+  })
   return {
     path: O.match(module, { onNone: () => "test/Identity.test.ts", onSome: (name) => `test/${name}/Identity.test.ts` }),
     text: lines([
       "/**",
-      ` * \`${packageNameOf(target)}\` resolves and its identity composes: the package's first test, from before it held`,
-      " * code of its own.",
+      ...(O.isSome(module)
+        ? [
+            ` * \`${packageNameOf(target)}\` resolves, its identity composes and its first module's data file names the`,
+            " * module: the package's first test."
+          ]
+        : [
+            ` * \`${packageNameOf(target)}\` resolves and its identity composes: the package's first test, from before it held`,
+            " * code of its own."
+          ]),
       " *",
       " * @packageDocumentation",
       " */",
       "",
       'import { describe, expect, it } from "@effect/vitest"',
       "",
-      `import { ${composerOf(target)} } from "${O.isSome(module) ? "../../" : "../"}src/internal/identity.ts"`,
+      ...imports,
       "",
       `describe("${packageNameOf(target)}", () => {`,
       '  it("composes its identifiers under its own path", () => {',
       `    expect(${composerOf(target)}.make("Smoke")).toBe("${identifierRootOf(target)}/Smoke")`,
       "  })",
+      ...O.match(module, {
+        onNone: A.empty<string>,
+        onSome: (name) => [
+          "",
+          '  it("names its first module as its folder is named", () => {',
+          `    expect(moduleName).toBe(${literal(name)})`,
+          "  })"
+        ]
+      }),
       "})"
     ])
   }
