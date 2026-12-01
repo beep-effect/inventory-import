@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as Domain from "@alchemy.run/domain"
 
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
@@ -48,7 +49,7 @@ export class ImportActs extends Domain.Stream(
       ImportRemoved.Event
     ],
     middleware: [Session],
-    rejects: [NotPermitted]
+    rejects: [NotPermitted, StorageUnavailable]
   },
   { description: "The recorded acts of one import, in the order its draft projection received them" }
 ) {}
@@ -65,7 +66,11 @@ export const ImportActsLive = ImportActs.toLayer(
     const drafts = yield* DraftStore
     const sessions = yield* SessionLookup
     const refused = NotPermitted.make({ required: "viewer" })
-    return Effect.fn("ImportActs.validate")(function* (request): Effect.fn.Return<void, NotPermitted, CurrentActor> {
+    return Effect.fn("ImportActs.validate")(function* (request): Effect.fn.Return<
+      void,
+      NotPermitted | StorageUnavailable,
+      CurrentActor
+    > {
       const actor = yield* CurrentActor
       const organization = yield* drafts.organizationOf(request.key.id)
       if (!(yield* mayRead({ organization, actor, sessions }))) return yield* refused

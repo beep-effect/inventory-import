@@ -28,6 +28,7 @@ import { itemsEndpoints } from "@inventory/catalog-host/Http"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { OrganizationId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { editor, stores } from "./support/database.ts"
 import { audit, confirm, head, startDraft } from "./support/imports.ts"
@@ -112,7 +113,7 @@ const skus = (page: ItemPage) => A.map(page.data, (item) => item.sku)
 layer(fixture)("the D1 Items endpoints", (it) => {
   it.effect(
     "orders by search relevance until an explicit SKU sort is selected",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Forbidden, ItemsNeeds> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Forbidden | StorageUnavailable, ItemsNeeds> {
       const items = yield* itemsEndpoints
       const search = "bracket"
       const relevance = yield* items.page({ query: ItemQueryParams.make({ ...query, search }) })
@@ -125,7 +126,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
 
   it.effect.each(["bracket st", "st bracket"])(
     "requires both the indexed and short word in %s",
-    Effect.fnUntraced(function* (search): Effect.fn.Return<void, Forbidden, ItemsNeeds> {
+    Effect.fnUntraced(function* (search): Effect.fn.Return<void, Forbidden | StorageUnavailable, ItemsNeeds> {
       const items = yield* itemsEndpoints
       const page = yield* items.page({ query: ItemQueryParams.make({ ...query, search }) })
       expect([skus(page), page.total]).toEqual([["ABC-0002"], 1])
@@ -134,7 +135,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
 
   it.effect(
     "requires a search hit and at least one filter in an OR group",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ItemsNeeds> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ItemsNeeds> {
       const items = yield* itemsEndpoints
       const page = yield* items.page({
         query: ItemQueryParams.make({
@@ -154,7 +155,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
 
   it.effect(
     "uses inclusive ranges, leaves blank ends open and discards a malformed range",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ItemsNeeds> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ItemsNeeds> {
       const items = yield* itemsEndpoints
       const cases = [
         { value: ["5", "10"], expected: ["ABC-0002", "ABC-0003"] },
@@ -184,7 +185,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
 
   it.effect(
     "matches a literal percent and includes missing descriptions in the negative filter",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ItemsNeeds> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ItemsNeeds> {
       const items = yield* itemsEndpoints
       const filter = { id: "description", variant: "text", value: "50%" } as const
       const contains = yield* items.page({
@@ -206,7 +207,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
 
   it.effect(
     "keeps incomplete operands distinct from valid empty checks, flags and typed numbers",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ItemsNeeds> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ItemsNeeds> {
       const items = yield* itemsEndpoints
       const all = ["ABC-0001", "ABC-0002", "ABC-0003", "ABC-0004"]
       const cases: ReadonlyArray<{ readonly filter: ItemFilter.Encoded; readonly expected: ReadonlyArray<string> }> = [
@@ -296,7 +297,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
 
   it.effect(
     "sorts names without regard to case",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ItemsNeeds> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ItemsNeeds> {
       const items = yield* itemsEndpoints
       const sort = [ItemSort.make({ id: "name", desc: false })]
       const page = yield* items.page({ query: ItemQueryParams.make({ ...query, sort }) })
@@ -306,7 +307,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
 
   it.effect(
     "sorts cost numerically and puts missing values last with stable ties across pages",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ItemsNeeds> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ItemsNeeds> {
       const items = yield* itemsEndpoints
       const cost = yield* items.page({
         query: ItemQueryParams.make({
@@ -327,7 +328,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
         }: {
           readonly desc: boolean
           readonly expected: ReadonlyArray<string>
-        }): Effect.fn.Return<void, never, CurrentActor> {
+        }): Effect.fn.Return<void, StorageUnavailable, CurrentActor> {
           const sort = [ItemSort.make({ id: "reorderPoint", desc })]
           const all = yield* items.page({ query: ItemQueryParams.make({ ...query, sort }) })
           expect(skus(all)).toEqual(expected)
@@ -345,7 +346,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
 
   it.effect(
     "counts each facet bucket and reads numeric ranges and empty ranges",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ItemsNeeds> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ItemsNeeds> {
       const items = yield* itemsEndpoints
       const stored = yield* items.facets()
       expect(stored).toEqual({
@@ -387,7 +388,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
     "writes one activity for a successful edit, identical retry and conflicting stale edit",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      Forbidden | ItemChanged | ItemNotFound | SqlError.SqlError,
+      Forbidden | ItemChanged | ItemNotFound | SqlError.SqlError | StorageUnavailable,
       ItemsNeeds | SqlClient.SqlClient
     > {
       const items = yield* itemsEndpoints
@@ -421,7 +422,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
     "refuses an edit captured before its creating import was taken back",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError,
+      SqlError.SqlError | StorageUnavailable,
       ItemsNeeds | SqlClient.SqlClient | SecureRandom.SecureRandom
     > {
       const imports = yield* ImportStore

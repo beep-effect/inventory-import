@@ -59,6 +59,7 @@ import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { InstrumentedImports, instrumentedImports } from "./instrumentedImports.ts"
 import { as, confirmPress, dana, elena, marcus, priya, stage, stagedTableOf, takeBackPress } from "./support.ts"
@@ -160,7 +161,9 @@ interface People {
     (heading: (typeof headings)[number]): (field: Field) => Matched
     (field: Field, heading: (typeof headings)[number]): Matched
   }
-  readonly stored: (rows: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<O.Option<RowDecision>>, ImportNotFound>
+  readonly stored: (
+    rows: ReadonlyArray<string>
+  ) => Effect.Effect<ReadonlyArray<O.Option<RowDecision>>, ImportNotFound | StorageUnavailable>
 }
 
 const people: {
@@ -173,7 +176,10 @@ const people: {
     /** Marcus saves live, on whatever the draft is at: the colleague. */
     marcusSaves: Effect.fnUntraced(function* (
       save: Omit<(typeof Save)["~type.make.in"], "on">
-    ): Effect.fn.Return<SaveAnswer, AlreadyImported | DraftBusy | Forbidden | ImportNotFound | RevisionAhead> {
+    ): Effect.fn.Return<
+      SaveAnswer,
+      AlreadyImported | DraftBusy | Forbidden | ImportNotFound | RevisionAhead | StorageUnavailable
+    > {
       const now = yield* imports.get({ params }).pipe(as(marcus))
       return yield* imports.decide({ params, payload: request({ ...save, on: now.revision }) }).pipe(as(marcus))
     }),
@@ -205,7 +211,8 @@ describe("a row that waited", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { view, marcusSaves, danaSaves, stored } = yield* seeded
@@ -238,7 +245,8 @@ describe("a row that waited", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { view, marcusSaves, danaSaves, stored } = yield* seeded
@@ -267,7 +275,8 @@ describe("a row that waited", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { view, marcusSaves, danaSaves, stored } = yield* seeded
@@ -306,7 +315,8 @@ describe("a row that waited", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { view, marcusSaves, danaSaves, stored } = yield* seeded
@@ -346,7 +356,8 @@ describe("a row that waited", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { view, danaSaves, stored } = yield* seeded
@@ -379,7 +390,8 @@ describe("a row that waited", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { view, marcusSaves, danaSaves, stored } = yield* seeded
@@ -413,7 +425,8 @@ describe("a row that waited", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { view, marcusSaves, danaSaves, matched, stored } = yield* seeded
@@ -453,7 +466,8 @@ describe("a row that did not wait", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { view, marcusSaves, danaSaves, stored } = yield* seeded
@@ -487,7 +501,8 @@ describe("a row that waited across a match", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { marcusSaves, danaSaves, matched, stored } = yield* seeded
@@ -520,7 +535,8 @@ describe("a row that waited across a match", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { marcusSaves, danaSaves, matched, stored } = yield* seeded
@@ -561,7 +577,8 @@ describe("a row that waited across a match", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { marcusSaves, danaSaves, matched, stored } = yield* seeded
@@ -598,7 +615,8 @@ describe("a row that waited across a match", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { marcusSaves, danaSaves, matched, stored } = yield* seeded
@@ -673,8 +691,8 @@ const seededSacks = Effect.gen(function* () {
 describe("a row that waited across a match, and the items since", () => {
   // Each on a store of its own: an item one stocks is never another's.
   const alone: {
-    (body: () => Effect.Effect<void, unknown, Layer.Success<typeof App>>): (name: string) => void
-    (name: string, body: () => Effect.Effect<void, unknown, Layer.Success<typeof App>>): void
+    (body: () => Effect.Effect<void, unknown | StorageUnavailable, Layer.Success<typeof App>>): (name: string) => void
+    (name: string, body: () => Effect.Effect<void, unknown | StorageUnavailable, Layer.Success<typeof App>>): void
   } = dual(2, (name: string, body: () => Effect.Effect<void, unknown, Layer.Success<typeof App>>): void =>
     layer(App)(name, (it) => it.effect(name, body))
   )
@@ -693,7 +711,8 @@ describe("a row that waited across a match, and the items since", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const { view, danaSaves, marcusSaves, matched, stored } = yield* seededSacks
@@ -727,7 +746,8 @@ describe("a row that waited across a match, and the items since", () => {
       | DraftBusy
       | ImportNotFound
       | RevisionAhead
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const { view, danaSaves, marcusSaves, matched, stored } = yield* seededSacks
@@ -759,7 +779,8 @@ describe("a row that waited across a match, and the items since", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const stock = yield* stockSack
@@ -795,7 +816,8 @@ describe("a row that waited across a match, and the items since", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       yield* stockSack
@@ -829,7 +851,8 @@ describe("a row that waited across a match, and the items since", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       yield* stockSack
@@ -868,7 +891,8 @@ describe("a row that waited across a match, and the items since", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       yield* stockSack
@@ -902,7 +926,8 @@ describe("a row that waited across a match, and the items since", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       yield* stockSack
@@ -936,7 +961,8 @@ describe("a row that waited across a match, and the items since", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
     > {
       yield* stockSack
@@ -949,7 +975,10 @@ describe("a row that waited across a match, and the items since", () => {
       const state = yield* Ref.get(ref)
       const drafts = yield* Effect.forEach(
         state.drafts,
-        Effect.fnUntraced(function* (entry): Effect.fn.Return<CatalogState["drafts"][number], S.SchemaError> {
+        Effect.fnUntraced(function* (entry): Effect.fn.Return<
+          CatalogState["drafts"][number],
+          S.SchemaError | StorageUnavailable
+        > {
           if (entry.draft.id !== view.id) return entry
           const entries = yield* S.decodeEffect(Entries)(entry.draft.takenBackJson)
           // As an entry stored before `saved` was kept.
@@ -982,7 +1011,8 @@ describe("a row that waited across a match, and the items since", () => {
       | DraftBusy
       | ImportNotFound
       | RevisionAhead
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const { view, danaSaves, matched, stored } = yield* seededSacks
@@ -1022,7 +1052,8 @@ describe("a row that waited across a match, and the items since", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const stock = yield* stockSack
@@ -1063,7 +1094,8 @@ describe("a row that waited across a match, and the items since", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const stock = yield* stockSack
@@ -1117,7 +1149,8 @@ describe("a row that waited across a match, and the items since", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const seeded = yield* takenAndStanding
@@ -1142,7 +1175,8 @@ describe("a row that waited across a match, and the items since", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const seeded = yield* takenAndStanding
@@ -1182,7 +1216,8 @@ describe("a row that waited across a match, and the items since", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const imports = yield* importsEndpoints
@@ -1251,7 +1286,8 @@ describe("a row of hers past those a match's entry names by row: the known limit
         | DraftBusy
         | ImportNotFound
         | RevisionAhead
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const imports = yield* importsEndpoints
@@ -1326,7 +1362,7 @@ describe("what lands between a save's comparison and its write", () => {
           ) => {
             const perform = Effect.fn("windowed.decide")(function* (
               ...args: Parameters<ImportStore["Service"]["decide"]>
-            ): Effect.fn.Return<Decided> {
+            ): Effect.fn.Return<Decided, StorageUnavailable> {
               if (MutableRef.updateAndGet(tries, (n) => n + 1) <= times) yield* between
               return yield* inner.decide(...args)
             })
@@ -1359,7 +1395,8 @@ describe("what lands between a save's comparison and its write", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { view, params, marcusSaves, stored } = yield* seeded
@@ -1384,7 +1421,8 @@ describe("what lands between a save's comparison and its write", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { view, params, marcusSaves, stored } = yield* seeded
@@ -1409,7 +1447,8 @@ describe("what lands between a save's comparison and its write", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { view, params, marcusSaves, stored } = yield* seeded
@@ -1436,7 +1475,8 @@ describe("what lands between a save's comparison and its write", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { params, marcusSaves, matched, stored } = yield* seeded
@@ -1476,7 +1516,8 @@ describe("what lands between a save's comparison and its write", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { imports: plain, view, params } = yield* seeded
@@ -1514,7 +1555,8 @@ describe("what lands between a save's comparison and its write", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { imports: plain, view, params, stored } = yield* seeded
@@ -1554,7 +1596,8 @@ describe("what lands between a save's comparison and its write", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { imports: plain, view, params } = yield* seeded
@@ -1592,7 +1635,8 @@ describe("what lands between a save's comparison and its write", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { view, marcusSaves, stored } = yield* seeded
@@ -1638,7 +1682,8 @@ describe("what lands between a save's comparison and its write", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         yield* stockSack
@@ -1696,7 +1741,8 @@ describe("what a save with rows that waited costs", () => {
           | RevisionAhead
           | AcceptsTakenBack
           | DraftMoved
-          | Cause.NoSuchElementError,
+          | Cause.NoSuchElementError
+          | StorageUnavailable,
           SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
         > {
           const plain = yield* importsEndpoints
@@ -1749,7 +1795,10 @@ describe("what a save with rows that waited costs", () => {
           // The save's own Replaces, made before the match, ask the review; what the rows that waited name does not.
           const reviewsOf = Effect.fnUntraced(function* (
             named: number
-          ): Effect.fn.Return<number, AlreadyImported | DraftBusy | Forbidden | ImportNotFound | RevisionAhead> {
+          ): Effect.fn.Return<
+            number,
+            AlreadyImported | DraftBusy | Forbidden | ImportNotFound | RevisionAhead | StorageUnavailable
+          > {
             MutableRef.set(read, 0)
             yield* people(imports, view.id).danaSaves({
               on: replaced.revision,
@@ -1788,7 +1837,8 @@ describe("who may send a save with rows that waited", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { imports, view, params, marcusSaves } = yield* seeded
@@ -1825,7 +1875,10 @@ describe("a row that waited, and who last saved what is stored", () => {
     const presses = (who: Member) =>
       Effect.fnUntraced(function* (
         save: Omit<(typeof Save)["~type.make.in"], "on">
-      ): Effect.fn.Return<SaveAnswer, AlreadyImported | DraftBusy | Forbidden | ImportNotFound | RevisionAhead> {
+      ): Effect.fn.Return<
+        SaveAnswer,
+        AlreadyImported | DraftBusy | Forbidden | ImportNotFound | RevisionAhead | StorageUnavailable
+      > {
         const now = yield* imports.get({ params }).pipe(as(who))
         return yield* sends(who)({ ...save, on: now.revision })
       })
@@ -1867,7 +1920,8 @@ describe("a row that waited, and who last saved what is stored", () => {
           | RevisionAhead
           | AcceptsTakenBack
           | DraftMoved
-          | Cause.NoSuchElementError,
+          | Cause.NoSuchElementError
+          | StorageUnavailable,
           SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
         > {
           const { view, sends, presses, matched, stored, credit } = yield* sackSeen
@@ -1903,7 +1957,8 @@ describe("a row that waited, and who last saved what is stored", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const { view, sends, matched, stored } = yield* sackSeen
@@ -1933,7 +1988,8 @@ describe("a row that waited, and who last saved what is stored", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const { view, sends, matched, stored, credit } = yield* sackSeen
@@ -1965,7 +2021,8 @@ describe("a row that waited, and who last saved what is stored", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const { view, sends, presses, matched, stored } = yield* sackSeen
@@ -1994,7 +2051,8 @@ describe("a row that waited, and who last saved what is stored", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const { view, sends, presses, matched, stored } = yield* sackSeen
@@ -2028,7 +2086,8 @@ describe("a row that waited, and who last saved what is stored", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const { view, sends, presses, matched, stored } = yield* sackSeen
@@ -2063,7 +2122,8 @@ describe("a row that waited, and who last saved what is stored", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const { presses, sends, matched, stored } = yield* sackSeen
@@ -2095,7 +2155,8 @@ describe("a row that waited, and who last saved what is stored", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const { presses, sends, matched, stored } = yield* sackSeen
@@ -2127,7 +2188,8 @@ describe("a row that waited, and who last saved what is stored", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const { presses, sends, matched, stored } = yield* sackSeen
@@ -2160,7 +2222,8 @@ describe("a row that waited, and who last saved what is stored", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const { presses, sends, matched, stored } = yield* sackSeen
@@ -2196,7 +2259,8 @@ describe("a row that waited, and who last saved what is stored", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const { view, sends, matched, stored, credit } = yield* sackSeen
@@ -2229,7 +2293,8 @@ describe("a row that waited, and who last saved what is stored", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const { view, sends, matched, stored } = yield* sackSeen
@@ -2265,7 +2330,8 @@ describe("a row that waited, and who last saved what is stored", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const { sends, presses, matched, stored, credit } = yield* sackSeen
@@ -2301,7 +2367,8 @@ describe("a row that waited, and who last saved what is stored", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const { presses, sends, matched, stored } = yield* sackSeen
@@ -2332,7 +2399,8 @@ describe("a row that waited, and who last saved what is stored", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const { view, sends, presses, matched, stored } = yield* sackSeen
@@ -2366,7 +2434,8 @@ describe("a row that waited, and who last saved what is stored", () => {
       | RevisionAhead
       | AcceptsTakenBack
       | DraftMoved
-      | Cause.NoSuchElementError,
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
     > {
       const { view, presses, sends } = yield* sackSeen

@@ -38,6 +38,7 @@ import type { FieldColumns } from "@inventory/catalog-domain/Import/values/Field
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 const labels = ["Name", "Cost", "SKU", "Unit", "Tags", "Bin", "Shelf", "Remark", "Supplier ref", "Notes"]
 const lines = [
@@ -97,11 +98,11 @@ const staged = MatchingColumns.make({ matching: 0, change: 0, columns: columnsUn
 
 /** One pick on a run so far: what the store keeps after it, and the matching it records when the columns change. */
 const step: {
-  (pick: Pick): (sofar: Run) => Effect.Effect<Run, S.SchemaError>
-  (sofar: Run, pick: Pick): Effect.Effect<Run, S.SchemaError>
+  (pick: Pick): (sofar: Run) => Effect.Effect<Run, S.SchemaError | StorageUnavailable>
+  (sofar: Run, pick: Pick): Effect.Effect<Run, S.SchemaError | StorageUnavailable>
 } = dual(
   2,
-  Effect.fnUntraced(function* (sofar: Run, pick: Pick): Effect.fn.Return<Run, S.SchemaError> {
+  Effect.fnUntraced(function* (sofar: Run, pick: Pick): Effect.fn.Return<Run, S.SchemaError | StorageUnavailable> {
     // The memory store's "same": a choice already so is no match.
     if (A.some(sofar.stored, (old) => old.field === pick.field && sameColumn(old.column, pick.column))) return sofar
     const plan = yield* planMatch({
@@ -124,7 +125,7 @@ const step: {
   })
 )
 
-const run = (picks: ReadonlyArray<Pick>): Effect.Effect<Run, S.SchemaError> =>
+const run = (picks: ReadonlyArray<Pick>): Effect.Effect<Run, S.SchemaError | StorageUnavailable> =>
   Effect.reduce(
     picks,
     (): Run => ({ stored: [], columnsAt: [staged], last: staged, revision: 0 }),
@@ -152,7 +153,7 @@ describe("the choices read back from the columns", () => {
   it.effect.prop(
     "give `review` the same reading of the file as the choices a draft stores today, over any matches",
     [Arbitrary.schema(Picks)],
-    Effect.fnUntraced(function* ([picks]): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* ([picks]): Effect.fn.Return<void, S.SchemaError | StorageUnavailable> {
       const { stored, columnsAt } = yield* run(picks)
       const derived = choicesAt({ head, columnsAt })
       expect(readingUnder(derived)).toEqual(readingUnder(stored))

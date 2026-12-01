@@ -61,6 +61,7 @@ import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/I
 import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
 import { DraftRows, DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
@@ -451,15 +452,16 @@ describe("preparing a confirm press on the memory host", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PrepareFailure, Scope.Scope> {
       const host = yield* hosted(false)
       const reads = yield* Ref.make(0)
-      const read: DraftStoreShape["read"] = Effect.fn("Test.readDraft")(
-        function* (importId): Effect.fn.Return<DraftRead> {
-          const number = yield* Ref.getAndUpdate(reads, (count) => count + 1)
-          const written = yield* host.drafts.read(importId)
-          return number === 0
-            ? DraftRead.make({ ...written, place: DraftPlace.make({ change: 0, standing: "open" }) })
-            : written
-        }
-      )
+      const read: DraftStoreShape["read"] = Effect.fn("Test.readDraft")(function* (importId): Effect.fn.Return<
+        DraftRead,
+        StorageUnavailable
+      > {
+        const number = yield* Ref.getAndUpdate(reads, (count) => count + 1)
+        const written = yield* host.drafts.read(importId)
+        return number === 0
+          ? DraftRead.make({ ...written, place: DraftPlace.make({ change: 0, standing: "open" }) })
+          : written
+      })
       const input = { ...press(host), seen: 0, readLastChange: Effect.succeed(0) }
       const command = yield* prepare(input, { ...host, drafts: { ...host.drafts, read } })
       expect(command.planAt).toBe(1)

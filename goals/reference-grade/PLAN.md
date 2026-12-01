@@ -373,8 +373,27 @@ Emptied so far:
   `beginUpload`'s decode of the upload key, which the port hands it already read. The question the model's prompt
   refuses is tested at both entry points (it dies named, and nothing is sent). Only a developer meets these, so
   nothing was looked at on screen. The 58 left are all storage, and wait for part 2 with the ports.
+- `catalog/host`, part 2: its 58 storage places, and `catalog/domain`'s 18. Typed: every store method's SQL failing
+  is the kernel's `StorageUnavailable` (a read as "read", a method that writes as "write", as one D1 batch saves
+  nothing of itself), said once by `storageRefused` (`packages/catalog/host/src/internal/storage.ts`) with the driver's
+  error logged at Warn beside it and never on the wire. The 11 catalog storage ports declare it, and so do the
+  handlers, the queries' and the stream's rejects, the confirm and take-back commands, and `apps/inventory`'s and
+  `apps/model`'s callers; every catalog endpoint carries it through the `/api/v1` `Identity` middleware, and `sayError`
+  says it as the access context does: "The records could not be reached", then "Nothing could be loaded just now. Try
+  again in a moment." or "Nothing was saved. Try again in a moment." Named at the place, each with `Invariant`: a
+  statement D1 could not encode, rows it could not decode, a request or stored rows our own Schema refuses, a count
+  with no row; in `catalog/domain` our own values that fail their Schema (`ownValue`, the domain's twin of the
+  host's) and a saga step's failure (`stepDefect`, the step and the failure's tag). Where no person waits (the
+  `DraftRows`, `ImportBatches` and `ItemRows` projections, the two sagas' reads), the refusal stays a defect named by
+  itself, as the runtime gives the batch or the step again
+  ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-a-storage-refusal-where-no-person-waits-stays-a-named-defect.md)).
+  The confirm-plan sweep turns the refusal into its retried step. Checked by tests: a store over a D1 that fails
+  answers the refusal (`MatchRetry`, `Suggestions`, `UploadTiming`), and the open imports' list over a database
+  that fails every statement answers it through the app (`StorageRefused.slow.test.ts`). Not seen on screen: no
+  stored row was broken by hand to reach it, and the words are the access context's, unchanged. Catalog's lock did
+  not change.
 
-What is left, 85 places in 29 files, for the session that takes each package as it frees up (the orchestrator's
+What is left, 9 places in 3 files, for the session that takes each package as it frees up (the orchestrator's
 plan, night of 2026-12-01: one fresh session, one pull request a package, its dev stack on ports 1347 and 1348). The
 kinds are the census's rows for the package ([defects-census.md](defects-census.md)), its `Effect.die` among them;
 the places are the `orDie` its `ledgers/or-die.json` holds. An open pull request that holds the
@@ -382,10 +401,9 @@ package's source on 2026-12-01 goes first; the lane starts once it merges.
 
 | Package | Files | `orDie` places | Kinds in the census | A person sees it | Held by |
 | --- | ---: | ---: | --- | --- | --- |
-| `catalog/host` | 18 | 58 | storage 58 (its 11 named invariants are done) | yes, mostly a bare 500 | part 2, after schema-and-unions lane h, with the ports |
-| `catalog/domain` | 8 | 18 | invariant 9, stored-decode 7 (memory stores), encode 5, rejection 4, timeout 2 | in the background, and the dev host | schema-and-unions lane h |
-| `apps/inventory` | 1 | 1 | the allowance's take (external), and the six `Effect.die` of the model's Worker on the catalog's Apis | yes | the catalog lane (decisions of 2026-12-01) |
-| `catalog/web` | 1 | 7 | own-decode 6 (the reader worker's messages), invariant 3, encode 2, input-decode | yes | schema-and-unions lane k |
+| `apps/inventory` | 1 | 1 | the allowance's take (external), and the six `Effect.die` of the model's Worker on the catalog's Apis | yes | the catalog lane, part 3 (decisions of 2026-12-01) |
+| `access/host` | 1 | 1 | `SessionLookup.memberNow`, with the test header lookup's twin | yes | the catalog lane, part 3 |
+| `catalog/web` | 1 | 7 | own-decode 6 (the reader worker's messages), invariant 3, encode 2, input-decode | yes | schema-and-unions lane k (#596) |
 
 In each: a failure a person can meet becomes a typed failure the screen words through `sayError`, seen on screen where a
 person meets it; a setting, an encode or a decode of our own value, and a broken invariant are named at the place
