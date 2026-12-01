@@ -47,7 +47,7 @@ import { useColumnMatch } from "./ColumnMatch.hook.ts"
 import type { HeldBack, LinePick } from "./Draft.state.ts"
 import { DraftEvent } from "./Draft.state.ts"
 import { regionColumns, regionKinds, storedChoice, toRegionProblem, toRegionRows } from "./ImportReview.rules.ts"
-import { followMatchReview, importView, suggestFixes } from "./Imports.atoms.ts"
+import { followMatchReviewOf, importView, suggestFixes } from "./Imports.atoms.ts"
 import {
   dismissLiveReviewRefusal,
   followLiveReview,
@@ -63,7 +63,7 @@ import {
   retryLiveReview,
   settleLiveReview
 } from "./LiveReview.atoms.ts"
-import { dismissModelMatchNotice, modelMatchNotices } from "./MatchNotices.atoms.ts"
+import { dismissModelMatchNoticeOf, modelMatchNoticesOf } from "./MatchNotices.atoms.ts"
 import {
   confirmHeldBack,
   confirmingImport,
@@ -251,7 +251,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
   // Follows the import's draft while this screen is open (`followDraft`): where it starts, and a newer draft.
   useAtomMount(modeled ? followModelDraft(view.id) : followDraft(view.id))
   useAtomMount(modeled ? followLiveReview(view.id) : noLiveReview)
-  useAtomMount(modeled ? followMatchReview(view.id) : noLiveReview)
+  useAtomMount(modeled ? followMatchReviewOf(view.id) : noLiveReview)
   const modelWaiting = useAtomValue(modeled ? liveReviewWaiting(view.id) : noWaiting)
   const modelReady = useAtomValue(liveReviewReady(view.id))
   const retryModel = useAtomSet(retryLiveReview(view.id))
@@ -293,8 +293,8 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
   const notSaved = modeled ? modelWaiting : legacyNotSaved
   const takenBack = useAtomValue(takeBackLines(view.id))
   const dismiss = useAtomSet(dismissTakeBack(view.id))
-  const notices = useAtomValue(modelMatchNotices(view.id))
-  const dismissNotice = useAtomSet(dismissModelMatchNotice(view.id))
+  const notices = useAtomValue(modelMatchNoticesOf(view.id))
+  const dismissNotice = useAtomSet(dismissModelMatchNoticeOf(view.id))
   const matchNotices = modeled
     ? A.map(notices, ({ key, text }) => ({ key, text, dismiss: () => dismissNotice(key) }))
     : A.map(takenBack, ({ taken, text }) => ({

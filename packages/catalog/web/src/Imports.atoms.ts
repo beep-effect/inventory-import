@@ -240,7 +240,7 @@ export const importMatching = catalogModel.predicted({
 })
 
 /** The review projected from the model, waiting for any match receipt from this page. */
-export const importReview = perKey((id: ImportId) =>
+export const importReviewOf = perKey((id: ImportId) =>
   catalogModel.queried(
     (client, get, atLeast) => {
       const shown = importMatching.shown(id)
@@ -261,7 +261,7 @@ export const importReview = perKey((id: ImportId) =>
 )
 
 /** Refresh projected match details for a match confirmed in this or another tab. */
-export const followMatchReview = perKey((id: ImportId) =>
+export const followMatchReviewOf = perKey((id: ImportId) =>
   Atom.setIdleTTL(
     Atom.readable((get) => {
       let last = O.none<number>()
@@ -275,7 +275,7 @@ export const followMatchReview = perKey((id: ImportId) =>
           O.map(matching, (next) => {
             if (O.exists(last, (previous) => previous === next)) return
             last = matching
-            get.registry.refresh(importReview(id))
+            get.registry.refresh(importReviewOf(id))
           })
         },
         { immediate: true }
@@ -286,7 +286,7 @@ export const followMatchReview = perKey((id: ImportId) =>
 )
 
 /** Send the columns and matching captured when the person pressed, using one command id for every attempt. */
-export const sendColumnMatch = perKey((id: ImportId) =>
+export const sendColumnMatchOf = perKey((id: ImportId) =>
   catalogModel.command<MatchColumn.Command>()((client, command, sent) => client.MatchColumn(command, sent), {
     reactivityKeys: O.some([...catalogKeys.import(id), ...catalogKeys.activity]),
     shows: O.some(

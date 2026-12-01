@@ -30,13 +30,13 @@ import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMa
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog"
-import { followMatchReview, importMatching, sendColumnMatch } from "@inventory/catalog-web/Imports"
+import { followMatchReviewOf, importMatching, sendColumnMatchOf } from "@inventory/catalog-web/Imports"
 import { makeApi } from "@inventory/client/ApiRuntime"
 import { settle } from "@inventory/client/TestWorld"
 
 import { modelColumnPick } from "../src/ColumnMatch.rules.ts"
 import { followLiveReview, liveReview } from "../src/LiveReview.atoms.ts"
-import { dismissModelMatchNotice, modelMatchNotices } from "../src/MatchNotices.atoms.ts"
+import { dismissModelMatchNoticeOf, modelMatchNoticesOf } from "../src/MatchNotices.atoms.ts"
 import { catalogClientWith } from "./support/catalog.ts"
 import { stage, textFile } from "./support/files.ts"
 import { modelWorld } from "./support/modelWorld.ts"
@@ -123,13 +123,13 @@ describe("a model column match", () => {
       const colleague = yield* world.memberAs(other)
       const shown = importMatching.shown(importId)
       const pending = importMatching.pending(importId)
-      const send = sendColumnMatch(importId)
-      const notices = modelMatchNotices(importId)
+      const send = sendColumnMatchOf(importId)
+      const notices = modelMatchNoticesOf(importId)
       registry.mount(shown)
       registry.mount(pending)
       registry.mount(send)
       registry.mount(notices)
-      registry.mount(followMatchReview(importId))
+      registry.mount(followMatchReviewOf(importId))
       registry.mount(followLiveReview(importId))
       yield* settle
       const open = (state: unknown): state is Open => S.is(Open)(state)
@@ -196,7 +196,7 @@ describe("a model column match", () => {
       const seenLater = yield* named(otherRegistry)
       expect(seen).toEqual(O.some(expected))
       expect(seenLater).toEqual(O.some(expected))
-      registry.set(dismissModelMatchNotice(importId), "matching:2:sku:accept")
+      registry.set(dismissModelMatchNoticeOf(importId), "matching:2:sku:accept")
       expect(registry.get(notices)).toEqual([])
       expect(otherRegistry.get(notices)).toEqual(expected)
       yield* settle
