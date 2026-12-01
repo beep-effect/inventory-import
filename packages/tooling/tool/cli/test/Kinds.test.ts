@@ -186,6 +186,49 @@ describe("the registry of kinds", () => {
     expect(O.map(R.get(kinds, "state"), (kind) => kind.exportedBy)).toEqual(O.some(["domain", "web"]))
   })
 
+  // goals/ui-grammar, step 6, rule holds: what each UI row's file holds, as a word the law reads (`uiHolds`).
+  const uiRows = {
+    value: "shape",
+    state: "machine",
+    rules: "functions",
+    screen: "components",
+    atoms: "atoms",
+    runtime: "runtime",
+    form: "form",
+    main: "entry",
+    data: "constants",
+    component: "components",
+    hook: "hooks",
+    browser: "browser"
+  } as const
+
+  it("says what each UI row's file holds, on every UI row and on no other", () => {
+    const said = A.getSomes(
+      A.map(R.toEntries(kinds), ([ending, kind]) => O.map(kind.uiHolds, (holds) => [ending, holds] as const))
+    )
+    expect(R.fromEntries(said)).toEqual(uiRows)
+    const uiLayers: ReadonlyArray<Layer> = ["web", "review", "app", "library"]
+    for (const ending of R.keys(uiRows)) {
+      expect(
+        O.exists(R.get(kinds, ending), (kind) => A.some(uiLayers, (layer) => A.contains(kind.heldBy, layer)))
+      ).toBe(true)
+    }
+  })
+
+  // A ui-system library's file takes a kind's ending as every UI layer's does (the UI layers' batch, which changes the
+  // second half of decision 29); another library's file named for its module is still held.
+  it("lifts a ui-system library's file with no ending, and still holds another library's", () => {
+    expect(place({ file: "packages/foundation/ui-system/ui/src/Theme.tsx", layer: "library", ui: true })).toEqual(
+      Placement.cases.NoEnding.make({})
+    )
+    expect(place({ file: "packages/foundation/modeling/text/src/Text.ts", layer: "library", ui: false })).toEqual(
+      Placement.cases.Held.make({})
+    )
+    expect(
+      place({ file: "packages/foundation/ui-system/ui/src/Theme.component.tsx", layer: "library", ui: true })
+    ).toEqual(Placement.cases.Held.make({}))
+  })
+
   it("gives every kind a layer that holds it and someone who may import it", () => {
     expect(A.filter(R.toEntries(kinds), ([, kind]) => A.isReadonlyArrayEmpty(kind.heldBy))).toEqual([])
     expect(A.filter(R.toEntries(kinds), ([, kind]) => A.isReadonlyArrayEmpty(kind.importedBy))).toEqual([])
