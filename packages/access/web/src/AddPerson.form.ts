@@ -8,7 +8,7 @@
  */
 
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -133,7 +133,7 @@ const add = Effect.fn("AddPerson.send")(function* (
  */
 export const addPersonForm = accessForms.make({
   schema: AddPersonForm,
-  submit: add,
+  submit: dual(2, (payload: AddPersonForm, _context: { readonly values: AddPersonForm.Encoded }) => add(payload)),
   refused: {
     AddPersonProblem: (problem) => [{ path: "email", message: `${problem.problem} ${problem.todo}` }]
   }

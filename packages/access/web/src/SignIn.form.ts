@@ -10,7 +10,7 @@
  */
 
 import * as Effect from "effect/Effect"
-import { flow, identity } from "effect/Function"
+import { dual, flow, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
@@ -249,10 +249,17 @@ export const makeSignInForms = (options: {
   })
 
   return {
-    signInForm: accessForms.make({ schema: SignInForm, submit: (payload) => withPageContext(signIn(payload)) }),
+    signInForm: accessForms.make({
+      schema: SignInForm,
+      submit: dual(2, (payload: SignInForm, _context: { readonly values: SignInForm.Encoded }) =>
+        withPageContext(signIn(payload))
+      )
+    }),
     signUpForm: accessForms.make({
       schema: SignUpForm,
-      submit: (payload) => withPageContext(signUp(payload)),
+      submit: dual(2, (payload: SignUpForm, _context: { readonly values: SignUpForm.Encoded }) =>
+        withPageContext(signUp(payload))
+      ),
       refused: {
         SignUpFieldRefused: (error) => {
           sayError(error, { fields: {} })

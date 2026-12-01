@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -112,26 +113,32 @@ const forms = makeForms({
 const supplierForm = forms.make({
   schema: SupplierForm,
   across: supplierAcross,
-  submit: (supplier, { values }): Effect.Effect<string, NameTaken | BadRequest | Offline | Down> =>
-    values.name === "Taken"
-      ? Effect.fail(NameTaken.make({ taken: values.name }))
-      : values.name === "Long"
-        ? Effect.fail(
-            BadRequest.make({
-              issues: [
-                { path: ["name"], message: "Write the supplier name again." },
-                { path: ["closedOn"], message: "Write the closed date again." },
-                { path: ["country"], message: "Choose the country again." }
-              ]
-            })
-          )
-        : values.name === "Offline"
-          ? Effect.fail(Offline.make({}))
-          : values.name === "Down"
-            ? Effect.fail(Down.make({ reference: downReference }))
-            : Effect.succeed(
-                `${supplier.name}: ${supplier.leadDays} days, ${supplier.standing}, at revision ${supplier.revision}`
-              ),
+  submit: dual(
+    2,
+    (
+      supplier: SupplierForm,
+      { values }: { readonly values: SupplierValues }
+    ): Effect.Effect<string, NameTaken | BadRequest | Offline | Down> =>
+      values.name === "Taken"
+        ? Effect.fail(NameTaken.make({ taken: values.name }))
+        : values.name === "Long"
+          ? Effect.fail(
+              BadRequest.make({
+                issues: [
+                  { path: ["name"], message: "Write the supplier name again." },
+                  { path: ["closedOn"], message: "Write the closed date again." },
+                  { path: ["country"], message: "Choose the country again." }
+                ]
+              })
+            )
+          : values.name === "Offline"
+            ? Effect.fail(Offline.make({}))
+            : values.name === "Down"
+              ? Effect.fail(Down.make({ reference: downReference }))
+              : Effect.succeed(
+                  `${supplier.name}: ${supplier.leadDays} days, ${supplier.standing}, at revision ${supplier.revision}`
+                )
+  ),
   refused: { NameTaken: (error) => [{ path: "name", message: `${error.taken} is another supplier's name.` }] }
 })
 
@@ -224,7 +231,7 @@ describe("the definition as a Standard Schema", () => {
     const guarded = forms.make({
       schema: SupplierForm,
       across: [across<SupplierValues>()("active", rule)],
-      submit: () => Effect.void
+      submit: dual(2, (_supplier: SupplierForm, _context: { readonly values: SupplierValues }) => Effect.void)
     }).validator["~standard"].validate
     const validated = guarded(42)
     assertTrue(P.hasProperty(validated, "issues") && A.isArray(validated.issues))
@@ -348,7 +355,7 @@ describe("TanStack Form with the definition as its validator", () => {
       const submit = vi.fn((_supplier: Supplier, _context: { readonly values: SupplierValues }) =>
         Effect.succeed("Saved")
       )
-      const definition = forms.make({ schema: SupplierForm, submit })
+      const definition = forms.make({ schema: SupplierForm, submit: dual(2, submit) })
       const { form, registry } = yield* mounted(definition)({ values })
       yield* Effect.promise(() => form.handleSubmit())
       expect(form.state.isSubmitSuccessful).toBe(true)
@@ -502,7 +509,13 @@ describe("a refusal put back on the form", () => {
       issues: (error) => (S.is(BadRequest)(error) ? O.some(error.issues) : O.none())
     }).make({
       schema: SupplierForm,
-      submit: (): Effect.Effect<never, BadRequest | Offline> => Effect.fail(BadRequest.make({ issues: [] })),
+      submit: dual(
+        2,
+        (
+          _supplier: SupplierForm,
+          _context: { readonly values: SupplierValues }
+        ): Effect.Effect<never, BadRequest | Offline> => Effect.fail(BadRequest.make({ issues: [] }))
+      ),
       refused: { BadRequest: () => [{ path: "name", message: "Write the supplier name again." }] }
     })
     const error = BadRequest.make({ issues: [{ path: ["country"], message: "Choose the country again." }] })
@@ -555,7 +568,10 @@ describe("the atoms' side", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const submit = vi.fn(() => Effect.void)
       const onDone = vi.fn()
-      const definition = forms.make({ schema: SupplierForm, submit })
+      const definition = forms.make({
+        schema: SupplierForm,
+        submit: dual(2, (_supplier: SupplierForm, _context: { readonly values: SupplierValues }) => submit())
+      })
       const { form, registry } = yield* mounted(definition)({ values: good })
       const values = definition.blank({ ...base, name: "", leadDays: "1.5" })
       const put = vi.spyOn(form, "setErrorMap")
