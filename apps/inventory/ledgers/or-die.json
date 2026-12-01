@@ -1,9 +1,3 @@
 {
-  "apps/inventory/cli/src/App.service.ts": 2,
-  "apps/inventory/cli/src/bin.main.ts": 1,
-  "apps/inventory/cli/src/commands/Journey/Journey.service.ts": 1,
-  "apps/inventory/src/server/AddressLimit.service.ts": 1,
-  "apps/inventory/src/server/Model.route.ts": 2,
-  "apps/inventory/src/server/Models.service.ts": 3,
-  "apps/inventory/src/server/Telemetry.layer.ts": 2
+  "apps/inventory/src/server/Models.service.ts": 1
 }

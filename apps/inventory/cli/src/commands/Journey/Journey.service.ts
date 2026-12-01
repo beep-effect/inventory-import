@@ -14,9 +14,9 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
 import * as NetAddress from "effect/net/NetAddress"
 
 import type { Browser } from "playwright-core"
@@ -82,7 +82,7 @@ const waitForServer = Effect.fn("Journey.waitForServer")(function* (input: {
     ),
     Effect.forkScoped
   )
-  const trimmed = Ref.get(said).pipe(Effect.flatMap(S.decodeEffect(S.Trim)), Effect.orDie)
+  const trimmed = Ref.get(said).pipe(Effect.map(Str.trim))
   const stopped = Effect.gen(function* () {
     const code = yield* input.server.exited
     const text = yield* trimmed
