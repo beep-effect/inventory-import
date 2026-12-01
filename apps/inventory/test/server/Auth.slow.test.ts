@@ -1,5 +1,5 @@
 import { expect, layer } from "@effect/vitest"
-import { assertExitFailure, assertTrue } from "@effect/vitest/utils"
+import { assertExitFailure, assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -189,7 +189,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         extra: {}
       })
       expect(wrong.status).toBe(401)
-      expect(priya.cookie()).toBe("")
+      assertNone(priya.cookie())
 
       expect((yield* priya.signIn("priya@example-works.test")).status).toBe(200)
       const me = yield* priya.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} })
@@ -450,7 +450,9 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const elena = browser("10.0.0.9")
       yield* elena.signIn("elena@sample-supply.test")
-      const cookie = elena.cookie()
+      const held = elena.cookie()
+      assertTrue(O.isSome(held), "expected a session cookie")
+      const cookie = held.value
       expect((yield* elena.send("/api/auth/sign-out", { method: "POST", body: O.some({}), extra: {} })).status).toBe(
         200
       )
@@ -537,7 +539,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       expect(crossSite.status).toBe(403)
       // The answer is the typed refusal: it decodes as one, or the test stops here.
       yield* S.decodeUnknownEffect(CrossSiteRequest)(crossSite.json)
-      expect(elsewhere.cookie()).toBe("")
+      assertNone(elsewhere.cookie())
       // Better Auth's own checks, on under test: a callback to another origin is refused...
       const callback = yield* browser("10.0.0.16").send("/api/auth/sign-in/email", {
         method: "POST",

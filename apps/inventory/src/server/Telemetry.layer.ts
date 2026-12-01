@@ -120,7 +120,7 @@ export const collector = (build: { readonly production: boolean }) =>
       const client = yield* Effect.map(HttpClient.HttpClient, collectorClient)
       return O.map(settings.endpoint, (endpoint) => {
         const base = Str.endsWith("/")(endpoint.href) ? endpoint.href : `${endpoint.href}/`
-        const url = (signal: string) => new URL(`v1/${signal}`, base).href
+        const url = (signal: OtlpSignal) => new URL(`v1/${signal}`, base).href
         const resource = {
           serviceName: settings.serviceName,
           attributes: {
@@ -251,7 +251,11 @@ const collectorWaits = Duration.seconds(10)
  * `OTEL_EXPORTER_OTLP_ENDPOINT` (each signal's `/v1/<signal>` added) and its header in `OTEL_EXPORTER_OTLP_HEADERS`, so
  * the page never holds an ingest token. It refuses another site's post (403) and one over 1 MiB (413).
  */
-const relayed = relay({ signals: OtlpSignal.literals, maxBytes: Number(maxBatch), authorize: fromOurPage })
+const relayed = relay({
+  signals: OtlpSignal.literals,
+  maxBytes: ByteSize.toNumberUnsafe(maxBatch),
+  authorize: fromOurPage
+})
 
 /**
  * The collector's own answer to a batch it did not take, as the page is given it: its status, its body and only its

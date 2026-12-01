@@ -68,7 +68,7 @@ const referenceOf = (fiber: Fiber.Fiber<unknown, unknown>): O.Option<TraceId> =>
  */
 export const quietConsole = Logger.make<unknown, void>((options) => {
   if (LogLevel.isLessThan(options.logLevel, "Warn")) return
-  const words = A.filter(A.isArray(options.message) ? options.message : [options.message], P.isString)
+  const words = A.filter(A.ensure(options.message), P.isString)
   const annotated = O.filter(R.get(options.fiber.getRef(References.CurrentLogAnnotations), errorType), P.isString)
   const tag = O.orElse(annotated, () => tagOfCause(options.cause))
   const line = A.join(

@@ -148,8 +148,7 @@ layer(TypedApp)("people", (it) => {
         Result: S.Struct({ userId: S.NullOr(S.String), removedAt: S.NullOr(S.String) }),
         execute: () => sql`SELECT userId, removedAt FROM member WHERE id = 'mem_dana'`
       })(undefined).pipe(Effect.orDie)
-      expect(gone[0]?.userId).toBeNull()
-      expect(gone[0]?.removedAt).not.toBeNull()
+      expect(gone).toEqual([{ userId: null, removedAt: expect.any(String) }])
       // A removed member cannot be removed twice, and the last admin still cannot remove themselves.
       yield* client.people
         .remove({ params: { memberId: MemberId.make("mem_dana") } })

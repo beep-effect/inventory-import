@@ -9,7 +9,7 @@
 
 import { RegistryContext } from "@effect/atom-react"
 import { describe, expect, it } from "@effect/vitest"
-import { assertSome, assertTrue } from "@effect/vitest/utils"
+import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -53,7 +53,16 @@ import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { HostedModelsShape } from "@inventory/model-app/Models"
 import type { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import { answerAt, failAt, inNoOrganization, nobody, openPage, pageStart, signedInAs } from "./support/page.ts"
+import {
+  answerAt,
+  failAt,
+  inNoOrganization,
+  inNoOrganizationAs,
+  nobody,
+  openPage,
+  pageStart,
+  signedInAs
+} from "./support/page.ts"
 import { openRoot, settle } from "./support/root.ts"
 
 // Better Auth's client, as the app loads it: a switch of organization the server takes, or refuses.
@@ -678,10 +687,13 @@ const browserWithServer = Effect.fnUntraced(function* (): Effect.fn.Return<Brows
     HttpClient.make((request) =>
       Effect.sync(() => {
         const pageMember = Headers.get(request.headers, "x-page-member")
-        assertSome(pageMember, "mem_dana/org_prairie")
-        const named = pageMember.value
-        server.named.push(`${request.method} for ${named}`)
-        if (Str.isNonEmpty(named) && named !== server.cookie) {
+        server.named.push(
+          O.match(pageMember, {
+            onNone: () => `${request.method} for nobody`,
+            onSome: (named) => `${request.method} for ${named}`
+          })
+        )
+        if (O.exists(pageMember, (named) => Str.isNonEmpty(named) && named !== server.cookie)) {
           return HttpClientResponse.fromWeb(request, new Response(null, { status: 401 }))
         }
         if (request.method !== "GET") server.done.push(`${request.method} as ${server.cookie}`)
@@ -726,6 +738,29 @@ const browserWithServer = Effect.fnUntraced(function* (): Effect.fn.Return<Brows
     if (said) window.dispatchEvent(Object.assign(new Event("storage"), { key: session.changedKey }))
   }
   return { page, registry, server, rows, save, drawn, marcusSignsInElsewhere, api, member, session }
+})
+
+describe("the member a page names on its calls", () => {
+  it.effect(
+    "is nobody before anyone is signed in, and nobody where the page has no registry",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      openPage({ ...pageStart() })
+      vi.resetModules()
+      const [root, http] = yield* Effect.all(
+        [
+          Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
+          Effect.promise(() => import("../../src/web/lib/OfThisPage.rules.ts"))
+        ],
+        { concurrency: "unbounded" }
+      )
+      const registry = yield* openRoot({ rootRegistry: root.rootRegistry, api: Layer.empty })
+      // The session has not answered: the page is for nobody yet, so no member is named, not even an empty one.
+      const forNobodyYet = yield* Effect.provideService(http.pageMemberNow, AtomRegistry.AtomRegistry, registry)
+      assertNone(forNobodyYet)
+      const withNoRegistry = yield* http.pageMemberNow
+      assertNone(withNoRegistry)
+    })
+  )
 })
 
 describe("somebody else signed in in another tab of the browser", () => {
@@ -951,7 +986,7 @@ describe("leaving the page", () => {
 })
 
 describe("the screen that creates a first organization", () => {
-  const otherAccount = `{"status":"no-organization","email":"ada@example.com","organizations":[],"features":{"testAccounts":null,"pwnedPasswordCheck":false,"signUp":"closed"}}`
+  const otherAccount = inNoOrganizationAs("ada@example.com")
 
   it.effect(
     "is one account's: another account, or nobody, leaves it, so nothing typed there is theirs",

@@ -64,13 +64,11 @@ const off: RequestScope = { context: Context.empty(), done: Effect.void }
  */
 const countingOpenSpans = (tracer: Tracer.Tracer) => {
   let open = 0
-  let started = false
   const allEnded = Deferred.makeUnsafe<void>()
   const counting = Tracer.make({
     span(options) {
       const span = tracer.span(options)
       open += 1
-      started = true
       const end = span.end
       span.end = function (endTime, exit) {
         // A span ended once is not counted again: told by its status's case.
@@ -89,7 +87,7 @@ const countingOpenSpans = (tracer: Tracer.Tracer) => {
   })
   return {
     tracer: counting,
-    settled: Effect.suspend(() => (started && open > 0 ? Deferred.await(allEnded) : Effect.void))
+    settled: Effect.suspend(() => (open > 0 ? Deferred.await(allEnded) : Effect.void))
   }
 }
 

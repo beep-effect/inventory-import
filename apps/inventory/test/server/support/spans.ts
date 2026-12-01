@@ -15,13 +15,17 @@ export interface RecordingTracer {
   readonly spans: () => ReadonlyArray<Tracer.NativeSpan>
 }
 
-/** A fresh recording tracer, with nothing recorded yet. */
-export const recordingTracer = (): RecordingTracer => {
+/**
+ * A fresh recording tracer, with nothing recorded yet. `onStart` is told each span's name as it starts, after the span
+ * is recorded: a test that makes a client leave at a named span does it there.
+ */
+export const recordingTracer = (options?: { readonly onStart?: (name: string) => void }): RecordingTracer => {
   const ended: Array<Tracer.NativeSpan> = []
   const tracer = Tracer.make({
-    span: (options) => {
-      const span = new Tracer.NativeSpan(options)
+    span: (spanOptions) => {
+      const span = new Tracer.NativeSpan(spanOptions)
       ended.push(span)
+      options?.onStart?.(spanOptions.name)
       return span
     }
   })

@@ -1,4 +1,5 @@
 import { expect, it } from "@effect/vitest"
+import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
@@ -38,6 +39,7 @@ import {
   testSettings
 } from "./support/app.ts"
 import { dana } from "./support/members.ts"
+import { recordingTracer } from "./support/spans.ts"
 
 // Tracing that leaves the Worker is built per request (src/server/RequestTelemetry.service.ts): each request gets its own
 // exporters, its handler's spans go to them, and they are closed (which sends what they hold) only after the answer,
@@ -141,9 +143,12 @@ it.live(
       ["GET", "SameOrigin.check", "Identity.provide"],
       ["GET", "SameOrigin.check", "Identity.provide"]
     ])
-    expect(exports[0]?.spans).toContain("identity.me")
-    expect(exports[1]?.spans).toContain("Activities.recent")
-    expect(exports[1]?.spans).not.toContain("identity.me")
+    const [first, second] = exports
+    assertDefined(first)
+    assertDefined(second)
+    expect(first.spans).toContain("identity.me")
+    expect(second.spans).toContain("Activities.recent")
+    expect(second.spans).not.toContain("identity.me")
     // What was handed to `waitUntil` closes each one, and only after every span it was given has ended.
     expect(served.pending.length).toBe(3)
     yield* settled(served.pending)
@@ -237,20 +242,8 @@ it.effect(
 it.live(
   "a search leaves its words, and a filter its value, in no span attribute",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
-    const spans: Array<Tracer.NativeSpan> = []
-    const served = yield* serving(
-      O.some(() =>
-        Effect.succeed(
-          Tracer.make({
-            span: (options) => {
-              const span = new Tracer.NativeSpan(options)
-              spans.push(span)
-              return span
-            }
-          })
-        )
-      )
-    )
+    const recording = recordingTracer()
+    const served = yield* serving(O.some(() => Effect.succeed(recording.tracer)))
     const query = yield* S.encodeEffect(ItemQueryParams)(
       ItemQueryParams.make({
         page: 1,
@@ -265,10 +258,9 @@ it.live(
     const answer = yield* served.serve(new Request(address))
     expect(answer.status).toBe(200)
     yield* settled(served.pending)
-    const requestSpan = O.match(
-      A.findFirst(spans, (span) => span.name === "GET"),
-      { onNone: () => ({}), onSome: (span) => R.fromEntries(span.attributes) }
-    )
+    const spans = recording.spans()
+    const requestSpan = A.findFirst(spans, (span) => span.name === "GET")
+    assertTrue(O.isSome(requestSpan), "expected the request's own span")
     // Every attribute of every span of the request, as text: none holds a word of the search or the filter.
     const said = A.flatMap(spans, (span) =>
       A.map(A.fromIterable(span.attributes), ([key, value]) => `${span.name} ${key}=${String(value)}`)
@@ -277,7 +269,7 @@ it.live(
       A.filter(said, (line) => A.some(["steel", "bracket", "flangewort"], (word) => Str.includes(word)(line)))
     ).toEqual([])
     // The request's own span keeps the parameters' names, so a reader sees a search was made.
-    expect(requestSpan).toMatchObject({
+    expect(R.fromEntries(requestSpan.value.attributes)).toMatchObject({
       "url.query": expect.stringContaining("search=REDACTED"),
       "url.full": expect.stringContaining("filters=REDACTED")
     })
@@ -334,9 +326,13 @@ const servingUntil = Effect.fnUntraced(function* (at: string): Effect.fn.Return<
   never,
   Scope.Scope
 > {
-  const spans: Array<Tracer.NativeSpan> = []
   const closed = MutableRef.make(false)
   const client = aClient()
+  const recording = recordingTracer({
+    onStart: (name) => {
+      if (name === at) client.abort()
+    }
+  })
   const served = yield* serving(
     O.some((scope) =>
       Scope.addFinalizer(
@@ -344,21 +340,10 @@ const servingUntil = Effect.fnUntraced(function* (at: string): Effect.fn.Return<
         Effect.sync(() => {
           MutableRef.set(closed, true)
         })
-      ).pipe(
-        Effect.as(
-          Tracer.make({
-            span: (options) => {
-              const span = new Tracer.NativeSpan(options)
-              spans.push(span)
-              if (options.name === at) client.abort()
-              return span
-            }
-          })
-        )
-      )
+      ).pipe(Effect.as(recording.tracer))
     )
   )
-  return { served, spans, closed, signal: client.signal }
+  return { served, spans: recording.spans(), closed, signal: client.signal }
 })
 
 // A read whose client leaves is in WhenLeft.slow.test.ts, on the real store: the in-memory one answers a read in one

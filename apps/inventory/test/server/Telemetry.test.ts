@@ -28,9 +28,7 @@ import * as TestClock from "effect/testing/TestClock"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
-import { Member } from "@inventory/kernel/Member"
 
 import { toTracedServe } from "../../src/server/App.layer.ts"
 import { RequestTelemetry } from "../../src/server/RequestTelemetry.service.ts"
@@ -48,20 +46,13 @@ import {
   textOf,
   unreachable
 } from "./support/app.ts"
+import { tom } from "./support/members.ts"
 
 // Telemetry to a collector (src/server/Telemetry.layer.ts). On: every request's traces, logs and metrics are sent once it
 // has answered, and the browser's batches are forwarded from the app's own pages only. A stopped collector costs the
 // page nothing. Off: nothing is sent and there is no forwarding route. The collector is a stand-in at
 // http://collector.test: the app's HTTP client, answered in Effect. The timed relay test runs the proxy route on
 // its own test clock, independently of the exporters' isolate-wide cooldown.
-
-const tom = Member.make({
-  id: MemberId.make("mem_tom"),
-  name: "Tom Becker",
-  role: "editor",
-  organizationId: OrganizationId.make("org_northline"),
-  organizationName: "Sample Supply Co. (test)"
-})
 
 const endpoint = "http://collector.test"
 
@@ -272,6 +263,24 @@ it.effect(
     expect(O.map(reached, (at) => [collectorSeen.bodies[at], collectorSeen.authorizations[at]])).toEqual(
       O.some([spans, O.some("Bearer ingest-test")])
     )
+    // The page's logs and metrics have routes of their own, forwarded the same way.
+    for (const [signal, body] of [
+      ["logs", '{"resourceLogs":[]}'],
+      ["metrics", '{"resourceMetrics":[]}']
+    ] as const) {
+      const sent = yield* served.serve(
+        page(`/api/otlp/v1/${signal}`, {
+          method: "POST",
+          headers: { "content-type": "application/json", "sec-fetch-site": "same-origin", origin: testOrigin },
+          body
+        })
+      )
+      expect(sent.status).toBe(200)
+      const at = A.findFirstIndex(collectorSeen.sent, (path) => path === `/v1/${signal}`)
+      expect(O.map(at, (at) => [collectorSeen.bodies[at], collectorSeen.authorizations[at]])).toEqual(
+        O.some([body, O.some("Bearer ingest-test")])
+      )
+    }
     // From another site: refused, and the collector is answered nothing (it sees only the batch above).
     collectorSeen.answer = () => Effect.die(Invariant.make({ message: "a refused batch must not be forwarded" }))
     const refused = yield* served.serve(batch("cross-site", spans))

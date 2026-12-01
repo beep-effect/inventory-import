@@ -9,7 +9,6 @@
  */
 
 import * as A from "effect/Array"
-import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
@@ -88,6 +87,7 @@ import { makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/
 import { ImportCommandsOverCatalog, ModelAllowanceOverUsage, Models } from "../../../src/server/Models.service.ts"
 import * as Observability from "../../../src/server/Observability.layer.ts"
 import { SameOriginLive } from "../../../src/server/SameOrigin.layer.ts"
+import { devToolsSettings } from "../../../src/server/Settings.config.ts"
 
 const migrations = new URL("../../../migrations/", import.meta.url)
 // The two test organizations and their people: a seed, not a migration, so a production database starts empty.
@@ -112,8 +112,8 @@ export const settingsLayer = (values: Record<string, string>) =>
 export const DevToolsWhenAsked = Layer.unwrap(
   Effect.gen(function* () {
     // Read from the process environment itself: the app's own settings are the test's, not the shell's.
-    const url = yield* Config.option(Config.String("EFFECT_DEVTOOLS_URL")).parse(ConfigProvider.fromEnv())
-    return O.match(url, { onNone: () => Layer.empty, onSome: (address) => DevTools.layer(address) })
+    const url = yield* devToolsSettings.parse(ConfigProvider.fromEnv())
+    return O.match(url, { onNone: () => Layer.empty, onSome: (address) => DevTools.layer(address.href) })
   })
 ).pipe(Layer.orDie)
 
@@ -691,7 +691,7 @@ export interface BrowserAnswer {
  * header in `extra` leaves that header out. Answers are unknown: a test decodes each with the schema of that answer.
  */
 export const browser = (address: string) => {
-  let cookie = ""
+  const cookie = MutableRef.make(O.none<string>())
   const send: {
     (options: BrowserRequest): (path: string) => Effect.Effect<BrowserAnswer, never, TestFetch>
     (path: string, options: BrowserRequest): Effect.Effect<BrowserAnswer, never, TestFetch>
@@ -706,7 +706,7 @@ export const browser = (address: string) => {
         origin: testOrigin,
         "sec-fetch-site": "same-origin",
         "cf-connecting-ip": address,
-        ...(Str.isEmpty(cookie) ? {} : { cookie }),
+        ...R.getSomes({ cookie: MutableRef.get(cookie) }),
         ...O.match(body, { onNone: () => ({}), onSome: () => ({ "content-type": "application/json" }) }),
         ...extra
       }
@@ -724,7 +724,13 @@ export const browser = (address: string) => {
       const setCookie = A.findFirst(response.headers.getSetCookie(), (line) =>
         Str.includes("inventory.session_token=")(line)
       )
-      cookie = O.match(setCookie, { onNone: () => cookie, onSome: (value) => A.headNonEmpty(Str.split(value, ";")) })
+      MutableRef.set(
+        cookie,
+        O.orElse(
+          O.map(setCookie, (value) => A.headNonEmpty(Str.split(value, ";"))),
+          () => MutableRef.get(cookie)
+        )
+      )
       const text = yield* textOf(response)
       const json = Str.isEmpty(text) ? undefined : yield* fromJson(text).pipe(Effect.orElseSucceed(() => text))
       return { status: response.status, json, setCookie }
@@ -732,7 +738,8 @@ export const browser = (address: string) => {
   )
   return {
     send,
-    cookie: () => cookie,
+    /** The session cookie this browser holds, if it holds one. */
+    cookie: (): O.Option<string> => MutableRef.get(cookie),
     signIn: (email: string) =>
       send("/api/auth/sign-in/email", {
         method: "POST",

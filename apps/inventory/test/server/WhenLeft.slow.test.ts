@@ -35,6 +35,7 @@ import { Collector, RequestTelemetry } from "../../src/server/RequestTelemetry.s
 import { TestApp, afterAnswerInto, settingsLayer, settled, testOrigin, testSettings } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { pressed } from "./support/press.ts"
+import { recordingTracer } from "./support/spans.ts"
 import { upload } from "./support/upload.ts"
 
 /** Whether a span ended because its fiber was interrupted, and for no other reason. */
@@ -63,19 +64,16 @@ const aClient = (): AbortController => new AbortController()
  * closes the tab while the server works.
  */
 const serving = Effect.gen(function* () {
-  const spans: Array<Tracer.NativeSpan> = []
   const pending: Array<Fiber.Fiber<void>> = []
   const leaveAt = MutableRef.make(O.none<string>())
   const client = MutableRef.make(aClient())
-  const tracer = Tracer.make({
-    span: (options) => {
-      const span = new Tracer.NativeSpan(options)
-      spans.push(span)
-      if (O.contains(MutableRef.get(leaveAt), options.name)) MutableRef.get(client).abort()
-      return span
+  const recording = recordingTracer({
+    onStart: (name) => {
+      if (O.contains(MutableRef.get(leaveAt), name)) MutableRef.get(client).abort()
     }
   })
-  const exports: RequestExports = { tracer, context: Context.empty() }
+  const spans = recording.spans()
+  const exports: RequestExports = { tracer: recording.tracer, context: Context.empty() }
   const served = yield* Effect.acquireRelease(
     Effect.sync(() =>
       toTracedServe({

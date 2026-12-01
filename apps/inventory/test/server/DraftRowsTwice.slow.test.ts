@@ -184,10 +184,7 @@ const importedWith = Effect.fn("test.importedWith")(function* (input: {
     client.imports
       .commit({
         params: { id: staged.id },
-        payload: ConfirmRequest.make(
-          { ...pressed(view), revision: view.revision, madeOn: {}, set: {}, clear: [] },
-          { disableChecks: true }
-        )
+        payload: ConfirmRequest.make({ ...pressed(view), revision: view.revision, madeOn: {}, set: {}, clear: [] })
       })
       .pipe(marcus)
   )

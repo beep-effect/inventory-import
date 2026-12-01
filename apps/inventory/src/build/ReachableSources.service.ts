@@ -169,18 +169,13 @@ const make = Effect.gen(function* () {
   const unreachable = (message: string) => SourcesUnreachable.make({ message })
 
   /** The first of `paths` that is a file. */
-  const firstFile = Effect.fnUntraced(function* (paths: ReadonlyArray<string>): Effect.fn.Return<O.Option<string>> {
-    const files = yield* Effect.filter(
-      paths,
-      (candidate) =>
-        fs.stat(candidate).pipe(
-          Effect.map((info) => info.type === "File"),
-          Effect.orElseSucceed(() => false)
-        ),
-      { concurrency: 1 }
+  const firstFile = (paths: ReadonlyArray<string>): Effect.Effect<O.Option<string>> =>
+    Effect.findFirst(paths, (candidate) =>
+      fs.stat(candidate).pipe(
+        Effect.map((info) => info.type === "File"),
+        Effect.orElseSucceed(() => false)
+      )
     )
-    return A.head(files)
-  })
 
   /** The file a workspace package's export names, none when the specifier is not one of `packages`. */
   const exported = Effect.fnUntraced(function* (input: {

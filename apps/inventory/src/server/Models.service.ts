@@ -150,7 +150,7 @@ export interface ModelBinding {
 export interface MemberCall {
   readonly model: HostedModel
   readonly request: HttpServerRequest.HttpServerRequest
-  readonly pageMember: O.Option<string>
+  readonly pageMember: O.Option<MemberId>
 }
 
 /** The model's Worker did not answer over the binding: a fault of the platform, said as a 502. */

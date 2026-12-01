@@ -22,19 +22,35 @@ import { OptionalUrl } from "../../api/Settings.schema.ts"
  * - `VITE_EFFECT_DEVTOOLS_URL`: the panel's WebSocket address, a URL. Unset or empty by default: ./DevTools.layer.ts then
  *   uses the extension's own address, so a production build holds no DevTools address at all.
  */
-const PublicSettings = Config.all({
-  effectDevTools: Config.Boolean("VITE_EFFECT_DEVTOOLS").pipe(Config.withDefault(false)),
-  effectDevToolsUrl: Config.schema(OptionalUrl, "VITE_EFFECT_DEVTOOLS_URL").pipe(Config.withDefault(O.none<URL>()))
-})
+const publicFlags = ConfigProvider.fromUnknown(import.meta.env)
 
-/** The decoded public flags. A flag with a value that is not valid is reported in the console and left at its default. */
-const readPublicSettings = PublicSettings.parse(ConfigProvider.fromUnknown(import.meta.env)).pipe(
-  Effect.catch((error) =>
-    Effect.as(Effect.logWarning("A VITE_* flag is not valid; using the default.", error), {
-      effectDevTools: false,
-      effectDevToolsUrl: O.none<URL>()
+/** One public flag, read with its default; a value that is not valid is reported in the console and left at it. */
+const readFlag = <A>({
+  config,
+  fallback
+}: {
+  readonly config: Config.Config<A>
+  readonly fallback: A
+}): Effect.Effect<A> =>
+  config
+    .pipe(Config.withDefault(fallback))
+    .parse(publicFlags)
+    .pipe(
+      Effect.catch((error) =>
+        Effect.as(Effect.logWarning("A VITE_* flag is not valid; using the default.", error), fallback)
+      )
+    )
+
+/** The decoded public flags, each recovered on its own: an invalid flag leaves the other as read. */
+const readPublicSettings = Effect.all(
+  {
+    effectDevTools: readFlag({ config: Config.Boolean("VITE_EFFECT_DEVTOOLS"), fallback: false }),
+    effectDevToolsUrl: readFlag({
+      config: Config.schema(OptionalUrl, "VITE_EFFECT_DEVTOOLS_URL"),
+      fallback: O.none<URL>()
     })
-  )
+  },
+  { concurrency: 1 }
 )
 
 /** The public flags interpreted by the browser runtime. */

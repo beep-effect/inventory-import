@@ -1,6 +1,7 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
@@ -21,8 +22,8 @@ import {
   AddressLimit,
   CounterFailed,
   addressLimit,
-  counted,
-  windowSeconds
+  addressWindow,
+  counted
 } from "../../src/server/AddressLimit.service.ts"
 import wrangler from "../../wrangler.jsonc?raw"
 import { TestFetch, inMemoryAppLimited, noNetwork, send, testSettings } from "./support/app.ts"
@@ -114,7 +115,7 @@ describe("which requests count", () => {
       // wrangler.jsonc is JSON with whole-line comments: those lines are dropped before it is read.
       const declared = yield* S.decodeEffect(WranglerLimits)(Str.replace(/^\s*\/\/.*$/gm, "")(wrangler))
       expect(A.map(declared.ratelimits, (binding) => binding.simple)).toEqual([
-        { limit: addressLimit, period: windowSeconds }
+        { limit: addressLimit, period: Duration.toSeconds(addressWindow) }
       ])
     })
   )

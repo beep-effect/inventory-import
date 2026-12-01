@@ -163,7 +163,7 @@ layer(TestDatabase)("tenancy in the database", (it) => {
         Result: S.Struct({ n: S.Int }),
         execute: () => sql`SELECT COUNT(*) AS n FROM item WHERE organizationId = 'org_northline'`
       })(undefined)
-      expect(found[0]?.n).toBe(0)
+      expect(found).toEqual([{ n: 0 }])
       // The search index names each row's organization, and is queried with it.
       const indexed = yield* SqlSchema.findAll({
         Request: S.Void,
@@ -171,7 +171,7 @@ layer(TestDatabase)("tenancy in the database", (it) => {
         execute: () => sql`SELECT COUNT(*) AS n FROM itemSearch
           WHERE itemSearch MATCH 'bracket' AND organizationId = 'org_northline'`
       })(undefined)
-      expect(indexed[0]?.n).toBe(0)
+      expect(indexed).toEqual([{ n: 0 }])
     })
   )
 

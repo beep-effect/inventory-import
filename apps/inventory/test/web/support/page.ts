@@ -242,6 +242,7 @@ export const signedInAs = ({
 
 /** The session's answer when nobody is signed in, and when the account is in no organization. */
 export const nobody = sessionJson(SignedOut.make({ features }))
-export const inNoOrganization = sessionJson(
-  NoOrganization.make({ email: AccountEmail.make("dana@example.com"), organizations: [], features })
-)
+/** The session's answer when the account named by `email` is in no organization. */
+export const inNoOrganizationAs = (email: string): string =>
+  sessionJson(NoOrganization.make({ email: AccountEmail.make(email), organizations: [], features }))
+export const inNoOrganization = inNoOrganizationAs("dana@example.com")

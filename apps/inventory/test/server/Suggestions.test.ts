@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -128,7 +128,9 @@ describe("the guard", () => {
       ])
       // The guard rates: never high, and the evidence is the file's own description.
       expect(A.every(checked.suggestions, (s) => s.confidence === "medium" || s.confidence === "low")).toBe(true)
-      expect(checked.suggestions[0]?.basis).toContain("Copper plate 1/4in for general use.")
+      const first = checked.suggestions[0]
+      assertDefined(first)
+      expect(first.basis).toContain("Copper plate 1/4in for general use.")
     })
   )
 })

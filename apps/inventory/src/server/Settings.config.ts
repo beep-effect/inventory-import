@@ -1,3 +1,17 @@
+/**
+ * SETTINGS. Every setting and secret the server reads is declared here, as an `effect/Config`, and nowhere else reads
+ * the environment. The Worker builds a ConfigProvider from its `env` (worker.main.ts); a test passes its own. Secrets
+ * are `Config.Redacted`: printed, logged or serialised they read "<redacted>", and only `Redacted.value` at the one
+ * call that needs the key opens them. Each variable, with its valid values, is listed in `.dev.vars.example`.
+ *
+ * The browser never reads these. It sees only public `VITE_*` flags (src/web/lib/Api.runtime.ts).
+ *
+ * The logging settings (`LOG_LEVEL`, `LOG_FORMAT`) are `logSettings` of `@beep/observability/Logging`, which both
+ * Workers read.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
@@ -14,17 +28,7 @@ import { traceSamplingRate } from "@inventory/model-app/TraceSampling"
 
 import { OptionalUrl } from "../api/Settings.schema.ts"
 
-// SETTINGS. Every setting and secret the server reads is declared here, as an `effect/Config`, and nowhere else reads
-// the environment. The Worker builds a ConfigProvider from its `env` (worker.main.ts); a test passes its own. Secrets are
-// `Config.Redacted`: printed, logged or serialised they read "<redacted>", and only `Redacted.value` at the one call
-// that needs the key opens them. Each variable, with its valid values, is listed in `.dev.vars.example`.
-//
-// The browser never reads these. It sees only public `VITE_*` flags (src/web/lib/Api.runtime.ts).
-
-// The logging settings (`LOG_LEVEL`, `LOG_FORMAT`) are `logSettings` of `@beep/observability/Logging`, which both
-// Workers read.
-
-/** An address setting: unset or blank is none, anything else must be a URL. */
+/** An address setting: unset or empty is none, anything else must be a URL. */
 export const optionalUrl = (name: string) => Config.schema(OptionalUrl, name).pipe(Config.withDefault(O.none<URL>()))
 
 /**

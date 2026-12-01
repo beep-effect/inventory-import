@@ -198,18 +198,15 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
         client.imports
           .commit({
             params: { id: staged.id },
-            payload: ConfirmRequest.make(
-              {
-                commandId: ConfirmId.make(SecureRandom.uuidV4Unsafe()),
-                seen: undone.reply.change,
-                shown,
-                revision: opened.revision,
-                madeOn: {},
-                set: {},
-                clear: []
-              },
-              { disableChecks: true }
-            )
+            payload: ConfirmRequest.make({
+              commandId: ConfirmId.make(SecureRandom.uuidV4Unsafe()),
+              seen: undone.reply.change,
+              shown,
+              revision: opened.revision,
+              madeOn: {},
+              set: {},
+              clear: []
+            })
           })
           .pipe(marcus)
       )

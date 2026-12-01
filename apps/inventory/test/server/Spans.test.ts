@@ -14,24 +14,15 @@ import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { inMemoryHandlers } from "./support/app.ts"
+import { tom } from "./support/members.ts"
 import { recordingTracer } from "./support/spans.ts"
 
 // Every service call is a span named Service.method, and inside a request each carries the organization's and the
 // actor's ids (never a name), so a trace says whose request it was without personal data in the telemetry.
-
-const tom = Member.make({
-  id: MemberId.make("mem_tom"),
-  name: "Tom Becker",
-  role: "editor",
-  organizationId: OrganizationId.make("org_northline"),
-  organizationName: "Sample Supply Co. (test)"
-})
 
 const recording = recordingTracer()
 
