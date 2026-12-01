@@ -16,6 +16,7 @@ import type * as Query from "@alchemy.run/domain/Query"
 
 import { RowOutcome, outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 
+import { splitPartOf } from "../values/SplitPart.value.ts"
 import type { BatchOutcome } from "./values/BatchOutcome.value.ts"
 import type { ResultCounts } from "./values/ResultCounts.value.ts"
 import { notConfirmed, writing, written } from "./values/ResultCounts.value.ts"
@@ -110,7 +111,7 @@ export const outcomesPageOf = (asked: {
 export const rowOutcomeOf = (row: BatchOutcome): RowOutcome =>
   outcomeOf({
     rowNumber: row.rowNumber,
-    part: O.liftPredicate((part: number) => part > 0)(row.part),
+    part: splitPartOf(row.part),
     sku: row.sku,
     name: row.name,
     outcome: row.outcome,

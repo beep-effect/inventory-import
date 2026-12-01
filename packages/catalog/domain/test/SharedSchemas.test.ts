@@ -1,7 +1,8 @@
 /**
  * catalog-domain's shared schemas of schema-and-unions step 5, order 5: a row's `below` text, an act's `undoneAt` and
  * an import's confirm-plan history each read as a union and written back as the bytes stored today; an item's
- * instance and a write's mark read into their parts.
+ * instance and a write's mark read into their parts. Order 6: a stored part, 0 for a row of one item, read as an
+ * Option.
  *
  * @packageDocumentation
  */
@@ -10,6 +11,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertFalse, assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
@@ -38,6 +40,7 @@ import {
   SealedBelow
 } from "@inventory/catalog-domain/values/Below.value"
 import { Level, letGo, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
+import { optionalPart, splitPartOf } from "@inventory/catalog-domain/values/SplitPart.value"
 
 import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
 
@@ -139,5 +142,28 @@ describe("an item's instance and a write's mark", () => {
   it("refuses an instance with no organization's id and a mark with no event's number", () => {
     assertNone(S.decodeOption(ItemInstanceId)("/BLT-1"))
     assertNone(S.decodeOption(WriteMark)("org-1/BLT-1:0"))
+  })
+})
+
+describe("a stored part", () => {
+  it.effect(
+    "reads 0 as a row of one item and any other number as the part, and writes back the same number",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const asserts = new TestSchema.Asserts(optionalPart(S.Int.check(S.isGreaterThanOrEqualTo(0))))
+      const decoding = asserts.decoding()
+      yield* decoding.succeedEffect(0, O.none())
+      yield* decoding.succeedEffect(2, O.some(2))
+      const encoding = asserts.encoding()
+      yield* encoding.succeedEffect(O.none(), 0)
+      yield* encoding.succeedEffect(O.some(2), 2)
+    })
+  )
+
+  it("refuses what its part refuses and a part of 0 written as one, as the predicate the rules use says", () => {
+    const fromZero = optionalPart(S.Int.check(S.isGreaterThanOrEqualTo(0)))
+    assertNone(S.decodeOption(fromZero)(-1))
+    assertNone(O.some(0).pipe(S.encodeOption(fromZero)))
+    assertNone(splitPartOf(0))
+    expect(splitPartOf(3)).toEqual(O.some(3))
   })
 })
