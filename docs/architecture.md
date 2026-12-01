@@ -455,7 +455,8 @@ value. The registry of kinds (`packages/tooling/tool/cli/src/commands/Laws/Kinds
 which layers may hold each, and names no file by its path. Every package has a layer: a context's four by the
 `beep.layer` of its `package.json`, an app by its folder, and the rest by that field or their family (the kernel, a
 driver, the client, the review kit, the infrastructure, the ontology, a tool, a library). `bun run beep laws block-files` refuses
-a file whose ending its layer does not hold, an ending that is no kind, and a file with no ending outside a library.
+a file whose ending its layer does not hold, an ending that is no kind, and a file with no ending outside a library
+that is not the kit or the form package.
 Three kinds of file are not asked: one under `internal/`, which is its package's own, but in a UI package (a slice's web
 package, the client, the review kit, the kit, the form package, an app's `src/web/`), where `src/internal/` holds
 `identity.ts` and nothing else and every other file under an `internal/` folder in it is refused against `ledgers/block-files.json`; a library's file
@@ -485,6 +486,31 @@ request carries. Three endings are refused with the one to write: `.store.ts` an
 explorations/module-taxonomy): a screen's state machine is `.state.ts` (`Upload.state.ts`), a controller's atoms
 `.atoms.ts` (`Upload.atoms.ts`) and its functions `.rules.ts` (`ImportReview.rules.ts`), a table of keys `.data.ts`
 (`Catalog.data.ts`).
+
+**What a UI file holds.** In a UI layer (a slice's web package, the review kit, the client, the kit, the form package
+and an app's `src/web/`) each kind's file exports only what its row says it holds, the row's `uiHolds`, and
+`bun run beep laws block-files`, its rule `holds`, refuses every other export with the file of the kind it is:
+
+| Kind | Its file exports |
+| --- | --- |
+| `.screen.tsx`, `.component.tsx` | React components (a `Words` table and a type beside them) |
+| `.atoms.ts` | atoms and what answers one; no literal constant, schema, hook or component |
+| `.runtime.ts` | the atom runtime and what works through the registry; no component or hook |
+| `.state.ts` | one machine (rule `state`) |
+| `.rules.ts` | functions; no literal constant, schema, hook or component |
+| `.value.ts` | the one shape it is named for, with its helpers; no component or hook |
+| `.data.ts` | tables of constants, which may name a component but draw no JSX |
+| `.browser.ts` | functions that reach the browser; no constant, schema, hook or component |
+| `.hook.ts` | `use<X>` functions alone |
+| `.form.ts` | one form; no component or hook |
+| `.main.ts` | nothing: an entry |
+
+In every kind a tagged error and a type pass, and a name ending `Words` or `Sentence` is `laws words`'. A file hands
+on (`export … from`) only what its own kind holds. A slice's root runtime (`src/<Context>.runtime.ts`) exports
+`<Context>Client` and `<context>Api`. A file of the kit or the form package takes a kind's ending as every UI file
+does: a ui-system library's file named for its module is refused. What the parser cannot tell is left to the type
+check and to review: whether a call answers an atom, whether runtime work goes through the registry, and whether a
+browser function returns an `Option` or an `Effect`.
 
 **Folders, and one to a file.** In a domain and a contract a module is a folder (`Import/`, `Row/`, `Item/`). A
 module's commands sit in its `commands/` and its events in its `events/`, whatever their count, with the union that
