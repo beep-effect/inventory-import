@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 
-import { it } from "@effect/vitest"
+import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -25,6 +25,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
+import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
 import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
@@ -85,6 +86,8 @@ import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.eve
 import { Level, letGo, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 
+import { ImportOutcomes } from "../src/Draft/ImportOutcomes.query.ts"
+import { ImportResultCounts } from "../src/Draft/ImportResultCounts.query.ts"
 import { columnsByHand, columnsByHeading, skuInA, skuInB, tagsNone, unitCostListPrice, uomUnit } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 
@@ -1785,5 +1788,28 @@ it.effect("a row whose older decisions were let go still takes a decision", () =
     Story.provide(CurrentActor, ana),
     Story.when(act({ row: "row-12", step: "a7", saw: 6, flags: '{"edits":{"name":"7"}}' })),
     ...recorded({ change: 7, by: "ana", step: "a7", flags: '{"edits":{"name":"7"}}' }, row12, "row-12")
+  )
+)
+// The Result step's two reads after a confirm (Benjamin, 2026-11-29, "No counts until written"): who and when, no
+// count and no row while the confirm's items are being written. A story's plan ids were never staged, so here its
+// items are never counted; `ImportResultCounts.test.ts` and the D1 slow tests hold the counts once they are.
+it.effect("a confirm reads as being written, with no count and no row; another organization reads no such import", () =>
+  story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, ana),
+    Story.when(confirm({ seen: 0, planAt: 0 })),
+    Story.then(life, confirmed(1)),
+    // Who is the name the member record holds when the confirm is stored (`EveryoneStillIn`'s), not the press's.
+    Story.query(ImportResultCounts, { importId: id }, (read) => {
+      expect(ResultCounts.guards.writing(read) ? read.importedBy : read.kind).toBe("Member ana")
+    }),
+    Story.query(ImportOutcomes, { importId: id }, (page) => {
+      expect(page.entries).toEqual([])
+    }),
+    Story.provide(CurrentActor, oli),
+    Story.query(ImportResultCounts, { importId: id }),
+    Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
+    Story.query(ImportOutcomes, { importId: id }),
+    Story.rejected(ImportNotFound.make({ reason: NoImportThere }))
   )
 )

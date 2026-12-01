@@ -27,6 +27,7 @@ import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.conte
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
 import * as GroupState from "@inventory/catalog-domain/Group/Group.state"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
@@ -385,7 +386,7 @@ const NobodyAsked = Layer.sync(SessionLookup, () => {
 const story = Story.make(Catalog, {
   layer: CatalogHandlers.pipe(
     Layer.provide(NobodyAsked),
-    Layer.provide(ConfirmPlanStoreMemory),
+    Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
     Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
     Layer.provide(draftRowsMemory)
   )

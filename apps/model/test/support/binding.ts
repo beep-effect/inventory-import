@@ -34,6 +34,7 @@ import { fields } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
@@ -107,7 +108,7 @@ export const PeopleStillIn = Layer.sync(SessionLookup, () => {
 export const CatalogTwins = Layer.mergeAll(
   draftRowsMemory,
   Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
-  ConfirmPlanStoreMemory
+  Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
 )
 
 /**

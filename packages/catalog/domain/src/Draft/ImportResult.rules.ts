@@ -1,6 +1,6 @@
 /**
  * How the Result step's numbers and rows are read from what is stored: the rules both stores of `ImportResultStore`
- * follow, the memory twin over what `ImportBatches` wrote and the D1 adapter over today's tables. The one thing not to
+ * follow, the memory twin over what `ImportBatches` wrote and the D1 adapter over the tables `ImportBatches` writes there. The one thing not to
  * break: nothing is counted before it is stored (Benjamin, 2026-11-29, "No counts until written"), and each count is a
  * tally of the rows of its outcome, so the counts add up to the file's rows and to what the paged rows say.
  *
@@ -14,8 +14,9 @@ import * as S from "effect/Schema"
 
 import type * as Query from "@alchemy.run/domain/Query"
 
-import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { RowOutcome, outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 
+import type { BatchOutcome } from "./values/BatchOutcome.value.ts"
 import type { ResultCounts } from "./values/ResultCounts.value.ts"
 import { notConfirmed, writing, written } from "./values/ResultCounts.value.ts"
 
@@ -99,3 +100,20 @@ export const outcomesPageOf = (asked: {
   // The library's page says "no more" as `null`.
   return { entries: A.map(page, ({ row }) => row), cursor: O.isSome(next) ? String(next.value.at) : null }
 }
+
+/**
+ * What the result says of one stored outcome: a part of 0 is a row that is one item, which the answer leaves out.
+ *
+ * @category rules
+ * @since 0.0.0
+ */
+export const rowOutcomeOf = (row: BatchOutcome): RowOutcome =>
+  outcomeOf({
+    rowNumber: row.rowNumber,
+    part: O.liftPredicate((part: number) => part > 0)(row.part),
+    sku: row.sku,
+    name: row.name,
+    outcome: row.outcome,
+    reason: row.reason,
+    decidedBy: row.decidedBy
+  })

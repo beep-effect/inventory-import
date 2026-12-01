@@ -13,8 +13,9 @@
  * still holds them (decision 22), as `ImportReview` lets them. The handler does its own check: it reads the import's
  * organization from the import itself, never from the input, and answers anybody else `ImportNotFound`.
  *
- * Not registered in `Catalog` yet: the projection it waits for, `ImportBatches`, is not, and a model refuses a query
- * whose `waitsFor` names a projection it does not host. It is registered with `ImportBatches` at the cutover.
+ * Registered in `Catalog` and on `CatalogMemberApi` with `ImportBatches`, which writes tables of its own on D1
+ * (decision of 2026-11-30, "Tables of its own"); the Result step still reads today's tables through `ImportView` until
+ * it moves to this query, a step of its own.
  *
  * @packageDocumentation
  */

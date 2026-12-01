@@ -8,8 +8,11 @@
  */
 
 import * as A from "effect/Array"
+import type * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
@@ -17,8 +20,13 @@ import { decidedByNobody } from "@inventory/catalog-contract/Import/values/Decid
 import type { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 
 import type { ItemWriteSkipReason, ItemWriteTotals } from "../Import/values/ItemWriteTotals.value.ts"
+import type { TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
+import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import type { RowKey } from "../values/RowKey.id.ts"
+import { nameUuidOf } from "./ImportActivity.rules.ts"
+import { BatchChange } from "./values/BatchChange.value.ts"
+import { BatchOutcome } from "./values/BatchOutcome.value.ts"
 import { BatchCounts } from "./values/ImportBatch.value.ts"
 
 /**
@@ -208,4 +216,96 @@ export const takenBackLine = (input: {
       : input.kept === 1
         ? ", kept 1 that had changed since"
         : `, kept ${input.kept} that had changed since`)
+})
+
+/**
+ * The id of the line a confirm's or a take-back's batch writes: worked out from the place of the event that wrote it,
+ * as a UUID (`nameUuidOf` of `ImportBatches:<stream>:<seq>`), so one event has one line on every store, and the move
+ * of these lines to `activity`, which reads every line's id as a UUID, decodes them.
+ *
+ * @example batchLineId({ stream: "Import/0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55", seq: 4 }) // O.some("xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx")
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const batchLineId = (place: { readonly stream: string; readonly seq: number }): O.Option<string> =>
+  nameUuidOf(`ImportBatches:${place.stream}:${place.seq}`)
+
+/** A row of a plan that writes an item: a ready row or an update row. */
+type PlannedItem = Extract<PlannedRow, { readonly status: "ready" | "update" }>
+
+/**
+ * What a confirm's write comes to once its items are written, from its plan and what the saga reports it did: every
+ * row's outcome in the plan's order, the values changed in every row it wrote, and the batch's counts. Both stores of
+ * `ImportBatchStore` write exactly these.
+ *
+ * **Details**
+ *
+ * The values are those of every row that writes an item and was not skipped, stamped `at`, the time the items were
+ * written.
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const confirmWrote = (input: {
+  readonly importId: BatchOutcome["importId"]
+  readonly batch: string
+  readonly plan: ConfirmPlan
+  readonly done: WriteTotals
+  readonly at: DateTime.Utc
+}): {
+  readonly outcomes: ReadonlyArray<BatchOutcome>
+  readonly changes: ReadonlyArray<BatchChange>
+  readonly counts: BatchCounts
+} => {
+  const { importId, batch, plan, done, at } = input
+  const outcomes = A.map(plan.rows, (row) =>
+    BatchOutcome.make({
+      importId,
+      rowNumber: row.rowNumber,
+      part: row.part,
+      sku: row.sku,
+      name: row.name,
+      ...rowCame(row, skippedOf(done, row))
+    })
+  )
+  // The rows that write an item (`plannedItems` in the confirm's rules) and were not skipped.
+  const wrote = A.filter(A.filter(plan.rows, PlannedRow.isAnyOf(["ready", "update"])), (row: PlannedItem): boolean =>
+    O.isNone(skippedOf(done, row))
+  )
+  const changes = A.flatMap(wrote, (row: PlannedItem): ReadonlyArray<BatchChange> =>
+    A.map(row.changes, (entry) =>
+      BatchChange.make({
+        importId,
+        batch,
+        rowNumber: row.rowNumber,
+        part: row.part,
+        sku: row.sku,
+        change: entry.change,
+        decidedByName: entry.decidedByName,
+        at
+      })
+    )
+  )
+  return { outcomes, changes, counts: countsOf(outcomes, done) }
+}
+
+/**
+ * What a take-back's walk makes of one stored outcome of the import it reversed: a row the walk kept keeps the outcome
+ * its confirm wrote, with `keptChangedSince` as its reason; a row created or updated with no reason is taken back; any
+ * other row, a row an earlier take-back kept among them, stays as it is.
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const afterWalk: {
+  (walk: Pick<TakeBackWalk, "keptRows">): (row: BatchOutcome) => BatchOutcome
+  (row: BatchOutcome, walk: Pick<TakeBackWalk, "keptRows">): BatchOutcome
+} = dual(2, (row: BatchOutcome, walk: Pick<TakeBackWalk, "keptRows">): BatchOutcome => {
+  const kept = HashSet.fromIterable(A.map(walk.keptRows, (one) => one.row))
+  return HashSet.has(kept, skipKeyOf(row))
+    ? BatchOutcome.make({ ...row, reason: keptChangedSince(row.sku) })
+    : (row.outcome === "created" || row.outcome === "updated") && Str.isEmpty(row.reason)
+      ? BatchOutcome.make({ ...row, outcome: "takenBack", reason: "", decidedBy: decidedByNobody })
+      : row
 })
