@@ -155,6 +155,7 @@ ledger rises once for a new rule").
 | `try:check` | No try statement, in any code file git would commit or its doc comments' examples |
 | `type-imports:check` | Every type-only import its own `import type` statement, never `import { type A }` (`type-imports:fix` repairs code) |
 | `unchecked:check` | No constructor's checks turned off (`disableChecks`) outside a schema's decode, in code that is not a test (`docs/standards/schema-first.md`, SF-11) |
+| `unions:check` | No `switch`, no discriminator (`kind`, `type`, `status`, …) compared by hand with a word, and no `S.Union` of structs left without `S.toTaggedUnion`, in code that is not a test (`docs/standards/schema-first.md`, SF-6) |
 | `vendor:check` | The vendored-kit hash check |
 | `version-sync` | Every version written in more than one place equal to its one source |
 | `waits:check` | No `Effect.sleep` or `setTimeout` in a test and no `DateTime.nowUnsafe` in source (`docs/standards/engineering.md`, "Tests") |

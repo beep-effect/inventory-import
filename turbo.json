@@ -1098,6 +1098,24 @@
       ],
       "outputs": []
     },
+    // No union told apart by hand or left open (`beep laws unions`; docs/standards/schema-first.md, SF-6), but in the
+    // files its ledger names: every code file under apps/ and packages/ is an input, with its ledger and the law's own
+    // source.
+    "//#unions:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "packages/foundation/**/vendor.json",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "**/ledgers/unions.json",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // Vendored kit packages still match the beep-effect files they were copied from (`beep vendor check`).
     "//#vendor:check": {
       "inputs": [
