@@ -23,19 +23,6 @@ import * as Effect from "effect/Effect"
 import type { TestProjectInlineConfiguration } from "vitest/config"
 import { configDefaults } from "vitest/config"
 
-/** The values `PROPERTY_RUNS` may take, named once: the config below reads them and the type a test reads is theirs. */
-const propertyRunsValues = ["full", "short"] as const
-
-/** A run count's name, as `inject("propertyRuns")` gives it to a test. */
-export type PropertyRuns = (typeof propertyRunsValues)[number]
-
-declare module "vitest" {
-  export interface ProvidedContext {
-    /** `short` on a pull request's CI, `full` everywhere else (below). */
-    readonly propertyRuns: PropertyRuns
-  }
-}
-
 /**
  * How long the longest properties run, from one variable: `PROPERTY_RUNS=short`, which CI sets on a pull request,
  * gives them fewer runs; unset (or `full`) gives today's counts, which a workstation, the push to main and the
@@ -46,7 +33,7 @@ declare module "vitest" {
  * replayed at the other. Unset is `full`; any other value stops every test run before it starts, with the value named.
  */
 const propertyRuns = Effect.runSync(
-  Config.Literals(propertyRunsValues, "PROPERTY_RUNS").pipe(Config.withDefault("full")).parse(ConfigProvider.fromEnv())
+  Config.Literals(["full", "short"], "PROPERTY_RUNS").pipe(Config.withDefault("full")).parse(ConfigProvider.fromEnv())
 )
 
 /**
@@ -71,8 +58,7 @@ export const limits = {
 export const slowLimits = {
   testTimeout: 120_000,
   hookTimeout: 120_000,
-  fsModuleCachePath: "node_modules/.vitest-cache/slow",
-  provide: { propertyRuns }
+  fsModuleCachePath: "node_modules/.vitest-cache/slow"
 } as const
 
 /** The files a package's slow project runs: a real database, sign-in, workerd or 50,000 rows. */
