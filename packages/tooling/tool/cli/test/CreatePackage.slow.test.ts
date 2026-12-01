@@ -18,11 +18,13 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
+import type { ToolAnswer } from "../src/Repo.service.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { folderOf, targetOf } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
 import { PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
@@ -295,7 +297,10 @@ const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<Readonly
     "packages"
   ])
 
-  const bun = (args: ReadonlyArray<string>, cwd: string) => repo.run("bun", args, { cwd, env: { LEDGER_BASE: "" } })
+  const bun: {
+    (cwd: string): (args: ReadonlyArray<string>) => Effect.Effect<ToolAnswer, RepoError>
+    (args: ReadonlyArray<string>, cwd: string): Effect.Effect<ToolAnswer, RepoError>
+  } = dual(2, (args: ReadonlyArray<string>, cwd: string) => repo.run("bun", args, { cwd, env: { LEDGER_BASE: "" } }))
   const lawFailures = yield* Effect.forEach(
     laws,
     (law) =>

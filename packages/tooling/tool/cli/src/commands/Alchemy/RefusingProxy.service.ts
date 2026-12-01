@@ -16,6 +16,7 @@ import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
@@ -106,8 +107,12 @@ export class RefusingProxy extends Context.Service<RefusingProxy, RefusingProxyS
       if (!NetAddress.isInetAddress(server.address))
         return yield* RepoError.make({ path: "127.0.0.1", message: "the proxy was given no port" })
       const asked = yield* Ref.make<ReadonlyArray<ProxyAsked>>([])
-      const remember = (verdict: ProxyVerdict, host: string) =>
+      const remember: {
+        (host: string): (verdict: ProxyVerdict) => Effect.Effect<void>
+        (verdict: ProxyVerdict, host: string): Effect.Effect<void>
+      } = dual(2, (verdict: ProxyVerdict, host: string) =>
         Ref.update(asked, A.append(ProxyAsked.make({ verdict, host })))
+      )
 
       const serve = Effect.fn("RefusingProxy.serve")(
         function* (client: Socket.Socket): Effect.fn.Return<void, Socket.SocketError | string, Scope.Scope> {

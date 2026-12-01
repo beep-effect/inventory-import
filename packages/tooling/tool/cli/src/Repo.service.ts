@@ -199,19 +199,21 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I`Repo`) {
         const exists: RepoShape["exists"] = (file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false))
         const text: RepoShape["text"] = (file) => fs.readFileString(file).pipe(Effect.mapError(unreadable(file)))
         const bytes: RepoShape["bytes"] = (file) => fs.readFile(file).pipe(Effect.mapError(unreadable(file)))
-        const writeText = (file: string, content: string) =>
+        const writeText: RepoShape["write"] = dual(2, (file: string, content: string) =>
           fs.makeDirectory(path.dirname(file), { recursive: true }).pipe(
             Effect.andThen(fs.writeFileString(file, content)),
             Effect.mapError((cause) =>
               RepoError.make({ path: file, message: `${file} could not be written: ${Formatter.format(cause)}` })
             )
           )
+        )
         const unwritable = (file: string) => (cause: unknown) =>
           RepoError.make({ path: file, message: `${file} could not be written: ${Formatter.format(cause)}` })
-        const writeData = (file: string, data: Uint8Array) =>
+        const writeData: RepoShape["writeBytes"] = dual(2, (file: string, data: Uint8Array) =>
           fs
             .makeDirectory(path.dirname(file), { recursive: true })
             .pipe(Effect.andThen(fs.writeFile(file, data)), Effect.mapError(unwritable(file)))
+        )
         const remove: RepoShape["remove"] = (file) =>
           fs.remove(file, { recursive: true, force: true }).pipe(Effect.mapError(unwritable(file)))
         const json: RepoShape["json"] =

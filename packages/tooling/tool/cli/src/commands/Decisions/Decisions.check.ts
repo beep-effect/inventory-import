@@ -70,10 +70,14 @@ const lacks: {
   (file: string, text: string): ReadonlyArray<DecisionsFinding>
 } = dual(2, (file: string, text: string): ReadonlyArray<DecisionsFinding> => {
   if (!isNamed(file)) return [DecisionsFinding.cases.Misnamed.make({ file })]
-  const has = (name: string, holds: (value: string) => boolean): ReadonlyArray<DecisionsFinding> =>
+  const has: {
+    (holds: (value: string) => boolean): (name: string) => ReadonlyArray<DecisionsFinding>
+    (name: string, holds: (value: string) => boolean): ReadonlyArray<DecisionsFinding>
+  } = dual(2, (name: string, holds: (value: string) => boolean): ReadonlyArray<DecisionsFinding> =>
     pipe(field(name)(text), O.exists(holds))
       ? A.empty()
       : [DecisionsFinding.cases.Unreadable.make({ file, field: name })]
+  )
   return A.flatten([
     has("type", (value) => value === "Decision"),
     has("title", Str.isNonEmpty),

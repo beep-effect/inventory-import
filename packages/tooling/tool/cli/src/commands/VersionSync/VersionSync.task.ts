@@ -159,7 +159,7 @@ export const places =
     readonly what: string
     readonly expected: (found: string) => string
     /** A match that is not a place after all, from its whole text and what it captured. */
-    readonly unless?: (whole: string, found: string) => boolean
+    readonly unless?: { (found: string): (whole: string) => boolean; (whole: string, found: string): boolean }
   }) =>
   (pattern: RegExp): Plan => {
     const { at, what, expected } = site
@@ -382,7 +382,10 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
   }
   // A version that follows another. For a name the catalog holds, only the catalog's own entry follows: a version
   // written beside it is `cataloguedPlan`'s to name, once, with the one thing to write there.
-  const following = (name: string, spec: string, what: string): Plan => {
+  const following: {
+    (spec: string, what: string): (name: string) => Plan
+    (name: string, spec: string, what: string): Plan
+  } = dual(3, (name: string, spec: string, what: string): Plan => {
     const held = A.contains(names, name)
     const uses = A.filter(asked(name), (one) => !held || one.block === "catalog")
     return Plan.make({
@@ -404,8 +407,11 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
             ]
       )
     })
-  }
-  const inDocuments = (label: string, names: ReadonlyArray<string>, version: string, source: string): Plan =>
+  })
+  const inDocuments: {
+    (names: ReadonlyArray<string>, version: string, source: string): (label: string) => Plan
+    (label: string, names: ReadonlyArray<string>, version: string, source: string): Plan
+  } = dual(4, (label: string, names: ReadonlyArray<string>, version: string, source: string): Plan =>
     mergePlans(
       A.map(documents, (at) =>
         places({
@@ -416,6 +422,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
         })(named(names))
       )
     )
+  )
   const dependencyNames = A.dedupe(
     A.flatMap(packages, (at) =>
       A.flatMap(
@@ -508,13 +515,16 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
   })
 
   // A dependency whose version is also written in sentences.
-  const written = (label: string, name: string, names: ReadonlyArray<string>): Plan => {
+  const written: {
+    (name: string, names: ReadonlyArray<string>): (label: string) => Plan
+    (label: string, name: string, names: ReadonlyArray<string>): Plan
+  } = dual(3, (label: string, name: string, names: ReadonlyArray<string>): Plan => {
     const source = stated(name)
     return O.match(source.spec, {
       onNone: () => Plan.make({ checked: 0, problems: source.problems }),
       onSome: (spec) => inDocuments(label, names, numbered(spec), `the \`${name}\` the package.json files state`)
     })
-  }
+  })
 
   // Effect: the packages released with it, the documents, and what `vendor sync` writes.
   const effectPlan = Effect.fn("VersionSync.effect")(function* (): Effect.fn.Return<Plan, RepoError> {

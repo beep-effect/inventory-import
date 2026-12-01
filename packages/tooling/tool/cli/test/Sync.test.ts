@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -107,8 +108,12 @@ describe("the text a sync command reads and repairs", () => {
   })
 
   it("repairs several places of one file from its end, and the same place once", () => {
-    const place = (start: number, end: number, text: string) =>
+    const place: {
+      (end: number, text: string): (start: number) => Drift
+      (start: number, end: number, text: string): Drift
+    } = dual(3, (start: number, end: number, text: string) =>
       Drift.make({ file: "a", line: 1, what: "x", found: "", expected: text, start, end, text })
+    )
     expect(repaired([place(0, 1, "AAA"), place(2, 3, "C"), place(2, 3, "C")])("abc")).toBe("AAAbC")
     expect(repaired([])("abc")).toBe("abc")
   })
@@ -202,8 +207,12 @@ describe("a plan's repairs, generated from the schema", () => {
     ([candidates, offset]) => {
       const valid = A.getSomes(A.map(candidates, (candidate) => S.decodeOption(Drift)(candidate)))
       const start = offset % 10
-      const at = (start: number, end: number, text: string) =>
+      const at: {
+        (end: number, text: string): (start: number) => Drift
+        (start: number, end: number, text: string): Drift
+      } = dual(3, (start: number, end: number, text: string) =>
         Drift.make({ file: "a.ts", line: 1, what: "a place", found: "x", expected: "y", start, end, text })
+      )
       for (const drifts of [
         valid,
         [at(start, start + 1, "a"), at(start + 2, start + 3, "b"), at(start + 4, start + 5, "c")],

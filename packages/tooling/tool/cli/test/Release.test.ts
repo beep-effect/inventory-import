@@ -1021,8 +1021,14 @@ describe("release verify, the production deploy's guard", () => {
             return A.join(A.drop(Str.split(": ")(`${said[0]}`), 2), ": ")
           })
         )
-      const lockAt = (version: string, x: string) =>
-        `{\n  "workspaces": {\n    "apps/inventory": {\n      "name": "@inventory/app",\n      "version": "${version}",\n      "dependencies": { "x": "${x}" },\n    },\n    "packages/a": { "name": "a", "version": "0.6.1" },\n  },\n}\n`
+      const lockAt: {
+        (x: string): (version: string) => string
+        (version: string, x: string): string
+      } = dual(
+        2,
+        (version: string, x: string) =>
+          `{\n  "workspaces": {\n    "apps/inventory": {\n      "name": "@inventory/app",\n      "version": "${version}",\n      "dependencies": { "x": "${x}" },\n    },\n    "packages/a": { "name": "a", "version": "0.6.1" },\n  },\n}\n`
+      )
       const wrote: {
         (text: string): (file: string) => Effect.Effect<void, RepoError, Repo>
         (file: string, text: string): Effect.Effect<void, RepoError, Repo>
@@ -1190,11 +1196,22 @@ describe("release verify, the production deploy's guard", () => {
 })
 
 describe("release verify-head, what the deploy runs after CI passed on a release branch", () => {
-  const head = (branch: string, commit: string) =>
+  const head: {
+    (
+      commit: string
+    ): (
+      branch: string
+    ) => Effect.Effect<{ readonly said: ReadonlyArray<string>; readonly tag: string }, RepoError, Repo>
+    (
+      branch: string,
+      commit: string
+    ): Effect.Effect<{ readonly said: ReadonlyArray<string>; readonly tag: string }, RepoError, Repo>
+  } = dual(2, (branch: string, commit: string) =>
     Effect.map(verifyHead({ branch, commit }), (found) => ({
       said: A.map(printed(render(tagSentence)(found)), Str.replace(/\b[0-9a-f]{7}\b/g, "<hash>")),
       tag: O.getOrElse(deployable(found), () => "none")
     }))
+  )
 
   it.effect("lets the head of a release branch deploy when it carries its release tag, and says which tag", () =>
     inTree(

@@ -880,8 +880,12 @@ export const scratchCheck: {
   ): Effect.fn.Return<ReadonlyArray<ScratchFinding>, RepoError, Repo> {
     const repo = yield* Repo
     const state = yield* reading()
-    const problem = (where: string, message: string): ScratchFinding =>
+    const problem: {
+      (message: string): (where: string) => ScratchFinding
+      (where: string, message: string): ScratchFinding
+    } = dual(2, (where: string, message: string): ScratchFinding =>
       ScratchFinding.cases.Problem.make({ where, message })
+    )
     // A diagnostic turned off, which no file may. Read in the files the
     // compiler itself says it reads, so a file it reaches by an import or through a linked folder is read here too,
     // whatever its folder is called, and a file it never loads (JavaScript, a cache nothing imports) is not.

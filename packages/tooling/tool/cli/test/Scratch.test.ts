@@ -885,13 +885,24 @@ describe("scratch", () => {
           {}
         ),
         Effect.gen(function* () {
-          const refused = (to: O.Option<string>, learned: string, name = "idea") =>
+          const refused: {
+            (
+              learned: string,
+              options: { readonly name?: string }
+            ): (to: O.Option<string>) => Effect.Effect<string, ReadonlyArray<ScratchFinding>, Repo>
+            (
+              to: O.Option<string>,
+              learned: string,
+              options: { readonly name?: string }
+            ): Effect.Effect<string, ReadonlyArray<ScratchFinding>, Repo>
+          } = dual(3, (to: O.Option<string>, learned: string, { name = "idea" }: { readonly name?: string }) =>
             Effect.map(Effect.flip(scratchEnd({ name, to, learned }, install)), (error) => error.message)
-          const silent = yield* refused(O.none(), "  ")
-          const nowhere = yield* refused(O.some("packages/kernel/src/gone.ts"), "x")
-          const inside = yield* refused(O.some("scratchpad/experiments/idea"), "x")
-          const outside = yield* refused(O.some("../elsewhere"), "x")
-          const unknown = yield* refused(O.none(), "x", "ghost")
+          )
+          const silent = yield* refused(O.none(), "  ", {})
+          const nowhere = yield* refused(O.some("packages/kernel/src/gone.ts"), "x", {})
+          const inside = yield* refused(O.some("scratchpad/experiments/idea"), "x", {})
+          const outside = yield* refused(O.some("../elsewhere"), "x", {})
+          const unknown = yield* refused(O.none(), "x", { name: "ghost" })
           const still = yield* there("scratchpad/experiments/idea/NOTE.md")
           return { silent, nowhere, inside, outside, unknown, still }
         })

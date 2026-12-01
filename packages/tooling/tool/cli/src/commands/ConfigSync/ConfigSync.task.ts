@@ -199,10 +199,13 @@ const base = "tsconfig.base.json"
 export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.fn.Return<Plan, RepoError, Repo> {
   const repo = yield* Repo
   const { read, readIfThere } = syncTextReaders("ConfigSync")(repo)
-  const fromHere = (dir: string, target: string) => {
+  const fromHere: {
+    (target: string): (dir: string) => string
+    (dir: string, target: string): string
+  } = dual(2, (dir: string, target: string) => {
     const relative = repo.relative(target, dir)
     return Str.startsWith(".")(relative) ? relative : `./${relative}`
-  }
+  })
 
   const rootPackage = yield* read(repo.join(repo.root, "package.json"))
   const rootManifest = yield* decodeJsonc(PackageManifest)(rootPackage.file, rootPackage.text)

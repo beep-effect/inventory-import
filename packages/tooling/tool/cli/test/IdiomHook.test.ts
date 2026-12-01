@@ -20,8 +20,11 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
+import type { ParseResult } from "oxc-parser"
+
 import type { IdiomScanner } from "../src/commands/IdiomHook/IdiomHook.rules.ts"
 import { parseIdiomSource } from "../src/commands/IdiomHook/IdiomHook.rules.ts"
+import type { IdiomScanSource } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
 import { IdiomHookOutput } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
 import { idiomHookOutput } from "../src/commands/IdiomHook/IdiomHook.task.ts"
 import { schemaIdiomHookOutput } from "../src/commands/SchemaIdioms/SchemaIdiomsHook.task.ts"
@@ -34,7 +37,9 @@ const todoLines = (text: string): ReadonlyArray<string> =>
 const todoScanner: IdiomScanner<string> = {
   id: "todo",
   accepts: Str.endsWith(".ts"),
-  hints: (source, parsed) => (A.isReadonlyArrayNonEmpty(parsed.errors) ? A.empty() : todoLines(source.text)),
+  hints: dual(2, (source: IdiomScanSource, parsed: ParseResult): ReadonlyArray<string> =>
+    A.isReadonlyArrayNonEmpty(parsed.errors) ? A.empty() : todoLines(source.text)
+  ),
   keyParts: (hint) => [hint],
   render: (hints) => `[todo] ${A.join(hints, " / ")}`
 }
@@ -42,7 +47,7 @@ const todoScanner: IdiomScanner<string> = {
 const countScanner: IdiomScanner<number> = {
   id: "count",
   accepts: constTrue,
-  hints: (source) => [Str.length(source.text)],
+  hints: dual(2, (source: IdiomScanSource, _parsed: ParseResult): ReadonlyArray<number> => [Str.length(source.text)]),
   keyParts: (hint) => ["length", `${hint}`],
   render: (hints) => `[count] ${A.join(A.map(hints, String), ",")}`
 }
@@ -50,7 +55,7 @@ const countScanner: IdiomScanner<number> = {
 const silentScanner: IdiomScanner<string> = {
   id: "silent",
   accepts: constTrue,
-  hints: () => A.empty(),
+  hints: dual(2, (_source: IdiomScanSource, _parsed: ParseResult): ReadonlyArray<string> => A.empty()),
   keyParts: (hint) => [hint],
   render: () => "[silent]"
 }
@@ -58,7 +63,7 @@ const silentScanner: IdiomScanner<string> = {
 const refusingScanner: IdiomScanner<string> = {
   id: "refusing",
   accepts: constFalse,
-  hints: () => ["never"],
+  hints: dual(2, (_source: IdiomScanSource, _parsed: ParseResult): ReadonlyArray<string> => ["never"]),
   keyParts: (hint) => [hint],
   render: () => "[refusing]"
 }

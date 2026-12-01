@@ -9,6 +9,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
@@ -73,7 +74,10 @@ const familyTargetOf = (request: PackageRequest): Result.Result<PackageTarget, s
       onSome: (kind) => Result.fail(`--family ${family} takes no --kind (${kind}): only foundation does`),
       onNone: () => Result.succeed(true)
     })
-  const layerOf = <L extends string>(family: string, layers: S.Codec<L>, allowed: ReadonlyArray<string>) =>
+  const layerOf: {
+    <L extends string>(layers: S.Codec<L>, allowed: ReadonlyArray<string>): (family: string) => Result.Result<L, string>
+    <L extends string>(family: string, layers: S.Codec<L>, allowed: ReadonlyArray<string>): Result.Result<L, string>
+  } = dual(3, <L extends string>(family: string, layers: S.Codec<L>, allowed: ReadonlyArray<string>) =>
     Result.flatMap(
       Result.fromOption(request.layer, () => `--family ${family} needs --layer: one of ${sayOr(allowed)}`),
       (layer) =>
@@ -82,6 +86,7 @@ const familyTargetOf = (request: PackageRequest): Result.Result<PackageTarget, s
           () => `--layer ${layer} is not a layer of ${family}: use ${sayOr(allowed)}`
         )
     )
+  )
   const named: Result.Result<string, string> = S.is(PackageName)(request.name)
     ? Result.succeed(request.name)
     : Result.fail(

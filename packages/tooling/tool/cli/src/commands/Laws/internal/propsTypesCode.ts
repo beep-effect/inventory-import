@@ -27,6 +27,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
@@ -131,7 +132,10 @@ export const faultOf = ({
 }): O.Option<{ readonly fault: PropsFault; readonly written: string }> => {
   if (A.isReadonlyArrayEmpty(component.exports)) return O.none()
   const wanted = propsNameOf(component.name)
-  const broken = (fault: PropsFault, written: string) => O.some({ fault, written })
+  const broken: {
+    (written: string): (fault: PropsFault) => O.Option<{ readonly fault: PropsFault; readonly written: string }>
+    (fault: PropsFault, written: string): O.Option<{ readonly fault: PropsFault; readonly written: string }>
+  } = dual(2, (fault: PropsFault, written: string) => O.some({ fault, written }))
   // A default export with no name (the finder's empty name) has no <Component>Props to take: it is asked for a name.
   if (Str.isEmpty(component.name))
     return PropsType.match(component.props, {

@@ -54,8 +54,7 @@ const counted: {
   <A>(node: Node, fallback: A, read: () => A): A
 } = dual(3, <A>(node: Node, fallback: A, read: () => A): A => reading.current.within(node.start, fallback, read))
 /** Counts `count` steps of the file being read. */
-const tick = ({ count = 1, at }: { readonly count?: number; readonly at?: number }): boolean =>
-  reading.current.tick(count, at)
+const tick = (options: { readonly count?: number; readonly at?: number }): boolean => reading.current.tick(options)
 
 const functions = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"] as const
 const isFunction = (node: Node): boolean => typeIs(node, [...functions])
@@ -736,12 +735,15 @@ const namesOf: {
   (holder: Node, pass: Pass, outer: Env | undefined): Env
 } = dual(3, (holder: Node, pass: Pass, outer: Env | undefined): Env => {
   const names: Names = { outer, bound: MutableHashMap.empty() }
-  const bind = (name: string, bound: Bound): void => {
+  const bind: {
+    (bound: Bound): (name: string) => void
+    (name: string, bound: Bound): void
+  } = dual(2, (name: string, bound: Bound): void => {
     tick({})
     const all = O.getOrUndefined(MutableHashMap.get(names.bound, name))
     if (all === undefined) MutableHashMap.set(names.bound, name, [bound])
     else MutableHashMap.set(names.bound, name, [...all, bound])
-  }
+  })
   for (const param of nodes(holder["params"])) {
     for (const [name, held] of namesIn(param, "neither")) bind(name, { from: 0, held })
   }
@@ -836,7 +838,10 @@ export type { ByHand, TagsRead }
  */
 export const readTags = (input: { readonly file: string; readonly source: string }): TagsRead => {
   const lineAt = linesOf(input.source)
-  const unreadAt = (stopped: Stopped, budget?: Budget): TagsRead =>
+  const unreadAt: {
+    (options: { readonly budget?: Budget }): (stopped: Stopped) => TagsRead
+    (stopped: Stopped, options: { readonly budget?: Budget }): TagsRead
+  } = dual(2, (stopped: Stopped, { budget }: { readonly budget?: Budget }): TagsRead =>
     TagsRead.make({
       found: [],
       unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread }),
@@ -844,13 +849,14 @@ export const readTags = (input: { readonly file: string; readonly source: string
       deepest: budget === undefined ? 0 : budget.deepest(),
       nestedMost: budget === undefined ? 0 : budget.nestedMost()
     })
+  )
   const refused = unreadable(input.source)
-  if (refused !== undefined) return unreadAt(refused)
+  if (refused !== undefined) return unreadAt(refused, {})
   const parsed = parseSync(input.file, input.source)
   const failed = parseFailure(parsed.errors)
-  if (O.isSome(failed)) return unreadAt(failed.value)
+  if (O.isSome(failed)) return unreadAt(failed.value, {})
   const program: unknown = parsed.program
-  if (!isNode(program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) })
+  if (!isNode(program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) }, {})
   const budget = budgetOf({ length: input.source.length, perCharacter: tagsStepsPerCharacter })
   reading.current = budget
   const readers = new WeakSet<Node>()
@@ -862,7 +868,7 @@ export const readTags = (input: { readonly file: string; readonly source: string
       if (next !== undefined) declaredReads(next.declaration, next.env)
     }
     const stopped = budget.stopped()
-    if (stopped !== undefined) return unreadAt(stopped, budget)
+    if (stopped !== undefined) return unreadAt(stopped, { budget })
     if (!pass.again.current) {
       return TagsRead.make({
         found,
@@ -883,9 +889,12 @@ const placesIn: {
   const found: Array<ByHand> = []
   const isExpectation = expectations()
   const left: Array<{ readonly node: Node; readonly outer: Env }> = []
-  const within = (node: Node, outer: Env): void => {
+  const within: {
+    (outer: Env): (node: Node) => void
+    (node: Node, outer: Env): void
+  } = dual(2, (node: Node, outer: Env): void => {
     for (const next of A.reverse(children(node))) left.push({ node: next, outer })
-  }
+  })
   within(program, namesOf(program, pass, undefined))
   for (let at = left.pop(); at !== undefined && tick({ count: 1, at: at.node.start }); at = left.pop()) {
     const { node } = at

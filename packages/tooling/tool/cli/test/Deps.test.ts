@@ -382,11 +382,15 @@ describe("deps update", () => {
   })
 
   it("reads how a dependency is written, and which version came later", () => {
-    const later = (candidate: string, current: string) =>
+    const later: {
+      (current: string): (candidate: string) => boolean
+      (candidate: string, current: string): boolean
+    } = dual(2, (candidate: string, current: string) =>
       O.getOrElse(
         O.zipWith(versionOf(candidate), versionOf(current), (a, b) => newerThan(b)(a)),
         () => false
       )
+    )
     expect(later("4.1.5", "4.1.4")).toBe(true)
     expect(later("4.1.4", "4.1.4")).toBe(false)
     expect(later("4.10.0", "4.9.9")).toBe(true)

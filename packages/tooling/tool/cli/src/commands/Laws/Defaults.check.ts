@@ -784,8 +784,12 @@ export const defaults: {
                   grew: false
                 })
               ]
-    const isExempt = (file: string, kind: DefaultsKind): boolean =>
+    const isExempt: {
+      (kind: DefaultsKind): (file: string) => boolean
+      (file: string, kind: DefaultsKind): boolean
+    } = dual(2, (file: string, kind: DefaultsKind): boolean =>
       A.some(exempt, (one) => one.file === file && A.contains(one.kinds, kind))
+    )
     // An exemption outlives its file only by mistake, and a new file at that path would inherit it.
     // Held against the files that are there, not git's list: a file deleted and not yet staged is still in the index.
     const orphaned = A.isReadonlyArrayNonEmpty(only)

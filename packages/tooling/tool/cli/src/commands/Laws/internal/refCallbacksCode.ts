@@ -44,8 +44,7 @@ const following: {
   <A>(node: Node, fallback: A, judge: () => A): A
 } = dual(3, <A>(node: Node, fallback: A, judge: () => A): A => reading.current.following(node.start, fallback, judge))
 /** Counts one step of the file being read. */
-const tick = ({ count = 1, at }: { readonly count?: number; readonly at?: number }): boolean =>
-  reading.current.tick(count, at)
+const tick = (options: { readonly count?: number; readonly at?: number }): boolean => reading.current.tick(options)
 
 const functions = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"] as const
 const isFunction = (node: Node): boolean => typeIs(node, [...functions])
@@ -400,7 +399,10 @@ const judgeNow: {
     O.map(A.head(placesOf(node)), (place) => place.path),
     (): ReadonlyArray<string> => []
   )
-  const named = (name: string, path: ReadonlyArray<string>): Verdict =>
+  const named: {
+    (path: ReadonlyArray<string>): (name: string) => Verdict
+    (name: string, path: ReadonlyArray<string>): Verdict
+  } = dual(2, (name: string, path: ReadonlyArray<string>): Verdict =>
     O.match(lookUpAt(scopes, name), {
       // Not bound in the file: a global.
       onNone: () => steady,
@@ -461,6 +463,7 @@ const judgeNow: {
         return refused(`${name} is made inside the component from a call or an expression, again on every draw`)
       }
     })
+  )
   if (node.type === "Identifier") return named(nameOf(node), [])
   return O.match(memberOf(node), {
     onNone: () => refused("not a name: give the ref a module-level function, or one an atom or a hook holds"),
@@ -812,13 +815,17 @@ const resolved: {
           const key = `${at}:${place.root}`
           if (depth > maxAliases || A.contains(followed, key)) return binding.kind === "module" ? [place] : []
           const where = A.take(scopes, at + 1)
-          const through = (source: Node, sourceScopes: ReadonlyArray<Scope>, prop: O.Option<string>) =>
+          const through: {
+            (sourceScopes: ReadonlyArray<Scope>, prop: O.Option<string>): (source: Node) => ReadonlyArray<Place>
+            (source: Node, sourceScopes: ReadonlyArray<Scope>, prop: O.Option<string>): ReadonlyArray<Place>
+          } = dual(3, (source: Node, sourceScopes: ReadonlyArray<Scope>, prop: O.Option<string>) =>
             A.flatMap(placesOf(source), (from) =>
               resolved(extended(from, prop, place), sourceScopes, topAssigned, {
                 depth: depth + 1,
                 followed: [...followed, key]
               })
             )
+          )
           if (binding.kind === "module") {
             const given = A.flatMap(O.toArray(binding.init), (init) => through(init, where, binding.prop))
             const assigned = A.flatMap(
@@ -888,8 +895,12 @@ const writtenInFunctions: {
     if (here.length > 1 && node.type === "CallExpression") calls.push({ call: node, scopes: here })
     for (const next of A.reverse(children(node))) pending.push({ node: next, scopes: here })
   }
-  const placesIn = (value: Node, scopes: ReadonlyArray<Scope>): ReadonlyArray<Place> =>
+  const placesIn: {
+    (scopes: ReadonlyArray<Scope>): (value: Node) => ReadonlyArray<Place>
+    (value: Node, scopes: ReadonlyArray<Scope>): ReadonlyArray<Place>
+  } = dual(2, (value: Node, scopes: ReadonlyArray<Scope>): ReadonlyArray<Place> =>
     A.flatMap(placesOf(value), (place) => resolved(place, scopes, topAssigned, {}))
+  )
   // A call writes into its first argument when what it calls is `Object.assign` or its kin, under any name.
   const filling = A.flatMap(calls, ({ call, scopes }) =>
     O.exists(child(call, "callee"), (callee) =>
@@ -959,22 +970,42 @@ export const readScreen = (input: {
   const { file, source } = input
   const hookModules = input.hookModules ?? []
   const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped, steps = 0, deepest = 0, nestedMost = 0): ScreenRefs =>
-    ScreenRefs.make({
-      refs: [],
-      attributes: [],
-      unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread }),
-      steps,
-      deepest,
-      nestedMost
-    })
+  const unreadAt: {
+    (counts: {
+      readonly steps?: number
+      readonly deepest?: number
+      readonly nestedMost?: number
+    }): (stopped: Stopped) => ScreenRefs
+    (
+      stopped: Stopped,
+      counts: { readonly steps?: number; readonly deepest?: number; readonly nestedMost?: number }
+    ): ScreenRefs
+  } = dual(
+    2,
+    (
+      stopped: Stopped,
+      {
+        deepest = 0,
+        nestedMost = 0,
+        steps = 0
+      }: { readonly steps?: number; readonly deepest?: number; readonly nestedMost?: number }
+    ): ScreenRefs =>
+      ScreenRefs.make({
+        refs: [],
+        attributes: [],
+        unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread }),
+        steps,
+        deepest,
+        nestedMost
+      })
+  )
   const refusedUnparsed = unreadable(source)
-  if (refusedUnparsed !== undefined) return unreadAt(refusedUnparsed)
+  if (refusedUnparsed !== undefined) return unreadAt(refusedUnparsed, {})
   const parsed = parseSync(file, source)
   const failed = parseFailure(parsed.errors)
-  if (O.isSome(failed)) return unreadAt(failed.value)
+  if (O.isSome(failed)) return unreadAt(failed.value, {})
   const program: unknown = parsed.program
-  if (!isNode(program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) })
+  if (!isNode(program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) }, {})
   const budget = budgetOf({ length: source.length, perCharacter: refsStepsPerCharacter })
   reading.current = budget
   const top = topLevel(
@@ -1029,5 +1060,5 @@ export const readScreen = (input: {
   const nestedMost = budget.nestedMost()
   return stopped === undefined
     ? ScreenRefs.make({ refs, attributes, unread: O.none(), steps, deepest, nestedMost })
-    : unreadAt(stopped, steps, deepest, nestedMost)
+    : unreadAt(stopped, { steps, deepest, nestedMost })
 }

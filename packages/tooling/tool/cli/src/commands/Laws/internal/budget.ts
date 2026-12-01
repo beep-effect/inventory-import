@@ -10,6 +10,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -137,15 +138,21 @@ export interface Budget {
    * Counts `count` steps where the law is reading (at the offset `at`, when it says): false once the file's steps are
    * spent, and from then on.
    */
-  readonly tick: (count?: number, at?: number) => boolean
+  readonly tick: (options: { readonly count?: number; readonly at?: number }) => boolean
   /**
    * `read()` as one read inside the one being made, at the offset `at` (where the last began, when it has none of its
    * own), a step; `fallback` when the steps or the nesting run out: what is answered then is never read, since the
    * whole file is refused.
    */
-  readonly within: <A>(at: number | undefined, fallback: A, read: () => A) => A
+  readonly within: {
+    <A>(fallback: A, read: () => A): (at: number | undefined) => A
+    <A>(at: number | undefined, fallback: A, read: () => A): A
+  }
   /** `within`, for a judgement that follows a name to what it stands for: one deeper by `depth` as well. */
-  readonly following: <A>(at: number | undefined, fallback: A, judge: () => A) => A
+  readonly following: {
+    <A>(fallback: A, judge: () => A): (at: number | undefined) => A
+    <A>(at: number | undefined, fallback: A, judge: () => A): A
+  }
 }
 
 /**
@@ -167,17 +174,20 @@ export const budgetOf = (input: { readonly length: number; readonly perCharacter
     if (stopped === undefined) stopped = { at, unread }
     return false
   }
-  const tick = (count = 1, offset?: number): boolean => {
+  const tick = ({ count = 1, at: offset }: { readonly count?: number; readonly at?: number }): boolean => {
     if (stopped !== undefined) return false
     if (offset !== undefined) at = offset
     if (steps + count > limit) return stop(Unread.Names())
     steps += count
     return true
   }
-  const enter = (offset: number | undefined, follows: boolean): boolean => {
+  const enter: {
+    (follows: boolean): (offset: number | undefined) => boolean
+    (offset: number | undefined, follows: boolean): boolean
+  } = dual(2, (offset: number | undefined, follows: boolean): boolean => {
     if (stopped !== undefined) return false
     if (offset !== undefined) at = offset
-    if (!tick()) return false
+    if (!tick({})) return false
     if (follows && depth >= maxDepth) return stop(Unread.Names())
     if (nesting >= maxNesting) return stop(Unread.Nested())
     nesting += 1
@@ -187,16 +197,15 @@ export const budgetOf = (input: { readonly length: number; readonly perCharacter
       if (depth > deepest) deepest = depth
     }
     return true
-  }
-  const read =
-    (follows: boolean) =>
-    <A>(offset: number | undefined, fallback: A, judge: () => A): A => {
+  })
+  const read = (follows: boolean): Budget["within"] =>
+    dual(3, <A>(offset: number | undefined, fallback: A, judge: () => A): A => {
       if (!enter(offset, follows)) return fallback
       const answer = judge()
       nesting -= 1
       if (follows) depth -= 1
       return answer
-    }
+    })
   return {
     steps: () => steps,
     limit,
@@ -329,13 +338,16 @@ export const unreadable = (source: string): Stopped | undefined => {
       chained[chained.length - 1] = before
     }
   }
-  const open = (template: boolean, head = false): boolean => {
+  const open: {
+    (head: boolean): (template: boolean) => boolean
+    (template: boolean, head: boolean): boolean
+  } = dual(2, (template: boolean, head: boolean): boolean => {
     opened.push(template)
     heads.push(head)
     chained.push(0)
     elements.push([])
     return opened.length <= maxBrackets
-  }
+  })
   while (at < length) {
     const char = charAt(at)
     if (inTemplate) {
@@ -347,7 +359,7 @@ export const unreadable = (source: string): Stopped | undefined => {
         joins = false
         regexNext = false
       } else if (char === "$" && charAt(at + 1) === "{") {
-        if (!count() || !open(true)) return nested(at)
+        if (!count() || !open(true, false)) return nested(at)
         at += 2
         inTemplate = false
         joins = true

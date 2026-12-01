@@ -279,9 +279,15 @@ const isMarkShape: {
   (value: Node): (key: string) => boolean
   (key: string, value: Node): boolean
 } = dual(2, (key: string, value: Node): boolean => {
-  const hasKey = (object: Node, name: string): boolean =>
-    object.type === "ObjectExpression" &&
-    A.some(nodesAt(object, "properties"), (inner) => O.contains(keyOf(inner, {}), name))
+  const hasKey: {
+    (name: string): (object: Node) => boolean
+    (object: Node, name: string): boolean
+  } = dual(
+    2,
+    (object: Node, name: string): boolean =>
+      object.type === "ObjectExpression" &&
+      A.some(nodesAt(object, "properties"), (inner) => O.contains(keyOf(inner, {}), name))
+  )
   if (key === "noTerm") return hasKey(value, "reason")
   if (key === "term") return O.exists(stringOf(value), Str.includes(":"))
   return (
@@ -461,7 +467,10 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
    * The mark keys an annotation is given through a name: the constant the name stands for, and each constant that
    * one spreads. Each is read as the annotation's own object would be, whatever its values are.
    */
-  const keysBehind = (given: Node, how: "named" | "second", seen: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const keysBehind: {
+    (how: "named" | "second", seen: ReadonlyArray<string>): (given: Node) => ReadonlyArray<string>
+    (given: Node, how: "named" | "second", seen: ReadonlyArray<string>): ReadonlyArray<string>
+  } = dual(3, (given: Node, how: "named" | "second", seen: ReadonlyArray<string>): ReadonlyArray<string> => {
     if (given.type !== "Identifier") return []
     const name = textAt(given, "name")
     if (O.isNone(name) || A.contains(seen, name.value)) return []
@@ -481,7 +490,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
           : []
       )
     ]
-  }
+  })
 
   const uses: Array<HelperUse> = []
   const handKeys: Array<{ readonly line: number; readonly key: string }> = []
@@ -492,7 +501,10 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
   const second: Array<number> = []
 
   /** Reads everything under `root`, written in the declaration `owner`; answers the names it reads. */
-  const read = (root: Node, owner: O.Option<string>): ReadonlyArray<string> => {
+  const read: {
+    (owner: O.Option<string>): (root: Node) => ReadonlyArray<string>
+    (root: Node, owner: O.Option<string>): ReadonlyArray<string>
+  } = dual(2, (root: Node, owner: O.Option<string>): ReadonlyArray<string> => {
     const names: Array<string> = []
     const left: Array<Node> = [root]
     for (let node = left.pop(); node !== undefined; node = left.pop()) {
@@ -643,7 +655,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
       }
     }
     return A.dedupe(names)
-  }
+  })
 
   for (const statement of nodesAt(program, "body")) {
     const named = declared(statement)

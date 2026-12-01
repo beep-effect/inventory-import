@@ -8,12 +8,14 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { shapesLeftOut } from "./Shapes.check.ts"
 import { collectionPlaces } from "./internal/collectionsCode.ts"
-import type { ListedSpec } from "./internal/listed.ts"
+import type { ListedSource, ListedSpec } from "./internal/listed.ts"
 import { listedLawOf, listedSentence } from "./internal/listed.ts"
+import type { Node } from "./internal/tryCode.ts"
 
 /** What the collections law is. */
 export const collectionsSpec: ListedSpec = {
@@ -24,7 +26,7 @@ export const collectionsSpec: ListedSpec = {
   ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: collectionPlaces,
+  offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => collectionPlaces(program)),
   // A library that hands back a native collection, which the code names to read it (Benjamin, "Effect's collections,
   // round two").
   exceptions: [

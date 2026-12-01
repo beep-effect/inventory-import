@@ -24,7 +24,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { shapesLeftOut } from "./Shapes.check.ts"
-import type { ListedException, ListedSpec } from "./internal/listed.ts"
+import type { ListedException, ListedSource, ListedSpec } from "./internal/listed.ts"
 import { listedLaw, listedSentence } from "./internal/listed.ts"
 import {
   generatorsNotDual,
@@ -38,6 +38,7 @@ import {
   staticsNotDual,
   typesNotDual
 } from "./internal/shapesCode.ts"
+import type { Node } from "./internal/tryCode.ts"
 
 /**
  * R1's exceptions: a layer whose service is a value it does not make, so `X.of({ member, … })` has nothing to name.
@@ -192,7 +193,7 @@ export const serviceShapeSpec: ListedSpec = {
   ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: servicesUnshaped,
+  offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => servicesUnshaped(program)),
   exceptions: serviceShapeExceptions
 }
 
@@ -205,7 +206,7 @@ export const fnReturnSpec: ListedSpec = {
   ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: generatorsUntyped,
+  offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => generatorsUntyped(program)),
   exceptions: fnReturnExceptions
 }
 
@@ -222,7 +223,7 @@ export const fnGenSpec: ListedSpec = {
   ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: generatorsWrapped,
+  offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => generatorsWrapped(program)),
   exceptions: []
 }
 
@@ -235,7 +236,7 @@ export const dualGeneratorsSpec: ListedSpec = {
   ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: generatorsNotDual,
+  offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => generatorsNotDual(program)),
   exceptions: []
 }
 
@@ -255,13 +256,14 @@ export const dualPlainSpec: ListedSpec = {
   ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: (program) =>
+  offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> =>
     A.dedupe([
       ...plainHelpersNotDual(program),
       ...staticsNotDual(program),
       ...typesNotDual(program),
       ...innerNotDual(program)
-    ]),
+    ])
+  ),
   exceptions: []
 }
 
@@ -274,7 +276,7 @@ export const schemaTypesSpec: ListedSpec = {
   ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: schemaTypesBroken,
+  offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => schemaTypesBroken(program)),
   exceptions: []
 }
 
@@ -287,7 +289,7 @@ export const opaqueStructsSpec: ListedSpec = {
   ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: namedStructs,
+  offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => namedStructs(program)),
   exceptions: opaqueStructsExceptions
 }
 

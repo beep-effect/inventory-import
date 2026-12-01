@@ -550,16 +550,19 @@ export const readStatements = <Form>(input: {
 }): StatementsRead<Form> => {
   const { file, find, source } = input
   const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped, line = lineAt(stopped.at)): StatementsRead<Form> => ({
+  const unreadAt: {
+    (options: { readonly line?: number }): (stopped: Stopped) => StatementsRead<Form>
+    (stopped: Stopped, options: { readonly line?: number }): StatementsRead<Form>
+  } = dual(2, (stopped: Stopped, { line = lineAt(stopped.at) }: { readonly line?: number }): StatementsRead<Form> => ({
     found: [],
     unread: O.some({ line, unread: stopped.unread })
-  })
+  }))
   const refused = unreadable(source)
-  if (refused !== undefined) return unreadAt(refused)
+  if (refused !== undefined) return unreadAt(refused, {})
   const whole = parsedAs({ file, source })
-  if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
+  if (O.isSome(whole.failed)) return unreadAt(whole.failed.value, {})
   // The parser gives a program for any text; were it ever to give none, the file is refused, not passed.
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) })
+  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) }, {})
   const found: Array<StatementAt<Form>> = A.map(find.inTree(whole.program.value), ({ at, form }) => ({
     line: lineAt(at),
     form,
@@ -571,7 +574,7 @@ export const readStatements = <Form>(input: {
       // A place in the example, as a line of the file.
       const lineOf = (offset: number): number => example.line + exampleLine(offset) - 1
       const deep = unreadable(example.code)
-      if (deep !== undefined) return unreadAt(deep, lineOf(deep.at))
+      if (deep !== undefined) return unreadAt(deep, { line: lineOf(deep.at) })
       // An example is a module of TypeScript, or of TSX when it writes an element; one that is neither is scanned.
       const asTs = parsedAs({ file: "example.ts", source: example.code })
       const module = O.isNone(asTs.failed)
