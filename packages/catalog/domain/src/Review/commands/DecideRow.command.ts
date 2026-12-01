@@ -8,7 +8,6 @@
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -342,7 +341,7 @@ export const decide: {
           holds: change,
           by: actor.memberId,
           actor: actor.memberId,
-          ...R.getSomes({ actorName: O.fromUndefinedOr(actor.name) }),
+          actorName: actor.name,
           ...(O.isSome(redoes) ? { redoes: redoes.value } : {}),
           flags: cmd.flags,
           madeOn: cmd.madeOn

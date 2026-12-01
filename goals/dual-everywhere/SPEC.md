@@ -37,11 +37,25 @@ exported or not, tests and `packages/foundation/ui-system/ui` included, but a Re
 - [x] `bun run beep laws dual` reads plain functions at module scope, with a test in
       `packages/tooling/tool/cli/test/ShapeRules.test.ts` that refuses a broken case and passes the good ones.
 - [x] `apps/inventory/src/server/App.layer.ts` holds no place.
-- [ ] `bun run beep laws places <package>` prints `0 places` for every package in [PLAN.md](PLAN.md).
-- [ ] `packages/tooling/tool/cli/ledgers/dual.json` is deleted and `dualPlainSpec.ledger` is `O.none()`;
+- [x] `bun run beep laws places <package>` prints `0 places` for every package in [PLAN.md](PLAN.md).
+- [x] `packages/tooling/tool/cli/ledgers/dual.json` is deleted and `dualPlainSpec.ledger` is `O.none()`;
       `bun run check:full` passes.
+
+Reopened 2026-11-30 ([dual covers class statics](../../explorations/ideal-architecture/decisions/2026-11-30-dual-covers-class-statics.md)):
+a class's static member that is a function of two values or more slipped past both readers.
+
+- [x] `bun run beep laws dual` reads a static method and a static field holding a function, on a class at module
+      scope, with a test in `packages/tooling/tool/cli/test/ShapeRules.test.ts` that refuses each broken case and
+      passes the good ones (an instance method, a typed static field, a static of one value, `dual(…)`).
+- [x] SH-3 in `docs/standards/shapes.md` and `docs/laws.md` name the static form. `bun run docs:check` passes.
+- [x] `Csv.ts` and `Xlsx.ts` are module namespaces of dual functions
+      ([format facades](../../explorations/ideal-architecture/decisions/2026-11-30-format-facades-are-module-namespaces.md)),
+      imported as `import * as Csv` / `import * as Xlsx` everywhere.
+- [x] `bun run dual:check` passes with no ledger and no new exception, in one pull request.
 
 ## Decisions
 
 - [2026-11-29: dual, widened](../../explorations/ideal-architecture/decisions/2026-11-29-dual-every-named-helper.md)
+- [2026-11-30: dual covers class statics](../../explorations/ideal-architecture/decisions/2026-11-30-dual-covers-class-statics.md)
+- [2026-11-30: format facades are module namespaces](../../explorations/ideal-architecture/decisions/2026-11-30-format-facades-are-module-namespaces.md)
 - [2026-11-29: shape rules (R3)](../../explorations/ideal-architecture/DECISIONS.md)

@@ -306,7 +306,7 @@ export const sendColumnMatchOf = perKey((id: ImportId) =>
                     Actor.make({
                       organizationId: who.organizationId,
                       memberId: who.id,
-                      name: who.name,
+                      name: O.some(who.name),
                       role: who.role,
                       agent: O.none()
                     })

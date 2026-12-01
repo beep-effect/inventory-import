@@ -37,14 +37,14 @@ layer(NodeServices.layer)("Import", (it) => {
       // first. The item-writing check doubles TakeBackImport from 39 paths to 78; recording a take-back's walk
       // (`MarkItemsTakenBack`, catalog-22) is 78 of its own, and waiting for that walk takes ReopenImport from 50 to 58.
       // ConfirmImport is 94 with both its later checks: the walk's wait and the fenced plan (`ConfirmPlanExpired`).
-      // MatchColumn has 58 paths with the optional display name in ColumnMatched.
+      // MatchColumn has 54 paths with the display name in ColumnMatched as Some or None.
       expect(report.transitions.length, said).toBe(30)
       expect(
         A.map(report.commands, (command) => `${command.command} ${command.paths}`),
         said
       ).toEqual([
         "StageImport 38",
-        "MatchColumn 58",
+        "MatchColumn 54",
         "RecordSuggestion 114",
         "ConfirmImport 94",
         "MarkItemsWritten 62",

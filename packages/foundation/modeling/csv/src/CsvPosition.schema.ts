@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -99,10 +100,13 @@ export class CsvTextSpan extends S.Opaque<CsvTextSpan, { readonly brand: unique 
   }).pipe($I.annoteSchema("CsvTextSpan", { description: "Where something is in the decoded text" }))
 ) {
   /** The span at `offset`, its line and character counted from `text` (`\n`, `\r` and `\r\n` each break a line). */
-  static readonly locate = (text: string, offset: number, length: number): CsvTextSpan => {
+  static readonly locate: {
+    (text: string, offset: number, length: number): CsvTextSpan
+    (offset: number, length: number): (text: string) => CsvTextSpan
+  } = dual(3, (text: string, offset: number, length: number): CsvTextSpan => {
     const at = lineCharacterAt(text, offset)
     return CsvTextSpan.make({ offset, length, line: at.line, character: at.character })
-  }
+  })
 
   /** The 1-based "line:column" a person counts in an editor. */
   static readonly render = (span: Pick<CsvTextSpan, "line" | "character">): string =>

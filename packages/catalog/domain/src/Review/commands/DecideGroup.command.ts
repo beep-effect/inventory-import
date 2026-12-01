@@ -7,7 +7,6 @@
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -160,7 +159,7 @@ export const decide: {
           organizationId: life.state.organizationId,
           change,
           by: actor.memberId,
-          ...R.getSomes({ byName: O.fromUndefinedOr(actor.name) }),
+          byName: actor.name,
           step: cmd.step,
           patch: cmd.patch,
           rows: cmd.rows,

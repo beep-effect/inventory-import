@@ -1174,3 +1174,51 @@ export const plainHelpersNotDual = (program: Node): ReadonlyArray<number> => {
     return valuesOf(fn).length >= 2 ? [node.start] : []
   })
 }
+
+/** The classes a module's own statement declares: `class X {}`, exported or not, and `const X = class {}`. */
+const classesAt = (statement: Node): ReadonlyArray<Node> => {
+  const declared =
+    statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
+      ? statement["declaration"]
+      : statement
+  if (!isNode(declared)) return []
+  if (declared.type === "ClassDeclaration") return [declared]
+  if (declared.type !== "VariableDeclaration") return []
+  return A.flatMap(nodesIn(declared["declarations"]), (declarator: Node): ReadonlyArray<Node> => {
+    const init = unwrapped(declarator["init"])
+    return isNode(init) && init.type === "ClassExpression" ? [init] : []
+  })
+}
+
+/**
+ * The function a static member is: a static method's own, or what an untyped static field holds, a plain function or
+ * one `Effect.fn` and `Effect.fnUntraced` make. A field with a type of its own is typed by it, as a `const` is.
+ */
+const staticFunction = (member: Node): O.Option<Node> => {
+  if (member["static"] !== true) return O.none()
+  if (member.type === "MethodDefinition") {
+    return member["kind"] === "method" && isFunction(member["value"]) ? O.some(member["value"]) : O.none()
+  }
+  if (member.type !== "PropertyDefinition" || isNode(member["typeAnnotation"])) return O.none()
+  const value = unwrapped(member["value"])
+  if (isFunction(value)) return O.some(value)
+  return isNode(value) && value.type === "CallExpression" ? effectFnBody(value) : O.none()
+}
+
+/**
+ * Where a class declared at module scope has a static method, or a static field holding a function, of two values or
+ * more that is not `dual` (Benjamin, 2026-11-30, "dual covers class statics"): `static f(a, b) {}`,
+ * `static readonly f = (a, b) => …` or `static readonly f = Effect.fn("f")((a, b) => …)`, with no type of its own on
+ * `f`. An instance method acts on `this`, and a React hook's name is left out.
+ *
+ * @example staticsNotDual(program of "class Csv { static parse(text, options) {} }") // [its offset]
+ */
+export const staticsNotDual = (program: Node): ReadonlyArray<number> =>
+  A.flatMap(A.flatMap(nodesIn(program["body"]), classesAt), (declared: Node): ReadonlyArray<number> => {
+    const body = declared["body"]
+    const members = isNode(body) ? nodesIn(body["body"]) : []
+    return A.flatMap(members, (member): ReadonlyArray<number> => {
+      if (O.exists(nameOf(member["key"]), isHookName)) return []
+      return O.exists(staticFunction(member), (fn) => valuesOf(fn).length >= 2) ? [member.start] : []
+    })
+  })

@@ -16,6 +16,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as SchemaIssue from "effect/SchemaIssue"
@@ -40,9 +41,12 @@ export class AllowanceTodayState extends S.Opaque<AllowanceTodayState, { readonl
   }).annotate({ description: "The day of an organization's last model call, and how many calls that day took" })
 ) {
   /** Count one call on its event's UTC day. */
-  static countCallOn(s: AllowanceTodayState, day: number): AllowanceTodayState {
-    return AllowanceTodayState.make(day === s.day ? { day: s.day, taken: s.taken + 1 } : { day, taken: 1 })
-  }
+  static readonly countCallOn: {
+    (s: AllowanceTodayState, day: number): AllowanceTodayState
+    (day: number): (s: AllowanceTodayState) => AllowanceTodayState
+  } = dual(2, (s: AllowanceTodayState, day: number): AllowanceTodayState =>
+    AllowanceTodayState.make(day === s.day ? { day: s.day, taken: s.taken + 1 } : { day, taken: 1 })
+  )
 }
 /** `AllowanceTodayState` on the wire. */
 export declare namespace AllowanceTodayState {

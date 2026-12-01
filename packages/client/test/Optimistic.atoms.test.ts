@@ -17,6 +17,7 @@ import { assertDefined } from "@effect/vitest/utils"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
@@ -46,11 +47,15 @@ class Item extends S.Opaque<Item, { readonly brand: unique symbol }>()(
     description: "The item read from the test server."
   })
 ) {
-  static readonly applyEdit = (item: Item, edit: Edit): Item =>
+  static readonly applyEdit: {
+    (item: Item, edit: Edit): Item
+    (edit: Edit): (item: Item) => Item
+  } = dual(2, (item: Item, edit: Edit): Item =>
     Item.make({
       name: O.match(edit.name, { onNone: () => item.name, onSome: (name) => name }),
       unit: O.match(edit.unit, { onNone: () => item.unit, onSome: (unit) => unit })
     })
+  )
 }
 
 class Edit extends S.Opaque<Edit, { readonly brand: unique symbol }>()(
@@ -223,7 +228,7 @@ const world = Effect.fnUntraced(function* (
             })
           )
         ),
-    changes: [optimisticChange(itemShown, Item.applyEdit)],
+    changes: [optimisticChange<Item, never, Edit>(itemShown, Item.applyEdit)],
     failed: () => "The item was not saved.",
     onAnswer: (answer, input, registry) => {
       answered.push([answer, input, registry])
