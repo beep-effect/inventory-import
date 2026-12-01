@@ -2,6 +2,7 @@ import { expect, it } from "@effect/vitest"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { Keeping } from "@inventory/client/Keeping.schema"
 import { PredictAt, Sent } from "@inventory/client/Model.schema"
 import { ReadFrame } from "@inventory/client/ReadFrame.schema"
 
@@ -37,7 +38,9 @@ it("describes what the entry identifies and when its event is covered", () => {
   )
 })
 
-it("keeps the names its schemas had before they left Model.atoms.ts", () => {
+it("keeps the names its schemas had before they moved, and names Keeping by its package", () => {
   expect(S.resolveAnnotations(Sent)?.identifier).toBe("@inventory/client/Model/Sent")
   expect(S.resolveAnnotations(PredictAt)?.identifier).toBe("@inventory/client/Model/PredictAt")
+  expect(S.resolveAnnotations(ReadFrame)?.identifier).toBe("@inventory/client/Model/ReadFrame")
+  expect(S.resolveAnnotations(Keeping)?.identifier).toBe("@inventory/client/Api/Keeping")
 })

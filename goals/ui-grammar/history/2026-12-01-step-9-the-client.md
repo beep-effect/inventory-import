@@ -31,7 +31,7 @@ One commit for each part, in the plan's order.
    private. `askAgainEvery` is no longer exported (nothing outside its file read it). One change of order inside the
    same synchronous turn: the two window listeners are added before the read and the timer are mounted.
 5. **Tab and Optimistic** (`3f01fb35`). `Tab.rules.ts` holds `lockOf` and `takingOf`; `Optimistic.rules.ts` holds
-   `optimisticChange` and its type. The lock names `inventory-tab:<id>` and `inventory-taking:<id>` are unchanged.
+   `optimisticChange` and its type (and, after review, `Shown` and `Pending`). The lock names `inventory-tab:<id>` and `inventory-taking:<id>` are unchanged.
 6. **Member in three** (`d1ccea61`). `Member.atoms.ts` keeps the atoms (`memberSource`, `member`,
    `whoIsSignedInAsked*`, `memberKey`, `ofMember`, `keptOfMember`, `beforeOwnSwitch`); `Member.runtime.ts` takes the
    provide functions, the asks, `NotSentElsewhere` and the page-member helpers; `Member.rules.ts` takes `keyOfMember`,
@@ -56,7 +56,7 @@ One commit for each part, in the plan's order.
    (`installedReporting`, `installedTroubles`, `installedRefusals`). `Toast.browser.ts` takes `toastError`,
    `toastCause` and `reloadAction` (sonner). The runtime file imports nothing of the rules, not even a type: an
    installed refusal's words are kept as `RefusalWords`, and `sayError` adds the empty `problems` and `reference` it
-   added before. `FieldWords`, a private token schema, is `FieldLabel`, so the `words` line falls.
+   added before. `FieldWords`, a private token schema, is `ReadableFieldKey`, so the `words` line falls.
    `ApiRuntime.runtime.ts` is `Call.runtime.ts` (git rename, no exported name changed). `Failures.check.ts`'s header
    and its `squash:check` sentence name `SayError.rules` and `Toast.browser`. 32 importer files outside the client
    (36 old import lines became 46, a `SayError` line that read a toast becoming two) plus 3 dynamic imports in the app's
@@ -106,7 +106,7 @@ They landed with part 9.
   words as `RefusalWords` instead, and `sayError` adds `problems: []` and `reference: none` as `installRejectionSentences`
   did, so no import runs back from the runtime to the rules, not even one a cycle checker might count. What the person
   reads is the same object.
-- **`FieldWords` is `FieldLabel`.** The plan said only "a non-...Words name"; it is private, so no reader changed.
+- **`FieldWords` is `ReadableFieldKey`.** The plan said only "a non-...Words name"; it is private, so no reader changed.
 - **A new test file**, `SayError.runtime.test.ts`, beside the plan's "an install that is not installed".
 - **A new test** pins the identifiers of `Sent` and `PredictAt` (`Model.property.test.ts`): before, changing either
   failed no test.
@@ -151,6 +151,32 @@ They landed with part 9.
 - After each part: type-check of every workspace, the client, catalog-web, access-web, review and app suites, the
   laws the moved files are in, and `fallow architecture` (0 circular dependencies, 0 re-export cycles).
 
+## After review
+
+Two reviewers read the build; what they found and what changed:
+
+- `Optimistic.rules.ts` read the `Shown` type from `Optimistic.atoms.ts`, and the atoms file read the rules: types only,
+  but the one place in the client where a rules file pointed up at its atoms. `Shown` and `Pending` (types only) moved
+  into `Optimistic.rules.ts`; the atoms file reads them from there, so imports run atoms to rules only. `Shown` was read
+  by no other file.
+- `Keeping`'s identifier was the bare `"Keeping"`; it is `@inventory/client/Api/Keeping`, as the client's other
+  identifiers name their package. It was new in this step, so no stored or sent name changes. `Model.property.test.ts`
+  now pins it and `ReadFrame`'s identifier too (`@inventory/client/Model/ReadFrame`, moved in part 2).
+- The private schema `FieldLabel` (the old `FieldWords`) is `ReadableFieldKey`: `FieldLabel` is also a kit component.
+- `laws pattern-keys` told every layer that opens no kind to wait for the review region's step 10; it now says so to
+  the review region only, and tells the app that it opens no kind (a new case in `PatternKeys.test.ts`).
+- `AtomNames.test.ts` said Model.atoms.ts calls `perKey`; the calls are in `Model.runtime.ts`. The test now also reads
+  `Api.atoms.ts` (`answerOf`, a plain function) and asserts that `Model.runtime.ts` is not an atoms file. Its fixture's
+  namespace import, and a `BlockFiles.test.ts` fixture, named the removed key `@inventory/client/Api`; they now name
+  `@beep/browser/PerKey.runtime` and `@inventory/catalog-web/Imports`.
+- Pointers fixed: `asPressed` is in `Member.runtime.ts` (`observability-here.md`); the contract-derived client is
+  `makeApiAtoms` in `Api.runtime.ts` (`.claude/agents/domain.md`); `writeRetry` is in `Call.runtime.ts` (`docs/qa/QA.md`,
+  wrong before this step too); `docs/standards/imports.md` says the client opens atoms, runtime, rules, browser and
+  schema at step 9.
+- Proven by breaking once: an atom with a wrong name added to `Model.atoms.ts`, the atom-names test failed; the
+  pattern-keys advice given to every layer as the review region's, the new app case failed; each identifier changed,
+  its line of the identifier test failed.
+
 ## Not checked
 
 - Nothing was seen on screen: no dev server was started.
@@ -162,12 +188,12 @@ They landed with part 9.
 - `origin/main` moved 14 commits past the last merge; none touches `packages/client`, and it was not merged in.
 - `Keeping` as a schema is checked by the type-check and the drift test only; nothing at run time reads its schema.
 - Goal records and research that name the old keys (`@inventory/client/Api`, `MemberAtoms`, `Model`) were left as
-  written; two tooling test fixtures name `@inventory/client/Api` as made-up input and were left too.
+  written.
 
 ## Left for the orchestrator
 
 - The PLAN's status cell, the pull request and its body (the carried `defaults` exemption; `askAssistant` as above).
 - `defaults` says three review-region files hold fewer places than the baseline (`GridBands.tsx`, `draft/words.ts`,
   `parts.tsx`): `main`'s, not this step's, left as they are.
-- Four tooling test fixtures still name `@inventory/client/Api` or `packages/client/src/Api.atoms.ts` as made-up
-  input, and two JSDoc examples of `failuresCode.ts` name `Api.atoms.ts`; left as written.
+- Tooling test fixtures that name `packages/client/src/Api.atoms.ts` as made-up input (`Findings`, `AtomBuilds`), and
+  two JSDoc examples of `failuresCode.ts` that name it, were left as written: the file still exists.

@@ -192,7 +192,7 @@ return yield* A.head(rows).pipe(
 ## A refusal the browser makes itself
 
 `NotSentElsewhere` (a write pressed for the organization the person has left) is a typed failure of the kit's write
-atoms (`asPressed` in `packages/client/src/Member.atoms.ts`, run by `send` and `ask`). The HTTP client cannot fail with
+atoms (`asPressed` in `packages/client/src/Member.runtime.ts`, run by `send` and `ask`). The HTTP client cannot fail with
 it (`HttpClient.transform` keeps the client's own failures), so `ofThisPage` hands the 401 on and the atom turns it
 into `NotSentElsewhere` once it knows the page is another member's. A screen that types its write's failures names it:
 `Effect.Error<ReturnType<Client["items"]["edit"]>> | NotSentElsewhere`.

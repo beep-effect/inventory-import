@@ -35,26 +35,9 @@ import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
 import { apiRuntime, invalidate } from "./Api.runtime.ts"
 import { memberKey } from "./Member.atoms.ts"
-import type { OptimisticChange } from "./Optimistic.rules.ts"
+import type { OptimisticChange, Pending, Shown } from "./Optimistic.rules.ts"
 import { SavedPress } from "./SavedPress.schema.ts"
 import { toastCause } from "./Toast.browser.ts"
-
-/** One change on its way to the server, as it shows on a read: which press made it, and what it does to the value. */
-interface Pending<S> {
-  readonly press: number
-  readonly apply: (value: S) => S
-}
-
-/**
- * A read the screen shows through optimistic writes: the read's own value with every change still on its way applied
- * on top, marked waiting while there is one. Screens read this atom; a refresh of it asks the read again.
- */
-export interface Shown<S, E> extends Atom.Atom<AsyncResult.AsyncResult<S, E>> {
-  /** The read underneath, which a write reads again once its last change has been answered. */
-  readonly source: Atom.Atom<AsyncResult.AsyncResult<S, E>>
-  /** The changes on their way, oldest first. */
-  readonly pending: Atom.Writable<ReadonlyArray<Pending<S>>>
-}
 
 /** Wraps a read so optimistic writes can show their changes on it. */
 export const shown = <S, E>(read: Atom.Atom<AsyncResult.AsyncResult<S, E>>): Shown<S, E> => {

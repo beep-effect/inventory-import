@@ -481,6 +481,10 @@ describe("laws pattern-keys", () => {
       expect(exactAdvice({ target: "./src/Rows.rules.ts", dir: "packages/review", layer: "review" })).toBe(
         "a review package opens no kind yet: it opens the kinds other packages read of it, counted at its step of goals/ui-grammar (the review region's is step 10; Kinds.schema.ts, exportedBy). Until then add no key: import the file inside the package"
       )
+      // The app opens no kind, and never will: it is told so, with no step to wait for.
+      expect(exactAdvice({ target: "./src/Main.rules.ts", dir: "apps/inventory", layer: "app" })).toBe(
+        "the app layer opens no kind (Kinds.schema.ts, exportedBy): add no key, and import the file inside the package"
+      )
     })
 
     it("finds the line a key is written on", () => {

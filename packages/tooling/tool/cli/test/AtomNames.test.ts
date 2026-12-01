@@ -122,9 +122,9 @@ export const { cellAtom, cells } = perKey((id: string) => Atom.make(id))
     expect(
       named(`import * as Atom from "effect/reactivity/Atom"
 import { perKey as keyedBy } from "./Api.atoms.ts"
-import * as Api from "@inventory/client/Api"
+import * as PerKey from "@beep/browser/PerKey.runtime"
 export const a = keyedBy((id: string) => Atom.make(id))
-export const b = Api.perKey((id: string) => Atom.make(id))
+export const b = PerKey.perKey((id: string) => Atom.make(id))
 export const c = (keyedBy((id: string) => Atom.make(id)).pipe(Atom.keepAlive) as never)
 `)
     ).toEqual(["4 a keyed aOf", "5 b keyed bOf", "6 c keyed cOf"])
@@ -250,11 +250,15 @@ layer(here)("laws atom-names, this repository's files", (it) => {
       expect(A.map(region, withoutLine)).toEqual(["regionAtom suffix region", "regionTableAtom suffix regionTable"])
       const grid = yield* read("packages/review/src/internal/ReviewGrid.atoms.ts")
       expect(A.map(grid, withoutLine)).toEqual(["gridAtom suffix grid"])
-      // The client's helpers that end in Of are plain functions, and Model.atoms.ts calls perKey only inside one.
+      // The client's helper that ends in Of (`answerOf`) is a plain function, and Model.atoms.ts makes its atoms
+      // inside one (`watchOne`). The client's perKey calls are in Model.runtime.ts, a runtime file the law never opens.
       const tab = yield* read("packages/client/src/Tab.atoms.ts")
+      const api = yield* read("packages/client/src/Api.atoms.ts")
       const model = yield* read("packages/client/src/Model.atoms.ts")
       expect(tab).toEqual([])
+      expect(api).toEqual([])
       expect(model).toEqual([])
+      expect(isAtomsFile("packages/client/src/Model.runtime.ts")).toBe(false)
       // The other two files of the pilot are no atoms files: the law never opens them.
       expect(isAtomsFile("packages/foundation/ui-system/ui/src/PageHeader.component.tsx")).toBe(false)
       expect(isAtomsFile("packages/foundation/ui-system/ui/src/Views.component.tsx")).toBe(false)

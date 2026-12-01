@@ -9,7 +9,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** How long a read nobody looks at is kept: `keepUnwatched`, or the page's life for an answer that never changes. */
 export const Keeping = LiteralKit(["unwatched", "page"]).annotate({
-  identifier: "Keeping",
+  identifier: "@inventory/client/Api/Keeping",
   description: "How long a read nobody looks at is kept: for keepUnwatched, or for the page's life"
 })
 

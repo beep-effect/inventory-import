@@ -98,7 +98,7 @@ const NonblankReason = S.String.check(S.isPattern(/\S/)).annotate({
 const reasonOf = (error: unknown): O.Option<string> =>
   P.hasProperty(error, "reason") ? O.liftPredicate(error.reason, S.is(NonblankReason)) : O.none()
 
-const FieldLabel = S.String.pipe(
+const ReadableFieldKey = S.String.pipe(
   S.decode(SchemaTransformation.transform({ decode: Str.replace(/([a-z])([A-Z])/g, "$1 $2"), encode: (key) => key })),
   S.decode(SchemaTransformation.toLowerCase())
 ).annotate({ description: "A request field key in readable words." })
@@ -128,7 +128,7 @@ export const sayRequestIssue: {
   const key = A.findLast(path, P.isString)
   const label = O.orElse(
     O.match(key, { onNone: () => R.get(options.fields, ""), onSome: (key) => R.get(options.fields, key) }),
-    () => O.flatMap(key, S.decodeOption(FieldLabel))
+    () => O.flatMap(key, S.decodeOption(ReadableFieldKey))
   )
   return O.match(O.flatMap(label, S.decodeOption(ProblemSentence)), {
     onNone: () => "A value was not accepted. Check it and try again.",
