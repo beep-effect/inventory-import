@@ -519,6 +519,23 @@ describe("Failures a person can act on", () => {
   )
 
   it.effect(
+    "a workbook whose main part has another name is read; a zip that is no Office file is refused as a zip",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      FileProblem | FileMoved | ChunkNotLoaded | SpreadsheetTable
+    > {
+      const table = yield* readSpreadsheet({
+        file: fixture("renamed-main.xlsx", "renamed.xlsx"),
+        sheet: O.none(),
+        onProgress: () => {}
+      })
+      expect(A.map(table.rows, texts)).toEqual([["Bolt", "5"]])
+      const zip = yield* failure(fixture("photos.zip", "photos.zip"))
+      expect(zip).toMatchObject({ kind: "wrongType", problem: expect.stringContaining("a zip archive") })
+    })
+  )
+
+  it.effect(
     "empty: a file of no bytes, one of blank rows, and a workbook with nothing in it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
       const nothing = yield* failure(textFile("", "empty.csv"))

@@ -231,7 +231,11 @@ export function makeJobs(): ReadonlyArray<Job> {
           material: bar.name,
           sku: bar.sku,
           unit: "length",
-          problem: Problem.makeOption({ kind: "unit", column: O.some("unit"), ask: O.some("Pick a unit") })
+          problem: Problem.makeOption({
+            kind: "unit",
+            answer: { kind: "type", column: "unit" },
+            ask: O.some("Pick a unit")
+          })
         })
       }
       if (kind === "comma") {
@@ -246,9 +250,10 @@ export function makeJobs(): ReadonlyArray<Job> {
           qty,
           problem: Problem.makeOption({
             kind: "comma",
-            column: O.some("qty"),
-            fix: O.some(
-              Fix.make({
+            answer: {
+              kind: "fix",
+              column: O.some("qty"),
+              fix: Fix.make({
                 column: "qty",
                 to,
                 label: O.some("a decimal point"),
@@ -261,7 +266,7 @@ export function makeJobs(): ReadonlyArray<Job> {
                   detail: O.some("Every other quantity in the file uses a point.")
                 }
               })
-            )
+            }
           })
         })
       }
@@ -273,7 +278,11 @@ export function makeJobs(): ReadonlyArray<Job> {
           material: material.name,
           sku: material.sku,
           unit: material.unit,
-          problem: Problem.makeOption({ kind: "stock", column: O.some("sku"), ask: O.some("Type a SKU") })
+          problem: Problem.makeOption({
+            kind: "stock",
+            answer: { kind: "type", column: "sku" },
+            ask: O.some("Type a SKU")
+          })
         })
       }
       jobs[jobAt] = Job.make({ ...job, lines })
@@ -287,7 +296,9 @@ export function makeJobs(): ReadonlyArray<Job> {
         Line.make({
           ...entry,
           problem: O.map(entry.problem, (problem) =>
-            problem.kind === "unit" ? Problem.make({ ...problem, choices: O.some(unitChoices(entry, all)) }) : problem
+            problem.kind === "unit"
+              ? Problem.make({ ...problem, answer: { kind: "pick", column: "unit", choices: unitChoices(entry, all) } })
+              : problem
           )
         })
       )
@@ -337,7 +348,7 @@ export const questionRows = dual<
             id: `line-${entry.line}`,
             line: entry.line,
             cells: { material: entry.material, job: entry.job, sku: entry.sku, qty: entry.qty, unit: entry.unit },
-            problem: O.some(problem)
+            standing: ReviewRow.standingOf(O.some(problem))
           })
         ]
       })
@@ -349,11 +360,11 @@ export const questionRows = dual<
 export function recheckLine(input: { readonly cells: Readonly<Record<string, string>> }): O.Option<Problem> {
   const { cells } = input
   if (!O.exists(R.get(cells, "sku"), (sku) => A.contains(knownSkus, sku)))
-    return Problem.makeOption({ kind: "stock", column: O.some("sku"), ask: O.some("Type a SKU") })
+    return Problem.makeOption({ kind: "stock", answer: { kind: "type", column: "sku" }, ask: O.some("Type a SKU") })
   if (!O.exists(R.get(cells, "qty"), (qty) => /^\d+(\.\d+)?$/.test(qty)))
-    return Problem.makeOption({ kind: "comma", column: O.some("qty") })
+    return Problem.makeOption({ kind: "comma", answer: { kind: "type", column: "qty" } })
   if (!O.exists(R.get(cells, "unit"), (unit) => A.contains(["m", "pcs", "kg", "L"], unit)))
-    return Problem.makeOption({ kind: "unit", column: O.some("unit") })
+    return Problem.makeOption({ kind: "unit", answer: { kind: "type", column: "unit" } })
   return O.none()
 }
 
@@ -369,7 +380,7 @@ const answerOf: {
         onNone: () => "open",
         onSome: (decision) => {
           if (decision.place.kind === "leftOut") return "out"
-          const column = O.match(problem.column, { onNone: () => "", onSome: identity })
+          const column = O.match(Problem.columnOf(problem), { onNone: () => "", onSome: identity })
           if (A.contains(decision.accepted, column)) return "answered"
           return O.match(R.get(decision.edits, column), {
             onNone: () => "open",
@@ -447,7 +458,7 @@ export function reviewJobs(input: {
           onSome: (problem) => {
             if (problem.kind === "unit") {
               const hint = O.flatMap(
-                problem.choices,
+                Problem.choicesOf(problem),
                 A.findFirst((choice) => choice.suggested)
               )
               return O.match(hint, {
@@ -458,7 +469,7 @@ export function reviewJobs(input: {
               })
             }
             if (problem.kind === "comma")
-              return O.match(problem.fix, {
+              return O.match(Problem.fixOf(problem), {
                 onNone: () =>
                   `${index === 0 ? "Line" : "line"} ${entry.line} has ${entry.qty} ${entry.unit} of ${entry.material}, a decimal comma the fix reads as `,
                 onSome: (fix) =>

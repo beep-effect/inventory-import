@@ -182,6 +182,15 @@ copied tests included, with no override.
   a comment or a string is no place; the kit's hashed files and every test are left out. What it does not see is in
   the header of `Laws/internal/uncheckedCode.ts`. Its ledger (`ledgers/unchecked.json`, in each package) held 214
   places in 67 files on 2026-12-01, compared with main's as the bans' ledgers are, and only falls.
+- **No check is turned off in code of ours** (goals/reference-grade, step 7): no comment turns a linter's rule off
+  (`oxlint-disable` or `eslint-disable`, for a line, the next one or the file) and none the compiler's (`@ts-ignore`,
+  `@ts-nocheck`), in any code file under `apps/` and `packages/`, tests included (`silenced:check`,
+  `bun run beep laws silenced`). `@ts-expect-error` passes: it is a test of the types. A rule's exception is written
+  where the rule is set, an `overrides` entry of the package's `.oxlintrc.json` (`@inventory/form` and
+  `@inventory/review`), and `LintOverrides.test.ts` holds each restated list equal to the atoms rule's but for its one
+  exception. The one folder left out is the components copied into `packages/foundation/ui-system/ui/src/components/`,
+  kept as their registry wrote them. A cast (`as unknown as`) is the assertion ban's; the kit's eight are listed for
+  beep-effect (`goals/package-quality-loop/beep-effect.md`).
 - **The package quality loop's four laws** (Benjamin, 2026-12-01; explorations/ideal-architecture, "four law
   candidates start as laws"; `Laws/LoopLaws.check.ts`). The loop saw each pattern in three packages or more. A test
   narrows a `Result`, an `Exit` or an `Option` with the assert of `@effect/vitest/utils` that names the expected
@@ -245,9 +254,12 @@ total. A file carried on main is a source like any other, so a file split again 
 one. Once the change merges, `from` has done its work, judged against where the branch left main on a push too: it
 may be taken off, `bun run beep laws lower` takes it off, and it must be off in the change that next changes the
 line's number (the law then says to write the number alone). A line left as main has it keeps its `from` without a
-word, so no other change turns red for it. Only the ledgers that hold a number a file follow a split: the
-unsafe-asserts ledger (a count by reason) and `defaults-baseline.json` follow a rename git sees and nothing else, so a
-split of a file either lists is Benjamin's to settle.
+word, so no other change turns red for it. The ledgers that hold a number a file follow a split, and so does
+`defaults-baseline.json` (2026-12-01, after a split met a new baseline and turned main red): its carried line is
+`{ "held": [2, 0, 0, 0], "from": ["packages/x/src/Big.tsx"] }`, and the files carried from main's lines may hold together
+no more of each kind than those lines, less what the old files, and any file git sees renamed from them, still hold.
+The unsafe-asserts ledger (a count by reason) follows a rename git sees and nothing else, so a split of a file it lists
+is Benjamin's to settle.
 
 **How a ledger rises once for a new rule** (`Laws/internal/ledger.ts`, `readsAgainst`; its tests are
 `packages/tooling/tool/cli/test/LedgerReads.test.ts`). A law of several rules counts every one in the same number a

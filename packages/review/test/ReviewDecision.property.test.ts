@@ -34,6 +34,9 @@ import {
   Activity,
   ActivitySource,
   ActivityStep,
+  AnswerKind,
+  AppliedHow,
+  AppliedHowKind,
   CellMark,
   CellMarkState,
   ChangeDecider,
@@ -56,17 +59,19 @@ import {
   Fix,
   FixGroup,
   FixSource,
+  GroupHeading,
+  GroupHeadingKind,
   GroupPatches,
   GroupRows,
   HeldBy,
   HeldRow,
   ImportChange,
   ImportResult,
-  MarkAuthor,
   MarkSource,
   Patch,
   PatchKind,
   Problem,
+  ProblemAnswer,
   ProblemKind,
   ProblemTone,
   QueueEntry,
@@ -75,6 +80,8 @@ import {
   ReviewRow,
   ReviewState,
   ReviewWords,
+  RowStanding,
+  RowStandingKind,
   RowStatus,
   RowView,
   SavedDecisions,
@@ -139,7 +146,14 @@ const schemas: Record<string, S.Top> = {
   FilterId,
   FixSource,
   HeldBy,
-  MarkAuthor,
+  AnswerKind,
+  AppliedHowKind,
+  GroupHeadingKind,
+  RowStandingKind,
+  AppliedHow,
+  GroupHeading,
+  ProblemAnswer,
+  RowStanding,
   MarkSource,
   PatchKind,
   ProblemTone,
@@ -218,20 +232,25 @@ it("documents optional review fields on the encoded keys", () => {
     {
       schema: Problem,
       name: "Problem",
-      key: "fix",
-      description: "What would settle it. Without one the person edits the value or leaves the row out."
+      key: "answer",
+      description:
+        "What would settle it: a fix, a pick between choices, a value to type into its column, or none (the " +
+        "person edits nothing here and leaves the row out)."
     },
     {
       schema: ReviewRow,
       name: "ReviewRow",
-      key: "problem",
-      description: "Why this row needs the person. A row without one is ready."
+      key: "standing",
+      description:
+        "What the caller says of the row: nothing wrong (ready), a problem, left out by its rule, or already " +
+        'stored. A stored row shows under All with its tag (`words.stored`, "Already there"), counts apart from ' +
+        'Needs you, Ready and Left out, and offers no answer, not even "Leave out".'
     },
     {
       schema: FixGroup,
       name: "FixGroup",
-      key: "label",
-      description: "The fix's `label`, when its rows end in different values."
+      key: "heading",
+      description: "How its heading and button name the change: its value, a label, or none"
     }
   ]
   for (const { schema, name, key, description } of fields) {

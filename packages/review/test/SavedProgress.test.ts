@@ -378,7 +378,7 @@ describe("saved progress", () => {
       id: `row-${i + 2}`,
       line: i + 2,
       cells: { name: `Item ${i}`, qty: "" },
-      problem: O.some(Problem.make({ kind: "blank", column: O.some("qty") }))
+      standing: ReviewRow.standingOf(O.some(Problem.make({ kind: "blank", answer: { kind: "type", column: "qty" } })))
     })
   )
   class Step extends S.Opaque<Step, { readonly brand: unique symbol }>()(

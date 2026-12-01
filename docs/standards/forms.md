@@ -35,8 +35,8 @@ may keep a whole draft for reopening after a refusal. The form layer is the only
 through TanStack's React hook.
 
 **Check.** Read the form and its neighbouring atoms for per-box state. Run lint for the owning package and
-`@inventory/form`. The atoms lint restricts direct store imports and TanStack's store hooks, with the named hook
-exception in `Form.component.tsx`.
+`@inventory/form`. The atoms lint restricts direct store imports and TanStack's store hooks. The one exception,
+`Form.component.tsx`, is an `overrides` entry of `@inventory/form`'s `.oxlintrc.json`, not a comment on the import.
 
 ## FO-4. A parity test comes before deletion
 
