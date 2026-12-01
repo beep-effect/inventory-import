@@ -63,6 +63,7 @@ import type { Workspace } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { readLine, readLines } from "../../Text.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import type { Handed } from "./internal/refCallbacksCode.ts"
 import { readScreen } from "./internal/refCallbacksCode.ts"
@@ -184,16 +185,14 @@ export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* ():
   const listed = yield* repo.run("git", ["ls-files", "--cached", "--others", "--exclude-standard", ...screens])
   // A list git could not give is not an empty list: nothing was checked, and the law says so.
   if (listed.code !== 0) {
+    const why = yield* readLine(listed.stderr)
     return A.make<[RefCallbacksFinding, RefCallbacksFinding]>(
       RefCallbacksFinding.cases.Refused.make({}),
-      RefCallbacksFinding.cases.Unlisted.make({ why: Str.trim(listed.stderr) })
+      RefCallbacksFinding.cases.Unlisted.make({ why })
     )
   }
-  const files = yield* Effect.filter(
-    A.filter(Str.split("\n")(listed.stdout), Str.isNonEmpty),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
-  )
+  const lines = yield* readLines(listed.stdout)
+  const files = yield* Effect.filter(lines, (file) => repo.exists(repo.join(repo.root, file)), { concurrency: 1 })
   const workspaces = yield* repo.workspaces
   const hookModules = hookModulesOf(workspaces)
   const read = yield* Effect.forEach(

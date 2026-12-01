@@ -29,6 +29,7 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 
 import type { RepoError } from "../../Cli.errors.ts"
+import { readLine } from "../../Text.schema.ts"
 import { CloudflareId } from "./InfraSetup.task.ts"
 import { Workstation } from "./Workstation.service.ts"
 
@@ -288,7 +289,9 @@ const failed: {
   (said: string): (what: string) => Effect.Effect<never, DumpStopped, never>
   (what: string, said: string): Effect.Effect<never, DumpStopped, never>
 } = dual(2, (what: string, said: string): Effect.Effect<never, DumpStopped, never> =>
-  stop(`${what} did not answer as expected. Nothing was written. It said: ${Str.trim(said)}`)
+  Effect.flatMap(readLine(said), (line) =>
+    stop(`${what} did not answer as expected. Nothing was written. It said: ${line}`)
+  )
 )
 
 /**

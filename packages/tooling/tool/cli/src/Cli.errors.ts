@@ -56,6 +56,31 @@ export declare namespace Unencodable {
 }
 
 /**
+ * A text did not read through one of the CLI's own total codecs (a tool's NUL-ended entries, its lines, one trimmed
+ * line): those codecs accept every string, so this is a broken invariant, a defect. `message` names the codec, never
+ * the text.
+ *
+ * @category errors
+ */
+export class Undecodable extends S.TaggedError<Undecodable, { readonly brand: unique symbol }>($I`Undecodable`)(
+  "Undecodable",
+  {
+    message: S.String.pipe(S.annotateKey({ description: "Which of the CLI's own codecs did not read its text" }))
+  },
+  $I.annote("Undecodable", {
+    description: "A text the CLI's own total codec did not read: a broken invariant, a defect"
+  })
+) {}
+
+/** The encoded value of `Undecodable`, written out. */
+export declare namespace Undecodable {
+  export interface Encoded {
+    readonly _tag: "Undecodable"
+    readonly message: string
+  }
+}
+
+/**
  * A rule stopped before it could judge anything, and said why: its sentence is already printed; this only makes the
  * process exit with 2 (`mutants patches` when an unchanged copy does not pass, as the script it replaces did).
  *

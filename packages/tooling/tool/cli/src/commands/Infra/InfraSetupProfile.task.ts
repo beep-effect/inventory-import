@@ -9,9 +9,9 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
 
 import type { RepoError } from "../../Cli.errors.ts"
+import { readLine } from "../../Text.schema.ts"
 import {
   accountIn,
   connected,
@@ -61,7 +61,8 @@ const profileConnected: {
     const listed = Effect.gen(function* () {
       const answer = yield* workstation.ask("bunx", ["alchemy", "profile", "list"])
       if (answer.code !== 0) {
-        return yield* stop(`\`bunx alchemy profile list\` failed: ${Str.trim(answer.stderr)}.`)
+        const said = yield* readLine(answer.stderr)
+        return yield* stop(`\`bunx alchemy profile list\` failed: ${said}.`)
       }
       return A.findFirst(profilesOf(answer.stdout), (one) => one.name === name)
     })
@@ -73,7 +74,8 @@ const profileConnected: {
       )
       const made = yield* workstation.ask("bunx", ["alchemy", "profile", "create", name])
       if (made.code !== 0) {
-        return yield* stop(`\`bunx alchemy profile create ${name}\` failed: ${Str.trim(made.stderr)}.`)
+        const said = yield* readLine(made.stderr)
+        return yield* stop(`\`bunx alchemy profile create ${name}\` failed: ${said}.`)
       }
     }
     const toConnect = missing(O.match(before, { onNone: () => "", onSome: (one) => one.providers }))

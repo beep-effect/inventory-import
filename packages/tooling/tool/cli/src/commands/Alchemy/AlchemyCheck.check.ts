@@ -19,6 +19,7 @@ import * as Base64 from "effect/encoding/Base64"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { readEntries, readLine } from "../../Text.schema.ts"
 import { Pin } from "./Alchemy.schema.ts"
 import type { KeptFile, PinState } from "./AlchemyPin.rules.ts"
 import { checkedSentence, inLock, inconsistent, problems, vendorFolder } from "./AlchemyPin.rules.ts"
@@ -46,10 +47,13 @@ export const workspaceManifests = Effect.gen(function* () {
     "package.json",
     "*/package.json"
   ])
-  if (listed.code !== 0)
-    return yield* RepoError.make({ path: "git", message: `git ls-files failed: ${Str.trim(listed.stderr)}` })
+  if (listed.code !== 0) {
+    const said = yield* readLine(listed.stderr)
+    return yield* RepoError.make({ path: "git", message: `git ls-files failed: ${said}` })
+  }
+  const entries = yield* readEntries(listed.stdout)
   return yield* Effect.filter(
-    A.filter(Str.split(listed.stdout, "\0"), (path) => Str.isNonEmpty(path) && path !== "package.json"),
+    A.filter(entries, (path) => path !== "package.json"),
     (path) => repo.exists(repo.join(repo.root, path)),
     { concurrency: 1 }
   )

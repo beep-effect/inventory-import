@@ -1,11 +1,4 @@
 {
   "packages/catalog/web/src/Conversation.state.ts": 1,
-  "packages/catalog/web/src/UploadStep.screen.tsx": 1,
-  "packages/catalog/web/src/internal/retryQueuedReviewAct.ts": 2,
-  "packages/catalog/web/src/internal/reviewPressAct.ts": 1,
-  "packages/catalog/web/src/internal/spreadsheet/csv.ts": 2,
-  "packages/catalog/web/src/internal/spreadsheet/read.ts": 2,
-  "packages/catalog/web/src/internal/spreadsheet/xlsx.ts": 6,
-  "packages/catalog/web/src/internal/storedWaiting.ts": 1,
-  "packages/catalog/web/src/internal/view.ts": 3
+  "packages/catalog/web/src/UploadStep.screen.tsx": 1
 }

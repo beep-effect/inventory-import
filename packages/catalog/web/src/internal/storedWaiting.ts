@@ -91,9 +91,10 @@ const OlderHold = S.Union([
   S.Struct({ kind: S.tag("refused"), reason: S.String }),
   S.Struct({ kind: S.tag("elsewhere"), theirs: StoredDecision }),
   S.Struct({ kind: S.tag("othertab"), thisTab: StoredDecision.pipe(S.OptionFromOptionalKey) })
-])
-  .annotate({ description: "Why one of the person's rows was held, as an older page kept it" })
-  .pipe(S.toTaggedUnion("kind"))
+]).pipe(
+  S.annotate({ description: "Why one of the person's rows was held, as an older page kept it" }),
+  S.toTaggedUnion("kind")
+)
 type OlderHoldEncoded =
   | { readonly kind: "refused"; readonly reason: string }
   | { readonly kind: "elsewhere"; readonly theirs: StoredDecisionEncoded }

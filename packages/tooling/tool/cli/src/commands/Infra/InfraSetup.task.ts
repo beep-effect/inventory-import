@@ -47,6 +47,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { readLine } from "../../Text.schema.ts"
 import {
   envFilesFor,
   failedInOnePassword,
@@ -649,7 +650,9 @@ const opFailed: {
   (said: string): (what: string) => Effect.Effect<never, SetupStopped, never>
   (what: string, said: string): Effect.Effect<never, SetupStopped, never>
 } = dual(2, (what: string, said: string): Effect.Effect<never, SetupStopped, never> =>
-  stop(`1Password: ${what} failed: ${Str.trim(said)}. Nothing was written to ${opEnvFile}.`)
+  Effect.flatMap(readLine(said), (line) =>
+    stop(`1Password: ${what} failed: ${line}. Nothing was written to ${opEnvFile}.`)
+  )
 )
 
 /** The owner's own references file as it stands, or nothing when he has none. */
@@ -795,7 +798,8 @@ const gitHubLogin: {
     const workstation = yield* Workstation
     const login = Effect.gen(function* () {
       const answer = yield* workstation.ask("gh", ["api", "user", "--jq", ".login"])
-      return answer.code === 0 && Str.isNonEmpty(Str.trim(answer.stdout)) ? O.some(Str.trim(answer.stdout)) : O.none()
+      const line = yield* readLine(answer.stdout)
+      return answer.code === 0 && Str.isNonEmpty(line) ? O.some(line) : O.none()
     })
     const first = yield* login
     if (O.isNone(first)) {
