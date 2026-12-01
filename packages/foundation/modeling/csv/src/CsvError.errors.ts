@@ -18,7 +18,7 @@ const $I = $CsvId.create("CsvError")
  * **Example** (Read the message)
  *
  * ```ts
- * import { Csv } from "@beep/csv/Csv"
+ * import * as Csv from "@beep/csv/Csv"
  * import { CsvReadOptions } from "@beep/csv/CsvOptions"
  * import * as Result from "effect/Result"
  *

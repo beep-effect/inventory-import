@@ -138,8 +138,27 @@ const servedIn: {
 } = dual(3, <R, ER>(edge: Edge<R, ER>, answer: Answer<R>, dispose: Effect.Effect<void>): Served => …)
 ```
 
+A class's static member is held the same way (2026-11-30, [dual covers class
+statics](../../explorations/ideal-architecture/decisions/2026-11-30-dual-covers-class-statics.md)): a static method or a
+static field holding a function (plain, or made by `Effect.fn`), of two values or more, on a class declared at module
+scope, is a typed field written `dual(…)`. An instance method acts on `this` and is outside the rule, and so is a
+static field with a type of its own that is not `dual`. A group of operations with no instance is not a class of
+statics at all: it is the module, imported as a namespace (`import * as Csv from "@beep/csv/Csv"`; [format
+facades](../../explorations/ideal-architecture/decisions/2026-11-30-format-facades-are-module-namespaces.md)), so a
+bundle keeps only the operations it reads.
+
+```ts
+export class Member extends S.Opaque<Member, { readonly brand: unique symbol }>()(S.Struct({ … })) {
+  static readonly allows: {
+    (member: Pick<Member, "role">, minimum: Role): boolean
+    (minimum: Role): (member: Pick<Member, "role">) => boolean
+  } = dual(2, (member: Pick<Member, "role">, minimum: Role): boolean => hasRole(member.role, minimum))
+}
+```
+
 Check: `bun run beep laws dual` (`dual:check`) holds this with three readers: the older rule on helpers that name
-their subject `self`, `cause`, `error` or `input`, R3's named generators, and the widened rule's plain functions. The
+their subject `self`, `cause`, `error` or `input`, R3's named generators, and the widened rule's plain functions and
+class statics. The
 first two keep no ledger: goals/shape-rules emptied and deleted them. The widened rule keeps none either:
 goals/dual-everywhere emptied and deleted its ledger on 2026-11-29.
 

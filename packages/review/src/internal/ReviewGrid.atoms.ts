@@ -111,14 +111,17 @@ class Sign extends S.Opaque<Sign, { readonly brand: unique symbol }>()(
   )
 ) {
   /** Keeps an unchanged signature and advances the revisions for changed lines. */
-  static observe(before: O.Option<Sign>, next: Pick<Sign, "hash" | "firstKey" | "length">): Sign {
+  static readonly observe: {
+    (before: O.Option<Sign>, next: Pick<Sign, "hash" | "firstKey" | "length">): Sign
+    (next: Pick<Sign, "hash" | "firstKey" | "length">): (before: O.Option<Sign>) => Sign
+  } = dual(2, (before: O.Option<Sign>, next: Pick<Sign, "hash" | "firstKey" | "length">): Sign => {
     if (O.isNone(before)) return Sign.make(next)
     const previous = before.value
     if (previous.hash === next.hash && previous.firstKey === next.firstKey && previous.length === next.length)
       return previous
     const resetsTop = previous.firstKey !== next.firstKey && Math.abs(previous.length - next.length) > 1
     return Sign.make({ ...next, measure: previous.measure + 1, top: previous.top + (resetsTop ? 1 : 0) })
-  }
+  })
 }
 
 /**

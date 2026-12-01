@@ -28,6 +28,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import * as Fold from "@inventory/catalog-domain/Review/ReviewFold.rules"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatches.value"
 import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
@@ -48,7 +49,8 @@ import { rememberReviewWaiting } from "./Draft.atoms.ts"
 import type { LinePick } from "./Draft.state.ts"
 import { Keep, Side } from "./Draft.state.ts"
 import { toRegionDecisions } from "./ImportReview.rules.ts"
-import { importView } from "./Imports.atoms.ts"
+import { importView, importReviewOf as liveReview } from "./Imports.atoms.ts"
+import { staysAfterUndo } from "./UndoStays.rules.ts"
 import type { QueuedReviewAct } from "./internal/QueuedReviewAct.schema.ts"
 import { ReviewActEntry } from "./internal/QueuedReviewAct.schema.ts"
 import type { LineShown } from "./internal/draftHolds.ts"
@@ -79,9 +81,7 @@ type QueueFailure =
 const reads = (id: ImportId) => ({ keep: "page" as const, reactivityKeys: [catalogKeys.import(id)] })
 
 /** The review at the last place its projection wrote. */
-export const liveReview = perKey((id: ImportId) =>
-  catalogModel.queried((client, _get, atLeast) => client.ImportReview({ importId: id }, { atLeast }), reads(id))
-)
+export { liveReview }
 
 const history = perKey((id: ImportId) =>
   catalogModel.queried((client) => readReviewHistory({ client, importId: id }), reads(id))
@@ -336,6 +336,32 @@ const askAgain = ({ registry, id }: { readonly registry: Registry; readonly id: 
   importView(id).askAgain(registry, O.none())
 }
 
+const isGroupUndo = S.is(UndoGroup.Command)
+
+/**
+ * Once a group's undo has landed, the rows of it another person changed since, which stay as they are, said once:
+ * "Row 14 was changed by Dana Whitfield and stays" (Benjamin: said after the undo only, never warned before).
+ */
+const sayWhatStays = ({
+  registry,
+  act,
+  before,
+  after
+}: {
+  readonly registry: Registry
+  readonly act: QueuedReviewAct
+  readonly before: O.Option<ReviewRead>
+  readonly after: ReviewRead
+}): void => {
+  const { command } = act
+  if (!isGroupUndo(command)) return
+  const said = O.match(O.all({ before, me: registry.get(member) }), {
+    onNone: () => [],
+    onSome: ({ before, me }) => staysAfterUndo({ before, after, undone: command.undo, me: me.id })
+  })
+  if (A.isReadonlyArrayNonEmpty(said)) toast(A.join(said, ". "))
+}
+
 const runQueue = apiRuntime.fn<Input>()(
   Effect.fn("LiveReview.runQueue")(function* (input): Effect.fn.Return<
     void,
@@ -491,6 +517,8 @@ const runQueue = apiRuntime.fn<Input>()(
           )
           return
         }
+        // The groups as this screen held them when the act was sent: an undone group is gone from the read after it.
+        const before = AsyncResult.value(registry.get(liveReview(id)))
         const sent = yield* catalogModel
           .ask((client) =>
             attemptQueuedReviewAct({ client, act }).pipe(
@@ -498,7 +526,10 @@ const runQueue = apiRuntime.fn<Input>()(
             )
           )
           .pipe(Effect.result)
-        if (stillHere() && Result.isSuccess(sent)) registry.set(liveReview(id), sent.success)
+        if (stillHere() && Result.isSuccess(sent)) {
+          registry.set(liveReview(id), sent.success)
+          sayWhatStays({ registry, act, before, after: sent.success })
+        }
         yield* lock.withPermit(
           Effect.suspend(() => {
             const queue = queueIn({ registry, key })

@@ -15,6 +15,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import type { StagePlan } from "./Stage.schema.ts"
@@ -37,16 +38,22 @@ export const opEnvFile = "env/op.env"
  */
 export const ownEnvFile = "env/op.env.local"
 
-/**
- * The reference a line's value is, without its quotes; none when it is anything else. A name with a space is
- * allowed only in quotes, and the template's `<vault>` is not a reference.
- */
-const referenceOf = (value: string): O.Option<string> => {
-  const bare = /^op:\/\/[^\s<>"/]+\/[^\s<>"/]+\/[^\s<>"]+$/.test(value)
-  const quoted = /^"op:\/\/[^<>"/]+\/[^<>"/]+\/[^<>"]+"$/.test(value)
-  if (bare) return O.some(value)
-  return quoted ? O.some(Str.slice(1, -1)(value)) : O.none()
-}
+const BareReference = S.String.check(S.isPattern(/^op:\/\/[^\s<>"/]+\/[^\s<>"/]+\/[^\s<>"]+$/))
+
+/** An env-file reference, with only enclosing quotes removed. */
+const ReferenceValue = S.Union([
+  BareReference,
+  S.String.check(S.isPattern(/^"op:\/\/[^<>"/]+\/[^<>"/]+\/[^<>"]+"$/))
+]).pipe(
+  S.decodeTo(
+    S.String,
+    SchemaTransformation.transform({
+      decode: (value) => (Str.startsWith('"')(value) ? Str.slice(1, -1)(value) : value),
+      encode: (value) => (S.is(BareReference)(value) ? value : `"${value}"`)
+    })
+  ),
+  $I.annoteSchema("ReferenceValue", { description: "A bare or quoted 1Password reference from an env file" })
+)
 
 /**
  * The references `op.env` gives for the names asked for. A name with no line, a commented line, or a line that is
@@ -65,7 +72,7 @@ export const referencesIn = (input: {
       A.map(input.names, (name) => [
         name,
         A.findLast(lines, Str.startsWith(`${name}=`)).pipe(
-          O.flatMap((line) => referenceOf(Str.slice(name.length + 1)(line)))
+          O.flatMap((line) => S.decodeOption(ReferenceValue)(Str.slice(name.length + 1)(line)))
         )
       ])
     )

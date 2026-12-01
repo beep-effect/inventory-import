@@ -23,7 +23,7 @@ import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 
 import type { XlsxRecord } from "@beep/xlsx/Xlsx"
-import { Xlsx } from "@beep/xlsx/Xlsx"
+import * as Xlsx from "@beep/xlsx/Xlsx"
 import { XlsxAddress, XlsxRange } from "@beep/xlsx/XlsxAddress"
 import {
   MAX_CELL_CHARS,

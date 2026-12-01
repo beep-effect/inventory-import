@@ -20,7 +20,7 @@ import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 
-import { Xlsx } from "@beep/xlsx/Xlsx"
+import * as Xlsx from "@beep/xlsx/Xlsx"
 import { XlsxCell, XlsxDate, XlsxNumber, XlsxValue } from "@beep/xlsx/XlsxCell"
 import type { XlsxParseError } from "@beep/xlsx/XlsxError"
 import { XlsxFirstSheet, XlsxLimits, XlsxNamedSheets, XlsxReadOptions } from "@beep/xlsx/XlsxOptions"
