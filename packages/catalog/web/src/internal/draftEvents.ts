@@ -79,14 +79,22 @@ export const transition: {
     // What this browser kept from before a reload comes back as it was. Nothing is sent here: the picture the step
     // finds arrives next, and says whether the import can still be decided.
     Opened: ({ kept }) => {
-      const opened: Draft = Draft.make({ ...draft, onScreen: true }, { disableChecks: true })
+      const opened: Draft = Draft.make(
+        { ...draft, onScreen: true, screens: draft.screens + 1 },
+        { disableChecks: true }
+      )
       if (!holdsNothing(opened) || O.isNone(kept)) return only(opened)
       const { confirms, leftOver, lines, rows } = kept.value
       return only(
         O.isSome(leftOver) ? { ...opened, leftOver, ended: true } : { ...opened, unsent: rows, lines, confirms }
       )
     },
-    Left: () => only(letGo(Draft.make({ ...draft, onScreen: false, matching: false }, { disableChecks: true }))),
+    // Another step that follows the draft is still drawn (it was drawn before this one was told it had left): the draft
+    // stays on screen, holding what it holds.
+    Left: () =>
+      draft.screens > 1
+        ? only({ ...draft, screens: draft.screens - 1 })
+        : only(letGo(Draft.make({ ...draft, onScreen: false, screens: 0, matching: false }, { disableChecks: true }))),
     TakenUp: ({ here, kept }) => takingUpAll(draft, kept, here === true),
     LeftOverNamed: () =>
       only(draft.ended ? Draft.make({ ...draft, leftOver: O.none() }, { disableChecks: true }) : draft),

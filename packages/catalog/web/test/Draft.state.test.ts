@@ -392,6 +392,33 @@ describe("a confirm", () => {
     expect(closedAs(world)).toEqual(O.some({ a: out, b: kept }))
   })
 
+  it("goes after Review again, though the Result step's leaving is told after the Review step was drawn", () => {
+    const picture = ({ revision, open }: { readonly revision: number; readonly open: boolean }) =>
+      DraftEvent.cases.ViewArrived.make(
+        { waiting: false, matches: [], takenBack: [], revision, decisions: {}, open, confirms: 1 },
+        { disableChecks: true }
+      )
+    // The Result step is drawn on the confirmed import, which is taken back and opened again from there. The Review
+    // step is drawn on the reopened import before the Result step's leaving is told: each follows the draft on its own.
+    const events = [
+      DraftEvent.cases.Opened.make({ kept: O.none() }),
+      picture({ revision: 5, open: false }),
+      picture({ revision: 7, open: true }),
+      DraftEvent.cases.Opened.make({ kept: O.none() }),
+      picture({ revision: 7, open: true }),
+      DraftEvent.cases.Left.make({})
+    ]
+    const drawn = A.reduce(events, emptyDraft, (draft, event) => step(draft, event).draft)
+    expect([drawn.onScreen, O.map(drawn.held, (held) => held.revision)]).toEqual([true, O.some(7)])
+    const pressed = step(drawn, DraftEvent.cases.ConfirmPressed.make({}))
+    expect([
+      pressed.draft.confirm,
+      A.map(A.filter(pressed.effects, DraftEffect.guards.Confirm), (confirm) => confirm.revision)
+    ]).toEqual(["out", [7]])
+    // Once the Review step leaves too, nothing draws the draft: it is let go as before.
+    expect(step(drawn, DraftEvent.cases.Left.make({})).draft.onScreen).toBe(false)
+  })
+
   it("waits for the save that is out, then carries only the rows not sent yet, with no save beside it", () => {
     const world = opened({})
     run(world, Command.cases.Decide.make({ row: "a", to: "out" }))
@@ -413,6 +440,7 @@ describe("a confirm", () => {
     expect(world.current.draft).toEqual({
       ...emptyDraft,
       onScreen: true,
+      screens: 1,
       epoch: 1,
       lastId: 2,
       ended: true,
