@@ -105,6 +105,20 @@ export declare namespace MemDraft {
   }
 }
 
+// Who last changed an item and when: the two together, or neither for an item unchanged since its create.
+export class MemUpdate extends S.Opaque<MemUpdate, { readonly brand: unique symbol }>()(
+  S.Struct({ by: S.String, at: S.DateTimeUtc }).annotate({
+    identifier: "MemUpdate",
+    description: "Who last changed an in-memory item, and when."
+  })
+) {}
+export declare namespace MemUpdate {
+  export interface Encoded {
+    readonly by: string
+    readonly at: DateTime.Utc
+  }
+}
+
 export class MemItem extends S.Opaque<MemItem, { readonly brand: unique symbol }>()(
   S.Struct({
     organizationId: OrganizationId,
@@ -113,8 +127,7 @@ export class MemItem extends S.Opaque<MemItem, { readonly brand: unique symbol }
     confirm: ConfirmId,
     rowNumber: S.Finite,
     part: S.Finite,
-    updatedBy: S.Option(S.String),
-    updatedAt: S.Option(S.DateTimeUtc)
+    updated: S.Option(MemUpdate)
   }).annotate({ identifier: "MemItem", description: "The in-memory item record." })
 ) {}
 /** The in-memory record on the wire. */
@@ -126,8 +139,29 @@ export declare namespace MemItem {
     readonly confirm: string
     readonly rowNumber: number
     readonly part: number
-    readonly updatedBy: O.Option<string>
-    readonly updatedAt: O.Option<DateTime.Utc>
+    readonly updated: O.Option<MemUpdate.Encoded>
+  }
+}
+
+// A confirm's take-back: who took it back and when, and what it did to the confirm's items. None while in force.
+export class MemTakeBack extends S.Opaque<MemTakeBack, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String,
+    byName: S.String,
+    at: S.DateTimeUtc,
+    removed: S.Natural,
+    restored: S.Natural,
+    kept: S.Natural
+  }).annotate({ identifier: "MemTakeBack", description: "The take-back of an in-memory confirm, with its counts." })
+) {}
+export declare namespace MemTakeBack {
+  export interface Encoded {
+    readonly id: string
+    readonly byName: string
+    readonly at: DateTime.Utc
+    readonly removed: number
+    readonly restored: number
+    readonly kept: number
   }
 }
 
@@ -142,10 +176,7 @@ export class MemConfirm extends S.Opaque<MemConfirm, { readonly brand: unique sy
     updated: S.Natural,
     already: S.Natural,
     notImported: S.Natural,
-    takeBack: S.Option(S.Struct({ id: S.String, byName: S.String, at: S.DateTimeUtc })),
-    removed: S.Natural,
-    restored: S.Natural,
-    kept: S.Natural
+    takeBack: S.Option(MemTakeBack)
   }).annotate({ identifier: "MemConfirm", description: "The in-memory confirm record." })
 ) {}
 /** The in-memory record on the wire. */
@@ -160,10 +191,7 @@ export declare namespace MemConfirm {
     readonly updated: number
     readonly already: number
     readonly notImported: number
-    readonly takeBack: O.Option<{ readonly id: string; readonly byName: string; readonly at: DateTime.Utc }>
-    readonly removed: number
-    readonly restored: number
-    readonly kept: number
+    readonly takeBack: O.Option<MemTakeBack.Encoded>
   }
 }
 

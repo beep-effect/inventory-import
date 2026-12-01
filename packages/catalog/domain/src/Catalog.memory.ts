@@ -69,6 +69,7 @@ import {
   MemOutcome,
   MemReplaced,
   MemSuggestion,
+  MemUpdate,
   MemUpload
 } from "./internal/memoryRows.ts"
 import { isOpen, line } from "./internal/memoryState.ts"
@@ -439,7 +440,7 @@ export const ItemStoreMemory: Layer.Layer<ItemStore, never, CatalogMemoryRef> = 
               ...state,
               items: A.map(state.items, (entry) =>
                 entry === found.value
-                  ? { ...entry, item, updatedBy: O.some<string>(actor.name), updatedAt: O.some(at) }
+                  ? { ...entry, item, updated: O.some(MemUpdate.make({ by: actor.name, at })) }
                   : entry
               ),
               activity: A.append(

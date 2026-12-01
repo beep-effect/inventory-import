@@ -136,7 +136,7 @@ export const memoryConfirms = ({
                     batchId: row.id,
                     by: taken.byName,
                     at: taken.at,
-                    ...sumTakeBackHistory(sameTakeBack(row))
+                    ...sumTakeBackHistory(A.getSomes(A.map(sameTakeBack(row), (same) => same.takeBack)))
                   })
                 ]
               : []
@@ -198,7 +198,8 @@ export const memoryConfirms = ({
         const replaced = changedReplaced(kept)
         const all = A.dedupeWith([...created, ...replaced], (a, b) => a.item.id === b.item.id)
         // An item with no recorded update sorts after every one that has one.
-        const when = (entry: MemItem): O.Option<number> => O.map(entry.updatedAt, DateTime.toEpochMillis)
+        const when = (entry: MemItem): O.Option<number> =>
+          O.map(entry.updated, (update) => DateTime.toEpochMillis(update.at))
         return A.sort(
           all,
           Order.combine(
@@ -212,8 +213,8 @@ export const memoryConfirms = ({
           ChangedItem.make({
             sku: entry.item.sku,
             name: entry.item.name,
-            changedBy: entry.updatedBy,
-            changedAt: entry.updatedAt
+            changedBy: O.map(entry.updated, (update) => update.by),
+            changedAt: O.map(entry.updated, (update) => update.at)
           })
         )
       const changed = changedOf(false)
