@@ -109,13 +109,17 @@ Benjamin's to open, or to give to an agent in beep-effect.
   recorded in `explorations/ideal-architecture/decisions/2026-12-01-an-option-match-identity-is-a-fallback.md`.
 - 2026-12-01: Of part 3's findings, the format of more than 30 decimals was already handled on `main`: a test there
   keeps it not shown, and keeps wider zero-padded formats shown. Pull request 493 leaves `XlsxCell.shown` as it was.
-- 2026-12-01: Part 3's reader now opens a workbook whose main part has another name, but the app does not reach
-  it yet. `catalog/web`'s `read.ts` refuses an archive the bytes call `otherZip` before it calls the reader. That
-  line is in a package that is likely moving, so it is left for the orchestrator to place.
+- 2026-12-01: Part 3's reader opens a workbook whose main part has another name, and `catalog/web`'s `read.ts`
+  refused such a zip as damaged before calling the reader. Benjamin delegated the choice to the orchestrator for the
+  night, which chose to change it now in its own pull request ([#501](https://github.com/kriegcloud/inventory-import/pull/501)): an Office-looking zip goes to the reader,
+  and a plain zip is still refused as a zip archive
+  (`decisions/2026-12-01-a-workbook-whose-main-part-is-renamed-is-read.md`).
 - 2026-12-01: Main went red on `defaults:check` and `literal-aliases:check` once part 1 merged: #487 had split six
   files that part 1's new baseline named while part 1 was in CI. The defaults baseline now carries a split from the
   files main names, as the ledgers do (#494, "Mends main: The root laws"); the orchestrator chose that over fixing
-  the 16 places in ui-grammar's files or undoing the fold.
+  the 16 places in ui-grammar's files or undoing the fold. The fold also turned "Slow tests and the data grid" red:
+  create-package's empty shell held a stand-in `perKey` with an `O.match` whose `onSome` gives its value back, and
+  no baseline line for it. #494 rewrites the stand-in with `O.isSome`, and the law is unchanged.
 
 ## Current blocker
 
