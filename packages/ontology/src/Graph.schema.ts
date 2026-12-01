@@ -50,8 +50,7 @@ export class IriNode extends S.Opaque<IriNode, { readonly brand: unique symbol }
     kind: S.tag("iri"),
     iri: Iri.pipe(S.annotateKey({ description: "The thing's IRI" }))
   }).pipe($I.annoteSchema("IriNode", { description: "An object that is a thing" }))
-) {
-}
+) {}
 
 /** `IriNode` on the wire. */
 export declare namespace IriNode {
@@ -68,8 +67,7 @@ export class LiteralNode extends S.Opaque<LiteralNode, { readonly brand: unique 
     value: S.String.check(S.isMaxLength(4000)).pipe(S.annotateKey({ description: "The value as written" })),
     datatype: Iri.pipe(S.annotateKey({ description: "The datatype's IRI" }))
   }).pipe($I.annoteSchema("LiteralNode", { description: "An object that is a value" }))
-) {
-}
+) {}
 
 /** `LiteralNode` on the wire. */
 export declare namespace LiteralNode {
@@ -90,8 +88,7 @@ export class TextNode extends S.Opaque<TextNode, { readonly brand: unique symbol
       S.decodeTo(S.String.check(S.isPattern(/^[a-z]{2,3}(?:-[a-z0-9]{1,8})*$/)), SchemaTransformation.toLowerCase())
     )
   }).pipe($I.annoteSchema("TextNode", { description: "An object that is words in one language" }))
-) {
-}
+) {}
 
 /** `TextNode` on the wire. */
 export declare namespace TextNode {
@@ -111,7 +108,7 @@ export const quoted = (value: string): string =>
   pipe(
     value,
     Str.replaceAll("\\", "\\\\"),
-    Str.replaceAll("\"", "\\\""),
+    Str.replaceAll('"', '\\"'),
     Str.replaceAll("\n", "\\n"),
     Str.replaceAll("\r", "\\r"),
     Str.replaceAll("\t", "\\t")
