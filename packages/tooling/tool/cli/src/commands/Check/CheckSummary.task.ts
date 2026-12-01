@@ -29,6 +29,9 @@ export const checkRuns = Effect.fn("Check.runs")(function* (): Effect.fn.Return<
 })
 
 // Logs may include both ANSI colour and turbo's package prefix. Retain the whole diagnostic sentence.
+/** A line number as a log writes it, when an integer holds it: `Number` alone would pass 9007199254740993 on. */
+const lineNumber = S.decodeUnknownOption(S.FiniteFromString.pipe(S.decodeTo(S.Int)))
+
 const clean = (text: string) =>
   Str.trim(Str.replace(/^[@\w/-]+:[a-z][\w:-]*: /i, "")(Str.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, "")(text)))
 // The runner's echo of the command (`$ bun ...`) and its closing `error: script "x" exited` say nothing to fix.
@@ -110,7 +113,8 @@ export const checkSummary = Effect.fn("Check.summary")(function* (
                   : repo.join(task.directory, file)
             )
           ),
-          line: O.map(line, Number),
+          // A run of digits past a safe integer is no line any editor opens: the diagnostic keeps its file and text.
+          line: O.flatMap(line, lineNumber),
           text
         })
       })

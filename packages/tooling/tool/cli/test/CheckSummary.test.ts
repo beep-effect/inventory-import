@@ -1,5 +1,5 @@
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertDefined, assertFailure, assertSome } from "@effect/vitest/utils"
+import { assertDefined, assertFailure, assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -169,6 +169,25 @@ describe("check summary", () => {
         const location = O.getOrUndefined(A.last(failure.lines))
         assertDefined(location)
         assertSome(location.file, "packages/model/test/Words.test.ts")
+      })
+    )
+  )
+
+  it.effect("keeps a diagnostic whose line number no integer holds, with its file and without the line", () =>
+    inTree(
+      {
+        ".turbo/runs/001.json": record([task("lint", 1, { directory: "packages/model" })], 1, 1),
+        ".turbo/lint.log": "src/Words.ts:9007199254740993:2  error  a rule broke"
+      },
+      Effect.gen(function* () {
+        const findings = yield* checkSummary()
+        const failure = O.getOrUndefined(A.head(A.filter(findings, CheckFinding.guards.TaskFailed)))
+        assertDefined(failure)
+        const location = O.getOrUndefined(A.head(failure.lines))
+        assertDefined(location)
+        assertSome(location.file, "packages/model/src/Words.ts")
+        assertNone(location.line)
+        expect(location.text).toBe("src/Words.ts:9007199254740993:2  error  a rule broke")
       })
     )
   )
