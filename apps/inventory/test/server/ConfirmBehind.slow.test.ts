@@ -6,6 +6,12 @@
  * refuses a plan built at an earlier change, `PlanBehind`. The one thing not to break: no plan is built from rows that
  * are behind the record, so nothing is confirmed that the person did not see.
  *
+ * A group's act the same (decision of 2026-11-30, "tested as built"): rows 2 and 3 left out as one group and what
+ * `DraftRows` writes of it held back (`groupRows`), Confirm waits, then builds its plan at the group's change with both
+ * rows left out. On the memory host the group's two events reach `DraftRows` in one batch, so the place's own wait for
+ * a group's rows (`placeOf` in `DraftRows.projection.ts`, the import's count arriving first) is not reached here: it is
+ * held by `ConfirmPress.api.test.ts` and `DraftRows.test.ts` on the twin.
+ *
  * Said plainly: tests, not a proof. The handler waits on what `DraftRows` stored (`waitForDraftRows`, the place it
  * last wrote against the import's last change), not on `DraftRows.caughtUp`. A press that waits ten seconds and is
  * refused as still saving is `ConfirmRevision.slow.test.ts`'s; the refusal in the model's own words is the story of
@@ -18,6 +24,7 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -28,6 +35,8 @@ import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import * as TestClock from "effect/testing/TestClock"
+
+import type { AtLeastInput } from "@alchemy.run/domain/Query"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -47,6 +56,7 @@ import type { FileProblem } from "@inventory/catalog-contract/Staging/values/Fil
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { PlanBehind } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
@@ -58,7 +68,7 @@ import { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { as, heldStores, testAppOn } from "./support/app.ts"
 import { stage } from "./support/files.ts"
-import { recorded } from "./support/model.ts"
+import { recorded, statusOf } from "./support/model.ts"
 import { upload } from "./support/upload.ts"
 
 const host = heldStores()
@@ -93,6 +103,28 @@ const writtenOf = Effect.fn("test.writtenOf")(function* (
 const tick = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
   yield* sql`SELECT 1`.pipe(Effect.orDie)
+})
+
+/** How many of the import's own events `DraftRows` wrote facts of, and how many of its groups' acts. */
+class Facts extends S.Opaque<Facts, { readonly brand: unique symbol }>()(
+  S.Struct({ ofImport: S.Int, ofGroups: S.Int }).annotate({
+    description: "The import's events and its groups' acts whose facts DraftRows wrote"
+  })
+) {}
+
+const factsOf = Effect.fn("test.factsOf")(function* (
+  importId: ImportId
+): Effect.fn.Return<ReadonlyArray<Facts>, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
+  const sql = yield* SqlClient.SqlClient
+  return yield* SqlSchema.findAll({
+    Request: Asked,
+    Result: Facts,
+    execute: (asked) => sql`SELECT
+        (SELECT COUNT(DISTINCT seq) FROM importDraftFact
+          WHERE importId = ${asked.importId} AND stream LIKE 'Import/%') AS ofImport,
+        (SELECT COUNT(DISTINCT stream || ':' || seq) FROM importDraftFact
+          WHERE importId = ${asked.importId} AND stream LIKE 'Group/%') AS ofGroups`
+  })(Asked.make({ importId }))
 })
 
 /**
@@ -130,6 +162,31 @@ const leaveOutRowTwo = Effect.fn("test.leaveOutRowTwo")(function* (
     .pipe(Effect.orDie)
   yield* member.ImportReview({ importId }, { atLeast: decided.commits, headers }).pipe(Effect.orDie)
   return decided.reply.change
+})
+
+/** Rows 2 and 3 left out as one group, sent to the model as the screen sends a group's act. */
+const leaveOutGroup = Effect.fn("test.leaveOutGroup")(function* (
+  importId: ImportId
+): Effect.fn.Return<{ readonly change: number; readonly commits: AtLeastInput }, never, Models | Scope.Scope> {
+  const models = yield* Models
+  const member = yield* models.catalogMember
+  const decided = yield* member
+    .DecideGroup(
+      {
+        importId,
+        step: "leave-out-2-and-3",
+        opening: 0,
+        seen: 0,
+        madeOn: 0,
+        patch: '[{"kind":"leaveOut"}]',
+        rows: '[["row-2","row-3"]]',
+        count: 2,
+        label: "2 rows"
+      },
+      { headers }
+    )
+    .pipe(Effect.orDie)
+  return { change: decided.reply.change, commits: decided.commits }
 })
 
 type PressErrors =
@@ -270,6 +327,86 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
       expect(S.is(PlanBehind)(refused) ? [refused._tag, refused.last] : refused).toEqual(["PlanBehind", decided])
       const events = yield* recorded({ importId: staged.id, memberId: "mem_marcus" })
       expect(A.map(events, (event) => event.tag)).toEqual(["ImportStaged", "ActCounted"])
+    })
+  )
+
+  it.effect(
+    "a group's rows held back, it waits until they are written and builds its plan with the group's rows in it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PressErrors,
+      TestApiNeeds<"imports"> | Models | SqlClient.SqlClient | Scope.Scope
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
+      const marcus = as("mem_marcus")
+      const models = yield* Models
+      const member = yield* models.catalogMember
+
+      // The same file with the same group left out, written as it comes: what the screen shows once it has the act.
+      const reference = yield* delivering(
+        upload({ client, table: yield* stage(new File([clean], "items_clean_3.csv")) }).pipe(marcus)
+      )
+      const shownAfter = yield* delivering(leaveOutGroup(reference.id))
+      yield* delivering(
+        member.ImportReview({ importId: reference.id }, { atLeast: shownAfter.commits, headers }).pipe(Effect.orDie)
+      )
+      const referenceView = yield* delivering(client.imports.get({ params: { id: reference.id } }).pipe(marcus))
+      const pictured = pressOf(referenceView.press)
+      expect(pictured.seen).toBe(1)
+
+      // The import: the group's act recorded, and what `DraftRows` writes of it held back.
+      const staged = yield* delivering(
+        upload({ client, table: yield* stage(new File([clean], "items_clean_4.csv")) }).pipe(marcus)
+      )
+      yield* host.groupRows.close
+      const decided = yield* leaveOutGroup(staged.id)
+      expect(decided.change).toBe(1)
+      yield* Effect.repeat(Effect.andThen(TestClock.adjust("25 millis"), tick), { times: 10 })
+      const behind = yield* writtenOf(staged.id)
+      expect(behind).toEqual([Written.make({ change: 0, plans: 0, planAt: null })])
+      // Only the staging is written. The memory host hands `GroupDecided` and `GroupCounted` to `DraftRows` in one
+      // batch, the group's rows first, so the import's count of the act waits with them.
+      const counted = yield* factsOf(staged.id)
+      expect(counted).toEqual([Facts.make({ ofImport: 1, ofGroups: 0 })])
+
+      // Pressed by a screen that has the group's act: the handler waits for the group's rows.
+      const press = yield* Effect.forkChild(
+        client.imports
+          .commit({
+            params: { id: staged.id },
+            payload: ConfirmRequest.make(
+              {
+                commandId: ConfirmId.make(SecureRandom.uuidV4Unsafe()),
+                seen: decided.change,
+                shown: pictured.shown,
+                revision: staged.revision,
+                madeOn: {},
+                set: {},
+                clear: []
+              },
+              { disableChecks: true }
+            )
+          })
+          .pipe(marcus)
+      )
+      yield* Effect.repeat(Effect.andThen(TestClock.adjust("25 millis"), tick), { times: 40 })
+      const waiting = yield* writtenOf(staged.id)
+      expect(waiting).toEqual([Written.make({ change: 0, plans: 0, planAt: null })])
+
+      // Written: the plan is built at the group's change, rows 2 and 3 left out of it, the other 23 imported (made, or
+      // already there when an earlier case of this file confirmed the same sample).
+      yield* host.groupRows.open
+      const confirmed = yield* press.pipe(Fiber.join, delivering)
+      expect(confirmed.status).toBe("imported")
+      const written = yield* writtenOf(staged.id)
+      expect(written).toEqual([Written.make({ change: 2, plans: 1, planAt: 1 })])
+      const brought = yield* factsOf(staged.id)
+      expect(brought).toEqual([Facts.make({ ofImport: 3, ofGroups: 1 })])
+      const status = yield* statusOf({ importId: staged.id, memberId: "mem_marcus" })
+      const imported = O.filter(status, ImportState.guards.Imported)
+      expect(O.map(imported, (one) => [one.created + one.already, one.updated, one.notImported])).toEqual(
+        O.some([23, 0, 2])
+      )
     })
   )
 })
