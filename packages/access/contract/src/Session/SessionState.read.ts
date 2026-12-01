@@ -50,6 +50,10 @@ const organizations = S.Array(
   })
 ).pipe(S.annotateKey({ description: "The organizations the person can switch between" }))
 const email = AccountEmail.pipe(S.annotateKey({ description: "The email of the signed-in account" }))
+// The class sits behind a suspend so its key can be described without unwrapping it, as `organizations` does.
+const features = S.suspend(() => SignInFeatures).annotateKey({
+  description: "The sign-in features the settings turned on or off, as the browser needs them in every state"
+})
 
 /**
  * Nobody is signed in: all the page needs is what the sign-in page offers.
@@ -57,7 +61,12 @@ const email = AccountEmail.pipe(S.annotateKey({ description: "The email of the s
  * @category schemas
  */
 export class SignedOut extends S.Opaque<SignedOut, { readonly brand: unique symbol }>()(
-  S.Struct({ status: S.tag(SessionStatus.Enum["signed-out"]), features: SignInFeatures }).pipe(
+  S.Struct({
+    status: S.tag(SessionStatus.Enum["signed-out"]).pipe(
+      S.annotateKey({ description: "This session's state: nobody is signed in" })
+    ),
+    features
+  }).pipe(
     S.annotateKey({ description: "A session with nobody signed in" }),
     $I.annoteSchema("SignedOut", { description: "Nobody is signed in." })
   )
@@ -77,10 +86,12 @@ export declare namespace SignedOut {
  */
 export class NoOrganization extends S.Opaque<NoOrganization, { readonly brand: unique symbol }>()(
   S.Struct({
-    status: S.tag(SessionStatus.Enum["no-organization"]),
+    status: S.tag(SessionStatus.Enum["no-organization"]).pipe(
+      S.annotateKey({ description: "This session's state: signed in, with no organization to act in" })
+    ),
     email,
     organizations,
-    features: SignInFeatures
+    features
   }).pipe(
     S.annotateKey({ description: "A signed-in session without an active organization" }),
     $I.annoteSchema("NoOrganization", {
@@ -105,12 +116,15 @@ export declare namespace NoOrganization {
  */
 export class Ready extends S.Opaque<Ready, { readonly brand: unique symbol }>()(
   S.Struct({
-    status: S.tag(SessionStatus.Enum.ready),
+    status: S.tag(SessionStatus.Enum.ready).pipe(
+      S.annotateKey({ description: "This session's state: a member is ready to act" })
+    ),
     email,
-    // Who this session acts as: the same member `me` answers. No key annotation: it would unwrap the class.
-    actor: Member,
+    actor: S.suspend(() => Member).annotateKey({
+      description: "The member this session acts as: the same member the me endpoint answers"
+    }),
     organizations,
-    features: SignInFeatures
+    features
   }).pipe(
     S.annotateKey({ description: "A signed-in session with a member ready to act" }),
     $I.annoteSchema("Ready", { description: "A member is signed in and ready to act." })
