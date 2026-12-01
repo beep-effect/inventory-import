@@ -39,6 +39,19 @@ const propertyRuns = Effect.runSync(
 )
 
 /**
+ * The run count `PROPERTY_RUNS` names (above): the type of the value every test is given, taken from it, so the type a
+ * test reads cannot drift from what is provided. A package's test support imports it and never declares its own.
+ */
+export type PropertyRuns = typeof propertyRuns
+
+declare module "vitest" {
+  export interface ProvidedContext {
+    /** `short` on a pull request's CI, `full` everywhere else (`PropertyRuns`, vitest.shared.ts). */
+    readonly propertyRuns: PropertyRuns
+  }
+}
+
+/**
  * The limits of a fast test and of a hook, where the package keeps vitest's module cache, and the run counts of the
  * longest properties (above). Vitest keeps one cache
  * folder for the whole repository by default and empties it after a change to `bun.lock`; the first package's tests

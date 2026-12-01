@@ -36,6 +36,8 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 
+import type { PropertyRuns } from "../../../../vitest.shared.ts"
+
 const member: {
   (name: string, role: Role, organization: string): (id: string) => Member
   (id: string, name: string, role: Role, organization: string): Member
@@ -171,13 +173,6 @@ export const stage = Effect.fnUntraced(function* (
   return yield* Effect.fromResult(finished)
 })
 
-declare module "vitest" {
-  export interface ProvidedContext {
-    /** `short` on a pull request's CI, `full` everywhere else (vitest.shared.ts). */
-    readonly propertyRuns: "full" | "short"
-  }
-}
-
 /**
  * A long property's run count: `full` where today's count runs (a workstation, the push to main, the nightly), `short`
  * on a pull request's CI. The variable is the root's (`PROPERTY_RUNS`, read once in vitest.shared.ts).
@@ -185,8 +180,7 @@ declare module "vitest" {
  * @example
  * runsOf({ full: 2000, short: 500 }) // 500 on a pull request, 2000 elsewhere
  */
-export const runsOf = (counts: { readonly full: number; readonly short: number }): number =>
-  inject("propertyRuns") === "short" ? counts.short : counts.full
+export const runsOf = (counts: Readonly<Record<PropertyRuns, number>>): number => counts[inject("propertyRuns")]
 
 /**
  * A new press of Confirm, spread into `ConfirmRequest.make`: its own id, and what it names of the import. The twins
