@@ -122,9 +122,20 @@ catalog-host, 41 in catalog-domain and 6 in catalog-web.
   - `TakeBackPreviewRead.fromState` builds the preview in both twins.
 
   It keeps three lines with their reasons (1, 13 and 31). Lines 12 and 32 wait for #612, as line 37 does.
-- **Part 6c** takes the lines that change a catalog-domain shape: the draft store's `DraftCompared` and `DraftWrite`
-  (lines 2 and 5), `BatchWritten.plan` (8), `StoredResult` with the result row's codec (11), and the draft's JSON
-  columns (24). It also takes the catalog-domain and catalog-web lines that wait on them.
+- **Part 6c** takes the lines that change a catalog-domain shape, in five stacked parts, each its own branch on the
+  one before:
+  - Part 1 (`schema-unions/order-6c-part-codec`): `optionalPart` and `splitPartOf` read a stored part, 0 for none,
+    in both twins and the host (catalog-domain 27, 32, 72, 149, 152).
+  - Part 2 (`schema-unions/order-6c-stored-result`): `StoredResult` is the union of its three cases, and the result
+    row's columns are selected as it names them (catalog-domain 30, catalog-host 11).
+  - Part 3 (`schema-unions/order-6c-draft-compared`): `DraftWrite.kind` says which input a write is (catalog-host 5,
+    catalog-domain 40). Line 2, `DraftCompared`'s blank file, is kept with its reason.
+  - Part 4 (`schema-unions/order-6c-batch-plan`): `BatchWritten.plan` is a confirm's or a story's (catalog-host 8).
+  - Part 5 (`schema-unions/order-6c-draft-json`): `Draft` decodes its head, moves and take-backs; `choicesJson` stays
+    the guards' text (catalog-host 24, catalog-domain 158).
+
+  The catalog-web lines that name order 6 wait on other codecs (the stored decision, items, facets) or are pure files
+  `schemaSync` holds: none waits on these five.
 - **The last part** (branch `schema-unions/step-5-order-6-host-last`, built on 6b, after #612) moves lines 12, 32, 36
   and 37:
   - `Acting.ofMember` names who acts.
