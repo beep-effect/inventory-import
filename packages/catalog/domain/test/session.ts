@@ -18,6 +18,7 @@ import { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
@@ -70,12 +71,13 @@ export const EveryoneStillIn = Layer.sync(SessionLookup, () => {
 
 /**
  * What the model needs to be hosted (`CatalogHandlers`: its guarded read's `validate` and its projections' handlers), on
- * a member record where everyone is still in and the twins of the item rows and the draft rows in memory: what a
+ * a member record where everyone is still in and the twins of the item rows (with the items a take-back reaches, read
+ * from them) and the draft rows in memory: what a
  * story, Verify and an Api test that removes nobody give `Story.make` or `Catalog.layer`.
  */
 export const CatalogHandlersAnyone = CatalogHandlers.pipe(
   Layer.provide(EveryoneStillIn),
   Layer.provide(ConfirmPlanStoreMemory),
-  Layer.provide(itemRowsMemory),
+  Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
   Layer.provide(draftRowsMemory)
 )

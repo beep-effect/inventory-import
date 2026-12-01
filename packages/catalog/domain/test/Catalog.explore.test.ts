@@ -71,7 +71,8 @@ layer(NodeServices.layer, { excludeTestServices: true })("Catalog, explored", (i
       expect(broken, said).toEqual([])
       expect(report.walks.count, said).toBe(WALKS)
       // Nothing of the search left undone: every command reached, nothing unread, the solver never gave up.
-      // As in Verify, the real writer is exercised by the memory-host and Worker stack tests.
+      // As in Verify, only the confirm's writer is left out (the memory-host and stack tests run it); the take-back's
+      // walk is followed by the search, and run again by the memory-host, story and harness tests.
       expect(
         A.map(report.skipped, (entry) => entry.policy),
         said

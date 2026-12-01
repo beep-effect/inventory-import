@@ -17,7 +17,6 @@ import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
@@ -28,6 +27,8 @@ import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare"
 import * as Alchemy from "alchemy"
 import * as Output from "alchemy/Output"
 import * as Secrets from "alchemy/Secrets"
+
+import * as O from "@beep/utils/Option"
 
 import ModelWorker, {
   Collector,
@@ -41,7 +42,8 @@ import ModelWorker, {
 import { InfraStage } from "./InfraStage.service.ts"
 import { secretNamesOf } from "./OpReferences.rules.ts"
 import { opEnvReferences } from "./OpReferences.stack.ts"
-import type { StagePlan } from "./Stage.schema.ts"
+import type { PlanSource } from "./Stage.schema.ts"
+import { TelemetrySource, TestPassword } from "./Stage.schema.ts"
 import {
   accessEmailsFor,
   givenTestPassword,
@@ -54,7 +56,7 @@ import {
   testPasswordOf,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
-import { exactTrueOf, secretOf, textOf } from "./internal/Deployment.config.ts"
+import { exactTrueOf, refusedDies, secretOf, textOf } from "./internal/Deployment.config.ts"
 
 /**
  * The model the app asks, and the one it falls back to. The same two values as `apps/inventory/wrangler.jsonc`,
@@ -62,12 +64,14 @@ import { exactTrueOf, secretOf, textOf } from "./internal/Deployment.config.ts"
  */
 const modelIds = { AI_MODEL: "anthropic/claude-haiku-5.5", AI_FALLBACK_MODELS: "google/gemini-3.8-flash" } as const
 
-const textFrom = Effect.fnUntraced(function* (
-  source: StagePlan["signUp"]
-): Effect.fn.Return<O.Option<string>, Config.ConfigError> {
-  if (source.from === "nowhere") return O.none()
-  return yield* textOf(source.variable)
-})
+/** A setting the plan names: nothing where its source is nowhere, else what its variable holds, read by `read`. */
+const settingFrom =
+  <A>(read: (variable: string) => Config.Config<O.Option<A>>) =>
+  (source: PlanSource) =>
+    source.from === "nowhere" ? Config.succeed(O.none<A>()) : read(source.variable)
+
+const textFrom = settingFrom(textOf)
+const secretFrom = settingFrom(secretOf)
 
 /**
  * The sign-in secret a personal stage is given in place of minting one: the local stack (`InventoryDev.stack.ts`)
@@ -132,39 +136,38 @@ export const inventory = Effect.gen(function* () {
     : (yield* Alchemy.Random("SignInSecret", { bytes: 32 })).text
   // Decision "infra, a missing model key": a stage whose plan names a key stops without one, unless the flag
   // says it is meant. A stage whose plan names none never reads the variable.
-  const given = plan.modelKey.from === "nowhere" ? O.none() : yield* secretOf(plan.modelKey.variable)
+  const given = yield* secretFrom(plan.modelKey)
   const withoutOnPurpose = yield* exactTrueOf(withoutModelKeyFlag)
-  const modelKey = yield* Result.match(
-    modelKeyFor({ stage: plan.stage, source: plan.modelKey, key: given, withoutOnPurpose }),
-    { onFailure: Effect.die, onSuccess: Effect.succeed }
+  const modelKey = yield* refusedDies(
+    modelKeyFor({ stage: plan.stage, source: plan.modelKey, key: given, withoutOnPurpose })
   )
   const signUp = yield* textFrom(plan.signUp)
   // Decision of 2026-11-26: a preview answers only the emails its environment's secret names, behind Cloudflare
   // Access, and stops without them. Read as a secret, so no log shows an email; no other stage reads the variable.
-  const namedToOpen = plan.access.from === "nowhere" ? O.none() : yield* secretOf(plan.access.variable)
-  const mayOpen = yield* Result.match(
-    accessEmailsFor({ stage: plan.stage, source: plan.access, given: O.map(namedToOpen, Redacted.value) }),
-    { onFailure: Effect.die, onSuccess: Effect.succeed }
+  const namedToOpen = yield* secretFrom(plan.access)
+  const mayOpen = yield* refusedDies(
+    accessEmailsFor({ stage: plan.stage, source: plan.access, given: O.map(namedToOpen, Redacted.value) })
   )
 
   // Decision of 2026-11-26: staging and production send Cloudflare's own traces and logs of the Worker to the
   // collector their environment names; with no address, and on every other stage, no destination is declared. The
   // site and model Workers export their own spans, logs and metrics to the same collector by the same rule.
-  const collectorAddress = plan.telemetry.to === "nowhere" ? O.none() : yield* textOf(plan.telemetry.address)
-  const collectorHeader = plan.telemetry.to === "nowhere" ? O.none() : yield* secretOf(plan.telemetry.authorization)
-  const sendsTo = yield* Result.match(
+  const [collectorAddress, collectorHeader] = yield* TelemetrySource.match(plan.telemetry, {
+    nowhere: () => Config.succeed([O.none<string>(), O.none<Redacted.Redacted<string>>()] as const),
+    collector: ({ address, authorization }) => Config.all([textOf(address), secretOf(authorization)] as const)
+  })
+  const sendsTo = yield* refusedDies(
     telemetryFor({
       stage: plan.stage,
       source: plan.telemetry,
       address: collectorAddress,
       authorization: collectorHeader
-    }),
-    { onFailure: Effect.die, onSuccess: Effect.succeed }
+    })
   )
   const declareDestinations = Effect.fnUntraced(function* (
     collector: O.Option.Value<typeof sendsTo>
   ): Effect.fn.Return<
-    O.Option<{ readonly traces: Output.Output<string, never>; readonly logs: Output.Output<string, never> }>,
+    { readonly traces: Output.Output<string, never>; readonly logs: Output.Output<string, never> },
     never,
     Cloudflare.Providers
   > {
@@ -179,40 +182,40 @@ export const inventory = Effect.gen(function* () {
       headers,
       logpushDataset: "opentelemetry-logs"
     })
-    return O.some({ traces: traces.name, logs: logs.name })
+    return { traces: traces.name, logs: logs.name }
   })
-  const destinations = O.isSome(sendsTo) ? yield* declareDestinations(sendsTo.value) : O.none()
+  const destinations = yield* Effect.transposeOption(O.map(sendsTo, declareDestinations))
   const headSamplingRate = yield* traceSamplingRate
 
   // The test accounts of a deployed stage never take the password written in the repository. A test stage mints
   // its own, kept in state. A preview is given the one every preview shares and stops without it.
-  const passwordFrom = testPasswordOf(plan)
-  const mintTestPassword = Effect.fnUntraced(function* (): Effect.fn.Return<
-    O.Option<Alchemy.Random>,
-    never,
-    Alchemy.Provider<Alchemy.Random>
-  > {
-    const minted = yield* Alchemy.Random("TestAccountPassword", { bytes: 12 })
-    return O.some(minted)
-  })
-  const readGivenPassword = Effect.fnUntraced(function* (): Effect.fn.Return<
-    O.Option<Redacted.Redacted<string>>,
-    Config.ConfigError
-  > {
-    const given = yield* secretOf(previewPasswordVariable)
-    const password = yield* Result.match(givenTestPassword({ stage: plan.stage, given }), {
-      onFailure: Effect.die,
-      onSuccess: Effect.succeed
-    })
-    return O.some(password)
-  })
-  const mintedPassword = passwordFrom === "minted" ? yield* mintTestPassword() : O.none()
-  const givenPassword = passwordFrom === "given" ? yield* readGivenPassword() : O.none()
   // A workflow's log is public, so a minted password is shown only to a person deploying from their own machine.
   const inWorkflow = yield* Config.Boolean("CI").pipe(Config.withDefault(false))
   // The setup command hands its terminal to the deploy, and a terminal is not proof of a person: it asks for the
   // password to be left out, and its owner reads it with a deploy of his own (`goals/infra/PLAN.md`).
   const hidden = yield* exactTrueOf("HIDE_TEST_ACCOUNT_PASSWORD")
+  const testPassword: {
+    readonly secret: O.Option<Output.Output<Redacted.Redacted<string>, never> | Redacted.Redacted<string>>
+    readonly shown: string | Output.Output<string, never>
+  } = yield* TestPassword.match(testPasswordOf(plan), {
+    none: () => Effect.succeed({ secret: O.none(), shown: "none: this stage has no test account" }),
+    minted: () =>
+      Alchemy.Random("TestAccountPassword", { bytes: 12 }).pipe(
+        Effect.map((minted) => ({
+          secret: O.some(minted.text),
+          shown: inWorkflow
+            ? "minted for this stage; not shown in a workflow's log"
+            : hidden
+              ? "minted for this stage; not shown in this run. Deploy the stage again yourself to read it"
+              : Output.map(minted.text, Redacted.value)
+        }))
+      ),
+    given: () =>
+      secretOf(previewPasswordVariable).pipe(
+        Effect.flatMap((given) => refusedDies(givenTestPassword({ stage: plan.stage, given }))),
+        Effect.map((password) => ({ secret: O.some(password), shown: "the one every preview shares; never shown" }))
+      )
+  })
 
   // The model's Worker: no `workers.dev` address and no domain on any stage, so the binding below is the only way
   // in. Its Durable Objects keep the models' records, so a deploy that replaces it loses them. It is yielded before
@@ -286,17 +289,18 @@ export const inventory = Effect.gen(function* () {
         onNone: () => ({}),
         onSome: ({ collector, authorization }) => ({
           OTEL_EXPORTER_OTLP_ENDPOINT: collector,
-          ...R.getSomes({
+          ...O.getSomesStruct({
             OTEL_EXPORTER_OTLP_HEADERS: O.map(authorization, (header) =>
               header.pipe(Redacted.value, encodeURIComponent, (encoded) => Redacted.make(`authorization=${encoded}`))
             )
           })
         })
       }),
-      ...R.getSomes({ OPENROUTER_API_KEY: modelKey }),
-      ...R.getSomes({ TEST_ACCOUNT_PASSWORD: O.map(mintedPassword, (password) => password.text) }),
-      ...R.getSomes({ TEST_ACCOUNT_PASSWORD: givenPassword }),
-      ...R.getSomes({ SIGN_UP: signUp }),
+      ...O.getSomesStruct({
+        OPENROUTER_API_KEY: modelKey,
+        TEST_ACCOUNT_PASSWORD: testPassword.secret,
+        SIGN_UP: signUp
+      }),
       ...localSettings
     }
   })
@@ -308,18 +312,9 @@ export const inventory = Effect.gen(function* () {
     signUp: O.isSome(signUp) ? "the named emails" : "closed",
     telemetry: O.isSome(sendsTo) ? "traces and logs go to the collector its environment names" : "kept in Cloudflare",
     opens: O.isSome(mayOpen) ? "for the named emails only, after Cloudflare Access" : "for anyone; sign-in is the lock",
-    testAccountPassword: O.match(mintedPassword, {
-      onNone: () =>
-        O.isSome(givenPassword) ? "the one every preview shares; never shown" : "none: this stage has no test account",
-      onSome: (password) =>
-        inWorkflow
-          ? "minted for this stage; not shown in a workflow's log"
-          : hidden
-            ? "minted for this stage; not shown in this run. Deploy the stage again yourself to read it"
-            : Output.map(password.text, Redacted.value)
-    })
+    testAccountPassword: testPassword.shown
   }
-})
+}).pipe(Effect.withSpan("Inventory.stack"))
 
 /**
  * The providers of every stack that deploys the app: Cloudflare's, and the library's for a model hosted on Durable

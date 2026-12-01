@@ -29,6 +29,7 @@ import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { provideApi } from "@inventory/client/Api"
 import { provideMember } from "@inventory/client/MemberAtoms"
@@ -50,7 +51,13 @@ const sessionBy = (who: Member): Context.Service.Shape<typeof Session> =>
     Effect.provideService(
       effect,
       CurrentActor,
-      Actor.make({ organizationId: who.organizationId, memberId: who.id, role: who.role, agent: O.none() })
+      Actor.make({
+        organizationId: who.organizationId,
+        memberId: who.id,
+        name: who.name,
+        role: who.role,
+        agent: O.none()
+      })
     ).pipe(Effect.annotateLogs("session", "session given by a test, with no sign-in"))
   )
 
@@ -93,7 +100,7 @@ export const modelWorld = Effect.fn("ModelWorld.make")(function* (input: {
       Layer.provide(memory.layer),
       Layer.provide(directory),
       Layer.provide(ConfirmPlanStoreMemory),
-      Layer.provide(itemRowsMemory),
+      Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
       Layer.provide(Layer.succeedContext(drafts))
     )
   )

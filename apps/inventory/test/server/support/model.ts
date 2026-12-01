@@ -79,3 +79,17 @@ export const itemsWritten = Effect.fn("test.itemsWritten")(function* (
   )
   assertTrue(complete(state), "expected the model item writer to finish")
 })
+
+/**
+ * Wait for the walk of the import's last take-back (`TakeBackItems`) to be recorded, and answer the import as the
+ * model then holds it. It does not assert: a test that needs the walk asserts on what it reads after.
+ */
+export const itemsTakenBack = Effect.fn("test.itemsTakenBack")(function* (
+  input: Parameters<typeof statusOf>[0]
+): Effect.fn.Return<O.Option<ImportState.State>, never, Models> {
+  const walked = (state: O.Option<ImportState.State>): boolean =>
+    O.exists(state, (held) => ImportState.guards.TakenBack(held) && !ImportState.itemsBeingTakenBack(held))
+  return yield* Effect.andThen(TestClock.adjust("25 millis"), statusOf(input)).pipe(
+    Effect.repeat({ until: walked, times: 400 })
+  )
+})

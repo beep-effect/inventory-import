@@ -54,6 +54,7 @@ import { notThere } from "@inventory/catalog-domain/Import/ImportReader.rules"
 import { NotWhatWasShown } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import type { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowStore.port"
@@ -70,7 +71,7 @@ const importId = ImportId.make("00000000-0000-4000-8000-000000000016")
 const commandId = ConfirmId.make("00000000-0000-4000-8000-000000000017")
 const earlierImport = ImportId.make("00000000-0000-4000-8000-000000000019")
 const boltId = ItemId.make("00000000-0000-4000-8000-000000000003")
-const ana = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
+const ana = Actor.make({ organizationId: "org_prairie", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
 const isGroupRows = (input: DraftRowsInput) => S.is(GroupDecided.Event)(input.event)
 
 type Hosted = {
@@ -93,7 +94,7 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
   const memory = InMemory.make({ manual: true })
   const store = yield* Layer.build(draftRowsMemory)
   const plans = yield* Layer.build(ConfirmPlanStoreMemory)
-  const rows = yield* Layer.build(itemRowsMemory)
+  const rows = yield* Layer.build(Layer.provideMerge(HeldItemsMemory, itemRowsMemory))
   const drafts = Context.get(store, DraftStore)
   const draftStoreLayer = Layer.sync(DraftStore, () => {
     const organizationOf: DraftStoreShape["organizationOf"] = drafts.organizationOf

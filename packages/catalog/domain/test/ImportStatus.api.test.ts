@@ -55,6 +55,7 @@ import type { ItemsStillBeingWritten } from "@inventory/catalog-domain/Import/co
 import type { MoreKeptThanInForce } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import type { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import type { DecidedBeforeTheConfirm } from "@inventory/catalog-domain/Review/Review.rejection"
 import type { GroupedAfter } from "@inventory/catalog-domain/Review/Review.rejection"
@@ -73,10 +74,28 @@ import { noSession, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c58")
 const neverStaged = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c59")
-const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
-const priya: Actor = Actor.make({ organizationId: "org_prairie", memberId: "priya", role: "viewer", agent: O.none() })
+const ana: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "ana",
+  name: "Ana",
+  role: "editor",
+  agent: O.none()
+})
+const priya: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "priya",
+  name: "Priya",
+  role: "viewer",
+  agent: O.none()
+})
 // An admin of the second organization: a role is no key to another organization's imports.
-const elena: Actor = Actor.make({ organizationId: "org_northline", memberId: "elena", role: "admin", agent: O.none() })
+const elena: Actor = Actor.make({
+  organizationId: "org_northline",
+  memberId: "elena",
+  name: "Elena",
+  role: "admin",
+  agent: O.none()
+})
 
 /** What a refusal says, as plain data a test compares; anything else is left as it came, so a diff shows it whole. */
 const told = (refusal: unknown): unknown =>
@@ -136,7 +155,7 @@ const hosted = Effect.gen(function* () {
       Layer.provide(memory.layer),
       Layer.provide(record),
       Layer.provide(ConfirmPlanStoreMemory),
-      Layer.provide(itemRowsMemory),
+      Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
       Layer.provide(draftRowsMemory)
     )
   )

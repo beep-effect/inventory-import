@@ -5,8 +5,10 @@
  */
 
 import * as Config from "effect/Config"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import type * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -20,6 +22,12 @@ const ExactTrue = S.String.pipe(
   S.decodeTo(S.Boolean, SchemaTransformation.transform({ decode: (value) => value === "true", encode: String })),
   $I.annoteSchema("ExactTrue", { description: "An opt-in setting enabled only by the exact string true" })
 )
+
+/**
+ * A deploy flag as its variable holds it: `true` exactly when it is on, as `exactTrueOf` reads it back. Encoding a
+ * boolean to its text cannot fail, so a failure would be a defect.
+ */
+export const exactTrueText = (on: boolean): Effect.Effect<string> => S.encodeEffect(ExactTrue)(on).pipe(Effect.orDie)
 
 /** Read a deploy flag that defaults to false when absent. */
 export const exactTrueOf = (variable: string): Config.Config<boolean> =>
@@ -35,3 +43,14 @@ export const secretOf = (variable: string): Config.Config<O.Option<Redacted.Reda
 /** Read text if the setting contains any bytes. */
 export const textOf = (variable: string): Config.Config<O.Option<string>> =>
   Config.String(variable).pipe(Config.option, Config.map(O.flatMap(S.decodeOption(S.NonEmptyString))))
+
+/** Read text if the setting contains a non-whitespace character, its bytes kept as given. */
+export const nonBlankTextOf = (variable: string): Config.Config<O.Option<string>> =>
+  Config.String(variable).pipe(Config.option, Config.map(O.filter(S.is(NonBlankSecret))))
+
+/**
+ * A rule's refusal as a stack's defect: a stack has one failure a person fixes by a setting, and a refused plan is
+ * not one, so the deploy stops with the refusal printed whole.
+ */
+export const refusedDies = <A, E>(result: Result.Result<A, E>): Effect.Effect<A> =>
+  result.pipe(Effect.fromResult, Effect.orDie)

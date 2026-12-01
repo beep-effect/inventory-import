@@ -1,6 +1,6 @@
 /**
  * `HeldItems` in memory: read from the state `ItemRows`' twin keeps (`ItemRowsMemory`), one database as on D1, where
- * the read is two `SELECT`s of `item` and `importReplaced` by the import.
+ * the read is two `SELECT`s of `itemRow` and `itemRowCopy` by the import.
  *
  * @packageDocumentation
  */
