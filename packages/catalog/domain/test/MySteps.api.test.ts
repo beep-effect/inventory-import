@@ -28,6 +28,7 @@ import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { HistoryEnds, NotWhatWasUnder } from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
@@ -96,7 +97,7 @@ const hosted = Effect.gen(function* () {
       Layer.provide(EveryoneStillIn),
       Layer.provide(draftRowsMemory),
       Layer.provide(ConfirmPlanStoreMemory),
-      Layer.provide(itemRowsMemory)
+      Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory))
     )
   )
   const as = Effect.fn("MySteps.test.as")(function* (who: Actor): Effect.fn.Return<MemberClient, never, Scope.Scope> {

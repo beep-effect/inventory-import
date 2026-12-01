@@ -55,6 +55,7 @@ import { NotWhatWasShown } from "@inventory/catalog-domain/Import/commands/Confi
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import type { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
@@ -93,7 +94,7 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
   const memory = InMemory.make({ manual: true })
   const store = yield* Layer.build(draftRowsMemory)
   const plans = yield* Layer.build(ConfirmPlanStoreMemory)
-  const rows = yield* Layer.build(itemRowsMemory)
+  const rows = yield* Layer.build(Layer.provideMerge(HeldItemsMemory, itemRowsMemory))
   const drafts = Context.get(store, DraftStore)
   const draftStoreLayer = Layer.sync(DraftStore, () => {
     const organizationOf: DraftStoreShape["organizationOf"] = drafts.organizationOf

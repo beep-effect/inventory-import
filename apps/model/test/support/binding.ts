@@ -36,6 +36,7 @@ import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/Confir
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
@@ -103,7 +104,7 @@ export const PeopleStillIn = Layer.sync(SessionLookup, () => {
  * The catalog's `DraftStore` and `ItemRowStore` as their twins in memory, each test its own: what a fast test of the
  * Worker's composition gives `modelsOn` in place of the D1 stores.
  */
-export const CatalogTwins = Layer.mergeAll(draftRowsMemory, itemRowsMemory, ConfirmPlanStoreMemory)
+export const CatalogTwins = Layer.mergeAll(draftRowsMemory, Layer.provideMerge(HeldItemsMemory, itemRowsMemory), ConfirmPlanStoreMemory)
 
 /**
  * A client whose requests the Worker's `fetch` answers in process, in its own child of `scope`. The

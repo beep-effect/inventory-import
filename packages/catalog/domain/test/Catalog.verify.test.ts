@@ -206,8 +206,12 @@ layer(NodeServices.layer)("Catalog", (it) => {
         depth: DEPTH,
         lock: "./Catalog.lock.json",
         require: { proved },
-        // Explore cannot follow a policy that reads an aggregate client. ImportsTwin and the Worker stack
-        // exercise this exact registered route from ConfirmImport through ItemsWritten.
+        // Explore cannot follow WriteOnConfirm, a policy that reads an aggregate client; ImportsTwin and the Worker stack
+        // exercise its registered route from ConfirmImport through ItemsWritten. TakeBackItemsOnTakenBack is followed:
+        // the search runs the walk behind each ImportTakenBack. Its route from TakeBackImport through ItemsTakenBack is
+        // also run by TakeBackHosted.test.ts on the hosted Catalog (the walk, a kept item named by its row, the reopen
+        // after it), by TakeBackItems.test.ts, by the take-back stories and takeBackWitness.ts, and by the catalog-22
+        // case of apps/inventory/test/server/TakeBack.slow.test.ts on the app's harness.
         allow: { skipped: ["WriteOnConfirm"] }
       })
       const said = Verify.render(report)

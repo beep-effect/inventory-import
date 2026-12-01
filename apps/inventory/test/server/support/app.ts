@@ -64,6 +64,7 @@ import {
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { AnswererOpenRouter } from "@inventory/catalog-host/Model"
 import { ModelAllowanceViaUsage } from "@inventory/catalog-host/ModelAllowance"
@@ -163,7 +164,7 @@ export const SignedOutAuth = BetterAuthTest.signedOut
  * The catalog's model stores, as their twins in memory: what a test that hosts the models gives them in
  * place of the D1 stores the Worker and `bun run dev` write.
  */
-export const CatalogTwins = Layer.mergeAll(draftRowsMemory, itemRowsMemory, ConfirmPlanStoreMemory)
+export const CatalogTwins = Layer.mergeAll(draftRowsMemory, Layer.provideMerge(HeldItemsMemory, itemRowsMemory), ConfirmPlanStoreMemory)
 
 // Both test hosts stamp commands with the fixture's clock.
 const clockedPlatform = Layer.unwrap(

@@ -65,6 +65,7 @@ import * as ImportRemoved from "@inventory/catalog-domain/Import/events/ImportRe
 import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import type { GroupedSince } from "@inventory/catalog-domain/Review/Review.rejection"
 import type { UndoneSince } from "@inventory/catalog-domain/Review/Review.rejection"
@@ -622,7 +623,7 @@ const hosted = Effect.gen(function* () {
       Layer.provide(EveryoneStillIn),
       Layer.provide(Layer.succeedContext(drafts)),
       Layer.provide(ConfirmPlanStoreMemory),
-      Layer.provide(itemRowsMemory)
+      Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory))
     )
   )
   const over = Layer.merge(sessionAs(ana), Layer.succeedContext(model))
