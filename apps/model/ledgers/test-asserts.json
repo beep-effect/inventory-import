@@ -1,5 +1,4 @@
 {
-  "apps/model/test/ConfirmPlanSweep.test.ts": 1,
   "apps/model/test/ModelWorker.slow.test.ts": 2,
   "apps/model/test/ModelWorker.test.ts": 2,
   "apps/model/test/SignIn.slow.test.ts": 3,
