@@ -298,8 +298,11 @@ Emptied so far:
   Effect plugin's options, a vendored package's files): each catches its `SchemaError` and dies with the CLI's own
   `Unencodable` (`src/Cli.errors.ts`), saying which value, as the kernel's `Invariant` is out of the tooling's reach.
   Only a developer meets these, so nothing was looked at on screen.
+- `drivers/d1`, 1 place: the test layer's release of its D1 proxy. A finalizer cannot fail and the tests it ends have
+  run, so a dispose that fails is dropped by name at Warn ("The D1 test proxy could not be disposed"), never made a
+  defect. Only the tests meet it, so nothing was looked at on screen.
 
-What is left, 147 places in 51 files, for the session that takes each package as it frees up (the orchestrator's
+What is left, 146 places in 50 files, for the session that takes each package as it frees up (the orchestrator's
 plan, night of 2026-12-01: one fresh session, one pull request a package, its dev stack on ports 1347 and 1348). The
 kinds are the census's rows for the package ([defects-census.md](defects-census.md)), its `Effect.die` among them;
 the places are the `orDie` its `ledgers/or-die.json` holds. An open pull request that holds the
@@ -316,7 +319,6 @@ package's source on 2026-12-01 goes first; the lane starts once it merges.
 | `ontology` | 1 | 6 | config 2, external 2, own-decode, input-decode | no | #507 |
 | `apps/model` | 2 | 5 | config 3, encode 2, stored-decode 2 (the expiry sweep) | in the background | #511 |
 | `drivers/better-auth` | 1 | 3 | external 2, own-decode, rejection | yes | #505 |
-| `drivers/d1` | 1 | 1 | external (its test layer) | no | |
 | `drivers/openrouter` | 1 | 1 | input-decode, invariant | yes | #505 |
 | `access/web` | 1 | 1 | never | yes | schema-and-unions, lane g |
 
