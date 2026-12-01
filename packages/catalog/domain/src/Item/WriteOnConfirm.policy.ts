@@ -6,8 +6,8 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Schedule from "effect/Schedule"
+import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 import type { TriggerOf } from "@alchemy.run/domain/Policy"

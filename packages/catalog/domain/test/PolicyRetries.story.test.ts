@@ -87,11 +87,12 @@ const runOf = <A, E>(executionId: string): Saga.Run<A, E> => ({
 
 /** A saga's client whose start dies on its first two tries (the workflow engine not reached) and starts on the third. */
 const flaky = <Key, Input, A, E>({ tries, started }: Starts): Saga.Client<Key, Input, A, E> => {
-  const start: Saga.Client<Key, Input, A, E>["start"] = Effect.fnUntraced(function* (
-    key
-  ): Effect.fn.Return<Saga.Run<A, E>> {
+  const start: Saga.Client<Key, Input, A, E>["start"] = Effect.fnUntraced(function* (key): Effect.fn.Return<
+    Saga.Run<A, E>
+  > {
     const tried = yield* Ref.updateAndGet(tries, (n) => n + 1)
-    if (tried <= 2) return yield* Effect.die(Invariant.make({ message: `the workflow engine was not reached (try ${tried})` }))
+    if (tried <= 2)
+      return yield* Effect.die(Invariant.make({ message: `the workflow engine was not reached (try ${tried})` }))
     yield* Ref.update(started, A.append<unknown>(key))
     return runOf<A, E>(String(key))
   })
