@@ -1,15 +1,15 @@
 ---
 type: History
-title: "Step 8, the kit and the form package: the kit's half, file by file, and every ledger line that fell"
-description: How the kit's house files took the endings of the batch, which files split and into what, which four hooks nothing called were deleted, which skeletons left the kit for catalog-web, the pattern keys that replaced the kit's exact keys, every ledger line that fell, the tests that pin what could have moved, what the build showed, and what was not checked. The form package's half is a later builder's.
+title: "Step 8, the kit and the form package: both halves, file by file, and every ledger line that fell"
+description: How the kit's house files took the endings of the batch, which files split and into what, which four hooks nothing called were deleted, which skeletons left the kit for catalog-web, the pattern keys that replaced the kit's exact keys, every ledger line that fell, the tests that pin what could have moved, what the build showed, and what was not checked, for the kit and then for the form package.
 from: goals/ui-grammar
 ---
 
 # The kit and the form package, 2026-12-01
 
-Step 8's status cell in [PLAN.md](../PLAN.md) is left to the orchestrator. This file records the kit's half, on
-`ui-grammar/step-8-kit`, cut from `main` at `d0fcae1c` (after pull request 465). The form package's half
-(`packages/foundation/ui-system/form`) is not built here; its builder adds its section below.
+Step 8's status cell in [PLAN.md](../PLAN.md) is left to the orchestrator. This file records both halves, on
+`ui-grammar/step-8-kit`, cut from `main` at `d0fcae1c` (after pull request 465): the kit's first, then the form
+package's (`packages/foundation/ui-system/form`), in its own section at the end.
 
 ## What was built
 
@@ -126,4 +126,110 @@ classes (`leading-snug`, `whitespace-normal`, `tabular-nums`, `font-semibold`) a
 
 ## The form package
 
-Not built in this half. The hooks row's change for the form's contexts is done (commit `754abb63`).
+Built in one commit (`de3af878`), as the plan's step 10 asks: the package's two files hand each other values, so a
+half-split package does not type-check. The hooks row's change for the form's contexts was already in `754abb63`; it
+was checked, not redone (`BlockFiles.test.ts` holds both the four names passing in a `.hook.ts` and the two contexts
+refused beside no hook).
+
+### Every file and where it went
+
+| Before | After |
+| --- | --- |
+| `src/Form.ts` | `values/FormSentence.value.ts` (`FormSentence`); `values/Problems.value.ts` (`Problems`, `noProblems`, `saidOfForm`, `hasProblems`); `Form.rules.ts` (`plainSentence`, `boxPath`, `problemsOf`, `across`, `fieldCodec`, `filled`, `mappedFields`, `shownOn`, `putProblems`, and the types `Words`, `PathIssue`, `FieldProblem`, `Refused`, `Opening`, `Across`, `FormSpec`, `Pressable`, `Submission`, `ErrorsHolder`, `ProblemsKey`, `StateHolder`); `Form.runtime.ts` (the private `define`, `validationLogic` and `revalidate`, the type `FormDefinition`, the tagged error `Unreadable`); `Form.atoms.ts` (`formState` is now `formStateOf`) |
+| `src/FormHook.component.tsx` | `Form.component.tsx` (`FormTextField`, `FormLongTextField`, `FormChoiceField`, `FormSwitchField`, `FormProblem`, `FormSubmitButton`, each with its `<Component>Props`, and the private `Said`, `useProblem` and `invalid`); `Form.hook.ts` (`fieldContext`, `formContext`, `useFieldContext`, `useFormContext`, a leaf); `FormApp.hook.ts` (`useAppForm`); `FormFocus.browser.ts` (`drawnIn`, `focusFirstMarked`, the type `FirstMarked`, the private WeakMap); `Form.atoms.ts` (`boxRefOf`, with the private `boxRef`); `Form.runtime.ts` (its `makeForms` merged into the one, with `openedOn`, `focusingOnRefusal` and `focusing` private). `withForm` is deleted: rg found no user. |
+| `src/internal/errorMessage.ts` | `values/ErrorMessage.value.ts` (`ErrorMessage`, with the private `MessageError`); its two readers are `errorSentence` and `formSentence` in `Form.rules.ts` |
+| `src/internal/NormalizedFieldProblem.ts` | `values/NormalizedFieldProblem.value.ts` (the class `NormalizedFieldProblem`, exported in place of `{ schema }`) |
+| `src/internal/identity.ts` | stays |
+
+The one `makeForms` returns the definition and `saving`, `opening`, `useForm` and `useSave`, as the hook side's did,
+so its two callers (`packages/catalog/web/src/Forms.runtime.ts`, `packages/access/web/src/internal/forms.ts`) change
+only their import line. TanStack's keys are unchanged (`fieldComponents: { TextField: FormTextField, … }`,
+`formComponents: { FormProblem, SubmitButton: FormSubmitButton }`), so every `field.TextField` and
+`form.SubmitButton` a screen draws keeps its line. The identifiers keep their bytes: `$FormId.create("Form")` in
+the value, runtime and atoms files, `$FormId.create("FormHook")` in `ErrorMessage.value.ts`.
+
+Imports run one way, with no cycle: `Form.hook.ts` imports nothing of the package; `Form.component.tsx` reads it,
+`Form.atoms.ts` and `Form.rules.ts`; `FormApp.hook.ts` reads the component and the contexts; `Form.runtime.ts` reads
+`FormApp.hook.ts`, `FormFocus.browser.ts`, the rules and the values. The contexts sit in a leaf, so
+`createFormHook` never runs before the fields it is handed exist.
+
+`package.json`: `./Form` and `./FormHook` went; the keys are `./package.json`, `./*.rules`, `./*.value`,
+`./*.runtime`, `./*.atoms` and `./*.browser`. `@beep/browser` joins the dependencies (for `perKey`), one line of
+`bun.lock`. The test `Encoded.types.test.ts` was written again by `bun run beep laws encoded --write`; it now reads
+five schemas (`Unreadable`, `ErrorMessage`, `FormSentence`, `NormalizedFieldProblem`, `Problems`), since the two
+exported value schemas declare their encoded side as `laws schema-types` asks.
+
+### Importers
+
+| Where | Files | Lines |
+| --- | --- | --- |
+| access-web `src` | 3 (`AddPerson.form.ts`, `SignIn.screen.tsx`, `internal/forms.ts`) | 5 |
+| access-web `test` | 2 (`AddPerson.form.test.ts`, `SignIn.form.test.ts`) | 4 became 6 |
+| catalog-web `src` | 6 (`Dimensions.form.ts`, `Forms.runtime.ts`, `ItemEdit.form.ts`, `ItemEditor.atoms.ts`, `Vendors.form.ts`, `internal/CellForms.tsx`, with `formState` to `formStateOf` at its one use) | 8 |
+| catalog-web `test` | 5 (`CellFormsFocus.test.ts`, `Dimensions.form.test.ts`, `ItemEdit.form.test.ts`, `ItemEditor.test.ts`, `Vendors.form.test.ts`) | 7 |
+| the package's own tests | 3 and the fixture | every key line, the two relative `internal/` lines, and the bound fields read by their new names |
+| other | `.oxlintrc.atoms.jsonc` (the comment and the message), the package's `.oxlintrc.json` comment, the comment in `Laws/internal/uiPackages.ts` | 4 |
+
+The app (`apps/inventory`) imports nothing of the package; `vite.config.ts` names its folder only, unchanged.
+
+### Every ledger line that fell
+
+Nothing was carried. The package's six ledgers before (at `d0fcae1c`) and after:
+
+| Ledger | Before: files, places | After |
+| --- | --- | --- |
+| atom-builds | 2, 4 (`Form.ts` 3, `FormHook.component.tsx` 1) | removed |
+| block-files | 4, 12 (`FormHook.component.tsx` 9, `Form.ts`, `internal/errorMessage.ts`, `internal/NormalizedFieldProblem.ts` 1 each) | removed |
+| component-names | 1, 6 (`FormHook.component.tsx`) | removed |
+| pattern-keys | 2, 2 (`./Form`, `./FormHook`) | removed |
+| props-types | 1, 6 (`FormHook.component.tsx`) | removed |
+| words | 1, 1 (`Form.ts`, `plainSentence`) | removed |
+
+31 places in all. No ledger of another package changed. The laws block-files, atom-builds, atom-names,
+component-names, pattern-keys, props-types, words, event-props, fast-refresh, module-folders, defaults, exports,
+imports and boundaries all passed after the commit, and so did `bun run check:changed`.
+
+### What the tests pin
+
+- `Form.test.ts`: `formStateOf` answers one atom for each form, the same on every read, and another for another form.
+  Proven by taking the `perKey` keying out once: the test failed.
+- `FormHook.test.ts` (a new case): `boxRefOf` answers one atom and one ref function for each form, the same across
+  draws, and another for another form; a box drawn in no form, and an unmounted one, move no focus. Proven by taking
+  the keying out once (failed), and by changing the selector the ref looks for once (failed, while that half still
+  drove a stand-in form element; the stand-in needed a type assertion, which `assertions:check` refuses, so that half
+  was dropped and is left to the screen check).
+- TanStack's keys: renaming `TextField` to another key in `FormApp.hook.ts` once failed access-web's type-check and 8
+  of its tests.
+- Everything else the package did is held by its existing 78 tests, which pass unchanged but for their import lines
+  and the bound fields' names: the house rule for when a box shows its problem, a refusal on its box, focus on a
+  refused Save and on a form opened on a refusal, the alert with its reference, the button's wait.
+
+### What differs from the plan, and why
+
+- **The exported value schemas declare their encoded side.** `ErrorMessage` and `NormalizedFieldProblem` were
+  private; exported, `laws schema-types` asks each for its written-out `Encoded`, so `Encoded.types.test.ts` reads
+  five schemas, not three.
+- **`errorSentence` reads through a private decoder** (`sentenceOf`), so the rules file exports a function, not a
+  decoder value.
+- **`useForm`'s `problems` has no parameter default.** In a `.ts` file `laws defaults` counts one (the old `.tsx` was
+  not counted); an absent `problems` is matched to `noProblems` where it is handed on, the same value as before.
+- **The order of the work done at import changed by one place**: `revalidateLogic(…)` now runs after
+  `createFormHookContexts()` and `createFormHook(…)`, where it ran before them. Neither reads the other.
+- **The history is this file**, `2026-12-01-step-8-the-kit-and-the-form.md`, which the kit's half began, not a second
+  file named `2026-11-30-step-8-the-kit-and-the-form-package.md`: one step, one history.
+
+### What the build showed
+
+`bun run build` passed (3 tasks, 1 replayed). The form layer's code (its validator's vendor word `inventory-form`) is
+in the entry chunk (`index-*.js`, 1,353 kB); the shell's chunk imports the same chunks as in the kit's half (the
+entry, `dropdown-menu`, `rotate-ccw-clock`, `route`, `ReviewStepSkeleton.component`, `TablePageSkeleton.component`,
+`TableSkeleton.component`) and no screen chunk. The stylesheet holds the bound box's class `max-md:h-11`. Whether the
+entry chunk held the form layer before the step was not compared with a build of `main`.
+
+### What was not checked
+
+- Nothing of the forms was seen on screen: no dev server was started. The screen check is the orchestrator's.
+- Where a box drawn in a form sends focus (the ref's `querySelector` of the first `aria-invalid` box) has no unit test
+  after the change, as said above; its code moved without a change.
+- A cold load of the dev server, where an import cycle shows first, was not run; the import graph was read by hand.
+- `bun run check` (the full loop check) was not run; `bun run check:changed` passed before the commit.

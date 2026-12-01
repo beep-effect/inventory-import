@@ -337,8 +337,11 @@ packages/foundation/ui-system/ui/             @inventory/ui: the vendored shadcn
                         (`@inventory/ui/TableSkeleton.component`, `@inventory/ui/Route.browser`).
 packages/foundation/ui-system/form/  @inventory/form: the layer between TanStack Form and Effect (a form declared once from
                         the schema of its boxes, its submit an atom, a refusal put back on its boxes) and TanStack's
-                        form hook bound to the kit's fields. The one module that reads TanStack's store
-                        (`FormHook.component.tsx`, the atoms lint's named exception).
+                        form hook bound to the kit's fields, flat and read by kind: `Form.runtime.ts` (the one
+                        `makeForms`), `Form.rules.ts`, `Form.atoms.ts` (`formStateOf`), `FormFocus.browser.ts`, the
+                        shapes in `values/`, the bound fields in `Form.component.tsx` (the one module that reads
+                        TanStack's store, the atoms lint's named exception), and TanStack's contexts and form hook in
+                        `Form.hook.ts` and `FormApp.hook.ts`.
 packages/review/         @inventory/review: the review region and its saved progress.
 packages/client/         @inventory/client: the browser's seam to the API with no contract in it (the API's atoms: reads,
                         writes and optimistic writes bound to a client; who is signed in, as an atom; `sayError`; the
