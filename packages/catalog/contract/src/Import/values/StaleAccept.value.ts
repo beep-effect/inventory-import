@@ -23,9 +23,9 @@ export class StaleAccept extends S.Opaque<StaleAccept, { readonly brand: unique 
     field: S.String.annotateKey({
       description: "The field whose column was matched again (`unitCost`); for an accept, the field accepted"
     }),
-    kind: TakenBackKind.pipe(S.withDecodingDefaultKey(Effect.succeed("accept" as const))).annotateKey({
+    kind: TakenBackKind.annotateKey({
       description: "What was taken back: an accept, a Replace or Keep-stored, a keep-one-of-two, or an undone fix"
-    })
+    }).pipe(S.withDecodingDefaultKey(Effect.succeed("accept" as const)))
   }).annotate({
     identifier: "StaleAccept",
     description: "A decision made before a column it rests on was matched again: not applied"
