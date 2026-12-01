@@ -345,8 +345,18 @@ Emptied so far:
   sign-in request whose method or origin cannot be read is refused as from another site. The one left is
   `SessionLookup.memberNow` (the kernel port answers no failure; catalog's guarded reads call it), for the catalog
   lane, as is the test header lookup's twin of it. Checked by tests, not on screen.
+- `infra`, 7 places, with part 17 of quality-shortlist-build in the same pull request
+  ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-infras-defects-lane-builds-quality-shortlist-part-17.md)).
+  Typed until the stack: the plan rules' refusals (`refusedDies` is gone; each is `Effect.fromResult`), `InfraStage`'s
+  unknown stage, personal stage and `NotOnThisMachine` (the census's `rejection`), 1Password refusing
+  (`SecretReferencesError`, now with words that name the step) and a references file that is there but cannot be read
+  (`ReferenceFileUnreadable`: only a file that is not there counts as absent). Each stack hands them to Alchemy as a
+  `ConfigError` with the refusal's words whole (`refusalsAsConfig`, at each `Alchemy.Stack`). The process settings the
+  references entry reads stay `ConfigError`, and an unreadable `.dev.vars` is one, naming the file. The flag's text is
+  the flag schema's encode as a plain function, as it cannot fail. Only an operator or a developer meets these, so
+  nothing was looked at on screen; nothing was deployed, and the refusals are checked by tests only.
 
-What is left, 107 places in 34 files, for the session that takes each package as it frees up (the orchestrator's
+What is left, 100 places in 31 files, for the session that takes each package as it frees up (the orchestrator's
 plan, night of 2026-12-01: one fresh session, one pull request a package, its dev stack on ports 1347 and 1348). The
 kinds are the census's rows for the package ([defects-census.md](defects-census.md)), its `Effect.die` among them;
 the places are the `orDie` its `ledgers/or-die.json` holds. An open pull request that holds the
@@ -357,7 +367,6 @@ package's source on 2026-12-01 goes first; the lane starts once it merges.
 | `catalog/host` | 19 | 67 | storage 58, invariant 11, stored-decode 3, encode 3, own-decode 2, input-decode 1 | yes, mostly a bare 500 | Alchemy move 3 |
 | `catalog/domain` | 8 | 18 | invariant 9, stored-decode 7 (memory stores), encode 5, rejection 4, timeout 2 | in the background, and the dev host | #496, Alchemy move 3 |
 | `apps/inventory` | 1 | 1 | the allowance's take (external), and the six `Effect.die` of the model's Worker on the catalog's Apis | yes | the catalog lane (decisions of 2026-12-01) |
-| `infra` | 3 | 7 | config 7, encode, rejection (`Deployment.config.ts:66`) | no | #511 |
 | `catalog/web` | 1 | 7 | own-decode 6 (the reader worker's messages), invariant 3, encode 2, input-decode | yes | Alchemy move 3 |
 | `ontology` | 1 | 6 | config 2, external 2, own-decode, input-decode | no | #507 |
 
