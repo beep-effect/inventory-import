@@ -7,7 +7,6 @@
   "packages/access/web/src/SignIn.screen.tsx": 1,
   "packages/access/web/test/AddPerson.form.test.ts": 1,
   "packages/access/web/test/AuditEvents.test.ts": 1,
-  "packages/access/web/test/Encoded.types.test.ts": 1,
   "packages/access/web/test/People.test.ts": 1,
   "packages/access/web/test/Schemas.property.test.ts": 1,
   "packages/access/web/test/Session.storedKeys.test.ts": 1,

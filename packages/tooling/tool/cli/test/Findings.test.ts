@@ -442,7 +442,7 @@ members<BoundariesFinding>("laws boundaries", BoundariesFinding, boundariesSente
 
 /** The module-folders law's words: what it reads, and each misplaced file with where it goes. */
 const moduleFoldersRead =
-  "the packages with module folders are read (a slice's web package, the review region, the app's src/web/ and test/web/), from their paths and package.json alone; internal/ folders are block-files', test support and fixtures are no tests, and a flat package (the client, the kit, the form package) is not read; the files in ledgers/module-folders.json are listed"
+  "the packages with module folders are read (a slice's web package, the review region, the app's src/web/ and test/web/), from their paths and package.json alone; internal/ folders are block-files', a file under test/ that is no *.test.ts(x) is no test, nor is the drift test encoded:write writes, and a flat package (the client, the kit, the form package) is not read; the files in ledgers/module-folders.json are listed"
 
 const moduleFoldersStandard = 'docs/architecture.md, "Folders, and one to a file"'
 
@@ -464,7 +464,8 @@ members<ModuleFoldersFinding>("laws module-folders", ModuleFoldersFinding, modul
       file: "packages/catalog/web/src/Notices/Notice.value.ts",
       fault: "loose-value",
       goes: "to packages/catalog/web/src/Notices/values/Notice.value.ts",
-      manifest: "packages/catalog/web/package.json"
+      manifest: "packages/catalog/web/package.json",
+      listsNone: false
     }),
     `err: packages/catalog/web/src/Notices/Notice.value.ts  is a value outside values/: move it to packages/catalog/web/src/Notices/values/Notice.value.ts; see ${moduleFoldersStandard}`
   ],
@@ -497,7 +498,7 @@ describe("laws module-folders, each fault in words", () => {
     [
       "stray",
       "into the folder of the module that shows it",
-      `sits in a folder that is neither one of ${listed} nor values/: move it into the folder of the module that shows it, or list its module there; see ${moduleFoldersStandard}`
+      `sits in a folder that is not one of ${listed}: move it into the folder of the module that shows it, or list its module there; see ${moduleFoldersStandard}`
     ],
     [
       "deep",
@@ -511,13 +512,30 @@ describe("laws module-folders, each fault in words", () => {
     ],
     [
       "test",
-      "into test/<Module>/ of the module whose screen it drives",
-      `is a test outside test/<Module>/ of ${listed}: move it into test/<Module>/ of the module whose screen it drives; see ${moduleFoldersStandard}`
+      "into packages/catalog/web/test/<Module>/ of the module whose screen it drives",
+      `is a test outside the test folder of a listed module: move it into packages/catalog/web/test/<Module>/ of the module whose screen it drives, one of ${listed}; see ${moduleFoldersStandard}`
     ]
   ] as const)("says what is wrong with a %s file and where it goes", (fault, goes, words) => {
     expect(
-      moduleFoldersSentence(ModuleFoldersFinding.cases.At.make({ file: "a.ts", fault, goes, manifest })).text
+      moduleFoldersSentence(
+        ModuleFoldersFinding.cases.At.make({ file: "a.ts", fault, goes, manifest, listsNone: false })
+      ).text
     ).toBe(`a.ts  ${words}`)
+  })
+
+  it("says to make and list the module first where the package lists none", () => {
+    const review = "packages/review/package.json"
+    const listing = `once you make that module's folder and list it in beep.modules of ${review}, which lists none yet`
+    const said = (fault: "root" | "test", goes: string) =>
+      moduleFoldersSentence(
+        ModuleFoldersFinding.cases.At.make({ file: "a.ts", fault, goes, manifest: review, listsNone: true })
+      ).text
+    expect(said("root", "into the folder of the module that shows it")).toBe(
+      `a.ts  sits at the root of its package's source, where only the context's own files sit (a stem that is the package's context, as Catalog.runtime.ts, and the app's entry): move it into the folder of the module that shows it, ${listing}; see ${moduleFoldersStandard}`
+    )
+    expect(said("test", "into packages/review/test/<Module>/ of the module whose screen it drives")).toBe(
+      `a.ts  is a test outside the test folder of a listed module: move it into packages/review/test/<Module>/ of the module whose screen it drives, ${listing}; see ${moduleFoldersStandard}`
+    )
   })
 })
 

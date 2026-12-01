@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: A new package is made by the command
-description: A package of an offered family (context, drivers, foundation, tooling, ui-system) is made with `bun run beep create-package`, never by copying a sibling, and passes `bun run check` with no edit by hand; the command's slow test holds every family to the laws.
+description: A package of an offered family (context, drivers, foundation, tooling, ui-system) is made with `bun run beep create-package`, never by copying a sibling, and passes `bun run check` with no edit by hand, except for now a context's web layer and a review package, which `laws module-folders` refuses until they list their modules; the command's slow test holds every family to the laws.
 tags: [engineering]
 status: draft
 ---
@@ -10,7 +10,7 @@ A new package is made by `bun run beep create-package`, never by copying a sibli
 brings the sibling's code, its ledgers' lines and its scripts with it, and misses a list it is not in: the workspaces,
 fallow's projects, the app's two screen lists, the root's tsconfig references and syncpack's sources. The command
 writes the empty shell its family has and puts it in each list, so the new package passes `bun run check` before it
-holds a line of its own (goals/create-package; the decisions are rounds one to four in
+holds a line of its own, a web or review shell excepted for now (see the end of this standard; goals/create-package; the decisions are rounds one to four in
 [the ideal-architecture decisions](../../explorations/ideal-architecture/decisions/)).
 
 ## Which package it makes

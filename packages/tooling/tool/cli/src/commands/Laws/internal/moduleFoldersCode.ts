@@ -8,15 +8,17 @@
  *
  * - `<Module>/<Stem>.<kind>.<ext>`, for a listed module, and `<Module>/values/<Name>.value.ts`: a module is laid out
  *   as a module of the domain is, and nothing sits deeper;
- * - `values/<Name>.value.ts`, the package's own values (a value two modules read, as the domain's `src/values/`);
  * - at the root, only the context's own files: a file whose stem is the package's context (`Catalog.runtime.ts`,
- *   `Access.data.ts`), and for the app its entry (`web.main.tsx`, `index.css`).
+ *   `Access.data.ts`), and for the app its entry (`web.main.tsx`, `index.css`). Everything else goes into a module
+ *   (decision of 2026-11-30), so the package keeps no `src/values/` of its own: that folder is a flat package's.
  *
  * A `.value.ts` sits in a `values/` folder and a `values/` folder holds `.value.ts` files only. A file under an
  * `internal/` folder is not read: block-files holds that folder (`src/internal/` holds `identity.ts` and nothing else),
  * so no file is refused twice for one reason. A test (`*.test.ts`, `*.test.tsx`, the `.fold`, `.slow` and other test
  * projects included) sits under the test root in `test/<Module>/` for a listed module, at any depth; any other file
- * of the test root (`test/support/`, `test/fixtures/`, a helper beside the tests) is no test and is not read.
+ * of the test root (in `test/support/`, `test/fixtures/`, a helper beside the tests) is no test and is not read. A
+ * `*.test.ts` under `test/support/` is one vitest runs, so it is read as a test. The drift test `//#encoded:write`
+ * writes at `test/Encoded.types.test.ts` is not read: that command fixes its place, and git ignores it.
  *
  * Where a misplaced file goes is said as a path when the path alone makes it plain: a `.value.ts` to its `values/`,
  * a file one level too deep to its module's folder, a file whose stem starts with a listed module's name to that
@@ -35,6 +37,8 @@ import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { encodedTestFile } from "../Encoded.check.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/moduleFoldersCode")
 
@@ -212,24 +216,33 @@ export const readsSource: {
 export const readsTest: {
   (pkg: ModulePackage): (file: string) => boolean
   (file: string, pkg: ModulePackage): boolean
-} = dual(2, (file: string, pkg: ModulePackage): boolean => isModuleTest(file) && O.isSome(below(file, pkg.testRoot)))
+} = dual(
+  2,
+  (file: string, pkg: ModulePackage): boolean =>
+    isModuleTest(file) && O.isSome(below(file, pkg.testRoot)) && file !== `${pkg.dir}${encodedTestFile}`
+)
 
 /** Where a source file goes when its path does not say: the words for a person to choose a module. */
 const chooseModule = "into the folder of the module that shows it"
 
-/** Where a test goes when its path does not say. */
-const chooseTestModule = "into test/<Module>/ of the module whose screen it drives"
+/** Where a value goes when its path does not say. */
+const chooseValuesModule = "into the values/ of the module that reads it"
+
+/** Where a test goes when its path does not say: a module's folder under the package's own test root. */
+const chooseTestModule = (pkg: ModulePackage): string =>
+  `into ${pkg.testRoot}<Module>/ of the module whose screen it drives`
 
 /** A source file's place by its stem: a listed module its stem starts with, else the words to choose one. */
 const byStem =
   (pkg: ModulePackage) =>
   (name: string): string =>
-    isValue(name)
-      ? `to ${pkg.sourceRoot}${valuesFolder}/${name}, or the values/ of the module that reads it`
-      : O.match(moduleByStem(pkg.modules, stemOf(name)), {
-          onNone: () => chooseModule,
-          onSome: (module) => `to ${pkg.sourceRoot}${module}/${name}`
-        })
+    O.match(moduleByStem(pkg.modules, stemOf(name)), {
+      onNone: () => (isValue(name) ? chooseValuesModule : chooseModule),
+      onSome: (module) =>
+        isValue(name)
+          ? `to ${pkg.sourceRoot}${module}/${valuesFolder}/${name}`
+          : `to ${pkg.sourceRoot}${module}/${name}`
+    })
 
 /** A misplaced file of a fault, given where it goes. */
 const misplaced =
@@ -255,10 +268,6 @@ export const placeSource: {
     return A.contains(pkg.entry, name) || A.contains(pkg.rootStems, stemOf(name))
       ? O.none()
       : misplaced("root")(byStem(pkg)(name))
-  }
-  if (first === valuesFolder) {
-    if (A.length(segments) > 2) return misplaced("deep")(`to ${pkg.sourceRoot}${valuesFolder}/${name}`)
-    return isValue(name) ? O.none() : misplaced("not-a-value")(byStem(pkg)(name))
   }
   if (!listed) return misplaced("stray")(byStem(pkg)(name))
   const module = `${pkg.sourceRoot}${first}/`
@@ -287,7 +296,7 @@ export const placeTest: {
     ? O.none()
     : misplaced("test")(
         O.match(moduleByStem(pkg.modules, stemOf(name)), {
-          onNone: () => chooseTestModule,
+          onNone: () => chooseTestModule(pkg),
           onSome: (module) => `to ${pkg.testRoot}${module}/${name}`
         })
       )

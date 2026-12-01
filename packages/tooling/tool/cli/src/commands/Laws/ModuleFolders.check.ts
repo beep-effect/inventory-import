@@ -11,12 +11,14 @@
  *    is refused, and so is a list on any other package: the client, the kit and the form package stay flat, and no
  *    file or test of theirs is read.
  * 2. Every source file (a package's `src/`, the app's `src/web/`) sits in a listed module's folder
- *    (`<Module>/<Stem>.<kind>.<ext>`, `<Module>/values/<Name>.value.ts`), in the package's `values/`, or at the root
- *    when its stem is the package's context (`beep.context`: `Catalog.runtime.ts`) or it is the app's entry
- *    (`web.main.tsx`, `index.css`); a folder that is no listed module is refused, as is a file deeper than that.
+ *    (`<Module>/<Stem>.<kind>.<ext>`, `<Module>/values/<Name>.value.ts`), or at the root when its stem is the
+ *    package's context (`beep.context`: `Catalog.runtime.ts`) or it is the app's entry (`web.main.tsx`, `index.css`);
+ *    a folder that is no listed module (the package's own `values/` included) is refused, as is a file deeper than
+ *    that.
  * 3. Every test (`*.test.ts`, `*.test.tsx`) sits in `test/<Module>/` (the app's `test/web/<Module>/`) of a listed
- *    module; a test folder's other files (`test/support/`, `test/fixtures/`, a helper) are no test and not read, nor
- *    is the app's `test/` outside `test/web/`.
+ *    module; a file under `test/` that is no `*.test.ts(x)` (in `test/support/`, `test/fixtures/`, a helper) is no
+ *    test and not read, nor is the drift test `//#encoded:write` writes at `test/Encoded.types.test.ts`, nor the
+ *    app's `test/` outside `test/web/`.
  *
  * A file under an `internal/` folder is block-files' (`src/internal/` holds `identity.ts` and nothing else) and is not
  * read here, so no file is in two ledgers for one reason. The rule is read from paths alone (`internal/
@@ -97,7 +99,10 @@ export const ModuleFoldersFinding = S.TaggedUnion({
     file: S.String.pipe(S.annotateKey({ description: "The misplaced file, from the root" })),
     fault: ModuleFault.pipe(S.annotateKey({ description: "What is wrong with where it sits" })),
     goes: S.String.pipe(S.annotateKey({ description: "Where it goes, as the end of a sentence" })),
-    manifest: S.String.pipe(S.annotateKey({ description: "The package.json that lists the package's modules" }))
+    manifest: S.String.pipe(S.annotateKey({ description: "The package.json that lists the package's modules" })),
+    listsNone: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether that package.json lists no module yet, so one must be made and listed" })
+    )
   },
   List: {
     manifest: S.String.pipe(S.annotateKey({ description: "The package.json whose beep.modules does not hold" })),
@@ -140,6 +145,7 @@ export declare namespace ModuleFoldersFinding {
         readonly fault: ModuleFault.Encoded
         readonly goes: string
         readonly manifest: string
+        readonly listsNone: boolean
       }
     | { readonly _tag: "List"; readonly manifest: string; readonly says: string }
     | { readonly _tag: "Standing"; readonly file: string; readonly grew: boolean; readonly words: string }
@@ -147,13 +153,22 @@ export declare namespace ModuleFoldersFinding {
 }
 
 /** What is wrong with where one file sits, and where it goes. */
-const atWords = (at: { readonly fault: ModuleFault; readonly goes: string; readonly manifest: string }): string => {
+const atWords = (at: {
+  readonly fault: ModuleFault
+  readonly goes: string
+  readonly manifest: string
+  readonly listsNone: boolean
+}): string => {
   const listedIn = `the modules listed in beep.modules of ${at.manifest}`
+  // Where the package lists no module yet, the module the file goes to must first be made and listed.
+  const among = at.listsNone
+    ? `once you make that module's folder and list it in beep.modules of ${at.manifest}, which lists none yet`
+    : `one of ${listedIn}`
   switch (at.fault) {
     case "root":
-      return `sits at the root of its package's source, where only the context's own files sit (a stem that is the package's context, as Catalog.runtime.ts, and the app's entry): move it ${at.goes}, one of ${listedIn}; see ${standard}`
+      return `sits at the root of its package's source, where only the context's own files sit (a stem that is the package's context, as Catalog.runtime.ts, and the app's entry): move it ${at.goes}, ${among}; see ${standard}`
     case "stray":
-      return `sits in a folder that is neither one of ${listedIn} nor values/: move it ${at.goes}, or list its module there; see ${standard}`
+      return `sits in a folder that is not one of ${listedIn}: move it ${at.goes}, or list its module there; see ${standard}`
     case "deep":
       return `sits below its module's folder, where only values/ sits: move it ${at.goes}; see ${standard}`
     case "loose-value":
@@ -161,12 +176,12 @@ const atWords = (at: { readonly fault: ModuleFault; readonly goes: string; reado
     case "not-a-value":
       return `sits in values/, which holds .value.ts files only: move it ${at.goes}; see ${standard}`
     case "test":
-      return `is a test outside test/<Module>/ of ${listedIn}: move it ${at.goes}; see ${standard}`
+      return `is a test outside the test folder of a listed module: move it ${at.goes}, ${among}; see ${standard}`
   }
 }
 
 /** What the law reads, and what it leaves, as the output names them each time. */
-const notRead = `the packages with module folders are read (a slice's web package, the review region, the app's src/web/ and test/web/), from their paths and package.json alone; internal/ folders are block-files', test support and fixtures are no tests, and a flat package (the client, the kit, the form package) is not read; the files in ${moduleFoldersLedger} are listed`
+const notRead = `the packages with module folders are read (a slice's web package, the review region, the app's src/web/ and test/web/), from their paths and package.json alone; internal/ folders are block-files', a file under test/ that is no *.test.ts(x) is no test, nor is the drift test encoded:write writes, and a flat package (the client, the kit, the form package) is not read; the files in ${moduleFoldersLedger} are listed`
 
 /**
  * The line each finding prints.
@@ -177,7 +192,7 @@ export const moduleFoldersSentence: (finding: ModuleFoldersFinding) => Line = Mo
   Clean: ({ listed }) =>
     out(
       listed === 0
-        ? `module-folders:check OK  every file of a package with module folders sits in a listed module, values/ or among the context's own files, and every test in test/<Module>/ (${notRead})`
+        ? `module-folders:check OK  every file of a package with module folders sits in a listed module or among the context's own files, and every test in test/<Module>/ (${notRead})`
         : `module-folders:check OK  no new file out of its module: ${moduleFoldersLedger} still lists ${listed === 1 ? "1 file" : `${listed} files`} out of place (${notRead})`
     ),
   Refused: ({ broken }) =>
@@ -344,7 +359,13 @@ export const moduleFolders = Effect.fn("ModuleFolders.moduleFolders")(function* 
       (file: string) => ({
         file,
         found: O.map(place(file), (misplaced) =>
-          ModuleFoldersFinding.cases.At.make({ file, fault: misplaced.fault, goes: misplaced.goes, manifest })
+          ModuleFoldersFinding.cases.At.make({
+            file,
+            fault: misplaced.fault,
+            goes: misplaced.goes,
+            manifest,
+            listsNone: A.isReadonlyArrayEmpty(pkg.modules)
+          })
         )
       })
     const sources = A.filter(files, readsSource(pkg))

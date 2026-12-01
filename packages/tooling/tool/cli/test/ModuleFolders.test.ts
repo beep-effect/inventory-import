@@ -1,7 +1,7 @@
 /**
  * The law of module folders: where a file of a package with module folders may sit and where it is told to go, the
  * files it must pass (the pilot's notices, the context's own root files, the app's entry, test support and fixtures,
- * internal/, the flat packages, the app's server and its other tests), each package's list of modules, and the ledger
+ * the generated drift test, internal/, the flat packages, the app's server and its other tests), each package's list of modules, and the ledger
  * that only shrinks and follows a `git mv`.
  *
  * @packageDocumentation
@@ -59,10 +59,12 @@ const tested = (pkg: ModulePackage) => (file: string) =>
   O.match(placeTest(file, pkg), { onNone: () => "placed", onSome: ({ fault, goes }) => `${fault} ${goes}` })
 
 const choose = "into the folder of the module that shows it"
-const chooseTest = "into test/<Module>/ of the module whose screen it drives"
+const chooseValues = "into the values/ of the module that reads it"
+/** Where a test goes when its path does not say: under its own package's test root. */
+const chooseTest = (testRoot: string) => `into ${testRoot}<Module>/ of the module whose screen it drives`
 
 describe("laws module-folders, one path", () => {
-  it("passes the pilot's files, the context's own root files and the package's values", () => {
+  it("passes the pilot's files and the context's own root files", () => {
     const at = placed(catalogWeb)
     expect(
       A.map(
@@ -75,12 +77,11 @@ describe("laws module-folders, one path", () => {
           "Notices/values/Notice.value.ts",
           "Notices/values/NoticesKept.value.ts",
           "Catalog.runtime.ts",
-          "Catalog.data.ts",
-          "values/Money.value.ts"
+          "Catalog.data.ts"
         ],
         (file) => at(`packages/catalog/web/src/${file}`)
       )
-    ).toEqual(A.makeBy(10, () => "placed"))
+    ).toEqual(A.makeBy(9, () => "placed"))
   })
 
   it("refuses a root file, a stray folder, a file too deep, a loose value and a values/ file that is none", () => {
@@ -90,9 +91,10 @@ describe("laws module-folders, one path", () => {
     expect(at("NoticesBanner.component.tsx")).toBe(
       "root to packages/catalog/web/src/Notices/NoticesBanner.component.tsx"
     )
-    expect(at("Money.value.ts")).toBe(
-      "root to packages/catalog/web/src/values/Money.value.ts, or the values/ of the module that reads it"
-    )
+    expect(at("Money.value.ts")).toBe(`root ${chooseValues}`)
+    expect(at("NoticesKind.value.ts")).toBe("root to packages/catalog/web/src/Notices/values/NoticesKind.value.ts")
+    // Everything but the context's own files goes into a module: the package keeps no values/ of its own.
+    expect(at("values/Money.value.ts")).toBe(`stray ${chooseValues}`)
     // A stem that is the context's but longer is no context file.
     expect(at("CatalogExtra.runtime.ts")).toBe(`root ${choose}`)
     expect(at("Upload/UploadStep.screen.tsx")).toBe(`stray ${choose}`)
@@ -101,12 +103,22 @@ describe("laws module-folders, one path", () => {
     expect(at("Notices/values/more/Deep.value.ts")).toBe(
       "deep to packages/catalog/web/src/Notices/values/Deep.value.ts"
     )
-    expect(at("values/more/Deep.value.ts")).toBe("deep to packages/catalog/web/src/values/Deep.value.ts")
+    expect(at("values/more/Deep.value.ts")).toBe(`stray ${chooseValues}`)
     expect(at("Notices/Notice.value.ts")).toBe("loose-value to packages/catalog/web/src/Notices/values/Notice.value.ts")
     expect(at("Notices/values/Notices.rules.ts")).toBe(
       "not-a-value to packages/catalog/web/src/Notices/Notices.rules.ts"
     )
-    expect(at("values/Words.rules.ts")).toBe(`not-a-value ${choose}`)
+    expect(at("values/Words.rules.ts")).toBe(`stray ${choose}`)
+  })
+
+  it("names the longest listed module a stem starts with", () => {
+    const pkg = ModulePackage.make({ ...catalogWeb, modules: ["Item", "Items"] })
+    expect(placed(pkg)("packages/catalog/web/src/ItemsPage.screen.tsx")).toBe(
+      "root to packages/catalog/web/src/Items/ItemsPage.screen.tsx"
+    )
+    expect(tested(pkg)("packages/catalog/web/test/ItemsPage.test.ts")).toBe(
+      "test to packages/catalog/web/test/Items/ItemsPage.test.ts"
+    )
   })
 
   it("lets the app's entry sit at its web root, and nothing else there", () => {
@@ -128,11 +140,13 @@ describe("laws module-folders, one path", () => {
       "placed",
       "placed"
     ])
-    expect(at("LazyScreen.test.ts")).toBe(`test ${chooseTest}`)
+    expect(at("LazyScreen.test.ts")).toBe(`test ${chooseTest("packages/catalog/web/test/")}`)
     expect(at("NoticesKept.test.ts")).toBe("test to packages/catalog/web/test/Notices/NoticesKept.test.ts")
-    expect(at("Upload/Upload.test.ts")).toBe(`test ${chooseTest}`)
+    expect(at("Upload/Upload.test.ts")).toBe(`test ${chooseTest("packages/catalog/web/test/")}`)
     expect(at("support/Notices.test.ts")).toBe("test to packages/catalog/web/test/Notices/Notices.test.ts")
     expect(tested(appWeb)("apps/shop/test/web/Shell/Frame.test.tsx")).toBe("placed")
+    // The app's tests go under its test/web/, the root the law reads, never a bare test/<Module>/.
+    expect(tested(appWeb)("apps/shop/test/web/form.test.ts")).toBe(`test ${chooseTest("apps/shop/test/web/")}`)
   })
 
   it("reads no internal/ folder, no test support, fixture or helper, and only its own package's roots", () => {
@@ -147,11 +161,12 @@ describe("laws module-folders, one path", () => {
           "packages/catalog/web/test/fixtures/items.csv",
           "packages/catalog/web/test/csvCorpus.ts",
           "packages/catalog/web/test/fixture-inline.d.ts",
+          "packages/catalog/web/test/Encoded.types.test.ts",
           "packages/catalog/web/src/Notices/Notices.rules.ts"
         ],
         readsTest(catalogWeb)
       )
-    ).toEqual([false, false, false, false, false])
+    ).toEqual([false, false, false, false, false, false])
     expect(readsTest("apps/shop/test/server/Api.test.ts", appWeb)).toBe(false)
     expect(readsSource("apps/shop/src/server/Api.ts", appWeb)).toBe(false)
     expect(A.map(["a.test.ts", "a.fold.test.ts", "a.test.tsx", "a.ts", "a.test.mjs"], isModuleTest)).toEqual([
@@ -207,6 +222,7 @@ const workspaces: Tree = {
   "packages/catalog/web/test/support/files.ts": "export {}\n",
   "packages/catalog/web/test/fixtures/items.csv": "a\n",
   "packages/catalog/web/test/csvCorpus.ts": "export {}\n",
+  "packages/catalog/web/test/Encoded.types.test.ts": "export {}\n",
   // A flat package's files and tests, the kit's vendored folders, a domain's unlisted modules and the app's server.
   "packages/client/src/Foo/X.atoms.ts": "export {}\n",
   "packages/client/test/Api.test.ts": "export {}\n",
@@ -238,9 +254,9 @@ const inRepository = Effect.fn("inRepository")(function* (
   return printed(render(moduleFoldersSentence)(found))
 })
 
-const notRead = `the packages with module folders are read (a slice's web package, the review region, the app's src/web/ and test/web/), from their paths and package.json alone; internal/ folders are block-files', test support and fixtures are no tests, and a flat package (the client, the kit, the form package) is not read; the files in ${moduleFoldersLedger} are listed`
+const notRead = `the packages with module folders are read (a slice's web package, the review region, the app's src/web/ and test/web/), from their paths and package.json alone; internal/ folders are block-files', a file under test/ that is no *.test.ts(x) is no test, nor is the drift test encoded:write writes, and a flat package (the client, the kit, the form package) is not read; the files in ${moduleFoldersLedger} are listed`
 
-const clean = `out: module-folders:check OK  every file of a package with module folders sits in a listed module, values/ or among the context's own files, and every test in test/<Module>/ (${notRead})`
+const clean = `out: module-folders:check OK  every file of a package with module folders sits in a listed module or among the context's own files, and every test in test/<Module>/ (${notRead})`
 
 const refused = `err: module-folders:check FAIL  a file of a package with module folders is out of its module, or a list of modules does not hold. Do what each line says (${notRead}):`
 
@@ -274,11 +290,12 @@ describe("laws module-folders, over a repository", () => {
       )
       expect(said).toEqual([
         refused,
-        `err: apps/shop/src/web/lib/Api.runtime.ts  sits in a folder that is neither one of the modules listed in beep.modules of apps/shop/package.json nor values/: move it ${choose}, or list its module there; see ${standard}`,
-        `err: apps/shop/test/web/failures.test.ts  is a test outside test/<Module>/ of the modules listed in beep.modules of apps/shop/package.json: move it ${chooseTest}; see ${standard}`,
+        `err: apps/shop/src/web/lib/Api.runtime.ts  sits in a folder that is not one of the modules listed in beep.modules of apps/shop/package.json: move it ${choose}, or list its module there; see ${standard}`,
+        // The app lists no module yet: its test goes under test/web/, into a module made and listed first.
+        `err: apps/shop/test/web/failures.test.ts  is a test outside the test folder of a listed module: move it ${chooseTest("apps/shop/test/web/")}, once you make that module's folder and list it in beep.modules of apps/shop/package.json, which lists none yet; see ${standard}`,
         rootWords(file),
-        `err: packages/catalog/web/test/Upload.test.ts  is a test outside test/<Module>/ of the modules listed in beep.modules of packages/catalog/web/package.json: move it ${chooseTest}; see ${standard}`,
-        `err: packages/review/src/Region.component.tsx  sits at the root of its package's source, where only the context's own files sit (a stem that is the package's context, as Catalog.runtime.ts, and the app's entry): move it ${choose}, one of the modules listed in beep.modules of packages/review/package.json; see ${standard}`
+        `err: packages/catalog/web/test/Upload.test.ts  is a test outside the test folder of a listed module: move it ${chooseTest("packages/catalog/web/test/")}, one of the modules listed in beep.modules of packages/catalog/web/package.json; see ${standard}`,
+        `err: packages/review/src/Region.component.tsx  sits at the root of its package's source, where only the context's own files sit (a stem that is the package's context, as Catalog.runtime.ts, and the app's entry): move it ${choose}, once you make that module's folder and list it in beep.modules of packages/review/package.json, which lists none yet; see ${standard}`
       ])
     })
   )

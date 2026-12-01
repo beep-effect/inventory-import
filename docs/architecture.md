@@ -499,11 +499,12 @@ A slice's web package, the review region and the app's `src/web/` have module fo
 the person sees (`Notices/`, `Upload/`, `Items/`), and list them in their `package.json`, `"beep": { "modules":
 ["Notices"] }`, `[]` while they have none (explorations/module-taxonomy, decisions of 2026-11-29 and 2026-11-30). A
 module is laid out as the domain's: `<Module>/<Stem>.<kind>.ts` and `<Module>/values/<Name>.value.ts`, nothing
-deeper; a value two modules read sits in the package's `src/values/`. Only the context's own files sit at the root
-(a stem that is the package's `beep.context`: `Catalog.runtime.ts`, `Catalog.data.ts`), and the app's entry
-(`web.main.tsx`, `index.css`); the review region, with no context, keeps nothing there. Every test sits in
+deeper; the package keeps no `src/values/` of its own. Only the context's own files sit at the root (a stem that
+is the package's `beep.context`: `Catalog.runtime.ts`, `Catalog.data.ts`), and the app's entry (`web.main.tsx`,
+`index.css`); everything else goes into a module, and the review region, with no context, keeps nothing there. Every test sits in
 `test/<Module>/` (the app's `test/web/<Module>/`) of the module whose screen it drives, a test of a root file with
-the module that reads it; `test/support/` and `test/fixtures/` hold no test. The client, the kit's house files and
+the module that reads it; a file under `test/` that is no `*.test.ts(x)` (support, fixtures, a helper) is no test,
+nor is the drift test `encoded:write` writes at `test/Encoded.types.test.ts`. The client, the kit's house files and
 the form package are flat, `src/<Stem>.<kind>.ts` and `src/values/`, their tests flat in `test/`. Checked by
 `laws module-folders` (`bun run module-folders:check`), whose ledger lists the files that sat out of place on
 2026-11-30; they move in their package's step of goals/ui-grammar.

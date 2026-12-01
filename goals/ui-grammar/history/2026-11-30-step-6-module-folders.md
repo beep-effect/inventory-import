@@ -51,18 +51,27 @@ written no list: `Notices` is listed here, which is what lets the pilot pass.
 
 - **Source**: every file git would commit under the source root, any extension (`.css` too), outside any
   `internal/` folder and the kit's vendored folders. Allowed: `<Module>/<Stem>.<kind>.<ext>` and
-  `<Module>/values/<Name>.value.ts` for a listed module; `values/<Name>.value.ts` at the root (the package's own
-  values, a value two modules read, as the domain's `src/values/`); at the root, a file whose stem is the context's
-  and the app's entry. Refused, each with its fault: `root`, `stray` (a folder that is no listed module, `lib/`,
-  `components/`, `pages/`), `deep` (below a module or below `values/`), `loose-value` (a `.value.ts` outside
+  `<Module>/values/<Name>.value.ts` for a listed module; at the root, a file whose stem is the context's and the
+  app's entry. Refused, each with its fault: `root`, `stray` (a folder that is no listed module, `lib/`,
+  `components/`, `pages/`, and a package-level `values/`: the 2026-11-30 root decision sends everything but the
+  context's own files into a module, and the ui-shape decision of 2026-11-29 gives `src/values/` to flat packages
+  only; the brief's point (4) named `values/` beside the modules, and the decision stands over it), `deep` (below a
+  module's folder or its `values/`), `loose-value` (a `.value.ts` outside
   `values/`), `not-a-value` (a file in `values/` that is no `.value.ts`).
 - **Tests**: a file ending `.test.ts` or `.test.tsx` (the `.fold`, `.slow`, `.property` and other projects
-  included) under the test root sits in `test/<Module>/` of a listed module, at any depth. `test/support/`,
-  `test/fixtures/` and the helpers at the test root (`csvCorpus.ts`, `xlsxParityCases.ts`, `fixture-inline.d.ts`)
-  are no tests and are not read; neither is the app's `test/` outside `test/web/` (`test/server`, `test/stack`, ...).
+  included) under the test root sits in `test/<Module>/` of a listed module, at any depth. Any other file under the
+  test root (in `test/support/`, `test/fixtures/`, the helpers `csvCorpus.ts`, `xlsxParityCases.ts`,
+  `fixture-inline.d.ts`) is no test and is not read; a `*.test.ts` put in `test/support/` would be one vitest runs,
+  and is read. Neither is the app's `test/` outside `test/web/` (`test/server`, `test/stack`, ...), nor
+  `test/Encoded.types.test.ts`, the drift test `//#encoded:write` writes at that fixed place and `.gitignore`
+  ignores (`packages/access/web` holds a committed copy, which is a cleanup of its own).
 - **Where it says a file goes**: a path when the path makes it plain (a `.value.ts` to its `values/`, a file too
   deep to its module, a file whose stem starts with a listed module's name to that module, `NoticesKept.test.ts` to
-  `test/Notices/`), else "into the folder of the module that shows it" (a test: "whose screen it drives"). It reads
+  `test/Notices/`), else "into the folder of the module that shows it" (a value: "into the values/ of the module
+  that reads it"; a test: "into `<test root>`<Module>/ of the module whose screen it drives", the app's
+  `test/web/<Module>/`). Where the package lists no module yet, a root file's and a test's sentence add that the
+  module's folder must be made and listed in `beep.modules` first. Of two listed modules a stem starts with, the
+  longest is named (`ItemsPage` goes to `Items/`, not `Item/`). It reads
   no import, so it never guesses a module from what a file imports.
 
 ## Which law owns which line
@@ -71,7 +80,7 @@ written no list: `Notices` is listed here, which is what lets the pilot pass.
   and nothing else). This law does not read those folders at all, so the files under an `internal/` folder (40 in
   catalog-web, 36 in review, 9 in access-web, `identity.ts` among them) are block-files' alone. When one moves out
   of `internal/` to the root, it enters this law's reach and must go into its module in the same move.
-- **module-folders** owns where a file sits among the modules, `values/` placement in the UI packages (block-files'
+- **module-folders** owns where a file sits among the modules, `values/` placement in the module packages (block-files'
   `foldered` reads a domain and a contract only) and `test/<Module>/`. No other law reads either, so no file is in
   two ledgers for one reason. A file may be in both ledgers for two reasons: `apps/inventory/src/web/lib/Api.runtime.ts`
   is here for `lib/`, and in other ledgers for what it holds.
@@ -80,19 +89,20 @@ written no list: `Notices` is listed here, which is what lets the pilot pass.
 
 `<package>/ledgers/module-folders.json`, keyed by the file's path from the root, each at 1. A stray folder is a line
 a file, not one line for the folder, so each move takes its own line off and a `git mv` carries a line. Its first
-run on this branch found 163 files, which is the whole ledger:
+run on this branch found 163 files; the review took off one, `packages/access/web/test/Encoded.types.test.ts`, a
+generated drift test the law no longer reads, so the ledger holds 162:
 
 | Package | Source | Tests | Examples |
 | --- | --- | --- | --- |
 | packages/catalog/web | 28 | 58 | `src/LazyScreen.atoms.ts` (root, no context stem), `test/reviewParity.test.ts` (a test at the test root) |
 | apps/inventory | 27 | 14 | `src/web/lib/Api.runtime.ts` (stray `lib/`), `src/web/components/app/AppSidebar.component.tsx` (stray `components/`) |
 | packages/review | 10 | 13 | `src/ReviewRegion.component.tsx` (root, the review has no context), `test/CountStart.property.test.ts` (a flat test) |
-| packages/access/web | 6 | 7 | `src/People.screen.tsx` (root), `test/AddPerson.form.test.ts` (a flat test) |
+| packages/access/web | 6 | 6 | `src/People.screen.tsx` (root), `test/AddPerson.form.test.ts` (a flat test) |
 
 Against the decisions' census (about 70 source files, catalog 27, access 6, review 10, app 27; 88 tests, catalog 57,
 app 14, review 13, access 4): the source is 71, one more in catalog-web, where `src/` now holds 30 files beside
-`Notices/` (28 out of place, `Catalog.runtime.ts` and `Catalog.data.ts` allowed); the tests are 92, catalog-web 58
-and access-web 7, because main gained tests in those two since the count. The pilot passes: its seven files under
+`Notices/` (28 out of place, `Catalog.runtime.ts` and `Catalog.data.ts` allowed); the tests are 91, catalog-web 58
+and access-web 6, because main gained tests in those two since the count. The pilot passes: its seven files under
 `src/Notices/` and its one test, `test/Notices/StoredNotices.test.ts`, are in place; no pilot test is flat.
 
 ## What was proven
@@ -106,6 +116,11 @@ Each by breaking it once, seeing `test/ModuleFolders.test.ts` (and `test/Finding
 - an unlisted misplaced file passed: the refusal and ledger tests failed;
 - a listed file's standing ignored: the move-into-its-module test failed;
 - a list on a flat package passed, and a missing list on a module package passed: the list test failed each time.
+
+After review, each with a test of its own: an app test's sentence names `test/web/<Module>/` (it named a bare
+`test/<Module>/`, which the law does not read, so following it took the test out of reach); a package that lists no
+module says to make and list one; a package-level `src/values/` is refused; the generated drift test is not read;
+and of two listed modules a stem starts with, the longest is named (a sort the tests did not hold before).
 
 The ledger's own rules (a line not on main refused, a number raised refused, a gone file's line, a line carried by
 a `git mv` to another wrong place, a line taken off when the file moves into its module) are shown in the same file.
