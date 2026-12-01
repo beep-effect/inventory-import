@@ -262,7 +262,8 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_twice.csv")) }).pipe(marcus)
       const before = (yield* client.items.list().pipe(marcus)).length
-      const linesBefore = A.map(yield* client.activity.recent().pipe(marcus), (line) => line.id)
+      const trailBefore = yield* client.activity.recent().pipe(marcus)
+      const linesBefore = A.map(trailBefore, (line) => line.id)
       // Two of Marcus's tabs on the same picture, each its own press: two command ids, two plans staged for one change.
       // (The test app names one signed-in person at a time, so two people cannot press at once here.)
       const presses = A.map(["mem_marcus", "mem_marcus"] as const, (memberId) => ({
@@ -306,10 +307,8 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       })(undefined)
       expect(batches).toEqual([{ id: taken.payload.commandId, confirmedById: taken.memberId }])
       expect((yield* client.items.list().pipe(marcus)).length).toBe(before + 25)
-      const lines = A.filter(
-        yield* client.activity.recent().pipe(marcus),
-        (line) => line.action === "Imported items" && !A.contains(linesBefore, line.id)
-      )
+      const trail = yield* client.activity.recent().pipe(marcus)
+      const lines = A.filter(trail, (line) => line.action === "Imported items" && !A.contains(linesBefore, line.id))
       expect(A.map(lines, (line) => line.actorId)).toEqual([taken.memberId])
     })
   )

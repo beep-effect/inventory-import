@@ -657,20 +657,20 @@ export const ImportCommandsOverCatalog = Layer.effect(
         Effect.tapErrorTag("NotOpen", (refused) =>
           disagreed({ importId, press: commandId, headers, refused, d1: { status: "open" } })
         ),
-        Effect.map(O.some),
+        Effect.asSome,
         // Closed by this press's own confirm, whose D1 write has not landed, or by another press's whose write is known
         // to have failed (its "Import failed, nothing was written" line is stored): D1 writes this press now. Closed by
         // another press's still being written (two tabs at once): this one is refused, and D1 writes only the press the
         // model took (Benjamin, 2026-11-30, "Of two confirms at once, only the model's press is written").
         Effect.catchTag("NotOpen", (refused) =>
-          Effect.gen(function* () {
-            const held = yield* heldNow({ importId, headers })
+          Effect.flatMap(heldNow({ importId, headers }), (held) => {
             const standing = O.flatMap(O.filter(held, ImportState.guards.Imported), (state) => state.confirmedPlan)
-            if (O.contains(standing, commandId)) return O.none()
-            const failedBefore = O.isSome(standing)
-              ? yield* imports.confirmFailed({ confirm: standing.value, organizationId: actor.organizationId })
-              : false
-            return failedBefore ? O.none() : yield* refused
+            if (O.contains(standing, commandId)) return Effect.succeedNone
+            if (O.isNone(standing)) return Effect.fail(refused)
+            return Effect.flatMap(
+              imports.confirmFailed({ confirm: standing.value, organizationId: actor.organizationId }),
+              (failedBefore) => (failedBefore ? Effect.succeedNone : Effect.fail(refused))
+            )
           })
         )
       )
