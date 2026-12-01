@@ -16,6 +16,7 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -50,9 +51,11 @@ import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWri
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
 import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
+import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { Activity } from "@inventory/kernel/Activity"
 import type { CurrentActor as KernelCurrentActor } from "@inventory/kernel/Actor"
@@ -62,7 +65,7 @@ import { CreateItems, CreateItemsLive } from "../src/Item/CreateItems.saga.ts"
 import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
 import { WriteOnConfirm, WriteOnConfirmLive } from "../src/Item/WriteOnConfirm.policy.ts"
 import { confirmStock, confirmTable, reviewForConfirm, unstocked } from "./confirmFixture.ts"
-import { as, marcus, stage } from "./support.ts"
+import { as, marcus, stage, stagedTableOf } from "./support.ts"
 
 class CreateItemsModel extends Domain.Model("CreateItemsModel", {
   aggregates: [Import, Item],
@@ -315,6 +318,113 @@ it.effect(
     expect(A.filter(takenBack.events, S.is(ImportTakenBack.Event))).toEqual([
       ImportTakenBack.Event.make({ change: 3, removed: 1, kept: 0, restored: 0, keptReplaced: 0, by })
     ])
+  }, Effect.scoped)
+)
+
+// Seventy new items: more than one piece of the saga's 64.
+const manyTable = stagedTableOf({
+  fileName: "many.csv",
+  headings: ["SKU", "Name", "Category", "Unit", "Cost"],
+  lines: A.makeBy(70, (index) => ({
+    SKU: `BBB-${Str.padStart(4, "0")(`${index + 1}`)}`,
+    Name: `Part ${index + 1}`,
+    Category: "components",
+    Unit: "EA",
+    Cost: "1"
+  }))
+})
+
+it.effect(
+  "writes a piece's items side by side and waits for their stored rows once a piece, not once an item",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const memory = InMemory.make({ manual: true })
+    // How many commits each write of `ItemRows` finds already made.
+    const commitsAtWrite = yield* Ref.make<ReadonlyArray<number>>([])
+    const countedRows = Layer.effect(
+      ItemRowStore,
+      Effect.map(Effect.service(ItemRowStore), (inner) =>
+        ItemRowStore.of({
+          ...inner,
+          write: Effect.fn("ItemRowStore.write")(function* (writes): Effect.fn.Return<void> {
+            yield* Ref.update(commitsAtWrite, A.append(memory.control.commits.length))
+            yield* inner.write(writes)
+          })
+        })
+      )
+    ).pipe(Layer.provideMerge(itemRowsMemory))
+    const model = yield* Layer.build(
+      CreateItemsModel.layer(Layer.mergeAll(CreateItemsLive, ItemRowsLive, WriteOnConfirmLive)).pipe(
+        Layer.provide(memory.layer),
+        Layer.provideMerge(Layer.merge(ConfirmPlanStoreMemory, countedRows))
+      )
+    ).pipe(Effect.orDie)
+    const imports = Context.get(model, Import)
+    const sagas = Context.get(model, CreateItems)
+    const plans = Context.get(model, ConfirmPlanStore)
+    const importId = ImportId.make("00000000-0000-4000-8000-000000000028")
+    const confirmId = ConfirmId.make("00000000-0000-4000-8000-000000000029")
+    const organizationId = "org_prairie"
+    const by = "ana"
+    const plan = confirmPlan({
+      draft: importId,
+      review: review({
+        table: manyTable,
+        itemsOf: itemsOfRow,
+        choices: [],
+        createdIds: [],
+        suggestions: [],
+        decisions: {},
+        storedItems: []
+      }),
+      authors: {}
+    })
+    expect(A.filter(plan.rows, PlannedRow.guards.ready)).toHaveLength(70)
+    yield* plans.stage({
+      organizationId,
+      plan: StagedConfirmPlan.make({
+        commandId: confirmId,
+        seen: 0,
+        planAt: 0,
+        shown: "the plan",
+        digest: "the plan",
+        plan,
+        replacements: []
+      })
+    })
+    yield* imports
+      .import(
+        Import.ref(importId),
+        [
+          ImportStaged.Event.make({ organizationId, fileName: "many.csv", rows: 70, columns: "by heading", by }),
+          ImportConfirmed.Event.make({
+            change: 1,
+            plan: confirmId,
+            by,
+            created: 70,
+            updated: 0,
+            already: 0,
+            notImported: 0
+          })
+        ],
+        { commandId: "prepare-many" }
+      )
+      .pipe(Effect.orDie)
+    const run = yield* sagas.start(`${organizationId}/${confirmId}`, { importId, organizationId, confirmId, by })
+    // Each round delivers what was sent to `ItemRows` and lets the waits look again.
+    const round = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
+    yield* Effect.repeat(round, { times: 6 })
+    const status = yield* run.status
+    expect(status).toMatchObject({
+      result: { created: 70, updated: 0, already: 0, notImported: 0, skipped: [] }
+    })
+    const stored = yield* Ref.get(Context.get(model, ItemRowsMemory).ref)
+    expect(HashMap.size(stored.rows)).toBe(70)
+    const written = yield* imports.get(Import.ref(importId))
+    expect(written).toMatchObject({ writtenAt: 1, created: 70 })
+    // The first row is written once the whole first piece is sent: an item does not wait for the one before it.
+    const seen = yield* Ref.get(commitsAtWrite)
+    expect(seen).toHaveLength(70)
+    expect(A.head(seen)).toEqual(O.some(64))
   }, Effect.scoped)
 )
 

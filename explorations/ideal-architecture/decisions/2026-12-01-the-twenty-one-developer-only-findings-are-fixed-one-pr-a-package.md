@@ -1,0 +1,14 @@
+---
+type: Decision
+title: "The 21 developer-only held findings are fixed, one pull request a package, PROPERTY_RUNS cache keys included"
+date: 2026-12-01
+state: answered
+---
+
+**Decision:** 21 developer-only findings across drivers, domain and root config, none of which a person sees today. For example, access-domain PeopleStore.port.ts:164: the in-memory test twin orders people, memberships and Activity differently from D1, so the tests prove a different app. Others: a D1 batch can succeed with fewer answers than statements (D1.service.ts:122); a broken auth setup reports success at start-up (BetterAuth.service.ts:174); the vocabulary gate can crash or run out of stack; raw header text goes into sign-in logs; the PROPERTY_RUNS test type and cache key are missing (vitest.shared.ts:35, :58). Apply the loop's fixes? Held by the package quality loop; shortlist round 6 ([shortlist](../../../goals/package-quality-loop/shortlist.md), "Rest, bulk").
+
+**Answer:** Apply, one PR per package. With each row's recommendation as written. The ConceptScheme ordering is deferred and only its description is corrected; D1Instant requires canonical text after a one-off audit. I chose; the agent recommended the same.
+
+**Why:** The test twins prove the same app D1 runs, start-up tells the truth, and a slow test's cached result is never replayed at the other property-run count (PROPERTY_RUNS joins the test:slow and test:live cache keys). Rejected: Leave them (Record them as held and move on); Decide one by one (Each of the 21 comes back as its own question).
+
+**Where:** `packages/drivers/better-auth/src/BetterAuth.service.ts:174`, `packages/drivers/d1/src/D1.service.ts:122`, `packages/drivers/d1/src/D1Instant.schema.ts:36`, `packages/foundation/modeling/vocabulary/src/Rules.rules.ts:835`, `packages/foundation/modeling/vocabulary/src/Rules.rules.ts:249`, `packages/foundation/modeling/vocabulary/src/Rules.rules.ts:215`, `packages/foundation/modeling/vocabulary/src/Model.schema.ts:733`, `packages/access/domain/src/People/PeopleStore.port.ts:164 (list`, `packages/access/domain/src/internal/memory.ts:110`, `packages/access/domain/src/People/PeopleStore.port.ts:143 (candidates`, `packages/access/domain/src/Activity/AuditTrailStore.port.ts:52`, `packages/access/domain/src/Session/MemberDirectory.port.ts:81 (actorFor)`, `packages/access/domain/src/Session/MemberDirectory.port.ts:101`, `packages/access/domain/src/Session/MemberDirectory.port.ts:110`, `packages/access/host/src/internal/authOptions.ts:124`, `packages/access/host/src/SignIn.route.ts:117`, `packages/access/host/src/internal/authOptions.ts:227`, `packages/catalog/domain/src/Confirm/ConfirmDigest.rules.ts:150`, `packages/catalog/domain/src/Draft/DraftRows.projection.ts:315`, `vitest.shared.ts:35`, `vitest.shared.ts:58`, on `main` at 16b14fe6 (2026-12-01). Not built yet.

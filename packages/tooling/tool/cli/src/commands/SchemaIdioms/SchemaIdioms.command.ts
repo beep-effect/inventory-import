@@ -16,6 +16,7 @@ import * as Command from "effect/cli/Command"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { idiomIndexFlags, idiomIndexHandler } from "../IdiomIndex/IdiomIndex.command.ts"
 import { isSchemaIdiomHintPath } from "./SchemaIdiomHints.rules.ts"
 import { SchemaIdiomsLookupTopic } from "./SchemaIdioms.schema.ts"
@@ -102,5 +103,12 @@ export const schemaIdiomsCommand = Command.make("schema-idioms", {}, () =>
   ])
 ).pipe(
   Command.withDescription("The generated effect/Schema index and advisory schema field hints (index, lookup, hint)"),
-  Command.withSubcommands([schemaIdiomsIndexCommand, schemaIdiomsLookupCommand, schemaIdiomsHintCommand])
+  Command.withSubcommands([schemaIdiomsIndexCommand, schemaIdiomsLookupCommand, schemaIdiomsHintCommand]),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep schema-idioms`",
+      does: "`index` summarizes the index of installed Effect schemas, `index --write` regenerates it, and `index --check` checks for drift. `lookup <topic>` prints a slice (string, number, bigint, date, other, collections, constructors, getters). `hint <file>` gives advisory hints for TypeScript schema fields whose names suggest a richer value"
+    })
+  ])
 )

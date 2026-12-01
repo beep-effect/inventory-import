@@ -13,6 +13,7 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { emit } from "../../Report.schema.ts"
+import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import type { MutantsFinding } from "./Mutants.task.ts"
 import { mutants, mutantsSentence } from "./Mutants.task.ts"
 import { patchMutantsCommand } from "./PatchMutants.command.ts"
@@ -72,5 +73,12 @@ export const mutantsCommand = Command.make(
   Command.withDescription(
     "Run a domain package's mutants, each one change to its source in a copy, against its proof and the stories"
   ),
-  Command.withSubcommands([patchMutantsCommand])
+  Command.withSubcommands([patchMutantsCommand]),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep mutants <package>`",
+      does: "A domain package's mutants, from its `mutants/mutants.json`: `--all`, `--sample`, `--list` (nothing run), `--only <keys>`, `--except <keys>`, `--jobs <n>`, `--keep`; `--help` lists the rest. Inside a domain package, its `mutants` and `mutants:sample` scripts run `beep-cli mutants . --all` and `--sample` (`packages/catalog/domain/mutants/README.md` says how a run works)"
+    })
+  ])
 )

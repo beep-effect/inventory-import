@@ -27,6 +27,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { CheckFailed } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
 import { emit } from "../../Report.schema.ts"
+import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import type { DumpStopped } from "./DatabaseDump.task.ts"
 import { databaseDump } from "./DatabaseDump.task.ts"
 import type { SetupStopped } from "./InfraSetup.schema.ts"
@@ -127,7 +128,14 @@ export const infraSetupCommand = Command.make(
 ).pipe(
   Command.withDescription(
     "Set up what a deploy needs, on the owner's workstation: 1Password reference, Cloudflare accounts, Alchemy profiles and state store, then a plan he reads and a deploy he approves. Never run by CI, and by an agent only with --dry-run"
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep infra setup --test-stage`",
+      does: "Benjamin's to run at his own terminal, never an agent's: what a first deploy needs (the Cloudflare account, an Alchemy profile, the state store), then a plan he reads and a deploy on his yes. `--staging` sets up what GitHub must hold, `--production` deploys production. An agent may run it only with `--dry-run`, which prints the steps and starts nothing (`goals/infra/PLAN.md`)"
+    })
+  ])
 )
 
 const planFile = Argument.String("file").pipe(
@@ -179,7 +187,14 @@ export const infraExportCommand = Command.make(
 ).pipe(
   Command.withDescription(
     "A dump of one stage's database, on the owner's workstation, into ~/inventory-dumps readable by him alone. Never run by CI, and by an agent only with --dry-run"
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep infra export --stage <name>`",
+      does: "Benjamin's to run at his own terminal, never an agent's: a dump of one stage's rows into `~/inventory-dumps`, readable by him alone, which he deletes when it has served. An agent may run it only with `--dry-run` (`docs/operations.md`, \"A dump of a stage's database\")"
+    })
+  ])
 )
 
 /** The `infra` group. */

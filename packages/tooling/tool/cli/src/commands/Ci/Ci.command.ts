@@ -10,6 +10,8 @@
  * - `ci robot-pin` (ci.yml, `reason`): the reasoner's pin, for the steps that set up Java and keep the jar.
  * - `ci main-head <commit>` (deploy.yml, `staging`) and `ci release-head <branch> <tag> <commit>` (`production`):
  *   deploy only while the commit CI checked is still the head.
+ * - `ci reference <commit>` (reference.yml, `move`): after a passing push run of main, the reference point moves forward
+ *   to the commit it checked (docs/reference.md).
  * - `ci security <base> [<pr>]` (fallow.yml, `audit`): fallow's security candidates, in the summary and a sticky
  *   comment.
  * - `ci nightly-failed <sentence>` (proofs-nightly.yml, five jobs): the issue a failed night opens or comments on.
@@ -22,10 +24,12 @@ import * as Layer from "effect/Layer"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 
+import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import {
   ledgerBaseStep,
   mainHeadStep,
   nightlyFailedStep,
+  referenceStep,
   releaseHeadStep,
   robotPinStep,
   securityStep,
@@ -41,35 +45,70 @@ const commit = Argument.String("commit").pipe(Argument.withDescription("The comm
 export const ciLedgerBaseCommand = Command.make("ledger-base", {}, () => ledgerBaseStep()).pipe(
   Command.withDescription(
     "On a push: the last passing push of the branch (on main, then the push's BEFORE) that holds every ledger, or where it and HEAD meet, as the step's `ledger_base`"
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep ci ledger-base`",
+      does: "`ci.yml`, job `rest`, on a push: the base the bans' ledgers are compared with, as the step's `ledger_base`. The candidates are the branch's last passing push (`gh run list`) and, on main, the push's `BEFORE`; the first that holds every ledger and that HEAD holds is taken, else where one meets HEAD when that holds them, else none, and the laws take their own base. A `gh` that fails is a `::warning::`, not a failure"
+    })
+  ])
 )
 
 /** `ci shared-cache`. */
 export const ciSharedCacheCommand = Command.make("shared-cache", {}, () => sharedCacheStep()).pipe(
   Command.withDescription(
     "Turbo's shared cache for the job from API, TEAM, TOKEN and MODE: TURBO_API, TURBO_TEAM, TURBO_TOKEN and TURBO_CACHE for its later steps, or none when one is not given"
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep ci shared-cache`",
+      does: "`ci.yml`, four jobs: turbo's shared cache from `API`, `TEAM`, `TOKEN` and `MODE`, written as `TURBO_API`, `TURBO_TEAM`, `TURBO_TOKEN` and `TURBO_CACHE` for the job's later steps, or the sentence that turbo keeps its local cache when one is empty"
+    })
+  ])
 )
 
 /** `ci robot-pin`. */
 export const ciRobotPinCommand = Command.make("robot-pin", {}, () => robotPinStep()).pipe(
   Command.withDescription(
     "The reasoner's pin (packages/ontology/robot.lock.json): XDG_CACHE_HOME for the job, and java, sha256 and folder as the step's outputs"
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep ci robot-pin`",
+      does: "`ci.yml`, job `reason`: reads `packages/ontology/robot.lock.json` with a schema of its own, refuses a `release`, `sha256` or `javaMajor` that is not plain letters, digits and dots, and writes `XDG_CACHE_HOME` for the job and `java`, `sha256` and `folder` for the steps that set up Java and keep the jar"
+    })
+  ])
 )
 
 /** `ci tested-main`. */
 export const ciTestedMainCommand = Command.make("tested-main", {}, () => testedMainStep()).pipe(
   Command.withDescription(
     "On a pull request: the main the run merged the head with (the checkout's first parent), as the step's `main`, which the next step's name shows the merge gate"
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep ci tested-main`",
+      does: "`ci.yml`, job `rest`, on a pull request: the `main` the run merged the head with, the checkout's first parent (`HEAD^1`), as the step's `main`; the next step's name, \"The main this run tested, <sha>\", is where `pr merge` reads it. A checkout with no first parent stops the job"
+    })
+  ])
 )
 
 /** `ci main-head <commit>`. */
 export const ciMainHeadCommand = Command.make("main-head", { commit }, (args) => mainHeadStep(args.commit)).pipe(
   Command.withDescription(
     "Staging's guard: `deploy=true` while main is at the commit, `deploy=false` when it has moved on; exit 1 when git cannot say"
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep ci main-head <commit>`",
+      does: "`deploy.yml`, job `staging`: `deploy=true` while main on origin is at the commit, `deploy=false` with a sentence when it has moved on, exit 1 when git cannot say where main is. Only the `ls-remote` line whose name is exactly `refs/heads/main` is read"
+    })
+  ])
 )
 
 /** `ci release-head <branch> <tag> <commit>`. */
@@ -84,7 +123,28 @@ export const ciReleaseHeadCommand = Command.make(
 ).pipe(
   Command.withDescription(
     "Production's guard after the approval: exit 1 unless the commit is still the head of its branch and still carries its tag"
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep ci release-head <branch> <tag> <commit>`",
+      does: "`deploy.yml`, job `production`, after the approval: exit 0 only while the commit is still the head of its release branch on origin and still carries the tag, exit 1 with a sentence otherwise, or when git cannot say"
+    })
+  ])
+)
+
+/** `ci reference <commit>`. */
+export const ciReferenceCommand = Command.make("reference", { commit }, (args) => referenceStep(args.commit)).pipe(
+  Command.withDescription(
+    "After a passing push run of main: the reference point (branch `reference`) moves forward to the commit, never back and never forced; exit 1 when main's history does not hold the commit or git refuses"
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep ci reference <commit>`",
+      does: "`reference.yml`, after CI's push run of `main` passed: moves the reference point, the branch `reference` ([reference.md](reference.md)), forward to the commit, by a push never forced; makes it the first time; leaves it where it is when it already holds the commit (an older run that passed second); exit 1 when `main`'s history does not hold the commit, when the branch was moved off `main`'s history, or when git refuses the push"
+    })
+  ])
 )
 
 /** `ci security <base> [<pr>]`. */
@@ -101,7 +161,14 @@ export const ciSecurityCommand = Command.make(
 ).pipe(
   Command.withDescription(
     "fallow's security candidates on the lines changed since a commit, as Markdown in the run's summary and in a pull request's sticky comment. Advisory: never fails on a finding"
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep ci security <base> [<pr>]`",
+      does: "`fallow.yml`, job `audit`: `fallow security --changed-since <base>` as a Markdown table in the run's summary and, with a pull request, in its sticky comment (the one that starts `<!-- fallow-security -->`, edited, or added). Advisory: a finding never fails it"
+    })
+  ])
 )
 
 /** `ci nightly-failed <sentence>`. */
@@ -116,7 +183,14 @@ export const ciNightlyFailedCommand = Command.make(
 ).pipe(
   Command.withDescription(
     'A nightly job failed: comment on the open issue labelled proofs-nightly, or open "The nightly proofs failed"'
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep ci nightly-failed <sentence>`",
+      does: '`proofs-nightly.yml`, each job after a failure: comments `<sentence>: <the run\'s address>` on the open issue labelled `proofs-nightly`, or opens "The nightly proofs failed" with it, through `gh api` (`GH_TOKEN`). The address is built from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_RUN_ID`, which the runner sets; one unset is a failure that names it'
+    })
+  ])
 )
 
 /** The group's steps, which a test runs with a runner and a GitHub of its own. */
@@ -127,6 +201,7 @@ export const ciSteps = A.make(
   ciRobotPinCommand,
   ciMainHeadCommand,
   ciReleaseHeadCommand,
+  ciReferenceCommand,
   ciSecurityCommand,
   ciNightlyFailedCommand
 )
@@ -135,5 +210,12 @@ export const ciSteps = A.make(
 export const ciCommand = Command.make("ci").pipe(
   Command.withDescription("The workflows' steps that were inline shell or script, as commands"),
   Command.withSubcommands(ciSteps),
-  Command.provide(Layer.mergeAll(RunnerLive, CiGitHubLive))
+  Command.provide(Layer.mergeAll(RunnerLive, CiGitHubLive)),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep ci <step>`",
+      does: "The workflows' steps that were inline shell or script (`goals/commands-only`, step 6), each run by its step as one line with the `env:` it gave the shell. Each appends to the runner's `GITHUB_OUTPUT`, `GITHUB_ENV` and `GITHUB_STEP_SUMMARY`, and prints those lines on standard output where a variable is not set, so each runs on a workstation too (a secret shows as `<redacted>`). The steps are the rows below"
+    })
+  ])
 )

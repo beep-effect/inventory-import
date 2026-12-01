@@ -9,6 +9,9 @@ This began as a one-hour take-home project. The first commit here is the app as 
 the company's brief and without the record of my working session; the two sample files are theirs. Everything after
 that commit is later work.
 
+Another project's agent reads this repository at the branch `reference`: the last commit of `main` whose CI passed,
+which only CI moves ([docs/reference.md](docs/reference.md)).
+
 Read [DECISIONS.md](DECISIONS.md) first. It says what was built, what was cut, and the product decisions behind the
 import. [docs/architecture.md](docs/architecture.md) draws the data model, a row's path through the import and the
 layers. Where the repository is going is in [explorations/](explorations/README.md) (questions being shaped, with

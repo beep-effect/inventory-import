@@ -7,13 +7,13 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Activity from "effect/workflow/Activity"
 import type * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 
 import * as Domain from "@alchemy.run/domain"
-import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
@@ -38,6 +38,11 @@ import * as ReplaceItem from "./commands/ReplaceItem.command.ts"
 
 const itemText = S.fromJsonString(ItemFields)
 const pieceSize = 64
+// How many items of a piece are sent side by side. Each item is its own instance, so their sends and their rows'
+// writes do not wait on one another; a waited-for row costs one round of the projection, not one round an item.
+const sendsAtOnce = 16
+// How long a piece waits for `ItemRows` to have written every row it sent: the library's 10 s is for one row.
+const piecePatience = "60 seconds"
 
 const result = {
   ...ItemWriteTotals.fields,
@@ -48,6 +53,7 @@ const result = {
 const WriteOutcome = S.TaggedUnion({ Created: {}, Updated: {}, Skipped: { detail: ItemWriteSkip } })
 type WriteOutcome = typeof WriteOutcome.Type
 const pieceResult = S.Array(WriteOutcome)
+const byPlace = Order.mapInput(Order.Number, ([place]: readonly [number, unknown]) => place)
 
 /** The work for one confirm, with an execution key scoped by organization and confirm id. */
 export class CreateItems extends Domain.Saga(
@@ -97,12 +103,15 @@ export const CreateItemsLive = CreateItems.toLayer(
       const versions = R.fromEntries(A.map(staged.value.replacements, ({ row, version }) => [row, version] as const))
       const actor = Actor.make({ organizationId, memberId: by, name: "Create items", role: "editor", agent: O.none() })
       const writes = A.filter(rows, PlannedRow.isAnyOf(["ready", "update"]))
-      const write = Effect.fn("CreateItems.writeRow")(
+      type Receipt = Parameters<typeof itemRows.caughtUp>[0]
+      type Sent = { readonly outcome: WriteOutcome; readonly receipt: O.Option<Receipt> }
+      // One row sent to its item; the wait for its stored row is the piece's, once every row of it is sent.
+      const send = Effect.fn("CreateItems.sendRow")(
         function* (
           row: PlannedReady | PlannedUpdate
         ): Effect.fn.Return<
-          WriteOutcome,
-          S.SchemaError | ConsistencyTimeout | Effect.Error<ReturnType<typeof items.send<CreateItem.Command>>>,
+          Sent,
+          S.SchemaError | Effect.Error<ReturnType<typeof items.send<CreateItem.Command>>>,
           CurrentActor
         > {
           const commandId = `${confirmId}/${row.rowNumber}/${row.part}`
@@ -121,15 +130,18 @@ export const CreateItemsLive = CreateItems.toLayer(
               CreateItem.Command.make({ ...input, row: row.rowNumber, part: row.part }),
               { commandId }
             )
-            yield* itemRows.caughtUp(receipt)
-            return CreateItem.Outcome.is.Created(receipt.reply.outcome)
-              ? WriteOutcome.cases.Created.make({})
-              : WriteOutcome.cases.Skipped.make({ detail: ItemWriteSkip.make({ row: key, why: "alreadyThere" }) })
+            return {
+              outcome: CreateItem.Outcome.is.Created(receipt.reply.outcome)
+                ? WriteOutcome.cases.Created.make({})
+                : WriteOutcome.cases.Skipped.make({ detail: ItemWriteSkip.make({ row: key, why: "alreadyThere" }) }),
+              receipt: O.some(receipt)
+            }
           }
           const recorded = O.flatten(R.get(versions, key))
-          const changed = WriteOutcome.cases.Skipped.make({
-            detail: ItemWriteSkip.make({ row: key, why: "changedSince" })
-          })
+          const changed: Sent = {
+            outcome: WriteOutcome.cases.Skipped.make({ detail: ItemWriteSkip.make({ row: key, why: "changedSince" }) }),
+            receipt: O.none()
+          }
           if (O.isNone(recorded)) return changed
           const replaced = yield* items
             .send(ReplaceItem.Command.make({ ...input, expect: recorded.value }), { commandId })
@@ -138,19 +150,44 @@ export const CreateItemsLive = CreateItems.toLayer(
               Effect.catchTags({ ChangedSince: () => Effect.succeedNone, ItemNotFound: () => Effect.succeedNone })
             )
           if (O.isNone(replaced)) return changed
-          yield* itemRows.caughtUp(replaced.value)
-          return WriteOutcome.cases.Updated.make({})
+          return { outcome: WriteOutcome.cases.Updated.make({}), receipt: replaced }
         },
         Effect.orDie,
         Effect.provideService(CurrentActor, actor)
       )
+      // A piece: its rows sent side by side, the rows of one SKU one after another in the file's order (the second
+      // finds what the first stored, as it always has), then one wait until `ItemRows` has written every row sent, so
+      // the piece's outcomes are recorded only once the stored rows a take-back reads are there.
+      const writePiece = Effect.fn("CreateItems.writePiece")(function* (
+        rows: ReadonlyArray<PlannedReady | PlannedUpdate>
+      ): Effect.fn.Return<ReadonlyArray<WriteOutcome>> {
+        const bySku = A.groupBy(
+          A.map(rows, (row, place) => [place, row] as const),
+          ([, row]) => skuKey(row.item)
+        )
+        const bySkuSent = yield* Effect.forEach(
+          R.values(bySku),
+          (sameSku) =>
+            Effect.forEach(sameSku, ([place, row]) => Effect.map(send(row), (one) => [place, one] as const), {
+              concurrency: 1
+            }),
+          { concurrency: sendsAtOnce }
+        )
+        const sent = A.flatten(bySkuSent)
+        yield* Effect.forEach(
+          A.getSomes(A.map(sent, ([, one]) => one.receipt)),
+          (receipt) => itemRows.caughtUp(receipt, { timeout: piecePatience }),
+          { concurrency: sendsAtOnce, discard: true }
+        ).pipe(Effect.orDie)
+        return A.map(A.sort(sent, byPlace), ([, one]) => one.outcome)
+      })
       const pieces = yield* Effect.forEach(
         A.chunksOf(writes, pieceSize),
         (rows, index) =>
           Activity.make({
             name: `CreateItems.rows/${index}`,
             success: pieceResult,
-            execute: Effect.forEach(rows, write, { concurrency: 1 })
+            execute: writePiece(rows)
           }),
         { concurrency: 1 }
       )

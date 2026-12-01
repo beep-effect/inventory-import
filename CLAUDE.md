@@ -188,7 +188,7 @@ Each section below moved out of this file word for word on 2026-11-26; its headi
 | What is there (the frame, sign-in, the import's four steps, Items, Activity, People, the model service) | [docs/architecture.md](docs/architecture.md) |
 | Layout (every folder, and which package may import which) | [docs/architecture.md](docs/architecture.md) |
 | Skills, Sub-agents | [docs/agents.md](docs/agents.md) |
-| Commands (which runner, every root and app command, a second dev server, running with AI turned off) | [docs/commands.md](docs/commands.md) |
+| Commands (which runner, every root and app command, a second dev server, running with AI turned off; generated, never edited by hand: `docs/standards/commands-only.md`) | [docs/commands.md](docs/commands.md) |
 | Adding a feature: follow the Items example | [docs/building.md](docs/building.md) |
 | Effect (version 4), The model's blocks: what Verify reads, Tests | [docs/building.md](docs/building.md) |
 | What the type-check enforces | [docs/laws.md](docs/laws.md) |

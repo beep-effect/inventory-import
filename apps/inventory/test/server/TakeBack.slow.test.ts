@@ -53,7 +53,7 @@ import { digits } from "../support/cost.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { TypedApp, as, logMark, loggedSince } from "./support/app.ts"
 import { stage } from "./support/files.ts"
-import { itemsTakenBack, itemsWritten, recorded, statusOf } from "./support/model.ts"
+import { itemsTakenBack, itemsWritten, recorded } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
@@ -503,12 +503,20 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
       const back = yield* client.imports
         .takeBack({ params: { id: staged.id }, payload: takeBackOf(shown) })
         .pipe(marcus)
-      const stateOption = yield* statusOf({ importId: staged.id, memberId: "mem_marcus" })
-      assertTrue(O.isSome(stateOption), "expected the model to hold the import")
-      expect(stateOption.value).toMatchObject({ status: "TakenBack", removed: stored.length - 1, kept: 1 })
+      // The walk then records `ItemsTakenBack` with the model's own counts (the edit reached only D1, so they differ
+      // and the difference is logged); `ImportTakenBack` keeps what D1 counted.
+      const walked = yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
+      assertTrue(O.isSome(walked), "expected the model to hold the import")
+      expect(walked.value).toMatchObject({ status: "TakenBack" })
       const events = yield* recorded({ importId: staged.id, memberId: "mem_marcus" })
       const tags = A.map(events, (event) => event.tag)
-      expect(tags).toEqual(["ImportStaged", "ImportConfirmed", "ItemsWritten", "ImportTakenBack"])
+      expect(tags).toEqual(["ImportStaged", "ImportConfirmed", "ItemsWritten", "ImportTakenBack", "ItemsTakenBack"])
+      expect(
+        A.map(
+          A.filter(events, (event) => event.tag === "ImportTakenBack"),
+          ({ removed, kept }) => [removed, kept]
+        )
+      ).toEqual([[O.some(stored.length - 1), O.some(1)]])
       expect(
         A.map(
           A.filter(events, (event) => event.tag === "ImportTakenBack"),

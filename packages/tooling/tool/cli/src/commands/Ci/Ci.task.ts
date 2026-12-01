@@ -39,6 +39,11 @@ import {
   pinOutput,
   pinRefused,
   plainPin,
+  refAt,
+  referenceMove,
+  referencePush,
+  referenceRef,
+  referenceSaid,
   releaseHead,
   releaseHeadRefusal,
   runAddress,
@@ -48,7 +53,7 @@ import {
   sharedCacheSentence,
   stickyComment
 } from "./Ci.rules.ts"
-import { BaseCandidate, CacheSettings, RobotPin, RunnerLine, SecurityReport } from "./Ci.schema.ts"
+import { BaseCandidate, CacheSettings, ReferenceFacts, RobotPin, RunnerLine, SecurityReport } from "./Ci.schema.ts"
 import { CiGitHub, commentEdit, issueRef, labelQuery, newComment, newIssue } from "./CiGitHub.service.ts"
 import { Runner } from "./Runner.service.ts"
 
@@ -301,6 +306,72 @@ export const releaseHeadStep = Effect.fn("Ci.releaseHead")(function* (release: {
     yield* Console.error(refusal.value)
     return yield* CheckFailed.make({})
   }
+})
+
+/**
+ * What git said of the reference point's move: where main and the point are on `origin`, both fetched, and which
+ * history holds which. A fetch that fails stops the step, since the histories could not be read.
+ */
+const referenceFacts = Effect.fn("Ci.referenceFacts")(function* (
+  checked: string
+): Effect.fn.Return<ReferenceFacts, RepoError, Repo> {
+  const repo = yield* Repo
+  const mainSaid = yield* lsRemote("refs/heads/main")
+  const referenceSaidByGit = yield* lsRemote(referenceRef)
+  const main = refAt(mainSaid, "refs/heads/main")
+  const reference = refAt(referenceSaidByGit, referenceRef)
+  // Fetched by name, not by hash: a server need not hand out a commit asked for by its hash. A branch that moved
+  // since it was listed moved forward, so the commit listed is still in what is fetched.
+  const wanted = A.getSomes(A.make(O.as(main, "refs/heads/main"), O.as(reference, referenceRef)))
+  if (A.isReadonlyArrayNonEmpty(wanted)) {
+    const fetched = yield* repo.run("git", ["fetch", "--quiet", "--no-tags", "origin", ...wanted])
+    if (fetched.code !== 0)
+      return yield* RepoError.make({
+        path: "origin",
+        message: `git could not fetch main and the reference point: ${Str.trim(fetched.stderr)}`
+      })
+  }
+  const holdsOf = (pair: { readonly ancestor: O.Option<string>; readonly descendant: O.Option<string> }) =>
+    O.match(O.all(pair), {
+      onNone: () => Effect.succeed(false),
+      onSome: (pair) => gitSays(["merge-base", "--is-ancestor", pair.ancestor, pair.descendant])
+    })
+  const onMain = yield* holdsOf({ ancestor: O.some(checked), descendant: main })
+  const behind = yield* holdsOf({ ancestor: reference, descendant: O.some(checked) })
+  const holds = yield* holdsOf({ ancestor: O.some(checked), descendant: reference })
+  return ReferenceFacts.make({ checked, main, reference, onMain, behind, holds })
+})
+
+/**
+ * `ci reference <commit>` (reference.yml, after a passing push run of main): the reference point moves forward to the
+ * commit that run checked, made the first time, kept where it is when it already holds the commit. A commit main's
+ * history does not hold, histories that went apart, or a push git refuses, stops the job. The push is never forced.
+ *
+ * @category programs
+ */
+export const referenceStep = Effect.fn("Ci.reference")(function* (
+  checked: string
+): Effect.fn.Return<void, RepoError | CheckFailed, Repo | Runner> {
+  const repo = yield* Repo
+  const runner = yield* Runner
+  const facts = yield* referenceFacts(checked)
+  const move = referenceMove(facts)
+  const said = referenceSaid(move)
+  if (said.to === "err") {
+    yield* Console.error(said.text)
+    return yield* CheckFailed.make({})
+  }
+  const target = referencePush(move)
+  if (O.isSome(target)) {
+    const pushed = yield* repo.run("git", ["push", "--quiet", "origin", `${target.value}:${referenceRef}`])
+    if (pushed.code !== 0) {
+      yield* showStderr(pushed.stderr)
+      yield* Console.error(`git refused to move the reference point to ${target.value}.`)
+      return yield* CheckFailed.make({})
+    }
+  }
+  yield* Console.log(said.text)
+  yield* runner.summary(`${said.text}\n`)
 })
 
 /**
