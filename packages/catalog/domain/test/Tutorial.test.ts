@@ -32,7 +32,13 @@ import { columnsByHeading } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 
 const id = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c57")
-const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
+const ana: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "ana",
+  name: "Ana",
+  role: "editor",
+  agent: O.none()
+})
 
 it.effect(
   "Tutorial part 1: an aggregate with a story: an editor stages a file, and the import records it",

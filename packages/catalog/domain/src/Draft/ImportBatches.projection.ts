@@ -30,7 +30,6 @@ import * as S from "effect/Schema"
 import * as Domain from "@alchemy.run/domain"
 import type * as Projection from "@alchemy.run/domain/Projection"
 
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -44,6 +43,7 @@ import * as ItemsTakenBack from "../Import/events/ItemsTakenBack.event.ts"
 import * as ItemsWritten from "../Import/events/ItemsWritten.event.ts"
 import { ItemWriteTotals } from "../Import/values/ItemWriteTotals.value.ts"
 import { TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
+import { memberNow } from "../internal/memberNow.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import { ImportBatchStore } from "./ImportBatchStore.port.ts"
 import { formerMember } from "./ImportBatches.rules.ts"
@@ -108,10 +108,7 @@ const nameOf: {
     sessions: SessionLookupShape,
     member: { readonly id: string; readonly organizationId: string }
   ): Effect.Effect<string> =>
-    Effect.map(
-      sessions.memberNow({ id: MemberId.make(member.id), organizationId: OrganizationId.make(member.organizationId) }),
-      O.match({ onNone: () => formerMember, onSome: (found) => found.name })
-    )
+    Effect.map(memberNow(sessions, member), O.match({ onNone: () => formerMember, onSome: (found) => found.name }))
 )
 
 /**

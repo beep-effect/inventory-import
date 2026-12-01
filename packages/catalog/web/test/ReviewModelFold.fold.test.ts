@@ -35,6 +35,7 @@ import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection
 import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
 import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCounted.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { GroupedAfter, GroupedSince, NotYourStep, UndoneSince } from "@inventory/catalog-domain/Review/Review.rejection"
 import {
@@ -378,13 +379,25 @@ const story = Story.make(Catalog, {
   layer: CatalogHandlers.pipe(
     Layer.provide(NobodyAsked),
     Layer.provide(ConfirmPlanStoreMemory),
-    Layer.provide(itemRowsMemory),
+    Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
     Layer.provide(draftRowsMemory)
   )
 })
 type Step = Parameters<typeof story>[number]
-const dana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "mem_dana", role: "editor", agent: O.none() })
-const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "mem_ana", role: "editor", agent: O.none() })
+const dana: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "mem_dana",
+  name: "Mem_dana",
+  role: "editor",
+  agent: O.none()
+})
+const ana: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "mem_ana",
+  name: "Mem_ana",
+  role: "editor",
+  agent: O.none()
+})
 
 /** Every decided row's decision as the text the model holds: the flags the contract's `RowDecision` is stored as. */
 const Texts = S.Record(S.String, S.fromJsonString(RowDecision))

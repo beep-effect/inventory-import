@@ -64,6 +64,7 @@ import {
   ModulePackage,
   appEntry,
   contextStem,
+  hasModuleFolders,
   listFaults,
   placeSource,
   placeTest,
@@ -80,9 +81,6 @@ export const moduleFoldersLedger = ledgerShard("module-folders")
 
 /** Where the rule is written, from the root: every sentence points to it. */
 const standard = `docs/architecture.md, "Folders, and one to a file"`
-
-/** The layers whose package has module folders; the app's `src/web/` is layer `app`. */
-const moduleLayers: ReadonlyArray<Layer> = ["web", "review", "app"]
 
 /**
  * What `laws module-folders` finds: nothing; a refusal and each misplaced file, with what is wrong and where it goes;
@@ -309,7 +307,7 @@ export const moduleFolders = Effect.fn("ModuleFolders.moduleFolders")(function* 
   })
   const byDir = R.fromEntries(A.map(declared, (one) => [one.dir, one] as const))
   const ui = yield* uiPackages()
-  const modular = A.filter(ui, (one) => A.contains(moduleLayers, one.layer))
+  const modular = A.filter(ui, hasModuleFolders)
   const modularDirs = A.map(modular, (ui) => ui.dir)
   // A package with module folders lists them, an empty list while it has none; no other package lists any.
   const unlisted = A.flatMap(modular, (ui) =>

@@ -1,6 +1,7 @@
 /**
  * What follows from a request with nothing read (goals/create-package, steps 1 and 4): whether it names a package
- * the command makes, and if so which one, its name, its folder and its identity composer; the edits to the root's
+ * the command makes, and if so which one, its name, its folder, its `beep` block, its first module when it has module
+ * folders, and its identity composer; the edits to the root's
  * files that register it, each made on the file's text so its comments and layout stay; and the line each finding
  * prints.
  *
@@ -18,8 +19,11 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { arrayOf, fits, renderArray, stringsIn } from "../../Sync.rules.ts"
 import { syncSentence } from "../../Sync.schema.ts"
+import { hasModuleFolders } from "../Laws/internal/moduleFoldersCode.ts"
+import { uiPackageOf } from "../Laws/internal/uiPackages.ts"
 import type { PackageRequest } from "./CreatePackage.schema.ts"
 import {
+  BeepMeta,
   ContextLayer,
   ContextPackage,
   CreatePackageFinding,
@@ -28,6 +32,7 @@ import {
   FamilyName,
   FoundationKind,
   FoundationPackage,
+  ModuleName,
   PackageName,
   PackageTarget,
   ToolingPackage,
@@ -52,14 +57,8 @@ export const sayOr = (values: ReadonlyArray<string>): string =>
 
 const offered = sayOr(Family.literals)
 
-/**
- * The package a request names, or the sentence that refuses it: a name that cannot name a package, a family the
- * command makes none of, and a layer or a kind missing, unknown to the family, or given to a family that takes none.
- * Each sentence says what to write instead.
- *
- * @category rules
- */
-export const targetOf = (request: PackageRequest): Result.Result<PackageTarget, string> => {
+/** The package a request names before its first module, or the sentence that refuses it. */
+const familyTargetOf = (request: PackageRequest): Result.Result<PackageTarget, string> => {
   const takesNo = (family: string): Result.Result<true, string> =>
     O.match(request.layer, {
       onSome: (layer) => Result.fail(`--family ${family} takes no --layer (${layer}): only context and ui-system do`),
@@ -136,6 +135,134 @@ export const targetOf = (request: PackageRequest): Result.Result<PackageTarget, 
       )
   })
 }
+
+/**
+ * The `beep` block of a package's `package.json`: its family, its context, layer or kind where the family has one,
+ * and its first module where it has module folders.
+ *
+ * @category rules
+ */
+export const beepOf: (target: PackageTarget) => BeepMeta = PackageTarget.match({
+  context: ({ context, layer, module }) =>
+    BeepMeta.make({
+      family: "context",
+      context: O.some(context),
+      layer: O.some(layer),
+      modules: O.map(module, A.of)
+    }),
+  drivers: () => BeepMeta.make({ family: "drivers" }),
+  foundation: ({ kind }) => BeepMeta.make({ family: "foundation", kind: O.some(kind) }),
+  tooling: () => BeepMeta.make({ family: "tooling", kind: O.some("tool") }),
+  "ui-system": ({ layer, module }) =>
+    BeepMeta.make({ family: "ui-system", layer: O.some(layer), modules: O.map(module, A.of) })
+})
+
+/**
+ * Whether a package has module folders, asked as `laws module-folders` asks it: of the UI package its folder and its
+ * `beep` block make (`uiPackageOf`), by `hasModuleFolders`. A context's web layer and a ui-system review package do.
+ * A folder with an `apps/` in its path reads as an app's (`layerOf`), and `uiPackages` keeps an app only where it has a
+ * `src/web/`, which no shell writes: so the law reads such a package as no UI package, and so does the command
+ * (`create-package apps --family drivers` takes no `--module`).
+ *
+ * @category rules
+ */
+export const takesModules = (target: PackageTarget): boolean => {
+  const beep = beepOf(target)
+  return O.exists(
+    uiPackageOf({ dir: folderOf(target), family: O.some(beep.family), layer: beep.layer }),
+    (ui) => ui.layer !== "app" && hasModuleFolders(ui)
+  )
+}
+
+/**
+ * A package's first module: its folder name, for a package with module folders; none for any other.
+ *
+ * @category rules
+ */
+export const moduleOf: (target: PackageTarget) => O.Option<string> = PackageTarget.match({
+  context: ({ module }) => module,
+  drivers: () => O.none(),
+  foundation: () => O.none(),
+  tooling: () => O.none(),
+  "ui-system": ({ module }) => module
+})
+
+/**
+ * The path of a module's data file inside its package's folder: `src/Prices/Prices.data.ts`.
+ *
+ * @category rules
+ */
+export const moduleDataPathOf = (module: string): string => `src/${module}/${module}.data.ts`
+
+/** The most bytes one file name holds on Linux's file systems (`NAME_MAX`, ext4's limit). */
+const nameBytes = 255
+
+/** Whether a module's name, and the name of its data file (`<Module>.data.ts`), each fit one file name. */
+const fitsAFileName = (module: string): boolean => new TextEncoder().encode(`${module}.data.ts`).length <= nameBytes
+
+/** The flags that name a package's family, as a person writes them: `--family context --layer web`. */
+const flagsOf: (target: PackageTarget) => string = PackageTarget.match({
+  context: ({ layer }) => `--family context --layer ${layer}`,
+  drivers: () => "--family drivers",
+  foundation: ({ kind }) => `--family foundation --kind ${kind}`,
+  tooling: () => "--family tooling",
+  "ui-system": ({ layer }) => `--family ui-system --layer ${layer}`
+})
+
+/** A package with its first module. */
+const withModule = (module: ModuleName): ((target: PackageTarget) => PackageTarget) =>
+  PackageTarget.match({
+    context: ({ context, layer }): PackageTarget => ContextPackage.make({ context, layer, module: O.some(module) }),
+    drivers: (target): PackageTarget => target,
+    foundation: (target): PackageTarget => target,
+    tooling: (target): PackageTarget => target,
+    "ui-system": ({ name, layer }): PackageTarget => UiSystemPackage.make({ name, layer, module: O.some(module) })
+  })
+
+/**
+ * The package with its first module, or the sentence that refuses it: a package with module folders needs `--module`,
+ * a name `laws module-folders` would refuse in `beep.modules` is refused here, and so is one too long to name the
+ * module's data file (`<Module>.data.ts`, which the shell writes); any other package takes none.
+ */
+const placeModule =
+  (module: O.Option<string>) =>
+  (target: PackageTarget): Result.Result<PackageTarget, string> =>
+    takesModules(target)
+      ? O.match(module, {
+          onNone: () =>
+            Result.fail(
+              `${flagsOf(target)} makes a package with module folders, so it needs --module: the folder name of its first module, named for what the person sees there (Notices, Items). Its package.json lists it in beep.modules and its first test sits in test/<Module>/`
+            ),
+          onSome: (name) =>
+            !S.is(ModuleName)(name)
+              ? Result.fail(
+                  `--module "${name}" cannot name a module's folder, and laws module-folders would refuse it in beep.modules: write one name with no slash, dot or space, never values or internal (Notices, Items)`
+                )
+              : fitsAFileName(name)
+                ? Result.succeed(withModule(name)(target))
+                : Result.fail(
+                    `--module "${name}" is too long for the module's first file: ${moduleDataPathOf(name)} needs a file name of at most ${nameBytes} bytes, so write a shorter name (Notices, Items)`
+                  )
+        })
+      : O.match(module, {
+          onNone: () => Result.succeed(target),
+          onSome: (name) =>
+            Result.fail(
+              `${flagsOf(target)} takes no --module (${name}): only a package with module folders does, a context's web layer and a ui-system review package. Take --module off`
+            )
+        })
+
+/**
+ * The package a request names, or the sentence that refuses it: a name that cannot name a package, a family the
+ * command makes none of, a layer or a kind missing, unknown to the family, or given to a family that takes none, and
+ * a first module missing, given to a package with no module folders, one `laws module-folders` would refuse, or one too
+ * long for its data file's name. Each
+ * sentence says what to write instead.
+ *
+ * @category rules
+ */
+export const targetOf = (request: PackageRequest): Result.Result<PackageTarget, string> =>
+  Result.flatMap(familyTargetOf(request), placeModule(request.module))
 
 /**
  * A package's name: `@inventory/<context>-<layer>` for a context's layer and `@inventory/<name>` for a ui-system

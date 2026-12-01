@@ -75,6 +75,7 @@ import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/Confir
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
@@ -495,7 +496,11 @@ test(
       modelsOn({
         platform: Domain.InMemory,
         sessions: sessionsOverSite(url),
-        catalogStores: Layer.mergeAll(draftRowsMemory, itemRowsMemory, ConfirmPlanStoreMemory)
+        catalogStores: Layer.mergeAll(
+          draftRowsMemory,
+          Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
+          ConfirmPlanStoreMemory
+        )
       })
     )
     const hosted = Context.get(built, HostedModels)

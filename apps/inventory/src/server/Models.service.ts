@@ -83,6 +83,7 @@ import {
   NotImported
 } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import type { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { Forbidden } from "@inventory/kernel/AccessError"
@@ -256,7 +257,7 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
    */
   static readonly inMemoryOn = <A, E, R, E2, R2>(host: {
     readonly platform: Layer.Layer<A, E, R>
-    readonly catalogStores: Layer.Layer<DraftStore | ItemRowStore | ConfirmPlanStore, E2, R2>
+    readonly catalogStores: Layer.Layer<DraftStore | ItemRowStore | ConfirmPlanStore | HeldItems, E2, R2>
   }) =>
     Layer.effect(
       Models,

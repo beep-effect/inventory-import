@@ -6,6 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -83,7 +84,7 @@ export const decide: {
         change: s.changes + 1,
         matching: s.matching + 1,
         columns: cmd.columns,
-        byName: actor.name,
+        byName: O.some(actor.name),
         by: actor.memberId
       })
     ]
