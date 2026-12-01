@@ -920,7 +920,7 @@ export const scratchCheck: {
     // A library's file is one inside a package an install put in a `node_modules`: the folder after the last
     // `node_modules` of its path (two folders for a scoped name) holds a package.json. A file somebody wrote in a folder
     // of that name is the experiment's.
-    const installed: (file: string) => Effect.Effect<boolean> = (file) => {
+    const installed: (file: string) => Effect.Effect<boolean, RepoError> = (file) => {
       const segments = Str.split("/")(file)
       return O.match(
         A.findLastIndex(segments, (segment) => segment === "node_modules"),

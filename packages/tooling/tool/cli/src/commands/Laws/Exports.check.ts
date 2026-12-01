@@ -129,7 +129,7 @@ export const exactExports = Effect.fn("Exports.exactExports")(function* (): Effe
   const entries = R.toEntries(manifest.exports)
   const wrong = yield* Effect.forEach(
     entries,
-    Effect.fnUntraced(function* ([key, target]): Effect.fn.Return<ReadonlyArray<ExportsFinding>, never> {
+    Effect.fnUntraced(function* ([key, target]): Effect.fn.Return<ReadonlyArray<ExportsFinding>, RepoError> {
       if (Str.includes("*")(key) || Str.includes("*")(String(target)))
         return !P.isString(target) || intoVendored(target)
           ? A.of<ExportsFinding>(ExportsFinding.cases.Wildcard.make({ key }))

@@ -410,7 +410,7 @@ const live = <A, E>(body: (root: string) => Effect.Effect<A, E, SessionSources |
 /** Wait for the stand-in's marker, including a marker it wrote before the watch was installed. */
 const waitForStarted = Effect.fn("test.waitForStarted")(function* (): Effect.fn.Return<
   void,
-  PlatformError.PlatformError,
+  PlatformError.PlatformError | RepoError,
   Repo | FileSystem.FileSystem
 > {
   const repo = yield* Repo
