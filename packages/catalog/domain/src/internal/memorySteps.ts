@@ -307,7 +307,7 @@ export const commitStep: {
           // One revision on: a confirmed import is never taken for the open one of the same revision.
           revision: entry.draft.revision + 1,
           // What its matches took back is let go: there is nothing left to name, and from this revision on it is kept again.
-          takenBackJson: "[]",
+          takenBack: [],
           takenBackFrom: entry.draft.revision + 1,
           importedBy: O.some<string>(audit.actorName),
           importedAt: O.some(at)

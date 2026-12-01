@@ -25,8 +25,9 @@ export const readsOf = (kit: ImportStoreKit) => {
 
   // -- Reads ---------------------------------------------------------------------------------------------------
 
-  const draftColumns = sql`id, fileName, headJson, rowCount, status, actorName, createdAt, importedBy, importedAt,
-      revision, needsAtStart, choicesJson, movesJson, takenBackJson, takenBackFrom`
+  // The JSON columns read under the names `Draft` gives their decoded values; `choicesJson` stays text, the guards' own.
+  const draftColumns = sql`id, fileName, headJson AS head, rowCount, status, actorName, createdAt, importedBy,
+      importedAt, revision, needsAtStart, choicesJson, movesJson AS moves, takenBackJson AS takenBack, takenBackFrom`
   const findDraft = SqlSchema.findOneOption({
     Request: Scope,
     Result: Draft,

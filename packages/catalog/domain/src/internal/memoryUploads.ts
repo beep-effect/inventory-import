@@ -179,7 +179,7 @@ export const memoryUploads = ({
               {
                 id: staged.id,
                 fileName: staged.head.fileName,
-                headJson: staged.headJson,
+                head: O.some(staged.head),
                 rowCount: staged.rowCount,
                 status: "open",
                 actorName: staged.actorName,
@@ -189,8 +189,8 @@ export const memoryUploads = ({
                 revision: 0,
                 needsAtStart,
                 choicesJson: "[]",
-                movesJson: "[]",
-                takenBackJson: "[]",
+                moves: [],
+                takenBack: [],
                 takenBackFrom: 0
               },
               { disableChecks: true }

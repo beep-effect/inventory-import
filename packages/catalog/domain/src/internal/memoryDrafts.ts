@@ -16,12 +16,9 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
-import type { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
-import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { OrganizationId } from "@inventory/kernel/Ids"
@@ -44,7 +41,7 @@ import {
 } from "../Import/Rematch.rules.ts"
 import type { ChoicesSaved } from "../Import/values/ChoicesSaved.value.ts"
 import { Decided } from "../Import/values/Decided.value.ts"
-import type { Draft } from "../Import/values/Draft.value.ts"
+import { Draft } from "../Import/values/Draft.value.ts"
 import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 import type { ImportListQuery } from "../Import/values/ImportListQuery.value.ts"
 import type { ItemsAsRead } from "../Import/values/ItemsAsRead.value.ts"
@@ -52,17 +49,7 @@ import { SavedDecisionRow, StoredDecisions } from "../Import/values/StoredDecisi
 import { FlagsText } from "../values/FlagsText.value.ts"
 import type { MemDecision, MemDraft } from "./memoryRows.ts"
 import type { TwinParts } from "./memoryState.ts"
-import {
-  ChoicesJson,
-  MovesJson,
-  TakenBackJson,
-  inForce,
-  isOpen,
-  line,
-  mapDraft,
-  readNow,
-  sameDraft
-} from "./memoryState.ts"
+import { ChoicesJson, inForce, isOpen, line, mapDraft, readNow, sameDraft } from "./memoryState.ts"
 import { withSaved } from "./memorySteps.ts"
 import { ownValue } from "./ownValue.ts"
 
@@ -71,17 +58,7 @@ export const memoryDrafts = ({
   random
 }: TwinParts): Pick<
   ImportStoreShape,
-  | "find"
-  | "listOpen"
-  | "remove"
-  | "decisions"
-  | "decide"
-  | "choices"
-  | "moves"
-  | "takenBack"
-  | "matchColumn"
-  | "reopen"
-  | "table"
+  "find" | "listOpen" | "remove" | "decisions" | "decide" | "choices" | "matchColumn" | "reopen" | "table"
 > => {
   const decideBy: {
     (
@@ -199,12 +176,11 @@ export const memoryDrafts = ({
           if (A.some(before, (old) => old.field === choice.field && sameColumn(old.column, choice.column))) {
             return O.some<ChoicesSaved>("same")
           }
-          const head = yield* S.decodeEffect(StagedHeadJson)(entry.draft.headJson)
-          const moves = yield* S.decodeEffect(MovesJson)(entry.draft.movesJson)
+          const head = yield* Draft.stagedHead(entry.draft)
           const plan = yield* planMatch({
             head,
             choices: before,
-            moves,
+            moves: entry.draft.moves,
             decisions: R.fromEntries(A.map(entry.decisions, (old) => [old.rowId, old.decision] as const)),
             savedAt: R.fromEntries(A.map(entry.decisions, (old) => [old.rowId, old.savedAt] as const)),
             choice,
@@ -212,7 +188,6 @@ export const memoryDrafts = ({
             compare
           })
           const choicesJson = yield* S.encodeEffect(ChoicesJson)(plan.choices)
-          const movesJson = yield* S.encodeEffect(MovesJson)(plan.moves)
           const takenBack = takenBackOfMatch({
             revision: plan.at,
             by: actor.name,
@@ -221,8 +196,7 @@ export const memoryDrafts = ({
             savedAt: R.fromEntries(A.map(entry.decisions, (old) => [old.rowId, old.savedAt] as const)),
             notApplied: plan.notApplied
           })
-          const kept = yield* S.decodeEffect(TakenBackJson)(entry.draft.takenBackJson)
-          const takenBackJson = yield* S.encodeEffect(TakenBackJson)(withTakeBacks({ kept, added: takenBack }))
+          const kept = withTakeBacks({ kept: entry.draft.takenBack, added: takenBack })
           // Every stored decision the match takes back, whoever made it; who made it stays.
           const decisions = yield* Effect.forEach(
             entry.decisions,
@@ -239,7 +213,7 @@ export const memoryDrafts = ({
             const next = mapDraft(now, org, draft.id, (held) => ({
               ...held,
               decisions,
-              draft: { ...held.draft, choicesJson, movesJson, takenBackJson, revision: plan.at }
+              draft: { ...held.draft, choicesJson, moves: plan.moves, takenBack: kept, revision: plan.at }
             }))
             return [
               O.some("saved"),
@@ -432,16 +406,6 @@ export const memoryDrafts = ({
   ): Effect.fn.Return<ReadonlyArray<MappingChoice>, S.SchemaError> {
     return yield* S.decodeEffect(ChoicesJson)(draft.choicesJson)
   }, ownValue("ImportStore.choices: the draft's choices did not decode"))
-  const moves: ImportStoreShape["moves"] = Effect.fnUntraced(function* (
-    draft: Draft
-  ): Effect.fn.Return<ReadonlyArray<ColumnMove>, S.SchemaError> {
-    return yield* S.decodeEffect(MovesJson)(draft.movesJson)
-  }, ownValue("ImportStore.moves: the draft's moves did not decode"))
-  const takenBack: ImportStoreShape["takenBack"] = Effect.fnUntraced(function* (
-    draft: Draft
-  ): Effect.fn.Return<ReadonlyArray<MatchTakeBack>, S.SchemaError> {
-    return yield* S.decodeEffect(TakenBackJson)(draft.takenBackJson)
-  }, ownValue("ImportStore.takenBack: the draft's taken-back matches did not decode"))
   const matchColumn: ImportStoreShape["matchColumn"] = dual(
     5,
     (
@@ -467,7 +431,7 @@ export const memoryDrafts = ({
         draft: Draft
       ): Effect.fn.Return<StagedTable, S.SchemaError> {
         const state = yield* Ref.get(ref)
-        const head = yield* S.decodeEffect(StagedHeadJson)(draft.headJson)
+        const head = yield* Draft.stagedHead(draft)
         const table: StagedTable = StagedTable.make(
           {
             ...head,
@@ -483,5 +447,5 @@ export const memoryDrafts = ({
     )
     return perform(organizationId, self)
   })
-  return { find, listOpen, remove, decisions, decide, choices, moves, takenBack, matchColumn, reopen, table }
+  return { find, listOpen, remove, decisions, decide, choices, matchColumn, reopen, table }
 }

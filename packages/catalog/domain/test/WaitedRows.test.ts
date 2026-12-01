@@ -47,7 +47,6 @@ import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
-import type { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
 import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { ComparedAt, ImportStore, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
@@ -970,21 +969,18 @@ describe("a row that waited across a match, and the items since", () => {
       yield* matched("unitCost", "Net cost")
       // The match's entry as one written before the stored decision's revision was kept with each row.
       const ref = yield* CatalogMemoryRef
-      const Entries = MatchTakeBack.pipe(S.Array, S.fromJsonString)
       const state = yield* Ref.get(ref)
-      const drafts = yield* Effect.forEach(
-        state.drafts,
-        Effect.fnUntraced(function* (entry): Effect.fn.Return<
-          CatalogState["drafts"][number],
-          S.SchemaError | StorageUnavailable
-        > {
-          if (entry.draft.id !== view.id) return entry
-          const entries = yield* S.decodeEffect(Entries)(entry.draft.takenBackJson)
-          // As an entry stored before `saved` was kept.
-          const old = A.map(entries, (one) => ({ ...one, saved: O.none() }))
-          return { ...entry, draft: { ...entry.draft, takenBackJson: yield* S.encodeEffect(Entries)(old) } }
-        }),
-        { concurrency: 1 }
+      // As an entry stored before `saved` was kept.
+      const drafts = A.map(state.drafts, (entry) =>
+        entry.draft.id !== view.id
+          ? entry
+          : {
+              ...entry,
+              draft: {
+                ...entry.draft,
+                takenBack: A.map(entry.draft.takenBack, (one) => MatchTakeBack.make({ ...one, saved: O.none() }))
+              }
+            }
       )
       yield* Ref.set(ref, { ...state, drafts })
       const saved = yield* danaSaves({

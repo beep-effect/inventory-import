@@ -13,7 +13,6 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
-import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
@@ -283,7 +282,7 @@ export const DraftStoreD1 = Layer.effect(
           O.isNone(staged) || O.isSome(draft)
             ? O.none()
             : yield* pendingTable({ scope: scope.value, by: staged.value.by })
-        if (O.isNone(pending) && (O.isNone(draft) || Str.isEmpty(draft.value.headJson))) return noFile
+        if (O.isNone(pending) && (O.isNone(draft) || O.isNone(draft.value.head))) return noFile
         const table = yield* O.match(pending, {
           onSome: Effect.succeed,
           onNone: () =>
