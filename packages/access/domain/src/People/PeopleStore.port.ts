@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 
@@ -88,6 +89,12 @@ export declare namespace RemovePersonWrite {
     readonly audit: Activity
   }
 }
+
+// By name, then member id: the order D1's list reads in (`ORDER BY name, m.id`), so tests on the twin see the app's.
+const byName = Order.combine(
+  Order.mapInput(Order.String, (person: Person) => person.name),
+  Order.mapInput(Order.String, (person: Person) => person.memberId)
+)
 
 /**
  * What the people store does: read an organization's people, and add, change or remove one with its audit line.
@@ -167,7 +174,10 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
         organization: OrganizationId
       ): Effect.fn.Return<ReadonlyArray<Person>> {
         const state = yield* Ref.get(ref)
-        return A.map(inOrganization(state, organization), (row) => personOf(state, row))
+        return A.sort(
+          A.map(inOrganization(state, organization), (row) => personOf(state, row)),
+          byName
+        )
       })
       const find: PeopleStoreShape["find"] = Effect.fn("People.one")(function* (scope): Effect.fn.Return<
         O.Option<Person>

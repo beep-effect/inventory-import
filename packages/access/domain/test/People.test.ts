@@ -246,6 +246,22 @@ describe("people", () => {
     )
   })
 
+  layer(
+    Layer.mergeAll(accessMemory({ ...seed, memberships: [priya, marcus, dana, elena] }), SecureRandom.layerWebCrypto)
+  )("the list", (it) => {
+    it.effect(
+      "reads everyone by name whatever order they joined in, as D1 lists them",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Cause.NoSuchElementError | StorageUnavailable,
+        MemberDirectory | PeopleStore
+      > {
+        const people = yield* listPeople().pipe(as(dana))
+        expect(A.map(people, (person) => person.name)).toEqual(["Dana Whitfield", "Marcus Oyelaran", "Priya Raman"])
+      })
+    )
+  })
+
   layer(App)("changing roles", (it) => {
     it.effect(
       "refuses editors and viewers and preserves the target role and audit trail",
