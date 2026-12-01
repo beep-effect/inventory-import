@@ -43,7 +43,9 @@ import { ItemRows } from "./ItemRows.projection.ts"
 import { Fields, SkuKey, Version, itemKeyOf } from "./ItemText.schema.ts"
 import * as RemoveItem from "./commands/RemoveItem.command.ts"
 import * as RestoreItem from "./commands/RestoreItem.command.ts"
+import { CreateVersion } from "./values/CreateVersion.value.ts"
 import { ItemInstance, ItemInstanceId } from "./values/ItemInstance.value.ts"
+import type { ItemRow } from "./values/ItemRow.value.ts"
 
 // One item to walk: a create to take out, or a replace to put back. `after` is the version the import's write made,
 // which the item must still hold; `row` names the file's row it came from, as `CreateItems` names a row it skips.
@@ -146,6 +148,14 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           )
         )
 
+      // The version the create gave an item the import created: `CreateVersion`, as `CreateItems` wrote it.
+      const versionOf = (row: ItemRow): Effect.Effect<string> =>
+        S.encodeUnknownEffect(CreateVersion)({ confirm: row.confirm, row: row.row, part: row.part }).pipe(
+          Effect.catchTag("SchemaError", () =>
+            Effect.die(Invariant.make({ message: "An item the import created has no confirm, row and part" }))
+          )
+        )
+
       const read = Effect.fn("TakeBackItems.read")(function* (): Effect.fn.Return<
         ReadonlyArray<Step>,
         StorageUnavailable
@@ -213,12 +223,11 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         const removals = yield* Effect.forEach(
           A.filter(reached.created, (row) => !O.exists(stagedOf(row.confirm), ({ seen }) => seen >= change)),
           (row) =>
-            Effect.map(skuOf(row.item), (sku) =>
+            Effect.zipWith(skuOf(row.item), versionOf(row), (sku, after) =>
               Step.cases.Remove.make({
                 item: row.item,
                 sku,
-                // The version the create made: `CreateItems` writes each row under `${confirm}/${row}/${part}`.
-                after: `${row.confirm}/${row.row}/${row.part}`,
+                after,
                 row: rowId({ rowNumber: row.row, part: O.some(row.part) })
               })
             ),

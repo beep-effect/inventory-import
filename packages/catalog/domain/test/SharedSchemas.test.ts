@@ -23,6 +23,7 @@ import {
   planToken,
   unrecordedPlanHistory
 } from "@inventory/catalog-domain/Import/values/ConfirmPlanHistory.value"
+import { CreateVersion, CreatedRow } from "@inventory/catalog-domain/Item/values/CreateVersion.value"
 import { ItemInstanceId } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { WriteMark, WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
 import {
@@ -142,6 +143,24 @@ describe("an item's instance and a write's mark", () => {
   it("refuses an instance with no organization's id and a mark with no event's number", () => {
     assertNone(S.decodeOption(ItemInstanceId)("/BLT-1"))
     assertNone(S.decodeOption(WriteMark)("org-1/BLT-1:0"))
+  })
+})
+
+describe("the version a create gives an item", () => {
+  it.effect(
+    "writes the confirm, row and part as confirm/row/part, and reads the same text back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const asserts = new TestSchema.Asserts(CreateVersion)
+      const created = CreatedRow.make({ confirm: "c-1", row: 12, part: 0 })
+      yield* asserts.encoding().succeedEffect(created, "c-1/12/0")
+      yield* asserts.decoding().succeedEffect("c-1/12/0", created)
+      yield* asserts.decoding().succeedEffect("c-1/12/2", CreatedRow.make({ confirm: "c-1", row: 12, part: 2 }))
+    })
+  )
+
+  it("refuses a version with no confirm or a row not in digits", () => {
+    assertNone(S.decodeOption(CreateVersion)("/12/0"))
+    assertNone(S.decodeOption(CreateVersion)("c-1/012/0"))
   })
 })
 
