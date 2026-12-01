@@ -71,6 +71,7 @@ import type { CrossSiteRequest, Forbidden } from "@inventory/kernel/AccessError"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -93,6 +94,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         | FileProblem
         | Forbidden
         | NotSignedIn
+        | StorageUnavailable
         | UploadNotFound
         | ImportNotFound
         | AlreadyImported

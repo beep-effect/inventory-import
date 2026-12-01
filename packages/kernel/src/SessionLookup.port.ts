@@ -19,6 +19,7 @@ import type * as Headers from "effect/http/Headers"
 
 import type { NotSignedIn } from "./AccessError.errors.ts"
 import { Member } from "./Member.schema.ts"
+import type { StorageUnavailable } from "./Storage.errors.ts"
 import { $KernelId } from "./internal/identity.ts"
 
 const $I = $KernelId.create("SessionLookup")
@@ -101,9 +102,10 @@ export declare namespace SessionVerdict {
 export interface SessionLookupShape {
   /**
    * Who the session on these headers acts as, or `NotSignedIn` with what to do: sign in, join an organization, or
-   * load a page opened for somebody else than is signed in now.
+   * load a page opened for somebody else than is signed in now. `StorageUnavailable` when the session or the member
+   * could not be read.
    */
-  readonly verdictOf: (headers: Headers.Headers) => Effect.Effect<SessionVerdict, NotSignedIn>
+  readonly verdictOf: (headers: Headers.Headers) => Effect.Effect<SessionVerdict, NotSignedIn | StorageUnavailable>
   /**
    * The member as their organization's record holds them now: none once they were removed, or when they were never
    * in that organization. A guarded read asks it on every push, so that a removed member receives nothing

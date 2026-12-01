@@ -44,6 +44,7 @@ import type { FileProblem } from "@inventory/catalog-contract/Staging/values/Fil
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -118,6 +119,7 @@ type Errors =
   | FileProblem
   | Forbidden
   | NotSignedIn
+  | StorageUnavailable
   | UploadNotFound
   | ImportNotFound
   | AlreadyImported

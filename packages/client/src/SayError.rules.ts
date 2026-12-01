@@ -28,6 +28,7 @@ import { toast } from "sonner"
 
 import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
+import { StorageUnavailable, storageSentence } from "@inventory/kernel/Storage"
 
 import { ChunkNotLoaded } from "./Chunk.browser.ts"
 import { FileMoved } from "./File.browser.ts"
@@ -312,6 +313,10 @@ const worded: {
         onNone: () => said("Your role does not allow this", "Ask an admin in your organization for the editor role."),
         onSome: (reason) => said("Your role does not allow this", reason)
       })
+    ),
+    // The records could not be reached: whether nothing was loaded or nothing was saved, by the step that failed.
+    Match.when(S.is(StorageUnavailable), (unreached) =>
+      said("The records could not be reached", storageSentence(unreached.during))
     ),
     // Said by its kind, from the sentences the app installed (the contract's `modelSentences`), never by the error's
     // own text: a provider's words never reach the screen.

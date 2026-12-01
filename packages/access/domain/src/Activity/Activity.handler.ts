@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 
 import type { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor } from "@inventory/kernel/Actor"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { AuditTrailStore } from "./AuditTrailStore.port.ts"
 
@@ -18,7 +19,7 @@ import { AuditTrailStore } from "./AuditTrailStore.port.ts"
  */
 export const recentActivity = Effect.fnUntraced(function* (): Effect.fn.Return<
   ReadonlyArray<Activity>,
-  never,
+  StorageUnavailable,
   CurrentActor | AuditTrailStore
 > {
   const actor = yield* CurrentActor
@@ -33,7 +34,7 @@ export const recentActivity = Effect.fnUntraced(function* (): Effect.fn.Return<
  */
 export const activityCount = Effect.fnUntraced(function* (): Effect.fn.Return<
   number,
-  never,
+  StorageUnavailable,
   CurrentActor | AuditTrailStore
 > {
   const actor = yield* CurrentActor

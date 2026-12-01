@@ -51,6 +51,7 @@ import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.val
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
 import { OrganizationId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TestDatabase } from "./support/app.ts"
 import { stage } from "./support/files.ts"
@@ -523,7 +524,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
     "writes a match's Matched a column line once, handed twice, and Activity reads it with the name the match recorded",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError | S.SchemaError,
+      SqlError.SqlError | S.SchemaError | StorageUnavailable,
       Layer.Success<typeof draftDatabase>
     > {
       const d1 = yield* DraftStore

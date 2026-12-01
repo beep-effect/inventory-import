@@ -20,8 +20,10 @@ import { TestAccountsOffer } from "@inventory/access-contract/Session/values/Tes
 import { MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { actorOf, membersOfActor, sessionState } from "@inventory/access-domain/Session/Session.handler"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, UserId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import {
   as,
@@ -62,9 +64,9 @@ const orderedSeed = { ...seed, memberships: [firstMembership, dana, elena] }
 layer(accessMemory(seed))("the session", (it) => {
   it.effect(
     "nobody signed in: sign in to continue, and an answer with nothing but the features",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Member, MemberDirectory> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Member | StorageUnavailable, MemberDirectory> {
       const refused = yield* O.none().pipe(actorOf, Effect.flip)
-      expect(refused.reason).toBe("Sign in to continue.")
+      expect(refused).toEqual(NotSignedIn.make({ reason: "Sign in to continue." }))
       const state = yield* sessionState({ user: O.none(), features: withOffer })
       expect(state).toEqual({ status: "signed-out", features: withOffer })
     })
@@ -72,10 +74,10 @@ layer(accessMemory(seed))("the session", (it) => {
 
   it.effect(
     "signed up and in no organization: said so, and the answer has an email and no actor",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Member, MemberDirectory> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Member | StorageUnavailable, MemberDirectory> {
       const sam = O.some(signedIn(samAccount))
       const refused = yield* sam.pipe(actorOf, Effect.flip)
-      expect(refused.reason).toBe("You are signed in but not part of an organization yet.")
+      expect(refused).toEqual(NotSignedIn.make({ reason: "You are signed in but not part of an organization yet." }))
       const state = yield* sessionState({ user: sam, features })
       expect(state).toEqual({ status: "no-organization", email: "Sam@Example.test", organizations: [], features })
       // Not a member of the organization the session names: no access there, and it is said without naming it.
@@ -83,13 +85,13 @@ layer(accessMemory(seed))("the session", (it) => {
         actorOf,
         Effect.flip
       )
-      expect(elsewhere.reason).toBe("You are no longer a member of that organization.")
+      expect(elsewhere).toEqual(NotSignedIn.make({ reason: "You are no longer a member of that organization." }))
     })
   )
 
   it.effect(
     "looks up a known member by ID and returns none for an unknown ID",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, MemberDirectory> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, MemberDirectory> {
       const directory = yield* MemberDirectory
       const known = yield* directory.byId(elena.member.id)
       const unknown = yield* directory.byId(MemberId.make("mem_unknown"))
@@ -100,7 +102,7 @@ layer(accessMemory(seed))("the session", (it) => {
 
   it.effect(
     "a member reads the people of their own organization only",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, NoSuchElementError, MemberDirectory> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NoSuchElementError | StorageUnavailable, MemberDirectory> {
       const members = yield* membersOfActor().pipe(as(elena))
       expect(A.map(members, (member) => member.name)).toEqual(["Elena Sokolova", "Dana Whitfield"])
     })
@@ -139,7 +141,7 @@ layer(accessMemory(orderedSeed))("memberships with different join times", (it) =
 
   it.effect(
     "offers known test accounts in request order with their memberships in join order",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, MemberDirectory> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, MemberDirectory> {
       const directory = yield* MemberDirectory
       const accounts = yield* directory.testAccounts([
         elenaAccount.userId,

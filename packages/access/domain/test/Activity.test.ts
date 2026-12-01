@@ -19,6 +19,7 @@ import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDir
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { as, dana, elena, seed } from "./support.ts"
 
@@ -46,7 +47,7 @@ layer(accessMemory({ ...seed, lines }))("the audit trail", (it) => {
     "counts all tenant lines and returns exactly the newest 500 for that tenant",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      Cause.NoSuchElementError,
+      Cause.NoSuchElementError | StorageUnavailable,
       MemberDirectory | AuditTrailStore
     > {
       const recent = yield* recentActivity().pipe(as(dana))

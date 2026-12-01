@@ -44,6 +44,7 @@ import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules
 import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewStoreD1"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { OrganizationId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import messy from "../../public/samples/items_messy.csv?raw"
@@ -66,6 +67,7 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -226,6 +228,7 @@ layer(TypedApp)("a take-back of an import that replaced a stored item", (it) => 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -290,6 +293,7 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -460,6 +464,7 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -552,6 +557,7 @@ layer(TypedApp)("a take-back walked by the catalog's model (catalog-22)", (it) =
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -612,6 +618,7 @@ layer(TypedApp)("an item edited on the Items page, then a take-back walked by th
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported

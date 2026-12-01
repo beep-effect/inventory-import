@@ -31,6 +31,7 @@ import * as CatalogActor from "@inventory/catalog-domain/Actor/Actor.context"
 import * as CatalogSessionMiddleware from "@inventory/catalog-domain/Actor/Session.middleware"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 
@@ -43,7 +44,7 @@ import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
  */
 export const verdictOn = Effect.fn("Usage.verdictOn")(function* (
   headers: Headers.Headers
-): Effect.fn.Return<SessionVerdict, NotSignedIn, SessionLookup> {
+): Effect.fn.Return<SessionVerdict, NotSignedIn | StorageUnavailable, SessionLookup> {
   const sessions = yield* SessionLookup
   const verdict = yield* sessions.verdictOf(headers)
   yield* Domain.setExpiry(verdict.until.pipe(DateTime.toEpochMillis))
@@ -63,17 +64,17 @@ export const asSessionMember: {
     headers: Headers.Headers
   ): <A, E, R>(
     self: Effect.Effect<A, E, R>
-  ) => Effect.Effect<A, E | NotSignedIn, Exclude<R, CurrentActor> | SessionLookup>
+  ) => Effect.Effect<A, E | NotSignedIn | StorageUnavailable, Exclude<R, CurrentActor> | SessionLookup>
   <A, E, R>(
     self: Effect.Effect<A, E, R>,
     headers: Headers.Headers
-  ): Effect.Effect<A, E | NotSignedIn, Exclude<R, CurrentActor> | SessionLookup>
+  ): Effect.Effect<A, E | NotSignedIn | StorageUnavailable, Exclude<R, CurrentActor> | SessionLookup>
 } = dual(
   2,
   Effect.fn("Usage.Session")(function* <A, E, R>(
     self: Effect.Effect<A, E, R>,
     headers: Headers.Headers
-  ): Effect.fn.Return<A, E | NotSignedIn, SessionLookup | Exclude<R, CurrentActor>> {
+  ): Effect.fn.Return<A, E | NotSignedIn | StorageUnavailable, SessionLookup | Exclude<R, CurrentActor>> {
     const verdict = yield* verdictOn(headers)
     const who = SessionVerdict.annotations(verdict)
     yield* Span.note(who)
@@ -121,17 +122,17 @@ export const asCatalogMember: {
     headers: Headers.Headers
   ): <A, E, R>(
     self: Effect.Effect<A, E, R>
-  ) => Effect.Effect<A, E | NotSignedIn, Exclude<R, CatalogActor.CurrentActor> | SessionLookup>
+  ) => Effect.Effect<A, E | NotSignedIn | StorageUnavailable, Exclude<R, CatalogActor.CurrentActor> | SessionLookup>
   <A, E, R>(
     self: Effect.Effect<A, E, R>,
     headers: Headers.Headers
-  ): Effect.Effect<A, E | NotSignedIn, Exclude<R, CatalogActor.CurrentActor> | SessionLookup>
+  ): Effect.Effect<A, E | NotSignedIn | StorageUnavailable, Exclude<R, CatalogActor.CurrentActor> | SessionLookup>
 } = dual(
   2,
   Effect.fn("Catalog.Session")(function* <A, E, R>(
     self: Effect.Effect<A, E, R>,
     headers: Headers.Headers
-  ): Effect.fn.Return<A, E | NotSignedIn, SessionLookup | Exclude<R, CatalogActor.CurrentActor>> {
+  ): Effect.fn.Return<A, E | NotSignedIn | StorageUnavailable, SessionLookup | Exclude<R, CatalogActor.CurrentActor>> {
     const verdict = yield* verdictOn(headers)
     const who = SessionVerdict.annotations(verdict)
     yield* Span.note(who)

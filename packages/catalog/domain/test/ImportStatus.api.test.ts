@@ -66,6 +66,7 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { DraftRows } from "../src/Draft/DraftRows.projection.ts"
 import type { MySteps } from "../src/Draft/MySteps.query.ts"
@@ -214,6 +215,7 @@ describe("ImportActs, read in process through Session", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | NotSignedIn
+      | StorageUnavailable
       | NotPermitted
       | ImportNotFound
       | AlreadyStaged
@@ -281,7 +283,8 @@ describe("ImportActs, read in process through Session", () => {
       | ConfirmedSince
       | MatchedSince
       | RpcClientError
-      | NoSuchElementError,
+      | NoSuchElementError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const { clientsAs, asAna, draftsApplied, receipts, remove } = yield* stagedAndMatched
@@ -533,7 +536,8 @@ describe("ImportStatus, read in process through Session", () => {
       | NotOpen
       | ConfirmedSince
       | MatchedSince
-      | RpcClientError,
+      | RpcClientError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const { clientsAs } = yield* stagedAndMatched
@@ -562,7 +566,8 @@ describe("ImportStatus, read in process through Session", () => {
       | NotOpen
       | ConfirmedSince
       | MatchedSince
-      | RpcClientError,
+      | RpcClientError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const { clientsAs, asAna, receipts } = yield* stagedAndMatched
