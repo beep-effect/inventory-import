@@ -50,7 +50,7 @@ import { DraftActivity } from "@inventory/catalog-domain/Draft/values/DraftActiv
 import { DraftMatchActivity } from "@inventory/catalog-domain/Draft/values/DraftMatchActivity.value"
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { DraftUploadActivity } from "@inventory/catalog-domain/Draft/values/DraftUploadActivity.value"
-import { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
+import { ActedWrite, DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
 import { HistoryRow } from "@inventory/catalog-domain/Draft/values/HistoryRow.value"
 import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
 import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
@@ -687,7 +687,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
             importId: id,
             place: InputPlace.make({ stream: importStream, seq: 99 }),
             at: DraftPlace.make({ change: 4, standing: "open" }),
-            start: O.none(),
+            kind: ActedWrite.make({}),
             matched: lines,
             facts: [],
             decisions: [],

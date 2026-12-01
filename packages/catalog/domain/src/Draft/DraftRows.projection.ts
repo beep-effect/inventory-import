@@ -81,7 +81,8 @@ import { DraftPlace } from "./values/DraftPlace.value.ts"
 import type { DraftStanding } from "./values/DraftStanding.value.ts"
 import { DraftStart } from "./values/DraftStart.value.ts"
 import { DraftUploadActivity } from "./values/DraftUploadActivity.value.ts"
-import { DraftWrite } from "./values/DraftWrite.value.ts"
+import type { DraftWriteKind } from "./values/DraftWrite.value.ts"
+import { ActedWrite, DraftWrite, RemovedWrite, ReopenedWrite, StagedWrite } from "./values/DraftWrite.value.ts"
 import { HistoryRow } from "./values/HistoryRow.value.ts"
 import { InputPlace } from "./values/InputPlace.value.ts"
 
@@ -560,49 +561,50 @@ export const writesOf = (input: {
       )
       const event = one.event
       const { table } = input.compared
-      const removes = eventGuards.ImportRemoved(event)
-      const activity = eventGuards.ImportReopened(event)
-        ? O.some(
-            DraftActivity.make({
-              by: event.by,
-              ...reopenedLine({
-                fileName: table.fileName,
-                takenBack: standingAt(facts, event.change - 1) === "takenBack"
-              })
-            })
-          )
-        : removes
-          ? O.some(
-              DraftActivity.make({
+      // Which input this is, with what that kind alone carries: a staging's start, a reopen's or a removal's line.
+      const kind: DraftWriteKind = eventGuards.ImportStaged(event)
+        ? StagedWrite.make({
+            start: DraftStart.make({
+              organizationId: event.organizationId,
+              fileName: event.fileName,
+              needsAtStart: needsAtStart({ table: input.compared.table, itemsOf: itemsOfRow }),
+              activity: DraftUploadActivity.make({
                 by: event.by,
-                ...removedLine({
+                ...uploadedLine({ fileName: event.fileName, rowCount: event.rows })
+              })
+            }),
+            fromUpload: one.envelope.commandId === one.key.id
+          })
+        : eventGuards.ImportReopened(event)
+          ? ReopenedWrite.make({
+              activity: DraftActivity.make({
+                by: event.by,
+                ...reopenedLine({
                   fileName: table.fileName,
-                  rowCount: table.rows.length,
-                  imported: A.some(stoodOf(facts), (fact) => fact.change < event.change && fact.standing === "imported")
+                  takenBack: standingAt(facts, event.change - 1) === "takenBack"
                 })
               })
-            )
-          : O.none()
+            })
+          : eventGuards.ImportRemoved(event)
+            ? RemovedWrite.make({
+                activity: DraftActivity.make({
+                  by: event.by,
+                  ...removedLine({
+                    fileName: table.fileName,
+                    rowCount: table.rows.length,
+                    imported: A.some(
+                      stoodOf(facts),
+                      (fact) => fact.change < event.change && fact.standing === "imported"
+                    )
+                  })
+                })
+              })
+            : ActedWrite.make({})
       const organizationId = eventGuards.ImportStaged(event) ? O.some(event.organizationId) : prior.organizationId
       const write = DraftWrite.make({
         importId: one.key.id,
-        start: eventGuards.ImportStaged(event)
-          ? O.some(
-              DraftStart.make({
-                organizationId: event.organizationId,
-                fileName: event.fileName,
-                needsAtStart: needsAtStart({ table: input.compared.table, itemsOf: itemsOfRow }),
-                activity: DraftUploadActivity.make({
-                  by: event.by,
-                  ...uploadedLine({ fileName: event.fileName, rowCount: event.rows })
-                })
-              })
-            )
-          : O.none(),
-        activity,
+        kind,
         matched,
-        fromUpload: eventGuards.ImportStaged(event) && one.envelope.commandId === one.key.id,
-        removes,
         decisionHistory: O.match(organizationId, {
           onNone: A.empty,
           onSome: (organizationId) => decisionHistoryOf({ importId: one.key.id, organizationId, facts, through: after })

@@ -43,7 +43,7 @@ import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.va
 import { DraftRead } from "@inventory/catalog-domain/Draft/values/DraftRead.value"
 import { DraftStart } from "@inventory/catalog-domain/Draft/values/DraftStart.value"
 import type { DraftUploadActivity } from "@inventory/catalog-domain/Draft/values/DraftUploadActivity.value"
-import type { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
+import { DraftWrite, DraftWriteKind } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
 import type { UndoLevel } from "@inventory/catalog-domain/Draft/values/UndoLevel.value"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
@@ -358,7 +358,8 @@ export const DraftStoreD1 = Layer.effect(
     const writeOne = Effect.fn("DraftStore.writeOne")(function* (
       input: DraftWrite
     ): Effect.fn.Return<void, D1Error | ScopeError> {
-      const { importId, place, start } = input
+      const { importId, place } = input
+      const start = DraftWrite.startOf(input)
       const scope = O.isSome(start)
         ? O.some(Scope.make({ organizationId: OrganizationId.make(start.value.organizationId), importId }))
         : yield* findScope(importId)
@@ -376,9 +377,12 @@ export const DraftStoreD1 = Layer.effect(
         sql`(SELECT name FROM member WHERE organizationId = ${organizationId} AND id = ${by})`
       const uploading = (by: string) => sql`SELECT 1 FROM importUpload
         WHERE organizationId = ${organizationId} AND id = ${importId} AND actorId = ${by}`
-      const stageGate = O.match(start, {
-        onNone: () => sql``,
-        onSome: (one) => (input.fromUpload ? sql`AND EXISTS (${uploading(one.activity.by)})` : sql``)
+      // A staging that must consume an unfinished upload is written only while the upload is there.
+      const stageGate = DraftWriteKind.match(input.kind, {
+        staged: ({ start: one, fromUpload }) => (fromUpload ? sql`AND EXISTS (${uploading(one.activity.by)})` : sql``),
+        acted: () => sql``,
+        reopened: () => sql``,
+        removed: () => sql``
       })
       const startDraft = (start: DraftStart) =>
         D1.statement({
@@ -465,7 +469,7 @@ export const DraftStoreD1 = Layer.effect(
       const erase = (table: string) =>
         pending(sql`DELETE FROM ${sql(table)}
         WHERE organizationId = ${organizationId} AND importId = ${importId} AND ${fresh}`)
-      const draftLines = A.getSomes([O.map(start, (r) => r.activity), input.activity])
+      const draftLines = DraftWrite.linesOf(input)
       yield* batch([
         ...A.map(A.fromOption(start), startDraft),
         ...A.map(draftLines, line),
@@ -492,7 +496,7 @@ export const DraftStoreD1 = Layer.effect(
         ),
         pending(sql`UPDATE importDraft SET draftChange = ${input.at.change}, draftStanding = ${input.at.standing}
           WHERE organizationId = ${organizationId} AND id = ${importId} AND ${fresh}`),
-        ...(input.removes
+        ...(DraftWriteKind.guards.removed(input.kind)
           ? [
               ...A.map(removedChildren, erase),
               pending(sql`DELETE FROM importDraft
