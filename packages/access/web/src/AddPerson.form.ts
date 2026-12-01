@@ -8,9 +8,8 @@
  */
 
 import * as Effect from "effect/Effect"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -23,7 +22,6 @@ import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFin
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
 import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
 import { ofMember } from "@inventory/client/MemberAtoms"
-import { fieldCodec } from "@inventory/form/Form.rules"
 import { Role } from "@inventory/kernel/Role"
 
 import type { AccessApiClient } from "./Access.runtime.ts"
@@ -45,20 +43,15 @@ export const emailRefused = "Email was not accepted. Check it and try again."
 /** What the role box says of a value that is no role: the contract's own sentence for a role left out of `AddPerson`. */
 export const roleRefused = "Choose a role: viewer, editor or admin."
 
-const nonblank = S.decodeOption(S.Trim.check(S.isNonEmpty()))
-const findable = S.decodeOption(EmailToFind)
-
 /**
- * The email as typed, read once through the contract. Empty and malformed inputs have different sentences.
+ * The email as typed, read once through the contract: an empty box, or one of spaces only, is said as missing and
+ * stops there; what the contract does not read as an email is said as refused.
  */
-const EmailField = fieldCodec(S.toType(EmailToFind))({
-  read: (text) =>
-    O.match(findable(text), {
-      onNone: () => Result.fail(O.isSome(nonblank(text)) ? emailRefused : emailMissing),
-      onSome: Result.succeed
-    }),
-  show: identity
-})
+const EmailField = S.String.pipe(
+  S.withConstructorDefault(Effect.succeed("")),
+  S.decodeTo(S.Trim.check(S.isNonEmpty({ message: emailMissing }).abort())),
+  S.decodeTo(EmailToFind.annotate({ message: emailRefused }))
+)
 
 /** A role, as the role box chooses it: a value that is no role is said in the contract's sentence. */
 const ChosenRole = Role.annotate({ message: roleRefused })
