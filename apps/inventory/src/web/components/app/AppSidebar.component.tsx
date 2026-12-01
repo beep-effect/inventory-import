@@ -9,7 +9,7 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
-import { flow, identity, pipe } from "effect/Function"
+import { flow, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -79,15 +79,7 @@ export const appPages: ReadonlyArray<AppPage> = [
 /** The initials displayed for a name: the original first-letter, two-character and uppercase rules. */
 const Initials = S.String.pipe(
   S.decodeTo(S.String, {
-    decode: SchemaGetter.transform(
-      flow(
-        Str.split( /\s+/),
-        A.map(Str.at(0)),
-        A.getSomes,
-        A.join(""),
-        Str.takeLeft(2)
-      )
-    ),
+    decode: SchemaGetter.transform(flow(Str.split(/\s+/), A.map(Str.at(0)), A.getSomes, A.join(""), Str.takeLeft(2))),
     encode: SchemaGetter.passthrough()
   }),
   S.decodeTo(S.String, { decode: SchemaGetter.toUpperCase(), encode: SchemaGetter.passthrough() }),

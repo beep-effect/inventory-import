@@ -28,7 +28,8 @@ import {
 
 /** The request named for the member this page is for, when it has one. */
 const named = (request: HttpClientRequest.HttpClientRequest) =>
-  Effect.map(Effect.serviceOption(AtomRegistry.AtomRegistry),
+  Effect.map(
+    Effect.serviceOption(AtomRegistry.AtomRegistry),
     O.match({
       onNone: () => request,
       onSome: (one) => {

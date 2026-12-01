@@ -25,6 +25,7 @@ import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+
 import type { TextDecodeTo } from "@beep/utils/Schema"
 import { makeTextDecodeTo } from "@beep/utils/Schema"
 
