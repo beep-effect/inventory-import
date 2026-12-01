@@ -29,7 +29,7 @@ import { Category } from "@inventory/catalog-contract/values/Category.value"
 import { readCount, readDate, readUnitCost } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { cellValue, isBlank } from "@inventory/catalog-domain/Review/CellRules.rules"
 import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
-import { across, fieldCodec } from "@inventory/form/Form"
+import { across, fieldCodec } from "@inventory/form/Form.rules"
 
 import type { Client } from "./Catalog.runtime.ts"
 import { catalogForms } from "./Forms.runtime.ts"

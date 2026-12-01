@@ -93,7 +93,7 @@ vi.mock("@beep/better-auth/Client", () => ({
   } satisfies BetterAuthClient
 }))
 const route = vi.hoisted(() => ({ to: Array<string>(), exits: Array<string>() }))
-vi.mock("@inventory/ui/Route", () => ({
+vi.mock("@inventory/ui/Route.browser", () => ({
   leaveApp: (at: string) => route.exits.push(at),
   navigate: (at: string) => route.to.push(at)
 }))

@@ -54,7 +54,7 @@ can do about it.
   reference. Check: `packages/client/test/SayError.test.ts`, "saying a cause".
 - **A failure on our side has a reference, on a line of its own** (Benjamin, 2026-11-29): under the sentence,
   "Reference" and the whole trace id, 32 characters, in a toast and in an alert alike (`referenceLine(said)` for a
-  text, `ReferenceLine` from `@inventory/ui/ReferenceLine` for a screen). Only the "on our side" sentence carries one:
+  text, `ReferenceLine` from `@inventory/ui/ReferenceLine.component` for a screen). Only the "on our side" sentence carries one:
   a refusal, a file problem and the model's sentences never do. A handler that dies answers 500 with the request's
   trace id in the `x-reference` header (`RequestReference` in `apps/inventory/src/server/Telemetry.layer.ts`), and its
   defect line in the log holds the same id as `reference`; a defect in the browser opens a trace of its own when it

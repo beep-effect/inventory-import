@@ -13,8 +13,8 @@ import * as S from "effect/Schema"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 
 import { sayCause, sayError, sayRequestIssue } from "@inventory/client/SayError"
-import type { PathIssue } from "@inventory/form/Form"
-import { makeForms } from "@inventory/form/FormHook"
+import type { PathIssue } from "@inventory/form/Form.rules"
+import { makeForms } from "@inventory/form/Form.runtime"
 
 /**
  * One issue of a refused request as a form's, read as the access screens read it (their `internal/forms.ts`): a value

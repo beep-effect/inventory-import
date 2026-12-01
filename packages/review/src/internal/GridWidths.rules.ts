@@ -11,7 +11,7 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
-import { textWidth } from "@inventory/ui/TextWidth"
+import { textWidth } from "@inventory/ui/TextWidth.browser"
 
 import { TotalCells } from "../ReviewDraft.rules.ts"
 import { askFor, choicesOf, rowName, shownWith, spellingOf, valueWords } from "../ReviewDraft.rules.ts"

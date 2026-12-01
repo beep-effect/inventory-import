@@ -51,7 +51,7 @@ import { ChunkNotLoaded } from "@inventory/client/Chunk"
 import { FileMoved } from "@inventory/client/File"
 import { settledBeforeOwnSwitch } from "@inventory/client/MemberAtoms"
 import { settle, testTime } from "@inventory/client/TestWorld"
-import { leavingApp } from "@inventory/ui/Route"
+import { leavingApp } from "@inventory/ui/Route.data"
 
 import type { PlainHead } from "../src/internal/protocol.ts"
 import { ReadMessage, ReaderCause, StagedRows, WorkbookDetails } from "../src/internal/protocol.ts"

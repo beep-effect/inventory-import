@@ -7,12 +7,18 @@
 
 import { describe, expectTypeOf, it } from "vitest"
 
-import type * as M0 from "@inventory/form/Form"
+import type * as M0 from "@inventory/form/Form.runtime"
+import type * as M1 from "@inventory/form/values/ErrorMessage.value"
+import type * as M2 from "@inventory/form/values/FormSentence.value"
+import type * as M3 from "@inventory/form/values/NormalizedFieldProblem.value"
+import type * as M4 from "@inventory/form/values/Problems.value"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
-    expectTypeOf<M0.FormSentence.Encoded>().toEqualTypeOf<typeof M0.FormSentence.Encoded>()
-    expectTypeOf<M0.Problems.Encoded>().toEqualTypeOf<typeof M0.Problems.Encoded>()
     expectTypeOf<M0.Unreadable.Encoded>().toEqualTypeOf<typeof M0.Unreadable.Encoded>()
+    expectTypeOf<M1.ErrorMessage.Encoded>().toEqualTypeOf<typeof M1.ErrorMessage.Encoded>()
+    expectTypeOf<M2.FormSentence.Encoded>().toEqualTypeOf<typeof M2.FormSentence.Encoded>()
+    expectTypeOf<M3.NormalizedFieldProblem.Encoded>().toEqualTypeOf<typeof M3.NormalizedFieldProblem.Encoded>()
+    expectTypeOf<M4.Problems.Encoded>().toEqualTypeOf<typeof M4.Problems.Encoded>()
   })
 })

@@ -9,8 +9,8 @@ import { useAtom, useAtomSet } from "@effect/atom-react"
 
 import type * as React from "react"
 
-import { sidebarExpanded } from "@inventory/ui/ContentWidth"
-import { barSlot } from "@inventory/ui/ShellSlots"
+import { sidebarExpanded } from "@inventory/ui/ContentWidth.atoms"
+import { barSlot } from "@inventory/ui/ShellSlots.atoms"
 import { Separator } from "@inventory/ui/components/separator"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@inventory/ui/components/sidebar"
 

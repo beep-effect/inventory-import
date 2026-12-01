@@ -14,7 +14,7 @@ import * as React from "react"
 
 import { lazyScreen } from "@inventory/catalog-web/LazyScreen"
 import { loadChunk } from "@inventory/client/Chunk"
-import { location } from "@inventory/ui/Route"
+import { location } from "@inventory/ui/Route.atoms"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 
 import { AppShell } from "@/components/app/AppShell.component"

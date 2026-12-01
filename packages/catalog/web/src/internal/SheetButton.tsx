@@ -12,7 +12,7 @@ import * as O from "effect/Option"
 import { SheetIcon } from "lucide-react"
 
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { navigate } from "@inventory/ui/Route"
+import { navigate } from "@inventory/ui/Route.browser"
 import { Button } from "@inventory/ui/components/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 

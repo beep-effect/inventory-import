@@ -11,6 +11,7 @@ import * as O from "effect/Option"
 import { CheckIcon, ChevronRightIcon, CircleAlertIcon, LoaderIcon } from "lucide-react"
 import type * as React from "react"
 
+import { statusWords } from "./AgentRun.data.ts"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./components/collapsible.tsx"
 
 /** One thing the agent (or the rules, without a key) did: a past-tense line, and what it read and returned. */
@@ -33,17 +34,18 @@ const icons = {
   failed: <CircleAlertIcon className="text-destructive" aria-hidden />
 } as const
 
-const statusWords = { running: "Running", done: "Done", failed: "Failed" } as const
+/** What `AgentRun` takes: the run's title, which path made the result, and its steps. */
+export type AgentRunProps = {
+  readonly title: string
+  readonly producer: string
+  readonly steps: ReadonlyArray<RunStep>
+}
 
 /**
  * The visible record of a run: who ran it, then one line per step, each opening to show its input and output.
  * It is a log the person can audit, not a chat. `producer` says which path made the result ("AI" or "Rules").
  */
-export function AgentRun(props: {
-  readonly title: string
-  readonly producer: string
-  readonly steps: ReadonlyArray<RunStep>
-}) {
+export function AgentRun(props: AgentRunProps) {
   const running = A.some(props.steps, (step) => step.status === "running")
   return (
     <section aria-label={props.title} className="flex flex-col gap-2">

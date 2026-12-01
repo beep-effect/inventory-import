@@ -2,7 +2,9 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { afterEach, expect, it, vi } from "vitest"
 
-import { leaveApp, leavingApp, location, navigate } from "@inventory/ui/Route"
+import { location } from "@inventory/ui/Route.atoms"
+import { leaveApp, navigate } from "@inventory/ui/Route.browser"
+import { leavingApp } from "@inventory/ui/Route.data"
 
 import { HistoryWindow } from "./support/History.twin.ts"
 

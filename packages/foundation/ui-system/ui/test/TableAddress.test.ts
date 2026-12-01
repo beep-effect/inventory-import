@@ -6,7 +6,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { afterEach, expect, it, vi } from "vitest"
 
-import { location } from "@inventory/ui/Route"
+import { location } from "@inventory/ui/Route.atoms"
 import { createDataTableConfig } from "@inventory/ui/components/data-table/data-table-config"
 import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { dataTableAtoms, dataTableStore } from "@inventory/ui/hooks/use-data-table"

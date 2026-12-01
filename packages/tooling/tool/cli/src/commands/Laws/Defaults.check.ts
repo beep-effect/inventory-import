@@ -91,7 +91,7 @@ export interface DefaultsExemption {
  */
 export const exemptions: ReadonlyArray<DefaultsExemption> = [
   {
-    file: "packages/foundation/ui-system/ui/src/Json.ts",
+    file: "packages/foundation/ui-system/ui/src/Json.rules.ts",
     kinds: ["fallback"],
     why: "stringify is the synchronous edge a component's draw needs; its Effect.runSync encodes a value the codec cannot refuse (Benjamin, 2026-11-26)"
   },

@@ -8,34 +8,12 @@
  * @packageDocumentation
  */
 
-import { useAtomValue } from "@effect/atom-react"
-import * as A from "effect/Array"
-import { identity } from "effect/Function"
-import * as Result from "effect/Result"
-import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
-import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
-// The sidebar's two widths in `components/sidebar.tsx` (16rem open, 3rem folded), in pixels, and the window width below
-// which it is a drawer that takes no room (`hooks/use-mobile.ts`).
-export const sidebarOpen = 256
-export const sidebarFolded = 48
-const drawerBelow = 768
+import { perKey } from "@beep/browser/PerKey.runtime"
 
-const SidebarPreference = S.String.pipe(
-  S.decodeTo(
-    S.Boolean,
-    SchemaTransformation.transform({
-      decode: (cookie) => !A.contains(Str.split("; ")(cookie), "sidebar_state=false"),
-      encode: (open) => (open ? "sidebar_state=true" : "sidebar_state=false")
-    })
-  )
-).annotate({ description: "The sidebar starts open unless the cookie text contains an exact closed preference." })
-const readSidebarPreference = S.decodeResult(SidebarPreference)
-
-/** Whether the sidebar was left open last time. The sidebar writes this cookie itself when it is toggled. */
-export const sidebarWasOpen = (): boolean => Result.getOrThrowWith(readSidebarPreference(document.cookie), identity)
+import { sidebarWasOpen } from "./ContentWidth.browser.ts"
+import { drawerBelow, narrowBelow, sidebarFolded, sidebarOpen } from "./ContentWidth.data.ts"
 
 /** The window's width, following it as it is resized. */
 export const windowWidth: Atom.Atom<number> = Atom.readable((get) => {
@@ -60,19 +38,7 @@ export const sidebarTakes: Atom.Atom<number> = Atom.readable((get) =>
 export const contentWidth: Atom.Atom<number> = Atom.readable((get) => get(windowWidth) - get(sidebarTakes))
 
 /** Whether the page's own area is narrower than `pixels`. */
-export const contentBelow = Atom.family((pixels: number) => Atom.map(contentWidth, (width) => width < pixels))
-
-/** Below this the page's area is a phone's: tables become cards and the review is one decision at a time. */
-export const narrowBelow = 768
+export const contentBelowOf = perKey((pixels: number) => Atom.map(contentWidth, (width) => width < pixels))
 
 /** Whether the page's area is as narrow as a phone's. */
-export const isNarrow: Atom.Atom<boolean> = contentBelow(narrowBelow)
-
-/** `contentBelow`, read: for the screens that have not moved to reading the atom themselves (goals/atoms). */
-export const useContentBelow = (pixels: number): boolean => useAtomValue(contentBelow(pixels))
-
-/** `contentWidth`, read: for the screens that have not moved to reading the atom themselves (goals/atoms). */
-export const useContentWidth = (): number => useAtomValue(contentWidth)
-
-/** `isNarrow`, read: for the screens that have not moved to reading the atom themselves (goals/atoms). */
-export const useIsNarrow = (): boolean => useAtomValue(isNarrow)
+export const isNarrow: Atom.Atom<boolean> = contentBelowOf(narrowBelow)

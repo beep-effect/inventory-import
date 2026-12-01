@@ -23,7 +23,7 @@ import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFin
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
 import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
 import { ofMember } from "@inventory/client/MemberAtoms"
-import { fieldCodec } from "@inventory/form/Form"
+import { fieldCodec } from "@inventory/form/Form.rules"
 import { Role } from "@inventory/kernel/Role"
 
 import type { AccessApiClient } from "./Access.runtime.ts"

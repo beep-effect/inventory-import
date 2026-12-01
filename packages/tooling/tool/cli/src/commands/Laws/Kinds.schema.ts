@@ -301,9 +301,19 @@ const plain: ReadonlyArray<Layer> = [...words, ...outside]
  * data and state (explorations/ideal-architecture, 2026-11-30, a slice's web package opens the kinds the app reads).
  * Its value, browser, hook, main and form files stay closed. The review region, the client, the kit and the form
  * package each open the kinds other packages read of them, counted at each one's step of goals/ui-grammar (8 to 10;
- * the same log, 2026-11-30, each UI package opens the kinds others read of it); the app's web folder opens none.
+ * the same log, 2026-11-30, each UI package opens the kinds others read of it): the kit and the form package at step 8
+ * (`opensToOthers`); the app's web folder opens none.
  */
 const opensToTheApp: ReadonlyArray<Layer> = ["web"]
+/**
+ * A library opens the kinds other packages read of the kit and the form package (goals/ui-grammar, step 8): the kit
+ * opens component, atoms, rules, browser, data and hook (the vendored sonner reads `useTheme` through its key), the form
+ * package rules, value, runtime, atoms and browser. The union is the layer's, the most a library may open; each of the
+ * two packages opens only its own row (`libraryOpens`, `internal/uiPackages.ts`), which `laws pattern-keys` reads
+ * before this one, so the form package's `./*.component` is refused. `@beep/browser`, a library too, opens browser and
+ * runtime.
+ */
+const opensToOthers: ReadonlyArray<Layer> = ["library"]
 
 /** A block of a model that a file of its own ending holds alone: a view, a query, a policy. */
 const placed: {
@@ -344,8 +354,11 @@ const placed: {
 /** What a UI layer's `.value.ts` declares: a shape another file imports (2026-11-29, a UI shape is a file for each). */
 const aUiShape = "one exported UI shape, the file named for it, with its helpers and the lists only it uses"
 
-/** What a UI layer's `.hook.ts` declares: React hooks (the UI layers' batch of kinds, 2026-11-29). */
-const useFunctions = "use<X> functions, each a React hook"
+/**
+ * What a UI layer's `.hook.ts` declares: React hooks (the UI layers' batch of kinds, 2026-11-29), and the React contexts
+ * they read (explorations/module-taxonomy, 2026-11-30, a hook file also holds the React contexts its hooks read).
+ */
+const useFunctions = "use<X> functions, each a React hook, and the React contexts they read"
 
 /** What a command's file holds beside it: its events and its rejections. */
 const itsCommands = ["command", "event", "rejection"]
@@ -379,7 +392,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     heldBy: [...words, "web", "review", "app", "library"],
     elsewhere: { web: aUiShape, review: aUiShape, app: aUiShape, library: aUiShape },
     importedBy: everyone,
-    exportedBy: words,
+    exportedBy: [...words, ...opensToOthers],
     folder: O.some("values"),
     uiHolds: O.some("shape")
   }),
@@ -468,7 +481,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     declares: "functions that ask for no service",
     heldBy: [...plain, "web"],
     importedBy: everyone,
-    exportedBy: [...words, ...opensToTheApp],
+    exportedBy: [...words, ...opensToTheApp, ...opensToOthers],
     uiHolds: O.some("functions")
   }),
   aggregate: Kind.make({
@@ -609,7 +622,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     declares: "atoms, write atoms and functions that answer an atom",
     heldBy: ["web", "client", "review", "app", "library"],
     importedBy: screens,
-    exportedBy: opensToTheApp,
+    exportedBy: [...opensToTheApp, ...opensToOthers],
     uiHolds: O.some("atoms")
   }),
   runtime: Kind.make({
@@ -626,7 +639,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
         "the atom runtime, the factories that make a kit of atoms and the functions and Effects that work through the registry"
     },
     importedBy: screens,
-    exportedBy: opensToTheApp,
+    exportedBy: [...opensToTheApp, ...opensToOthers],
     uiHolds: O.some("runtime")
   }),
   // One file is one form, made with `@inventory/form`, so a form is found by its name and its parity test stands
@@ -667,7 +680,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     declares: "a table of constants",
     heldBy: ["web", "review", "ontology", "tool", "app", "library"],
     importedBy: everyone,
-    exportedBy: opensToTheApp,
+    exportedBy: [...opensToTheApp, ...opensToOthers],
     uiHolds: O.some("constants")
   }),
   vocab: Kind.make({
@@ -688,7 +701,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
       "React components that are no screen, a flat compound: each named <Stem> or starting with it, its props <Component>Props",
     heldBy: ["web", "review", "app", "library"],
     importedBy: everyone,
-    exportedBy: opensToTheApp,
+    exportedBy: [...opensToTheApp, ...opensToOthers],
     extension: "tsx",
     uiHolds: O.some("components")
   }),
@@ -698,12 +711,14 @@ export const kinds: Readonly<Record<string, Kind>> = {
     heldBy: ["web", "driver", "review", "app", "library"],
     elsewhere: { web: useFunctions, review: useFunctions, app: useFunctions, library: useFunctions },
     importedBy: everyone,
+    exportedBy: opensToOthers,
     uiHolds: O.some("hooks")
   }),
   browser: Kind.make({
     declares: "a browser API, as calls that answer an Option or an Effect",
     heldBy: ["web", "client", "review", "app", "library"],
     importedBy: everyone,
+    exportedBy: opensToOthers,
     uiHolds: O.some("browser")
   }),
   check: Kind.make({

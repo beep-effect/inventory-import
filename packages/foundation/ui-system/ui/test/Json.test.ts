@@ -3,7 +3,7 @@ import * as S from "effect/Schema"
 
 import { expect, it } from "vitest"
 
-import { stringify, stringifyResult } from "@inventory/ui/Json"
+import { stringify, stringifyResult } from "@inventory/ui/Json.rules"
 
 it("writes ordered, nested JSON and omits undefined properties", () => {
   const value = { z: { second: 2, missing: undefined, first: [null, "one"] }, a: null }

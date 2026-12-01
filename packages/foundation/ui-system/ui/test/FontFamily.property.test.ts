@@ -6,7 +6,7 @@ import * as Str from "effect/String"
 
 import { expect, it } from "vitest"
 
-import { fontFamilyWithDefault } from "../src/internal/FontFamily.codec.ts"
+import { fontFamilyWithDefault } from "@inventory/ui/FontFamily.rules"
 
 const family = fontFamilyWithDefault("sans-serif")
 const read = S.decodeOption(family)
