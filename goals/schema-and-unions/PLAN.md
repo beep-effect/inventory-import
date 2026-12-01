@@ -23,7 +23,7 @@ branch from fresh `main` and its own pull request.
 | 2 | Standards: SF-6 gains the split of decision 2 and names its law. `docs/building.md` says a named literal domain is a `LiteralKit`. `docs/laws.md` and `docs/commands.md` name `unions:check`. The split and the `LiteralKit` sentence landed alone (see "Step 2 in two parts"); the law's name came with step 3 | agent | done |
 | 3 | The law `unions:check` with today's ledger and its test. It waits for reference-grade's step 5 (decision 7). Same pull request as the half of step 2 that names the law. Branch `schema-unions/step-3-law`: 229 places in 88 files (see "What the law reads") | agent | done |
 | 4 | Worked example by hand: `packages/review` (56 places, clusters C13 and its share of C12), then seen on screen. 48 lines moved, 8 kept with their reasons (see "Step 4: what the worked example found"); branch `schema-unions/step-4-review`, seen on screen | agent | done |
-| 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below | agent | todo |
+| 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below. Orders 2, 3 and 7 landed; 1 waits for the move of `Wire.schema.ts`; 4, 5 and 6 are next | agent | doing |
 | 6 | Lanes, one package each, in the order of "Lanes" below | lanes | todo |
 | 7 | The CLI's lane, last: its internal schemas first (C01 to C09), then its 430 places in parts | lanes | todo |
 | 8 | Agents and hook: `backend.md`, `frontend.md` and `domain.md` name the rules. The edit hook names a new break | agent | todo |
@@ -93,6 +93,12 @@ callers now use `.matchOrElse` and `.guards`. The cell reference is three codecs
 `XlsxAddress.parse` and `XlsxRange.parse` now decode through them. The OOXML attribute codecs are not written:
 `isTrue`, the `.rels` reader and `unescaped` are readers that the defaults law exempts (decision 3), so their census
 lines are `kept`.
+
+Order 7 landed in branch `schema-unions/step-5-http-status-kind`. Lane f had told the statuses apart with
+`TooManyStatus`, `ServerStatus` and `StatusMayPass` and a nested ternary. `HttpStatusKind` (`tooMany`, `serverFailed`,
+`other`) is now the `LiteralKit` in `SayError.schema.ts`. `httpStatusKind` reads a status into it once, and
+`statusMayPass` and the words of an answered request read it with `.match`. No sentence changed, and no other package
+tells an HTTP status apart today: catalog-web and the app read `statusMayPass` and `sayError` through the client.
 
 C10, C15, C27 and C28 are not one schema. Each is the same idiom used on a union that exists: the lane of the
 package does it.
