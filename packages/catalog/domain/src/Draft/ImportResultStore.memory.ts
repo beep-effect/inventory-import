@@ -19,8 +19,10 @@ import * as Ref from "effect/Ref"
 
 import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 
+import type { ConfirmPlanStore } from "../Confirm/ConfirmPlanStore.port.ts"
 import type { ImportBatchesState } from "./ImportBatchStore.memory.ts"
-import { ImportBatchesMemory } from "./ImportBatchStore.memory.ts"
+import { ImportBatchesMemory, importBatchesMemory } from "./ImportBatchStore.memory.ts"
+import type { ImportBatchStore } from "./ImportBatchStore.port.ts"
 import type { StoredResult } from "./ImportResult.rules.ts"
 import { outcomesPageOf, rowOutcomeOf } from "./ImportResult.rules.ts"
 import type { ImportResultStoreShape } from "./ImportResultStore.port.ts"
@@ -114,3 +116,17 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
     return ImportResultStore.of({ latest, outcomes })
   })
 )
+
+/**
+ * The batches' twin and the Result step's reads over it, in one: what a test that hosts the catalog's model gives
+ * for `ImportBatchStore` and `ImportResultStore`, each test its own. It reads the plan store the same build gives it,
+ * which must be the one the model's confirm stages its plans in.
+ *
+ * @category layers
+ * @since 0.0.0
+ */
+export const importResultsMemory: Layer.Layer<
+  ImportResultStore | ImportBatchStore | ImportBatchesMemory,
+  never,
+  ConfirmPlanStore
+> = ImportResultStoreMemory.pipe(Layer.provideMerge(importBatchesMemory))

@@ -9,8 +9,8 @@
  * `ImportResultCounts` first, which says the items are being written.
  *
  * Who may read it: as `ImportResultCounts`, every member of the import's organization while the record holds them; the
- * handler checks it itself and answers anybody else `ImportNotFound`. Not registered in `Catalog` yet, for the same
- * reason: `ImportBatches`, which it waits for, is not.
+ * handler checks it itself and answers anybody else `ImportNotFound`. Registered with `ImportBatches`, as
+ * `ImportResultCounts` is, and not read by the Result step yet.
  *
  * @packageDocumentation
  */

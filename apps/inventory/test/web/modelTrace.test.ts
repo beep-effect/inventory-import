@@ -29,6 +29,7 @@ import type { ConsistencyTimeout } from "@alchemy.run/domain"
 import { vi } from "vitest"
 
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
+import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import type { Member } from "@inventory/kernel/Member"
 import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
@@ -160,7 +161,7 @@ it.live(
         catalogStores: Layer.mergeAll(
           draftTwin.draftRowsMemory,
           Layer.provideMerge(heldTwin.HeldItemsMemory, itemTwin.itemRowsMemory),
-          ConfirmPlanStoreMemory
+          Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
         )
       })
     )

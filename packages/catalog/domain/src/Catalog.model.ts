@@ -27,6 +27,11 @@ import type { ConfirmPlanStore } from "./Confirm/ConfirmPlanStore.port.ts"
 import { DraftRows, DraftRowsLive } from "./Draft/DraftRows.projection.ts"
 import type { DraftStore } from "./Draft/DraftStore.port.ts"
 import { ImportActs, ImportActsLive } from "./Draft/ImportActs.stream.ts"
+import type { ImportBatchStore } from "./Draft/ImportBatchStore.port.ts"
+import { ImportBatches, ImportBatchesLive } from "./Draft/ImportBatches.projection.ts"
+import { ImportOutcomes, ImportOutcomesLive } from "./Draft/ImportOutcomes.query.ts"
+import { ImportResultCounts, ImportResultCountsLive } from "./Draft/ImportResultCounts.query.ts"
+import type { ImportResultStore } from "./Draft/ImportResultStore.port.ts"
 import { ImportReview, ImportReviewLive } from "./Draft/ImportReview.query.ts"
 import { MyStepUnder, MyStepUnderLive } from "./Draft/MyStepUnder.query.ts"
 import { MySteps, MyStepsLive } from "./Draft/MySteps.query.ts"
@@ -199,10 +204,10 @@ export class Catalog extends Domain.Model(
     decisions: [Deciding, Undoing, DecidingGroup, UndoingGroup],
     views: [ImportStatus],
     streams: [ImportActs],
-    projections: [ItemRows, DraftRows],
+    projections: [ItemRows, DraftRows, ImportBatches],
     sagas: [CreateItems, TakeBackItems],
     policies: [WriteOnConfirm, TakeBackItemsOnTakenBack],
-    queries: [ImportReview, MySteps, MyStepUnder],
+    queries: [ImportReview, MySteps, MyStepUnder, ImportResultCounts, ImportOutcomes],
     relations: {
       // A row that was decided belongs to the organization of its import.
       ARowBelongsToItsImportsOrganization: Domain.Relation({
@@ -300,15 +305,22 @@ export class Catalog extends Domain.Model(
 /**
  * The ports the model's own blocks may require when their Layers are built: the member record (`SessionLookup`, which
  * every guarded read and query asks), the draft's rows (`DraftStore`), the item rows (`ItemRowStore`), the staged
- * confirm plans (`ConfirmPlanStore`) and what an import's confirms wrote that a take-back reaches (`HeldItems`). A host
- * gives
- * these; the model gives the rest (its aggregates, views and streams) itself. The HTTP handlers that stay have their
+ * confirm plans (`ConfirmPlanStore`), what an import's confirms wrote that a take-back reaches (`HeldItems`), and
+ * what each confirm and take-back did, which `ImportBatches` writes (`ImportBatchStore`) and the Result step's two
+ * queries read (`ImportResultStore`). A host gives these; the model gives the rest (its aggregates, views and streams) itself. The HTTP handlers that stay have their
  * own ports, `CatalogPorts` in `Catalog.ports.ts`, checked by `handlersOf`.
  *
  * @category models
  * @since 0.0.0
  */
-export type CatalogModelPorts = SessionLookup | DraftStore | ItemRowStore | ConfirmPlanStore | HeldItems
+export type CatalogModelPorts =
+  | SessionLookup
+  | DraftStore
+  | ItemRowStore
+  | ConfirmPlanStore
+  | HeldItems
+  | ImportBatchStore
+  | ImportResultStore
 
 /**
  * What `Catalog.layer` asks of its handlers: the `toLayer` of each projection and query and the `validate` of each
@@ -335,7 +347,8 @@ export type CatalogHosted =
 /**
  * What the model's blocks need to be hosted, merged: the validators of `ImportStatus` and `ImportActs`, the handlers
  * of its projections and queries, the confirm's policy and writer, and the take-back's policy and walk. A host gives
- * the plan store and the held items beside the draft and item stores, plus its workflow engine. Its type is
+ * the plan store, the held items and the batch and result stores beside the draft and item stores, plus its workflow
+ * engine. Its type is
  * the check: `Catalog.layer` leaves what its handlers require free, so a handler that yields a service outside
  * `CatalogModelPorts` and the model's own blocks (a driver, SQL, another context's service) does not type-check here.
  *
@@ -348,9 +361,12 @@ export const CatalogHandlers: Layer.Layer<CatalogHandled, never, CatalogModelPor
     ImportActsLive,
     ItemRowsLive,
     DraftRowsLive,
+    ImportBatchesLive,
     ImportReviewLive,
     MyStepsLive,
     MyStepUnderLive,
+    ImportResultCountsLive,
+    ImportOutcomesLive,
     CreateItemsLive,
     WriteOnConfirmLive,
     TakeBackItemsLive,

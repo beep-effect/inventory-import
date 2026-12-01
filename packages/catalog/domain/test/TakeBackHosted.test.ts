@@ -39,6 +39,7 @@ import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanS
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
 import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
@@ -58,8 +59,8 @@ import { EveryoneStillIn } from "./session.ts"
 
 const organizationId = "org_prairie"
 const by = "ana"
-const owner = Actor.make({ organizationId, memberId: by, role: "editor", agent: O.none() })
-const editor = Actor.make({ ...owner, memberId: "dana" })
+const owner = Actor.make({ organizationId, memberId: by, name: "Ana", role: "editor", agent: O.none() })
+const editor = Actor.make({ ...owner, memberId: "dana", name: "Dana" })
 const importId = ImportId.make("00000000-0000-4000-8000-000000000231")
 const seedImport = ImportId.make("00000000-0000-4000-8000-000000000232")
 const confirmId = ConfirmId.make("00000000-0000-4000-8000-000000000233")
@@ -113,7 +114,7 @@ const takenBackThenReopened = Effect.fnUntraced(function* (edit: Edit): Effect.f
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
       Layer.provide(EveryoneStillIn),
-      Layer.provideMerge(ConfirmPlanStoreMemory),
+      Layer.provideMerge(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
       Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
       Layer.provide(draftRowsMemory),
       Layer.provide(keepingWarnings)

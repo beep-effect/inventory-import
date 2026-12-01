@@ -18,6 +18,7 @@ import { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -77,7 +78,7 @@ export const EveryoneStillIn = Layer.sync(SessionLookup, () => {
  */
 export const CatalogHandlersAnyone = CatalogHandlers.pipe(
   Layer.provide(EveryoneStillIn),
-  Layer.provide(ConfirmPlanStoreMemory),
+  Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
   Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
   Layer.provide(draftRowsMemory)
 )

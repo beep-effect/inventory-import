@@ -89,14 +89,14 @@ const apis: ReadonlyArray<Serving> = [CatalogApi, CatalogMemberApi, CatalogServe
 
 describe("says what it is", () => {
   it("every Api and everything it serves: each command, its events and rejections, each view, stream and query", () => {
-    // The model's eighteen commands, the ImportStatus view, the ImportActs stream, the ImportReview query and both
-    // history queries.
-    expect(CatalogApi.serves.length).toBe(23)
-    // A member's six commands, the view, the stream and three queries, and the server's seven commands, are eighteen of
+    // The model's eighteen commands, the ImportStatus view, the ImportActs stream, the ImportReview query, both
+    // history queries and the Result step's two.
+    expect(CatalogApi.serves.length).toBe(25)
+    // A member's six commands, the view, the stream and five queries, and the server's seven commands, are twenty of
     // those, each once (`CatalogApis.api.test.ts`, `ImportStatus.api.test.ts`, `ImportReview.api.test.ts`,
-    // `MySteps.api.test.ts`). The item's four are on neither: nothing sends them yet, and `CatalogApi` holds what they
+    // `MySteps.api.test.ts`, `ImportResultCounts.test.ts`). The item's four are on neither: nothing sends them yet, and `CatalogApi` holds what they
     // say. Nor is `AuthorizeConfirmPlanExpiry`: the host's sweep sends it to the model itself.
-    expect(CatalogMemberApi.serves.length + CatalogServerApi.serves.length).toBe(18)
+    expect(CatalogMemberApi.serves.length + CatalogServerApi.serves.length).toBe(20)
     expect(silentServed(apis)).toEqual([])
   })
 

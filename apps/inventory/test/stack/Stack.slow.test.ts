@@ -73,6 +73,7 @@ import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
@@ -499,7 +500,7 @@ test(
         catalogStores: Layer.mergeAll(
           draftRowsMemory,
           Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
-          ConfirmPlanStoreMemory
+          Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
         )
       })
     )

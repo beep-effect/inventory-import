@@ -59,6 +59,7 @@ import { confirmPicture, digestOf } from "@inventory/catalog-domain/Confirm/Conf
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { prepareConfirm } from "@inventory/catalog-domain/Confirm/ConfirmPress.rules"
 import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
@@ -244,7 +245,7 @@ it.effect(
           Layer.mergeAll(
             Layer.succeedContext(drafts),
             Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
-            ConfirmPlanStoreMemory,
+            Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory),
             directory
           )
         )

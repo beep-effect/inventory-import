@@ -50,6 +50,8 @@ import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanS
 import { prepareConfirm, pressPicture } from "@inventory/catalog-domain/Confirm/ConfirmPress.rules"
 import { ConfirmStillSaving } from "@inventory/catalog-domain/Confirm/ConfirmStillSaving.rejection"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import type { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
+import type { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
 import {
   ImportNotFound,
   NoImportThere,
@@ -257,7 +259,11 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
    */
   static readonly inMemoryOn = <A, E, R, E2, R2>(host: {
     readonly platform: Layer.Layer<A, E, R>
-    readonly catalogStores: Layer.Layer<DraftStore | ItemRowStore | ConfirmPlanStore | HeldItems, E2, R2>
+    readonly catalogStores: Layer.Layer<
+      DraftStore | ItemRowStore | ConfirmPlanStore | HeldItems | ImportBatchStore | ImportResultStore,
+      E2,
+      R2
+    >
   }) =>
     Layer.effect(
       Models,
