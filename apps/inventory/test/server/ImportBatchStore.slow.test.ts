@@ -56,6 +56,7 @@ import {
   TakeBackCounts
 } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
 import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
+import { NotConfirmedResult } from "@inventory/catalog-domain/Draft/values/StoredResult.value"
 import { ItemWriteSkip, ItemWriteTotals } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
 import { ItemKept, TakeBackWalk } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
@@ -620,7 +621,7 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
           after: undefined,
           take: 500
         })
-        expect(crossLatest).toEqual(O.none())
+        expect(crossLatest).toEqual(NotConfirmedResult.make({}))
         expect(crossPage.entries).toEqual([])
       })
     )

@@ -26,12 +26,13 @@ import type { ConfirmPlanStore } from "../Confirm/ConfirmPlanStore.port.ts"
 import type { ImportBatchesState } from "./ImportBatchStore.memory.ts"
 import { ImportBatchesMemory, importBatchesMemory } from "./ImportBatchStore.memory.ts"
 import type { ImportBatchStore } from "./ImportBatchStore.port.ts"
-import type { StoredResult } from "./ImportResult.rules.ts"
 import { outcomesPageOf, rowOutcomeOf } from "./ImportResult.rules.ts"
 import type { ImportResultStoreShape } from "./ImportResultStore.port.ts"
 import { ImportResultStore } from "./ImportResultStore.port.ts"
 import type { BatchOutcome } from "./values/BatchOutcome.value.ts"
 import type { ImportBatch } from "./values/ImportBatch.value.ts"
+import type { StoredResult } from "./values/StoredResult.value.ts"
+import { FixedCounts, NotConfirmedResult, WritingResult, WrittenResult } from "./values/StoredResult.value.ts"
 
 /** The newest confirm last: by when it was recorded, then by its id, so two at one moment still have an order. */
 const byConfirm: Order.Order<ImportBatch> = Order.combine(
@@ -47,9 +48,6 @@ const byRow: Order.Order<BatchOutcome> = Order.combine(
 
 /** One organization's import, as a read names it. */
 type Asked = { readonly importId: string; readonly organizationId: string }
-
-/** What the form-only rules changed in the rows a confirm wrote: the rows touched and the cells. */
-type Fixed = { readonly rows: number; readonly cells: number }
 
 /**
  * `ImportResultStore` over the batches' twin.
@@ -87,9 +85,9 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
     )
     // What the form-only rules changed in the rows the confirms wrote, as `findFixed` counts it on D1.
     const fixedOf: {
-      (asked: Asked, rows: ReadonlyArray<BatchOutcome>): (state: ImportBatchesState) => Fixed
-      (state: ImportBatchesState, asked: Asked, rows: ReadonlyArray<BatchOutcome>): Fixed
-    } = dual(3, (state: ImportBatchesState, asked: Asked, rows: ReadonlyArray<BatchOutcome>): Fixed => {
+      (asked: Asked, rows: ReadonlyArray<BatchOutcome>): (state: ImportBatchesState) => FixedCounts
+      (state: ImportBatchesState, asked: Asked, rows: ReadonlyArray<BatchOutcome>): FixedCounts
+    } = dual(3, (state: ImportBatchesState, asked: Asked, rows: ReadonlyArray<BatchOutcome>): FixedCounts => {
       const wrote = HashSet.fromIterable(
         A.map(
           A.filter(rows, (row) => OutcomeKind.is.created(row.outcome) || OutcomeKind.is.updated(row.outcome)),
@@ -103,22 +101,31 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
           Change.guards.appliedByRule(one.change) &&
           HashSet.has(wrote, `${one.rowNumber}.${one.part}`)
       )
-      return {
+      return FixedCounts.make({
         rows: HashSet.size(HashSet.fromIterable(A.map(ruled, (one) => `${one.rowNumber}.${one.part}`))),
         cells: ruled.length
-      }
+      })
     })
     const latest: ImportResultStoreShape["latest"] = Effect.fn("ImportResultStore.latest")(
-      function* (asked): Effect.fn.Return<O.Option<StoredResult>> {
+      function* (asked): Effect.fn.Return<StoredResult> {
         const state = yield* Ref.get(ref)
-        return O.map(newest(state, asked), (batch): StoredResult => ({
-          importedBy: batch.confirmedByName,
-          importedAt: batch.confirmedAt,
-          stored: O.map(batch.counts, () => {
-            const rows = rowsOf(state, asked)
-            return { outcomes: A.map(rows, rowOutcomeOf), fixed: fixedOf(state, asked, rows) }
-          })
-        }))
+        return O.match(newest(state, asked), {
+          onNone: (): StoredResult => NotConfirmedResult.make({}),
+          onSome: (batch): StoredResult => {
+            const stamp = { importedBy: batch.confirmedByName, importedAt: batch.confirmedAt }
+            return O.match(batch.counts, {
+              onNone: (): StoredResult => WritingResult.make(stamp),
+              onSome: (): StoredResult => {
+                const rows = rowsOf(state, asked)
+                return WrittenResult.make({
+                  ...stamp,
+                  outcomes: A.map(rows, rowOutcomeOf),
+                  fixed: fixedOf(state, asked, rows)
+                })
+              }
+            })
+          }
+        })
       }
     )
     const outcomes: ImportResultStoreShape["outcomes"] = Effect.fn("ImportResultStore.outcomes")(
