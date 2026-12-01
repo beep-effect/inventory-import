@@ -1,7 +1,10 @@
 /**
  * The files of a new package, by its family (goals/create-package, step 2): what its siblings hold and nothing else.
  * Every package has its licence, its `package.json`, its two TypeScript projects, its vitest config, its identity
- * composer (`src/internal/identity.ts`) and one test that its identity composes; a package with screens also has
+ * composer (`src/internal/identity.ts`) and one test that its identity composes, in `test/<Module>/` of its first
+ * module where it has module folders (`laws module-folders`) and in `test/` otherwise; a package with module folders
+ * also has its first module's data file, `src/<Module>/<Module>.data.ts` (decision of 2026-11-30, "a new module's
+ * first file is its data file"), so the module it lists holds a file; a package with screens also has
  * `components.json` and `.oxlintrc.json`, and a domain the multi-project vitest config and its `turbo.json`. The
  * `package.json` is a value (`manifestOf`), encoded through its schema by the task. A test holds each family's files
  * and manifest keys equal to a sibling's (`test/CreatePackageParity.test.ts`).
@@ -11,19 +14,24 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 
 import {
+  beepOf,
   composerOf,
   depthOf,
   folderOf,
   hasScreens,
   identifierRootOf,
+  moduleDataPathOf,
+  moduleOf,
   packageNameOf,
   pascal,
   pathFrom
 } from "./CreatePackage.rules.ts"
-import { BeepMeta, PackageJson, PackageTarget } from "./CreatePackage.schema.ts"
+import { PackageJson, PackageTarget } from "./CreatePackage.schema.ts"
 
 /** A file of a new package: its path inside the package's folder, and its text. */
 export interface PackageFile {
@@ -80,14 +88,6 @@ export const wordsOf: (target: PackageTarget) => string = PackageTarget.match({
   foundation: ({ name, kind }) => `the ${name} library (${kind})`,
   tooling: ({ name }) => `the ${name} tool`,
   "ui-system": ({ name, layer }) => `the ${name} package of the design system (${layer})`
-})
-
-const beepOf: (target: PackageTarget) => BeepMeta = PackageTarget.match({
-  context: ({ context, layer }) => BeepMeta.make({ family: "context", context: O.some(context), layer: O.some(layer) }),
-  drivers: () => BeepMeta.make({ family: "drivers" }),
-  foundation: ({ kind }) => BeepMeta.make({ family: "foundation", kind: O.some(kind) }),
-  tooling: () => BeepMeta.make({ family: "tooling", kind: O.some("tool") }),
-  "ui-system": ({ layer }) => BeepMeta.make({ family: "ui-system", layer: O.some(layer) })
 })
 
 const catalog = (names: ReadonlyArray<string>): Readonly<Record<string, string>> =>
@@ -391,27 +391,99 @@ const identity = (target: PackageTarget): PackageFile => {
   }
 }
 
-const smokeTest = (target: PackageTarget): PackageFile => ({
-  path: "test/Identity.test.ts",
-  text: lines([
-    "/**",
-    ` * \`${packageNameOf(target)}\` resolves and its identity composes: the package's first test, from before it held`,
-    " * code of its own.",
-    " *",
-    " * @packageDocumentation",
-    " */",
-    "",
-    'import { describe, expect, it } from "@effect/vitest"',
-    "",
-    `import { ${composerOf(target)} } from "../src/internal/identity.ts"`,
-    "",
-    `describe("${packageNameOf(target)}", () => {`,
-    '  it("composes its identifiers under its own path", () => {',
-    `    expect(${composerOf(target)}.make("Smoke")).toBe("${identifierRootOf(target)}/Smoke")`,
-    "  })",
-    "})"
-  ])
-})
+/**
+ * A module's name as a string literal of TypeScript: a name `--module` accepts holds no line break, so only `\` and
+ * `"` are escaped.
+ */
+const literal = (text: string): string => `"${Str.replace(/([\\"])/g, "\\$1")(text)}"`
+
+/**
+ * The first module's data file, `src/<Module>/<Module>.data.ts`, for a package with module folders (decision of
+ * 2026-11-30, "a new module's first file is its data file"): the module's folder must hold a file for `laws
+ * module-folders` to pass, and a table of constants is a kind both the web and the review layer hold and invents no
+ * UI. Its one constant is the module's name, under a name that is an identifier whatever the module is called.
+ */
+const moduleData = (target: PackageTarget): ReadonlyArray<PackageFile> =>
+  O.match(moduleOf(target), {
+    onNone: A.empty,
+    onSome: (module) => [
+      {
+        path: moduleDataPathOf(module),
+        text: lines([
+          "/**",
+          ` * The ${module} module of ${wordsOf(target)}.`,
+          " *",
+          " * What the person sees there is built in this folder: its first screen or component beside this file, and its",
+          ` * tests in \`test/${module}/\`.`,
+          " *",
+          " * @packageDocumentation",
+          " */",
+          "",
+          "/** The module's name, as the package's `beep.modules` lists it and its folder is named. */",
+          `export const moduleName = ${literal(module)}`
+        ])
+      }
+    ]
+  })
+
+/**
+ * The package's first test, `test/<Module>/Identity.test.ts` in its first module's folder where it has module folders
+ * (every test of such a package sits in one), `test/Identity.test.ts` otherwise; its import climbs from where it sits.
+ * Where there is a module, the test also reads its data file's constant, so the file is reached from a test and
+ * fallow's audit does not count it as dead code.
+ */
+const smokeTest = (target: PackageTarget): PackageFile => {
+  const module = moduleOf(target)
+  const identityImport = `import { ${composerOf(target)} } from "${O.isSome(module) ? "../../" : "../"}src/internal/identity.ts"`
+  // The imports in the order the formatter sorts them, by the path they name.
+  const imports = O.match(module, {
+    onNone: () => [identityImport],
+    onSome: (name) => {
+      const from = literal(`../../${moduleDataPathOf(name)}`)
+      const dataImport = `import { moduleName } from ${from}`
+      return Order.String(from, `"../../src/internal/identity.ts"`) < 0
+        ? [dataImport, identityImport]
+        : [identityImport, dataImport]
+    }
+  })
+  return {
+    path: O.match(module, { onNone: () => "test/Identity.test.ts", onSome: (name) => `test/${name}/Identity.test.ts` }),
+    text: lines([
+      "/**",
+      ...(O.isSome(module)
+        ? [
+            ` * \`${packageNameOf(target)}\` resolves, its identity composes and its first module's data file names the`,
+            " * module: the package's first test."
+          ]
+        : [
+            ` * \`${packageNameOf(target)}\` resolves and its identity composes: the package's first test, from before it held`,
+            " * code of its own."
+          ]),
+      " *",
+      " * @packageDocumentation",
+      " */",
+      "",
+      'import { describe, expect, it } from "@effect/vitest"',
+      "",
+      ...imports,
+      "",
+      `describe("${packageNameOf(target)}", () => {`,
+      '  it("composes its identifiers under its own path", () => {',
+      `    expect(${composerOf(target)}.make("Smoke")).toBe("${identifierRootOf(target)}/Smoke")`,
+      "  })",
+      ...O.match(module, {
+        onNone: A.empty<string>,
+        onSome: (name) => [
+          "",
+          '  it("names its first module as its folder is named", () => {',
+          `    expect(moduleName).toBe(${literal(name)})`,
+          "  })"
+        ]
+      }),
+      "})"
+    ])
+  }
+}
 
 /**
  * The files of a new package other than its `package.json`, each by its path inside the package's folder, in the
@@ -430,6 +502,8 @@ export const filesOf = (target: PackageTarget): ReadonlyArray<PackageFile> => {
     [vitestConfig({ up, domain })],
     domain ? [turboJson(up)] : [],
     screens ? screenFiles({ folder, up }) : [],
-    [identity(target), smokeTest(target)]
+    [identity(target)],
+    moduleData(target),
+    [smokeTest(target)]
   ])
 }

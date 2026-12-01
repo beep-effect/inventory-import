@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: A new package is made by the command
-description: A package of an offered family (context, drivers, foundation, tooling, ui-system) is made with `bun run beep create-package`, never by copying a sibling, and passes `bun run check` with no edit by hand, except for now a context's web layer and a review package, which `laws module-folders` refuses until they list their modules; the command's slow test holds every family to the laws.
+description: A package of an offered family (context, drivers, foundation, tooling, ui-system) is made with `bun run beep create-package`, never by copying a sibling; a package with module folders (a context's web layer, a review package) is made with its first module (`--module`), listed in `beep.modules`, its data file `src/<Module>/<Module>.data.ts` holding the module's name and its first test in `test/<Module>/`, which reads that name. No shell needs an edit by hand, and the command's slow test holds every family to the 34 laws it lists.
 tags: [engineering]
 status: draft
 ---
@@ -10,32 +10,48 @@ A new package is made by `bun run beep create-package`, never by copying a sibli
 brings the sibling's code, its ledgers' lines and its scripts with it, and misses a list it is not in: the workspaces,
 fallow's projects, the app's two screen lists, the root's tsconfig references and syncpack's sources. The command
 writes the empty shell its family has and puts it in each list, so the new package passes `bun run check` before it
-holds a line of its own, a web or review shell excepted for now (see the end of this standard; goals/create-package; the decisions are rounds one to four in
-[the ideal-architecture decisions](../../explorations/ideal-architecture/decisions/)).
+holds a line of its own. A package with module folders (a context's web layer, a review package) is made with its
+first module: the command takes its name, the package lists it, the module's folder holds its data file and its first
+test sits in that module's test folder (goals/create-package; the decisions are rounds one to four in
+[the ideal-architecture decisions](../../explorations/ideal-architecture/decisions/),
+[create-package names a new module package's first module](../../explorations/ideal-architecture/decisions/2026-11-30-create-package-names-a-new-module-packages-first-module.md)
+and [a new module's first file is its data file](../../explorations/ideal-architecture/decisions/2026-11-30-a-new-modules-first-file-is-its-data-file.md)).
 
 ## Which package it makes
 
 | Family | Command | Package | Folder |
 | --- | --- | --- | --- |
-| A context's layer | `create-package pricing --family context --layer contract\|domain\|host\|web` | `@inventory/pricing-<layer>` | `packages/pricing/<layer>` |
+| A context's layer | `create-package pricing --family context --layer contract\|domain\|host` | `@inventory/pricing-<layer>` | `packages/pricing/<layer>` |
+| A context's web layer | `create-package pricing --family context --layer web --module Prices` | `@inventory/pricing-web` | `packages/pricing/web` |
 | A driver | `create-package stripe --family drivers` | `@beep/stripe` | `packages/drivers/stripe` |
 | A foundation library | `create-package money --family foundation --kind modeling\|primitive\|testing\|typing` | `@beep/money` | `packages/foundation/<kind>/money` |
 | A tool | `create-package release-notes --family tooling` | `@beep/release-notes` | `packages/tooling/tool/release-notes` |
-| A design-system package | `create-package charts --family ui-system --layer review\|library` | `@inventory/charts` | `packages/foundation/ui-system/charts` |
+| A review package | `create-package charts --family ui-system --layer review --module Charts` | `@inventory/charts` | `packages/foundation/ui-system/charts` |
+| A design-system library | `create-package gauges --family ui-system --layer library` | `@inventory/gauges` | `packages/foundation/ui-system/gauges` |
 
 A name is small letters and digits, at most four words joined by hyphens and at most 40 characters. The kernel,
 infra, ontology and web-kit have one package each, and the command makes no second; an app is a design of its own,
 and the command makes none. Each is refused with the reason, as are a name or folder already taken, a missing or
-foreign `--layer` or `--kind`, and a context named as a package or a family's folder. A refused run writes nothing.
+foreign `--layer` or `--kind`, and a context named as a package or a family's folder. `--module` is asked of a
+package with module folders and refused for any other, as is a name `laws module-folders` refuses in `beep.modules`
+(no slash, dot or space, never `values` or `internal`; the law asks the same code which packages have module
+folders, `hasModuleFolders`, and which names are folder names, `isModuleName`), and so is one too long to name its data
+file (`<Module>.data.ts` in at most 255 bytes). The law reads no case rule, so neither does the command: a lower-case
+or odd name is written as given. A refused run writes nothing.
 
 ## What it writes and what it leaves to you
 
 - **The shell:** the licence, `package.json`, `tsconfig.json` and `tsconfig.test.json`, `vitest.config.ts`, the
   identity composer `src/internal/identity.ts` and one test that it composes; in a UI package it is the one file
-  `internal/` holds (`bun run block-files:check`). A package with screens (a context's web
-  layer, every ui-system package) adds `components.json` and `.oxlintrc.json`. A domain adds the three-project vitest
-  config and a `turbo.json` naming the prove and verify inputs, and has no `prove` or `verify` script until its first
-  proof: vitest fails a project that matches no file (round four).
+  `internal/` holds (`bun run block-files:check`). The test is `test/Identity.test.ts`; a package with module folders
+  lists its first module in `package.json` (`"beep": { …, "modules": ["<Module>"] }`), writes the module's data
+  file `src/<Module>/<Module>.data.ts` (a header and one constant, `export const moduleName = "<Module>"`, the
+  module's name under a name that is an identifier whatever the module is called) and puts the test at
+  `test/<Module>/Identity.test.ts`, which also reads `moduleName` from the data file, so fallow's audit reaches the
+  file from a test and does not count it as dead code. A package with screens (a context's web layer, every ui-system package) adds
+  `components.json` and `.oxlintrc.json`. A domain adds the three-project vitest config and a `turbo.json` naming the
+  prove and verify inputs, and has no `prove` or `verify` script until its first proof: vitest fails a project that
+  matches no file (round four).
 - **The registration:**
   - a `workspaces` pattern, only when none covers the folder;
   - the two projects in `.fallowrc.jsonc`, in order, the comments kept;
@@ -48,24 +64,35 @@ foreign `--layer` or `--kind`, and a context named as a package or a family's fo
   - a CI `--filter` line, only for a job of its own;
   - the `docs/architecture.md` Layout block and the family's table;
   - the description;
-  - a domain's proof scripts.
+  - a domain's proof scripts;
+  - in a package with module folders, its module's first screen or component in `src/<Module>/`, beside the data
+    file, and each further module as a folder of its own listed in `beep.modules`.
 
-`--dry-run` prints the files, the root edits and the steps after them, and leaves `git status` clean. A package of a
+`--dry-run` prints the files (the module's data file among them), the root edits and the steps after them, and leaves `git status` clean. A package of a
 family the command does not offer is a design question for Benjamin, not a copy.
 
 ## The check
 
 - `bun run --cwd packages/tooling/tool/cli test:slow` runs `test/CreatePackage.slow.test.ts`. It makes one package of
-  every family and layer or kind in a temporary repository, through the command's own task, and runs 27 laws,
-  `config-sync --check`, the formatter's check, and each package's `check`, `lint` and `test` over them.
-- A fast test (`test/CreatePackageParity.test.ts`) holds each family's file list and manifest keys equal to a real
-  sibling's, every allowed difference named with its reason.
+  every family and layer or kind in a temporary repository, through the command's own task, and runs the 35 laws it
+  lists, the UI grammar's laws among them (`atom-builds`, `atom-names`, `block-files`, `component-names`,
+  `event-props`, `module-folders`, `pattern-keys`, `props-types`, `words`; a law of it that lands later joins the
+  list),
+  `config-sync --check`, the formatter's check, and each package's `check`, `lint` and `test` over them. It does not
+  run every task of `bun run check`, nor fallow.
+- A fast test (`test/CreatePackageParity.test.ts`) holds each family's file list and manifest keys (the top-level
+  keys, the scripts and the `beep` keys, `beep.modules` among them) equal to a real sibling's, every allowed
+  difference named with its reason. Sources are not compared, the first module's data file among them: what a
+  sibling's modules hold changes as its screens are built, so the data file is held by `test/CreatePackage.test.ts`
+  and by the slow test's laws, not by a sibling.
 - `test/CreatePackage.test.ts` and `test/CreatePackageCommand.test.ts` prove each refusal from a planted case,
   writing nothing.
 
-Not yet true of two shells: a context's web layer and a review package have module folders, and `laws
-module-folders` (not among the slow test's laws) refuses the shell's `package.json`, which lists no
-`beep.modules`, and would refuse its `test/Identity.test.ts`, a test outside `test/<Module>/`. How the command
-writes those two is open (goals/ui-grammar, step 6's history of module-folders).
+A package with module folders lists its modules and every test sits in a module's test folder, so the command names
+the first module of a web or review package and puts its test there (`bun run module-folders:check`). The law also
+refuses a listed module whose `src/<Module>/` holds no file, so the shell writes the module's data file there, the
+smallest file of a kind both the web and the review layer hold, which invents no UI. There is no exception: no shell
+the command makes needs an edit by hand, and the slow test runs its laws over the web and review shells with nothing
+set aside.
 
 What no check sees: a package made by copying. Its laws still run on it, but nothing says it was copied.

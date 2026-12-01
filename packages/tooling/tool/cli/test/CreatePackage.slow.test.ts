@@ -2,7 +2,9 @@
  * The empty shell passes the laws (goals/create-package, step 3; round two, "How is the generator held?"): one package
  * of every family and layer or kind is made through the command's own task, with its root registration, and then the
  * repository's laws, `config-sync --check`, the formatter's check, and each package's own `check`, `lint` and `test`
- * scripts run over them. Slow, because it starts the compiler, the linter and vitest for each of twelve packages.
+ * scripts run over them. Slow, because it starts the compiler, the linter and vitest for each of twelve packages. The
+ * web and review packages are made with a first module, as a package with module folders is, and their shells write
+ * its data file (decisions of 2026-11-30): `laws module-folders` and the other laws of the UI grammar pass them clean.
  *
  * The packages are made in a temporary repository, not in this one: its root holds the configuration the packages
  * name (the compiler profile, vitest's shared limits, the lint and format settings) copied from this repository, an
@@ -37,14 +39,14 @@ const requests: ReadonlyArray<PackageRequest.Encoded> = [
   { name: "pricing", family: "context", layer: "contract" },
   { name: "pricing", family: "context", layer: "domain" },
   { name: "pricing", family: "context", layer: "host" },
-  { name: "pricing", family: "context", layer: "web" },
+  { name: "pricing", family: "context", layer: "web", module: "Prices" },
   { name: "stripe", family: "drivers" },
   { name: "shapes", family: "foundation", kind: "modeling" },
   { name: "money", family: "foundation", kind: "primitive" },
   { name: "fakes", family: "foundation", kind: "testing" },
   { name: "brands", family: "foundation", kind: "typing" },
   { name: "release-notes", family: "tooling" },
-  { name: "charts", family: "ui-system", layer: "review" },
+  { name: "charts", family: "ui-system", layer: "review", module: "Charts" },
   { name: "gauges", family: "ui-system", layer: "library" }
 ]
 
@@ -53,29 +55,37 @@ const requestOf = (encoded: PackageRequest.Encoded): PackageRequest =>
     name: encoded.name,
     family: encoded.family,
     layer: O.fromUndefinedOr(encoded.layer),
-    kind: O.fromUndefinedOr(encoded.kind)
+    kind: O.fromUndefinedOr(encoded.kind),
+    module: O.fromUndefinedOr(encoded.module)
   })
 
 /** The laws a package's files can break; the ones about other things (ledgers, decisions, hooks) read none of them. */
 const laws = [
   "assertions",
+  "atom-builds",
+  "atom-names",
   "block-files",
   "boundaries",
   "cause-string",
   "collections",
+  "component-names",
   "defaults",
   "deprecated-apis",
   "dual",
   "empty-checks",
+  "event-props",
   "exports",
   "fallow-projects",
   "fn-return",
   "imports",
   "keys",
+  "module-folders",
   "module-headers",
   "native-arrays",
   "opaque-structs",
+  "pattern-keys",
   "promises",
+  "props-types",
   "readonly",
   "schema-types",
   "screens",
@@ -84,7 +94,8 @@ const laws = [
   "swallow",
   "tags",
   "throw",
-  "try"
+  "try",
+  "words"
 ]
 
 const assertionLists = ".oxlintrc.assertions.jsonc"
@@ -126,7 +137,7 @@ const copied = [
 
 // The root a package is registered in: its workspaces, fallow's projects, the app's two screen lists.
 const root = {
-  "package.json": json({ name: "root", private: true, workspaces: ["apps/*"] }),
+  "package.json": json({ name: "root", private: true, workspaces: ["apps/*", "packages/client"] }),
   "tsconfig.json": json({ files: [], references: [] }),
   ".fallowrc.jsonc": lines([
     "{",
@@ -134,6 +145,7 @@ const root = {
     '    "projects": [',
     '      "apps/inventory/tsconfig.json",',
     '      "apps/inventory/tsconfig.public.json",',
+    '      "packages/client/tsconfig.json",',
     '      "packages/foundation/typing/unsafe-assert/tsconfig.json",',
     '      "tsconfig.config.json"',
     "    ]",
@@ -148,12 +160,53 @@ const root = {
   }),
   // The other place the scripts law excepts by name, which must hold a file for the exception to stand.
   ".agents/skills/example/SKILL.md": "# example\n",
-  "apps/inventory/package.json": json({ name: "@inventory/app", private: true, scripts: { check: "true" } }),
+  // The app's src/web/ has module folders, and lists none.
+  "apps/inventory/package.json": json({
+    name: "@inventory/app",
+    private: true,
+    scripts: { check: "true" },
+    beep: { modules: [] }
+  }),
   "apps/inventory/vite.config.ts": lines(["const screenPackages = {", "}"]),
   "apps/inventory/src/web/index.css": lines(['@import "tailwindcss";', '@source "./";']),
   // The theme a web package's components.json names: the kit's, which this repository holds and the temporary one
   // does not otherwise.
   "packages/foundation/ui-system/ui/src/theme.css": "\n",
+  // The package whose source exports perKey, where laws atom-builds lets Atom.family be called: this repository's is
+  // packages/client/src/Api.atoms.ts, whose imports the temporary one does not hold, so a stand-in declares it as that
+  // file does.
+  "packages/client/package.json": json({
+    name: "@inventory/client",
+    private: true,
+    scripts: {},
+    dependencies: { effect: "catalog:" },
+    beep: { family: "web-kit" }
+  }),
+  "packages/client/tsconfig.json": json({ extends: "../../tsconfig.base.json", include: ["src"] }),
+  "packages/client/src/Api.atoms.ts": lines([
+    "/**",
+    " * A stand-in for the client's atoms file: its `perKey`, as packages/client/src/Api.atoms.ts declares it.",
+    " *",
+    " * @packageDocumentation",
+    " */",
+    "",
+    'import * as MutableHashMap from "effect/MutableHashMap"',
+    'import * as O from "effect/Option"',
+    "",
+    "/** One atom per key, made on first use and held with an ordinary reference. */",
+    "export const perKey = <K, A>(make: (key: K) => A): ((key: K) => A) => {",
+    "  const made = MutableHashMap.empty<K, A>()",
+    "  return (key) =>",
+    "    O.match(MutableHashMap.get(made, key), {",
+    "      onSome: (atom) => atom,",
+    "      onNone: () => {",
+    "        const atom = make(key)",
+    "        MutableHashMap.set(made, key, atom)",
+    "        return atom",
+    "      }",
+    "    })",
+    "}"
+  ]),
   // The ledgers the bans read, empty: this repository's name files the temporary one does not hold, and a new package
   // inherits no place in any of them.
   ...R.fromEntries(
@@ -247,7 +300,10 @@ const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<Readonly
     laws,
     (law) =>
       Effect.map(bun([cli, "laws", law], repo.root), (answer) =>
-        failure({ what: `laws ${law}`, answer: held(answer) })
+        failure({
+          what: `laws ${law}`,
+          answer: held(answer)
+        })
       ),
     { concurrency: 1 }
   )
@@ -284,7 +340,7 @@ const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<Readonly
 })
 
 describe("create-package's empty shell", () => {
-  // Twelve packages, each type-checked twice, linted and tested, and 27 laws: about two minutes on a workstation.
+  // Twelve packages, each type-checked twice, linted and tested, and 35 laws: about two minutes on a workstation.
   it.effect(
     "passes the laws, config-sync, the formatter and its own check, lint and test, for every family and layer",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
