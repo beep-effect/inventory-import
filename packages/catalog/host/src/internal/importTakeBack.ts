@@ -32,7 +32,7 @@ import type { TakeBackPreviewStoreShape } from "@inventory/catalog-domain/Import
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
 import { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
 import type { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
-import { TookBack, nothingInForce, tookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
+import { TookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -237,7 +237,9 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
         removeItems(scope),
         settleDraft(scope)
       ])
-      return A.isReadonlyArrayNonEmpty(marked) ? tookBack : nothingInForce
+      return A.isReadonlyArrayNonEmpty(marked)
+        ? TookBack.cases.tookBack.make({})
+        : TookBack.cases.nothingInForce.make({})
     },
     takeBackSpan<never>
   )

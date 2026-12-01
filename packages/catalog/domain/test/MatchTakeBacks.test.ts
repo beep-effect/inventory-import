@@ -55,10 +55,8 @@ import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handl
 import { Compared, stillAsRead, takenBackOfMatch, withTakeBacks } from "@inventory/catalog-domain/Import/Rematch.rules"
 import type { ChoicesSaved } from "@inventory/catalog-domain/Import/values/ChoicesSaved.value"
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
-import type { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
-import { confirmItemsChanged } from "@inventory/catalog-domain/Import/values/Confirmed.value"
-import type { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
-import { decisionsItemsChanged, decisionsRematched } from "@inventory/catalog-domain/Import/values/Decided.value"
+import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
+import { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
 import { ItemsAsRead, noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/StoreSuggestions.value"
@@ -729,7 +727,7 @@ describe("a draft that keeps changing under a request", () => {
                   ..._args: Parameters<ImportStore["Service"]["decide"]>
                 ): Effect.fn.Return<Decided> {
                   MutableRef.update(tried, (n) => n + 1)
-                  return yield* Effect.succeed(decisionsRematched)
+                  return yield* Effect.succeed(Decided.cases.rematched.make({}))
                 })
                 return perform(self, actor, delta, read, expected)
               }
@@ -808,13 +806,13 @@ describe("a draft that keeps changing under a request", () => {
                 const perform = Effect.fn("overtaken.decide")(function* (
                   ..._args: Parameters<ImportStore["Service"]["decide"]>
                 ): Effect.fn.Return<Decided> {
-                  return yield* Effect.succeed(decisionsItemsChanged)
+                  return yield* Effect.succeed(Decided.cases.itemsChanged.make({}))
                 })
                 return perform(self, actor, delta, read, expected)
               }
             ),
             commit: Effect.fn("overtaken.commit")(function* (): Effect.fn.Return<Confirmed> {
-              return yield* Effect.succeed(confirmItemsChanged)
+              return yield* Effect.succeed(Confirmed.cases.itemsChanged.make({}))
             })
           })
           const fixture = yield* InstrumentedImports

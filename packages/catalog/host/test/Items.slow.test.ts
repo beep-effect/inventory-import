@@ -21,7 +21,7 @@ import { active, inactive } from "@inventory/catalog-contract/Item/values/Stocki
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
-import { tookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
+import { TookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { itemsEndpoints } from "@inventory/catalog-host/Http"
@@ -459,7 +459,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
           audit: line
         })
       )
-      expect(taken).toEqual(tookBack)
+      expect(taken).toEqual(TookBack.cases.tookBack.make({}))
       const refused = yield* items.edit({ params: { id }, payload }).pipe(Effect.result)
       assertTrue(Result.isFailure(refused), "editing a removed item must fail")
       assertTrue(S.is(ItemNotFound)(refused.failure), "the removed item must return ItemNotFound")

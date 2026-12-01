@@ -48,8 +48,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
-import type { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
-import { decisionsClosed } from "@inventory/catalog-domain/Import/values/Decided.value"
+import { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
@@ -465,6 +464,6 @@ layer(withDecide(Effect.die(beforeWrite)))("a defective save", (it) => {
   )
 })
 
-layer(withDecide(Effect.succeed(decisionsClosed)))("a refused save", (it) => {
+layer(withDecide(Effect.succeed(Decided.cases.closed.make({}))))("a refused save", (it) => {
   it.effect("accepts the typed refusal and checks that the row stays unchanged", () => played(example))
 })
