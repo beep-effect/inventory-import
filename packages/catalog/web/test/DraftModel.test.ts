@@ -8,7 +8,7 @@ import { expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { identity, pipe } from "effect/Function"
+import { dual, identity, pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -109,10 +109,10 @@ it.effect(
     const storage = {
       keys: () => O.some([key]),
       read: () => kept,
-      write: (_key: string, text: string) => {
+      write: dual(2, (_key: string, text: string): O.Option<void> => {
         kept = O.some(text)
         return O.some(undefined)
-      },
+      }),
       remove: () => O.some(undefined)
     }
     const queue = [ActWaiting.make({ act })]
@@ -180,7 +180,11 @@ it.effect(
     const act = QueuedReviewAct.make({ commandId: firstId, command: DecideRow.Command.make(press) })
     const queue = [ActWaiting.make({ act })]
     const key = reviewQueueKey({ organizationId, memberId: ana.id, importId, tab: "tab-1" })
-    const failed = yield* claimReviewAct({ key, queue, storage: { write: O.none, remove: O.none } }).pipe(
+    const failed = yield* claimReviewAct({
+      key,
+      queue,
+      storage: { write: dual(2, (_key: string, _text: string): O.Option<void> => O.none()), remove: O.none }
+    }).pipe(
       Effect.flatMap((next) =>
         O.match(next, {
           onNone: () => Effect.void,

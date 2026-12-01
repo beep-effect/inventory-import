@@ -11,7 +11,10 @@ import * as Effect from "effect/Effect"
 export const makeFetch =
   (fixture: {
     readonly context: Context.Context<never>
-    readonly observe: (init: RequestInit, input: RequestInfo | URL) => void
+    readonly observe: {
+      (input: RequestInfo | URL): (init: RequestInit) => void
+      (init: RequestInit, input: RequestInfo | URL): void
+    }
     readonly response: Response
   }) =>
   (input: RequestInfo | URL, init: RequestInit): Promise<Response> =>

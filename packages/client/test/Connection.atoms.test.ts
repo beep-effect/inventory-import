@@ -16,6 +16,7 @@ import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
@@ -169,9 +170,9 @@ describe("a read that could not be made", () => {
         "fetch",
         makeFetch({
           context,
-          observe: (init, input) => {
+          observe: dual(2, (init: RequestInit, input: RequestInfo | URL): void => {
             observed = { input, init }
-          },
+          }),
           response: native
         })
       )

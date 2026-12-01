@@ -165,18 +165,22 @@ export declare namespace PredictAt {
  */
 export interface PendingChange<Input> {
   /** Puts the press's change on the key it is about, if the screen holds that key's state now. */
-  readonly put: (
-    registry: AtomRegistry.AtomRegistry,
-    input: Input,
-    pressed: { readonly sent: Sent; readonly now: DateTime.Utc }
-  ) => void
+  readonly put: {
+    (
+      input: Input,
+      pressed: { readonly sent: Sent; readonly now: DateTime.Utc }
+    ): (registry: AtomRegistry.AtomRegistry) => void
+    (
+      registry: AtomRegistry.AtomRegistry,
+      input: Input,
+      pressed: { readonly sent: Sent; readonly now: DateTime.Utc }
+    ): void
+  }
   /** The press has answered: a failure takes its change off at once; a success says what it committed. */
-  readonly answered: (
-    registry: AtomRegistry.AtomRegistry,
-    input: Input,
-    sent: Sent,
-    exit: Exit.Exit<unknown, unknown>
-  ) => void
+  readonly answered: {
+    (input: Input, sent: Sent, exit: Exit.Exit<unknown, unknown>): (registry: AtomRegistry.AtomRegistry) => void
+    (registry: AtomRegistry.AtomRegistry, input: Input, sent: Sent, exit: Exit.Exit<unknown, unknown>): void
+  }
 }
 
 /**
@@ -186,9 +190,18 @@ export interface PendingChange<Input> {
  * the library's static `View.evolve`), so a predicted event changes the screen as the server's view will.
  */
 export interface PredictedRead<Client, K, S, Ev, Env, E, E2> {
-  readonly watch: (client: Client, key: K) => Stream.Stream<Snapshot<S>, E>
-  readonly events: (client: Client, key: K) => Stream.Stream<Frame, E2>
-  readonly fold: (key: K, state: S | null, event: Ev, envelope: Env) => S | null
+  readonly watch: {
+    (key: K): (client: Client) => Stream.Stream<Snapshot<S>, E>
+    (client: Client, key: K): Stream.Stream<Snapshot<S>, E>
+  }
+  readonly events: {
+    (key: K): (client: Client) => Stream.Stream<Frame, E2>
+    (client: Client, key: K): Stream.Stream<Frame, E2>
+  }
+  readonly fold: {
+    (state: S | null, event: Ev, envelope: Env): (key: K) => S | null
+    (key: K, state: S | null, event: Ev, envelope: Env): S | null
+  }
 }
 
 /** One view followed with the presses still on their way shown on top. */
@@ -207,12 +220,18 @@ export interface Predicting<K, S, Ev, Env, E> {
    */
   readonly predicted: <Input>(spec: {
     readonly key: (input: Input) => K
-    readonly predict: (state: S | null, input: Input, at: PredictAt) => Prediction<Ev, Env>
+    readonly predict: {
+      (input: Input, at: PredictAt): (state: S | null) => Prediction<Ev, Env>
+      (state: S | null, input: Input, at: PredictAt): Prediction<Ev, Env>
+    }
   }) => PendingChange<Input>
   /** A command with no `predict` (a Decision's): its change given by hand, as an optimistic write gives it. */
   readonly byHand: <Input>(spec: {
     readonly key: (input: Input) => K
-    readonly apply: (state: S | null, input: Input) => S | null
+    readonly apply: {
+      (input: Input): (state: S | null) => S | null
+      (state: S | null, input: Input): S | null
+    }
   }) => PendingChange<Input>
 }
 
@@ -377,23 +396,36 @@ export const makeModelAtoms: {
   // The receipts of the page's member's commands, in the page's registry: another member starts with none.
   const owed = keptOfMember((): ReadonlyArray<Owed> => [])
   /** Keeps a command's receipt for the reads under `keys`, dropping those old enough for no read to wait on. */
-  const keepReceipt = (
-    registry: AtomRegistry.AtomRegistry,
-    kept: { readonly keys: Reactivity.KeysInput; readonly answer: unknown; readonly at: DateTime.Utc }
-  ): void => {
-    const { keys, answer, at } = kept
-    if (!S.is(Committed)(answer)) return
-    const receipts = A.map(answer.commits, (receipt) => {
-      receiptsKept += 1
-      return Owed.make({ id: receiptsKept, keys, receipt, at })
-    })
-    registry.update(owed, (now) =>
-      A.appendAll(
-        A.filter(now, (one) => Duration.isLessThan(DateTime.distance(one.at, at), keepUnwatched)),
-        receipts
+  const keepReceipt: {
+    (kept: {
+      readonly keys: Reactivity.KeysInput
+      readonly answer: unknown
+      readonly at: DateTime.Utc
+    }): (registry: AtomRegistry.AtomRegistry) => void
+    (
+      registry: AtomRegistry.AtomRegistry,
+      kept: { readonly keys: Reactivity.KeysInput; readonly answer: unknown; readonly at: DateTime.Utc }
+    ): void
+  } = dual(
+    2,
+    (
+      registry: AtomRegistry.AtomRegistry,
+      kept: { readonly keys: Reactivity.KeysInput; readonly answer: unknown; readonly at: DateTime.Utc }
+    ): void => {
+      const { keys, answer, at } = kept
+      if (!S.is(Committed)(answer)) return
+      const receipts = A.map(answer.commits, (receipt) => {
+        receiptsKept += 1
+        return Owed.make({ id: receiptsKept, keys, receipt, at })
+      })
+      registry.update(owed, (now) =>
+        A.appendAll(
+          A.filter(now, (one) => Duration.isLessThan(DateTime.distance(one.at, at), keepUnwatched)),
+          receipts
+        )
       )
-    )
-  }
+    }
+  )
   const command = <Input>() =>
     dual<
       (
@@ -568,11 +600,15 @@ export const makeModelAtoms: {
         Stream.as(undefined)
       )
     )
-    const takeOff = (registry: AtomRegistry.AtomRegistry, key: K, commandIds: ReadonlyArray<string>): void =>
+    const takeOff: {
+      (key: K, commandIds: ReadonlyArray<string>): (registry: AtomRegistry.AtomRegistry) => void
+      (registry: AtomRegistry.AtomRegistry, key: K, commandIds: ReadonlyArray<string>): void
+    } = dual(3, (registry: AtomRegistry.AtomRegistry, key: K, commandIds: ReadonlyArray<string>): void =>
       registry.update(
         changes(key),
         A.filter((change) => !A.contains(commandIds, change.commandId))
       )
+    )
     // The page's member's presses still shown: a press is settled once the key's entries carry its command id and the
     // snapshot shown has reached that entry, or once the snapshot has applied what the press committed (a press the
     // server recorded nothing for makes no entry), so the screen never steps back to what it held before the press.
@@ -627,78 +663,125 @@ export const makeModelAtoms: {
       )
     )
     /** A change made at the press, from what the key shows then: none when the screen holds no state of it. */
-    const putOn = (
-      registry: AtomRegistry.AtomRegistry,
-      key: K,
-      made: (snapshot: Snapshot<S>, version: number) => O.Option<Omit<Pending<S>, "member" | "committed" | "eventSeq">>
-    ): void => {
-      // Only a key the screen holds is read: reading one it does not would open its watch for nothing.
-      if (!registry.getNodes().has(shown(key))) return
-      O.map(
-        O.flatMap(AsyncResult.value(registry.get(shown(key))), (snapshot) =>
-          made(snapshot, snapshot.cursor + A.reduce(registry.get(live(key)), 0, (sum, change) => sum + change.events))
-        ),
-        (change) =>
-          registry.update(
-            changes(key),
-            A.append({ ...change, member: registry.get(memberKey), committed: [], eventSeq: O.none() })
-          )
-      )
-    }
-    const answeredOf =
-      <Input>(keyOf: (input: Input) => K): PendingChange<Input>["answered"] =>
-      (registry, input, sent, exit) => {
-        // Refused, or failed on its way: taken back at once, while any other press still on its way keeps showing.
-        if (Exit.isFailure(exit)) return takeOff(registry, keyOf(input), [sent.commandId])
-        // Taken: what it committed, so a press the server recorded nothing for is settled once the view has applied
-        // its stream's version.
-        O.map(O.liftPredicate(exit.value, S.is(Committed)), (receipt) =>
-          registry.update(
-            changes(keyOf(input)),
-            A.map((change) =>
-              change.commandId === sent.commandId ? { ...change, committed: receipt.commits } : change
+    const putOn: {
+      (
+        key: K,
+        made: (
+          snapshot: Snapshot<S>,
+          version: number
+        ) => O.Option<Omit<Pending<S>, "member" | "committed" | "eventSeq">>
+      ): (registry: AtomRegistry.AtomRegistry) => void
+      (
+        registry: AtomRegistry.AtomRegistry,
+        key: K,
+        made: (
+          snapshot: Snapshot<S>,
+          version: number
+        ) => O.Option<Omit<Pending<S>, "member" | "committed" | "eventSeq">>
+      ): void
+    } = dual(
+      3,
+      (
+        registry: AtomRegistry.AtomRegistry,
+        key: K,
+        made: (
+          snapshot: Snapshot<S>,
+          version: number
+        ) => O.Option<Omit<Pending<S>, "member" | "committed" | "eventSeq">>
+      ): void => {
+        // Only a key the screen holds is read: reading one it does not would open its watch for nothing.
+        if (!registry.getNodes().has(shown(key))) return
+        O.map(
+          O.flatMap(AsyncResult.value(registry.get(shown(key))), (snapshot) =>
+            made(snapshot, snapshot.cursor + A.reduce(registry.get(live(key)), 0, (sum, change) => sum + change.events))
+          ),
+          (change) =>
+            registry.update(
+              changes(key),
+              A.append({ ...change, member: registry.get(memberKey), committed: [], eventSeq: O.none() })
             )
-          )
         )
       }
+    )
+    const answeredOf = <Input>(keyOf: (input: Input) => K): PendingChange<Input>["answered"] =>
+      dual(
+        4,
+        (registry: AtomRegistry.AtomRegistry, input: Input, sent: Sent, exit: Exit.Exit<unknown, unknown>): void => {
+          // Refused, or failed on its way: taken back at once, while any other press still on its way keeps showing.
+          if (Exit.isFailure(exit)) return takeOff(registry, keyOf(input), [sent.commandId])
+          // Taken: what it committed, so a press the server recorded nothing for is settled once the view has applied
+          // its stream's version.
+          O.map(O.liftPredicate(exit.value, S.is(Committed)), (receipt) =>
+            registry.update(
+              changes(keyOf(input)),
+              A.map((change) =>
+                change.commandId === sent.commandId ? { ...change, committed: receipt.commits } : change
+              )
+            )
+          )
+        }
+      )
     return {
       shown,
       pending,
-      predicted: (spec) => ({
-        put: (registry, input, { sent, now }) =>
-          putOn(registry, spec.key(input), (snapshot, version) => {
-            const prediction = spec.predict(
-              snapshot.state,
-              input,
-              PredictAt.make({
-                now,
-                version,
-                commandId: sent.commandId,
-                member: registry.get(memberAtom)
-              })
-            )
-            return Match.valueTags(prediction, {
-              Accepted: ({ events, envelopes }) => {
-                const key = spec.key(input)
-                const steps = A.zip(events, envelopes)
-                return O.some({
+      predicted: <Input>(spec: {
+        readonly key: (input: Input) => K
+        readonly predict: {
+          (input: Input, at: PredictAt): (state: S | null) => Prediction<Ev, Env>
+          (state: S | null, input: Input, at: PredictAt): Prediction<Ev, Env>
+        }
+      }): PendingChange<Input> => ({
+        put: dual(
+          3,
+          (
+            registry: AtomRegistry.AtomRegistry,
+            input: Input,
+            { sent, now }: { readonly sent: Sent; readonly now: DateTime.Utc }
+          ): void =>
+            putOn(registry, spec.key(input), (snapshot, version) => {
+              const prediction = spec.predict(
+                snapshot.state,
+                input,
+                PredictAt.make({
+                  now,
+                  version,
                   commandId: sent.commandId,
-                  events: events.length,
-                  apply: (state: S | null) =>
-                    A.reduce(steps, state, (now, [event, envelope]) => view.fold(key, now, event, envelope))
+                  member: registry.get(memberAtom)
                 })
-              },
-              Rejected: O.none,
-              Unpredictable: O.none
+              )
+              return Match.valueTags(prediction, {
+                Accepted: ({ events, envelopes }) => {
+                  const key = spec.key(input)
+                  const steps = A.zip(events, envelopes)
+                  return O.some({
+                    commandId: sent.commandId,
+                    events: events.length,
+                    apply: (state: S | null) =>
+                      A.reduce(steps, state, (now, [event, envelope]) => view.fold(key, now, event, envelope))
+                  })
+                },
+                Rejected: O.none,
+                Unpredictable: O.none
+              })
             })
-          }),
+        ),
         answered: answeredOf(spec.key)
       }),
-      byHand: (spec) => ({
-        put: (registry, input, { sent }) =>
-          putOn(registry, spec.key(input), () =>
-            O.some({ commandId: sent.commandId, events: 0, apply: (state: S | null) => spec.apply(state, input) })
-          ),
+      byHand: <Input>(spec: {
+        readonly key: (input: Input) => K
+        readonly apply: { (input: Input): (state: S | null) => S | null; (state: S | null, input: Input): S | null }
+      }): PendingChange<Input> => ({
+        put: dual(
+          3,
+          (
+            registry: AtomRegistry.AtomRegistry,
+            input: Input,
+            { sent }: { readonly sent: Sent; readonly now: DateTime.Utc }
+          ): void =>
+            putOn(registry, spec.key(input), () =>
+              O.some({ commandId: sent.commandId, events: 0, apply: (state: S | null) => spec.apply(state, input) })
+            )
+        ),
         answered: answeredOf(spec.key)
       })
     }
@@ -755,21 +838,27 @@ const watchOne = <A, E, R>(
     leave: (member) => MutableHashMap.remove(perMember, member),
     members: () => perMember.pipe(MutableHashMap.keys, A.fromIterable)
   })
-  const forMember = (member: string, who: O.Option<Member>) =>
-    O.match(MutableHashMap.get(perMember, member), {
-      onSome: (made) => made,
-      onNone: () => {
-        const read: Watched<A, E> = apiRuntime.atom(open(who)).pipe(Atom.setIdleTTL(Duration.zero))
-        const back = askedAgainWhenBack({
-          read,
-          askAgain: (registry) => registry.refresh(read),
-          mayPass: liveReadMayPass
-        })
-        const made = { read, back }
-        MutableHashMap.set(perMember, member, made)
-        return made
-      }
-    })
+  const forMember: {
+    (who: O.Option<Member>): (member: string) => { readonly read: Watched<A, E>; readonly back: Atom.Atom<void> }
+    (member: string, who: O.Option<Member>): { readonly read: Watched<A, E>; readonly back: Atom.Atom<void> }
+  } = dual(
+    2,
+    (member: string, who: O.Option<Member>): { readonly read: Watched<A, E>; readonly back: Atom.Atom<void> } =>
+      O.match(MutableHashMap.get(perMember, member), {
+        onSome: (made) => made,
+        onNone: () => {
+          const read: Watched<A, E> = apiRuntime.atom(open(who)).pipe(Atom.setIdleTTL(Duration.zero))
+          const back = askedAgainWhenBack({
+            read,
+            askAgain: (registry) => registry.refresh(read),
+            mayPass: liveReadMayPass
+          })
+          const made = { read, back }
+          MutableHashMap.set(perMember, member, made)
+          return made
+        }
+      })
+  )
   // The member it last read for, so a refresh of this atom reaches the watch it shows.
   let shown = { member: "", who: O.none<Member>() }
   return Atom.readable(
