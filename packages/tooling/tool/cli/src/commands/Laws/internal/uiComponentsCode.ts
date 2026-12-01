@@ -265,6 +265,8 @@ interface Declared {
   readonly declared: ComponentDeclared
   readonly start: number
   readonly props: PropsType
+  /** Its first parameter's type node, which `props` is written from: none when it has no type. */
+  readonly propsNode: O.Option<Node>
   /** How the declaration itself exports it: none when it is not an export. */
   readonly inline: ReadonlyArray<ComponentExport>
 }
@@ -311,21 +313,22 @@ const declarationsOf = (source: string) => {
         : PropsType.cases.Other.make({ written })
   }
 
-  /** A function's first parameter's type, or, for `forwardRef<Ref, Props>`, its second type argument when it has none. */
-  const propsOf = ({ fn, call }: { readonly fn: Node; readonly call: O.Option<Node> }): PropsType => {
+  /** A function's first parameter's type node, or, for `forwardRef<Ref, Props>`, its second type argument when it has none. */
+  const propsNodeOf = ({ fn, call }: { readonly fn: Node; readonly call: O.Option<Node> }): O.Option<Node> => {
     const written = O.flatMap(A.head(nodes(fn["params"])), annotationOf)
     const fromRef = O.flatMap(
       O.filter(call, (made) => O.contains(wrapperOf(made), "forwardRef")),
       (made) => O.flatMap(child(made, "typeArguments"), (args) => A.get(nodes(args["params"]), 1))
     )
-    return O.match(
-      O.orElse(written, () => fromRef),
-      {
-        onNone: () => PropsType.cases.None.make({}),
-        onSome: propsOfType
-      }
-    )
+    return O.orElse(written, () => fromRef)
   }
+
+  /** A function's first parameter's type, as written (`propsNodeOf`). */
+  const propsOf = (input: { readonly fn: Node; readonly call: O.Option<Node> }): PropsType =>
+    O.match(propsNodeOf(input), {
+      onNone: () => PropsType.cases.None.make({}),
+      onSome: propsOfType
+    })
 
   /** The component a `const`'s declarator binds, if it binds one. */
   const fromDeclarator = ({
@@ -346,6 +349,7 @@ const declarationsOf = (source: string) => {
             declared: "const",
             start: declarator.start,
             props: propsOf({ fn: value, call: O.none() }),
+            propsNode: propsNodeOf({ fn: value, call: O.none() }),
             inline
           })
         : O.none()
@@ -358,6 +362,7 @@ const declarationsOf = (source: string) => {
           declared: wrapper,
           start: declarator.start,
           props: propsOf({ fn, call: O.some(value) }),
+          propsNode: propsNodeOf({ fn, call: O.some(value) }),
           inline
         })
       )
@@ -385,6 +390,7 @@ const declarationsOf = (source: string) => {
               declared: "function",
               start: declaration.start,
               props: propsOf({ fn: declaration, call: O.none() }),
+              propsNode: propsNodeOf({ fn: declaration, call: O.none() }),
               inline: inline(name)
             }
           ]
@@ -409,13 +415,19 @@ const heldBy = (statement: Node): O.Option<Node> =>
 /** Found components in the order they are declared. */
 const byStart: Order.Order<Declared> = Order.mapInput(Order.Number, (found: Declared) => found.start)
 
+/** A component, with its first parameter's type node from the tree it was read in: none when it has no type. */
+export interface UiComponentWithProps {
+  readonly component: UiComponent
+  readonly propsNode: O.Option<Node>
+}
+
 /**
- * Every component a module's tree declares, in the order they are declared: at the top of the module (`depth: "top"`,
- * the default), or at any depth (`"any"`), a component declared inside a function then included, with no export.
+ * Every component a module's tree declares, as `uiComponentsOf` gives them, each with its first parameter's type node,
+ * for a law that reads the members of that type (event-props).
  *
- * @example uiComponentsOf({ program, source: "export function Panel(props: PanelProps) { return <div /> }" }) // [Panel, named, line 1, PanelProps]
+ * @example uiComponentsWithPropsOf({ program, source: "function Panel(props: { a: string }) { return <div /> }" }) // [{ component: Panel, propsNode: O.some(TSTypeLiteral) }]
  */
-export const uiComponentsOf = ({
+export const uiComponentsWithPropsOf = ({
   program,
   source,
   depth = "top"
@@ -423,7 +435,7 @@ export const uiComponentsOf = ({
   readonly program: Node
   readonly source: string
   readonly depth?: ComponentDepth
-}): ReadonlyArray<UiComponent> => {
+}): ReadonlyArray<UiComponentWithProps> => {
   const body = nodes(program["body"])
   const lineAt = linesOf(source)
   const exportsOf = exportsIn(body)
@@ -445,16 +457,29 @@ export const uiComponentsOf = ({
           declared
         )
       : A.empty<Declared>()
-  return A.map(A.sort(A.appendAll(top, inner), byStart), (found) =>
-    UiComponent.make({
+  return A.map(A.sort(A.appendAll(top, inner), byStart), (found) => ({
+    component: UiComponent.make({
       name: found.name,
       declared: found.declared,
       exports: found.inline,
       line: lineAt(found.start),
       props: found.props
-    })
-  )
+    }),
+    propsNode: found.propsNode
+  }))
 }
+
+/**
+ * Every component a module's tree declares, in the order they are declared: at the top of the module (`depth: "top"`,
+ * the default), or at any depth (`"any"`), a component declared inside a function then included, with no export.
+ *
+ * @example uiComponentsOf({ program, source: "export function Panel(props: PanelProps) { return <div /> }" }) // [Panel, named, line 1, PanelProps]
+ */
+export const uiComponentsOf = (input: {
+  readonly program: Node
+  readonly source: string
+  readonly depth?: ComponentDepth
+}): ReadonlyArray<UiComponent> => A.map(uiComponentsWithPropsOf(input), (found) => found.component)
 
 /**
  * Every component a `.tsx` file declares, or where and why it was not read: one the scan before parsing refuses or

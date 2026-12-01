@@ -237,6 +237,22 @@ split of a file either lists is Benjamin's to settle.
   (`ledgers/atom-names.json`, in each package, a number a file) held 49 names in 8 files on 2026-11-30 and only falls.
   Its tests are `packages/tooling/tool/cli/test/AtomNames.test.ts`.
 
+- **`laws event-props`** (`event-props:check`; `docs/standards/building-screens.md`, "Also") reads the source of every
+  UI package (a package's `src/`, an app's `src/web/`; tests and the kit's vendored folders left out) and refuses a
+  prop named `on` and a capital letter whose declared type is not a function: an atom (`Atom.Writable`, `Atom.Atom`,
+  `AtomRef.AtomRef`, `ScopedAtom` and the rest of the three atom modules), with words that say to name the prop for
+  the atom it takes, or any other type that is not one (`boolean`, a literal, an array, `ReadonlyArray<T>`, `Record`,
+  `Promise`, an object type). A prop is a member of a type or an interface named `...Props`, in a `.ts` file too, or of
+  a component's first parameter's type as the components' finder gives it (`Laws/internal/uiComponentsCode.ts`), read
+  inside `Readonly<…>`, `Partial<…>`, `Required<…>` and `PropsWithChildren<…>` too. It reads the syntax tree alone
+  (`Laws/internal/eventPropsCode.ts`): a function type, an optional one and a union with `undefined` pass, and so does
+  an alias or `Props["onSave"]` the file itself declares, followed up to 8 steps; a name it cannot follow (a type
+  imported from another file such as `React.MouseEventHandler`, a type parameter, `typeof x`) passes, which let
+  nothing through on 2026-11-30, when every one of the 32 such props was written in the file. A state's fields, an atom
+  family's input and an object literal are no props. Its ledger (`ledgers/event-props.json`, in each package, a number
+  a file) held 2 props in 1 file on 2026-11-30, the review region's `onState` and `onAct`, and only falls. Its tests
+  are `packages/tooling/tool/cli/test/EventProps.test.ts`.
+
 **Where a file sits and how it is read**, laws over the registry of kinds
 (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`; the layers and the endings each holds are in
 [architecture](architecture.md), "Layout"):

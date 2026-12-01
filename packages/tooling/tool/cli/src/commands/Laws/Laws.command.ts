@@ -25,6 +25,7 @@ import { diagnostics, diagnosticsSentence } from "./Diagnostics.check.ts"
 import { effectImports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
 import { encodedSentence, encodedTests } from "./Encoded.check.ts"
+import { eventProps, eventPropsSentence } from "./EventProps.check.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
 import {
   causeString,
@@ -244,6 +245,11 @@ export const encodedCommand = Command.make(
   },
   (flags) => Effect.flatMap(encodedTests(flags.write), emit(encodedSentence))
 ).pipe(Command.withDescription("Each schema's written-out Encoded is compared with its own by a generated type test"))
+
+/** `laws event-props`: every prop named on<X> is a function, never an atom, but in the files its ledger names. */
+export const eventPropsCommand = Command.make("event-props", {}, () =>
+  Effect.flatMap(eventProps(), emit(eventPropsSentence))
+).pipe(Command.withDescription("Every prop named on<X> is a function, never an atom"))
 
 /** `laws exports`: the package in the current folder has exact exports, one per component and hook. */
 export const exportsCommand = Command.make("exports", {}, () =>
@@ -570,6 +576,7 @@ export const lawsCommand = Command.make("laws").pipe(
     dualCommand,
     emptyChecksCommand,
     encodedCommand,
+    eventPropsCommand,
     exportsCommand,
     fallowProjectsCommand,
     fastRefreshCommand,
