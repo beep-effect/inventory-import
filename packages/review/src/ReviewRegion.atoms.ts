@@ -30,7 +30,7 @@ import { toast } from "sonner"
 import { refCallback } from "@beep/browser/Dom.browser"
 import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
-import { contentWidth } from "@inventory/ui/ContentWidth"
+import { contentWidth } from "@inventory/ui/ContentWidth.atoms"
 import { saveCsv } from "@inventory/ui/SaveFile.browser"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 

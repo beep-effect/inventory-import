@@ -71,8 +71,8 @@ only where it means something.
 - **Title row**: `PageHeader`, a flat compound (`flex flex-wrap justify-between gap-4`): `PageHeaderContent` (the
   title block, `min-w-0 flex-1 basis-60`) holds `PageHeaderTitle` and `PageHeaderLine` (`loading` keeps its height),
   then `PageHeaderActions` (`flex flex-wrap gap-2`).
-- **Decide a layout from the room the page has**, not the window: the atoms `isNarrow` and `contentBelow(px)` from
-  `@inventory/ui/ContentWidth` (read with `useAtomValue`) already subtract the sidebar. A `md:` class or
+- **Decide a layout from the room the page has**, not the window: the atoms `isNarrow` and `contentBelowOf(px)` from
+  `@inventory/ui/ContentWidth.atoms` (read with `useAtomValue`) already subtract the sidebar. A `md:` class or
   `useIsMobile()` in a page is wrong on a tablet with the sidebar open.
 - **State is atoms** (`effect/reactivity`, read with `@effect/atom-react`; goals/atoms). A value a screen holds is
   `Atom.make`; one worked out from others is `Atom.readable` or `Atom.map`; state that belongs to one component on

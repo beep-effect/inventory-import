@@ -10,7 +10,7 @@ import * as A from "effect/Array"
 
 import { TriangleAlertIcon } from "lucide-react"
 
-import { isNarrow } from "@inventory/ui/ContentWidth"
+import { isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 

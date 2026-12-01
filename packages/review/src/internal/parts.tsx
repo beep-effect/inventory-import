@@ -33,7 +33,8 @@ import * as React from "react"
 import { refCallback } from "@beep/browser/Dom.browser"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { contentBelow, narrowBelow } from "@inventory/ui/ContentWidth"
+import { contentBelowOf } from "@inventory/ui/ContentWidth.atoms"
+import { narrowBelow } from "@inventory/ui/ContentWidth.data"
 import { sourceAndConfidence } from "@inventory/ui/ProposalSource"
 import { ProposedChip, SourceMark } from "@inventory/ui/ProposedValue.component"
 import { StatusPill } from "@inventory/ui/StatusPill.component"
@@ -82,7 +83,7 @@ const Layout = LiteralKit(["wide", "medium", "narrow"]).pipe(
 /** Which review layout the available width selects. */
 export type Layout = typeof Layout.Type
 
-// Widths of the page's own area (the window less the sidebar), from `@inventory/ui/ContentWidth`.
+// Widths of the page's own area (the window less the sidebar), from `@inventory/ui/ContentWidth.atoms`.
 const narrowUnder = narrowBelow
 const mediumUnder = 1101
 
@@ -91,9 +92,9 @@ const mediumUnder = 1101
  * so nothing measures layout. Every part of the region reads it here.
  */
 export const regionLayout: Atom.Atom<Layout> = Atom.readable((get) =>
-  get(contentBelow(narrowUnder))
+  get(contentBelowOf(narrowUnder))
     ? Layout.Enum.narrow
-    : get(contentBelow(mediumUnder))
+    : get(contentBelowOf(mediumUnder))
       ? Layout.Enum.medium
       : Layout.Enum.wide
 )

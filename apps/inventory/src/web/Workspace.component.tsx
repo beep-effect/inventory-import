@@ -26,8 +26,7 @@ import { loadChunk, prefetchChunk } from "@inventory/client/Chunk"
 import { sayError } from "@inventory/client/SayError"
 import type { Role } from "@inventory/kernel/Role"
 import { hasRole } from "@inventory/kernel/Role"
-import { isNarrow } from "@inventory/ui/ContentWidth"
-import { contentBelow } from "@inventory/ui/ContentWidth"
+import { contentBelowOf, isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
 import { linkTo, location } from "@inventory/ui/Route"
 import { ReviewSkeleton, StepsSkeleton, TablePageSkeleton, UploadSkeleton, someColumns } from "@inventory/ui/Skeletons"
@@ -129,7 +128,7 @@ function Crumbs(props: { readonly page: AppPage; readonly importId: O.Option<Imp
   const fileName = AsyncResult.isSuccess(opened) ? O.some(opened.value.fileName) : O.none()
   const inImport = props.page.path === "/" && O.isSome(props.importId)
   // The organization is already named at the top of the sidebar: beside a narrow page the bar keeps its room.
-  const short = useAtomValue(contentBelow(1024))
+  const short = useAtomValue(contentBelowOf(1024))
   return (
     <Breadcrumb>
       <BreadcrumbList className="flex-nowrap">

@@ -37,7 +37,7 @@ import { member } from "@inventory/client/MemberAtoms"
 import { sayError } from "@inventory/client/SayError"
 import { hasRole } from "@inventory/kernel/Role"
 import { Code } from "@inventory/ui/Code.component"
-import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth"
+import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import { NotSet } from "@inventory/ui/NotSet.component"
 import {
   PageHeader,

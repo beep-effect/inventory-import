@@ -129,7 +129,6 @@
     "./hooks/use-data-table": "./src/hooks/use-data-table.ts",
     "./hooks/use-debounced-callback": "./src/hooks/use-debounced-callback.ts",
     "./hooks/use-mobile": "./src/hooks/use-mobile.ts",
-    "./ContentWidth": "./src/ContentWidth.atoms.ts",
     "./ProposalSource": "./src/ProposalSource.ts",
     "./Route": "./src/Route.atoms.ts",
     "./Skeletons": "./src/Skeletons.component.tsx",

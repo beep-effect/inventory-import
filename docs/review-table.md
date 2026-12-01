@@ -247,7 +247,7 @@ choice suggested), a decimal comma under one labelled group, a SKU not in stock,
 - A column with `match: { state: "unmatched", candidates }` turns the Columns icon amber, puts a select in that
   column's header and changes the button to "Match Unit to import".
 - Widths are the page's own room, not the window's: the window less a sidebar beside the page, which the shell
-  reports with `setContentInset` (`@inventory/ui/ContentWidth`; without one it is the window), less the card's margins and
+  reports with `setContentInset` (`@inventory/ui/ContentWidth.atoms`; without one it is the window), less the card's margins and
   the rail. From 1101 px a full toolbar and the rail; 768 to 1100 px the toolbar on two lines (the search and the
   import, then the views and the tools) and the work list as chips; under 768 px one decision at a time (a group is
   one decision), with "Decision 3 of 14" counted the same way as the footer's "decisions left", Undo and Redo, 44 px
