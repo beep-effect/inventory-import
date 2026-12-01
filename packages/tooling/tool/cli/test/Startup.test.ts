@@ -6,6 +6,7 @@ import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -28,11 +29,24 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 // what is held to it, and the test stops at the first start within it.
 const budgetCpuMs = 700
 
+// A second budget, on a command that does work: `laws --help`. The root check starts some sixty `laws` commands, each
+// a start of its own, and since 2026-12-01 a call loads only the group its first word names (`src/Groups.command.ts`),
+// so a `laws` command loads the laws and the repository and no other group. Measured on 2026-12-01, five starts on an
+// idle machine: 224 to 232 ms of processor time, about 145 ms on the clock (the whole tree, as every call loaded it
+// before, took 290 to 307 ms there). The budget is the same 3.6 times the slowest of those, rounded up to ten, so it
+// holds what the first one holds, a start grown well past what it was, and not a few milliseconds' drift: the whole
+// tree is within it too (goals/quality-shortlist-build, the decision of 2026-12-01 on a second start-up budget).
+const lawsBudgetCpuMs = 840
+
 /** One start, timed by bash: what it used of the processor, in milliseconds, and how it ended. */
 // Nothing here stops a start by the clock: a start that is given no processor for a long time is slow on the clock
 // and still right, and stopping it would make the clock a way to fail. A start that truly hangs is ended by the
 // test's own limit, which says so.
-const script = 'LC_ALL=C; TIMEFORMAT="cpu %3U %3S"; time bun src/bin.main.ts --version >/dev/null 2>&1; echo "exit $?"'
+const script = (args: string) =>
+  `LC_ALL=C; TIMEFORMAT="cpu %3U %3S"; time bun src/bin.main.ts ${args} >/dev/null 2>&1; echo "exit $?"`
+
+/** A start held to a budget: what the CLI is asked, and the processor time it may use. */
+type Budget = { readonly args: string; readonly cpuMs: number }
 
 const milliseconds = (seconds: string) => Math.round(Number(seconds) * 1000)
 
@@ -41,9 +55,11 @@ class StartUnread extends S.TaggedError<StartUnread, { readonly brand: unique sy
   message: S.String
 }) {}
 
-const startOnce = Effect.gen(function* () {
+const startOnce = Effect.fnUntraced(function* (
+  budget: Budget
+): Effect.fn.Return<StartResult, PlatformError.PlatformError, ChildProcessSpawner.ChildProcessSpawner> {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-  const said = yield* spawner.string(ChildProcess.make("bash", ["-c", script]), { includeStderr: true })
+  const said = yield* spawner.string(ChildProcess.make("bash", ["-c", script(budget.args)]), { includeStderr: true })
   const cpu = Str.match(/cpu (\d+\.\d+) (\d+\.\d+)/)(said)
   const exit = Str.match(/exit (\d+)/)(said)
   // A start whose time or end cannot be read is not a fast one: the test says what bash printed.
@@ -54,27 +70,42 @@ const startOnce = Effect.gen(function* () {
 
 type StartResult = { readonly code: number; readonly cpuMs: number }
 
+/** The starts so far, and the budget they are held to. */
+type Tally = { readonly budget: Budget; readonly done: ReadonlyArray<StartResult> }
+
 /** Starts until one is within the budget, five times at most. */
 const starts: {
   (
-    done: ReadonlyArray<StartResult>
+    tally: Tally
   ): (left: number) => Effect.Effect<ReadonlyArray<StartResult>, never, ChildProcessSpawner.ChildProcessSpawner>
   (
     left: number,
-    done: ReadonlyArray<StartResult>
+    tally: Tally
   ): Effect.Effect<ReadonlyArray<StartResult>, never, ChildProcessSpawner.ChildProcessSpawner>
 } = dual(
   2,
   (
     left: number,
-    done: ReadonlyArray<StartResult>
+    tally: Tally
   ): Effect.Effect<ReadonlyArray<StartResult>, never, ChildProcessSpawner.ChildProcessSpawner> =>
     left === 0
-      ? Effect.succeed(done)
-      : Effect.flatMap(Effect.orDie(startOnce), (run) =>
-          run.code === 0 && run.cpuMs < budgetCpuMs ? Effect.succeed([...done, run]) : starts(left - 1, [...done, run])
+      ? Effect.succeed(tally.done)
+      : Effect.flatMap(Effect.orDie(startOnce(tally.budget)), (run) =>
+          run.code === 0 && run.cpuMs < tally.budget.cpuMs
+            ? Effect.succeed([...tally.done, run])
+            : starts(left - 1, { budget: tally.budget, done: [...tally.done, run] })
         )
 )
+
+/** Holds the fastest of up to five starts to its budget, every one of them ending well. */
+const heldTo = Effect.fnUntraced(function* (
+  budget: Budget
+): Effect.fn.Return<void, never, ChildProcessSpawner.ChildProcessSpawner> {
+  const runs = yield* starts(5, { budget, done: [] })
+  expect(A.map(runs, (run) => run.code)).toEqual(A.map(runs, () => 0))
+  const fastest = A.reduce(runs, Number.POSITIVE_INFINITY, (least, run) => Order.min(Num.Order)(least, run.cpuMs))
+  expect(fastest).toBeLessThan(budget.cpuMs)
+})
 
 layer(NodeServices.layer, { excludeTestServices: true })("the CLI's start-up", (it) => {
   // The limit is not the budget and judges no start's speed: it only ends a start that hangs. Measured: the slowest
@@ -82,12 +113,13 @@ layer(NodeServices.layer, { excludeTestServices: true })("the CLI's start-up", (
   // three times that, and still well inside the job's 15 minutes.
   it.effect(
     "a command that does nothing starts within the budget, in processor time",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ChildProcessSpawner.ChildProcessSpawner> {
-      const runs = yield* starts(5, [])
-      expect(A.map(runs, (run) => run.code)).toEqual(A.map(runs, () => 0))
-      const fastest = A.reduce(runs, Number.POSITIVE_INFINITY, (least, run) => Order.min(Num.Order)(least, run.cpuMs))
-      expect(fastest).toBeLessThan(budgetCpuMs)
-    }),
+    () => heldTo({ args: "--version", cpuMs: budgetCpuMs }),
+    300_000
+  )
+
+  it.effect(
+    "a laws command starts within its own budget, in processor time, loading no other group",
+    () => heldTo({ args: "laws --help", cpuMs: lawsBudgetCpuMs }),
     300_000
   )
 })
