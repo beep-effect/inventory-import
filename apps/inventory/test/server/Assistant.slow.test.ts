@@ -7,7 +7,7 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertDefined, assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -106,6 +106,34 @@ layer(TestApp)("the table assistant with no AI key", (it) => {
     })
   )
 })
+
+// AI turned off (AI_ENABLED=false), with a key or not: the rules answer and say AI is off, never that a key is missing.
+layer(testAppWith(OpenRouterTest.off("disabled", ModelId.make("test/model"))))(
+  "the table assistant with AI turned off",
+  (it) => {
+    it.effect(
+      "the rules answer and say AI is turned off, not that a key is missing",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | S.SchemaError
+        | NotSignedIn
+        | StorageUnavailable
+        | BadRequestProblem
+        | InternalServerErrorProblem
+        | CrossSiteRequest
+        | HttpClientError,
+        TestApiNeeds<"assistant">
+      > {
+        const client = yield* HttpApiTest.groups(Api, ["assistant"])
+        const read = yield* client.assistant.view(request("Sort by name descending and only Box")).pipe(as("mem_priya"))
+        assertSuccess(
+          Result.map(read, (answer) => answer.answeredBy),
+          AnsweredBy.cases.Rules.make({ reason: "AI is turned off, so the rules answered." })
+        )
+      })
+    )
+  }
+)
 
 const toJson = S.encodeEffect(S.fromJsonString(S.Unknown))
 
