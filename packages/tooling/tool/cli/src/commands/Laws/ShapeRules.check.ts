@@ -19,6 +19,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
@@ -29,11 +30,13 @@ import {
   generatorsNotDual,
   generatorsUntyped,
   generatorsWrapped,
+  innerNotDual,
   namedStructs,
   plainHelpersNotDual,
   schemaTypesBroken,
   servicesUnshaped,
-  staticsNotDual
+  staticsNotDual,
+  typesNotDual
 } from "./internal/shapesCode.ts"
 
 /**
@@ -240,17 +243,25 @@ export const dualGeneratorsSpec: ListedSpec = {
  * What "dual, widened" adds to the dual law (Benjamin, 2026-11-29): a plain function given a name at module scope, of
  * two values or more, whatever its values are called, but a React hook. goals/dual-everywhere emptied and deleted its
  * ledger. "Dual covers class statics" (2026-11-30) adds a class's static method, or static field holding a function,
- * of two values or more, on a class at module scope.
+ * of two values or more, on a class at module scope. "Dual covers every function but a hook" (2026-11-30) adds a
+ * function type we declare with one signature (a member, an alias, a typed `const`), a function declared inside
+ * another, an own object's member and a class's instance member; a callback handed to a call stays free.
  */
 export const dualPlainSpec: ListedSpec = {
   check: "dual:check",
-  rule: "every plain function named at module scope, and every static function of a class there, with two values or more is dual, its subject first",
+  rule: "every function of two values or more that is not a callback handed to a call, and every function type we declare of two values or more, is dual, its subject first, but a React hook",
   instead:
-    "a named function of two values or more that is not dual: put the value it acts on first, write its two signatures on the const, and wrap it: const f: { (b: B): (self: A) => C; (self: A, b: B): C } = dual(2, (self: A, b: B): C => …); a class's static the same, as a typed field: static readonly f: { (self: A, b: B): C; (b: B): (self: A) => C } = dual(2, (self: A, b: B): C => …); an optional or rest value becomes one options value",
+    "a named function of two values or more that is not dual: put the value it acts on first, write its two signatures on the const, and wrap it: const f: { (b: B): (self: A) => C; (self: A, b: B): C } = dual(2, (self: A, b: B): C => …); a class's static the same, as a typed field: static readonly f: { (self: A, b: B): C; (b: B): (self: A) => C } = dual(2, (self: A, b: B): C => …); a function type we declare (an interface's or a type literal's member, a type alias, a typed const) is written as its two signatures, { (b: B): (self: A) => C; (self: A, b: B): C }, so what implements it is dual(…); a function declared inside another, an object's member and a class's instance member the same as a const; one whose order a library sets (a fake Storage's setItem, a stand-in for history.pushState) is given that library's type instead (satisfies Pick<Storage, \"setItem\">, const go: History[\"pushState\"]); an optional or rest value becomes one options value",
   ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: (program) => [...plainHelpersNotDual(program), ...staticsNotDual(program)],
+  offsets: (program) =>
+    A.dedupe([
+      ...plainHelpersNotDual(program),
+      ...staticsNotDual(program),
+      ...typesNotDual(program),
+      ...innerNotDual(program)
+    ]),
   exceptions: []
 }
 

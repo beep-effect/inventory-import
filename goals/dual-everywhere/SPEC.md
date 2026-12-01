@@ -2,7 +2,7 @@
 type: Goal
 title: Dual everywhere
 description: "Every plain function given a name at module scope that takes two values or more is dual, its subject first, but a React hook: the widened dual:check holds it with a ledger that only falls, and the sweep takes the ledger to none and deletes it, with no change to what the code does."
-status: done
+status: active
 from: explorations/ideal-architecture
 ---
 
@@ -53,9 +53,25 @@ a class's static member that is a function of two values or more slipped past bo
       imported as `import * as Csv` / `import * as Xlsx` everywhere.
 - [x] `bun run dual:check` passes with no ledger and no new exception, in one pull request.
 
+Reopened again 2026-11-30 ([dual covers every function but a hook](../../explorations/ideal-architecture/decisions/2026-11-30-dual-covers-every-function-but-a-hook.md)):
+`Holds.left(registry, member, held)` in `packages/client/src/Api.atoms.ts`, the object `makeHolds` returns for it, and
+the handlers declared inside React components slipped past every reader. Benjamin: "The only time a function or method
+with 2 or more parameters shouldn't be dual is if that function is a react hook."
+
+- [x] `bun run beep laws dual` reads a function type we declare with one signature (a member, a lone call or method
+      signature, a type alias, a typed `const` or field), a function declared inside another, an own object's member
+      and a class's instance member, with tests in `packages/tooling/tool/cli/test/ShapeRules.test.ts` that refuse each
+      broken case and pass the free ones (a callback handed to a call, a library-typed object, a hook, a dual, one
+      value, another library's augmented types).
+- [x] SH-3 in `docs/standards/shapes.md` and `docs/laws.md` state the rule. `bun run docs:check` passes.
+- [ ] The 457 places it found on 2026-11-30 (213 files) are dual, or name the library type that orders them, with no
+      change to what the code does; `bun run dual:check` passes with no ledger and no new exception, in one pull
+      request.
+
 ## Decisions
 
 - [2026-11-29: dual, widened](../../explorations/ideal-architecture/decisions/2026-11-29-dual-every-named-helper.md)
 - [2026-11-30: dual covers class statics](../../explorations/ideal-architecture/decisions/2026-11-30-dual-covers-class-statics.md)
+- [2026-11-30: dual covers every function but a hook](../../explorations/ideal-architecture/decisions/2026-11-30-dual-covers-every-function-but-a-hook.md)
 - [2026-11-30: format facades are module namespaces](../../explorations/ideal-architecture/decisions/2026-11-30-format-facades-are-module-namespaces.md)
 - [2026-11-29: shape rules (R3)](../../explorations/ideal-architecture/DECISIONS.md)

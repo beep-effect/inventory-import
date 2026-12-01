@@ -19,6 +19,7 @@ is `packages/tooling/tool/cli/ledgers/dual.json` shrinking; a package is done wh
 | 3 | Lanes, a package each, largest first: `packages/tooling/tool` (335 places, 97 files), `packages/foundation/ui-system/ui` (186, 30), `packages/catalog/web` (127, 46), `packages/catalog/domain` (86, 37), `packages/foundation/modeling` (75, 22), `apps/inventory` (35, 19), `packages/ontology` (52, 9), `packages/review` (28, 15), `packages/client` (16, 7), and the rest together (43, 32) | volume pool, then agent | done |
 | 4 | Close: the ledger empty and deleted, `dualPlainSpec.ledger` set to `O.none()`, `bun run check:full`, the closing note | agent | done |
 | 5 | Reopened: the dual law reads a class's static functions ([decision](../../explorations/ideal-architecture/decisions/2026-11-30-dual-covers-class-statics.md)); `Csv` and `Xlsx` become module namespaces ([decision](../../explorations/ideal-architecture/decisions/2026-11-30-format-facades-are-module-namespaces.md)); the 44 places (18 in the two facades, 26 class statics) rewritten, one pull request, no ledger | agent | done |
+| 6 | Reopened again: the law reads declared function types, functions inside another, own objects' members and instance members ([decision](../../explorations/ideal-architecture/decisions/2026-11-30-dual-covers-every-function-but-a-hook.md)); the 457 places rewritten in lanes by package, one pull request, no ledger | agent | doing |
 
 The counts are from 2026-11-29. A lane runs `bun run beep laws places <folder>`, rewrites each place in SH-3's form,
 runs `bun run beep laws lower`, and commits the ledger with the code. `apps/inventory/scripts/*.mjs` (6 places) wait
@@ -56,4 +57,4 @@ once (`Optimistic.atoms.test.ts`), since TypeScript infers from the last signatu
 
 ## Current blocker
 
-None. The goal is closed.
+None. Step 6 is under way.

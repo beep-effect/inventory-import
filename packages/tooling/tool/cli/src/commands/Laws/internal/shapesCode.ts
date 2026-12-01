@@ -54,7 +54,7 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { Node } from "./tryCode.ts"
-import { children, isNode } from "./tryCode.ts"
+import { children, isNode, typeIs } from "./tryCode.ts"
 
 /** The names a helper's parameter takes when it is the value the helper acts on. */
 export const subjectNames: ReadonlyArray<string> = ["cause", "error", "self", "input"]
@@ -1222,3 +1222,200 @@ export const staticsNotDual = (program: Node): ReadonlyArray<number> =>
       return O.exists(staticFunction(member), (fn) => valuesOf(fn).length >= 2) ? [member.start] : []
     })
   })
+
+/** Where a node stands for the widest dual readers: its parent, and how many function bodies hold it. */
+interface Standing {
+  readonly node: Node
+  readonly parent: O.Option<Node>
+  readonly depth: number
+}
+
+/** Every node of a tree with where it stands, another library's augmented types left out. */
+const standingsOf = (program: Node): ReadonlyArray<Standing> => {
+  const all: Array<Standing> = []
+  const left: Array<Standing> = [{ node: program, parent: O.none(), depth: 0 }]
+  while (A.isArrayNonEmpty(left)) {
+    const standing = A.lastNonEmpty(left)
+    left.splice(-1, 1)
+    if (augments(standing.node)) continue
+    all.push(standing)
+    const depth = isFunction(standing.node) ? standing.depth + 1 : standing.depth
+    for (const next of children(standing.node)) left.push({ node: next, parent: O.some(standing.node), depth })
+  }
+  return all
+}
+
+/** A member's name: an identifier's, or a string key's. */
+const keyOf = (key: unknown): O.Option<string> =>
+  isNode(key) && key.type === "Literal" && P.isString(key["value"]) ? O.some(key["value"]) : nameOf(key)
+
+/** Whether a member is named as a React hook, `use` and a capital. */
+const hookKeyed = (member: Node): boolean => O.exists(keyOf(member["key"]), isHookName)
+
+/** Whether a function, or a signature, takes two values or more. */
+const takesTwo = (fn: Node): boolean => valuesOf(fn).length >= 2
+
+/** What a parameter list's parentheses or an annotation hold: the type itself. */
+const typeIn = (type: unknown): unknown =>
+  isNode(type) && (type.type === "TSTypeAnnotation" || type.type === "TSParenthesizedType")
+    ? typeIn(type["typeAnnotation"])
+    : type
+
+/** Whether a type is one function type of two values or more: written so, it has no data-last form. */
+const oneFunctionOfTwo = (type: unknown): boolean => {
+  const inner = typeIn(type)
+  return isNode(inner) && inner.type === "TSFunctionType" && takesTwo(inner)
+}
+
+/**
+ * Where a function type we declare takes two values or more and has one signature, so what implements it cannot be
+ * dual (Benjamin, 2026-11-30, "dual covers every function but a hook"): an interface's or a type literal's member that
+ * is a function type, a method signature with no other of its name, a lone call signature, a type alias of a function
+ * type, and a `const` or a class's field typed by one. A function type a parameter takes is a callback's, ordered by
+ * the call, and is not read; nor is a member named as a React hook.
+ *
+ * @example typesNotDual(program of "interface Holds { left: (registry: R, member: string) => void }") // [its offset]
+ */
+export const typesNotDual = (program: Node): ReadonlyArray<number> =>
+  A.flatMap(standingsOf(program), ({ node }): ReadonlyArray<number> => {
+    if (node.type === "TSTypeAliasDeclaration") return oneFunctionOfTwo(node["typeAnnotation"]) ? [node.start] : []
+    if (node.type === "VariableDeclarator") {
+      return isNode(node["id"]) && oneFunctionOfTwo(node["id"]["typeAnnotation"]) ? [node.start] : []
+    }
+    if (node.type === "PropertyDefinition" || node.type === "TSPropertySignature") {
+      return !hookKeyed(node) && oneFunctionOfTwo(node["typeAnnotation"]) ? [node.start] : []
+    }
+    if (node.type !== "TSInterfaceBody" && node.type !== "TSTypeLiteral") return []
+    const members = typeMembers(node)
+    const calls = A.filter(members, (member) => member.type === "TSCallSignatureDeclaration")
+    const lone = calls.length === 1 ? A.filter(calls, takesTwo) : []
+    const methods = A.filter(members, (member) => member.type === "TSMethodSignature" && member["kind"] === "method")
+    const loneMethods = A.filter(
+      methods,
+      (method) =>
+        takesTwo(method) &&
+        !hookKeyed(method) &&
+        A.every(
+          methods,
+          (other) =>
+            other === method || !O.exists(keyOf(other["key"]), (name) => O.contains(keyOf(method["key"]), name))
+        )
+    )
+    return A.map([...lone, ...loneMethods], (signature) => signature.start)
+  })
+
+/** The values a function returns, its own `return`s and an arrow's expression, not a function's inside it. */
+const returnsOf = (fn: Node): ReadonlyArray<unknown> => {
+  const body = fn["body"]
+  if (!isNode(body)) return []
+  if (body.type !== "BlockStatement") return [body]
+  const found: Array<unknown> = []
+  const left: Array<Node> = [body]
+  while (A.isArrayNonEmpty(left)) {
+    const node = A.lastNonEmpty(left)
+    left.splice(-1, 1)
+    if (
+      typeIs(node, [
+        "ArrowFunctionExpression",
+        "FunctionExpression",
+        "FunctionDeclaration",
+        "ClassDeclaration",
+        "ClassExpression"
+      ])
+    )
+      continue
+    if (node.type === "ReturnStatement") found.push(node["argument"])
+    else for (const next of children(node)) left.push(next)
+  }
+  return found
+}
+
+/** What a value is under parentheses only: `satisfies` and `as` give it a type, so they are not looked through. */
+const bare = (node: unknown): unknown =>
+  isNode(node) && node.type === "ParenthesizedExpression" ? bare(node["expression"]) : node
+
+/** The function an object's member or a class's member is: a method's own, or what a property holds. */
+const memberFunction = (member: Node): O.Option<Node> => {
+  if (member["kind"] === "get" || member["kind"] === "set" || member["kind"] === "constructor") return O.none()
+  const value = unwrapped(member["value"])
+  if (isFunction(value)) return O.some(value)
+  if (isNode(value) && value.type === "TSEmptyBodyFunctionExpression") return O.some(value)
+  return isNode(value) && value.type === "CallExpression" ? effectFnBody(value) : O.none()
+}
+
+/** Whether a declaration gives a name with no type of its own: `const f = …`, not `const f: T = …`. */
+const untypedConst = (node: Node): boolean =>
+  node.type === "VariableDeclarator" && isNode(node["id"]) && !isNode(node["id"]["typeAnnotation"])
+
+/**
+ * The objects that are declarations of their own: a `const`'s with no type of its own, what a function given a name
+ * and no stated return type returns, and an object one of those holds as a member. An object handed to a call, or
+ * under `satisfies` or `as`, takes the type its context gives it.
+ */
+const ownObjects = (all: ReadonlyArray<Standing>): ReadonlyArray<Node> => {
+  const named = A.flatMap(all, ({ node }): ReadonlyArray<Node> => {
+    if (node.type === "FunctionDeclaration") return [node]
+    if (!untypedConst(node)) return []
+    const init = unwrapped(node["init"])
+    return isFunction(init) ? [init] : []
+  })
+  const roots: Array<unknown> = [
+    ...A.flatMap(all, ({ node }) => (untypedConst(node) ? [node["init"]] : [])),
+    ...A.flatMap(named, (fn) => (isNode(fn["returnType"]) ? [] : returnsOf(fn)))
+  ]
+  const found: Array<Node> = []
+  while (A.isArrayNonEmpty(roots)) {
+    const value = bare(A.lastNonEmpty(roots))
+    roots.splice(-1, 1)
+    if (!isNode(value) || value.type !== "ObjectExpression") continue
+    found.push(value)
+    for (const property of nodesIn(value["properties"])) roots.push(property["value"])
+  }
+  return found
+}
+
+/**
+ * Where a function of two values or more is not dual beyond the module-scope readers (Benjamin, 2026-11-30, "dual
+ * covers every function but a hook"): one declared inside another function's body, at any depth; an object's member
+ * where the object is a declaration of its own (`ownObjects`); and a class's member, an instance method or field
+ * anywhere and a static on a class inside a function. A callback handed to a call takes the call's order and is not
+ * read, nor is a React hook, nor what the older reader, R3, the module-scope reader or the statics reader counts.
+ *
+ * @example innerNotDual(program of "const f = () => { const g = (a, b) => a }") // [the offset of g]
+ */
+export const innerNotDual = (program: Node): ReadonlyArray<number> => {
+  const all = standingsOf(program)
+  const counted = [...helpersNotDual(program), ...generatorsNotDual(program)]
+  const moduleClasses = A.map(A.flatMap(nodesIn(program["body"]), classesAt), (declared) => declared.start)
+  const inner = A.flatMap(all, ({ depth, node }): ReadonlyArray<number> => {
+    if (depth === 0) return []
+    if (node.type === "FunctionDeclaration") {
+      return takesTwo(node) && !O.exists(nameOf(node["id"]), isHookName) ? [node.start] : []
+    }
+    if (!untypedConst(node) || O.exists(nameOf(node["id"]), isHookName)) return []
+    const init = unwrapped(node["init"])
+    return isFunction(init) && takesTwo(init) ? [node.start] : []
+  })
+  const members = A.flatMap(ownObjects(all), (object) =>
+    A.flatMap(nodesIn(object["properties"]), (property): ReadonlyArray<number> =>
+      property.type === "Property" && !hookKeyed(property) && O.exists(memberFunction(property), takesTwo)
+        ? [property.start]
+        : []
+    )
+  )
+  const classMembers = A.flatMap(all, ({ node }): ReadonlyArray<number> => {
+    if (node.type !== "ClassDeclaration" && node.type !== "ClassExpression") return []
+    const atModule = A.contains(moduleClasses, node.start)
+    const body = node["body"]
+    return A.flatMap(isNode(body) ? nodesIn(body["body"]) : [], (member): ReadonlyArray<number> => {
+      if ((member["static"] === true && atModule) || hookKeyed(member)) return []
+      if (member.type === "PropertyDefinition" && isNode(member["typeAnnotation"])) return []
+      const readable =
+        member.type === "MethodDefinition" ||
+        member.type === "TSAbstractMethodDefinition" ||
+        member.type === "PropertyDefinition"
+      return readable && O.exists(memberFunction(member), takesTwo) ? [member.start] : []
+    })
+  })
+  return A.filter(A.dedupe([...inner, ...members, ...classMembers]), (offset) => !A.contains(counted, offset))
+}
