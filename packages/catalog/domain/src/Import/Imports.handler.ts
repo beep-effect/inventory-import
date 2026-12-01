@@ -1503,7 +1503,11 @@ export const importsEndpoints = Effect.gen(function* () {
           Effect.as(true),
           Effect.catchTags({
             ItemsStillBeingWritten: () => Effect.fail(DraftBusy.make({ reason: "Try again in a moment." })),
-            StillBeingTakenBack: () => Effect.fail(DraftBusy.make({ reason: "Try again in a moment." })),
+            // The words name what is still running and the one thing to do (Benjamin, 2026-11-30).
+            StillBeingTakenBack: () =>
+              Effect.fail(
+                DraftBusy.make({ reason: "This import is still being taken back. Reopen it once that finishes." })
+              ),
             NotClosed: () => Effect.succeed(true),
             NotPermitted: () => Effect.fail(notPermitted(actor)),
             // An import the model has no record of is reopened as before, with its audit line, and logged (Benjamin,
