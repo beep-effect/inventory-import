@@ -16,6 +16,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -126,6 +127,7 @@ describe("a model column match", () => {
       const other = yield* Effect.fromOption(memberOf({ ...memberStart, id: "mem_ana", account: "Ana" }))
       const table = yield* stage(textFile("First,Second,Third\nA-1,Chair,Wooden"))
       const world = yield* modelWorld({ importId, table, owner, members: [owner, other] })
+      const keptAlive: Array<boolean> = []
       const runtime = yield* Effect.acquireRelease(
         Effect.sync(() =>
           Context.make(CatalogClient, catalogClientWith({})).pipe(Layer.succeedContext, ManagedRuntime.make)
@@ -148,8 +150,19 @@ describe("a model column match", () => {
         })
       })
 
-      const registry = yield* world.registryAs(owner)
       const client = yield* world.memberAs(owner)
+      // The page's client records whether each match went as the browser keeps it when the page is left (`keepalive`).
+      const registry = yield* world.registryOver({
+        who: owner,
+        client: {
+          ...client,
+          MatchColumn: (...sent: Parameters<typeof client.MatchColumn>) =>
+            Effect.flatMap(Effect.serviceOption(FetchHttpClient.RequestInit), (init) => {
+              keptAlive.push(O.exists(init, (given) => given.keepalive === true))
+              return client.MatchColumn(...sent)
+            })
+        }
+      })
       const colleague = yield* world.memberAs(other)
       const shown = importMatching.shown(importId)
       const pending = importMatching.pending(importId)
@@ -173,6 +186,8 @@ describe("a model column match", () => {
       const receipt = yield* AtomRegistry.getResult(registry, send, { suspendOnWaiting: true })
       const ids = registry.get(pending)
       expect(ids).toHaveLength(1)
+      // A match pressed just before the page is left still reaches the server.
+      expect(keptAlive).toEqual([true])
       expect(O.map(shownState(), (state) => state.columns)).toEqual(O.some(first.columns))
       yield* world.drain
       yield* settle

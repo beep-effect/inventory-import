@@ -48,7 +48,7 @@ import type { review } from "@inventory/catalog-domain/Review/Review.rules"
 import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
 import { registryOf } from "@inventory/client/Api.atoms"
 import { nextMicrotask, onceEnded } from "@inventory/client/Api.rules"
-import { apiNow } from "@inventory/client/Api.runtime"
+import { apiNow, fitsPastThePage, outlivesThePage } from "@inventory/client/Api.runtime"
 import { member } from "@inventory/client/Member.atoms"
 import { askWhoIsSignedIn, onceSignedInKnown } from "@inventory/client/Member.runtime"
 import { failureOf, isTransient, sayError } from "@inventory/client/SayError.rules"
@@ -109,6 +109,9 @@ const HeldReviewState = ReviewState.pipe(
     })
   )
 )
+
+/** A confirm as the JSON text that goes on the wire, to weigh it before it is sent; none when it cannot be encoded. */
+const confirmOnTheWire = S.encodeOption(S.fromJsonString(S.toCodecJson(ConfirmRequest)))
 
 /**
  * What the Review step holds for one import besides its draft: the region's decisions with their undo history (none
@@ -467,7 +470,14 @@ const perform = (input: {
             { commandId, seen: named.seen, shown: named.shown, revision, madeOn, ...delta },
             { disableChecks: true }
           )
-          yield* call((api) => api.imports.commit({ params: { id }, payload })).pipe(
+          // Sent so that it reaches the server even when the page is left right after the press, while its body is
+          // small enough for the browser to keep (`fitsPastThePage`): a confirm carrying many decisions not saved yet
+          // is sent as before.
+          const kept = O.exists(confirmOnTheWire(payload), fitsPastThePage)
+          yield* call((api) => {
+            const commit = api.imports.commit({ params: { id }, payload })
+            return kept ? outlivesThePage(commit) : commit
+          }).pipe(
             onceEnded((exit) =>
               Exit.match(exit, {
                 onSuccess: (view) => {

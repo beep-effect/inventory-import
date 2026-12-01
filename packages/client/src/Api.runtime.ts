@@ -186,6 +186,19 @@ export const outlivesThePage = <A, E, R>(
   Effect.provideService(write, FetchHttpClient.RequestInit, keptPastThePage)
 
 /**
+ * The most a body kept past the page may weigh, in bytes. The browser allows 64 KiB for all of a page's kept requests
+ * in flight together and refuses one over it outright, so half is used, and the rest left for another press still out.
+ */
+const keptBodyBytes = 32 * 1024
+
+/**
+ * Whether a write's body, as the JSON text that goes on the wire, is small enough to send with `outlivesThePage`. A write whose body
+ * grows with the file (a confirm carrying decisions not saved yet) is kept only while it is this small; a larger one is
+ * sent as before, since the browser would refuse it kept.
+ */
+export const fitsPastThePage = (wire: string): boolean => new TextEncoder().encode(wire).byteLength <= keptBodyBytes
+
+/**
  * One member's read: the request (`asked`), what a screen gave it (`beside`), the two as one answer (`held`, which is
  * what is kept) and what a screen reads (`read`). An answer a screen gives is shown at once and never ends a request
  * that is out: that request lands, and the server is asked once more because the given answer may be the newer one.

@@ -9,6 +9,7 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -100,6 +101,21 @@ const world = (remove: Remove): ReturnType<typeof worldOn> =>
   Effect.flatMap(testTime, (time) => worldOn({ remove, time }))
 
 describe("removing an open import", () => {
+  it.effect(
+    "is sent as the browser keeps it when the page is left, so a person who leaves right after pressing still has it removed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const kept: Array<boolean> = []
+      const t = yield* world(() =>
+        Effect.flatMap(Effect.serviceOption(FetchHttpClient.RequestInit), (init) =>
+          Effect.sync(() => kept.push(O.exists(init, (given) => given.keepalive === true)))
+        )
+      )
+      yield* settle
+      yield* t.press(t.first)
+      expect(kept).toEqual([true])
+    })
+  )
+
   it.effect(
     "that is already gone counts as removed",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
