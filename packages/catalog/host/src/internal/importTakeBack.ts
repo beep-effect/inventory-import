@@ -35,10 +35,13 @@ import type { TakeBackWrite } from "@inventory/catalog-domain/Import/values/Take
 import { TookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { Scope as ImportScope, ImportStoreKit } from "../ImportStore.adapter.ts"
 import { lineOf } from "./auditLine.ts"
 import type { ImportReads } from "./importReads.ts"
+import type { StorageFailure } from "./storage.ts"
+import { storageRefused } from "./storage.ts"
 
 /** The members that take a confirm back and read what confirms and take-backs did. */
 export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches">) => {
@@ -171,14 +174,22 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
   // What the span says: the import, how many confirms were asked for, how it ended, and `refused` when none of them
   // was in force any more. Never the file's name. The same is logged once, as one Info line.
   const takeBackSpan: {
-    (write: TakeBackWrite): <E, R>(effect: Effect.Effect<TookBack, E, R>) => Effect.Effect<TookBack, never, R>
-    <E, R>(effect: Effect.Effect<TookBack, E, R>, write: TakeBackWrite): Effect.Effect<TookBack, never, R>
+    (
+      write: TakeBackWrite
+    ): <R>(effect: Effect.Effect<TookBack, StorageFailure, R>) => Effect.Effect<TookBack, StorageUnavailable, R>
+    <R>(
+      effect: Effect.Effect<TookBack, StorageFailure, R>,
+      write: TakeBackWrite
+    ): Effect.Effect<TookBack, StorageUnavailable, R>
   } = dual(
     2,
-    <E, R>(effect: Effect.Effect<TookBack, E, R>, write: TakeBackWrite): Effect.Effect<TookBack, never, R> => {
+    <R>(
+      effect: Effect.Effect<TookBack, StorageFailure, R>,
+      write: TakeBackWrite
+    ): Effect.Effect<TookBack, StorageUnavailable, R> => {
       const asked = { "import.id": write.draft, "import.take_back.confirms": write.confirms.length } as const
       return effect.pipe(
-        Effect.orDie,
+        storageRefused({ step: "Imports.takeBack", during: "write" }),
         Span.before(asked),
         Span.after((done) => ({ "import.result": done.kind })),
         Effect.tap((done) =>
@@ -230,51 +241,54 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
         ? TookBack.cases.tookBack.make({})
         : TookBack.cases.nothingInForce.make({})
     },
-    takeBackSpan<D1Error, never>
+    takeBackSpan<never>
   )
 
   const history: ImportStoreShape["history"] = dual(
     2,
-    Effect.fn("Imports.history")(function* (
-      importId: string,
-      organizationId: OrganizationId
-    ): Effect.fn.Return<ReadonlyArray<ImportEvent>, S.SchemaError | SqlError.SqlError> {
-      const confirms = yield* findBatches(Scope.make({ org: organizationId, id: importId }, { disableChecks: true }))
-      // One take-back can reverse several confirms of the import. It is one event, and its numbers are the sums
-      // over every confirm it reversed, so "removed" is every item that take-back removed, not the last confirm's.
-      const groups = A.groupBy(
-        A.getSomes(A.map(confirms, (row) => O.map(row.takeBackId, (id) => ({ id, row })))),
-        ({ id }) => id
-      )
-      const events = A.flatMap(confirms, (row): ReadonlyArray<ImportEvent> => {
-        const group = O.flatMap(row.takeBackId, (id) => R.get(groups, id))
-        return [
-          ImportEvent.cases.Confirmed.make({
-            batchId: row.id,
-            by: row.confirmedByName,
-            at: row.confirmedAt,
-            created: row.created,
-            updated: row.updated,
-            already: row.already,
-            notImported: row.notImported
-          }),
-          // A take-back stamps who and when in one statement: an event is said only when both are stored.
-          ...(O.isNone(row.attribution) || O.isNone(group) || group.value[0].row !== row
-            ? []
-            : [
-                ImportEvent.cases.TakenBack.make({
-                  batchId: row.id,
-                  ...row.attribution.value,
-                  ...sumTakeBackHistory(A.map(group.value, ({ row }) => row))
-                })
-              ])
-        ]
-      })
-      return A.sort(
-        events,
-        Order.mapInput(DateTime.Order, (event: ImportEvent) => event.at)
-      )
-    }, Effect.orDie)
+    Effect.fn("Imports.history")(
+      function* (
+        importId: string,
+        organizationId: OrganizationId
+      ): Effect.fn.Return<ReadonlyArray<ImportEvent>, S.SchemaError | SqlError.SqlError> {
+        const confirms = yield* findBatches(Scope.make({ org: organizationId, id: importId }, { disableChecks: true }))
+        // One take-back can reverse several confirms of the import. It is one event, and its numbers are the sums
+        // over every confirm it reversed, so "removed" is every item that take-back removed, not the last confirm's.
+        const groups = A.groupBy(
+          A.getSomes(A.map(confirms, (row) => O.map(row.takeBackId, (id) => ({ id, row })))),
+          ({ id }) => id
+        )
+        const events = A.flatMap(confirms, (row): ReadonlyArray<ImportEvent> => {
+          const group = O.flatMap(row.takeBackId, (id) => R.get(groups, id))
+          return [
+            ImportEvent.cases.Confirmed.make({
+              batchId: row.id,
+              by: row.confirmedByName,
+              at: row.confirmedAt,
+              created: row.created,
+              updated: row.updated,
+              already: row.already,
+              notImported: row.notImported
+            }),
+            // A take-back stamps who and when in one statement: an event is said only when both are stored.
+            ...(O.isNone(row.attribution) || O.isNone(group) || group.value[0].row !== row
+              ? []
+              : [
+                  ImportEvent.cases.TakenBack.make({
+                    batchId: row.id,
+                    ...row.attribution.value,
+                    ...sumTakeBackHistory(A.map(group.value, ({ row }) => row))
+                  })
+                ])
+          ]
+        })
+        return A.sort(
+          events,
+          Order.mapInput(DateTime.Order, (event: ImportEvent) => event.at)
+        )
+      },
+      storageRefused({ step: "Imports.history", during: "read" })
+    )
   )
 
   // What a take-back would do now: four reads in one batch, so they describe the same moment.
@@ -391,70 +405,70 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
 
   const takeBackState: ImportStoreShape["takeBackState"] = dual(
     2,
-    Effect.fn("Imports.takeBackState")(function* (
-      importId: string,
-      organizationId: OrganizationId
-    ): Effect.fn.Return<TakeBackState, D1Error> {
-      const scope = Scope.make({ org: organizationId, id: importId }, { disableChecks: true })
-      const [confirms, removable, restorable, changed, kept] = yield* batch([
-        confirmsInForce(scope),
-        removableCount(scope),
-        restorableCount(scope),
-        changedItems(false)(scope),
-        changedItems(true)(scope)
-      ])
-      return yield* stateOf({ confirms, removable, restorable, changed, kept })
-    }, Effect.orDie)
+    Effect.fn("Imports.takeBackState")(
+      function* (importId: string, organizationId: OrganizationId): Effect.fn.Return<TakeBackState, D1Error> {
+        const scope = Scope.make({ org: organizationId, id: importId }, { disableChecks: true })
+        const [confirms, removable, restorable, changed, kept] = yield* batch([
+          confirmsInForce(scope),
+          removableCount(scope),
+          restorableCount(scope),
+          changedItems(false)(scope),
+          changedItems(true)(scope)
+        ])
+        return yield* stateOf({ confirms, removable, restorable, changed, kept })
+      },
+      storageRefused({ step: "Imports.takeBackState", during: "read" })
+    )
   )
 
   const takeBackCounts: ImportStoreShape["takeBackCounts"] = dual(
     2,
-    Effect.fn("Imports.takeBackCounts")(function* (
-      importId: string,
-      organizationId: OrganizationId
-    ): Effect.fn.Return<TakeBackCounts, D1Error> {
-      const scope = Scope.make({ org: organizationId, id: importId }, { disableChecks: true })
-      const counts = yield* run(changedCounts(scope))
-      return yield* O.match(A.head(counts), {
-        onNone: () => Effect.die(Invariant.make({ message: "take-back counts returned no row" })),
-        onSome: Effect.succeed
-      })
-    }, Effect.orDie)
+    Effect.fn("Imports.takeBackCounts")(
+      function* (importId: string, organizationId: OrganizationId): Effect.fn.Return<TakeBackCounts, D1Error> {
+        const scope = Scope.make({ org: organizationId, id: importId }, { disableChecks: true })
+        const counts = yield* run(changedCounts(scope))
+        return yield* O.match(A.head(counts), {
+          onNone: () => Effect.die(Invariant.make({ message: "take-back counts returned no row" })),
+          onSome: Effect.succeed
+        })
+      },
+      storageRefused({ step: "Imports.takeBackCounts", during: "read" })
+    )
   )
 
   // What `TakeBackPreview` reads: the state's five reads and the two counts, in one batch, so every number describes
   // the same moment. Each statement is the one `takeBackState` and `takeBackCounts` run.
   const preview: TakeBackPreviewStoreShape["preview"] = dual(
     2,
-    Effect.fn("Imports.takeBackPreview")(function* (
-      self: string,
-      organizationId: OrganizationId
-    ): Effect.fn.Return<TakeBackPreviewRead, D1Error> {
-      const scope = Scope.make({ org: organizationId, id: self }, { disableChecks: true })
-      const [confirms, removable, restorable, changed, kept, counts] = yield* batch([
-        confirmsInForce(scope),
-        removableCount(scope),
-        restorableCount(scope),
-        changedItems(false)(scope),
-        changedItems(true)(scope),
-        changedCounts(scope)
-      ])
-      const state = yield* stateOf({ confirms, removable, restorable, changed, kept })
-      const split = yield* O.match(A.head(counts), {
-        onNone: () => Effect.die(Invariant.make({ message: "take-back counts returned no row" })),
-        onSome: Effect.succeed
-      })
-      return TakeBackPreviewRead.make({
-        removable: state.removable,
-        restorable: state.restorable,
-        changed: state.changed,
-        changedCount: state.changedCount,
-        kept: state.kept,
-        keptCount: state.keptCount,
-        changedCreatedCount: split.kept,
-        changedReplacedCount: split.keptReplaced
-      })
-    }, Effect.orDie)
+    Effect.fn("Imports.takeBackPreview")(
+      function* (self: string, organizationId: OrganizationId): Effect.fn.Return<TakeBackPreviewRead, D1Error> {
+        const scope = Scope.make({ org: organizationId, id: self }, { disableChecks: true })
+        const [confirms, removable, restorable, changed, kept, counts] = yield* batch([
+          confirmsInForce(scope),
+          removableCount(scope),
+          restorableCount(scope),
+          changedItems(false)(scope),
+          changedItems(true)(scope),
+          changedCounts(scope)
+        ])
+        const state = yield* stateOf({ confirms, removable, restorable, changed, kept })
+        const split = yield* O.match(A.head(counts), {
+          onNone: () => Effect.die(Invariant.make({ message: "take-back counts returned no row" })),
+          onSome: Effect.succeed
+        })
+        return TakeBackPreviewRead.make({
+          removable: state.removable,
+          restorable: state.restorable,
+          changed: state.changed,
+          changedCount: state.changedCount,
+          kept: state.kept,
+          keptCount: state.keptCount,
+          changedCreatedCount: split.kept,
+          changedReplacedCount: split.keptReplaced
+        })
+      },
+      storageRefused({ step: "Imports.takeBackPreview", during: "read" })
+    )
   )
 
   return { takeBack, history, takeBackState, takeBackCounts, preview }

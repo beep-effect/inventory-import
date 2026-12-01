@@ -24,7 +24,9 @@ import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/Stage
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { CatalogState } from "../Catalog.memory.ts"
 import { removedLine, reopenedLine } from "../Draft/ImportActivity.rules.ts"
@@ -61,6 +63,7 @@ import {
   sameDraft
 } from "./memoryState.ts"
 import { withSaved } from "./memorySteps.ts"
+import { ownValue } from "./ownValue.ts"
 
 export const memoryDrafts = ({
   ref,
@@ -152,7 +155,7 @@ export const memoryDrafts = ({
           }))
         ]
       })
-    }, Effect.orDie)
+    }, ownValue("ImportStore.decide: a decision's flags did not encode"))
   )
 
   // One match, as the store's one batch: worked out from the state as it is read (`planMatch`, the same plan the D1
@@ -171,96 +174,105 @@ export const memoryDrafts = ({
       choice: { readonly field: Field; readonly column: O.Option<number> },
       detail: string,
       compare: CompareAtMatch
-    ): Effect.Effect<ChoicesSaved>
+    ): Effect.Effect<ChoicesSaved, StorageUnavailable>
   } = dual(
     5,
-    Effect.fnUntraced(function* (
-      actor: Member,
-      draft: Draft,
-      choice: { readonly field: Field; readonly column: O.Option<number> },
-      detail: string,
-      compare: CompareAtMatch
-    ): Effect.fn.Return<ChoicesSaved, S.SchemaError> {
-      const id = yield* random.uuidV4()
-      const at = yield* DateTime.now
-      const org = actor.organizationId
-      const attempt = Effect.gen(function* () {
-        const state = yield* Ref.get(ref)
-        const found = A.findFirst(state.drafts, sameDraft(org, draft.id))
-        if (O.isNone(found) || !DraftStatus.is.open(found.value.draft.status)) return O.some<ChoicesSaved>("closed")
-        const entry = found.value
-        const before = yield* S.decodeEffect(ChoicesJson)(entry.draft.choicesJson)
-        // Choices that are already so are not a change: no audit line and no new revision.
-        if (A.some(before, (old) => old.field === choice.field && sameColumn(old.column, choice.column))) {
-          return O.some<ChoicesSaved>("same")
-        }
-        const head = yield* S.decodeEffect(StagedHeadJson)(entry.draft.headJson)
-        const moves = yield* S.decodeEffect(MovesJson)(entry.draft.movesJson)
-        const plan = yield* planMatch({
-          head,
-          choices: before,
-          moves,
-          decisions: R.fromEntries(A.map(entry.decisions, (old) => [old.rowId, old.decision] as const)),
-          savedAt: R.fromEntries(A.map(entry.decisions, (old) => [old.rowId, old.savedAt] as const)),
-          choice,
-          revision: entry.draft.revision,
-          compare
+    Effect.fnUntraced(
+      function* (
+        actor: Member,
+        draft: Draft,
+        choice: { readonly field: Field; readonly column: O.Option<number> },
+        detail: string,
+        compare: CompareAtMatch
+      ): Effect.fn.Return<ChoicesSaved, S.SchemaError | StorageUnavailable> {
+        const id = yield* random.uuidV4()
+        const at = yield* DateTime.now
+        const org = actor.organizationId
+        const attempt = Effect.gen(function* () {
+          const state = yield* Ref.get(ref)
+          const found = A.findFirst(state.drafts, sameDraft(org, draft.id))
+          if (O.isNone(found) || !DraftStatus.is.open(found.value.draft.status)) return O.some<ChoicesSaved>("closed")
+          const entry = found.value
+          const before = yield* S.decodeEffect(ChoicesJson)(entry.draft.choicesJson)
+          // Choices that are already so are not a change: no audit line and no new revision.
+          if (A.some(before, (old) => old.field === choice.field && sameColumn(old.column, choice.column))) {
+            return O.some<ChoicesSaved>("same")
+          }
+          const head = yield* S.decodeEffect(StagedHeadJson)(entry.draft.headJson)
+          const moves = yield* S.decodeEffect(MovesJson)(entry.draft.movesJson)
+          const plan = yield* planMatch({
+            head,
+            choices: before,
+            moves,
+            decisions: R.fromEntries(A.map(entry.decisions, (old) => [old.rowId, old.decision] as const)),
+            savedAt: R.fromEntries(A.map(entry.decisions, (old) => [old.rowId, old.savedAt] as const)),
+            choice,
+            revision: entry.draft.revision,
+            compare
+          })
+          const choicesJson = yield* S.encodeEffect(ChoicesJson)(plan.choices)
+          const movesJson = yield* S.encodeEffect(MovesJson)(plan.moves)
+          const takenBack = takenBackOfMatch({
+            revision: plan.at,
+            by: actor.name,
+            matched: choice.field,
+            reads: plan.reads,
+            savedAt: R.fromEntries(A.map(entry.decisions, (old) => [old.rowId, old.savedAt] as const)),
+            notApplied: plan.notApplied
+          })
+          const kept = yield* S.decodeEffect(TakenBackJson)(entry.draft.takenBackJson)
+          const takenBackJson = yield* S.encodeEffect(TakenBackJson)(withTakeBacks({ kept, added: takenBack }))
+          // Every stored decision the match takes back, whoever made it; who made it stays.
+          const decisions = yield* Effect.forEach(
+            entry.decisions,
+            (old) =>
+              O.match(R.get(plan.rewrites, old.rowId), {
+                onNone: () => Effect.succeed(old),
+                onSome: (decision) =>
+                  Effect.map(S.encodeEffect(FlagsText)(decision), (encoded) => ({ ...old, json: encoded, decision }))
+              }),
+            { concurrency: 1 }
+          )
+          return yield* Ref.modify(ref, (now): readonly [O.Option<ChoicesSaved>, CatalogState] => {
+            if (now !== state) return [O.none(), now]
+            const next = mapDraft(now, org, draft.id, (held) => ({
+              ...held,
+              decisions,
+              draft: { ...held.draft, choicesJson, movesJson, takenBackJson, revision: plan.at }
+            }))
+            return [
+              O.some("saved"),
+              {
+                ...next,
+                activity: A.append(
+                  next.activity,
+                  line({
+                    id,
+                    organizationId: org,
+                    actorId: actor.id,
+                    actorName: actor.name,
+                    action: "Matched a column",
+                    detail: `${detail}${takenBackWords(takenBack)}`,
+                    at
+                  })
+                )
+              }
+            ]
+          })
         })
-        const choicesJson = yield* S.encodeEffect(ChoicesJson)(plan.choices)
-        const movesJson = yield* S.encodeEffect(MovesJson)(plan.moves)
-        const takenBack = takenBackOfMatch({
-          revision: plan.at,
-          by: actor.name,
-          matched: choice.field,
-          reads: plan.reads,
-          savedAt: R.fromEntries(A.map(entry.decisions, (old) => [old.rowId, old.savedAt] as const)),
-          notApplied: plan.notApplied
-        })
-        const kept = yield* S.decodeEffect(TakenBackJson)(entry.draft.takenBackJson)
-        const takenBackJson = yield* S.encodeEffect(TakenBackJson)(withTakeBacks({ kept, added: takenBack }))
-        // Every stored decision the match takes back, whoever made it; who made it stays.
-        const decisions = yield* Effect.forEach(
-          entry.decisions,
-          (old) =>
-            O.match(R.get(plan.rewrites, old.rowId), {
-              onNone: () => Effect.succeed(old),
-              onSome: (decision) =>
-                Effect.map(S.encodeEffect(FlagsText)(decision), (encoded) => ({ ...old, json: encoded, decision }))
-            }),
-          { concurrency: 1 }
+        // As the D1 store: a try overtaken by any change (a save, a match, an item) is worked out again, at most
+        // `draftTries` times, then answered as busy with nothing written.
+        const done = yield* Effect.repeat(attempt, { until: O.isSome, times: draftTries - 1 })
+        return O.match(done, { onNone: (): ChoicesSaved => "busy", onSome: identity })
+      },
+      Effect.catchTag("SchemaError", () =>
+        Effect.die(
+          Invariant.make({
+            message: "ImportStore.matchColumn: the draft's own choices, moves or take-backs did not decode or encode"
+          })
         )
-        return yield* Ref.modify(ref, (now): readonly [O.Option<ChoicesSaved>, CatalogState] => {
-          if (now !== state) return [O.none(), now]
-          const next = mapDraft(now, org, draft.id, (held) => ({
-            ...held,
-            decisions,
-            draft: { ...held.draft, choicesJson, movesJson, takenBackJson, revision: plan.at }
-          }))
-          return [
-            O.some("saved"),
-            {
-              ...next,
-              activity: A.append(
-                next.activity,
-                line({
-                  id,
-                  organizationId: org,
-                  actorId: actor.id,
-                  actorName: actor.name,
-                  action: "Matched a column",
-                  detail: `${detail}${takenBackWords(takenBack)}`,
-                  at
-                })
-              )
-            }
-          ]
-        })
-      })
-      // As the D1 store: a try overtaken by any change (a save, a match, an item) is worked out again, at most
-      // `draftTries` times, then answered as busy with nothing written.
-      const done = yield* Effect.repeat(attempt, { until: O.isSome, times: draftTries - 1 })
-      return O.match(done, { onNone: (): ChoicesSaved => "busy", onSome: identity })
-    }, Effect.orDie)
+      )
+    )
   )
 
   const reopenBy: {
@@ -418,17 +430,17 @@ export const memoryDrafts = ({
     draft: Draft
   ): Effect.fn.Return<ReadonlyArray<MappingChoice>, S.SchemaError> {
     return yield* S.decodeEffect(ChoicesJson)(draft.choicesJson)
-  }, Effect.orDie)
+  }, ownValue("ImportStore.choices: the draft's choices did not decode"))
   const moves: ImportStoreShape["moves"] = Effect.fnUntraced(function* (
     draft: Draft
   ): Effect.fn.Return<ReadonlyArray<ColumnMove>, S.SchemaError> {
     return yield* S.decodeEffect(MovesJson)(draft.movesJson)
-  }, Effect.orDie)
+  }, ownValue("ImportStore.moves: the draft's moves did not decode"))
   const takenBack: ImportStoreShape["takenBack"] = Effect.fnUntraced(function* (
     draft: Draft
   ): Effect.fn.Return<ReadonlyArray<MatchTakeBack>, S.SchemaError> {
     return yield* S.decodeEffect(TakenBackJson)(draft.takenBackJson)
-  }, Effect.orDie)
+  }, ownValue("ImportStore.takenBack: the draft's taken-back matches did not decode"))
   const matchColumn: ImportStoreShape["matchColumn"] = dual(
     5,
     (
@@ -466,7 +478,7 @@ export const memoryDrafts = ({
           { disableChecks: true }
         )
         return table
-      }, Effect.orDie)
+      }, ownValue("ImportStore.table: the draft's staged head did not decode"))
     )
     return perform(organizationId, self)
   })

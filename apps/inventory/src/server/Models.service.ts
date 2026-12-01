@@ -96,6 +96,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 import type { HostedModel } from "@inventory/model-app/HostedModel"
 import { memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
@@ -561,11 +562,19 @@ export const ImportCommandsOverCatalog = Layer.effect(
 
     // The items the review compares the rows against, as stored now, with their ids and revisions.
     const storedFor: {
-      (organizationId: Member["organizationId"]): (importId: ImportId) => Effect.Effect<ReadonlyArray<StoredItem>>
-      (importId: ImportId, organizationId: Member["organizationId"]): Effect.Effect<ReadonlyArray<StoredItem>>
+      (
+        organizationId: Member["organizationId"]
+      ): (importId: ImportId) => Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
+      (
+        importId: ImportId,
+        organizationId: Member["organizationId"]
+      ): Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
     } = dual(
       2,
-      (importId: ImportId, organizationId: Member["organizationId"]): Effect.Effect<ReadonlyArray<StoredItem>> =>
+      (
+        importId: ImportId,
+        organizationId: Member["organizationId"]
+      ): Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable> =>
         Effect.flatMap(drafts.compared({ importId }), (compared) =>
           imports.storedAmong(A.dedupe(A.map(compared.storedItems, skuKey)), organizationId)
         )
@@ -666,7 +675,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
       commandId,
       seen,
       shown
-    }): Effect.fn.Return<void, ConfirmRefused, Scope.Scope> {
+    }): Effect.fn.Return<void, ConfirmRefused | StorageUnavailable, Scope.Scope> {
       const headers = yield* carriedNow
       const server = yield* models.catalogServer
       const command = yield* prepareConfirm({
@@ -719,7 +728,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
       commandId,
       seen,
       counts
-    }): Effect.fn.Return<void, TakeBackRefused, Scope.Scope> {
+    }): Effect.fn.Return<void, TakeBackRefused | StorageUnavailable, Scope.Scope> {
       const headers = yield* carriedNow
       const server = yield* models.catalogServer
       yield* namesFlow(commandId)

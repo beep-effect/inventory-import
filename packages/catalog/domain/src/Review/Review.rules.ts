@@ -33,6 +33,7 @@ import {
 } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
 import { RowDecision, decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowPlace, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
@@ -176,19 +177,15 @@ export declare namespace Problem {
 }
 
 /**
- * The outcome of a row in the brief's words: Ready, Needs a decision (a proposal or a choice is open), Cannot import
- * (a value must be typed first), left out by the person, or already there. A row with both kinds of problem cannot
- * be imported: offering a fix beside a blocker does not change that.
+ * The outcome of a row in the brief's words: the contract's `ReviewOutcome` (Ready, Needs a decision, Cannot import,
+ * left out by the person, or already there), which the screens read without this package.
  */
-export const RowOutcome = LiteralKit(["ready", "decision", "cannot", "out", "already"]).annotate({
-  identifier: "RowOutcome",
-  description: "The five outcomes a reviewed row can have."
-})
+export const RowOutcome = ReviewOutcome
 /** The decoded outcome of a reviewed row. */
-export type RowOutcome = typeof RowOutcome.Type
+export type RowOutcome = ReviewOutcome
 /** A row outcome on the wire. */
 export declare namespace RowOutcome {
-  export type Encoded = "ready" | "decision" | "cannot" | "out" | "already"
+  export type Encoded = ReviewOutcome.Encoded
 }
 
 /** One field where the stored item and the file's row say different things, each as the text a cell would hold. */

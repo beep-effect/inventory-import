@@ -34,6 +34,7 @@ import type { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlac
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { jsonPieces, piece } from "./internal/pieces.ts"
+import { storageRefused } from "./internal/storage.ts"
 
 type LookupError = S.SchemaError | SqlError.SqlError
 
@@ -193,32 +194,38 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, SqlClient.SqlClien
       }
     )
 
-    const write: ItemRowStoreShape["write"] = Effect.fn("ItemRowStore.write")(function* (
-      writes: ReadonlyArray<ItemRowWrite>
-    ): Effect.fn.Return<void, D1Error | LookupError> {
-      const statements = yield* Effect.forEach(
-        writes,
-        (w) =>
-          Effect.map(organizationOf({ item: itemOf(w), writes }), (organizationId) => statementsOf(w, organizationId)),
-        { concurrency: 1 }
-      )
-      yield* batch(A.flatten(statements))
-    }, Effect.orDie)
+    const write: ItemRowStoreShape["write"] = Effect.fn("ItemRowStore.write")(
+      function* (writes: ReadonlyArray<ItemRowWrite>): Effect.fn.Return<void, D1Error | LookupError> {
+        const statements = yield* Effect.forEach(
+          writes,
+          (w) =>
+            Effect.map(organizationOf({ item: itemOf(w), writes }), (organizationId) =>
+              statementsOf(w, organizationId)
+            ),
+          { concurrency: 1 }
+        )
+        yield* batch(A.flatten(statements))
+      },
+      storageRefused({ step: "ItemRowStore.write", during: "write" })
+    )
 
     const versions: ItemRowStoreShape["versions"] = dual(
       2,
-      Effect.fnUntraced(function* (
-        self: ReadonlyArray<ItemInstance>,
-        organizationId: string
-      ): Effect.fn.Return<HashMap.HashMap<ItemInstance, ItemRow["version"]>, LookupError> {
-        const pieces = yield* jsonPieces(A.dedupe(self), { of: ItemInstance, most: mostAsked })
-        const found = yield* Effect.forEach(
-          pieces,
-          (asked) => findVersions(VersionsAsked.make({ organizationId, items: asked })),
-          { concurrency: 1 }
-        )
-        return HashMap.fromIterable(A.map(A.flatten(found), (row) => [row.item, row.version] as const))
-      }, Effect.orDie)
+      Effect.fnUntraced(
+        function* (
+          self: ReadonlyArray<ItemInstance>,
+          organizationId: string
+        ): Effect.fn.Return<HashMap.HashMap<ItemInstance, ItemRow["version"]>, LookupError> {
+          const pieces = yield* jsonPieces(A.dedupe(self), { of: ItemInstance, most: mostAsked })
+          const found = yield* Effect.forEach(
+            pieces,
+            (asked) => findVersions(VersionsAsked.make({ organizationId, items: asked })),
+            { concurrency: 1 }
+          )
+          return HashMap.fromIterable(A.map(A.flatten(found), (row) => [row.item, row.version] as const))
+        },
+        storageRefused({ step: "ItemRowStore.versions", during: "read" })
+      )
     )
 
     return ItemRowStore.of({ write, versions })

@@ -20,12 +20,15 @@ import { plannedItems } from "@inventory/catalog-domain/Confirm/Confirm.rules"
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
 import { lineOf } from "./auditLine.ts"
 import type { ImportLists } from "./importLists.ts"
 import { ItemInsert, ItemsPiece, OutcomeInsert, outcomeInsertOf } from "./importRows.ts"
 import { piece } from "./pieces.ts"
+import type { StorageFailure } from "./storage.ts"
+import { storageRefused } from "./storage.ts"
 
 /** The member that writes a confirm. */
 export const confirmOf = (
@@ -269,11 +272,19 @@ export const confirmOf = (
   // add up to `import.rows`), how it ended, and `refused` for each answer that wrote nothing. Never the file's name.
   // The same is logged once, as one Info line: a Confirm that wrote nothing is then more than an HTTP status.
   const commitSpan: {
-    (write: ConfirmWrite): <E, R>(effect: Effect.Effect<Confirmed, E, R>) => Effect.Effect<Confirmed, never, R>
-    <E, R>(effect: Effect.Effect<Confirmed, E, R>, write: ConfirmWrite): Effect.Effect<Confirmed, never, R>
+    (
+      write: ConfirmWrite
+    ): <R>(effect: Effect.Effect<Confirmed, StorageFailure, R>) => Effect.Effect<Confirmed, StorageUnavailable, R>
+    <R>(
+      effect: Effect.Effect<Confirmed, StorageFailure, R>,
+      write: ConfirmWrite
+    ): Effect.Effect<Confirmed, StorageUnavailable, R>
   } = dual(
     2,
-    <E, R>(effect: Effect.Effect<Confirmed, E, R>, write: ConfirmWrite): Effect.Effect<Confirmed, never, R> => {
+    <R>(
+      effect: Effect.Effect<Confirmed, StorageFailure, R>,
+      write: ConfirmWrite
+    ): Effect.Effect<Confirmed, StorageUnavailable, R> => {
       const rows = write.plan.rows
       const asked = {
         "import.id": write.draft,
@@ -285,7 +296,7 @@ export const confirmOf = (
         "import.rows.not_imported": A.countBy(rows, PlannedRow.guards.notImported)
       } as const
       return effect.pipe(
-        Effect.orDie,
+        storageRefused({ step: "Imports.commit", during: "write" }),
         Span.before(asked),
         Span.after((done) => ({ "import.result": done.kind })),
         Effect.tap((done) =>
@@ -383,7 +394,7 @@ export const confirmOf = (
             : Confirmed.cases.moved.make({ revision: row.revision })
       })
     },
-    commitSpan<S.SchemaError | D1Error, never>
+    commitSpan<never>
   )
 
   return { commit }

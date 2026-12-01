@@ -30,6 +30,7 @@ import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
 import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
 import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TestDatabase } from "./support/app.ts"
 
@@ -300,7 +301,7 @@ layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
       testCase.name,
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        SqlError.SqlError | S.SchemaError,
+        SqlError.SqlError | S.SchemaError | StorageUnavailable,
         Layer.Success<typeof rowDatabase> | Scope.Scope
       > {
         const d1 = yield* ItemRowStore

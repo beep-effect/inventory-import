@@ -52,6 +52,7 @@ import { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { as, confirmPress, dana, marcus, runsOf, stage, stagedTableOf, takeBackPress } from "./support.ts"
 
@@ -176,7 +177,8 @@ const played = Effect.fnUntraced(function* (
   | ImportNotFound
   | Cause.NoSuchElementError
   | RevisionAhead
-  | UploadNotFound,
+  | UploadNotFound
+  | StorageUnavailable,
   Effect.Services<typeof importsEndpoints> | CatalogMemoryRef
 > {
   const imports = yield* importsEndpoints
@@ -204,12 +206,14 @@ const played = Effect.fnUntraced(function* (
   const clock = yield* Ref.make(0)
   const pressed = yield* Ref.make<Readonly<Record<string, Press>>>({})
   const press: {
-    (row: string): (who: Member) => Effect.Effect<void>
-    (who: Member, row: string): Effect.Effect<void>
+    (row: string): (who: Member) => Effect.Effect<void, StorageUnavailable>
+    (who: Member, row: string): Effect.Effect<void, StorageUnavailable>
   } = dual(2, (who: Member, row: string): Effect.Effect<void> =>
     Effect.flatMap(Ref.get(clock), (at) => Ref.update(pressed, (all) => ({ ...all, [row]: { who: who.id, at } })))
   )
-  const readScreen = Effect.fnUntraced(function* (who: Member): Effect.fn.Return<Screen, ImportNotFound> {
+  const readScreen = Effect.fnUntraced(function* (
+    who: Member
+  ): Effect.fn.Return<Screen, ImportNotFound | StorageUnavailable> {
     const now = yield* imports.get({ params }).pipe(as(who))
     const readAt = yield* Ref.get(clock)
     const screen: Screen = {
@@ -271,7 +275,7 @@ const played = Effect.fnUntraced(function* (
       onNone: () => Effect.void,
       onSome: Effect.fnUntraced(function* (
         id: ImportId
-      ): Effect.fn.Return<void, DraftBusy | DraftMoved | ImportNotFound | Forbidden> {
+      ): Effect.fn.Return<void, DraftBusy | DraftMoved | ImportNotFound | Forbidden | StorageUnavailable> {
         yield* Ref.set(stocks, A.dropRight(kept, 1))
         yield* imports.takeBack({ params: { id }, payload: takeBackPress() }).pipe(as(marcus))
       })
@@ -293,7 +297,7 @@ const played = Effect.fnUntraced(function* (
   // A live press: the last one stands, nothing named over. The screen reads the import again after it.
   const live = Effect.fnUntraced(function* (
     step: Live
-  ): Effect.fn.Return<void, ImportNotFound | DraftBusy | Forbidden | RevisionAhead> {
+  ): Effect.fn.Return<void, ImportNotFound | DraftBusy | Forbidden | RevisionAhead | StorageUnavailable> {
     const who = members[step.who]
     const now = yield* imports.get({ params }).pipe(as(who))
     const done = yield* Effect.result(
@@ -321,7 +325,7 @@ const played = Effect.fnUntraced(function* (
   })
   const save = Effect.fnUntraced(function* (
     step: Save
-  ): Effect.fn.Return<void, ImportNotFound | DraftBusy | Forbidden | RevisionAhead> {
+  ): Effect.fn.Return<void, ImportNotFound | DraftBusy | Forbidden | RevisionAhead | StorageUnavailable> {
     const who = members[step.who]
     const screen = (yield* Ref.get(screens))[step.who]
     const decision = decisionFromFlags(picks[step.pick])

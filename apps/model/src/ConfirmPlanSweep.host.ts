@@ -5,7 +5,6 @@
  */
 
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
@@ -16,8 +15,6 @@ import * as S from "effect/Schema"
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import type { WorkflowStep } from "@alchemy.run/cloudflare/Workflows"
 
-import { D1Error, D1Stage } from "@beep/d1/D1Error"
-
 import { sweepConfirmPlan } from "@inventory/catalog-domain/Confirm/ConfirmPlanExpiry.rules"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import {
@@ -25,6 +22,7 @@ import {
   ExpiringConfirmPlan
 } from "@inventory/catalog-domain/Confirm/values/ExpiringConfirmPlan.value"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { HostedModels } from "./Models.host.ts"
 
@@ -61,26 +59,18 @@ export declare namespace SweepStepFailed {
   }
 }
 
-const isD1Error = S.is(D1Error)
-
 /**
- * The step's D1 failures in SQL, which a later attempt may not meet, fail the attempt as `SweepStepFailed`. A
- * statement that could not be encoded or decoded fails the same way on every attempt, so it stays a defect, as does
- * every other defect.
+ * The store refusing because D1 failed in SQL (`StorageUnavailable`), which a later attempt may not meet, fails the
+ * attempt as `SweepStepFailed`; caught by its tag where a step runs. A statement the store could not encode or decode
+ * fails the same way on every attempt: the store names it as a defect, and it stays one, as does every other defect.
  */
-const retriedOnD1 =
-  (step: string) =>
-  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E | SweepStepFailed, R> =>
-    effect.pipe(
-      Effect.catchDefect((defect) =>
-        isD1Error(defect) && D1Stage.is.execute(defect.stage)
-          ? Effect.logWarning("Confirm plan sweep step failed in D1; the step tries again", {
-              step,
-              failure: defect.pipe(Cause.die, Cause.pretty)
-            }).pipe(Effect.andThen(Effect.fail(SweepStepFailed.make({ step, failure: defect.message }))))
-          : Effect.die(defect)
-      )
-    )
+const d1Failed = (step: string) => (refused: StorageUnavailable) =>
+  Effect.logWarning("Confirm plan sweep step failed in D1; the step tries again", {
+    step,
+    during: refused.during
+  }).pipe(
+    Effect.andThen(Effect.fail(SweepStepFailed.make({ step, failure: `D1 failed in SQL on a ${refused.during}` })))
+  )
 
 /** Said when one candidate is left for a later run, with the step and why. */
 const deferred = (left: { readonly step: string; readonly why: string }) =>
@@ -113,7 +103,7 @@ export const makeConfirmPlanSweep = Effect.gen(function* () {
       const read = yield* Cloudflare.Workflows.task(
         step,
         Effect.suspend(() => plans.expired(page)).pipe(
-          retriedOnD1(step),
+          Effect.catchTag("StorageUnavailable", d1Failed(step)),
           Effect.flatMap(S.encodeEffect(ExpiryCandidates)),
           Effect.catchTag("SchemaError", () =>
             Effect.die(
@@ -140,7 +130,11 @@ export const makeConfirmPlanSweep = Effect.gen(function* () {
           // or an interruption reaches the workflow, which stops the run where it is seen.
           return Cloudflare.Workflows.task(
             step,
-            sweepConfirmPlan(candidate).pipe(Effect.provideContext(services), Effect.asVoid, retriedOnD1(step)),
+            sweepConfirmPlan(candidate).pipe(
+              Effect.provideContext(services),
+              Effect.asVoid,
+              Effect.catchTag("StorageUnavailable", d1Failed(step))
+            ),
             { retries: { limit: 4, delay: "30 seconds", backoff: "exponential" } }
           ).pipe(
             Effect.catchTags({

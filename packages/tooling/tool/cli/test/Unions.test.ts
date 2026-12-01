@@ -18,16 +18,14 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { unions, unionsLedger, unionsSentence } from "../src/commands/Laws/Unions.check.ts"
+import { unions, unionsFiles, unionsLedger, unionsSentence } from "../src/commands/Laws/Unions.check.ts"
 import { readUnions } from "../src/commands/Laws/internal/unionsCode.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
 // git answers "every file git would commit", and the ledger is compared with main: main holds what `inTree` wrote
 // (an empty ledger unless the tree has one), and `after` is the branch's change.
-const inRepositoryAfter = Effect.fn("inRepositoryAfter")(function* (
-  after: Tree
-): Effect.fn.Return<Report, RepoError, Repo> {
+const branchWith = Effect.fn("branchWith")(function* (after: Tree): Effect.fn.Return<void, RepoError, Repo> {
   const repo = yield* Repo
   const here = (path: string) => repo.join(repo.root, path)
   if (!(yield* repo.exists(here(unionsLedger)))) yield* repo.write(here(unionsLedger), json({}))
@@ -36,7 +34,23 @@ const inRepositoryAfter = Effect.fn("inRepositoryAfter")(function* (
     concurrency: 1,
     discard: true
   })
+})
+
+const inRepositoryAfter = Effect.fn("inRepositoryAfter")(function* (
+  after: Tree
+): Effect.fn.Return<Report, RepoError, Repo> {
+  yield* branchWith(after)
   const found = yield* unions()
+  return render(unionsSentence)(found)
+})
+
+/** The law on the files named after the branch's change, as `hook shapes` asks it of the file an edit wrote. */
+const onFilesAfter = Effect.fn("onFilesAfter")(function* (input: {
+  readonly after: Tree
+  readonly files: ReadonlyArray<string>
+}): Effect.fn.Return<Report, RepoError, Repo> {
+  yield* branchWith(input.after)
+  const found = yield* unionsFiles(input.files)
   return render(unionsSentence)(found)
 })
 
@@ -200,6 +214,81 @@ describe("laws unions", () => {
           `err: unions:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`,
           `err: packages/x/src/a.ts  breaks the rule in 1 places, fewer than the 4 ${unionsLedger} holds it to: lower its number to 1`
         ])
+      })
+    )
+  })
+
+  describe("on the file an edit wrote (hook shapes)", () => {
+    const held: Tree = {
+      [unionsLedger]: json({ "packages/x/src/a.ts": 4 }),
+      "packages/x/src/Status.schema.ts": declaring,
+      "packages/x/src/a.ts": byHand
+    }
+    const listedOne = `out: unions:check OK  no new union told apart by hand or left open: ${unionsLedger} still lists 1 file that holds one, each at its number (${notRead})`
+
+    it.effect(
+      "passes a listed file at its number and one that fell, which its commit takes off the ledger",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const holds = yield* inTree(held, onFilesAfter({ after: {}, files: ["packages/x/src/a.ts"] }))
+        const fell = yield* inTree(
+          held,
+          onFilesAfter({
+            after: { "packages/x/src/a.ts": 'export const a = (x: Row) => x.status === "open"\n' },
+            files: ["packages/x/src/a.ts"]
+          })
+        )
+        expect(printed(holds)).toEqual([listedOne])
+        expect(printed(fell)).toEqual([listedOne])
+      })
+    )
+
+    it.effect(
+      "refuses a new file's place and a listed file that grew, and reads only the files named",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const after: Tree = {
+          "packages/x/src/a.ts": `${byHand}export const c = (x: Row) => x.mode !== "done"\n`,
+          "packages/x/src/new.ts": "switch (x) {}\n"
+        }
+        const added = yield* inTree(held, onFilesAfter({ after, files: ["packages/x/src/new.ts"] }))
+        const grew = yield* inTree(held, onFilesAfter({ after, files: ["packages/x/src/a.ts"] }))
+        expect(added.failed).toBe(true)
+        expect(printed(added)).toEqual([
+          `err: unions:check FAIL  a union is told apart by hand or left open. Write what each line says instead (${notRead}):`,
+          `err: packages/x/src/new.ts:1  ${switchWords}`
+        ])
+        expect(places(grew)).toEqual([
+          refused,
+          "err: packages/x/src/a.ts",
+          "err: packages/x/src/a.ts:2",
+          "err: packages/x/src/a.ts:3",
+          "err: packages/x/src/a.ts:4",
+          "err: packages/x/src/a.ts:8",
+          "err: packages/x/src/a.ts:10"
+        ])
+      })
+    )
+
+    it.effect(
+      "refuses a word some schema declares, and passes one no schema declares, a test and a file outside apps/ and packages/",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const compared = 'export const v = (r: Row) => r.kind === "moved"\n'
+        const after: Tree = {
+          "packages/x/src/Status.schema.ts": declaring,
+          "packages/x/src/declared.ts": compared,
+          "packages/x/src/node.ts": 'export const v = (n: Node) => n.type === "Identifier"\n',
+          "packages/x/test/a.test.ts": compared,
+          "tools/src/a.ts": compared
+        }
+        const declared = yield* inTree({}, onFilesAfter({ after, files: ["packages/x/src/declared.ts"] }))
+        const passed = yield* inTree(
+          {},
+          onFilesAfter({ after, files: ["packages/x/src/node.ts", "packages/x/test/a.test.ts", "tools/src/a.ts"] })
+        )
+        expect(printed(declared)).toEqual([
+          `err: unions:check FAIL  a union is told apart by hand or left open. Write what each line says instead (${notRead}):`,
+          `err: packages/x/src/declared.ts:1  ${compareWords}`
+        ])
+        expect(printed(passed)).toEqual([clean])
       })
     )
   })

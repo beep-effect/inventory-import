@@ -8,6 +8,7 @@ import * as ErrorReporter from "effect/ErrorReporter"
 import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
 
+import { Forbidden } from "@inventory/kernel/AccessError"
 import { OrganizationId } from "@inventory/kernel/Ids"
 
 import { reasonForPerson } from "../internal/Described.ts"
@@ -261,4 +262,125 @@ export declare namespace UploadNotFound {
     readonly _tag: "UploadNotFound"
     readonly reason: string
   }
+}
+
+// Each command's refusals, closed once: the endpoint declares the members (`error: X.members`, a status each), and a
+// caller tells them apart with the union's own `match`, `guards` and `isAnyOf`.
+
+/** Why a piece of an upload, or its finish, is refused: each refusal `putChunk` and `finishUpload` answers with. */
+export const UploadRejection = S.Union([Forbidden, UploadNotFound]).pipe(
+  S.annotate({ identifier: "UploadRejection", description: "Why a piece of an upload, or its finish, is refused" }),
+  S.toTaggedUnion("_tag")
+)
+/** The decoded value of `UploadRejection`. */
+export type UploadRejection = typeof UploadRejection.Type
+/** `UploadRejection` on the wire. */
+export declare namespace UploadRejection {
+  export type Encoded = Forbidden.Encoded | UploadNotFound.Encoded
+}
+
+/** Why pointing a field at a file column is refused: each refusal `match` answers with. */
+export const MatchRejection = S.Union([Forbidden, ImportNotFound, AlreadyImported, ColumnNotFound, DraftBusy]).pipe(
+  S.annotate({ identifier: "MatchRejection", description: "Why pointing a field at a file column is refused" }),
+  S.toTaggedUnion("_tag")
+)
+/** The decoded value of `MatchRejection`. */
+export type MatchRejection = typeof MatchRejection.Type
+/** `MatchRejection` on the wire. */
+export declare namespace MatchRejection {
+  export type Encoded =
+    | Forbidden.Encoded
+    | ImportNotFound.Encoded
+    | AlreadyImported.Encoded
+    | ColumnNotFound.Encoded
+    | DraftBusy.Encoded
+}
+
+/** Why asking the model for suggestions is refused: each refusal `suggest` answers with. */
+export const SuggestRejection = S.Union([Forbidden, ImportNotFound, AlreadyImported]).pipe(
+  S.annotate({ identifier: "SuggestRejection", description: "Why asking the model for suggestions is refused" }),
+  S.toTaggedUnion("_tag")
+)
+/** The decoded value of `SuggestRejection`. */
+export type SuggestRejection = typeof SuggestRejection.Type
+/** `SuggestRejection` on the wire. */
+export declare namespace SuggestRejection {
+  export type Encoded = Forbidden.Encoded | ImportNotFound.Encoded | AlreadyImported.Encoded
+}
+
+/** Why saving the review's decisions is refused: each refusal `decide` answers with. */
+export const DecideRejection = S.Union([Forbidden, ImportNotFound, AlreadyImported, RevisionAhead, DraftBusy]).pipe(
+  S.annotate({ identifier: "DecideRejection", description: "Why saving the review's decisions is refused" }),
+  S.toTaggedUnion("_tag")
+)
+/** The decoded value of `DecideRejection`. */
+export type DecideRejection = typeof DecideRejection.Type
+/** `DecideRejection` on the wire. */
+export declare namespace DecideRejection {
+  export type Encoded =
+    | Forbidden.Encoded
+    | ImportNotFound.Encoded
+    | AlreadyImported.Encoded
+    | RevisionAhead.Encoded
+    | DraftBusy.Encoded
+}
+
+/** Why a confirm is refused: each refusal `commit` answers with. */
+export const CommitRejection = S.Union([
+  Forbidden,
+  ImportNotFound,
+  AlreadyImported,
+  DraftMoved,
+  AcceptsTakenBack,
+  RevisionAhead,
+  DraftBusy
+]).pipe(S.annotate({ identifier: "CommitRejection", description: "Why a confirm is refused" }), S.toTaggedUnion("_tag"))
+/** The decoded value of `CommitRejection`. */
+export type CommitRejection = typeof CommitRejection.Type
+/** `CommitRejection` on the wire. */
+export declare namespace CommitRejection {
+  export type Encoded =
+    | Forbidden.Encoded
+    | ImportNotFound.Encoded
+    | AlreadyImported.Encoded
+    | DraftMoved.Encoded
+    | AcceptsTakenBack.Encoded
+    | RevisionAhead.Encoded
+    | DraftBusy.Encoded
+}
+
+/** Why taking a confirmed import back is refused: each refusal `takeBack` answers with. */
+export const TakeBackRejection = S.Union([Forbidden, ImportNotFound, DraftMoved, DraftBusy]).pipe(
+  S.annotate({ identifier: "TakeBackRejection", description: "Why taking a confirmed import back is refused" }),
+  S.toTaggedUnion("_tag")
+)
+/** The decoded value of `TakeBackRejection`. */
+export type TakeBackRejection = typeof TakeBackRejection.Type
+/** `TakeBackRejection` on the wire. */
+export declare namespace TakeBackRejection {
+  export type Encoded = Forbidden.Encoded | ImportNotFound.Encoded | DraftMoved.Encoded | DraftBusy.Encoded
+}
+
+/** Why reopening a taken-back import is refused: each refusal `reopen` answers with. */
+export const ReopenRejection = S.Union([Forbidden, ImportNotFound, DraftBusy]).pipe(
+  S.annotate({ identifier: "ReopenRejection", description: "Why reopening a taken-back import is refused" }),
+  S.toTaggedUnion("_tag")
+)
+/** The decoded value of `ReopenRejection`. */
+export type ReopenRejection = typeof ReopenRejection.Type
+/** `ReopenRejection` on the wire. */
+export declare namespace ReopenRejection {
+  export type Encoded = Forbidden.Encoded | ImportNotFound.Encoded | DraftBusy.Encoded
+}
+
+/** Why removing an import is refused: each refusal `remove` answers with. */
+export const RemoveRejection = S.Union([Forbidden, ImportNotFound, ImportKept, DraftMoved]).pipe(
+  S.annotate({ identifier: "RemoveRejection", description: "Why removing an import is refused" }),
+  S.toTaggedUnion("_tag")
+)
+/** The decoded value of `RemoveRejection`. */
+export type RemoveRejection = typeof RemoveRejection.Type
+/** `RemoveRejection` on the wire. */
+export declare namespace RemoveRejection {
+  export type Encoded = Forbidden.Encoded | ImportNotFound.Encoded | ImportKept.Encoded | DraftMoved.Encoded
 }

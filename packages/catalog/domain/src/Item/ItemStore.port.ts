@@ -13,6 +13,7 @@ import { ItemFacets, ItemPage } from "@inventory/catalog-contract/Item/ItemQuery
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { EditOutcome } from "./values/EditOutcome.value.ts"
 
@@ -24,19 +25,19 @@ export interface ItemStoreShape {
    * come first, then in their SKU, then by SKU.
    */
   readonly page: {
-    (organizationId: OrganizationId): (self: ItemQuery) => Effect.Effect<ItemPage>
-    (self: ItemQuery, organizationId: OrganizationId): Effect.Effect<ItemPage>
+    (organizationId: OrganizationId): (self: ItemQuery) => Effect.Effect<ItemPage, StorageUnavailable>
+    (self: ItemQuery, organizationId: OrganizationId): Effect.Effect<ItemPage, StorageUnavailable>
   }
   /** Each category and unit in use with its count, and the lowest and highest quantity on hand and unit cost. */
-  facets(organizationId: OrganizationId): Effect.Effect<ItemFacets>
+  facets(organizationId: OrganizationId): Effect.Effect<ItemFacets, StorageUnavailable>
   /**
    * Changes one item to the values given, if it is still at the revision the person saw, with the audit line, in
    * one batch. The revision goes up, so the import that created the item can no longer take it back. Sending the
    * same edit again writes nothing.
    */
   readonly edit: {
-    (actor: Member, edit: ItemEdit): (self: string) => Effect.Effect<EditOutcome>
-    (self: string, actor: Member, edit: ItemEdit): Effect.Effect<EditOutcome>
+    (actor: Member, edit: ItemEdit): (self: string) => Effect.Effect<EditOutcome, StorageUnavailable>
+    (self: string, actor: Member, edit: ItemEdit): Effect.Effect<EditOutcome, StorageUnavailable>
   }
 }
 
