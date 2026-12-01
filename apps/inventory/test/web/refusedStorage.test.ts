@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { afterEach, describe, expect, it } from "@effect/vitest"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
@@ -32,6 +32,10 @@ const inWindow = (storage: () => unknown) =>
     }
   })
 
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
 describe.each([
   ["the storage itself is refused", refused],
   ["each call on the storage is refused", () => refusing]
@@ -39,7 +43,6 @@ describe.each([
   it("nobody was signed in here, nobody signed out here, and no session ended here", () => {
     inWindow(storage)
     expect([wasSignedIn(), signedOutHere(), sessionEnded()]).toEqual([false, false, false])
-    vi.unstubAllGlobals()
   })
 
   it("the theme is light, and a theme chosen is held for the page", () => {
@@ -49,6 +52,5 @@ describe.each([
     registry.set(theme, "dark")
     expect(registry.get(theme)).toBe("dark")
     registry.dispose()
-    vi.unstubAllGlobals()
   })
 })

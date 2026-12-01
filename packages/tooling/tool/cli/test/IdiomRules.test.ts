@@ -220,7 +220,9 @@ describe("the idiom-rules laws over a repository", () => {
       expect(said.empty).toContain(`err: packages/x/src/a.ts:2  ${emptyChecksSpec.instead}`)
       expect(said.headed).toContain(`err: packages/x/src/a.ts:1  ${moduleHeadersSpec.instead}`)
       expect(said.native).toContain(`err: packages/x/src/b.ts:7  ${nativeArraysSpec.instead}`)
-      expect(A.join(said.native, "\n")).not.toContain("packages/foundation/ui-system/ui/src/components/c.tsx")
+      expect(said.native).toContain(
+        `err: packages/foundation/ui-system/ui/src/components/c.tsx:7  ${nativeArraysSpec.instead}`
+      )
     })
   )
 

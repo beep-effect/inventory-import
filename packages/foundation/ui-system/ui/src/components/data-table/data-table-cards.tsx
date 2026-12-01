@@ -62,8 +62,8 @@ export function DataTableCards<TData extends RowData>({
               <p className="px-4 py-8 text-center text-sm text-muted-foreground">{empty}</p>
             ) : (
               <ul className="flex flex-col">
-                {rows.map((row) => {
-                  const [first, ...rest] = row.getVisibleCells().filter((cell) => !hide.includes(cell.column.id))
+                {A.map(rows, (row) => {
+                  const [first, ...rest] = A.filter(row.getVisibleCells(), (cell) => !A.contains(hide, cell.column.id))
                   return (
                     <li key={row.id} className="flex flex-col gap-1 border-b px-4 py-3 sm:px-9">
                       {first === undefined ? null : (
@@ -72,9 +72,9 @@ export function DataTableCards<TData extends RowData>({
                         </span>
                       )}
                       <dl className="grid grid-cols-label-value items-center gap-x-3 gap-y-1 text-sm">
-                        {rest
-                          .filter((cell) => blank?.(cell.column.id, row.original) !== true)
-                          .map((cell) => (
+                        {A.map(
+                          A.filter(rest, (cell) => blank?.(cell.column.id, row.original) !== true),
+                          (cell) => (
                             <div key={cell.id} className="contents">
                               <dt className="text-muted-foreground">
                                 {cell.column.columnDef.meta?.label ?? cell.column.id}
@@ -83,7 +83,8 @@ export function DataTableCards<TData extends RowData>({
                                 <FlexRender cell={cell} />
                               </dd>
                             </div>
-                          ))}
+                          )
+                        )}
                       </dl>
                       {actions === undefined ? null : (
                         <div className="flex flex-wrap gap-2 pt-1">{actions(row.original)}</div>

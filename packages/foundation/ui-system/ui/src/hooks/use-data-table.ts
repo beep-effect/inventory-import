@@ -76,24 +76,18 @@ import {
 
 // Retain the table's arrays and extension fields verbatim when storing a draft.
 const TableFilters = S.declare<ColumnFiltersState>(
-  S.is(S.mutable(S.Array(S.Struct({ id: S.String, value: S.Unknown })))),
+  S.Struct({ id: S.String, value: S.Unknown }).pipe(S.Array, S.mutable, S.is),
   { description: "The filter array supplied by the table adapter." }
 )
 type AddressFilters = ColumnFilterItem[]
 const QueuedFilters = S.declare<AddressFilters>(
-  S.is(
-    S.mutable(
-      S.Array(
-        S.Struct({
-          id: S.String,
-          value: S.Union([S.String, S.mutable(S.Array(S.String))]),
-          variant: FilterVariants,
-          operator: FilterOperators,
-          filterId: S.String
-        })
-      )
-    )
-  ),
+  S.Struct({
+    id: S.String,
+    value: S.Union([S.String, S.String.pipe(S.Array, S.mutable)]),
+    variant: FilterVariants,
+    operator: FilterOperators,
+    filterId: S.String
+  }).pipe(S.Array, S.mutable, S.is),
   { description: "The active filters queued for the table address." }
 )
 const displayedFilters = {
@@ -263,7 +257,10 @@ const warnOfConfig: {
     if (A.isReadonlyArrayEmpty(unmatchedIds)) return
     pageRuntime().runSync(
       Effect.logWarning(
-        `useDataTable: the config has no matching column for ${unmatchedIds.map((columnId) => `"${columnId}"`).join(", ")}. Rename the config key or add the column.`
+        `useDataTable: the config has no matching column for ${A.join(
+          A.map(unmatchedIds, (columnId) => `"${columnId}"`),
+          ", "
+        )}. Rename the config key or add the column.`
       )
     )
   }

@@ -55,13 +55,13 @@ import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
-import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { ActivityId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
-import { Member } from "@inventory/kernel/Member"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { as, testAppAround } from "./support/app.ts"
+import { marcus } from "./support/members.ts"
 import { pressed } from "./support/press.ts"
 
 /** The most values a statement of a save, a match or a confirm binds (the store's own arithmetic, beside its lists). */
@@ -110,13 +110,6 @@ const App = testAppAround(ImportStoreD1.pipe(Layer.fresh, Layer.provide(CountedD
 
 const org = OrganizationId.make("org_prairie")
 const at = "2026-11-21T00:00:00.000Z"
-const marcus = Member.make({
-  id: MemberId.make("mem_marcus"),
-  name: "Marcus Oyelaran",
-  role: "editor",
-  organizationId: org,
-  organizationName: "Example Works (test)"
-})
 
 const labels = ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand", "List cost"]
 const letters = ["A", "B", "C", "D", "E", "F", "G"]
@@ -171,7 +164,7 @@ const seeded: {
     stored: number
   ): Effect.fn.Return<void, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
     const sql = yield* SqlClient.SqlClient
-    const json = yield* S.encodeEffect(Stored)(Stored.make({ head, choices, moves }, { disableChecks: true }))
+    const json = yield* S.encodeEffect(Stored)(Stored.make({ head, choices, moves }))
     yield* sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount, status,
       createdAt, revision, choicesJson, movesJson)
     VALUES (${id}, ${org}, 'mem_marcus', 'Marcus Oyelaran', 'large.csv', ${json.head}, ${maxStagedRows}, 'open', ${at},
@@ -267,7 +260,7 @@ layer(App)("a save of every row of a file of 50,000", (it) => {
       const saved = yield* client.imports
         .decide({
           params: { id },
-          payload: SaveRequest.make({ over: {}, madeOn: R.map(set, () => 0), set, clear: [] }, { disableChecks: true })
+          payload: SaveRequest.make({ over: {}, madeOn: R.map(set, () => 0), set, clear: [] })
         })
         .pipe(as("mem_marcus"))
       expect([saved.notApplied, saved.changed, saved.revision]).toEqual([[], true, 2])
@@ -296,13 +289,7 @@ layer(App)("the most rows one save may name", (it) => {
         counted(maxStagedRows, (n) => [`row-${n + 2}`, out] as const)
       )
       const clear = counted(maxStagedRows, (n) => `row-${n + 2 + maxStagedRows}`)
-      const saved = yield* store.decide(
-        draft,
-        marcus,
-        DecisionDelta.make({ set, clear }, { disableChecks: true }),
-        noItemsRead,
-        O.none()
-      )
+      const saved = yield* store.decide(draft, marcus, DecisionDelta.make({ set, clear }), noItemsRead, O.none())
       const held = yield* savedFor(id)
       expect([saved, held]).toEqual([{ kind: "saved", revision: 2, changed: true }, [[maxStagedRows, 0]]])
     })
@@ -331,7 +318,7 @@ layer(App)("a save of long typed values", (it) => {
       const saved = yield* store.decide(
         foundDraft,
         marcus,
-        DecisionDelta.make({ set, clear: [] }, { disableChecks: true }),
+        DecisionDelta.make({ set, clear: [] }),
         noItemsRead,
         O.none()
       )
@@ -377,7 +364,7 @@ layer(App)("a save, a match and a confirm of long typed values whose bytes are m
         const saved = yield* store.decide(
           first,
           marcus,
-          DecisionDelta.make({ set: set("saved"), clear: [] }, { disableChecks: true }),
+          DecisionDelta.make({ set: set("saved"), clear: [] }),
           noItemsRead,
           O.none()
         )
@@ -448,24 +435,18 @@ layer(App)("a save of 50,000 rows that waited", (it) => {
       yield* client.imports
         .decide({
           params: { id },
-          payload: SaveRequest.make(
-            { over: {}, madeOn: { "row-9": 1 }, set: { "row-9": theirs }, clear: [] },
-            { disableChecks: true }
-          )
+          payload: SaveRequest.make({ over: {}, madeOn: { "row-9": 1 }, set: { "row-9": theirs }, clear: [] })
         })
         .pipe(as("mem_dana"))
       const saved = yield* client.imports
         .decide({
           params: { id },
-          payload: SaveRequest.make(
-            {
-              madeOn: R.map(set, () => 0),
-              set,
-              clear: [],
-              over: R.map(set, () => [O.none(), O.some(replace)])
-            },
-            { disableChecks: true }
-          )
+          payload: SaveRequest.make({
+            madeOn: R.map(set, () => 0),
+            set,
+            clear: [],
+            over: R.map(set, () => [O.none(), O.some(replace)])
+          })
         })
         .pipe(as("mem_marcus"))
       expect([saved.decidedSince, saved.changed, saved.revision]).toEqual([
@@ -509,15 +490,12 @@ layer(App)("a save of 50,000 Replaces that waited across a match of their cost",
       const saved = yield* client.imports
         .decide({
           params: { id },
-          payload: SaveRequest.make(
-            {
-              madeOn: R.map(set, () => 0),
-              set,
-              clear: [],
-              over: R.map(set, () => [O.none(), O.some(replace), O.some(keep)])
-            },
-            { disableChecks: true }
-          )
+          payload: SaveRequest.make({
+            madeOn: R.map(set, () => 0),
+            set,
+            clear: [],
+            over: R.map(set, () => [O.none(), O.some(replace), O.some(keep)])
+          })
         })
         .pipe(as("mem_marcus"))
       expect([saved.decidedSince, saved.notApplied, saved.changed]).toEqual([[], [], true])
@@ -569,10 +547,7 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
       const confirmed = yield* client.imports
         .commit({
           params: { id },
-          payload: ConfirmRequest.make(
-            { ...pressed(shown), revision: 1, madeOn: R.map(set, () => 0), set, clear: [] },
-            { disableChecks: true }
-          )
+          payload: ConfirmRequest.make({ ...pressed(shown), revision: 1, madeOn: R.map(set, () => 0), set, clear: [] })
         })
         .pipe(as("mem_marcus"))
       const resultOption = confirmed.result
@@ -622,7 +597,7 @@ layer(App)("a match and a confirm of a file of 50,000 rows", (it) => {
       yield* store.decide(
         draft,
         marcus,
-        DecisionDelta.make({ set: { "row-2": replace }, clear: [] }, { disableChecks: true }),
+        DecisionDelta.make({ set: { "row-2": replace }, clear: [] }),
         noItemsRead,
         O.none()
       )

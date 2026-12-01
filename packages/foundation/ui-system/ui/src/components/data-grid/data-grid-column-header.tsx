@@ -11,9 +11,12 @@
 
 "use client"
 
-import { dual, identity } from "effect/Function"
+import * as A from "effect/Array"
+import { dual, identity, pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as Str from "effect/String"
 
 import type { Column, Header, ReactTable, RowData, SortDirection, Table } from "@tanstack/react-table"
 import { Subscribe } from "@tanstack/react-table"
@@ -112,7 +115,7 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
         >
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
             {ColumnIcon &&
-              (columnVariant ? (
+              (columnVariant !== null ? (
                 <Tooltip delayDuration={100}>
                   <TooltipTrigger asChild>
                     <ColumnIcon className="size-3.5 shrink-0 text-muted-foreground" />
@@ -168,7 +171,9 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
     table.setSorting((prev) => {
       const sort = { id: column.id, desc: direction === "desc" }
       if (!column.getCanMultiSort()) return [sort]
-      return [sort, ...prev.filter((item) => item.id !== column.id)].slice(0, table.options.maxMultiSortColCount)
+      const next = [sort, ...A.filter(prev, (item) => item.id !== column.id)]
+      const max = table.options.maxMultiSortColCount
+      return P.isUndefined(max) ? next : A.take(next, max)
     })
   }
 
@@ -204,25 +209,26 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
         <>
           {canSort && <DropdownMenuSeparator />}
           <DropdownMenuGroup>
-            {(
+            {A.map(
               [
                 ["left", leftPosition],
                 ["right", rightPosition]
-              ] as const
-            ).map(([side, position]) => {
-              const isPinned = pinnedPosition === position
+              ] as const,
+              ([side, position]) => {
+                const isPinned = pinnedPosition === position
 
-              return (
-                <DropdownMenuItem
-                  key={side}
-                  className="[&_svg]:text-muted-foreground"
-                  onSelect={() => column.pin(isPinned ? false : position)}
-                >
-                  {isPinned ? <PinOffIcon /> : <PinIcon />}
-                  {isPinned ? `Unpin from ${side}` : `Pin to ${side}`}
-                </DropdownMenuItem>
-              )
-            })}
+                return (
+                  <DropdownMenuItem
+                    key={side}
+                    className="[&_svg]:text-muted-foreground"
+                    onSelect={() => column.pin(isPinned ? false : position)}
+                  >
+                    {isPinned ? <PinOffIcon /> : <PinIcon />}
+                    {isPinned ? `Unpin from ${side}` : `Pin to ${side}`}
+                  </DropdownMenuItem>
+                )
+              }
+            )}
           </DropdownMenuGroup>
         </>
       )}
@@ -293,7 +299,7 @@ function DataGridColumnResizerImpl<TData extends RowData, TValue>({
 
   function onResizeStart(event: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) {
     if (event.type === "mousedown") event.preventDefault()
-    if (table.getEditingCell()) {
+    if (table.getEditingCell() !== null) {
       if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur()
       }
@@ -305,15 +311,16 @@ function DataGridColumnResizerImpl<TData extends RowData, TValue>({
   function onDoubleClick(event: React.MouseEvent<HTMLDivElement>) {
     const column = header.column
     const gridElement = event.currentTarget.closest<HTMLElement>('[role="grid"]')
-    const fitSize = gridElement
-      ? getColumnFitSize({
-          gridElement,
-          columnId: column.id,
-          minSize,
-          maxSize,
-          wrapperContentSize: getBadgeColumnContentSize(column, table)
-        })
-      : null
+    const fitSize =
+      gridElement !== null
+        ? getColumnFitSize({
+            gridElement,
+            columnId: column.id,
+            minSize,
+            maxSize,
+            wrapperContentSize: getBadgeColumnContentSize(column, table)
+          })
+        : null
 
     if (fitSize === null) {
       column.resetSize()
@@ -365,27 +372,29 @@ const getBadgeColumnContentSize: {
     }
 
     const labelByValue = MutableHashMap.fromIterable(
-      meta.variant === "multi-select" ? meta.options.map((option) => [option.value, option.label] as const) : []
+      meta.variant === "multi-select" ? A.map(meta.options, (option) => [option.value, option.label] as const) : []
     )
 
     let contentSize = 0
     for (const row of table.getRowModel().rows) {
       const value = row.getValue(column.id)
-      if (!Array.isArray(value)) continue
+      if (!A.isArray(value)) continue
 
       const rowContentSize =
         meta.variant === "multi-select"
           ? getBadgeListWidth({
-              items: value
-                .filter((item): item is string => typeof item === "string")
-                .map((item) =>
+              items: pipe(
+                value,
+                A.filter((item): item is string => typeof item === "string"),
+                A.map((item) =>
                   O.match(MutableHashMap.get(labelByValue, item), { onNone: () => item, onSome: identity })
-                )
-                .filter(Boolean),
+                ),
+                A.filter((label) => Str.isNonEmpty(label))
+              ),
               getLabel: (label) => label
             })
           : getBadgeListWidth({
-              items: value.filter(getIsFileCellData),
+              items: pipe(value, A.filter(getIsFileCellData)),
               getLabel: (file) => file.name,
               cacheKeyPrefix: "file",
               iconSize: 12,
@@ -399,5 +408,6 @@ const getBadgeColumnContentSize: {
 )
 
 function getIsNextColumnPinned<TData extends RowData, TValue>(header: Header<DataGridFeatures, TData, TValue>) {
-  return !!header.headerGroup?.headers[header.index + 1]?.column.getIsPinned()
+  const pinned = header.headerGroup?.headers[header.index + 1]?.column.getIsPinned()
+  return pinned !== undefined && pinned !== false
 }

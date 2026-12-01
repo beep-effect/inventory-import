@@ -13,43 +13,22 @@ import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
-import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 
-import type { AnswerSchema, ModelAnswer, OpenRouterShape } from "@beep/openrouter/OpenRouter"
-import { OpenRouter } from "@beep/openrouter/OpenRouter"
-import type { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
-import type { ModelPrompt } from "@beep/openrouter/OpenRouterModel"
-import { ModelId } from "@beep/openrouter/OpenRouterModel"
-import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
-
-import { MemberId, OrganizationId, referenceHeader } from "@inventory/kernel/Ids"
+import { referenceHeader } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 
 import { TestFetch, inMemoryApp, noNetwork, send, testOrigin, testSettings } from "./support/app.ts"
+import { dana, priya } from "./support/members.ts"
+import { dyingModel } from "./support/model.ts"
 
 /** A model whose every call dies: a bug inside a handler, as the handler meets it. */
-const DyingModel = Layer.effect(
-  OpenRouter,
-  Effect.gen(function* () {
-    const off = yield* OpenRouter
-    const generateObject: OpenRouterShape["generateObject"] = dual(
-      2,
-      <Sc extends AnswerSchema>(
-        _self: ModelPrompt,
-        _schema: Sc
-      ): Effect.Effect<ModelAnswer<Sc["Type"]>, ModelUnavailable> =>
-        Effect.die(Invariant.make({ message: "the model client broke" }))
-    )
-    const status: OpenRouterShape["status"] = off.status
-    return OpenRouter.of({ status, generateObject })
-  })
-).pipe(Layer.provide(OpenRouterTest.off("noKey", ModelId.make("test/model"))))
+const DyingModel = dyingModel(Invariant.make({ message: "the model client broke" }))
 
 /** The in-memory app acting as `member`, its model dying, logging JSON into one test console the test reads too. */
 const appAs = (member: Member) =>
@@ -74,22 +53,6 @@ const defects = Effect.map(TestConsole.logLines, (lines) =>
     Str.includes('"error.kind":"defect"')
   )
 )
-
-const dana = Member.make({
-  id: MemberId.make("mem_dana"),
-  name: "Dana Whitfield",
-  role: "admin",
-  organizationId: OrganizationId.make("org_prairie"),
-  organizationName: "Example Works (test)"
-})
-
-const priya = Member.make({
-  id: MemberId.make("mem_priya"),
-  name: "Priya Nair",
-  role: "viewer",
-  organizationId: OrganizationId.make("org_prairie"),
-  organizationName: "Example Works (test)"
-})
 
 layer(appAs(dana))("a handler that dies", (it) => {
   it.effect(

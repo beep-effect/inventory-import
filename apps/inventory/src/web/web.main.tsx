@@ -42,13 +42,13 @@ installPageRuntime(appRuntime)
 installFailureReporting(failureReporting)
 
 // Traces and logs to a collector when the server says telemetry is on (@/lib/telemetry); off, one small request.
-void appRuntime.runPromise(startTelemetry)
+appRuntime.runFork(startTelemetry)
 
 // The page, in its one atom registry (`Root`): this file makes none. With no root there is nowhere to draw it: the
 // fault is logged as fatal, to the console and to the collector when telemetry is on.
 O.match(O.fromNullOr(document.getElementById("root")), {
   onNone: () => {
-    void appRuntime.runPromise(Effect.logFatal("The page's root element is missing."))
+    appRuntime.runFork(Effect.logFatal("The page's root element is missing."))
   },
   onSome: (root) =>
     ReactDOMClient.createRoot(root).render(

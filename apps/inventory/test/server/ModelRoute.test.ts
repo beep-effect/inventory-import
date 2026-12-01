@@ -24,7 +24,7 @@ import * as S from "effect/Schema"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
-import { CrossSiteRequest } from "@inventory/kernel/AccessError"
+import { CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
@@ -55,6 +55,8 @@ interface Forwarded {
 const forwarded = MutableRef.make<ReadonlyArray<Forwarded>>([])
 /** How many times the route read a session. */
 const lookups = MutableRef.make(0)
+/** Whether the session lookup finds somebody (Dana) or nobody. */
+const someoneSignedIn = MutableRef.make(true)
 
 const RecordingModels = Layer.sync(Models, () => {
   const usageServer: ModelsShape["usageServer"] = Effect.die(
@@ -80,8 +82,9 @@ const RecordingModels = Layer.sync(Models, () => {
 
 const CountingSessions = Layer.sync(SessionLookup, () => {
   const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
-    function* (): Effect.fn.Return<SessionVerdict, never> {
+    function* (): Effect.fn.Return<SessionVerdict, NotSignedIn> {
       MutableRef.update(lookups, (n) => n + 1)
+      if (!MutableRef.get(someoneSignedIn)) return yield* NotSignedIn.make({ reason: "Sign in to continue." })
       const at = yield* DateTime.now
       return SessionVerdict.judged({ member: signedIn, at, sessionEnds: O.none() })
     }
@@ -257,6 +260,33 @@ layer(App)("the route a page reaches the models by", (it) => {
         headers: { ...from("own"), ...upgrade }
       })
       expect([nobody.status, nobody.forwarded]).toEqual([404, []])
+    })
+  )
+
+  it.effect(
+    "sends a live read with no session on with no page member, and the model refuses it itself",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      MutableRef.set(someoneSignedIn, false)
+      const read = yield* sent("/api/model/usage/member/mem_dana", {
+        method: "GET",
+        headers: { ...from("own"), ...upgrade }
+      }).pipe(Effect.ensuring(Effect.sync(() => MutableRef.set(someoneSignedIn, true))))
+      expect([read.status, read.forwarded, read.lookups]).toEqual([
+        204,
+        [{ model: "usage", path: "/api/model/usage/member/mem_dana", pageMember: O.none() }],
+        1
+      ])
+    })
+  )
+
+  it.effect(
+    "answers a live read whose address names no member as not found, before any session is read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const read = yield* sent("/api/model/usage/member/not.a.member", {
+        method: "GET",
+        headers: { ...from("own"), ...upgrade }
+      })
+      expect([read.status, read.forwarded, read.lookups]).toEqual([404, [], 0])
     })
   )
 })

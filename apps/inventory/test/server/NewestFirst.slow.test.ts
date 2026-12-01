@@ -31,18 +31,11 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportListQuery } from "@inventory/catalog-domain/Import/values/ImportListQuery.value"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { CurrentActor } from "@inventory/kernel/Actor"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
+import { MemberId } from "@inventory/kernel/Ids"
 
 import { TestDatabase } from "./support/app.ts"
+import { dana } from "./support/members.ts"
 
-const dana = Member.make({
-  id: MemberId.make("mem_dana"),
-  name: "Dana Whitfield",
-  role: "admin",
-  organizationId: OrganizationId.make("org_prairie"),
-  organizationName: "Example Works (test)"
-})
 const Audit = Layer.mergeAll(AuditTrailStoreD1, PeopleStoreD1, SecureRandom.layerWebCrypto).pipe(
   Layer.provideMerge(TestDatabase)
 )

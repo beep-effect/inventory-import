@@ -13,6 +13,7 @@
 
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -25,10 +26,10 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import { TooManyRequests } from "@inventory/kernel/AccessError"
 
-/** How many counted requests one address may send in `windowSeconds`. The binding holds the same two numbers. */
+/** How many counted requests one address may send in `addressWindow`. The binding holds the same two numbers. */
 export const addressLimit = 30
-/** The window the binding counts over, in seconds. */
-export const windowSeconds = 60
+/** The window the binding counts over (its `period`, in seconds). */
+export const addressWindow = Duration.seconds(60)
 
 /** The counter failed: the binding threw. Caught where the count is taken, and never reaches a caller of `take`. */
 export class CounterFailed extends S.TaggedError<CounterFailed, { readonly brand: unique symbol }>()("CounterFailed", {
@@ -98,7 +99,7 @@ export const counted = (request: { readonly method: string; readonly path: strin
 /** The 429 the limit answers with, encoded by the error's own schema as the app's other refusals are. */
 const refused = HttpServerResponse.schemaJson(TooManyRequests)(
   TooManyRequests.make({ reason: "Too many attempts from this address. Wait a minute, then try again." }),
-  { status: 429, headers: { "retry-after": `${windowSeconds}` } }
+  { status: 429, headers: { "retry-after": `${Duration.toSeconds(addressWindow)}` } }
 ).pipe(Effect.orDie)
 
 /**

@@ -29,12 +29,14 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -81,9 +83,11 @@ type TriggerElement = React.ComponentRef<typeof StepperTrigger>
 const getId: {
   (variant: "trigger" | "content" | "title" | "description", value: string): (id: string) => string
   (id: string, variant: "trigger" | "content" | "title" | "description", value: string): string
-} = dual(3, (id: string, variant: "trigger" | "content" | "title" | "description", value: string): string => {
-  return `${id}-${variant}-${value}`
-})
+} = dual(
+  3,
+  (id: string, variant: "trigger" | "content" | "title" | "description", value: string): string =>
+    `${id}-${variant}-${value}`
+)
 
 type FocusIntent = "first" | "last" | "prev" | "next"
 
@@ -117,8 +121,8 @@ const getFocusIntent: {
   2,
   (event: React.KeyboardEvent<TriggerElement>, { dir, orientation }: FocusIntentOptions): FocusIntent | undefined => {
     const key = getDirectionAwareKey(event.key, { dir })
-    if (orientation === "horizontal" && ["ArrowUp", "ArrowDown"].includes(key)) return undefined
-    if (orientation === "vertical" && ["ArrowLeft", "ArrowRight"].includes(key)) return undefined
+    if (orientation === "horizontal" && A.contains(["ArrowUp", "ArrowDown"], key)) return undefined
+    if (orientation === "vertical" && A.contains(["ArrowLeft", "ArrowRight"], key)) return undefined
     return MAP_KEY_TO_FOCUS_INTENT[key]
   }
 )
@@ -140,9 +144,9 @@ const focusFirst: {
 const wrapArray: {
   (startIndex: number): <T>(array: T[]) => T[]
   <T>(array: T[], startIndex: number): T[]
-} = dual(2, <T,>(array: T[], startIndex: number): T[] => {
-  return array.map<T>((_, index) => array[(startIndex + index) % array.length] as T)
-})
+} = dual(2, <T,>(array: T[], startIndex: number): T[] =>
+  A.map(array, (_, index) => array[(startIndex + index) % array.length] as T)
+)
 
 /** Elements by where they stand on the page: the earlier first, an element and itself equal. */
 const byDocumentPosition = Order.make<{ readonly element: HTMLElement }>((a, b) => {
@@ -188,13 +192,13 @@ const getDataState: {
   ): DataState => {
     const currentIndex = indexOfStep(steps, itemValue)
 
-    if (stepState?.completed) return "completed"
+    if (stepState?.completed === true) return "completed"
 
     if (value === itemValue) {
       return variant === "separator" ? "inactive" : "active"
     }
 
-    if (value) {
+    if (value !== undefined && Str.isNonEmpty(value)) {
       const activeIndex = indexOfStep(steps, value)
 
       if (activeIndex > currentIndex) return "completed"
@@ -220,17 +224,20 @@ interface StoreState {
 const stepOf: {
   (value: string): (steps: ReadonlyArray<StepState>) => StepState | undefined
   (steps: ReadonlyArray<StepState>, value: string): StepState | undefined
-} = dual(2, (steps: ReadonlyArray<StepState>, value: string): StepState | undefined => {
-  return steps.find((step) => step.value === value)
-})
+} = dual(2, (steps: ReadonlyArray<StepState>, value: string): StepState | undefined =>
+  O.getOrUndefined(A.findFirst(steps, (step) => step.value === value))
+)
 
 /** Where the step whose value is `value` stands, from 0, or -1 when there is none. */
 const indexOfStep: {
   (value: string): (steps: ReadonlyArray<StepState>) => number
   (steps: ReadonlyArray<StepState>, value: string): number
-} = dual(2, (steps: ReadonlyArray<StepState>, value: string): number => {
-  return steps.findIndex((step) => step.value === value)
-})
+} = dual(2, (steps: ReadonlyArray<StepState>, value: string): number =>
+  O.getOrElse(
+    A.findFirstIndex(steps, (step) => step.value === value),
+    () => -1
+  )
+)
 
 /**
  * Gives `element` to a caller's ref, and returns what takes it back: the cleanup a callback ref returned, or the ref
@@ -415,18 +422,21 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
     setStateWithValidation: dual(2, (value: string, direction: NavigationDirection): Effect.Effect<boolean> =>
       Effect.suspend(() => {
         const { onValidate } = callbacks()
-        if (!onValidate) {
+        if (onValidate === undefined) {
           store.setValue(value)
           return Effect.succeed(true)
         }
 
         const checked = Effect.gen(function* () {
-          const validation = yield* Effect.try({ try: () => onValidate(value, direction), catch: identity })
+          const validation = yield* Effect.try({
+            try: () => onValidate(value, direction),
+            catch: (cause) => new Cause.UnknownError(cause)
+          })
           const isValid = Effect.isEffect(validation) ? yield* validation : validation
           // A validator used to defer the step change even when its answer was immediate.
           yield* Effect.callback<void>((resume) => queueMicrotask(() => resume(Effect.void)))
           if (isValid ?? true) {
-            yield* Effect.try({ try: () => store.setValue(value), catch: identity })
+            yield* Effect.try({ try: () => store.setValue(value), catch: (cause) => new Cause.UnknownError(cause) })
           }
           return isValid ?? true
         })
@@ -435,7 +445,7 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
         )
       })
     ),
-    hasValidation: () => !!callbacks().onValidate
+    hasValidation: () => callbacks().onValidate !== undefined
   }
 
   // The stepper takes the value it was last drawn with, and its element moves to the caller's latest ref.
@@ -459,7 +469,7 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
     }
     const before = registry.get(state)
     const steps: StepState[] = []
-    for (const entry of byPosition(MutableHashMap.values(filed))) {
+    for (const entry of filed.pipe(MutableHashMap.values, byPosition)) {
       const step = MutableRef.get(entry.drawn)
       const known = stepOf(before.steps, step.value)
       const next =
@@ -471,7 +481,7 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
       if (at >= 0) steps[at] = next
       else steps.push(next)
     }
-    const same = before.steps.length === steps.length && before.steps.every((step, index) => steps[index] === step)
+    const same = before.steps.length === steps.length && A.every(before.steps, (step, index) => steps[index] === step)
     if (same) return
     registry.set(state, { ...before, steps })
     const told = callbacks()
@@ -656,7 +666,7 @@ function makeList(registry: AtomRegistry.AtomRegistry): ListInstance {
     tabbingBackOut: Atom.make(false).pipe(Atom.setIdleTTL("1 second")),
     focusableItemCount,
     getItems: () =>
-      byPosition(MutableHashMap.values(filed)).map((entry) => {
+      A.map(filed.pipe(MutableHashMap.values, byPosition), (entry) => {
         const trigger = MutableRef.get(entry.drawn)
         return {
           id: trigger.id,
@@ -726,35 +736,35 @@ function useScope(): StepperScope {
 const rootOf: {
   (consumerName: string): (scope: StepperScope) => RootScope
   (scope: StepperScope, consumerName: string): RootScope
-} = dual(2, (scope: StepperScope, consumerName: string): RootScope => {
+} = dual(2, (scope: StepperScope, consumerName: string): RootScope =>
   // Local change: report a misplaced part with an Effect error.
-  return O.getOrThrowWith(
+  O.getOrThrowWith(
     O.fromNullishOr(scope.root),
     () => new Cause.IllegalArgumentError(`\`${consumerName}\` must be used within \`${ROOT_NAME}\``)
   )
-})
+)
 
 const listOfScope: {
   (consumerName: string): (scope: StepperScope) => ListInstance
   (scope: StepperScope, consumerName: string): ListInstance
-} = dual(2, (scope: StepperScope, consumerName: string): ListInstance => {
+} = dual(2, (scope: StepperScope, consumerName: string): ListInstance =>
   // Local change: report a misplaced part with an Effect error.
-  return O.getOrThrowWith(
+  O.getOrThrowWith(
     O.fromNullishOr(scope.list),
     () => new Cause.IllegalArgumentError(`\`${consumerName}\` must be used within \`FocusProvider\``)
   )
-})
+)
 
 const itemOf: {
   (consumerName: string): (scope: StepperScope) => string
   (scope: StepperScope, consumerName: string): string
-} = dual(2, (scope: StepperScope, consumerName: string): string => {
+} = dual(2, (scope: StepperScope, consumerName: string): string =>
   // Local change: report a misplaced part with an Effect error.
-  return O.getOrThrowWith(
+  O.getOrThrowWith(
     O.fromNullishOr(scope.item),
     () => new Cause.IllegalArgumentError(`\`${consumerName}\` must be used within \`${ITEM_NAME}\``)
   )
-})
+)
 
 /** The current step's value: a part that reads only this is drawn again only when it changes. */
 const valueOf = (state: StoreState): string => state.value
@@ -774,10 +784,10 @@ interface StepperProps extends DivProps {
   }
   onValueAdd?: (value: string) => void
   onValueRemove?: (value: string) => void
-  // Local change: a validator may answer inline or return an Effect.
+  // Local change: a validator may answer inline or return an Effect, whose failure is a typed error.
   onValidate?: {
-    (direction: NavigationDirection): (value: string) => boolean | Effect.Effect<boolean, unknown>
-    (value: string, direction: NavigationDirection): boolean | Effect.Effect<boolean, unknown>
+    (direction: NavigationDirection): (value: string) => boolean | Effect.Effect<boolean, Cause.YieldableError>
+    (value: string, direction: NavigationDirection): boolean | Effect.Effect<boolean, Cause.YieldableError>
   }
   activationMode?: ActivationMode
   dir?: Direction
@@ -826,7 +836,7 @@ function Stepper(props: StepperProps) {
     item: null
   }
 
-  const RootPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const RootPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <ScopeContext.Provider value={scope}>
@@ -882,14 +892,16 @@ function StepperList(props: DivProps) {
       event.currentTarget.dispatchEvent(entryFocusEvent)
 
       if (!entryFocusEvent.defaultPrevented) {
-        const items = list.getItems().filter((item) => !item.disabled)
-        const selectedItem = currentValue ? items.find((item) => item.value === currentValue) : undefined
-        const activeItem = items.find((item) => item.active)
-        const currentItem = items.find((item) => item.id === tabStopId)
+        const items = A.filter(list.getItems(), (item) => !item.disabled)
+        const selectedItem = Str.isNonEmpty(currentValue)
+          ? O.getOrUndefined(A.findFirst(items, (item) => item.value === currentValue))
+          : undefined
+        const activeItem = O.getOrUndefined(A.findFirst(items, (item) => item.active))
+        const currentItem = O.getOrUndefined(A.findFirst(items, (item) => item.id === tabStopId))
 
-        const candidateItems = [selectedItem, activeItem, currentItem, ...items].filter(Boolean) as ItemData[]
+        const candidateItems = A.filter([selectedItem, activeItem, currentItem, ...items], P.isNotUndefined)
         focusFirst(
-          candidateItems.map((item) => item.element),
+          A.map(candidateItems, (item) => item.element),
           { preventScroll: false }
         )
       }
@@ -904,7 +916,7 @@ function StepperList(props: DivProps) {
     list.clickFocus.press()
   }
 
-  const ListPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const ListPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <ScopeContext.Provider value={{ ...scope, list }}>
@@ -960,12 +972,12 @@ function StepperItem(props: StepperItemProps) {
   const stepState = stepOf(steps, itemValue)
   const dataState = getDataState(steps, value, itemValue, stepState, {})
 
-  const ItemPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const ItemPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <ScopeContext.Provider value={{ ...scope, item: itemValue }}>
       <ItemPrimitive
-        data-disabled={stepState?.disabled ? "" : undefined}
+        data-disabled={stepState?.disabled === true ? "" : undefined}
         data-orientation={orientation}
         data-state={dataState}
         data-slot="stepper-item"
@@ -1098,22 +1110,25 @@ function StepperTrigger(props: ButtonProps) {
       if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
       event.preventDefault()
 
-      const items = list.getItems().filter((item) => !item.disabled)
-      let candidates = items.map((item) => item.element)
+      const items = A.filter(list.getItems(), (item) => !item.disabled)
+      let candidates = A.map(items, (item) => item.element)
 
       if (focusIntent === "last") {
-        candidates.reverse()
+        candidates = A.reverse(candidates)
       } else if (focusIntent === "prev" || focusIntent === "next") {
-        if (focusIntent === "prev") candidates.reverse()
-        const currentIndex = candidates.findIndex((element) => element === event.currentTarget)
-        candidates = loop ? wrapArray(candidates, currentIndex + 1) : candidates.slice(currentIndex + 1)
+        if (focusIntent === "prev") candidates = A.reverse(candidates)
+        const currentIndex = O.getOrElse(
+          A.findFirstIndex(candidates, (element) => element === event.currentTarget),
+          () => -1
+        )
+        candidates = loop ? wrapArray(candidates, currentIndex + 1) : A.drop(candidates, currentIndex + 1)
       }
 
       if (store.hasValidation() && A.isReadonlyArrayNonEmpty(candidates)) {
         const nextElement = candidates[0]
-        const nextItem = items.find((item) => item.element === nextElement)
+        const nextItem = O.getOrUndefined(A.findFirst(items, (item) => item.element === nextElement))
 
-        if (nextItem && nextItem.value !== itemValue) {
+        if (nextItem !== undefined && nextItem.value !== itemValue) {
           const currentStepIndex = indexOfStep(steps, value || "")
           const targetStepIndex = indexOfStep(steps, nextItem.value)
           const direction: NavigationDirection = targetStepIndex > currentStepIndex ? "next" : "prev"
@@ -1152,7 +1167,7 @@ function StepperTrigger(props: ButtonProps) {
     }
   }
 
-  const TriggerPrimitive = asChild ? SlotPrimitive.Slot : "button"
+  const TriggerPrimitive = asChild === true ? SlotPrimitive.Slot : "button"
 
   return (
     <TriggerPrimitive
@@ -1202,7 +1217,7 @@ function StepperIndicator(props: StepperIndicatorProps) {
 
   const dataState = getDataState(steps, value, itemValue, stepState, {})
 
-  const IndicatorPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const IndicatorPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   // Local patch: only the current step is filled; done steps are outlined ticks (a row of filled icon circles
   // read as decoration and failed the taste inspector in dark).
@@ -1220,7 +1235,7 @@ function StepperIndicator(props: StepperIndicatorProps) {
     >
       {typeof children === "function" ? (
         children(dataState)
-      ) : children ? (
+      ) : P.isTruthy(children) ? (
         children
       ) : dataState === "completed" ? (
         <Check className="size-4" />
@@ -1253,7 +1268,7 @@ function StepperSeparator(props: StepperSeparatorProps) {
 
   const dataState = getDataState(steps, value, itemValue, stepOf(steps, itemValue), { variant: "separator" })
 
-  const SeparatorPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const SeparatorPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <SeparatorPrimitive
@@ -1290,7 +1305,7 @@ function StepperTitle(props: StepperTitleProps) {
 
   const titleId = getId(context.rootId, "title", itemValue)
 
-  const TitlePrimitive = asChild ? SlotPrimitive.Slot : "span"
+  const TitlePrimitive = asChild === true ? SlotPrimitive.Slot : "span"
 
   return (
     <TitlePrimitive
@@ -1317,7 +1332,7 @@ function StepperDescription(props: StepperDescriptionProps) {
 
   const descriptionId = getId(context.rootId, "description", itemValue)
 
-  const DescriptionPrimitive = asChild ? SlotPrimitive.Slot : "span"
+  const DescriptionPrimitive = asChild === true ? SlotPrimitive.Slot : "span"
 
   return (
     <DescriptionPrimitive
@@ -1347,7 +1362,7 @@ function StepperContent(props: StepperContentProps) {
 
   if (valueProp !== value && !forceMount) return null
 
-  const ContentPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const ContentPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <ContentPrimitive
@@ -1370,8 +1385,13 @@ function StepperPrev(props: ButtonProps) {
   const store = context.instance.store
   const { value, steps } = useAtomValue(context.state)
 
-  const stepKeys = steps.map((step) => step.value)
-  const currentIndex = value ? stepKeys.indexOf(value) : -1
+  const stepKeys = A.map(steps, (step) => step.value)
+  const currentIndex = Str.isNonEmpty(value)
+    ? O.getOrElse(
+        A.findFirstIndex(stepKeys, (key) => key === value),
+        () => -1
+      )
+    : -1
   const isDisabled = disabled || currentIndex <= 0
 
   // Local change: the previous step needs no asynchronous validation.
@@ -1382,12 +1402,12 @@ function StepperPrev(props: ButtonProps) {
     const prevIndex = Math.max(currentIndex - 1, 0)
     const prevStepValue = stepKeys[prevIndex]
 
-    if (prevStepValue) {
+    if (prevStepValue !== undefined && Str.isNonEmpty(prevStepValue)) {
       store.setValue(prevStepValue)
     }
   }
 
-  const PrevPrimitive = asChild ? SlotPrimitive.Slot : "button"
+  const PrevPrimitive = asChild === true ? SlotPrimitive.Slot : "button"
 
   return <PrevPrimitive type="button" data-slot="stepper-prev" disabled={isDisabled} {...prevProps} onClick={onClick} />
 }
@@ -1399,8 +1419,13 @@ function StepperNext(props: ButtonProps) {
   const store = context.instance.store
   const { value, steps } = useAtomValue(context.state)
 
-  const stepKeys = steps.map((step) => step.value)
-  const currentIndex = value ? stepKeys.indexOf(value) : -1
+  const stepKeys = A.map(steps, (step) => step.value)
+  const currentIndex = Str.isNonEmpty(value)
+    ? O.getOrElse(
+        A.findFirstIndex(stepKeys, (key) => key === value),
+        () => -1
+      )
+    : -1
   const isDisabled = disabled || currentIndex >= stepKeys.length - 1
 
   // Local change: run forward validation when Next is pressed.
@@ -1411,12 +1436,12 @@ function StepperNext(props: ButtonProps) {
     const nextIndex = Math.min(currentIndex + 1, stepKeys.length - 1)
     const nextStepValue = stepKeys[nextIndex]
 
-    if (nextStepValue) {
+    if (nextStepValue !== undefined && Str.isNonEmpty(nextStepValue)) {
       pageRuntime().runFork(store.setStateWithValidation(nextStepValue, "next"))
     }
   }
 
-  const NextPrimitive = asChild ? SlotPrimitive.Slot : "button"
+  const NextPrimitive = asChild === true ? SlotPrimitive.Slot : "button"
 
   return <NextPrimitive type="button" data-slot="stepper-next" disabled={isDisabled} {...nextProps} onClick={onClick} />
 }

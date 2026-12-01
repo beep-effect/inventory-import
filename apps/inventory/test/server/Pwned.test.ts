@@ -12,6 +12,8 @@ import { vi } from "vitest"
 
 import { authOptions } from "@inventory/access-host/AuthOptions"
 
+import { jsonOf } from "./support/app.ts"
+
 // The breach check (Have I Been Pwned) is a setting, PWNED_PASSWORD_CHECK. Off, sign-up never calls the service. On
 // and unreachable, sign-up is refused: the check fails closed, as the README says. The real service is asked in
 // test/server/Pwned.live.test.ts. Better Auth runs here with this app's options on its in-memory adapter: the check
@@ -106,7 +108,7 @@ it.effect(
       new TypeError("fetch failed")
     )
     expect(result.status).toBe(500)
-    const answer = yield* Effect.promise(() => result.json())
+    const answer = yield* jsonOf(result)
     expect(answer).toMatchObject({
       message: "Failed to check password. Please try again later."
     })

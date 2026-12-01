@@ -36,10 +36,6 @@ import type { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 import { openPage, pageStart } from "./support/page.ts"
 
-vi.mock("sonner", () => ({
-  toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0, loading: () => 0, success: () => 0 })
-}))
-
 /** A span as an exporter would be given it: its name, its kind, its own id and its parent's, when it has one. */
 interface Recorded {
   readonly name: string

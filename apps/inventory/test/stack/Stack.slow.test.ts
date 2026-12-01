@@ -381,10 +381,7 @@ test(
     const press = pressed(staged)
     const confirmed = yield* client.imports.commit({
       params: { id: staged.id },
-      payload: ConfirmRequest.make(
-        { ...press, revision: staged.revision, madeOn: {}, set: {}, clear: [] },
-        { disableChecks: true }
-      )
+      payload: ConfirmRequest.make({ ...press, revision: staged.revision, madeOn: {}, set: {}, clear: [] })
     })
     assertSome(
       O.map(confirmed.result, (result) => result.created),

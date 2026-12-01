@@ -58,15 +58,15 @@ every package.
 
 ## Acceptance
 
-- [ ] Every row of [PLAN.md](PLAN.md), "The packages", reads `done`, with its pull request merged and the round it
+- [x] Every row of [PLAN.md](PLAN.md), "The packages", reads `done`, with its pull request merged and the round it
       stopped at. A row stopped at round 4 with findings left lists them.
-- [ ] `bun run check:full` passes on `main` after the last pull request.
-- [ ] On a fresh database, `items_messy.csv` through Confirm in the browser, with the three numbers read (200 rows, 155
+- [x] `bun run check:full` passes on `main` after the last pull request.
+- [x] On a fresh database, `items_messy.csv` through Confirm in the browser, with the three numbers read (200 rows, 155
       imported, 155 stored), on `main` after the last pull request that touches a screen.
-- [ ] Every ledger under `packages/tooling/tool/cli/ledgers/` on `main` at the end reads no more than at step 0.
-- [ ] `git log --oneline <step-0 sha>..main -- packages/catalog/domain/test/Catalog.lock.json
+- [x] Every ledger under `packages/tooling/tool/cli/ledgers/` on `main` at the end reads no more than at step 0.
+- [x] `git log --oneline <step-0 sha>..main -- packages/catalog/domain/test/Catalog.lock.json
       packages/usage/domain/test/Usage.lock.json` lists no commit of this goal's.
-- [ ] The beep-effect list, the questions, the lock-held findings and the law candidates are each in the plan, and
+- [x] The beep-effect list, the questions, the lock-held findings and the law candidates are each in the plan, and
       each question has his answer or is marked his.
 
 ## Decisions

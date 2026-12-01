@@ -7,13 +7,13 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { afterEach, describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { afterEach, vi } from "vitest"
+import { vi } from "vitest"
 
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 

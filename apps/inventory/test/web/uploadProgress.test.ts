@@ -23,16 +23,11 @@ import { vi } from "vitest"
 
 import type { FileUploadProps } from "@inventory/ui/components/file-upload"
 
-import { openPage, pageStart, signedInAs } from "./support/page.ts"
+import { answerAt, openPage, pageStart, signedInAs } from "./support/page.ts"
+import { until } from "./support/root.ts"
 
-vi.mock("sonner", () => ({
-  toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0, loading: () => 0, success: () => 0 })
-}))
 // Drawn on a server, where nothing can be pressed: the file box hands its choice to the test instead.
 vi.mock("@inventory/ui/components/file-upload", { spy: true })
-
-/** Lets the page's own work go on, turn by turn, until `done` holds: no real wait. */
-const until = (done: () => boolean): Effect.Effect<void> => Effect.repeat(Effect.yieldNow, { until: done })
 
 /** Where Dana's upload is kept, written out. */
 const key = "progress:v1:org_prairie:mem_dana:upload"
@@ -59,7 +54,7 @@ const uploadStep = Effect.fnUntraced(function* (kept: Record<string, string>): E
   )
   const registry = root.rootRegistry({ api: Layer.empty })
   yield* until(() => A.isReadonlyArrayNonEmpty(page.asked))
-  page.asked[0]?.answer(signedInAs({ who: "dana", organization: "prairie" }), 200)
+  answerAt(page, 0, signedInAs({ who: "dana", organization: "prairie" }), 200)
   yield* until(() => O.isSome(registry.get(members.member)))
   const chosen: Array<FileUploadProps["onAccept"]> = []
   vi.mocked(fileUpload.FileUpload).mockImplementation((props) => {

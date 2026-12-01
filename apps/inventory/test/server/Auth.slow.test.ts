@@ -1,25 +1,33 @@
 import { expect, layer } from "@effect/vitest"
-import { assertExitFailure, assertTrue } from "@effect/vitest/utils"
+import { assertExitFailure, assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { D1Binding } from "@beep/d1/D1"
 
+import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
+import { Person } from "@inventory/access-contract/People/values/Person.value"
+import { SessionState, SignedOut } from "@inventory/access-contract/Session/SessionState.read"
 import { signIn } from "@inventory/access-host/SignIn"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import type { ViewRefusal } from "@inventory/catalog-contract/Assistant/View.read"
 import { ViewOutcome } from "@inventory/catalog-contract/Assistant/View.read"
+import { StagingOutcome } from "@inventory/catalog-contract/Staging/FileProblem.read"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import { Member } from "@inventory/kernel/Member"
 
 import type { TestFetch } from "./support/app.ts"
-import { TestDatabase, browser, settingsLayer, signInApp, signInStart, testSettings } from "./support/app.ts"
+import { TestDatabase, answerAs, browser, settingsLayer, signInApp, signInStart, testSettings } from "./support/app.ts"
 
 // Sign-in end to end: real requests through the Worker's own composition (`makeApp`, the session identity, Better
 // Auth's routes beside the HttpApi) on a real D1 database in workerd, with the migrations and the local test accounts
@@ -63,7 +71,9 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
 
       const before = yield* ada.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} })
       expect(before.status).toBe(401)
-      expect(before.json.reason).toBe("You are signed in but not part of an organization yet.")
+      expect((yield* answerAs(before, NotSignedIn)).reason).toBe(
+        "You are signed in but not part of an organization yet."
+      )
       expect(
         (yield* ada.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })).json
       ).toMatchObject({
@@ -84,7 +94,11 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       const people = yield* ada.send("/api/v1/people", { method: "GET", body: O.none(), extra: {} })
       expect(people.status).toBe(200)
       expect(people.json).toMatchObject([{ name: "Ada Park", email: "ada@example.test", role: "admin" }])
-      expect(Number.isNaN(Date.parse(people.json[0].joinedAt))).toBe(false)
+      const first = yield* Effect.map(answerAs(people, S.Array(Person)), A.head)
+      assertTrue(O.isSome(first), "expected Ada on the People page")
+      const joinedAt = first.value.joinedAt
+      assertTrue(P.isString(joinedAt), "expected when Ada joined")
+      expect(Number.isNaN(Date.parse(joinedAt))).toBe(false)
     })
   )
 
@@ -123,10 +137,13 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       expect(state.status).toBe(200)
       expect(state.json).toMatchObject({ status: "signed-out", features: { pwnedPasswordCheck: false } })
       // Nobody is signed in: the answer has no email, actor or organizations to be null or empty.
-      expect(A.sort(R.keys(state.json), Order.String)).toEqual(["features", "status"])
-      expect(state.json.features.testAccounts.password).toBe(password)
+      const sent = yield* answerAs(state, S.Record(S.String, S.Unknown))
+      expect(A.sort(R.keys(sent), Order.String)).toEqual(["features", "status"])
+      const signedOut = yield* answerAs(state, SignedOut)
+      assertTrue(P.isNotNull(signedOut.features.testAccounts), "expected the test accounts offered")
+      expect(signedOut.features.testAccounts.password).toBe(password)
       // Two organizations and all three roles, read from the database, in the order the page lists them.
-      expect(state.json.features.testAccounts.accounts).toEqual([
+      expect(signedOut.features.testAccounts.accounts).toEqual([
         {
           email: "dana@example-works.test",
           name: "Dana Whitfield",
@@ -172,7 +189,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         extra: {}
       })
       expect(wrong.status).toBe(401)
-      expect(priya.cookie()).toBe("")
+      assertNone(priya.cookie())
 
       expect((yield* priya.signIn("priya@example-works.test")).status).toBe(200)
       const me = yield* priya.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} })
@@ -238,9 +255,12 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         extra: {}
       })
       expect(promote.status).toBe(403)
-      expect((yield* marcus.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} })).json.role).toBe(
-        "editor"
-      )
+      expect(
+        (yield* Effect.flatMap(
+          marcus.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} }),
+          answerAs(Member)
+        )).role
+      ).toBe("editor")
     })
   )
 
@@ -254,7 +274,11 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         body: O.some(begin("example-works-only.csv")),
         extra: {}
       })
-      const id = begun.json.success.id
+      const started = yield* Effect.orDie(
+        S.decodeUnknownEffect(S.Struct({ id: ImportId }).pipe(StagingOutcome, S.toCodecJson))(begun.json)
+      )
+      assertTrue(Result.isSuccess(started), "expected the upload to begin")
+      const id = started.success.id
       yield* dana.send(`/api/v1/imports/uploads/${id}/chunks`, {
         method: "PUT",
         body: O.some({
@@ -297,7 +321,10 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       })
       expect(switched.status).toBe(403)
       expect(
-        (yield* tom.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} })).json.organizationId
+        (yield* Effect.flatMap(
+          tom.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} }),
+          answerAs(Member)
+        )).organizationId
       ).toBe("org_northline")
       expect(
         (yield* tom.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} })).json
@@ -309,7 +336,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         body: O.none(),
         extra: { "x-acting-as": "mem_dana" }
       })
-      expect(spoof.json.id).toBe("mem_tom")
+      expect((yield* answerAs(spoof, Member)).id).toBe("mem_tom")
     })
   )
 
@@ -357,9 +384,12 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       const tabs = browser("10.0.0.22")
       yield* tabs.signIn("dana@example-works.test")
       const dana = { "x-page-member": "mem_dana/org_prairie" }
-      expect((yield* tabs.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: dana })).json.id).toBe(
-        "mem_dana"
-      )
+      expect(
+        (yield* Effect.flatMap(
+          tabs.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: dana }),
+          answerAs(Member)
+        )).id
+      ).toBe("mem_dana")
       // Marcus signs in in another tab: the browser's one cookie is his now.
       yield* tabs.signIn("marcus@example-works.test")
       const write = yield* tabs.send("/api/v1/imports/uploads", {
@@ -376,9 +406,12 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       expect(
         (yield* tabs.send("/api/v1/activity", { method: "GET", body: O.none(), extra: his })).json
       ).not.toContainEqual(expect.objectContaining({ detail: expect.stringContaining("pressed-by-dana.csv") }))
-      expect((yield* tabs.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} })).json.id).toBe(
-        "mem_marcus"
-      )
+      expect(
+        (yield* Effect.flatMap(
+          tabs.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} }),
+          answerAs(Member)
+        )).id
+      ).toBe("mem_marcus")
       // Dana's own switch of organization: her page for the organization she left is refused there too.
       const again = browser("10.0.0.23")
       yield* again.signIn("dana@example-works.test")
@@ -417,7 +450,9 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const elena = browser("10.0.0.9")
       yield* elena.signIn("elena@sample-supply.test")
-      const cookie = elena.cookie()
+      const held = elena.cookie()
+      assertTrue(O.isSome(held), "expected a session cookie")
+      const cookie = held.value
       expect((yield* elena.send("/api/auth/sign-out", { method: "POST", body: O.some({}), extra: {} })).status).toBe(
         200
       )
@@ -460,7 +495,10 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ViewRefusal, TestFetch> {
       const priya = browser("10.0.0.14")
       yield* priya.signIn("priya@example-works.test")
-      const before = (yield* priya.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} })).json.length
+      const before = (yield* Effect.flatMap(
+        priya.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} }),
+        answerAs(AuditTrail)
+      )).length
       const view = yield* priya.send("/api/v1/assistant/view", {
         method: "POST",
         body: O.some({
@@ -479,9 +517,12 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       )
       expect(AnsweredBy.guards.Rules(answer.answeredBy)).toBe(true)
       expect(answer.changes).toMatchObject([{ kind: "sort", column: "name", direction: "asc" }])
-      expect((yield* priya.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} })).json.length).toBe(
-        before
-      )
+      expect(
+        (yield* Effect.flatMap(
+          priya.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} }),
+          answerAs(AuditTrail)
+        )).length
+      ).toBe(before)
     })
   )
 
@@ -498,7 +539,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       expect(crossSite.status).toBe(403)
       // The answer is the typed refusal: it decodes as one, or the test stops here.
       yield* S.decodeUnknownEffect(CrossSiteRequest)(crossSite.json)
-      expect(elsewhere.cookie()).toBe("")
+      assertNone(elsewhere.cookie())
       // Better Auth's own checks, on under test: a callback to another origin is refused...
       const callback = yield* browser("10.0.0.16").send("/api/auth/sign-in/email", {
         method: "POST",
@@ -509,7 +550,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         }),
         extra: {}
       })
-      expect([callback.status, callback.json.code]).toEqual([403, "INVALID_CALLBACK_URL"])
+      expect([callback.status, callback.json]).toMatchObject([403, { code: "INVALID_CALLBACK_URL" }])
       // ...and a request carrying the session cookie with no origin at all (a script, not our page) is refused too.
       const dana = browser("10.0.0.17")
       yield* dana.signIn("dana@example-works.test")
@@ -518,7 +559,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         body: O.some({}),
         extra: { origin: "", "sec-fetch-site": "" }
       })
-      expect([bare.status, bare.json.code]).toEqual([403, "MISSING_OR_NULL_ORIGIN"])
+      expect([bare.status, bare.json]).toMatchObject([403, { code: "MISSING_OR_NULL_ORIGIN" }])
       // A write to the app's own API carrying a valid cookie, from another site: refused before identity.
       const write = yield* dana.send("/api/v1/imports/uploads", {
         method: "POST",
@@ -576,7 +617,11 @@ layer(signInApp({ ...signInStart, production: true }), { timeout: "60 seconds" }
         body: O.none(),
         extra: {}
       })
-      expect(state.json.features).toEqual({ testAccounts: null, pwnedPasswordCheck: false, signUp: "closed" })
+      expect((yield* answerAs(state, SessionState)).features).toEqual({
+        testAccounts: null,
+        pwnedPasswordCheck: false,
+        signUp: "closed"
+      })
     })
   )
 })
@@ -625,9 +670,9 @@ layer(signInApp({ ...signInStart, settings: { BETTER_AUTH_URL: "https://app.exam
         body: O.some({ email: "dana@example-works.test", password, callbackURL: "https://elsewhere.example/after" }),
         extra: there
       })
-      expect([elsewhere.status, elsewhere.json.code]).toEqual([403, "INVALID_CALLBACK_URL"])
+      expect([elsewhere.status, elsewhere.json]).toMatchObject([403, { code: "INVALID_CALLBACK_URL" }])
       const fromHere = yield* dana.send("/api/auth/sign-out", { method: "POST", body: O.some({}), extra: {} })
-      expect([fromHere.status, fromHere.json.code]).toEqual([403, "INVALID_ORIGIN"])
+      expect([fromHere.status, fromHere.json]).toMatchObject([403, { code: "INVALID_ORIGIN" }])
       expect((yield* dana.send("/api/auth/sign-out", { method: "POST", body: O.some({}), extra: there })).status).toBe(
         200
       )

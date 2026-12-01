@@ -679,6 +679,7 @@
       "name": "@inventory/patches",
       "version": "0.0.0",
       "dependencies": {
+        "@alchemy.run/cloudflare": "2.0.0-beta.87-449ba5c",
         "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
         "alchemy": "2.0.0-beta.87-449ba5c",
         "cloudflare": "5.2.0",
@@ -798,6 +799,7 @@
   "patchedDependencies": {
     "cloudflare@5.2.0": "packages/patches/cloudflare.patch",
     "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-449ba5c.tgz": "packages/patches/alchemy-domain.patch",
+    "@alchemy.run/cloudflare@vendor/alchemy/alchemy.run-cloudflare-449ba5c.tgz": "packages/patches/alchemy-cloudflare.patch",
     "@types/compression@1.8.1": "packages/patches/types-compression.patch",
   },
   "overrides": {

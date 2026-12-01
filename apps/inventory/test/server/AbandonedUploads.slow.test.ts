@@ -23,21 +23,13 @@ import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { abandonedAfterMinutes } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
 
 import { TestDatabase } from "./support/app.ts"
+import { dana } from "./support/members.ts"
 
 const Store = ImportStoreD1.pipe(Layer.provide(TestDatabase))
 
 // A seeded member of a seeded organization (seeds/organizations.sql): the upload's foreign keys need both.
-const dana = Member.make({
-  id: MemberId.make("mem_dana"),
-  name: "Dana Whitfield",
-  role: "admin",
-  organizationId: OrganizationId.make("org_prairie"),
-  organizationName: "Example Works (test)"
-})
 const counts = { rowCount: 1, chunkCount: 1 }
 const hour = abandonedAfterMinutes * 60_000
 

@@ -26,15 +26,27 @@ import {
   whoIsSignedInAsked
 } from "@inventory/client/MemberAtoms"
 
+/**
+ * The member this page is for, as every call names it in `pageMemberHeader`: none where the page has no registry or
+ * is for nobody (the sign-in page). The one owner of that rule, for the API's client here and the model calls
+ * (./Models.runtime.ts).
+ */
+export const pageMemberNow: Effect.Effect<O.Option<string>> = Effect.map(
+  Effect.serviceOption(AtomRegistry.AtomRegistry),
+  (registry) =>
+    O.filter(
+      O.map(registry, (one) => one.get(memberKey)),
+      Str.isNonEmpty
+    )
+)
+
 /** The request named for the member this page is for, when it has one. */
 const named = (request: HttpClientRequest.HttpClientRequest) =>
-  Effect.map(Effect.serviceOption(AtomRegistry.AtomRegistry), (registry) =>
-    O.match(registry, {
+  Effect.map(
+    pageMemberNow,
+    O.match({
       onNone: () => request,
-      onSome: (one) => {
-        const key = one.get(memberKey)
-        return Str.isEmpty(key) ? request : HttpClientRequest.setHeader(request, pageMemberHeader, key)
-      }
+      onSome: (key) => HttpClientRequest.setHeader(request, pageMemberHeader, key)
     })
   )
 

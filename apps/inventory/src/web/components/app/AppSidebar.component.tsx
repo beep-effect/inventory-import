@@ -63,10 +63,12 @@ import {
   useSidebar
 } from "@inventory/ui/components/sidebar"
 
+import type { AppPath } from "@/Workspace.component"
+
 import { BrandMark } from "./BrandMark.component.tsx"
 
 /** A page the sidebar links to. `path` is its address; `icon` is all that shows when the sidebar is collapsed. */
-export type AppPage = { readonly path: string; readonly label: string; readonly icon: LucideIcon }
+export type AppPage = { readonly path: AppPath; readonly label: string; readonly icon: LucideIcon }
 
 /** The app's pages, in the order the sidebar lists them. */
 export const appPages: ReadonlyArray<AppPage> = [
@@ -346,7 +348,7 @@ function UserMenu() {
  * The app's sidebar: the organization at the top, the pages, and the signed-in person at the foot. It folds to a
  * strip of icons (the rail, the header's button or Ctrl+B) and is a drawer on a phone.
  */
-export function AppSidebar(props: { readonly current: string | undefined }) {
+export function AppSidebar(props: { readonly current: AppPath }) {
   const { isMobile, setOpenMobile } = useSidebar()
   return (
     <Sidebar collapsible="icon">

@@ -14,21 +14,19 @@ Each law's command and what it refuses are in [Commands](commands.md), the row f
 
 One profile for the whole repository: the root `tsconfig.base.json`, beep-effect's compiler flags and Effect
 language-service severities copied verbatim (the source commit is in its header comment). Every Effect diagnostic is
-an error and suggestions fail the exit code too. Everything new starts on it with no exception. One recorded
-exception exists, and nothing else may:
+an error and suggestions fail the exit code too. Every package extends it, with no exception and no `overrides`.
 
-- **Stage D, the vendored components and hooks** (`packages/foundation/ui-system/ui/src/components`, `packages/foundation/ui-system/ui/src/hooks`): every rule
-  off, permanently.
+Stage D, every rule off for the vendored components and hooks (`packages/foundation/ui-system/ui/src/components`,
+`packages/foundation/ui-system/ui/src/hooks`), ended on 2026-11-30 (Benjamin,
+`explorations/ideal-architecture/decisions/2026-11-30-the-vendored-kit-passes-every-effect-rule.md`): its 2,170
+findings were fixed, and `@inventory/ui` extends the root profile like every other package.
 
 Stage C, the screens' own code with `preferEffectArray`, `preferEffectString`, `preferEffectRecord` and
 `missingPipeableSignature` off and counted against ceilings, ended on 2026-11-29 (Benjamin, "native array and string
 methods" in `explorations/ideal-architecture/DECISIONS.md`): its findings were fixed and the packages extend the root
-profile. Only `@inventory/ui` keeps a `tsconfig.base.json`, for stage D, and a `strict-ceiling.json` at 0
-(`bun run beep quality strict`, part of its `check`); `bun run beep quality ceilings` keeps every ceiling's sum at 0.
-
-Its `check` fails if its plugin block drifts from the root's outside `overrides`. Server, api, domain and
-test code have no exception at all, and neither have the packages under `packages/`: the vendored kit passes the full
-profile, its copied tests included, with no override.
+profile. No package keeps a `tsconfig.base.json` or a `strict-ceiling.json` of its own any more. Server, api, domain,
+test and screen code have no exception at all, and neither has the vendored kit: it passes the full profile, its
+copied tests included, with no override.
 
 **What fails the check.** Write to these from the start:
 

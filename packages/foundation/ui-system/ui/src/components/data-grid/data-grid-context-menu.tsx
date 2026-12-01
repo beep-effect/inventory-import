@@ -57,7 +57,7 @@ const ContextMenu = React.memo(ContextMenuImpl, (prev, next) => {
 
 function ContextMenuImpl<TData extends RowData>({ table, dataGridRef, contextMenu }: ContextMenuProps<TData>) {
   const readOnly = table.getIsReadOnly()
-  const canDeleteRows = !readOnly && !!table.options.enableRowDeletion
+  const canDeleteRows = !readOnly && table.options.enableRowDeletion === true
 
   const triggerStyle: React.CSSProperties = {
     position: "fixed",
@@ -76,7 +76,7 @@ function ContextMenuImpl<TData extends RowData>({ table, dataGridRef, contextMen
   function onCloseAutoFocus(event: Event) {
     event.preventDefault()
     const focusedCell = table.getFocusedCell()
-    if (focusedCell && table.options.onCellFocus) {
+    if (focusedCell !== undefined && table.options.onCellFocus !== undefined) {
       table.options.onCellFocus({
         rowId: focusedCell.row.id,
         columnId: focusedCell.column.id
@@ -108,7 +108,7 @@ function ContextMenuImpl<TData extends RowData>({ table, dataGridRef, contextMen
   }
 
   function onDelete() {
-    const rowIds = A.dedupe(table.getSelectedCells().map((cell) => cell.rowId))
+    const rowIds = A.dedupe(A.map(table.getSelectedCells(), (cell) => cell.rowId))
     if (A.isReadonlyArrayEmpty(rowIds)) return
 
     table.deleteRows(rowIds)

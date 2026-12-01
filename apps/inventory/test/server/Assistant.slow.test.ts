@@ -7,7 +7,7 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -39,6 +39,10 @@ import { items } from "./support/columns.ts"
 
 // A request as a client sends it, words and all: what the server refuses is the server's to refuse.
 const request = (prompt: string) => ({
+  payload: ViewRequest.make({ prompt, table: "Items", columns: items, searchable: false })
+})
+// A request the schema refuses (no words), sent anyway to see the server's 400: checks are off for it alone.
+const refusedRequest = (prompt: string) => ({
   payload: ViewRequest.make({ prompt, table: "Items", columns: items, searchable: false }, { disableChecks: true })
 })
 /** Who read a request, in a word: the rules or a model. */
@@ -90,7 +94,7 @@ layer(TestApp)("the table assistant with no AI key", (it) => {
       TestApiNeeds<"assistant">
     > {
       const client = yield* HttpApiTest.groups(Api, ["assistant"])
-      const failed = yield* client.assistant.view(request("   ")).pipe(as("mem_priya"), Effect.flip)
+      const failed = yield* client.assistant.view(refusedRequest("   ")).pipe(as("mem_priya"), Effect.flip)
       expect(String(failed)).not.toBe("")
     })
   )
@@ -142,7 +146,9 @@ layer(
         ["Items: 1 change to the view, answered by scripted/model", O.some("Table assistant")]
       ])
       // The person's words are not in the trail.
-      expect(lines[0]?.detail).not.toContain("vendor")
+      const line = lines[0]
+      assertDefined(line)
+      expect(line.detail).not.toContain("vendor")
       // Another organization's trail never shows it.
       const elsewhere = yield* client.activity.recent().pipe(as("mem_tom"))
       expect(A.filter(elsewhere, (row) => row.action === "Asked for a view")).toEqual([])
@@ -179,7 +185,7 @@ layer(
 // The Items table has a search box: the request says so, and a search change is then allowed, from the rules or a
 // model. A table that says it has none still refuses one.
 const searchable = (prompt: string) => ({
-  payload: ViewRequest.make({ ...request(prompt).payload, searchable: true }, { disableChecks: true })
+  payload: ViewRequest.make({ ...request(prompt).payload, searchable: true })
 })
 
 layer(TestApp)("the table assistant filling a table's search box, with no AI key", (it) => {

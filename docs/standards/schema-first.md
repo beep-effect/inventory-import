@@ -182,6 +182,14 @@ each member a schema (`S.Opaque` over an `S.Struct` with `S.tag(...)`, `S.Tagged
 quoting, say). Branch with the union's own `.match`, `.cases`, `.guards` and `.isAnyOf`, so adding a case is a
 compile error at every match.
 
+Where a set of cases lives decides its form (Benjamin, 2026-11-30, "A union is a schema union unless it lives only in
+memory"). Cases that carry data and are decoded, stored, sent, generated or named in a contract are a schema union: a
+`LiteralKit` closed by `S.toTaggedUnion`, or `S.TaggedUnion` for plain `_tag` cases. Cases that carry data and are
+made and read only in memory, such as a screen's state or an action's outcome, may be a `Data.TaggedEnum`, branched
+with its own `$match` and `$is`. A flag that carries no data is a `LiteralKit` wherever it lives, across a boundary or
+in memory, read with its `.match` or `.matchOrElse` (Benjamin, 2026-11-30, "A named literal domain is a LiteralKit");
+an inline `S.Literals` in one field that nothing branches on may stay.
+
 ```ts
 const DelimiterChoiceKind = LiteralKit(["detect", "fixed"])
 class Detect extends S.Opaque<Detect, { readonly brand: unique symbol }>()(

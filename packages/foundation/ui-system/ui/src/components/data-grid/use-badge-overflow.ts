@@ -11,6 +11,7 @@
 import * as A from "effect/Array"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 import { getRootFontScale } from "@inventory/ui/components/data-grid/data-grid-utils"
 
@@ -52,7 +53,7 @@ export function getBadgeListWidth<T>({
     width +=
       measureBadgeWidth({
         label,
-        cacheKey: cacheKeyPrefix ? `${cacheKeyPrefix}:${label}` : label,
+        cacheKey: Str.isNonEmpty(cacheKeyPrefix) ? `${cacheKeyPrefix}:${label}` : label,
         iconSize,
         maxWidth
       }) + badgeGap
@@ -87,7 +88,7 @@ export function getBadgeOverflow<T>({
 }: UseBadgeOverflowProps<T>): UseBadgeOverflowReturn<T> {
   const containerWidth = Math.max(0, outerWidth / getRootFontScale() - containerPadding)
 
-  if (!containerWidth || A.isReadonlyArrayEmpty(items)) {
+  if (containerWidth === 0 || Number.isNaN(containerWidth) || A.isReadonlyArrayEmpty(items)) {
     return { visibleItems: items, hiddenCount: 0, containerWidth }
   }
 
@@ -97,7 +98,7 @@ export function getBadgeOverflow<T>({
 
   for (const item of items) {
     const label = getLabel(item)
-    const cacheKey = cacheKeyPrefix ? `${cacheKeyPrefix}:${label}` : label
+    const cacheKey = Str.isNonEmpty(cacheKeyPrefix) ? `${cacheKeyPrefix}:${label}` : label
     const badgeWidth = Math.min(containerWidth - badgeGap, measureBadgeWidth({ label, cacheKey, iconSize, maxWidth }))
     const widthWithGap = badgeWidth + badgeGap
 
@@ -172,8 +173,8 @@ function measureBadgeWidth({ label, cacheKey, iconSize, maxWidth }: MeasureBadge
   const textWidth = measureTextWidth(label)
   const width = Math.ceil(
     BADGE_CHROME_WIDTH +
-      (iconSize ? iconSize + BADGE_ICON_GAP : 0) +
-      (maxWidth ? Math.min(textWidth, maxWidth) : textWidth)
+      (iconSize !== undefined && iconSize !== 0 && !Number.isNaN(iconSize) ? iconSize + BADGE_ICON_GAP : 0) +
+      (maxWidth !== undefined && maxWidth !== 0 && !Number.isNaN(maxWidth) ? Math.min(textWidth, maxWidth) : textWidth)
   )
 
   if (document.fonts?.status !== "loading") {
@@ -192,12 +193,12 @@ let measureContext: CanvasRenderingContext2D | null = null
 let measureFont: string | null = null
 
 function measureTextWidth(text: string): number {
-  if (!measureContext) {
+  if (measureContext === null) {
     measureContext = document.createElement("canvas").getContext("2d")
   }
-  if (!measureContext) return text.length * 7
+  if (measureContext === null) return text.length * 7
 
-  if (!measureFont) {
+  if (measureFont === null || Str.isEmpty(measureFont)) {
     const fontFamily = getComputedStyle(document.body).fontFamily
     measureFont = `${BADGE_FONT_WEIGHT} ${BADGE_FONT_SIZE}px ${fontFamily}`
   }

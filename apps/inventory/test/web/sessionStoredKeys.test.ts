@@ -13,22 +13,18 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import type * as Scope from "effect/Scope"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
-import { inNoOrganization, nobody, openPage, pageStart, signedInAs } from "./support/page.ts"
+import { answerAt, inNoOrganization, nobody, openPage, pageStart, signedInAs } from "./support/page.ts"
+import { openRoot, until } from "./support/root.ts"
 
-vi.mock("sonner", () => ({
-  toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0, loading: () => 0, success: () => 0 })
-}))
 // Better Auth agrees to every sign-out and sign-in.
-vi.mock("../../../../packages/drivers/better-auth/src/BetterAuthClient.service.ts", () => ({
+vi.mock("@beep/better-auth/Client", () => ({
   betterAuthClient: { signOut: Effect.void, signIn: () => Effect.void, setActiveOrganization: () => Effect.void }
 }))
-
-/** Lets the page's own work go on, turn by turn, until `done` holds: no real wait. */
-const until = (done: () => boolean): Effect.Effect<void> => Effect.repeat(Effect.yieldNow, { until: done })
 
 interface LoadedPage {
   readonly page: ReturnType<typeof openPage>
@@ -38,11 +34,14 @@ interface LoadedPage {
 
 /** A page of the app with what the browser keeps, its modules loaded afresh, the session answered with `answer`. */
 const loadAs: {
-  (answer: string): (options: Parameters<typeof openPage>[0]) => Effect.Effect<LoadedPage>
-  (options: Parameters<typeof openPage>[0], answer: string): Effect.Effect<LoadedPage>
+  (answer: string): (options: Parameters<typeof openPage>[0]) => Effect.Effect<LoadedPage, never, Scope.Scope>
+  (options: Parameters<typeof openPage>[0], answer: string): Effect.Effect<LoadedPage, never, Scope.Scope>
 } = dual(
   2,
-  Effect.fnUntraced(function* (options: Parameters<typeof openPage>[0], answer: string): Effect.fn.Return<LoadedPage> {
+  Effect.fnUntraced(function* (
+    options: Parameters<typeof openPage>[0],
+    answer: string
+  ): Effect.fn.Return<LoadedPage, never, Scope.Scope> {
     const page = openPage(options)
     vi.resetModules()
     const [root, session] = yield* Effect.all(
@@ -52,9 +51,9 @@ const loadAs: {
       ],
       { concurrency: "unbounded" }
     )
-    const registry = root.rootRegistry({ api: Layer.empty })
+    const registry = yield* openRoot({ rootRegistry: root.rootRegistry, api: Layer.empty })
     yield* until(() => A.isReadonlyArrayNonEmpty(page.asked))
-    page.asked[0]?.answer(answer, 200)
+    answerAt(page, 0, answer, 200)
     yield* Effect.orDie(AtomRegistry.getResult(registry, session.session, { suspendOnWaiting: true }))
     return { page, registry, session }
   })
@@ -79,14 +78,14 @@ const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 describe("signed-in, in the storage every tab shares", () => {
   it.live(
     "is written as yes when the session answers someone, and removed when it answers nobody",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       for (const answer of [dana, inNoOrganization]) {
         const t = yield* loadAs({ ...pageStart() }, answer)
         expect(t.page.kept).toEqual({ "signed-in": "yes" })
       }
       const t = yield* loadAs({ ...pageStart(), kept: { "signed-in": "yes" } }, nobody)
       expect(t.page.kept).toEqual({})
-    })
+    }, Effect.scoped)
   )
 
   it.live(
@@ -105,26 +104,26 @@ describe("signed-in, in the storage every tab shares", () => {
 describe("session-ended, in the tab's own storage", () => {
   it.live(
     "is written as the member and the address on two lines when the page is reloaded after it ended",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* loadAs({ ...pageStart(), at: "/items?search=oak" }, dana)
       t.registry.refresh(t.session.session)
       yield* until(() => t.page.asked.length === 2)
-      t.page.asked[1]?.answer(nobody, 200)
+      answerAt(t.page, 1, nobody, 200)
       yield* until(() => O.isSome(t.registry.get(t.session.stalePage)))
       t.registry.set(t.session.reloadStalePage, undefined)
       expect(t.page.tab["session-ended"]).toBe("mem_dana/org_prairie\n/items?search=oak")
-    })
+    }, Effect.scoped)
   )
 
   it.live(
     "is read after the reload: Dana is taken back to the address, and it is removed",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* loadAs(
         { ...pageStart(), tab: { "session-ended": "mem_dana/org_prairie\n/items?search=oak" } },
         dana
       )
       expect([here(), R.has(t.page.tab, "session-ended")]).toEqual(["/items?search=oak", false])
-    })
+    }, Effect.scoped)
   )
 
   it.live.each([
@@ -136,23 +135,23 @@ describe("session-ended, in the tab's own storage", () => {
     ["no address", "mem_dana/org_prairie"]
   ] as const)(
     "is refused when it names %s: Dana stays on the first screen, and it is removed",
-    Effect.fnUntraced(function* ([, text]): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* ([, text]): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* loadAs({ ...pageStart(), tab: { "session-ended": text } }, dana)
       expect([here(), R.has(t.page.tab, "session-ended")]).toEqual(["/", false])
-    })
+    }, Effect.scoped)
   )
 })
 
 describe("signed-out-here, in the tab's own storage", () => {
   it.live(
     "is written as yes at a sign-out, which removes signed-in and says the change to the other tabs",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* loadAs({ ...pageStart() }, dana)
       yield* Effect.orDie(t.session.signOut)
       expect(t.page.tab["signed-out-here"]).toBe("yes")
       expect(R.keys(t.page.kept)).toEqual(["inventory:signed-in-changed"])
       expect(t.page.kept["inventory:signed-in-changed"]).toMatch(uuidV4)
-    })
+    }, Effect.scoped)
   )
 
   it.live(
@@ -175,7 +174,7 @@ describe("signed-out-here, in the tab's own storage", () => {
 describe("inventory:signed-in-changed, the storage event other tabs hear", () => {
   it.live(
     "asks who is signed in again for that key, and for no other",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* loadAs({ ...pageStart() }, dana)
       for (const key of ["signed-in", "theme", "signed-in-changed", "inventory:signed-in-changed "]) {
         window.dispatchEvent(Object.assign(new Event("storage"), { key }))
@@ -184,6 +183,6 @@ describe("inventory:signed-in-changed, the storage event other tabs hear", () =>
       expect(t.page.asked.length).toBe(1)
       window.dispatchEvent(Object.assign(new Event("storage"), { key: "inventory:signed-in-changed" }))
       expect(t.page.asked.length).toBe(2)
-    })
+    }, Effect.scoped)
   )
 })

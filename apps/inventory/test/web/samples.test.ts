@@ -7,11 +7,10 @@
  * @packageDocumentation
  */
 
+import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-
-import { describe, expect, it } from "vitest"
 
 const served = import.meta.glob<string>("../../public/samples/*", { query: "?raw", import: "default", eager: true })
 const copies = import.meta.glob<string>("../../../../packages/catalog/web/test/fixtures/samples/*", {

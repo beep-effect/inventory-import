@@ -224,8 +224,8 @@ const cases: ReadonlyArray<Case> = [
 ]
 
 class StoredCopy extends S.Opaque<StoredCopy, { readonly brand: unique symbol }>()(
-  S.Struct({ ...ReplacedCopy.fields, restored: S.Literals([0, 1]) }).annotate({
-    description: "A copy as itemRowCopy stores it: restored as 0 or 1"
+  S.Struct({ ...ReplacedCopy.fields, restored: S.BooleanFromBit }).annotate({
+    description: "A copy as itemRowCopy stores it: restored as 0 or 1, read as a boolean"
   })
 ) {}
 
@@ -264,7 +264,7 @@ const heldOnD1 = Effect.fn("ItemRowStoreTest.heldOnD1")(function* (of: {
   })(undefined)
   return {
     rows,
-    copies: A.map(copies, (copy) => ReplacedCopy.make({ ...copy, restored: copy.restored === 1 })),
+    copies: A.map(copies, (copy) => ReplacedCopy.make({ ...copy })),
     marks: A.sort(
       A.map(marks, (mark) => `${mark.stream}:${mark.seq}`),
       Order.String

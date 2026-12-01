@@ -7,6 +7,8 @@
 "use client"
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
@@ -18,6 +20,8 @@ import type { Column, RowData } from "@tanstack/react-table"
 import { Subscribe } from "@tanstack/react-table"
 import { PlusCircle, XCircle } from "lucide-react"
 import * as React from "react"
+
+import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
 import { Button } from "@inventory/ui/components/button"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
@@ -93,13 +97,16 @@ function DataTableSliderFilterContent<TData extends RowData>({
     !MutableHashSet.has(warnedOf, column.id)
   ) {
     MutableHashSet.add(warnedOf, column.id)
-    console.warn(
-      `DataTableSliderFilter: column "${column.id}" is missing \`meta.min\` or \`meta.max\`, so in server mode its bounds only cover the rows on the current page. Set both to the full range of the data.`
+    pageRuntime().runFork(
+      Effect.logWarning(
+        `DataTableSliderFilter: column "${column.id}" is missing \`meta.min\` or \`meta.max\`, so in server mode its bounds only cover the rows on the current page. Set both to the full range of the data.`
+      )
     )
   }
 
   const bounds = parseRangeBounds(columnFilterValueProp)
-  const columnFilterValue: RangeValue | undefined = bounds ? [bounds[0] ?? min, bounds[1] ?? max] : undefined
+  const columnFilterValue: RangeValue | undefined =
+    bounds === undefined ? undefined : [bounds[0] ?? min, bounds[1] ?? max]
   const range: RangeValue = columnFilterValue ?? [min, max]
   // The boxes' drafts and the ring's delay are atoms of this filter's own; the delay is cleared when it leaves.
   const [{ drafts, showInvalid }, setBounds] = useAtom(boundsDraft(id))
@@ -138,8 +145,8 @@ function DataTableSliderFilterContent<TData extends RowData>({
     setDrafts(nextDrafts)
 
     const nextBounds = getValidRangeFilterBounds(getInputValues(nextDrafts), { bounds: [min, max] })
-    if (nextBounds) setRangeFilter(nextBounds)
-    onInvalidChange(!nextBounds)
+    if (nextBounds !== null) setRangeFilter(nextBounds)
+    onInvalidChange(nextBounds === null)
   })
 
   function onDraftCommit() {
@@ -160,7 +167,7 @@ function DataTableSliderFilterContent<TData extends RowData>({
   }
 
   function onSliderValueChange(value: RangeValue) {
-    if (Array.isArray(value) && value.length === 2) {
+    if (A.isArray(value) && value.length === 2) {
       setDrafts([null, null])
       onInvalidChange(false)
       setRangeFilter([value[0], value[1]])
@@ -177,8 +184,12 @@ function DataTableSliderFilterContent<TData extends RowData>({
   return (
     <Popover onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
-        <Button variant="outline" className="max-w-full shrink" disabled={hasNoValues && !columnFilterValue}>
-          {columnFilterValue ? (
+        <Button
+          variant="outline"
+          className="max-w-full shrink"
+          disabled={hasNoValues && columnFilterValue === undefined}
+        >
+          {columnFilterValue !== undefined ? (
             <span
               aria-hidden="true"
               className="rounded-sm opacity-70 transition-opacity hover:opacity-100"
@@ -190,12 +201,12 @@ function DataTableSliderFilterContent<TData extends RowData>({
             <PlusCircle />
           )}
           <bdi className="truncate">{title}</bdi>
-          {columnFilterValue ? (
+          {columnFilterValue !== undefined ? (
             <>
               <Separator orientation="vertical" className="mx-0.5 data-vertical:h-4 data-vertical:self-center" />
               <bdi className="truncate">
                 {formatValue(columnFilterValue[0])} - {formatValue(columnFilterValue[1])}
-                {unit ? ` ${unit}` : ""}
+                {unit !== undefined && Str.isNonEmpty(unit) ? ` ${unit}` : ""}
               </bdi>
             </>
           ) : null}
@@ -205,7 +216,7 @@ function DataTableSliderFilterContent<TData extends RowData>({
         <div className="flex flex-col gap-3">
           <p className="leading-none font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
             {title}
-            {unit ? ` (${unit})` : ""}
+            {unit !== undefined && Str.isNonEmpty(unit) ? ` (${unit})` : ""}
           </p>
           <div className="flex items-center gap-4" onBlur={onInputsBlur}>
             <Label htmlFor={`${id}-from`} className="sr-only">
@@ -271,7 +282,7 @@ function DataTableSliderFilterContent<TData extends RowData>({
 
 function getFacetedRange<TData extends RowData>(column: Column<DataTableFeatures, TData>): RangeValue | null {
   const values = column.getFacetedMinMaxValues()
-  if (Array.isArray(values) && values.length === 2) {
+  if (A.isArray(values) && values.length === 2) {
     const [min, max] = values
     if (typeof min === "number" && typeof max === "number") {
       return min === max ? [min, min + 1] : [min, max]
@@ -290,9 +301,9 @@ const getRangeStep: {
 })
 
 function parseRangeBounds(value: unknown): [number | undefined, number | undefined] | undefined {
-  if (!Array.isArray(value) || value.length !== 2) return undefined
+  if (!A.isArray(value) || value.length !== 2) return undefined
 
-  const [start, end] = value.map(parseRangeBound)
+  const [start, end] = A.map(value, parseRangeBound)
   if (start === null || end === null) return undefined
   if (start === undefined && end === undefined) return undefined
 

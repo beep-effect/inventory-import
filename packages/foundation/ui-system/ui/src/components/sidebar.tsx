@@ -8,6 +8,8 @@
 
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
+import * as Random from "effect/Random"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
 import type { VariantProps } from "class-variance-authority"
@@ -16,6 +18,8 @@ import { cn } from "cn"
 import { PanelLeftIcon } from "lucide-react"
 import { Slot } from "radix-ui"
 import * as React from "react"
+
+import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
 import { Button } from "@inventory/ui/components/button"
 import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
@@ -51,7 +55,7 @@ function useSidebar() {
   // an atom would need them written during the draw or after it, in an effect.
   // oxlint-disable-next-line no-restricted-properties
   const context = React.useContext(SidebarContext)
-  if (!context) {
+  if (context === null) {
     throw new Error("useSidebar must be used within a SidebarProvider.")
   }
 
@@ -95,7 +99,7 @@ const sidebarInstance = Atom.family((instance: string) =>
     const setOpen = (value: boolean | ((open: boolean) => boolean)) => {
       const openState = typeof value === "function" ? value(currentOpen()) : value
       const onOpenChange = drawn.current.onOpenChange
-      if (onOpenChange) {
+      if (onOpenChange !== undefined) {
         onOpenChange(openState)
       } else {
         registry.set(sidebarOwnOpen(instance), O.some(openState))
@@ -426,7 +430,7 @@ function SidebarGroupLabel({
   asChild = false,
   ...props
 }: React.ComponentProps<"div"> & { asChild?: boolean }) {
-  const Comp = asChild ? Slot.Root : "div"
+  const Comp = asChild === true ? Slot.Root : "div"
 
   return (
     <Comp
@@ -447,7 +451,7 @@ function SidebarGroupAction({
   asChild = false,
   ...props
 }: React.ComponentProps<"button"> & { asChild?: boolean }) {
-  const Comp = asChild ? Slot.Root : "button"
+  const Comp = asChild === true ? Slot.Root : "button"
 
   return (
     <Comp
@@ -533,7 +537,7 @@ function SidebarMenuButton({
   isActive?: boolean
   tooltip?: string | React.ComponentProps<typeof TooltipContent>
 } & VariantProps<typeof sidebarMenuButtonVariants>) {
-  const Comp = asChild ? Slot.Root : "button"
+  const Comp = asChild === true ? Slot.Root : "button"
   const { isMobile, state } = useSidebar()
 
   const button = (
@@ -547,7 +551,7 @@ function SidebarMenuButton({
     />
   )
 
-  if (!tooltip) {
+  if (tooltip === undefined || (typeof tooltip === "string" && Str.isEmpty(tooltip))) {
     return button
   }
 
@@ -574,7 +578,7 @@ function SidebarMenuAction({
   asChild?: boolean
   showOnHover?: boolean
 }) {
-  const Comp = asChild ? Slot.Root : "button"
+  const Comp = asChild === true ? Slot.Root : "button"
 
   return (
     <Comp
@@ -618,7 +622,7 @@ function SidebarMenuBadge({ className, ...props }: React.ComponentProps<"div">) 
 
 /** One skeleton line's random width, made for each skeleton (its `useId`) and kept while it is on screen. */
 const skeletonWidth = Atom.family((_instance: string) =>
-  Atom.make(`${Math.floor(Math.random() * 40) + 50}%`).pipe(Atom.setIdleTTL("1 second"))
+  Atom.make(`${pageRuntime().runSync(Random.nextIntBetween(50, 89))}%`).pipe(Atom.setIdleTTL("1 second"))
 )
 
 function SidebarMenuSkeleton({
@@ -689,7 +693,7 @@ function SidebarMenuSubButton({
   size?: "sm" | "md"
   isActive?: boolean
 }) {
-  const Comp = asChild ? Slot.Root : "a"
+  const Comp = asChild === true ? Slot.Root : "a"
 
   return (
     <Comp
