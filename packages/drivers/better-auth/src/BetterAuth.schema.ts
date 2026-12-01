@@ -160,7 +160,24 @@ export const AuthSessionAnswer = S.OptionFromNullOr(
       expiresAt: S.DateTimeUtcFromDate
     }),
     user: S.Struct({ email: AuthEmail })
-  })
+  }).pipe(
+    S.decodeTo(
+      S.toType(AuthSession),
+      SchemaTransformation.transform({
+        decode: ({ session, user }) =>
+          AuthSession.make({
+            userId: session.userId,
+            email: user.email,
+            activeOrganizationId: session.activeOrganizationId,
+            expiresAt: session.expiresAt
+          }),
+        encode: ({ userId, email, activeOrganizationId, expiresAt }) => ({
+          session: { userId, activeOrganizationId, expiresAt },
+          user: { email }
+        })
+      })
+    )
+  )
 ).pipe($I.annoteSchema("AuthSessionAnswer", { description: "Better Auth's getSession answer, as far as it is read" }))
 
 /**
@@ -192,19 +209,7 @@ export declare namespace AuthSessionAnswer {
  *
  * @category behaviour
  */
-export const authSessionOf = (answer: unknown) =>
-  S.decodeUnknownEffect(AuthSessionAnswer)(answer).pipe(
-    Effect.map(
-      O.map(({ session, user }) =>
-        AuthSession.make({
-          userId: session.userId,
-          email: user.email,
-          activeOrganizationId: session.activeOrganizationId,
-          expiresAt: session.expiresAt
-        })
-      )
-    )
-  )
+export const authSessionOf = (answer: unknown) => S.decodeUnknownEffect(AuthSessionAnswer)(answer)
 
 const maximumEndpointLength = 200
 
@@ -328,12 +333,46 @@ const AuthBasePath = S.String.check(S.isPattern(/^(?:\/[\s\S]*[^/])?$/u)).pipe(
   $I.annoteSchema("AuthBasePath", { description: "An empty root or a slash-prefixed path without trailing slashes" })
 )
 
+/** A path's trailing slashes cut: `/api/auth/` reads `/api/auth`. */
+const withoutTrailingSlashes = Str.replace(/\/+$/, "")
+
+/**
+ * A route's path as Better Auth matches it: without its trailing slashes, so `/api/auth/` and `/api/auth` are one path.
+ *
+ * @category schemas
+ */
+export const RoutePath = S.String.pipe(
+  S.decode(
+    SchemaTransformation.makeTransformation({
+      decode: SchemaGetter.transform(withoutTrailingSlashes),
+      encode: SchemaGetter.passthrough<string>()
+    })
+  ),
+  $I.annoteSchema("RoutePath", { description: "A route's path without its trailing slashes" })
+)
+
+/**
+ * The decoded value of `RoutePath`.
+ *
+ * @category models
+ */
+export type RoutePath = typeof RoutePath.Type
+
+/**
+ * `RoutePath` as it is written.
+ *
+ * @category models
+ */
+export declare namespace RoutePath {
+  export type Encoded = string
+}
+
 const AuthBasePathFromOptions = S.NullishOr(S.String).pipe(
   S.annotateKey({ description: "The path under which Better Auth serves its endpoints" }),
   S.optionalKey,
   S.decodeTo(AuthBasePath, {
     decode: SchemaGetter.transformOptional<string, string | null | undefined>(
-      flow(O.flatMap(O.fromNullishOr), O.map(flow(Str.replace(/\/+$/, ""), Str.replace(/^(?=[^/])/, "/"))))
+      flow(O.flatMap(O.fromNullishOr), O.map(flow(withoutTrailingSlashes, Str.replace(/^(?=[^/])/, "/"))))
     ).pipe(SchemaGetter.compose(SchemaGetter.withDefault(defaultBasePath))),
     encode: SchemaGetter.passthrough()
   })

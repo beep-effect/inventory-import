@@ -5,12 +5,15 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 import type * as AiError from "effect/ai/AiError"
 
@@ -71,6 +74,19 @@ export type ModelName = typeof ModelName.Type
 export declare namespace ModelName {
   export type Encoded = string
 }
+
+/**
+ * Whether the model that answered is one of the fallbacks: its reported name starts with a fallback's id, since a
+ * provider reports a dated variant of the model asked (`vendor/model-2026-01-01`).
+ *
+ * @category behaviour
+ */
+export const isFallbackOf: {
+  (fallbackModels: ReadonlyArray<ModelId>): (model: ModelName) => boolean
+  (model: ModelName, fallbackModels: ReadonlyArray<ModelId>): boolean
+} = dual(2, (model: ModelName, fallbackModels: ReadonlyArray<ModelId>): boolean =>
+  A.some(fallbackModels, (fallback) => Str.startsWith(fallback)(model))
+)
 
 /**
  * Why AI is off: no key is set, or it was turned off with a key set.
@@ -289,27 +305,54 @@ export declare namespace ModelTrouble {
   export type Encoded = "noKey" | "refused" | "busy" | "badAnswer" | "down"
 }
 
+/**
+ * A model failure as its kind, and whether asking again could help: the fields `ModelUnavailable` carries.
+ *
+ * @category models
+ */
+export class Trouble extends S.Opaque<Trouble, { readonly brand: unique symbol }>()(
+  S.Struct({
+    trouble: ModelTrouble.pipe(S.annotateKey({ description: "Which of the five troubles it is" })),
+    retryable: S.Boolean.pipe(
+      S.annotateKey({ description: "True when trying again later may work (busy, down, too slow)" })
+    )
+  }).pipe($I.annoteSchema("Trouble", { description: "A model failure as its kind, and whether to ask again" }))
+) {}
+
+/**
+ * `Trouble` on the wire.
+ *
+ * @category models
+ */
+export declare namespace Trouble {
+  export interface Encoded {
+    readonly trouble: ModelTrouble.Encoded
+    readonly retryable: boolean
+  }
+}
+
 const troubleForReason = Match.type<AiError.AiError["reason"]>().pipe(
-  Match.tag("AuthenticationError", "QuotaExhaustedError", (): Trouble => ({ trouble: "refused", retryable: false })),
-  Match.tag("RateLimitError", (): Trouble => ({ trouble: "busy", retryable: true })),
+  Match.tag("AuthenticationError", "QuotaExhaustedError", (): Trouble =>
+    Trouble.make({ trouble: "refused", retryable: false })
+  ),
+  Match.tag("RateLimitError", (): Trouble => Trouble.make({ trouble: "busy", retryable: true })),
   Match.tag(
     "StructuredOutputError",
     "InvalidOutputError",
     "InvalidResponseError",
     "UnsupportedSchemaError",
-    (): Trouble => ({ trouble: "badAnswer", retryable: false })
+    (): Trouble => Trouble.make({ trouble: "badAnswer", retryable: false })
   ),
   Match.tag("UnknownError", (reason): Trouble =>
     reason.http?.response?.status === 402
-      ? { trouble: "refused", retryable: false }
-      : { trouble: "down", retryable: false }
+      ? Trouble.make({ trouble: "refused", retryable: false })
+      : Trouble.make({ trouble: "down", retryable: false })
   ),
-  Match.tag("InternalProviderError", (): Trouble => ({ trouble: "down", retryable: true })),
-  Match.tag("NetworkError", (reason): Trouble => ({
-    trouble: "down",
-    retryable: reason.reason === "TransportError"
-  })),
-  Match.orElse((): Trouble => ({ trouble: "down", retryable: false }))
+  Match.tag("InternalProviderError", (): Trouble => Trouble.make({ trouble: "down", retryable: true })),
+  Match.tag("NetworkError", (reason): Trouble =>
+    Trouble.make({ trouble: "down", retryable: reason.reason === "TransportError" })
+  ),
+  Match.orElse((): Trouble => Trouble.make({ trouble: "down", retryable: false }))
 )
 
 /**
@@ -328,9 +371,6 @@ export const troubleOf = (error: AiError.AiError): Trouble => troubleForReason(e
  * @category behaviour
  */
 export const isTransient = (error: AiError.AiError): boolean => troubleOf(error).retryable
-
-/** A model failure as its kind, and whether asking again could help. */
-type Trouble = { readonly trouble: ModelTrouble; readonly retryable: boolean }
 
 /**
  * One structured question: its name (the object the model is asked for), an optional system message, the prompt, and

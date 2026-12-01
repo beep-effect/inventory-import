@@ -98,7 +98,7 @@ Bottom-up by tier. A lane clears its package's `unions` ledger, and its `disable
 | a | `@beep/csv`, `@beep/vocabulary`, `@beep/observability` | 20 | 20 | |
 | b | `@beep/xlsx` | 40 | 21 | Order 2 above is its first commit |
 | c | `@inventory/ui` house files, `@inventory/form` | 15 | 15 | ui-grammar steps 7 to 14 move these files |
-| d | better-auth, openrouter | 8 | 8 | |
+| d | better-auth, openrouter | 8 | 0 | Done in branch `schema-unions/lane-d-drivers`: 5 moved, 3 kept |
 | e | `@inventory/review` | 56 | 56 | Step 4. ui-grammar moves review files |
 | f | catalog-contract, client | 35 | 33 | ui-grammar's `@beep/browser` split |
 | g | access-domain, access-host, access-web | 18 | 18 | alchemy-domain-uptake's people blocks |

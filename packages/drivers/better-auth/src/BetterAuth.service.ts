@@ -39,7 +39,14 @@ import type { BetterAuthSettings } from "./BetterAuth.config.ts"
 import type { BetterAuthOperation } from "./BetterAuth.errors.ts"
 import { BetterAuthConfigError, BetterAuthError } from "./BetterAuth.errors.ts"
 import type { AuthSession } from "./BetterAuth.schema.ts"
-import { AuthDriverOptions, AuthEndpoint, AuthSecret, authSessionOf, resolveAuthSecret } from "./BetterAuth.schema.ts"
+import {
+  AuthDriverOptions,
+  AuthEndpoint,
+  AuthSecret,
+  RoutePath,
+  authSessionOf,
+  resolveAuthSecret
+} from "./BetterAuth.schema.ts"
 import { $BetterAuthId } from "./internal/identity.ts"
 
 const $I = $BetterAuthId.create("BetterAuth")
@@ -97,9 +104,9 @@ const endpointTemplate: {
       O.filter(({ pathname }) => Str.startsWith(`${basePath}/`)(pathname)),
       O.map(({ pathname }) => Str.slice(Str.length(basePath))(pathname)),
       O.filter((suffix) => !Str.includes("//")(suffix)),
-      O.flatMap((suffix) => {
+      O.flatMap((suffix) => O.map(S.decodeOption(RoutePath)(suffix), (path) => ({ suffix, path }))),
+      O.flatMap(({ suffix, path }) => {
         const trailingSlash = Str.endsWith("/")(suffix)
-        const path = Str.replace(/\/$/, "")(suffix)
         const segments = Str.split("/")(path)
         const candidates = A.filter(routes, ({ methods }) => A.contains(methods, request.method))
         return A.findFirst(candidates, (route) => route.path === path).pipe(
@@ -185,7 +192,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             Effect.orDie
           )
           const tracePrefix = parseUrl(auth.options.baseURL).pipe(
-            O.map(({ pathname }) => Str.replace(/\/+$/, "")(pathname)),
+            O.flatMap(({ pathname }) => S.decodeOption(RoutePath)(pathname)),
             O.filter(Str.isNonEmpty),
             O.match({ onNone: () => basePath, onSome: identity })
           )
@@ -199,16 +206,13 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             )
               return []
             const { method } = routing
-            const path = Str.replace(/\/+$/, "")(endpoint.path)
-            return [
-              {
-                template: endpoint.path,
-                methods: A.isArray(method) ? method : [method],
-                trailingSlash: Str.endsWith("/")(endpoint.path),
-                path,
-                segments: Str.split("/")(path)
-              }
-            ]
+            return A.map(A.fromOption(S.decodeOption(RoutePath)(endpoint.path)), (path) => ({
+              template: endpoint.path,
+              methods: A.isArray(method) ? method : [method],
+              trailingSlash: Str.endsWith("/")(endpoint.path),
+              path,
+              segments: Str.split("/")(path)
+            }))
           })
 
           const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(function* (
