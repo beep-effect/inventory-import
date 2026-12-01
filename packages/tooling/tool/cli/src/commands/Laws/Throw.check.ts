@@ -19,7 +19,7 @@
  * What is not read, each by name and by Benjamin's decision (`throwLeftOut`, explorations/ideal-architecture/
  * DECISIONS.md, "2026-11-29 — no `throw` statement, repository wide"): `.agents/` and `scratchpad/`, as for the `try`
  * law; the kit's vendored components and hooks (`packages/foundation/ui-system/ui/src/components/`, `packages/foundation/ui-system/ui/src/hooks/`), which
- * stage D leaves out of every Effect rule, whose throws fire only on a mistake the first render shows; the kit's
+ * whose throws fire only on a mistake the first render shows; the kit's
  * defect helper, the one throw of the four packages vendored from beep-effect, which beep-effect owns and which is not
  * edited here (explorations/ideal-architecture/decisions/2026-11-29-the-throw-law-reads-the-vendored-kit.md); and the
  * test helper's own file, which holds the one throw a test double may need.

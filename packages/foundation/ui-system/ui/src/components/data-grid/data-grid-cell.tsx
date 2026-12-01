@@ -12,7 +12,10 @@
 "use client"
 
 import { useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
 import type { Cell, RowData } from "@tanstack/react-table"
@@ -36,13 +39,13 @@ import {
 /** One ref callback that hands the node to each ref, and cleans up after each when the node goes. */
 function composeRefs<T>(...refs: ReadonlyArray<React.Ref<T> | undefined>): React.RefCallback<T> {
   return (node) => {
-    const cleanups = refs.map((ref) => {
+    const cleanups = A.map(refs, (ref) => {
       if (typeof ref === "function") return ref(node)
       if (ref !== null && ref !== undefined) ref.current = node
       return undefined
     })
     return () => {
-      cleanups.forEach((cleanup, index) => {
+      A.forEach(cleanups, (cleanup, index) => {
         const ref = refs[index]
         if (typeof cleanup === "function") cleanup()
         else if (typeof ref === "function") ref(null)
@@ -110,8 +113,8 @@ function focusCell(element: HTMLDivElement | null) {
   if (element === null) return
   const grid = element.closest('[role="grid"]')
   const active = document.activeElement
-  if (!grid || element.contains(active)) return
-  const isPageFocused = !active || active === document.body
+  if (grid === null || element.contains(active)) return
+  const isPageFocused = active === null || active === document.body
   const activeGrid = active?.closest('[data-slot="data-grid-cell"]')?.closest('[role="grid"]')
   if (!isPageFocused && active !== grid && activeGrid !== grid) return
   getCellFocusTarget(element).focus({ preventScroll: true })
@@ -158,7 +161,7 @@ export function DataGridCell<TData extends RowData>({
   const variant = cell.column.columnDef.meta?.variant ?? "text"
   // A column that writes its own cell (`meta.writeCell`) opens no editor, so its key is prevented as upstream did.
   const typesInPlace =
-    !cell.column.columnDef.meta?.writeCell &&
+    cell.column.columnDef.meta?.writeCell === undefined &&
     !getHasCustomCell(cell.column) &&
     (variant === "text" || variant === "number" || variant === "url" || variant === "long-text")
   const takesFocus = isFocused && !isEditing
@@ -186,7 +189,7 @@ export function DataGridCell<TData extends RowData>({
       const commit = (options?: StopEditingOptions) => {
         event.preventDefault()
         event.stopPropagation()
-        if (onCommit) {
+        if (onCommit !== undefined) {
           onCommit(options)
         } else {
           cell.table.stopEditing(options)
@@ -196,7 +199,7 @@ export function DataGridCell<TData extends RowData>({
       if (event.key === "Escape") {
         event.preventDefault()
         event.stopPropagation()
-        if (onCancel) {
+        if (onCancel !== undefined) {
           onCancel()
         } else {
           cell.table.stopEditing()
@@ -280,7 +283,7 @@ export function DataGridCell<TData extends RowData>({
           grow,
           "border-s": showStartBorder,
           "border-e": showEndBorder,
-          "ring-1 ring-inset": isFocused || !!presence,
+          "ring-1 ring-inset": isFocused || presence !== null,
           "ring-ring": isFocused,
           "bg-background": !isTinted,
           [CELL_TINTS.tinted]: isTinted,
@@ -305,7 +308,7 @@ export function DataGridCell<TData extends RowData>({
           pinned,
           pinnedOffset
         }),
-        ...(presence && !isFocused ? ({ "--tw-ring-color": presence.color } as React.CSSProperties) : null),
+        ...(presence !== null && !isFocused ? ({ "--tw-ring-color": presence.color } as React.CSSProperties) : null),
         ...style
       }}
       onKeyDown={onKeyDown}
@@ -318,14 +321,12 @@ export function DataGridCell<TData extends RowData>({
 const cellPairKey: {
   (columnId: string): (rowId: string) => string
   (rowId: string, columnId: string): string
-} = dual(2, (rowId: string, columnId: string): string => {
-  return `${rowId.length}:${rowId}${columnId}`
-})
+} = dual(2, (rowId: string, columnId: string): string => `${rowId.length}:${rowId}${columnId}`)
 
 function cellPairOf(key: string) {
-  const colon = key.indexOf(":")
-  const rowEnd = colon + 1 + Number(key.slice(0, colon))
-  return { rowId: key.slice(colon + 1, rowEnd), columnId: key.slice(rowEnd) }
+  const colon = O.getOrElse(Str.indexOf(":")(key), () => -1)
+  const rowEnd = colon + 1 + Number(Str.slice(0, colon)(key))
+  return { rowId: Str.slice(colon + 1, rowEnd)(key), columnId: Str.slice(rowEnd)(key) }
 }
 
 // The value of each cell of a table on screen, as an atom that subscribes to the table's cell while something reads it

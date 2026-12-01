@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+
 import { cn } from "cn"
 import * as React from "react"
 
@@ -89,7 +91,7 @@ function StickyTable({
     >
       <TableCaption className="sr-only">{caption}</TableCaption>
       <colgroup>
-        {widths.map((width, index) => (
+        {A.map(widths, (width, index) => (
           <col key={index} style={width === undefined ? undefined : { width }} />
         ))}
       </colgroup>

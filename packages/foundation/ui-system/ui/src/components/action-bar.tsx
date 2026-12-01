@@ -79,9 +79,9 @@ const focusFirst: {
 const wrapArray: {
   (startIndex: number): <T>(array: ReadonlyArray<T>) => ReadonlyArray<T>
   <T>(array: ReadonlyArray<T>, startIndex: number): ReadonlyArray<T>
-} = dual(2, <T,>(array: ReadonlyArray<T>, startIndex: number): ReadonlyArray<T> => {
-  return A.appendAll(A.drop(array, startIndex), A.take(array, startIndex))
-})
+} = dual(2, <T,>(array: ReadonlyArray<T>, startIndex: number): ReadonlyArray<T> =>
+  A.appendAll(A.drop(array, startIndex), A.take(array, startIndex))
+)
 
 type DirectionOptions = { readonly dir?: Direction | undefined }
 
@@ -415,9 +415,9 @@ function ActionBar(props: ActionBarProps) {
   // This app is drawn only in the browser, so the page's body is there from the first draw (as `sortable.tsx`).
   const portalContainer = portalContainerProp ?? globalThis.document?.body ?? null
 
-  if (!portalContainer || !open) return null
+  if (portalContainer === null || !open) return null
 
-  const RootPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const RootPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <ActionBarContext.Provider value={contextValue}>
@@ -460,7 +460,7 @@ function ActionBar(props: ActionBarProps) {
 function ActionBarSelection(props: DivProps) {
   const { className, asChild, ...selectionProps } = props
 
-  const SelectionPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const SelectionPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <SelectionPrimitive
@@ -528,7 +528,7 @@ function ActionBarGroup(props: DivProps) {
     MutableRef.set(group.clickFocus, true)
   }
 
-  const GroupPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const GroupPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <ActionBarContext.Provider value={groupContext}>
@@ -668,7 +668,7 @@ function ActionBarItem(props: ActionBarItemProps) {
     onMouseDownProp?.(event)
     if (event.defaultPrevented) return
 
-    if (disabled) {
+    if (disabled === true) {
       event.preventDefault()
     } else {
       group.registry.set(groupTabStop(group.id), itemId)
@@ -710,7 +710,7 @@ function ActionBarClose(props: ActionBarCloseProps) {
     onOpenChange?.(false)
   }
 
-  const ClosePrimitive = asChild ? SlotPrimitive.Slot : "button"
+  const ClosePrimitive = asChild === true ? SlotPrimitive.Slot : "button"
 
   return (
     <ClosePrimitive
@@ -736,7 +736,7 @@ function ActionBarSeparator(props: ActionBarSeparatorProps) {
   const context = useActionBarContext(SEPARATOR_NAME)
   const orientation = orientationProp ?? context.orientation
 
-  const SeparatorPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const SeparatorPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <SeparatorPrimitive

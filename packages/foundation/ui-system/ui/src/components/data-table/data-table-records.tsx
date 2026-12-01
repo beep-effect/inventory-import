@@ -8,9 +8,12 @@
 "use client"
 
 import { useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
 import type { ColumnDef, RowData } from "@tanstack/react-table"
@@ -63,9 +66,9 @@ const configs = MutableHashMap.empty<string, ReturnType<typeof configOf>>()
 
 function configOf(shape: string) {
   return createDataTableConfig({
-    columns: Object.fromEntries(
-      shape.split("|").map((entry): [string, DataTableColumnConfig] => {
-        const [id = "", sorts] = entry.split(":")
+    columns: R.fromEntries(
+      A.map(Str.split(shape, "|"), (entry): [string, DataTableColumnConfig] => {
+        const [id = "", sorts] = Str.split(entry, ":")
         return [id, sorts === undefined ? { enableSorting: false } : {}]
       })
     ),
@@ -108,32 +111,39 @@ const tableColumnsOf: {
     }
     const col = createColumnHelper<DataTableFeatures, Row>()
     const next = col.columns(
-      columns.map((column) =>
-        col.accessor((row) => column.sort?.(row) ?? "", {
-          id: column.id,
-          header: ({ column: header }) => (
-            <DataTableColumnHeader column={header} className={column.align === "right" ? "justify-end" : undefined} />
-          ),
-          cell: ({ row }) => {
-            const content = column.cell(row.original)
-            const hover = column.title?.(row.original) ?? (typeof content === "string" ? content : undefined)
-            // The record's name, first, in semibold; numbers at the right in tabular figures.
-            const face =
-              column.align === "right"
-                ? "block truncate text-right tabular-nums"
-                : column.id === columns[0]?.id
-                  ? "block truncate font-semibold"
-                  : "block truncate"
-            return (
-              <span className={face} title={hover}>
-                {content}
-              </span>
-            )
+      A.map(columns, (column) =>
+        col.accessor(
+          (row) => {
+            // The column's own sort-key reader, read by name: `column.sort(…)` reads as a list's sort to ID-3.
+            const sortKeyOf = column.sort
+            return sortKeyOf?.(row) ?? ""
           },
-          meta: { label: column.label },
-          enableHiding: false,
-          size: column.width ?? flexible
-        })
+          {
+            id: column.id,
+            header: ({ column: header }) => (
+              <DataTableColumnHeader column={header} className={column.align === "right" ? "justify-end" : undefined} />
+            ),
+            cell: ({ row }) => {
+              const content = column.cell(row.original)
+              const hover = column.title?.(row.original) ?? (typeof content === "string" ? content : undefined)
+              // The record's name, first, in semibold; numbers at the right in tabular figures.
+              const face =
+                column.align === "right"
+                  ? "block truncate text-right tabular-nums"
+                  : column.id === columns[0]?.id
+                    ? "block truncate font-semibold"
+                    : "block truncate"
+              return (
+                <span className={face} title={hover}>
+                  {content}
+                </span>
+              )
+            },
+            meta: { label: column.label },
+            enableHiding: false,
+            size: column.width ?? flexible
+          }
+        )
       )
     )
     made.set(columns, { flexible, columns: next })
@@ -155,11 +165,14 @@ export function RecordsTable<Row extends RowData>(props: {
   const { columns } = props
   // The column without a width takes the room the others leave, as a table's free column does, never less than
   // `leastFlexible`: only then does the table scroll sideways inside its frame.
-  const fixed = columns.reduce((total, column) => total + (column.width ?? 0), 0)
+  const fixed = A.reduce(columns, 0, (total, column) => total + (column.width ?? 0))
   const flexible = Math.max(leastFlexible, room - chrome - fixed)
   // The table's config follows the columns' ids and which of them sort, not the array itself: a page that builds its
   // columns on every render (their cells close over its state) keeps its sorting and its page.
-  const shape = columns.map((column) => `${column.id}${column.sort === undefined ? "" : ":sort"}`).join("|")
+  const shape = A.join(
+    A.map(columns, (column) => `${column.id}${column.sort === undefined ? "" : ":sort"}`),
+    "|"
+  )
   const config = configFor(shape)
   const tableColumns = tableColumnsOf(columns, flexible)
   const first = columns[0]?.id
@@ -174,7 +187,7 @@ export function RecordsTable<Row extends RowData>(props: {
   })
 
   if (narrow) {
-    const blanks = MutableHashMap.fromIterable(columns.map((column) => Tuple.make(column.id, column.blank)))
+    const blanks = MutableHashMap.fromIterable(A.map(columns, (column) => Tuple.make(column.id, column.blank)))
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         <DataTableCards

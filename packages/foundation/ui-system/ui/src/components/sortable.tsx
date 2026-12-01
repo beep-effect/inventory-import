@@ -13,6 +13,8 @@
 // hook left here (goals/atoms PLAN, "The kit on atoms").
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
@@ -99,13 +101,13 @@ const activeIdOf = Atom.family((_instance: string) => Atom.make<UniqueIdentifier
 /** One ref callback that hands the node to each ref, and cleans up after each when the node goes. */
 function composeRefs<T>(...refs: ReadonlyArray<React.Ref<T> | undefined>): React.RefCallback<T> {
   return (node) => {
-    const cleanups = refs.map((ref) => {
+    const cleanups = A.map(refs, (ref) => {
       if (typeof ref === "function") return ref(node)
       if (ref !== null && ref !== undefined) ref.current = node
       return undefined
     })
     return () => {
-      cleanups.forEach((cleanup, index) => {
+      A.forEach(cleanups, (cleanup, index) => {
         const ref = refs[index]
         if (typeof cleanup === "function") cleanup()
         else if (typeof ref === "function") ref(null)
@@ -143,16 +145,16 @@ const handleRefs = drawnRefs<HTMLElement>(0)
 /** An item's node goes to dnd-kit, and to its activator when the whole item is the handle, unless it is disabled. */
 function itemNode(draw: ItemDrawn) {
   return (node: HTMLElement | null) => {
-    if (draw.disabled) return
+    if (draw.disabled === true) return
     draw.setNodeRef(node)
-    if (draw.asHandle) draw.setActivatorNodeRef(node)
+    if (draw.asHandle === true) draw.setActivatorNodeRef(node)
   }
 }
 
 /** A handle's node is the item's activator in dnd-kit, unless it is disabled. */
 function handleNode(draw: HandleDrawn) {
   return (node: HTMLElement | null) => {
-    if (draw.disabled) return
+    if (draw.disabled === true) return
     draw.setActivatorNodeRef(node)
   }
 }
@@ -164,7 +166,7 @@ function useSortableContext(consumerName: string) {
   // attributes for this draw); an atom would need them written during the draw or after it, in an effect.
   // oxlint-disable-next-line no-restricted-properties
   const context = React.useContext(SortableRootContext)
-  if (!context) {
+  if (context === null) {
     throw new Error(`\`${consumerName}\` must be used within \`${ROOT_NAME}\``)
   }
   return context
@@ -200,7 +202,7 @@ function announcementsFor(value: ReadonlyArray<unknown>): Announcements {
       return `Grabbed sortable item "${activeValue}". Current position is ${active.data.current?.sortable.index + 1} of ${value.length}. Use arrow keys to move, space to drop.`
     },
     onDragOver({ active, over }) {
-      if (over) {
+      if (over !== null) {
         const overIndex = over.data.current?.sortable.index ?? 0
         const activeIndex = active.data.current?.sortable.index ?? 0
         const moveDirection = overIndex > activeIndex ? "down" : "up"
@@ -211,7 +213,7 @@ function announcementsFor(value: ReadonlyArray<unknown>): Announcements {
     },
     onDragEnd({ active, over }) {
       const activeValue = active.id.toString()
-      if (over) {
+      if (over !== null) {
         const overIndex = over.data.current?.sortable.index ?? 0
         return `Sortable item "${activeValue}" dropped at position ${overIndex + 1} of ${value.length}.`
       }
@@ -223,7 +225,7 @@ function announcementsFor(value: ReadonlyArray<unknown>): Announcements {
       return `Sorting cancelled. Sortable item "${activeValue}" returned to position ${activeIndex + 1} of ${value.length}.`
     },
     onDragMove({ active, over }) {
-      if (over) {
+      if (over !== null) {
         const overIndex = over.data.current?.sortable.index ?? 0
         const activeIndex = active.data.current?.sortable.index ?? 0
         const moveDirection = overIndex > activeIndex ? "down" : "up"
@@ -287,13 +289,13 @@ function Sortable<T>(props: SortableProps<T>) {
   // Worked out in each draw: callers hand `getItemValue` as a new function in each draw, so upstream's memos on it,
   // and on the items and context worked out from it, never kept anything.
   const getItemValue = (item: T): UniqueIdentifier => {
-    if (typeof item === "object" && !getItemValueProp) {
+    if (typeof item === "object" && getItemValueProp === undefined) {
       throw new Error("`getItemValue` is required when using array of objects")
     }
-    return getItemValueProp ? getItemValueProp(item) : (item as UniqueIdentifier)
+    return getItemValueProp !== undefined ? getItemValueProp(item) : (item as UniqueIdentifier)
   }
 
-  const items = value.map((item) => getItemValue(item))
+  const items = A.map(value, (item) => getItemValue(item))
 
   function onDragStart(event: DragStartEvent) {
     onDragStartProp?.(event)
@@ -309,11 +311,18 @@ function Sortable<T>(props: SortableProps<T>) {
     if (event.activatorEvent.defaultPrevented) return
 
     const { active, over } = event
-    if (over && active.id !== over?.id) {
-      const activeIndex = value.findIndex((item) => getItemValue(item) === active.id)
-      const overIndex = value.findIndex((item) => getItemValue(item) === over.id)
+    if (over !== null && active.id !== over.id) {
+      // `-1` where no item has the id, as upstream's `findIndex`.
+      const activeIndex = O.getOrElse(
+        A.findFirstIndex(value, (item) => getItemValue(item) === active.id),
+        () => -1
+      )
+      const overIndex = O.getOrElse(
+        A.findFirstIndex(value, (item) => getItemValue(item) === over.id),
+        () => -1
+      )
 
-      if (onMove) {
+      if (onMove !== undefined) {
         onMove({ ...event, activeIndex, overIndex })
       } else {
         onValueChange?.(arrayMove(value, activeIndex, overIndex))
@@ -379,13 +388,13 @@ function SortableContent(props: SortableContentProps) {
 
   const context = useSortableContext(CONTENT_NAME)
 
-  const ContentPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const ContentPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
   const strategy = strategyProp ?? context.strategy
 
   return (
     <SortableContentContext.Provider value={true}>
       <SortableContext items={context.items} {...(strategy === undefined ? {} : { strategy })}>
-        {withoutSlot ? (
+        {withoutSlot === true ? (
           children
         ) : (
           <ContentPrimitive data-slot="sortable-content" {...contentProps} ref={ref}>
@@ -411,7 +420,7 @@ const SortableItemContext = React.createContext<SortableItemContextValue | null>
 function useSortableItemContext(consumerName: string) {
   // oxlint-disable-next-line no-restricted-properties -- the reason given in useSortableContext
   const context = React.useContext(SortableItemContext)
-  if (!context) {
+  if (context === null) {
     throw new Error(`\`${consumerName}\` must be used within \`${ITEM_NAME}\``)
   }
   return context
@@ -468,7 +477,7 @@ function SortableItem(props: SortableItemProps) {
     ...(disabled === undefined ? {} : { disabled })
   }
 
-  const ItemPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const ItemPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <SortableItemContext.Provider value={itemContext}>
@@ -478,8 +487,8 @@ function SortableItem(props: SortableItemProps) {
         data-dragging={isDragging ? "" : undefined}
         data-slot="sortable-item"
         {...itemProps}
-        {...(asHandle && !disabled ? attributes : {})}
-        {...(asHandle && !disabled ? listeners : {})}
+        {...(asHandle === true && disabled !== true ? attributes : {})}
+        {...(asHandle === true && disabled !== true ? listeners : {})}
         ref={node.ref}
         style={composedStyle}
         className={cn(
@@ -517,18 +526,18 @@ function SortableItemHandle(props: SortableItemHandleProps) {
   const node = useAtomValue(handleRefs(refKey([instance, ref, isDisabled, setActivatorNodeRef])))
   node.draw(composeRefs(ref, handleNode({ ref, disabled: isDisabled, setActivatorNodeRef })))
 
-  const HandlePrimitive = asChild ? SlotPrimitive.Slot : "button"
+  const HandlePrimitive = asChild === true ? SlotPrimitive.Slot : "button"
 
   return (
     <HandlePrimitive
       type="button"
       aria-controls={itemContext.id}
       data-disabled={isDisabled}
-      data-dragging={itemContext.isDragging ? "" : undefined}
+      data-dragging={itemContext.isDragging === true ? "" : undefined}
       data-slot="sortable-item-handle"
       {...itemHandleProps}
-      {...(isDisabled ? {} : itemContext.attributes)}
-      {...(isDisabled ? {} : itemContext.listeners)}
+      {...(isDisabled === true ? {} : itemContext.attributes)}
+      {...(isDisabled === true ? {} : itemContext.listeners)}
       ref={node.ref}
       className={cn(
         "select-none disabled:pointer-events-none disabled:opacity-50",
@@ -566,7 +575,7 @@ function SortableOverlay(props: SortableOverlayProps) {
   // This app is drawn only in the browser, so the page's body is there from the first draw.
   const container = containerProp ?? globalThis.document?.body ?? null
 
-  if (!container) return null
+  if (container === null) return null
 
   return ReactDOM.createPortal(
     <DragOverlay
@@ -576,7 +585,14 @@ function SortableOverlay(props: SortableOverlayProps) {
       {...overlayProps}
     >
       <SortableOverlayContext.Provider value={true}>
-        {context.activeId ? (typeof children === "function" ? children({ value: context.activeId }) : children) : null}
+        {context.activeId !== null &&
+        !(typeof context.activeId === "string" && Str.isEmpty(context.activeId)) &&
+        context.activeId !== 0 &&
+        !Number.isNaN(context.activeId)
+          ? typeof children === "function"
+            ? children({ value: context.activeId })
+            : children
+          : null}
       </SortableOverlayContext.Provider>
     </DragOverlay>,
     container

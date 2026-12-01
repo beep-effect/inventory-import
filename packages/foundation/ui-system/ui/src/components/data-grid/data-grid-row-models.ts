@@ -7,9 +7,12 @@
  */
 
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashSet from "effect/MutableHashSet"
+import * as Num from "effect/Number"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
@@ -88,7 +91,10 @@ export function createDataGridCoreRowModel<TFeatures extends TableFeatures, TDat
         const { data } = table.options
         const hint = rowChangeHints.get(data)
         previous =
-          previous && hint?.from === previousData && table.options.getRowId && !table.options.getSubRows
+          previous !== null &&
+          hint?.from === previousData &&
+          table.options.getRowId != null &&
+          table.options.getSubRows == null
             ? getShiftedRowModel(table, previous, hint)
             : getCoreRowModel(table, previous)
         previousData = data
@@ -178,7 +184,7 @@ const getShiftedRowModel: {
   ): RowModel<TableFeatures, RowData> => {
     const { data } = table.options
     const { rowsById } = previous
-    const rows: CoreRow[] = Array.from({ length: data.length })
+    const rows: CoreRow[] = []
     let previousIndex = 0
     let removed = 0
     let inserted = 0
@@ -186,7 +192,7 @@ const getShiftedRowModel: {
     const skipRemoved = () => {
       while (removedIndexes[removed] === previousIndex) {
         const gone = previous.rows[previousIndex]
-        if (gone) delete rowsById[gone.id]
+        if (gone !== undefined) delete rowsById[gone.id]
         removed++
         previousIndex++
       }
@@ -202,7 +208,7 @@ const getShiftedRowModel: {
         skipRemoved()
         row = previous.rows[previousIndex++]
       }
-      if (row && getIsReusableRow(row, originalRow)) {
+      if (row !== undefined && getIsReusableRow(row, originalRow)) {
         if (row.index !== index) row.index = index
       } else {
         row = constructRow(table, table.getRowId(originalRow, index), originalRow, index, 0)
@@ -212,16 +218,14 @@ const getShiftedRowModel: {
     }
     skipRemoved()
 
-    return { rows, flatRows: rows.slice(), rowsById }
+    return { rows, flatRows: A.copy(rows), rowsById }
   }
 )
 
 const getIsReusableRow: {
   (originalRow: RowData): (row: CoreRow) => boolean
   (row: CoreRow, originalRow: RowData): boolean
-} = dual(2, (row: CoreRow, originalRow: RowData): boolean => {
-  return row.original === originalRow && !patchedRows.has(row)
-})
+} = dual(2, (row: CoreRow, originalRow: RowData): boolean => row.original === originalRow && !patchedRows.has(row))
 
 const getCoreRowModel: {
   (
@@ -239,14 +243,14 @@ const getCoreRowModel: {
   ): RowModel<TableFeatures, RowData> => {
     const { data, getSubRows } = table.options
 
-    if (previous && !getSubRows && previous.rows.length === data.length) {
-      const rows = previous.rows.slice()
+    if (previous !== null && getSubRows == null && previous.rows.length === data.length) {
+      const rows = A.copy(previous.rows)
       const changedRows: CoreRow[] = []
       let isSameShape = true
       for (let i = 0; i < data.length; i++) {
         const originalRow = data[i]
         const previousRow = rows[i]
-        if (originalRow === undefined || !previousRow) {
+        if (originalRow === undefined || previousRow === undefined) {
           isSameShape = false
           break
         }
@@ -264,7 +268,7 @@ const getCoreRowModel: {
       if (isSameShape) {
         const rowsById = previous.rowsById
         for (const row of changedRows) rowsById[row.id] = row
-        return { rows, flatRows: rows.slice(), rowsById }
+        return { rows, flatRows: A.copy(rows), rowsById }
       }
     }
 
@@ -300,7 +304,7 @@ const getCoreRowModel: {
           if (originalRow === undefined) continue
           const previousRow = previousRows[i]
           const row =
-            !getSubRows && previousRow && getIsReusableRow(previousRow, originalRow)
+            getSubRows == null && previousRow !== undefined && getIsReusableRow(previousRow, originalRow)
               ? previousRow
               : constructRow(
                   table,
@@ -315,9 +319,9 @@ const getCoreRowModel: {
           rowModel.rowsById[row.id] = row
           rows.push(row)
 
-          if (getSubRows) {
+          if (getSubRows != null) {
             const originalSubRows = getSubRows(originalRow, i)
-            if (originalSubRows) row.originalSubRows = originalSubRows
+            if (originalSubRows != null) row.originalSubRows = originalSubRows
             if (row.originalSubRows != null && A.isReadonlyArrayNonEmpty(row.originalSubRows)) {
               row.subRows = accessRows(row.originalSubRows, depth + 1, [], row)
             }
@@ -350,12 +354,12 @@ const getSortedRowModel: {
   const resolvedSorting: ResolvedSort[] = []
   for (const sort of sorting) {
     const column = table.getColumn(sort.id)
-    if (!column || !column_getCanSort(column)) continue
+    if (column == null || !column_getCanSort(column)) continue
     const sortFn = column_getSortFn(column)
     resolvedSorting.push({
       id: sort.id,
       desc: sort.desc,
-      invertSorting: !!column.columnDef.invertSorting,
+      invertSorting: column.columnDef.invertSorting === true,
       sortUndefined: column.columnDef.sortUndefined,
       sortFn,
       compareValues: getValueSort(sortFn)
@@ -367,7 +371,7 @@ const getSortedRowModel: {
 
   const isCacheable =
     preSortedRowModel.flatRows.length === preSortedRowModel.rows.length &&
-    resolvedSorting.every(({ sortUndefined }) => sortUndefined !== "first" && sortUndefined !== "last")
+    A.every(resolvedSorting, ({ sortUndefined }) => sortUndefined !== "first" && sortUndefined !== "last")
   const previous = cache.current
   cache.current = null
 
@@ -379,11 +383,11 @@ const getSortedRowModel: {
   const isFiltered = preSortedRowModel.rows !== unfilteredRows
 
   let unfiltered =
-    isFlat && cache.unfiltered
+    isFlat && cache.unfiltered !== null
       ? getUpdatedUnfilteredCache(table, cache.unfiltered, unfilteredRows, resolvedSorting)
       : null
   if (
-    unfiltered &&
+    unfiltered !== null &&
     !getIsSameSorting(unfiltered.sorting, resolvedSorting) &&
     !(isCacheable && getIsFlippedSorting(unfiltered.sorting, resolvedSorting))
   ) {
@@ -394,8 +398,8 @@ const getSortedRowModel: {
   const previousFiltered = cache.filtered
   cache.filtered = null
 
-  if (unfiltered) {
-    const sorting = resolvedSorting.map(({ id, desc }) => ({ id, desc }))
+  if (unfiltered !== null) {
+    const sorting = A.map(resolvedSorting, ({ id, desc }) => ({ id, desc }))
     const rowsById = preSortedRowModel.rowsById
     let order: number[]
 
@@ -421,7 +425,7 @@ const getSortedRowModel: {
         order = []
         for (const index of unfiltered.order) {
           const row = unfilteredRows[index]
-          if (row && rowsById[row.id] === row) order.push(index)
+          if (row !== undefined && rowsById[row.id] === row) order.push(index)
         }
       } else {
         order = unfiltered.order
@@ -435,38 +439,42 @@ const getSortedRowModel: {
     const rows: SortedRow[] = []
     for (const index of order) {
       const row = unfilteredRows[index]
-      if (row) rows.push(row)
+      if (row !== undefined) rows.push(row)
     }
-    return { rows, flatRows: rows.slice(), rowsById }
+    return { rows, flatRows: A.copy(rows), rowsById }
   }
 
   function getRowsComparator(rows: SortedRow[]) {
-    const rawValues = resolvedSorting.map((sort) =>
-      sort.compareValues || sort.sortUndefined ? rows.map(getColumnValueReader(table.getColumn(sort.id))) : null
+    const rawValues = A.map(resolvedSorting, (sort) =>
+      sort.compareValues != null || (sort.sortUndefined !== undefined && sort.sortUndefined !== false)
+        ? A.map(rows, getColumnValueReader(table.getColumn(sort.id)))
+        : null
     )
-    const sortValues = resolvedSorting.map((sort, sortIndex) => {
+    const sortValues = A.map(resolvedSorting, (sort, sortIndex) => {
       const values = rawValues[sortIndex]
-      if (!sort.compareValues || !values) return null
+      if (sort.compareValues == null || values == null) return null
       const resolve = sort.sortFn.resolveDataValue
-      return resolve ? values.map((value) => resolve(value)) : values
+      return resolve != null ? A.map(values, (value) => resolve(value)) : values
     })
 
-    const sortKeys = resolvedSorting.map((sort, sortIndex) => {
+    const sortKeys = A.map(resolvedSorting, (sort, sortIndex) => {
       const values = sortValues[sortIndex]
-      return values && HashSet.has(alphanumericCompares, sort.compareValues) ? getAlphanumericSortKeys(values) : null
+      return values != null && HashSet.has(alphanumericCompares, sort.compareValues)
+        ? getAlphanumericSortKeys(values)
+        : null
     })
 
     return (a: number, b: number) => {
       const rowA = rows[a]
       const rowB = rows[b]
-      if (!rowA || !rowB) return 0
+      if (rowA === undefined || rowB === undefined) return 0
       for (let i = 0; i < resolvedSorting.length; i++) {
         const sort = resolvedSorting[i]
-        if (!sort) continue
+        if (sort === undefined) continue
         let sortInt = 0
 
         const values = rawValues[i]
-        if (sort.sortUndefined && values) {
+        if (sort.sortUndefined !== undefined && sort.sortUndefined !== false && values != null) {
           const isAUndefined = values[a] === undefined
           const isBUndefined = values[b] === undefined
           if (isAUndefined && isBUndefined) continue
@@ -478,12 +486,12 @@ const getSortedRowModel: {
         }
 
         const keys = sortKeys[i]
-        if (sortInt === 0 && keys) {
+        if (sortInt === 0 && keys != null) {
           sortInt = compareBasic(keys[a], keys[b])
         } else if (sortInt === 0) {
           const values = sortValues[i]
           sortInt =
-            values && sort.compareValues
+            values != null && sort.compareValues != null
               ? sort.compareValues(values[a], values[b], rowA, rowB, sort.id)
               : sort.sortFn(rowA, rowB, sort.id)
         }
@@ -505,20 +513,27 @@ const getSortedRowModel: {
     let order: number[]
     let getIsTie: SortCache["getIsTie"]
 
-    if (isTopLevel && previous && previous.rows === rows && getIsFlippedSorting(previous.sorting, resolvedSorting)) {
+    if (
+      isTopLevel &&
+      previous !== null &&
+      previous.rows === rows &&
+      getIsFlippedSorting(previous.sorting, resolvedSorting)
+    ) {
       order = getFlippedOrder(previous.order, previous.getIsTie)
       getIsTie = previous.getIsTie
     } else {
       const compare = getRowsComparator(rows)
-      order = rows.map((_, index) => index)
-      order.sort((a, b) => compare(a, b) || (rows[a]?.index ?? 0) - (rows[b]?.index ?? 0))
+      order = A.sort(
+        A.map(rows, (_, index) => index),
+        Order.make((a: number, b: number) => Num.sign(compare(a, b) || (rows[a]?.index ?? 0) - (rows[b]?.index ?? 0)))
+      )
       getIsTie = dual(2, (a: number, b: number): boolean => compare(a, b) === 0)
     }
 
     if (isTopLevel) {
       const sortCache: SortCache = {
         rows,
-        sorting: resolvedSorting.map(({ id, desc }) => ({ id, desc })),
+        sorting: A.map(resolvedSorting, ({ id, desc }) => ({ id, desc })),
         order,
         getIsTie
       }
@@ -530,7 +545,7 @@ const getSortedRowModel: {
     let changed = false
     for (const index of order) {
       const row = rows[index]
-      if (!row) continue
+      if (row === undefined) continue
       if (row !== rows[sortedRows.length]) changed = true
       const flatIndex = sortedFlatRows.length
       sortedFlatRows.push(row)
@@ -585,14 +600,14 @@ const getUpdatedUnfilteredCache: {
     if (cache.rows.length !== rows.length) return null
     if (
       cache.sorting.length !== sorting.length ||
-      cache.sorting.some((sort, index) => sort.id !== sorting[index]?.id)
+      A.some(cache.sorting, (sort, index) => sort.id !== sorting[index]?.id)
     ) {
       return null
     }
 
-    const columns = sorting.map((sort) => table.getColumn(sort.id))
-    if (columns.some((column) => !column?.accessorFn)) return null
-    const readValues = columns.map(getColumnValueReader)
+    const columns = A.map(sorting, (sort) => table.getColumn(sort.id))
+    if (A.some(columns, (column) => column?.accessorFn == null)) return null
+    const readValues = A.map(columns, (column) => getColumnValueReader(column))
     const maxChanged = Math.max(1, Math.floor(rows.length * MAX_RESORTED_SHARE))
 
     const changed: number[] = []
@@ -600,17 +615,17 @@ const getUpdatedUnfilteredCache: {
       const row = rows[index]
       const previousRow = cache.rows[index]
       if (row === previousRow) continue
-      if (!row || !previousRow || row.id !== previousRow.id) return null
+      if (row === undefined || previousRow === undefined || row.id !== previousRow.id) return null
       const isChanged =
         patchedRows.has(previousRow) ||
-        readValues.some((readValue) => !Object.is(readValue(row), readValue(previousRow)))
+        A.some(readValues, (readValue) => !Object.is(readValue(row), readValue(previousRow)))
       if (!isChanged) continue
       changed.push(index)
       if (changed.length > maxChanged) return null
     }
     if (A.isReadonlyArrayEmpty(changed)) return { ...cache, rows }
 
-    const cachedSorting = sorting.map((sort, index) => ({
+    const cachedSorting = A.map(sorting, (sort, index) => ({
       ...sort,
       desc: cache.sorting[index]?.desc ?? sort.desc
     }))
@@ -621,12 +636,15 @@ const getUpdatedUnfilteredCache: {
     } = dual(2, (a: number, b: number): number => compare(a, b) || (rows[a]?.index ?? 0) - (rows[b]?.index ?? 0))
 
     const changedSet = MutableHashSet.fromIterable(changed)
-    const remaining = cache.order.filter((index) => !MutableHashSet.has(changedSet, index))
-    changed.sort(compareWithTie)
+    const remaining = A.filter(cache.order, (index) => !MutableHashSet.has(changedSet, index))
+    const sortedChanged = A.sort(
+      changed,
+      Order.make((a: number, b: number) => Num.sign(compareWithTie(a, b)))
+    )
 
     const order: number[] = []
     let from = 0
-    for (const index of changed) {
+    for (const index of sortedChanged) {
       let low = from
       let high = remaining.length
       while (low < high) {
@@ -667,20 +685,20 @@ const getLazyRowsComparator: {
     rows: SortedRow[],
     sorting: ResolvedSort[],
     readValues: ((row: SortedRow) => unknown)[]
-  ): ((a: number, b: number) => number) => {
-    return (a: number, b: number) => {
+  ): ((a: number, b: number) => number) =>
+    (a: number, b: number) => {
       const rowA = rows[a]
       const rowB = rows[b]
-      if (!rowA || !rowB) return 0
+      if (rowA === undefined || rowB === undefined) return 0
       for (let i = 0; i < sorting.length; i++) {
         const sort = sorting[i]
         const readValue = readValues[i]
-        if (!sort || !readValue) continue
+        if (sort === undefined || readValue === undefined) continue
         let sortInt = 0
 
         const valueA = readValue(rowA)
         const valueB = readValue(rowB)
-        if (sort.sortUndefined) {
+        if (sort.sortUndefined !== undefined && sort.sortUndefined !== false) {
           const isAUndefined = valueA === undefined
           const isBUndefined = valueB === undefined
           if (isAUndefined && isBUndefined) continue
@@ -692,11 +710,11 @@ const getLazyRowsComparator: {
         }
 
         if (sortInt === 0) {
-          if (sort.compareValues) {
+          if (sort.compareValues != null) {
             const resolve = sort.sortFn.resolveDataValue
             sortInt = sort.compareValues(
-              resolve ? resolve(valueA) : valueA,
-              resolve ? resolve(valueB) : valueB,
+              resolve != null ? resolve(valueA) : valueA,
+              resolve != null ? resolve(valueB) : valueB,
               rowA,
               rowB,
               sort.id
@@ -714,28 +732,27 @@ const getLazyRowsComparator: {
       }
       return 0
     }
-  }
 )
 
 const getIsSameSorting: {
   (sorting: ResolvedSort[]): (previous: SortCache["sorting"]) => boolean
   (previous: SortCache["sorting"], sorting: ResolvedSort[]): boolean
-} = dual(2, (previous: SortCache["sorting"], sorting: ResolvedSort[]): boolean => {
-  return (
+} = dual(
+  2,
+  (previous: SortCache["sorting"], sorting: ResolvedSort[]): boolean =>
     previous.length === sorting.length &&
-    sorting.every((sort, index) => sort.id === previous[index]?.id && sort.desc === previous[index]?.desc)
-  )
-})
+    A.every(sorting, (sort, index) => sort.id === previous[index]?.id && sort.desc === previous[index]?.desc)
+)
 
 const getIsFlippedSorting: {
   (sorting: ResolvedSort[]): (previous: SortCache["sorting"]) => boolean
   (previous: SortCache["sorting"], sorting: ResolvedSort[]): boolean
-} = dual(2, (previous: SortCache["sorting"], sorting: ResolvedSort[]): boolean => {
-  return (
+} = dual(
+  2,
+  (previous: SortCache["sorting"], sorting: ResolvedSort[]): boolean =>
     previous.length === sorting.length &&
-    sorting.every((sort, index) => sort.id === previous[index]?.id && sort.desc !== previous[index]?.desc)
-  )
-})
+    A.every(sorting, (sort, index) => sort.id === previous[index]?.id && sort.desc !== previous[index]?.desc)
+)
 
 const getFlippedOrder: {
   (getIsTie: (a: number, b: number) => boolean): (order: number[]) => number[]
@@ -773,21 +790,21 @@ function getAlphanumericSortKey(value: unknown) {
   let key = ""
   let index = 0
   while (index < value.length) {
-    const code = value.charCodeAt(index)
+    const code = O.getOrElse(Str.charCodeAt(value, index), () => Number.NaN)
     if (code === 0 || code >= 0xff) return null
     const isNumeric = getIsDigit(code)
     let end = index + 1
-    while (end < value.length && getIsDigit(value.charCodeAt(end)) === isNumeric) {
+    while (end < value.length && getIsDigit(O.getOrElse(Str.charCodeAt(value, end), () => Number.NaN)) === isNumeric) {
       end++
     }
     if (isNumeric) {
       let start = index
-      while (start < end && value.charCodeAt(start) === 48) start++
+      while (start < end && O.getOrElse(Str.charCodeAt(value, start), () => Number.NaN) === 48) start++
       const digitCount = end - start
       if (digitCount > 15) return null
-      key += `\u00ff${String.fromCharCode(48 + digitCount)}${value.slice(start, end)}`
+      key += `\u00ff${String.fromCharCode(48 + digitCount)}${pipe(value, Str.slice(start, end))}`
     } else {
-      key += `${value.slice(index, end)}\u0000`
+      key += `${pipe(value, Str.slice(index, end))}\u0000`
     }
     index = end
   }
@@ -801,6 +818,4 @@ function getIsDigit(code: number) {
 const compareBasic: {
   (b: unknown): (a: unknown) => 0 | 1 | -1
   (a: unknown, b: unknown): 0 | 1 | -1
-} = dual(2, (a: unknown, b: unknown): 0 | 1 | -1 => {
-  return a === b ? 0 : (a as number) > (b as number) ? 1 : -1
-})
+} = dual(2, (a: unknown, b: unknown): 0 | 1 | -1 => (a === b ? 0 : (a as number) > (b as number) ? 1 : -1))

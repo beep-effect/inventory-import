@@ -155,9 +155,7 @@ const cases: ReadonlyArray<Case> = [
     request: { name: "charts", family: "ui-system", layer: "library" },
     sibling: "packages/foundation/ui-system/ui",
     siblingFiles: {
-      ".oxlintrc.kit.json": "the lint of the installed components, the kit's alone",
-      "strict-ceiling.json": "the kit's ledger of strict-mode errors in vendored components",
-      "tsconfig.base.json": "the kit's compiler settings, which its consumers extend"
+      ".oxlintrc.kit.json": "the lint of the installed components, the kit's alone"
     },
     shellFiles: { "tsconfig.test.json": "the kit compiles its tests in its one project; a new package keeps two" },
     siblingKeys: {}

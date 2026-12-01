@@ -1,4 +1,7 @@
+import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 import type {
   ColumnFilter,
@@ -135,11 +138,10 @@ const dataTableFilteringFeature: TableFeature = {
       table_setColumnFilters: {
         fn: (updater: Updater<ColumnFilter[]>) =>
           setStateSlice(table, "columnFilters", (old: ColumnFilter[]) =>
-            functionalUpdate(updater, old)
-              .filter((filter) => !getShouldRemoveFilter(filter, instance))
-              .map((filter) =>
-                normalizeColumnFilter(filter, getFilterVariant(instance.getColumn(filter.id)?.columnDef.meta))
-              )
+            A.map(
+              A.filter(functionalUpdate(updater, old), (filter) => !getShouldRemoveFilter(filter, instance)),
+              (filter) => normalizeColumnFilter(filter, getFilterVariant(instance.getColumn(filter.id)?.columnDef.meta))
+            )
           )
       },
       table_getColumnFilterItems: {
@@ -152,13 +154,13 @@ const dataTableFilteringFeature: TableFeature = {
       table_updateColumnFilter: {
         fn: dual(2, (filterId: string, updates: Partial<Omit<ColumnFilterItem, "filterId">>): void =>
           instance.setColumnFilters((old) =>
-            old.map((filter) => (filter.filterId === filterId ? { ...filter, ...updates } : filter))
+            A.map(old, (filter) => (filter.filterId === filterId ? { ...filter, ...updates } : filter))
           )
         )
       },
       table_removeColumnFilter: {
         fn: (filterId: string) =>
-          instance.setColumnFilters((old) => old.filter((filter) => filter.filterId !== filterId))
+          instance.setColumnFilters((old) => A.filter(old, (filter) => filter.filterId !== filterId))
       },
       table_getJoinOperator: {
         fn: () => instance.atoms.joinOperator.get()
@@ -166,7 +168,7 @@ const dataTableFilteringFeature: TableFeature = {
       table_setJoinOperator: { fn: setJoinOperator },
       table_resetJoinOperator: {
         fn: (defaultState?: boolean) =>
-          setJoinOperator(defaultState ? "and" : (instance.initialState.joinOperator ?? "and"))
+          setJoinOperator(defaultState === true ? "and" : (instance.initialState.joinOperator ?? "and"))
       }
     })
   }
@@ -184,9 +186,12 @@ const getPlainFilter: {
   (columnId: string): (filters: ColumnFilterItem[]) => PlainFilter
   (filters: ColumnFilterItem[], columnId: string): PlainFilter
 } = dual(2, (filters: ColumnFilterItem[], columnId: string): PlainFilter => {
-  const index = filters.findIndex((filter) => filter.id === columnId && getIsPlainFilter(filter))
+  const index = O.getOrElse(
+    A.findFirstIndex(filters, (filter) => filter.id === columnId && getIsPlainFilter(filter)),
+    () => -1
+  )
   const filter = filters[index]
-  const value = filter ? getPlainFilterValue(filter) : undefined
+  const value = filter === undefined ? undefined : getPlainFilterValue(filter)
 
   return { index, filter, value }
 })
@@ -198,12 +203,14 @@ const setPlainFilter: {
   instance.setColumnFilters((old) => {
     const { index, filter: previous, value: previousValue } = getPlainFilter(asFilterItems(old), columnId)
     const value = functionalUpdate(updater, previousValue)
-    const next: ColumnFilter = previous?.filterId
-      ? { id: columnId, value, filterId: previous.filterId }
-      : { id: columnId, value }
+    const previousFilterId = previous?.filterId
+    const next: ColumnFilter =
+      previousFilterId !== undefined && Str.isNonEmpty(previousFilterId)
+        ? { id: columnId, value, filterId: previousFilterId }
+        : { id: columnId, value }
 
     if (index === -1) return [...old, next]
-    return old.map((filter, filterIndex) => (filterIndex === index ? next : filter))
+    return A.map(old, (filter, filterIndex) => (filterIndex === index ? next : filter))
   })
 })
 
@@ -214,16 +221,16 @@ const getShouldRemoveFilter: {
   (filter: ColumnFilter, instance: DataTableInstance): boolean
 } = dual(2, (filter: ColumnFilter, instance: DataTableInstance): boolean => {
   if (filter.value === undefined) return true
-  if (filter.operator) return false
+  if (filter.operator !== undefined) return false
 
   const column = instance.getColumn(filter.id)
-  if (!column) return false
+  if (column === undefined) return false
 
   const filterFn = column.getFilterFn()
-  if (filterFn?.autoRemove) {
+  if (filterFn?.autoRemove !== undefined) {
     return filterFn.autoRemove(filter.value, column)
   }
-  return typeof filter.value === "string" && !filter.value
+  return typeof filter.value === "string" && Str.isEmpty(filter.value)
 })
 
 export const dataTableFeatures = tableFeatures({

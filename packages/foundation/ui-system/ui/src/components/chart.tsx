@@ -7,7 +7,10 @@
 "use client"
 
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
 
 import { cn } from "cn"
 import * as React from "react"
@@ -40,7 +43,7 @@ function useChart() {
   // oxlint-disable-next-line no-restricted-properties
   const context = React.useContext(ChartContext)
 
-  if (!context) {
+  if (context === null) {
     throw new Error("useChart must be used within a <ChartContainer />")
   }
 
@@ -63,7 +66,7 @@ function ChartContainer({
   }
 }) {
   const uniqueId = React.useId()
-  const chartId = `chart-${id ?? uniqueId.replace(/:/g, "")}`
+  const chartId = `chart-${id ?? pipe(uniqueId, Str.replace(/:/g, ""))}`
 
   return (
     <ChartContext.Provider value={{ config }}>
@@ -86,7 +89,12 @@ function ChartContainer({
 }
 
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
-  const colorConfig = Object.entries(config).filter(([, config]) => config.theme ?? config.color)
+  const colorConfig = A.filter(
+    R.toEntries(config),
+    ([, config]) =>
+      (config.theme !== undefined && config.theme !== null) ||
+      (typeof config.color === "string" && Str.isNonEmpty(config.color))
+  )
 
   if (A.isReadonlyArrayEmpty(colorConfig)) {
     return null
@@ -95,20 +103,24 @@ const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
   return (
     <style
       dangerouslySetInnerHTML={{
-        __html: Object.entries(THEMES)
-          .map(
+        __html: A.join(
+          A.map(
+            R.toEntries(THEMES),
             ([theme, prefix]) => `
 ${prefix} [data-chart=${id}] {
-${colorConfig
-  .map(([key, itemConfig]) => {
+${A.join(
+  // A colour that is not there gives an empty line, as the `null` upstream's native `join` drew as "".
+  A.map(colorConfig, ([key, itemConfig]) => {
     const color = itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ?? itemConfig.color
-    return color ? `  --color-${key}: ${color};` : null
-  })
-  .join("\n")}
+    return color !== undefined && Str.isNonEmpty(color) ? `  --color-${key}: ${color};` : ""
+  }),
+  "\n"
+)}
 }
 `
-          )
-          .join("\n")
+          ),
+          "\n"
+        )
       }}
     />
   )
@@ -149,20 +161,23 @@ function ChartTooltipContent({
     const [item] = payload
     const key = `${labelKey ?? item?.dataKey ?? item?.name ?? "value"}`
     const itemConfig = getPayloadConfigFromPayload(config, item, key)
-    const value = !labelKey && typeof label === "string" ? (config[label]?.label ?? label) : itemConfig?.label
+    const value =
+      (labelKey === undefined || Str.isEmpty(labelKey)) && typeof label === "string"
+        ? (config[label]?.label ?? label)
+        : itemConfig?.label
 
-    if (labelFormatter) {
+    if (labelFormatter !== undefined) {
       return <div className={cn("font-medium", labelClassName)}>{labelFormatter(value, payload)}</div>
     }
 
-    if (!value) {
+    if (!P.isTruthy(value)) {
       return null
     }
 
     return <div className={cn("font-medium", labelClassName)}>{value}</div>
   })()
 
-  if (!active || payload == null || A.isReadonlyArrayEmpty(payload)) {
+  if (active !== true || payload == null || A.isReadonlyArrayEmpty(payload)) {
     return null
   }
 
@@ -177,9 +192,9 @@ function ChartTooltipContent({
     >
       {!nestLabel ? tooltipLabel : null}
       <div className="grid gap-1.5">
-        {payload
-          .filter((item) => item.type !== "none")
-          .map((item, index) => {
+        {A.map(
+          A.filter(payload, (item) => item.type !== "none"),
+          (item, index) => {
             const key = `${nameKey ?? item.name ?? item.dataKey ?? "value"}`
             const itemConfig = getPayloadConfigFromPayload(config, item, key)
             const indicatorColor = color ?? item.payload?.fill ?? item.color
@@ -192,11 +207,16 @@ function ChartTooltipContent({
                   indicator === "dot" && "items-center"
                 )}
               >
-                {formatter && item?.value !== undefined && item.name ? (
+                {formatter !== undefined &&
+                item?.value !== undefined &&
+                item.name !== undefined &&
+                !(typeof item.name === "string" && Str.isEmpty(item.name)) &&
+                item.name !== 0 &&
+                !Number.isNaN(item.name) ? (
                   formatter(item.value, item.name, item, index, item.payload)
                 ) : (
                   <>
-                    {itemConfig?.icon ? (
+                    {itemConfig?.icon !== undefined ? (
                       <itemConfig.icon />
                     ) : (
                       !hideIndicator && (
@@ -236,7 +256,8 @@ function ChartTooltipContent({
                 )}
               </div>
             )
-          })}
+          }
+        )}
       </div>
     </div>
   )
@@ -263,9 +284,9 @@ function ChartLegendContent({
 
   return (
     <div className={cn("flex items-center justify-center gap-4", position === "top" ? "pb-3" : "pt-3", className)}>
-      {payload
-        .filter((item) => item.type !== "none")
-        .map((item, index) => {
+      {A.map(
+        A.filter(payload, (item) => item.type !== "none"),
+        (item, index) => {
           const key = `${nameKey ?? item.dataKey ?? "value"}`
           const itemConfig = getPayloadConfigFromPayload(config, item, key)
 
@@ -274,7 +295,7 @@ function ChartLegendContent({
               key={index}
               className={cn("flex items-center gap-1.5 [&>svg]:h-3 [&>svg]:w-3 [&>svg]:text-muted-foreground")}
             >
-              {itemConfig?.icon && !hideIcon ? (
+              {itemConfig?.icon !== undefined && !hideIcon ? (
                 <itemConfig.icon />
               ) : (
                 <div
@@ -287,7 +308,8 @@ function ChartLegendContent({
               {itemConfig?.label}
             </div>
           )
-        })}
+        }
+      )}
     </div>
   )
 }
@@ -311,7 +333,7 @@ const getPayloadConfigFromPayload: {
   if (key in payload && typeof payload[key as keyof typeof payload] === "string") {
     configLabelKey = payload[key as keyof typeof payload] as string
   } else if (
-    payloadPayload &&
+    payloadPayload !== undefined &&
     key in payloadPayload &&
     typeof payloadPayload[key as keyof typeof payloadPayload] === "string"
   ) {

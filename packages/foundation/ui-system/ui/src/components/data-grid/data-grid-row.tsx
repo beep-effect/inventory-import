@@ -15,6 +15,7 @@
 "use client"
 
 import { useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
@@ -74,13 +75,11 @@ type RowRef = (node: HTMLDivElement | null) => void
 const fileRow: {
   (index: number): (rowMapRef: RowMapRef) => RowRef
   (rowMapRef: RowMapRef, index: number): RowRef
-} = dual(2, (rowMapRef: RowMapRef, index: number): RowRef => {
-  return (node) => {
-    if (node) {
-      MutableHashMap.set(rowMapRef.current, index, node)
-    } else {
-      MutableHashMap.remove(rowMapRef.current, index)
-    }
+} = dual(2, (rowMapRef: RowMapRef, index: number): RowRef => (node) => {
+  if (node !== null) {
+    MutableHashMap.set(rowMapRef.current, index, node)
+  } else {
+    MutableHashMap.remove(rowMapRef.current, index)
   }
 })
 
@@ -116,8 +115,8 @@ const composedRefOf: {
   if (ref === null || ref === undefined) return own
   const refs: ReadonlyArray<React.Ref<HTMLDivElement>> = [ref, own]
   return (node) => {
-    const set = refs.map((each) => ({ ref: each, cleanup: setRef(each, node) }))
-    if (!set.some(({ cleanup }) => cleanup !== undefined)) return undefined
+    const set = A.map(refs, (each) => ({ ref: each, cleanup: setRef(each, node) }))
+    if (!A.some(set, ({ cleanup }) => cleanup !== undefined)) return undefined
     return () => {
       for (const { ref: each, cleanup } of set) {
         if (cleanup !== undefined) cleanup()
@@ -203,10 +202,10 @@ const selectRowState: {
     const editingCell = state.editingCell
     const activeSearchMatch = table.getActiveSearchMatch()
     const cellSelectionBounds =
-      table.options.enableSingleCellSelection || table.getHasCellRangeSelection()
+      table.options.enableSingleCellSelection === true || table.getHasCellRangeSelection()
         ? table.getCellSelectionBounds()
         : EMPTY_CELL_SELECTION_BOUNDS
-    const isRowSelected = !!state.rowSelection[rowId]
+    const isRowSelected = state.rowSelection[rowId] === true
     const currentRow = table.getRowModel().rows[rowIndex]
 
     return {
@@ -285,7 +284,7 @@ function DataGridRowContent<TData extends RowData>({
         ...style
       }}
     >
-      {getWindowedColumns(visibleCells, columnWindow).map((entry) => {
+      {A.map(getWindowedColumns(visibleCells, columnWindow), (entry) => {
         if (entry.type === "spacer") {
           return <div key={entry.key} aria-hidden="true" className="shrink-0" style={{ width: entry.size }} />
         }
@@ -365,7 +364,7 @@ function DataGridRowContent<TData extends RowData>({
 function useDataGridRowContext() {
   // oxlint-disable-next-line no-restricted-properties -- the rows read what the grid was drawn with (file header)
   const context = React.useContext(DataGridRowContext)
-  if (!context) {
+  if (context === null) {
     throw new Error("`DataGridRow` must be rendered within `DataGrid`")
   }
   return context
@@ -410,7 +409,7 @@ function DataGridUtilityCellImpl<TData extends RowData>({
 
     if (table.getHasRowSelection()) {
       table.setCellSelection([
-        ...ranges.slice(0, -1),
+        ...A.dropRight(ranges, 1),
         {
           anchorRowId: row.id,
           anchorColumnId: column.id,

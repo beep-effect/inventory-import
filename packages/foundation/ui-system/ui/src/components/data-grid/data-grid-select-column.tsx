@@ -84,7 +84,7 @@ function DataGridSelectHeader<TData extends RowData>({
     table.toggleAllPageRowsSelected(value)
   }
 
-  if (readOnly) {
+  if (readOnly === true) {
     return <div className="flex translate-y-0.5 items-center ps-1 text-sm text-muted-foreground">#</div>
   }
 
@@ -246,17 +246,17 @@ function DataGridSelectCell<TData extends RowData>({
       source={table.store}
       selector={() => ({
         isSelected: row.getIsSelected(),
-        rowNumber: enableRowMarkers ? row.getDisplayIndex() + 1 : undefined
+        rowNumber: enableRowMarkers === true ? row.getDisplayIndex() + 1 : undefined
       })}
     >
       {({ isSelected, rowNumber }) =>
-        readOnly ? (
+        readOnly === true ? (
           <div className="flex items-center ps-1 text-xs text-muted-foreground tabular-nums">
             {rowNumber ?? row.index + 1}
           </div>
         ) : (
           <DataGridSelectCheckbox
-            aria-label={rowNumber ? `Select row ${rowNumber}` : "Select row"}
+            aria-label={rowNumber !== undefined && rowNumber !== 0 ? `Select row ${rowNumber}` : "Select row"}
             checked={isSelected}
             rowNumber={rowNumber}
             hitboxSize={hitboxSize}

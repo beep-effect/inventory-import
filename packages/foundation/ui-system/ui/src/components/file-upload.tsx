@@ -23,13 +23,16 @@
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 // Local change: `dual`, so `setInputFiles` can be piped (the shape rules' R3).
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -69,38 +72,39 @@ function formatBytes(bytes: number) {
   if (bytes === 0) return "0 B"
   const sizes = ["B", "KB", "MB", "GB", "TB"]
   const i = Math.floor(Math.log(bytes) / Math.log(1024))
-  return `${(bytes / 1024 ** i).toFixed(i ? 1 : 0)} ${sizes[i]}`
+  return `${(bytes / 1024 ** i).toFixed(i === 0 || Number.isNaN(i) ? 0 : 1)} ${sizes[i]}`
 }
 
 function getFileIcon(file: File) {
   const type = file.type
-  const extension = file.name.split(".").pop()?.toLowerCase() ?? ""
+  const extension = Str.toLowerCase(A.lastNonEmpty(Str.split(file.name, ".")))
 
-  if (type.startsWith("video/")) {
+  if (pipe(type, Str.startsWith("video/"))) {
     return <FileVideoIcon />
   }
 
-  if (type.startsWith("audio/")) {
+  if (pipe(type, Str.startsWith("audio/"))) {
     return <FileAudioIcon />
   }
 
-  if (type.startsWith("text/") || ["txt", "md", "rtf", "pdf"].includes(extension)) {
+  if (pipe(type, Str.startsWith("text/")) || A.contains(["txt", "md", "rtf", "pdf"], extension)) {
     return <FileTextIcon />
   }
 
   if (
-    ["html", "css", "js", "jsx", "ts", "tsx", "json", "xml", "php", "py", "rb", "java", "c", "cpp", "cs"].includes(
+    A.contains(
+      ["html", "css", "js", "jsx", "ts", "tsx", "json", "xml", "php", "py", "rb", "java", "c", "cpp", "cs"],
       extension
     )
   ) {
     return <FileCodeIcon />
   }
 
-  if (["zip", "rar", "7z", "tar", "gz", "bz2"].includes(extension)) {
+  if (A.contains(["zip", "rar", "7z", "tar", "gz", "bz2"], extension)) {
     return <FileArchiveIcon />
   }
 
-  if (["exe", "msi", "app", "apk", "deb", "rpm"].includes(extension) || type.startsWith("application/")) {
+  if (A.contains(["exe", "msi", "app", "apk", "deb", "rpm"], extension) || pipe(type, Str.startsWith("application/"))) {
     return <FileCogIcon />
   }
 
@@ -171,26 +175,26 @@ const ProgressVariant = LiteralKit(["linear", "circular", "fill"])
 
 /** The files in the order they were added. */
 function fileListOf(files: ReadonlyArray<FileState>) {
-  return files.map((fileState) => fileState.file)
+  return A.map(files, (fileState) => fileState.file)
 }
 
 /** The state of one file, found by reference, or undefined when it is not held. */
 const stateOf: {
   (file: File): (files: ReadonlyArray<FileState>) => FileState | undefined
   (files: ReadonlyArray<FileState>, file: File): FileState | undefined
-} = dual(2, (files: ReadonlyArray<FileState>, file: File): FileState | undefined => {
-  return files.find((fileState) => fileState.file === file)
-})
+} = dual(2, (files: ReadonlyArray<FileState>, file: File): FileState | undefined =>
+  O.getOrUndefined(A.findFirst(files, (fileState) => fileState.file === file))
+)
 
 /** `files` with one file's state put in, at its place or at the end. */
 const withFileState: {
   (next: FileState): (files: ReadonlyArray<FileState>) => ReadonlyArray<FileState>
   (files: ReadonlyArray<FileState>, next: FileState): ReadonlyArray<FileState>
-} = dual(2, (files: ReadonlyArray<FileState>, next: FileState): ReadonlyArray<FileState> => {
-  return files.some((fileState) => fileState.file === next.file)
-    ? files.map((fileState) => (fileState.file === next.file ? next : fileState))
+} = dual(2, (files: ReadonlyArray<FileState>, next: FileState): ReadonlyArray<FileState> =>
+  A.some(files, (fileState) => fileState.file === next.file)
+    ? A.map(files, (fileState) => (fileState.file === next.file ? next : fileState))
     : [...files, next]
-})
+)
 
 /**
  * `files` made to hold exactly `list`, as upstream's `SET_FILES` did: a file kept keeps its state and its place, a
@@ -200,7 +204,7 @@ const withFilesSetTo: {
   (list: ReadonlyArray<File>): (files: ReadonlyArray<FileState>) => ReadonlyArray<FileState>
   (files: ReadonlyArray<FileState>, list: ReadonlyArray<File>): ReadonlyArray<FileState>
 } = dual(2, (files: ReadonlyArray<FileState>, list: ReadonlyArray<File>): ReadonlyArray<FileState> => {
-  const next = files.filter((fileState) => list.includes(fileState.file))
+  const next = A.filter(files, (fileState) => A.some(list, (file) => file === fileState.file))
   for (const file of list) {
     if (stateOf(next, file) === undefined) next.push({ file, progress: 0, status: "idle" })
   }
@@ -224,7 +228,11 @@ const settle: {
   let files = stored.files
   if (drawn.value !== undefined) {
     files = withFilesSetTo(files, drawn.value)
-  } else if (drawn.defaultValue && A.isReadonlyArrayNonEmpty(drawn.defaultValue) && A.isReadonlyArrayEmpty(files)) {
+  } else if (
+    drawn.defaultValue !== undefined &&
+    A.isReadonlyArrayNonEmpty(drawn.defaultValue) &&
+    A.isReadonlyArrayEmpty(files)
+  ) {
     files = withFilesSetTo(files, drawn.defaultValue)
   }
   return {
@@ -344,7 +352,7 @@ const makeInstance: {
   const keepSettled = keepOne<Stored>()
   const urlCache = new WeakMap<File, string>()
   const madeUrls = MutableHashSet.empty<string>()
-  const invalidResets = MutableHashSet.empty<ReturnType<typeof setTimeout>>()
+  const invalidResets = MutableHashSet.empty<Fiber.Fiber<void>>()
   let frame = 0
   // The frames that start an accepted batch's upload, cancelled when the instance is let go.
   const uploadFrames = MutableHashSet.empty<number>()
@@ -359,7 +367,7 @@ const makeInstance: {
 
   const revokeUrlOf = (file: File) => {
     const cachedUrl = urlCache.get(file)
-    if (cachedUrl) {
+    if (cachedUrl !== undefined && Str.isNonEmpty(cachedUrl)) {
       URL.revokeObjectURL(cachedUrl)
       urlCache.delete(file)
       MutableHashSet.remove(madeUrls, cachedUrl)
@@ -377,24 +385,22 @@ const makeInstance: {
         const files = [...state.files]
         for (const file of action.files) {
           const fresh: FileState = { file, progress: 0, status: "idle" }
-          const at = files.findIndex((fileState) => fileState.file === file)
-          if (at >= 0) files[at] = fresh
+          const at = A.findFirstIndex(files, (fileState) => fileState.file === file)
+          if (O.isSome(at)) files[at.value] = fresh
           else files.push(fresh)
         }
 
-        if (props.onValueChange) {
+        if (props.onValueChange != null) {
           props.onValueChange(fileListOf(files))
         }
         return { ...state, files }
       },
 
-      SET_FILES: (action) => {
-        return { ...state, files: withFilesSetTo(state.files, action.files) }
-      },
+      SET_FILES: (action) => ({ ...state, files: withFilesSetTo(state.files, action.files) }),
 
       SET_PROGRESS: (action) => {
         const fileState = stateOf(state.files, action.file)
-        if (!fileState) return state
+        if (fileState === undefined) return state
         return {
           ...state,
           files: withFileState(state.files, {
@@ -407,7 +413,7 @@ const makeInstance: {
 
       SET_SUCCESS: (action) => {
         const fileState = stateOf(state.files, action.file)
-        if (!fileState) return state
+        if (fileState === undefined) return state
         return {
           ...state,
           files: withFileState(state.files, {
@@ -420,7 +426,7 @@ const makeInstance: {
 
       SET_ERROR: (action) => {
         const fileState = stateOf(state.files, action.file)
-        if (!fileState) return state
+        if (fileState === undefined) return state
         return {
           ...state,
           files: withFileState(state.files, {
@@ -434,28 +440,24 @@ const makeInstance: {
       REMOVE_FILE: (action) => {
         revokeUrlOf(action.file)
 
-        const files = state.files.filter((fileState) => fileState.file !== action.file)
+        const files = A.filter(state.files, (fileState) => fileState.file !== action.file)
 
-        if (props.onValueChange) {
+        if (props.onValueChange != null) {
           props.onValueChange(fileListOf(files))
         }
         return { ...state, files }
       },
 
-      SET_DRAG_OVER: (action) => {
-        return state.dragOver === action.dragOver ? state : { ...state, dragOver: action.dragOver }
-      },
+      SET_DRAG_OVER: (action) => (state.dragOver === action.dragOver ? state : { ...state, dragOver: action.dragOver }),
 
-      SET_INVALID: (action) => {
-        return state.invalid === action.invalid ? state : { ...state, invalid: action.invalid }
-      },
+      SET_INVALID: (action) => (state.invalid === action.invalid ? state : { ...state, invalid: action.invalid }),
 
       CLEAR: () => {
         for (const fileState of state.files) {
           revokeUrlOf(fileState.file)
         }
 
-        if (props.onValueChange) {
+        if (props.onValueChange != null) {
           props.onValueChange([])
         }
         return { ...state, files: [], invalid: false }
@@ -474,7 +476,7 @@ const makeInstance: {
     (progress: number): (file: File) => void
     (file: File, progress: number): void
   } = dual(2, (file: File, progress: number): void => {
-    if (released || frame) return
+    if (released || frame !== 0) return
     frame = requestAnimationFrame(() => {
       frame = 0
       dispatch({
@@ -493,7 +495,7 @@ const makeInstance: {
       }
 
       const onUpload = drawn.current.onUpload
-      if (onUpload) {
+      if (onUpload != null) {
         const upload = yield* Effect.try({
           try: () =>
             onUpload(files, {
@@ -511,7 +513,7 @@ const makeInstance: {
             }),
           catch: (error) => (P.isError(error) ? error.message : "Upload failed")
         })
-        if (upload) yield* upload
+        if (upload !== undefined) yield* upload
       } else {
         for (const file of files) {
           dispatch({ type: "SET_SUCCESS", file })
@@ -535,28 +537,28 @@ const makeInstance: {
     if (props.disabled) return
 
     const { maxFiles, maxSize } = props
-    const acceptTypes = props.accept?.split(",").map((t) => t.trim()) ?? null
+    const acceptTypes = props.accept == null ? null : A.map(Str.split(props.accept, ","), (t) => Str.trim(t))
     const isControlled = props.value !== undefined
 
     let filesToProcess = [...originalFiles]
     let invalid = false
 
-    if (maxFiles) {
+    if (maxFiles !== undefined && maxFiles !== 0 && !Number.isNaN(maxFiles)) {
       const currentCount = current().files.length
       const remainingSlotCount = Math.max(0, maxFiles - currentCount)
 
       if (remainingSlotCount < filesToProcess.length) {
-        const rejectedFiles = filesToProcess.slice(remainingSlotCount)
+        const rejectedFiles = A.drop(filesToProcess, remainingSlotCount)
         invalid = true
 
-        filesToProcess = filesToProcess.slice(0, remainingSlotCount)
+        filesToProcess = A.take(filesToProcess, remainingSlotCount)
 
         for (const file of rejectedFiles) {
           let rejectionMessage = `Maximum ${maxFiles} files allowed`
 
-          if (props.onFileValidate) {
+          if (props.onFileValidate != null) {
             const validationMessage = props.onFileValidate(file)
-            if (validationMessage) {
+            if (validationMessage != null && Str.isNonEmpty(validationMessage)) {
               rejectionMessage = validationMessage
             }
           }
@@ -573,9 +575,9 @@ const makeInstance: {
       let rejected = false
       let rejectionMessage = ""
 
-      if (props.onFileValidate) {
+      if (props.onFileValidate != null) {
         const validationMessage = props.onFileValidate(file)
-        if (validationMessage) {
+        if (validationMessage != null && Str.isNonEmpty(validationMessage)) {
           rejectionMessage = validationMessage
           props.onFileReject?.(file, rejectionMessage)
           rejected = true
@@ -584,16 +586,17 @@ const makeInstance: {
         }
       }
 
-      if (acceptTypes) {
+      if (acceptTypes !== null) {
         const fileType = file.type
-        const fileExtension = `.${file.name.split(".").pop()}`
+        const fileExtension = `.${A.lastNonEmpty(Str.split(file.name, "."))}`
 
         if (
-          !acceptTypes.some(
+          !A.some(
+            acceptTypes,
             (type) =>
               type === fileType ||
               type === fileExtension ||
-              (type.includes("/*") && fileType.startsWith(type.replace("/*", "/")))
+              (pipe(type, Str.includes("/*")) && pipe(fileType, Str.startsWith(pipe(type, Str.replace("/*", "/")))))
           )
         ) {
           rejectionMessage = "File type not accepted"
@@ -603,7 +606,7 @@ const makeInstance: {
         }
       }
 
-      if (maxSize && file.size > maxSize) {
+      if (maxSize !== undefined && maxSize !== 0 && file.size > maxSize) {
         rejectionMessage = "File too large"
         props.onFileReject?.(file, rejectionMessage)
         rejected = true
@@ -621,22 +624,29 @@ const makeInstance: {
       dispatch({ type: "SET_INVALID", invalid })
       // Each refusal clears the flag two seconds after it, as upstream's timers did; a timer still waiting when the
       // component leaves is cleared with it.
-      const reset = setTimeout(() => {
-        MutableHashSet.remove(invalidResets, reset)
-        dispatch({ type: "SET_INVALID", invalid: false })
-      }, 2000)
+      const reset: Fiber.Fiber<void> = pageRuntime().runFork(
+        Duration.millis(2000).pipe(
+          Effect.sleep,
+          Effect.andThen(
+            Effect.sync(() => {
+              MutableHashSet.remove(invalidResets, reset)
+              dispatch({ type: "SET_INVALID", invalid: false })
+            })
+          )
+        )
+      )
       MutableHashSet.add(invalidResets, reset)
     }
 
     if (A.isReadonlyArrayNonEmpty(acceptedFiles)) {
       dispatch({ type: "ADD_FILES", files: acceptedFiles })
 
-      if (isControlled && props.onValueChange) {
+      if (isControlled && props.onValueChange != null) {
         const currentFiles = fileListOf(current().files)
         props.onValueChange([...currentFiles])
       }
 
-      if (props.onAccept) {
+      if (props.onAccept != null) {
         props.onAccept(acceptedFiles)
       }
 
@@ -644,7 +654,7 @@ const makeInstance: {
         props.onFileAccept?.(file)
       }
 
-      if (props.onUpload) {
+      if (props.onUpload != null) {
         // The upload starts in the next frame only if the picker is still on screen: an `onAccept` that closed it
         // took its input away, and nothing is sent for a picker the person no longer sees.
         const start = requestAnimationFrame(() => {
@@ -658,14 +668,14 @@ const makeInstance: {
   }
 
   const onInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.target.files ?? [])
+    const files = A.fromIterable(event.target.files ?? [])
     onFilesChange(files)
     event.target.value = ""
   }
 
   const previewUrlOf = (file: File) => {
     let url = urlCache.get(file)
-    if (!url) {
+    if (url === undefined || Str.isEmpty(url)) {
       url = URL.createObjectURL(file)
       urlCache.set(file, url)
       MutableHashSet.add(madeUrls, url)
@@ -677,9 +687,9 @@ const makeInstance: {
     released = true
     for (const start of uploadFrames) cancelAnimationFrame(start)
     MutableHashSet.clear(uploadFrames)
-    for (const reset of invalidResets) clearTimeout(reset)
+    for (const reset of invalidResets) pageRuntime().runFork(Fiber.interrupt(reset))
     MutableHashSet.clear(invalidResets)
-    if (frame) cancelAnimationFrame(frame)
+    if (frame !== 0) cancelAnimationFrame(frame)
     frame = 0
     for (const url of madeUrls) URL.revokeObjectURL(url)
     MutableHashSet.clear(madeUrls)
@@ -748,13 +758,13 @@ function useFileUploadContext(consumerName: string) {
 const itemOf: {
   (consumerName: string): (context: Drawing) => ItemDrawing
   (context: Drawing, consumerName: string): ItemDrawing
-} = dual(2, (context: Drawing, consumerName: string): ItemDrawing => {
+} = dual(2, (context: Drawing, consumerName: string): ItemDrawing =>
   // Local change: report a misplaced part with an Effect error.
-  return O.getOrThrowWith(
+  O.getOrThrowWith(
     context.item,
     () => new Cause.IllegalArgumentError(`\`${consumerName}\` must be used within \`${ITEM_NAME}\``)
   )
-})
+)
 
 /** A value of the store, as this draw's props have it, read again when the store changes. */
 function useSelected<T>(context: Drawing, selector: (state: StoreState) => T): T {
@@ -818,7 +828,7 @@ function FileUpload(props: FileUploadProps) {
   }
   instance.drawn.current = drawn
 
-  const RootPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const RootPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <FileUploadContext.Provider value={{ instance, drawn, item: O.none() }}>
@@ -896,7 +906,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
 
     const target = event.target
 
-    const isFromTrigger = target instanceof HTMLElement && target.closest('[data-slot="file-upload-trigger"]')
+    const isFromTrigger = target instanceof HTMLElement && target.closest('[data-slot="file-upload-trigger"]') !== null
 
     if (!isFromTrigger) {
       instance.inputRef.current?.click()
@@ -927,7 +937,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     if (event.defaultPrevented) return
 
     const relatedTarget = event.relatedTarget
-    if (relatedTarget && relatedTarget instanceof Node && event.currentTarget.contains(relatedTarget)) {
+    if (relatedTarget instanceof Node && event.currentTarget.contains(relatedTarget)) {
       return
     }
 
@@ -943,9 +953,9 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     event.preventDefault()
     instance.dispatch({ type: "SET_DRAG_OVER", dragOver: false })
 
-    const files = Array.from(event.dataTransfer.files)
+    const files = A.fromIterable(event.dataTransfer.files)
     const inputElement = instance.inputRef.current
-    if (!inputElement) return
+    if (inputElement === null) return
 
     setInputFiles(inputElement, files)
   }
@@ -959,14 +969,14 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     instance.dispatch({ type: "SET_DRAG_OVER", dragOver: false })
 
     const items = event.clipboardData?.items
-    if (!items) return
+    if (items == null) return
 
     const files: File[] = []
     for (let i = 0; i < items.length; i++) {
       const item = items[i]
       if (item?.kind === "file") {
         const file = item.getAsFile()
-        if (file) {
+        if (file !== null) {
           files.push(file)
         }
       }
@@ -975,7 +985,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     if (A.isReadonlyArrayEmpty(files)) return
 
     const inputElement = instance.inputRef.current
-    if (!inputElement) return
+    if (inputElement === null) return
 
     setInputFiles(inputElement, files)
   }
@@ -989,7 +999,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     }
   }
 
-  const DropzonePrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const DropzonePrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <DropzonePrimitive
@@ -1037,7 +1047,7 @@ function FileUploadTrigger(props: FileUploadTriggerProps) {
     instance.inputRef.current?.click()
   }
 
-  const TriggerPrimitive = asChild ? SlotPrimitive.Slot : "button"
+  const TriggerPrimitive = asChild === true ? SlotPrimitive.Slot : "button"
 
   return (
     <TriggerPrimitive
@@ -1067,7 +1077,7 @@ function FileUploadList(props: FileUploadListProps) {
 
   if (!shouldRender) return null
 
-  const ListPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const ListPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <ListPrimitive
@@ -1105,9 +1115,16 @@ function FileUploadItem(props: FileUploadItemProps) {
   const context = useFileUploadContext(ITEM_NAME)
   const fileState = useSelected(context, (state) => stateOf(state.files, value))
   const fileCount = useSelected(context, (state) => state.files.length)
-  const fileIndex = useSelected(context, (state) => state.files.findIndex((fileState) => fileState.file === value) + 1)
+  const fileIndex = useSelected(
+    context,
+    (state) =>
+      O.getOrElse(
+        A.findFirstIndex(state.files, (fileState) => fileState.file === value),
+        () => -1
+      ) + 1
+  )
 
-  if (!fileState) return null
+  if (fileState === undefined) return null
 
   const itemContext: ItemDrawing = {
     id,
@@ -1118,15 +1135,16 @@ function FileUploadItem(props: FileUploadItemProps) {
     messageId
   }
 
-  const statusText = fileState.error
-    ? `Error: ${fileState.error}`
-    : fileState.status === "uploading"
-      ? `Uploading: ${fileState.progress}% complete`
-      : fileState.status === "success"
-        ? "Upload complete"
-        : "Ready to upload"
+  const statusText =
+    fileState.error !== undefined && Str.isNonEmpty(fileState.error)
+      ? `Error: ${fileState.error}`
+      : fileState.status === "uploading"
+        ? `Uploading: ${fileState.progress}% complete`
+        : fileState.status === "success"
+          ? "Upload complete"
+          : "Ready to upload"
 
-  const ItemPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const ItemPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <FileUploadContext.Provider value={{ ...context, item: O.some(itemContext) }}>
@@ -1135,7 +1153,7 @@ function FileUploadItem(props: FileUploadItemProps) {
         id={id}
         aria-setsize={fileCount}
         aria-posinset={fileIndex}
-        aria-describedby={`${nameId} ${sizeId} ${statusId} ${fileState.error ? messageId : ""}`}
+        aria-describedby={`${nameId} ${sizeId} ${statusId} ${fileState.error !== undefined && Str.isNonEmpty(fileState.error) ? messageId : ""}`}
         aria-labelledby={nameId}
         data-slot="file-upload-item"
         dir={context.drawn.dir}
@@ -1166,7 +1184,7 @@ function FileUploadItemPreview(props: FileUploadItemPreviewProps) {
   const itemContext = itemOf(context, ITEM_PREVIEW_NAME)
 
   const getDefaultRender = (file: File) => {
-    if (itemContext.fileState?.file.type.startsWith("image/")) {
+    if (itemContext.fileState !== undefined && pipe(itemContext.fileState.file.type, Str.startsWith("image/"))) {
       const url = context.instance.previewUrlOf(file)
 
       return <img src={url} alt={file.name} className="size-full object-cover" />
@@ -1176,16 +1194,16 @@ function FileUploadItemPreview(props: FileUploadItemPreviewProps) {
   }
 
   const onPreviewRender = (file: File) => {
-    if (render) {
+    if (render != null) {
       return render(file, () => getDefaultRender(file))
     }
 
     return getDefaultRender(file)
   }
 
-  if (!itemContext.fileState) return null
+  if (itemContext.fileState === undefined) return null
 
-  const ItemPreviewPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const ItemPreviewPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <ItemPreviewPrimitive
@@ -1214,9 +1232,9 @@ function FileUploadItemMetadata(props: FileUploadItemMetadataProps) {
   const context = useFileUploadContext(ITEM_METADATA_NAME)
   const itemContext = itemOf(context, ITEM_METADATA_NAME)
 
-  if (!itemContext.fileState) return null
+  if (itemContext.fileState === undefined) return null
 
-  const ItemMetadataPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const ItemMetadataPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <ItemMetadataPrimitive
@@ -1261,7 +1279,7 @@ function FileUploadItemProgress(props: FileUploadItemProgressProps) {
 
   const itemContext = itemOf(useFileUploadContext(ITEM_PROGRESS_NAME), ITEM_PROGRESS_NAME)
 
-  if (!itemContext.fileState) return null
+  if (itemContext.fileState === undefined) return null
 
   // Local change: read once here, so the branches below see a file state that is known to be there.
   const { progress } = itemContext.fileState
@@ -1270,7 +1288,7 @@ function FileUploadItemProgress(props: FileUploadItemProgressProps) {
 
   if (!shouldRender) return null
 
-  const ItemProgressPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const ItemProgressPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return ProgressVariant.match(variant, {
     circular: () => {
@@ -1371,7 +1389,7 @@ function FileUploadItemDelete(props: FileUploadItemDeleteProps) {
   const onClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     onClickProp?.(event)
 
-    if (!itemContext.fileState || event.defaultPrevented) return
+    if (itemContext.fileState === undefined || event.defaultPrevented) return
 
     context.instance.dispatch({
       type: "REMOVE_FILE",
@@ -1379,9 +1397,9 @@ function FileUploadItemDelete(props: FileUploadItemDeleteProps) {
     })
   }
 
-  if (!itemContext.fileState) return null
+  if (itemContext.fileState === undefined) return null
 
-  const ItemDeletePrimitive = asChild ? SlotPrimitive.Slot : "button"
+  const ItemDeletePrimitive = asChild === true ? SlotPrimitive.Slot : "button"
 
   return (
     <ItemDeletePrimitive
@@ -1420,7 +1438,7 @@ function FileUploadClear(props: FileUploadClearProps) {
 
   if (!shouldRender) return null
 
-  const ClearPrimitive = asChild ? SlotPrimitive.Slot : "button"
+  const ClearPrimitive = asChild === true ? SlotPrimitive.Slot : "button"
 
   return (
     <ClearPrimitive

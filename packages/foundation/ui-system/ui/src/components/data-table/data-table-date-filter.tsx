@@ -7,7 +7,11 @@
 "use client"
 
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as Str from "effect/String"
 
 import type { Column, RowData } from "@tanstack/react-table"
 import { Subscribe } from "@tanstack/react-table"
@@ -52,22 +56,22 @@ function DataTableDateFilterContent<TData extends RowData>({
   const selectedDates = getSelectedDates(columnFilterValue, multiple)
 
   function onSelect(date: Date | DateRange | undefined) {
-    if (!date) {
+    if (date === undefined) {
       column.setFilterValue(undefined)
       return
     }
 
-    if (multiple && !("getTime" in date)) {
+    if (multiple === true && !("getTime" in date)) {
       const from = date.from ?? date.to
       const to = date.to ?? date.from
-      if (!from || !to) {
+      if (from === undefined || to === undefined) {
         column.setFilterValue(undefined)
       } else if (from.toDateString() === to.toDateString()) {
         column.setFilterValue(from.getTime())
       } else {
         column.setFilterValue([from.getTime(), to.getTime()])
       }
-    } else if (!multiple && "getTime" in date) {
+    } else if (multiple !== true && "getTime" in date) {
       column.setFilterValue(date.getTime())
     }
   }
@@ -113,7 +117,7 @@ function DataTableDateFilterContent<TData extends RowData>({
         </Button>
       </PopoverTrigger>
       <PopoverContent aria-label={`${title} filter`} dir={dir} className="w-auto p-0" align="start">
-        {multiple ? (
+        {multiple === true ? (
           <Calendar
             autoFocus
             captionLayout="dropdown"
@@ -145,12 +149,12 @@ const getSelectedDates: {
   (multiple: boolean | undefined): (columnFilterValue: unknown) => DateSelection
   (columnFilterValue: unknown, multiple: boolean | undefined): DateSelection
 } = dual(2, (columnFilterValue: unknown, multiple: boolean | undefined): DateSelection => {
-  if (!columnFilterValue) {
-    return multiple ? { from: undefined, to: undefined } : []
+  if (!P.isTruthy(columnFilterValue)) {
+    return multiple === true ? { from: undefined, to: undefined } : []
   }
 
   const timestamps = parseColumnFilterValue(columnFilterValue)
-  if (multiple) {
+  if (multiple === true) {
     return {
       from: parseAsDate(timestamps[0]),
       to: parseAsDate(timestamps[1])
@@ -158,30 +162,31 @@ const getSelectedDates: {
   }
 
   const date = parseAsDate(timestamps[0])
-  return date ? [date] : []
+  return date === undefined ? [] : [date]
 })
 
 function parseColumnFilterValue(value: unknown) {
-  if (Array.isArray(value)) {
-    return value.map((item) => (typeof item === "number" || typeof item === "string" ? item : undefined))
+  if (A.isArray(value)) {
+    return A.map(value, (item) => (typeof item === "number" || typeof item === "string" ? item : undefined))
   }
   if (typeof value === "string" || typeof value === "number") return [value]
   return []
 }
 
 function parseAsDate(timestamp: number | string | undefined): Date | undefined {
-  if (!timestamp) return undefined
+  if (timestamp === undefined || (typeof timestamp === "string" && Str.isEmpty(timestamp)) || timestamp === 0)
+    return undefined
   const numericTimestamp = typeof timestamp === "string" ? Number(timestamp) : timestamp
-  const date = new Date(numericTimestamp)
-  return !Number.isNaN(date.getTime()) ? date : undefined
+  // An invalid time (NaN included) is None, as `new Date` gave an Invalid Date.
+  return O.getOrUndefined(O.map(DateTime.make(numericTimestamp), DateTime.toDateUtc))
 }
 
 function getIsDateRange(value: DateSelection): value is DateRange {
-  return !Array.isArray(value)
+  return !A.isArray(value)
 }
 
 function formatDateRange(range: DateRange) {
-  if (range.from && range.to) {
+  if (range.from !== undefined && range.to !== undefined) {
     if (range.from.toDateString() === range.to.toDateString()) {
       return formatDate(range.from, {})
     }

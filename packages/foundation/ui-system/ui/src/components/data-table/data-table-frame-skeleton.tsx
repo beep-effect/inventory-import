@@ -1,5 +1,7 @@
 "use client"
 
+import * as A from "effect/Array"
+
 import { cn } from "cn"
 
 import { Skeleton } from "@inventory/ui/components/skeleton"
@@ -30,7 +32,7 @@ export function DataTableFrameSkeleton(props: {
   className?: string
 }) {
   const rows = props.rows ?? 24
-  const minWidth = props.columns.reduce((total, column) => total + (column.width ?? 320), 0)
+  const minWidth = A.reduce(props.columns, 0, (total, column) => total + (column.width ?? 320))
   return (
     <div
       role="status"
@@ -42,7 +44,7 @@ export function DataTableFrameSkeleton(props: {
         <Table className="table-fixed" style={{ minWidth }}>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              {props.columns.map((column, index) => (
+              {A.map(props.columns, (column, index) => (
                 <TableHead
                   key={index}
                   style={column.width === undefined ? {} : { width: column.width }}
@@ -54,15 +56,17 @@ export function DataTableFrameSkeleton(props: {
             </TableRow>
           </TableHeader>
           <TableBody aria-hidden>
-            {Array.from({ length: rows }, (_, row) => (
-              <TableRow key={row} className="hover:bg-transparent">
-                {props.columns.map((column, index) => (
-                  <TableCell key={index} className="h-9">
-                    <Bar seed={row + index} right={column.align === "right"} />
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))}
+            {rows >= 1
+              ? A.makeBy(rows, (row) => (
+                  <TableRow key={row} className="hover:bg-transparent">
+                    {A.map(props.columns, (column, index) => (
+                      <TableCell key={index} className="h-9">
+                        <Bar seed={row + index} right={column.align === "right"} />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              : []}
           </TableBody>
         </Table>
       </div>

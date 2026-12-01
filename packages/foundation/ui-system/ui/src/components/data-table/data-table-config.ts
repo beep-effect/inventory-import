@@ -1,17 +1,25 @@
 /**
  * Local change: its native Map and Set moved to Effect's collections (collections:check, 2026-11-29); no longer as its
- * registry has it.
+ * registry has it. Local change: the config key is read back with a schema, not `JSON.parse` (globalJson, 2026-11-30).
  *
  * @packageDocumentation
  */
 
-import { dual } from "effect/Function"
+import * as A from "effect/Array"
+import { dual, identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { ColumnDef, RowData } from "@tanstack/react-table"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { stringify } from "@inventory/ui/Json"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import {
   getColumnFilterParser,
@@ -38,6 +46,7 @@ import type {
 } from "@inventory/ui/components/data-table/data-table-types"
 import {
   DEFAULT_PAGE_SIZE_OPTIONS,
+  FilterVariants,
   JOIN_OPERATORS,
   getColumnId,
   getFilterVariant
@@ -106,10 +115,10 @@ export function createDataTableConfig<const TColumns extends DataTableColumnConf
 
   const filterVariants = getFilterVariants<TColumns>(columns)
   const filterableIds = getKeys(filterVariants)
-  const reservedId = filterableIds.find(getIsDataTableKey)
-  if (reservedId !== undefined) {
+  const reservedId = A.findFirst(filterableIds, getIsDataTableKey)
+  if (O.isSome(reservedId)) {
     throw new Error(
-      `Data table column id "${reservedId}" is reserved for the ${reservedId} query key. Rename the column or turn off its filter.`
+      `Data table column id "${reservedId.value}" is reserved for the ${reservedId.value} query key. Rename the column or turn off its filter.`
     )
   }
 
@@ -147,7 +156,7 @@ export function createDataTableConfig<const TColumns extends DataTableColumnConf
       return {
         page: values.page,
         perPage: values.perPage,
-        sorting: values.sort.flatMap(({ id, desc }) => (getIsOneOf(id, sortableIds) ? [{ id, desc }] : [])),
+        sorting: A.flatMap(values.sort, ({ id, desc }) => (getIsOneOf(id, sortableIds) ? [{ id, desc }] : [])),
         filters: getColumnFilters(filterableIds, values),
         joinOperator: values.joinOperator,
         globalFilter: enableGlobalFilter ? values.search : ""
@@ -179,13 +188,13 @@ export const applyColumnConfig: {
     if (getIsGroupColumn(column)) {
       return {
         ...column,
-        columns: column.columns.map((child) => applyColumnConfig(child, configs))
+        columns: A.map(column.columns, (child) => applyColumnConfig(child, configs))
       }
     }
 
     const columnId = getColumnId(column)
-    const config = columnId !== undefined && Object.hasOwn(configs, columnId) ? configs[columnId] : undefined
-    if (!config) {
+    const config = columnId !== undefined && R.has(configs, columnId) ? configs[columnId] : undefined
+    if (config === undefined) {
       return { ...column, enableColumnFilter: false, enableSorting: false }
     }
     const { enableSorting, ...meta } = config
@@ -204,7 +213,7 @@ export function getColumnConfigs<TData extends RowData>(columns: readonly Column
 
   for (const column of getLeafColumns(columns)) {
     const columnId = getColumnId(column)
-    if (!columnId) continue
+    if (columnId === undefined || Str.isEmpty(columnId)) continue
     configs[columnId] = getColumnConfig(column)
   }
 
@@ -221,13 +230,36 @@ export const getConfigInputKey: {
   <TData extends RowData>(
     columns: readonly ColumnDef<DataTableFeatures, TData>[],
     config: DataTableConfigInput
-  ): string => {
-    return JSON.stringify({ ...config, columns: getColumnConfigs(columns) })
-  }
+  ): string => stringify({ ...config, columns: getColumnConfigs(columns) })
 )
 
+const JoinOperators = LiteralKit(JOIN_OPERATORS)
+
+/** What `getConfigInputKey` writes: a config input with its columns' configs, read back as JSON. */
+class ConfigInputKey extends S.Opaque<ConfigInputKey, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.optionalKey(S.String),
+    columns: S.Record(
+      S.String,
+      S.Struct({ enableSorting: S.optionalKey(S.Boolean), variant: S.optionalKey(FilterVariants) })
+    ),
+    defaultSorting: S.Struct({ id: S.String, desc: S.Boolean }).pipe(S.Array, S.mutable, S.optionalKey),
+    // JSON holds finite numbers only.
+    defaultPageSize: S.optionalKey(S.Finite),
+    pageSizeOptions: S.Finite.pipe(S.Array, S.optionalKey),
+    defaultJoinOperator: S.optionalKey(JoinOperators),
+    enableGlobalFilter: S.optionalKey(S.Boolean)
+  }).annotate({ description: "A data table's config input and its columns' configs, as its key holds them." })
+) {}
+
+const decodeConfigInputKey = S.decodeResult(S.fromJsonString(ConfigInputKey))
+
 export function createConfigFromInputKey(key: string) {
-  const options: DataTableConfigOptions<DataTableColumnConfigs> = JSON.parse(key)
+  // The key is only ever written by `getConfigInputKey`; one it did not write throws, as `JSON.parse` threw.
+  const options: DataTableConfigOptions<DataTableColumnConfigs> = Result.getOrThrowWith(
+    decodeConfigInputKey(key),
+    identity
+  )
   return createDataTableConfig(options)
 }
 
@@ -245,29 +277,30 @@ export const getUnmatchedConfigIds: {
     configs: DataTableColumnConfigs,
     columns: readonly ColumnDef<DataTableFeatures, TData>[]
   ): string[] => {
-    const columnIds = HashSet.fromIterable(getLeafColumns(columns).map((column) => getColumnId(column)))
-    return Object.keys(configs).filter((columnId) => !HashSet.has(columnIds, columnId))
+    const columnIds = HashSet.fromIterable(A.map(getLeafColumns(columns), (column) => getColumnId(column)))
+    return A.filter(R.keys(configs), (columnId) => !HashSet.has(columnIds, columnId))
   }
 )
 
 function getFilterVariants<TColumns extends DataTableColumnConfigs>(columns: TColumns) {
   const variants: Record<string, FilterVariant> = {}
 
-  for (const [columnId, config] of Object.entries(columns)) {
-    if (config.variant) variants[columnId] = config.variant
+  for (const [columnId, config] of R.toEntries(columns)) {
+    if (config.variant !== undefined) variants[columnId] = config.variant
   }
 
   return variants as Record<FilterableColumnId<TColumns>, FilterVariant>
 }
 
 function getSortableIds<TColumns extends DataTableColumnConfigs>(columns: TColumns) {
-  return Object.keys(columns).filter(
+  return A.filter(
+    R.keys(columns),
     (columnId) => columns[columnId]?.enableSorting !== false
   ) as SortableColumnId<TColumns>[]
 }
 
 function getKeys<TKey extends string>(record: Record<TKey, unknown>) {
-  return Object.keys(record) as TKey[]
+  return R.keys(record)
 }
 
 const fromKeys: {
@@ -275,9 +308,8 @@ const fromKeys: {
   <TKey extends string, TValue>(keys: readonly TKey[], getValue: (key: TKey) => TValue): Record<TKey, TValue>
 } = dual(
   2,
-  <TKey extends string, TValue>(keys: readonly TKey[], getValue: (key: TKey) => TValue): Record<TKey, TValue> => {
-    return Object.fromEntries(keys.map((key) => [key, getValue(key)])) as Record<TKey, TValue>
-  }
+  <TKey extends string, TValue>(keys: readonly TKey[], getValue: (key: TKey) => TValue): Record<TKey, TValue> =>
+    R.fromEntries(A.map(keys, (key): [TKey, TValue] => [key, getValue(key)])) as Record<TKey, TValue>
 )
 
 interface StateParsersOptions {
@@ -311,15 +343,15 @@ type IntegerParserOptions = { readonly max?: number | undefined }
 const getIntegerParser: {
   (options: IntegerParserOptions): (min: number) => SingleParser<number>
   (min: number, options: IntegerParserOptions): SingleParser<number>
-} = dual(2, (min: number, { max = Number.POSITIVE_INFINITY }: IntegerParserOptions): SingleParser<number> => {
-  return createParser({
+} = dual(2, (min: number, { max = Number.POSITIVE_INFINITY }: IntegerParserOptions): SingleParser<number> =>
+  createParser({
     parse: (value) => {
       const number = parseAsInteger.parse(value)
       return number !== null && number >= min && number <= max ? number : null
     },
     serialize: String
   })
-})
+)
 
 function getIsDataTableKey(key: string): key is DataTableKey {
   return getIsOneOf(key, DATA_TABLE_KEYS)
@@ -328,20 +360,20 @@ function getIsDataTableKey(key: string): key is DataTableKey {
 const getIsOneOf: {
   <TValue extends string>(values: readonly TValue[]): (value: string) => value is TValue
   <TValue extends string>(value: string, values: readonly TValue[]): value is TValue
-} = dual(2, <TValue extends string>(value: string, values: readonly TValue[]): value is TValue => {
-  return values.some((item) => item === value)
-})
+} = dual(2, <TValue extends string>(value: string, values: readonly TValue[]): value is TValue =>
+  A.some(values, (item) => item === value)
+)
 
 function getLeafColumns<TData extends RowData>(
   columns: readonly ColumnDef<DataTableFeatures, TData>[]
 ): ColumnDef<DataTableFeatures, TData>[] {
-  return columns.flatMap((column) => (getIsGroupColumn(column) ? getLeafColumns(column.columns) : [column]))
+  return A.flatMap(columns, (column) => (getIsGroupColumn(column) ? getLeafColumns(column.columns) : [column]))
 }
 
 function getColumnConfig<TData extends RowData>(column: ColumnDef<DataTableFeatures, TData>): DataTableColumnConfig {
   const hasAccessor = "accessorKey" in column || "accessorFn" in column
   const enableSorting = hasAccessor && column.enableSorting !== false
-  if (!column.enableColumnFilter) return { enableSorting }
+  if (column.enableColumnFilter !== true) return { enableSorting }
 
   return { enableSorting, variant: getFilterVariant(column.meta) }
 }
@@ -351,5 +383,5 @@ function getIsGroupColumn<TData extends RowData>(
 ): column is ColumnDef<DataTableFeatures, TData> & {
   columns: ColumnDef<DataTableFeatures, TData>[]
 } {
-  return "columns" in column && Array.isArray(column.columns)
+  return "columns" in column && A.isArray(column.columns)
 }
