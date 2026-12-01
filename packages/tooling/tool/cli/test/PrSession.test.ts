@@ -525,6 +525,30 @@ describe("the real sources, on a temporary folder", () => {
       )
   )
 
+  it.effect("says a session index it may not look into failed, never that there is none", () =>
+    live(
+      Effect.fnUntraced(function* (root): Effect.fn.Return<
+        void,
+        RepoError | O.Option<ClaudeIndex>,
+        SessionSources | Repo
+      > {
+        const sources = yield* SessionSources
+        const repo = yield* Repo
+        const sessions = `${root}/home/.claude/sessions`
+        // The folder is there but closed to its owner: looking for a file in it fails, and is not a missing file.
+        yield* repo.run("chmod", ["000", sessions])
+        const lookedUp = yield* sources
+          .claudeIndex(4242)
+          .pipe(withEnv({ HOME: `${root}/home` }), Effect.flip, Effect.result)
+        // Opened again before anything is checked, so the temporary folder can be removed whatever was found.
+        yield* repo.run("chmod", ["755", sessions])
+        const looked = yield* Effect.fromResult(lookedUp)
+        expect(looked.lookup).toBe("~/.claude/sessions")
+        expect(looked.reason).toMatch(/PermissionDenied/)
+      })
+    )
+  )
+
   it.effect("reads a Codex thread's last name in the session index; with no database there is no row", () =>
     live(
       Effect.fnUntraced(function* (root): Effect.fn.Return<void, LookupFailed, SessionSources> {
