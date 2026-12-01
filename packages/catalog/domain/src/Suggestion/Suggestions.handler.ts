@@ -28,6 +28,7 @@ import { asAgent } from "@inventory/kernel/Agent"
 /** The agent that suggests. It only proposes, and the most it may do is what an editor may do. */
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { ActivityId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Actor } from "../Actor/Actor.context.ts"
 import { Answerer } from "../Answer/Answerer.port.ts"
@@ -174,7 +175,7 @@ export const suggest = Effect.fn("Suggestions.suggest")(function* (input: {
   readonly source: SuggestSource
 }): Effect.fn.Return<
   Suggested,
-  never,
+  StorageUnavailable,
   Answerer | CurrentActor | ModelAllowance | SecureRandom.SecureRandom | SuggestionStore
 > {
   const actor = yield* CurrentActor

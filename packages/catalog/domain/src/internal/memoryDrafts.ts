@@ -25,6 +25,7 @@ import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { CatalogState } from "../Catalog.memory.ts"
 import { removedLine, reopenedLine } from "../Draft/ImportActivity.rules.ts"
@@ -177,7 +178,7 @@ export const memoryDrafts = ({
       choice: { readonly field: Field; readonly column: O.Option<number> },
       detail: string,
       compare: CompareAtMatch
-    ): Effect.Effect<ChoicesSaved>
+    ): Effect.Effect<ChoicesSaved, StorageUnavailable>
   } = dual(
     5,
     Effect.fnUntraced(function* (
@@ -186,7 +187,7 @@ export const memoryDrafts = ({
       choice: { readonly field: Field; readonly column: O.Option<number> },
       detail: string,
       compare: CompareAtMatch
-    ): Effect.fn.Return<ChoicesSaved, S.SchemaError> {
+    ): Effect.fn.Return<ChoicesSaved, S.SchemaError | StorageUnavailable> {
       const id = yield* random.uuidV4()
       const at = yield* DateTime.now
       const org = actor.organizationId

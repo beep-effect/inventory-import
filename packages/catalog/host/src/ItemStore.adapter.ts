@@ -54,10 +54,13 @@ import { EditOutcome } from "@inventory/catalog-domain/Item/values/EditOutcome.v
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { ItemRow, itemColumns, storedItem } from "./internal/itemRow.ts"
 import { ownValue } from "./internal/ownValue.ts"
 import { stockingColumns, stockingToColumns } from "./internal/stockingColumns.ts"
+import type { StorageFailure } from "./internal/storage.ts"
+import { storageRefused } from "./internal/storage.ts"
 
 // The stored column behind each id the table may send. Typed as a field of a stored item, so a column that does not
 // exist is a type error here rather than a query that fails, or matches nothing, at run time.
@@ -632,20 +635,30 @@ export const ItemStoreD1 = Layer.effect(
     // What the span says: how many filters and sorts, which page of what size, and what came back. Never a filter's
     // value or a search word.
     const pageSpan: {
-      (query: ItemQuery): <E, R>(effect: Effect.Effect<ItemPage, E, R>) => Effect.Effect<ItemPage, never, R>
-      <E, R>(effect: Effect.Effect<ItemPage, E, R>, query: ItemQuery): Effect.Effect<ItemPage, never, R>
-    } = dual(2, <E, R>(effect: Effect.Effect<ItemPage, E, R>, query: ItemQuery): Effect.Effect<ItemPage, never, R> =>
-      effect.pipe(
-        Effect.orDie,
-        Span.before({
-          "items.filters": query.filters.length,
-          "items.sorts": query.sorting.length,
-          "items.page": query.page,
-          "items.per_page": query.perPage
-        }),
-        Span.after((found) => ({ "items.total": found.total, "db.response.returned_rows": found.data.length })),
-        Span.outcome()
-      )
+      (
+        query: ItemQuery
+      ): <R>(effect: Effect.Effect<ItemPage, StorageFailure, R>) => Effect.Effect<ItemPage, StorageUnavailable, R>
+      <R>(
+        effect: Effect.Effect<ItemPage, StorageFailure, R>,
+        query: ItemQuery
+      ): Effect.Effect<ItemPage, StorageUnavailable, R>
+    } = dual(
+      2,
+      <R>(
+        effect: Effect.Effect<ItemPage, StorageFailure, R>,
+        query: ItemQuery
+      ): Effect.Effect<ItemPage, StorageUnavailable, R> =>
+        effect.pipe(
+          storageRefused({ step: "Items.page", during: "read" }),
+          Span.before({
+            "items.filters": query.filters.length,
+            "items.sorts": query.sorting.length,
+            "items.page": query.page,
+            "items.per_page": query.perPage
+          }),
+          Span.after((found) => ({ "items.total": found.total, "db.response.returned_rows": found.data.length })),
+          Span.outcome()
+        )
     )
 
     const page: ItemStoreShape["page"] = dual(
@@ -695,30 +708,31 @@ export const ItemStoreD1 = Layer.effect(
       }, pageSpan)
     )
 
-    const facets: ItemStoreShape["facets"] = Effect.fn("Items.facets")(function* (
-      organizationId: OrganizationId
-    ): Effect.fn.Return<ItemFacets, D1Error> {
-      const [category, uom, isActive, lotTracked, summaries] = yield* batch([
-        countsOf("category")(organizationId),
-        countsOf("uom")(organizationId),
-        flagCountsOf("isActive")(organizationId),
-        flagCountsOf("lotTracked")(organizationId),
-        totals(organizationId)
-      ])
-      // An aggregate without GROUP BY always answers one row.
-      const answered = A.head(summaries)
-      if (O.isNone(answered)) return yield* Effect.die(Invariant.make({ message: "the totals answered no row" }))
-      const summary = answered.value
-      return {
-        total: summary.total,
-        category,
-        uom,
-        isActive,
-        lotTracked,
-        quantityOnHand: { min: summary.quantityMin, max: summary.quantityMax },
-        unitCost: { min: summary.costMin, max: summary.costMax }
-      }
-    }, Effect.orDie)
+    const facets: ItemStoreShape["facets"] = Effect.fn("Items.facets")(
+      function* (organizationId: OrganizationId): Effect.fn.Return<ItemFacets, D1Error> {
+        const [category, uom, isActive, lotTracked, summaries] = yield* batch([
+          countsOf("category")(organizationId),
+          countsOf("uom")(organizationId),
+          flagCountsOf("isActive")(organizationId),
+          flagCountsOf("lotTracked")(organizationId),
+          totals(organizationId)
+        ])
+        // An aggregate without GROUP BY always answers one row.
+        const answered = A.head(summaries)
+        if (O.isNone(answered)) return yield* Effect.die(Invariant.make({ message: "the totals answered no row" }))
+        const summary = answered.value
+        return {
+          total: summary.total,
+          category,
+          uom,
+          isActive,
+          lotTracked,
+          quantityOnHand: { min: summary.quantityMin, max: summary.quantityMax },
+          unitCost: { min: summary.costMin, max: summary.costMax }
+        }
+      },
+      storageRefused({ step: "Items.facets", during: "read" })
+    )
 
     const findItem = SqlSchema.findOneOption({
       Request: S.Struct({ org: OrganizationId, id: S.String }),
@@ -752,28 +766,31 @@ export const ItemStoreD1 = Layer.effect(
       (self: string, options: { readonly actor: Member; readonly change: ItemEdit }): Effect.Effect<EditOutcome>
     } = dual(
       2,
-      Effect.fn("Items.edit")(function* (
-        self: string,
-        options: { readonly actor: Member; readonly change: ItemEdit }
-      ): Effect.fn.Return<EditOutcome, S.SchemaError | SqlError.SqlError | D1Error> {
-        const { actor, change } = options
-        const at = yield* DateTime.now
-        const activity = yield* random.uuidV4()
-        const request = EditRequest.make(
-          { org: actor.organizationId, actor: actor.id, name: actor.name, id: self, activity, at, edit: change },
-          { disableChecks: true }
-        )
-        const [, edited] = yield* batch([editedLine(request), editItem(request)])
-        const written = A.head(edited)
-        if (O.isSome(written)) return EditOutcome.cases.Edited.make({ item: storedItem(written.value) })
-        // Nothing was written: the item is gone, already says what the edit says, or was changed by someone else.
-        const now = yield* findItem({ org: actor.organizationId, id: self })
-        if (O.isNone(now)) return EditOutcome.cases.Missing.make({})
-        const stored = storedItem(now.value)
-        return sameAsEdit(stored, change)
-          ? EditOutcome.cases.Same.make({ item: stored })
-          : EditOutcome.cases.Changed.make({ item: stored })
-      }, Effect.orDie)
+      Effect.fn("Items.edit")(
+        function* (
+          self: string,
+          options: { readonly actor: Member; readonly change: ItemEdit }
+        ): Effect.fn.Return<EditOutcome, S.SchemaError | SqlError.SqlError | D1Error> {
+          const { actor, change } = options
+          const at = yield* DateTime.now
+          const activity = yield* random.uuidV4()
+          const request = EditRequest.make(
+            { org: actor.organizationId, actor: actor.id, name: actor.name, id: self, activity, at, edit: change },
+            { disableChecks: true }
+          )
+          const [, edited] = yield* batch([editedLine(request), editItem(request)])
+          const written = A.head(edited)
+          if (O.isSome(written)) return EditOutcome.cases.Edited.make({ item: storedItem(written.value) })
+          // Nothing was written: the item is gone, already says what the edit says, or was changed by someone else.
+          const now = yield* findItem({ org: actor.organizationId, id: self })
+          if (O.isNone(now)) return EditOutcome.cases.Missing.make({})
+          const stored = storedItem(now.value)
+          return sameAsEdit(stored, change)
+            ? EditOutcome.cases.Same.make({ item: stored })
+            : EditOutcome.cases.Changed.make({ item: stored })
+        },
+        storageRefused({ step: "Items.edit", during: "write" })
+      )
     )
 
     const edit: ItemStoreShape["edit"] = dual(3, (self: string, actor: Member, change: ItemEdit) =>

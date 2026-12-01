@@ -28,6 +28,7 @@ import { CurrentActor } from "@inventory/kernel/Actor"
 import { asAgent } from "@inventory/kernel/Agent"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { ActivityId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Answerer } from "../Answer/Answerer.port.ts"
 import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
@@ -106,7 +107,7 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
   request: ViewRequest
 ): Effect.fn.Return<
   ViewOutcome,
-  never,
+  StorageUnavailable,
   Answerer | AssistantLog | CurrentActor | ModelAllowance | SecureRandom.SecureRandom
 > {
   const actor = yield* CurrentActor
@@ -194,7 +195,7 @@ export const assistantEndpoints = Effect.gen(function* () {
     payload
   }: {
     readonly payload: ViewRequest
-  }): Effect.fn.Return<ViewOutcome, never, CurrentActor> {
+  }): Effect.fn.Return<ViewOutcome, StorageUnavailable, CurrentActor> {
     return yield* answerView(payload).pipe(Effect.provideContext(ports))
   })
   return { view }

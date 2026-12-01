@@ -28,6 +28,7 @@ import * as ImportState from "../Import/Import.state.ts"
 import * as MarkItemsWritten from "../Import/commands/MarkItemsWritten.command.ts"
 import * as ItemsWritten from "../Import/events/ItemsWritten.event.ts"
 import { ItemWriteSkip, ItemWriteTotals, skippedWrites } from "../Import/values/ItemWriteTotals.value.ts"
+import { storageInBackground } from "../internal/storageInBackground.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import type { PlannedReady, PlannedUpdate } from "../values/PlannedRow.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
@@ -89,7 +90,7 @@ export const CreateItemsLive = CreateItems.toLayer(
       WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
     > {
       const accepted = yield* imports.get(Import.ref(importId))
-      const staged = yield* plans.get({ organizationId, commandId: confirmId })
+      const staged = yield* plans.get({ organizationId, commandId: confirmId }).pipe(storageInBackground)
       if (
         (!ImportState.guards.Imported(accepted) && !ImportState.guards.Open(accepted)) ||
         accepted.organizationId !== organizationId ||

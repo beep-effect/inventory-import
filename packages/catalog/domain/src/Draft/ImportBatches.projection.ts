@@ -35,6 +35,7 @@ import type * as Projection from "@alchemy.run/domain/Projection"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Import } from "../Import/Import.aggregate.ts"
 import * as ImportState from "../Import/Import.state.ts"
@@ -46,6 +47,7 @@ import * as ItemsWritten from "../Import/events/ItemsWritten.event.ts"
 import { ItemWriteTotals } from "../Import/values/ItemWriteTotals.value.ts"
 import { TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
 import { memberNow } from "../internal/memberNow.ts"
+import { storageInBackground } from "../internal/storageInBackground.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import { ImportBatchStore } from "./ImportBatchStore.port.ts"
 import { formerMember } from "./ImportBatches.rules.ts"
@@ -137,7 +139,9 @@ export const ImportBatchesLive = ImportBatches.toLayer(
       }
       return life.organizationId
     })
-    const writeOne = Effect.fn("ImportBatches.writeOne")(function* (input: ImportBatchesInput): Effect.fn.Return<void> {
+    const writeOne = Effect.fn("ImportBatches.writeOne")(function* (
+      input: ImportBatchesInput
+    ): Effect.fn.Return<void, StorageUnavailable> {
       const event = input.event
       const place = InputPlace.make({ stream: input.envelope.stream, seq: input.envelope.seq })
       const importId = input.key.id
@@ -145,7 +149,7 @@ export const ImportBatchesLive = ImportBatches.toLayer(
       // Who pressed it, by the name the member record holds in the import's organization now.
       const pressedBy = Effect.fnUntraced(function* (
         by: string
-      ): Effect.fn.Return<{ readonly organizationId: string; readonly byName: string }> {
+      ): Effect.fn.Return<{ readonly organizationId: string; readonly byName: string }, StorageUnavailable> {
         const organizationId = yield* organizationOf(importId)
         const byName = yield* nameOf(sessions, { id: by, organizationId })
         return { organizationId, byName }
@@ -220,7 +224,7 @@ export const ImportBatchesLive = ImportBatches.toLayer(
             )
           )
       })
-    })
+    }, storageInBackground)
     return Effect.fn("ImportBatches.write")(function* (
       batch: ReadonlyArray<ImportBatchesInput>
     ): Effect.fn.Return<void> {

@@ -45,6 +45,7 @@ import type { ItemsGuard } from "../ImportStore.adapter.ts"
 import type { ImportReads } from "./importReads.ts"
 import { Acting } from "./importRows.ts"
 import { piece } from "./pieces.ts"
+import { storageRefused } from "./storage.ts"
 
 const ListName = LiteralKit(["sets", "clears", "keys", "items", "created", "suggestions"]).pipe(
   S.annotate({
@@ -382,70 +383,74 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
 
   const decide: ImportStoreShape["decide"] = dual(
     5,
-    Effect.fn("Imports.decide")(function* (
-      draft: Draft,
-      actor: Member,
-      delta: DecisionDelta,
-      read: ItemsAsRead,
-      expected: O.Option<ComparedAt>
-    ): Effect.fn.Return<Decided, S.SchemaError | D1Error> {
-      const at = yield* now
-      const org = actor.organizationId
-      const choices = draft.choicesJson
-      const sets = yield* decisionPieces(delta.set)
-      const cleared = yield* textPieces(delta.clear)
-      const movedOn = (draftNow: { readonly revision: number; readonly saves: number }): boolean =>
-        O.exists(expected, (compared) => compared.revision !== draftNow.revision || compared.saves !== draftNow.saves)
-      if (sets.length + cleared.length === 0) {
-        const open = yield* run(openRevision(Scope.make({ org, id: draft.id }, { disableChecks: true })))
-        return O.match(A.head(open), {
+    Effect.fn("Imports.decide")(
+      function* (
+        draft: Draft,
+        actor: Member,
+        delta: DecisionDelta,
+        read: ItemsAsRead,
+        expected: O.Option<ComparedAt>
+      ): Effect.fn.Return<Decided, S.SchemaError | D1Error> {
+        const at = yield* now
+        const org = actor.organizationId
+        const choices = draft.choicesJson
+        const sets = yield* decisionPieces(delta.set)
+        const cleared = yield* textPieces(delta.clear)
+        const movedOn = (draftNow: { readonly revision: number; readonly saves: number }): boolean =>
+          O.exists(expected, (compared) => compared.revision !== draftNow.revision || compared.saves !== draftNow.saves)
+        if (sets.length + cleared.length === 0) {
+          const open = yield* run(openRevision(Scope.make({ org, id: draft.id }, { disableChecks: true })))
+          return O.match(A.head(open), {
+            onNone: () => decisionsClosed,
+            onSome: (row) =>
+              movedOn(row) ? decisionsMoved : decisionsSaved({ revision: row.revision, changed: false })
+          })
+        }
+        const write = yield* random.uuidV4()
+        const scope = { org, id: draft.id, write }
+        const save = SaveWrite.make({ ...scope, choices, ...guardOf(write, read) }, { disableChecks: true })
+        const put = {
+          ...scope,
+          expected: O.map(expected, (at) => at.revision),
+          expectedSaves: O.map(expected, (at) => at.saves)
+        }
+        const reads = yield* putRead(scope, read)
+        // The revision is read, then moved, and only for a delta that changes something; read again right after, it is
+        // the revision these decisions are saved under, and a higher one than before says this save is what moved it.
+        // The writes after it change no revision. One batch: nobody else's save can fall between the two reads, and
+        // every write in it holds only while the choices and the stored items are those the save was judged against, and
+        // writes from lists put only while the draft is at the revision its rows that waited were compared at, with no
+        // other save since. Who last saved each row is written before the revision moves, so it reads the one the save
+        // was made on; the count of saves after the first read, so that read is what the save was compared with.
+        const answers = yield* batch([
+          ...A.map(sets, (piece, seq) => putSets({ ...put, seq, piece })),
+          ...A.map(cleared, (piece, seq) => putClears({ ...put, seq, piece })),
+          ...reads,
+          openChoices(save),
+          touchDecisions({ ...save, ...acting(actor) }),
+          bumpRevision(save),
+          openChoices({ ...save, asked: false }),
+          upsertDecisions({ ...save, ...acting(actor), at }),
+          clearDecisions(save),
+          countSave(save),
+          dropLists({ org, write })
+        ])
+        // Only the two reads answer rows: the open draft's, before the revision was moved and after.
+        const found = A.flatten(answers)
+        return O.match(O.all([A.get(found, 0), A.get(found, 1)]), {
           onNone: () => decisionsClosed,
-          onSome: (row) => (movedOn(row) ? decisionsMoved : decisionsSaved({ revision: row.revision, changed: false }))
+          onSome: ([before, after]) =>
+            before.choicesJson !== choices
+              ? decisionsRematched
+              : movedOn(before)
+                ? decisionsMoved
+                : !before.itemsSame
+                  ? decisionsItemsChanged
+                  : decisionsSaved({ revision: after.revision, changed: after.revision > before.revision })
         })
-      }
-      const write = yield* random.uuidV4()
-      const scope = { org, id: draft.id, write }
-      const save = SaveWrite.make({ ...scope, choices, ...guardOf(write, read) }, { disableChecks: true })
-      const put = {
-        ...scope,
-        expected: O.map(expected, (at) => at.revision),
-        expectedSaves: O.map(expected, (at) => at.saves)
-      }
-      const reads = yield* putRead(scope, read)
-      // The revision is read, then moved, and only for a delta that changes something; read again right after, it is
-      // the revision these decisions are saved under, and a higher one than before says this save is what moved it.
-      // The writes after it change no revision. One batch: nobody else's save can fall between the two reads, and
-      // every write in it holds only while the choices and the stored items are those the save was judged against, and
-      // writes from lists put only while the draft is at the revision its rows that waited were compared at, with no
-      // other save since. Who last saved each row is written before the revision moves, so it reads the one the save
-      // was made on; the count of saves after the first read, so that read is what the save was compared with.
-      const answers = yield* batch([
-        ...A.map(sets, (piece, seq) => putSets({ ...put, seq, piece })),
-        ...A.map(cleared, (piece, seq) => putClears({ ...put, seq, piece })),
-        ...reads,
-        openChoices(save),
-        touchDecisions({ ...save, ...acting(actor) }),
-        bumpRevision(save),
-        openChoices({ ...save, asked: false }),
-        upsertDecisions({ ...save, ...acting(actor), at }),
-        clearDecisions(save),
-        countSave(save),
-        dropLists({ org, write })
-      ])
-      // Only the two reads answer rows: the open draft's, before the revision was moved and after.
-      const found = A.flatten(answers)
-      return O.match(O.all([A.get(found, 0), A.get(found, 1)]), {
-        onNone: () => decisionsClosed,
-        onSome: ([before, after]) =>
-          before.choicesJson !== choices
-            ? decisionsRematched
-            : movedOn(before)
-              ? decisionsMoved
-              : !before.itemsSame
-                ? decisionsItemsChanged
-                : decisionsSaved({ revision: after.revision, changed: after.revision > before.revision })
-      })
-    }, Effect.orDie)
+      },
+      storageRefused({ step: "Imports.decide", during: "write" })
+    )
   )
 
   const reopenedLine = D1.statement({
@@ -465,36 +470,38 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
 
   const reopen: ImportStoreShape["reopen"] = dual(
     3,
-    Effect.fn("Imports.reopen")(function* (
-      draft: Draft,
-      actor: Member,
-      options: { readonly audit: boolean }
-    ): Effect.fn.Return<void, D1Error> {
-      const at = yield* now
-      const activity = yield* random.uuidV4()
-      const detail =
-        draft.status === "takenBack"
-          ? `${draft.fileName}: to review again after it was taken back`
-          : `${draft.fileName}: to fix the rows that were not imported`
-      const line = reopenedLine(
-        ReopenRequest.make({ ...acting(actor), id: draft.id, activity, detail, at }, { disableChecks: true })
-      )
-      const open = reopenDraft(Scope.make({ org: actor.organizationId, id: draft.id }, { disableChecks: true }))
-      yield* batch(options.audit ? [line, open] : [open])
-    }, Effect.orDie)
+    Effect.fn("Imports.reopen")(
+      function* (draft: Draft, actor: Member, options: { readonly audit: boolean }): Effect.fn.Return<void, D1Error> {
+        const at = yield* now
+        const activity = yield* random.uuidV4()
+        const detail =
+          draft.status === "takenBack"
+            ? `${draft.fileName}: to review again after it was taken back`
+            : `${draft.fileName}: to fix the rows that were not imported`
+        const line = reopenedLine(
+          ReopenRequest.make({ ...acting(actor), id: draft.id, activity, detail, at }, { disableChecks: true })
+        )
+        const open = reopenDraft(Scope.make({ org: actor.organizationId, id: draft.id }, { disableChecks: true }))
+        yield* batch(options.audit ? [line, open] : [open])
+      },
+      storageRefused({ step: "Imports.reopen", during: "write" })
+    )
   )
 
-  const listOpen = Effect.fn("Imports.listOpen")(function* ({
-    organizationId,
-    limit
-  }: ImportListQuery): Effect.fn.Return<
-    { readonly drafts: ReadonlyArray<Draft>; readonly total: number },
-    S.SchemaError | SqlError.SqlError | Cause.NoSuchElementError
-  > {
-    const drafts = yield* findOpen({ org: organizationId, limit })
-    const total = yield* countOpen(organizationId)
-    return { drafts, total: total.n }
-  }, Effect.orDie)
+  const listOpen = Effect.fn("Imports.listOpen")(
+    function* ({
+      organizationId,
+      limit
+    }: ImportListQuery): Effect.fn.Return<
+      { readonly drafts: ReadonlyArray<Draft>; readonly total: number },
+      S.SchemaError | SqlError.SqlError | Cause.NoSuchElementError
+    > {
+      const drafts = yield* findOpen({ org: organizationId, limit })
+      const total = yield* countOpen(organizationId)
+      return { drafts, total: total.n }
+    },
+    storageRefused({ step: "Imports.listOpen", during: "read" })
+  )
 
   // Each import with at least one confirm, by its last one. Its items are counted from the item table, so a
   // take-back or a later edit shows as it is stored, not as the confirm once said.
@@ -517,17 +524,20 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
     Result: S.Struct({ n: S.Int }),
     execute: (org) => sql`SELECT COUNT(DISTINCT importId) AS n FROM importBatch WHERE organizationId = ${org}`
   })
-  const listPast = Effect.fn("Imports.listPast")(function* ({
-    organizationId,
-    limit
-  }: ImportListQuery): Effect.fn.Return<
-    { readonly imports: ReadonlyArray<PastImport>; readonly total: number },
-    S.SchemaError | SqlError.SqlError | Cause.NoSuchElementError
-  > {
-    const imports = yield* findPast({ org: organizationId, limit })
-    const total = yield* countPast(organizationId)
-    return { imports, total: total.n }
-  }, Effect.orDie)
+  const listPast = Effect.fn("Imports.listPast")(
+    function* ({
+      organizationId,
+      limit
+    }: ImportListQuery): Effect.fn.Return<
+      { readonly imports: ReadonlyArray<PastImport>; readonly total: number },
+      S.SchemaError | SqlError.SqlError | Cause.NoSuchElementError
+    > {
+      const imports = yield* findPast({ org: organizationId, limit })
+      const total = yield* countPast(organizationId)
+      return { imports, total: total.n }
+    },
+    storageRefused({ step: "Imports.listPast", during: "read" })
+  )
 
   return { dropLists, guardOf, putRead, itemsAsRead, openRevision, decide, reopen, listOpen, listPast }
 }

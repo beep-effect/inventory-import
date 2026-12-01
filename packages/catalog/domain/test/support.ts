@@ -35,6 +35,7 @@ import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 const member: {
   (name: string, role: Role, organization: string): (id: string) => Member
@@ -149,7 +150,7 @@ export const stage = Effect.fnUntraced(function* (
   table: StagedTable
 ): Effect.fn.Return<
   ImportView,
-  FileProblem | Forbidden | Cause.NoSuchElementError | UploadNotFound,
+  FileProblem | Forbidden | Cause.NoSuchElementError | UploadNotFound | StorageUnavailable,
   Effect.Services<typeof importsEndpoints> | CurrentActor
 > {
   const imports = yield* importsEndpoints

@@ -29,6 +29,7 @@ import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy
 import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
 import { HeldItemsD1 } from "@inventory/catalog-host/HeldItemsD1"
 import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TestDatabase } from "./support/app.ts"
 
@@ -104,7 +105,7 @@ const sorted = (held: HeldByImport): HeldByImport =>
 layer(database)("HeldItems on D1, against its twin", (it) => {
   it.effect(
     "reads the import's stored creates and its copies not put back, in the order written, of its organization only",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ItemRowStore | HeldItems | Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ItemRowStore | HeldItems | Scope.Scope> {
       const d1 = { rows: yield* ItemRowStore, held: yield* HeldItems }
       const memory = yield* Layer.build(Layer.provideMerge(HeldItemsMemory, itemRowsMemory))
       const twin = { rows: Context.get(memory, ItemRowStore), held: Context.get(memory, HeldItems) }
