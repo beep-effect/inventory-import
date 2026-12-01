@@ -38,6 +38,7 @@ import type { DecisionStep } from "@inventory/catalog-domain/Draft/values/Decisi
 import { latestChange } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
 import type { DraftActivity } from "@inventory/catalog-domain/Draft/values/DraftActivity.value"
 import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
+import type { DraftMatchActivity } from "@inventory/catalog-domain/Draft/values/DraftMatchActivity.value"
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { DraftRead } from "@inventory/catalog-domain/Draft/values/DraftRead.value"
 import { DraftStart } from "@inventory/catalog-domain/Draft/values/DraftStart.value"
@@ -407,6 +408,20 @@ export const DraftStoreD1 = Layer.effect(
           WHERE ${fresh} ${stageGate}`
         })(at)
       })
+      // A match's line is keyed by the match itself (`matchedLineId`) and kept by that key alone, not by this write's
+      // marker: a line handed again, in this write or another, is the same row and adds nothing. Its name comes named:
+      // the one the match recorded at the press, else the member record's when DraftRows wrote it, or "A former member".
+      const matchedLine = (line: DraftMatchActivity) =>
+        D1.statement({
+          Request: D1Instant,
+          Result: NoRows,
+          execute: (at) => sql`INSERT INTO activity
+          (organizationId, id, actorId, actorName, action, detail, createdAt)
+          VALUES (${organizationId}, ${line.id}, ${line.by},
+            ${line.byName},
+            ${line.action}, ${line.detail}, ${at})
+          ON CONFLICT (organizationId, id) DO NOTHING`
+        })(at)
       const writeDecision = D1.statement({
         Request: S.Struct({ ...decisionColumns, at: D1Instant }),
         Result: NoRows,
@@ -441,6 +456,7 @@ export const DraftStoreD1 = Layer.effect(
       yield* batch([
         ...A.map(A.fromOption(start), startDraft),
         ...A.map(draftLines, line),
+        ...A.map(input.matched, matchedLine),
         ...A.map(input.facts, (payload, position) => journal(position)({ kind: JournalKind.Enum.fact, payload })),
         ...A.map(input.history, (payload, position) => journal(position)({ kind: JournalKind.Enum.act, payload })),
         ...A.map(input.decisions, (row) => writeDecision({ ...row, at })),
