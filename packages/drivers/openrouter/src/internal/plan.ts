@@ -35,6 +35,7 @@ import {
   ModelName,
   ModelUsage,
   ReportedTokenTotals,
+  isFallbackOf,
   isTransient,
   troubleOf
 } from "../OpenRouter.schema.ts"
@@ -154,8 +155,7 @@ export const ask = Effect.fnUntraced(
       Effect.withExecutionPlan(plan),
       Effect.mapError((error): ModelUnavailable => {
         if (AiError.isAiError(error)) {
-          const { trouble, retryable } = troubleOf(error)
-          return ModelUnavailable.make({ trouble, retryable })
+          return error.pipe(troubleOf, (trouble) => ModelUnavailable.make(trouble))
         }
         return ModelUnavailable.make({ trouble: "down", retryable: true })
       }),
@@ -180,7 +180,7 @@ export const ask = Effect.fnUntraced(
       value: response.value,
       answered: ModelAnswered.make({
         model,
-        fallback: A.some(options.fallbackModels, (fallback) => Str.startsWith(fallback)(model)),
+        fallback: isFallbackOf(model, options.fallbackModels),
         usage: ModelUsage.make({ inputTokens, outputTokens, costMicroUsd })
       })
     }

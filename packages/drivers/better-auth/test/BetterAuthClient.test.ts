@@ -16,8 +16,13 @@ import { vi } from "vitest"
 import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import type { BetterAuthClient } from "@beep/better-auth/Client"
 import { makeBetterAuthClient } from "@beep/better-auth/Client"
-import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
-import { ClientAnswer, Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
+import {
+  BetterAuthRefused,
+  ClientAnswer,
+  Credentials,
+  NewAccount,
+  NewOrganization
+} from "@beep/better-auth/ClientSchema"
 import { throwInTest } from "@beep/test-throw"
 
 import { makeBrowserClient } from "../src/internal/browserClient.ts"
@@ -150,7 +155,7 @@ describe("the SDK's message field", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const omitted = yield* decode({ error: { status: 429 } })
       const explicit = yield* decode({ error: { status: 429, code: undefined, message: undefined } })
-      assertSome(omitted.error, { status: 429, code: O.none(), message: O.none() })
+      assertSome(omitted.error, BetterAuthRefused.make({ status: O.some(429), code: O.none(), sentence: O.none() }))
       assertSome(explicit.error, omitted.error.value)
       const encoded = yield* S.encodeEffect(ClientAnswer)(explicit)
       expect(encoded).toStrictEqual({ error: { status: 429 } })
@@ -162,8 +167,11 @@ describe("the SDK's message field", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ClientAnswer> {
       const empty = yield* decode({ error: { status: 429, message: "" } })
       const text = yield* decode({ error: { status: 429, message: "Try again." } })
-      assertSome(empty.error, { status: 429, code: O.none(), message: O.some("") })
-      assertSome(text.error, { status: 429, code: O.none(), message: O.some("Try again.") })
+      assertSome(empty.error, BetterAuthRefused.make({ status: O.some(429), code: O.none(), sentence: O.some("") }))
+      assertSome(
+        text.error,
+        BetterAuthRefused.make({ status: O.some(429), code: O.none(), sentence: O.some("Try again.") })
+      )
       const issue = yield* Effect.flip(decode({ error: { status: 429, message: null } }))
       expect(issue.message).toContain('["error"]["message"]')
     })
