@@ -35,6 +35,28 @@ Steps 1 and 2 are done, and so is everything in step 4 that does not need the ne
 - On screen, signed in as Dana Whitfield of Example Works (test). "Use items_messy.csv": "200 rows read · 20 values fixed for you · "Internal Notes" is not imported (20 rows have a value)", Needs a decision 24, Cannot import 21, Ready 155, All 200, and the button "Import 155, skip 45". These match the README. "Use items_clean.csv": 25 rows read, Needs a decision 0, Ready 25, "Import 25 items".
 - `bun run docs:check` OK.
 
+### Step 1 again, on Alchemy's `bun run dev` (2026-11-30, `e2f5ecc2`)
+
+Run again because its input changed: since #429 `bun run dev` starts the app's own stack on Alchemy's local providers
+(the site on 1337, the model's Worker on 1338, data kept under `.alchemy/`), and the README's quick start says so.
+
+- Fresh clone of `kriegcloud/inventory-import` at `e2f5ecc25251e3ca6707f35b9a8a431aa9aded73`. Through mise
+  2026.11.16: `bun --version` 1.4.4, `node --version` v22.23.4. `bun install --frozen-lockfile`: 536 packages in 4 s.
+- `bun run dev`: `db migrate` applied 105 migrations to a new local database, then "[ModelWorker] ready at" after
+  23 s and "[Website] ready at" after 31 s from the command. Not as the README runs it in one respect: 1337 and 1338
+  were held for other sessions, and the stack has no port setting (each address moves to the next free port, as the
+  README says), so in this clone only, `dev: { port: 1341 }` was added to the site's declaration and the model's
+  `dev.port` set to 1342. Nothing else was changed, and the clone was put back afterwards.
+- On screen (http://localhost:1341), opened signed in as Dana Whitfield, admin of Example Works (test), on "Import
+  items" with "Use items_messy.csv" and "Use items_clean.csv", each with its download link to
+  `/samples/<file>`. "Use items_messy.csv": "200 rows read · 20 values fixed for you · "Internal Notes" is not
+  imported (20 rows have a value)", Needs a decision 24, Cannot import 21, Ready 155, All 200, "Import 155, skip
+  45", and the line "45 won't be imported: Needs a decision 24, Cannot import 21 · 155 to import: Stock value
+  $40,259,038.27, …". "Use items_clean.csv": "25 rows read", Needs a decision 0, Ready 25, All 25, "Import 25
+  items". Both match the README's quick start, so no correction is needed.
+- Both samples are where the README says: `apps/inventory/public/samples/items_messy.csv` (200 items) and
+  `items_clean.csv` (25). `bun run docs:check` OK.
+
 ### Step 2, pin rehearsal (2026-11-29, disposable clone at `1cf3bb4d`)
 
 - Start: tree `47cfff586011c2a1eac1394337523dce45c4952a`, pin `449ba5c` (the head of the library's main). Candidate: `32b476f`, the previous pin, still served by the registry ([compare](https://github.com/alchemy-run/alchemy/compare/449ba5c...32b476f)). `bun install --frozen-lockfile` and `bun run alchemy:check` OK before the move.
