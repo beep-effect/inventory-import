@@ -15,6 +15,7 @@ import * as Flag from "effect/cli/Flag"
 import type { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { emit } from "../../Report.schema.ts"
+import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import {
   ReleaseCheck,
   deployable,
@@ -42,7 +43,14 @@ export const releaseCutCommand = Command.make("cut", { kind }, (args) =>
   Command.provide(ReleaseCheck.layer),
   Command.withDescription(
     "Cut a release: bump the app's version, write the notes, run check:full, commit and tag. Nothing is pushed"
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run release <major|minor|patch>`",
+      does: "Benjamin asks for it. Cuts a release: `major` or `minor` makes `release/<major>.<minor>` from `main`, `patch` tags the next patch on the release branch it is run on; it sets the app's version, writes the notes, runs `check:full`, commits and makes an annotated tag. It pushes nothing and prints the one push that sends branch and tag together (`docs/releasing.md`). `bun run beep release verify <tag>` says whether a tag may deploy"
+    })
+  ])
 )
 
 const tag = Argument.String("tag").pipe(Argument.withDescription("A release tag, v<major>.<minor>.<patch>"))

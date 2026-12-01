@@ -15,6 +15,7 @@ import * as Command from "effect/cli/Command"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { idiomIndexFlags, idiomIndexHandler } from "../IdiomIndex/IdiomIndex.command.ts"
 import { EffectNeed } from "./EffectIdioms.schema.ts"
 import {
@@ -83,5 +84,12 @@ export const effectIdiomsCommand = Command.make("effect-idioms", {}, () =>
   ])
 ).pipe(
   Command.withDescription("The generated index of installed Effect modules grouped by need (index, lookup)"),
-  Command.withSubcommands([effectIdiomsIndexCommand, effectIdiomsLookupCommand])
+  Command.withSubcommands([effectIdiomsIndexCommand, effectIdiomsLookupCommand]),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep effect-idioms`",
+      does: "`index` summarizes installed Effect modules by need, `index --write` regenerates the index, and `index --check` checks for drift. `lookup <need>` prints one slice, and an unknown need lists the 22 choices"
+    })
+  ])
 )

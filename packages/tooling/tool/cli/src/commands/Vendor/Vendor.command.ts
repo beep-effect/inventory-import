@@ -11,6 +11,7 @@ import * as Flag from "effect/cli/Flag"
 
 import { emit } from "../../Report.schema.ts"
 import { alchemyCommand } from "../Alchemy/Alchemy.command.ts"
+import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { vendorCheck, vendorCheckSentence } from "./VendorCheck.check.ts"
 import { vendorSync, vendorSyncSentence } from "./VendorSync.task.ts"
 
@@ -22,7 +23,16 @@ const source = Flag.Directory("source").pipe(
 /** `vendor check`: every vendored file still matches its recorded hash. */
 export const vendorCheckCommand = Command.make("check", { source }, (flags) =>
   Effect.flatMap(vendorCheck(flags.source), emit(vendorCheckSentence))
-).pipe(Command.withDescription("Every vendored kit file still matches the hash recorded when it was copied"))
+).pipe(
+  Command.withDescription("Every vendored kit file still matches the hash recorded when it was copied"),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`vendor:check`",
+      does: "The vendored-kit hash check"
+    })
+  ])
+)
 
 const from = Flag.Directory("from").pipe(Flag.withDescription("The beep-effect checkout to copy from"))
 const commit = Flag.String("commit").pipe(
