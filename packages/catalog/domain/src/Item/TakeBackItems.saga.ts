@@ -1,5 +1,5 @@
 /**
- * Walks the items a take-back reaches, one durable step per item, and records what it did on the import. The one
+ * Walks the items a take-back reaches, one durable step per piece of 64 items, and records what it did on the import. The one
  * thing not to break: an item someone changed since the import wrote it is kept, counted kept and named by its row,
  * and never fails the run.
  *
@@ -10,13 +10,14 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Activity from "effect/workflow/Activity"
 import type * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 
 import * as Domain from "@alchemy.run/domain"
-import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
@@ -54,6 +55,15 @@ const steps = S.Array(Step)
 // What one step did.
 const Walked = S.TaggedUnion({ Removed: {}, Restored: {}, Kept: { detail: ItemKept } })
 type Walked = typeof Walked.Type
+const pieceResult = S.Array(Walked)
+const byPlace = Order.mapInput(Order.Number, ([place]: readonly [number, unknown]) => place)
+
+const pieceSize = 64
+// How many items of a piece are sent side by side. Each item is its own instance, so their sends and their rows'
+// writes do not wait on one another; a waited-for row costs one round of the projection, not one round an item.
+const sendsAtOnce = 16
+// How long a piece waits for `ItemRows` to have written every row it sent: the library's 10 s is for one row.
+const piecePatience = "60 seconds"
 
 /**
  * **Details**
@@ -83,7 +93,7 @@ export class TakeBackItems extends Domain.Saga(
 ) {}
 
 /**
- * The run: read what the take-back reaches, walk it one item at a time, then send `MarkItemsTakenBack`.
+ * The run: read what the take-back reaches, walk it a piece of 64 items at a time, then send `MarkItemsTakenBack`.
  *
  * **Details**
  *
@@ -94,9 +104,12 @@ export class TakeBackItems extends Domain.Saga(
  * latest first, so an item the import created and then replaced is back on its create's version when its removal is
  * sent. A take-back that is no longer the import's last, or whose walk is already recorded, walks nothing.
  *
- * Each item's command id is `takeback:${importId}:${change}:${item}:${after}`: the item's instance alone would answer
- * a removal that follows a restore of the same item with the restore's receipt. An item that answers `Kept`, or that
- * is not found, is counted kept with its row; nothing an item answers fails the run.
+ * A piece sends its items side by side, 16 at once, the steps of one item one after another in the walk's order (its
+ * restores, latest first, then its removal), and then waits once until `ItemRows` has written every row it changed,
+ * so the walk is recorded only once the stored rows a later read sees are there. Each item's command id is
+ * `takeback:${importId}:${change}:${item}:${after}`: the item's instance alone would answer a removal that follows a
+ * restore of the same item with the restore's receipt. An item that answers `Kept`, or that is not found, is counted
+ * kept with its row; nothing an item answers fails the run.
  *
  * @category layers
  * @since 0.0.0
@@ -201,11 +214,13 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
       })
 
       type WalkError =
-        | ConsistencyTimeout
         | Effect.Error<ReturnType<typeof items.send<RemoveItem.Command>>>
         | Effect.Error<ReturnType<typeof items.send<RestoreItem.Command>>>
-      const walk = Effect.fn("TakeBackItems.walk")(
-        function* (step: Step): Effect.fn.Return<Walked, WalkError, CurrentActor> {
+      type Receipt = Parameters<typeof itemRows.caughtUp>[0]
+      type Sent = { readonly walked: Walked; readonly receipt: O.Option<Receipt> }
+      // One step sent to its item; the wait for its stored row is the piece's, once every step of it is sent.
+      const send = Effect.fn("TakeBackItems.sendStep")(
+        function* (step: Step): Effect.fn.Return<Sent, WalkError, CurrentActor> {
           const commandId = `takeback:${importId}:${change}:${step.item}:${step.after}`
           if (Step.guards.Restore(step)) {
             const answered = yield* items
@@ -222,13 +237,14 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
               )
               .pipe(
                 Effect.asSome,
-                Effect.catchTag("ItemNotFound", () => Effect.succeedNone),
-                Effect.orDie
+                Effect.catchTag("ItemNotFound", () => Effect.succeedNone)
               )
-            if (O.isSome(answered)) yield* itemRows.caughtUp(answered.value)
-            return O.exists(answered, (receipt) => RestoreItem.Outcome.is.Restored(receipt.reply.outcome))
-              ? Walked.cases.Restored.make({})
-              : Walked.cases.Kept.make({ detail: ItemKept.make({ row: step.row, why: "replacedChangedSince" }) })
+            return {
+              walked: O.exists(answered, (receipt) => RestoreItem.Outcome.is.Restored(receipt.reply.outcome))
+                ? Walked.cases.Restored.make({})
+                : Walked.cases.Kept.make({ detail: ItemKept.make({ row: step.row, why: "replacedChangedSince" }) }),
+              receipt: answered
+            }
           }
           const answered = yield* items
             .send(RemoveItem.Command.make({ organizationId, sku: step.sku, after: step.after, importId }), {
@@ -236,24 +252,54 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
             })
             .pipe(
               Effect.asSome,
-              Effect.catchTag("ItemNotFound", () => Effect.succeedNone),
-              Effect.orDie
+              Effect.catchTag("ItemNotFound", () => Effect.succeedNone)
             )
-          if (O.isSome(answered)) yield* itemRows.caughtUp(answered.value)
-          return O.exists(answered, (receipt) => RemoveItem.Outcome.is.Removed(receipt.reply.outcome))
-            ? Walked.cases.Removed.make({})
-            : Walked.cases.Kept.make({ detail: ItemKept.make({ row: step.row, why: "createdChangedSince" }) })
+          return {
+            walked: O.exists(answered, (receipt) => RemoveItem.Outcome.is.Removed(receipt.reply.outcome))
+              ? Walked.cases.Removed.make({})
+              : Walked.cases.Kept.make({ detail: ItemKept.make({ row: step.row, why: "createdChangedSince" }) }),
+            receipt: answered
+          }
         },
         Effect.orDie,
         Effect.provideService(CurrentActor, actor)
       )
+      // A piece: its items sent side by side, the steps of one item one after another in the walk's order (a removal
+      // finds the item back on its create's version), then one wait until `ItemRows` has written every row changed, so
+      // the walk is recorded only once the stored rows a later read sees are there. What each step did is kept in the
+      // walk's order.
+      const walkPiece = Effect.fn("TakeBackItems.walkPiece")(function* (
+        piece: ReadonlyArray<Step>
+      ): Effect.fn.Return<ReadonlyArray<Walked>> {
+        const byItem = A.groupBy(
+          A.map(piece, (step, place) => [place, step] as const),
+          ([, step]) => step.item
+        )
+        const byItemSent = yield* Effect.forEach(
+          R.values(byItem),
+          (sameItem) =>
+            Effect.forEach(sameItem, ([place, step]) => Effect.map(send(step), (one) => [place, one] as const), {
+              concurrency: 1
+            }),
+          { concurrency: sendsAtOnce }
+        )
+        const sent = A.flatten(byItemSent)
+        yield* Effect.forEach(
+          A.getSomes(A.map(sent, ([, one]) => one.receipt)),
+          (receipt) => itemRows.caughtUp(receipt, { timeout: piecePatience }),
+          { concurrency: sendsAtOnce, discard: true }
+        ).pipe(Effect.orDie)
+        return A.map(A.sort(sent, byPlace), ([, one]) => one.walked)
+      })
 
       const toWalk = yield* Activity.make({ name: "TakeBackItems.read", success: steps, execute: read() })
-      const walked = yield* Effect.forEach(
-        toWalk,
-        (step, index) => Activity.make({ name: `TakeBackItems.item/${index}`, success: Walked, execute: walk(step) }),
+      const pieces = yield* Effect.forEach(
+        A.chunksOf(toWalk, pieceSize),
+        (piece, index) =>
+          Activity.make({ name: `TakeBackItems.items/${index}`, success: pieceResult, execute: walkPiece(piece) }),
         { concurrency: 1 }
       )
+      const walked = A.flatten(pieces)
       const kept = A.map(A.filter(walked, Walked.guards.Kept), ({ detail }) => detail)
       const done = TakeBackWalk.make({
         removed: A.filter(walked, Walked.guards.Removed).length,
