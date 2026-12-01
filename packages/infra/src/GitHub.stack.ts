@@ -39,7 +39,6 @@
  */
 
 import * as A from "effect/Array"
-import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -76,7 +75,15 @@ import {
   cacheWriteEnvironment,
   cacheWriteTokenVariable
 } from "./TurboCache.rules.ts"
-import { exactTrueOf, exactTrueText, nonBlankTextOf, refusalsAsConfig, secretOf } from "./internal/Deployment.config.ts"
+import {
+  accountIdOf,
+  exactTrueOf,
+  exactTrueText,
+  httpAddressOf,
+  loginOf,
+  refusalsAsConfig,
+  secretOf
+} from "./internal/Deployment.config.ts"
 
 /** Production's plan: the stage whose model key and sign-up list this stack writes. */
 const prod = ProductionPlan.make({})
@@ -155,14 +162,14 @@ export const github = Effect.gen(function* () {
   // Asked for so that an unknown stage name stops this stack too; the repository has one set of settings.
   yield* InfraStage
 
-  const productionAccount = yield* Config.String("PRODUCTION_CLOUDFLARE_ACCOUNT_ID")
-  const previewAccount = yield* Config.String(previewAccountVariable)
+  const productionAccount = yield* accountIdOf("PRODUCTION_CLOUDFLARE_ACCOUNT_ID")
+  const previewAccount = yield* accountIdOf(previewAccountVariable)
   // Benjamin's choice of 2026-11-22, "Use my own token": previews and staging deploy with the account-owned token
   // he made in the previews' account. This stack mints none there, because the login it is deployed with does not
   // reach that account; without the token it stops, as no preview could deploy.
   const givenPreviewTokenValue = yield* secretOf(previewTokenVariable)
   const previewToken = yield* givenPreviewTokenValue.pipe(givenPreviewToken, Effect.fromResult)
-  const approver = yield* Config.String("PRODUCTION_APPROVER")
+  const approver = yield* loginOf("PRODUCTION_APPROVER")
   // Production's sign-up list (decision I8), now from 1Password: never a default, so a run again that lost the
   // line stops instead of closing production to everyone.
   const givenSignUp = yield* secretOf(signUpVariable)
@@ -183,7 +190,7 @@ export const github = Effect.gen(function* () {
   )
   // The emails that may open a preview (step 7). Checked here as a preview's deploy checks them, so a list that
   // is no list of emails stops this stack, on the owner's workstation, and not every preview after it.
-  const givenAccess = yield* Config.Redacted(previewAccessVariable).pipe(Config.option)
+  const givenAccess = yield* secretOf(previewAccessVariable)
   const previewAccess = yield* givenAccess.pipe(givenPreviewAccess, Effect.fromResult)
 
   // Production deploys after CI passed on a release branch whose head carries its tag (decisions "releases and
@@ -293,7 +300,7 @@ export const github = Effect.gen(function* () {
 
   // The shared turbo cache (goals/ci-speed, step 9): all three settings or none. With none, the workflow finds no
   // address and runs with turbo's local cache only, as before; a part stops the stack and names what is missing.
-  const cacheApi = yield* nonBlankTextOf(cacheApiVariable)
+  const cacheApi = yield* httpAddressOf(cacheApiVariable)
   const cacheRead = yield* secretOf(cacheReadTokenVariable)
   const cacheWriteToken = yield* secretOf(cacheWriteTokenVariable)
   const cache = yield* Effect.fromResult(cacheSettingsOf({ api: cacheApi, read: cacheRead, write: cacheWriteToken }))

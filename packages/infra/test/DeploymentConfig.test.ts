@@ -11,12 +11,17 @@ import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Redacted from "effect/Redacted"
+import * as Str from "effect/String"
 
 import { IncompleteCacheSettings } from "@beep/infra/TurboCache"
 
 import {
+  accountIdOf,
   exactTrueOf,
   exactTrueText,
+  httpAddressOf,
+  inWorkflow,
+  loginOf,
   nonBlankTextOf,
   redactedTextOf,
   refusalsAsConfig,
@@ -178,6 +183,124 @@ describe("a stack's refusals, handed to Alchemy", () => {
       const missing = new Config.ConfigError(unavailable)
       const exit = yield* Effect.fail(missing).pipe(refusalsAsConfig, Effect.exit)
       assertExitFailure(exit, Cause.fail(missing))
+    })
+  )
+})
+
+/** What a setting the deploy refuses said, read from the ConfigError's words; a value read without one says so. */
+const refusedWords = <A>({
+  read,
+  env
+}: {
+  readonly read: Config.Config<A>
+  readonly env: Record<string, string>
+}): Effect.Effect<string> =>
+  read
+    .parse(ConfigProvider.fromEnv({ preserveEmptyStrings: true, env }))
+    .pipe(Effect.match({ onFailure: (error) => error.message, onSuccess: () => "read without a refusal" }))
+
+describe("settings decoded where they are read, a refusal naming the variable", () => {
+  it.effect.each([
+    { CI: "", workflow: false },
+    { CI: "false", workflow: false },
+    { CI: "0", workflow: false },
+    { CI: "true", workflow: true },
+    { CI: "github", workflow: true },
+    { CI: " ", workflow: true }
+  ])(
+    "reads CI=$CI one way, as the references step does: a workflow is $workflow",
+    Effect.fnUntraced(function* ({
+      CI,
+      workflow
+    }: {
+      readonly CI: string
+      readonly workflow: boolean
+    }): Effect.fn.Return<void, Config.ConfigError> {
+      const read = yield* inWorkflow.parse(ConfigProvider.fromEnv({ preserveEmptyStrings: true, env: { CI } }))
+      expect(read).toBe(workflow)
+    })
+  )
+
+  it.effect(
+    "is no workflow when CI is not set",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
+      const read = yield* inWorkflow.parse(ConfigProvider.fromEnv({ env: {} }))
+      expect(read).toBe(false)
+    })
+  )
+
+  it.effect(
+    "takes a Cloudflare account id of 32 lower-case hex digits",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
+      const id = "0123456789abcdef0123456789abcdef"
+      const read = yield* accountIdOf("ACCOUNT").parse(ConfigProvider.fromEnv({ env: { ACCOUNT: id } }))
+      expect(read).toBe(id)
+    })
+  )
+
+  it.effect.each(["", " ", "abc", "0123456789ABCDEF0123456789ABCDEF", " 0123456789abcdef0123456789abcdef"])(
+    "refuses the account id %j, naming its variable",
+    Effect.fnUntraced(function* (value: string): Effect.fn.Return<void> {
+      const words = yield* refusedWords({
+        read: accountIdOf("PRODUCTION_CLOUDFLARE_ACCOUNT_ID"),
+        env: {
+          PRODUCTION_CLOUDFLARE_ACCOUNT_ID: value
+        }
+      })
+      expect(words).toContain("PRODUCTION_CLOUDFLARE_ACCOUNT_ID")
+    })
+  )
+
+  it.effect(
+    "takes a GitHub login",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
+      const read = yield* loginOf("APPROVER").parse(ConfigProvider.fromEnv({ env: { APPROVER: "octo-cat9" } }))
+      expect(read).toBe("octo-cat9")
+    })
+  )
+
+  it.effect.each(["", " ", "-octocat", "octo--cat", "octo cat", "octocat-", Str.repeat(40)("a")])(
+    "refuses the login %j, naming its variable",
+    Effect.fnUntraced(function* (value: string): Effect.fn.Return<void> {
+      const words = yield* refusedWords({ read: loginOf("PRODUCTION_APPROVER"), env: { PRODUCTION_APPROVER: value } })
+      expect(words).toContain("PRODUCTION_APPROVER")
+    })
+  )
+
+  it.effect(
+    "reads an http or https address byte for byte, and blank text or none as no address",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
+      const provider = ConfigProvider.fromEnv({
+        preserveEmptyStrings: true,
+        env: {
+          SECURE: "https://cache.example.test",
+          PLAIN: "http://127.0.0.1:8080",
+          PADDED: "  https://cache.example.test ",
+          EMPTY: "",
+          SPACES: " \t "
+        }
+      })
+      const read = (variable: string) => httpAddressOf(variable).parse(provider)
+      const secure = yield* read("SECURE")
+      const plain = yield* read("PLAIN")
+      const padded = yield* read("PADDED")
+      const empty = yield* read("EMPTY")
+      const spaces = yield* read("SPACES")
+      const unset = yield* read("UNSET")
+      assertSome(secure, "https://cache.example.test")
+      assertSome(plain, "http://127.0.0.1:8080")
+      assertSome(padded, "  https://cache.example.test ")
+      assertNone(empty)
+      assertNone(spaces)
+      assertNone(unset)
+    })
+  )
+
+  it.effect.each(["cache.example", "ftp://cache.example.test", "https://cache.example.test:65536", "https://"])(
+    "refuses the address %j, naming its variable",
+    Effect.fnUntraced(function* (value: string): Effect.fn.Return<void> {
+      const words = yield* refusedWords({ read: httpAddressOf("TURBO_CACHE_API"), env: { TURBO_CACHE_API: value } })
+      expect(words).toContain("TURBO_CACHE_API")
     })
   )
 })

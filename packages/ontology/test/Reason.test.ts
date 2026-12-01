@@ -8,7 +8,7 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertExitSuccess, assertSome, assertSuccess, assertTrue } from "@effect/vitest/utils"
+import { assertExitSuccess, assertNone, assertSome, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Cause from "effect/Cause"
@@ -85,11 +85,14 @@ const java27 = JavaFound.make({
 const absent = JavaFound.make({ where: "/opt/none/bin/java", version: O.none() })
 
 /** What ROBOT prints for an inconsistency (v1.9.11, tried by hand), and its exit code. */
-const inconsistent = RobotResult.make({
+const inconsistent = RobotResult.cases.Exited.make({
   code: 1,
   output: "ERROR org.obolibrary.robot.ReasonerHelper - The ontology is inconsistent. TIP: use a tool like Protege"
 })
-const fine = RobotResult.make({ code: 0, output: "" })
+const fine = RobotResult.cases.Exited.make({ code: 0, output: "" })
+
+/** Whether a result is an exit of 0, the only one the gate passes. */
+const exitedZero = RobotResult.match({ Exited: ({ code }) => code === 0, Stopped: () => false })
 
 const $I = $OntologyId.create("ReasonTest")
 type RobotAnswer = {
@@ -379,6 +382,21 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
   )
 
   it.effect(
+    "RobotLock takes a release only in its canonical spelling: v and a semantic version with no leading zero",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RobotLock> {
+      const decode = S.decodeUnknownEffect(RobotLock)
+      for (const release of ["v01.9.11", "v1.09.11", "v1.9.011", "1.9.11", "v1.9"]) {
+        const failure = yield* decode({ ...lock, release }).pipe(Effect.flip)
+        expect(failure, release).toBeInstanceOf(S.SchemaError)
+      }
+      for (const release of ["v1.9.11", "v0.10.0", "v10.0.100"]) {
+        const pin = yield* Effect.orDie(decode({ ...lock, release }))
+        expect(pin.release).toBe(release)
+      }
+    })
+  )
+
+  it.effect(
     "JavaNotPinned round-trips a positive major and rejects zero and negative majors",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, JavaNotPinned> {
       const diagnostic = JavaNotPinned.make({ major: 17, found: ["java: 27.0.1"] })
@@ -481,38 +499,49 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
   )
 
   it.effect(
-    "reports a typed refusal and a defect once each on stderr",
+    "reports a typed refusal once on stderr, in the gate's words, and fails with GateFailed",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
-      const cases = [
-        {
-          defect: O.none<Invariant>(),
-          expected:
-            "reason FAIL  gate 9, the reasoner:\nJava 17 is not installed, and the pin names it (decision 113). Looked at /opt/none/bin/java: no Java answers there. Install Java 17 or set JAVA_HOME to it."
-        },
-        {
-          defect: Invariant.makeOption({ message: "the probe stopped" }),
-          expected:
-            "reason FAIL  gate 9, the reasoner stopped:\n@beep/inventory/kernel/Invariant/Invariant: the probe stopped"
-        }
-      ]
-      for (const { defect, expected } of cases) {
-        const state = yield* prepare({ javas: [absent] })
-        yield* Ref.set(state.defect, defect)
-        const stdout = (yield* TestConsole.logLines).length
-        const stderr = (yield* TestConsole.errorLines).length
-        const exit = yield* Effect.exit(runReason())
-        assertTrue(Exit.isFailure(exit), "the command must fail after reporting")
-        expect(exit.cause.reasons).toHaveLength(1)
-        const refusal = Cause.findErrorOption(exit.cause)
-        assertSome(refusal, GateFailed.make({ gate: "reason" }))
-        const reported = yield* TestConsole.errorLines
-        expect(A.drop(reported, stderr)).toStrictEqual([expected])
-        yield* sayEnding(exit.cause)
-        const logs = yield* TestConsole.logLines
-        const errors = yield* TestConsole.errorLines
-        expect(A.drop(logs, stdout)).toStrictEqual([])
-        expect(A.drop(errors, stderr)).toStrictEqual([expected])
-      }
+      const expected =
+        "reason FAIL  gate 9, the reasoner:\nJava 17 is not installed, and the pin names it (decision 113). Looked at /opt/none/bin/java: no Java answers there. Install Java 17 or set JAVA_HOME to it."
+      yield* prepare({ javas: [absent] })
+      const stdout = (yield* TestConsole.logLines).length
+      const stderr = (yield* TestConsole.errorLines).length
+      const exit = yield* Effect.exit(runReason())
+      assertTrue(Exit.isFailure(exit), "the command must fail after reporting")
+      expect(exit.cause.reasons).toHaveLength(1)
+      const refusal = Cause.findErrorOption(exit.cause)
+      assertSome(refusal, GateFailed.make({ gate: "reason" }))
+      const reported = yield* TestConsole.errorLines
+      expect(A.drop(reported, stderr)).toStrictEqual([expected])
+      yield* sayEnding(exit.cause)
+      const logs = yield* TestConsole.logLines
+      const errors = yield* TestConsole.errorLines
+      expect(A.drop(logs, stdout)).toStrictEqual([])
+      expect(A.drop(errors, stderr)).toStrictEqual([expected])
+    })
+  )
+
+  it.effect(
+    "lets a defect reach the CLI's ending whole, which says it once: no line of the gate's own, no GateFailed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
+      const state = yield* prepare({ javas: [absent] })
+      yield* Ref.set(state.defect, Invariant.makeOption({ message: "the probe stopped" }))
+      const stdout = (yield* TestConsole.logLines).length
+      const stderr = (yield* TestConsole.errorLines).length
+      const exit = yield* Effect.exit(runReason())
+      // A run that passed has no cause: the empty one, with no defect, fails the next line.
+      const cause = Exit.match(exit, { onSuccess: () => Cause.empty, onFailure: (failed) => failed })
+      assertTrue(Cause.hasDies(cause), "the defect must stay a defect")
+      assertNone(cause.pipe(Cause.findErrorOption))
+      const reported = yield* TestConsole.errorLines
+      expect(A.drop(reported, stderr)).toStrictEqual([])
+      yield* sayEnding(cause)
+      const logs = yield* TestConsole.logLines
+      const errors = yield* TestConsole.errorLines
+      expect(A.drop(logs, stdout)).toStrictEqual([])
+      const said = A.drop(errors, stderr)
+      expect(said).toHaveLength(1)
+      expect(A.map(said, (line) => Str.includes("the probe stopped")(String(line)))).toStrictEqual([true])
     })
   )
 
@@ -645,7 +674,9 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
       const run = yield* refusalOf({
         robot: dual(2, (command: RobotCommand, document: string): RobotResult =>
-          honest(document, command).code === 0 ? fine : RobotResult.make({ code: 0, output: inconsistent.output })
+          exitedZero(honest(document, command))
+            ? fine
+            : RobotResult.cases.Exited.make({ code: 0, output: inconsistent.output })
         )
       })
       expect(O.map(O.filter(run.refusal, S.is(RunRefused)), (refused) => refused.run)).toEqual(
@@ -659,8 +690,8 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
       const run = yield* refusalOf({
         robot: dual(2, (command: RobotCommand, document: string): RobotResult =>
-          command === "reason" && honest(document, command).code !== 0
-            ? RobotResult.make({ code: 1, output: "java.lang.OutOfMemoryError" })
+          command === "reason" && !exitedZero(honest(document, command))
+            ? RobotResult.cases.Exited.make({ code: 1, output: "java.lang.OutOfMemoryError" })
             : fine
         )
       })
@@ -670,12 +701,40 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
   )
 
   it.effect(
+    "fails when a run that must be inconsistent never reached an exit, even when its output holds the sentence",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
+      const run = yield* refusalOf({
+        robot: dual(2, (command: RobotCommand, document: string): RobotResult =>
+          command === "reason" && !exitedZero(honest(document, command))
+            ? RobotResult.cases.Stopped.make({ output: `${inconsistent.output}\nstopped after 5m` })
+            : fine
+        )
+      })
+      expect(run.sentence).toContain("must report an inconsistency, and it stopped for another reason")
+    })
+  )
+
+  it.effect(
+    "fails when the profile check never reached an exit: it did not check the files",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
+      const run = yield* refusalOf({
+        robot: dual(2, (command: RobotCommand, document: string): RobotResult =>
+          command === "validate-profile"
+            ? RobotResult.cases.Stopped.make({ output: "stopped after 5m" })
+            : honest(document, command)
+        )
+      })
+      expect(run.sentence).toContain("the joined files must be in the OWL 2 DL profile")
+    })
+  )
+
+  it.effect(
     "fails when a refused file is not in the DL profile: the refusal must be the inconsistency",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
       const run = yield* refusalOf({
         robot: dual(2, (command: RobotCommand, document: string): RobotResult =>
           command === "validate-profile" && Str.includes("test_Ravi> a inv:Tenant")(document)
-            ? RobotResult.make({ code: 1, output: "PROFILE VIOLATION ERROR" })
+            ? RobotResult.cases.Exited.make({ code: 1, output: "PROFILE VIOLATION ERROR" })
             : honest(document, command)
         )
       })
@@ -700,7 +759,7 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
       )
       const crashed = yield* refusalOf({
         robot: dual(2, (command: RobotCommand, _document: string): RobotResult =>
-          command === "reason" ? RobotResult.make({ code: 2, output: "Unable to access jarfile" }) : fine
+          command === "reason" ? RobotResult.cases.Exited.make({ code: 2, output: "Unable to access jarfile" }) : fine
         )
       })
       expect(crashed.sentence).toContain("it must be consistent, and the reasoner stopped for another reason")

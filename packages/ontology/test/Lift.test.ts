@@ -33,6 +33,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { Vocabulary } from "@beep/vocabulary/Model"
 import { pointerFor } from "@beep/vocabulary/Pointer"
@@ -432,6 +433,25 @@ describe("the lift", () => {
       assertFailure(
         refused,
         LiftRefused.make({ field: O.some("name"), reason: "inv:name is no property of the vocabulary" })
+      )
+    })
+  )
+
+  it.effect(
+    "refuses a value longer than the graph holds, naming the field, where a schema of plain text takes it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const context = yield* threadContext
+      const value = yield* ravi
+      const encoded = yield* S.encodeEffect(Member)(value)
+      const schema = memberWith({ name: S.String.annotateKey(aboutProperty("inv:name")) })
+      const record = yield* S.decodeEffect(schema)({ ...encoded, name: Str.repeat(4001)("a") })
+      const refused = yield* Effect.result(lift(context, schema, record))
+      assertFailure(
+        refused,
+        LiftRefused.make({
+          field: O.some("name"),
+          reason: "the field's value is 4001 characters long, more than a value of the graph holds"
+        })
       )
     })
   )

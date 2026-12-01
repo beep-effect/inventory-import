@@ -36,8 +36,7 @@ import type { LiftRoute, NodeStepRead } from "@beep/vocabulary/Pointer"
 import { Direction, MarkReading, fieldsOf, readKeyMark } from "@beep/vocabulary/Pointer"
 import { RdfVocab } from "@beep/vocabulary/Rdf"
 
-import type { Triple } from "./Graph.schema.ts"
-import { Iri, link, literal } from "./Graph.schema.ts"
+import { Iri, LiteralNode, Triple, link } from "./Graph.schema.ts"
 import type { ProjectContext } from "./Project.rules.ts"
 import { conceptIri, datatypeIri, projectFields } from "./Project.rules.ts"
 import { BooleanText, misread } from "./Write.rules.ts"
@@ -241,7 +240,16 @@ const literalsOf: {
     if (O.isSome(problem)) {
       return yield* refused(at, `the field's value ${problem.value}`)
     }
-    return [literal(subject, predicate, text.value, datatype)]
+    // A value the field's schema takes can be longer than a value of the graph holds: refused here, naming the field,
+    // instead of a defect where the triple is made.
+    const object = LiteralNode.makeOption({ value: text.value, datatype })
+    if (O.isNone(object)) {
+      return yield* refused(
+        at,
+        `the field's value is ${text.value.length} characters long, more than a value of the graph holds`
+      )
+    }
+    return [Triple.make({ subject, predicate, object: object.value })]
   })
 )
 
