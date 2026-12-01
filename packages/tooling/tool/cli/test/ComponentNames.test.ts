@@ -111,14 +111,15 @@ const columns = [{ cell: NameCell }]
       ])
     })
 
-    it("refuses a module-level constant the screen draws as JSX, lazyScreen(…) or React.lazy(…), and passes one it never draws", () => {
+    it("refuses a module-level constant the screen draws as JSX, lazyScreen(…), React.lazy(…) or an alias, and passes one it never draws", () => {
       const source = `const MatchStep = lazyScreen(loadChunk(() => import("./MatchStep.screen.tsx")))
 const Menu = React.lazy(() => import("./Menu.tsx"))
 const Handed = lazyScreen(loadChunk(() => import("./Other.screen.tsx")))
-export function ItemsPage() { return <><MatchStep /><Menu /></> }
+const Title = CardTitle
+export function ItemsPage() { return <><MatchStep /><Menu /><Title /></> }
 export const later = Handed
 `
-      expect(inScreen(source)).toEqual(["1 MatchStep lazy", "2 Menu lazy"])
+      expect(inScreen(source)).toEqual(["1 MatchStep constant", "2 Menu constant", "4 Title constant"])
     })
 
     it("refuses a screen whose one component is not named for its stem, or leaves under another name, and one with none", () => {
@@ -234,6 +235,9 @@ export default ItemsTable
     expect(read("packages/stock/web/src/__tests__/Items.screen.tsx")).toBe(false)
     expect(read("apps/shop/src/web/test/Shop.screen.tsx")).toBe(false)
     expect(read("packages/stock/host/src/Page.screen.tsx")).toBe(false)
+    // A UI package's folder is the whole package (uiPackages.ts), but the law reads its src/ alone.
+    expect(read("packages/stock/web/stories/Items.screen.tsx")).toBe(false)
+    expect(read("packages/foundation/ui-system/ui/scripts/Badge.component.tsx")).toBe(false)
     expect(read("apps/shop/src/server/Page.screen.tsx")).toBe(false)
     expect(read("packages/foundation/ui-system/ui/src/components/button.component.tsx")).toBe(false)
     expect(read("packages/foundation/ui-system/ui/src/hooks/use-mobile.component.tsx")).toBe(false)
@@ -267,14 +271,14 @@ export default ItemsTable
   )
 
   it("says what to write for each fault", () => {
-    const sentence = (component: string, fault: "lazy" | "unnamed" | "missing" | "prefix", stem: string) =>
+    const sentence = (component: string, fault: "constant" | "unnamed" | "missing" | "prefix", stem: string) =>
       printed(
         render(componentNamesSentence)([
           ComponentNamesFinding.cases.At.make({ place: "packages/stock/web/src/a.tsx:3", stem, component, fault })
         ])
       )
-    expect(sentence("MatchStep", "lazy", "ImportPage")).toEqual([
-      `err: packages/stock/web/src/a.tsx:3  MatchStep is a constant the screen draws as JSX, so it is a second component: a .screen.tsx declares ImportPage alone, so draw what it loads through a component that takes it as a prop (LazyScreen, goals/ui-grammar step 12), not a constant of the screen's; ${see}`
+    expect(sentence("MatchStep", "constant", "ImportPage")).toEqual([
+      `err: packages/stock/web/src/a.tsx:3  MatchStep is a constant the screen draws as JSX, so it is a second component: a .screen.tsx declares ImportPage alone, so draw a component by the name it is imported under, and one loaded lazily through a component that takes it as a prop (LazyScreen, goals/ui-grammar step 12), never through a constant of the screen's; ${see}`
     ])
     expect(sentence("PeoplePage", "unnamed", "People")).toEqual([
       `err: packages/stock/web/src/a.tsx:3  PeoplePage is the screen's one component, but a screen's component is named for its file: name it People, and export it under that name alone, or name the file PeoplePage.screen.tsx; ${see}`
@@ -286,7 +290,7 @@ export default ItemsTable
       `err: packages/stock/web/src/a.tsx:3  the screen declares no component: a .screen.tsx declares one, named for its file, People; ${see}`
     ])
     expect(sentence("TableSkeleton", "prefix", "Skeletons")).toEqual([
-      `err: packages/stock/web/src/a.tsx:3  TableSkeleton is a skeleton exported from Skeletons.component.tsx, and a skeleton is <Component>Skeleton in the file of the component it stands in for (PageHeaderSkeleton in PageHeader.component.tsx): move it to that file, its name starting with that file's stem; ${see}`
+      `err: packages/stock/web/src/a.tsx:3  TableSkeleton is a skeleton exported from Skeletons.component.tsx, and a component's skeleton is <Component>Skeleton in that component's file (PageHeaderSkeleton in PageHeader.component.tsx): move it there, its name starting with that file's stem. A screen's skeleton cannot go into its .screen.tsx, which declares one component, and where it goes is not yet decided: leave it listed until it is; ${see}`
     ])
     expect(sentence("", "prefix", "Panel")).toEqual([
       `err: packages/stock/web/src/a.tsx:3  the default export is a component with no name: name it Panel, or a name that starts with Panel; ${see}`

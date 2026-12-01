@@ -29,8 +29,9 @@ names it holds. The components of a file are the one finder's (`internal/uiCompo
 finder is not changed.
 
 - **A screen** declares one component, named for its stem. Every other component it declares at its top, exported or
-  not, is a second one (`second`); a constant the screen draws as JSX, made with `lazyScreen(…)` or `React.lazy(…)`, is
-  told apart (`lazy`) and pointed at the `LazyScreen` of step 12. A screen whose one component is named otherwise, or
+  not, is a second one (`second`); a constant the screen draws as JSX (the finder's declared `value`: made with
+  `lazyScreen(…)` or `React.lazy(…)`, or an alias such as `const Title = CardTitle`) is told apart (`constant`), and its
+  sentence says to draw a component by its imported name and one loaded lazily through the `LazyScreen` of step 12. A screen whose one component is named otherwise, or
   that exports it under another name, is refused (`unnamed`), and so is a screen that declares no component
   (`missing`). When none is named for the stem, the screen's component is taken to be the first it exports (else its
   first), and every other one is a second: a screen of `n` components and none named for its stem holds `n` places.
@@ -50,17 +51,25 @@ finder is not changed.
 - **What a component file may declare without exporting: anything.** The flat-compound decision binds "every component
   a `<Stem>.component.tsx` exports", so a private part is free (`Bar` in `Skeletons.component.tsx`, `ListBody` in
   `ListTable.component.tsx`, the app's `PageSkeleton`, `Crumbs`, `SessionNotice` and `WorkspaceFrame` in
-  `Workspace.component.tsx`). The five `lazyScreen` constants of the app's `App.component.tsx` (one) and
-  `Workspace.component.tsx` (four) are not exported, so they pass: the lazy ruling is about a screen.
+  `Workspace.component.tsx`). The seven `lazyScreen` constants of the app's `App.component.tsx` (three: `Workspace`,
+  and `ReviewGallery` and `GridGallery` inside an `Option`, drawn as `<ReviewGallery.value />`) and
+  `Workspace.component.tsx` (four) are not exported, so they pass: the lazy ruling is about a screen. The finder sees
+  only `Workspace` of App's three: a constant drawn through a member has no name drawn, so a screen that wrote
+  `<Step.value />` would not be read either. Widening the finder is its own pull request.
 - **A component exported under another name** is held by both names, the one it is declared under (what React's dev
   tools show, the decision's reason) and the one it leaves under. **A default export** passes by its declared name.
   **`memo` and `forwardRef`** are the finder's components under the `const`'s name. **A re-export** from another file
   is that file's component and is not read.
 - **A skeleton** is held by its name alone: in a component file it is one of its exports and starts with the stem
-  (`PageHeaderSkeleton`, `ViewsSkeleton`), and its sentence says it moves to the file of the component it stands in
-  for. In a screen a skeleton is a second component, like any other: the lazy ruling's words are that a screen declares
-  nothing but its one component. No screen holds one today. No `data-slot` is read.
-- **Not read**: whether a component file has a root named exactly for its stem. The decision's law sentence binds the
+  (`PageHeaderSkeleton`, `ViewsSkeleton`), and its sentence says a component's skeleton moves to that component's
+  file. Where a screen's skeleton sits is not decided (the skeleton decision says "in its component's file", and a
+  screen's file declares one component), so the sentence says to leave a screen's skeleton listed until it is; the
+  kit's `TablePageSkeleton`, `ReviewSkeleton`, `UploadSkeleton` and `StepsSkeleton` stand in for screens. In a screen
+  a skeleton is a second component, like any other. No screen holds one today. An unexported skeleton in a component
+  file passes, as any private part does (`PageSkeleton` in `Workspace.component.tsx`, `CardsSkeleton` and
+  `GridSkeleton` in `Skeletons.component.tsx`). No `data-slot` is read.
+- **Not read**: a class component (the finder counts none; none exists today), and whether a component file has a
+  root named exactly for its stem. The decision's law sentence binds the
   exports' names; `Skeletons.component.tsx` and `FormHook.component.tsx` have no root of their stem's name, and
   each of their exports is already a ledger place.
 
@@ -76,7 +85,7 @@ and this run counts 9.
 
 | Package | Files | Places | Two of them |
 | --- | --- | --- | --- |
-| `packages/catalog/web` | 8 | 45 | `src/ItemsPage.screen.tsx` 21 (`TableMenus` at 86, `second`; `DataTableSortMenu` at 74, `lazy`); `src/PastImports.screen.tsx` 2 (`PastImportsList`, `unnamed`; `ConfirmedDate`, `second`) |
+| `packages/catalog/web` | 8 | 45 | `src/ItemsPage.screen.tsx` 21 (`TableMenus` at 86, `second`; `DataTableSortMenu` at 74, `constant`); `src/PastImports.screen.tsx` 2 (`PastImportsList`, `unnamed`; `ConfirmedDate`, `second`) |
 | `packages/access/web` | 3 | 5 | `src/People.screen.tsx` 3 (`PeoplePage`, `unnamed`; `AddPersonDialog`, `second`); `src/SignIn.screen.tsx` 1 (`CreateOrganization`, `second`) |
 | `packages/foundation/ui-system/ui` | 2 | 7 | `src/Skeletons.component.tsx` 5 (`TableSkeleton`, `prefix`); `src/ProposedValue.component.tsx` 2 (`SourceMark`, `ProposedChip`) |
 | `packages/foundation/ui-system/form` | 1 | 6 | `src/FormHook.component.tsx` 6 (`TextField`, `SubmitButton`, `prefix`) |
@@ -86,9 +95,9 @@ Every place, by package and file:
 
 - `packages/catalog/web`
   - `src/ImportDecisions.screen.tsx` 1: `DecisionDate`.
-  - `src/ImportPage.screen.tsx` 4: `MatchStep`, `ReviewStep`, `ResultStep` (`lazy`), `NotReadAgain`.
+  - `src/ImportPage.screen.tsx` 4: `MatchStep`, `ReviewStep`, `ResultStep` (`constant`), `NotReadAgain`.
   - `src/ItemEditor.screen.tsx` 2: `FromTheFile`, `EditDialog`.
-  - `src/ItemsPage.screen.tsx` 21: `DataTableSortMenu`, `DataTableFilterMenu` (`lazy`), `TableMenus`, `SortHeader`,
+  - `src/ItemsPage.screen.tsx` 21: `DataTableSortMenu`, `DataTableFilterMenu` (`constant`), `TableMenus`, `SortHeader`,
     `SortHeaderEnd`, `EditHeader`, `EditCell`, `NameCell`, `SkuCell`, `UnitCostCell`, `QuantityCell`,
     `ReorderPointCell`, `ActiveCell`, `LotTrackedCell`, `TagsCell`, `FirstReceivedCell`, `DiscontinuedCell`,
     `DimensionsCell`, `VendorsCell`, `AddedCell`, `QuickFilters`.
@@ -119,12 +128,13 @@ other components are not exported).
 ## What was proven
 
 Each rule was broken once in the law's code, its test seen to fail, and the code restored: a second component in a
-screen not refused; a drawn constant not told apart as `lazy`; a screen's component not named for its stem passed; a
+screen not refused; a drawn constant not told apart as `constant`; a screen's component not named for its stem passed; a
 screen exported under another name passed; a screen with no component passed; a component file's exported-as name not
 read; a component file's unexported component read; depth `any` (the nested-function test fails); the stem taken from
 the whole path (the pilot's test fails among 15); `.tsx` files of other endings read; tests read (after a test with a
 `__tests__/` and an app's `test/` folder was added, since the first form of the test passed without `isTest`); the
-vendored folders read; the ledger not held against main; an unlisted file passed; and a sentence's words changed
+vendored folders read; a file outside a package's `src/` read (a case added after review, since the first form
+of the test passed without that clause); the ledger not held against main; an unlisted file passed; and a sentence's words changed
 (`Findings.test.ts` and the law's own test fail).
 
 Other laws: the finder, the UI sources and every other law's code are untouched, so no other law's findings move.

@@ -151,8 +151,8 @@ const insteadOf = ({
   switch (fault) {
     case "second":
       return `${component} is a second component in the screen: a .screen.tsx declares one component, ${stem}, so move ${component} to a .component.tsx of its module and name it for that file's stem (a helper that is no component is named in lower case); ${see}`
-    case "lazy":
-      return `${component} is a constant the screen draws as JSX, so it is a second component: a .screen.tsx declares ${stem} alone, so draw what it loads through a component that takes it as a prop (LazyScreen, goals/ui-grammar step 12), not a constant of the screen's; ${see}`
+    case "constant":
+      return `${component} is a constant the screen draws as JSX, so it is a second component: a .screen.tsx declares ${stem} alone, so draw a component by the name it is imported under, and one loaded lazily through a component that takes it as a prop (LazyScreen, goals/ui-grammar step 12), never through a constant of the screen's; ${see}`
     case "unnamed":
       return Str.isEmpty(component)
         ? `the screen's component is a default export with no name: name it ${stem}, for its file; ${see}`
@@ -163,7 +163,7 @@ const insteadOf = ({
       return Str.isEmpty(component)
         ? `the default export is a component with no name: name it ${stem}, or a name that starts with ${stem}; ${see}`
         : Str.endsWith("Skeleton")(component)
-          ? `${component} is a skeleton exported from ${stem}.component.tsx, and a skeleton is <Component>Skeleton in the file of the component it stands in for (PageHeaderSkeleton in PageHeader.component.tsx): move it to that file, its name starting with that file's stem; ${see}`
+          ? `${component} is a skeleton exported from ${stem}.component.tsx, and a component's skeleton is <Component>Skeleton in that component's file (PageHeaderSkeleton in PageHeader.component.tsx): move it there, its name starting with that file's stem. A screen's skeleton cannot go into its .screen.tsx, which declares one component, and where it goes is not yet decided: leave it listed until it is; ${see}`
           : `${component} is exported from ${stem}.component.tsx, whose exported components are a compound spelled flat, each ${stem} or starting with it: name it ${stem}<Part>, or move it to a .component.tsx named for it; ${see}`
   }
 }

@@ -145,8 +145,9 @@
       "outputs": []
     },
     // A screen declares one component, named for its stem, and every component a component file exports starts with
-    // its stem (`beep laws component-names`), but in the files its ledger names: every .tsx of a UI package's src/ and
-    // an app's src/web/, which packages are UI read from each package.json, with its ledger and the law's own source.
+    // its stem (`beep laws component-names`), but in the files its ledger names: every .screen.tsx and .component.tsx
+    // of a UI package's src/ and an app's src/web/, which packages are UI read from each package.json, with its ledger
+    // and the law's own source.
     "//#component-names:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
       "cache": false,

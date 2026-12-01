@@ -6,10 +6,11 @@
  * - a `.screen.tsx` declares one component, named for its stem (`ItemsPage.screen.tsx` declares `ItemsPage`;
  *   2026-11-29, "a screen file holds one component"). Every other component it declares, exported or not, is a second
  *   one: a capitalised function whatever its body draws (2026-11-30, "every capitalised function at the top of a UI
- *   .tsx is a component"), and a constant the file draws as JSX, `lazyScreen(…)` or `React.lazy(…)` (2026-11-30, "a
- *   lazyScreen constant is a second component"). A screen whose one component is named otherwise, or leaves the file
- *   under another name, is refused, and so is a screen that declares none. A screen's skeleton is no exception: a
- *   screen declares nothing but its one component, so its skeleton is a component file's;
+ *   .tsx is a component"), and a constant the file draws as JSX, `lazyScreen(…)`, `React.lazy(…)` or an alias of
+ *   another component (2026-11-30, "a lazyScreen constant is a second component": no unread way around the rule). A
+ *   screen whose one component is named otherwise, or leaves the file under another name, is refused, and so is a
+ *   screen that declares none. A skeleton declared in a screen is a second component like any other (where a screen's
+ *   skeleton sits is not yet decided);
  * - every component a `.component.tsx` exports, by the name it is declared under and each name it is exported under,
  *   is its stem or starts with it (2026-11-29, "a house compound component is spelled flat": `PageHeader`,
  *   `PageHeaderContent`, `PageHeaderSkeleton`). A skeleton is held by that name alone (2026-11-30, "a skeleton is held
@@ -20,7 +21,9 @@
  * `KeptNotices`). "Starts with" is read as written: `Codex` starts with `Code`. A default export with no name has no
  * name to give and is refused in both kinds. Not read: a function declared inside another (the finder's depth `top`:
  * it is a local of the component that declares it, not one of the file's), a re-export of another file's component,
- * and whether a component file has a root named for its stem at all.
+ * a constant drawn only through a member (`<ReviewGallery.value />` of an `O.some(lazyScreen(…))`: the finder sees no
+ * name drawn), a class component (the finder counts none), and whether a component file has a root named for its stem
+ * at all.
  *
  * The file is read the way the `try` law reads one (`tryCode.ts`): refused at the place being read when the scan before
  * parsing or the parser cannot read it, never passed in silence.
@@ -68,13 +71,13 @@ export declare namespace NamedFileKind {
 }
 
 /**
- * What is wrong with a component's name: a second component in a screen (a function, or a constant the screen draws,
- * `lazy`), the screen's one component named otherwise (`unnamed`), a screen with no component (`missing`), and a
+ * What is wrong with a component's name: a second component in a screen (a function, `second`, or a constant the screen
+ * draws, `constant`), the screen's one component named otherwise (`unnamed`), a screen with no component (`missing`), and a
  * component a component file exports whose name does not start with the file's stem (`prefix`).
  *
  * @category schemas
  */
-export const NameFault = LiteralKit(["second", "lazy", "unnamed", "missing", "prefix"]).pipe(
+export const NameFault = LiteralKit(["second", "constant", "unnamed", "missing", "prefix"]).pipe(
   $I.annoteSchema("NameFault", { description: "What is wrong with a component's name, for its file" })
 )
 
@@ -87,7 +90,7 @@ export type NameFault = typeof NameFault.Type
 
 /** The encoded value of `NameFault`, written out. */
 export declare namespace NameFault {
-  export type Encoded = "second" | "lazy" | "unnamed" | "missing" | "prefix"
+  export type Encoded = "second" | "constant" | "unnamed" | "missing" | "prefix"
 }
 
 /** A file the law reads: its ending's kind and its stem. */
@@ -147,11 +150,11 @@ const startsWithStem =
 
 const byLine: Order.Order<ComponentNamesAt> = Order.mapInput(Order.Number, (at: ComponentNamesAt) => at.line)
 
-/** A second component in a screen: a constant the file draws is `lazy`, any other `second`. */
+/** A second component in a screen: a constant the file draws is `constant`, any other `second`. */
 const secondOf = (component: UiComponent): ComponentNamesAt => ({
   line: component.line,
   component: component.name,
-  fault: component.declared === "value" ? "lazy" : "second"
+  fault: component.declared === "value" ? "constant" : "second"
 })
 
 /** What a screen's components break: one named for the stem and nothing else. */
