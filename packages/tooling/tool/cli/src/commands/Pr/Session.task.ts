@@ -20,10 +20,12 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
+import { readerOf } from "../../Text.schema.ts"
 import type { Harness } from "./Provenance.schema.ts"
 import { SessionFacts, SessionKey, Slug, Title } from "./Provenance.schema.ts"
 import { SessionSources, t3Lookup } from "./SessionSources.service.ts"
@@ -273,12 +275,21 @@ const harnessOf = (found: Omit<Variables, "titles">): Harness =>
  *
  * @category detection
  */
+// Whether the footer names the session's titles, as `beep.provenance.titles` says: anything but "off" is on.
+const TitlesOn = S.String.pipe(
+  S.decodeTo(S.Boolean, {
+    decode: SchemaGetter.transform((value: string) => Str.toLowerCase(value) !== "off"),
+    encode: SchemaGetter.transform((on: boolean) => (on ? "on" : "off"))
+  })
+)
+const readTitlesOn = readerOf({ codec: TitlesOn, name: "TitlesOn" })
+
 export const detectSession: Effect.Effect<Detected, never, SessionSources> = Effect.gen(function* () {
   const sources = yield* SessionSources
   const read = yield* variables
   const harness = harnessOf(read)
   const setting = yield* bounded(sources.titlesSetting, O.none(), "git config beep.provenance.titles was not read")
-  const titles = !O.exists(setting.found, (value) => Str.toLowerCase(value) === "off")
+  const titles = O.isNone(setting.found) || (yield* readTitlesOn(setting.found.value))
   const found: Variables = { ...read, titles }
   const [t3, own] = yield* Effect.all(
     [
