@@ -23,7 +23,7 @@ branch from fresh `main` and its own pull request.
 | 2 | Standards: SF-6 gains the split of decision 2 and names its law. `docs/building.md` says a named literal domain is a `LiteralKit`. `docs/laws.md` and `docs/commands.md` name `unions:check`. The split and the `LiteralKit` sentence landed alone (see "Step 2 in two parts"); the law's name came with step 3 | agent | done |
 | 3 | The law `unions:check` with today's ledger and its test. It waits for reference-grade's step 5 (decision 7). Same pull request as the half of step 2 that names the law. Branch `schema-unions/step-3-law`: 229 places in 88 files (see "What the law reads") | agent | done |
 | 4 | Worked example by hand: `packages/review` (56 places, clusters C13 and its share of C12), then seen on screen. 48 lines moved, 8 kept with their reasons (see "Step 4: what the worked example found"); branch `schema-unions/step-4-review`, seen on screen | agent | done |
-| 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below. Orders 2, 3 and 7 landed; 1 waits for the move of `Wire.schema.ts`; 4, 5 and 6 are next | agent | doing |
+| 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below. Orders 2, 3, 4, 5 and 7 landed; 1 waits for the move of `Wire.schema.ts`; 6 waits for reference-grade step 6 PR 2 (#601) and lane j (#604) | agent | doing |
 | 6 | Lanes, one package each, in the order of "Lanes" below | lanes | todo |
 | 7 | The CLI's lane, last: its internal schemas first (C01 to C09), then its 430 places in parts | lanes | todo |
 | 8 | Agents and hook: `backend.md`, `frontend.md` and `domain.md` name the rules. The edit hook names a new break | agent | done [history](history/2026-12-01-step-8.md) |
@@ -122,6 +122,21 @@ Field registry holds each field's label, word and whether it is required.
   declares `error: X.members`, so every refusal keeps its status: the error schemas and statuses of all 20 endpoints
   read the same as on `main`. catalog-web's `reviewActOutcome.ts` and catalog-domain's `refusedConfirm` read them in
   lanes k and h.
+
+Order 5 landed in branch `schema-unions/step-5-domain` (#603). Each schema reads the stored shape it replaces and
+writes the same text back, so no stored column and no lock-held body changed.
+
+- `ActStandingFromUndoneAt` (`values/ActStanding.value.ts`) reads a group act's `undoneAt` as `InForce` (0) or
+  `Undone` with its change. `inForce` and the `undoneAt` field are lock-held, so census lines 43 and 61 wait for step 9.
+- `BelowStateFromText` (`values/Below.value.ts`) reads a row's `below` as `NothingBelow`, `CutBelow` or `SealedBelow`.
+  `CUT` and `below` are read by the lock's bodies and the prover, so lines 16 and 160 wait for step 9.
+- `PlanHistoryFromStored` and `PlanIdsFromText` (`Import/values/ConfirmPlanHistory.value.ts`) read the two plan texts
+  as `RecordedPlans` (accepted and fenced as sets of `PlanId`) or `UnrecordedPlans`. `PlanId` refuses the boundary.
+  The import state keeps its two texts until lane j reads the host's import row through the codec (lines 52 to 58).
+- `ItemInstanceId` (`Item/values/ItemInstance.value.ts`) and `WriteMark` (`Item/values/WritePlace.value.ts`) are
+  `S.TemplateLiteralParser`s: an organization and a SKU, a stream and a sequence. `HeldItems.memory.ts` reads the
+  organization through `ItemInstanceId` (line 68 moved). The take-back saga's `skuOf` (line 73) moves once #601, which
+  changes the lines beside it, is in. The makers (lines 69 and 71) stay for order 6.
 
 ## Lanes (step 6)
 
