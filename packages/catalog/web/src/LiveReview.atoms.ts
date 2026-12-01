@@ -23,6 +23,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { toast } from "sonner"
 
+import { perKey } from "@beep/browser/PerKey.runtime"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -33,7 +34,7 @@ import * as Fold from "@inventory/catalog-domain/Review/ReviewFold.rules"
 import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatches.value"
 import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
-import { apiRuntime, perKey, registryOf, press as submit } from "@inventory/client/Api"
+import { apiRuntime, registryOf, press as submit } from "@inventory/client/Api"
 import { heldLocks, holdLock } from "@inventory/client/Locks"
 import { member } from "@inventory/client/MemberAtoms"
 import { sayError, toastCause } from "@inventory/client/SayError"

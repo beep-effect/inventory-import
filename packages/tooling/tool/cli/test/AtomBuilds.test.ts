@@ -420,7 +420,7 @@ describe("laws atom-builds, over a repository", () => {
       )
       expect(none).toEqual([
         unheld,
-        `err: no package's source exports perKey, so the law cannot tell where Atom.family may be called: export it from one package's src/ (packages/client/ on 2026-11-30, @beep/browser from step 7 of goals/ui-grammar); see docs/ui.md, "State is atoms"`
+        `err: no package's source exports perKey, so the law cannot tell where Atom.family may be called: export it from one package's src/ (@beep/browser, src/PerKey.runtime.ts); see docs/ui.md, "State is atoms"`
       ])
       const two = yield* inTree(
         { ...workspaces, "packages/catalog/web/src/Keys.atoms.ts": "export function perKey() {}\n" },

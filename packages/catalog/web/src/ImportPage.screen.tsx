@@ -16,9 +16,10 @@ import * as Atom from "effect/reactivity/Atom"
 import * as React from "react"
 import * as ReactDOM from "react-dom"
 
+import { perKey } from "@beep/browser/PerKey.runtime"
+
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { perKey } from "@inventory/client/Api"
 import { loadChunk } from "@inventory/client/Chunk"
 import { askedAgainWhenBack } from "@inventory/client/ConnectionAtoms"
 import { member } from "@inventory/client/MemberAtoms"

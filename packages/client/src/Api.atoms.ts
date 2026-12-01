@@ -440,23 +440,6 @@ export const answerOf = <A, E>(read: Atom.Atom<AsyncResult.AsyncResult<A, E>>): 
     O.makeEquivalence((a, b) => a === b)
   )
 
-/**
- * One atom per key, made on first use and held with an ordinary reference (`Atom.family` holds them weakly, and a
- * read made anew after a garbage collection starts empty). For reads per import: a tab opens a handful.
- */
-export const perKey = <K, A>(make: (key: K) => A): ((key: K) => A) => {
-  const made = MutableHashMap.empty<K, A>()
-  return (key) =>
-    O.match(MutableHashMap.get(made, key), {
-      onSome: (made) => made,
-      onNone: () => {
-        const atom = make(key)
-        MutableHashMap.set(made, key, atom)
-        return atom
-      }
-    })
-}
-
 /** The atoms one web package makes against its client. */
 export interface ApiAtoms<Id, Client> {
   /**

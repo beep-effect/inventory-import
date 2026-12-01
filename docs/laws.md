@@ -260,8 +260,8 @@ ledger part, so a base from before the marker is still a base.
   (a screen, a component, a hook, a state, a form, a rules file, a library file with no ending), at module level or
   while a component draws, with words that say to move it to the module's `.atoms.ts`; and `Atom.family` called
   outside the package whose source exports `perKey`, in an atoms or a runtime file too, with words that say to key it
-  with `perKey`. That package is found from the code, not written in the law (`packages/client/` on 2026-11-30;
-  `@beep/browser` from step 7), and none or two refuse the run. A build is a reference, called or handed on, to a
+  with `perKey`. That package is found from the code, not written in the law (`@beep/browser`, whose
+  `src/PerKey.runtime.ts` declares it since step 7 of goals/ui-grammar), and none or two refuse the run. A build is a reference, called or handed on, to a
   builder of `effect/reactivity/Atom` (`make`, `readable`, `writable`, `fn`, `family`, `runtime`, the combinators that
   answer a new atom such as `map` and `keepAlive`, and the rest listed in `Laws/internal/atomBuildsCode.ts`), of
   `AtomRef`, `ScopedAtom.make`, `AtomHttpApi.Service` and `AtomRpc.Service`, and a runtime's `atom`, `fn`, `pull` and

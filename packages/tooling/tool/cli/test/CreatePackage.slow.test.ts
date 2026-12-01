@@ -138,7 +138,7 @@ const copied = [
 
 // The root a package is registered in: its workspaces, fallow's projects, the app's two screen lists.
 const root = {
-  "package.json": json({ name: "root", private: true, workspaces: ["apps/*", "packages/client"] }),
+  "package.json": json({ name: "root", private: true, workspaces: ["apps/*", "packages/foundation/browser/browser"] }),
   "tsconfig.json": json({ files: [], references: [] }),
   ".fallowrc.jsonc": lines([
     "{",
@@ -146,7 +146,7 @@ const root = {
     '    "projects": [',
     '      "apps/inventory/tsconfig.json",',
     '      "apps/inventory/tsconfig.public.json",',
-    '      "packages/client/tsconfig.json",',
+    '      "packages/foundation/browser/browser/tsconfig.json",',
     '      "packages/foundation/typing/unsafe-assert/tsconfig.json",',
     '      "tsconfig.config.json"',
     "    ]",
@@ -174,19 +174,24 @@ const root = {
   // does not otherwise.
   "packages/foundation/ui-system/ui/src/theme.css": "\n",
   // The package whose source exports perKey, where laws atom-builds lets Atom.family be called: this repository's is
-  // packages/client/src/Api.atoms.ts, whose imports the temporary one does not hold, so a stand-in declares it as that
-  // file does.
-  "packages/client/package.json": json({
-    name: "@inventory/client",
+  // @beep/browser (packages/foundation/browser/browser/src/PerKey.runtime.ts), which the temporary one does not hold,
+  // so a stand-in at the same path declares it as that file does. The browser shell the test makes is named clipboard,
+  // so its folder does not meet this one.
+  "packages/foundation/browser/browser/package.json": json({
+    name: "@beep/browser",
     private: true,
     scripts: {},
     dependencies: { effect: "catalog:" },
-    beep: { family: "web-kit" }
+    beep: { family: "foundation", kind: "browser" }
   }),
-  "packages/client/tsconfig.json": json({ extends: "../../tsconfig.base.json", include: ["src"] }),
-  "packages/client/src/Api.atoms.ts": lines([
+  "packages/foundation/browser/browser/tsconfig.json": json({
+    extends: "../../../../tsconfig.base.json",
+    include: ["src"],
+    compilerOptions: { lib: ["ESNext", "DOM"], module: "esnext", moduleResolution: "bundler", types: [] }
+  }),
+  "packages/foundation/browser/browser/src/PerKey.runtime.ts": lines([
     "/**",
-    " * A stand-in for the client's atoms file: its `perKey`, as packages/client/src/Api.atoms.ts declares it.",
+    " * A stand-in for @beep/browser's perKey, as packages/foundation/browser/browser/src/PerKey.runtime.ts declares it.",
     " *",
     " * @packageDocumentation",
     " */",

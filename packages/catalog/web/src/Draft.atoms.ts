@@ -27,9 +27,11 @@ import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
+import { perKey } from "@beep/browser/PerKey.runtime"
+
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { nextMicrotask, perKey } from "@inventory/client/Api"
+import { nextMicrotask } from "@inventory/client/Api"
 import type { LockRefused } from "@inventory/client/Locks"
 import { heldLocks, holdLock } from "@inventory/client/Locks"
 import { member } from "@inventory/client/MemberAtoms"
