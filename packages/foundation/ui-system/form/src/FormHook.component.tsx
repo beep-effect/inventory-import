@@ -23,7 +23,7 @@ import { createFormHook, createFormHookContexts, useSelector } from "@tanstack/r
 import * as React from "react"
 import * as ReactDOM from "react-dom"
 
-import { ReferenceLine } from "@inventory/ui/ReferenceLine"
+import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@inventory/ui/components/field"

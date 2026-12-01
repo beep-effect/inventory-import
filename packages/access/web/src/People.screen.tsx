@@ -25,17 +25,17 @@ import type { Person } from "@inventory/access-contract/People/values/Person.val
 import { failureOf, sayError } from "@inventory/client/SayError"
 import { Role, hasRole } from "@inventory/kernel/Role"
 import { when } from "@inventory/ui/Dates"
-import type { ListColumn } from "@inventory/ui/ListTable"
-import { ListTable } from "@inventory/ui/ListTable"
-import { NotSet } from "@inventory/ui/NotSet"
+import type { ListColumn } from "@inventory/ui/ListTable.component"
+import { ListTable } from "@inventory/ui/ListTable.component"
+import { NotSet } from "@inventory/ui/NotSet.component"
 import {
   PageHeader,
   PageHeaderActions,
   PageHeaderContent,
   PageHeaderLine,
   PageHeaderTitle
-} from "@inventory/ui/PageHeader"
-import { ReferenceLine } from "@inventory/ui/ReferenceLine"
+} from "@inventory/ui/PageHeader.component"
+import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
 import { TableSkeleton } from "@inventory/ui/Skeletons"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {

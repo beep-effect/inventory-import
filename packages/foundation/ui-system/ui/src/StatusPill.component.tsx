@@ -20,13 +20,16 @@ const tones = {
 
 export type Tone = keyof typeof tones
 
-/** A small status label. Colour is never the only signal: always pass words, and an icon where it helps. */
-export function StatusPill(props: {
+/** What `StatusPill` takes: its tone, an icon where it helps, and its words. */
+export type StatusPillProps = {
   readonly tone: Tone
   readonly icon?: React.ReactNode
   readonly children: React.ReactNode
   readonly className?: string
-}) {
+}
+
+/** A small status label. Colour is never the only signal: always pass words, and an icon where it helps. */
+export function StatusPill(props: StatusPillProps) {
   return (
     <span
       className={cn(

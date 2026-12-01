@@ -56,8 +56,8 @@ only where it means something.
   Show what the model did as past-tense lines ("Mapped 12 columns", "Flagged 3 rows").
 - Every async view has four states: loading (skeleton), empty (what to do next), error (what happened and what to
   try), and data. Skeletons in the real boxes are in `@inventory/ui/Skeletons` (`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`),
-  but for the page header's (`PageHeaderSkeleton`, beside its parts in `@inventory/ui/PageHeader`) and the saved views'
-  (`ViewsSkeleton`, beside `Views` in `@inventory/ui/Views`).
+  but for the page header's (`PageHeaderSkeleton`, beside its parts in `@inventory/ui/PageHeader.component`) and the saved views'
+  (`ViewsSkeleton`, beside `Views` in `@inventory/ui/Views.component`).
 - **Codes in `font-mono`**: a record's code, a SKU, a part number, a barcode, a lot or serial, a document number,
   anything a person compares character by character, wherever a table or card shows it. In `ReviewRegion` that is
   `code: true` on the column; elsewhere wrap the value in `Code`. Names, descriptions, quantities and money stay in the text face.

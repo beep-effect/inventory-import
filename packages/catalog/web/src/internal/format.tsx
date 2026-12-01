@@ -11,9 +11,9 @@ import * as Str from "effect/String"
 import type { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import type { ReviewWords } from "@inventory/review/ReviewTypes"
-import { NotSet } from "@inventory/ui/NotSet"
-import type { Tone } from "@inventory/ui/StatusPill"
-import { StatusPill } from "@inventory/ui/StatusPill"
+import { NotSet } from "@inventory/ui/NotSet.component"
+import type { Tone } from "@inventory/ui/StatusPill.component"
+import { StatusPill } from "@inventory/ui/StatusPill.component"
 
 /** A cell's text, or "Not set" in grey when the file left it empty. */
 export function Text(props: { readonly value: string }) {

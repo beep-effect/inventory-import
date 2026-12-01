@@ -31,7 +31,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
 import { answerOf, apiNow, invalidate, press, registryOf } from "@inventory/client/Api"
 import { toastCause } from "@inventory/client/SayError"
-import { Code } from "@inventory/ui/Code"
+import { Code } from "@inventory/ui/Code.component"
 import { whenShort } from "@inventory/ui/Dates"
 import {
   PageHeader,
@@ -39,9 +39,9 @@ import {
   PageHeaderContent,
   PageHeaderLine,
   PageHeaderTitle
-} from "@inventory/ui/PageHeader"
+} from "@inventory/ui/PageHeader.component"
 import { navigate } from "@inventory/ui/Route"
-import { Views } from "@inventory/ui/Views"
+import { Views } from "@inventory/ui/Views.component"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {
   AlertDialog,

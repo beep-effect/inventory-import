@@ -16,7 +16,7 @@ import { CircleHelpIcon, SparklesIcon } from "lucide-react"
 import type * as React from "react"
 
 import { sourceWordsFor } from "@inventory/ui/ProposalSource"
-import { StatusPill } from "@inventory/ui/StatusPill"
+import { StatusPill } from "@inventory/ui/StatusPill.component"
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { ButtonGroup } from "@inventory/ui/components/button-group"

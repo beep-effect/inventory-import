@@ -56,7 +56,7 @@ import { accessRegistry, mount } from "./Fixtures.ts"
 
 const success = vi.hoisted(() => vi.fn())
 vi.mock("sonner", () => ({ toast: { success } }))
-vi.mock("@inventory/ui/ListTable", () => ({ ListTable: () => null }))
+vi.mock("@inventory/ui/ListTable.component", () => ({ ListTable: () => null }))
 
 type PressFailure = Effect.Error<ReturnType<typeof submitForm>>
 
