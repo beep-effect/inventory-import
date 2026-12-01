@@ -40,8 +40,8 @@
  *   exported under. Which
  *   components a file declares and their names are component-names', and their props props-types'.
  * - `atoms`: a component, a hook, a constant, a schema, JSX. Whether a function or a call answers an atom needs the type-checker.
- * - `runtime`: a hook, JSX, a component (2026-11-30, "a module's runtime file holds free-named registry functions").
- *   A literal constant and a schema pass: the decision names neither, and no runtime file exports one today.
+ * - `runtime`: a hook, JSX, a component (2026-11-30, "a module's runtime file holds free-named registry functions"),
+ *   a literal constant and a schema (2026-11-30, "a runtime file refuses a literal constant and a schema").
  *   Whether a function works through the registry needs the type-checker. A slice's root runtime file
  *   (`src/<Context>.runtime.ts`) exports `<Context>Client` and `<context>Api` (`holdsIn`, `BlockFiles.check.ts`).
  * - `shape` (a UI `.value.ts`): a hook, JSX, a component; and the file exports its stem (`Unexported`). Whether a
@@ -568,7 +568,7 @@ const kindOfSpecifier = (written: string): O.Option<string> => {
 const refusedForms: Readonly<Record<UiHolds, ReadonlyArray<ExportForm>>> = {
   components: ["function", "hook", "schema", "jsx", "constant"],
   atoms: ["component", "hook", "schema", "jsx", "constant"],
-  runtime: ["component", "hook", "jsx"],
+  runtime: ["component", "hook", "schema", "jsx", "constant"],
   machine: [],
   shape: ["component", "hook", "jsx"],
   functions: ["component", "hook", "schema", "jsx", "constant"],

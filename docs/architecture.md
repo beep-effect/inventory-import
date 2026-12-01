@@ -527,7 +527,7 @@ and an app's `src/web/`) each kind's file exports only what its row says it hold
 | --- | --- |
 | `.screen.tsx`, `.component.tsx` | React components and types (a `Words` or `Sentence` name is `laws words`') |
 | `.atoms.ts` | atoms and what answers one; no literal constant, schema, hook, component or JSX |
-| `.runtime.ts` | the atom runtime and what works through the registry; no component or hook |
+| `.runtime.ts` | the atom runtime and what works through the registry; no component, hook, literal constant or schema |
 | `.state.ts` | one machine (rule `state`) |
 | `.rules.ts` | functions; no literal constant, schema, hook or component |
 | `.value.ts` | the one shape it is named for, with its helpers; no component or hook |
@@ -538,7 +538,8 @@ and an app's `src/web/`) each kind's file exports only what its row says it hold
 | `.main.ts` | nothing: an entry |
 
 In every kind a tagged error and a type pass, and a name ending `Words` or `Sentence` is `laws words`'. A file hands
-on (`export … from`) only what its own kind holds. A slice's root runtime (`src/<Context>.runtime.ts`) exports
+on (`export … from`) only what its own kind holds. An export its layer holds no kind for (a literal constant in a
+client `.atoms.ts`) is refused too, and moves to the package that uses it. A slice's root runtime (`src/<Context>.runtime.ts`) exports
 `<Context>Client` and `<context>Api`. A file of the kit or the form package takes a kind's ending as every UI file
 does: a ui-system library's file named for its module is refused. What the parser cannot tell is left to the type
 check and to review: whether a call answers an atom, whether runtime work goes through the registry, and whether a

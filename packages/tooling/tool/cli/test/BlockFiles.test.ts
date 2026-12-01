@@ -876,7 +876,7 @@ describe("laws block-files", () => {
     "packages/review/package.json": json({ name: "@x/review", beep: { family: "ui-system", layer: "review" } }),
     "packages/review/src/Grid/values/Column.value.ts": "export const Column = 1\n",
     "packages/review/src/Grid/Focus.browser.ts": "export const focus = () => 1\n",
-    "packages/review/src/Review.runtime.ts": "export const runtime = 1\n",
+    "packages/review/src/Review.runtime.ts": "export const runtime = () => 1\n",
     "apps/shop/package.json": json({ name: "@x/shop-app" }),
     "apps/shop/src/web/Jobs/values/JobFilter.value.ts": "export const JobFilter = 1\n",
     "apps/shop/src/web/Jobs/Jobs.hook.ts": "export const useJobs = () => 1\n",
@@ -884,7 +884,7 @@ describe("laws block-files", () => {
     "packages/widgets/src/values/Theme.value.ts": "export const Theme = 1\n",
     "packages/widgets/src/SaveFile.browser.ts": "export const save = () => 1\n",
     "packages/widgets/src/Theme.hook.ts": "export const useTheme = () => 1\n",
-    "packages/widgets/src/Page.runtime.ts": "export const runtime = 1\n",
+    "packages/widgets/src/Page.runtime.ts": "export const runtime = () => 1\n",
     "packages/widgets/src/Fonts.data.ts": "export const fonts = 1\n"
   }
 
@@ -1533,6 +1533,34 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
       said("packages/shop/web/src/Items.atoms.ts", `${atom}export const count = Atom.make(0)\nexport const limit = 3\n`)
     ).toEqual([
       "  packages/shop/web/src/Items.atoms.ts:3 exports limit, a literal constant, which its kind's file does not hold (it holds atoms, write atoms and functions that answer an atom): move it to Items.data.ts, beside this file, which holds a table of constants"
+    ])
+  })
+
+  // Benjamin, 2026-11-30: "a runtime file refuses a literal constant and a schema".
+  it("refuses a literal constant and a schema in a runtime file, each sent to its own kind's file", () => {
+    expect(
+      said(
+        "packages/shop/web/src/Items.runtime.ts",
+        `${schema}export const open = () => 1\nexport const limit = 3\nexport const Kept = S.Struct({})\n`
+      )
+    ).toEqual([
+      "  packages/shop/web/src/Items.runtime.ts:3 exports limit, a literal constant, which its kind's file does not hold (it holds the context's atom runtime, the factories that make a kit of atoms and the functions and Effects that work through the registry): move it to Items.data.ts, beside this file, which holds a table of constants",
+      "  packages/shop/web/src/Items.runtime.ts:4 exports Kept, a schema, which its kind's file does not hold (it holds the context's atom runtime, the factories that make a kit of atoms and the functions and Effects that work through the registry): move it to values/Kept.value.ts, a file of its own in the same module, which holds one exported UI shape, the file named for it, with its helpers and the lists only it uses"
+    ])
+  })
+
+  // Benjamin, 2026-11-30: "an export its layer holds no kind for is refused". The client holds no data and no hook
+  // kind, so neither has a file beside the atoms file to move to.
+  it("refuses an export its layer holds no kind for, and sends it to the package that uses it", () => {
+    expect(
+      said(
+        "packages/client/src/Items.atoms.ts",
+        `${atom}export const count = Atom.make(0)\nexport const limit = 3\nexport const useItems = () => 1\n`,
+        "client"
+      )
+    ).toEqual([
+      "  packages/client/src/Items.atoms.ts:3 exports limit, a literal constant, which its kind's file does not hold (it holds atoms, write atoms and functions that answer an atom): the client holds no kind for it: move it to the package that uses it",
+      "  packages/client/src/Items.atoms.ts:4 exports useItems, a hook, which its kind's file does not hold (it holds atoms, write atoms and functions that answer an atom): the client holds no kind for it: move it to the package that uses it"
     ])
   })
 

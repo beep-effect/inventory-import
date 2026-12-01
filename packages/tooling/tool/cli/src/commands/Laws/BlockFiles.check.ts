@@ -896,7 +896,8 @@ const maybes: ReadonlyArray<readonly [kind: string, what: string]> = [
 /**
  * Where a refused export goes, as its refusal says it: the file of the first kind its layer holds that holds it, beside
  * this one (a shape in its own `values/<Name>.value.ts` of the same module); a hand-on is read where it is declared. None
- * when no kind the layer holds takes it: such an export is not refused, since nothing could be written.
+ * when no kind the layer holds takes it: the refusal then says the layer holds no kind for it, and that it moves to
+ * the package that uses it (Benjamin, 2026-11-30, "an export its layer holds no kind for is refused").
  */
 const goesTo: {
   (at: {
@@ -951,7 +952,7 @@ interface RootRuntime {
 
 /**
  * What rule `holds` says of one UI file (`uiHoldsCode.ts`): each export its kind's row (`Kind.uiHolds`) does not hold,
- * one line each, unless no kind its layer holds would take it; a UI value file that exports no value named for its
+ * one line each, also where no kind its layer holds would take it; a UI value file that exports no value named for its
  * stem; and a slice's root runtime file that exports no `<Context>Client` or no `<context>Api`. A file whose kind
  * has no row, or whose layer does not hold its kind (refused for its ending already), is not read; one the parser
  * could not read is said so.
@@ -985,20 +986,17 @@ export const holdsIn = ({
         Result.match(uiExportsIn({ file, source }), {
           onFailure: (stopped) => [BlockFilesFinding.cases.Unread.make({ file, why: unreadSentence(stopped.unread) })],
           onSuccess: (exported) => {
-            const unheld = A.filterMap(A.filter(exported, refusedIn({ holds, ending })), (one) =>
-              O.match(goesTo(one, { file, layer, ending }), {
-                onNone: () => Result.failVoid,
-                onSome: (write) =>
-                  Result.succeed<BlockFilesFinding>(
-                    BlockFilesFinding.cases.Unheld.make({
-                      file,
-                      line: one.line,
-                      name: one.name,
-                      is: isWords(one, holds),
-                      holds: declaresIn(kind, layer),
-                      write
-                    })
-                  )
+            const unheld = A.map(A.filter(exported, refusedIn({ holds, ending })), (one) =>
+              BlockFilesFinding.cases.Unheld.make({
+                file,
+                line: one.line,
+                name: one.name,
+                is: isWords(one, holds),
+                holds: declaresIn(kind, layer),
+                write: O.getOrElse(
+                  goesTo(one, { file, layer, ending }),
+                  () => `${a(layer)} holds no kind for it: move it to the package that uses it`
+                )
               })
             )
             const names = A.map(exported, (one) => one.name)

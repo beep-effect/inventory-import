@@ -14,7 +14,7 @@ registry what its file holds, as a word the law reads (`uiHolds` in `Kinds.schem
 | --- | --- | --- |
 | `screen`, `component` | `components` | a function, a hook, a schema, JSX outside a component, a literal constant, a lowercase non-default value |
 | `atoms` | `atoms` | a component, a hook, a schema, JSX, a literal constant |
-| `runtime` | `runtime` | a component, a hook, JSX |
+| `runtime` | `runtime` | a component, a hook, a schema, JSX, a literal constant |
 | `state` | `machine` | nothing here: rule `state` reads it |
 | `value` | `shape` | a component, a hook, JSX; and the file must export its stem |
 | `rules` | `functions` | a component, a hook, a schema, JSX, a literal constant |
@@ -52,12 +52,12 @@ registry what its file holds, as a word the law reads (`uiHolds` in `Kinds.schem
   (`form/src/internal/errorMessage.ts`, `form/src/internal/NormalizedFieldProblem.ts`, `ui/src/internal/browser.ts`):
   each is now told to take the ending of its kind in place of keeping its name.
 - **Each refusal** names the export, what it is, what its file holds, and where it goes: the file of its kind beside
-  it, only a kind the layer holds. An export with no such home is not refused (none today: a scratch count of the
-  real tree found 0 dropped for that reason). The client holds no data and no hook kind, so a literal constant or a
-  hook in a client `.atoms.ts` passes unread: a known gap, 0 files today, whose answer (where such an export goes) is
-  Benjamin's.
-- **The runtime row** refuses a component, a hook and JSX. A literal constant and a schema pass: the decision on a
-  module's runtime file names neither, and no runtime file exports one today.
+  it, only a kind the layer holds. An export with no such home is refused too, and told that its layer holds no kind
+  for it and that it moves to the package that uses it (Benjamin, 2026-11-30, "an export its layer holds no kind for
+  is refused"): the client holds no data and no hook kind, so a literal constant or a hook in a client `.atoms.ts` is
+  one. None today.
+- **The runtime row** refuses a component, a hook, JSX, a literal constant and a schema (Benjamin, 2026-11-30, "a
+  runtime file refuses a literal constant and a schema"). No runtime file exports either today, so no ledger moved.
 
 ## Its places
 
@@ -92,7 +92,8 @@ cannot. An opaque call passes, so a file whose export is a call the parser canno
 not, because that law does not read the form package. Some are also atoms `laws atom-builds` lists where they are
 built: 10 of the screen and component files with a holds line are in an `atom-builds.json` too
 (`TableAssistant.screen.tsx` exports `assistantScreen` and `assistantPresent`, atoms built in a screen). Each pair of
-lines falls together when the export moves to its own kind's file.
+lines falls together when the export moves to its own kind's file, and each law keeps its own count (Benjamin,
+2026-11-30, "an export two UI laws count stays in both ledgers").
 
 ## The ledger
 
