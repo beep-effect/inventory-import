@@ -9,6 +9,7 @@
 
 import { useAtom, useAtomMount, useAtomSet } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -158,9 +159,12 @@ function DataTableSortMenuContent<TData extends RowData>({
     onSortingChange((prevSorting) => [...prevSorting, { id: firstColumn.id, desc: false }])
   }
 
-  function onSortUpdate(sortId: string, updates: Partial<ColumnSort>) {
+  const onSortUpdate: {
+    (updates: Partial<ColumnSort>): (sortId: string) => void
+    (sortId: string, updates: Partial<ColumnSort>): void
+  } = dual(2, (sortId: string, updates: Partial<ColumnSort>): void => {
     onSortingChange((prevSorting) => prevSorting.map((sort) => (sort.id === sortId ? { ...sort, ...updates } : sort)))
-  }
+  })
 
   function onSortRemove(sortId: string) {
     onSortingChange((prevSorting) => prevSorting.filter((item) => item.id !== sortId))
@@ -260,7 +264,10 @@ interface DataTableSortItemProps {
   sortItemId: string
   columns: { id: string; label: string }[]
   columnLabels: HashMap.HashMap<string, string>
-  onSortUpdate: (sortId: string, updates: Partial<ColumnSort>) => void
+  onSortUpdate: {
+    (updates: Partial<ColumnSort>): (sortId: string) => void
+    (sortId: string, updates: Partial<ColumnSort>): void
+  }
   onSortRemove: (sortId: string) => void
 }
 

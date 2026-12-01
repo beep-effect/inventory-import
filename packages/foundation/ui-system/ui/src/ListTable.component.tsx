@@ -331,7 +331,9 @@ function ListBody<Row extends RowData>(props: ListTableProps<Row>) {
           table={table}
           label={props.caption}
           empty={empty}
-          blank={(columnId, row) => (R.has(blanks, columnId) ? blanks[columnId]?.(row) === true : false)}
+          blank={dual(2, (columnId: string, row: Row): boolean =>
+            R.has(blanks, columnId) ? blanks[columnId]?.(row) === true : false
+          )}
         />
         {paged ? (
           <div className="px-4 py-2">

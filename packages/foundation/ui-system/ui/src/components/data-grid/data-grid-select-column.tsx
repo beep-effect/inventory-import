@@ -8,6 +8,8 @@
 
 "use client"
 
+import { dual } from "effect/Function"
+
 import type { CellContext, ColumnDef, HeaderContext, RowData, TableState } from "@tanstack/react-table"
 import { Subscribe } from "@tanstack/react-table"
 import { cn } from "cn"
@@ -220,10 +222,13 @@ function DataGridSelectCell<TData extends RowData>({
   readOnly,
   debug
 }: DataGridSelectCellProps<TData>) {
-  function onToggle(checked: boolean, shiftKey: boolean) {
+  const onToggle: {
+    (shiftKey: boolean): (checked: boolean) => void
+    (checked: boolean, shiftKey: boolean): void
+  } = dual(2, (checked: boolean, shiftKey: boolean): void => {
     table.setFocusedCell(row.id, column.id)
     row.getToggleSelectedHandler()({ target: { checked }, shiftKey })
-  }
+  })
 
   function onCheckedChange(value: boolean) {
     onToggle(value, false)

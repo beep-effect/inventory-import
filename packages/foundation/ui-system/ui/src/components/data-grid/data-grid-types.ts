@@ -70,7 +70,10 @@ export type ColumnVariantMeta =
 export type DataGridColumnMeta = {
   label?: string
   icon?: React.ComponentType<React.ComponentProps<"svg">>
-  writeCell?: (element: HTMLElement, value: unknown) => void
+  writeCell?: {
+    (value: unknown): (element: HTMLElement) => void
+    (element: HTMLElement, value: unknown): void
+  }
 } & ColumnVariantMeta
 
 export interface FileCellData {

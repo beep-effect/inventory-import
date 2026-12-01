@@ -8,6 +8,7 @@
 
 import { useAtom, useAtomMount, useAtomSet } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as Atom from "effect/reactivity/Atom"
 
 import type { Column, ReactTable, RowData } from "@tanstack/react-table"
@@ -173,9 +174,12 @@ function DataTableFilterMenuContent<TData extends RowData>({
     })
   }
 
-  function onFilterUpdate(filterId: string, updates: FilterUpdate) {
+  const onFilterUpdate: {
+    (updates: FilterUpdate): (filterId: string) => void
+    (filterId: string, updates: FilterUpdate): void
+  } = dual(2, (filterId: string, updates: FilterUpdate): void => {
     table.updateColumnFilter(filterId, updates)
-  }
+  })
 
   function onFilterRemove(filterId: string) {
     table.removeColumnFilter(filterId)
@@ -290,7 +294,10 @@ interface DataTableFilterItemProps<TData extends RowData> {
   joinOperator: JoinOperator
   columns: Column<DataTableFeatures, TData>[]
   onJoinOperatorChange: (value: JoinOperator) => void
-  onFilterUpdate: (filterId: string, updates: FilterUpdate) => void
+  onFilterUpdate: {
+    (updates: FilterUpdate): (filterId: string) => void
+    (filterId: string, updates: FilterUpdate): void
+  }
   onFilterRemove: (filterId: string) => void
 }
 
@@ -424,7 +431,10 @@ interface FilterSelectorProps {
   filter: ColumnFilterItem
   open: boolean
   onOpenChange: (open: boolean) => void
-  onFilterUpdate: (filterId: string, updates: FilterUpdate) => void
+  onFilterUpdate: {
+    (updates: FilterUpdate): (filterId: string) => void
+    (filterId: string, updates: FilterUpdate): void
+  }
 }
 
 interface FilterFieldSelectorProps<TData extends RowData> extends FilterSelectorProps {

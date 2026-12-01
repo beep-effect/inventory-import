@@ -66,7 +66,10 @@ interface TableOptions_DataTableFiltering {
 interface Table_DataTableFiltering {
   getColumnFilterItems: () => ColumnFilterItem[]
   addColumnFilter: (filter: ColumnFilterItem) => void
-  updateColumnFilter: (filterId: string, updates: Partial<Omit<ColumnFilterItem, "filterId">>) => void
+  updateColumnFilter: {
+    (updates: Partial<Omit<ColumnFilterItem, "filterId">>): (filterId: string) => void
+    (filterId: string, updates: Partial<Omit<ColumnFilterItem, "filterId">>): void
+  }
   removeColumnFilter: (filterId: string) => void
   getJoinOperator: () => JoinOperator
   setJoinOperator: (updater: Updater<JoinOperator>) => void
@@ -147,10 +150,11 @@ const dataTableFilteringFeature: TableFeature = {
         fn: (filter: ColumnFilterItem) => instance.setColumnFilters((old) => [...old, filter])
       },
       table_updateColumnFilter: {
-        fn: (filterId: string, updates: Partial<Omit<ColumnFilterItem, "filterId">>) =>
+        fn: dual(2, (filterId: string, updates: Partial<Omit<ColumnFilterItem, "filterId">>): void =>
           instance.setColumnFilters((old) =>
             old.map((filter) => (filter.filterId === filterId ? { ...filter, ...updates } : filter))
           )
+        )
       },
       table_removeColumnFilter: {
         fn: (filterId: string) =>
