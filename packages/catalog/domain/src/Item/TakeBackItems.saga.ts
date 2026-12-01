@@ -115,7 +115,13 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
       since,
       by
     }): Effect.fn.Return<TakeBackWalk, never, WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance> {
-      const actor = Actor.make({ organizationId, memberId: by, role: "editor", agent: O.none() })
+      const actor = Actor.make({
+        organizationId,
+        memberId: by,
+        name: "Take back items",
+        role: "editor",
+        agent: O.none()
+      })
       const prefix = itemKeyOf({ organizationId, sku: "" })
       const skuOf = (item: string): string => Str.slice(prefix.length)(item)
 

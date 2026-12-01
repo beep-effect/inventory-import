@@ -45,7 +45,13 @@ import { columnsByHeading } from "./columnTexts.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")
-const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
+const ana: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "ana",
+  name: "Ana",
+  role: "editor",
+  agent: O.none()
+})
 
 /** The catalog's model ports, each by its memory twin: what a host gives in place of D1 and the member table. */
 const ports = Layer.mergeAll(

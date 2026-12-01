@@ -250,7 +250,13 @@ it.effect(
         )
       )
     ).pipe(Effect.orDie)
-    const actor = Actor.make({ organizationId, memberId: marcus.id, role: marcus.role, agent: O.none() })
+    const actor = Actor.make({
+      organizationId,
+      memberId: marcus.id,
+      name: marcus.name,
+      role: marcus.role,
+      agent: O.none()
+    })
     const session = Session.of((effect) =>
       effect.pipe(Effect.provideService(CurrentActor, actor), Effect.annotateLogs("session", "session given by a test"))
     )

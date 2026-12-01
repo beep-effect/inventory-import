@@ -41,8 +41,8 @@ import { EveryoneStillIn, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61")
 const organizationId = "org_prairie"
-const ana = Actor.make({ organizationId, memberId: "ana", role: "editor", agent: O.none() })
-const dana = Actor.make({ organizationId, memberId: "dana", role: "editor", agent: O.none() })
+const ana = Actor.make({ organizationId, memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+const dana = Actor.make({ organizationId, memberId: "dana", name: "Dana", role: "editor", agent: O.none() })
 const row1 = RowId.make("row-1")
 const row2 = RowId.make("row-2")
 const row3 = RowId.make("row-3")

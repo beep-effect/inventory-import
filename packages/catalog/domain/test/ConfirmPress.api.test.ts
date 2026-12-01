@@ -71,7 +71,7 @@ const importId = ImportId.make("00000000-0000-4000-8000-000000000016")
 const commandId = ConfirmId.make("00000000-0000-4000-8000-000000000017")
 const earlierImport = ImportId.make("00000000-0000-4000-8000-000000000019")
 const boltId = ItemId.make("00000000-0000-4000-8000-000000000003")
-const ana = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
+const ana = Actor.make({ organizationId: "org_prairie", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
 const isGroupRows = (input: DraftRowsInput) => S.is(GroupDecided.Event)(input.event)
 
 type Hosted = {

@@ -66,9 +66,15 @@ const org = "org_prairie"
 const importId = ImportId.make("00000000-0000-4000-8000-000000000191")
 const neverStaged = ImportId.make("00000000-0000-4000-8000-000000000193")
 const planId = ConfirmId.make("00000000-0000-4000-8000-000000000192")
-const ana: Actor = Actor.make({ organizationId: org, memberId: "ana", role: "editor", agent: O.none() })
+const ana: Actor = Actor.make({ organizationId: org, memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
 // An admin of the second organization: a role is no key to another organization's imports.
-const elena: Actor = Actor.make({ organizationId: "org_northline", memberId: "elena", role: "admin", agent: O.none() })
+const elena: Actor = Actor.make({
+  organizationId: "org_northline",
+  memberId: "elena",
+  name: "Elena",
+  role: "admin",
+  agent: O.none()
+})
 
 // The file of four rows: row 2 is created, row 3 replaces the stored bolt, row 4 is already there, and row 5, with no
 // name, is not imported.

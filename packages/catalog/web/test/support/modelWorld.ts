@@ -51,7 +51,13 @@ const sessionBy = (who: Member): Context.Service.Shape<typeof Session> =>
     Effect.provideService(
       effect,
       CurrentActor,
-      Actor.make({ organizationId: who.organizationId, memberId: who.id, role: who.role, agent: O.none() })
+      Actor.make({
+        organizationId: who.organizationId,
+        memberId: who.id,
+        name: who.name,
+        role: who.role,
+        agent: O.none()
+      })
     ).pipe(Effect.annotateLogs("session", "session given by a test, with no sign-in"))
   )
 
