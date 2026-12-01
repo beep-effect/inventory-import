@@ -36,7 +36,7 @@ import {
   PageHeaderTitle
 } from "@inventory/ui/PageHeader.component"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
-import { TableSkeleton } from "@inventory/ui/Skeletons"
+import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {
   AlertDialog,

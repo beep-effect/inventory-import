@@ -44,7 +44,6 @@ import { ReviewRow } from "@inventory/review/ReviewTypes"
 import { Activity } from "@inventory/review/ReviewTypes"
 import { isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import { navigate } from "@inventory/ui/Route.browser"
-import { ReviewSkeleton } from "@inventory/ui/Skeletons"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 import { Spinner } from "@inventory/ui/components/spinner"
@@ -78,6 +77,7 @@ import {
   settleLiveReview
 } from "./LiveReview.atoms.ts"
 import { dismissModelMatchNoticeOf, modelMatchNoticesOf } from "./MatchNotices.atoms.ts"
+import { ReviewStepSkeleton } from "./Review/ReviewStepSkeleton.component.tsx"
 import {
   ReviewLocal,
   confirmHeldBack,
@@ -249,7 +249,7 @@ export function ReviewStep(props: {
   readonly canImport: boolean
 }) {
   const painted = React.useDeferredValue(true, false)
-  return painted ? <ReviewBody {...props} /> : <ReviewSkeleton title={`Review ${props.view.fileName}`} />
+  return painted ? <ReviewBody {...props} /> : <ReviewStepSkeleton title={`Review ${props.view.fileName}`} />
 }
 
 function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTable; readonly canImport: boolean }) {
@@ -331,7 +331,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
     happened(DraftEvent.cases.ConfirmPressed.make({}))
   }
 
-  if (O.isNone(worked) || O.isNone(recheckRead)) return <ReviewSkeleton title={`Review ${view.fileName}`} />
+  if (O.isNone(worked) || O.isNone(recheckRead)) return <ReviewStepSkeleton title={`Review ${view.fileName}`} />
   const { current } = worked.value
   const { sums, counts, fixed } = current
   // How many are already there is the region's to say (its tag and its count, in `importWords`), once.

@@ -20,7 +20,9 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { askBeforeLeaving, importViewShown } from "@inventory/catalog-web/Imports"
 import { lazyScreen } from "@inventory/catalog-web/LazyScreen"
 import { KeptNotices } from "@inventory/catalog-web/Notices/KeptNotices.component"
+import { ReviewStepSkeleton } from "@inventory/catalog-web/Review/ReviewStepSkeleton.component"
 import { importInAddress } from "@inventory/catalog-web/Route"
+import { UploadStepSkeleton } from "@inventory/catalog-web/Upload/UploadStepSkeleton.component"
 import type { ChunkLoad } from "@inventory/client/Chunk"
 import { loadChunk, prefetchChunk } from "@inventory/client/Chunk"
 import { sayError } from "@inventory/client/SayError"
@@ -30,7 +32,9 @@ import { contentBelowOf, isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
 import { location } from "@inventory/ui/Route.atoms"
 import { linkTo } from "@inventory/ui/Route.browser"
-import { ReviewSkeleton, StepsSkeleton, TablePageSkeleton, UploadSkeleton, someColumns } from "@inventory/ui/Skeletons"
+import { StepsSkeleton } from "@inventory/ui/StepsSkeleton.component"
+import { TablePageSkeleton } from "@inventory/ui/TablePageSkeleton.component"
+import { someColumns } from "@inventory/ui/TableSkeleton.rules"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {
   Breadcrumb,
@@ -104,9 +108,9 @@ function PageSkeleton(props: { readonly path: string; readonly params: URLSearch
       <StepsSkeleton />
       <div className="min-h-0 flex-1">
         {step === "upload" ? (
-          <UploadSkeleton />
+          <UploadStepSkeleton />
         ) : step === "review" ? (
-          <ReviewSkeleton />
+          <ReviewStepSkeleton />
         ) : (
           <TablePageSkeleton line action caption="Rows" columns={someColumns(6)} />
         )}

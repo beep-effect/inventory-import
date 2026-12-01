@@ -55,8 +55,8 @@ only where it means something.
 - **AI output is a proposal.** It lands as Draft or Needs a decision, shows its reason, and the person confirms it.
   Show what the model did as past-tense lines ("Mapped 12 columns", "Flagged 3 rows").
 - Every async view has four states: loading (skeleton), empty (what to do next), error (what happened and what to
-  try), and data. Skeletons in the real boxes are in `@inventory/ui/Skeletons` (`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`),
-  but for the page header's (`PageHeaderSkeleton`, beside its parts in `@inventory/ui/PageHeader.component`) and the saved views'
+  try), and data. Skeletons in the real boxes are in the kit's `TableSkeleton.component.tsx`, `TablePageSkeleton.component.tsx` and
+  `StepsSkeleton.component.tsx`, a screen's own in a component file of the screen's module (`ReviewStepSkeleton`), but for the page header's (`PageHeaderSkeleton`, beside its parts in `@inventory/ui/PageHeader.component`) and the saved views'
   (`ViewsSkeleton`, beside `Views` in `@inventory/ui/Views.component`).
 - **Codes in `font-mono`**: a record's code, a SKU, a part number, a barcode, a lot or serial, a document number,
   anything a person compares character by character, wherever a table or card shows it. In `ReviewRegion` that is

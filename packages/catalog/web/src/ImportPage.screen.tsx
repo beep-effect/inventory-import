@@ -31,7 +31,8 @@ import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
 import { location } from "@inventory/ui/Route.atoms"
 import { navigate } from "@inventory/ui/Route.browser"
 import { barSlot as barSlotAtom } from "@inventory/ui/ShellSlots.atoms"
-import { ReviewSkeleton, TablePageSkeleton, someColumns } from "@inventory/ui/Skeletons"
+import { TablePageSkeleton } from "@inventory/ui/TablePageSkeleton.component"
+import { someColumns } from "@inventory/ui/TableSkeleton.rules"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 import {
@@ -47,6 +48,7 @@ import {
 
 import { followRemoval, importTable, importView, importViewShown } from "./Imports.atoms.ts"
 import { lazyScreen } from "./LazyScreen.atoms.ts"
+import { ReviewStepSkeleton } from "./Review/ReviewStepSkeleton.component.tsx"
 import { UploadStep } from "./UploadStep.screen.tsx"
 import { SheetButton } from "./internal/SheetButton.tsx"
 import { openedOf } from "./internal/result.ts"
@@ -192,7 +194,7 @@ export function ImportPage() {
   const waiting = O.isSome(importId) && (O.isNone(view.data) || O.isNone(table.data))
   const skeleton =
     step === "review" ? (
-      <ReviewSkeleton {...(O.isNone(view.data) ? {} : { title: `Review ${view.data.value.fileName}` })} />
+      <ReviewStepSkeleton {...(O.isNone(view.data) ? {} : { title: `Review ${view.data.value.fileName}` })} />
     ) : step === "match" ? (
       <TablePageSkeleton title="Match columns" line action caption="Fields and columns" columns={someColumns(4)} />
     ) : (

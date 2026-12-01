@@ -43,7 +43,7 @@ const toast = vi.hoisted(() => vi.fn())
 vi.mock("sonner", () => ({ toast: { error: toast } }))
 const table = vi.hoisted(() => vi.fn<(props: Parameters<typeof ListTable<PersonRow>>[0]) => null>(() => null))
 vi.mock("@inventory/ui/ListTable.component", () => ({ ListTable: table }))
-vi.mock("@inventory/ui/Skeletons", () => ({ TableSkeleton: () => null }))
+vi.mock("@inventory/ui/TableSkeleton.component", () => ({ TableSkeleton: () => null }))
 vi.mock("@inventory/access-web/Session", () => ({ actor: Atom.make<O.Option<Member>>(O.none()) }))
 
 const dana = Person.make({
