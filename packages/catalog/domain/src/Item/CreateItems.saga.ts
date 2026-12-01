@@ -38,7 +38,8 @@ import { ItemRows } from "./ItemRows.projection.ts"
 import * as CreateItem from "./commands/CreateItem.command.ts"
 import * as ReplaceItem from "./commands/ReplaceItem.command.ts"
 
-const itemText = S.fromJsonString(ItemFields)
+// Written through `toWrite`: an item with two preferred vendors is refused here, though one stored so still reads.
+const itemText = S.fromJsonString(ItemFields.toWrite)
 const pieceSize = 64
 // How many items of a piece are sent side by side. Each item is its own instance, so their sends and their rows'
 // writes do not wait on one another; a waited-for row costs one round of the projection, not one round an item.

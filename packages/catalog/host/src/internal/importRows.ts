@@ -28,7 +28,7 @@ import {
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import { RowOutcome, maxReason, outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { ItemFields, onePreferredAtMost } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -149,7 +149,8 @@ export class ItemInsert extends S.Opaque<ItemInsert, { readonly brand: unique sy
   S.Struct({ ...itemInsertFields, ...stockingColumns, skuKey: S.String })
     .pipe(
       S.decodeTo(
-        S.toType(S.Struct({ ...itemInsertFields, stocking })),
+        // At most one preferred vendor is checked as the item is written (`onePreferredAtMost`), as its tags are.
+        S.toType(S.Struct({ ...itemInsertFields, stocking }).check(onePreferredAtMost)),
         SchemaTransformation.transform({
           decode: (row) => ({
             ...Struct.omit(row, ["skuKey", "isActive", "discontinuedOn"]),

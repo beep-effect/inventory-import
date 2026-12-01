@@ -19,7 +19,8 @@ import { stockingColumns, stockingToColumns } from "./stockingColumns.ts"
 const fields = {
   ...Struct.omit(StoredItem.fields, ["stocking"]),
   lotTracked: S.BooleanFromBit,
-  tags: S.String.pipe(S.Array, S.fromJsonString),
+  // Read through the item's own tags field: tags stored before they were checked read lower case, each once.
+  tags: StoredItem.fields.tags.pipe(S.fromJsonString),
   dimensions: Dimensions.pipe(S.fromJsonString, S.OptionFromNullOr),
   vendors: Vendor.pipe(S.Array, S.fromJsonString)
 }
