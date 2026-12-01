@@ -163,6 +163,25 @@
       ],
       "outputs": []
     },
+    // A screen declares one component, named for its stem, and every component a component file exports starts with
+    // its stem (`beep laws component-names`), but in the files its ledger names: every .screen.tsx and .component.tsx
+    // of a UI package's src/ and an app's src/web/, which packages are UI read from each package.json, with its ledger
+    // and the law's own source.
+    "//#component-names:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "{apps,packages}/**/*.tsx",
+        "{apps,packages}/**/package.json",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "**/ledgers/component-names.json",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // The lists and paths that follow from the workspaces are what the workspaces say (`beep config-sync --check`):
     // every configuration file of the root and of each package, each package's scripts, and what a package holds
     // (a vitest.config.ts, a vendor.json, a ceiling file). An installed file a `$schema` names is hashed through

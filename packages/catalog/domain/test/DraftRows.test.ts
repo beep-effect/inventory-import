@@ -26,6 +26,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
@@ -40,13 +41,17 @@ import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import type { DraftRowsState } from "@inventory/catalog-domain/Draft/DraftStore.memory"
-import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { DraftRowsMemory, draftRowsMemory, writeOnce } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { DraftCompared } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { matchedLineId } from "@inventory/catalog-domain/Draft/ImportActivity.rules"
 import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
 import { DraftActivity } from "@inventory/catalog-domain/Draft/values/DraftActivity.value"
+import { DraftMatchActivity } from "@inventory/catalog-domain/Draft/values/DraftMatchActivity.value"
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { DraftUploadActivity } from "@inventory/catalog-domain/Draft/values/DraftUploadActivity.value"
+import { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
 import { HistoryRow } from "@inventory/catalog-domain/Draft/values/HistoryRow.value"
+import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
 import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
@@ -73,11 +78,12 @@ import type { DecidedSince } from "@inventory/catalog-domain/Review/commands/Dec
 import type { NoLongerThere } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import type { PutBackSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
 import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
 import { DraftRows, DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
 import { ImportActs } from "../src/Draft/ImportActs.stream.ts"
-import { columnsByHeading, unitCostListPrice } from "./columnTexts.ts"
+import { columnsByHeading, tagsNone, unitCostListPrice } from "./columnTexts.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
 import { stagedTableOf } from "./support.ts"
@@ -215,7 +221,8 @@ const ofGroup = (event: DraftRowsInput["event"]): DraftRowsInput => ({
  * gives it, and answers what the twin holds. The handler asks for the runtime it runs in and reads nothing of it, so
  * the library's empty one is given.
  */
-const handedOver =
+const handedOverOn =
+  (members: Layer.Layer<SessionLookup>) =>
   (seeded: (state: DraftRowsState) => DraftRowsState) =>
   (...batches: ReadonlyArray<ReadonlyArray<DraftRowsInput>>): Effect.Effect<DraftRowsState> =>
     Effect.scoped(
@@ -223,6 +230,7 @@ const handedOver =
         const built = yield* Layer.build(
           DraftRowsLive.pipe(
             Layer.provide(Layer.mock(ImportActs, { append: () => Effect.void })),
+            Layer.provide(members),
             Layer.provideMerge(draftRowsMemory)
           )
         )
@@ -237,6 +245,10 @@ const handedOver =
         return yield* Ref.get(ref)
       })
     )
+/** The member record where everyone is still in, each named "Member <id>". */
+const handedOver = handedOverOn(EveryoneStillIn)
+/** A member record that holds nobody: everyone who acted has left. */
+const NobodyStillIn = Layer.mock(SessionLookup, { memberNow: () => Effect.succeedNone })
 const handed = handedOver((state) => state)
 
 const oneRow = stagedTableOf({ fileName: "items.csv", headings: ["SKU"], lines: [{ SKU: "HBM-0008" }] })
@@ -582,6 +594,144 @@ describe("DraftRows, through the handler its Layer builds", () => {
         expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ change: 4, standing: "open" })))
       })
     )
+
+    describe("its Matched a column line", () => {
+      const isMatchLine = S.is(DraftMatchActivity)
+      const linesOf = (state: DraftRowsState) =>
+        O.map(HashMap.get(state.activity, id), (lines) => A.filter(lines, isMatchLine))
+      const recorded = ofImport(
+        ColumnMatched.Event.make({
+          change: 4,
+          matching: 1,
+          columns: unitCostListPrice,
+          by: "ana",
+          byName: O.some("Ana Lindqvist")
+        }),
+        5
+      )
+      const line = (fields: Pick<DraftMatchActivity, "byName" | "detail">) =>
+        DraftMatchActivity.make({
+          id: O.getOrThrow(matchedLineId({ importId: id, matching: 1 })),
+          by: "ana",
+          action: "Matched a column",
+          ...fields
+        })
+
+      it.effect(
+        "is written once, in the legacy batch's words, with the name the match recorded and what it took back",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+          const state = yield* handedFile([...before, group], [recorded])
+          expect(linesOf(state)).toEqual(
+            O.some([
+              line({
+                byName: "Ana Lindqvist",
+                detail: 'Unit cost reads column F "List price" in items.csv; took back 3 accepted proposals'
+              })
+            ])
+          )
+        })
+      )
+
+      it.effect(
+        "waits for the group's rows, then counts what the match took back of them",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+          const early = yield* handedFile(before, [recorded])
+          expect(linesOf(early)).toEqual(O.some([]))
+          const state = yield* handedFile(before, [recorded], [group])
+          expect(
+            O.map(
+              linesOf(state),
+              A.map((one) => one.detail)
+            )
+          ).toEqual(O.some(['Unit cost reads column F "List price" in items.csv; took back 3 accepted proposals']))
+        })
+      )
+
+      it.effect(
+        "given the same events twice, whole or in parts, writes one line",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+          const all = [...before, group, recorded]
+          const twice = yield* handedFile(all, all)
+          expect(
+            O.map(
+              linesOf(twice),
+              A.map((one) => one.id)
+            )
+          ).toEqual(O.some([O.getOrThrow(matchedLineId({ importId: id, matching: 1 }))]))
+          const inParts = yield* handedFile(before, [recorded], [group], [recorded], [group])
+          expect(O.map(linesOf(inParts), (lines) => lines.length)).toEqual(O.some(1))
+        })
+      )
+
+      it.effect(
+        "handed to the store twice, the line is kept once by its key",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+          const once = yield* handedFile([...before, group], [recorded])
+          const lines = [
+            line({
+              byName: "Ana Lindqvist",
+              detail: 'Unit cost reads column F "List price" in items.csv; took back 3 accepted proposals'
+            })
+          ]
+          expect(linesOf(once)).toEqual(O.some(lines))
+          const again = DraftWrite.make({
+            importId: id,
+            place: InputPlace.make({ stream: importStream, seq: 99 }),
+            at: DraftPlace.make({ change: 4, standing: "open" }),
+            start: O.none(),
+            matched: lines,
+            facts: [],
+            decisions: [],
+            cleared: [],
+            history: [],
+            decisionHistory: [],
+            takenBack: []
+          })
+          const state = A.reduce([again, again], once, writeOnce)
+          expect(O.map(linesOf(state), (kept) => kept.length)).toEqual(O.some(1))
+        })
+      )
+
+      it.effect(
+        "a match with no recorded name says the same sentence, named by the member record, or A former member",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+          const detail = 'Unit cost reads column F "List price" in items.csv; took back 3 accepted proposals'
+          const nameless = yield* handedFile([...before, group], [match])
+          expect(linesOf(nameless)).toEqual(O.some([line({ byName: "Member ana", detail })]))
+          const left = yield* handedOverOn(NobodyStillIn)((state) => ({
+            ...state,
+            compared: HashMap.set(state.compared, id, file)
+          }))([...before, group], [match])
+          expect(linesOf(left)).toEqual(O.some([line({ byName: "A former member", detail })]))
+          // A recorded name is the line's, whatever the member record says now, even beside one of hers it names.
+          const again = ofImport(
+            ColumnMatched.Event.make({
+              change: 5,
+              matching: 2,
+              columns: columnsByHeading,
+              by: "ana",
+              byName: O.some("Ana Lindqvist")
+            }),
+            6
+          )
+          const both = yield* handedFile([...before, group], [match, again])
+          expect(
+            O.map(
+              linesOf(both),
+              A.map((one) => one.byName)
+            )
+          ).toEqual(O.some(["Member ana", "Ana Lindqvist"]))
+          const clear = ofImport(ColumnMatched.Event.make({ change: 1, matching: 1, columns: tagsNone, by: "ana" }), 2)
+          const cleared = yield* handedFile([ofImport(staged, 1), clear])
+          expect(
+            O.map(
+              linesOf(cleared),
+              A.map((one) => [one.byName, one.detail] as const)
+            )
+          ).toEqual(O.some([["Member ana", "Tags: no column, in items.csv"]]))
+        })
+      )
+    })
 
     it.effect(
       "reads the match against what stood before it, though a row was decided again before the group's rows came",
