@@ -14,7 +14,13 @@ import type { RepoShape, ToolAnswer } from "../src/Repo.service.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import type { DefaultsExemption } from "../src/commands/Laws/Defaults.check.ts"
-import { baselineFile, defaults, defaultsSentence, exemptions } from "../src/commands/Laws/Defaults.check.ts"
+import {
+  baselineFile,
+  defaults,
+  defaultsReads,
+  defaultsSentence,
+  exemptions
+} from "../src/commands/Laws/Defaults.check.ts"
 import { readDefaults, whatIsCounted } from "../src/commands/Laws/internal/defaultsCode.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
@@ -255,6 +261,51 @@ while (O.isSome(x)) break`
     deepStrictEqual(places(source, { file: "apps/a/test/helper.tsx" }), expected)
     deepStrictEqual(places(source, { file: "packages/a/src/A.spec.ts" }), expected)
     deepStrictEqual(places(source, { file: "packages/a/domain/src/a.ts" }), [])
+  })
+
+  it("reads the files its git pathspecs take, and none they leave", () => {
+    const read = [
+      "apps/inventory/src/web/a.tsx",
+      "apps/inventory/test/a.test.ts",
+      "packages/catalog/domain/src/a.ts",
+      "packages/foundation/modeling/csv/test/a.test.ts",
+      "packages/client/a.ts",
+      "packages/review/fixtures/a.ts",
+      "packages/foundation/ui-system/ui/src/lib/a.ts"
+    ]
+    const left = [
+      "apps/inventory/cli/a.ts",
+      "apps/inventory/vite.config.ts",
+      "packages/tooling/tool/cli/src/a.ts",
+      "packages/foundation/ui-system/ui/src/components/a.tsx",
+      "packages/foundation/ui-system/ui/src/hooks/a.ts",
+      "packages/catalog/domain/src/a.md",
+      ".agents/skills/a/src/a.ts"
+    ]
+    deepStrictEqual(
+      A.map(read, defaultsReads),
+      A.map(read, () => true)
+    )
+    deepStrictEqual(
+      A.map(left, defaultsReads),
+      A.map(left, () => false)
+    )
+  })
+
+  it("counts an O.match whose onSome gives its value back as one fallback, at the call", () => {
+    const source = `const a = O.match(x, { onNone: () => 0, onSome: identity })
+const b = pipe(x, O.match({ onNone: () => "", onSome: (v) => v }))
+const c = O.match(x, { onNone: () => 0, onSome: (v) => v + 1 })
+`
+    const identities = [
+      "1 fallback O.match(x, { onNone: () => 0, onSome: identity })",
+      '2 fallback O.match({ onNone: () => "", onSome: (v) => v })'
+    ]
+    deepStrictEqual(places(source, { file: "apps/inventory/src/a.ts" }), identities)
+    deepStrictEqual(places(source, { file: "packages/catalog/domain/src/a.ts" }), [
+      ...identities,
+      "3 fallback onNone: () => 0"
+    ])
   })
 
   it("counts only literal expression arrows named onNone in contract, domain or host", () => {

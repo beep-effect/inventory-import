@@ -8,7 +8,8 @@ status: stable
 
 ## FO-1. Each form has a definition in `<Name>.form.ts`
 
-Build the definition on `@inventory/form` with `make` from the context's forms module. Give it the schema and
+Build the definition on `@inventory/form` with `make` from the context's forms module (made with `makeForms` of
+`@inventory/form/Form.runtime`). Give it the schema and
 an Effect for the submit. The screen opens the definition with `<form>.useForm(...)` and draws its bound fields.
 An independent one-box action, an edit in a cell or a search box can keep its existing atoms.
 
@@ -28,13 +29,14 @@ Save. Test what the form opens with and what a valid submission sends. See the
 
 ## FO-3. TanStack owns the boxes
 
-Keep each box in the form. Atoms bridge the submit and expose a read of the store through `formState`. An editor
+Keep each box in the form. Atoms bridge the submit and expose a read of the store through `formStateOf`
+(`@inventory/form/Form.atoms`). An editor
 may keep a whole draft for reopening after a refusal. The form layer is the only place that reads the store
 through TanStack's React hook.
 
 **Check.** Read the form and its neighbouring atoms for per-box state. Run lint for the owning package and
 `@inventory/form`. The atoms lint restricts direct store imports and TanStack's store hooks, with the named hook
-exception in `FormHook.component.tsx`.
+exception in `Form.component.tsx`.
 
 ## FO-4. A parity test comes before deletion
 

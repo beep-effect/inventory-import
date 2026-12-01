@@ -18,6 +18,7 @@ import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import type * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
@@ -33,26 +34,29 @@ import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 import { onTestFinished, vi } from "vitest"
 
-import type { ErrorsHolder, Unreadable } from "@inventory/form/Form"
-import { FormSentence, Problems, noProblems, plainSentence, saidOfForm } from "@inventory/form/Form"
-import {
-  ChoiceField,
-  FormProblem,
-  LongTextField,
-  SubmitButton,
-  SwitchField,
-  TextField,
-  drawnIn,
-  fieldContext,
-  formContext,
-  makeForms
-} from "@inventory/form/FormHook"
+import { boxRefOf } from "@inventory/form/Form.atoms"
+import type { ErrorsHolder } from "@inventory/form/Form.rules"
+import { errorSentence, plainSentence } from "@inventory/form/Form.rules"
+import type { Unreadable } from "@inventory/form/Form.runtime"
+import { makeForms } from "@inventory/form/Form.runtime"
+import { drawnIn, focusFirstMarked } from "@inventory/form/FormFocus.browser"
+import { ErrorMessage } from "@inventory/form/values/ErrorMessage.value"
+import { FormSentence } from "@inventory/form/values/FormSentence.value"
+import { Problems, noProblems, saidOfForm } from "@inventory/form/values/Problems.value"
 import * as Input from "@inventory/ui/components/input"
 import * as NativeSelect from "@inventory/ui/components/native-select"
 import * as Switch from "@inventory/ui/components/switch"
 import * as Textarea from "@inventory/ui/components/textarea"
 
-import { errorMessage } from "../src/internal/errorMessage.ts"
+import {
+  FormChoiceField,
+  FormLongTextField,
+  FormProblem,
+  FormSubmitButton,
+  FormSwitchField,
+  FormTextField
+} from "../src/Form.component.tsx"
+import { fieldContext, formContext } from "../src/Form.hook.ts"
 import { $FormId } from "../src/internal/identity.ts"
 import type { SupplierValues } from "./fixtures/Supplier.form.ts"
 import { SupplierForm, supplierAcross } from "./fixtures/Supplier.form.ts"
@@ -132,7 +136,7 @@ describe("a box of text", () => {
     const { name } = opened()
     const markup = drawn(
       name,
-      React.createElement(TextField, { label: "Email", type: "email", autoComplete: "off", required: true })
+      React.createElement(FormTextField, { label: "Email", type: "email", autoComplete: "off", required: true })
     )
     expect(markup).toContain('type="email"')
     expect(markup).toContain('autoComplete="off"')
@@ -142,14 +146,17 @@ describe("a box of text", () => {
 
   it("hands a date box the browser's calendar, and an empty box what it shows", () => {
     const { name } = opened()
-    const markup = drawn(name, React.createElement(TextField, { label: "Since", type: "date", placeholder: "Not set" }))
+    const markup = drawn(
+      name,
+      React.createElement(FormTextField, { label: "Since", type: "date", placeholder: "Not set" })
+    )
     expect(markup).toContain('type="date"')
     expect(markup).toContain('placeholder="Not set"')
   })
 
   it("hands nothing it was not given", () => {
     const { name } = opened()
-    const markup = drawn(name, React.createElement(TextField, { label: "Name" }))
+    const markup = drawn(name, React.createElement(FormTextField, { label: "Name" }))
     expect(markup).not.toContain("type=")
     expect(markup).not.toContain("autoComplete=")
     expect(markup).not.toContain("required")
@@ -159,7 +166,10 @@ describe("a box of text", () => {
 
   it("hands its input the most characters it takes, as a password box of the sign-in page asks (step 4)", () => {
     const { name } = opened()
-    const markup = drawn(name, React.createElement(TextField, { label: "Password", type: "password", maxLength: 128 }))
+    const markup = drawn(
+      name,
+      React.createElement(FormTextField, { label: "Password", type: "password", maxLength: 128 })
+    )
     expect(markup).toContain('maxLength="128"')
   })
   it.effect(
@@ -170,7 +180,7 @@ describe("a box of text", () => {
         input.mockRestore()
       })
       const { form, name } = opened({ name: "" })
-      const markup = () => drawn(name, React.createElement(TextField, { label: "Name" }))
+      const markup = () => drawn(name, React.createElement(FormTextField, { label: "Name" }))
       expect(form.state.values.name).toBe("")
       yield* Effect.promise(() => form.handleSubmit())
       const marked = markup()
@@ -194,7 +204,7 @@ describe("a box of text", () => {
         onSubmit: { fields: { name: first } },
         onServer: { fields: { name: { message: "Second field sentence." } } }
       })
-      return drawn(name, React.createElement(TextField, { label: "Name" }))
+      return drawn(name, React.createElement(FormTextField, { label: "Name" }))
     }
     expect(render({ message: 42 })).toContain("Second field sentence.")
     const both = render("First field sentence.")
@@ -208,7 +218,7 @@ describe("a choice", () => {
     const { country } = opened()
     const worded = drawn(
       country,
-      React.createElement(ChoiceField<"US" | "CA">, {
+      React.createElement(FormChoiceField<"US" | "CA">, {
         label: "Country",
         choices: ["US", "CA"],
         labelOf: (choice) => (choice === "US" ? "United States" : "Canada")
@@ -219,7 +229,7 @@ describe("a choice", () => {
     )
     const plain = drawn(
       country,
-      React.createElement(ChoiceField<"US" | "CA">, { label: "Country", choices: ["US", "CA"] })
+      React.createElement(FormChoiceField<"US" | "CA">, { label: "Country", choices: ["US", "CA"] })
     )
     expect(plain).toContain(">US</option>")
   })
@@ -227,7 +237,7 @@ describe("a choice", () => {
   it("says a refusal put on it under it, and marks it invalid", () => {
     const { form, country } = opened()
     const choice = () =>
-      drawn(country, React.createElement(ChoiceField<"US" | "CA">, { label: "Country", choices: ["US", "CA"] }))
+      drawn(country, React.createElement(FormChoiceField<"US" | "CA">, { label: "Country", choices: ["US", "CA"] }))
     expect(choice()).not.toContain('aria-invalid="true"')
     supplierForm.put(form, "onServer", Problems.make({ fields: { country: "Acme Foam does not sell in Canada." } }))
     const markup = choice()
@@ -248,7 +258,7 @@ describe("changes made through bound controls", () => {
     const markup = () =>
       drawn(
         country,
-        React.createElement(ChoiceField<"US" | "CA">, {
+        React.createElement(FormChoiceField<"US" | "CA">, {
           label: "Country",
           choices: ["US", "CA"],
           labelOf: (choice) => (choice === "US" ? "United States" : "Canada")
@@ -286,8 +296,8 @@ describe("changes made through bound controls", () => {
     onTestFinished(active.mount())
     const closedOn = new FieldApi({ form, name: "closedOn" })
     onTestFinished(closedOn.mount())
-    const activeBox = () => drawn(active, React.createElement(SwitchField, { label: "Active" }))
-    const notesBox = () => drawn(closedOn, React.createElement(LongTextField, { label: "Closed on" }))
+    const activeBox = () => drawn(active, React.createElement(FormSwitchField, { label: "Active" }))
+    const notesBox = () => drawn(closedOn, React.createElement(FormLongTextField, { label: "Closed on" }))
     expect(activeBox()).toContain('aria-checked="true"')
     notesBox()
     const checked = toggle.mock.lastCall?.[0].onCheckedChange
@@ -342,7 +352,7 @@ describe("what is wrong with the whole form", () => {
   })
 
   it("describes each way TanStack can give a raw error", () => {
-    const [text, message] = errorMessage.schema.from.members
+    const [text, message] = ErrorMessage.from.members
     expect(S.resolveAnnotationsKey(text)?.description).toBe("An error given directly as text")
     expect(S.resolveAnnotationsKey(message)?.description).toBe("An error that carries its text in a message property")
   })
@@ -352,17 +362,17 @@ describe("what is wrong with the whole form", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const inherited = new Error()
       Object.setPrototypeOf(inherited, new Error("Inherited message."))
-      assertSome(errorMessage.sentence("Plain message."), "Plain message.")
-      assertSome(errorMessage.sentence({ message: "Own message." }), "Own message.")
-      assertSome(errorMessage.sentence(inherited), "Inherited message.")
-      assertNone(errorMessage.sentence({ message: 42 }))
-      yield* new TestSchema.Asserts(errorMessage.schema).encoding().succeedEffect("Plain message.")
+      assertSome(errorSentence("Plain message."), "Plain message.")
+      assertSome(errorSentence({ message: "Own message." }), "Own message.")
+      assertSome(errorSentence(inherited), "Inherited message.")
+      assertNone(errorSentence({ message: 42 }))
+      yield* new TestSchema.Asserts(ErrorMessage).encoding().succeedEffect("Plain message.")
     })
   )
 
   it("generates valid raw errors and normalized messages", () => {
-    new TestSchema.Asserts(errorMessage.schema.from).arbitrary().verifyGeneration({ seed: 1 })
-    new TestSchema.Asserts(errorMessage.schema).arbitrary().verifyGeneration({ seed: 1 })
+    new TestSchema.Asserts(ErrorMessage.from).arbitrary().verifyGeneration({ seed: 1 })
+    new TestSchema.Asserts(ErrorMessage).arbitrary().verifyGeneration({ seed: 1 })
   })
 
   it("draws a failure on our side with its reference on a line of its own under the sentence", () => {
@@ -422,7 +432,7 @@ describe("the form's button", () => {
       React.createElement(
         formContext.Provider,
         { value: form },
-        React.createElement(SubmitButton, { ...props, children: "Sign in" })
+        React.createElement(FormSubmitButton, { ...props, children: "Sign in" })
       )
     )
   }
@@ -674,4 +684,26 @@ describe("focus on a form opened on a refusal", () => {
       expect(happened.steps).toEqual([])
     })
   )
+})
+
+describe("the ref every bound box of a form is given", () => {
+  it("is one function for each form, kept across draws, and says nothing for a box drawn in no form", () => {
+    const registry = AtomRegistry.make()
+    const form = {}
+    const other = {}
+    const refOf = (one: object) => registry.get(boxRefOf(Eq.byReferenceUnsafe(one))).ref
+    // One atom and one function for the form, so React is handed the same ref on every draw.
+    expect(boxRefOf(Eq.byReferenceUnsafe(form))).toBe(boxRefOf(Eq.byReferenceUnsafe(form)))
+    expect(refOf(form)).toBe(refOf(form))
+    expect(refOf(other)).not.toBe(refOf(form))
+
+    happened.steps.length = 0
+    // A box drawn outside a form, and a box unmounted (React hands null), say nothing: focus has nowhere to go. Where
+    // a box drawn in a form sends focus needs a document, which Node has not: it is seen on screen.
+    refOf(form)({ form: null })
+    refOf(form)(null)
+    focusFirstMarked(form)
+    expect(happened.steps).toEqual(["drawn"])
+    happened.steps.length = 0
+  })
 })

@@ -199,6 +199,7 @@ In `explorations/module-taxonomy/decisions/`:
   [an export its layer holds no kind for is refused](../../explorations/module-taxonomy/decisions/2026-11-30-an-export-its-layer-holds-no-kind-for-is-refused.md),
   [a runtime file refuses a literal constant and a schema](../../explorations/module-taxonomy/decisions/2026-11-30-a-runtime-file-refuses-a-literal-constant-and-a-schema.md),
   [rule holds reads the browser package's browser and runtime files](../../explorations/module-taxonomy/decisions/2026-11-30-rule-holds-reads-the-browser-packages-browser-and-runtime-files.md),
+  [a hook file also holds the React contexts its hooks read](../../explorations/module-taxonomy/decisions/2026-11-30-a-hook-file-also-holds-the-react-contexts-its-hooks-read.md),
   and [an export two UI laws count stays in both ledgers](../../explorations/module-taxonomy/decisions/2026-11-30-an-export-two-ui-laws-count-stays-in-both-ledgers.md)
 
 In `explorations/ideal-architecture/decisions/`, since each changes a rule of the whole repository:

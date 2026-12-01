@@ -18,7 +18,8 @@ import type {
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { stringify } from "@inventory/ui/Json"
+// Local change: the kit's Json is a rules file and is read by its kind (goals/ui-grammar, step 8).
+import { stringify } from "@inventory/ui/Json.rules"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import type {
   ColumnFilterItem,

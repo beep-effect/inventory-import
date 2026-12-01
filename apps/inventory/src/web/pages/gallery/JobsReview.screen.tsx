@@ -27,8 +27,8 @@ import {
   recheckLine,
   reviewJobs
 } from "@inventory/review/fixtures/jobs"
-import { isNarrow } from "@inventory/ui/ContentWidth"
-import { StatusPill } from "@inventory/ui/StatusPill"
+import { isNarrow } from "@inventory/ui/ContentWidth.atoms"
+import { StatusPill } from "@inventory/ui/StatusPill.component"
 import { Button } from "@inventory/ui/components/button"
 import type { RecordColumn } from "@inventory/ui/components/data-table/data-table-records"
 import { RecordsTable } from "@inventory/ui/components/data-table/data-table-records"

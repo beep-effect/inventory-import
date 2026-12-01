@@ -19,7 +19,7 @@ import type { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contra
 import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { itemsTableConfig } from "@inventory/catalog-web/ItemsPage"
 import { libraryClockFaked, libraryTimePasses, settle } from "@inventory/client/TestWorld"
-import { location } from "@inventory/ui/Route"
+import { location } from "@inventory/ui/Route.atoms"
 import type { ColumnFilterItem } from "@inventory/ui/components/data-table/data-table-types"
 import { dataTableAtoms, dataTableStore } from "@inventory/ui/hooks/use-data-table"
 

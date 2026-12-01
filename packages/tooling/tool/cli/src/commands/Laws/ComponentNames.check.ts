@@ -11,8 +11,8 @@
  *
  * What is read: every `.screen.tsx` and `.component.tsx` git would commit in a UI package's `src/` and in an app's
  * `src/web/` (`internal/uiPackages.ts`, the one answer to which files are UI), `internal/` included; not a test
- * (`isTest`), and not the kit's vendored folders. A `.tsx` of no such ending (the app's entry, `Theme.tsx`, a file
- * under `internal/` with no ending) is not read: which ending a file takes is `laws block-files`'. Which components a
+ * (`isTest`), and not the kit's vendored folders. A `.tsx` of no such ending (the app's entry, a file under
+ * `internal/` with no ending) is not read: which ending a file takes is `laws block-files`'. Which components a
  * file declares is the one finder's answer (`internal/uiComponentsCode.ts`): at the top of the module, and in a screen
  * at every depth too, where only a declared function component counts; what one file breaks, and what that reading
  * does not see, is in `internal/componentNamesCode.ts`.

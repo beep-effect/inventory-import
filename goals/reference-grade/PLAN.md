@@ -21,7 +21,7 @@ own pull request.
 | 3 | The merge queue: `main`'s ruleset in `GitHub.stack.ts` gains it, the workflows run the required checks for the queue's own event, and a pair of pull requests that pass apart and fail together is shown refused; the stack's deploy is his. Waits for the repository's move to an organization and for his goals to be done | Trunk health, Enforcement | agent, then Benjamin | todo [waits](#step-3-the-merge-queue-waits) |
 | 3b | The check at merge, until the queue: `bun run beep pr merge <n>`, its schemas first, which refuses while `main` or the pull request's own run is red, checks the head merged with the current `main` when `main` has moved since that run, and merges at once; CI names the `main` each pull request's run tested; the hook refuses `gh pr merge` ([the design](#step-3b-the-check-at-merge)) | Trunk health, Enforcement | agent | done |
 | 4 | The reference point: a `beep ci` command a passing push run of `main` calls to move it, its schemas first, a ruleset that refuses anyone else's push, and a line in `README.md` and `docs/reference.md` naming it | Trunk health, Fit to purpose | agent, then Benjamin | doing [waits](#step-4-the-reference-point) |
-| 5 | Unchecked values: the rule (decode or prove) written into `docs/standards/schema-first.md`; a law that reads every `disableChecks`, landed with today's 163 places in its ledger; each place where a refusal would come earlier listed first; then the ledger emptied, a package a pull request | Type and schema discipline | agent, Benjamin where a person would see a change | todo |
+| 5 | Unchecked values: the rule (decode or prove) written into `docs/standards/schema-first.md`; a law that reads every `disableChecks`, landed with today's 163 places in its ledger; each place where a refusal would come earlier listed first; then the ledger emptied, a package a pull request | Type and schema discipline | agent, Benjamin where a person would see a change | doing [the law](#step-5-unchecked-values) |
 | 6 | Defects: a census of the 209 `orDie` and `die` by the kind of file and of failure; the rule proposed to Benjamin from it; the standard, the law and its ledger; the ledger emptied | Type and schema discipline | agent, Benjamin for the rule | todo |
 | 7 | Checks turned off: the two comments of ours gone, the kit's eight casts added to the list for beep-effect, the vendored components named as the one exception in the law that reads them | Type and schema discipline | agent | todo |
 | 8 | Mutants: `mutants:sample` in each `*-domain` and `*-contract` package and `@inventory/review`, survivors killed or named; the nightly proofs' failure of 2026-11-30 found and fixed | Test depth | agent | todo |
@@ -178,10 +178,52 @@ What was checked: `Ci.test.ts` runs the command against a real git with a bare o
 run that passes second among them; `ReferenceWorkflow.test.ts` reads the workflow as GitHub parses it (its trigger,
 its condition, its permissions, every step); `StackDeclarations.test.ts` reads the ruleset.
 
+Seen on GitHub, 2026-12-01, after #479 merged (`a8daa7df`):
+
+| Run of `reference.yml` | For CI's push run of | That run | What it did |
+| --- | --- | --- | --- |
+| [46605837363](https://github.com/kriegcloud/inventory-import/actions/runs/46605837363) | `a8daa7df` (#479's merge) | passed | "The reference point starts at a8daa7df…": `git ls-remote origin refs/heads/reference` reads `a8daa7df` |
+| four runs, 08:09 to 08:10 UTC | `a91edecc`, `6a1c34ad`, `ccbbba7d`, `0c792ed4` | cancelled by the next push | skipped: nothing moved |
+| [46603707390](https://github.com/kriegcloud/inventory-import/actions/runs/46603707390) | `65e1a984`, merged before #479 | passed | failed: `Unknown subcommand "reference"`. The job checked out the commit CI checked and ran that commit's CLI, which had no such command |
+
+The last row is a defect of #479's workflow, fixed in the follow-up: the job checks out `main` as the workflow runs it,
+so the command is always `main`'s, and the commit it is given is looked up in that history. A push run of `main` that
+failed, rather than one cancelled, has not happened yet; when one does, its skipped run is added here.
+
 **Waits** for two things that are not the agent's. The workflow runs from `main`, so the first move is the first push
 run of `main` that passes after this step merges; one run that moves it and one failed run that does not are written
 here then. The ruleset is live only once Benjamin deploys the GitHub stack, and whether GitHub takes its own app as a
 bypass on a repository a person owns is seen there first; a person's push refused is written here after it.
+
+## Step 5, unchecked values
+
+The rule is SF-11 of [schema-first.md](../../docs/standards/schema-first.md): a value typed as a schema's class is
+decoded or proved, and the unchecked constructor stays only inside a schema's decode, Benjamin's choice of 2026-12-01
+of where the law draws that line
+([decision](../../explorations/ideal-architecture/decisions/2026-12-01-an-unchecked-constructor-stays-only-inside-a-schemas-decode.md)).
+`bun run unchecked:check` reads every property named `disableChecks` in code under `apps/` and `packages/` that is not
+a test, from the syntax tree, and refuses each outside the `decode` of `S.decodeTo`, `S.decode` or a
+`SchemaTransformation`.
+
+Its ledger landed with the places of 2026-12-01: 214 in 67 files, against the baseline's 163 of 2026-11-30.
+`catalog/web` grew from 46 to 100. Two places already sit inside a decode, `DraftStore.adapter.ts`'s two row codecs, and
+are not counted.
+
+| Package | Files | Places |
+| --- | ---: | ---: |
+| `catalog/web` | 22 | 100 |
+| `catalog/domain` | 17 | 46 |
+| `catalog/host` | 13 | 42 |
+| `foundation/modeling/xlsx` | 3 | 13 |
+| `access/host` | 3 | 4 |
+| `catalog/contract`, `review`, `tooling/tool/cli` | 2 each | 2 each |
+| `access/domain`, `foundation/ui-system/form`, `infra` | 1 each | 1 each |
+
+Then the ledger is emptied a package a pull request, in the lanes [schema-and-unions](../schema-and-unions/PLAN.md)
+opens after its `unions:check` lands, one lane clearing both ledgers for its package
+([decision](../../explorations/ideal-architecture/decisions/2026-11-30-the-disablechecks-law-lands-before-unions-check.md)).
+Ahead of each, the places where a refusal now comes earlier than the check it reached before are listed here, each
+with that check; one a person would see is put to Benjamin.
 
 ## What waits on other goals
 

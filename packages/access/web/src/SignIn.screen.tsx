@@ -22,8 +22,8 @@ import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import type { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
-import type { Pressable } from "@inventory/form/Form"
-import { noProblems } from "@inventory/form/Form"
+import type { Pressable } from "@inventory/form/Form.rules"
+import { noProblems } from "@inventory/form/values/Problems.value"
 import { Button } from "@inventory/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@inventory/ui/components/card"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@inventory/ui/components/field"
@@ -88,8 +88,8 @@ const refusalOf = (result: AsyncResult.AsyncResult<void, BetterAuthRefused>): O.
  */
 export function SignIn(props: { readonly features: O.Option<SignInFeatures> }) {
   const [current, setShown] = useAtom(shownForm)
-  const signInBoxes = signInForm.useForm({ initial: {} })
-  const signUpBoxes = signUpForm.useForm({ initial: {} })
+  const signInBoxes = signInForm.useForm({ initial: {}, problems: noProblems })
+  const signUpBoxes = signUpForm.useForm({ initial: {}, problems: noProblems })
   const signingIn = useAtomValue(signInForm.submit, (result) => result.waiting)
   const signingUp = useAtomValue(signUpForm.submit, (result) => result.waiting)
   const sendSignIn = useAtomSet(signInForm.submit)

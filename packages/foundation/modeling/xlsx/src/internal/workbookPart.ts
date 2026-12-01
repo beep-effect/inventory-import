@@ -48,7 +48,8 @@ import {
   relationshipsOf,
   relationshipsPath,
   rootOf,
-  unescaped
+  unescaped,
+  writtenCellChars
 } from "./ooxml.ts"
 import { isXmlSafe } from "./text.ts"
 import { detached } from "./trusted.ts"
@@ -219,14 +220,18 @@ const stringsOf = Effect.fnUntraced(function* (input: {
       else if (depth === phoneticAt) phoneticAt = -1
       else if (depth === entryAt) {
         entryAt = -1
+        const read = unescaped(text)
         if (strings.length >= input.limits.maxSharedStrings) failed = O.some("sharedStrings")
-        else if (text.length > input.limits.maxCellChars) failed = O.some("cellChars")
-        else strings.push(detached(unescaped(text)))
+        else if (read.length > input.limits.maxCellChars) failed = O.some("cellChars")
+        else strings.push(detached(read))
       }
       depth -= 1
     },
     Text: (event): void => {
-      if (textAt !== -1) text += event.text
+      if (textAt === -1) return
+      text += event.text
+      // The limit is on the text as read; what is held while it is written out is bounded by its longest spelling.
+      if (text.length > writtenCellChars(input.limits.maxCellChars)) failed = O.some("cellChars")
     },
     Declaration: (): void => undefined,
     Doctype: (): void => undefined,
@@ -261,6 +266,38 @@ const droppedKindOf = (path: string): XlsxDroppedKind => {
   return "other"
 }
 
+/** The content types of a spreadsheet's main part: a workbook and a template, each with and without macros. */
+const spreadsheetMainTypes: ReadonlyArray<string> = [
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
+  "application/vnd.ms-excel.sheet.macroEnabled.main+xml",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml",
+  "application/vnd.ms-excel.template.macroEnabled.main+xml"
+]
+
+/**
+ * Whether the archive's content types call a part a spreadsheet's main part (one of `spreadsheetMainTypes`), and not
+ * a document's or a presentation's. No content types, or none for the part, is no.
+ */
+const spreadsheetTyped = Effect.fnUntraced(function* (input: {
+  readonly kept: HashMap.HashMap<string, Uint8Array>
+  readonly part: string
+  readonly limits: XlsxReadOptions["limits"]
+}): Effect.fn.Return<boolean, XlsxFatal> {
+  const types = HashMap.get(input.kept, "[Content_Types].xml")
+  if (O.isNone(types)) return false
+  const root = yield* rootOf({
+    path: "[Content_Types].xml",
+    bytes: types.value,
+    cellChars: input.limits.maxCellChars
+  })
+  return A.some(
+    children({ of: root, name: "Override" }),
+    (override) =>
+      override.attributes["PartName"] === `/${input.part}` &&
+      A.contains(spreadsheetMainTypes, override.attributes["ContentType"] ?? "")
+  )
+})
+
 /**
  * Opens a workbook: checks what the file is, counts every part against the caps, and reads the workbook part, the
  * styles and the shared text. The sheets' own XML is left for the pass that reads rows.
@@ -274,19 +311,27 @@ export const open = Effect.fnUntraced(function* (input: {
     return yield* Effect.fail(stop(LimitExceeded.make({ limit: "inputBytes", path: "" })))
   }
   const container = sniffContainer(bytes)
-  if (container !== "workbook" && container !== "macroWorkbook") {
+  // A zip whose bytes name no workbook part may still be one: its main part can have another name, which only its
+  // root relationships and its content types say. So such a zip is opened, and refused below unless they say so.
+  if (container !== "workbook" && container !== "macroWorkbook" && container !== "otherZip") {
     return yield* Effect.fail(stop(NotAWorkbook.make({ container })))
   }
-  const first = yield* census({
-    bytes,
-    limits,
-    // Every small XML part is held on this pass, so the workbook part, the styles and the shared text are usually
-    // in hand without a second one; a sheet's own XML is not held, wherever the workbook says it is.
-    keep: (path) =>
-      Str.endsWith(".rels")(path) ||
-      path === "[Content_Types].xml" ||
-      (Str.endsWith(".xml")(path) && !Str.includes("/worksheets/")(path))
-  })
+  // Until its root relationships say otherwise, a zip that names no workbook part is no workbook: an archive that
+  // cannot be read that far is said to be what its bytes showed, not a damaged workbook.
+  const unproven = <A>(read: Effect.Effect<A, XlsxFatal>): Effect.Effect<A, XlsxFatal> =>
+    container === "otherZip" ? Effect.mapError(read, () => stop(NotAWorkbook.make({ container }))) : read
+  const first = yield* unproven(
+    census({
+      bytes,
+      limits,
+      // Every small XML part is held on this pass, so the workbook part, the styles and the shared text are usually
+      // in hand without a second one; a sheet's own XML is not held, wherever the workbook says it is.
+      keep: (path) =>
+        Str.endsWith(".rels")(path) ||
+        path === "[Content_Types].xml" ||
+        (Str.endsWith(".xml")(path) && !Str.includes("/worksheets/")(path))
+    })
+  )
   const present = MutableHashSet.fromIterable(first.paths)
   const partOf = Effect.fnUntraced(function* (from: {
     readonly kept: typeof first.kept
@@ -308,14 +353,16 @@ export const open = Effect.fnUntraced(function* (input: {
     })
     return relationshipsOf({ root, part })
   })
-  const rootRelationships = MutableHashSet.has(present, "_rels/.rels") ? yield* relationships("") : []
-  const workbookPath = O.getOrElse(
-    O.map(
-      A.findFirst(rootRelationships, (r) => endsWith(r.type, "officeDocument")),
-      (r) => r.path
-    ),
-    () => "xl/workbook.xml"
+  const rootRelationships = MutableHashSet.has(present, "_rels/.rels") ? yield* unproven(relationships("")) : []
+  const main = O.map(
+    A.findFirst(rootRelationships, (r) => endsWith(r.type, "officeDocument")),
+    (r) => r.path
   )
+  if (container === "otherZip") {
+    const typed = O.isSome(main) && (yield* unproven(spreadsheetTyped({ kept: first.kept, part: main.value, limits })))
+    if (!typed) return yield* Effect.fail(stop(NotAWorkbook.make({ container })))
+  }
+  const workbookPath = O.getOrElse(main, () => "xl/workbook.xml")
   if (!MutableHashSet.has(present, workbookPath)) {
     return yield* Effect.fail(stop(MissingPart.make({ path: Str.slice(0, 1024)(workbookPath) })))
   }

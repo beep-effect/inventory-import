@@ -64,6 +64,16 @@ import {
   nativeArraysSentence
 } from "./IdiomRules.check.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
+import {
+  literalAliases,
+  literalAliasesSentence,
+  optionIdentity,
+  optionIdentitySentence,
+  testAsserts,
+  testAssertsSentence,
+  testBodies,
+  testBodiesSentence
+} from "./LoopLaws.check.ts"
 import { modelInputs, modelInputsSentence } from "./ModelInputs.check.ts"
 import { moduleFolders, moduleFoldersSentence } from "./ModuleFolders.check.ts"
 import { ontologyTerms, ontologyTermsSentence } from "./OntologyTerms.check.ts"
@@ -96,6 +106,7 @@ import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.chec
 import { tags, tagsSentence } from "./Tags.check.ts"
 import { throwSentence, throwStatements } from "./Throw.check.ts"
 import { trySentence, tryStatements } from "./Try.check.ts"
+import { unchecked, uncheckedSentence } from "./Unchecked.check.ts"
 import { waits, waitsExceptions, waitsSentence } from "./Waits.check.ts"
 import { words, wordsSentence } from "./Words.check.ts"
 
@@ -285,7 +296,7 @@ export const defaultsCommand = Command.make(
     CommandsRow.make({
       table: "check",
       command: "`defaults:check`",
-      does: "No file holding more fallbacks (including zero-argument synchronous onNone expression arrows returning numbers, empty strings, empty arrays, empty objects, null or undefined in contract/domain/host, and Result.getOrThrow or Effect.runSync member calls in src outside tests), absence checks (including Option/Result/Exit if or ternary guards in tests and unwrapped S.optionalKey in contract/domain/host), Option unwraps or clean-ups outside a schema than its baseline allows, the baseline compared with main's so its numbers only fall, unless the law itself counts more than when main's was written, which the baseline's `reads` says"
+      does: "No file holding more fallbacks (including an `O.match` whose `onSome` gives its value back, zero-argument synchronous onNone expression arrows returning numbers, empty strings, empty arrays, empty objects, null or undefined in contract/domain/host, and Result.getOrThrow or Effect.runSync member calls in src outside tests), absence checks (including Option/Result/Exit if or ternary guards in tests and unwrapped S.optionalKey in contract/domain/host), Option unwraps or clean-ups outside a schema than its baseline allows, the baseline compared with main's so its numbers only fall, unless the law itself counts more than when main's was written, which the baseline's `reads` says"
     })
   ])
 )
@@ -985,6 +996,22 @@ export const tryCommand = Command.make("try", {}, () => Effect.flatMap(tryStatem
   ])
 )
 
+/** `laws unchecked`: no constructor's checks are turned off outside a schema's decode, but in the files its ledger names. */
+export const uncheckedCommand = Command.make("unchecked", {}, () =>
+  Effect.flatMap(unchecked(), emit(uncheckedSentence))
+).pipe(
+  Command.withDescription(
+    "No disableChecks outside a schema's decode in source: a value typed as a schema's class is decoded or proved"
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`unchecked:check`",
+      does: "No constructor's checks turned off (`disableChecks`) outside a schema's decode, in code that is not a test (`docs/standards/schema-first.md`, SF-11)"
+    })
+  ])
+)
+
 /** `laws waits`: no test waits in real time and no source reads the wall clock, but in the files its ledger names. */
 export const waitsCommand = Command.make("waits", {}, () =>
   Effect.flatMap(waits(waitsExceptions), emit(waitsSentence(waitsExceptions)))
@@ -1011,6 +1038,70 @@ export const wordsCommand = Command.make("words", {}, () => Effect.flatMap(words
       table: "check",
       command: "`words:check`",
       does: "Every `...Words` value a table of constants in a `.data.ts` and every `...Sentence` function in a `.rules.ts`"
+    })
+  ])
+)
+
+/** `laws literal-aliases`: every named set of words is a LiteralKit, never a type alias of string literals. */
+export const literalAliasesCommand = Command.make("literal-aliases", {}, () =>
+  Effect.flatMap(literalAliases, emit(literalAliasesSentence))
+).pipe(
+  Command.withDescription(
+    "Every named set of words is a LiteralKit, never a type alias that is a union of string literals, but in the files listed"
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`literal-aliases:check`",
+      does: "A named set of words a `LiteralKit` and its type, never a type alias that is a union of string literals, but in the files its ledger lists (`docs/laws.md`)"
+    })
+  ])
+)
+
+/** `laws option-identity`: where the defaults law does not read, an Option's fallback is O.getOrElse, never an identity O.match. */
+export const optionIdentityCommand = Command.make("option-identity", {}, () =>
+  Effect.flatMap(optionIdentity, emit(optionIdentitySentence))
+).pipe(
+  Command.withDescription(
+    "Where the defaults law does not read, an Option with a fallback is O.getOrElse, never O.match with an identity onSome, but in the files listed"
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`option-identity:check`",
+      does: "Where `defaults:check` does not read (packages/tooling, the kit's vendored folders, `apps/inventory/cli`), an `Option` with a fallback `O.getOrElse`, never `O.match` whose `onSome` gives its value back, but in the files its ledger lists (`docs/laws.md`)"
+    })
+  ])
+)
+
+/** `laws test-asserts`: a test narrows a Result, an Exit or an Option with the assert that names the value. */
+export const testAssertsCommand = Command.make("test-asserts", {}, () =>
+  Effect.flatMap(testAsserts, emit(testAssertsSentence))
+).pipe(
+  Command.withDescription(
+    "A test narrows a Result, an Exit or an Option with the assert that names the value, never assertTrue(X.isY(x)) or expect(X.isY(x)).toBe(true), but in the files listed"
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`test-asserts:check`",
+      does: "A test narrows a `Result`, an `Exit` or an `Option` with the assert that names the value, never `assertTrue(X.isY(x))` or `expect(X.isY(x)).toBe(true)`, but in the files its ledger lists (`docs/laws.md`)"
+    })
+  ])
+)
+
+/** `laws test-bodies`: a test body that runs a generator is Effect.fnUntraced, never an arrow giving back Effect.gen. */
+export const testBodiesCommand = Command.make("test-bodies", {}, () =>
+  Effect.flatMap(testBodies, emit(testBodiesSentence))
+).pipe(
+  Command.withDescription(
+    "A test body that runs a generator is Effect.fnUntraced, never an arrow giving back Effect.gen, but in the files listed"
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`test-bodies:check`",
+      does: "A test body that runs a generator `Effect.fnUntraced(function* () { … })`, never an arrow that gives back `Effect.gen(…)`, but in the files its ledger lists (`docs/laws.md`)"
     })
   ])
 )
@@ -1044,6 +1135,7 @@ export const lawsCommand = Command.make("laws").pipe(
     formatHookCommand,
     importsCommand,
     keysCommand,
+    literalAliasesCommand,
     loggersCommand,
     lowerCommand,
     metricsCommand,
@@ -1053,6 +1145,7 @@ export const lawsCommand = Command.make("laws").pipe(
     nativeArraysCommand,
     ontologyTermsCommand,
     opaqueStructsCommand,
+    optionIdentityCommand,
     patternKeysCommand,
     placesCommand,
     privatePathsCommand,
@@ -1074,8 +1167,11 @@ export const lawsCommand = Command.make("laws").pipe(
     squashCommand,
     swallowCommand,
     tagsCommand,
+    testAssertsCommand,
+    testBodiesCommand,
     throwCommand,
     tryCommand,
+    uncheckedCommand,
     waitsCommand,
     wordsCommand
   ])

@@ -17,16 +17,16 @@ import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/Colu
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { fieldLabels, requiredFields } from "@inventory/catalog-contract/values/Field.value"
-import { NotSet } from "@inventory/ui/NotSet"
+import { NotSet } from "@inventory/ui/NotSet.component"
 import {
   PageHeader,
   PageHeaderActions,
   PageHeaderContent,
   PageHeaderLine,
   PageHeaderTitle
-} from "@inventory/ui/PageHeader"
-import { navigate } from "@inventory/ui/Route"
-import { StatusPill } from "@inventory/ui/StatusPill"
+} from "@inventory/ui/PageHeader.component"
+import { navigate } from "@inventory/ui/Route.browser"
+import { StatusPill } from "@inventory/ui/StatusPill.component"
 import { Button } from "@inventory/ui/components/button"
 import type { RecordColumn } from "@inventory/ui/components/data-table/data-table-records"
 import { RecordsTable } from "@inventory/ui/components/data-table/data-table-records"

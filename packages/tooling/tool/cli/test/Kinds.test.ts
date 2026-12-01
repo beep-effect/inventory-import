@@ -156,7 +156,9 @@ describe("the registry of kinds", () => {
       expect(said("value", layer)).toEqual(
         O.some("one exported UI shape, the file named for it, with its helpers and the lists only it uses")
       )
-      expect(said("hook", layer)).toEqual(O.some("use<X> functions, each a React hook"))
+      expect(said("hook", layer)).toEqual(
+        O.some("use<X> functions, each a React hook, and the React contexts they read")
+      )
     }
     expect(said("value", "domain")).toEqual(O.none())
     expect(said("hook", "driver")).toEqual(O.none())
@@ -172,22 +174,28 @@ describe("the registry of kinds", () => {
     expect(said("runtime", "library")).toEqual(O.some(aRuntime))
   })
 
-  // A slice's web package opens the kinds the app reads of it (explorations/ideal-architecture, 2026-11-30); what the
-  // review region, the client, the kit and the app open is still Benjamin's, asked at each one's step.
-  it("opens from a web package the seven kinds the app reads, and nothing from the other UI layers", () => {
-    const opened = A.filter(R.toEntries(kinds), ([, kind]) => A.contains(kind.exportedBy, "web"))
-    expect(
+  // A slice's web package opens the kinds the app reads of it (explorations/ideal-architecture, 2026-11-30); a library
+  // opens the kinds others read of the kit and the form package (goals/ui-grammar, step 8). What the review region,
+  // the client and the app open is still Benjamin's, asked at each one's step.
+  it("opens from a web package the seven kinds the app reads, from a library the kit's and the form's, and nothing from the other UI layers", () => {
+    const openedBy = (layer: Layer): ReadonlyArray<string> =>
       A.sort(
-        A.map(opened, ([ending]) => ending),
+        A.map(
+          A.filter(R.toEntries(kinds), ([, kind]) => A.contains(kind.exportedBy, layer)),
+          ([ending]) => ending
+        ),
         Order.String
       )
-    ).toEqual(["atoms", "component", "data", "rules", "runtime", "screen", "state"])
-    const others: ReadonlyArray<Layer> = ["review", "app", "library", "client"]
+    expect(openedBy("web")).toEqual(["atoms", "component", "data", "rules", "runtime", "screen", "state"])
+    expect(openedBy("library")).toEqual(["atoms", "browser", "component", "data", "hook", "rules", "runtime", "value"])
+    const others: ReadonlyArray<Layer> = ["review", "app", "client"]
     expect(
       A.filter(R.toEntries(kinds), ([, kind]) => A.some(others, (layer) => A.contains(kind.exportedBy, layer)))
     ).toEqual([])
-    expect(O.map(R.get(kinds, "value"), (kind) => kind.exportedBy)).toEqual(O.some(["contract", "domain"]))
-    expect(O.map(R.get(kinds, "rules"), (kind) => kind.exportedBy)).toEqual(O.some(["contract", "domain", "web"]))
+    expect(O.map(R.get(kinds, "value"), (kind) => kind.exportedBy)).toEqual(O.some(["contract", "domain", "library"]))
+    expect(O.map(R.get(kinds, "rules"), (kind) => kind.exportedBy)).toEqual(
+      O.some(["contract", "domain", "web", "library"])
+    )
     expect(O.map(R.get(kinds, "state"), (kind) => kind.exportedBy)).toEqual(O.some(["domain", "web"]))
   })
 

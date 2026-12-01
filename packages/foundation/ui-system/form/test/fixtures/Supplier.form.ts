@@ -19,7 +19,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import { across, fieldCodec } from "@inventory/form/Form"
+import { across, fieldCodec } from "@inventory/form/Form.rules"
 
 import { $FormId } from "../../src/internal/identity.ts"
 

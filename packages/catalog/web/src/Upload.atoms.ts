@@ -56,8 +56,8 @@ import {
 } from "@inventory/client/MemberAtoms"
 import { failureOf, sayError } from "@inventory/client/SayError"
 import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
-import { leavingApp } from "@inventory/ui/Route"
-import { navigate } from "@inventory/ui/Route"
+import { navigate } from "@inventory/ui/Route.browser"
+import { leavingApp } from "@inventory/ui/Route.data"
 
 import { catalogKeys } from "./Catalog.data.ts"
 import type { Client } from "./Catalog.runtime.ts"

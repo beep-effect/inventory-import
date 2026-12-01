@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: Schema first
-description: Data is an Effect Schema that decodes into canonical Effect values, normalises, defaults and refuses emptiness at the boundary, models every finite variant as a tagged union, annotates keys as keys, generates only valid values, and exports its types under its own name, every struct an S.Opaque class.
+description: Data is an Effect Schema that decodes into canonical Effect values, normalises, defaults and refuses emptiness at the boundary, models every finite variant as a tagged union, annotates keys as keys, generates only valid values, exports its types under its own name, every struct an S.Opaque class, and builds a value with its checks off only inside a schema's decode.
 tags: [schema, effect, engineering]
 status: draft
 ---
@@ -364,3 +364,43 @@ written-out `Encoded`, an exported `S.Opaque`, `S.Class`, `S.TaggedClass` or `S.
 `Encoded` interface, and every `typeof X.Type` or `typeof X.Encoded` but those two places. A written-out `Encoded`
 that drifts fails its package's type-check (`bun run check`), on the drift test written before it. A library's own blocks
 (`Domain.Command`, `Model.Class`) are not read. Each listed law's ledger only falls (`docs/laws.md`).
+
+## SF-11. A typed value is decoded or proved
+
+My rule, 2026-11-30 ([decision](../../explorations/ideal-architecture/decisions/2026-11-30-an-unchecked-value-is-decoded-or-proved.md)),
+and where it holds, 2026-12-01
+([decision](../../explorations/ideal-architecture/decisions/2026-12-01-an-unchecked-constructor-stays-only-inside-a-schemas-decode.md)).
+A value typed as a schema's class is valid wherever it is held. Data not validated yet goes through the schema's
+decode, and the caller handles the refusal; a value the code makes is built with `X.make({…})`, its checks on. The
+unchecked constructor, `X.make({…}, { disableChecks: true })`, stays only inside a schema's decode: the `decode` of
+`S.decodeTo` or `S.decode`, or of a `SchemaTransformation`, where the value was just decoded by the schema the
+transformation starts from. A row read from storage is decoded that way too, its mapper a codec. This replaces the
+sentence of R6 ([shape-rules](../../goals/shape-rules/SPEC.md)) that kept the unchecked constructor for data "not
+validated yet".
+
+```ts
+// Refused: the value is typed as Item and may not be one.
+const item = Item.make({ sku, quantity }, { disableChecks: true })
+
+// Decoded: the refusal is the caller's to handle.
+const item = yield* S.decodeEffect(Item)({ sku, quantity })
+
+// Proved: the row was just decoded by a struct of Item's own fields, so Item's checks would run twice.
+export const ItemFromRow = S.Struct(Item.fields).pipe(
+  S.decodeTo(S.toType(Item), {
+    decode: SchemaGetter.transform((row) => Item.make(row, { disableChecks: true })),
+    encode: SchemaGetter.forbiddenEncoding
+  })
+)
+```
+
+Where a place moves from the unchecked constructor to a decode or a checked `make`, a value past a bound that flowed
+on to a later check now meets its refusal where it is built. Each such place is listed with the check it reached
+before, ahead of the change, in [reference-grade's plan](../../goals/reference-grade/PLAN.md); one that would change
+what a person sees is mine to decide first.
+
+Check: `bun run unchecked:check` (`bun run beep laws unchecked`), part of `bun run check`, reads every property named
+`disableChecks` in every code file under `apps/` and `packages/` that is not a test, and refuses each one outside a
+schema's decode, from the syntax tree. A test is not read: it builds a refused value on purpose. Its ledger
+(`ledgers/unchecked.json`, in each package) holds the 214 places of 2026-12-01, and only falls. What it does not see
+is in the header of `Laws/internal/uncheckedCode.ts`.

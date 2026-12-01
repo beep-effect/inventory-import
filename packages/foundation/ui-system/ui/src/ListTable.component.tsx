@@ -7,219 +7,34 @@
  */
 
 import { useAtomValue } from "@effect/atom-react"
-import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
-import * as O from "effect/Option"
-import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-import * as Atom from "effect/reactivity/Atom"
+import type * as Atom from "effect/reactivity/Atom"
 
 import type { ColumnDef, RowData } from "@tanstack/react-table"
-import { createColumnHelper } from "@tanstack/react-table"
 import type * as React from "react"
 
 import { unsafeAssert } from "@beep/unsafe-assert"
 
-import { contentWidth, isNarrow } from "./ContentWidth.atoms.ts"
+import { isNarrow } from "./ContentWidth.atoms.ts"
+import { everyWord } from "./ListSearch.rules.ts"
+import { ListScope } from "./ListTable.atoms.ts"
+import { maxSearch, pageSizes } from "./ListTable.data.ts"
+import type { ListColumn, ListDrawing, ListInput } from "./ListTable.runtime.ts"
+import { ListTableCell, ListTableCellHeader } from "./ListTableCell.component.tsx"
 import { TableSearch } from "./TableSearch.component.tsx"
 import { Button } from "./components/button.tsx"
 import { DataTableCards } from "./components/data-table/data-table-cards.tsx"
-import { DataTableColumnHeader } from "./components/data-table/data-table-column-header.tsx"
-import { createDataTableConfig } from "./components/data-table/data-table-config.ts"
 import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
 import { DataTablePagination } from "./components/data-table/data-table-pagination.tsx"
 import { DataTableToolbar } from "./components/data-table/data-table-toolbar.tsx"
-import type { ColumnSelectOption } from "./components/data-table/data-table-types.ts"
 import { DataTable } from "./components/data-table/data-table.tsx"
 import { useDataTable } from "./hooks/use-data-table.ts"
-import { everyWord } from "./internal/ListSearch.rules.ts"
 
-/** One column of a held list. The first column is the record's name: semibold, and the card's heading on a phone. */
-export type ListColumn<Row> = {
-  readonly id: string
-  readonly label: string
-  /** Pixels. Leave it out on one column to give it the room that is left. */
-  readonly width: O.Option<number>
-  readonly align?: "right"
-  /**
-   * What the column sorts, filters and is searched by. Left out, the column only shows its cells (a column of row
-   * buttons): it does not sort, filter, hide or take part in the search.
-   */
-  readonly value: O.Option<(row: Row) => string | number>
-  /** What the cell shows. Left out, the value as text. */
-  readonly cell: O.Option<(row: Row) => React.ReactNode>
-  /** Shown on hover. Left out, a cell that is plain text shows its own text: the column may be too narrow for it. */
-  readonly title: O.Option<(row: Row) => string>
-  /** True when this row has nothing in this column: a phone card then leaves the line out. */
-  readonly blank?: (row: Row) => boolean
-  /** False for a column whose heading does not sort (a pair of values, a sentence). */
-  readonly sortable?: boolean
-  /** False for a column the search box does not look in (a time, a row number). */
-  readonly searchable?: boolean
-  /** A quick filter in the toolbar listing every value the rows have, with its count. For a column of few values. */
-  readonly facet?: boolean
-  /** Pinned at the end, so its buttons stay in reach when the table scrolls sideways. */
-  readonly end?: boolean
-  /** A column of sentences (a basis, a detail): shown whole, on as many lines as it takes, never cut to one. */
-  readonly wrap?: boolean
-}
-
-const pageSizes = [25, 50, 100, 200] as const
-/** Long enough for any words a person searches a list for. */
-const maxSearch = 200
-
-// The page's gutters on a desk (sm:px-9) and the frame's border: what the table's columns cannot use of the page.
-const chrome = 36 * 2 + 2
-// The least a column without a width gets when the others take the room: a sentence still shows a few words.
-const leastFlexible = 160
-
-/**
- * The search box's rule for a held list: every word typed, in any order, is somewhere in the row's visible columns
- * that are searched, ignoring case. "rule cost" finds a cost decided by a rule.
- */
-/** Every value a column has in these rows, with how many rows have it, for its quick filter. */
-const optionsOf: {
-  <Row>(value: (row: Row) => string | number): (rows: ReadonlyArray<Row>) => ColumnSelectOption[]
-  <Row>(rows: ReadonlyArray<Row>, value: (row: Row) => string | number): ColumnSelectOption[]
-} = dual(2, <Row,>(rows: ReadonlyArray<Row>, value: (row: Row) => string | number): ColumnSelectOption[] => {
-  const counts: Record<string, number> = {}
-  for (const row of rows) {
-    const text = String(value(row))
-    counts[text] = O.match(R.get(counts, text), { onNone: () => 1, onSome: (count) => count + 1 })
-  }
-  const byLabel = Order.mapInput(
-    Order.make<string>((a, b) => Str.localeCompare(b)(a)),
-    ([text]: [string, number]) => text
-  )
-  return A.map(A.sort(R.toEntries(counts), byLabel), ([text, count]) => ({
-    label: Str.isEmpty(text) ? "Not set" : text,
-    value: text,
-    count
-  }))
-})
-
-type ListInput<Row extends RowData> = {
-  readonly columns: Atom.Atom<ReadonlyArray<ListColumn<Row>>>
-  readonly rows: Atom.Atom<ReadonlyArray<Row>>
-  readonly maxWidth: number
-}
-
-/**
- * What one list works out from the columns and the rows it is given: the table's config and its column definitions,
- * each made again only when what it is made from changes, so the vendored table keeps its state (its sort, its page,
- * an open row) while the page around it is drawn again.
- */
-const makeList = <Row extends RowData>(input: ListInput<Row>) => {
-  // The column without a width takes the room the others leave, never less than `leastFlexible`: only then does
-  // the table scroll sideways inside its frame.
-  const flexible = Atom.readable((get) => {
-    const room = Math.min(get(contentWidth), input.maxWidth)
-    const fixed = A.reduce(get(input.columns), 0, (total, column) =>
-      O.match(column.width, { onNone: () => total, onSome: (width) => total + width })
-    )
-    return Math.max(leastFlexible, room - chrome - fixed)
-  })
-  // The config follows the columns' ids and what each does, not the array itself: columns made anew (their cells
-  // follow the page's state) keep the table's order, its filters and its page.
-  const shape = Atom.withEquality(
-    Atom.map(input.columns, (columns) =>
-      A.map(columns, (column) => ({
-        id: column.id,
-        sorts: O.isSome(column.value) && column.sortable !== false,
-        facet: O.isSome(column.value) && column.facet === true
-      }))
-    ),
-    (before, next) =>
-      before.length === next.length &&
-      A.every(before, (entry, index) => {
-        const other = next[index]
-        return entry.id === other?.id && entry.sorts === other.sorts && entry.facet === other.facet
-      })
-  )
-  const config = Atom.map(shape, (columns) =>
-    createDataTableConfig({
-      columns: R.fromEntries(
-        A.map(columns, (column) => [
-          column.id,
-          {
-            ...(column.sorts ? {} : { enableSorting: false }),
-            ...(column.facet ? { variant: "select" as const } : {})
-          }
-        ])
-      ),
-      defaultPageSize: pageSizes[1],
-      pageSizeOptions: pageSizes,
-      enableGlobalFilter: true
-    })
-  )
-  const tableColumns = Atom.readable((get) => {
-    const columns = get(input.columns)
-    const rows = get(input.rows)
-    const room = get(flexible)
-    const col = createColumnHelper<DataTableFeatures, Row>()
-    const first = columns[0]?.id
-    return A.map(columns, (column): ColumnDef<DataTableFeatures, Row, unknown> => {
-      const size = O.match(column.width, { onNone: () => room, onSome: (width) => width })
-      const valueCell = O.match(column.value, {
-        onNone: () => (_row: Row) => null,
-        onSome: (value) => (row: Row) => String(value(row))
-      })
-      const show = O.match(column.cell, { onNone: () => valueCell, onSome: (cell) => cell })
-      const value = column.value
-      if (O.isNone(value)) {
-        return col.display({
-          id: column.id,
-          header: column.label,
-          cell: ({ row }) => show(row.original),
-          meta: { label: column.label },
-          enableHiding: false,
-          size
-        })
-      }
-      return col.accessor((row): unknown => value.value(row), {
-        id: column.id,
-        header: ({ column: header }) => (
-          <DataTableColumnHeader column={header} className={column.align === "right" ? "justify-end" : undefined} />
-        ),
-        cell: ({ row }) => {
-          const content = show(row.original)
-          const hover = O.orElse(
-            O.map(column.title, (title) => title(row.original)),
-            () => O.liftPredicate(content, P.isString)
-          )
-          // The record's name, first, in semibold; numbers at the right in tabular figures.
-          const face =
-            column.align === "right"
-              ? "block truncate text-right tabular-nums"
-              : column.id === first
-                ? "block truncate font-semibold"
-                : column.wrap === true
-                  ? "block py-1 leading-snug whitespace-normal"
-                  : "block truncate"
-          return (
-            <span className={face} {...R.getSomes({ title: hover })}>
-              {content}
-            </span>
-          )
-        },
-        meta: {
-          label: column.label,
-          ...(column.facet === true ? { options: optionsOf(rows, value.value) } : {})
-        },
-        enableHiding: column.id !== first,
-        enableGlobalFilter: column.searchable !== false,
-        size
-      })
-    })
-  })
-  return { config, tableColumns }
-}
-
-/** One list's atoms, made when it is first drawn from the columns and rows it is given. */
-const ListScope = ScopedAtom.make((input: ListInput<RowData>) => Atom.make(makeList(input)))
+export type { ListColumn } from "./ListTable.runtime.ts"
 
 type ListTableProps<Row extends RowData> = {
   /** What the table holds, for the scroll region and the screen reader ("People in the organization"). */
@@ -241,6 +56,12 @@ type ListTableProps<Row extends RowData> = {
   readonly updating?: boolean
 }
 
+/** How the list's runtime draws a column's heading and its cells: the held list's own cell components. */
+const drawing: ListDrawing = {
+  header: (props) => <ListTableCellHeader {...props} />,
+  cell: (props) => <ListTableCell {...props} />
+}
+
 /**
  * A list the page already holds, as a data table the person sorts from its headings, searches, filters by the
  * values a column has, and narrows to the columns they want; on a page as narrow as a phone, the same rows as cards.
@@ -250,7 +71,7 @@ export function ListTable<Row extends RowData>({ maxWidth = Number.POSITIVE_INFI
     // One scope serves every kind of row: inside it a row is whatever the columns read.
     <ListScope.Provider
       value={unsafeAssert<ListInput<RowData>>(
-        { columns: props.columns, rows: props.rows, maxWidth },
+        { columns: props.columns, rows: props.rows, maxWidth, draw: drawing },
         "This scope is paired with ListBody<Row>; ScopedAtom cannot preserve a component generic across its context."
       )}
     >

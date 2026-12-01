@@ -18,8 +18,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { Read, readVendors } from "@inventory/catalog-domain/Review/CellReading.rules"
-import type { Across } from "@inventory/form/Form"
-import { across } from "@inventory/form/Form"
+import type { Across } from "@inventory/form/Form.rules"
+import { across } from "@inventory/form/Form.rules"
 
 import { catalogForms } from "./Forms.runtime.ts"
 import { VendorDraft, emptyVendor, vendorsCell } from "./internal/cellDrafts.ts"

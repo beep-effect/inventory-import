@@ -10,10 +10,11 @@
  *
  * `ledgers/pattern-keys.json` in each package lists the file each of today's exact keys names, with how many keys name
  * it, which only falls, held against the files there are and against main (`internal/ledger.ts`): a line is keyed by
- * the file, so a `git mv` of it with its key re-pointed carries the line. The client, the review region, the
- * kit and the form package each open the kinds other packages read of them, counted at each one's step of
- * goals/ui-grammar (8 to 10; explorations/ideal-architecture, 2026-11-30); until then they open none, and every one
- * of their keys is a line.
+ * the file, so a `git mv` of it with its key re-pointed carries the line. The kit and the form package each open the
+ * kinds other packages read of it, counted at step 8 of goals/ui-grammar: their layer, `library`, opens the union, and
+ * each one's own row (`libraryOpens`, `internal/uiPackages.ts`) narrows it to its own; the client and the review
+ * region open theirs at their steps (9 and 10; explorations/ideal-architecture, 2026-11-30), and until then they open
+ * none, and every one of their keys is a line.
  *
  * @packageDocumentation
  */
@@ -43,7 +44,7 @@ import {
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
-import { KeyReading, exactAdvice, keyLine, openedBy, readKey } from "./internal/patternKeysCode.ts"
+import { KeyReading, exactAdvice, keyLine, openedIn, openerOf, readKey } from "./internal/patternKeysCode.ts"
 import { uiPackages } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/PatternKeys.check")
@@ -88,7 +89,11 @@ export const PatternKeysFinding = S.TaggedUnion({
     place,
     key,
     layer: Layer.pipe(S.annotateKey({ description: "The package's layer" })),
-    opened: S.Array(S.String).pipe(S.annotateKey({ description: "The kinds the layer opens" }))
+    opened: S.Array(S.String).pipe(S.annotateKey({ description: "The kinds the package opens" })),
+    who: S.String.pipe(
+      S.annotateKey({ description: "Who opens them, in words: the package, or every package of its layer" })
+    ),
+    source: S.String.pipe(S.annotateKey({ description: "Where the kinds it opens are written" }))
   },
   NotAPath: { place, key },
   Standing: {
@@ -160,6 +165,8 @@ export declare namespace PatternKeysFinding {
       readonly key: string
       readonly layer: Layer.Encoded
       readonly opened: ReadonlyArray<string>
+      readonly who: string
+      readonly source: string
     }
   }
   export type NotAPath = Extract<PatternKeysFinding, { readonly _tag: "NotAPath" }>
@@ -221,11 +228,11 @@ export const patternKeysSentence: (finding: PatternKeysFinding) => Line = Patter
     err(
       `${place}  "${key}": "${target}" is not the target the registry writes for that kind: write "${key}": "${wanted}" (patternKey, Kinds.schema.ts)`
     ),
-  NotOpened: ({ key, layer, opened, place }) =>
+  NotOpened: ({ key, layer, opened, place, source, who }) =>
     err(
       A.isReadonlyArrayEmpty(opened)
         ? `${place}  "${key}" opens no kind a ${layer} package opens: it opens none until its step of goals/ui-grammar counts what other packages read of it (Kinds.schema.ts, exportedBy). Take the key out`
-        : `${place}  "${key}" is not the pattern key of a kind a ${layer} package opens (${A.join(opened, ", ")}; Kinds.schema.ts, exportedBy): write "./*.<kind>" for one of them, or take the key out`
+        : `${place}  "${key}" is not the pattern key of a kind ${who} opens (${A.join(opened, ", ")}; ${source}): write "./*.<kind>" for one of them, or take the key out`
     ),
   NotAPath: ({ key, place }) =>
     err(
@@ -295,7 +302,7 @@ export const patternKeys = Effect.fn("PatternKeys.patternKeys")(function* (): Ef
                   key,
                   target: reading.target,
                   file: reading.file,
-                  advice: exactAdvice({ target: reading.target, layer: ui.layer })
+                  advice: exactAdvice({ target: reading.target, dir: ui.dir, layer: ui.layer })
                 }
               ]
             : []
@@ -312,7 +319,8 @@ export const patternKeys = Effect.fn("PatternKeys.patternKeys")(function* (): Ef
                 place: placeOf(key),
                 key,
                 layer: ui.layer,
-                opened: openedBy(ui.layer)
+                opened: openedIn({ dir: ui.dir, layer: ui.layer }),
+                ...openerOf({ dir: ui.dir, layer: ui.layer })
               })
             ],
             NotAPath: () => [PatternKeysFinding.cases.NotAPath.make({ place: placeOf(key), key })]

@@ -242,6 +242,63 @@ export declare namespace LimitExceeded {
   }
 }
 
+/**
+ * How a part is not what the workbook says it is: a part named as a sheet that does not open with `<worksheet>`, or
+ * one part named by two of the sheets read (Benjamin, 2026-12-01: "a selected alias sheet is refused as malformed").
+ *
+ * @category schemas
+ */
+export const XlsxPartProblem = LiteralKit(["notAWorksheet", "sharedBySheets"]).pipe(
+  $I.annoteSchema("XlsxPartProblem", { description: "How a part is not what the workbook says it is" })
+)
+
+/**
+ * Runtime type of {@link XlsxPartProblem}.
+ *
+ * @category models
+ */
+export type XlsxPartProblem = typeof XlsxPartProblem.Type
+
+/** `XlsxPartProblem` on the wire. */
+export declare namespace XlsxPartProblem {
+  export type Encoded = "notAWorksheet" | "sharedBySheets"
+}
+
+/** A part is not what the workbook says it is, so no reading of it would be the sheet the file means. */
+export class MalformedPart extends S.Opaque<MalformedPart, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("MalformedPart"),
+    path,
+    problem: XlsxPartProblem.pipe(S.annotateKey({ description: "How the part is not what the workbook says" }))
+  }).pipe($I.annoteSchema("MalformedPart", { description: "A part is not what the workbook says it is" }))
+) {}
+
+/** `MalformedPart` on the wire. */
+export declare namespace MalformedPart {
+  export interface Encoded {
+    readonly kind: "MalformedPart"
+    readonly path: string
+    readonly problem: XlsxPartProblem.Encoded
+  }
+}
+
+/**
+ * The read options are outside the bounds `XlsxReadOptions` sets (a cap past a worksheet's own, a choice of sheets
+ * that is none of the three): they reach a read only from code that skipped the schema, and no read is made with them.
+ */
+export class InvalidOptions extends S.Opaque<InvalidOptions, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag("InvalidOptions") }).pipe(
+    $I.annoteSchema("InvalidOptions", { description: "The read options are outside their bounds" })
+  )
+) {}
+
+/** `InvalidOptions` on the wire. */
+export declare namespace InvalidOptions {
+  export interface Encoded {
+    readonly kind: "InvalidOptions"
+  }
+}
+
 /** The workbook names no sheet. */
 export class NoSheets extends S.Opaque<NoSheets, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("NoSheets") }).pipe($I.annoteSchema("NoSheets", { description: "The workbook has no sheet" }))
@@ -483,10 +540,22 @@ export const XlsxFatalFinding = LiteralKit([
   "DamagedArchive",
   "DamagedXml",
   "LimitExceeded",
+  "MalformedPart",
+  "InvalidOptions",
   "NoSheets"
 ])
   .mapMembers(() =>
-    Tuple.make(NotAWorkbook, MissingPart, DuplicatePart, DamagedArchive, DamagedXml, LimitExceeded, NoSheets)
+    Tuple.make(
+      NotAWorkbook,
+      MissingPart,
+      DuplicatePart,
+      DamagedArchive,
+      DamagedXml,
+      LimitExceeded,
+      MalformedPart,
+      InvalidOptions,
+      NoSheets
+    )
   )
   .pipe(S.toTaggedUnion("kind"), $I.annoteSchema("XlsxFatalFinding", { description: "What stops a read" }))
 
@@ -506,6 +575,8 @@ export declare namespace XlsxFatalFinding {
     | DamagedArchive.Encoded
     | DamagedXml.Encoded
     | LimitExceeded.Encoded
+    | MalformedPart.Encoded
+    | InvalidOptions.Encoded
     | NoSheets.Encoded
 }
 
@@ -583,6 +654,11 @@ export const describeFinding: (finding: XlsxWarningFinding | XlsxFatalFinding) =
         DamagedArchive: (f) => `the archive is damaged (${f.damage}): ${f.reason}`,
         DamagedXml: (f) => `${f.path} is not well-formed at ${f.line}:${f.column}: ${f.reason}`,
         LimitExceeded: (f) => `the file went past its cap on ${f.limit} in ${f.path}`,
+        MalformedPart: (f) =>
+          f.problem === "notAWorksheet"
+            ? `${f.path} is named as a sheet and is not a worksheet`
+            : `${f.path} is named by two of the sheets read`,
+        InvalidOptions: () => "the read options are outside the bounds XlsxReadOptions sets",
         NoSheets: () => "the workbook has no sheet"
       })
     : XlsxWarningFinding.match(finding, {

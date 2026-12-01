@@ -100,7 +100,8 @@ export const GivenLocalSettings = Context.Reference<R.ReadonlyRecord<string, Red
 
 /**
  * Whether a personal stage keeps its data across restarts (`bun run dev`, `InventoryLocal.stack.ts`): then its two
- * Workers get fixed names, so the next start finds the Durable Objects' records on disk where the last one left them.
+ * Workers get fixed names, one pair a checkout (`LinkedWorktree`), so the next start finds the Durable Objects' records
+ * on disk where the last one left them.
  * False, and every start is a new, empty app (`bun run dev:alchemy`, which the two-reviewers journey starts). A
  * deployed stage never reads it.
  *
@@ -108,6 +109,17 @@ export const GivenLocalSettings = Context.Reference<R.ReadonlyRecord<string, Red
  */
 export const KeptAcrossRestarts = Context.Reference<boolean>("@beep/infra/Inventory.stack/KeptAcrossRestarts", {
   defaultValue: () => false
+})
+
+/**
+ * The linked worktree a personal stage runs from, as its folder's absolute path: `InventoryLocal.stack.ts` reads it
+ * for `bun run dev`. None, for the primary clone and for every other stack, and the Workers keep their plain names
+ * (`localWorkerName`), so two checkouts of one person never answer to one name in Alchemy's dev registry.
+ *
+ * @category references
+ */
+export const LinkedWorktree = Context.Reference<O.Option<string>>("@beep/infra/Inventory.stack/LinkedWorktree", {
+  defaultValue: () => O.none()
 })
 
 /**
@@ -237,7 +249,9 @@ export const inventory = Effect.gen(function* () {
   // other stage keeps the names Alchemy makes.
   const kept = plan.deployed ? false : yield* KeptAcrossRestarts
   const localSettings = plan.deployed ? {} : yield* GivenLocalSettings
-  const named = (worker: string) => (kept ? O.some(localWorkerName({ stage: plan.stage, worker })) : O.none())
+  const linkedWorktree = kept ? yield* LinkedWorktree : O.none()
+  const named = (worker: string) =>
+    kept ? O.some(localWorkerName({ stage: plan.stage, worker, linkedWorktree })) : O.none()
   const models = yield* ModelWorker.pipe(
     Effect.provideService(ModelWorkerName, named("model")),
     Effect.provideService(ModelWorkerEnv, modelWorkerEnv({ database, secret: signInSecret, secureCookies: !dev })),

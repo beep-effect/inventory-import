@@ -235,6 +235,74 @@ describe("laws pattern-keys", () => {
     })
   )
 
+  // goals/ui-grammar, step 8: each of the kit and the form package opens the kinds others read of it, its own row.
+  it.effect(
+    "passes the kit's and the form package's pattern keys, and refuses a kind the package's own row does not open",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const kitKeys = {
+        "./package.json": "./package.json",
+        "./*.component": "./src/*.component.tsx",
+        "./*.atoms": "./src/*.atoms.ts",
+        "./*.rules": "./src/*.rules.ts",
+        "./*.browser": "./src/*.browser.ts",
+        "./*.data": "./src/*.data.ts",
+        "./*.hook": "./src/*.hook.ts"
+      }
+      const formKeys = {
+        "./package.json": "./package.json",
+        "./*.rules": "./src/*.rules.ts",
+        "./*.value": "./src/*.value.ts",
+        "./*.runtime": "./src/*.runtime.ts",
+        "./*.atoms": "./src/*.atoms.ts",
+        "./*.browser": "./src/*.browser.ts"
+      }
+      const tree = (exports: {
+        readonly kit: Readonly<Record<string, string>>
+        readonly form: Readonly<Record<string, string>>
+      }): Tree => ({
+        "package.json": root,
+        [`${kit}/package.json`]: manifest({
+          name: "@x/ui",
+          beep: { family: "ui-system", layer: "library" },
+          exports: exports.kit
+        }),
+        "packages/foundation/ui-system/form/package.json": manifest({
+          name: "@x/form",
+          beep: { family: "ui-system", layer: "library" },
+          exports: exports.form
+        })
+      })
+      const kept = yield* inTree(tree({ kit: kitKeys, form: formKeys }), inRepository())
+      expect(kept).toEqual([clean({ packages: 2, listed: 0 })])
+      const screen = yield* inTree(
+        tree({ kit: { ...kitKeys, "./*.screen": "./src/*.screen.tsx" }, form: formKeys }),
+        inRepository()
+      )
+      expect(screen).toEqual([
+        broken,
+        `err: ${kit}/package.json:15  "./*.screen" is not the pattern key of a kind this package opens (rules, atoms, data, component, hook, browser; its row of libraryOpens, uiPackages.ts): write "./*.<kind>" for one of them, or take the key out`
+      ])
+      // A kind the layer opens for the other library is still refused: each package opens its own row.
+      const form = "packages/foundation/ui-system/form"
+      const component = yield* inTree(
+        tree({ kit: kitKeys, form: { ...formKeys, "./*.component": "./src/*.component.tsx" } }),
+        inRepository()
+      )
+      expect(component).toEqual([
+        broken,
+        `err: ${form}/package.json:14  "./*.component" is not the pattern key of a kind this package opens (value, rules, atoms, runtime, browser; its row of libraryOpens, uiPackages.ts): write "./*.<kind>" for one of them, or take the key out`
+      ])
+      const value = yield* inTree(
+        tree({ kit: { ...kitKeys, "./*.value": "./src/*.value.ts" }, form: formKeys }),
+        inRepository()
+      )
+      expect(value).toEqual([
+        broken,
+        `err: ${kit}/package.json:15  "./*.value" is not the pattern key of a kind this package opens (rules, atoms, data, component, hook, browser; its row of libraryOpens, uiPackages.ts): write "./*.<kind>" for one of them, or take the key out`
+      ])
+    })
+  )
+
   describe("its ledger", () => {
     const listed = `${web}/src/Upload.state.ts`
     const held: Tree = {
@@ -398,16 +466,16 @@ describe("laws pattern-keys", () => {
     })
 
     it("says what to write for an exact key by its target's kind", () => {
-      expect(exactAdvice({ target: "./src/Session.atoms.ts", layer: "web" })).toBe(
+      expect(exactAdvice({ target: "./src/Session.atoms.ts", dir: web, layer: "web" })).toBe(
         `write the kind's one key, "./*.atoms": "./src/*.atoms.ts", and import the file by its path under src`
       )
-      expect(exactAdvice({ target: "./src/SignIn.form.ts", layer: "web" })).toBe(
+      expect(exactAdvice({ target: "./src/SignIn.form.ts", dir: web, layer: "web" })).toBe(
         `a web package does not open a .form file (Kinds.schema.ts, exportedBy): move what other packages read into a kind it opens (${webOpens}), or keep it inside the package`
       )
-      expect(exactAdvice({ target: "./src/internal/route.ts", layer: "web" })).toBe(
+      expect(exactAdvice({ target: "./src/internal/route.ts", dir: web, layer: "web" })).toBe(
         `the file has no kind's ending: give it the ending of a kind a web package opens (${webOpens}), and that kind's pattern key reaches it`
       )
-      expect(exactAdvice({ target: "./src/Api.atoms.ts", layer: "client" })).toBe(
+      expect(exactAdvice({ target: "./src/Api.atoms.ts", dir: "packages/client", layer: "client" })).toBe(
         "a client package opens no kind yet: it opens the kinds other packages read of it, counted at its step of goals/ui-grammar (8 to 10; Kinds.schema.ts, exportedBy). Until then add no key: import the file inside the package"
       )
     })

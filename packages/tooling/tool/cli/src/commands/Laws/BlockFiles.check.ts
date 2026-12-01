@@ -859,6 +859,8 @@ const isWords: {
       return "a schema"
     case "hook":
       return "a hook"
+    case "context":
+      return "a React context"
     case "jsx":
       return "a value that draws JSX"
     case "component":
@@ -874,14 +876,15 @@ const isWords: {
 
 /**
  * The kinds an export of each form goes to, the first one the file's layer holds: a function to a rules file, a
- * constant to a data file, a schema to its own value file (or, in a layer that holds no value, a schema file), a hook to
- * a hook file, JSX and a component to a component file.
+ * constant to a data file, a schema to its own value file (or, in a layer that holds no value, a schema file), a hook and
+ * a React context beside one to a hook file, JSX and a component to a component file.
  */
 const homesOf: Readonly<Record<ExportForm, ReadonlyArray<string>>> = {
   function: ["rules"],
   constant: ["data"],
   schema: ["value", "schema"],
   hook: ["hook"],
+  context: ["hook"],
   jsx: ["component"],
   component: ["component"],
   handedOn: [],

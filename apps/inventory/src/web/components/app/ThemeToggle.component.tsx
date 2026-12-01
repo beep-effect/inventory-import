@@ -9,7 +9,7 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react"
 
 import { MoonIcon, SunIcon } from "lucide-react"
 
-import { resolvedTheme, theme } from "@inventory/ui/Theme"
+import { resolvedTheme, theme } from "@inventory/ui/Theme.atoms"
 import { Button } from "@inventory/ui/components/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 
