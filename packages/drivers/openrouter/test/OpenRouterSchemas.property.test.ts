@@ -8,10 +8,12 @@
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
@@ -211,13 +213,24 @@ it("supplies each access and status discriminator on construction and requires i
   assertNone(S.decodeUnknownOption(ModelStatus.cases.off)({ model, why: "noKey" }))
 })
 
-it("refuses empty and whitespace-only API keys at the settings boundary", () => {
+it("decodes an empty or whitespace-only API key to no key, so AI is off, and never builds settings holding one", () => {
   const model = ModelId.make("test/primary")
   for (const text of ["", "   "]) {
     const apiKey = Redacted.make(text)
     expect(() => OpenRouterSettings.make({ model, apiKey: O.some(apiKey) })).toThrow()
-    assertNone(S.decodeOption(OpenRouterSettings)({ model, apiKey }))
+    const decoded = S.decodeOption(OpenRouterSettings)({ model, apiKey })
+    assertSome(decoded, OpenRouterSettings.make({ model }))
+    expect(O.map(decoded, (settings) => modelStatusOf(modelAccessOf(settings)))).toEqual(
+      O.some({ kind: "off", model, why: "noKey" })
+    )
   }
+})
+
+it("keeps a key with text exactly, spaces around it included", () => {
+  const model = ModelId.make("test/primary")
+  const apiKey = Redacted.make("  sk-or-key  ")
+  const decoded = S.decodeOption(OpenRouterSettings)({ model, apiKey })
+  expect(O.map(decoded, (settings) => O.map(settings.apiKey, Redacted.value))).toEqual(O.some(O.some("  sk-or-key  ")))
 })
 
 it("projects access to status with the same models and off reasons", () => {
@@ -234,4 +247,17 @@ it("projects access to status with the same models and off reasons", () => {
 
   const disabled = modelStatusOf(modelAccessOf(OpenRouterSettings.make({ model, apiKey, enabled: false })))
   expect(disabled).toEqual({ kind: "off", model, why: "disabled" })
+})
+
+it("refuses an infinite attempt timeout or deadline, and the refusal names the setting", () => {
+  for (const name of ["attemptTimeout", "deadline"] as const) {
+    const refused = S.decodeResult(ModelPolicy)({ [name]: Duration.infinity })
+    const message = Result.match(refused, { onSuccess: () => "", onFailure: (error) => error.message })
+    expect(message).toContain(name)
+    expect(message).toContain("a finite duration, not infinity")
+    expect(() => ModelPolicy.make({ [name]: Duration.infinity })).toThrow()
+  }
+  expect(ModelPolicy.make({ attemptTimeout: Duration.minutes(1), deadline: Duration.minutes(2) }).deadline).toEqual(
+    Duration.minutes(2)
+  )
 })
