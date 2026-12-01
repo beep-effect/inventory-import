@@ -30,6 +30,7 @@ import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/Confir
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 
 import { DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
@@ -47,7 +48,12 @@ const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")
 const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
 
 /** The catalog's model ports, each by its memory twin: what a host gives in place of D1 and the member table. */
-const ports = Layer.mergeAll(EveryoneStillIn, itemRowsMemory, draftRowsMemory, ConfirmPlanStoreMemory)
+const ports = Layer.mergeAll(
+  EveryoneStillIn,
+  Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
+  draftRowsMemory,
+  ConfirmPlanStoreMemory
+)
 
 /** The model as a host builds it from a Layer of handlers: on the memory platform, over the ports' twins. */
 const hostedWith = (handlers: typeof CatalogHandlers) =>

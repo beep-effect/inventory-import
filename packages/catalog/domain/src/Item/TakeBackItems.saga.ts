@@ -256,13 +256,38 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         keptReplaced: A.filter(kept, ({ why }) => why === "replacedChangedSince").length,
         keptRows: kept
       })
+      // BRIDGE (host-18, catalog-22): the take-back's counts are D1's (the endpoint sent what D1 keeps), the walk's
+      // are the model's. An edit made on the Items page reaches only D1 until `EditItem` (catalog-31, move 4), so the
+      // two can differ: D1's take-back stands and the difference is logged, once, in this last step (Benjamin,
+      // 2026-11-30, "D1 wins and the disagreement is logged").
+      const disagreed = Effect.fn("TakeBackItems.disagreed")(function* (): Effect.fn.Return<void> {
+        const state = yield* imports.get(Import.ref(importId))
+        if (
+          ImportState.guards.TakenBack(state) &&
+          state.tookBackAt === change &&
+          state.walkedAt !== change &&
+          (state.kept !== done.kept || state.removed !== done.removed)
+        ) {
+          yield* Effect.logWarning("The catalog's model and D1 disagree: D1's write goes ahead", {
+            importId,
+            takeBack: change,
+            d1: { removed: state.removed, kept: state.kept },
+            model: { removed: done.removed, kept: done.kept, keptRows: done.keptRows }
+          })
+        }
+      })
       yield* Activity.make({
         name: "TakeBackItems.finished",
-        execute: imports
-          .send(MarkItemsTakenBack.Command.make({ importId, takeBack: change, ...done }), {
-            commandId: `items-taken-back/${importId}/${change}`
-          })
-          .pipe(Effect.provideService(CurrentActor, actor), Effect.orDie, Effect.asVoid)
+        execute: disagreed().pipe(
+          Effect.andThen(
+            imports.send(MarkItemsTakenBack.Command.make({ importId, takeBack: change, ...done }), {
+              commandId: `items-taken-back/${importId}/${change}`
+            })
+          ),
+          Effect.provideService(CurrentActor, actor),
+          Effect.orDie,
+          Effect.asVoid
+        )
       })
       return done
     })

@@ -46,9 +46,11 @@ import * as RemoveImport from "@inventory/catalog-domain/Import/commands/RemoveI
 import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 
 import type { ImportCommand } from "../src/Import/commands/ImportCommand.union.ts"
+import { ImportEvent } from "../src/Import/events/ImportEvent.union.ts"
 import { columnsByHeading, skuInA, skuInB } from "./columnTexts.ts"
 import { CatalogHandlersAnyone, sessionAs } from "./session.ts"
 
@@ -308,12 +310,23 @@ const sameAsTheHost = Effect.fnUntraced(function* (
         onSuccess: Effect.succeed
       })
       const recorded = yield* ana.ImportStatus.list(importId, { atLeast: receipt.commits, after: held.cursor })
-      expect(A.map(recorded.entries, ({ event }) => event)).toEqual(prediction.events)
-      expect(A.map(recorded.entries, ({ envelope }) => [envelope.seq, envelope.commandId])).toEqual(
+      // What the act itself recorded; a take-back's walk (`TakeBackItemsOnTakenBack`) records `ItemsTakenBack` after
+      // it under its own id, which no prediction of the screen's act holds: it is folded onto the prediction.
+      const own = A.filter(recorded.entries, ({ envelope }) => envelope.commandId === commandId)
+      const after = A.filter(recorded.entries, ({ envelope }) => envelope.commandId !== commandId)
+      expect(A.map(own, ({ event }) => event)).toEqual(prediction.events)
+      expect(A.map(own, ({ envelope }) => [envelope.seq, envelope.commandId])).toEqual(
         A.map(prediction.envelopes, (envelope) => [envelope.seq, envelope.commandId])
       )
-      const after = yield* ana.ImportStatus.get(importId, { atLeast: receipt.commits })
-      expect(after).toEqual(prediction.state)
+      const walks = A.filter(after, ({ event }) => ImportEvent.guards.ItemsTakenBack(event))
+      expect(A.map(after, ({ envelope }) => envelope.commandId)).toEqual(
+        A.map(walks, ({ envelope }) => envelope.commandId)
+      )
+      const expected = A.reduce(walks, prediction.state, (held, { event }) =>
+        ImportEvent.guards.ItemsTakenBack(event) ? ItemsTakenBack.evolve(held, event) : held
+      )
+      const status = yield* ana.ImportStatus.get(importId, { atLeast: receipt.commits })
+      expect(status).toEqual(expected)
       return { last: O.some(receipt.commits), accepted: state.accepted + 1 }
     })
   )
