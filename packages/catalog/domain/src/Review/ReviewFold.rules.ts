@@ -20,15 +20,9 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { RowDecision, decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import {
-  RowPlace,
-  hasKeep,
-  placeKept,
-  placeLeftOut,
-  placeOpen
-} from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import { RowPlace, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import { storedKeep, storedReplace } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
+import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 
 import { Part } from "./values/Part.value.ts"
 import { Patch } from "./values/Patch.value.ts"
@@ -115,7 +109,7 @@ const without: {
 const putBack: (place: RowPlace) => RowPlace = RowPlace.match({
   open: identity<RowPlace>,
   kept: identity<RowPlace>,
-  leftOut: (place) => (place.wasKept ? placeKept : placeOpen)
+  leftOut: (place) => (place.wasKept ? RowPlace.cases.kept.make({}) : RowPlace.cases.open.make({}))
 })
 
 /**
@@ -134,12 +128,12 @@ export const applyPatch: {
     accept: ({ column }) =>
       decisionOf({ ...d, reverted: without(d.reverted, column), accepted: [...without(d.accepted, column), column] }),
     edit: ({ column, value }) => decisionOf({ ...d, edits: { ...d.edits, [column]: value } }),
-    leaveOut: () => decisionOf({ ...d, place: placeLeftOut(hasKeep(d)) }),
-    keep: () => decisionOf({ ...d, place: placeKept }),
+    leaveOut: () => decisionOf({ ...d, place: RowPlace.cases.leftOut.make({ wasKept: hasKeep(d) }) }),
+    keep: () => decisionOf({ ...d, place: RowPlace.cases.kept.make({}) }),
     putBack: () => decisionOf({ ...d, place: putBack(d.place) }),
     revert: ({ column }) =>
       decisionOf({ ...d, reverted: [...without(d.reverted, column), column], accepted: without(d.accepted, column) }),
-    stored: ({ choice }) => decisionOf({ ...d, stored: choice === "keep" ? storedKeep : storedReplace })
+    stored: ({ choice }) => decisionOf({ ...d, stored: StoredChoice.cases[choice].make({}) })
   })
 })
 
