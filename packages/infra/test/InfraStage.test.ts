@@ -1,20 +1,16 @@
 /**
- * The one service the stacks ask: it hands over the plan of the stage being deployed, and stops a deploy whose
- * stage is none of this app's before any resource is looked at. Also that both stacks load from the repository alone.
+ * The plan service stops a refused deploy before any resource is looked at.
  *
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { describe, expect, it, layer } from "@effect/vitest"
+import { assertExitFailure } from "@effect/vitest/utils"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
-import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
-import * as S from "effect/Schema"
-import type { Scope } from "effect/Scope"
+import type * as Scope from "effect/Scope"
 
 import * as Alchemy from "alchemy"
 import { AlchemyContext } from "alchemy/AlchemyContext"
@@ -25,95 +21,93 @@ import InventoryStack from "@beep/infra/Inventory"
 import InventoryDevStack from "@beep/infra/InventoryDev"
 import { UnknownStage } from "@beep/infra/StagePlan"
 
-/** What building the service gives for a stage of this name: its plan, or how the deploy stops. */
-const built = (stage: string) =>
-  InfraStage.layer.pipe(Layer.provide(Layer.succeed(Alchemy.Stage, stage)), Layer.build, Effect.exit)
-
-/** What the local stack's plan is for a stage of this name, started by `alchemy dev` or by another command. */
-const local: {
-  (dev: boolean): (stage: string) => Effect.Effect<Exit.Exit<Effect.Success<typeof InfraStage.personal>>>
-  (stage: string, dev: boolean): Effect.Effect<Exit.Exit<Effect.Success<typeof InfraStage.personal>>>
-} = dual(2, (stage: string, dev: boolean) =>
-  InfraStage.personal.pipe(
-    Effect.provideService(Alchemy.Stage, stage),
-    Effect.provideService(AlchemyContext, { dotAlchemy: ".alchemy", dev, adopt: false }),
-    Effect.exit
+const stageLayer = ({ stage, dev }: { readonly stage: string; readonly dev: boolean }) =>
+  Layer.mergeAll(
+    Layer.succeed(Alchemy.Stage, stage),
+    Layer.mock(AlchemyContext, { dev, dotAlchemy: ".alchemy", adopt: false })
   )
-)
 
-const notOnThisMachine = S.is(NotOnThisMachine)
-
-const stoppedBy = <A, E>(exit: Exit.Exit<A, E>): unknown => {
-  assertTrue(Exit.isFailure(exit), "Expected exit to be a failure")
-  return Cause.squash(exit.cause)
-}
+const deployed = Layer.build(InfraStage.layer)
 
 describe("InfraStage", () => {
-  it.effect(
-    "gives a stack the plan of the stage being deployed",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope> {
-      const exit = yield* built("pr-42")
-      assertTrue(Exit.isSuccess(exit), "Expected exit to be a success")
-      const plan = Context.get(exit.value, InfraStage)
-      expect([plan.kind, plan.address.at, plan.seeds]).toEqual(["preview", "workersDev", ["organizations", "accounts"]])
-    })
-  )
+  layer(stageLayer({ stage: "pr-42", dev: false }))((it) => {
+    it.effect(
+      "gives a stack the plan of the stage being deployed",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Alchemy.Stage | AlchemyContext | Scope.Scope> {
+        const context = yield* deployed
+        const plan = Context.get(context, InfraStage)
+        expect([plan.kind, plan.address.at, plan.seeds]).toEqual([
+          "preview",
+          "workersDev",
+          ["organizations", "accounts"]
+        ])
+      })
+    )
+  })
 
-  it.effect(
-    "stops a deploy with no --stage, which Alchemy names live_<user>",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope> {
-      const exit = yield* built("live_ben")
-      const stopped = stoppedBy(exit)
-      assertTrue(S.is(UnknownStage)(stopped))
-      expect(stopped.message).toContain("Name one with --stage")
-    })
-  )
+  layer(stageLayer({ stage: "live_ben", dev: true }))((it) => {
+    it.effect(
+      "reports the unknown stage when a deploy omits --stage",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Alchemy.Stage | AlchemyContext | Scope.Scope> {
+        const exit = yield* Effect.exit(deployed)
+        assertExitFailure(exit, Cause.die(UnknownStage.make({ stage: "live_ben" })))
+      })
+    )
 
-  it.effect(
-    "stops a deploy of a personal stage, which only ever runs on a person's machine",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope> {
-      const exit = yield* built("dev_ben")
-      expect(S.is(StageNotDeployed)(stoppedBy(exit))).toBe(true)
-    })
-  )
+    it.effect(
+      "reports the unknown stage when starting the local stack",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Alchemy.Stage | AlchemyContext | Scope.Scope> {
+        const exit = yield* Effect.exit(InfraStage.personal)
+        assertExitFailure(exit, Cause.die(UnknownStage.make({ stage: "live_ben" })))
+      })
+    )
+  })
 
-  it.effect(
-    "gives the local stack a personal stage's plan under `alchemy dev`: the test accounts, no key, no sign-up",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const exit = yield* local("dev_ben", true)
-      assertTrue(Exit.isSuccess(exit), "Expected exit to be a success")
-      const plan = exit.value
-      expect([plan.kind, plan.deployed, plan.seeds, plan.modelKey.from, plan.signUp.from]).toEqual([
-        "personal",
-        false,
-        ["organizations", "accounts"],
-        "nowhere",
-        "nowhere"
-      ])
-    })
-  )
+  layer(stageLayer({ stage: "dev_ben", dev: false }))((it) => {
+    it.effect(
+      "stops a deploy of a personal stage",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Alchemy.Stage | AlchemyContext | Scope.Scope> {
+        const exit = yield* Effect.exit(deployed)
+        assertExitFailure(exit, Cause.die(StageNotDeployed.make({ stage: "dev_ben" })))
+      })
+    )
+  })
 
-  it.effect(
-    "stops the local stack for a deploy, a plan or a destroy, and for every stage that is deployed: its state is in memory",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const stopped = yield* Effect.forEach(
-        [
-          ["dev_ben", false],
-          ["pr-42", true],
-          ["staging", true],
-          ["prod", true],
-          ["test_ben", true]
-        ] as const,
-        ([stage, dev]) => local(stage, dev).pipe(Effect.map(stoppedBy), Effect.map(notOnThisMachine)),
-        { concurrency: 1 }
+  layer(stageLayer({ stage: "dev_ben", dev: true }))((it) => {
+    it.effect(
+      "gives alchemy dev the local test accounts, no key and no sign-up",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Alchemy.Stage | AlchemyContext | Scope.Scope> {
+        const plan = yield* InfraStage.personal
+        expect([plan.kind, plan.deployed, plan.seeds, plan.modelKey.from, plan.signUp.from]).toEqual([
+          "personal",
+          false,
+          ["organizations", "accounts"],
+          "nowhere",
+          "nowhere"
+        ])
+      })
+    )
+  })
+
+  for (const [stage, dev] of [
+    ["dev_ben", false],
+    ["pr-42", true],
+    ["staging", true],
+    ["prod", true],
+    ["test_ben", true]
+  ] as const) {
+    layer(stageLayer({ stage, dev }))((it) => {
+      it.effect(
+        `refuses ${stage} on the local-only stack`,
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Alchemy.Stage | AlchemyContext | Scope.Scope> {
+          const exit = yield* Effect.exit(InfraStage.personal)
+          assertExitFailure(exit, Cause.die(NotOnThisMachine.make({ stage })))
+        })
       )
-      expect(stopped).toEqual([true, true, true, true, true])
-      const unknown = yield* local("live_ben", true)
-      expect(S.is(UnknownStage)(stoppedBy(unknown))).toBe(true)
     })
-  )
+  }
 
-  it("the three stacks load from the repository alone: no account, no login, no network", () => {
+  it("the three stacks load from the repository alone", () => {
     expect([Effect.isEffect(InventoryStack), Effect.isEffect(GitHubStack), Effect.isEffect(InventoryDevStack)]).toEqual(
       [true, true, true]
     )

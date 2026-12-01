@@ -1,0 +1,93 @@
+/**
+ * Deploy settings keep supplied text byte for byte and preserve the provider's failures.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, layer } from "@effect/vitest"
+import { assertExitFailure, assertNone, assertSome } from "@effect/vitest/utils"
+import * as Cause from "effect/Cause"
+import * as Config from "effect/Config"
+import * as ConfigProvider from "effect/ConfigProvider"
+import * as Effect from "effect/Effect"
+import * as Redacted from "effect/Redacted"
+
+import { exactTrueOf, secretOf, textOf } from "../src/internal/Deployment.config.ts"
+
+const provider = ConfigProvider.layer(
+  ConfigProvider.fromEnv({
+    preserveEmptyStrings: true,
+    env: {
+      EMPTY: "",
+      TRUE: "true",
+      FALSE: "false",
+      ZERO: "0",
+      YES: "yes",
+      SPACES: " \t\u00a0 ",
+      SECRET: "  synthetic secret\u00a0 "
+    }
+  })
+)
+
+layer(provider)("deploy settings", (it) => {
+  it.effect.each([
+    { variable: "UNSET", enabled: false },
+    { variable: "EMPTY", enabled: false },
+    { variable: "TRUE", enabled: true },
+    { variable: "FALSE", enabled: false },
+    { variable: "ZERO", enabled: false },
+    { variable: "YES", enabled: false },
+    { variable: "SPACES", enabled: false }
+  ])(
+    "only enables an exact true flag ($variable)",
+    Effect.fnUntraced(function* ({
+      variable,
+      enabled
+    }: {
+      readonly variable: string
+      readonly enabled: boolean
+    }): Effect.fn.Return<void, Config.ConfigError> {
+      const flag = yield* exactTrueOf(variable)
+      expect(flag).toBe(enabled)
+    })
+  )
+
+  it.effect(
+    "treats empty text as absent and preserves whitespace-only text",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
+      const unset = yield* textOf("UNSET")
+      const empty = yield* textOf("EMPTY")
+      const whitespace = yield* textOf("SPACES")
+      assertNone(unset)
+      assertNone(empty)
+      assertSome(whitespace, " \t\u00a0 ")
+    })
+  )
+
+  it.effect(
+    "filters blank secrets and preserves every byte of a nonblank secret",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
+      const unset = yield* secretOf("UNSET")
+      const empty = yield* secretOf("EMPTY")
+      const whitespace = yield* secretOf("SPACES")
+      const secret = yield* secretOf("SECRET")
+      assertNone(unset)
+      assertNone(empty)
+      assertNone(whitespace)
+      assertSome(secret, Redacted.make("  synthetic secret\u00a0 "))
+      expect(Redacted.value(secret.value)).toBe("  synthetic secret\u00a0 ")
+    })
+  )
+})
+
+const unavailable = new ConfigProvider.SourceError({ message: "synthetic config unavailable" })
+
+layer(ConfigProvider.layer(ConfigProvider.make(() => Effect.fail(unavailable))))("failed config source", (it) => {
+  it.effect(
+    "propagates provider failure reading text",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
+      const exit = yield* Effect.exit(textOf("SETTING"))
+      assertExitFailure(exit, Cause.fail(new Config.ConfigError(unavailable)))
+    })
+  )
+})

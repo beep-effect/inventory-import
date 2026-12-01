@@ -7,21 +7,32 @@
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertExitFailure, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as HttpClient from "effect/http/HttpClient"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import * as OnePassword from "@alchemy.run/1password"
+import * as Alchemy from "alchemy"
+import { AlchemyContext } from "alchemy/AlchemyContext"
+import { AuthProvidersLive, ProfileStore } from "alchemy/Auth"
 import { vi } from "vitest"
 
-import { referencesIn, secretNamesOf } from "@beep/infra/OpReferences"
-import { referencesWanted } from "@beep/infra/OpReferencesSecrets"
+import { opEnvFile, ownEnvFile, referencesIn, secretNamesOf } from "@beep/infra/OpReferences"
+import { SecretReferencesError, opEnvReferences, referencesWanted } from "@beep/infra/OpReferencesSecrets"
 import { planFor } from "@beep/infra/StagePlan"
 
 /** A value that must reach nothing. */
@@ -33,35 +44,49 @@ const names = (stage: string) => {
   return secretNamesOf(plan.success)
 }
 
-/**
- * `referencesWanted` with this text in place of `env/op.env` and this one in place of the owner's own `op.env.local`.
- * The configuration it is handed holds nothing, as the one Alchemy hands a `secrets` entry holds nothing of the
- * process's environment: what a workflow sets is set where a workflow sets it, in the process.
- */
-const wanted: {
-  (own: string): (text: string) => Effect.Effect<Record<string, string>, never, Path.Path>
-  (text: string, own: string): Effect.Effect<Record<string, string>, never, Path.Path>
-} = dual(2, (text: string, own: string) =>
-  referencesWanted(["OPENROUTER_API_KEY", "PREVIEW_TEST_ACCOUNT_PASSWORD", "PREVIEW_CLOUDFLARE_API_TOKEN"]).pipe(
-    Effect.provideService(
-      FileSystem.FileSystem,
-      FileSystem.makeNoop({
-        readFileString: (file) => Effect.succeed(Str.endsWith("op.env.local")(file) ? own : text)
-      })
-    ),
-    Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv({ env: {} }))
+vi.mock("@alchemy.run/1password", { spy: true })
+
+const requested = ["OPENROUTER_API_KEY", "PREVIEW_TEST_ACCOUNT_PASSWORD", "PREVIEW_CLOUDFLARE_API_TOKEN"]
+const wanted = referencesWanted(requested)
+const text =
+  "OPENROUTER_API_KEY=op://vault/model/credential\nPREVIEW_TEST_ACCOUNT_PASSWORD=op://vault/preview/password\n"
+const own = 'PREVIEW_CLOUDFLARE_API_TOKEN="op://A Vault/Second Account/TOKEN"\nOPENROUTER_API_KEY=op://vault/own/key\n'
+const committedReferences = {
+  OPENROUTER_API_KEY: "op://vault/model/credential",
+  PREVIEW_TEST_ACCOUNT_PASSWORD: "op://vault/preview/password"
+}
+const localReferences = {
+  OPENROUTER_API_KEY: "op://vault/own/key",
+  PREVIEW_CLOUDFLARE_API_TOKEN: "op://A Vault/Second Account/TOKEN"
+}
+
+const fixtures = (readFileString: FileSystem.FileSystem["readFileString"]) =>
+  Layer.mergeAll(
+    Path.layer,
+    Layer.succeed(FileSystem.FileSystem, FileSystem.makeNoop({ readFileString })),
+    ConfigProvider.layer(ConfigProvider.fromEnv({ env: { CI: "true" } }))
   )
-)
+
+const packagePath = Str.slice(0, -"/test".length)(import.meta.dirname)
+const absentFiles = FileSystem.makeNoop({})
+const files = (contents: Readonly<Record<string, string>>) =>
+  fixtures((file) =>
+    O.match(R.get(contents, Str.slice(packagePath.length + 1)(file)), {
+      onSome: Effect.succeed,
+      onNone: () => absentFiles.readFileString(file)
+    })
+  )
 
 /** The process's environment for one case, put back afterwards. */
 const inProcess: {
-  (env: Record<string, string>): <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
-  <A, E, R>(effect: Effect.Effect<A, E, R>, env: Record<string, string>): Effect.Effect<A, E, R>
-} = dual(2, <A, E, R>(effect: Effect.Effect<A, E, R>, env: Record<string, string>) =>
+  (env: Record<string, string | undefined>): <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+  <A, E, R>(effect: Effect.Effect<A, E, R>, env: Record<string, string | undefined>): Effect.Effect<A, E, R>
+} = dual(2, <A, E, R>(effect: Effect.Effect<A, E, R>, env: Record<string, string | undefined>) =>
   Effect.acquireUseRelease(
     Effect.sync(() => {
       // This check itself may run in a workflow: every case states the `CI` it means.
-      vi.stubEnv("CI", "")
+      vi.stubEnv("CI", undefined)
+      A.forEach(requested, (name) => vi.stubEnv(name, undefined))
       A.forEach(R.toEntries(env), ([name, value]) => vi.stubEnv(name, value))
     }),
     () => effect,
@@ -109,71 +134,127 @@ describe("the references a stack asks 1Password for", () => {
   })
 })
 
-layer(Path.layer)("the references a stack asks 1Password for, read from the file", (it) => {
-  const text =
-    "OPENROUTER_API_KEY=op://vault/model/credential\nPREVIEW_TEST_ACCOUNT_PASSWORD=op://vault/preview/password\n"
-  const both = {
-    OPENROUTER_API_KEY: "op://vault/model/credential",
-    PREVIEW_TEST_ACCOUNT_PASSWORD: "op://vault/preview/password"
-  }
+type ReferenceServices = FileSystem.FileSystem | Path.Path
 
-  it.effect(
-    "on a workstation the file's references are wanted; with nothing filled in, none",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
-      const atDesk = yield* inProcess(wanted(text, ""), {})
-      const unfilled = yield* inProcess(wanted("# nothing filled in yet\n", ""), {})
-      expect(atDesk).toEqual(both)
-      expect(unfilled).toEqual({})
-    })
-  )
-
-  it.effect(
-    "in a workflow, which sets CI in the process and nowhere else, none are wanted whatever the files hold",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
-      const inWorkflow = yield* inProcess(wanted(text, "PREVIEW_CLOUDFLARE_API_TOKEN=op://v/i/f\n"), { CI: "true" })
-      const notOne = yield* inProcess(wanted(text, ""), { CI: "false" })
-      const zero = yield* inProcess(wanted(text, ""), { CI: "0" })
-      const empty = yield* inProcess(wanted(text, ""), { CI: "" })
-      const spaces = yield* inProcess(wanted(text, ""), { CI: " " })
-      expect(inWorkflow).toEqual({})
-      expect(notOne).toEqual(both)
-      expect(zero).toEqual(both)
-      expect(empty).toEqual(both)
-      expect(spaces).toEqual({})
-    })
-  )
-
-  it.effect(
-    "a variable the process already holds is not asked of 1Password",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
-      const exported = yield* inProcess(wanted(text, ""), { PREVIEW_TEST_ACCOUNT_PASSWORD: "given in the shell" })
-      expect(exported).toEqual({ OPENROUTER_API_KEY: "op://vault/model/credential" })
-    })
-  )
-
-  it.effect(
-    "a variable exported empty is held too: Alchemy would rank the empty one over 1Password's answer",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
-      const empty = yield* inProcess(wanted(text, ""), { OPENROUTER_API_KEY: "" })
-      expect(empty).toEqual({ PREVIEW_TEST_ACCOUNT_PASSWORD: "op://vault/preview/password" })
-    })
-  )
-
-  it.effect(
-    "his own file is read too, after the committed one: a name in both takes his",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
-      const withOwn = yield* inProcess(
-        wanted(
-          text,
-          'PREVIEW_CLOUDFLARE_API_TOKEN="op://A Vault/Second Account/TOKEN"\nOPENROUTER_API_KEY=op://vault/own/key\n'
-        ),
-        {}
-      )
-      expect(withOwn).toEqual({
-        OPENROUTER_API_KEY: "op://vault/own/key",
-        PREVIEW_TEST_ACCOUNT_PASSWORD: "op://vault/preview/password",
-        PREVIEW_CLOUDFLARE_API_TOKEN: "op://A Vault/Second Account/TOKEN"
+describe("the references a stack reads from its files", () => {
+  layer(files({ [opEnvFile]: text, [ownEnvFile]: own }))((it) => {
+    it.effect(
+      "the owner's reference wins over a committed reference of the same name",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ReferenceServices> {
+        const references = yield* inProcess(wanted, {})
+        expect(references).toEqual({ ...committedReferences, ...localReferences })
       })
+    )
+  })
+
+  layer(files({ [opEnvFile]: text }))((it) => {
+    it.effect.each(["false", "0", ""])(
+      "reads the committed file with CI=%j and no local file",
+      Effect.fnUntraced(function* (CI: string): Effect.fn.Return<void, never, ReferenceServices> {
+        const references = yield* inProcess(wanted, { CI })
+        expect(references).toEqual(committedReferences)
+      })
+    )
+
+    it.effect.each(["", "synthetic shell value"])(
+      "skips a name whose exported value is %j",
+      Effect.fnUntraced(function* (value: string): Effect.fn.Return<void, never, ReferenceServices> {
+        const references = yield* inProcess(wanted, { OPENROUTER_API_KEY: value })
+        expect(references).toEqual({
+          PREVIEW_TEST_ACCOUNT_PASSWORD: committedReferences.PREVIEW_TEST_ACCOUNT_PASSWORD
+        })
+      })
+    )
+  })
+
+  layer(fixtures(() => Effect.die(new Cause.NoSuchElementError("CI must never read the references files"))))((it) => {
+    it.effect.each(["true", " ", "yes"])(
+      "does not read either file with CI=%j",
+      Effect.fnUntraced(function* (CI: string): Effect.fn.Return<void, never, ReferenceServices> {
+        const references = yield* inProcess(wanted, { CI })
+        expect(references).toEqual({})
+      })
+    )
+  })
+
+  layer(files({ [ownEnvFile]: own }))((it) => {
+    it.effect(
+      "reads a local file when the committed file is absent",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ReferenceServices> {
+        const references = yield* inProcess(wanted, {})
+        expect(references).toEqual(localReferences)
+      })
+    )
+  })
+
+  layer(files({}))((it) => {
+    it.effect(
+      "asks for nothing when both files are absent",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ReferenceServices> {
+        const references = yield* inProcess(wanted, {})
+        expect(references).toEqual({})
+      })
+    )
+  })
+})
+
+const vaultServices = Layer.mergeAll(
+  files({ [opEnvFile]: text }),
+  Layer.succeed(Alchemy.Stage, "prod"),
+  Layer.succeed(Alchemy.Stack, {
+    name: "test-references",
+    stage: "prod",
+    resources: {},
+    bindings: {},
+    actions: {}
+  }),
+  Layer.mock(AlchemyContext, { dotAlchemy: ".alchemy", dev: false, adopt: false }),
+  AuthProvidersLive,
+  Layer.mock(ProfileStore, {}),
+  Layer.succeed(
+    HttpClient.HttpClient,
+    HttpClient.make(() => Effect.die(new Cause.NoSuchElementError("network is unavailable in this test")))
+  ),
+  Layer.mock(ChildProcessSpawner.ChildProcessSpawner, {}),
+  Layer.mock(SecureRandom.SecureRandom, {})
+)
+
+const vault = vi.mocked(OnePassword.SecretReferences)
+const buildReferences = opEnvReferences((stage) => (stage === "prod" ? requested : [])).layer.pipe(Layer.build)
+
+layer(vaultServices)("the stack's vault provider", (it) => {
+  it.beforeEach(() => {
+    vault.mockReset()
+  })
+
+  it.effect(
+    "constructs no provider when every reference is skipped",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Layer.Success<typeof vaultServices> | Scope.Scope> {
+      yield* inProcess(buildReferences, { CI: "true" })
+      expect(vault).not.toHaveBeenCalled()
+    })
+  )
+
+  it.effect(
+    "hands the vault exactly the selected references",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Layer.Success<typeof vaultServices> | Scope.Scope> {
+      vault.mockReturnValue(new OnePassword.OnePasswordSecretsProvider({ layer: Layer.empty }))
+      yield* inProcess(buildReferences, { OPENROUTER_API_KEY: "synthetic external value" })
+      expect(vault).toHaveBeenCalledExactlyOnceWith({
+        references: { PREVIEW_TEST_ACCOUNT_PASSWORD: committedReferences.PREVIEW_TEST_ACCOUNT_PASSWORD }
+      })
+    })
+  )
+
+  it.effect(
+    "dies with the original cause when the vault refuses",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Layer.Success<typeof vaultServices> | Scope.Scope> {
+      const cause = "synthetic vault refusal"
+      vault.mockReturnValue(
+        new OnePassword.OnePasswordSecretsProvider({ layer: Layer.effectDiscard(Effect.fail(cause)) })
+      )
+      const exit = yield* inProcess(Effect.exit(buildReferences), {})
+      assertExitFailure(exit, Cause.die(SecretReferencesError.make({ cause })))
     })
   )
 })

@@ -21,8 +21,6 @@ import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare"
@@ -53,26 +51,13 @@ import {
   testPasswordOf,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
-import { NonBlankSecret } from "./internal/Secret.ts"
+import { exactTrueOf, secretOf, textOf } from "./internal/Deployment.config.ts"
 
 /**
  * The model the app asks, and the one it falls back to. The same two values as `apps/inventory/wrangler.jsonc`,
  * which local development reads; a deployed stage reads these.
  */
 const modelIds = { AI_MODEL: "anthropic/claude-haiku-5.5", AI_FALLBACK_MODELS: "google/gemini-3.8-flash" } as const
-
-/** A variable the deploy's environment holds, when it holds anything: a workflow sets a missing one to nothing. */
-const secretOf = (variable: string) =>
-  Config.Redacted(variable).pipe(
-    Config.option,
-    Config.map(O.filter((value) => value.pipe(Redacted.value, S.is(NonBlankSecret))))
-  )
-
-/** A variable's text, when it holds any: a workflow writes an unset GitHub variable as "". */
-const textOf = Effect.fnUntraced(function* (variable: string): Effect.fn.Return<O.Option<string>, Config.ConfigError> {
-  const given = yield* Config.option(Config.String(variable))
-  return O.filter(given, Str.isNonEmpty)
-})
 
 const textFrom = Effect.fnUntraced(function* (
   source: StagePlan["signUp"]
@@ -103,9 +88,9 @@ export const inventory = Effect.gen(function* () {
   // Decision "infra, a missing model key": a stage whose plan names a key stops without one, unless the flag
   // says it is meant. A stage whose plan names none never reads the variable.
   const given = plan.modelKey.from === "nowhere" ? O.none() : yield* secretOf(plan.modelKey.variable)
-  const onPurpose = yield* Config.String(withoutModelKeyFlag).pipe(Config.withDefault(""))
+  const withoutOnPurpose = yield* exactTrueOf(withoutModelKeyFlag)
   const modelKey = yield* Result.match(
-    modelKeyFor({ stage: plan.stage, source: plan.modelKey, key: given, withoutOnPurpose: onPurpose === "true" }),
+    modelKeyFor({ stage: plan.stage, source: plan.modelKey, key: given, withoutOnPurpose }),
     { onFailure: Effect.die, onSuccess: Effect.succeed }
   )
   const signUp = yield* textFrom(plan.signUp)
@@ -182,7 +167,7 @@ export const inventory = Effect.gen(function* () {
   const inWorkflow = yield* Config.Boolean("CI").pipe(Config.withDefault(false))
   // The setup command hands its terminal to the deploy, and a terminal is not proof of a person: it asks for the
   // password to be left out, and its owner reads it with a deploy of his own (`goals/infra/PLAN.md`).
-  const hidden = yield* Config.String("HIDE_TEST_ACCOUNT_PASSWORD").pipe(Config.withDefault(""))
+  const hidden = yield* exactTrueOf("HIDE_TEST_ACCOUNT_PASSWORD")
 
   // The model's Worker: no `workers.dev` address and no domain on any stage, so the binding below is the only way
   // in. Its Durable Objects keep the models' records, so a deploy that replaces it loses them. It is yielded before
@@ -275,7 +260,7 @@ export const inventory = Effect.gen(function* () {
       onSome: (password) =>
         inWorkflow
           ? "minted for this stage; not shown in a workflow's log"
-          : hidden === "true"
+          : hidden
             ? "minted for this stage; not shown in this run. Deploy the stage again yourself to read it"
             : Output.map(password.text, Redacted.value)
     })
