@@ -57,6 +57,8 @@ import { Variant } from "@inventory/review/Draft/values/Variant.value"
 import { density } from "@inventory/review/Grid/Density.atoms"
 import { Density } from "@inventory/review/Grid/values/Density.value"
 import { kept } from "@inventory/review/Kept/Kept.atoms"
+import { Card } from "@inventory/review/Queue/values/Card.value"
+import { Place } from "@inventory/review/Queue/values/Place.value"
 import { Activity } from "@inventory/review/Region/values/Activity.value"
 import { ActivitySource, ActivityStep } from "@inventory/review/Region/values/ActivityStep.value"
 import { Choice } from "@inventory/review/Region/values/Choice.value"
@@ -310,6 +312,9 @@ describe("the names of the stored schemas", () => {
     expect(S.resolveAnnotations(ListMode)?.identifier).toBe("@beep/inventory/review/parts/ListMode")
     // The row height's, as `Density.atoms.ts` gave it before it moved to `Grid/values/Density.value.ts`.
     expect(S.resolveAnnotations(Density)?.identifier).toBe("@beep/inventory/review/Density/Density")
+    // A phone queue's place and card, as `internal/ReviewQueue.tsx` gave them before they moved to `Queue/values/`.
+    expect(S.resolveAnnotations(Place)?.identifier).toBe("@beep/inventory/review/ReviewQueue/Place")
+    expect(S.resolveAnnotations(Card)?.identifier).toBe("@beep/inventory/review/ReviewQueue/Card")
   })
 
   it("hold a phone's queue to a group or a row, the two cases of Entry it was first built from", () => {

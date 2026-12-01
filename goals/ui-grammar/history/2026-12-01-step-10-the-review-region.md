@@ -273,3 +273,27 @@ One commit for each part, in the plan's order (plan step 1 was the two questions
    again, atom-names refused it; a literal constant added to `GridWidths.rules.ts`, block-files refused it. Not caught
    by any review test: `reasonColumn`'s id `review:reason` (not stored), `fillLeast` at 60 and `expander` at 24
    (all 291 pass); unchanged code, moved as it was.
+
+10. **Queue/.** `internal/ReviewQueue.tsx` is `Queue/ReviewQueue.component.tsx` (git rename) with `ReviewQueue` and
+    `ReviewQueueProps` (was the private `QueueProps`); `WhySheet`, `Decision`, `GroupCard`, `RowCard` and `QueueBody`
+    stay private there. Out of it:
+    - `Queue/values/Place.value.ts` and `Queue/values/Card.value.ts`: the two private schemas, now exported, each with
+      its written-out `Encoded` and its identity as written (`$ReviewId.create("ReviewQueue")`, so
+      `@beep/inventory/review/ReviewQueue/Place` and `.../Card`).
+    - `Queue/ReviewQueue.data.ts`: `page` (30), read by `Place`'s start and by the list's "Show 30 more".
+    - `Queue/ReviewQueue.runtime.ts`: `makeQueue` and the `Queue` interface, with the private `cardKey` (only
+      `makeQueue` reads it).
+    - `Queue/ReviewQueue.atoms.ts`: `QueueScope`.
+
+    One importer rewritten (`ReviewRegion.component.tsx`). `beep.modules` gains `Queue`. `StoredKeys.test.ts` pins the
+    two identifiers, which nothing pinned (they were private), in the same commit as the move; and
+    `ReviewRegion.atoms.test.ts` gains "a phone queue's atoms": the first card, the 30 rows of a plain list, and the card
+    that takes a decided one's place, which no test read before.
+
+    Lines fallen: atom-builds `internal/ReviewQueue.tsx` 6; block-files 1; props-types 1. Moved with its rename: the
+    defaults baseline's `[6, 0, 0, 0]` is `Queue/ReviewQueue.component.tsx` (`laws defaults --write` moved it; the two
+    lines of main's it also lowered were put back).
+
+    Proven by breaking once: `Place`'s identity changed, the pin failed; `page` at 31, the new queue test failed (before
+    it, all 291 review tests and catalog-web's 608 passed with `page` at 31, and with `cardKey` giving every row the same
+    key); `cardKey` giving every row the same key and `moved` always true, the new test failed.

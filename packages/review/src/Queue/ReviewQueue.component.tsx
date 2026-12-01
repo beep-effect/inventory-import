@@ -6,17 +6,13 @@
  */
 
 import { useAtom, useAtomSubscribe, useAtomValue } from "@effect/atom-react"
-import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import * as Atom from "effect/reactivity/Atom"
 
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import * as React from "react"
@@ -50,7 +46,6 @@ import {
   shownWith,
   valueText
 } from "../Draft/DraftWords.rules.ts"
-import { queue } from "../Draft/Lines.rules.ts"
 import { decided } from "../Draft/Lines.rules.ts"
 import { Entry } from "../Draft/values/Entry.value.ts"
 import type { FixGroup } from "../Draft/values/FixGroup.value.ts"
@@ -59,7 +54,6 @@ import type { QueueEntry } from "../Draft/values/QueueEntry.value.ts"
 import { RowView, firstCellName, leftOutReasonOf, openProblem, proposedMark } from "../Draft/values/RowView.value.ts"
 import { TotalCells } from "../Draft/values/TotalCells.value.ts"
 import { defaultReviewWords } from "../Region/ReviewWords.data.ts"
-import { FilterId } from "../Region/values/FilterId.value.ts"
 import type { Fix } from "../Region/values/Fix.value.ts"
 import { Problem } from "../Region/values/Problem.value.ts"
 import type { ProblemKind } from "../Region/values/ProblemKind.value.ts"
@@ -77,94 +71,9 @@ import { GroupChange } from "../Row/GroupChange.component.tsx"
 import { Overlay } from "../Row/Overlay.component.tsx"
 import { Reason } from "../Row/Reason.component.tsx"
 import { ReasonTag } from "../Row/ReasonTag.component.tsx"
-import { $ReviewId } from "./identity.ts"
-
-// Each enum's own guard, made once: these run for every row and every cell.
-
-const page = 30
-
-/** Where one queue is: the card shown, and how many rows of a plain list are drawn. */
-class Place extends S.Opaque<Place, { readonly brand: unique symbol }>()(
-  S.Struct({
-    at: S.Int.pipe(S.withConstructorDefault(Effect.succeed(0))),
-    shown: S.Int.pipe(S.withConstructorDefault(Effect.succeed(page)))
-  }).pipe(
-    $ReviewId.create("ReviewQueue").annoteSchema("Place", { description: "The current decision and visible row limit" })
-  )
-) {}
-
-/** The card on screen: what names its decision, and whether it has just taken another card's place. */
-class Card extends S.Opaque<Card, { readonly brand: unique symbol }>()(
-  S.Struct({
-    key: S.String.pipe(S.withConstructorDefault(Effect.succeed("")), S.withDecodingDefaultTypeKey(Effect.succeed(""))),
-    moved: S.Boolean.pipe(
-      S.withConstructorDefault(Effect.succeed(false)),
-      S.withDecodingDefaultTypeKey(Effect.succeed(false))
-    )
-  }).pipe(
-    $ReviewId
-      .create("ReviewQueue")
-      .annoteSchema("Card", { description: "The queue card currently shown, or its empty starting state" })
-  )
-) {}
-
-/** What one queue holds and works out from the region it is in. */
-interface Queue {
-  readonly place: Atom.Writable<Place>
-  /** The decisions the queue goes through: every one, or the rows that cannot be imported as written. */
-  readonly decisions: Atom.Atom<ReturnType<typeof queue>>
-  /** The column labels by id. */
-  readonly labels: Atom.Atom<HashMap.HashMap<string, string>>
-  /** The card on screen. `moved` is true when it took another card's place: after a decision, or a step along. */
-  readonly card: Atom.Atom<Card>
-  /**
-   * For `card`: once a card that took another's place is drawn, focus goes to its first button. Not for the first
-   * card the queue shows, nor for a card that is still the one on screen.
-   */
-  readonly focusCard: (now: Card) => void
-}
-
-const makeQueue = (region: Region): Queue => {
-  const place = Atom.make(Place.make({}))
-  const split = Atom.map(region.ui, (now) => now.split)
-  const decisions = Atom.readable((get) =>
-    queue({ views: get(region.views), split: get(split), blocked: FilterId.is.cannot(get(region.filter)) })
-  )
-  return {
-    place,
-    decisions,
-    labels: Atom.map(region.input.columns, (columns) =>
-      HashMap.fromIterable(A.map(columns, (column) => [column.id, column.label] as const))
-    ),
-    card: Atom.readable((get): Card => {
-      const list = get(decisions)
-      const shown = A.get(list, Math.min(get(place).at, Math.max(0, list.length - 1)))
-      const before = get.self<Card>()
-      return O.match(shown, {
-        onNone: () => Card.make({}),
-        onSome: (entry) => {
-          const now = cardKey(entry)
-          return Card.make({
-            key: now,
-            moved: Str.isNonEmpty(now) && O.exists(before, (was) => Str.isNonEmpty(was.key) && was.key !== now)
-          })
-        }
-      })
-    }),
-    // The atoms change before the card is drawn: the focus is put there a frame later, when it is on screen.
-    focusCard: (now) => {
-      if (!now.moved) return
-      requestAnimationFrame(() =>
-        document
-          .querySelector<HTMLElement>(`[data-review-region="${CSS.escape(region.id)}"] [data-card] [data-first-action]`)
-          ?.focus()
-      )
-    }
-  }
-}
-
-/** One queue's atoms, made when it is first drawn from the region it is in. */
-const QueueScope = ScopedAtom.make((region: Region) => Atom.make(makeQueue(region)))
+import { QueueScope } from "./ReviewQueue.atoms.ts"
+import { page } from "./ReviewQueue.data.ts"
+import { Place } from "./values/Place.value.ts"
 
 // Decide how an absent cell is drawn only where the screen needs text.
 const cellText: {
@@ -246,14 +155,6 @@ function Decision(props: CardProps & { readonly entry: QueueEntry }) {
     rest: () => null
   })
 }
-
-/** What names one decision's card: its group, or its row. */
-const cardKey = Entry.match({
-  group: ({ group }) => `g:${group.id}`,
-  row: ({ view }) => view.row.id,
-  kind: () => "",
-  rest: () => ""
-})
 
 function GroupCard(props: CardProps & { readonly group: FixGroup }) {
   const { group, actions, groupActions } = props
@@ -663,7 +564,8 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
   )
 }
 
-type QueueProps = {
+/** What the phone's review takes from the region that draws it. */
+export type ReviewQueueProps = {
   readonly deciding: boolean
   /** The cards are the rows that cannot be imported as written, one by one, instead of the decisions. */
   readonly blocked?: boolean
@@ -683,7 +585,7 @@ type QueueProps = {
  * each row that needs the person, with its reason, the change and what each button will do. The other views are a
  * plain two-line list. Nothing scrolls sideways. It reads the region it is in (`RegionScope`, `TableScope`).
  */
-export function ReviewQueue(props: QueueProps) {
+export function ReviewQueue(props: ReviewQueueProps) {
   const region = useAtomValue(RegionScope.use())
   return (
     <QueueScope.Provider value={region}>
@@ -692,7 +594,7 @@ export function ReviewQueue(props: QueueProps) {
   )
 }
 
-function QueueBody(props: QueueProps & { readonly region: Region }) {
+function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
   const { region } = props
   const table = useAtomValue(TableScope.use())
   const queueOf = useAtomValue(QueueScope.use())

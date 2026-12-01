@@ -1,5 +1,4 @@
 {
-  "packages/review/src/internal/ReviewQueue.tsx": 1,
   "packages/review/src/internal/WorkList.tsx": 1,
   "packages/review/src/internal/atomContext.adapter.ts": 1,
   "packages/review/src/internal/atoms/moves.ts": 1,

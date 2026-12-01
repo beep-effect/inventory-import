@@ -198,6 +198,7 @@
       "held": [2, 0, 0, 0],
       "from": ["packages/review/src/internal/ReviewGrid.atoms.ts"]
     },
+    "packages/review/src/Queue/ReviewQueue.component.tsx": [6, 0, 0, 0],
     "packages/review/src/Region/values/Problem.value.ts": {
       "held": [1, 0, 0, 0],
       "from": ["packages/review/src/ReviewRegion.schema.ts"]
@@ -212,7 +213,6 @@
       "held": [2, 0, 0, 0],
       "from": ["packages/review/src/internal/parts.tsx"]
     },
-    "packages/review/src/internal/ReviewQueue.tsx": [6, 0, 0, 0],
     "packages/review/src/internal/WorkList.tsx": [2, 0, 0, 0],
     "packages/review/src/internal/atoms/regionTable.ts": [1, 0, 0, 0],
     "packages/review/test/fixtures/jobs.ts": [2, 0, 0, 0]

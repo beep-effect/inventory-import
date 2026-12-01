@@ -66,6 +66,8 @@ import { columns, makeRows, problemKinds, recheck } from "@inventory/review/fixt
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
+import { makeQueue } from "../src/Queue/ReviewQueue.runtime.ts"
+
 const preloadLogs: Array<{ readonly level: string; readonly message: unknown; readonly cause: Cause.Cause<unknown> }> =
   []
 const preloadLogger = Logger.make(({ cause, logLevel, message }) => {
@@ -1005,6 +1007,34 @@ describe("the review region's atoms", () => {
     expect(at.registry.get(at.region.ui).kind).toEqual(O.some(next.kind.id))
     expect(at.registry.get(at.region.activeKind)).toEqual(O.some(next.kind.id))
     expect(at.registry.get(at.region.activeKind)).not.toEqual(O.some(after.kind.id))
+  })
+})
+
+describe("a phone queue's atoms", () => {
+  it("shows the first decision, draws 30 rows of a plain list, and moves to the next card after a decision", () => {
+    const at = onPage(startWorld)
+    const queue = makeQueue(at.region)
+    at.release.push(at.registry.mount(queue.card), at.registry.mount(queue.decisions))
+    expect(at.registry.get(queue.place)).toMatchObject({ at: 0, shown: 30 })
+    const first = at.registry.get(queue.decisions)[0]
+    assertDefined(first)
+    const key = Entry.match(first, {
+      group: ({ group }) => `g:${group.id}`,
+      row: ({ view }) => view.row.id,
+      kind: () => "",
+      rest: () => ""
+    })
+    // The first card the queue shows has taken no other card's place.
+    expect(at.registry.get(queue.card)).toMatchObject({ key, moved: false })
+    Entry.match(first, {
+      group: ({ group }) => at.regionTable.groupActions.accept(group.id),
+      row: ({ view }) => at.regionTable.actions.leaveOut(view.row.id),
+      kind: () => undefined,
+      rest: () => undefined
+    })
+    const next = at.registry.get(queue.card)
+    expect(next.key).not.toBe(key)
+    expect(next.moved).toBe(true)
   })
 })
 
