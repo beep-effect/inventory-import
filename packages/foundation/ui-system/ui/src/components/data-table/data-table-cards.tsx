@@ -21,7 +21,10 @@ interface DataTableCardsProps<TData extends RowData> {
   /** Shown in place of cards when the page has no rows. */
   empty: React.ReactNode
   /** True when this row has nothing in this column: the card leaves the line out. */
-  blank?: (columnId: string, row: TData) => boolean
+  blank?: {
+    (row: TData): (columnId: string) => boolean
+    (columnId: string, row: TData): boolean
+  }
   /** Columns that are not lines of the card, such as a column of row buttons. */
   hide?: ReadonlyArray<string>
   /** The row's own buttons, at the foot of its card in reach of a thumb. */

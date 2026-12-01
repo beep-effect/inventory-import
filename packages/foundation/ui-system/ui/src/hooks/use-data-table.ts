@@ -421,7 +421,10 @@ export function dataTableStore(input: {
    * Whether the only difference between the filters in the address and the next ones is a value being typed: every
    * column that changed is a typed kind and still has a value. Clearing a field, or choosing from a list, is not.
    */
-  function isTyping(current: ColumnFilterItem[], next: ColumnFilterItem[]) {
+  const isTyping: {
+    (next: ColumnFilterItem[]): (current: ColumnFilterItem[]) => boolean
+    (current: ColumnFilterItem[], next: ColumnFilterItem[]): boolean
+  } = dual(2, (current: ColumnFilterItem[], next: ColumnFilterItem[]): boolean => {
     const changed = A.filter(filterableIds, (id) => {
       const before = A.filter(current, (filter) => filter.id === id)
       const after = A.filter(next, (filter) => filter.id === id)
@@ -434,7 +437,7 @@ export function dataTableStore(input: {
         (id) => A.contains(typedVariants, String(filterVariants[id])) && A.some(next, (filter) => filter.id === id)
       )
     )
-  }
+  })
 
   return {
     now,

@@ -130,14 +130,17 @@ function DataTableSliderFilterContent<TData extends RowData>({
     return [nextDrafts[0] ?? range[0].toString(), nextDrafts[1] ?? range[1].toString()]
   }
 
-  function onDraftChange(index: 0 | 1, value: string) {
+  const onDraftChange: {
+    (value: string): (index: 0 | 1) => void
+    (index: 0 | 1, value: string): void
+  } = dual(2, (index: 0 | 1, value: string): void => {
     const nextDrafts: [string | null, string | null] = index === 0 ? [value, drafts[1]] : [drafts[0], value]
     setDrafts(nextDrafts)
 
     const nextBounds = getValidRangeFilterBounds(getInputValues(nextDrafts), { bounds: [min, max] })
     if (nextBounds) setRangeFilter(nextBounds)
     onInvalidChange(!nextBounds)
-  }
+  })
 
   function onDraftCommit() {
     if (drafts[0] === null && drafts[1] === null) return

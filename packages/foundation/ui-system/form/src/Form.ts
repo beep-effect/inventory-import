@@ -277,10 +277,15 @@ export interface FormSpec<Schema extends S.ConstraintDecoder<unknown>, A, E> {
   /** The rules over more than one field. Read from what was typed, so they are said with the fields' own. */
   readonly across?: ReadonlyArray<Across<Schema["Encoded"]>>
   /** Sends what was read. `values` is what was typed, for a write that may be offered again. */
-  readonly submit: (
-    payload: Schema["Type"],
-    context: { readonly values: Schema["Encoded"] }
-  ) => Effect.Effect<A, E, Scope.Scope | AtomRegistry.AtomRegistry>
+  readonly submit: {
+    (context: {
+      readonly values: Schema["Encoded"]
+    }): (payload: Schema["Type"]) => Effect.Effect<A, E, Scope.Scope | AtomRegistry.AtomRegistry>
+    (
+      payload: Schema["Type"],
+      context: { readonly values: Schema["Encoded"] }
+    ): Effect.Effect<A, E, Scope.Scope | AtomRegistry.AtomRegistry>
+  }
   readonly refused?: Refused<Schema["Encoded"], E>
 }
 
@@ -303,7 +308,7 @@ export interface Submission<Values, A = unknown> {
 /**
  * One form, defined: everything about it that is not drawn. `words` is the app's; `spec` is the form's.
  *
- * @example makeForms(words).make({ schema: ItemEditForm, across: [activeRule], submit: (edit) => save(edit) })
+ * @example makeForms(words).make({ schema: ItemEditForm, across: [activeRule], submit: dual(2, (edit, _context) => save(edit)) })
  */
 const define =
   <Schema extends S.ConstraintDecoder<unknown>, A, E>(words: Words) =>

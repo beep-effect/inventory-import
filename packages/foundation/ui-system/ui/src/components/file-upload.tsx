@@ -234,23 +234,35 @@ const settle: {
   }
 })
 
+/** What an upload is handed to report each file's progress and outcome. */
+interface UploadReports {
+  readonly onProgress: {
+    (progress: number): (file: File) => void
+    (file: File, progress: number): void
+  }
+  readonly onSuccess: (file: File) => void
+  readonly onError: {
+    (error: { readonly message: string }): (file: File) => void
+    (file: File, error: { readonly message: string }): void
+  }
+}
+
 interface FileUploadProps extends Omit<React.ComponentProps<"div">, "defaultValue" | "onChange"> {
   value?: File[]
   defaultValue?: File[]
   onValueChange?: (files: File[]) => void
   onAccept?: (files: File[]) => void
   onFileAccept?: (file: File) => void
-  onFileReject?: (file: File, message: string) => void
+  onFileReject?: {
+    (message: string): (file: File) => void
+    (file: File, message: string): void
+  }
   onFileValidate?: (file: File) => string | null | undefined
   // Local change: the upload callback may finish inline or return an Effect with a displayable failure.
-  onUpload?: (
-    files: File[],
-    options: {
-      onProgress: (file: File, progress: number) => void
-      onSuccess: (file: File) => void
-      onError: (file: File, error: { readonly message: string }) => void
-    }
-  ) => Effect.Effect<void, string> | void
+  onUpload?: {
+    (options: UploadReports): (files: File[]) => Effect.Effect<void, string> | void
+    (files: File[], options: UploadReports): Effect.Effect<void, string> | void
+  }
   accept?: string
   maxFiles?: number
   maxSize?: number
@@ -353,7 +365,10 @@ const makeInstance: {
     }
   }
 
-  function reducer(state: Stored, action: StoreAction): Stored {
+  const reducer: {
+    (action: StoreAction): (state: Stored) => Stored
+    (state: Stored, action: StoreAction): Stored
+  } = dual(2, (state: Stored, action: StoreAction): Stored => {
     const props = drawn.current
     return StoreAction.match(action, {
       ADD_FILES: (action) => {
@@ -445,7 +460,7 @@ const makeInstance: {
         return { ...state, files: [], invalid: false }
       }
     })
-  }
+  })
 
   // The store as it is now, settled with the latest draw, then the action; written only when it changed.
   const dispatch = (action: StoreAction) => {
@@ -454,7 +469,10 @@ const makeInstance: {
     if (next !== stored) registry.set(state, next)
   }
 
-  const onProgress = (file: File, progress: number) => {
+  const onProgress: {
+    (progress: number): (file: File) => void
+    (file: File, progress: number): void
+  } = dual(2, (file: File, progress: number): void => {
     if (released || frame) return
     frame = requestAnimationFrame(() => {
       frame = 0
@@ -464,7 +482,7 @@ const makeInstance: {
         progress: Math.min(Math.max(0, progress), 100)
       })
     })
-  }
+  })
 
   // Local change: a refused upload marks every file with its failure, as upstream's did.
   const onFilesUpload = Effect.fnUntraced(
@@ -482,13 +500,13 @@ const makeInstance: {
               onSuccess: (file) => {
                 dispatch({ type: "SET_SUCCESS", file })
               },
-              onError: (file, error) => {
+              onError: dual(2, (file: File, error: { readonly message: string }): void => {
                 dispatch({
                   type: "SET_ERROR",
                   file,
                   error: error.message
                 })
-              }
+              })
             }),
           catch: (error) => (P.isError(error) ? error.message : "Upload failed")
         })
@@ -1133,7 +1151,10 @@ function FileUploadItem(props: FileUploadItemProps) {
 }
 
 interface FileUploadItemPreviewProps extends React.ComponentProps<"div"> {
-  render?: (file: File, fallback: () => React.ReactNode) => React.ReactNode
+  render?: {
+    (fallback: () => React.ReactNode): (file: File) => React.ReactNode
+    (file: File, fallback: () => React.ReactNode): React.ReactNode
+  }
   asChild?: boolean
 }
 

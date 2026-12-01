@@ -578,12 +578,15 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
     clearSearch()
   }
 
-  const removeValue = (valueToRemove: string, event?: React.MouseEvent) => {
+  const removeValue: {
+    (event: React.MouseEvent): (valueToRemove: string) => void
+    (valueToRemove: string, event: React.MouseEvent): void
+  } = dual(2, (valueToRemove: string, event: React.MouseEvent): void => {
     if (readOnly) return
-    event?.stopPropagation()
-    event?.preventDefault()
+    event.stopPropagation()
+    event.preventDefault()
     commitValues(selectedValues.filter((v) => v !== valueToRemove))
-  }
+  })
 
   const clearAll = () => {
     if (readOnly) return
@@ -827,11 +830,14 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
 
   const acceptedTypes = accept ? accept.split(",").map((t) => t.trim()) : null
 
-  const flashError = (message: string, toastOptions?: ExternalToast) => {
+  const flashError: {
+    (toastOptions: ExternalToast): (message: string) => void
+    (message: string, toastOptions: ExternalToast): void
+  } = dual(2, (message: string, toastOptions: ExternalToast): void => {
     setError(message)
     toast(message, toastOptions)
     errorTimer.start(clearError, 2000)
-  }
+  })
 
   // Local change: keep file validation and the upload in one Effect.
   const addFiles = Effect.fnUntraced(function* (newFiles: File[]): Effect.fn.Return<void> {
@@ -839,7 +845,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
     clearError()
 
     if (maxFiles && cellValue.length + newFiles.length > maxFiles) {
-      flashError(`Maximum ${maxFiles} files allowed`)
+      flashError(`Maximum ${maxFiles} files allowed`, {})
       return
     }
 
@@ -1406,7 +1412,10 @@ interface EditorKept {
   readonly setCancelling: (cancelling: boolean) => void
   readonly startValue: () => string
   readonly setStartValue: (value: string) => void
-  readonly ref: <T>(deps: ReadonlyArray<unknown>, make: () => React.RefCallback<T>) => React.RefCallback<T>
+  readonly ref: {
+    <T>(make: () => React.RefCallback<T>): (deps: ReadonlyArray<unknown>) => React.RefCallback<T>
+    <T>(deps: ReadonlyArray<unknown>, make: () => React.RefCallback<T>): React.RefCallback<T>
+  }
 }
 
 /**
@@ -1427,7 +1436,7 @@ const editorKept = Atom.family((_instance: string) =>
       setStartValue: (next) => {
         startValue = next
       },
-      ref: (deps, make) => {
+      ref: dual(2, <T,>(deps: ReadonlyArray<unknown>, make: () => React.RefCallback<T>): React.RefCallback<T> => {
         if (
           kept !== undefined &&
           kept.deps.length === deps.length &&
@@ -1438,7 +1447,7 @@ const editorKept = Atom.family((_instance: string) =>
         const ref = make()
         kept = { deps, ref }
         return ref
-      }
+      })
     }
   }).pipe(Atom.setIdleTTL(0))
 )

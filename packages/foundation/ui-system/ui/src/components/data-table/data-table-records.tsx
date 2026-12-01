@@ -181,7 +181,9 @@ export function RecordsTable<Row extends RowData>(props: {
           table={table}
           label={props.caption}
           empty={props.empty}
-          blank={(columnId, row) => O.exists(MutableHashMap.get(blanks, columnId), (blank) => blank?.(row) === true)}
+          blank={dual(2, (columnId: string, row: Row): boolean =>
+            O.exists(MutableHashMap.get(blanks, columnId), (blank) => blank?.(row) === true)
+          )}
         />
         {props.rows.length > pageSizes[0] ? (
           <div className="px-4 py-2">

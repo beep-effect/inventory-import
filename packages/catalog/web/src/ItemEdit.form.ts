@@ -312,6 +312,11 @@ export declare namespace ItemSaving {
 export const itemEditForm = catalogForms.make({
   schema: ItemEditForm,
   across: itemAcross,
-  submit: (edited, { values }): Effect.Effect<ItemSaving, ItemSaveFailure> =>
-    Effect.succeed(ItemSaving.make({ edited, typed: values }))
+  submit: dual(
+    2,
+    (
+      edited: ItemEditForm,
+      { values }: { readonly values: ItemEditForm.Encoded }
+    ): Effect.Effect<ItemSaving, ItemSaveFailure> => Effect.succeed(ItemSaving.make({ edited, typed: values }))
+  )
 })
