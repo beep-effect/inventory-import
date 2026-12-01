@@ -54,8 +54,9 @@ The upload's atoms (`startUpload`, `uploadState`, `cancelUpload` in `packages/ca
 a chosen CSV or Excel file in a worker and send its rows to the server in pieces, with progress, Cancel and
 `SheetChooser` (`packages/catalog/web/src/internal/SheetChooser.tsx`) for the sheet: never write another reader.
 The rest of a screen's behaviour: `useSavedProgress` from `@inventory/review/SavedProgressHook` (a refresh loses
-nothing), `sayError` from `@inventory/client/SayError` (words for any failure), `newRequestId` from
-`@inventory/client/ApiRuntime` (one write per press), and the kit's skeletons
+nothing), `sayError` from `@inventory/client/SayError.rules` (words for any failure) and `toastError` from
+`@inventory/client/Toast.browser` (the same words as a toast), `newRequestId` from `@inventory/client/Call.runtime`
+(one write per press), and the kit's skeletons
 (`@inventory/ui/TableSkeleton.component`, `@inventory/ui/TablePageSkeleton.component`) (loading in the real boxes). Use them before writing your own.
 
 For how a component is meant to be used, ask the shadcn tools (`mcp__shadcn`) or the `shadcn` skill before guessing

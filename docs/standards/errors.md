@@ -11,7 +11,7 @@ can do about it.
 
 - **What went wrong, and what to do instead**: "The file has no SKU column. Add one, or pick the sheet that has it."
   Never a code, a stack trace, an HTTP status, a field path or a provider's own message. `sayError(error)` from
-  `@inventory/client/SayError` is the one place a failure becomes words; `modelSentences` are the model's five (the contract's,
+  `@inventory/client/SayError.rules` is the one place a failure becomes words; `modelSentences` are the model's five (the contract's,
   `packages/catalog/contract/src/Answer/AiUnavailable.rejection.ts`, so the server's `AiUnavailable` says the same), `answeredByLine`
   says which path answered. [The form layer](forms.md) says every form problem at once. The pure `review`
   (`packages/catalog/domain/src/Review/Review.rules.ts`) does the same for a file's rows. Check: cause each refusal
@@ -44,8 +44,8 @@ can do about it.
   screen or in the response. Check: read the response body of each refusal above.
 - **An interrupt says nothing** (Benjamin, 2026-11-29): Cancel on an upload, or leaving a page mid-request, is not a
   failure. No words, no toast, no error log line. A screen reads a cause through `failureOf(cause)` (what there is to
-  say, none for an interrupt), `sayCause(cause, { fields })` (its words) or `toastCause(cause, { lead })`, all from
-  `@inventory/client/SayError`. Check: `bun run squash:check` refuses `Cause.squash` outside a test; press Cancel on an
+  say, none for an interrupt), `sayCause(cause, { fields })` (its words) both from `@inventory/client/SayError.rules`, or `toastCause(cause, { lead })`, from
+  `@inventory/client/Toast.browser`. Check: `bun run squash:check` refuses `Cause.squash` outside a test; press Cancel on an
   upload and read no error words.
 - **A defect reads as a server error does**: "Something went wrong on our side. It may not have gone through. Reload
   the page to see what is stored before trying again." A defect in the browser may also mean the action did not go
@@ -99,7 +99,7 @@ can do about it.
   (a deploy replaced it) is `ChunkNotLoaded` (`loadChunk` from `@inventory/client/Chunk.browser`) and reads "A newer version is
   out. Reload to carry on." with a Reload button, and the page never reloads by itself; a chosen file that can no
   longer be read is `FileMoved` (`fileBytes` from `@inventory/client/File.browser`) and reads "The file was moved or changed,
-  choose it again." Both words are in `sayError` (`newerVersion`, `reloadAction`). A screen that is its own chunk is
+  choose it again." Both words are in `sayError` (`newerVersion`; its button is `reloadAction` in `@inventory/client/Toast.browser`). A screen that is its own chunk is
   `lazyScreen(loadChunk(() => import("…")).pipe(Effect.map((module) => module.Screen)))` from
   `@inventory/catalog-web/LazyScreen`, never `React.lazy`: one that did not load draws `NewerVersion` in its place, not
   a blank page. A chunk fetched ahead is `prefetchChunk(load)` (`@inventory/client/Chunk.browser`), never `void import(…)`: one

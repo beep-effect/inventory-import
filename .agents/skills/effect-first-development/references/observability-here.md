@@ -13,7 +13,8 @@ the first failure, else the first defect, else a made-up `Error("All fibers inte
 "Something went wrong" and a defect beside a failure is never logged.
 
 ```ts
-import { failureOf, sayCause, toastCause } from "@inventory/client/SayError"
+import { failureOf, sayCause } from "@inventory/client/SayError.rules"
+import { toastCause } from "@inventory/client/Toast.browser"
 
 // After a press: a toast, and nothing when the person cancelled or left.
 if (Exit.isFailure(exit)) toastCause(exit.cause, { lead: O.none() })
@@ -119,7 +120,7 @@ const bytes = yield* fileBytes(file) // fails FileMoved
 ```
 
 - `sayError` gives `ChunkNotLoaded` "A newer version is out" / "Reload to carry on." and `toastError` adds the Reload
-  action (`reloadAction`) unless the screen gave its own. The page never reloads by itself.
+  action (`reloadAction`, both in `@inventory/client/Toast.browser`) unless the screen gave its own. The page never reloads by itself.
 - `FileMoved` reads "The file was moved or changed, choose it again." under "The file was not read".
 - In the reader worker both cross as their own messages (`Outdated`, `Moved`), never as `Crashed`. A worker script
   that did not load fires `worker.onerror` with no message, and the page reads that as `ChunkNotLoaded` too.
@@ -213,10 +214,10 @@ up, and only the "on our side" sentence carries it.
   `Effect.makeSpan("browser.defect", { root: true })`, reports the cause under it (`Effect.withParentSpan`,
   `ErrorReporter.report`) and ends it; its trace id is the reference (`failureReporting.defect` in
   `apps/inventory/src/web/lib/Failures.browser.ts`). `packages/client` cannot import the app's runtime, so the app
-  hands it in: `installFailureReporting(failureReporting)` in `web.main.tsx`.
+  hands it in: `installFailureReporting(failureReporting)` (`@inventory/client/SayError.runtime`) in `web.main.tsx`.
 
 ```ts
-import { referenceLine, sayError } from "@inventory/client/SayError"
+import { referenceLine, sayError } from "@inventory/client/SayError.rules"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine"
 
 const said = sayError(error, { fields: {} }) // Said.reference is O.Option<TraceId>

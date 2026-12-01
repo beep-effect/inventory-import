@@ -40,5 +40,5 @@ can follow.
   request goes out behind them.
 - **Pressing twice does nothing twice.** A button is disabled while its request is pending, and the write names
   what it acts on (an upload's key, an edit's revision, an import still open), so the server writes a repeat once;
-  a new write with nothing of its own sends one `requestId` per press (`newRequestId()` from `@inventory/client/ApiRuntime`). Check:
+  a new write with nothing of its own sends one `requestId` per press (`newRequestId()` from `@inventory/client/Call.runtime`). Check:
   double-click Confirm on the review; one confirm is stored and the second answers "already imported".

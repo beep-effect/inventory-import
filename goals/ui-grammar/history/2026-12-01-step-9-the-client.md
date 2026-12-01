@@ -1,13 +1,13 @@
 ---
 type: History
-title: "Step 9, the client: the first eight parts of the plan, file by file, and every ledger line that fell"
-description: Where each file of packages/client went, how many importers each move rewrote, each client ledger line before and after, what was proven by breaking the code, and what was not checked. Started by the builder of parts 1 to 8; the next builder finishes it.
+title: "Step 9, the client: every file and where it went, and every ledger line that fell"
+description: Where each file of packages/client went, how many importers each move rewrote, each client ledger line before and after, what was proven by breaking the code, what was not checked, and the two decisions of 2026-12-01.
 from: goals/ui-grammar
 ---
 
-# The client, 2026-12-01 (started; the next builder finishes it)
+# The client, 2026-12-01
 
-Step 9's status cell in [PLAN.md](../PLAN.md) is left to the orchestrator. This file records parts 1 to 8 of the
+Step 9's status cell in [PLAN.md](../PLAN.md) is left to the orchestrator. This file records the ten parts of the
 step's plan, on `ui-grammar/step-9-client`, cut from `main` at `e11164a9`. `origin/main` was merged in after part 8,
 once pull request 494 (which mends the known `defaults` and `literal-aliases` lines of
 `packages/foundation/ui-system` and `CreatePackage.slow.test.ts`) had merged.
@@ -48,8 +48,53 @@ One commit for each part, in the plan's order.
    `Model.rules.ts`: `liveReadMayPass`. The `Commit` hand-on went: its four readers import it from `Receipt.schema`.
    8 importer files rewritten; the `./Model` key went. Every line of the old file's code is in one of the four, but
    the `export` added to `watchOne` (checked by counting lines).
+9. **SayError in three, and Call.runtime** (`69247fbd`). `SayError.rules.ts` keeps the sentences (`Said`,
+   `referenceLine`, `sayRequestIssue`, `sayError`, `failureOf`, `sayCause`, `fileNotKept`, `newerVersion`,
+   `statusMayPass`, `isTransient`). `SayError.runtime.ts` takes what the app gives at start: the three module `let`s,
+   `installFailureReporting`, `installTroubleSentences`, `installRejectionSentences`, the types `FailureReporting`,
+   `RefusalWords` and `RefusalSentences`, and three readers the rules call each time they say a failure
+   (`installedReporting`, `installedTroubles`, `installedRefusals`). `Toast.browser.ts` takes `toastError`,
+   `toastCause` and `reloadAction` (sonner). The runtime file imports nothing of the rules, not even a type: an
+   installed refusal's words are kept as `RefusalWords`, and `sayError` adds the empty `problems` and `reference` it
+   added before. `FieldWords`, a private token schema, is `FieldLabel`, so the `words` line falls.
+   `ApiRuntime.runtime.ts` is `Call.runtime.ts` (git rename, no exported name changed). `Failures.check.ts`'s header
+   and its `squash:check` sentence name `SayError.rules` and `Toast.browser`. 32 importer files outside the client
+   (36 old import lines became 46, a `SayError` line that read a toast becoming two) plus 3 dynamic imports in the app's
+   `session.test.ts`; inside the client `Api.runtime.ts`, `Model.runtime.ts` and `Optimistic.atoms.ts`. The
+   `./SayError` and `./ApiRuntime` keys went with the last two client ledgers.
+10. **Docs** (this commit). `docs/laws.md` ("Failures"), `docs/kit.md`, `docs/architecture.md` (the client's line in
+    the layout and its row of endings: `schema` 8, `browser` 7, `atoms` 6, `rules` 6, `runtime` 5, none held without
+    a file), `docs/standards/errors.md`, `forms.md` and `working.md`, `.claude/agents/frontend.md`,
+    `.agents/skills/effect-first-development/references/observability-here.md` and the header of the app's
+    `Failures.browser.ts`.
 
-Keys left: `./package.json`, the five pattern keys, `./ApiRuntime`, `./SayError` and `./TestWorld`.
+Keys now: `./package.json`, `./*.atoms`, `./*.runtime`, `./*.rules`, `./*.browser`, `./*.schema` and `./TestWorld`.
+
+## Where each file went
+
+| Before (`e11164a9`) | After |
+| --- | --- |
+| `Api.atoms.ts` | `Api.runtime.ts`, `Api.atoms.ts`, `Api.rules.ts`, `Keeping.schema.ts` |
+| `Member.atoms.ts` | `Member.atoms.ts`, `Member.runtime.ts`, `Member.rules.ts` |
+| `Model.atoms.ts` | `Model.runtime.ts`, `Model.schema.ts`, `Model.atoms.ts`, `Model.rules.ts` |
+| `SayError.rules.ts` | `SayError.rules.ts`, `SayError.runtime.ts`, `Toast.browser.ts` |
+| `Optimistic.atoms.ts` | `Optimistic.atoms.ts`, `Optimistic.rules.ts` |
+| `Connection.atoms.ts` | `Connection.atoms.ts`, `Connection.browser.ts` |
+| `Tab.atoms.ts` | `Tab.atoms.ts`, `Tab.rules.ts` |
+| `Http.runtime.ts` | `Http.browser.ts` |
+| `ApiRuntime.runtime.ts`, `internal/writeRetry.ts` | `Call.runtime.ts` |
+| `internal/{consistencyTimeout,out,owed,readFrame,receipt,savedPress}.schema.ts` | `ConsistencyTimeout`, `Out`, `Owed`, `ReadFrame`, `Receipt`, `SavedPress`, each `.schema.ts` |
+| `Chunk.browser.ts`, `Early.browser.ts`, `File.browser.ts`, `Locks.browser.ts` | unchanged, read by `./*.browser` |
+
+32 files in `src/`, flat, each one kind; `internal/` is gone.
+
+## The two decisions
+
+Both asked by dialog on 2026-12-01, the recommended option chosen, and listed for Benjamin to confirm, since the
+orchestrator answered them on his delegation:
+[the client's toasts live in Toast.browser.ts](../../../explorations/module-taxonomy/decisions/2026-12-01-the-clients-toasts-live-in-toast-browser.md)
+and [the client's call runtime is Call.runtime.ts](../../../explorations/module-taxonomy/decisions/2026-12-01-the-clients-call-runtime-is-call-runtime.md).
+They landed with part 9.
 
 ## Differs from the plan
 
@@ -57,17 +102,23 @@ Keys left: `./package.json`, the five pattern keys, `./ApiRuntime`, `./SayError`
   law refuses the carry: `main`'s ledger already lists `Items.atoms.ts`, so a `from` has nothing to do. The request is
   now built with its checks off where the person presses Send, in the screen, as before, and `askAssistant` in
   `Items.atoms.ts` takes the built `ViewRequest`. The `unchecked` ledger is unchanged (screen 5, `Items.atoms.ts` 3).
+- **SayError.runtime imports no type of the rules.** The plan let it import `Said` as a type; it keeps a refusal's
+  words as `RefusalWords` instead, and `sayError` adds `problems: []` and `reference: none` as `installRejectionSentences`
+  did, so no import runs back from the runtime to the rules, not even one a cycle checker might count. What the person
+  reads is the same object.
+- **`FieldWords` is `FieldLabel`.** The plan said only "a non-...Words name"; it is private, so no reader changed.
+- **A new test file**, `SayError.runtime.test.ts`, beside the plan's "an install that is not installed".
 - **A new test** pins the identifiers of `Sent` and `PredictAt` (`Model.property.test.ts`): before, changing either
   failed no test.
 
 ## Ledger lines, before and after
 
-| Ledger | Before (`e11164a9`) | After part 8 |
+| Ledger | Before (`e11164a9`) | After part 10 |
 | --- | --- | --- |
 | `packages/client/ledgers/block-files.json` | `Model.atoms.ts` 3, seven `internal/` files at 1 | file gone |
-| `packages/client/ledgers/pattern-keys.json` | 13 lines | `ApiRuntime.runtime.ts` 1, `SayError.rules.ts` 1 |
+| `packages/client/ledgers/pattern-keys.json` | 13 lines | file gone (part 9) |
 | `packages/client/ledgers/literal-aliases.json` | `Api.atoms.ts` 1 | file gone |
-| `packages/client/ledgers/words.json` | `SayError.rules.ts` 1 | unchanged (not split yet) |
+| `packages/client/ledgers/words.json` | `SayError.rules.ts` 1 | file gone (part 9) |
 | `test-asserts`, `test-bodies` (client) | as on main | unchanged, same files and numbers |
 | `packages/catalog/web/ledgers/unchecked.json` | screen 5, `Items.atoms.ts` 3 | unchanged |
 | `atom-builds` (catalog-web) | screen 9 | unchanged |
@@ -86,19 +137,37 @@ Keys left: `./package.json`, the five pattern keys, `./ApiRuntime`, `./SayError`
   answer, 1 client test failed; `nextMicrotask` resuming at once, 1 client test failed and the catalog-web suite hung.
 - Model: `liveReadMayPass` made stricter, 3 failed; `watchOne`'s forget left out, 5 failed; each identifier changed,
   1 failed (the new test).
+- SayError (part 9): `installedReporting` answering the default each time, 5 failed (4 `Reference.test`, the new
+  `SayError.runtime.test`); the trouble sentences not read, 1 failed (`installedTroubles` answering none fails the new
+  test alone, run once more after a fix to it); the refusals not read, 2 failed; `toastError` showing the title for
+  the sentence, 2 failed. The `vi.mock("sonner")` of `SayError.test.ts` and of `Reference.test.ts`, each pointed at a
+  module that is not there: 1 failed in each (the toast tests read nothing), so both mocks reach `Toast.browser.ts`.
+  The app's `session.test.ts` with its three dynamic imports pointed at `Toast.browser` and its `Call.runtime` one at
+  `Api.runtime`: 5 failed.
+- A new test, `packages/client/test/SayError.runtime.test.ts`, loads the rules and the runtime fresh
+  (`vi.resetModules`) and reads a defect, a model's trouble and a refusal in the fallback words with no reference,
+  then installs through the runtime file and reads the same three in the installed words, the defect with its
+  reference and the refusal logged: the two files share one install.
 - After each part: type-check of every workspace, the client, catalog-web, access-web, review and app suites, the
   laws the moved files are in, and `fallow architecture` (0 circular dependencies, 0 re-export cycles).
 
 ## Not checked
 
 - Nothing was seen on screen: no dev server was started.
-- No full `bun run check` was run; `bun.lock` changed in part 7, so CI's full check is the first.
+- No full `bun run check` was run; `bun.lock` changed in part 7, so CI's full check is the first. `bun run
+  check:changed` passed before parts 9 and 10.
+- `bun run build` (part 9) printed "3 successful, 3 total": the app's two Vite builds ("built in 976ms", "built in
+  1.96s") with the warning that some chunks are larger than 500 kB (`dist/client/assets/index-*.js` 1,357.51 kB,
+  427.03 kB gzip), which this step did not change in kind. A cold load of the built page was not made.
+- `origin/main` moved 14 commits past the last merge; none touches `packages/client`, and it was not merged in.
 - `Keeping` as a schema is checked by the type-check and the drift test only; nothing at run time reads its schema.
 - Goal records and research that name the old keys (`@inventory/client/Api`, `MemberAtoms`, `Model`) were left as
   written; two tooling test fixtures name `@inventory/client/Api` as made-up input and were left too.
 
-## Left for the next builder
+## Left for the orchestrator
 
-- Part 9: the `SayError.rules.ts` split and the key of `ApiRuntime.runtime.ts`, both waiting on Benjamin (the toast
-  file's name; whether `ApiRuntime.runtime.ts` becomes `Call.runtime.ts`).
-- Part 10: docs, the PLAN's status cell, and the rest of this file.
+- The PLAN's status cell, the pull request and its body (the carried `defaults` exemption; `askAssistant` as above).
+- `defaults` says three review-region files hold fewer places than the baseline (`GridBands.tsx`, `draft/words.ts`,
+  `parts.tsx`): `main`'s, not this step's, left as they are.
+- Four tooling test fixtures still name `@inventory/client/Api` or `packages/client/src/Api.atoms.ts` as made-up
+  input, and two JSDoc examples of `failuresCode.ts` name `Api.atoms.ts`; left as written.

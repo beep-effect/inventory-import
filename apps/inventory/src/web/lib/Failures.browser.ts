@@ -1,6 +1,6 @@
 /**
  * WHAT `sayError` DOES WITH A FAILURE ONCE IT IS SAID, on the browser's one runtime (`appRuntime`): given to
- * `@inventory/client/SayError` at start (web.main.tsx), since that package holds no runtime. The one thing a reader
+ * `@inventory/client/SayError.runtime` at start (web.main.tsx), since that package holds no runtime. The one thing a reader
  * must not break: the reference a person reads for a browser defect is the trace id its report is written under.
  *
  * @packageDocumentation
