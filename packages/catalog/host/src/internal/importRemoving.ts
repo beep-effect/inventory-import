@@ -88,7 +88,7 @@ export const removingOf = (
                 ...Acting.ofMember(actor),
                 id: draft.id,
                 activity,
-                detail: `${draft.fileName}: ${rows}, ${O.isNone(draft.importedAt) ? "nothing had been imported" : "every item it created had been taken back"}`,
+                detail: `${draft.fileName}: ${rows}, ${O.isNone(draft.confirmed) ? "nothing had been imported" : "every item it created had been taken back"}`,
                 at
               },
               { disableChecks: true }

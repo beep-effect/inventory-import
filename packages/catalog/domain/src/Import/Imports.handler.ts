@@ -812,21 +812,18 @@ export const importsEndpoints = Effect.gen(function* () {
           fixedCells: current.fixed.cells,
           rows: current.counts.rows
         },
-        // A confirm stamps who and when in one statement: there is a result once both are stored.
-        result:
-          O.isSome(draft.importedAt) && O.isSome(draft.importedBy)
-            ? O.some({
-                importedBy: draft.importedBy.value,
-                importedAt: draft.importedAt.value,
-                created: A.countBy(outcomes, RowOutcome.guards.created),
-                updated: A.countBy(outcomes, RowOutcome.guards.updated),
-                already: A.countBy(outcomes, RowOutcome.guards.already),
-                notImported: A.countBy(outcomes, RowOutcome.guards.notImported),
-                takenBack: A.countBy(outcomes, RowOutcome.guards.takenBack),
-                fixed,
-                rows: outcomes
-              })
-            : O.none(),
+        // A confirm stamps who and when in one statement: there is a result once the stamp is stored.
+        result: O.map(draft.confirmed, (stamp) => ({
+          importedBy: stamp.by,
+          importedAt: stamp.at,
+          created: A.countBy(outcomes, RowOutcome.guards.created),
+          updated: A.countBy(outcomes, RowOutcome.guards.updated),
+          already: A.countBy(outcomes, RowOutcome.guards.already),
+          notImported: A.countBy(outcomes, RowOutcome.guards.notImported),
+          takenBack: A.countBy(outcomes, RowOutcome.guards.takenBack),
+          fixed,
+          rows: outcomes
+        })),
         history,
         takeBack,
         takenBack,

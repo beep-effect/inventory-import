@@ -15,6 +15,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Instant } from "@inventory/kernel/Text"
 
+import { DraftStampJson } from "./DraftStamp.value.ts"
 import { DraftStatus } from "./DraftStatus.value.ts"
 import { MovesJson } from "./MovesJson.value.ts"
 import { TakenBackJson } from "./TakenBackJson.value.ts"
@@ -64,8 +65,9 @@ export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
     status: DraftStatus,
     actorName: S.String,
     createdAt: Instant,
-    importedBy: S.OptionFromNullOr(S.String),
-    importedAt: S.OptionFromNullOr(Instant),
+    confirmed: S.OptionFromNullOr(DraftStampJson).pipe(
+      S.annotateKey({ description: "Who confirmed the import and when; none for an import never confirmed" })
+    ),
     revision: S.Int,
     needsAtStart: S.Int,
     choicesJson: S.String.annotateKey({
@@ -105,8 +107,7 @@ export declare namespace Draft {
     readonly status: DraftStatus.Encoded
     readonly actorName: string
     readonly createdAt: Instant.Encoded
-    readonly importedBy: string | null
-    readonly importedAt: Instant.Encoded | null
+    readonly confirmed: DraftStampJson.Encoded | null
     readonly revision: number
     readonly needsAtStart: number
     readonly choicesJson: string
