@@ -37,13 +37,12 @@ import { DecisionHistory } from "./values/DecisionHistory.value.ts"
 import { DecisionRow } from "./values/DecisionRow.value.ts"
 import type { DecisionStep } from "./values/DecisionStep.value.ts"
 import { latestChange } from "./values/DecisionStep.value.ts"
-import { DraftActivity } from "./values/DraftActivity.value.ts"
+import { DraftActivityLine } from "./values/DraftActivityLine.value.ts"
 import { DraftFact } from "./values/DraftFact.value.ts"
 import { DraftMatchActivity } from "./values/DraftMatchActivity.value.ts"
 import { DraftPlace } from "./values/DraftPlace.value.ts"
 import { DraftRead } from "./values/DraftRead.value.ts"
 import { DraftStart } from "./values/DraftStart.value.ts"
-import { DraftUploadActivity } from "./values/DraftUploadActivity.value.ts"
 import { DraftWrite, DraftWriteKind } from "./values/DraftWrite.value.ts"
 import { HistoryRow } from "./values/HistoryRow.value.ts"
 import { InputPlace } from "./values/InputPlace.value.ts"
@@ -59,7 +58,7 @@ import type { UndoLevel } from "./values/UndoLevel.value.ts"
 export class DraftRowsState extends S.Opaque<DraftRowsState, { readonly brand: unique symbol }>()(
   S.Struct({
     starts: S.HashMap(S.String, DraftStart).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
-    activity: S.HashMap(S.String, S.Array(S.Union([DraftUploadActivity, DraftActivity, DraftMatchActivity]))).pipe(
+    activity: S.HashMap(S.String, S.Array(DraftActivityLine)).pipe(
       S.withConstructorDefault(Effect.sync(HashMap.empty))
     ),
     decisionHistory: S.HashMap(S.String, S.Array(DecisionHistory)).pipe(
@@ -91,10 +90,7 @@ export class DraftRowsState extends S.Opaque<DraftRowsState, { readonly brand: u
 export declare namespace DraftRowsState {
   export interface Encoded {
     readonly starts: HashMap.HashMap<string, DraftStart.Encoded>
-    readonly activity: HashMap.HashMap<
-      string,
-      ReadonlyArray<DraftUploadActivity.Encoded | DraftActivity.Encoded | DraftMatchActivity.Encoded>
-    >
+    readonly activity: HashMap.HashMap<string, ReadonlyArray<DraftActivityLine.Encoded>>
     readonly decisionHistory: HashMap.HashMap<string, ReadonlyArray<DecisionHistory.Encoded>>
     readonly facts: HashMap.HashMap<string, ReadonlyArray<DraftFact.Encoded>>
     readonly decisions: HashMap.HashMap<string, HashMap.HashMap<RowKey.Encoded, DecisionRow.Encoded>>
@@ -237,7 +233,7 @@ const matchedLines: {
 } = dual(2, (state: DraftRowsState, write: DraftWrite): DraftRowsState => {
   const held = O.match(HashMap.get(state.activity, write.importId), { onNone: A.empty, onSome: identity })
   const fresh = A.reduce(write.matched, A.empty<DraftMatchActivity>(), (kept, line) =>
-    A.some(held, (one) => S.is(DraftMatchActivity)(one) && one.id === line.id) ||
+    A.some(held, (one) => DraftActivityLine.guards.match(one) && one.id === line.id) ||
     A.some(kept, (one) => one.id === line.id)
       ? kept
       : A.append(kept, line)

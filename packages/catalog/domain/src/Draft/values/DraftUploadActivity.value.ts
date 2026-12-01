@@ -15,6 +15,7 @@ import * as S from "effect/Schema"
  */
 export class DraftUploadActivity extends S.Opaque<DraftUploadActivity, { readonly brand: unique symbol }>()(
   S.Struct({
+    kind: S.tag("upload"),
     by: S.String.pipe(S.annotateKey({ description: "The member who staged the file" })),
     action: S.Literal("Uploaded a file").pipe(S.annotateKey({ description: "The title shown in Activity" })),
     detail: S.String.pipe(S.annotateKey({ description: "The staged file name and row count shown in Activity" }))
@@ -28,6 +29,7 @@ export class DraftUploadActivity extends S.Opaque<DraftUploadActivity, { readonl
  */
 export declare namespace DraftUploadActivity {
   export interface Encoded {
+    readonly kind: "upload"
     readonly by: string
     readonly action: "Uploaded a file"
     readonly detail: string
