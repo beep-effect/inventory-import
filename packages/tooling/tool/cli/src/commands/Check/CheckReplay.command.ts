@@ -8,32 +8,15 @@
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { RepoError } from "../../Cli.errors.ts"
+import { readPullMerges } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readEntries, readLine, readLines } from "../../Text.schema.ts"
 import { profileFacts } from "./CheckProfile.command.ts"
 import { ProfileInput, ProfileJob, changeProfile, documentsOnly } from "./CheckProfile.schema.ts"
 import { CheckRunsPage, ReplayRow, lastConclusion, replayLines, replaySentence } from "./CheckReplay.schema.ts"
-
-/** One merge of a pull request on main: its number, the commit main was at, and the pull request's head. */
-interface Merged {
-  readonly pull: number
-  readonly onto: string
-  readonly head: string
-}
-
-/** A merge commit's line, `<commit> <first parent> <second parent> Merge pull request #<n> …`, as a merge. */
-const mergedOf = (line: string): O.Option<Merged> =>
-  O.flatMap(O.fromNullishOr(/^\S+ (\S+) (\S+) Merge pull request #(\d+) /.exec(line)), (found) =>
-    O.all({
-      pull: O.map(A.get(found, 3), Number),
-      onto: A.get(found, 1),
-      head: A.get(found, 2)
-    })
-  )
 
 /** Classifies each merged pull request and prints one line a job, then the pull requests to look at. */
 export const checkReplay = Effect.fn("Check.replay")(function* (): Effect.fn.Return<void, RepoError, Repo> {
@@ -44,8 +27,7 @@ export const checkReplay = Effect.fn("Check.replay")(function* (): Effect.fn.Ret
     return answer.stdout
   })
   const log = yield* git(["log", "origin/main", "--first-parent", "--merges", "--format=%H %P %s"])
-  const logLines = yield* readLines(log)
-  const merges = A.flatMap(logLines, (line) => O.toArray(mergedOf(line)))
+  const merges = yield* readPullMerges(log)
   const facts = yield* profileFacts()
   // Every commit a pull request brought: each was a head CI ran on, and the red ones are among the earlier ones.
   const perPull = yield* Effect.forEach(

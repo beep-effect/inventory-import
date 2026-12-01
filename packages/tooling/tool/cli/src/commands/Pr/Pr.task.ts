@@ -20,8 +20,9 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 
 import { RepoError, Unencodable } from "../../Cli.errors.ts"
+import { readRemoteRefs } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import { readLine } from "../../Text.schema.ts"
+import { readLine, readLines, readRepoPath } from "../../Text.schema.ts"
 import { GitHub, SWEEP_LABEL, bodyUpdate, newPullRequest } from "./GitHub.service.ts"
 import type { StampContext, TwinState } from "./Provenance.rules.ts"
 import { stampContext, twinState } from "./Provenance.rules.ts"
@@ -66,8 +67,8 @@ const workspaceName: Effect.Effect<Place, RepoError, Repo> = Effect.gen(function
     step: "Reading the clone",
     args: ["rev-parse", "--path-format=absolute", "--git-common-dir"]
   })
-  const name = A.last(A.filter(Str.split("/")(repo.dirname(common)), Str.isNonEmpty))
-  return O.match(O.flatMap(name, decodePlace), { onNone: () => "unknown", onSome: (place) => place })
+  const clone = yield* readRepoPath(repo.dirname(common))
+  return O.match(decodePlace(clone.name), { onNone: () => "unknown", onSome: (place) => place })
 })
 
 /** The packets the branch's diff against `origin/<base>` touches; none, said, when the diff cannot be read. */
@@ -82,19 +83,15 @@ const packetsAgainst = Effect.fn("Pr.packetsAgainst")(function* (
   const answer = yield* repo
     .run("git", ["diff", "--name-only", `origin/${base}...HEAD`], { stdin: "" })
     .pipe(Effect.option)
-  return O.match(
-    O.filter(answer, (said) => said.code === 0),
-    {
-      onNone: () => ({
-        packets: O.none(),
-        notes: [`provenance: the diff against origin/${base} was not read: the footer keeps the packets it had`]
-      }),
-      onSome: (said) => ({
-        packets: O.some(packetsOf(A.filter(Str.split("\n")(said.stdout), Str.isNonEmpty))),
-        notes: A.empty<string>()
-      })
+  const said = O.filter(answer, (one) => one.code === 0)
+  if (O.isNone(said)) {
+    return {
+      packets: O.none(),
+      notes: [`provenance: the diff against origin/${base} was not read: the footer keeps the packets it had`]
     }
-  )
+  }
+  const files = yield* readLines(said.value.stdout)
+  return { packets: O.some(packetsOf(files)), notes: A.empty<string>() }
 })
 
 const $I = $RepoCliId.create("commands/Pr/Pr.task")
@@ -218,7 +215,8 @@ const pushed = Effect.fn("Pr.pushed")(function* (branch: string): Effect.fn.Retu
     step: "Asking origin for the branch",
     args: ["ls-remote", "origin", `refs/heads/${branch}`]
   })
-  const there = A.head(A.filter(Str.split(/\s+/)(remote), Str.isNonEmpty))
+  const refs = yield* readRemoteRefs(remote)
+  const there = O.map(A.head(refs), ({ commit }) => commit)
   if (O.isNone(there)) {
     return yield* RepoError.make({
       path: branch,

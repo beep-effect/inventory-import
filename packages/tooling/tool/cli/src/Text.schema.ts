@@ -109,6 +109,20 @@ const unread = (codec: string) => () =>
   Effect.die(Undecodable.make({ message: `${codec} did not read a tool's answer, though it reads every text` }))
 
 /**
+ * A reader for one of the CLI's total codecs from a tool's text (git's records in `GitAnswer.schema.ts`): it decodes
+ * once and names the impossible refusal as the `Undecodable` defect, as `readEntries` does.
+ *
+ * @category readers
+ */
+export const readerOf = <A>(reader: {
+  readonly codec: S.Codec<A, string>
+  readonly name: string
+}): ((text: string) => Effect.Effect<A>) =>
+  Effect.fn(`Text.read${reader.name}`)(function* (text: string): Effect.fn.Return<A> {
+    return yield* S.decodeEffect(reader.codec)(text).pipe(Effect.catchTag("SchemaError", unread(reader.name)))
+  })
+
+/**
  * A tool's answer written with `-z`, read through `NulEntries`: its entries, the empty ones dropped.
  *
  * @category readers
@@ -258,6 +272,13 @@ export type RepoPath = typeof RepoPath.Type
 export declare namespace RepoPath {
   export type Encoded = string
 }
+
+/**
+ * Reads a path through `RepoPath`, into its parts.
+ *
+ * @category readers
+ */
+export const readRepoPath = readerOf({ codec: RepoPath, name: "RepoPath" })
 
 /**
  * JSON with comments and trailing commas (`tsconfig.json`, `.oxlintrc.*.jsonc`), read as JSON: each comment blanked

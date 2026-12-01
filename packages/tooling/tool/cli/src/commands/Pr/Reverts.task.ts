@@ -12,8 +12,9 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { RepoError } from "../../Cli.errors.ts"
+import { readCommitSubjects } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import { readLine } from "../../Text.schema.ts"
+import { readLine, readLines } from "../../Text.schema.ts"
 import { revertedFiles } from "./Reverts.rules.ts"
 import type { RevertedFile } from "./Reverts.schema.ts"
 import { EarlierCopy, FileHistory } from "./Reverts.schema.ts"
@@ -35,8 +36,6 @@ const git = Effect.fn("Reverts.git")(function* (call: {
   return answer.stdout
 })
 
-const linesOf = (text: string): ReadonlyArray<string> => A.filter(Str.split("\n")(text), Str.isNonEmpty)
-
 /** One file's history: its recent changes on the base, then every blob it needs in one batch. */
 const historyOf = Effect.fn("Reverts.historyOf")(function* (input: {
   readonly mergeBase: string
@@ -46,10 +45,7 @@ const historyOf = Effect.fn("Reverts.historyOf")(function* (input: {
     step: `Reading the base's changes to ${input.file}`,
     args: ["log", "--first-parent", `-n${RECENT_CHANGES}`, "--format=%H%x09%s", input.mergeBase, "--", input.file]
   })
-  const changes = A.map(linesOf(log), (line) => {
-    const tab = O.getOrElse(Str.indexOf("\t")(line), () => Str.length(line))
-    return { commit: Str.slice(0, tab)(line), subject: Str.slice(tab + 1)(line) }
-  })
+  const changes = yield* readCommitSubjects(log)
   const specs = A.appendAll(
     [`HEAD:${input.file}`, `${input.mergeBase}:${input.file}`],
     A.map(changes, (change) => `${change.commit}^:${input.file}`)
@@ -89,7 +85,8 @@ export const revertedOnto = Effect.fn("Reverts.revertedOnto")(function* (
     step: `Listing the files HEAD changes since ${base}`,
     args: ["diff", "--name-only", "--diff-filter=M", mergeBase, "HEAD"]
   })
-  const histories = yield* Effect.forEach(linesOf(changed), (file) => historyOf({ mergeBase, file }), {
+  const changedFiles = yield* readLines(changed)
+  const histories = yield* Effect.forEach(changedFiles, (file) => historyOf({ mergeBase, file }), {
     concurrency: 4
   })
   return revertedFiles(histories)
