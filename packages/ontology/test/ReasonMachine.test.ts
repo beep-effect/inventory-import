@@ -40,6 +40,8 @@ import * as TestClock from "effect/testing/TestClock"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { Invariant } from "@inventory/kernel/Invariant"
+
 import {
   CacheFolderUnset,
   JarFound,
@@ -87,9 +89,13 @@ const badSpawn = PlatformError.badArgument({
   method: "spawn",
   description: "no Java executable"
 })
+/** The defect a spawn dies with where a file stands for a folder of the command's path, as Bun gives it. */
+const launchRefused = { code: "ENOTDIR", syscall: "spawn", path: "/usr/lib/jvm/file/bin/java", errno: -20 }
+/** A defect of reading a run's output: no command that did not start. */
+const brokenStream = Invariant.make({ message: "the output stream broke" })
 const request = RobotRequest.make({ java: "/fake/java", command: "reason", document: "<s> <p> <o> ." })
 
-const ProcessMode = LiteralKit(["hang", "succeed", "fail", "missing"]).pipe(
+const ProcessMode = LiteralKit(["hang", "succeed", "fail", "missing", "unlaunchable", "broken"]).pipe(
   $I.annoteSchema("ProcessMode", { description: "How the fake subprocess responds to a spawn" })
 )
 type ProcessMode = typeof ProcessMode.Type
@@ -289,7 +295,9 @@ const fakeSpawner = Layer.effect(ChildProcessSpawner.ChildProcessSpawner)(
             ),
           succeed: () => exited(0),
           fail: () => exited(7),
-          missing: () => Effect.fail(badSpawn)
+          missing: () => Effect.fail(badSpawn),
+          unlaunchable: () => Effect.die(launchRefused),
+          broken: () => exited(0)
         })
         const version = ChildProcess.isStandardCommand(command) ? probeVersion(command.command) : "17.0.2"
         const handle = ChildProcessSpawner.makeHandle({
@@ -297,7 +305,7 @@ const fakeSpawner = Layer.effect(ChildProcessSpawner.ChildProcessSpawner)(
           ...outcome,
           kill: () => Effect.void,
           stdin: Sink.drain,
-          stdout: output("stdout"),
+          stdout: ProcessMode.is.broken(mode) ? Stream.die(brokenStream) : output("stdout"),
           stderr: output(`version "${version}"`),
           all: Stream.empty,
           getInputFd: () => Sink.drain,
@@ -528,6 +536,22 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       const refused = yield* Effect.flip(machine.robot(profile))
       expect(unwritten).toStrictEqual(RobotResult.cases.Exited.make({ code: 7, output: 'stdout\nversion "17.0.2"' }))
       expect(refused).toStrictEqual(MachineNotRead.make({ step: "read the profile report", cause: unreadableFile }))
+    })
+  )
+
+  it.effect(
+    "counts a place that cannot hold a command as a run that did not start, and lets a defect of its output reach whole",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, WorkFileNotWritten | MachineNotRead, Machine | Fixture> {
+      const machine = yield* Machine
+      const state = yield* Fixture
+      yield* Ref.set(state.process, "unlaunchable")
+      const unlaunched = yield* machine.robot(request)
+      yield* Ref.set(state.process, "broken")
+      const run = yield* machine.robot(request).pipe(Effect.catchDefect(Effect.succeed))
+      const probe = yield* machine.javas.pipe(Effect.catchDefect(Effect.succeed))
+      expect(unlaunched).toStrictEqual(RobotResult.cases.Stopped.make({ output: String(launchRefused) }))
+      expect(run).toBe(brokenStream)
+      expect(probe).toBe(brokenStream)
     })
   )
 

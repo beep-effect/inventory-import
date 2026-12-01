@@ -406,6 +406,15 @@ export const TypedApp = testAppWith(noAi)
 export const testAppOn = <ME, MR>(models: Layer.Layer<Models, ME, MR>) =>
   handlersOn({ ai: noAi, around: O.none(), models })
 
+/** `testAppOn` with a model `ai` stands for: a feature that asks one, over models a test gives. Slow, as `testAppOn`. */
+export const testAppWithOn = <E, R, ME, MR>({
+  ai,
+  models
+}: {
+  readonly ai: Layer.Layer<OpenRouter, E, R>
+  readonly models: Layer.Layer<Models, ME, MR>
+}) => handlersOn({ ai, around: O.none(), models })
+
 /**
  * `TypedApp` with a stand-in around the real import store, or a store of its own built on the test database (the real
  * D1 store over a D1 whose batches a test can step into): a test that puts another person's request between the

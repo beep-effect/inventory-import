@@ -169,8 +169,8 @@ writes the same text back, so no stored column and no lock-held body changed.
   The import state keeps its two texts until lane j reads the host's import row through the codec (lines 52 to 58).
 - `ItemInstanceId` (`Item/values/ItemInstance.value.ts`) and `WriteMark` (`Item/values/WritePlace.value.ts`) are
   `S.TemplateLiteralParser`s: an organization and a SKU, a stream and a sequence. `HeldItems.memory.ts` reads the
-  organization through `ItemInstanceId` (line 68 moved). The take-back saga's `skuOf` (line 73) moves once #601, which
-  changes the lines beside it, is in. The makers (lines 69 and 71) stay for order 6.
+  organization through `ItemInstanceId` (line 68 moved), and the take-back saga's `skuOf` its SKU (line 73, moved once
+  #601 was in). The makers (lines 69 and 71) stay for order 6.
 
 ## Lanes (step 6)
 
