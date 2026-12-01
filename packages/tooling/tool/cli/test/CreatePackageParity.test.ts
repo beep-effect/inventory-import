@@ -105,6 +105,14 @@ const cases: ReadonlyArray<Case> = [
     siblingKeys: {}
   },
   {
+    label: "foundation browser",
+    request: { name: "clipboard", family: "foundation", kind: "browser" },
+    sibling: "packages/foundation/browser/browser",
+    siblingFiles: {},
+    shellFiles: {},
+    siblingKeys: {}
+  },
+  {
     label: "foundation modeling",
     request: { name: "money", family: "foundation", kind: "modeling" },
     sibling: "packages/foundation/modeling/csv",
