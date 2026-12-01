@@ -125,7 +125,12 @@ catalog-host, 41 in catalog-domain and 6 in catalog-web.
 - **Part 6c** takes the lines that change a catalog-domain shape: the draft store's `DraftCompared` and `DraftWrite`
   (lines 2 and 5), `BatchWritten.plan` (8), `StoredResult` with the result row's codec (11), and the draft's JSON
   columns (24). It also takes the catalog-domain and catalog-web lines that wait on them.
-- **The last part**, after #612: lines 12, 32, 36 and 37, the ones in `importUploads.ts` and `importReads.ts`.
+- **The last part** (branch `schema-unions/step-5-order-6-host-last`, built on 6b, after #612) moves lines 12, 32, 36
+  and 37:
+  - `Acting.ofMember` names who acts.
+  - `StoredDecisions.fromRows` pivots the saved decisions in both twins.
+  - `OneValue` bounds what an upload writes in one column.
+  - The import's two item readers take `StoredItemFromRow`.
 - **Part 29's files.** Line 36 (`importUploads.ts`), and everything in `importReads.ts` and `pieces.ts`, wait for
   quality-shortlist part 29 (#612), which shares those files. Line 36 goes in the last part.
 
