@@ -3,11 +3,13 @@ import { expect, layer } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual, pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
@@ -15,6 +17,7 @@ import type * as Scope from "effect/Scope"
 import * as Stdio from "effect/Stdio"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
+import * as TestClock from "effect/testing/TestClock"
 
 import { IdiomHookOutput } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
 import {
@@ -463,6 +466,57 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
       assertNone(output)
       const preserved = yield* fs.readFileString(target)
       expect(preserved).toBe("preserve me")
+    })
+  )
+
+  it.effect(
+    "two hooks at once in one session show each hint once, and the state keeps the keys of both",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Scope.Scope | FileSystem.FileSystem | Path.Path | Digest.Digest
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const { root, file } = yield* sourceFile(SOURCE)
+      const state = path.join(root, "state.json")
+      const call = hookFields("Write", { file, toolInput: { content: SOURCE }, state: O.some(state) })
+      // On the live clock: the second hook really waits for the first one's lock.
+      const both = yield* TestClock.withLive(Effect.all([call, call], { concurrency: 2 }))
+      // One hook shows the two hints; the other, reading the state after it, shows none of them again.
+      expect(A.sort(A.map(both, A.length), Order.Number)).toEqual([0, 2])
+      const text = yield* fs.readFileString(state)
+      const entries = yield* S.decodeEffect(StateEntries)(text)
+      expect(A.length(entries)).toBe(2)
+      const lockLeft = yield* fs.exists(`${state}.lock`)
+      expect(lockLeft).toBe(false)
+    })
+  )
+
+  it.effect(
+    "waits for a lock another hook holds and then shows nothing, and takes over a lock left by a hook that ended",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Scope.Scope | FileSystem.FileSystem | Path.Path | Digest.Digest
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const { root, file } = yield* sourceFile(SOURCE)
+      const state = path.join(root, "state.json")
+      const lock = `${state}.lock`
+      yield* fs.makeDirectory(lock)
+      const call = hookFields("Write", { file, toolInput: { content: SOURCE }, state: O.some(state) })
+      const whileHeld = yield* TestClock.withLive(call)
+      expect(whileHeld).toEqual([])
+      // The same lock, a minute old: the hook that made it ended without removing it.
+      const now = yield* TestClock.withLive(Clock.currentTimeMillis)
+      const minuteAgo = (now - 60_000) / 1000
+      yield* fs.utimes(lock, minuteAgo, minuteAgo)
+      const afterStale = yield* TestClock.withLive(call)
+      expect(afterStale).toEqual(["timeoutMs", "listenPort"])
+      const lockLeft = yield* fs.exists(lock)
+      expect(lockLeft).toBe(false)
     })
   )
 
