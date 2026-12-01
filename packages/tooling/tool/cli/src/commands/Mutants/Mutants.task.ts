@@ -33,6 +33,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -965,19 +966,17 @@ export const mutants: {
     const ready = A.filter(chosen, (m) => !A.some(problems, (p) => p.mutant.key === m.key))
 
     const home = yield* copiesFolder(packageFolder)
-    const stamp = (yield* Clock.currentTimeMillis).toString(36)
     const sources = yield* copiedFiles(packageFolder)
     const jobs = Num.max(1, flags.jobs)
     const started = yield* Clock.currentTimeMillis
     const loadBefore = yield* loadAverage()
     yield* say(cases.Starting.make({ mutants: ready.length, jobs, load: loadBefore }))
 
-    const copyOf = (name: string) => repo.join(home, `${name}.${stamp}`)
     // The copy goes however its run ends, and the folder of copies with it once it holds nothing: `rmdir` removes only
     // an empty folder, so a copy another job is making keeps it.
-    const removed = (name: string) =>
+    const removed = (copy: string) =>
       repo
-        .remove(copyOf(name))
+        .remove(copy)
         .pipe(
           Effect.andThen(repo.run("rmdir", [home])),
           Effect.ignore({ log: "Debug", message: "A mutant's copy could not be removed" })
@@ -989,82 +988,89 @@ export const mutants: {
       (name: string, mutant: O.Option<Mutant>, proof: string): Effect.Effect<Trial, RepoError>
     } = dual(
       3,
-      Effect.fnUntraced(
-        function* (name: string, mutant: O.Option<Mutant>, proof: string): Effect.fn.Return<Trial, RepoError> {
-          const copy = copyOf(name)
-          const began = yield* Clock.currentTimeMillis
-          const took = Effect.map(Clock.currentTimeMillis, (now) => Duration.millis(now - began))
-          const noResult = (note: string) =>
-            Effect.map(took, (t) => Trial.cases.NoResult.make({ key: name, took: t, notes: [note] }))
-          yield* repo.remove(copy)
-          yield* repo.run("mkdir", ["-p", copy])
-          const copied = yield* repo.run("cp", ["-R", ...sources, copy])
-          if (copied.code !== 0) return yield* noResult(`the package could not be copied: ${short(copied.stderr, 200)}`)
-          if (O.isSome(flags.proofLimit)) {
-            // The proof test's own time limit, made longer in the copy only: the package's file keeps the limit that
-            // the proofs' jobs are sized for. The limit is the number that closes the test, written once.
-            const target = repo.join(copy, proof)
-            const text = yield* repo.text(target)
-            const found = A.fromIterable(Str.matchAll(proofLimit)(text)).length
-            if (found !== 1) {
-              return yield* noResult(
-                `the proof's time limit is found ${found} times in ${proof}, where it must be once`
-              )
-            }
-            yield* repo.write(target, Str.replace(proofLimit, `\n    ${flags.proofLimit.value * 1000}\n  )\n`)(text))
+      Effect.fnUntraced(function* (
+        name: string,
+        mutant: O.Option<Mutant>,
+        proof: string
+      ): Effect.fn.Return<Trial, RepoError, Scope.Scope> {
+        const began = yield* Clock.currentTimeMillis
+        const took = Effect.map(Clock.currentTimeMillis, (now) => Duration.millis(now - began))
+        const noResult = (note: string) =>
+          Effect.map(took, (t) => Trial.cases.NoResult.make({ key: name, took: t, notes: [note] }))
+        // A folder of this trial's own, made at once by mktemp, beside the others as deep as the package: another
+        // run's copy, even of the same mutant in the same millisecond, is never this one, and only this one is removed.
+        yield* repo.run("mkdir", ["-p", home])
+        const claimed = yield* Effect.acquireRelease(
+          repo.run("mktemp", ["-d", "-p", home, `${name}.XXXXXX`]),
+          (answer) => (flags.keep || answer.code !== 0 ? Effect.void : removed(Str.trim(answer.stdout)))
+        )
+        if (claimed.code !== 0) {
+          return yield* noResult(`no folder for the copy could be made: ${short(claimed.stderr, 200)}`)
+        }
+        const copy = Str.trim(claimed.stdout)
+        const copied = yield* repo.run("cp", ["-R", ...sources, copy])
+        if (copied.code !== 0) return yield* noResult(`the package could not be copied: ${short(copied.stderr, 200)}`)
+        if (O.isSome(flags.proofLimit)) {
+          // The proof test's own time limit, made longer in the copy only: the package's file keeps the limit that
+          // the proofs' jobs are sized for. The limit is the number that closes the test, written once.
+          const target = repo.join(copy, proof)
+          const text = yield* repo.text(target)
+          const found = A.fromIterable(Str.matchAll(proofLimit)(text)).length
+          if (found !== 1) {
+            return yield* noResult(`the proof's time limit is found ${found} times in ${proof}, where it must be once`)
           }
-          if (O.isSome(mutant)) {
-            const target = repo.join(copy, mutant.value.file)
-            const source = yield* repo.text(target)
-            const changed = applyMutant(source, mutant.value)
-            if (Result.isFailure(changed)) return Trial.cases.NotApplied.make({ key: name, reason: changed.failure })
-            yield* repo.write(target, changed.success)
-          }
-          const answer = yield* vitest.run(
-            Vitest.Request.make({
-              copy,
-              files: [proof, ...file.stories],
-              nice: flags.nice,
-              limit: flags.timeout
-            })
-          )
-          const notes = Vitest.Answer.guards.Stopped(answer) ? [`stopped after ${flags.timeout} s`] : []
-          const ran = yield* took
-          const asked = (path: string): Asked => ({ path: repo.normalize(repo.join(copy, path)), name: path })
-          return O.match(answer.report, {
-            onNone: () =>
-              Trial.cases.NoResult.make({
-                key: name,
-                took: ran,
-                notes: [...notes, `no result: ${short(answer.tail, 200)}`]
-              }),
-            onSome: (report) => {
-              const read = readReport(report, asked(proof), A.map(file.stories, asked), repo.normalize)
-              const trial = trialOf(name, ran, read, notes)
-              if (O.isSome(mutant) || !Trial.guards.Neither(trial)) return trial
-              // The unchanged copy passes only when each file it was given passed a test and vitest ended with 0: a file
-              // of skipped tests fails nothing and proves nothing, and an error thrown outside every test is in the code
-              // vitest ends with, not in its report.
-              const unproven = [
-                ...(A.isReadonlyArrayNonEmpty(read.nonePassed)
-                  ? [`no test passed in ${A.join(read.nonePassed, ", ")}`]
-                  : []),
-                ...(Vitest.Answer.guards.Completed(answer) && answer.exit === 0
-                  ? []
-                  : [
-                      Vitest.Answer.guards.Completed(answer)
-                        ? `vitest ended with code ${answer.exit}`
-                        : "vitest ended with no code"
-                    ])
-              ]
-              return A.isReadonlyArrayEmpty(unproven)
-                ? trial
-                : Trial.cases.NoResult.make({ key: name, took: ran, notes: [...notes, ...unproven] })
-            }
+          yield* repo.write(target, Str.replace(proofLimit, `\n    ${flags.proofLimit.value * 1000}\n  )\n`)(text))
+        }
+        if (O.isSome(mutant)) {
+          const target = repo.join(copy, mutant.value.file)
+          const source = yield* repo.text(target)
+          const changed = applyMutant(source, mutant.value)
+          if (Result.isFailure(changed)) return Trial.cases.NotApplied.make({ key: name, reason: changed.failure })
+          yield* repo.write(target, changed.success)
+        }
+        const answer = yield* vitest.run(
+          Vitest.Request.make({
+            copy,
+            files: [proof, ...file.stories],
+            nice: flags.nice,
+            limit: flags.timeout
           })
-        },
-        (run, name) => (flags.keep ? run : run.pipe(Effect.ensuring(removed(name))))
-      )
+        )
+        const notes = Vitest.Answer.guards.Stopped(answer) ? [`stopped after ${flags.timeout} s`] : []
+        const ran = yield* took
+        const asked = (path: string): Asked => ({ path: repo.normalize(repo.join(copy, path)), name: path })
+        return O.match(answer.report, {
+          onNone: () =>
+            Trial.cases.NoResult.make({
+              key: name,
+              took: ran,
+              notes: [...notes, `no result: ${short(answer.tail, 200)}`]
+            }),
+          onSome: (report) => {
+            const read = readReport(report, asked(proof), A.map(file.stories, asked), repo.normalize)
+            const trial = trialOf(name, ran, read, notes)
+            if (O.isSome(mutant) || !Trial.guards.Neither(trial)) return trial
+            // The unchanged copy passes only when each file it was given passed a test and vitest ended with 0: a file
+            // of skipped tests fails nothing and proves nothing, and an error thrown outside every test is in the code
+            // vitest ends with, not in its report.
+            const unproven = [
+              ...(A.isReadonlyArrayNonEmpty(read.nonePassed)
+                ? [`no test passed in ${A.join(read.nonePassed, ", ")}`]
+                : []),
+              ...(Vitest.Answer.guards.Completed(answer) && answer.exit === 0
+                ? []
+                : [
+                    Vitest.Answer.guards.Completed(answer)
+                      ? `vitest ended with code ${answer.exit}`
+                      : "vitest ended with no code"
+                  ])
+            ]
+            return A.isReadonlyArrayEmpty(unproven)
+              ? trial
+              : Trial.cases.NoResult.make({ key: name, took: ran, notes: [...notes, ...unproven] })
+          }
+        })
+      }, Effect.scoped)
     )
 
     if (flags.baseline) {
