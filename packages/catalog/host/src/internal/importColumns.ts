@@ -19,11 +19,8 @@ import type * as Statement from "effect/sql/Statement"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 
-import type { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
-import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -36,7 +33,7 @@ import {
   withTakeBacks
 } from "@inventory/catalog-domain/Import/Rematch.rules"
 import type { ChoicesSaved } from "@inventory/catalog-domain/Import/values/ChoicesSaved.value"
-import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
+import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { DraftStatus } from "@inventory/catalog-domain/Import/values/DraftStatus.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
@@ -97,18 +94,6 @@ export const columnsOf = (
   ): Effect.fn.Return<ReadonlyArray<MappingChoice>, S.SchemaError> {
     return yield* S.decodeEffect(ChoicesJson)(draft.choicesJson)
   }, ownValue("Imports.choices: the import's stored choices did not read as ChoicesJson"))
-
-  const moves = Effect.fn("Imports.moves")(function* (
-    draft: Draft
-  ): Effect.fn.Return<ReadonlyArray<ColumnMove>, S.SchemaError> {
-    return yield* S.decodeEffect(MovesJson)(draft.movesJson)
-  }, ownValue("Imports.moves: the import's stored column moves did not read as MovesJson"))
-
-  const takenBack = Effect.fn("Imports.takenBack")(function* (
-    draft: Draft
-  ): Effect.fn.Return<ReadonlyArray<MatchTakeBack>, S.SchemaError> {
-    return yield* S.decodeEffect(TakenBackJson)(draft.takenBackJson)
-  }, ownValue("Imports.takenBack: the import's stored taken-back matches did not read as TakenBackJson"))
 
   // The audit line, written only while the import is open at the revision and with the choices the match was worked
   // out from, and the stored items its review read are as read. It is the match's own row: every statement after it
@@ -182,13 +167,13 @@ export const columnsOf = (
           if (A.some(before, (old) => old.field === choice.field && sameColumn(old.column, choice.column))) {
             return "same" as const
           }
-          const head = yield* S.decodeEffect(StagedHeadJson)(current.headJson)
+          const head = yield* Draft.stagedHead(current)
           const stored = yield* decisions(draft.id, org)
-          const kept = yield* takenBack(current)
+          const kept = current.takenBack
           const plan = yield* planMatch({
             head,
             choices: before,
-            moves: yield* moves(current),
+            moves: current.moves,
             decisions: stored.decisions,
             savedAt: stored.savedAt,
             choice,
@@ -288,5 +273,5 @@ export const columnsOf = (
             AND o.outcome IN ('created', 'updated')`
   })
 
-  return { choices, moves, takenBack, matchColumn, createdRows, storedAmong, findFixed }
+  return { choices, matchColumn, createdRows, storedAmong, findFixed }
 }

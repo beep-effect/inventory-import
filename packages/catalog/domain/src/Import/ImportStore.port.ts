@@ -13,11 +13,9 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
-import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
-import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
@@ -218,13 +216,6 @@ export interface ImportStoreShape {
   }
   /** The columns people chose for fields, as stored with the draft. */
   readonly choices: (draft: Draft) => Effect.Effect<ReadonlyArray<MappingChoice>, StorageUnavailable>
-  /** Every field that began to read another column at a match, oldest first, as stored with the draft. */
-  readonly moves: (draft: Draft) => Effect.Effect<ReadonlyArray<ColumnMove>, StorageUnavailable>
-  /**
-   * What the matches of the open import took back from the stored decisions, oldest first, as stored with the draft:
-   * empty once it is confirmed.
-   */
-  readonly takenBack: (draft: Draft) => Effect.Effect<ReadonlyArray<MatchTakeBack>, StorageUnavailable>
   /**
    * Points one field at a file column (or at none, `column` null), in one atomic write with five parts: the choice,
    * stamped with the revision this write moves the draft to when the field reads another column by it (a decision

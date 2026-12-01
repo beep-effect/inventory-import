@@ -58,6 +58,7 @@ import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/Confi
 import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
 import { ItemsAsRead, noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+import { TakenBackJson } from "@inventory/catalog-domain/Import/values/TakenBackJson.value"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/StoreSuggestions.value"
 import type { Forbidden } from "@inventory/kernel/AccessError"
@@ -573,10 +574,12 @@ describe("which field was matched by hand, and whether the field named reads a c
         const { imports, view, params } = yield* seeded(reviewed)
         const ref = yield* CatalogMemoryRef
         const older = '{"revision":1,"by":"Dana Whitfield","field":"uom","kind":"accept","count":1,"rows":["row-4"]}'
+        // Read as the draft's stored column is: through its codec.
+        const takenBack = yield* S.decodeEffect(TakenBackJson)(`[${older}]`).pipe(Effect.orDie)
         yield* Ref.update(ref, (state) => ({
           ...state,
           drafts: A.map(state.drafts, (entry) =>
-            entry.draft.id === view.id ? { ...entry, draft: { ...entry.draft, takenBackJson: `[${older}]` } } : entry
+            entry.draft.id === view.id ? { ...entry, draft: { ...entry.draft, takenBack } } : entry
           )
         }))
         const accepted = flags({ "row-2": { accepted: ["uom"] } })

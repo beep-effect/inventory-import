@@ -1310,7 +1310,7 @@ describe("a Replace or Keep-stored on an import matched before moves were kept",
               draft: {
                 ...entry.draft,
                 revision: entry.draft.revision + 1,
-                movesJson: "[]",
+                moves: [],
                 choicesJson: `[{"field":"unitCost","column":${column("List cost")},"by":"person","at":${entry.draft.revision + 1}}]`
               }
             }

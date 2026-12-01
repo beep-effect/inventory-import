@@ -29,9 +29,7 @@ import { D1Instant } from "@beep/d1/D1Instant"
 
 import { changeFromStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
-import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
-import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -43,6 +41,8 @@ import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
+import { MovesJson } from "@inventory/catalog-domain/Import/values/MovesJson.value"
+import { TakenBackJson } from "@inventory/catalog-domain/Import/values/TakenBackJson.value"
 import type { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { optionalPart } from "@inventory/catalog-domain/values/SplitPart.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -68,8 +68,6 @@ import { storageRefused } from "./internal/storage.ts"
 const RowsJson = StagedRow.pipe(S.Array, S.fromJsonString)
 const DecisionJson = S.fromJsonString(RowDecision)
 const ChoicesJson = MappingChoice.pipe(S.Array, S.fromJsonString)
-const MovesJson = ColumnMove.pipe(S.Array, S.fromJsonString)
-const TakenBackJson = MatchTakeBack.pipe(S.Array, S.fromJsonString)
 // One stored item a question to the review read, at its revision.
 class ItemRead extends S.Opaque<ItemRead, { readonly brand: unique symbol }>()(
   S.Struct({ id: ItemId, revision: S.Int })
@@ -408,8 +406,6 @@ export const ImportStoreD1 = Layer.effect(
     const listPast: ImportStoreShape["listPast"] = lists.listPast
     const remove: ImportStoreShape["remove"] = removing.remove
     const choices: ImportStoreShape["choices"] = columns.choices
-    const moves: ImportStoreShape["moves"] = columns.moves
-    const takenBack: ImportStoreShape["takenBack"] = columns.takenBack
     const matchColumn: ImportStoreShape["matchColumn"] = columns.matchColumn
     const createdRows: ImportStoreShape["createdRows"] = columns.createdRows
     const changes: ImportStoreShape["changes"] = Effect.fn("Imports.changes")(function* (
@@ -472,8 +468,6 @@ export const ImportStoreD1 = Layer.effect(
       listPast,
       remove,
       choices,
-      moves,
-      takenBack,
       matchColumn,
       createdRows,
       changes,

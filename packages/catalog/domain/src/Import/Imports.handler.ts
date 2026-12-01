@@ -581,10 +581,7 @@ export const importsEndpoints = Effect.gen(function* () {
   )
 
   // The file's head as staged: its columns, with no row read.
-  const headOf = (draft: Draft) =>
-    S.decodeEffect(StagedHeadJson)(draft.headJson).pipe(
-      ownValue("Imports.headOf: the draft's staged head did not decode")
-    )
+  const headOf = Draft.stagedHead
 
   // A match's question to the review, held across the store's tries of the one match: an answer a later try gives only
   // because an item, a created row or a suggestion changed in between never adds a take-back (`answeredAcrossTries`).
@@ -649,7 +646,7 @@ export const importsEndpoints = Effect.gen(function* () {
       waited: Waited
     ): Effect.fn.Return<Judged, StorageUnavailable> {
       const choices = yield* imports.choices(draft)
-      const moves = yield* imports.moves(draft)
+      const moves = draft.moves
       const { madeOn, set } = request
       const questions = comparisonQuestions({ choices, moves, madeOn, set })
       const answer = A.isReadonlyArrayNonEmpty(questions)
@@ -783,7 +780,7 @@ export const importsEndpoints = Effect.gen(function* () {
       const history = yield* imports.history(draft.id, actor.organizationId)
       const takeBack = yield* imports.takeBackState(draft.id, actor.organizationId)
       // What matches took back is named only while the import is open: once confirmed there is nothing left to decide.
-      const takenBack = confirmed ? [] : yield* imports.takenBack(draft)
+      const takenBack = confirmed ? [] : draft.takenBack
       const fixed = confirmed ? yield* imports.fixed(draft.id, actor.organizationId) : { rows: 0, cells: 0 }
       // What a press names, as the catalog's model holds the import; none where the server runs without it.
       const press = O.isSome(commands)
@@ -893,7 +890,7 @@ export const importsEndpoints = Effect.gen(function* () {
         ? yield* imports.decisions(draft.id, actor.organizationId)
         : noStoredDecisions
       // What the matches recorded they took back, as stored with the draft read: the rows that waited are judged by it.
-      const takenBack = waiting ? yield* imports.takenBack(draft) : []
+      const takenBack = waiting ? draft.takenBack : []
       // A decision made before a column it rests on was matched again is not applied; the rest of the row's decision is.
       const { applied, notApplied, decidedSince, read, held } = yield* judged(actor, draft, payload, earlier, {
         over: payload.over,

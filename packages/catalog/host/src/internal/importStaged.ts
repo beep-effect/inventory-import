@@ -13,9 +13,8 @@ import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
 
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
+import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { StoredDecisions } from "@inventory/catalog-domain/Import/values/StoredDecisions.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 
@@ -36,7 +35,7 @@ export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" |
         draft: Draft,
         organizationId: OrganizationId
       ): Effect.fn.Return<StagedTable, S.SchemaError | SqlError.SqlError> {
-        const head = yield* S.decodeEffect(StagedHeadJson)(draft.headJson)
+        const head = yield* Draft.stagedHead(draft)
         const chunks = yield* findChunks(Scope.make({ org: organizationId, id: draft.id }, { disableChecks: true }))
         const rows = A.flatMap(chunks, (chunk) => chunk.rowsJson)
         // Decoded from what is stored: not checked again.

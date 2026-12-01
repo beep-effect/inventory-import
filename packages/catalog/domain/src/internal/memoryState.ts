@@ -13,9 +13,7 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
-import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
@@ -42,23 +40,6 @@ export type ChoicesJson = typeof ChoicesJson.Type
 export declare namespace ChoicesJson {
   export type Encoded = string
 }
-export const MovesJson = ColumnMove.pipe(S.Array, S.fromJsonString).annotate({
-  identifier: "MovesJson",
-  description: "Moves recorded by a match, stored as JSON text."
-})
-export type MovesJson = typeof MovesJson.Type
-export declare namespace MovesJson {
-  export type Encoded = string
-}
-export const TakenBackJson = MatchTakeBack.pipe(S.Array, S.fromJsonString).annotate({
-  identifier: "TakenBackJson",
-  description: "Decisions taken back by a match, stored as JSON text."
-})
-export type TakenBackJson = typeof TakenBackJson.Type
-export declare namespace TakenBackJson {
-  export type Encoded = string
-}
-
 export const line = (input: {
   readonly id: string
   readonly organizationId: OrganizationId
