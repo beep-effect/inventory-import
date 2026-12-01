@@ -257,12 +257,16 @@ it.effect(
     const served = yield* serving({ ...testSettings, ...collectorHeader, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
     const status = yield* Effect.flatMap(served.serve(page("/api/otlp/status", {})), jsonOf)
     expect(status).toEqual({ on: true })
-    const batch = (site: string, body: string) =>
+    const batch: {
+      (body: string): (site: string) => Request
+      (site: string, body: string): Request
+    } = dual(2, (site: string, body: string): Request =>
       page("/api/otlp/v1/traces", {
         method: "POST",
         headers: { "content-type": "application/json", "sec-fetch-site": site, origin: testOrigin },
         body
       })
+    )
     const spans = '{"resourceSpans":[{"scopeSpans":[]}]}'
     const forwarded = yield* served.serve(batch("same-origin", spans))
     const reached = A.findFirstIndex(collectorSeen.sent, (path) => path === "/v1/traces")
