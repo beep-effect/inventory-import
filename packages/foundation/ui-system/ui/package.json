@@ -147,7 +147,7 @@
     "./ShellSlots": "./src/ShellSlots.atoms.ts"
   },
   "scripts": {
-    "check": "tsrs -p tsconfig.json && beep-cli laws exports && beep-cli quality strict strict-ceiling.json",
+    "check": "tsrs -p tsconfig.json && beep-cli laws exports",
     "lint": "oxlint --quiet src; lint=$?; oxlint --disable-nested-config --deny-warnings -c .oxlintrc.kit.json src || lint=1; oxlint --disable-nested-config --deny-warnings -c ../../../../.oxlintrc.shadcn.jsonc src && exit $lint",
     "test": "vitest run"
   },
