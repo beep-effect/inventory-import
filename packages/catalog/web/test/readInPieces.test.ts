@@ -15,8 +15,8 @@ import * as O from "effect/Option"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ReadProgress } from "@inventory/catalog-web/Spreadsheet"
 import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
-import type { ChunkNotLoaded } from "@inventory/client/Chunk"
-import type { FileMoved } from "@inventory/client/File"
+import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
+import type { FileMoved } from "@inventory/client/File.browser"
 
 describe("reading CSV text in pieces", () => {
   it.live(

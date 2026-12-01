@@ -32,7 +32,7 @@ import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/value
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { wordsLeftOut } from "@inventory/catalog-domain/Item/ItemSearch.rules"
 import { answerOf, apiNow, registryOf } from "@inventory/client/Api"
-import { loadChunk } from "@inventory/client/Chunk"
+import { loadChunk } from "@inventory/client/Chunk.browser"
 import { member } from "@inventory/client/MemberAtoms"
 import { sayError } from "@inventory/client/SayError"
 import { hasRole } from "@inventory/kernel/Role"

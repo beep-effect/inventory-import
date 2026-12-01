@@ -111,8 +111,8 @@ holds a stack tells anyone with a network tab the server's paths. Keep `S.Defect
 Both are the person's situation, not a bug, so both are typed failures with words.
 
 ```ts
-import { loadChunk } from "@inventory/client/Chunk"
-import { fileBytes } from "@inventory/client/File"
+import { loadChunk } from "@inventory/client/Chunk.browser"
+import { fileBytes } from "@inventory/client/File.browser"
 
 const { readCsv } = yield* loadChunk(() => import("./csv.ts")) // fails ChunkNotLoaded
 const bytes = yield* fileBytes(file) // fails FileMoved
@@ -128,7 +128,7 @@ A screen that is its own chunk goes through `lazyScreen` (`@inventory/catalog-we
 `useAtomSuspense`), and a chunk fetched ahead through `prefetchChunk`:
 
 ```ts
-import { loadChunk, prefetchChunk } from "@inventory/client/Chunk"
+import { loadChunk, prefetchChunk } from "@inventory/client/Chunk.browser"
 import { lazyScreen } from "@inventory/catalog-web/LazyScreen"
 
 // Drawn inside a Suspense as React.lazy is; where its chunk did not load, NewerVersion stands in its place.

@@ -10,9 +10,9 @@ import * as Effect from "effect/Effect"
 
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
-import type { ChunkNotLoaded } from "@inventory/client/Chunk"
-import { loadChunk } from "@inventory/client/Chunk"
-import type { FileMoved } from "@inventory/client/File"
+import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
+import { loadChunk } from "@inventory/client/Chunk.browser"
+import type { FileMoved } from "@inventory/client/File.browser"
 
 import type { ReadSpreadsheetInput } from "./read.ts"
 

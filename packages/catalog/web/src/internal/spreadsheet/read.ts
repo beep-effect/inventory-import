@@ -21,10 +21,10 @@ import { maxFileBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rule
 import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { FileKind } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
-import type { ChunkNotLoaded } from "@inventory/client/Chunk"
-import { loadChunk } from "@inventory/client/Chunk"
-import type { FileMoved } from "@inventory/client/File"
-import { fileBytes } from "@inventory/client/File"
+import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
+import { loadChunk } from "@inventory/client/Chunk.browser"
+import type { FileMoved } from "@inventory/client/File.browser"
+import { fileBytes } from "@inventory/client/File.browser"
 
 import type { ReaderProgress } from "../protocol.ts"
 

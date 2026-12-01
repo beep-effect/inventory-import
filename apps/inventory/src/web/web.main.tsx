@@ -14,7 +14,7 @@ import * as ReactDOMClient from "react-dom/client"
 import { installPageRuntime } from "@beep/browser/PageRuntime.runtime"
 
 import { modelSentences } from "@inventory/catalog-web/AnsweredByWords"
-import { prefetchChunk } from "@inventory/client/Chunk"
+import { prefetchChunk } from "@inventory/client/Chunk.browser"
 import { installFailureReporting, installTroubleSentences } from "@inventory/client/SayError"
 
 import { appRuntime } from "@/lib/Api.runtime"

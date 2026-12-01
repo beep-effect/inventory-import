@@ -16,8 +16,8 @@ import { WorkbookFormat } from "@inventory/catalog-domain/Reading/values/Workboo
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import type { ReadSpreadsheetInput } from "@inventory/catalog-web/Spreadsheet"
 import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
-import type { ChunkNotLoaded } from "@inventory/client/Chunk"
-import type { FileMoved } from "@inventory/client/File"
+import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
+import type { FileMoved } from "@inventory/client/File.browser"
 import { sayError } from "@inventory/client/SayError"
 
 // Reads real files from test/fixtures/spreadsheet (generated outside the repo; invented fabrication-shop stock) and

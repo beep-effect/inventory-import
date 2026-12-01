@@ -44,8 +44,8 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { savedRows } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { invalidate, nextMicrotask, onceEnded } from "@inventory/client/Api"
-import { ChunkNotLoaded, prefetchChunk } from "@inventory/client/Chunk"
-import { FileMoved } from "@inventory/client/File"
+import { ChunkNotLoaded, prefetchChunk } from "@inventory/client/Chunk.browser"
+import { FileMoved } from "@inventory/client/File.browser"
 import { request } from "@inventory/client/Http"
 import {
   askWhoIsSignedIn,

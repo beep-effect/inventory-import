@@ -34,7 +34,7 @@ import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.reject
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { holdLock } from "@inventory/client/Locks"
+import { holdLock } from "@inventory/client/Locks.browser"
 import { settle, testTime } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"

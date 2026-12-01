@@ -15,7 +15,6 @@
     "./*.schema": "./src/*.schema.ts",
     "./ApiRuntime": "./src/ApiRuntime.runtime.ts",
     "./Http": "./src/Http.runtime.ts",
-    "./Early": "./src/Early.browser.ts",
     "./SayError": "./src/SayError.rules.ts",
     "./Api": "./src/Api.atoms.ts",
     "./Model": "./src/Model.atoms.ts",
@@ -23,9 +22,6 @@
     "./MemberAtoms": "./src/Member.atoms.ts",
     "./ConnectionAtoms": "./src/Connection.atoms.ts",
     "./TabAtoms": "./src/Tab.atoms.ts",
-    "./Chunk": "./src/Chunk.browser.ts",
-    "./File": "./src/File.browser.ts",
-    "./Locks": "./src/Locks.browser.ts",
     "./TestWorld": "./test/TestWorld.fixture.ts"
   },
   "scripts": {

@@ -21,7 +21,7 @@ import { perKey } from "@beep/browser/PerKey.runtime"
 
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { loadChunk } from "@inventory/client/Chunk"
+import { loadChunk } from "@inventory/client/Chunk.browser"
 import { askedAgainWhenBack } from "@inventory/client/ConnectionAtoms"
 import { member } from "@inventory/client/MemberAtoms"
 import { isTransient, sayError } from "@inventory/client/SayError"

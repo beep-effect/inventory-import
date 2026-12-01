@@ -18,14 +18,14 @@ import { afterEach, vi } from "vitest"
 import { browserStorage } from "@beep/browser/Storage.browser"
 
 import { serverAnswered } from "@inventory/client/ConnectionAtoms"
-import type { LockAsked } from "@inventory/client/Locks"
+import type { LockAsked } from "@inventory/client/Locks.browser"
 import { lockOf, takingOf, thisTab } from "@inventory/client/TabAtoms"
 
 import { settle } from "./TestWorld.fixture"
 
 // The names of the locks asked for, in order: every one is granted.
 const asked = vi.hoisted(() => ({ names: Array<string>() }))
-vi.mock("@inventory/client/Locks", () => ({
+vi.mock("@inventory/client/Locks.browser", () => ({
   holdLock: (lock: LockAsked) =>
     Effect.sync(() => {
       asked.names.push(lock.name)

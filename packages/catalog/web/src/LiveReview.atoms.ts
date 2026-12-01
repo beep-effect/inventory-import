@@ -37,7 +37,7 @@ import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatch
 import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { apiRuntime, registryOf, press as submit } from "@inventory/client/Api"
-import { heldLocks, holdLock } from "@inventory/client/Locks"
+import { heldLocks, holdLock } from "@inventory/client/Locks.browser"
 import { member } from "@inventory/client/MemberAtoms"
 import { sayError, toastCause } from "@inventory/client/SayError"
 import { lockOf, takingOf, thisTab } from "@inventory/client/TabAtoms"

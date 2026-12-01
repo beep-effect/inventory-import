@@ -1,12 +1,8 @@
 {
   "packages/client/src/Api.atoms.ts": 1,
   "packages/client/src/ApiRuntime.runtime.ts": 1,
-  "packages/client/src/Chunk.browser.ts": 1,
   "packages/client/src/Connection.atoms.ts": 1,
-  "packages/client/src/Early.browser.ts": 1,
-  "packages/client/src/File.browser.ts": 1,
   "packages/client/src/Http.runtime.ts": 1,
-  "packages/client/src/Locks.browser.ts": 1,
   "packages/client/src/Member.atoms.ts": 1,
   "packages/client/src/Model.atoms.ts": 1,
   "packages/client/src/Optimistic.atoms.ts": 1,
