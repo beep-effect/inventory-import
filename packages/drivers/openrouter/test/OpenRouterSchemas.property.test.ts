@@ -222,19 +222,6 @@ it("refuses empty and whitespace-only API keys at the settings boundary", () => 
   }
 })
 
-it("refuses an infinite attempt timeout or deadline, and the refusal names the setting", () => {
-  for (const name of ["attemptTimeout", "deadline"] as const) {
-    const refused = S.decodeResult(ModelPolicy)({ [name]: Duration.infinity })
-    const message = Result.match(refused, { onSuccess: () => "", onFailure: (error) => error.message })
-    expect(message).toContain(name)
-    expect(message).toContain("a finite duration, not infinity")
-    expect(() => ModelPolicy.make({ [name]: Duration.infinity })).toThrow()
-  }
-  expect(ModelPolicy.make({ attemptTimeout: Duration.minutes(1), deadline: Duration.minutes(2) }).deadline).toEqual(
-    Duration.minutes(2)
-  )
-})
-
 it("projects access to status with the same models and off reasons", () => {
   const model = ModelId.make("test/primary")
   const fallbackModels = [ModelId.make("test/fallback")]
@@ -249,4 +236,17 @@ it("projects access to status with the same models and off reasons", () => {
 
   const disabled = modelStatusOf(modelAccessOf(OpenRouterSettings.make({ model, apiKey, enabled: false })))
   expect(disabled).toEqual({ kind: "off", model, why: "disabled" })
+})
+
+it("refuses an infinite attempt timeout or deadline, and the refusal names the setting", () => {
+  for (const name of ["attemptTimeout", "deadline"] as const) {
+    const refused = S.decodeResult(ModelPolicy)({ [name]: Duration.infinity })
+    const message = Result.match(refused, { onSuccess: () => "", onFailure: (error) => error.message })
+    expect(message).toContain(name)
+    expect(message).toContain("a finite duration, not infinity")
+    expect(() => ModelPolicy.make({ [name]: Duration.infinity })).toThrow()
+  }
+  expect(ModelPolicy.make({ attemptTimeout: Duration.minutes(1), deadline: Duration.minutes(2) }).deadline).toEqual(
+    Duration.minutes(2)
+  )
 })
