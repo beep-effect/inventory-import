@@ -7,7 +7,6 @@
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -242,7 +241,7 @@ export const decide: {
           holds: under.change,
           by: under.by,
           actor: actor.memberId,
-          ...R.getSomes({ actorName: O.fromUndefinedOr(actor.name) }),
+          actorName: actor.name,
           flags: under.flags,
           madeOn: under.madeOn
         })
