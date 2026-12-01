@@ -42,6 +42,7 @@ import {
   AddPersonWrite,
   PeopleStore,
   RemovePersonWrite,
+  RoleLine,
   SetRoleWrite
 } from "@inventory/access-domain/People/PeopleStore.port"
 import { Account } from "@inventory/access-domain/People/values/Account.value"
@@ -165,7 +166,15 @@ layer(stores)("the access stores when the database cannot be reached", (it) => {
               })
             )
           ),
-          refusal(people.setRole(SetRoleWrite.make({ member: dana, before: "admin", role: "editor", audit }))),
+          refusal(
+            people.setRole(
+              SetRoleWrite.make({
+                member: dana,
+                role: "editor",
+                lines: [RoleLine.make({ from: "admin", audit: audit })]
+              })
+            )
+          ),
           refusal(people.remove(RemovePersonWrite.make({ member: dana, audit })))
         ],
         { concurrency: 1 }
