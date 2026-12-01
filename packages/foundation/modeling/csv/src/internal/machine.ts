@@ -492,7 +492,8 @@ class Run {
           this.firstEnd.current = O.some(end)
         },
         onSome: (first) => {
-          if (first !== end && !this.mixedReported.current) {
+          // The first ending kept is never the end of the input (it is kept only above), so both are line breaks.
+          if (first !== end && !CsvRecordEnd.is.EndOfInput(first) && !this.mixedReported.current) {
             this.mixedReported.current = true
             this.report(
               CsvDiagnostic.cases.warning.make({
