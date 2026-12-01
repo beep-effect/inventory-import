@@ -11,6 +11,7 @@
  * @packageDocumentation
  */
 
+import * as O from "effect/Option"
 import * as Runtime from "effect/Runtime"
 import * as S from "effect/Schema"
 
@@ -25,14 +26,22 @@ const $I = $RepoCliId.create("commands/Check/CheckSummary.schema")
  */
 export class TurboExecution extends S.Class<TurboExecution, { readonly brand: unique symbol }>($I`TurboExecution`)(
   {
-    exitCode: S.Int.pipe(S.annotateKey({ description: "The task's exit code; 0 when it passed or was replayed" }))
+    exitCode: S.OptionFromNullOr(S.Int).pipe(
+      S.annotateKey({
+        description: "The task's exit code; 0 when it passed or was replayed, none (null) when it never started"
+      })
+    ),
+    error: S.OptionFromOptionalKey(S.String).pipe(
+      S.annotateKey({ description: "Why turbo could not run the task, when it says" })
+    )
   },
   $I.annote("TurboExecution", { description: "How one task of a turbo run ended" })
 ) {}
 /** `TurboExecution` on the wire. */
 export declare namespace TurboExecution {
   export interface Encoded {
-    readonly exitCode: number
+    readonly exitCode: number | null
+    readonly error?: string
   }
 }
 
@@ -156,7 +165,8 @@ export const CheckFinding = S.TaggedUnion({
   },
   TaskFailed: {
     task: S.String.pipe(S.annotateKey({ description: "Turbo's id of the task" })),
-    exitCode: S.Int.pipe(S.annotateKey({ description: "Its exit code" })),
+    exitCode: S.Option(S.Int).pipe(S.annotateKey({ description: "Its exit code; none when it never started" })),
+    error: S.Option(S.String).pipe(S.annotateKey({ description: "Why turbo could not run it, when it says" })),
     log: S.String.pipe(S.annotateKey({ description: "Its log, relative to the repository's root" })),
     lines: S.Array(FixLine).pipe(S.annotateKey({ description: "The lines of the log that say what to fix" })),
     shown: S.Int.pipe(S.annotateKey({ description: "How many lines of the log matched, before any cut" }))
@@ -191,7 +201,8 @@ export declare namespace CheckFinding {
     export interface Encoded {
       readonly _tag: "TaskFailed"
       readonly task: string
-      readonly exitCode: number
+      readonly exitCode: O.Option<number>
+      readonly error: O.Option<string>
       readonly log: string
       readonly lines: ReadonlyArray<FixLine.Encoded>
       readonly shown: number

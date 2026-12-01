@@ -1,0 +1,22 @@
+/**
+ * How a change shown in place stands: proposed and waiting for the person, applied by a rule by itself, or accepted by
+ * the person.
+ *
+ * @packageDocumentation
+ */
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+/** How a change shown in place stands. */
+export const ChangeState = LiteralKit(["proposed", "applied", "accepted"]).annotate({
+  identifier: "ChangeState",
+  description: "How a change shown in place stands: proposed, applied by a rule, or accepted by the person."
+})
+
+/** The decoded value of `ChangeState`. */
+export type ChangeState = typeof ChangeState.Type
+
+export declare namespace ChangeState {
+  /** A change's state, written as itself. */
+  export type Encoded = "proposed" | "applied" | "accepted"
+}

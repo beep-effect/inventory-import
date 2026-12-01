@@ -7,7 +7,7 @@ import * as S from "effect/Schema"
 
 import { describe, expect, it } from "vitest"
 
-import { sourceAndConfidence } from "@inventory/ui/ProposalSource.rules"
+import { sourceAndConfidence, sourceLead } from "@inventory/ui/ProposalSource.rules"
 
 import { ProposalAttribution } from "../src/values/ProposalAttribution.value.ts"
 
@@ -41,6 +41,22 @@ describe("proposal attribution", () => {
     "formats the reason from %j",
     (input, expected) => {
       expect(Result.map(read(input), sourceAndConfidence)).toEqual(Result.succeed(expected))
+    }
+  )
+
+  it.each([
+    [{}, "Suggestion"],
+    [{ confidence: "high" }, "Suggestion, high confidence"],
+    [{ by: "rule" }, "Rule"],
+    [{ by: "rule", confidence: "high" }, "Rule"],
+    [{ by: "rule", confidence: "low" }, "Rule, low confidence"],
+    [{ by: "person", confidence: "low" }, "You"],
+    [{ by: "model" }, "Model's suggestion"],
+    [{ by: "model", confidence: "medium" }, "Model's suggestion, medium confidence"]
+  ] satisfies ReadonlyArray<readonly [ProposalAttribution.Encoded, string]>)(
+    "leads the Why answer from %j",
+    (input, expected) => {
+      expect(Result.map(read(input), sourceLead)).toEqual(Result.succeed(expected))
     }
   )
 })

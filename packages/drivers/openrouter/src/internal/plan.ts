@@ -175,7 +175,13 @@ export const ask = Effect.fnUntraced(
     const { inputTokens, outputTokens } = yield* S.decodeEffect(ReportedTokenTotals)({
       inputTokens: response.usage.inputTokens.total,
       outputTokens: response.usage.outputTokens.total
-    }).pipe(Effect.orDie)
+    }).pipe(
+      // Totals the provider sent that are not counts are a malformed reply: said as a bad answer, as one that does not
+      // fit the caller's schema is (decisions/2026-12-01-when-ai-cannot-answer-the-person-is-told-at-once.md).
+      Effect.catchTag("SchemaError", () =>
+        Effect.fail(ModelUnavailable.make({ trouble: "badAnswer", retryable: false }))
+      )
+    )
     return {
       value: response.value,
       answered: ModelAnswered.make({

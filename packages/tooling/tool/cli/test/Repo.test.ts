@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 
 import { Repo, toolDisplay } from "../src/Repo.service.ts"
@@ -62,4 +63,41 @@ it("projects the exit code and both streams in display order", () => {
   expect(toolDisplay({ code: 0, stdout: " one ", stderr: "" })).toEqual({ code: 0, output: "one" })
   expect(toolDisplay({ code: 0, stdout: "", stderr: " two " })).toEqual({ code: 0, output: "two" })
   expect(toolDisplay({ code: 0, stdout: "", stderr: "" })).toEqual({ code: 0, output: "" })
+})
+
+describe("whether a path exists", () => {
+  it.effect("is true for a file there and false for one not there", () =>
+    inTree(
+      { "docs/note.txt": "here" },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const there = yield* repo.exists(repo.join(repo.root, "docs/note.txt"))
+        const notThere = yield* repo.exists(repo.join(repo.root, "docs/other.txt"))
+        expect([there, notThere]).toEqual([true, false])
+      })
+    )
+  )
+
+  it.effect("fails, naming the path, when the check itself fails, and never answers false", () =>
+    inTree(
+      { "locked/inner.txt": "here" },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const fs = yield* FileSystem.FileSystem
+        const locked = repo.join(repo.root, "locked")
+        const inner = repo.join(locked, "inner.txt")
+        // A folder that cannot be searched: whether inner.txt is in it cannot be known, so it is not taken as absent.
+        yield* fs.chmod(locked, 0o000)
+        const error = yield* repo
+          .exists(inner)
+          .pipe(
+            Effect.flip,
+            Effect.ensuring(fs.chmod(locked, 0o755).pipe(Effect.ignore({ log: "Debug", message: "unlock" })))
+          )
+        expect(error.path).toBe(inner)
+        expect(error.message).toContain(`${inner} could not be checked for:`)
+        expect(error.message).toContain("PermissionDenied")
+      })
+    )
+  )
 })

@@ -9,7 +9,10 @@ import * as A from "effect/Array"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /**
  * The editors typed on, each the name of a plain column; `<editor>Shown` is the column with its own `cell`.
@@ -25,7 +28,7 @@ export type Editor = (typeof editors)[number]
 export interface KeyCase {
   readonly row: string
   readonly does: string
-  /** Text typed, or a key pressed (see {@link isNamedKey}), one after the other. */
+  /** Text typed, or a key pressed (see {@link NamedKey}), one after the other. */
   readonly keys: ReadonlyArray<string>
   /** Whether the edit is then kept: Enter, or Control+Enter in the long-text editor. */
   readonly commit: boolean
@@ -115,15 +118,29 @@ export const delays: ReadonlyArray<number> = [0, 40]
  */
 export const caseCount = A.length(cases) * A.length(editors) * 2 * A.length(delays)
 
-/** A key that is pressed, not typed as text. */
-const namedKeys: ReadonlyArray<string> = ["F2", "Escape", "Control+z"]
+/**
+ * A key that is pressed, not typed as text.
+ *
+ * @category schemas
+ */
+export const NamedKey = LiteralKit(["F2", "Escape", "Control+z"]).annotate({
+  description: "A key the journey presses rather than types"
+})
+
+/** One key of {@link NamedKey}. */
+export type NamedKey = typeof NamedKey.Type
+
+/** A named key is written as itself. */
+export declare namespace NamedKey {
+  export type Encoded = NamedKey
+}
 
 /**
- * Whether `key` is pressed (F2, Escape, Control+z) rather than typed as text.
+ * The key `key` names when it is pressed (F2, Escape, Control+z); none when it is text to type.
  *
  * @category rules
  */
-export const isNamedKey = (key: string): boolean => A.contains(namedKeys, key)
+export const namedKey = (key: string): O.Option<NamedKey> => S.decodeUnknownOption(NamedKey)(key)
 
 /**
  * The key that keeps an edit: Enter keeps a text, number or url editor's value; the long-text editor keeps its value

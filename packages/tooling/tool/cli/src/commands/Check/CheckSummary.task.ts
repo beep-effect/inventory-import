@@ -70,7 +70,8 @@ export const checkSummary = Effect.fn("Check.summary")(function* (
   const failures = yield* Effect.forEach(
     record.tasks,
     Effect.fnUntraced(function* (task): Effect.fn.Return<ReadonlyArray<CheckFinding>> {
-      if (O.isNone(task.execution) || task.execution.value.exitCode === 0) return A.empty<CheckFinding>()
+      // A task turbo could not start has no exit code: it failed, and turbo's error says why.
+      if (O.isNone(task.execution) || O.contains(task.execution.value.exitCode, 0)) return A.empty<CheckFinding>()
       // What this run printed for the task comes first. A task turbo never caches keeps a log file from an earlier
       // run, or none, so its file is read only when the run's own log holds nothing for it.
       const printed = A.map(
@@ -122,6 +123,7 @@ export const checkSummary = Effect.fn("Check.summary")(function* (
         CheckFinding.cases.TaskFailed.make({
           task: task.taskId,
           exitCode: task.execution.value.exitCode,
+          error: task.execution.value.error,
           log,
           lines,
           shown: matches.length
@@ -139,11 +141,15 @@ export const checkSummary = Effect.fn("Check.summary")(function* (
 /** Prints the final block with each task's diagnostic lines and the log holding the rest. */
 export const checkSentence = CheckFinding.match({
   NoRun: ({ runs }) => err(`No turbo run summary in ${runs}; run turbo with --summarize`),
-  TaskFailed: ({ task, exitCode, log, lines, shown }) =>
+  TaskFailed: ({ task, exitCode, error, log, lines, shown }) =>
     err(
       A.join(
         [
-          `${task} (exit ${exitCode})`,
+          `${task} (${O.match(exitCode, {
+            onNone: () =>
+              O.match(error, { onNone: () => "no exit code", onSome: (said) => `it did not start: ${said}` }),
+            onSome: (code) => `exit ${code}`
+          })})`,
           ...A.map(
             lines,
             (line) =>
