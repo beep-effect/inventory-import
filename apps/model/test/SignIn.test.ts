@@ -8,6 +8,8 @@ import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import { BetterAuthConfigError } from "@beep/better-auth/BetterAuthError"
 
+import { Invariant } from "@inventory/kernel/Invariant"
+
 import { modelAuth } from "./support/modelAuth.ts"
 import { siteSecret, withWorkerSettings } from "./support/signIn.ts"
 
@@ -29,9 +31,15 @@ layer(modelAuth({ BETTER_AUTH_SECURE_COOKIES: "false" }), { buildPerTest: true }
         const auth = yield* BetterAuth
         const read = auth.session(new Headers())
         const missing = yield* read.pipe(withWorkerSettings(O.none()), Effect.scoped, Effect.exit)
-        assertSuccess(Exit.findDefect(missing), BetterAuthConfigError.make({ problem: "missingSecret" }))
+        assertSuccess(
+          Exit.findDefect(missing),
+          Invariant.make({ message: BetterAuthConfigError.make({ problem: "missingSecret" }).message })
+        )
         const short = yield* read.pipe(withWorkerSettings(O.some("short")), Effect.scoped, Effect.exit)
-        assertSuccess(Exit.findDefect(short), BetterAuthConfigError.make({ problem: "shortSecret" }))
+        assertSuccess(
+          Exit.findDefect(short),
+          Invariant.make({ message: BetterAuthConfigError.make({ problem: "shortSecret" }).message })
+        )
         const valid = yield* read.pipe(withWorkerSettings(O.some(siteSecret)), Effect.scoped)
         assertNone(valid)
       })
