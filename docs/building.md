@@ -33,7 +33,7 @@ Design in this order. Do not start from the UI.
 4. **Handler** in the domain package (`Item/Items.handler.ts`: what each endpoint does, the ports resolved once);
    the group Layer is built in `src/server/App.handlers.ts`, and the adapter added to `servicesWith` in
    `src/server/App.layer.ts`.
-5. **UI** in the web package (`ItemsPage.screen.tsx`). A read is an atom, made once at module level:
+5. **UI** in the web package (`ItemsPage.screen.tsx`). A read is an atom, made once in the module's `.atoms.ts`:
    `catalogApi.query((api) => api.group.endpoint(...), { reactivityKeys })` (the package's `Catalog.runtime.ts`, from
    `makeApiAtoms` in `@inventory/client/Api`), read with `useAtomValue`, with loading, empty and error states; what a
    write changed is said with `invalidate(keys)`. A write of a value the person chose is optimistic through

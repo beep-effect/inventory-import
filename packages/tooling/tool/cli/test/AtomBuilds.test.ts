@@ -75,6 +75,30 @@ export const Rows = () => {
     ])
   })
 
+  it("refuses a build in a default value: a parameter's, a destructured prop's, a declarator pattern's", () => {
+    expect(
+      inScreen(`${atom}export const Rows = ({ open = Atom.make(false), rows: [first = Atom.make(1)] = [] }: Props) => open
+export const opened = (x = Atom.make(1), ...[rest = Atom.make(2)]) => x
+const { a = Atom.make(1) } = {} as Holds
+export function draw(this: unknown, { b = Atom.make(2) }: Props) {
+  return b
+}
+class Kept {
+  constructor(readonly c = Atom.make(3)) {}
+}
+const named = ({ open }: Props, [first]: Rows) => open
+`)
+    ).toEqual([
+      "2 Atom.make outside",
+      "2 Atom.make outside",
+      "3 Atom.make outside",
+      "3 Atom.make outside",
+      "4 Atom.make outside",
+      "5 Atom.make outside",
+      "9 Atom.make outside"
+    ])
+  })
+
   it("refuses a build in every kind that is not atoms or runtime: hook, state, form, rules, a library file, internal/", () => {
     const one = `${atom}export const rows = Atom.make(1)\n`
     for (const file of [
@@ -154,8 +178,8 @@ export const deep = Atom.make((get) => Atom.family((id: string) => Atom.make(id)
       "2 Atom.family family",
       "3 Atom.family family"
     ])
-    // Outside an atoms file a build that is or holds Atom.family is one place with both faults.
-    expect(inScreen(family)).toEqual(["2 Atom.family family-outside", "3 Atom.make family-outside"])
+    // Outside an atoms file a build that is or holds Atom.family is one place with both faults, naming the Atom.family.
+    expect(inScreen(family)).toEqual(["2 Atom.family family-outside", "3 Atom.family family-outside"])
     expect(
       builtIn("packages/catalog/web/src/Rows.atoms.ts")(`import { family } from "effect/reactivity/Atom"
 export const rowsOf = family((id: string) => id)

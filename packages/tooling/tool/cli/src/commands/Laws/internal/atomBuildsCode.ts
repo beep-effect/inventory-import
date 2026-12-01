@@ -341,8 +341,6 @@ const buildOf =
 
 /** The keys under which a node's child is a name, a type or a declaration's binding, never a value read. */
 const notRead: ReadonlyArray<string> = [
-  "id",
-  "params",
   "typeAnnotation",
   "returnType",
   "typeParameters",
@@ -368,6 +366,40 @@ const typedExpressions: ReadonlyArray<string> = [
   "TSEnumBody"
 ]
 
+/** The keys under which a node's child is a binding: its names are not read, the default values it holds are. */
+const bindings: ReadonlyArray<string> = ["id", "params"]
+
+/**
+ * The default values a binding holds, at any depth: `({ open = Atom.make(false) }) => …` builds at draw time, while the
+ * names it binds are no value read.
+ */
+const defaultsIn = (binding: Node): ReadonlyArray<Node> => {
+  switch (binding.type) {
+    case "AssignmentPattern":
+      return [
+        ...A.getSomes([child(binding, "right")]),
+        ...O.match(child(binding, "left"), { onNone: () => [], onSome: defaultsIn })
+      ]
+    case "ObjectPattern":
+      return A.flatMap(nodes(binding["properties"]), (property) =>
+        property.type === "Property"
+          ? [
+              ...(property["computed"] === true ? A.getSomes([child(property, "key")]) : []),
+              ...O.match(child(property, "value"), { onNone: () => [], onSome: defaultsIn })
+            ]
+          : defaultsIn(property)
+      )
+    case "ArrayPattern":
+      return A.flatMap(nodes(binding["elements"]), defaultsIn)
+    case "RestElement":
+      return O.match(child(binding, "argument"), { onNone: () => [], onSome: defaultsIn })
+    case "TSParameterProperty":
+      return O.match(child(binding, "parameter"), { onNone: () => [], onSome: defaultsIn })
+    default:
+      return []
+  }
+}
+
 /** The children of a node that hold values the law reads: names, types and a member's own name left out. */
 const readChildren = (node: Node): ReadonlyArray<Node> => {
   switch (node.type) {
@@ -390,11 +422,13 @@ const readChildren = (node: Node): ReadonlyArray<Node> => {
         A.flatMap(R.toEntries(node), ([key, value]) =>
           A.contains(notRead, key) || key === "parent"
             ? []
-            : A.isArray(value)
-              ? A.filter(value, isNode)
-              : isNode(value)
-                ? [value]
-                : []
+            : A.contains(bindings, key)
+              ? A.flatMap(A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : [], defaultsIn)
+              : A.isArray(value)
+                ? A.filter(value, isNode)
+                : isNode(value)
+                  ? [value]
+                  : []
         ),
         (part) => !Str.startsWith("TS")(part.type) || A.contains(typedExpressions, part.type)
       )
@@ -475,18 +509,25 @@ export const atomBuildsOf = (input: {
   const builders = joinBuilders([imported, declaredRuntimes({ program, imported })])
   const builderOf = builderAt(builders)
   const written = (node: Node): string => Str.slice(node.start, node.end)(source)
-  // Whether a node, or any node under it, is `Atom.family`.
-  const holdsFamily = (node: Node): boolean =>
-    O.exists(builderOf(node), (builder) => builder.family) || A.some(readChildren(node), holdsFamily)
-  // Every outermost build under a node, in the order of the tree.
+  // The first `Atom.family` at a node or under it, in the order of the tree.
+  const familyIn = (node: Node): O.Option<Node> =>
+    O.orElse(
+      O.map(
+        O.filter(builderOf(node), (builder) => builder.family),
+        (builder) => builder.node
+      ),
+      () => A.findFirst(A.map(readChildren(node), familyIn), O.isSome).pipe(O.flatten)
+    )
+  // Every outermost build under a node, in the order of the tree: one that holds `Atom.family` outside perKey's
+  // package names the `Atom.family`, the call that keys an atom.
   const outermost = (node: Node): ReadonlyArray<AtomBuildAt> =>
     O.match(buildOf(builders)(node), {
       onNone: () => (bindsOnly(node) ? [] : A.flatMap(readChildren(node), outermost)),
       onSome: (builder) => [
-        AtomBuildAt.make({
-          line: lineAt(node.start),
-          built: written(builder.node),
-          fault: !input.family && holdsFamily(node) ? "family-outside" : "outside"
+        O.match(input.family ? O.none() : familyIn(node), {
+          onNone: () => AtomBuildAt.make({ line: lineAt(node.start), built: written(builder.node), fault: "outside" }),
+          onSome: (family) =>
+            AtomBuildAt.make({ line: lineAt(node.start), built: written(family), fault: "family-outside" })
         })
       ]
     })

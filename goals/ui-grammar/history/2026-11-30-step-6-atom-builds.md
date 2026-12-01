@@ -26,10 +26,11 @@ kit's vendored folders. Two rules:
 - An atom is built only in a file whose ending is `atoms` or `runtime` (`endingOf`, so `X.atoms.tsx` counts). A build
   anywhere else (a screen, a component, a hook, a `.state.ts`, a `.form.ts`, a `.rules.ts`, a library file with no
   ending, a file under `internal/`) is a place, at module level or inside a component's body, which builds at draw
-  time. A `.runtime.ts` may hold any build: the decisions put factories of atom kits and registry functions there.
+  time, a default value of a parameter or a destructured binding included (`({ open = Atom.make(false) }) => …`).
+  A `.runtime.ts` may hold any build: the decisions put factories of atom kits and registry functions there.
 - `Atom.family` is called only in the package whose source exports `perKey`. Elsewhere every `Atom.family` is a place,
   in an atoms or a runtime file too, nested or not. Outside those files a build that is or holds `Atom.family` is one
-  place with both faults (`family-outside`).
+  place with both faults (`family-outside`), and names the `Atom.family` it holds, the call that keys an atom.
 
 What a build is was read from the installed source (effect 4.1.7, `src/reactivity/Atom.ts`, `AtomRef.ts`,
 `AtomHttpApi.ts`, `AtomRpc.ts`; `@effect/atom-react/src/ScopedAtom.ts` and its root, which re-exports it): every export
@@ -116,6 +117,12 @@ is no home of `perKey` (first run passed, the case moved into `src/` and failed 
 ledger held (1); a sentence's words (`test/Findings.test.ts`, 2); `Atom.family` read in atoms files (2). The law run
 with no ledger printed the 145 places the ledgers now hold; with them it passes.
 
+After review: a build in a default value (a parameter's, a destructured prop's, a declarator pattern's) was not read,
+since a binding's names and its defaults were dropped together; the law now reads the defaults and not the names, and
+its test failed with the defaults left unread. A `family-outside` place nested in another build named the outer
+builder (`Atom.make keys an atom`); it now names the `Atom.family`. Neither changed the first run: still 145 places in
+34 files, file for file.
+
 ## Not checked
 
 - The type-checker half: the 17 places above are not counted, and nothing refuses a new one of their kind.
@@ -123,5 +130,8 @@ with no ledger printed the 145 places the ledgers now hold; with them it passes.
   not seen to run, since nothing was pushed.
 - Main moves under the ledger: a merge of another lane that adds or moves a build in a UI package changes these
   numbers, and the ledger is corrected then.
-- `docs/kit.md`, `docs/review-table.md` and `docs/building.md` still say an atom is "made once at module level"; they
-  are not untrue of an atoms file, and were left for the steps that move the atoms.
+- Five guidance sentences told a reader to build an atom where this law refuses one: a read "made once at module
+  level" in a screen (`docs/building.md` step 5, `.claude/agents/frontend.md`'s Data section, `docs/kit.md`'s read)
+  and `Atom.make(…)` written inline in a JSX prop (`docs/review-table.md`, the filter words and `ruleFixes`). They now
+  say the module's or the page's `.atoms.ts`. The other "at module level" sentences of `docs/kit.md` and
+  `docs/review-table.md` name no file and were left as they are.

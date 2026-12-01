@@ -81,7 +81,7 @@ only where it means something.
 - **An atom is built in a `.atoms.ts` or a `.runtime.ts`**, never in a screen, a component or a hook, which read
   atoms and build none, and a keyed atom is made with `perKey`, which keeps every entry while the page is open
   (explorations/module-taxonomy, decisions of 2026-11-29 on where atoms are built, refined after the dry run, and on
-  `perKey`): a factory that makes a kit of atoms, and a function or an Effect that works through the registry, go to
+  `perKey`, and of 2026-11-30 on tests and on a runtime file's registry functions): a factory that makes a kit of atoms, and a function or an Effect that works through the registry, go to
   the module's `.runtime.ts`; `Atom.family` is called only in the package that holds `perKey`. A test may build the
   atoms its case is handed. Check: `bun run atom-builds:check` (`bun run beep laws atom-builds`) reads the source of
   the UI packages and refuses a build outside those two files and `Atom.family` outside that package; review holds a
