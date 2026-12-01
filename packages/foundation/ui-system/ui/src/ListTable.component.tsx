@@ -23,7 +23,8 @@ import { isNarrow } from "./ContentWidth.atoms.ts"
 import { everyWord } from "./ListSearch.rules.ts"
 import { ListScope } from "./ListTable.atoms.ts"
 import { maxSearch, pageSizes } from "./ListTable.data.ts"
-import type { ListColumn, ListInput } from "./ListTable.runtime.ts"
+import type { ListColumn, ListDrawing, ListInput } from "./ListTable.runtime.ts"
+import { ListTableCell, ListTableCellHeader } from "./ListTableCell.component.tsx"
 import { TableSearch } from "./TableSearch.component.tsx"
 import { Button } from "./components/button.tsx"
 import { DataTableCards } from "./components/data-table/data-table-cards.tsx"
@@ -55,6 +56,12 @@ type ListTableProps<Row extends RowData> = {
   readonly updating?: boolean
 }
 
+/** How the list's runtime draws a column's heading and its cells: the held list's own cell components. */
+const drawing: ListDrawing = {
+  header: (props) => <ListTableCellHeader {...props} />,
+  cell: (props) => <ListTableCell {...props} />
+}
+
 /**
  * A list the page already holds, as a data table the person sorts from its headings, searches, filters by the
  * values a column has, and narrows to the columns they want; on a page as narrow as a phone, the same rows as cards.
@@ -64,7 +71,7 @@ export function ListTable<Row extends RowData>({ maxWidth = Number.POSITIVE_INFI
     // One scope serves every kind of row: inside it a row is whatever the columns read.
     <ListScope.Provider
       value={unsafeAssert<ListInput<RowData>>(
-        { columns: props.columns, rows: props.rows, maxWidth },
+        { columns: props.columns, rows: props.rows, maxWidth, draw: drawing },
         "This scope is paired with ListBody<Row>; ScopedAtom cannot preserve a component generic across its context."
       )}
     >

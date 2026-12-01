@@ -3,11 +3,15 @@ import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
+import type { RowData } from "@tanstack/react-table"
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 import { afterAll, expect, it, vi } from "vitest"
 
-import type { ListColumn } from "../src/ListTable.runtime.ts"
+import type { ListTableCellHeaderProps } from "@inventory/ui/ListTableCell.component"
+import { ListTableCell, ListTableCellHeader } from "@inventory/ui/ListTableCell.component"
+
+import type { ListColumn, ListDrawing } from "../src/ListTable.runtime.ts"
 import { makeList } from "../src/ListTable.runtime.ts"
 
 vi.hoisted(() => {
@@ -46,6 +50,13 @@ const columns: ReadonlyArray<ListColumn<Person>> = [
 ]
 const ada: Person = { name: "Ada", count: 3, note: "long words", role: "admin" }
 
+/** The drawing `ListTable.component.tsx` hands the runtime: the held list's cell components. */
+const draw: ListDrawing = {
+  header: <Row extends RowData>(props: ListTableCellHeaderProps<Row>) =>
+    React.createElement(ListTableCellHeader<Row>, props),
+  cell: (props) => React.createElement(ListTableCell, props)
+}
+
 const drawn = (cell: unknown) =>
   typeof cell === "function"
     ? ReactDOMServer.renderToStaticMarkup(React.createElement(React.Fragment, null, cell({ row: { original: ada } })))
@@ -57,7 +68,12 @@ const drawn = (cell: unknown) =>
  */
 it("draws each kind of cell as it did, with its classes and its words on hover", () => {
   const registry = AtomRegistry.make()
-  const list = makeList({ columns: Atom.make(columns), rows: Atom.make([ada]), maxWidth: Number.POSITIVE_INFINITY })
+  const list = makeList({
+    columns: Atom.make(columns),
+    rows: Atom.make([ada]),
+    maxWidth: Number.POSITIVE_INFINITY,
+    draw
+  })
   const defs = registry.get(list.tableColumns)
   expect(A.map(defs, (def) => drawn(def.cell))).toEqual([
     '<span class="block truncate font-semibold" title="Ada">Ada</span>',

@@ -62,11 +62,13 @@ the vendored exact keys. Value and runtime files stay closed to other packages; 
 
 - **Route's dynamic import in the app's session test** reads `Route.data` alone: `leavingApp` is the one name it uses.
   The plan named `Route.browser` too.
-- **The held list's cells** are named by the runtime with `React.createElement(ListTableCell, …)`, the cell taking its
-  content, its hover words and a look (number, name, sentence, plain), not through the column's meta: the meta's type
-  is the vendored `DataTableColumnMeta`, and widening it would change a vendored file. catalog-web's
-  `LazyScreen.atoms.ts` already makes elements this way. `ListColumn` is declared in the runtime file and handed on as a
-  type by the component, so its readers kept their line and no import runs back from the runtime to the component.
+- **The held list's cells** are drawn by a `ListDrawing` (`header`, `cell`) that `ListTable.component.tsx` makes of
+  `ListTableCellHeader` and `ListTableCell` and hands to `makeList` with the list's input; the cell takes its content,
+  its hover words and a look (number, name, sentence, plain), not the column's meta: the meta's type is the vendored
+  `DataTableColumnMeta`, and widening it would change a vendored file. The runtime draws nothing and imports only the
+  cells' props types. (The first build drew them in the runtime with `React.createElement`, which rule `holds` cannot
+  see in a `.ts` file; a review moved the drawing to the component.) `ListColumn` is declared in the runtime file and
+  handed on as a type by the component, so its readers kept their line.
 - **`TableSkeleton.rules.ts` exports `frameColumnOf`** beside the plan's two: the component reads a page's column for
   the frame through it, and `readColumn` and `writeColumn` stay private as the plan says.
 - **`Theme.atoms.ts` exports the `Resolved` type** for `Theme.hook.ts`.
@@ -211,10 +213,18 @@ imports and boundaries all passed after the commit, and so did `bun run check:ch
   five schemas, not three.
 - **`errorSentence` reads through a private decoder** (`sentenceOf`), so the rules file exports a function, not a
   decoder value.
-- **`useForm`'s `problems` has no parameter default.** In a `.ts` file `laws defaults` counts one (the old `.tsx` was
-  not counted); an absent `problems` is matched to `noProblems` where it is handed on, the same value as before.
-- **The order of the work done at import changed by one place**: `revalidateLogic(…)` now runs after
-  `createFormHookContexts()` and `createFormHook(…)`, where it ran before them. Neither reads the other.
+- **`useForm`'s `problems` is required.** In a `.ts` file `laws defaults` counts a parameter default (the old `.tsx`
+  was not counted). The first build matched an absent `problems` to `noProblems` where it was handed on, which is the
+  same fallback written where the law does not count it; a review refused that. Each screen that opens a form fresh
+  now says `problems: noProblems` (5 calls: `People.screen.tsx`, `SignIn.screen.tsx` twice, `CellForms.tsx` twice),
+  so every form still opens with `noProblems` put on it, as before.
+- **The order of the work done at import changed by one place, a checked exception**: `revalidateLogic(…)` now runs
+  after `createFormHookContexts()` and `createFormHook(…)`, where it ran before them. Read in TanStack's source
+  (`form-core/dist/esm/ValidationLogic.js`, `react-form/dist/esm/createFormHook.js`): `revalidateLogic` only returns a
+  function over its two options, and the other two make two React contexts and a hook of their own; none reads
+  another's result or any state they share. Restoring the order would need `revalidate` in a module imported before
+  `FormApp.hook.ts`, a file of no kind that holds it, so it was left. A cold load of the dev server on a form screen is
+  part of the screen check.
 - **The history is this file**, `2026-12-01-step-8-the-kit-and-the-form.md`, which the kit's half began, not a second
   file named `2026-11-30-step-8-the-kit-and-the-form-package.md`: one step, one history.
 
@@ -225,6 +235,28 @@ in the entry chunk (`index-*.js`, 1,353 kB); the shell's chunk imports the same 
 entry, `dropdown-menu`, `rotate-ccw-clock`, `route`, `ReviewStepSkeleton.component`, `TablePageSkeleton.component`,
 `TableSkeleton.component`) and no screen chunk. The stylesheet holds the bound box's class `max-md:h-11`. Whether the
 entry chunk held the form layer before the step was not compared with a build of `main`.
+
+### Fixes after review
+
+Two reviewers read the build; what each finding came to:
+
+- **Pattern keys, one row a package.** The registry opened the union of the two libraries' kinds for the layer, so
+  the form package could have gained `./*.component` and the law would have passed it, against the decision that each
+  package opens the kinds others read of it. `libraryOpens` in `Laws/internal/uiPackages.ts` now gives the kit and the
+  form package a row each, and `laws pattern-keys` reads it before the layer's: a kind outside the package's row is
+  refused, and the message names the row. `PatternKeys.test.ts` refuses the form package's `./*.component` and the
+  kit's `./*.value`; proven by letting every kind of the layer pass once (the test failed).
+- **The hooks row's two boundaries** are pinned in `BlockFiles.test.ts`: a name taken apart from a call passes only
+  beside a `use<X>` name of the same destructuring, and names taken apart from an object written out are refused.
+  Each proven by loosening the rule once (dropping the `use<X>` condition, then the call condition: each failed).
+- **The architecture table's hooks row** says the contexts pass beside the hooks, as the law reads them.
+- **Comments**: the review region's width comment names `ContentWidth.data`; the vendored-folder file
+  `data-table-state.ts` (house-written, "not part of the upstream component") has its changed line rewrapped at 120
+  with a local-change note.
+- **Form atoms kept for the page's life.** `formStateOf` and `boxRefOf` are keyed by `perKey`, which holds each entry
+  until reload, and the key is the TanStack form object, made anew each time a form opens: each cell edit in the
+  review leaves one entry. The perKey decision of 2026-11-29 accepts entries never freed; nothing was changed. The
+  heap after many cell edits is part of the screen check.
 
 ### What was not checked
 

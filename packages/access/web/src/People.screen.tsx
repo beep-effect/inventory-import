@@ -23,6 +23,7 @@ import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
 import { failureOf, sayError } from "@inventory/client/SayError"
+import { noProblems } from "@inventory/form/values/Problems.value"
 import { Role, hasRole } from "@inventory/kernel/Role"
 import { when } from "@inventory/ui/Dates.rules"
 import type { ListColumn } from "@inventory/ui/ListTable.component"
@@ -116,7 +117,7 @@ const pressAddPerson = reportFormPress("Add a person's form stopped before it wa
  * email nobody signed up with comes back as data, said on the email box so it can be corrected in place.
  */
 function AddPersonFields() {
-  const form = addPersonForm.useForm({ initial: {} })
+  const form = addPersonForm.useForm({ initial: {}, problems: noProblems })
   const waiting = useAtomValue(addPersonForm.submit, (result) => result.waiting)
   return (
     <form

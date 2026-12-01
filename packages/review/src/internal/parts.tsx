@@ -83,7 +83,7 @@ const Layout = LiteralKit(["wide", "medium", "narrow"]).pipe(
 /** Which review layout the available width selects. */
 export type Layout = typeof Layout.Type
 
-// Widths of the page's own area (the window less the sidebar), from `@inventory/ui/ContentWidth.atoms`.
+// Widths of the page's own area (the window less the sidebar), from `@inventory/ui/ContentWidth.data`.
 const narrowUnder = narrowBelow
 const mediumUnder = 1101
 

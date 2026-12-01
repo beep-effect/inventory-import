@@ -17,6 +17,7 @@ import { PlusIcon, Trash2Icon } from "lucide-react"
 
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { formStateOf } from "@inventory/form/Form.atoms"
+import { noProblems } from "@inventory/form/values/Problems.value"
 import { Button } from "@inventory/ui/components/button"
 import { FieldError, FieldLegend, FieldSet } from "@inventory/ui/components/field"
 import { Label } from "@inventory/ui/components/label"
@@ -47,7 +48,11 @@ function CellFormActions(props: {
 
 /** Length, width, height and their unit, saved as the cell's JSON once the three read; or no dimensions at all. */
 export function DimensionsForm(props: CellFormProps) {
-  const form = dimensionsForm.useForm({ initial: dimensionsDraft(props.value), onDone: props.onSave })
+  const form = dimensionsForm.useForm({
+    initial: dimensionsDraft(props.value),
+    problems: noProblems,
+    onDone: props.onSave
+  })
   const save = dimensionsForm.useSave(form)
   return (
     <form className="flex flex-col gap-3" onSubmit={save}>
@@ -92,6 +97,7 @@ export function VendorsForm(props: CellFormProps) {
   const found = vendorsDraft(props.value)
   const form = vendorsForm.useForm({
     initial: A.isReadonlyArrayEmpty(found) ? {} : { vendors: found },
+    problems: noProblems,
     onDone: props.onSave
   })
   const save = vendorsForm.useSave(form)

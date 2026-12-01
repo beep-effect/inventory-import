@@ -311,7 +311,8 @@ export const makeForms = (words: Words) => ({
         openedOn({ form: formApi, problems, put: definition.put("onServer", problems) })
     })
     /**
-     * Opens the form on a screen: `initial` is what differs from its blanks, `problems` what it opens marked with.
+     * Opens the form on a screen: `initial` is what differs from its blanks, `problems` what it opens marked with
+     * (`noProblems` for a form opened fresh).
      * The submit runs through the definition's atom, so its `waiting` and its failure are read from atoms; a form
      * opened on a refusal shows each reason on its field from the first draw. `onDone` is handed what the submit
      * returned once it succeeded: a panel's `save`, for a form whose save is a callback it was given. `onChange`
@@ -324,7 +325,7 @@ export const makeForms = (words: Words) => ({
       onChange
     }: {
       readonly initial: Opening<Schema>
-      readonly problems?: Problems
+      readonly problems: Problems
       readonly onDone?: (result: A) => void
       readonly onChange?: (values: Schema["Encoded"]) => void
     }) => {
@@ -340,8 +341,7 @@ export const makeForms = (words: Words) => ({
           )
         ),
         listeners: {
-          // A form given no problems opens with none: the parameter stays optional for every screen that opens fresh.
-          ...opening(O.match(O.fromUndefinedOr(problems), { onNone: () => noProblems, onSome: identity })),
+          ...opening(problems),
           onChange: ({ formApi }) => onChange?.(formApi.state.values)
         }
       })

@@ -88,8 +88,8 @@ const refusalOf = (result: AsyncResult.AsyncResult<void, BetterAuthRefused>): O.
  */
 export function SignIn(props: { readonly features: O.Option<SignInFeatures> }) {
   const [current, setShown] = useAtom(shownForm)
-  const signInBoxes = signInForm.useForm({ initial: {} })
-  const signUpBoxes = signUpForm.useForm({ initial: {} })
+  const signInBoxes = signInForm.useForm({ initial: {}, problems: noProblems })
+  const signUpBoxes = signUpForm.useForm({ initial: {}, problems: noProblems })
   const signingIn = useAtomValue(signInForm.submit, (result) => result.waiting)
   const signingUp = useAtomValue(signUpForm.submit, (result) => result.waiting)
   const sendSignIn = useAtomSet(signInForm.submit)
