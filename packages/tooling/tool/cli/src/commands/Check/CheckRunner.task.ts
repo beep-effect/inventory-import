@@ -38,7 +38,16 @@ export const checkRun = Effect.fn("Check.run")(function* (
     () => ".turbo/check-output.json"
   )
   if (ownsLog) yield* repo.remove(repo.resolve(repo.root, structuredPath))
-  const before = yield* checkRuns()
+  // The records before the run, to know which one is this run's. Without them the check still runs and keeps its exit
+  // code: only the attribution of a record, and so its diagnostics, is given up.
+  const before = yield* checkRuns().pipe(
+    Effect.asSome,
+    Effect.catchTag("RepoError", (error) =>
+      Console.error(
+        `Check summary unavailable: the run records could not be listed before the run (${error.message}), so no record is taken as this run's. The check runs.`
+      ).pipe(Effect.as(O.none<ReadonlyArray<{ readonly name: string }>>()))
+    )
+  )
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const handle = yield* spawner
     .spawn(
@@ -85,7 +94,9 @@ export const checkRun = Effect.fn("Check.run")(function* (
       Console.error(`Check summary unavailable: ${error.message}`).pipe(Effect.as([]))
     )
   )
-  const fresh = A.findFirst(after, (entry) => !A.some(before, (old) => old.name === entry.name))
+  const fresh = O.flatMap(before, (known) =>
+    A.findFirst(after, (entry) => !A.some(known, (old) => old.name === entry.name))
+  )
   if (O.isSome(fresh)) {
     let output = repo.resolve(repo.root, structuredPath)
     if (O.isSome(bareLog) && O.isNone(barePath)) {
@@ -110,7 +121,11 @@ export const checkRun = Effect.fn("Check.run")(function* (
     yield* (
       O.isSome(fresh)
         ? checkSummary(fresh.value.path)
-        : Effect.succeed([CheckFinding.cases.NoRun.make({ runs: ".turbo/runs (no new record from this run)" })])
+        : Effect.succeed(
+            O.isSome(before)
+              ? [CheckFinding.cases.NoRun.make({ runs: ".turbo/runs (no new record from this run)" })]
+              : []
+          )
     ).pipe(
       Effect.flatMap((findings) =>
         Effect.forEach(findings, (finding) => Console.error(checkSentence(finding).text), {
