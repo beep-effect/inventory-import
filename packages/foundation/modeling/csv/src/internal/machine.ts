@@ -33,6 +33,7 @@ import {
 import type { CsvLimits } from "../CsvOptions.schema.ts"
 import {
   CsvBlankLineRule,
+  CsvDelimiter,
   CsvQuoteRule,
   CsvRaggedRule,
   CsvReadOptions,
@@ -289,19 +290,21 @@ export class MachineConfig extends S.Opaque<
   }
 >()(
   S.Struct({
-    delimiter: S.String,
-    quotes: CsvQuoteRule,
-    ragged: CsvRaggedRule,
-    blankLines: CsvBlankLineRule,
-    trim: CsvTrimRule,
-    limits: CsvReadOptions.fields.limits
-  }).pipe(S.annotateKey({ description: "The parser rules with the chosen delimiter" }))
+    delimiter: CsvDelimiter.pipe(S.annotateKey({ description: "The one separator the machine splits fields on" })),
+    quotes: CsvQuoteRule.pipe(S.annotateKey({ description: "How a stray or unclosed quote is read" })),
+    ragged: CsvRaggedRule.pipe(S.annotateKey({ description: "What a record of another width becomes" })),
+    blankLines: CsvBlankLineRule.pipe(S.annotateKey({ description: "Whether a blank line is kept as a record" })),
+    trim: CsvTrimRule.pipe(S.annotateKey({ description: "Which spaces around a field are dropped" })),
+    limits: CsvReadOptions.fields.limits.pipe(
+      S.annotateKey({ description: "The caps on fields, records and characters, defaulted when absent" })
+    )
+  }).pipe($I.annoteSchema("MachineConfig", { description: "The parser rules with the chosen delimiter" }))
 ) {}
 
 /** `MachineConfig` on the wire. */
 export declare namespace MachineConfig {
   export interface Encoded {
-    readonly delimiter: string
+    readonly delimiter: CsvDelimiter.Encoded
     readonly quotes: CsvQuoteRule.Encoded
     readonly ragged: CsvRaggedRule.Encoded
     readonly blankLines: CsvBlankLineRule.Encoded
@@ -632,12 +635,23 @@ class Run {
       if (this.stopped.current) return i
       this.field.current += '"'
       this.advance(1)
+      this.checkField()
       return i + 1
     }
-    // A run of ordinary characters.
+    // A run of ordinary characters, read no further than the first unit that crosses a cap, so the cap's finding
+    // names that unit however the text was cut into pieces.
     this.mode.current = "unquoted"
+    const { maxFieldLength, maxRecordLength } = this.config.limits
+    const budget = Math.max(
+      0,
+      Math.min(
+        maxFieldLength - this.field.current.length,
+        maxRecordLength - (this.offset.current - this.recordOffset.current)
+      )
+    )
+    const stop = Math.min(length, i + budget + 1)
     let j = i + 1
-    while (j < length) {
+    while (j < stop) {
       const d = text[j]
       if (d === delimiter || d === '"' || d === "\r" || d === "\n") break
       j += 1
@@ -697,6 +711,7 @@ class Run {
       this.field.current += '"'
       this.mode.current = "quoted"
       this.advance(1)
+      this.checkField()
       return i + 1
     }
     if (c === this.config.delimiter) {
@@ -718,6 +733,7 @@ class Run {
     if (this.stopped.current) return i
     this.field.current += '"'
     this.mode.current = "quoted"
+    this.checkField()
     return i
   })
 
@@ -750,6 +766,8 @@ class Run {
     if (this.stopped.current) return i
     this.field.current += `"${Str.repeat(this.spaces.current)(" ")}`
     this.spaces.current = 0
+    this.checkField()
+    if (this.stopped.current) return i
     if (c !== '"') {
       this.mode.current = "quoted"
       return i
