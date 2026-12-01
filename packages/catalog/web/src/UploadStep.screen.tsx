@@ -52,7 +52,15 @@ import { giveView, openImports as openImportsRead, pastImports, removeImport } f
 import { NewerVersion } from "./NewerVersion.screen.tsx"
 import { pastImportColumnsShortAtom, pastImportRows } from "./PastImports.screen.tsx"
 import { UploadEnd, cancelUpload, startUpload, uploadState } from "./Upload.atoms.ts"
-import { UploadFailureStep, UploadState, fileNameOf, isBusy, isStoppable, progressOf } from "./Upload.state.ts"
+import {
+  RowEstimate,
+  UploadFailureStep,
+  UploadState,
+  fileNameOf,
+  isBusy,
+  isStoppable,
+  progressOf
+} from "./Upload.state.ts"
 import { data, droppedFiles, inputInPicker, query } from "./internal/browser.ts"
 import { leftToDecide } from "./internal/format.tsx"
 import { resultOf } from "./internal/result.ts"
@@ -86,7 +94,7 @@ const line = (state: UploadState): string => {
         O.match(total, {
           onNone: () => "Reading",
           onSome: (total) =>
-            `Reading ${whole.format(done)} of ${rows.kind === "counted" ? "" : "about "}${whole.format(total)} rows`
+            `Reading ${whole.format(done)} of ${RowEstimate.guards.counted(rows) ? "" : "about "}${whole.format(total)} rows`
         }),
       Saving: ({ rows }) => `Saving ${whole.format(done)} of ${whole.format(rows)} rows`,
       Preparing: () => "Preparing the review",
@@ -291,7 +299,7 @@ function PastImports() {
   const pastRead = useAtomValue(pastImports)
   const past = resultOf(pastRead)
   const askPastAgain = useAtomRefresh(pastImports)
-  if (past.isError) {
+  if (O.isSome(past.error)) {
     return (
       <div className="px-4 pt-6 sm:px-9">
         <Alert>
@@ -476,7 +484,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
           </PageHeaderContent>
         </PageHeader>
         <div className="flex flex-col gap-4 px-4 sm:px-9">
-          {openImports.isError ? (
+          {O.isSome(openImports.error) ? (
             // Not knowing is not the same as none: without this the screen would look as if no file were waiting.
             <Alert>
               <AlertTitle>Files loaded earlier could not be listed</AlertTitle>

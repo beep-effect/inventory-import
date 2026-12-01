@@ -239,7 +239,11 @@ export const progressOf = (input: { readonly state: UploadState }): UploadProgre
       Reading: (state) =>
         UploadProgress.make({
           done: Math.max(0, state.rowsRead),
-          total: state.rows.kind === "unknown" ? O.none() : O.some(Math.max(state.rows.n, state.rowsRead, 0))
+          total: RowEstimate.match(state.rows, {
+            unknown: () => O.none(),
+            about: ({ n }) => O.some(Math.max(n, state.rowsRead, 0)),
+            counted: ({ n }) => O.some(Math.max(n, state.rowsRead, 0))
+          })
         }),
       Saving: (state) =>
         UploadProgress.make({ done: Math.min(Math.max(0, state.rowsSaved), state.rows), total: O.some(state.rows) }),

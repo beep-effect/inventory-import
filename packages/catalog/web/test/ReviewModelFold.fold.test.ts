@@ -15,6 +15,8 @@ import * as Str from "effect/String"
 import type { StoryFailure } from "@alchemy.run/domain/Story"
 import { Story } from "@alchemy.run/domain/Story"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -422,7 +424,8 @@ const Sent = S.TaggedUnion({
 type Sent = typeof Sent.Type
 
 /** What an undo sent came to: taken, or refused with one of the two rejections a live screen can meet. */
-type Undid = "taken" | "GroupedAfter" | "NotYourStep"
+const Undid = LiteralKit(["taken", "GroupedAfter", "NotYourStep"])
+type Undid = typeof Undid.Type
 
 /** A level of a row's own history, as the screen received it, with the decision it is. */
 interface Held {
@@ -465,17 +468,20 @@ interface Seen {
  * Where a press is sent from: a screen that has every change; one that has all but the other person's last act
  * ("behindOne"); or one that has none of the other person's acts since its own presser's last change ("behindAll").
  */
-type Screen = "live" | "behindOne" | "behindAll"
+const Screen = LiteralKit(["live", "behindOne", "behindAll"])
+type Screen = typeof Screen.Type
 /** What the model answers a press from a screen that is behind: one of its refusals, or "no change". */
-type BehindAnswer =
-  | "GroupedSince"
-  | "DecidedSince"
-  | "PutBackSince"
-  | "NoLongerThere"
-  | "UndoneSince"
-  | "ReviewMovedOn"
-  | "NotYourStep"
-  | "NoChange"
+const BehindAnswer = LiteralKit([
+  "GroupedSince",
+  "DecidedSince",
+  "PutBackSince",
+  "NoLongerThere",
+  "UndoneSince",
+  "ReviewMovedOn",
+  "NotYourStep",
+  "NoChange"
+])
+type BehindAnswer = typeof BehindAnswer.Type
 
 const levelOf = (input: {
   readonly change: number
@@ -600,9 +606,9 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
    * Either holds only while the import's last change is the other person's: a screen is never behind its own act.
    */
   const staleFor = (actor: Actor, screen: Screen): O.Option<Seen> => {
-    if (screen === "live") return O.none()
+    if (Screen.is.live(screen)) return O.none()
     const since = A.takeWhile(A.reverse(history), (entry) => entry.by !== actor.memberId)
-    return O.map(screen === "behindOne" ? A.head(since) : A.last(since), (entry) => entry.before)
+    return O.map(Screen.is.behindOne(screen) ? A.head(since) : A.last(since), (entry) => entry.before)
   }
   const heldBack = (command: string, answer: BehindAnswer): void => {
     const key = `${command} ${answer}`
@@ -1466,14 +1472,14 @@ const liveReview = (input: {
           const answer = stands(rowsOf(taken), O.some(done.after))
           const undid = input.side.undo(actor, step, done.sent, how.screen)
           pressed = { kind: "undo", sent: done.sent, answer, undid, rows: A.map(done.unit, (w) => w.row) }
-          if (undid === "NotYourStep") {
+          if (Undid.is.NotYourStep(undid)) {
             people = R.set(people, actor.memberId, {
               ...person,
               undo: A.dropRight(person.undo, 1),
               steps: { ...person.steps, undo: A.dropRight(person.steps.undo, 1) }
             })
           }
-          if (undid === "taken") {
+          if (Undid.is.taken(undid)) {
             const out = actOn({ undo: [taken], redo: [] }, action)
             if (answer) {
               decisions = out.state.decisions
@@ -2075,10 +2081,10 @@ const howFor: {
   rows: Math.floor(pick / 1000) % 10 < 3 ? "written" : "changed",
   screen:
     people === "one" || Math.floor(pick / 10_000) % 10 >= 4
-      ? "live"
+      ? Screen.Enum.live
       : Math.floor(pick / 10_000) % 10 < 2
-        ? "behindOne"
-        : "behindAll"
+        ? Screen.Enum.behindOne
+        : Screen.Enum.behindAll
 }))
 
 /**
@@ -2135,9 +2141,9 @@ const walk: {
     const countAnswer = ({ kind, answer, undid }: Pick<Pressed, "kind" | "answer" | "undid">): void => {
       // One person's history is walked back in order: every undo and redo has an answer, and none is refused.
       if (people === "one" && (!answer || undid !== "taken")) refused.push(`${kind}: answer ${answer}, ${undid}`)
-      if (!answer && undid === "taken") noAnswer += 1
-      if (undid === "GroupedAfter") groupedAfter += 1
-      if (undid === "NotYourStep") notYourStep += 1
+      if (!answer && Undid.is.taken(undid)) noAnswer += 1
+      if (Undid.is.GroupedAfter(undid)) groupedAfter += 1
+      if (Undid.is.NotYourStep(undid)) notYourStep += 1
     }
     // The rows the other person's last press wrote or took back: with two people, two numbers in five press on one of
     // them when they press on one row, so presses meet on the same rows (a row act under a group just made, a group

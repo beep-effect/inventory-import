@@ -16,7 +16,6 @@ export interface Drawn<A> {
   readonly data: O.Option<A>
   /** Why it could not be read, while it is not being asked again; null otherwise. */
   readonly error: O.Option<unknown>
-  readonly isError: boolean
   /** Shown from before while it is asked again. */
   readonly updating: boolean
 }
@@ -27,7 +26,6 @@ export const resultOf = <A, E>(result: AsyncResult.AsyncResult<A, E>): Drawn<A> 
   return {
     data: AsyncResult.value(result),
     error,
-    isError: O.isSome(error),
     updating: result.waiting
   }
 }

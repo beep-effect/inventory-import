@@ -14,6 +14,7 @@ import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 
 import { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
@@ -32,8 +33,10 @@ import {
   Said,
   Side,
   Waiting,
+  changesBetween,
   emptyDraft,
-  notSaved
+  notSaved,
+  over
 } from "../src/Draft.state.ts"
 import { shown } from "../src/internal/draftHolds.ts"
 import { waiting } from "../src/internal/draftSends.ts"
@@ -91,6 +94,23 @@ const limit = runs * 120
 // any more. The seed is new on every run: a failure is printed under its shortest ordering, which plays it again.
 // That ordering is what is kept, pinned by name below ("orderings the properties met, pinned"), never the seed: a
 // seed replays a thousand runs to reach one ordering, and draws another once the world's commands change.
+/** Some rows of an import, each with one of three decisions: what a screen showed at one moment. */
+const ShownDecisions = S.Array(S.Tuple([S.Literals(["a", "b", "c", "d"]), S.Literals(["out", "kept", "accepted"])]))
+type ShownDecisions = typeof ShownDecisions.Type
+const decisionsOf = (shown: ShownDecisions): SavedDecisions =>
+  R.fromEntries(A.map(shown, ([rowId, name]) => [rowId, { out, kept, accepted }[name]] as const))
+
+describe("the changes between two pictures", () => {
+  it.prop(
+    "laid over the first give the second",
+    { before: ShownDecisions, after: ShownDecisions },
+    ({ before, after }) => {
+      const pair = { before: decisionsOf(before), after: decisionsOf(after) }
+      expect(over(pair.before, changesBetween(pair))).toEqual(pair.after)
+    }
+  )
+})
+
 describe("the review's draft, whatever order things happen in", () => {
   it.prop(
     "sends only the person's own rows, never writes over what somebody else decided unasked, and every decision of hers is on the server, waiting, on a line or named",

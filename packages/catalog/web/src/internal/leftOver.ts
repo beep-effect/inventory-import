@@ -41,11 +41,11 @@ const label = (field: string): string =>
 const decided = (decision: RowDecision): string => {
   const parts = [
     ...(isLeftOut(decision) ? ["left out"] : hasKeep(decision) ? ["kept over the other row with its SKU"] : []),
-    ...(decision.stored.kind === "keep"
-      ? ["kept the stored item"]
-      : decision.stored.kind === "replace"
-        ? ["replaced the stored item"]
-        : []),
+    ...StoredChoice.match(decision.stored, {
+      undecided: (): ReadonlyArray<string> => [],
+      keep: () => ["kept the stored item"],
+      replace: () => ["replaced the stored item"]
+    }),
     ...(A.isReadonlyArrayNonEmpty(decision.accepted)
       ? [`accepted the proposal for ${A.join(A.map(decision.accepted, label), ", ")}`]
       : []),

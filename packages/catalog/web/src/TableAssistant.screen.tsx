@@ -32,7 +32,6 @@ import { apiNow, apiRuntime, perKey, press, registryOf } from "@inventory/client
 import { member, memberKey, ofMember } from "@inventory/client/MemberAtoms"
 import { sayCause } from "@inventory/client/SayError"
 import type { ProgressScope } from "@inventory/review/SavedProgress"
-import { stringify } from "@inventory/ui/Json"
 import { Button } from "@inventory/ui/components/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@inventory/ui/components/collapsible"
 import { Input } from "@inventory/ui/components/input"
@@ -54,6 +53,10 @@ import { ViewFilter, applyAll, describe, overtaken, takeBack } from "./internal/
 
 /** Two column visibilities that show and hide the same columns, whatever order they were written in. */
 const sameVisibility = S.toEquivalence(ViewState.fields.visibility)
+/** Two sort orders that sort by the same columns the same way. */
+const sameSorting = S.toEquivalence(ViewState.fields.sorting)
+/** Two filter lists that filter the same columns the same way. */
+const sameFilters = S.toEquivalence(ViewState.fields.filters)
 
 /** What a submitted table request says after its surrounding spaces are removed. */
 const TablePrompt = S.Trim.check(S.isMinLength(1)).annotate({
@@ -113,8 +116,8 @@ export const useTableView: {
     })
   },
   write: (before: ViewState, next: ViewState) => {
-    if (stringify(before.sorting) !== stringify(next.sorting)) table.setSorting([...next.sorting])
-    if (stringify(before.filters) !== stringify(next.filters)) {
+    if (!sameSorting(before.sorting, next.sorting)) table.setSorting([...next.sorting])
+    if (!sameFilters(before.filters, next.filters)) {
       table.setColumnFilters(A.map(next.filters, (filter) => ({ ...filter })))
     }
     if (!sameVisibility(before.visibility, next.visibility)) {
@@ -477,12 +480,11 @@ export function TableAssistant(props: {
     change: (entry: Entry, now: ViewState) => { readonly entry: Entry; readonly next: ViewState }
   ) => {
     const now = view.read()
-    let next = now
-    const entries = A.map(conversation.entries, (entry) => {
-      if (entry.id !== id) return entry
+    // The changed entry's next view is carried out of the walk; every other entry stays as it is.
+    const [next, entries] = A.mapAccum(conversation.entries, now, (next, entry): readonly [ViewState, Entry] => {
+      if (entry.id !== id) return [next, entry]
       const done = change(entry, now)
-      next = done.next
-      return done.entry
+      return [done.next, done.entry]
     })
     view.write(now, next)
     save(Conversation.make({ ...conversation, entries, visibility: { ...next.visibility } }))

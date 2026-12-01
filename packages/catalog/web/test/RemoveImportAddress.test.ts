@@ -9,14 +9,16 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import type * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
 import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { openImports, removeImport } from "@inventory/catalog-web/Imports"
-import { importAddress } from "@inventory/catalog-web/Route"
+import { importAddress, importInAddress, stepInAddress } from "@inventory/catalog-web/Route"
 import { settle, testTime } from "@inventory/client/TestWorld"
 
 import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
@@ -95,4 +97,34 @@ describe("removing an import the address names", () => {
       expect(here()).toBe(other)
     })
   )
+})
+
+// What an address names: text in `import=` that is no import's id (a link cut short, a typed word) is said to be so
+// and never sent to the server; a step that is none of the four names none.
+const addressed = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")
+
+describe("the import an address names", () => {
+  it("is none, and nothing is wrong, where the address has no import", () => {
+    expect(importInAddress(new URLSearchParams(""))).toEqual({ id: O.none(), malformed: false })
+  })
+
+  it("is none, and said to be wrong, where the text is no import's id", () => {
+    expect(importInAddress(new URLSearchParams("import=0190a5c2-7b1"))).toEqual({ id: O.none(), malformed: true })
+    expect(importInAddress(new URLSearchParams("import=hello"))).toEqual({ id: O.none(), malformed: true })
+  })
+
+  it("is the import, where the text is its id", () => {
+    expect(importInAddress(new URLSearchParams(`import=${addressed}`))).toEqual({
+      id: O.some(addressed),
+      malformed: false
+    })
+  })
+})
+
+describe("the step an address names", () => {
+  it("is one of the four steps, or none", () => {
+    expect(stepInAddress(new URLSearchParams("step=review"))).toEqual(O.some("review"))
+    expect(stepInAddress(new URLSearchParams("step=bogus"))).toEqual(O.none())
+    expect(stepInAddress(new URLSearchParams(""))).toEqual(O.none())
+  })
 })

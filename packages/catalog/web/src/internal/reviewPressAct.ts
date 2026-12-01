@@ -27,11 +27,11 @@ import type { RequestId } from "@inventory/kernel/Ids"
 import type { Patch } from "@inventory/review/ReviewTypes"
 import { Act } from "@inventory/review/ReviewTypes"
 
-import { storedChoice, toServerDecision } from "../ImportReview.rules.ts"
+import { isStoredAnswer, storedChoice, toServerDecision } from "../ImportReview.rules.ts"
 import { QueuedReviewAct } from "./QueuedReviewAct.schema.ts"
 
 const modelPatch = (patch: Patch): ModelPatch =>
-  patch.kind === "edit" && patch.column === storedChoice && (patch.value === "keep" || patch.value === "replace")
+  patch.kind === "edit" && patch.column === storedChoice && isStoredAnswer(patch.value)
     ? ModelPatch.cases.stored.make({ kind: "stored", choice: patch.value })
     : patch
 

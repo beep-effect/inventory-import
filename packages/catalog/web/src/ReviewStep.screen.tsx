@@ -47,7 +47,14 @@ import { catalogRuntime } from "./Catalog.runtime.ts"
 import { useColumnMatch } from "./ColumnMatch.hook.ts"
 import type { HeldBack } from "./Draft.state.ts"
 import { DraftEvent, LinePick } from "./Draft.state.ts"
-import { regionColumns, regionKinds, storedChoice, toRegionProblem, toRegionRows } from "./ImportReview.rules.ts"
+import {
+  isStoredAnswer,
+  regionColumns,
+  regionKinds,
+  storedChoice,
+  toRegionProblem,
+  toRegionRows
+} from "./ImportReview.rules.ts"
 import { followMatchReviewOf, importView, suggestFixes } from "./Imports.atoms.ts"
 import {
   dismissLiveReviewRefusal,
@@ -203,7 +210,7 @@ const recheckOf = perKey((id: ImportId) =>
         const problem = check({ id: asked.row.id, values: asked.cells })
         // The check knows the typed values and not the keep-or-replace answer: once that is given, what is still open
         // is what the review of every decision says (the row's own problem).
-        const answered = asked.cells[storedChoice] === "keep" || asked.cells[storedChoice] === "replace"
+        const answered = O.exists(R.get(asked.cells, storedChoice), isStoredAnswer)
         if (O.exists(problem, (open) => open.kind === "changed") && answered) return asked.row.problem
         return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false }))
       }

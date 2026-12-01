@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -48,7 +49,15 @@ const windows = [
   ["each call on the storage is refused", { storage: () => refusing }]
 ] as const
 
-const inWindow = (storage: () => unknown) => {
+/** A stand-in for the event the browser sends as the page is about to be left. */
+type Leaving = { readonly preventDefault: () => void }
+
+/**
+ * Stands in a window whose storage is `storage`, and answers how to leave it: each "beforeunload" listener the page
+ * added and has not removed is handed the event, and the count of them is said.
+ */
+const inWindow = (storage: () => unknown): ((event: Leaving) => number) => {
+  const unloads: Array<(event: Leaving) => void> = []
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage")
   onTestFinished(() => {
     if (P.isUndefined(descriptor)) Reflect.deleteProperty(globalThis, "localStorage")
@@ -64,13 +73,25 @@ const inWindow = (storage: () => unknown) => {
       return storage()
     },
     location: { pathname: "/", search: "" },
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined
+    addEventListener: (name: string, listener: (event: Leaving) => void) => {
+      if (name === "beforeunload") unloads.push(listener)
+    },
+    removeEventListener: (name: string, listener: (event: Leaving) => void) => {
+      if (name !== "beforeunload") return
+      O.map(
+        A.findFirstIndex(unloads, (added) => added === listener),
+        (at) => unloads.splice(at, 1)
+      )
+    }
   })
   // The conversation reads the global `localStorage`, the same storage under its other name.
   Object.defineProperty(globalThis, "localStorage", { configurable: true, get: storage })
   // No locks: the tab's id is its own at once, so what reads the storage under it runs.
   vi.stubGlobal("navigator", {})
+  return (event) => {
+    for (const listener of unloads) listener(event)
+    return unloads.length
+  }
 }
 
 const dana = memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" })
@@ -85,7 +106,7 @@ describe.each(windows)("when %s", (_, { storage }) => {
   it.live(
     "no gone tab's rows are taken up, and the question before leaving counts none",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      inWindow(storage)
+      const leave = inWindow(storage)
       const registry = yield* registryFor({
         ...registryStart,
         endpoints: {},
@@ -94,7 +115,11 @@ describe.each(windows)("when %s", (_, { storage }) => {
       const taken: Array<unknown> = []
       takeUpGoneTabs({ registry, id: importId, take: (kept) => taken.push(kept) })
       expect(taken).toEqual([])
-      expect(() => registry.get(askBeforeLeaving)).not.toThrow()
+      registry.mount(askBeforeLeaving)
+      // The page is left with nothing unsent: the question is asked by its listener, and it does not ask.
+      const preventDefault = vi.fn()
+      expect(leave({ preventDefault })).toBe(1)
+      expect(preventDefault).not.toHaveBeenCalled()
     })
   )
 

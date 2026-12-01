@@ -47,7 +47,7 @@ import { MemberRef, emptyDraft, startAgain } from "./Draft.state.ts"
 import { leaveRemoved, leaveTakenUp } from "./Notices/Notices.runtime.ts"
 import { decisionsIn, eachOnce } from "./internal/draftNaming.ts"
 import { waiting } from "./internal/draftSends.ts"
-import { tabHasReviewActs } from "./internal/reviewActStorage.ts"
+import { screenParts, tabHasReviewActs } from "./internal/reviewActStorage.ts"
 import { StoredWaiting, fileNameOf, storedFromText, toStored, toWaiting } from "./internal/storedWaiting.ts"
 
 /**
@@ -546,28 +546,21 @@ const entriesOfThisTab = (input: {
   if (O.isNone(keys)) return []
   const { actor, registry, tab } = input
   const own = progressKey({ organizationId: actor.organizationId, memberId: actor.id, screen: "" })
-  // The escaped start and end of the last part of every key this tab writes, whatever the member and the import.
-  const bare = Str.length(progressKey({ organizationId: "", memberId: "", screen: "" }))
-  const escaped = (screen: string) => Str.slice(bare)(progressKey({ organizationId: "", memberId: "", screen }))
-  const start = escaped("import:")
-  const end = escaped(`:waiting:${tab}`)
-  const found: Array<{ readonly key: string; readonly id: ImportId; readonly sends: boolean; readonly own: boolean }> =
-    []
-  for (const key of keys.value) {
-    if (!Str.endsWith(end)(key)) continue
-    const screen = A.lastNonEmpty(Str.split(":")(key))
-    if (!Str.startsWith(start)(screen)) continue
-    const id = pipe(
-      screen,
-      Str.slice(Str.length(start), Str.length(screen) - Str.length(end)),
-      Str.replaceAll("%3A", ":"),
-      Str.replaceAll("%25", "%")
+  // Every key this tab writes names the screen "import:<id>:waiting:<tab>", whatever the member and the import.
+  return A.getSomes(
+    A.map(keys.value, (key) =>
+      O.flatMap(screenParts(key), ([kind, id, entry, owner, ...rest]) =>
+        kind === "import" && entry === "waiting" && owner === tab && A.isReadonlyArrayEmpty(rest) && S.is(ImportId)(id)
+          ? O.some({
+              key,
+              id,
+              sends: O.exists(toWaiting(registry.get(waitingAt(key))), sends),
+              own: Str.startsWith(own)(key)
+            })
+          : O.none()
+      )
     )
-    if (!S.is(ImportId)(id)) continue
-    const waits = O.exists(toWaiting(registry.get(waitingAt(key))), sends)
-    found.push({ key, id, sends: waits, own: Str.startsWith(own)(key) })
-  }
-  return found
+  )
 }
 
 /**

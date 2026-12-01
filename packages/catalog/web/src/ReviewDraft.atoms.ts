@@ -774,9 +774,9 @@ const followDraftIn = ({ id, modeled }: { readonly id: ImportId; readonly modele
       }
       get.addFinalizer(() => registry.set(draftEvents(id), DraftEvent.cases.Left.make({})))
       // (The browser asks before the page is left while rows wait wherever the person is: `askBeforeLeaving`.)
-      let handed: unknown = undefined
+      let handed = O.none<AsyncResult.AsyncResult<ImportView, unknown>>()
       const hand = (result: AsyncResult.AsyncResult<ImportView, unknown>): void => {
-        handed = result
+        handed = O.some(result)
         // Not found: removed, and its rows are let go and named; or not in the organization the rows belong to (the
         // session's was switched in another tab), where nothing kept is touched and who is signed in is asked again.
         if (AsyncResult.isFailure(result)) {
@@ -802,7 +802,7 @@ const followDraftIn = ({ id, modeled }: { readonly id: ImportId; readonly modele
       // What the first view asked for may have answered while it was being handed over, before anything listened:
       // the view as it is now is handed over too.
       const now = registry.get(importViewShown(id))
-      if (now !== handed) hand(now)
+      if (!O.exists(handed, (last) => last === now)) hand(now)
     }),
     0
   )

@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
 
 import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -88,7 +89,7 @@ const datesIn = (side: Side): ReadonlyArray<number> => A.map(partsOf(side.decisi
 
 /** The earliest revision a decision rests on: that of the earliest of its parts; of the decision, where it has none. */
 export const oldestOf = (side: Side): number =>
-  A.match(datesIn(side), { onEmpty: () => side.madeOn, onNonEmpty: (dates) => Math.min(...dates) })
+  A.match(datesIn(side), { onEmpty: () => side.madeOn, onNonEmpty: (dates) => A.min(dates, Order.Number) })
 
 /** The first match that came between the parts of a decision: none where all were made before it, or all after. */
 export const matchWithin: {
@@ -99,7 +100,7 @@ export const matchWithin: {
   const oldest = oldestOf(side)
   return A.match(
     A.filter(draft.matches, (match) => match > oldest && A.some(dates, (date) => date >= match)),
-    { onEmpty: O.none, onNonEmpty: (matches) => O.some(Math.min(...matches)) }
+    { onEmpty: O.none, onNonEmpty: (matches) => O.some(A.min(matches, Order.Number)) }
   )
 })
 

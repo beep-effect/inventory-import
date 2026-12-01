@@ -11,7 +11,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import { RequestId } from "@inventory/kernel/Ids"
 
-import { ActSent, ActWaiting, QueuedReviewAct } from "../src/internal/QueuedReviewAct.schema.ts"
+import { ActHeld, ActNotSaved, ActSent, ActWaiting, QueuedReviewAct } from "../src/internal/QueuedReviewAct.schema.ts"
 import { acknowledgeAct, resumeActs, sendNextAct } from "../src/internal/reviewActQueue.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")
@@ -41,4 +41,16 @@ it("blocks a later group undo until the older send answers", () => {
 
 it("retries the original id ahead of later acts after the tab reloads", () => {
   expect(sendNextAct(resumeActs(firstSent))).toEqual(O.some({ act: first, queue: firstSent }))
+})
+
+// An act the model refused stays where it is, for the person to settle: it is never sent again by itself, nor does it
+// hold back the acts after it.
+it.each([
+  ["held for the person's choice", ActHeld.make({ act: first })],
+  ["the model could not save", ActNotSaved.make({ act: first })]
+] as const)("an act %s is passed over by the next send and kept as it is", (_, refused) => {
+  const queue = [refused, ActWaiting.make({ act: second })] as const
+  expect(sendNextAct(queue)).toEqual(O.some({ act: second, queue: [refused, ActSent.make({ act: second })] }))
+  expect(resumeActs(queue)).toEqual(queue)
+  expect(acknowledgeAct(queue, first.commandId)).toEqual(queue)
 })

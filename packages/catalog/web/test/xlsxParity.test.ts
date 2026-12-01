@@ -13,29 +13,17 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { readXlsx } from "@inventory/catalog-web/SpreadsheetXlsx"
 
-import { readBytes, readText } from "./support/fixture.ts"
+import { Json, asRecorded, readBytes, readText } from "./support/fixture.ts"
 import { lyingExtent } from "./xlsxCorpus.ts"
 import { xlsxParityCases } from "./xlsxParityCases.ts"
 
 const bytesOf = (name: string): Uint8Array => readBytes(new URL(`./fixtures/spreadsheet/${name}`, import.meta.url))
-const Json = S.fromJsonString(S.Unknown)
 const expectedUrl = (name: string) => new URL(`./fixtures/xlsx-expected/${name}.json`, import.meta.url)
-
-// Historical snapshots are the wire form: schema defaults stay omitted there.
-const plain = (result: Result.Result<SpreadsheetTable, unknown>) =>
-  result.pipe(
-    Result.match({
-      onSuccess: (table) => Effect.map(S.encodeEffect(SpreadsheetTable)(table), (table) => ({ table })),
-      onFailure: (problem) => Effect.succeed({ problem: problem })
-    })
-  )
 
 const cases = xlsxParityCases(bytesOf)
 
@@ -50,8 +38,7 @@ describe("@beep/xlsx reads every workbook as the SheetJS reader did", () => {
         const next = yield* readXlsx({ onProgress: () => {}, fileName, bytes, sheet: item.sheet, notes: [] }).pipe(
           Effect.result
         )
-        const nextText = yield* next.pipe(plain, Effect.flatMap(S.encodeEffect(Json)))
-        const nextJson = yield* S.decodeEffect(Json)(nextText)
+        const nextJson = yield* asRecorded(next)
         expect(nextJson).toEqual(expected)
       })
     )

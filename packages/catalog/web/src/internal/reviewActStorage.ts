@@ -37,6 +37,7 @@ const escapedScreen = (screen: string): string =>
   Str.slice(Str.length(progressPrefix))(progressKey({ organizationId: "", memberId: "", screen }))
 
 const screenSeparator = escapedScreen(":")
+const escapedPercent = escapedScreen("%")
 
 /** The screen part of a saved-progress key of this version, or None for any other key. */
 const screenOf = (key: string): O.Option<string> => {
@@ -45,6 +46,15 @@ const screenOf = (key: string): O.Option<string> => {
     ? O.fromUndefinedOr(screen)
     : O.none()
 }
+
+/**
+ * The parts of the screen a saved-progress key of this version names, each as it was before the key escaped it, or
+ * None for any other key. The inverse of the escaping `progressKey` gives a part.
+ *
+ * @example screenParts(progressKey({ ...scope, screen: "import:ab%c:waiting:t1" })) // some(["import", "ab%c", "waiting", "t1"])
+ */
+export const screenParts = (key: string): O.Option<ReadonlyArray<string>> =>
+  O.map(screenOf(key), (screen) => A.map(Str.split(screenSeparator)(screen), Str.replaceAll(escapedPercent, "%")))
 
 /** Keys from the row-save versions of the draft, including the oldest shared entry. */
 export const legacyReviewQueueKeys = (keys: ReadonlyArray<string>): ReadonlyArray<string> =>

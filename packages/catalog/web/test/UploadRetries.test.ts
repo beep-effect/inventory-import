@@ -16,6 +16,8 @@ import * as TestClock from "effect/testing/TestClock"
 
 import { vi } from "vitest"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { UploadEnd, startUpload } from "@inventory/catalog-web/Upload"
@@ -72,7 +74,8 @@ const serverFailure = new HttpClientError.HttpClientError({
 })
 const refused = UploadNotFound.make({ reason: "This upload is no longer available." })
 
-type Stage = "begin" | "chunk" | "finish"
+const Stage = LiteralKit(["begin", "chunk", "finish"])
+type Stage = typeof Stage.Type
 type Attempts = Readonly<Record<Stage, number>>
 
 /** Starts an upload with one chunk. The stand-in counts each execution of the request, including retries. */
@@ -171,7 +174,7 @@ describe("staging an upload", () => {
     "stops after three retries if a staging request keeps failing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { attempts, ended, discards } = yield* upload(({ stage }) =>
-        stage === "finish" ? O.some(serverFailure) : O.none()
+        Stage.is.finish(stage) ? O.some(serverFailure) : O.none()
       )
       yield* settle
       expect(attempts).toEqual({ begin: 1, chunk: 1, finish: 1 })
@@ -190,7 +193,7 @@ describe("staging an upload", () => {
     "ends on a final refusal without retrying the staging request",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { attempts, ended, discards } = yield* upload(({ stage }) =>
-        stage === "finish" ? O.some(refused) : O.none()
+        Stage.is.finish(stage) ? O.some(refused) : O.none()
       )
       yield* settle
       expect(ended).toEqual([UploadEnd.cases.Failed.make({ step: "save" })])

@@ -959,26 +959,23 @@ export { then as thenStep }
 export const over: {
   (changes: RowChanges): (decisions: SavedDecisions) => SavedDecisions
   (decisions: SavedDecisions, changes: RowChanges): SavedDecisions
-} = dual(2, (decisions: SavedDecisions, changes: RowChanges): SavedDecisions => {
-  const next: Record<string, RowDecision> = { ...decisions }
-  for (const [rowId, change] of R.toEntries(changes)) {
-    if (O.isSome(change)) next[rowId] = change.value
-    else delete next[rowId]
-  }
-  return next
-})
+} = dual(2, (decisions: SavedDecisions, changes: RowChanges): SavedDecisions =>
+  // A changed row keeps its place, a row taken back leaves it, and a newly decided row comes after the rest.
+  R.union(
+    R.getSomes(
+      R.map(decisions, (decision, rowId) =>
+        O.match(R.get(changes, rowId), { onNone: () => O.some(decision), onSome: (change) => change })
+      )
+    ),
+    R.getSomes(changes),
+    (changed) => changed
+  )
+)
 
 /** The changes as the server takes them: the rows to save and the rows whose decision was taken back. */
-export const deltaOf = (changes: RowChanges): DecisionDelta => {
-  const set: Record<string, RowDecision> = {}
-  const clear: Array<string> = []
-  for (const [rowId, change] of R.toEntries(changes)) {
-    if (O.isSome(change)) set[rowId] = change.value
-    else clear.push(rowId)
-  }
+export const deltaOf = (changes: RowChanges): DecisionDelta =>
   // The screen's own rows, as they are: their keys are checked as the save is encoded, as before.
-  return DecisionDelta.make({ set, clear }, { disableChecks: true })
-}
+  DecisionDelta.make({ set: R.getSomes(changes), clear: R.keys(R.filter(changes, O.isNone)) }, { disableChecks: true })
 
 /**
  * What an action changed, from the decisions the screen showed before it and after it: the rows whose decision is
@@ -986,21 +983,22 @@ export const deltaOf = (changes: RowChanges): DecisionDelta => {
  *
  * @example changesBetween({ before: { a: kept }, after: { b: out } }) // { a: none, b: some(out) }
  */
-export const changesBetween = (pair: {
-  readonly before: SavedDecisions
-  readonly after: SavedDecisions
-}): RowChanges => {
-  const changes: Record<string, O.Option<RowDecision>> = {}
-  for (const [rowId, decision] of R.toEntries(pair.after)) {
-    if (!O.exists(R.get(pair.before, rowId), (earlier) => Eq.equals(earlier, decision))) {
-      changes[rowId] = O.some(decision)
-    }
-  }
-  for (const rowId of R.keys(pair.before)) {
-    if (!R.has(pair.after, rowId)) changes[rowId] = O.none()
-  }
-  return changes
-}
+export const changesBetween = (pair: { readonly before: SavedDecisions; readonly after: SavedDecisions }): RowChanges =>
+  // The two halves name different rows: the rows decided otherwise first, then the rows with no decision any more.
+  R.union(
+    R.map(
+      R.filter(
+        pair.after,
+        (decision, rowId) => !O.exists(R.get(pair.before, rowId), (earlier) => Eq.equals(earlier, decision))
+      ),
+      (decision): O.Option<RowDecision> => O.some(decision)
+    ),
+    R.map(
+      R.filter(pair.before, (_, rowId) => !R.has(pair.after, rowId)),
+      (): O.Option<RowDecision> => O.none()
+    ),
+    (changed) => changed
+  )
 
 /**
  * The SKUs the person typed, as one text: a change means the server must say again which items are already there.

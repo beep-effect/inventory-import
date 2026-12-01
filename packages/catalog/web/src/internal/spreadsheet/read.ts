@@ -20,6 +20,7 @@ import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/va
 import { maxFileBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
 import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
+import { FileKind } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk"
 import { loadChunk } from "@inventory/client/Chunk"
 import type { FileMoved } from "@inventory/client/File"
@@ -188,12 +189,12 @@ const archiveKind: {
  * of file is a compile error here, never a file read by the wrong reader.
  */
 const formatOf: {
-  (fileName: string): (sniffed: Sniffed) => Effect.Effect<"csv" | "xlsx", FileProblem>
-  (sniffed: Sniffed, fileName: string): Effect.Effect<"csv" | "xlsx", FileProblem>
-} = dual(2, (sniffed: Sniffed, fileName: string): Effect.Effect<"csv" | "xlsx", FileProblem> =>
+  (fileName: string): (sniffed: Sniffed) => Effect.Effect<FileKind, FileProblem>
+  (sniffed: Sniffed, fileName: string): Effect.Effect<FileKind, FileProblem>
+} = dual(2, (sniffed: Sniffed, fileName: string): Effect.Effect<FileKind, FileProblem> =>
   Sniffed.match(sniffed, {
-    Csv: (): Effect.Effect<"csv" | "xlsx", FileProblem> => Effect.succeed("csv"),
-    Xlsx: (): Effect.Effect<"csv" | "xlsx", FileProblem> => Effect.succeed("xlsx"),
+    Csv: (): Effect.Effect<FileKind, FileProblem> => Effect.succeed(FileKind.Enum.csv),
+    Xlsx: (): Effect.Effect<FileKind, FileProblem> => Effect.succeed(FileKind.Enum.xlsx),
     // Still an archive after the workbook reader looked inside: it could not tell what it is.
     Archive: () => Effect.fail(fileProblem.unreadable({ fileName, why: ": it looks damaged or incomplete" })),
     Refuse: ({ error }) => Effect.fail(error)
@@ -266,16 +267,19 @@ export const readSpreadsheet = Effect.fn("Spreadsheet.read")(function* (
   const format = yield* formatOf(sniffed, fileName)
   const limit = maxFileBytes[format]
   if (ByteSize.isGreaterThan(size, ByteSize.bytes(limit))) {
-    const what = format === "csv" ? "CSV files" : "workbooks"
+    const what = FileKind.match(format, { csv: () => "CSV files", xlsx: () => "workbooks" })
     return yield* Effect.fail(
       fileProblem.tooManyBytes({ fileName, bytes: ByteSize.toNumberUnsafe(size), limitBytes: limit, what })
     )
   }
   const extension = extensionOf(fileName)
+  const holds = FileKind.match(format, { csv: () => "CSV text", xlsx: () => "an Excel workbook" })
+  const readAs = FileKind.match(format, { csv: () => "CSV", xlsx: () => ".xlsx" })
   const notes: Array<Note> = O.exists(
     extension,
     (extension) =>
-      extension === format || (format === "xlsx" && extension === "xlsm") || (format === "csv" && extension === "txt")
+      extension === format ||
+      FileKind.match(format, { csv: () => extension === "txt", xlsx: () => extension === "xlsm" })
   )
     ? []
     : [
@@ -284,10 +288,8 @@ export const readSpreadsheet = Effect.fn("Spreadsheet.read")(function* (
             kind: "wrongExtension",
             level: "warning",
             message: O.match(extension, {
-              onNone: () =>
-                `The file is named "." but holds ${format === "csv" ? "CSV text" : "an Excel workbook"}; it was read as ${format === "csv" ? "CSV" : ".xlsx"}.`,
-              onSome: (extension) =>
-                `The file is named ".${extension}" but holds ${format === "csv" ? "CSV text" : "an Excel workbook"}; it was read as ${format === "csv" ? "CSV" : ".xlsx"}.`
+              onNone: () => `The file is named "." but holds ${holds}; it was read as ${readAs}.`,
+              onSome: (extension) => `The file is named ".${extension}" but holds ${holds}; it was read as ${readAs}.`
             }),
             rows: []
           },
@@ -295,7 +297,7 @@ export const readSpreadsheet = Effect.fn("Spreadsheet.read")(function* (
         )
       ]
   const { onProgress } = input
-  if (format === "csv") {
+  if (FileKind.is.csv(format)) {
     const { readCsv, pieceChars } = yield* loadChunk(() => import("./csv.ts"))
     const table = yield* readCsv({ fileName, bytes, notes, onProgress, pieceChars })
     // A .txt is read as CSV only when it holds a table: short column names over rows of as many cells. Notes or a

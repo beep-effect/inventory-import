@@ -42,3 +42,29 @@ export const sha256 = (bytes: Uint8Array<ArrayBuffer>): Effect.Effect<ArrayBuffe
     try: () => crypto.subtle.digest("SHA-256", bytes),
     catch: (cause) => DigestFailed.make({ cause })
   })
+
+/** A module a test loads after resetting the module graph failed to resolve or to evaluate. */
+export class ModuleNotLoaded extends S.TaggedError<ModuleNotLoaded, { readonly brand: unique symbol }>()(
+  "ModuleNotLoaded",
+  {
+    module: S.String,
+    cause: S.Defect({ includeStack: true })
+  }
+) {}
+
+export declare namespace ModuleNotLoaded {
+  export interface Encoded {
+    readonly _tag: "ModuleNotLoaded"
+    readonly module: string
+    readonly cause: S.Json
+  }
+}
+
+/**
+ * The failure of a module a test imports on demand, naming the module: the `catch` of the `Effect.tryPromise` that
+ * imports it. The import stays a literal at the call site, so the test runner still sees which module it is.
+ */
+export const notLoaded =
+  (module: string) =>
+  (cause: unknown): ModuleNotLoaded =>
+    ModuleNotLoaded.make({ module, cause })

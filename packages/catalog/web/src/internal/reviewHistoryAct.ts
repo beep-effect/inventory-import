@@ -42,6 +42,10 @@ type Input = {
 
 type ActsOptions = NonNullable<Parameters<Client["ImportActs"]["list"]>[1]>
 
+/** The rows a recorded group decision covers, read from the text it was stored as. */
+export const decodeGroupRows = (rows: GroupRows.Encoded): Effect.Effect<GroupRows, S.SchemaError> =>
+  S.decodeEffect(GroupRows)(rows)
+
 /** An import's recorded acts that match `where`, read page by page as the model pages them. */
 export const importActs = ({
   client,
@@ -201,7 +205,7 @@ export const readReviewHistory = (
             }
             const group = MutableHashMap.get(groupsByChange, change)
             if (O.isNone(group) || group.value.step !== step) return O.none()
-            const rows = yield* S.decodeEffect(GroupRows)(group.value.rows)
+            const rows = yield* decodeGroupRows(group.value.rows)
             return O.some(HistoryStep.make({ step, change, label, kind: "group", rows: A.dedupe(A.flatten(rows)) }))
           }),
           { concurrency: 1 }

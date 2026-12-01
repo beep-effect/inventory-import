@@ -5,7 +5,9 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import type * as Layer from "effect/Layer"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -44,7 +46,8 @@ const worldOn = (options: { readonly remove: Remove; readonly time: Layer.Layer<
   const { remove, time } = options
   const first = viewAt({ id: importNo(21), revision: 1, fileName: "a.csv" })
   const second = viewAt({ id: importNo(22), revision: 1, fileName: "b.csv" })
-  const asked = { open: 0, table: 0 }
+  // An import removed, or found already gone, is no longer in the list the server answers (`gone`).
+  const asked = { open: 0, table: 0, gone: MutableHashSet.empty<ImportId>() }
   return registryOnTime({
     ...registryStart,
     time,
@@ -53,14 +56,25 @@ const worldOn = (options: { readonly remove: Remove; readonly time: Layer.Layer<
         open: () =>
           Effect.sync(() => {
             asked.open++
-            return OpenImports.make({ views: [first, second], older: 0 })
+            return OpenImports.make({
+              views: A.filter([first, second], (view) => !MutableHashSet.has(asked.gone, view.id)),
+              older: 0
+            })
           }),
         table: () =>
           Effect.sync(() => {
             asked.table++
             return { ...emptyTable, fileName: `items-${asked.table}.csv` }
           }),
-        remove
+        remove: (request: Parameters<Remove>[0]) =>
+          remove(request).pipe(
+            Effect.tap(() => Effect.sync(() => MutableHashSet.add(asked.gone, request.params.id))),
+            Effect.tapError((error) =>
+              Effect.sync(() => {
+                if (S.is(ImportNotFound)(error)) MutableHashSet.add(asked.gone, request.params.id)
+              })
+            )
+          )
       }
     }
   }).pipe(
@@ -95,6 +109,10 @@ describe("removing an open import", () => {
       yield* settle
       const exit = yield* t.press(t.first)
       assertTrue(Exit.isSuccess(exit))
+      // Its card leaves the open imports at once, as for one this press removed, and the list read again agrees.
+      assertSome(t.listed(), ["b.csv"])
+      yield* settle
+      assertSome(t.listed(), ["b.csv"])
     })
   )
 

@@ -8,6 +8,8 @@
 import * as A from "effect/Array"
 import * as Str from "effect/String"
 
+import type { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
+import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import type { ReviewWords } from "@inventory/review/ReviewTypes"
 import { NotSet } from "@inventory/ui/NotSet"
 import type { Tone } from "@inventory/ui/StatusPill"
@@ -74,7 +76,7 @@ export const heldBackSentence = (input: {
   readonly why: {
     readonly read: boolean
     readonly apart: number
-    readonly accepts: ReadonlyArray<{ readonly kind: string }>
+    readonly accepts: ReadonlyArray<{ readonly kind: TakenBackKind }>
   }
   /** The accepts taken back, in words. */
   readonly accepts: string
@@ -92,7 +94,7 @@ export const heldBackSentence = (input: {
   const one = why.accepts.length === 1
   const taken = A.isReadonlyArrayEmpty(why.accepts)
     ? ""
-    : A.every(why.accepts, (taken) => taken.kind === "accept")
+    : A.every(why.accepts, (taken) => TakenBackKind.is.accept(taken.kind))
       ? ` A column was matched again after you accepted its proposal, so ${one ? "that accept was" : "those accepts were"} taken back: ${accepts}.`
       : ` A column was matched again after you decided, so ${one ? "that decision was" : "those decisions were"} taken back: ${accepts}.`
   return `Nothing was imported: ${rows}${taken} The review and its totals below show the import as it is now. Check them, then import again.`
@@ -104,10 +106,10 @@ const outcomeTone = {
   already: "neutral",
   notImported: "danger",
   takenBack: "outline"
-} as const satisfies Record<string, Tone>
+} as const satisfies Record<OutcomeKind, Tone>
 
 /** Where a row stands, in words and colour. */
-export function OutcomePill(props: { readonly outcome: keyof typeof outcomeTone }) {
+export function OutcomePill(props: { readonly outcome: OutcomeKind }) {
   return <StatusPill tone={outcomeTone[props.outcome]}>{importWords[props.outcome]}</StatusPill>
 }
 

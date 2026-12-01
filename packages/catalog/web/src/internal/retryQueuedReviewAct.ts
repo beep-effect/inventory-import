@@ -28,13 +28,12 @@ import { GroupedAfter, UndoneSince } from "@inventory/catalog-domain/Review/Revi
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
-import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { RequestId } from "@inventory/kernel/Ids"
 
 import { QueuedCommand, QueuedReviewAct } from "./QueuedReviewAct.schema.ts"
 import { Outcome } from "./reviewActOutcome.ts"
-import { importActs } from "./reviewHistoryAct.ts"
+import { decodeGroupRows, importActs } from "./reviewHistoryAct.ts"
 import type { ReviewRead as Review } from "./reviewPressAct.ts"
 import { coveredAfter, matchingOf, undoneAt } from "./reviewPressAct.ts"
 import type { QueuedActRefused } from "./sendQueuedReviewAct.ts"
@@ -107,14 +106,13 @@ const groupsAfter = Effect.fnUntraced(function* ({
   )
   if (last !== read.lastGroup || A.contains(changes, 0)) return O.none()
 
-  const groupRows: Array<string> = []
-  for (const change of A.dedupe(changes)) {
-    const decision = HashMap.get(decisions, change)
-    if (O.isNone(decision)) return O.none()
-    const rows = yield* S.decodeEffect(GroupRows)(decision.value.rows)
-    for (const part of rows) groupRows.push(...part)
-  }
-  return O.some(groupRows)
+  const found = A.map(A.dedupe(changes), (change) => HashMap.get(decisions, change))
+  // The rows of each group up to the first one that is not there: one missing gives none, after the rows before it.
+  const there = A.getSomes(A.takeWhile(found, O.isSome))
+  const rows = yield* Effect.forEach(there, (decision) => decodeGroupRows(decision.rows), {
+    concurrency: 1
+  })
+  return there.length < found.length ? O.none() : O.some(A.flatten(A.flatten(rows)))
 })
 
 /** What a retry does with a held act. */

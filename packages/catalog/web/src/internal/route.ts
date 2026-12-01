@@ -8,9 +8,27 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 
 import { parameter } from "./browser.ts"
+
+/** The steps of an import an address can name, in the order the page shows them. */
+export const ImportStep = LiteralKit(["upload", "match", "review", "result"]).annotate({
+  description: "The step of an import an address names"
+})
+/** One of the four `ImportStep` names. */
+export type ImportStep = typeof ImportStep.Type
+/** `ImportStep` in the address. */
+export declare namespace ImportStep {
+  export type Encoded = "upload" | "match" | "review" | "result"
+}
+
+/** The step an address names, if it names one of the four: any other text there names none. */
+export const stepInAddress = (params: URLSearchParams): O.Option<ImportStep> =>
+  O.flatMap(parameter("step")(params), S.decodeUnknownOption(ImportStep))
+
 /**
  * The import an address names, if it names one: `import=` holds an import's id, and anything else there (a link cut
  * short, a typed word) names none and is said so, never sent to the server.
@@ -26,6 +44,6 @@ export const importInAddress = (
 
 /** The address of an import's step ("/?import=…&step=review"). */
 export const importAddress: {
-  (step: string): (id: string) => string
-  (id: string, step: string): string
-} = dual(2, (id: string, step: string): string => `/?import=${encodeURIComponent(id)}&step=${step}`)
+  (step: ImportStep): (id: ImportId) => string
+  (id: ImportId, step: ImportStep): string
+} = dual(2, (id: ImportId, step: ImportStep): string => `/?import=${encodeURIComponent(id)}&step=${step}`)

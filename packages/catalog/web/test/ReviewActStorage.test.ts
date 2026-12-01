@@ -25,6 +25,7 @@ import {
   restoreReviewQueue,
   reviewQueueKey,
   saveReviewQueue,
+  screenParts,
   tabHasReviewActs
 } from "../src/internal/reviewActStorage.ts"
 
@@ -169,4 +170,16 @@ it("adopts only the same import's queues of other tabs whose ids are request ids
     { tab: secondTab, key: second },
     { tab: thirdTab, key: third }
   ])
+})
+
+it("reads back the parts of a key's screen as they were before the key escaped them", () => {
+  const scope = { organizationId: "org:1%", memberId: "member%3A2" }
+  // A part with the escape character in it, and one that reads like an escape, come back as they were written.
+  assertSome(screenParts(progressKey({ ...scope, screen: "import:ab%c:waiting:t%3A1" })), [
+    "import",
+    "ab%c",
+    "waiting",
+    "t%3A1"
+  ])
+  expect(O.isNone(screenParts("progress:v2:o:m:import"))).toBe(true)
 })
