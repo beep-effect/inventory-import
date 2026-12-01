@@ -38,13 +38,30 @@ import { said, saidParts } from "@inventory/catalog-domain/Review/CellReading.ru
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { optionalPart } from "@inventory/catalog-domain/values/SplitPart.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import type { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { piece } from "./pieces.ts"
 import { stockingColumns, stockingToColumns } from "./stockingColumns.ts"
 
 /** Who is acting and where: every write is scoped to the actor's organization and names them in the audit line. */
-export const Acting = { org: OrganizationId, actor: MemberId, name: S.String }
+export class Acting extends S.Opaque<Acting, { readonly brand: unique symbol }>()(
+  S.Struct({ org: OrganizationId, actor: MemberId, name: S.String }).annotate({
+    description: "Who acts, as a statement binds them: their organization, their member id and their name"
+  })
+) {
+  /** The member who acts, under the names the statements bind. */
+  static readonly ofMember = (member: Member): Acting =>
+    Acting.make({ org: member.organizationId, actor: member.id, name: member.name })
+}
+/** `Acting` as a statement binds it. */
+export declare namespace Acting {
+  export interface Encoded {
+    readonly org: string
+    readonly actor: string
+    readonly name: string
+  }
+}
 
 /**
  * A new upload as `importUpload` stores it: the id it is given, the browser's key for the file (a begin sent again
@@ -52,7 +69,7 @@ export const Acting = { org: OrganizationId, actor: MemberId, name: S.String }
  */
 export class UploadInsert extends S.Opaque<UploadInsert, { readonly brand: unique symbol }>()(
   S.Struct({
-    ...Acting,
+    ...Acting.fields,
     id: ImportId,
     key: UploadKey,
     fileName: S.String,

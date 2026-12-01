@@ -8,8 +8,10 @@
 
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 
 import type { Activity } from "@inventory/kernel/Activity"
@@ -34,6 +36,8 @@ export interface AuditTrailStoreShape {
   readonly count: (organization: OrganizationId) => Effect.Effect<number, StorageUnavailable>
 }
 
+const newestFirst = Order.flip(Order.mapInput(DateTime.Order, (line: Activity) => line.createdAt))
+
 /**
  * Reads of one organization's audit trail.
  *
@@ -50,7 +54,9 @@ export class AuditTrailStore extends Context.Service<AuditTrailStore, AuditTrail
         organization: OrganizationId
       ): Effect.fn.Return<ReadonlyArray<Activity>> {
         const state = yield* Ref.get(ref)
-        return A.reverse(A.takeRight(A.filter(state.lines, belongsTo(organization)), 500))
+        // Newest first by the line's own time, as D1's `ORDER BY createdAt DESC LIMIT 500`: lines can be appended out of
+        // time order when requests overlap. D1 sets no order for a tie; the twin puts the later-appended line first.
+        return A.take(A.sort(A.reverse(A.filter(state.lines, belongsTo(organization))), newestFirst), 500)
       })
       const count: AuditTrailStoreShape["count"] = Effect.fn("Activities.count")(function* (
         organization: OrganizationId

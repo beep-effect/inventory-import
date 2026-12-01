@@ -56,12 +56,13 @@ export const readPatches = Effect.fn("Patches.readPatches")(function* (): Effect
         files,
         Effect.fnUntraced(function* (entry): Effect.fn.Return<PatchFile, RepoError> {
           const text = yield* repo.text(entry.path)
+          const read = yield* readPatch(text)
           return patchInventory.file({
             name: entry.name,
             file: `${patchesFolder}/${folder.name}/${entry.name}`,
             absolute: entry.path,
             text,
-            read: readPatch(text)
+            read
           })
         }),
         { concurrency: 1 }
