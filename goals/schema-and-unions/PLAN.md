@@ -116,7 +116,7 @@ Bottom-up by tier. A lane clears its package's `unions` ledger, and its `disable
 | j | catalog-host | 38 | 38 | alchemy-domain-uptake's write side |
 | k | catalog-web | 124 | 105 | ui-grammar. alchemy-domain-uptake |
 | l | `apps/model`, infra | 15 | 0 | Done in branch `schema-unions/lane-l-model-infra`: 9 moved, 6 kept. infra's `unions` ledger line is off |
-| m | `apps/inventory` | 54 | 54 | package-quality-loop's H. ui-grammar's app web folder |
+| m | `apps/inventory` | 54 | 0 | Done in branch `schema-unions/lane-m-inventory`: 34 moved (13 of them already on `main` when the lane began) and 20 kept, two for lane f (the client's member key), one for lane c (the theme's schema) and one for ui-grammar step 13 (the preload's page paths) |
 | n | the CLI (step 7) | 430 | 430 | It holds the laws: it goes last, in parts of about 60 places |
 
 Before a lane starts, its owner fetches `main` and reads the plans of the goals in its "Meets" cell. A file another

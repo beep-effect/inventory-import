@@ -107,6 +107,10 @@ him to read them (step 5). He read them the same day and said both merge.
   loading page pulls that package's code.
 - The pattern key's maker writes `.ts` targets and its check runs for the domain and the contract only. Step 3
   proves a `.tsx` target before anything else relies on it.
+- `AppPath`, the workspace's page paths, is an unexported schema in `Workspace.component.tsx`, and the preload
+  (`Preload.browser.ts`, in the first chunk) still compares the paths by hand: it cannot import the workspace's code,
+  and `src/web` had no module for a values file. Step 13 gives `AppPath` a values file in its module and moves the
+  preload's path half onto it (schema-and-unions census of `apps/inventory`, line 32; decision of 2026-12-01).
 - `Session.atoms.ts` and `Actor.atoms.ts` do work when they are imported. Moved later in the load, the first paint
   is slower.
 

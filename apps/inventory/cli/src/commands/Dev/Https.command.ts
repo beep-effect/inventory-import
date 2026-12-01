@@ -28,7 +28,7 @@ import { App } from "../../App.service.ts"
 import type { ToolUnstarted } from "../../Cli.errors.ts"
 import { CommandFailed, ToolExited } from "../../Cli.errors.ts"
 import type { CertificatePair } from "./Https.rules.ts"
-import { chosenPair, madeLines, mkcertArgs, noCertificate } from "./Https.rules.ts"
+import { madeLines, mkcertArgs, noCertificate, ownPair } from "./Https.rules.ts"
 
 /** An environment variable that may be set, read as text. */
 const optional = (name: string) => Config.option(Config.String(name)).pipe(Effect.orElseSucceed(O.none))
@@ -67,15 +67,14 @@ export const https = Effect.fn("dev.https")(function* (input: {
   const fs = yield* FileSystem.FileSystem
   const cert = yield* optional("DEV_HTTPS_CERT")
   const key = yield* optional("DEV_HTTPS_KEY")
-  const chosen = chosenPair({
-    cert,
-    key,
-    made: {
-      cert: app.file(".wrangler", "certs", "localhost.pem"),
-      key: app.file(".wrangler", "certs", "localhost-key.pem")
-    }
+  const madePair: CertificatePair = {
+    cert: app.file(".wrangler", "certs", "localhost.pem"),
+    key: app.file(".wrangler", "certs", "localhost-key.pem")
+  }
+  const pair = yield* O.match(ownPair({ cert, key }), {
+    onNone: () => made(madePair).pipe(Effect.as(madePair)),
+    onSome: (own) => Effect.succeed(own)
   })
-  if (!chosen.own) yield* made(chosen.pair)
   // Vite as `bun run dev` starts it, by its own `node_modules/.bin` entry: under bun's runtime the Cloudflare plugin's
   // workerd cannot be reached ("ECONNREFUSED ... __vite_plugin_cloudflare_get_export_types__").
   const vite = yield* app.installed(".bin/vite")
@@ -83,8 +82,8 @@ export const https = Effect.fn("dev.https")(function* (input: {
     fs
       .readFileString(path)
       .pipe(Effect.mapError((cause) => CommandFailed.make({ message: `${path} could not be read: ${cause.message}` })))
-  const certPem = yield* read(chosen.pair.cert)
-  const keyPem = yield* read(chosen.pair.key)
+  const certPem = yield* read(pair.cert)
+  const keyPem = yield* read(pair.key)
   const code = yield* app.attach({
     command: vite,
     args: input.words,

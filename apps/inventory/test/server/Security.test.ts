@@ -6,6 +6,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
@@ -14,7 +15,7 @@ import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
 import { logRefused } from "../../src/server/SameOrigin.layer.ts"
-import { safeRedirectPath } from "../../src/server/Security.rules.ts"
+import { SafeRedirectPath, safeRedirectPath } from "../../src/server/Security.rules.ts"
 import {
   TestFetch,
   inMemoryApp,
@@ -281,6 +282,17 @@ it("sends a person back only to a path on this site", () => {
   expect(safeRedirectPath("javascript:alert(1)")).toEqual(O.none())
   expect(safeRedirectPath("imports")).toEqual(O.none())
 })
+
+it.effect(
+  "reads a redirect target as a path on this site, and refuses one that leaves it",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const asserts = new TestSchema.Asserts(SafeRedirectPath)
+    yield* asserts.decoding().succeedEffect("/imports/42?tab=review#row-3", "/imports/42?tab=review#row-3")
+    yield* asserts.decoding().succeedEffect("/a/../items", "/items")
+    yield* asserts.decoding().failEffect("//elsewhere.example/", "Expected a path that starts with one slash")
+    yield* asserts.decoding().failEffect("imports", "Expected a path that starts with one slash")
+  })
+)
 
 // The warning for a refused cross-site write, as the middleware and the forwarding route (Model.route.ts) write it:
 // the message, then where the browser said the request came from, as annotations, and nothing else.

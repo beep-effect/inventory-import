@@ -23,7 +23,7 @@ import { askBeforeLeaving, importViewShown } from "@inventory/catalog-web/Import
 import { lazyScreen } from "@inventory/catalog-web/LazyScreen"
 import { KeptNotices } from "@inventory/catalog-web/Notices/KeptNotices.component"
 import { ReviewStepSkeleton } from "@inventory/catalog-web/Review/ReviewStepSkeleton.component"
-import { importInAddress } from "@inventory/catalog-web/Route"
+import { ImportStep, importInAddress, stepInAddress } from "@inventory/catalog-web/Route"
 import { UploadStepSkeleton } from "@inventory/catalog-web/Upload/UploadStepSkeleton.component"
 import type { ChunkLoad } from "@inventory/client/Chunk"
 import { loadChunk, prefetchChunk } from "@inventory/client/Chunk"
@@ -114,21 +114,24 @@ function PageSkeleton(props: { readonly path: AppPath; readonly params: URLSearc
 
 /** The import page's skeleton, by its step. */
 function ImportPageSkeleton(props: { readonly params: URLSearchParams }) {
-  const address = UrlParams.fromInput(props.params)
-  const step = O.match(UrlParams.getFirst(address, "import"), {
-    onNone: () => "upload",
-    onSome: () => O.match(UrlParams.getFirst(address, "step"), { onNone: () => "review", onSome: (step) => step })
-  })
+  // No import named: the upload. One named: the step the address names, the review when it names none.
+  const opened = O.isSome(UrlParams.getFirst(UrlParams.fromInput(props.params), "import"))
   return (
     <div className="flex h-full flex-col">
       <StepsSkeleton />
       <div className="min-h-0 flex-1">
-        {step === "upload" ? (
-          <UploadStepSkeleton />
-        ) : step === "review" ? (
-          <ReviewStepSkeleton />
+        {opened ? (
+          O.match(stepInAddress(props.params), {
+            onNone: () => <ReviewStepSkeleton />,
+            onSome: (step) =>
+              ImportStep.matchOrElse(
+                step,
+                { upload: () => <UploadStepSkeleton />, review: () => <ReviewStepSkeleton /> },
+                () => <TablePageSkeleton line action caption="Rows" columns={someColumns(6)} />
+              )
+          })
         ) : (
-          <TablePageSkeleton line action caption="Rows" columns={someColumns(6)} />
+          <UploadStepSkeleton />
         )}
       </div>
     </div>
