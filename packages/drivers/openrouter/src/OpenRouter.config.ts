@@ -6,9 +6,11 @@
 
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import type * as Redacted from "effect/Redacted"
+import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 
 import { ModelId } from "./OpenRouter.schema.ts"
 import { $OpenrouterId } from "./internal/identity.ts"
@@ -18,6 +20,12 @@ const $I = $OpenrouterId.create("OpenRouterConfig")
 const enabledDefault = Effect.succeed(true)
 const providerTextDefault = Effect.succeed(false)
 const fallbackModelsDefault = Effect.succeed<ReadonlyArray<ModelId>>([])
+
+/** A key's text: at least one character that is not a space. */
+const KeyText = S.String.check(S.isPattern(/\S/))
+
+/** Whether a given key holds a key: one that is blank holds none. */
+const holdsKey = (key: Redacted.Redacted<string>): boolean => key.pipe(Redacted.value, S.is(KeyText))
 
 /**
  * The model settings, as the host reads them. AI is on only when `enabled` is true and a key is set; a blank key is
@@ -47,9 +55,15 @@ export class OpenRouterSettings extends S.Opaque<OpenRouterSettings, { readonly 
       S.withConstructorDefault(providerTextDefault),
       S.withDecodingDefaultTypeKey(providerTextDefault)
     ),
-    apiKey: S.Redacted(S.String.check(S.isPattern(/\S/))).pipe(
+    apiKey: S.String.pipe(
+      S.Redacted,
+      S.optionalKey,
+      // A blank key, as an unset one, decodes to none: AI is off, never a failed start.
+      S.decodeTo(KeyText.pipe(S.Redacted, S.Option), {
+        decode: SchemaGetter.transformOptional((given) => O.some(O.filter(given, holdsKey))),
+        encode: SchemaGetter.transformOptional(O.flatten)
+      }),
       S.annotateKey({ description: "The OpenRouter key. None, or only spaces: AI is off" }),
-      S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe(
