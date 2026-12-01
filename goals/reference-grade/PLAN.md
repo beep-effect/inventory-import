@@ -22,7 +22,7 @@ own pull request.
 | 3b | The check at merge, until the queue: `bun run beep pr merge <n>`, its schemas first, which refuses while `main` or the pull request's own run is red, checks the head merged with the current `main` when `main` has moved since that run, and merges at once; CI names the `main` each pull request's run tested; the hook refuses `gh pr merge` ([the design](#step-3b-the-check-at-merge)) | Trunk health, Enforcement | agent | done |
 | 4 | The reference point: a `beep ci` command a passing push run of `main` calls to move it, its schemas first, a ruleset that refuses anyone else's push, and a line in `README.md` and `docs/reference.md` naming it | Trunk health, Fit to purpose | agent, then Benjamin | doing [waits](#step-4-the-reference-point) |
 | 5 | Unchecked values: the rule (decode or prove) written into `docs/standards/schema-first.md`; a law that reads every `disableChecks`, landed with today's 163 places in its ledger; each place where a refusal would come earlier listed first; then the ledger emptied, a package a pull request | Type and schema discipline | agent, Benjamin where a person would see a change | doing [the law](#step-5-unchecked-values) |
-| 6 | Defects: a census of the 209 `orDie` and `die` by the kind of file and of failure; the rule proposed to Benjamin from it; the standard, the law and its ledger; the ledger emptied | Type and schema discipline | agent, Benjamin for the rule | todo |
+| 6 | Defects: a census of the 209 `orDie` and `die` by the kind of file and of failure; the rule proposed to Benjamin from it; the standard, the law and its ledger; the ledger emptied | Type and schema discipline | agent, Benjamin for the rule | doing |
 | 7 | Checks turned off: the two comments of ours gone, the kit's eight casts added to the list for beep-effect, the vendored components named as the one exception in the law that reads them | Type and schema discipline | agent | todo |
 | 8 | Mutants: `mutants:sample` in each `*-domain` and `*-contract` package and `@inventory/review`, survivors killed or named; the nightly proofs' failure of 2026-11-30 found and fixed | Test depth | agent | todo |
 | 9 | "Known wrong or missing": the 18 lines as a table here, each fixed and seen, put to Benjamin, or tied to the goal that owns it | Domain modelling | agent, Benjamin for each acceptance | todo |
@@ -224,6 +224,65 @@ opens after its `unions:check` lands, one lane clearing both ledgers for its pac
 ([decision](../../explorations/ideal-architecture/decisions/2026-11-30-the-disablechecks-law-lands-before-unions-check.md)).
 Ahead of each, the places where a refusal now comes earlier than the check it reached before are listed here, each
 with that check; one a person would see is put to Benjamin.
+
+## Step 6, defects
+
+The census, at `main` e11164a9 (2026-12-01), is [defects-census.md](defects-census.md): 222 matches of `Effect.orDie`
+or `Effect.die` in code that is not a test (209 at the baseline of 2026-11-30), of which 16 only name the words in a
+comment or a string. The 206 places, in 75 files, each read where it stands:
+
+| Failure made a defect | Places | A person sees it | Only a developer or CI | In the background |
+| --- | ---: | ---: | ---: | ---: |
+| `storage`: a database error reading or writing | 73 | 70 | 0 | 3 |
+| `invariant`: a case right code rules out | 29 | 22 | 3 | 4 |
+| `encode`: encoding our own value | 29 | 12 | 15 | 2 |
+| `external`: the model's Worker, a platform call, the file system | 19 | 12 | 7 | 0 |
+| `config`: a setting missing or wrong at start | 15 | 4 | 11 | 0 |
+| `stored-decode`: a stored row that no longer decodes | 12 | 5 | 5 | 2 |
+| `own-decode`: decoding a value our own code just made | 12 | 10 | 2 | 0 |
+| `rejection`: a refusal the domain declares | 6 | 1 | 1 | 4 |
+| `input-decode`: data from outside | 6 | 5 | 1 | 0 |
+| `never`: an error that cannot happen | 3 | 2 | 1 | 0 |
+| `timeout` | 2 | 0 | 0 | 2 |
+
+By kind of file: 96 in adapters and their internal modules (73 of them `storage`, all of `catalog-host`'s 58 and
+`access-host`'s 15), 25 in services (14 `external`, 8 of them calls to the model's Worker in `Models.service.ts`), 18
+in the CLI's checks, tasks, commands and the stacks (11 `encode`, 7 `config`), 11 in sagas, a view and a projection
+(4 `rejection`, 4 `invariant`, 2 `timeout`, 1 `own-decode`), 10 in the in-memory stores, and 46 elsewhere (atoms,
+rules, handlers, routes, layers, runtimes).
+
+The rule, decided for Benjamin by the orchestrator on 2026-12-01 (he had delegated the night's decisions), as
+recommended: a failure is a defect only where right code or a good deploy rules it out, a broken invariant, encoding or
+decoding our own value, a setting at start
+([decision](../../explorations/ideal-architecture/decisions/2026-12-01-a-failure-may-be-a-defect-only-where-right-code-or-a-good-deploy-rules-it-out.md)).
+Every other failure a person can meet becomes a typed failure the screen words through `sayError`. An allowed defect is
+named at its place, the error caught by its tag and answered with `Effect.die(Invariant.make({ message }))`, never
+`Effect.orDie` ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-a-defect-is-named-at-its-place.md)).
+The standard is [errors.md](../../docs/standards/errors.md), "A failure is a defect only where right code or a good
+deploy rules it out".
+
+`bun run or-die:check` refuses `Effect.orDie` and `Effect.orDieWith` in code under `apps/` and `packages/` that is not a
+test, read from the syntax tree. Its ledger landed with the places of 2026-12-01, 158 in 56 files:
+
+| Package | Files | Places |
+| --- | ---: | ---: |
+| `catalog/host` | 19 | 67 |
+| `access/host` | 6 | 19 |
+| `catalog/domain` | 8 | 18 |
+| `apps/inventory` | 7 | 12 |
+| `tooling/tool/cli` | 5 | 11 |
+| `catalog/web` | 1 | 7 |
+| `infra` | 3 | 7 |
+| `ontology` | 1 | 6 |
+| `apps/model` | 2 | 5 |
+| `drivers/better-auth` | 1 | 3 |
+| `access/web`, `drivers/d1`, `drivers/openrouter` | 1 each | 1 each |
+
+Then the ledger is emptied a package a pull request, each place rewritten by its kind in the census: a typed failure
+with its words where a person can meet it, seen on screen where a person does; a named defect where right code or a
+good deploy rules it out; the `never` ones removed. The 47 places that are an `Effect.die` already name what broke
+(`die:check`); the 8 of them whose kind the rule does not allow (6 `external`, 1 `input-decode`, 1 `rejection`) are
+rewritten in their package's pull request too.
 
 ## What waits on other goals
 

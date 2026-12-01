@@ -182,6 +182,14 @@ copied tests included, with no override.
   a comment or a string is no place; the kit's hashed files and every test are left out. What it does not see is in
   the header of `Laws/internal/uncheckedCode.ts`. Its ledger (`ledgers/unchecked.json`, in each package) held 214
   places in 67 files on 2026-12-01, compared with main's as the bans' ledgers are, and only falls.
+- **A defect is named at its place** (decided for Benjamin by the orchestrator, 2026-12-01;
+  `docs/standards/errors.md`; goals/reference-grade, step 6): no `Effect.orDie` or `Effect.orDieWith` in any code file
+  under `apps/` and `packages/` that is not a test (`or-die:check`, `bun run beep laws or-die`). A failure a person can
+  meet is a typed failure the screen words; one right code or a good deploy rules out is caught by its tag and answered
+  with `Effect.die(Invariant.make({ message }))`, which `die:check` reads. The law reads the syntax tree, so the words
+  in a comment or a string are no place; the kit's hashed files and every test are left out. What it does not see is
+  in the header of `Laws/internal/orDieCode.ts`. Its ledger (`ledgers/or-die.json`, in each package) held 158 places
+  in 56 files on 2026-12-01, compared with main's as the bans' ledgers are, and only falls.
 - **The package quality loop's four laws** (Benjamin, 2026-12-01; explorations/ideal-architecture, "four law
   candidates start as laws"; `Laws/LoopLaws.check.ts`). The loop saw each pattern in three packages or more. A test
   narrows a `Result`, an `Exit` or an `Option` with the assert of `@effect/vitest/utils` that names the expected
