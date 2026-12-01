@@ -212,6 +212,7 @@ const Around = Layer.effect(
     const fixed: ImportStoreShape["fixed"] = inner.fixed
     const commit: ImportStoreShape["commit"] = inner.commit
     const takeBack: ImportStoreShape["takeBack"] = inner.takeBack
+    const confirmFailed: ImportStoreShape["confirmFailed"] = inner.confirmFailed
     const failed: ImportStoreShape["failed"] = inner.failed
     const history: ImportStoreShape["history"] = inner.history
     const takeBackState: ImportStoreShape["takeBackState"] = inner.takeBackState
@@ -261,6 +262,7 @@ const Around = Layer.effect(
       commit,
       takeBack,
       failed,
+      confirmFailed,
       history,
       takeBackState,
       takeBackCounts,

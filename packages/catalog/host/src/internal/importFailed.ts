@@ -15,6 +15,7 @@ import type * as Statement from "effect/sql/Statement"
 import { D1 } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 
+import { failedAction } from "@inventory/catalog-domain/Import/values/FailedKind.value"
 import { FailedWrite } from "@inventory/catalog-domain/Import/values/FailedWrite.value"
 
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
@@ -67,5 +68,21 @@ export const failedOf = (deps: Pick<ImportStoreKit, "sql" | "run" | "Ids">) => {
     return A.isReadonlyArrayNonEmpty(written)
   }, Effect.orDie)
 
-  return { failed }
+  // A failed confirm's line carries the press's id as its own (`Imports.handler.ts`, `commit`).
+  const failedConfirmLine = D1.statement({
+    Request: S.Struct({ org: S.String, confirm: S.String }),
+    Result: Ids,
+    execute: (r) => sql`SELECT id FROM activity WHERE organizationId = ${r.org} AND id = ${r.confirm}
+        AND action = ${failedAction.confirm}`
+  })
+
+  const confirmFailed = Effect.fn("Imports.confirmFailed")(function* (input: {
+    readonly confirm: string
+    readonly organizationId: string
+  }): Effect.fn.Return<boolean, D1Error> {
+    const found = yield* run(failedConfirmLine({ org: input.organizationId, confirm: input.confirm }))
+    return A.isReadonlyArrayNonEmpty(found)
+  }, Effect.orDie)
+
+  return { failed, confirmFailed }
 }
