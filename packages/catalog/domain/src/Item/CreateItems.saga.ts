@@ -33,6 +33,7 @@ import { storageInBackground } from "../internal/storageInBackground.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import type { PlannedReady, PlannedUpdate } from "../values/PlannedRow.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
+import { splitPartOf } from "../values/SplitPart.value.ts"
 import { Item } from "./Item.aggregate.ts"
 import { ItemRows } from "./ItemRows.projection.ts"
 import * as CreateItem from "./commands/CreateItem.command.ts"
@@ -117,7 +118,7 @@ export const CreateItemsLive = CreateItems.toLayer(
           CurrentActor
         > {
           const commandId = `${confirmId}/${row.rowNumber}/${row.part}`
-          const key = rowId({ rowNumber: row.rowNumber, part: O.liftPredicate((part: number) => part > 0)(row.part) })
+          const key = rowId({ rowNumber: row.rowNumber, part: splitPartOf(row.part) })
           const fields = yield* S.encodeEffect(itemText)(row.item)
           const input = {
             organizationId,

@@ -44,6 +44,7 @@ import { TakeBackCounts } from "../Import/values/TakeBackCounts.value.ts"
 import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
 import type { TookBack } from "../Import/values/TookBack.value.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
+import { splitPartOf } from "../values/SplitPart.value.ts"
 import type { MemConfirm, MemItem, MemOutcome, MemReplaced } from "./memoryRows.ts"
 import type { TwinParts } from "./memoryState.ts"
 import { inForce, sameDraft } from "./memoryState.ts"
@@ -329,7 +330,7 @@ export const memoryConfirms = ({
               importId: entry.importId,
               fileName: draft.draft.fileName,
               rowNumber: entry.rowNumber,
-              part: entry.part === 0 ? O.none() : O.some(entry.part),
+              part: splitPartOf(entry.part),
               sku: entry.sku,
               change: entry.change,
               decidedByName: entry.decidedByName,
@@ -497,7 +498,7 @@ export const memoryConfirms = ({
         return A.map(rows, (row): RowOutcome =>
           outcomeOf({
             rowNumber: row.rowNumber,
-            part: row.part === 0 ? O.none() : O.some(row.part),
+            part: splitPartOf(row.part),
             sku: row.sku,
             name: row.name,
             outcome: row.outcome,

@@ -25,6 +25,7 @@ import type { TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
 import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import type { RowKey } from "../values/RowKey.id.ts"
+import { splitPartOf } from "../values/SplitPart.value.ts"
 import { nameUuidOf } from "./ImportActivity.rules.ts"
 import { BatchChange } from "./values/BatchChange.value.ts"
 import { BatchOutcome } from "./values/BatchOutcome.value.ts"
@@ -88,7 +89,7 @@ export type WriteTotals = Pick<ItemWriteTotals, "created" | "updated" | "skipped
  * @since 0.0.0
  */
 export const skipKeyOf = (row: { readonly rowNumber: number; readonly part: number }): RowKey =>
-  rowId({ rowNumber: row.rowNumber, part: O.liftPredicate((part: number) => part > 0)(row.part) })
+  rowId({ rowNumber: row.rowNumber, part: splitPartOf(row.part) })
 
 /**
  * Why the saga skipped `row` of the plan, if it did: the entry of `done.skipped` that names the row's key.
