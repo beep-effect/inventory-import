@@ -8,6 +8,7 @@
 import { useAtomValue } from "@effect/atom-react"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
@@ -149,10 +150,13 @@ function Strip(props: { readonly children: React.ReactNode }) {
 function StripBody(props: { readonly children: React.ReactNode }) {
   const strip = useAtomValue(StripScope.use())
   const more = useAtomValue(strip.more)
-  const move = (target: HTMLElement, by: number) => {
+  const move: {
+    (by: number): (target: HTMLElement) => void
+    (target: HTMLElement, by: number): void
+  } = dual(2, (target: HTMLElement, by: number): void => {
     const element = viewport(target.closest("nav"))
     O.map(element, (element) => element.scrollBy({ left: by * element.clientWidth * 0.8, behavior: "smooth" }))
-  }
+  })
   return (
     <nav ref={strip.follow} aria-label="Problems to settle" className="relative flex-none border-b">
       <ScrollArea className="w-full">

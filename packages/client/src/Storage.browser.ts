@@ -9,6 +9,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 /**
@@ -19,7 +20,10 @@ export interface BrowserStorage {
   /** The text kept under `key`: none when nothing is kept there, or when the browser refuses the read. */
   readonly read: (key: string) => O.Option<string>
   /** Keeps `text` under `key`: none when the browser refuses (full, private, blocked), and then nothing was kept. */
-  readonly write: (key: string, text: string) => O.Option<void>
+  readonly write: {
+    (text: string): (key: string) => O.Option<void>
+    (key: string, text: string): O.Option<void>
+  }
   /** Forgets what is kept under `key`: none when the browser refuses, and then it may still be there. */
   readonly remove: (key: string) => O.Option<void>
   /** Every key kept now, in the storage's own order: none when the browser refuses to list them. */
@@ -44,7 +48,7 @@ export const browserStorage = (lookup: () => Storage): BrowserStorage => {
   const attempt = <A>(use: (storage: Storage) => A): O.Option<A> => O.liftThrowable(() => use(lookup()))()
   return {
     read: (key) => O.flatten(attempt(storageText(key))),
-    write: (key, text) => attempt((storage) => storage.setItem(key, text)),
+    write: dual(2, (key: string, text: string): O.Option<void> => attempt((storage) => storage.setItem(key, text))),
     remove: (key) => attempt((storage) => storage.removeItem(key)),
     // `makeBy` makes at least one: an empty storage's `key(0)` is null, and so nothing.
     keys: () => attempt((storage) => A.getSomes(A.makeBy(storage.length, (index) => storageKey(index)(storage)))),

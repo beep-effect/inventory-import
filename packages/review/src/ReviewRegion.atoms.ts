@@ -654,9 +654,15 @@ export type RowActions = {
   readonly keep: (rowId: string) => void
   readonly leaveOut: (rowId: string) => void
   readonly putBack: (rowId: string) => void
-  readonly edit: (rowId: string, column: string, value: string) => void
+  readonly edit: {
+    (column: string, value: string): (rowId: string) => void
+    (rowId: string, column: string, value: string): void
+  }
   /** Takes a fix that is in force on one cell out again ("Undo this fix"). */
-  readonly undoFix: (rowId: string, column: string) => void
+  readonly undoFix: {
+    (column: string): (rowId: string) => void
+    (rowId: string, column: string): void
+  }
   /** Turns a proposal down: the file's value stands and the row waits. Absent where a turned-down fix is offered again. */
   readonly reject: O.Option<(rowId: string, column: string) => void>
   /** The row as it stands now, for comparing two rows that cannot both be imported. */
@@ -666,7 +672,10 @@ export type RowActions = {
 /** What a group heading can ask for. Each is one undo step. */
 export type GroupActions = {
   readonly accept: (groupId: string) => void
-  readonly choose: (groupId: string, value: string) => void
+  readonly choose: {
+    (value: string): (groupId: string) => void
+    (groupId: string, value: string): void
+  }
   /** Take a row out of its group's action, or put it back. */
   readonly toggle: (rowId: string) => void
   /** Take the rules' lossless fixes for these rows in one step. */
@@ -700,7 +709,10 @@ export interface RegionTable {
   readonly moves: Atom.Atom<number>
   /** For `moves`: settles the wanted move once the change is on screen. */
   readonly settleSoon: () => void
-  readonly run: (action: Action, from: O.Option<string>) => void
+  readonly run: {
+    (from: O.Option<string>): (action: Action) => void
+    (action: Action, from: O.Option<string>): void
+  }
   readonly step: (back: boolean) => void
   readonly actions: RowActions
   /** Where the rules' fixes are proposals there is nothing in force to turn down: the rows offer no "Reject". */

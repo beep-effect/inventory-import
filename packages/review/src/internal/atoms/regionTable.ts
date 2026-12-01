@@ -24,7 +24,7 @@ import type { DataTableFeatures } from "@inventory/ui/components/data-table/data
 
 import { Action, act, actsOf, entries as entriesOf, nextKind, sections as sectionsOf } from "../../ReviewDraft.rules.ts"
 import type { GroupActions, Region, RegionTable, RowActions } from "../../ReviewRegion.atoms.ts"
-import type { RowView } from "../../ReviewRegion.schema.ts"
+import type { ProblemKind, RowView } from "../../ReviewRegion.schema.ts"
 import { Entry, Step } from "../../ReviewRegion.schema.ts"
 import { ReviewText } from "../ReviewText.rules.ts"
 import { AtomContext } from "../atomContext.adapter.ts"
@@ -127,7 +127,7 @@ export const makeRegionTable: {
               get(region.input.problemKinds),
               (entry) => O.isNone(active) || O.contains(active, entry.id)
             ),
-            collapsed: (entry) => HashSet.has(closed, entry.id)
+            collapsed: dual(2, (entry: ProblemKind, _hasGroups: boolean): boolean => HashSet.has(closed, entry.id))
           })
         : entriesOf({ list: get(ordered), groups: get(region.groups), applied: filter === "auto" })
     })
@@ -178,7 +178,10 @@ export const makeRegionTable: {
           (frame) => frame.focus()
         )
     }
-    const focusRow = (askedRow: O.Option<string>, toGroup: boolean) => {
+    const focusRow: {
+      (toGroup: boolean): (askedRow: O.Option<string>) => void
+      (askedRow: O.Option<string>, toGroup: boolean): void
+    } = dual(2, (askedRow: O.Option<string>, toGroup: boolean): void => {
       if (O.isNone(askedRow) || !A.some(registry.get(ordered), (view) => view.row.id === askedRow.value)) {
         focusLast()
         return
@@ -202,14 +205,14 @@ export const makeRegionTable: {
         )
         O.match(target, { onNone: focusLast, onSome: (target) => target.focus() })
       })
-    }
+    })
 
     const onPage = (): boolean => registry.get(region.present)
 
     /** The rows a stop stands for: its own, or every row of the kind it folds. */
     const rowsAt = Stop.$match({ Row: ({ rowId }) => [rowId], Folded: ({ among }) => among })
 
-    const run = (action: Action, from: O.Option<string>) => {
+    const run: RegionTable["run"] = dual(2, (action: Action, from: O.Option<string>): void => {
       if (!onPage()) return
       const history = isActionUndo(action) || isActionRedo(action)
       const recorded = region.input.history
@@ -314,7 +317,7 @@ export const makeRegionTable: {
         }
       })
       registry.update(region.toasts, (before) => [...before, shown])
-    }
+    })
 
     const step = (back: boolean) => {
       if (!onPage()) return
@@ -422,8 +425,12 @@ export const makeRegionTable: {
       keep: (rowId) => run(Action.cases.keep.make({ rowId }), O.some(rowId)),
       leaveOut: (rowId) => run(Action.cases.leaveOut.make({ rowIds: [rowId] }), O.some(rowId)),
       putBack: (rowId) => run(Action.cases.putBack.make({ rowId }), O.some(rowId)),
-      edit: (rowId, column, value) => run(Action.cases.edit.make({ rowId, column, value }), O.some(rowId)),
-      undoFix: (rowId, column) => run(Action.cases.revert.make({ rowId, column, how: "undo" }), O.some(rowId)),
+      edit: dual(3, (rowId: string, column: string, value: string): void =>
+        run(Action.cases.edit.make({ rowId, column, value }), O.some(rowId))
+      ),
+      undoFix: dual(2, (rowId: string, column: string): void =>
+        run(Action.cases.revert.make({ rowId, column, how: "undo" }), O.some(rowId))
+      ),
       reject: O.some((rowId: string, column: string) =>
         run(Action.cases.revert.make({ rowId, column, how: "reject" }), O.some(rowId))
       ),
@@ -431,8 +438,9 @@ export const makeRegionTable: {
     }
     const groupActions: GroupActions = {
       accept: (groupId) => run(Action.cases.acceptGroup.make({ groupId, except: excluded(groupId) }), O.none()),
-      choose: (groupId, value) =>
-        run(Action.cases.chooseGroup.make({ groupId, value, except: excluded(groupId) }), O.none()),
+      choose: dual(2, (groupId: string, value: string): void =>
+        run(Action.cases.chooseGroup.make({ groupId, value, except: excluded(groupId) }), O.none())
+      ),
       leaveOut: (rowIds) => run(Action.cases.leaveOut.make({ rowIds }), O.none()),
       revert: (groupId) => run(Action.cases.revertGroup.make({ groupId }), O.none()),
       acceptRows: (rowIds) => run(Action.cases.accept.make({ rowIds }), O.none()),

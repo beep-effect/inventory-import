@@ -9,6 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -425,20 +426,26 @@ describe("a row already in the system", () => {
 describe("the table fits at 1440", () => {
   // At 1440 by 900 with the sidebar open the review's table has about 1,130 px, less the work list on Needs you.
   const room = 1134
-  const fit = (id: string, need: number, priority: number): SizedColumnInput => ({
+  const fit: {
+    (need: number, priority: number): (id: string) => SizedColumnInput
+    (id: string, need: number, priority: number): SizedColumnInput
+  } = dual(3, (id: string, need: number, priority: number): SizedColumnInput => ({
     id,
     size: "fit",
     need,
     priority,
     keep: false
-  })
-  const fill = (id: string, need: number, priority: number): SizedColumnInput => ({
+  }))
+  const fill: {
+    (need: number, priority: number): (id: string) => SizedColumnInput
+    (id: string, need: number, priority: number): SizedColumnInput
+  } = dual(3, (id: string, need: number, priority: number): SizedColumnInput => ({
     id,
     size: "fill",
     need,
     priority,
     keep: false
-  })
+  }))
 
   it("moves columns into the row's detail, a second description included, before it scrolls sideways", () => {
     const columns = [

@@ -8,6 +8,7 @@
 import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Exit from "effect/Exit"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -480,7 +481,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
         importing={committing}
         {...(canMatch
           ? {
-              onMatchColumn: (columnId: string, source: string) => {
+              onMatchColumn: dual(2, (columnId: string, source: string): void => {
                 O.map(
                   O.all({
                     column: A.findFirst(table.columns, (candidate) => candidate.label === source),
@@ -491,7 +492,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
                     match({ field, column: O.some(column.index), done: () => toast.dismiss(working) })
                   }
                 )
-              }
+              })
             }
           : {})}
         onShowMatching={() => navigate(importAddress(view.id, "match"), { replace: false })}

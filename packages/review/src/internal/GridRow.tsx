@@ -377,7 +377,10 @@ export const Row = React.memo(function Row(props: {
 
   // The person types the value: the panel that asks for it. A weak guess (`weakGuess`) is offered inside it, as one
   // outline button with its evidence, never as the row's own answer.
-  const typeIt = (asked: O.Option<Problem>, subject: string, guess: O.Option<Fix>): React.ReactNode => {
+  const typeIt: {
+    (subject: string, guess: O.Option<Fix>): (asked: O.Option<Problem>) => React.ReactNode
+    (asked: O.Option<Problem>, subject: string, guess: O.Option<Fix>): React.ReactNode
+  } = dual(3, (asked: O.Option<Problem>, subject: string, guess: O.Option<Fix>): React.ReactNode => {
     if (O.isNone(asked)) return null
     const label = O.match(HashMap.get(props.labels, subject), { onNone: () => subject, onSome: (label) => label })
     const own = O.flatMap(props.cellEditor, (editor) =>
@@ -452,7 +455,7 @@ export const Row = React.memo(function Row(props: {
         }
       </Overlay>
     )
-  }
+  })
 
   // A row's own answer takes at least 128 px and what its words need beyond that, as the actions column was sized
   // for (`actionsFit`). Short of room it cuts its words, never running under the button after it.
