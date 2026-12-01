@@ -127,7 +127,9 @@ One commit for each part, in the plan's order (plan step 1 was the two questions
    all); words `internal/draft/words.ts` 3. Carried: unchecked `ReviewDraft.rules.ts` 1 is `Draft/Act.rules.ts`
    `{ "places": 1, "from": ["packages/review/src/ReviewDraft.rules.ts"] }` (`partsOf`'s `disableChecks`); the defaults
    baseline's hub line `[1, 0, 0, 0]` is `Draft/Counts.rules.ts` `{ "held": [1, 0, 0, 0], "from": [the hub] }`
-   (`appliedGroups`' `O.match` on a group), and its four `internal/draft/` lines follow their renames, by hand. Moved
+   (`appliedGroups`' `O.match` on a group), and its four `internal/draft/` lines follow their renames, by hand.
+   `Draft/DraftWords.rules.ts` kept main's 5 for `internal/draft/words.ts`, which already counted 4 on main; the
+   review's fix-up lowered it to 4 (see "After the review"). Moved
    with their renames: test-asserts `DraftFormat` 3 and `Review` 36. Proven by breaking once: the dynamic import
    pointed at a missing file, the type-check failed; `plural` always plural, 4 review tests and 3 of catalog-web's
    `reviewHonesty`/`reviewParity` failed. Not caught by any test, unchanged code moved as it was: `appliedGroups`
@@ -140,8 +142,9 @@ One commit for each part, in the plan's order (plan step 1 was the two questions
    failed with the kit, as check:changed showed).
 
    Differs from the plan: the decision file for "a `Data.TaggedEnum` sits in its rules file" was to wait in the
-   scratchpad's `decisions-step10`, which does not exist, so it is not copied into
-   `explorations/module-taxonomy/decisions/`; the orchestrator holds it.
+   scratchpad's `decisions-step10`, which was missing while this part was built, so this commit (`02b8601f`) applies
+   the decision without its file. The file was copied, byte for byte, into `explorations/module-taxonomy/decisions/`
+   with part 7 (`6e235e33`). The commits were not rewritten.
 7. **Region and Draft values II.** `ReviewRegion.schema.ts`, the hub, is gone, and so are `internal/schema/vocabulary.ts`,
    `activity.ts`, `words.ts` and `props.ts`. Every shape is a file of its own, each with the identity it had
    (`$ReviewId.create("ReviewRegion")`, `"parts"` for `Layout` and `ListMode`):
@@ -271,8 +274,8 @@ One commit for each part, in the plan's order (plan step 1 was the two questions
    Proven by breaking once: the key `review-density` changed, 6 review tests failed; `Density`'s identity changed, the
    new pin failed; `lineMatch` with the kind and rest cases swapped, 1 review test failed; `grid` named `gridAtom`
    again, atom-names refused it; a literal constant added to `GridWidths.rules.ts`, block-files refused it. Not caught
-   by any review test: `reasonColumn`'s id `review:reason` (not stored), `fillLeast` at 60 and `expander` at 24
-   (all 291 pass); unchanged code, moved as it was.
+   by any review test: with `reasonColumn`'s id changed from `review:reason` (not stored), `fillLeast` changed to 60
+   and `expander` to 24, all 291 tests still passed (the code holds 160 and 24 + 4); unchanged code, moved as it was.
 
 10. **Queue/.** `internal/ReviewQueue.tsx` is `Queue/ReviewQueue.component.tsx` (git rename) with `ReviewQueue` and
     `ReviewQueueProps` (was the private `QueueProps`); `WhySheet`, `Decision`, `GroupCard`, `RowCard` and `QueueBody`
@@ -292,7 +295,8 @@ One commit for each part, in the plan's order (plan step 1 was the two questions
 
     Lines fallen: atom-builds `internal/ReviewQueue.tsx` 6; block-files 1; props-types 1. Moved with its rename: the
     defaults baseline's `[6, 0, 0, 0]` is `Queue/ReviewQueue.component.tsx` (`laws defaults --write` moved it; the two
-    lines of main's it also lowered were put back).
+    lines it also lowered were put back: main's `Workspace.component.tsx` and this step's `Draft/DraftWords.rules.ts`,
+    the second lowered to 4 after the review).
 
     Proven by breaking once: `Place`'s identity changed, the pin failed; `page` at 31, the new queue test failed (before
     it, all 291 review tests and catalog-web's 608 passed with `page` at 31, and with `cardKey` giving every row the same
@@ -340,8 +344,8 @@ One commit for each part, in the plan's order (plan step 1 was the two questions
     `Region/ReviewRegion.component.tsx` (renamed in part 12); test-asserts 22, test-bodies 2 and unsafe-asserts 1 are
     `test/Region/ReviewRegion.atoms.test.ts`; the defaults baseline's `ReviewRegion.atoms.ts` `[5, 0, 0, 0]` is
     `Region/ReviewRegion.runtime.ts`, `ReviewRegion.component.tsx` `[2, 0, 0, 0]`, `WorkList.tsx` `[2, 0, 0, 0]` and
-    `regionTable.ts` `[1, 0, 0, 0]` follow their renames (`laws defaults --write`; main's two lines it lowered put
-    back).
+    `regionTable.ts` `[1, 0, 0, 0]` follow their renames (`laws defaults --write`; the two lines it lowered put back,
+    as in part 10).
 
     Proven by breaking once: each `import()` of the runtime pointed at a missing file, the type-check failed on each;
     `deciding` made `true`, all 292 review tests and catalog-web's 608 passed, so a test of the eight defaults was added
@@ -398,8 +402,25 @@ One commit for each part, in the plan's order (plan step 1 was the two questions
   after a reload, saved progress after a refresh, the phone drawer and the held rows download.
 - Not caught by any test, moved unchanged: the work-list strip's scroll and wheel (`StripScope`); where focus goes after
   a phone card takes a decided one's place (`focusCard` calls the page's `document`, which the tests stub).
+- Part 6: that the held rows' chunk (`Draft/HeldCsv.rules.ts`) stays a chunk of its own in a production build. Only
+  the source was checked: no file imports it except by `import()`. No build was read.
+- Part 9: under `check:changed`, catalog-web ran 589 tests, where an earlier full run had 608. Nobody looked into the
+  gap of 19.
+- No builder ran the full `bun run check` locally, for any part; only `check:changed` before each commit.
 
 ## What differs from the plan
+
+- Part 4: the two `Atom.family` calls of saved progress are `perKey`, as the plan asked. `Atom.family` held each
+  entry by a weak reference and let it go after a garbage collection; `perKey` keeps every keyed atom in a
+  `MutableHashMap` for the life of the page. So an import that is no longer on screen keeps its `fileNotKept` flag
+  and its stored-progress atom in memory. The stored bytes and what a person sees are the same; a later reader must
+  not assume the old weak references.
+- Part 7: `Region/ReviewRegion.rules.ts` holds three unions (`LoadState`, `RegionMode`, `WhyActions`) and four types,
+  and no function. The decision of 2026-12-01 puts a union in the rules file beside the code that makes and reads
+  it; these three are made and read only by components (`LoadState` and `RegionMode` by the region's component and
+  the app's gallery screens, `WhyActions` made in `GridRow` and `ReviewQueue` and read in `WhyBody`), and a component
+  file may not hold one. The region's rules file is the nearest one; it is kept so, and the question of saying this
+  in the decision is handed to the orchestrator.
 
 - Part 10: `Place` and `Card` had no pin before the move, since they were private; the pins came in the same commit, and
   were proven by breaking. `cardKey` and `page` were caught by no test, so "a phone queue's atoms" was added.
@@ -409,3 +430,20 @@ One commit for each part, in the plan's order (plan step 1 was the two questions
   `regionTableAtom`), and its helper `withoutLine`, read only there, went.
 - Part 12: `docs/laws.md`, `docs/standards/building-screens.md` and `EventProps.check.ts` said the step would rename the
   two props; they now say it did.
+
+## After the review
+
+Two reviewers read the build. Fixed on the branch:
+
+- The defaults baseline's `Draft/DraftWords.rules.ts` is `[4, 0, 0, 0]` (was 5, main's line for
+  `internal/draft/words.ts`, which counted 4 on main too: `laws defaults` on main's file, put back for the count and
+  removed, read 4). `laws defaults` now reports one file below its line, main's `Workspace.component.tsx`, left alone.
+- Two `@example` comments of the laws code named paths this step removed: `exportName` reads
+  `packages/review/src/Kept/Kept.atoms.ts` and answers `O.some("@inventory/review/Kept/Kept.atoms")` (the pattern
+  key); `place` reads an invented `packages/review/src/internal/helpers.ts`, since `internal/identity.ts`, which the
+  reviewer offered, is held, not `Internal`.
+- This file: part 6's sentence on the decision file, the "Not checked" list, part 9's widths, the two notes on the
+  baseline lines put back, and the two entries of "What differs from the plan" on `perKey` and the region's rules file.
+
+Still not done: the screen check (desk and phone width, a decision, undo and redo, the phone drawer, the density kept
+after a refresh). It waits on a dev server the orchestrator assigns.

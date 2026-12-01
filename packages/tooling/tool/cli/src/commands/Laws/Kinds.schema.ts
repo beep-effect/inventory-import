@@ -924,7 +924,7 @@ export const isUiIdentity = (file: string): boolean => /(^|\/)src\/internal\/ide
  * ending like every other UI file (explorations/module-taxonomy, the UI layers' batch of kinds, 2026-11-29: "the kit's
  * seven files named for their module take endings", which changes the second half of decision 29), so it is `NoEnding`.
  *
- * @example place({ file: "packages/review/src/internal/parts.tsx", layer: "review", ui: true }) // Placement.cases.Internal
+ * @example place({ file: "packages/review/src/internal/helpers.ts", layer: "review", ui: true }) // Placement.cases.Internal
  * @category rules
  */
 export const place = ({
