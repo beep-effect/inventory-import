@@ -170,9 +170,9 @@ sign-in page offers no account in one click: whoever deployed the stage has the 
 
 ## Checking it by hand
 
-`curl -c jar -H 'origin: http://localhost:5173' -H 'content-type: application/json'
--d '{"email":"priya@example-works.test","password":"local-test-password"}' localhost:5173/api/auth/sign-in/email`, then
-`curl -b jar localhost:5173/api/v1/identity/me`. A request without the cookie gets `{"_tag":"NotSignedIn",...}` (401),
+`curl -c jar -H 'origin: http://localhost:1337' -H 'content-type: application/json'
+-d '{"email":"priya@example-works.test","password":"local-test-password"}' localhost:1337/api/auth/sign-in/email`, then
+`curl -b jar localhost:1337/api/v1/identity/me` (on `bun run dev`; plain Vite answers on 5173). A request without the cookie gets `{"_tag":"NotSignedIn",...}` (401),
 whatever headers it sends.
 
 ## Not done

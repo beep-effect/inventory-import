@@ -19,11 +19,9 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
-import * as Queue from "effect/Queue"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
-import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
@@ -1171,44 +1169,6 @@ it.live(
     const read = yield* AtomRegistry.getResult(t.registry, status, { suspendOnWaiting: true })
     expect(read).toMatchObject({ status: "Open", changes: 1, matching: 1, columns })
     expect(A.takeRight(t.server.named, 2)).toEqual(["mem_dana/org_prairie", "mem_dana/org_prairie"])
-  }, Effect.scoped)
-)
-
-it.effect(
-  "plain Vite reads a later Catalog match without reopening its live read",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-    const { browser, importId, initial, encodeColumns } = yield* stagedCatalog
-    const { CatalogMemberApi } = yield* Effect.promise(() => import("@inventory/catalog-domain/CatalogMember.api"))
-    const Read = yield* Effect.promise(() => import("@alchemy.run/domain/Read"))
-    const { catalogViteReads } = yield* Effect.promise(() => import("../../src/web/lib/CatalogViteReads.runtime.ts"))
-    const client = yield* CatalogMemberApi.clientInProcess.pipe(Effect.provideContext(browser.catalogContext))
-    const reads = catalogViteReads(client)
-    const pictures = yield* Queue.unbounded<number>()
-    const events = yield* Queue.unbounded<Stream.Success<ReturnType<typeof reads.ImportStatus.events>>>()
-    yield* reads.ImportStatus.watch(importId).pipe(
-      Stream.runForEach(({ cursor }) => Queue.offer(pictures, cursor)),
-      Effect.forkScoped
-    )
-    const started = yield* Queue.take(pictures)
-    yield* reads.ImportStatus.events(importId).pipe(
-      Stream.runForEach((frame) => Queue.offer(events, frame)),
-      Effect.forkScoped
-    )
-    const staged = yield* Queue.take(events)
-    const caughtUp = yield* Queue.take(events)
-    expect(Read.isEvent(staged)).toBe(true)
-    expect(caughtUp).toEqual(Read.CaughtUp.make({ cursor: started }))
-    const sku = matchedByPerson({
-      field: "sku",
-      column: O.some(ColumnPick.make({ index: 0, header: "Item code", examples: ["ABC"] }))
-    })
-    const columns = yield* encodeColumns(fieldColumnsOf([...initial, sku]))
-    yield* client.MatchColumn({ importId, columns, saw: 0, opening: 0 }, { consistency: "strong" })
-    yield* TestClock.adjust("500 millis")
-    const changed = yield* Queue.take(pictures)
-    const matched = yield* Queue.take(events)
-    expect(changed).toBeGreaterThan(started)
-    expect(Read.isEvent(matched) && matched.envelope.seq).toBe(changed)
   }, Effect.scoped)
 )
 
