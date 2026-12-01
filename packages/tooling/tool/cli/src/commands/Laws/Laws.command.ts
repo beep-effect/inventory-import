@@ -25,6 +25,7 @@ import { diagnostics, diagnosticsSentence } from "./Diagnostics.check.ts"
 import { effectImports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
 import { encodedSentence, encodedTests } from "./Encoded.check.ts"
+import { eventProps, eventPropsSentence } from "./EventProps.check.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
 import {
   causeString,
@@ -65,6 +66,7 @@ import { ontologyTerms, ontologyTermsSentence } from "./OntologyTerms.check.ts"
 import { patternKeys, patternKeysSentence } from "./PatternKeys.check.ts"
 import { privatePaths, privatePathsSentence } from "./PrivatePaths.check.ts"
 import { promiseSentence, promises } from "./Promises.check.ts"
+import { propsTypes, propsTypesSentence } from "./PropsTypes.check.ts"
 import { refCallbacks, refCallbacksSentence } from "./RefCallbacks.check.ts"
 import { registryOrder, registryOrderSentence } from "./RegistryOrder.check.ts"
 import { screens, screensSentence } from "./Screens.check.ts"
@@ -91,6 +93,7 @@ import { tags, tagsSentence } from "./Tags.check.ts"
 import { throwSentence, throwStatements } from "./Throw.check.ts"
 import { trySentence, tryStatements } from "./Try.check.ts"
 import { waits, waitsExceptions, waitsSentence } from "./Waits.check.ts"
+import { words, wordsSentence } from "./Words.check.ts"
 
 const write = Flag.Boolean("write").pipe(
   Flag.withDescription("Repair the code that can be repaired mechanically, then check"),
@@ -244,6 +247,11 @@ export const encodedCommand = Command.make(
   },
   (flags) => Effect.flatMap(encodedTests(flags.write), emit(encodedSentence))
 ).pipe(Command.withDescription("Each schema's written-out Encoded is compared with its own by a generated type test"))
+
+/** `laws event-props`: every prop named on<X> is a function, never an atom, but in the files its ledger names. */
+export const eventPropsCommand = Command.make("event-props", {}, () =>
+  Effect.flatMap(eventProps(), emit(eventPropsSentence))
+).pipe(Command.withDescription("Every prop named on<X> is a function, never an atom"))
 
 /** `laws exports`: the package in the current folder has exact exports, one per component and hook. */
 export const exportsCommand = Command.make("exports", {}, () =>
@@ -399,6 +407,15 @@ export const promisesCommand = Command.make("promises", {}, () =>
   Command.withDescription("No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain")
 )
 
+/** `laws props-types`: every exported component takes <Component>Props declared in its file, but in the files listed. */
+export const propsTypesCommand = Command.make("props-types", {}, () =>
+  Effect.flatMap(propsTypes(), emit(propsTypesSentence))
+).pipe(
+  Command.withDescription(
+    "Every exported component takes its props as <Component>Props, a type declared in its own file"
+  )
+)
+
 /** `laws readonly`: every property of an object type or an interface is readonly. */
 export const readonlyCommand = Command.make("readonly", {}, () =>
   Effect.flatMap(readonlyProperties, emit(readonlySentence))
@@ -551,6 +568,13 @@ export const waitsCommand = Command.make("waits", {}, () =>
   )
 )
 
+/** `laws words`: every `...Words` value is a table in a `.data.ts`, every `...Sentence` function in a `.rules.ts`. */
+export const wordsCommand = Command.make("words", {}, () => Effect.flatMap(words(), emit(wordsSentence))).pipe(
+  Command.withDescription(
+    "Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts"
+  )
+)
+
 /** The `laws` group. */
 export const lawsCommand = Command.make("laws").pipe(
   Command.withDescription("The repository's rules over its own source"),
@@ -570,6 +594,7 @@ export const lawsCommand = Command.make("laws").pipe(
     dualCommand,
     emptyChecksCommand,
     encodedCommand,
+    eventPropsCommand,
     exportsCommand,
     fallowProjectsCommand,
     fastRefreshCommand,
@@ -589,6 +614,7 @@ export const lawsCommand = Command.make("laws").pipe(
     placesCommand,
     privatePathsCommand,
     promisesCommand,
+    propsTypesCommand,
     readonlyCommand,
     refCallbacksCommand,
     registryOrderCommand,
@@ -607,6 +633,7 @@ export const lawsCommand = Command.make("laws").pipe(
     tagsCommand,
     throwCommand,
     tryCommand,
-    waitsCommand
+    waitsCommand,
+    wordsCommand
   ])
 )

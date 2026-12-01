@@ -28,12 +28,15 @@ import {
   faultSentence,
   leftSentence
 } from "../src/commands/Laws/EffectImports.schema.ts"
+import { EventPropsFinding, eventPropsSentence } from "../src/commands/Laws/EventProps.check.ts"
 import { ExportsFinding, exportsSentence } from "../src/commands/Laws/Exports.check.ts"
 import { KeysFinding, keysSentence } from "../src/commands/Laws/Keys.check.ts"
 import { PatternKeysFinding, patternKeysSentence } from "../src/commands/Laws/PatternKeys.check.ts"
 import type { PromiseFinding } from "../src/commands/Laws/Promises.check.ts"
+import { PropsTypesFinding, propsTypesSentence } from "../src/commands/Laws/PropsTypes.check.ts"
 import { ScreensFinding, screensSentence } from "../src/commands/Laws/Screens.check.ts"
 import type { TryFinding } from "../src/commands/Laws/Try.check.ts"
+import { WordsFinding, wordsSentence } from "../src/commands/Laws/Words.check.ts"
 import type { PromiseUse } from "../src/commands/Laws/internal/promiseCode.ts"
 import type { TryForm } from "../src/commands/Laws/internal/tryCode.ts"
 import { CeilingsFinding, ceilingsSentence } from "../src/commands/Quality/Ceilings.check.ts"
@@ -290,6 +293,46 @@ members<StrictFinding>("quality strict", StrictFinding, strictSentence, {
   ]
 })
 
+/** The event-props law's words: what it reads, and what each refused prop is. */
+const eventPropsRead =
+  "the source of every UI package is read (a package's src/, an app's src/web/), its tests and the kit's vendored folders left out; the files in ledgers/event-props.json are listed"
+
+members<EventPropsFinding>("laws event-props", EventPropsFinding, eventPropsSentence, {
+  Clean: [
+    EventPropsFinding.cases.Clean.make({ listed: 0 }),
+    `out: event-props:check OK  every prop named on<X> is a function (${eventPropsRead})`
+  ],
+  Refused: [
+    EventPropsFinding.cases.Refused.make({ broken: true }),
+    `err: event-props:check FAIL  a prop named on<X> is not a function. Write what each line says instead (${eventPropsRead}):`
+  ],
+  Unlisted: [
+    EventPropsFinding.cases.Unlisted.make({ why: "not a git repository" }),
+    "err: git could not list the files, so none was checked: not a git repository"
+  ],
+  At: [
+    EventPropsFinding.cases.At.make({
+      place: "packages/review/src/internal/schema/props.ts:54",
+      prop: "onState",
+      kind: "atom",
+      written: "Atom.Writable<unknown, ReviewState>"
+    }),
+    "err: packages/review/src/internal/schema/props.ts:54  the prop onState takes an atom (Atom.Writable<unknown, ReviewState>), and a prop named on<X> is a function the component calls when something happens: name the prop for the atom it takes, or give it a function type; see docs/standards/building-screens.md"
+  ],
+  Standing: [
+    EventPropsFinding.cases.Standing.make({ file: "a.ts", grew: true, words: "breaks the rule in 3 places" }),
+    "err: a.ts  breaks the rule in 3 places"
+  ],
+  Ledger: [
+    EventPropsFinding.cases.Ledger.make({ said: "a ledger only loses files" }),
+    "err: a ledger only loses files"
+  ],
+  Unread: [
+    EventPropsFinding.cases.Unread.make({ place: "a.ts:2", why: "the file could not be parsed" }),
+    "err: a.ts:2  the file could not be parsed"
+  ]
+})
+
 members<ExportsFinding>("laws exports", ExportsFinding, exportsSentence, {
   Exact: [
     ExportsFinding.cases.Exact.make({ name: "@inventory/ui", entries: 135 }),
@@ -449,6 +492,49 @@ members<PatternKeysFinding>("laws pattern-keys", PatternKeysFinding, patternKeys
   Ledger: [
     PatternKeysFinding.cases.Ledger.make({ said: "packages/client/ledgers/pattern-keys.json is not a ledger" }),
     "err: packages/client/ledgers/pattern-keys.json is not a ledger"
+  ]
+})
+
+const propsTypesRead =
+  "every .tsx of a UI package's src/ and an app's src/web/ is read but tests and the kit's vendored folders; the files in ledgers/props-types.json are listed"
+
+members<PropsTypesFinding>("laws props-types", PropsTypesFinding, propsTypesSentence, {
+  Clean: [
+    PropsTypesFinding.cases.Clean.make({ listed: 36 }),
+    `out: props-types:check OK  no new exported component takes props of another type: ledgers/props-types.json still lists 36 files that hold one, each at its number (${propsTypesRead})`
+  ],
+  Refused: [
+    PropsTypesFinding.cases.Refused.make({ broken: true }),
+    `err: props-types:check FAIL  an exported component takes props that are not <Component>Props declared in its file. Write what each line says (${propsTypesRead}):`
+  ],
+  Unlisted: [
+    PropsTypesFinding.cases.Unlisted.make({ why: "not a git repository" }),
+    "err: git could not list the files, so none was checked: not a git repository"
+  ],
+  Ledger: [
+    PropsTypesFinding.cases.Ledger.make({ said: "ledgers/props-types.json is not a ledger" }),
+    "err: ledgers/props-types.json is not a ledger"
+  ],
+  At: [
+    PropsTypesFinding.cases.At.make({
+      place: "packages/review/src/internal/ReviewGrid.tsx:40",
+      component: "ReviewGrid",
+      fault: "misnamed",
+      written: "GridProps"
+    }),
+    "err: packages/review/src/internal/ReviewGrid.tsx:40  ReviewGrid takes GridProps, a type of another name: its props type is named for it, ReviewGridProps, declared in this file (type ReviewGridProps = GridProps where a type is shared), and write ReviewGridProps on its first parameter; see docs/standards/building-screens.md"
+  ],
+  Standing: [
+    PropsTypesFinding.cases.Standing.make({
+      file: "packages/review/src/internal/parts.tsx",
+      grew: false,
+      words: "breaks the rule no more: take its line off"
+    }),
+    "err: packages/review/src/internal/parts.tsx  breaks the rule no more: take its line off"
+  ],
+  Unread: [
+    PropsTypesFinding.cases.Unread.make({ place: "packages/review/src/a.tsx:3", why: "the file could not be parsed" }),
+    "err: packages/review/src/a.tsx:3  the file could not be parsed"
   ]
 })
 
@@ -711,6 +797,45 @@ members<EffectImportsFinding>("laws imports", EffectImportsFinding, effectImport
       fault: ImportFault.cases.ReExport.make({ source: "effect" })
     }),
     `err:   src/a.ts:12  in a comment, re-export from "effect", a barrel. Re-export from the module's own path`
+  ]
+})
+
+const wordsRead =
+  "the UI packages' src/ and the app's src/web/ are read but tests and the kit's vendored folders; the files in ledgers/words.json are listed"
+
+members<WordsFinding>("laws words", WordsFinding, wordsSentence, {
+  Clean: [
+    WordsFinding.cases.Clean.make({ listed: 27 }),
+    `out: words:check OK  no new ...Words value outside a table in a .data.ts and no new ...Sentence function outside a .rules.ts: ledgers/words.json still lists 27 files that hold one, each at its number (${wordsRead})`
+  ],
+  Refused: [
+    WordsFinding.cases.Refused.make({ broken: true }),
+    `err: words:check FAIL  a ...Words value is not a table in a .data.ts, or a ...Sentence function is not in a .rules.ts. Write what each line says instead (${wordsRead}):`
+  ],
+  Unlisted: [
+    WordsFinding.cases.Unlisted.make({ why: "not a git repository" }),
+    "err: git could not list the files, so none was checked: not a git repository"
+  ],
+  Ledger: [
+    WordsFinding.cases.Ledger.make({ said: "a.ts  is in ledgers/words.json but not on main" }),
+    "err: a.ts  is in ledgers/words.json but not on main"
+  ],
+  At: [
+    WordsFinding.cases.At.make({
+      place: "packages/catalog/web/src/Notices/Notices.rules.ts:100",
+      name: "noticeWords",
+      kind: "function-words",
+      tables: true
+    }),
+    "err: packages/catalog/web/src/Notices/Notices.rules.ts:100  noticeWords is a function, and a name ending Words is a table of constants: it builds a sentence, so call it noticeSentence and put it in a .rules.ts; see docs/ui.md"
+  ],
+  Standing: [
+    WordsFinding.cases.Standing.make({ file: "a.ts", grew: false, words: "breaks the rule no more" }),
+    "err: a.ts  breaks the rule no more"
+  ],
+  Unread: [
+    WordsFinding.cases.Unread.make({ place: "a.ts:1", why: "the file could not be parsed" }),
+    "err: a.ts:1  the file could not be parsed"
   ]
 })
 

@@ -6,16 +6,18 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertFailure, assertNone, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
-import { StagePlan } from "@beep/infra/Stage"
+import { AccessEmails, PreviewPlan, StageName, StagePlan } from "@beep/infra/Stage"
 import {
+  UnknownStage,
   accessEmailsFor,
   givenPreviewAccess,
   givenPreviewToken,
@@ -39,6 +41,16 @@ const plan = (stage: string) => {
   const result = planFor(stage)
   assertTrue(Result.isSuccess(result), "Expected result to be a success")
   return result.success
+}
+
+const privateAddress = "private-preview-marker@example.test"
+const invalidEntry = "invalid-preview-marker"
+const privateInvalidList = `${privateAddress}, ${invalidEntry}`
+
+const expectPrivateDiagnostic = (message: string): void => {
+  expect(message).not.toContain(privateAddress)
+  expect(message).not.toContain("private-preview-marker")
+  expect(message).not.toContain(invalidEntry)
 }
 
 describe("the plan of a stage", () => {
@@ -88,6 +100,21 @@ describe("the plan of a stage", () => {
           })
         )
       )
+    })
+
+    it("sends both signals to a collector that needs no authorization", () => {
+      const base = "https://otel.example.test/otlp"
+      const destinations = telemetryFor({ ...staging, address: O.some(`${base}///`), authorization: O.none() })
+      assertSuccess(
+        destinations,
+        O.some({
+          collector: base,
+          traces: `${base}/v1/traces`,
+          logs: `${base}/v1/logs`,
+          authorization: O.none()
+        })
+      )
+      expect(modelCollectorFor(destinations.success)).toEqual(O.some({ url: base, authorization: O.none() }))
     })
 
     it("is nowhere while no address is named, with or without a header", () => {
@@ -195,13 +222,14 @@ describe("the plan of a stage", () => {
         " ",
         "ben@example.test,",
         "ben@example.test; qa@example.test",
+        privateInvalidList,
         "everyone",
         "@example.test"
       ]) {
         const stopped = accessEmailsFor({ ...preview, given: O.some(given) })
         assertTrue(Result.isFailure(stopped), `Expected "${given}" to be refused`)
         expect(stopped.failure.message).toContain("PREVIEW_ACCESS is not a list of emails separated by commas")
-        expect(stopped.failure.message).not.toContain("example.test")
+        expectPrivateDiagnostic(stopped.failure.message)
       }
     })
 
@@ -221,12 +249,14 @@ describe("the plan of a stage", () => {
 
   describe("the lists the repository's stack writes to GitHub", () => {
     it("writes the previews' list as it was given, and only once it reads as emails", () => {
-      const given = Redacted.make("Ben@Example.test, qa@example.test")
-      expect(givenPreviewAccess(O.some(given))).toEqual(Result.succeed(given))
-      for (const text of ["", "ben@example.test,", "everyone"]) {
-        const stopped = Redacted.make(text).pipe(O.some, givenPreviewAccess)
-        assertTrue(Result.isFailure(stopped), `Expected "${text}" to be refused`)
+      const text = "  Ben@Example.test,  qa@example.test "
+      const given = Redacted.make(text)
+      assertSuccess(given.pipe(O.some, givenPreviewAccess, Result.map(Redacted.value)), text)
+      for (const invalid of ["", "ben@example.test,", "everyone", privateInvalidList]) {
+        const stopped = Redacted.make(invalid).pipe(O.some, givenPreviewAccess)
+        assertTrue(Result.isFailure(stopped), `Expected "${invalid}" to be refused`)
         expect(stopped.failure.message).toContain("PREVIEW_ACCESS is not a list of emails separated by commas")
+        expectPrivateDiagnostic(stopped.failure.message)
       }
       const missing = givenPreviewAccess(O.none())
       assertTrue(Result.isFailure(missing), "Expected a missing list to stop the stack")
@@ -285,38 +315,61 @@ describe("the plan of a stage", () => {
     expect(A.every(others, (other) => A.isReadonlyArrayNonEmpty(other.seeds))).toBe(true)
   })
 
-  it("refuses a name that is no stage of this app, and says which names are", () => {
-    for (const name of [
-      "live_ben",
-      "production",
-      "prod2",
-      "pr-",
-      "pr-0",
-      "pr-1a",
-      "PR-1",
-      "stage",
-      "staging_1",
-      "test_",
-      "",
-      "prod "
-    ]) {
-      const refused = planFor(name)
-      expect([name, Result.isFailure(refused)]).toEqual([name, true])
-    }
+  it.each([
+    "live_ben",
+    "production",
+    "prod2",
+    "pr-",
+    "pr-0",
+    "pr-1a",
+    "PR-1",
+    "pr-1000000000",
+    "stage",
+    "staging_1",
+    "test_",
+    `test_${Str.repeat(42)("a")}`,
+    `dev_${Str.repeat(42)("a")}`,
+    "",
+    "prod "
+  ])("refuses the stage name %j", (name) => {
+    assertFailure(planFor(name), UnknownStage.make({ stage: name }))
+  })
+
+  it("says which names are valid when a deploy omits --stage", () => {
     const refused = kindOf("live_ben")
-    assertTrue(Result.isFailure(refused), "Expected refused to be a failure")
+    assertFailure(refused, UnknownStage.make({ stage: "live_ben" }))
     expect(refused.failure.message).toBe(
       '"live_ben" is not a stage of this app. Name one with --stage: prod, staging, pr-<number>, test_<user> or dev_<user>.'
     )
   })
 
-  it.prop(
-    "every plan a stage name gives is a valid plan",
-    [Arbitrary.schema(S.Literals(["prod", "staging", "pr-7", "test_x", "dev_x"]))],
-    ([name]) => {
-      expect(S.is(StagePlan)(plan(name))).toBe(true)
-    }
-  )
+  it("accepts the preview number and owner suffix boundaries", () => {
+    assertSuccess(kindOf("pr-1"), "preview")
+    assertSuccess(kindOf("pr-999999999"), "preview")
+    assertSuccess(kindOf("test_a"), "test")
+    assertSuccess(kindOf(`dev_${Str.repeat(41)("a")}`), "personal")
+  })
+
+  it("requires encoded seeds and telemetry even when construction supplies defaults", () => {
+    const { seeds, ...preview } = plan("pr-42")
+    const { telemetry, ...production } = plan("prod")
+    assertNone(S.decodeUnknownOption(StagePlan)(preview))
+    assertNone(S.decodeUnknownOption(StagePlan)(production))
+    expect(seeds).toEqual(["organizations", "accounts"])
+    expect(telemetry).toEqual(collector)
+  })
+
+  it("describes the role of each seed and each email in the allowlist", () => {
+    const [organizations, accounts] = PreviewPlan.fields.seeds.schema.elements
+    expect(S.resolveAnnotationsKey(organizations)?.description).toBe("The test organizations loaded first")
+    expect(S.resolveAnnotationsKey(accounts)?.description).toBe("The test accounts loaded after their organizations")
+    const email = AccessEmails.to.value
+    expect(S.resolveAnnotationsKey(email)?.description).toBe("An email allowed through the preview gate")
+  })
+
+  it.prop("every plan a stage name gives is a valid plan", [StageName], ([name]) => {
+    expect(S.is(StagePlan)(plan(name))).toBe(true)
+  })
 
   // A plan the schema allows is exactly the plan its own stage name gives: no kind can hold another's values, so
   // production is never seeded or given test accounts, and a personal stage is never deployed.

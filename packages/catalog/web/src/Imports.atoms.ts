@@ -9,8 +9,10 @@
 
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -23,18 +25,25 @@ import { toast } from "sonner"
 import type { ImportView, OpenImports, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { RemoveRequest, TakeBackRequest, pressOf } from "@inventory/catalog-contract/Import/Press.payload"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import { Open } from "@inventory/catalog-domain/Import/Import.state"
+import { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
+import type * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
+import type * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
 import type { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import type { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
 import { apiRuntime, invalidate, perKey } from "@inventory/client/Api"
 import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
+import type { Prediction } from "@inventory/client/Model"
+import { Commit } from "@inventory/client/Model"
 import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
 import { navigate } from "@inventory/ui/Route"
 
 import { catalogKeys } from "./Catalog.data.ts"
 import type { CatalogClient, Client } from "./Catalog.runtime.ts"
-import { catalogApi } from "./Catalog.runtime.ts"
+import { catalogApi, catalogModel } from "./Catalog.runtime.ts"
 import { forgetDraft, removedHere } from "./Draft.atoms.ts"
 
 /** What an import's request can fail with: the endpoint's refusals, and a write not sent after a switch of organization. */
@@ -218,31 +227,96 @@ export const giveView = Atom.fnSync((view: ImportView, get) => {
   putView({ registry: get.registry, view })
 })
 
-/** Which file column fills a field of one import, or none. */
-export interface ColumnPick {
-  readonly id: ImportId
-  readonly field: Field
-  readonly column: O.Option<number>
-}
+type StatusEntry = Parameters<typeof ImportStatus.evolve>[1]
+type MatchPrediction = Prediction<ColumnMatched.Event, StatusEntry["envelope"]>
+const MatchPrediction = Data.taggedEnum<MatchPrediction>()
 
-/**
- * Matches a file column to a field (or clears it), from the Match step or from inside the review. The server decides
- * what a new match takes back from the stored decisions (accepts and undone fixes of every moved field, keep-or-replace
- * answers and keeps of one of two after a SKU move, a keep-or-replace whose row now compares otherwise); its answer is
- * the import's new view, put in place at once, and its `takenBack` is what the screen names.
- */
-export const matchColumn = apiRuntime.fn<ColumnPick>()(
-  Effect.fnUntraced(function* (
-    pick: ColumnPick
-  ): Effect.fn.Return<ImportView, ImportEndpointError<"match">, AtomRegistry.AtomRegistry | CatalogClient> {
-    const view = yield* catalogApi.ask((api) =>
-      api.imports.match({ params: { id: pick.id }, payload: { field: pick.field, column: pick.column } })
+/** The live import status with this tab's outstanding column match shown. */
+export const importMatching = catalogModel.predicted({
+  watch: (client, id: ImportId) => client.ImportStatus.watch(id),
+  events: (client, id: ImportId) => client.ImportStatus.events(id),
+  fold: (id, state, event: ColumnMatched.Event, envelope: StatusEntry["envelope"]) =>
+    ImportStatus.evolve(state, { name: "Import", event, source: Import.ref(id), envelope })
+})
+
+/** The review projected from the model, waiting for any match receipt from this page. */
+export const importReviewOf = perKey((id: ImportId) =>
+  catalogModel.queried(
+    (client, get, atLeast) => {
+      const shown = importMatching.shown(id)
+      const position = get.registry.getNodes().has(shown)
+        ? O.flatMap(AsyncResult.value(get.registry.get(shown)), (snapshot) => O.fromNullOr(snapshot.position))
+        : O.none()
+      const visible = O.match(position, {
+        onNone: () => atLeast,
+        onSome: ({ stream, seq }) => [...atLeast, Commit.make({ stream, version: seq })]
+      })
+      return client.ImportReview({ importId: id }, { atLeast: visible })
+    },
+    {
+      reactivityKeys: catalogKeys.import(id),
+      keep: "page"
+    }
+  )
+)
+
+/** Refresh projected match details for a match confirmed in this or another tab. */
+export const followMatchReviewOf = perKey((id: ImportId) =>
+  Atom.setIdleTTL(
+    Atom.readable((get) => {
+      let last = O.none<number>()
+      get.subscribe(
+        importMatching.shown(id),
+        (reported) => {
+          if (A.isReadonlyArrayNonEmpty(get.registry.get(importMatching.pending(id)))) return
+          const matching = O.flatMap(AsyncResult.value(reported), ({ state }) =>
+            O.map(O.liftPredicate(state, S.is(Open)), (open) => open.matching)
+          )
+          O.map(matching, (next) => {
+            if (O.exists(last, (previous) => previous === next)) return
+            last = matching
+            get.registry.refresh(importReviewOf(id))
+          })
+        },
+        { immediate: true }
+      )
+    }),
+    0
+  )
+)
+
+/** Send the columns and matching captured when the person pressed, using one command id for every attempt. */
+export const sendColumnMatchOf = perKey((id: ImportId) =>
+  catalogModel.command<MatchColumn.Command>()((client, command, sent) => client.MatchColumn(command, sent), {
+    reactivityKeys: O.some([...catalogKeys.import(id), ...catalogKeys.activity]),
+    shows: O.some(
+      importMatching.predicted({
+        key: (command: MatchColumn.Command) => command.importId,
+        predict: (state, command, { member, ...at }): MatchPrediction =>
+          O.match(member, {
+            onNone: () => MatchPrediction.Unpredictable(),
+            onSome: (who) =>
+              Import.predict(
+                O.match(O.fromNullOr(state), { onNone: () => Import.definition.initial, onSome: identity }),
+                command,
+                {
+                  ...at,
+                  context: Context.make(
+                    CurrentActor,
+                    Actor.make({
+                      organizationId: who.organizationId,
+                      memberId: who.id,
+                      name: who.name,
+                      role: who.role,
+                      agent: O.none()
+                    })
+                  )
+                }
+              )
+          })
+      })
     )
-    const registry = yield* AtomRegistry.AtomRegistry
-    putView({ registry, view })
-    return view
-  }),
-  { concurrent: true }
+  })
 )
 
 /** What a confirm, a reopen or a take-back changes besides the import itself: what lists it and what it wrote. */

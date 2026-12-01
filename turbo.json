@@ -344,6 +344,23 @@
       ],
       "outputs": ["{apps,packages}/**/test/Encoded.types.test.ts", "!**/node_modules/**"]
     },
+    // Every prop named on<X> is a function, never an atom (`beep laws event-props`), but in the files its ledger names:
+    // every code file under apps/ and packages/ is an input, with its ledger and the law's own source.
+    "//#event-props:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "**/package.json",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "**/ledgers/event-props.json",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // Every tsconfig that compiles files is named for fallow's type-aware pass, and nothing else is (goals/fallow).
     "//#fallow-projects:check": {
       "dependsOn": ["@beep/repo-cli#transit"],
@@ -603,6 +620,24 @@
         "!packages/**/{dist,.turbo}/**",
         "!.claude/worktrees/**",
         "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // Every exported component takes <Component>Props declared in its file (`beep laws props-types`), but in the files
+    // its ledger names: every .tsx of a UI package's src/ and an app's src/web/, which packages are UI read from each
+    // package.json, with its ledger and the law's own source.
+    "//#props-types:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "{apps,packages}/**/*.tsx",
+        "{apps,packages}/**/package.json",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "**/ledgers/props-types.json",
         "packages/tooling/tool/cli/src/**"
       ],
       "outputs": []
@@ -949,6 +984,12 @@
         "packages/tooling/tool/cli/src/**"
       ],
       "outputs": []
+    },
+    // Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts
+    // (`beep laws words`), but in the files its ledger names.
+    "//#words:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false
     },
     // Its tests run that law with the root's own profile and the installed packages, whose deprecation notes they
     // expect word for word: the same installed manifests are inputs here. One of its tests reads the workflows GitHub
