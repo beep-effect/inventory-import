@@ -1013,8 +1013,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
             count,
             madeOn: 0,
             label: "group",
-            under: topGroup,
-            byName: O.some(actor.name)
+            under: topGroup
           })
         ),
         Story.then(

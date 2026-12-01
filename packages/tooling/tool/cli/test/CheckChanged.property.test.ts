@@ -3,6 +3,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import type { PlatformError } from "effect/PlatformError"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -98,7 +99,7 @@ const dispatchedFor = ({
         Effect.sync(() => {
           vi.stubEnv("PATH", `${bin}:${oldPath}`)
         }),
-        () => checkChanged([]),
+        () => checkChanged({ base: O.none(), args: [] }),
         () =>
           Effect.sync(() => {
             vi.unstubAllEnvs()
@@ -163,6 +164,23 @@ describe("changed check planner", () => {
     expect(changedCheckArguments(["check", "changed", "--", "--force"])).toEqual(["check", "changed", "--", "--force"])
     expect(changedCheckArguments(["check", "changed", "--help"])).toEqual(["check", "changed", "--help"])
     expect(changedCheckArguments(["check", "changed"])).toEqual(["check", "changed"])
+    expect(changedCheckArguments(["check", "changed", "--base", "abc", "--concurrency=2"])).toEqual([
+      "check",
+      "changed",
+      "--base",
+      "abc",
+      "--",
+      "--concurrency=2"
+    ])
+    expect(changedCheckArguments(["check", "changed", "--base", "abc", "--", "--force"])).toEqual([
+      "check",
+      "changed",
+      "--base",
+      "abc",
+      "--",
+      "--force"
+    ])
+    expect(changedCheckArguments(["check", "changed", "--base", "abc"])).toEqual(["check", "changed", "--base", "abc"])
     expect(changedCheckArguments(["check", "run", "--", "turbo", "run", "check"])).toEqual([
       "check",
       "run",
