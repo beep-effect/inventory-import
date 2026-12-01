@@ -92,6 +92,20 @@ Write these correctly the first time. Each one costs a fix cycle.
    `packages/catalog/host/src/Answerer.adapter.ts`). `service-shape:check`, `fn-return:check`, `dual:check`,
    `schema-types:check` and `opaque-structs:check` refuse a new break, and the edit hook says so at once with the
    lines; after a schema's `Encoded` is written, `bun run beep laws encoded --write` writes the drift test.
+10. **Unions and the data's own behaviour** (`docs/standards/schema-first.md`, SF-3, SF-6 and SF-8;
+   `goals/schema-and-unions`). A named literal domain is a `LiteralKit` (`@beep/schema/LiteralKit`), read with its
+   `.match`, `.matchOrElse` or `.is.<word>`. Cases that carry data and are decoded, stored, sent or named in a contract
+   are a schema union: each member an `S.Opaque` over an `S.Struct` with `S.tag(...)`, closed by
+   `Kind.mapMembers(() => Tuple.make(A, B)).pipe(S.toTaggedUnion("kind"))` (`S.TaggedUnion` for plain `_tag` cases),
+   branched with the union's `.match`, `.guards` or `.isAnyOf`; cases made and read only in memory may be a
+   `Data.TaggedEnum` with its `$match`. A string with parts is read by a schema (`S.TemplateLiteralParser`, a
+   `S.decodeTo` codec), never by `split` or `slice` in code; a trim or a change of case is the schema's (SF-3). A pure
+   function over a schema's values sits in the schema's file (SF-8), not in a wall of `decodeX` and `isX` helpers.
+   `unions:check` refuses a `switch` (one on `_tag` is `tags:check`'s), a discriminator (`kind`, `type`, `status`,
+   `state`, `mode`, `variant`, `step`, `outcome`) compared by hand with a word some schema declares, and an `S.Union`
+   of structs that no `S.toTaggedUnion` closes; the edit hook (`hook shapes`) names a new one at once with the line.
+   A lookup record or `Match.value` over the tag is the same hand branch, and clears nothing. The idioms, checked
+   against the installed Effect, are in `goals/schema-and-unions/IDIOMS.md`.
 
 Before using an Effect API you have not seen in this repository, read it in `node_modules/effect/src/`. Models write
 Effect 3 from memory; this is Effect 4.

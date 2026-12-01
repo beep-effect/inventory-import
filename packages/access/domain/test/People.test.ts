@@ -30,7 +30,7 @@ import { recentActivity } from "@inventory/access-domain/Activity/Activity.handl
 import type { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { addPerson, changeRole, listPeople, removePerson } from "@inventory/access-domain/People/People.handler"
 import type { PeopleStoreShape } from "@inventory/access-domain/People/PeopleStore.port"
-import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
+import { PeopleStore, RoleLine, SetRoleWrite } from "@inventory/access-domain/People/PeopleStore.port"
 import { Account } from "@inventory/access-domain/People/values/Account.value"
 import { AddWrite } from "@inventory/access-domain/People/values/AddWrite.value"
 import { RemoveWrite } from "@inventory/access-domain/People/values/RemoveWrite.value"
@@ -38,7 +38,9 @@ import { RoleWrite } from "@inventory/access-domain/People/values/RoleWrite.valu
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { actorOf, sessionState } from "@inventory/access-domain/Session/Session.handler"
 import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import { Activity } from "@inventory/kernel/Activity"
 import type { CurrentActor } from "@inventory/kernel/Actor"
+import { ActivityId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -266,6 +268,47 @@ describe("people", () => {
           "editor"
         )
         yield* reads(lines.pipe(as(dana)), [])
+      })
+    )
+  })
+
+  layer(App)("role changes that overlap", (it) => {
+    const lineFrom = ({ from, n }: { readonly from: Role; readonly n: number }) =>
+      RoleLine.make({
+        from,
+        audit: Activity.make({
+          id: ActivityId.make(`00000000-0000-4000-8000-0000000002${n}0`),
+          organizationId: dana.member.organizationId,
+          actorId: dana.member.id,
+          actorName: dana.member.name,
+          action: "Changed a role",
+          detail: `from ${from}`,
+          agent: O.none(),
+          createdAt: DateTime.makeUnsafe("2026-11-14T00:00:00.000Z")
+        })
+      })
+    const toViewer = (n: number) =>
+      SetRoleWrite.make({
+        member: marcus.member.id,
+        role: "viewer",
+        lines: [
+          lineFrom({ from: "viewer", n }),
+          lineFrom({ from: "editor", n: n + 1 }),
+          lineFrom({ from: "admin", n: n + 2 })
+        ]
+      })
+
+    it.effect(
+      "record one change for two identical requests, named by the role the member held when it landed",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Cause.NoSuchElementError | StorageUnavailable,
+        MemberDirectory | PeopleStore | AuditTrailStore
+      > {
+        const people = yield* PeopleStore
+        yield* people.setRole(toViewer(1))
+        yield* people.setRole(toViewer(4))
+        yield* reads(lines.pipe(as(dana)), ["Changed a role: from editor"])
       })
     )
   })

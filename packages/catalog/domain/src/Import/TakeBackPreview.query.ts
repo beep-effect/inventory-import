@@ -27,6 +27,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
@@ -63,7 +64,7 @@ export class TakeBackPreview extends Domain.Query(
     success: TakeBackPreviewRead,
     waitsFor: [ItemRows, ImportBatches],
     middleware: [Session],
-    rejects: [ImportNotFound, NotPermitted]
+    rejects: [ImportNotFound, NotPermitted, StorageUnavailable]
   },
   {
     description:
@@ -86,7 +87,7 @@ export const TakeBackPreviewLive = TakeBackPreview.toLayer(
     const imports = yield* Import
     return Effect.fn("TakeBackPreview.read")(function* ({
       importId
-    }): Effect.fn.Return<TakeBackPreviewRead, ImportNotFound, CurrentActor> {
+    }): Effect.fn.Return<TakeBackPreviewRead, ImportNotFound | StorageUnavailable, CurrentActor> {
       const actor = yield* CurrentActor
       const life = yield* imports.get(Import.ref(importId))
       if (!(yield* mayRead({ organization: organizationOf(life), actor, sessions }))) return yield* notThere

@@ -55,16 +55,15 @@ import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handl
 import { Compared, stillAsRead, takenBackOfMatch, withTakeBacks } from "@inventory/catalog-domain/Import/Rematch.rules"
 import type { ChoicesSaved } from "@inventory/catalog-domain/Import/values/ChoicesSaved.value"
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
-import type { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
-import { confirmItemsChanged } from "@inventory/catalog-domain/Import/values/Confirmed.value"
-import type { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
-import { decisionsItemsChanged, decisionsRematched } from "@inventory/catalog-domain/Import/values/Decided.value"
+import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
+import { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
 import { ItemsAsRead, noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/StoreSuggestions.value"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { InstrumentedImports, instrumentedImports } from "./instrumentedImports.ts"
 import { as, confirmPress, dana, marcus, stagedTableOf } from "./support.ts"
@@ -122,7 +121,8 @@ const seeded = Effect.fn("seeded")(function* (table: StagedTable): Effect.fn.Ret
   | ImportNotFound
   | Cause.NoSuchElementError
   | RevisionAhead
-  | UploadNotFound,
+  | UploadNotFound
+  | StorageUnavailable,
   Effect.Services<typeof importsEndpoints>
 > {
   const imports = yield* importsEndpoints
@@ -158,7 +158,8 @@ describe("what a match took back from the stored decisions", () => {
           | RevisionAhead
           | AcceptsTakenBack
           | DraftMoved
-          | Cause.NoSuchElementError,
+          | Cause.NoSuchElementError
+          | StorageUnavailable,
           SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
         > {
           const { imports, view, params } = yield* seeded(reviewed)
@@ -252,7 +253,8 @@ describe("what a match took back from the stored decisions", () => {
           | RevisionAhead
           | AcceptsTakenBack
           | DraftMoved
-          | Cause.NoSuchElementError,
+          | Cause.NoSuchElementError
+          | StorageUnavailable,
           SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
         > {
           const many = tableOf(
@@ -316,7 +318,8 @@ describe("a Replace across a re-match of another column", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         // Row 3 differs from its stored item on the name only; its cost reads 3 as stored. "Net cost" says "call".
@@ -388,7 +391,8 @@ describe("a Replace across a re-match of another column", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         // Row 2 says exactly what the stored item says under "unit_cost"; under "Net cost" its cost does not read.
@@ -432,7 +436,8 @@ describe("a Replace across a re-match of another column", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         // Row 2 reads (cost 4.58, quantity 10) and differs from its stored item on the name and the cost.
@@ -502,7 +507,8 @@ describe("which field was matched by hand, and whether the field named reads a c
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { imports, view, params } = yield* seeded(reviewed)
@@ -560,7 +566,8 @@ describe("which field was matched by hand, and whether the field named reads a c
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
       > {
         const { imports, view, params } = yield* seeded(reviewed)
@@ -609,7 +616,8 @@ describe("a draft that keeps changing under a request", () => {
           | RevisionAhead
           | AcceptsTakenBack
           | DraftMoved
-          | Cause.NoSuchElementError,
+          | Cause.NoSuchElementError
+          | StorageUnavailable,
           | SecureRandom.SecureRandom
           | ImportStore
           | SuggestionStore
@@ -679,7 +687,8 @@ describe("a draft that keeps changing under a request", () => {
           | RevisionAhead
           | AcceptsTakenBack
           | DraftMoved
-          | Cause.NoSuchElementError,
+          | Cause.NoSuchElementError
+          | StorageUnavailable,
           SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
         > {
           const { params } = yield* seeded(reviewed)
@@ -718,7 +727,7 @@ describe("a draft that keeps changing under a request", () => {
                   ..._args: Parameters<ImportStore["Service"]["decide"]>
                 ): Effect.fn.Return<Decided> {
                   MutableRef.update(tried, (n) => n + 1)
-                  return yield* Effect.succeed(decisionsRematched)
+                  return yield* Effect.succeed(Decided.cases.rematched.make({}))
                 })
                 return perform(self, actor, delta, read, expected)
               }
@@ -776,7 +785,8 @@ describe("a draft that keeps changing under a request", () => {
           | RevisionAhead
           | AcceptsTakenBack
           | DraftMoved
-          | Cause.NoSuchElementError,
+          | Cause.NoSuchElementError
+          | StorageUnavailable,
           SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
         > {
           const { view, params } = yield* seeded(reviewed)
@@ -796,13 +806,13 @@ describe("a draft that keeps changing under a request", () => {
                 const perform = Effect.fn("overtaken.decide")(function* (
                   ..._args: Parameters<ImportStore["Service"]["decide"]>
                 ): Effect.fn.Return<Decided> {
-                  return yield* Effect.succeed(decisionsItemsChanged)
+                  return yield* Effect.succeed(Decided.cases.itemsChanged.make({}))
                 })
                 return perform(self, actor, delta, read, expected)
               }
             ),
             commit: Effect.fn("overtaken.commit")(function* (): Effect.fn.Return<Confirmed> {
-              return yield* Effect.succeed(confirmItemsChanged)
+              return yield* Effect.succeed(Confirmed.cases.itemsChanged.make({}))
             })
           })
           const fixture = yield* InstrumentedImports
@@ -862,7 +872,8 @@ describe("a madeOn key that names no row of the save", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { imports, view, params } = yield* seeded(reviewed)
@@ -993,14 +1004,19 @@ describe("what changes between a judgement of the decisions and its write", () =
    * store's saves or confirms.
    */
   const windowed: {
-    (between: "stock" | "suggest"): (step: "decide" | "commit") => Effect.Effect<Windowed, WindowedError, WindowedNeeds>
-    (step: "decide" | "commit", between: "stock" | "suggest"): Effect.Effect<Windowed, WindowedError, WindowedNeeds>
+    (
+      between: "stock" | "suggest"
+    ): (step: "decide" | "commit") => Effect.Effect<Windowed, WindowedError | StorageUnavailable, WindowedNeeds>
+    (
+      step: "decide" | "commit",
+      between: "stock" | "suggest"
+    ): Effect.Effect<Windowed, WindowedError | StorageUnavailable, WindowedNeeds>
   } = dual(
     2,
     Effect.fn("windowed")(function* (
       step: "decide" | "commit",
       between: "stock" | "suggest"
-    ): Effect.fn.Return<Windowed, WindowedError, WindowedNeeds> {
+    ): Effect.fn.Return<Windowed, WindowedError | StorageUnavailable, WindowedNeeds> {
       const plain = yield* importsEndpoints
       const inner = yield* ImportStore
       const suggestions = yield* SuggestionStore
@@ -1073,14 +1089,16 @@ describe("what changes between a judgement of the decisions and its write", () =
           ) => {
             const perform = Effect.fn("windowed.decide")(function* (
               ...args: Parameters<ImportStore["Service"]["decide"]>
-            ): Effect.fn.Return<Decided> {
+            ): Effect.fn.Return<Decided, StorageUnavailable> {
               if (step === "decide") yield* once
               return yield* inner.decide(...args)
             })
             return perform(self, actor, delta, read, expected)
           }
         ),
-        commit: Effect.fn("windowed.commit")(function* (write: ConfirmWrite): Effect.fn.Return<Confirmed> {
+        commit: Effect.fn("windowed.commit")(function* (
+          write: ConfirmWrite
+        ): Effect.fn.Return<Confirmed, StorageUnavailable> {
           if (step === "commit") yield* once
           return yield* inner.commit(write)
         })
@@ -1097,7 +1115,7 @@ describe("what changes between a judgement of the decisions and its write", () =
       "the save is worked out again, and the item stocked takes nothing back: the Replace stands",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        RevisionAhead | WindowedError,
+        RevisionAhead | WindowedError | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { imports, view, params, tries } = yield* windowed("decide", "stock")
@@ -1122,7 +1140,7 @@ describe("what changes between a judgement of the decisions and its write", () =
       "the confirm is worked out again, the item stocked takes nothing back, and it is imported",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        RevisionAhead | AcceptsTakenBack | DraftMoved | WindowedError,
+        RevisionAhead | AcceptsTakenBack | DraftMoved | WindowedError | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { imports, view, params, matched, tries } = yield* windowed("commit", "stock")
@@ -1151,7 +1169,7 @@ describe("what changes between a judgement of the decisions and its write", () =
       "the save is worked out again: storing a suggestion moves no revision, and is still caught",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        RevisionAhead | WindowedError,
+        RevisionAhead | WindowedError | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { imports, view, params, tries } = yield* windowed("decide", "suggest")
@@ -1176,7 +1194,7 @@ describe("what changes between a judgement of the decisions and its write", () =
         "the confirm is worked out again, and imported",
         Effect.fnUntraced(function* (): Effect.fn.Return<
           void,
-          RevisionAhead | AcceptsTakenBack | DraftMoved | WindowedError,
+          RevisionAhead | AcceptsTakenBack | DraftMoved | WindowedError | StorageUnavailable,
           SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
         > {
           const { imports, view, params, matched, tries } = yield* windowed("commit", "suggest")

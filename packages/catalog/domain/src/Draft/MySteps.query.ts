@@ -11,6 +11,8 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { StorageUnavailable } from "@inventory/kernel/Storage"
+
 import type { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
 import { ImportNotFound, NotPermitted } from "../Import/Import.rejection.ts"
@@ -30,7 +32,7 @@ export class MySteps extends Domain.Query(
     paged: true,
     waitsFor: [DraftRows],
     middleware: [Session],
-    rejects: [ImportNotFound, NotPermitted]
+    rejects: [ImportNotFound, NotPermitted, StorageUnavailable]
   },
   { description: "The member's decisions on this import, with their Undo and Redo status" }
 ) {}
@@ -48,7 +50,7 @@ export const MyStepsLive = MySteps.toLayer(
     Effect.fn("MySteps.read")(function* (
       { importId },
       { after, take }
-    ): Effect.fn.Return<Domain.Query.Page<DecisionStep>, ImportNotFound, CurrentActor> {
+    ): Effect.fn.Return<Domain.Query.Page<DecisionStep>, ImportNotFound | StorageUnavailable, CurrentActor> {
       const by = yield* memberOf(importId)
       const cursor = O.match(O.fromUndefinedOr(after), { onNone: () => O.some(Infinity), onSome: stepCursorOf })
       if (O.isNone(cursor)) return { entries: [], cursor: null }

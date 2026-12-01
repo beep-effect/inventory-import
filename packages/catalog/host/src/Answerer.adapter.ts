@@ -14,7 +14,7 @@ import * as S from "effect/Schema"
 import * as Span from "@beep/observability/Span"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
-import { ModelAnswered, ModelPrompt, ModelStatus } from "@beep/openrouter/OpenRouterModel"
+import { ModelAnswered, ModelPrompt, ModelStatus, OffReason } from "@beep/openrouter/OpenRouterModel"
 
 import { AiUnavailable, aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
@@ -100,7 +100,10 @@ export const AnswererOpenRouter = Layer.effect(
   Answerer,
   Effect.gen(function* () {
     const openRouter = yield* OpenRouter
-    const status: AnswererShape["status"] = openRouter.status.kind
+    const status: AnswererShape["status"] = ModelStatus.match(openRouter.status, {
+      on: () => "on" as const,
+      off: ({ why }) => OffReason.match(why, { noKey: () => "noKey" as const, disabled: () => "off" as const })
+    })
     const ask: AnswererShape["ask"] = dual(
       2,
       Effect.fnUntraced(function* <Sc extends AnswerSchema>(

@@ -39,6 +39,7 @@ import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeB
 import * as ConfirmPlanFenced from "@inventory/catalog-domain/Import/events/ConfirmPlanFenced.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 class ExpiryModel extends Domain.Model("ExpiryModel", { aggregates: [Import] }) {}
 
@@ -50,7 +51,7 @@ const actor = Actor.make({ organizationId, memberId: "ana", name: "Ana", role: "
 
 it.effect(
   "an unused plan is fenced before deletion and an accepted plan stays protected",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
     const model = yield* Layer.build(
       Layer.merge(ExpiryModel.layer(Layer.empty).pipe(Layer.provide(InMemory.make().layer)), ConfirmPlanStoreMemory)
     ).pipe(Effect.orDie)
@@ -182,7 +183,7 @@ it.effect("the same import refuses a confirm whose plan was fenced", () =>
 
 it.effect(
   "sweeping preserves an ambiguous candidate and deletes it only after the import can authorize expiry",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
     const model = yield* Layer.build(
       Layer.merge(ExpiryModel.layer(Layer.empty).pipe(Layer.provide(InMemory.make().layer)), ConfirmPlanStoreMemory)
     ).pipe(Effect.orDie)

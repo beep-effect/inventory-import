@@ -48,6 +48,7 @@ import {
   JavaNotPinned,
   JavaVersion,
   Machine,
+  MachineNotRead,
   RobotLock,
   RobotResult,
   Run,
@@ -221,7 +222,7 @@ const gate = Effect.fn("gate")(function* (asked: Case): Effect.fn.Return<
   {
     readonly result: Result.Result<
       ReadonlyArray<string>,
-      S.SchemaError | JavaNotPinned | JarNotFetched | JarNotPinned | RunRefused | WorkFileNotWritten
+      S.SchemaError | JavaNotPinned | JarNotFetched | JarNotPinned | MachineNotRead | RunRefused | WorkFileNotWritten
     >
     readonly calls: ReadonlyArray<string>
     readonly fetches: ReadonlyArray<string>
@@ -358,6 +359,21 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
         sha256: "53cd275c8e4c0dad1fc2c1c34174876795cd7d6b6926e1444adcbb0cb3c7ab26",
         javaMajor: 17
       })
+    })
+  )
+
+  it.effect(
+    "RobotLock refuses an address URL parsing would rewrite, so the jar fetched is the one the pin names",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RobotLock> {
+      const decode = S.decodeUnknownEffect(RobotLock)
+      const release = "https://github.com/ontodev/robot/releases/download/v1.9.11"
+      // The pattern holds the asset's shape; a file named `.` or `..` fits it, and parsing still rewrites it.
+      for (const url of [`${release}\\robot.jar`, `${release}/../v1.9.10/robot.jar`, `${release}/..`, `${release}/.`]) {
+        const failure = yield* decode({ ...lock, url }).pipe(Effect.flip)
+        expect(failure, url).toBeInstanceOf(S.SchemaError)
+      }
+      const pin = yield* Effect.orDie(decode(lock))
+      expect(pin.url).toBe(`${release}/robot.jar`)
     })
   )
 

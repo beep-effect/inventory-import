@@ -15,6 +15,7 @@ import type * as O from "effect/Option"
 import type * as Query from "@alchemy.run/domain/Query"
 
 import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import type { StoredResult } from "./ImportResult.rules.ts"
@@ -33,7 +34,7 @@ export interface ImportResultStoreShape {
   readonly latest: (asked: {
     readonly importId: ImportKey
     readonly organizationId: string
-  }) => Effect.Effect<O.Option<StoredResult>>
+  }) => Effect.Effect<O.Option<StoredResult>, StorageUnavailable>
   /**
    * One page of the import's rows with their outcome and reason, by row then part. Empty, with no cursor, until the
    * latest confirm's items are written.
@@ -43,7 +44,7 @@ export interface ImportResultStoreShape {
     readonly organizationId: string
     readonly after: string | undefined
     readonly take: number
-  }) => Effect.Effect<Query.Page<RowOutcome>>
+  }) => Effect.Effect<Query.Page<RowOutcome>, StorageUnavailable>
 }
 
 /**

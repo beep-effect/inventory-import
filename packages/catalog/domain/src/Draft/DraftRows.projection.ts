@@ -37,6 +37,7 @@ import * as Domain from "@alchemy.run/domain"
 import type * as Projection from "@alchemy.run/domain/Projection"
 
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Group } from "../Group/Group.aggregate.ts"
 import * as GroupDecided from "../Group/events/GroupDecided.event.ts"
@@ -63,6 +64,7 @@ import { GroupRows } from "../Review/values/GroupRows.value.ts"
 import { Part } from "../Review/values/Part.value.ts"
 import { uploadedLine } from "../Staging/UploadActivity.rules.ts"
 import { memberNow } from "../internal/memberNow.ts"
+import { storageInBackground } from "../internal/storageInBackground.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
 import { RowKey } from "../values/RowKey.id.ts"
 import { decisionHistoryOf } from "./DecisionHistory.rules.ts"
@@ -674,7 +676,9 @@ export const DraftRowsLive = DraftRows.toLayer(
       )
       return R.fromEntries(A.getSomes(found))
     })
-    return Effect.fn("DraftRows.write")(function* (batch: ReadonlyArray<DraftRowsInput>): Effect.fn.Return<void> {
+    return Effect.fn("DraftRows.write")(function* (
+      batch: ReadonlyArray<DraftRowsInput>
+    ): Effect.fn.Return<void, StorageUnavailable> {
       const first = A.head(batch)
       if (O.isNone(first)) return
       const importId = first.value.key.id
@@ -695,7 +699,7 @@ export const DraftRowsLive = DraftRows.toLayer(
       for (const input of batch) {
         if (!eventGuards.ImportStaged(input.event)) yield* acts.append(input, input.event)
       }
-    })
+    }, storageInBackground)
   }),
   { version: 1 }
 )

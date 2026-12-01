@@ -14,13 +14,12 @@ import * as Cloudflare from "@alchemy.run/cloudflare"
 import type { WorkflowStep } from "@alchemy.run/cloudflare/Workflows"
 import * as Domain from "@alchemy.run/domain"
 
-import { D1Error } from "@beep/d1/D1Error"
-
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import type { ExpiringConfirmPlan } from "@inventory/catalog-domain/Confirm/values/ExpiringConfirmPlan.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { HostedModels, modelsOn } from "@inventory/model-app/Models"
 
 import { makeConfirmPlanSweep } from "../../src/ConfirmPlanSweep.host.ts"
@@ -36,7 +35,7 @@ interface SweepOutput {
   readonly remaining: ReadonlyArray<string>
 }
 
-/** A sweep whose removal of `second` dies with D1 failing in SQL on its first `failures` attempts. */
+/** A sweep whose removal of `second` is refused, D1 failing in SQL as the D1 store says it, on its first `failures` attempts. */
 const makeSweep = Effect.fn("makeSweep")(function* (
   failures: number
 ): Effect.fn.Return<() => Effect.Effect<SweepOutput, never, WorkflowStep>, never, HostedModels | ConfirmPlanStore> {
@@ -50,10 +49,13 @@ const makeSweep = Effect.fn("makeSweep")(function* (
     expired: Effect.fn("ConfirmPlanStore.expired")((page) =>
       O.match(page.after, { onNone: () => Effect.succeed([missing, second]), onSome: () => Effect.succeed([]) })
     ),
-    removeExpired: Effect.fn("ConfirmPlanStore.removeExpired")(function* (plan): Effect.fn.Return<void> {
+    removeExpired: Effect.fn("ConfirmPlanStore.removeExpired")(function* (plan): Effect.fn.Return<
+      void,
+      StorageUnavailable
+    > {
       const attempt = yield* Ref.getAndUpdate(removals, (count) => count + 1)
       if (plan.generation === second.generation && attempt < failures) {
-        return yield* Effect.die(D1Error.atExecution("D1_ERROR: Network connection lost."))
+        return yield* StorageUnavailable.make({ during: "write" })
       }
       yield* Ref.update(
         remaining,
