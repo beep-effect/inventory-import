@@ -24,6 +24,7 @@ import { filesOf, manifestOf } from "./CreatePackage.data.ts"
 import {
   folderOf,
   hasScreens,
+  moduleOf,
   packageNameOf,
   targetOf,
   withFallowProjects,
@@ -204,6 +205,12 @@ const nextSteps = (input: {
       O.isNone(input.description)
         ? [`say what it holds in the description of ${folder}/package.json, once it holds something`]
         : [],
+      O.match(moduleOf(input.target), {
+        onNone: () => [],
+        onSome: (module) => [
+          `write the first file of the ${module} module in ${folder}/src/${module}/ (laws module-folders refuses a listed module whose folder holds no file), its tests in ${folder}/test/${module}/, and each further module as a folder of its own listed in beep.modules`
+        ]
+      }),
       [
         `add "${name}": "workspace:*" to the dependencies of each package that imports it (apps/inventory/package.json for the app), then bun install`
       ],

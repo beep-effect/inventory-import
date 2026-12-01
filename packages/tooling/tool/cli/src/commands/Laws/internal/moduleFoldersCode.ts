@@ -39,6 +39,8 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { encodedTestFile } from "../Encoded.check.ts"
+import type { Layer } from "../Kinds.schema.ts"
+import type { UiPackage } from "./uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/moduleFoldersCode")
 
@@ -145,6 +147,26 @@ const valuesFolder = "values"
 
 /** The folder block-files holds, which this law does not read. */
 const internalFolder = "internal"
+
+/** The layers whose package has module folders: a slice's web package, the review region, the app's `src/web/`. */
+const moduleLayers: ReadonlyArray<Layer> = ["web", "review", "app"]
+
+/**
+ * Whether a UI package has module folders, so it lists them and the law reads it: the one answer the law and
+ * `create-package` ask (`uiPackageOf` says which workspace is which UI package).
+ *
+ * @example hasModuleFolders(UiPackage.make({ dir: "packages/review/", layer: "review", folder: "packages/review/" })) // true
+ */
+export const hasModuleFolders = (ui: UiPackage): boolean => A.contains(moduleLayers, ui.layer)
+
+/**
+ * Whether a name in `beep.modules` is a folder name of its own: one name, no slash, dot or space, never `values` or
+ * `internal`. The law reads no case rule.
+ *
+ * @example isModuleName("Notices") // true
+ */
+export const isModuleName = (module: string): boolean =>
+  /^[^/.\s]+$/.test(module) && module !== valuesFolder && module !== internalFolder
 
 /**
  * A context's name as the stem of its own files: `catalog` is `Catalog`, `stock-count` is `StockCount`.
@@ -314,7 +336,7 @@ export const listFaults: {
   (pkg: ModulePackage, sources: ReadonlyArray<string>): ReadonlyArray<string>
 } = dual(2, (pkg: ModulePackage, sources: ReadonlyArray<string>): ReadonlyArray<string> =>
   A.flatMap(A.dedupe(pkg.modules), (module) => {
-    if (!/^[^/.\s]+$/.test(module) || module === valuesFolder || module === internalFolder) {
+    if (!isModuleName(module)) {
       return [
         `lists "${module}" as a module, which is no folder name of its own (one name, no slash or dot, never values or internal): write the module's folder name`
       ]

@@ -1,7 +1,8 @@
 /**
  * The files of a new package, by its family (goals/create-package, step 2): what its siblings hold and nothing else.
  * Every package has its licence, its `package.json`, its two TypeScript projects, its vitest config, its identity
- * composer (`src/internal/identity.ts`) and one test that its identity composes; a package with screens also has
+ * composer (`src/internal/identity.ts`) and one test that its identity composes, in `test/<Module>/` of its first
+ * module where it has module folders (`laws module-folders`) and in `test/` otherwise; a package with screens also has
  * `components.json` and `.oxlintrc.json`, and a domain the multi-project vitest config and its `turbo.json`. The
  * `package.json` is a value (`manifestOf`), encoded through its schema by the task. A test holds each family's files
  * and manifest keys equal to a sibling's (`test/CreatePackageParity.test.ts`).
@@ -14,16 +15,18 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 
 import {
+  beepOf,
   composerOf,
   depthOf,
   folderOf,
   hasScreens,
   identifierRootOf,
+  moduleOf,
   packageNameOf,
   pascal,
   pathFrom
 } from "./CreatePackage.rules.ts"
-import { BeepMeta, PackageJson, PackageTarget } from "./CreatePackage.schema.ts"
+import { PackageJson, PackageTarget } from "./CreatePackage.schema.ts"
 
 /** A file of a new package: its path inside the package's folder, and its text. */
 export interface PackageFile {
@@ -80,14 +83,6 @@ export const wordsOf: (target: PackageTarget) => string = PackageTarget.match({
   foundation: ({ name, kind }) => `the ${name} library (${kind})`,
   tooling: ({ name }) => `the ${name} tool`,
   "ui-system": ({ name, layer }) => `the ${name} package of the design system (${layer})`
-})
-
-const beepOf: (target: PackageTarget) => BeepMeta = PackageTarget.match({
-  context: ({ context, layer }) => BeepMeta.make({ family: "context", context: O.some(context), layer: O.some(layer) }),
-  drivers: () => BeepMeta.make({ family: "drivers" }),
-  foundation: ({ kind }) => BeepMeta.make({ family: "foundation", kind: O.some(kind) }),
-  tooling: () => BeepMeta.make({ family: "tooling", kind: O.some("tool") }),
-  "ui-system": ({ layer }) => BeepMeta.make({ family: "ui-system", layer: O.some(layer) })
 })
 
 const catalog = (names: ReadonlyArray<string>): Readonly<Record<string, string>> =>
@@ -391,27 +386,34 @@ const identity = (target: PackageTarget): PackageFile => {
   }
 }
 
-const smokeTest = (target: PackageTarget): PackageFile => ({
-  path: "test/Identity.test.ts",
-  text: lines([
-    "/**",
-    ` * \`${packageNameOf(target)}\` resolves and its identity composes: the package's first test, from before it held`,
-    " * code of its own.",
-    " *",
-    " * @packageDocumentation",
-    " */",
-    "",
-    'import { describe, expect, it } from "@effect/vitest"',
-    "",
-    `import { ${composerOf(target)} } from "../src/internal/identity.ts"`,
-    "",
-    `describe("${packageNameOf(target)}", () => {`,
-    '  it("composes its identifiers under its own path", () => {',
-    `    expect(${composerOf(target)}.make("Smoke")).toBe("${identifierRootOf(target)}/Smoke")`,
-    "  })",
-    "})"
-  ])
-})
+/**
+ * The package's first test, `test/<Module>/Identity.test.ts` in its first module's folder where it has module folders
+ * (every test of such a package sits in one), `test/Identity.test.ts` otherwise; its import climbs from where it sits.
+ */
+const smokeTest = (target: PackageTarget): PackageFile => {
+  const module = moduleOf(target)
+  return {
+    path: O.match(module, { onNone: () => "test/Identity.test.ts", onSome: (name) => `test/${name}/Identity.test.ts` }),
+    text: lines([
+      "/**",
+      ` * \`${packageNameOf(target)}\` resolves and its identity composes: the package's first test, from before it held`,
+      " * code of its own.",
+      " *",
+      " * @packageDocumentation",
+      " */",
+      "",
+      'import { describe, expect, it } from "@effect/vitest"',
+      "",
+      `import { ${composerOf(target)} } from "${O.isSome(module) ? "../../" : "../"}src/internal/identity.ts"`,
+      "",
+      `describe("${packageNameOf(target)}", () => {`,
+      '  it("composes its identifiers under its own path", () => {',
+      `    expect(${composerOf(target)}.make("Smoke")).toBe("${identifierRootOf(target)}/Smoke")`,
+      "  })",
+      "})"
+    ])
+  }
+}
 
 /**
  * The files of a new package other than its `package.json`, each by its path inside the package's folder, in the

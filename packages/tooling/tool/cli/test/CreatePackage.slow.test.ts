@@ -2,7 +2,8 @@
  * The empty shell passes the laws (goals/create-package, step 3; round two, "How is the generator held?"): one package
  * of every family and layer or kind is made through the command's own task, with its root registration, and then the
  * repository's laws, `config-sync --check`, the formatter's check, and each package's own `check`, `lint` and `test`
- * scripts run over them. Slow, because it starts the compiler, the linter and vitest for each of twelve packages.
+ * scripts run over them. Slow, because it starts the compiler, the linter and vitest for each of twelve packages. The
+ * web and review packages are made with a first module, as a package with module folders is (decision of 2026-11-30).
  *
  * The packages are made in a temporary repository, not in this one: its root holds the configuration the packages
  * name (the compiler profile, vitest's shared limits, the lint and format settings) copied from this repository, an
@@ -17,12 +18,13 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { folderOf, targetOf } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
+import { folderOf, moduleOf, targetOf } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
 import { PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
 import type { Tools } from "../src/commands/CreatePackage/CreatePackage.task.ts"
 import { createPackage, rootFormat } from "../src/commands/CreatePackage/CreatePackage.task.ts"
@@ -37,14 +39,14 @@ const requests: ReadonlyArray<PackageRequest.Encoded> = [
   { name: "pricing", family: "context", layer: "contract" },
   { name: "pricing", family: "context", layer: "domain" },
   { name: "pricing", family: "context", layer: "host" },
-  { name: "pricing", family: "context", layer: "web" },
+  { name: "pricing", family: "context", layer: "web", module: "Prices" },
   { name: "stripe", family: "drivers" },
   { name: "shapes", family: "foundation", kind: "modeling" },
   { name: "money", family: "foundation", kind: "primitive" },
   { name: "fakes", family: "foundation", kind: "testing" },
   { name: "brands", family: "foundation", kind: "typing" },
   { name: "release-notes", family: "tooling" },
-  { name: "charts", family: "ui-system", layer: "review" },
+  { name: "charts", family: "ui-system", layer: "review", module: "Charts" },
   { name: "gauges", family: "ui-system", layer: "library" }
 ]
 
@@ -53,7 +55,8 @@ const requestOf = (encoded: PackageRequest.Encoded): PackageRequest =>
     name: encoded.name,
     family: encoded.family,
     layer: O.fromUndefinedOr(encoded.layer),
-    kind: O.fromUndefinedOr(encoded.kind)
+    kind: O.fromUndefinedOr(encoded.kind),
+    module: O.fromUndefinedOr(encoded.module)
   })
 
 /** The laws a package's files can break; the ones about other things (ledgers, decisions, hooks) read none of them. */
@@ -72,6 +75,7 @@ const laws = [
   "fn-return",
   "imports",
   "keys",
+  "module-folders",
   "module-headers",
   "native-arrays",
   "opaque-structs",
@@ -148,7 +152,13 @@ const root = {
   }),
   // The other place the scripts law excepts by name, which must hold a file for the exception to stand.
   ".agents/skills/example/SKILL.md": "# example\n",
-  "apps/inventory/package.json": json({ name: "@inventory/app", private: true, scripts: { check: "true" } }),
+  // The app's src/web/ has module folders, and lists none.
+  "apps/inventory/package.json": json({
+    name: "@inventory/app",
+    private: true,
+    scripts: { check: "true" },
+    beep: { modules: [] }
+  }),
   "apps/inventory/vite.config.ts": lines(["const screenPackages = {", "}"]),
   "apps/inventory/src/web/index.css": lines(['@import "tailwindcss";', '@source "./";']),
   // The theme a web package's components.json names: the kit's, which this repository holds and the temporary one
@@ -200,6 +210,40 @@ const held = (answer: {
   return answer.code !== 0 && A.isReadonlyArrayEmpty(said) ? { ...answer, code: 0 } : answer
 }
 
+/**
+ * What `laws module-folders` says of a shell with module folders while which file a new module starts with is open
+ * (a question for Benjamin, goals/ui-grammar/history/2026-11-30-step-6-create-package-module.md): the shell lists its
+ * first module, whose folder holds no source file yet. These lines, and only these, are set aside, so the law's run
+ * fails on any other line; and once a shell writes a file there the law passes, and this test says the set-aside is
+ * no longer needed.
+ */
+const emptyModule = (shell: { readonly folder: string; readonly module: string }): string =>
+  `${shell.folder}/package.json  lists the module "${shell.module}", but ${shell.folder}/src/${shell.module}/ holds no file: take it off the list, or move the module's files there; see docs/architecture.md, "Folders, and one to a file"`
+
+const withoutEmptyModules =
+  (expected: ReadonlyArray<string>) =>
+  (answer: {
+    readonly code: number
+    readonly stdout: string
+    readonly stderr: string
+  }): { readonly code: number; readonly stdout: string; readonly stderr: string } => {
+    if (answer.code === 0) {
+      return {
+        code: 1,
+        stdout: "",
+        stderr:
+          "laws module-folders passed the web and review shells: their first module holds a file now, so take off emptyModule and its set-aside"
+      }
+    }
+    const said = A.filter(
+      Str.split("\n")(`${answer.stdout}\n${answer.stderr}`),
+      (line) => Str.isNonEmpty(line) && !Str.startsWith("module-folders:check FAIL  ")(line)
+    )
+    return A.join(A.sort(said, Order.String), "\n") === A.join(A.sort(expected, Order.String), "\n")
+      ? { ...answer, code: 0 }
+      : answer
+  }
+
 const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   yield* Effect.forEach(
@@ -242,12 +286,28 @@ const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<Readonly
     "packages"
   ])
 
+  const shells = yield* Effect.forEach(
+    requests,
+    (request) =>
+      targetOf(requestOf(request)).pipe(
+        Effect.fromResult,
+        Effect.orDie,
+        Effect.map((target) => O.map(moduleOf(target), (module) => ({ folder: folderOf(target), module })))
+      ),
+    { concurrency: 1 }
+  )
+  const emptyModules = A.map(A.getSomes(shells), emptyModule)
+  expect(A.length(emptyModules)).toBe(2)
+
   const bun = (args: ReadonlyArray<string>, cwd: string) => repo.run("bun", args, { cwd, env: { LEDGER_BASE: "" } })
   const lawFailures = yield* Effect.forEach(
     laws,
     (law) =>
       Effect.map(bun([cli, "laws", law], repo.root), (answer) =>
-        failure({ what: `laws ${law}`, answer: held(answer) })
+        failure({
+          what: `laws ${law}`,
+          answer: law === "module-folders" ? withoutEmptyModules(emptyModules)(answer) : held(answer)
+        })
       ),
     { concurrency: 1 }
   )
@@ -284,7 +344,7 @@ const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<Readonly
 })
 
 describe("create-package's empty shell", () => {
-  // Twelve packages, each type-checked twice, linted and tested, and 27 laws: about two minutes on a workstation.
+  // Twelve packages, each type-checked twice, linted and tested, and 28 laws: about two minutes on a workstation.
   it.effect(
     "passes the laws, config-sync, the formatter and its own check, lint and test, for every family and layer",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {

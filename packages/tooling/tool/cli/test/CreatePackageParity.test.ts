@@ -1,7 +1,7 @@
 /**
  * Each family's file plan and manifest keys equal a real sibling's (goals/create-package, step 2): the files outside
- * `src/`, `test/` and `ledgers/` that git holds in the sibling's folder, and the top-level keys and script names of its
- * `package.json`. A sibling's entry the empty shell does not have is named with its reason, and so is one only the
+ * `src/`, `test/` and `ledgers/` that git holds in the sibling's folder, and the top-level keys, script names and
+ * `beep` keys of its `package.json` (a package with module folders lists `beep.modules`, and so does its shell). A sibling's entry the empty shell does not have is named with its reason, and so is one only the
  * shell has; nothing else may differ. Sources are not compared: a sibling's code is its own.
  *
  * @packageDocumentation
@@ -36,7 +36,7 @@ interface Case {
   readonly siblingFiles: Readonly<Record<string, string>>
   /** Files of the shell the sibling has not, with the reason. */
   readonly shellFiles: Readonly<Record<string, string>>
-  /** Top-level `package.json` keys and script names of the sibling the shell has not, with the reason. */
+  /** Top-level `package.json` keys, script names and `beep` keys of the sibling the shell has not, with the reason. */
   readonly siblingKeys: Readonly<Record<string, string>>
 }
 
@@ -74,7 +74,7 @@ const cases: ReadonlyArray<Case> = [
   },
   {
     label: "context web",
-    request: { name: "pricing", family: "context", layer: "web" },
+    request: { name: "pricing", family: "context", layer: "web", module: "Prices" },
     sibling: "packages/catalog/web",
     siblingFiles: {},
     shellFiles: {},
@@ -130,7 +130,7 @@ const cases: ReadonlyArray<Case> = [
   },
   {
     label: "ui-system review",
-    request: { name: "charts", family: "ui-system", layer: "review" },
+    request: { name: "charts", family: "ui-system", layer: "review", module: "Charts" },
     sibling: "packages/review",
     siblingFiles: {},
     shellFiles: {},
@@ -165,15 +165,19 @@ const listedIn =
 const isShell = (path: string): boolean =>
   !Str.startsWith("src/")(path) && !Str.startsWith("test/")(path) && !Str.startsWith("ledgers/")(path)
 
-/** A manifest's top-level keys and script names, the scripts as `scripts.<name>`. */
-const keysOf = (manifest: Readonly<Record<string, unknown>>): ReadonlyArray<string> => {
-  const scripts = R.get(manifest, "scripts").pipe(
-    O.flatMap(O.liftPredicate(S.is(S.Record(S.String, S.String)))),
-    O.map(R.keys),
-    O.match({ onNone: A.empty<string>, onSome: (names) => A.map(names, (name) => `scripts.${name}`) })
-  )
-  return sorted(A.appendAll(R.keys(manifest), scripts))
-}
+/** The keys of one block of a manifest, each as `<block>.<key>`: none when the block is not there. */
+const blockKeys =
+  (block: string) =>
+  (manifest: Readonly<Record<string, unknown>>): ReadonlyArray<string> =>
+    R.get(manifest, block).pipe(
+      O.flatMap(O.liftPredicate(S.is(S.Record(S.String, S.Unknown)))),
+      O.map(R.keys),
+      O.match({ onNone: A.empty<string>, onSome: (names) => A.map(names, (name) => `${block}.${name}`) })
+    )
+
+/** A manifest's top-level keys, script names and `beep` keys, as `scripts.<name>` and `beep.<key>`. */
+const keysOf = (manifest: Readonly<Record<string, unknown>>): ReadonlyArray<string> =>
+  sorted(A.flatten([R.keys(manifest), blockKeys("scripts")(manifest), blockKeys("beep")(manifest)]))
 
 const Manifest = S.Record(S.String, S.Unknown)
 
@@ -194,7 +198,8 @@ layer(real)("create-package parity", (it) => {
               name: each.request.name,
               family: each.request.family,
               layer: O.fromUndefinedOr(each.request.layer),
-              kind: O.fromUndefinedOr(each.request.kind)
+              kind: O.fromUndefinedOr(each.request.kind),
+              module: O.fromUndefinedOr(each.request.module)
             })
           )
         )
