@@ -14,6 +14,7 @@ import type { Line } from "../../Report.schema.ts"
 import { emit } from "../../Report.schema.ts"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
 import { assertions, assertionsLedger, assertionsSentence } from "./Assertions.check.ts"
+import { atomNames, atomNamesSentence } from "./AtomNames.check.ts"
 import { blockFiles, blockFilesSentence } from "./BlockFiles.check.ts"
 import { boundaries, boundariesSentence } from "./Boundaries.check.ts"
 import { collections, collectionsSentence } from "./Collections.check.ts"
@@ -24,6 +25,7 @@ import { diagnostics, diagnosticsSentence } from "./Diagnostics.check.ts"
 import { effectImports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
 import { encodedSentence, encodedTests } from "./Encoded.check.ts"
+import { eventProps, eventPropsSentence } from "./EventProps.check.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
 import {
   causeString,
@@ -61,8 +63,10 @@ import {
 import { keys, keysSentence } from "./Keys.check.ts"
 import { modelInputs, modelInputsSentence } from "./ModelInputs.check.ts"
 import { ontologyTerms, ontologyTermsSentence } from "./OntologyTerms.check.ts"
+import { patternKeys, patternKeysSentence } from "./PatternKeys.check.ts"
 import { privatePaths, privatePathsSentence } from "./PrivatePaths.check.ts"
 import { promiseSentence, promises } from "./Promises.check.ts"
+import { propsTypes, propsTypesSentence } from "./PropsTypes.check.ts"
 import { refCallbacks, refCallbacksSentence } from "./RefCallbacks.check.ts"
 import { registryOrder, registryOrderSentence } from "./RegistryOrder.check.ts"
 import { screens, screensSentence } from "./Screens.check.ts"
@@ -111,7 +115,19 @@ export const assertionsCommand = Command.make("assertions", {}, () =>
   Effect.flatMap(assertions(assertionsLedger), emit(assertionsSentence))
 ).pipe(Command.withDescription("The type-assertion ban's lists only shrink, and no comment turns its rule off"))
 
-/** `laws block-files`: every block of a model is in the file its ending names, and the reserved endings are freed. */
+/** `laws atom-names`: every exported name of an atoms file is named for what it is, but in the files its ledger names. */
+export const atomNamesCommand = Command.make("atom-names", {}, () =>
+  Effect.flatMap(atomNames(), emit(atomNamesSentence))
+).pipe(
+  Command.withDescription(
+    "No exported name of a .atoms.ts file ends in Atom; a keyed atom ends in Of and a scoped one in Scope"
+  )
+)
+
+/**
+ * `laws block-files`: every block of a model is in the file its ending names, the reserved endings are freed, and in a
+ * UI package src/internal/ holds identity.ts and nothing else, but in the files its ledger names.
+ */
 export const blockFilesCommand = Command.make("block-files", {}, () =>
   Effect.flatMap(blockFiles(), emit(blockFilesSentence))
 ).pipe(
@@ -231,6 +247,11 @@ export const encodedCommand = Command.make(
   },
   (flags) => Effect.flatMap(encodedTests(flags.write), emit(encodedSentence))
 ).pipe(Command.withDescription("Each schema's written-out Encoded is compared with its own by a generated type test"))
+
+/** `laws event-props`: every prop named on<X> is a function, never an atom, but in the files its ledger names. */
+export const eventPropsCommand = Command.make("event-props", {}, () =>
+  Effect.flatMap(eventProps(), emit(eventPropsSentence))
+).pipe(Command.withDescription("Every prop named on<X> is a function, never an atom"))
 
 /** `laws exports`: the package in the current folder has exact exports, one per component and hook. */
 export const exportsCommand = Command.make("exports", {}, () =>
@@ -356,6 +377,15 @@ export const opaqueStructsCommand = Command.make("opaque-structs", {}, () =>
   Effect.flatMap(opaqueStructs, emit(opaqueStructsSentence))
 ).pipe(Command.withDescription("Every named struct schema is an S.Opaque class"))
 
+/** `laws pattern-keys`: a UI package exports one pattern key for each kind it opens, but the exact keys its ledger lists. */
+export const patternKeysCommand = Command.make("pattern-keys", {}, () =>
+  Effect.flatMap(patternKeys(), emit(patternKeysSentence))
+).pipe(
+  Command.withDescription(
+    "Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception"
+  )
+)
+
 /** `laws places <path>`: every place under a path that breaks the dual or a shape-rules law, excepted files included. */
 export const placesCommand = Command.make(
   "places",
@@ -375,6 +405,15 @@ export const promisesCommand = Command.make("promises", {}, () =>
   Effect.flatMap(promises(), emit(promiseSentence))
 ).pipe(
   Command.withDescription("No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain")
+)
+
+/** `laws props-types`: every exported component takes <Component>Props declared in its file, but in the files listed. */
+export const propsTypesCommand = Command.make("props-types", {}, () =>
+  Effect.flatMap(propsTypes(), emit(propsTypesSentence))
+).pipe(
+  Command.withDescription(
+    "Every exported component takes its props as <Component>Props, a type declared in its own file"
+  )
 )
 
 /** `laws readonly`: every property of an object type or an interface is readonly. */
@@ -542,6 +581,7 @@ export const lawsCommand = Command.make("laws").pipe(
   Command.withSubcommands([
     // In the order of their names: a new law goes where its name sorts, so laws built side by side never meet here.
     assertionsCommand,
+    atomNamesCommand,
     blockFilesCommand,
     boundariesCommand,
     causeStringCommand,
@@ -554,6 +594,7 @@ export const lawsCommand = Command.make("laws").pipe(
     dualCommand,
     emptyChecksCommand,
     encodedCommand,
+    eventPropsCommand,
     exportsCommand,
     fallowProjectsCommand,
     fastRefreshCommand,
@@ -569,9 +610,11 @@ export const lawsCommand = Command.make("laws").pipe(
     nativeArraysCommand,
     ontologyTermsCommand,
     opaqueStructsCommand,
+    patternKeysCommand,
     placesCommand,
     privatePathsCommand,
     promisesCommand,
+    propsTypesCommand,
     readonlyCommand,
     refCallbacksCommand,
     registryOrderCommand,

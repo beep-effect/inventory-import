@@ -22,7 +22,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { words, wordsLedger, wordsSentence } from "../src/commands/Laws/Words.check.ts"
+import { WordsFinding, words, wordsLedger, wordsSentence } from "../src/commands/Laws/Words.check.ts"
 import { readWords } from "../src/commands/Laws/internal/wordsCode.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
@@ -236,6 +236,39 @@ describe("laws words, over a repository", () => {
       ])
     })
   )
+
+  it.effect(
+    "sends a table in a layer that holds no .data.ts to the web package that shows it, and names no .data.ts there",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      // The client's layer holds no .data.ts (Kinds.schema.ts), so `laws block-files` would refuse the file the web
+      // package's sentence names: Benjamin, 2026-11-30, the client holds no word tables.
+      const client = "packages/x/client"
+      const report = yield* inTree(
+        {
+          [`${client}/package.json`]: json({ name: "@x/client", beep: { family: "web-kit" } }),
+          [`${client}/src/SayError.rules.ts`]: `import * as S from "effect/Schema"
+export const errorWords = { held: "Held" } as const
+export const FieldWords = S.String
+`
+        },
+        inRepository
+      )
+      expect(printed(report)).toEqual([
+        `err: words:check FAIL  a ...Words value is not a table in a .data.ts, or a ...Sentence function is not in a .rules.ts. Write what each line says instead (${notRead}):`,
+        `err: ${client}/src/SayError.rules.ts:2  errorWords is a table of words in a package whose layer holds no .data.ts (Kinds.schema.ts, heldBy), so it holds no words for a screen: move the table to the web package that shows them, into the .data.ts of its module; see docs/ui.md`,
+        `err: ${client}/src/SayError.rules.ts:3  FieldWords is no table of constants (an atom, a schema, a decoder, a template or another value's name), and a name ending Words is one: name it for what it holds; see docs/ui.md`
+      ])
+    })
+  )
+
+  it("keeps each sentence of a layer that holds .data.ts as it was", () => {
+    const said = (kind: "table-outside-data" | "value-words", tables: boolean) =>
+      wordsSentence(WordsFinding.cases.At.make({ place: "a.ts:1", name: "statusWords", kind, tables })).text
+    expect(said("table-outside-data", true)).toContain("move it to the .data.ts of its module")
+    expect(said("value-words", true)).toContain("or write the table as an object literal in a .data.ts")
+    expect(said("table-outside-data", false)).not.toContain("of its module, so every screen's words")
+    expect(said("value-words", false)).not.toContain(".data.ts")
+  })
 
   it.effect(
     "says what to write for a value that is no table, and for a sentence outside a .rules.ts",

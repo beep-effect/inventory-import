@@ -702,6 +702,10 @@
         "kind": "transition",
         "source": "({ after }) =>\n  !RowState.guards.Decided(after) || after.belowSize === after.below.length"
       },
+      "Import.OnlyAConfirmWithItemsWrittenIsReopened": {
+        "kind": "transition",
+        "source": "({ before, command }) =>\n  !ImportCommand.guards.ReopenImport(command)\n  || !ImportState.guards.Imported(before)\n  || before.writtenAt === before.confirmedAt"
+      },
       "Import.NothingReopensOrConfirmsWhileItemsAreTakenBack": {
         "kind": "transition",
         "source": "({ before, command }) =>\n  !ImportCommand.isAnyOf([\"ReopenImport\", \"ConfirmImport\"])(command)\n  || ImportState.guards.Unstaged(before)\n  || ImportState.guards.Removed(before)\n  || before.tookBackAt === before.walkedAt"

@@ -29,6 +29,26 @@ describe("laws exports", () => {
     })
   )
 
+  // The kit's house files take pattern keys (2026-11-29, the kit's house files get pattern keys, the vendored files
+  // stay): `laws pattern-keys` holds those, so this law refuses a wildcard only into the vendored folders.
+  it.effect(
+    "leaves a pattern key into the kit's house files to laws pattern-keys",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        {
+          "packages/foundation/ui-system/ui/package.json": manifest({
+            "./components/button": "./src/components/button.tsx",
+            "./*.component": "./src/*.component.tsx"
+          }),
+          "packages/foundation/ui-system/ui/src/components/button.tsx": ""
+        },
+        Effect.map(exactExports(), render(exportsSentence)),
+        "packages/foundation/ui-system/ui"
+      )
+      expect(printed(report)).toEqual(["out: check-exports OK  @inventory/ui: 2 exact entries"])
+    })
+  )
+
   it.effect(
     "names a wildcard, an entry with no file, and a file with no entry",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {

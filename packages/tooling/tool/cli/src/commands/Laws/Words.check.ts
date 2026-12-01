@@ -2,7 +2,10 @@
  * `...Words` is a table of constants in a `.data.ts` file; a function that builds a sentence is named `...Sentence`
  * and sits in a `.rules.ts` file (Benjamin, 2026-11-29, explorations/module-taxonomy "four smaller conventions join the
  * ui-grammar goal"; 2026-11-30 "the words law reads values only"). A screen's words are then found in one kind of file,
- * and a name says whether it is a table to read or a function to call. The law reads the house source of every UI
+ * and a name says whether it is a table to read or a function to call. A layer that holds no `.data.ts` holds no
+ * table of words: in the client a table is told to move to the web package that shows it (Benjamin, 2026-11-30, "the
+ * client holds no word tables"), so this law never names a file `laws block-files` refuses. The law reads the house
+ * source of every UI
  * package (`internal/uiPackages.ts`): each package's `src/`, the app's `src/web/`, never a test and never the kit's
  * vendored folders. What it reads in a file, and what that reading leaves out, is in `internal/wordsCode.ts`.
  *
@@ -20,6 +23,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -30,6 +34,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { kinds } from "./Kinds.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import type { Ledger } from "./internal/ledger.ts"
@@ -71,7 +76,12 @@ export const WordsFinding = S.TaggedUnion({
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
     name: S.String.pipe(S.annotateKey({ description: "The name declared there, ending Words or Sentence" })),
-    kind: WordsKind.pipe(S.annotateKey({ description: "What the name breaks" }))
+    kind: WordsKind.pipe(S.annotateKey({ description: "What the name breaks" })),
+    tables: S.Boolean.pipe(
+      S.annotateKey({
+        description: "Whether the file's layer may hold a table of words: a .data.ts, as the registry's data kind says"
+      })
+    )
   },
   Standing: {
     file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
@@ -105,7 +115,13 @@ export declare namespace WordsFinding {
     | { readonly _tag: "Clean"; readonly listed: number }
     | { readonly _tag: "Refused"; readonly broken: boolean }
     | { readonly _tag: "Unlisted"; readonly why: string }
-    | { readonly _tag: "At"; readonly place: string; readonly name: string; readonly kind: WordsKind.Encoded }
+    | {
+        readonly _tag: "At"
+        readonly place: string
+        readonly name: string
+        readonly kind: WordsKind.Encoded
+        readonly tables: boolean
+      }
     | { readonly _tag: "Standing"; readonly file: string; readonly grew: boolean; readonly words: string }
     | { readonly _tag: "Ledger"; readonly said: string }
     | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
@@ -115,14 +131,18 @@ export declare namespace WordsFinding {
 const asSentence = (name: string): string => `${Str.slice(0, name.length - "Words".length)(name)}Sentence`
 
 /** What each kind of place is, and what to write instead. */
-const insteadOf = (at: { readonly kind: WordsKind; readonly name: string }): string => {
+const insteadOf = (at: { readonly kind: WordsKind; readonly name: string; readonly tables: boolean }): string => {
   switch (at.kind) {
     case "function-words":
       return `${at.name} is a function, and a name ending Words is a table of constants: it builds a sentence, so call it ${asSentence(at.name)} and put it in a .rules.ts; see ${standard}`
     case "value-words":
-      return `${at.name} is no table of constants (an atom, a schema, a decoder, a template or another value's name), and a name ending Words is one: name it for what it holds, or write the table as an object literal in a .data.ts; see ${standard}`
+      return at.tables
+        ? `${at.name} is no table of constants (an atom, a schema, a decoder, a template or another value's name), and a name ending Words is one: name it for what it holds, or write the table as an object literal in a .data.ts; see ${standard}`
+        : `${at.name} is no table of constants (an atom, a schema, a decoder, a template or another value's name), and a name ending Words is one: name it for what it holds; see ${standard}`
     case "table-outside-data":
-      return `${at.name} is a table of words outside a .data.ts: move it to the .data.ts of its module, so every screen's words are set in one kind of file; see ${standard}`
+      return at.tables
+        ? `${at.name} is a table of words outside a .data.ts: move it to the .data.ts of its module, so every screen's words are set in one kind of file; see ${standard}`
+        : `${at.name} is a table of words in a package whose layer holds no .data.ts (Kinds.schema.ts, heldBy), so it holds no words for a screen: move the table to the web package that shows them, into the .data.ts of its module; see ${standard}`
     case "sentence-outside-rules":
       return `${at.name} builds a sentence outside a .rules.ts: move it to the .rules.ts of its module, beside the other functions of the screen; see ${standard}`
   }
@@ -151,7 +171,7 @@ export const wordsSentence: (finding: WordsFinding) => Line = WordsFinding.match
         )
       : err(`words:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ kind, name, place }) => err(`${place}  ${insteadOf({ kind, name })}`),
+  At: ({ kind, name, place, tables }) => err(`${place}  ${insteadOf({ kind, name, tables })}`),
   Standing: ({ file, words }) => err(`${file}  ${words}`),
   Ledger: ({ said }) => err(said),
   Unread: ({ place, why }) => err(`${place}  ${why}`)
@@ -205,15 +225,33 @@ const againstLedger =
         })
     })
 
+/**
+ * Whether a file's package may hold a table of words: its layer is one the registry's `data` kind names, so a
+ * `.data.ts` there passes `laws block-files`. The client's is not.
+ *
+ * @example holdsTables(packages)("packages/client/src/SayError.rules.ts") // false
+ */
+export const holdsTables =
+  (packages: ReadonlyArray<UiPackage>) =>
+  (file: string): boolean =>
+    O.exists(
+      A.findFirst(packages, (ui) => Str.startsWith(ui.folder)(file)),
+      (ui) => O.exists(R.get(kinds, "data"), (data) => A.contains(data.heldBy, ui.layer))
+    )
+
 /** The places in one file, each as a finding at its line, or why it was not read. */
-const placesIn = Effect.fn("Words.placesIn")(function* (
-  file: string
-): Effect.fn.Return<ReadonlyArray<WordsFinding>, RepoError, Repo> {
+const placesIn = Effect.fn("Words.placesIn")(function* (at: {
+  readonly file: string
+  readonly tables: boolean
+}): Effect.fn.Return<ReadonlyArray<WordsFinding>, RepoError, Repo> {
+  const { file, tables } = at
   const repo = yield* Repo
   const read = readWords({ file, source: yield* repo.text(repo.join(repo.root, file)) })
   return O.match(read.unread, {
     onNone: () =>
-      A.map(read.found, ({ kind, line, name }) => WordsFinding.cases.At.make({ place: `${file}:${line}`, name, kind })),
+      A.map(read.found, ({ kind, line, name }) =>
+        WordsFinding.cases.At.make({ place: `${file}:${line}`, name, kind, tables })
+      ),
     onSome: ({ line, unread }) =>
       A.of<WordsFinding>(WordsFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) }))
   })
@@ -248,7 +286,8 @@ export const words = Effect.fn("Words.words")(function* (): Effect.fn.Return<
   const files = listed.success
   const found = yield* Effect.forEach(
     files,
-    (file) => Effect.map(placesIn(file), (places) => ({ file, found: places })),
+    (file) =>
+      Effect.map(placesIn({ file, tables: holdsTables(packages)(file) }), (places) => ({ file, found: places })),
     { concurrency: 16 }
   )
   // A file the law could not read says only that: its places are unknown, so it is never held to the ledger, where it

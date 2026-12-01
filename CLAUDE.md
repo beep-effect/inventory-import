@@ -37,7 +37,7 @@ own path under its one name (`import * as O from "effect/Option"`, `import * as 
 "effect/http/HttpClient"`), never from `"effect"` or a folder of modules such as `effect/http`; only `pipe`, `flow`,
 `identity` and `dual` are picked by name, from `effect/Function`. `bun run check` fails on anything else and prints
 the line to write; `bun run imports:fix` repairs code. The order of the imports, which path reaches which file, React and the app's `@/` follow
-`docs/standards/imports.md` (IM-1 to IM-8).
+`docs/standards/imports.md` (IM-1 to IM-9).
 
 ## How we work
 

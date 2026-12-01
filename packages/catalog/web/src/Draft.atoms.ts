@@ -45,6 +45,7 @@ import { emptyDraft, startAgain } from "./Draft.state.ts"
 import { leaveRemoved, leaveTakenUp } from "./Notices/Notices.runtime.ts"
 import { decisionsIn, eachOnce } from "./internal/draftNaming.ts"
 import { waiting } from "./internal/draftSends.ts"
+import { tabHasReviewActs } from "./internal/reviewActStorage.ts"
 import { StoredWaiting, fileNameOf, storedFromText, toStored, toWaiting } from "./internal/storedWaiting.ts"
 
 /**
@@ -604,6 +605,16 @@ const entriesOfThisTab = (input: {
  */
 const entriesToSend = Atom.make(HashSet.empty<string>()).pipe(Atom.keepAlive)
 
+/** Count the active tab's review acts, including commands the browser could not persist. */
+export const rememberReviewWaiting = (input: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly key: string
+  readonly waiting: boolean
+}): void => {
+  const { key, registry, waiting } = input
+  registry.update(entriesToSend, waiting ? HashSet.add(key) : HashSet.remove(key))
+}
+
 /**
  * An import this tab kept rows for is asked for once at page start: one that was removed meanwhile (by anyone) has its
  * kept rows let go and named here, and asks nothing before the page is left. Only where the server looked in the
@@ -664,7 +675,11 @@ export const askBeforeLeaving = Atom.readable((get) => {
     }
   })
   const ask = (event: BeforeUnloadEvent) => {
-    if (HashSet.size(registry.get(entriesToSend)) > 0) event.preventDefault()
+    if (
+      HashSet.size(registry.get(entriesToSend)) > 0 ||
+      O.exists(registry.get(thisTab), (tab) => tabHasReviewActs({ tab, storage: sharedStorage }))
+    )
+      event.preventDefault()
   }
   const onPurpose = () => window.removeEventListener("beforeunload", ask)
   window.addEventListener("beforeunload", ask)

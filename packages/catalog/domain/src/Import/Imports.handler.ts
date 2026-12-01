@@ -95,8 +95,8 @@ import { suggest as suggestFor } from "../Suggestion/Suggestions.handler.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { importRows } from "./Import.metrics.ts"
 import type { ImportNotFound as ImportNotFoundRefusal, NotOpen } from "./Import.rejection.ts"
-import { NotPermitted } from "./Import.rejection.ts"
-import type { ConfirmRefused, ImportCommandsShape, TakeBackRefused } from "./ImportCommands.port.ts"
+import { NotPermitted, StillBeingTakenBack } from "./Import.rejection.ts"
+import type { ConfirmRefused, TakeBackRefused } from "./ImportCommands.port.ts"
 import { ImportCommands } from "./ImportCommands.port.ts"
 import { ComparedAt, ImportStore, draftTries } from "./ImportStore.port.ts"
 import type { CompareAtMatch, ComparisonQuestion, HeldTries } from "./Rematch.rules.ts"
@@ -1321,6 +1321,7 @@ export const importsEndpoints = Effect.gen(function* () {
   } = dual(3, (actor: Member, draft: Draft, refused: SaidConfirmRefusal): Effect.Effect<never, ConfirmSendRefused> => {
     if (S.is(NotPermitted)(refused)) return Effect.fail(notPermitted(actor))
     if (S.is(ConfirmStillSaving)(refused)) return Effect.fail(busy({ draft: true, items: false }))
+    if (S.is(StillBeingTakenBack)(refused)) return Effect.fail(DraftBusy.make({ reason: "Try again in a moment." }))
     return Effect.fail(moved(draft.revision))
   })
 
@@ -1336,49 +1337,6 @@ export const importsEndpoints = Effect.gen(function* () {
       return A.some(history, (event) => ImportEvent.guards.Confirmed(event) && event.batchId === commandId)
     })
   )
-
-  // BRIDGE (host-18): tells the model the items of `plan` are written, as today's batch for the confirm `confirm`
-  // counted them (D1 wins, Benjamin 2026-11-30): what it created and replaced, and the rows it found already there.
-  // D1 holding no such confirm is logged, and nothing is sent.
-  const markWritten = Effect.fnUntraced(function* ({
-    model,
-    actor,
-    importId,
-    confirm,
-    plan
-  }: {
-    readonly model: ImportCommandsShape
-    readonly actor: Member
-    readonly importId: ImportId
-    readonly confirm: ConfirmId
-    readonly plan: string
-  }): Effect.fn.Return<void> {
-    const history = yield* imports.history(importId, actor.organizationId)
-    const counted = A.findFirst(A.filter(history, ImportEvent.guards.Confirmed), (event) => event.batchId === confirm)
-    if (O.isNone(counted)) {
-      return yield* Effect.logWarning(
-        "D1 holds no confirm of the press, so the model was not told its items are written",
-        {
-          importId,
-          confirm,
-          plan
-        }
-      )
-    }
-    const outcomes = yield* imports.outcomes(importId, actor.organizationId)
-    const alreadyThere = A.map(
-      A.filter(outcomes, (row) => row.outcome === "already"),
-      (row) => rowId({ rowNumber: row.rowNumber, part: row.part })
-    )
-    yield* model.itemsWritten({
-      importId,
-      actor,
-      plan,
-      created: counted.value.created,
-      updated: counted.value.updated,
-      alreadyThere
-    })
-  })
 
   const commit = Effect.fn("imports.commit")(function* ({
     params,
@@ -1401,29 +1359,20 @@ export const importsEndpoints = Effect.gen(function* () {
         return yield* viewOf(actor, after)
       }
       const model = commands.value
-      // The plan today's batch writes the items of, as the model knows it: this press's, unless the model holds closed
-      // an import D1 holds open, below.
-      const toMark = yield* Ref.make(O.some<string>(payload.commandId))
       const sent = (draft: Draft) =>
         model.confirm(press).pipe(
           Effect.catchTags({
-            // An import the model has no record of (staged before it, or put in D1 another way) is confirmed as
-            // before, and logged (Benjamin, 2026-11-30); the model is then told nothing of its items.
             ImportNotFound: () =>
-              Effect.flatMap(
-                Effect.logWarning(
-                  "The catalog's model has no record of the import, so its confirm is written as before",
-                  {
-                    importId: draft.id,
-                    press: payload.commandId
-                  }
-                ),
-                () => Ref.set(toMark, O.none())
+              Effect.logWarning(
+                "The catalog's model has no record of the import, so its confirm is written as before",
+                {
+                  importId: draft.id,
+                  press: payload.commandId
+                }
               ),
-            // BRIDGE (host-18): D1 was checked open just before this send, so the model is ahead of it: an earlier
-            // confirm it recorded whose batch then failed. Today's write goes ahead (logged with both where it was
-            // sent), and the items it writes are the model's standing plan's.
-            NotOpen: () => Effect.flatMap(model.unwrittenPlan({ importId: draft.id }), (plan) => Ref.set(toMark, plan))
+            // An earlier confirm reached the model and the legacy batch failed. Retry that batch independently.
+            // The standing confirm's writer alone records ItemsWritten.
+            NotOpen: () => Effect.void
           }),
           Effect.catch((refused) => refusedConfirm(actor, draft, refused))
         )
@@ -1433,16 +1382,9 @@ export const importsEndpoints = Effect.gen(function* () {
         yield* model
           .confirm(press)
           .pipe(Effect.ignore({ log: "Debug", message: "A resent confirm's answer from the model was not needed" }))
-        yield* markWritten({ model, actor, importId: before.id, confirm: payload.commandId, plan: payload.commandId })
         return yield* viewOf(actor, before)
       }
       const draft = yield* confirmChecked({ actor, id: params.id, payload, tried, beforeWrite: sent(before) })
-      // BRIDGE (host-18): today's batch above wrote the items, so the import is told they are written. It goes when
-      // the confirm's own process (catalog-17, catalog-18) writes them from `ImportConfirmed`.
-      const plan = yield* Ref.get(toMark)
-      if (O.isSome(plan)) {
-        yield* markWritten({ model, actor, importId: draft.id, confirm: payload.commandId, plan: plan.value })
-      }
       const after = yield* find(actor, draft.id)
       return yield* viewOf(actor, after)
     }).pipe(
@@ -1540,7 +1482,7 @@ export const importsEndpoints = Effect.gen(function* () {
     params
   }: {
     readonly params: { readonly id: ImportId }
-  }): Effect.fn.Return<ImportView, Forbidden | ImportNotFound, CurrentActor> {
+  }): Effect.fn.Return<ImportView, DraftBusy | Forbidden | ImportNotFound, CurrentActor> {
     const actor = yield* requireRole("editor")
     const draft = yield* find(actor, params.id)
     if (!DraftStatus.is.open(draft.status)) {
@@ -1551,6 +1493,8 @@ export const importsEndpoints = Effect.gen(function* () {
         const recorded = yield* commands.value.reopen({ importId: draft.id, commandId }).pipe(
           Effect.as(true),
           Effect.catchTags({
+            ItemsStillBeingWritten: () => Effect.fail(DraftBusy.make({ reason: "Try again in a moment." })),
+            StillBeingTakenBack: () => Effect.fail(DraftBusy.make({ reason: "Try again in a moment." })),
             NotClosed: () => Effect.succeed(true),
             NotPermitted: () => Effect.fail(notPermitted(actor)),
             // An import the model has no record of is reopened as before, with its audit line, and logged (Benjamin,

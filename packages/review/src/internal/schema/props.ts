@@ -21,6 +21,7 @@ import type {
 } from "../../ReviewRegion.schema.ts"
 import type { UntickedRows } from "../../SavedProgress.schema.ts"
 import type { Activity } from "./activity.ts"
+import type { HistoryBinding } from "./history.ts"
 import type { RuleFixMode } from "./vocabulary.ts"
 import type { ReviewWords } from "./words.ts"
 
@@ -59,6 +60,8 @@ export type ReviewRegionProps = {
    * rows (`Act`). Undo and redo hand on no act. Without it the acts go nowhere.
    */
   readonly onAct?: Atom.Writable<unknown, Act>
+  /** The caller owns Undo and Redo when it supplies the recorded history. */
+  readonly history?: HistoryBinding
   /** The kinds of problem the rows can have, in the order the work list shows them, as an atom the region follows. */
   readonly problemKinds: Atom.Atom<ReadonlyArray<ProblemKind>>
   /** Past-tense facts about the run, a few words each ("178 rows read"). Columns and fixes are added for you. */

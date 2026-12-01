@@ -6,23 +6,29 @@
  *
  * A component is declared at the top of the module, exported or not, or, when the caller asks for every depth
  * (`depth: "any"`), inside a function too (`function Outer() { function Inner() { return <b /> } … }`), where it is
- * never exported:
+ * never exported. A function is a declaration, or a `const` bound to an arrow or a function expression, and its name
+ * is capitalised:
  *
- * - a function declaration with a capitalised name and JSX in its body (`function Panel() { return <div /> }`);
- * - a `const` with a capitalised name bound to an arrow or a function expression with JSX in its body;
- * - a `const` with a capitalised name bound to `memo(…)` or `forwardRef(…)` (`React.memo`, `React.forwardRef` too)
- *   around such a function.
+ * - a function at the top of the module, whatever its body draws (Benjamin, 2026-11-30: "every capitalised function
+ *   at the top of a UI .tsx is a component", explorations/module-taxonomy/decisions; a helper that is no component is
+ *   named in lower case). `ThemeProvider` returns its children and the screens' `EventDate`, `ConfirmedDate`,
+ *   `DecisionDate`, `ActiveCell` and `LotTrackedCell` return text, and each is one: on 2026-11-30 the rule added
+ *   those six and nothing more;
+ * - a function inside another, with JSX in its body or drawn as JSX in the file (`<Inner />`);
+ * - a `const` bound to `memo(…)` or `forwardRef(…)` (`React.memo`, `React.forwardRef` too) around a function;
+ * - a `const` bound to any other value that the file draws as JSX: `const MatchStep = lazyScreen(…)` with
+ *   `<MatchStep … />` below it (Benjamin, 2026-11-30: "a lazyScreen constant in a screen is a second component");
+ * - a default export with no name (`export default function (…)`, `export default (…) => …`) that draws JSX, found
+ *   under the empty name `""`, so a law that needs the name can refuse it instead of passing it unread.
  *
  * For each it gives its name, how it is declared, how it is exported (named, under which name, or as the default: a
  * component may be both, or neither), its line, and its first parameter's type as written: a named type
  * (`PageHeaderProps`, `ListTableProps<Row>`, `React.ComponentProps<"div">`), an inline type literal, another type (an
- * intersection, a union), or none. A `forwardRef` whose function's first parameter has no type takes its second type
- * argument (`forwardRef<HTMLDivElement, PanelProps>`), where the props are written. Nothing else counts: a lower-case
- * render helper, a capitalised value with no JSX (`lazyScreen(…)`, an atom, a schema class) and, at the default depth
- * (`"top"`), a function declared inside another are not components here. A capitalised function whose own body draws
- * no JSX is not one either, even where it is rendered as an element: `ThemeProvider` (it returns its children) and the
- * screens' `EventDate`, `ConfirmedDate`, `DecisionDate`, `ActiveCell` and `LotTrackedCell` (they return text) on
- * 2026-11-30.
+ * intersection, a union), or none (a value the file draws has none). A `forwardRef` whose function's first parameter
+ * has no type takes its second type argument (`forwardRef<HTMLDivElement, PanelProps>`), where the props are written.
+ * Nothing else counts: a lower-case render helper, a capitalised value the file never draws (`lazyScreen(…)` handed
+ * on, an atom, a schema, a number), a class, a type and, at the default depth (`"top"`), a function declared inside
+ * another.
  *
  * @packageDocumentation
  */
@@ -70,12 +76,12 @@ export declare namespace ComponentDepth {
 }
 
 /**
- * How a component is declared: a function declaration, a `const` bound to a function, or a `const` bound to `memo(…)`
- * or `forwardRef(…)` around one.
+ * How a component is declared: a function declaration, a `const` bound to a function, a `const` bound to `memo(…)`
+ * or `forwardRef(…)` around one, or a `const` bound to another value the file draws as JSX (`lazyScreen(…)`).
  *
  * @category schemas
  */
-export const ComponentDeclared = LiteralKit(["function", "const", "memo", "forwardRef"]).pipe(
+export const ComponentDeclared = LiteralKit(["function", "const", "memo", "forwardRef", "value"]).pipe(
   $I.annoteSchema("ComponentDeclared", { description: "How a component is declared" })
 )
 
@@ -88,7 +94,7 @@ export type ComponentDeclared = typeof ComponentDeclared.Type
 
 /** The encoded value of `ComponentDeclared`, written out. */
 export declare namespace ComponentDeclared {
-  export type Encoded = "function" | "const" | "memo" | "forwardRef"
+  export type Encoded = "function" | "const" | "memo" | "forwardRef" | "value"
 }
 
 /**
@@ -236,6 +242,22 @@ const drawsJsx = (fn: Node): boolean =>
     onSome: (body) => A.some(nodesOf(body), (node) => node.type === "JSXElement" || node.type === "JSXFragment")
   })
 
+/**
+ * The names a module draws as JSX elements, `<Name … />` and `<Name>`, each once: a member (`<Menu.Item>`) or a
+ * namespaced name (`<svg:path>`) is no name of the module's.
+ */
+const drawnIn = (program: Node): ReadonlyArray<string> =>
+  A.dedupe(
+    A.filterMap(nodesOf(program), (node) =>
+      node.type === "JSXOpeningElement"
+        ? O.match(
+            O.filter(child(node, "name"), (name) => name.type === "JSXIdentifier"),
+            { onNone: () => Result.failVoid, onSome: (name) => Result.succeed(nameOf(name)) }
+          )
+        : Result.failVoid
+    )
+  )
+
 /** Which wrapper a call is, `memo(…)` or `React.memo(…)` and the same for `forwardRef`, if it is one. */
 const wrapperOf = (call: Node): O.Option<"memo" | "forwardRef"> => {
   const callee = bare(call["callee"])
@@ -265,6 +287,8 @@ interface Declared {
   readonly declared: ComponentDeclared
   readonly start: number
   readonly props: PropsType
+  /** Its first parameter's type node, which `props` is written from: none when it has no type. */
+  readonly propsNode: O.Option<Node>
   /** How the declaration itself exports it: none when it is not an export. */
   readonly inline: ReadonlyArray<ComponentExport>
 }
@@ -296,8 +320,15 @@ const exportsIn =
       })
     })
 
-/** What one module declares, read against its source, which a type's written text is cut from. */
-const declarationsOf = (source: string) => {
+/**
+ * What one module declares, read against its source, which a type's written text is cut from, and the names it draws
+ * as JSX (`drawnIn`).
+ */
+const declarationsOf = ({ source, drawn }: { readonly source: string; readonly drawn: ReadonlyArray<string> }) => {
+  /** Whether a capitalised function is a component: at the top of the module, drawing JSX, or drawn in the file. */
+  const isComponent = ({ fn, name, top }: { readonly fn: Node; readonly name: string; readonly top: boolean }) =>
+    top || drawsJsx(fn) || A.contains(drawn, name)
+
   /** What a type node is, as a component's props. */
   const propsOfType = (type: Node): PropsType => {
     const written = Str.slice(type.start, type.end)(source)
@@ -311,93 +342,138 @@ const declarationsOf = (source: string) => {
         : PropsType.cases.Other.make({ written })
   }
 
-  /** A function's first parameter's type, or, for `forwardRef<Ref, Props>`, its second type argument when it has none. */
-  const propsOf = ({ fn, call }: { readonly fn: Node; readonly call: O.Option<Node> }): PropsType => {
+  /** A function's first parameter's type node, or, for `forwardRef<Ref, Props>`, its second type argument when it has none. */
+  const propsNodeOf = ({ fn, call }: { readonly fn: Node; readonly call: O.Option<Node> }): O.Option<Node> => {
     const written = O.flatMap(A.head(nodes(fn["params"])), annotationOf)
     const fromRef = O.flatMap(
       O.filter(call, (made) => O.contains(wrapperOf(made), "forwardRef")),
       (made) => O.flatMap(child(made, "typeArguments"), (args) => A.get(nodes(args["params"]), 1))
     )
-    return O.match(
-      O.orElse(written, () => fromRef),
-      {
-        onNone: () => PropsType.cases.None.make({}),
-        onSome: propsOfType
-      }
-    )
+    return O.orElse(written, () => fromRef)
   }
+
+  /** A function's first parameter's type, as written (`propsNodeOf`). */
+  const propsOf = (input: { readonly fn: Node; readonly call: O.Option<Node> }): PropsType =>
+    O.match(propsNodeOf(input), {
+      onNone: () => PropsType.cases.None.make({}),
+      onSome: propsOfType
+    })
 
   /** The component a `const`'s declarator binds, if it binds one. */
   const fromDeclarator = ({
     declarator,
-    inline
+    inline,
+    top
   }: {
     readonly declarator: Node
     readonly inline: ReadonlyArray<ComponentExport>
+    readonly top: boolean
   }): O.Option<Declared> => {
     const name = idOf(declarator)
     const init = O.flatMap(child(declarator, "init"), (value) => O.liftPredicate(bare(value), isNode))
     if (!isCapitalised(name) || O.isNone(init)) return O.none()
     const value = init.value
     if (isFunction(value))
-      return drawsJsx(value)
+      return isComponent({ fn: value, name, top })
         ? O.some({
             name,
             declared: "const",
             start: declarator.start,
             props: propsOf({ fn: value, call: O.none() }),
+            propsNode: propsNodeOf({ fn: value, call: O.none() }),
             inline
           })
         : O.none()
-    if (value.type !== "CallExpression") return O.none()
-    return O.flatMap(wrapperOf(value), (wrapper) =>
-      O.map(
-        O.filter(A.head(nodes(value["arguments"])), (fn) => isFunction(fn) && drawsJsx(fn)),
-        (fn): Declared => ({
-          name,
-          declared: wrapper,
-          start: declarator.start,
-          props: propsOf({ fn, call: O.some(value) }),
-          inline
-        })
-      )
+    const wrapped =
+      value.type === "CallExpression"
+        ? O.flatMap(wrapperOf(value), (wrapper) =>
+            O.map(
+              O.filter(A.head(nodes(value["arguments"])), (fn) => isFunction(fn) && isComponent({ fn, name, top })),
+              (fn): Declared => ({
+                name,
+                declared: wrapper,
+                start: declarator.start,
+                props: propsOf({ fn, call: O.some(value) }),
+                propsNode: propsNodeOf({ fn, call: O.some(value) }),
+                inline
+              })
+            )
+          )
+        : O.none()
+    // Any other value is a component only where the file draws it: `lazyScreen(…)`, `React.lazy(…)`, an alias.
+    return O.orElse(wrapped, () =>
+      A.contains(drawn, name)
+        ? O.some<Declared>({
+            name,
+            declared: "value",
+            start: declarator.start,
+            props: PropsType.cases.None.make({}),
+            propsNode: O.none(),
+            inline
+          })
+        : O.none()
     )
   }
 
-  /** The components one statement of the module's body declares, with how the statement exports them. */
-  return (statement: Node): ReadonlyArray<Declared> => {
-    const isExport = statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
-    const declared = isExport ? child(statement, "declaration") : O.some(statement)
-    if (O.isNone(declared)) return []
-    const declaration = declared.value
-    const inline = (name: string): ReadonlyArray<ComponentExport> =>
-      statement.type === "ExportNamedDeclaration"
-        ? [ComponentExport.cases.Named.make({ as: name })]
-        : statement.type === "ExportDefaultDeclaration"
-          ? [ComponentExport.cases.Default.make({})]
-          : []
-    if (declaration.type === "FunctionDeclaration") {
-      const name = idOf(declaration)
-      return isCapitalised(name) && drawsJsx(declaration)
-        ? [
-            {
-              name,
-              declared: "function",
-              start: declaration.start,
-              props: propsOf({ fn: declaration, call: O.none() }),
-              inline: inline(name)
-            }
-          ]
-        : []
-    }
-    if (declaration.type === "VariableDeclaration" && declaration["kind"] === "const")
-      return A.getSomes(
-        A.map(nodes(declaration["declarations"]), (declarator) =>
-          fromDeclarator({ declarator, inline: inline(idOf(declarator)) })
-        )
+  /**
+   * The components one statement declares, with how the statement exports them: `top` when it is a statement of the
+   * module's body, where every capitalised function is one.
+   */
+  return (top: boolean) =>
+    (statement: Node): ReadonlyArray<Declared> => {
+      const isExport = statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
+      const declared = isExport ? child(statement, "declaration") : O.some(statement)
+      if (O.isNone(declared)) return []
+      const declaration = declared.value
+      const inline = (name: string): ReadonlyArray<ComponentExport> =>
+        statement.type === "ExportNamedDeclaration"
+          ? [ComponentExport.cases.Named.make({ as: name })]
+          : statement.type === "ExportDefaultDeclaration"
+            ? [ComponentExport.cases.Default.make({})]
+            : []
+      // A default export with no name (`export default function (…)`, `export default (…) => …`) that draws JSX is a
+      // component found under the empty name, so a law can ask for one rather than pass it unread.
+      const unnamed = bare(declaration)
+      if (
+        statement.type === "ExportDefaultDeclaration" &&
+        isNode(unnamed) &&
+        isFunction(unnamed) &&
+        Str.isEmpty(idOf(unnamed)) &&
+        drawsJsx(unnamed)
       )
-    return []
-  }
+        return [
+          {
+            name: "",
+            declared: "function",
+            start: unnamed.start,
+            props: propsOf({ fn: unnamed, call: O.none() }),
+            propsNode: propsNodeOf({ fn: unnamed, call: O.none() }),
+            inline: [ComponentExport.cases.Default.make({})]
+          }
+        ]
+      if (declaration.type === "FunctionDeclaration") {
+        const name = idOf(declaration)
+        return isCapitalised(name) && isComponent({ fn: declaration, name, top })
+          ? [
+              {
+                name,
+                declared: "function",
+                start: declaration.start,
+                props: propsOf({ fn: declaration, call: O.none() }),
+                propsNode: propsNodeOf({ fn: declaration, call: O.none() }),
+                inline: inline(name)
+              }
+            ]
+          : []
+      }
+      if (declaration.type === "VariableDeclaration" && declaration["kind"] === "const")
+        return A.getSomes(
+          A.map(nodes(declaration["declarations"]), (declarator) =>
+            fromDeclarator({ declarator, inline: inline(idOf(declarator)), top })
+          )
+        )
+      return []
+    }
 }
 
 /** The declaration a top-level statement holds: an export's declaration, or the statement itself. */
@@ -409,13 +485,19 @@ const heldBy = (statement: Node): O.Option<Node> =>
 /** Found components in the order they are declared. */
 const byStart: Order.Order<Declared> = Order.mapInput(Order.Number, (found: Declared) => found.start)
 
+/** A component, with its first parameter's type node from the tree it was read in: none when it has no type. */
+export interface UiComponentWithProps {
+  readonly component: UiComponent
+  readonly propsNode: O.Option<Node>
+}
+
 /**
- * Every component a module's tree declares, in the order they are declared: at the top of the module (`depth: "top"`,
- * the default), or at any depth (`"any"`), a component declared inside a function then included, with no export.
+ * Every component a module's tree declares, as `uiComponentsOf` gives them, each with its first parameter's type node,
+ * for a law that reads the members of that type (event-props).
  *
- * @example uiComponentsOf({ program, source: "export function Panel(props: PanelProps) { return <div /> }" }) // [Panel, named, line 1, PanelProps]
+ * @example uiComponentsWithPropsOf({ program, source: "function Panel(props: { a: string }) { return <div /> }" }) // [{ component: Panel, propsNode: O.some(TSTypeLiteral) }]
  */
-export const uiComponentsOf = ({
+export const uiComponentsWithPropsOf = ({
   program,
   source,
   depth = "top"
@@ -423,12 +505,12 @@ export const uiComponentsOf = ({
   readonly program: Node
   readonly source: string
   readonly depth?: ComponentDepth
-}): ReadonlyArray<UiComponent> => {
+}): ReadonlyArray<UiComponentWithProps> => {
   const body = nodes(program["body"])
   const lineAt = linesOf(source)
   const exportsOf = exportsIn(body)
-  const declared = declarationsOf(source)
-  const top = A.map(A.flatMap(body, declared), (found) => ({
+  const declared = declarationsOf({ source, drawn: drawnIn(program) })
+  const top = A.map(A.flatMap(body, declared(true)), (found) => ({
     ...found,
     inline: A.appendAll(found.inline, exportsOf(found.name))
   }))
@@ -442,19 +524,32 @@ export const uiComponentsOf = ({
               (node.type === "FunctionDeclaration" || node.type === "VariableDeclaration") &&
               !A.contains(topStarts, node.start)
           ),
-          declared
+          declared(false)
         )
       : A.empty<Declared>()
-  return A.map(A.sort(A.appendAll(top, inner), byStart), (found) =>
-    UiComponent.make({
+  return A.map(A.sort(A.appendAll(top, inner), byStart), (found) => ({
+    component: UiComponent.make({
       name: found.name,
       declared: found.declared,
       exports: found.inline,
       line: lineAt(found.start),
       props: found.props
-    })
-  )
+    }),
+    propsNode: found.propsNode
+  }))
 }
+
+/**
+ * Every component a module's tree declares, in the order they are declared: at the top of the module (`depth: "top"`,
+ * the default), or at any depth (`"any"`), a component declared inside a function then included, with no export.
+ *
+ * @example uiComponentsOf({ program, source: "export function Panel(props: PanelProps) { return <div /> }" }) // [Panel, named, line 1, PanelProps]
+ */
+export const uiComponentsOf = (input: {
+  readonly program: Node
+  readonly source: string
+  readonly depth?: ComponentDepth
+}): ReadonlyArray<UiComponent> => A.map(uiComponentsWithPropsOf(input), (found) => found.component)
 
 /**
  * Every component a `.tsx` file declares, or where and why it was not read: one the scan before parsing refuses or

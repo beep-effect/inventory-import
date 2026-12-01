@@ -82,6 +82,14 @@ only where it means something.
   `useContext` and every effect hook in our own code, with no exception for effects, and refuses a `ref` that is not
   a DOM ref or a callback that stays the same across draws (`refs:check`). `useRef` is for a DOM node only. The
   vendored kit (`packages/foundation/ui-system/ui/src/components`, `packages/foundation/ui-system/ui/src/hooks`) keeps its own.
+- **An atom is named for what it is**, never for being one (explorations/module-taxonomy, decisions of 2026-11-29 on
+  how an atom is named and on `perKey`): no `...Atom` suffix, since the file's ending says it; a read is a noun
+  (`notices`), a write an imperative verb (`dismissNotice`); a keyed atom, made with `perKey`, ends in `Of`
+  (`noticesOf(key)`), and a scoped one, made with `ScopedAtom.make`, in `Scope` (`RegionScope`). Check: `bun run
+  atom-names:check` (`bun run beep laws atom-names`) reads the exported names of every `.atoms.ts` file of the UI
+  packages and refuses a name ending in `Atom`, a `perKey` or `Atom.family` export not ending in `Of` and a
+  `ScopedAtom.make` export not ending in `Scope`; review holds what it cannot read: noun against verb, and a name
+  ending in `Of` that is a plain function (`lockOf`).
 - **Saved views** ("All 30", "Needs attention 7") are ghost `Button size="sm"` with `aria-pressed`; the button draws the
   selected one (`bg-muted`), so pass no class for it.
 - **Columns**: name, Status, Reason, then the file's columns, then Line. Reason text is ink; grey is for "Not set".
