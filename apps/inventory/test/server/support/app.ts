@@ -18,6 +18,7 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
+import * as Latch from "effect/Latch"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
@@ -63,6 +64,8 @@ import {
 } from "@inventory/catalog-domain/Catalog.memory"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
@@ -340,76 +343,63 @@ export const as =
 /** What a stand-in store may build on: the real store, or the test database itself (a store of its own on it). */
 type StoreNeeds = ImportStore | D1 | SqlClient.SqlClient
 
-type TestHandlers<E, R> = Layer.Layer<
-  Layer.Success<
-    | typeof Handlers
-    | typeof HeaderIdentity
-    | typeof SameOriginLive
-    | ReturnType<typeof HttpApiMiddleware.layerProblemDetails>
-    | ReturnType<typeof servicesWith>
-    | typeof TestDatabase
-    | typeof HttpServer.layerServices
-  >,
-  E | Config.ConfigError,
-  Exclude<
-    Exclude<Exclude<R, Layer.Success<typeof SignedOutAuth>>, Layer.Success<typeof TestDatabase>>,
-    Layer.Success<typeof HttpServer.layerServices>
-  >
->
+/** What the handlers are built with: the model service, a stand-in around the import store, and the app's models. */
+interface HandlersOptions<E, R, ME, MR> {
+  readonly ai: Layer.Layer<OpenRouter, E, R>
+  /** The real import store, or a stand-in around it or built of its own on the test database. */
+  readonly around: O.Option<Layer.Layer<ImportStore, never, StoreNeeds>>
+  /** Where the app's models run: `ModelsInMemory` unless a test hosts them on a platform or stores of its own. */
+  readonly models: Layer.Layer<Models, ME, MR>
+}
 
-/** The handlers on a fresh test database, with the real services and the given model.
- * The stand-in can wrap the import store or build a separate one on the test database.
- */
-const handlersOn: {
-  (
-    around: O.Option<Layer.Layer<ImportStore, never, StoreNeeds>>
-  ): <E, R>(ai: Layer.Layer<OpenRouter, E, R>) => TestHandlers<E, R>
-  <E, R>(
-    ai: Layer.Layer<OpenRouter, E, R>,
-    around: O.Option<Layer.Layer<ImportStore, never, StoreNeeds>>
-  ): TestHandlers<E, R>
-} = dual(
-  2,
-  <E, R>(
-    ai: Layer.Layer<OpenRouter, E, R>,
-    around: O.Option<Layer.Layer<ImportStore, never, StoreNeeds>>
-  ): TestHandlers<E, R> => {
-    // The usage model in memory reads its session the way the header identity does: whoever `as` named last.
-    const services = servicesWith({
-      ai,
-      production: false,
-      models: ModelsInMemory,
-      sessions: HeaderSessions.pipe(Layer.provide(directoryFollowing(() => MutableRef.get(acting))))
-    })
-    return Handlers.pipe(
-      Layer.provideMerge(HeaderIdentity),
-      Layer.provideMerge(SameOriginLive),
-      Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
-      // The header identity looks up whoever `as` named last, in the real `member` table.
-      Layer.provide(directoryFollowing(() => MutableRef.get(acting))),
-      Layer.provideMerge(
-        O.match(around, {
-          onNone: () => services,
-          onSome: (around) => around.pipe(Layer.provideMerge(services))
-        })
-      ),
-      Layer.provide(SignedOutAuth),
-      Layer.provideMerge(TestDatabase),
-      Layer.provideMerge(HttpServer.layerServices),
-      Layer.provide(settingsLayer(testSettings))
-    )
-  }
-)
+/** The handlers on a fresh test database, with the real services, the given model and the given models. */
+const handlersOn = <E, R, ME, MR>({ ai, around, models }: HandlersOptions<E, R, ME, MR>) => {
+  // The usage model in memory reads its session the way the header identity does: whoever `as` named last.
+  const services = servicesWith({
+    ai,
+    production: false,
+    models,
+    sessions: HeaderSessions.pipe(Layer.provide(directoryFollowing(() => MutableRef.get(acting))))
+  })
+  return Handlers.pipe(
+    Layer.provideMerge(HeaderIdentity),
+    Layer.provideMerge(SameOriginLive),
+    Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
+    // The header identity looks up whoever `as` named last, in the real `member` table.
+    Layer.provide(directoryFollowing(() => MutableRef.get(acting))),
+    Layer.provideMerge(
+      O.match(around, {
+        onNone: () => services,
+        onSome: (around) => around.pipe(Layer.provideMerge(services))
+      })
+    ),
+    Layer.provide(SignedOutAuth),
+    Layer.provideMerge(TestDatabase),
+    Layer.provideMerge(HttpServer.layerServices),
+    Layer.provide(settingsLayer(testSettings))
+  )
+}
+
+/** No AI key: the state the app must be complete in. */
+const noAi = OpenRouterTest.off("noKey", ModelId.make(testSettings.AI_MODEL))
 
 /**
  * The handlers on a fresh test database with the real services and the given model (none, unless the test scripts
  * one), for the typed client (`HttpApiTest.groups`). Use `as(memberId)` on each call. Slow: name the file
  * `*.slow.test.ts`.
  */
-export const testAppWith = <E, R>(ai: Layer.Layer<OpenRouter, E, R>) => handlersOn(ai, O.none())
+export const testAppWith = <E, R>(ai: Layer.Layer<OpenRouter, E, R>) =>
+  handlersOn({ ai, around: O.none(), models: ModelsInMemory })
 
 /** The typed-client app with no AI key: the state the app must be complete in. */
-export const TypedApp = testAppWith(OpenRouterTest.off("noKey", ModelId.make(testSettings.AI_MODEL)))
+export const TypedApp = testAppWith(noAi)
+
+/**
+ * `TypedApp` with the app's models on a platform or stores a test gives: a memory host whose deliveries the test
+ * holds (`heldDeliveries`), or a store that fails when the test says. Slow: name the file `*.slow.test.ts`.
+ */
+export const testAppOn = <ME, MR>(models: Layer.Layer<Models, ME, MR>) =>
+  handlersOn({ ai: noAi, around: O.none(), models })
 
 /**
  * `TypedApp` with a stand-in around the real import store, or a store of its own built on the test database (the real
@@ -418,7 +408,58 @@ export const TypedApp = testAppWith(OpenRouterTest.off("noKey", ModelId.make(tes
  * `*.slow.test.ts`.
  */
 export const testAppAround = (around: Layer.Layer<ImportStore, never, StoreNeeds>) =>
-  handlersOn(OpenRouterTest.off("noKey", ModelId.make(testSettings.AI_MODEL)), O.some(around))
+  handlersOn({ ai: noAi, around: O.some(around), models: ModelsInMemory })
+
+/**
+ * The app's models on the fixture's D1 and clock, with `DraftRows`' writes behind a gate the test opens and shuts: shut,
+ * an act is recorded and its rows are not written until the test opens it again, so the import's rows are behind
+ * its record for as long as the test says. Everything else is delivered as `ModelsInMemory` delivers it. Each call
+ * makes a new gate, open.
+ */
+export const heldDraftRows = () => {
+  const gate = Latch.makeUnsafe(true)
+  const gated = Layer.effect(
+    DraftStore,
+    Effect.gen(function* () {
+      const real = yield* DraftStore
+      const write: DraftStoreShape["write"] = (writes) => Effect.andThen(gate.await, real.write(writes))
+      return DraftStore.of({ ...real, write })
+    })
+  ).pipe(Layer.provide(CatalogStoresD1))
+  return {
+    models: Models.inMemoryOn({ platform: clockedPlatform, catalogStores: Layer.merge(CatalogStoresD1, gated) }),
+    gate
+  }
+}
+
+/** What a test that holds the memory host's deliveries does with them. */
+export interface HeldDeliveriesShape {
+  /** Deliver every queued delivery, and those it produces, until none is left: the projections catch up. */
+  readonly drain: Effect.Effect<void>
+}
+
+/**
+ * The app's models on a memory host whose deliveries wait until the test drains them (`InMemory.make` with `manual`),
+ * on the fixture's D1 and clock, and the host's drain. A projection is behind for as long as the test does not drain:
+ * a command is recorded at once, and what it leads to is written when the test says. Each call makes a new host; one
+ * `layer(...)` block builds its app once.
+ */
+export const heldDeliveries = () => {
+  const control = MutableRef.make<O.Option<InMemoryPlatform.Control>>(O.none())
+  const platform = Layer.unwrap(
+    Effect.clockWith((clock) =>
+      Effect.sync(() => {
+        const made = InMemoryPlatform.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() })
+        MutableRef.set(control, O.some(made.control))
+        return made.layer
+      })
+    )
+  )
+  const drain: HeldDeliveriesShape["drain"] = Effect.suspend(() =>
+    O.match(MutableRef.get(control), { onNone: () => Effect.void, onSome: (built) => built.drain })
+  )
+  return { models: Models.inMemoryOn({ platform, catalogStores: CatalogStoresD1 }), held: { drain } }
+}
 
 /** The members provided by `TestFetch`. */
 export interface TestFetchShape {
