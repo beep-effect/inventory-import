@@ -1,6 +1,7 @@
 "use client"
 
 import * as A from "effect/Array"
+import * as P from "effect/Predicate"
 
 import type { Cell, ColumnPinningPosition, Header, ReactTable, Row, RowData, TableState } from "@tanstack/react-table"
 import { FlexRender, Subscribe } from "@tanstack/react-table"
@@ -51,7 +52,7 @@ export function DataTable<TData extends RowData>({
       return
     }
 
-    const selectedRowIds = getVisibleSelectedRows(table).map((row) => row.id)
+    const selectedRowIds = A.map(getVisibleSelectedRows(table), (row) => row.id)
     if (A.isReadonlyArrayEmpty(selectedRowIds)) return
 
     onEscapeKeyDown?.(nativeEvent)
@@ -89,7 +90,7 @@ export function DataTable<TData extends RowData>({
       </div>
       <div className="flex flex-col gap-2.5">
         {withPagination ? <DataTablePagination table={table} /> : null}
-        {actionBar ? <DataTableActionBar table={table} actionBar={actionBar} /> : null}
+        {P.isTruthy(actionBar) ? <DataTableActionBar table={table} actionBar={actionBar} /> : null}
       </div>
     </div>
   )
@@ -130,9 +131,9 @@ function DataTableHeader<TData extends RowData>({ table, stickyHeader }: DataTab
               "sticky top-0 z-30 bg-background [&_th]:shadow-[inset_0_-1px_0_var(--border)] [&_tr]:border-b-0"
           )}
         >
-          {table.getHeaderGroups().map((headerGroup) => (
+          {A.map(table.getHeaderGroups(), (headerGroup) => (
             <TableRow key={headerGroup.id} className="group/row">
-              {headerGroup.headers.map((header) => (
+              {A.map(headerGroup.headers, (header) => (
                 <DataTableHeadCell key={header.id} header={header} pinned={header.column.getIsPinned()} />
               ))}
             </TableRow>
@@ -171,7 +172,7 @@ function DataTableHeadCell<TData extends RowData>({ header, pinned }: DataTableH
 }
 
 function getCellClassName(pinned: ColumnPinningPosition) {
-  return pinned
+  return pinned !== false
     ? "overflow-hidden bg-background transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-has-aria-expanded/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-data-[state=selected]/row:bg-muted"
     : "overflow-hidden"
 }
@@ -205,7 +206,7 @@ function DataTableBody<TData extends RowData>({ table, empty }: DataTableBodyPro
 
   return (
     <TableBody>
-      {rows.map((row) => (
+      {A.map(rows, (row) => (
         <DataTableRow key={row.id} row={row} />
       ))}
     </TableBody>
@@ -244,7 +245,7 @@ function DataTableRowImpl<TData extends RowData>({ row }: DataTableRowProps<TDat
     >
       {({ isSelected }) => (
         <TableRow data-state={isSelected ? "selected" : undefined} className="group/row">
-          {row.getVisibleCells().map((cell) => (
+          {A.map(row.getVisibleCells(), (cell) => (
             <DataTableCell key={cell.id} cell={cell} pinned={cell.column.getIsPinned()} />
           ))}
         </TableRow>

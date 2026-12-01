@@ -1,6 +1,9 @@
 "use client"
 
+import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 
 import type { Column, RowData, SortDirection, SortingState } from "@tanstack/react-table"
 import { Subscribe } from "@tanstack/react-table"
@@ -89,7 +92,9 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
     column.table.setSorting((prev) => {
       const sort = { id: column.id, desc: direction === "desc" }
       if (!column.getCanMultiSort()) return [sort]
-      return [sort, ...prev.filter((item) => item.id !== column.id)].slice(0, column.table.options.maxMultiSortColCount)
+      const next = [sort, ...A.filter(prev, (item) => item.id !== column.id)]
+      const max = column.table.options.maxMultiSortColCount
+      return P.isUndefined(max) ? next : A.take(next, max)
     })
   }
 
@@ -168,8 +173,12 @@ const menuItem = "[&_svg:not([class*='text-'])]:text-muted-foreground"
 const getSortDirection: {
   (columnId: string): (sorting: SortingState) => SortDirection | "none"
   (sorting: SortingState, columnId: string): SortDirection | "none"
-} = dual(2, (sorting: SortingState, columnId: string): SortDirection | "none" => {
-  const sort = sorting.find((sort) => sort.id === columnId)
-  if (!sort) return "none"
-  return sort.desc ? "desc" : "asc"
-})
+} = dual(2, (sorting: SortingState, columnId: string): SortDirection | "none" =>
+  O.match(
+    A.findFirst(sorting, (sort) => sort.id === columnId),
+    {
+      onNone: () => "none",
+      onSome: (sort) => (sort.desc ? "desc" : "asc")
+    }
+  )
+)

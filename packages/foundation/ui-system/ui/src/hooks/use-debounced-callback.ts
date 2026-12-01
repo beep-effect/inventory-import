@@ -8,12 +8,22 @@
  */
 
 import { useAtomValue } from "@effect/atom-react"
+import { dual } from "effect/Function"
 
 import * as React from "react"
 
 import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 
-export function useDebouncedCallback<T extends (...args: never[]) => unknown>(callback: T, delay: number) {
+/** A call of the callback that waits `delay` ms after the last call, with `cancel` to drop the one waiting. */
+export interface DebouncedCallback<T extends (...args: never[]) => unknown> {
+  (...args: Parameters<T>): void
+  readonly cancel: () => void
+}
+
+function useDebouncedCallbackOf<T extends (...args: never[]) => unknown>(
+  callback: T,
+  delay: number
+): DebouncedCallback<T> {
   const timer = useAtomValue(oneTimer(React.useId()))
 
   function debounced(...args: Parameters<T>) {
@@ -23,3 +33,8 @@ export function useDebouncedCallback<T extends (...args: never[]) => unknown>(ca
   debounced.cancel = timer.cancel
   return debounced
 }
+
+export const useDebouncedCallback: {
+  (delay: number): <T extends (...args: never[]) => unknown>(callback: T) => DebouncedCallback<T>
+  <T extends (...args: never[]) => unknown>(callback: T, delay: number): DebouncedCallback<T>
+} = dual(2, useDebouncedCallbackOf)

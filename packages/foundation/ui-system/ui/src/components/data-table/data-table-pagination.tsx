@@ -1,5 +1,8 @@
 "use client"
 
+import * as A from "effect/Array"
+import * as Order from "effect/Order"
+
 import type { ReactTable, RowData } from "@tanstack/react-table"
 import { cn } from "cn"
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react"
@@ -71,9 +74,9 @@ function DataTablePaginationContent<TData extends RowData>({
   ...props
 }: DataTablePaginationContentProps<TData>) {
   const pageSizeLabelId = React.useId()
-  const sizeOptions = pageSizeOptions.includes(pageSize)
+  const sizeOptions = A.contains(pageSizeOptions, pageSize)
     ? pageSizeOptions
-    : [...pageSizeOptions, pageSize].sort((a, b) => a - b)
+    : A.sort([...pageSizeOptions, pageSize], Order.Number)
   const pageCount = table.getPageCount()
   const canPreviousPage = table.getCanPreviousPage()
   const canNextPage = table.getCanNextPage()
@@ -117,7 +120,7 @@ function DataTablePaginationContent<TData extends RowData>({
             </SelectTrigger>
             <SelectContent side="top">
               <SelectGroup>
-                {sizeOptions.map((size) => (
+                {A.map(sizeOptions, (size) => (
                   <SelectItem key={size} value={`${size}`}>
                     {size}
                   </SelectItem>

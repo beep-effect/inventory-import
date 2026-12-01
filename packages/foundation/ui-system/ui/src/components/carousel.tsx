@@ -47,7 +47,7 @@ function useCarousel() {
   // oxlint-disable-next-line no-restricted-properties
   const context = React.useContext(CarouselContext)
 
-  if (!context) {
+  if (context === null) {
     throw new Error("useCarousel must be used within a <Carousel />")
   }
 

@@ -13,6 +13,7 @@ import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -87,7 +88,7 @@ const menuShortcut = Atom.family((instance: string) =>
         return
       }
 
-      if (event.key.toLowerCase() === SORT_SHORTCUT_KEY && (event.ctrlKey || event.metaKey) && event.shiftKey) {
+      if (Str.toLowerCase(event.key) === SORT_SHORTCUT_KEY && (event.ctrlKey || event.metaKey) && event.shiftKey) {
         event.preventDefault()
         registry.set(menuOpen(instance), !open)
       }
@@ -137,7 +138,7 @@ function DataTableSortMenuContent<TData extends RowData>({
 
   // Worked out in each draw: `sorting` and the table handed in are new in each draw that changes them.
   const labels: [string, string][] = []
-  const sortingIds = HashSet.fromIterable(sorting.map((s) => s.id))
+  const sortingIds = HashSet.fromIterable(A.map(sorting, (s) => s.id))
   const columns: { id: string; label: string }[] = []
 
   for (const column of table.getAllLeafColumns()) {
@@ -154,7 +155,7 @@ function DataTableSortMenuContent<TData extends RowData>({
 
   function onSortAdd() {
     const firstColumn = columns[0]
-    if (!firstColumn) return
+    if (firstColumn === undefined) return
 
     onSortingChange((prevSorting) => [...prevSorting, { id: firstColumn.id, desc: false }])
   }
@@ -163,11 +164,13 @@ function DataTableSortMenuContent<TData extends RowData>({
     (updates: Partial<ColumnSort>): (sortId: string) => void
     (sortId: string, updates: Partial<ColumnSort>): void
   } = dual(2, (sortId: string, updates: Partial<ColumnSort>): void => {
-    onSortingChange((prevSorting) => prevSorting.map((sort) => (sort.id === sortId ? { ...sort, ...updates } : sort)))
+    onSortingChange((prevSorting) =>
+      A.map(prevSorting, (sort) => (sort.id === sortId ? { ...sort, ...updates } : sort))
+    )
   })
 
   function onSortRemove(sortId: string) {
-    onSortingChange((prevSorting) => prevSorting.filter((item) => item.id !== sortId))
+    onSortingChange((prevSorting) => A.filter(prevSorting, (item) => item.id !== sortId))
   }
 
   function onSortingReset() {
@@ -175,7 +178,7 @@ function DataTableSortMenuContent<TData extends RowData>({
   }
 
   function onTriggerKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
-    if (REMOVE_SORT_SHORTCUTS.includes(event.key.toLowerCase()) && A.isReadonlyArrayNonEmpty(sorting)) {
+    if (A.contains(REMOVE_SORT_SHORTCUTS, Str.toLowerCase(event.key)) && A.isReadonlyArrayNonEmpty(sorting)) {
       event.preventDefault()
       onSortingReset()
     }
@@ -221,7 +224,7 @@ function DataTableSortMenuContent<TData extends RowData>({
           {A.isReadonlyArrayNonEmpty(sorting) && (
             <SortableContent asChild>
               <div role="list" className="flex max-h-75 flex-col gap-2 overflow-y-auto p-1">
-                {sorting.map((sort) => (
+                {A.map(sorting, (sort) => (
                   <DataTableSortItem
                     key={sort.id}
                     sort={sort}
@@ -300,7 +303,7 @@ function DataTableSortItem({
       return
     }
 
-    if (REMOVE_SORT_SHORTCUTS.includes(event.key.toLowerCase())) {
+    if (A.contains(REMOVE_SORT_SHORTCUTS, Str.toLowerCase(event.key))) {
       event.preventDefault()
       onSortRemove(sort.id)
     }
@@ -313,7 +316,7 @@ function DataTableSortItem({
           open={showFieldSelector}
           onOpenChange={setShowFieldSelector}
           onValueChange={(columnId) => {
-            if (!columnId) return
+            if (columnId === undefined || Str.isEmpty(columnId)) return
             onSortUpdate(sort.id, { id: columnId })
           }}
         >
@@ -338,7 +341,7 @@ function DataTableSortItem({
             <FacetedList>
               <FacetedEmpty>No fields found.</FacetedEmpty>
               <FacetedGroup>
-                {columns.map((column) => (
+                {A.map(columns, (column) => (
                   <FacetedItem key={column.id} value={column.id} keywords={[column.label]}>
                     <bdi className="truncate">{column.label}</bdi>
                     <FacetedItemIndicator />
@@ -363,7 +366,7 @@ function DataTableSortItem({
           </SelectTrigger>
           <SelectContent id={directionListboxId} className="min-w-(--radix-select-trigger-width)">
             <SelectGroup>
-              {SORT_ORDERS.map((order) => (
+              {A.map(SORT_ORDERS, (order) => (
                 <SelectItem key={order.value} value={order.value}>
                   {order.label}
                 </SelectItem>

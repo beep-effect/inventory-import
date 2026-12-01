@@ -20,10 +20,13 @@
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -266,24 +269,24 @@ type AddRow = {
 const addRowOf: {
   (focusCell: FocusCell): <TData extends RowData>(grid: Omit<Grid<TData>, "handlers" | "keep">) => AddRow
   <TData extends RowData>(grid: Omit<Grid<TData>, "handlers" | "keep">, focusCell: FocusCell): AddRow
-} = dual(2, <TData extends RowData>(grid: Omit<Grid<TData>, "handlers" | "keep">, focusCell: FocusCell): AddRow => {
+} = dual(2, <TData extends RowData>(grid: Omit<Grid<TData>, "handlers" | "keep">, focusCell: FocusCell): AddRow =>
   // Local change: wait for row creation as an Effect and keep the existing refusal toast.
-  return dual(
+  dual(
     2,
     Effect.fnUntraced(
       function* (trigger: CreateRowDetails, columnId: string | undefined): Effect.fn.Return<void, string> {
         const { readOnly, createRow } = grid.committed.current?.props ?? {}
-        if (readOnly || !createRow) return
+        if (readOnly === true || createRow == null) return
 
         const row = yield* settle(() => createRow(trigger), "Failed to add row")
         const currentTable = grid.tableRef.current
-        if (!row || !currentTable) return
+        if (row == null || currentTable == null) return
 
         const [rowId] = currentTable.addRows(
           [row],
           trigger.reason === "insert-below" ? { afterRowId: trigger.afterRowId } : {}
         )
-        if (!rowId || !columnId) return
+        if (rowId === undefined || Str.isEmpty(rowId) || columnId === undefined || Str.isEmpty(columnId)) return
 
         currentTable.clearSelection()
         focusCell(rowId, columnId)
@@ -295,7 +298,7 @@ const addRowOf: {
       )
     )
   )
-})
+)
 
 type FocusCell = {
   (columnId: string): (rowId: string) => void
@@ -343,7 +346,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     ): boolean => {
       const currentTable = tableRef.current
       const container = dataGridRef.current
-      if (!currentTable || !container) return false
+      if (currentTable == null || container == null) return false
 
       const rowIndex = getRowDisplayIndex(currentTable, cell.rowId)
       if (rowIndex === -1) return false
@@ -353,10 +356,11 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
       }
 
       const cellElement = getCellElement(container, cell.rowId, cell.columnId)
-      if (!cellElement) {
-        const centerIndex = currentTable
-          .getCenterVisibleLeafColumns()
-          .findIndex((column) => column.id === cell.columnId)
+      if (cellElement == null) {
+        const centerIndex = O.getOrElse(
+          A.findFirstIndex(currentTable.getCenterVisibleLeafColumns(), (column) => column.id === cell.columnId),
+          () => -1
+        )
         if (shouldScroll && centerIndex !== -1) {
           columnVirtualizerRef.current?.scrollToIndex(centerIndex, {
             align: "auto"
@@ -385,7 +389,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     (shouldScroll: boolean): (cell: CellPosition) => void
     (cell: CellPosition, shouldScroll: boolean): void
   } = dual(2, (cell: CellPosition, shouldScroll: boolean): void => {
-    if (tableRef.current?.getSearchOpen()) return
+    if (tableRef.current?.getSearchOpen() === true) return
 
     if (revealCell(cell, { shouldFocus: true, shouldScroll })) {
       pendingFocusRef.current = null
@@ -394,7 +398,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
 
     pendingFocusRef.current = { cell, shouldScroll }
     const container = dataGridRef.current
-    if (container && document.activeElement !== container) {
+    if (container != null && document.activeElement !== container) {
       container.focus({ preventScroll: true })
     }
   })
@@ -406,7 +410,8 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
   })
 
   function getColumnIds() {
-    return tableRef.current?.getVisibleLeafColumns().map((column) => column.id) ?? []
+    const currentTable = tableRef.current
+    return currentTable == null ? [] : A.map(currentTable.getVisibleLeafColumns(), (column) => column.id)
   }
 
   function getIsDataColumnId(columnId: string) {
@@ -414,7 +419,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
   }
 
   function getNavigableColumnIds() {
-    return getColumnIds().filter(getIsDataColumnId)
+    return A.filter(getColumnIds(), (columnId) => getIsDataColumnId(columnId))
   }
 
   const selectRange: {
@@ -443,7 +448,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
   })
 
   function blurCell() {
-    if (tableRef.current?.getEditingCell() && document.activeElement instanceof HTMLElement) {
+    if (tableRef.current?.getEditingCell() != null && document.activeElement instanceof HTMLElement) {
       document.activeElement.blur()
     }
 
@@ -458,7 +463,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     if (event.button === 2) return
 
     const currentTable = tableRef.current
-    if (!currentTable) return
+    if (currentTable == null) return
 
     const ranges = currentTable.atoms.cellSelection.get()
     const currentFocused = getFocusedCellPosition(ranges)
@@ -481,7 +486,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
       return
     }
 
-    if (event.shiftKey && currentFocused) {
+    if (event.shiftKey && currentFocused != null) {
       event.preventDefault()
       currentTable.extendCellSelectionTo({ rowId, columnId })
       focusCellElement(currentFocused, false)
@@ -501,7 +506,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     (columnId: string, event: React.MouseEvent | undefined): (rowId: string) => void
     (rowId: string, columnId: string, event: React.MouseEvent | undefined): void
   } = dual(3, (rowId: string, columnId: string, event: React.MouseEvent | undefined): void => {
-    if (event?.defaultPrevented) return
+    if (event?.defaultPrevented === true) return
 
     startEditing(rowId, columnId)
   })
@@ -524,7 +529,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     (rowId: string, columnId: string): void
   } = dual(2, (rowId: string, columnId: string): void => {
     const dragStartCell = tableRef.current?.getCellDragAnchor()
-    if (!dragStartCell) return
+    if (dragStartCell == null) return
 
     const currentFocused = getFocusedCell()
     if (currentFocused?.rowId !== dragStartCell.rowId || currentFocused?.columnId !== dragStartCell.columnId) {
@@ -547,7 +552,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     event.stopPropagation()
 
     const currentTable = tableRef.current
-    if (!currentTable) return
+    if (currentTable == null) return
     if (!currentTable.getIsCellSelected(rowId, columnId)) {
       currentTable.setFocusedCell(rowId, columnId)
     }
@@ -556,11 +561,15 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
 
   function onColumnVisibilityChange(updater: Updater<ColumnVisibilityState>) {
     const currentTable = tableRef.current
-    if (!currentTable) return
+    if (currentTable == null) return
     makeStateUpdater("columnVisibility", currentTable)(updater)
 
     const focusedColumnId = getFocusedCell()?.columnId
-    if (focusedColumnId && currentTable.atoms.columnVisibility.get()[focusedColumnId] === false) {
+    if (
+      focusedColumnId !== undefined &&
+      Str.isNonEmpty(focusedColumnId) &&
+      currentTable.atoms.columnVisibility.get()[focusedColumnId] === false
+    ) {
       currentTable.resetCellSelection(true)
       currentTable.setEditingCell(null)
     }
@@ -570,21 +579,26 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
 
   function onRowSelectionChange(updater: Updater<RowSelectionState>) {
     const currentTable = tableRef.current
-    if (!currentTable) return
+    if (currentTable == null) return
     const newRowSelection = functionalUpdate(updater, currentTable.atoms.rowSelection.get())
 
     const firstColumnId = getNavigableColumnIds()[0]
-    const lastColumnId = getNavigableColumnIds().at(-1)
+    const lastColumnId = O.getOrUndefined(A.last(getNavigableColumnIds()))
     const rows = currentTable.getRowModel().rows
     const ranges: CellSelectionState = []
 
-    if (firstColumnId && lastColumnId) {
+    if (
+      firstColumnId !== undefined &&
+      Str.isNonEmpty(firstColumnId) &&
+      lastColumnId !== undefined &&
+      Str.isNonEmpty(lastColumnId)
+    ) {
       let runStartRowId: string | null = null
       for (let rowIndex = 0; rowIndex <= rows.length; rowIndex++) {
         const row = rows[rowIndex]
-        const isSelected = row ? !!newRowSelection[row.id] : false
+        const isSelected = row != null ? newRowSelection[row.id] === true : false
 
-        if (isSelected && row && runStartRowId === null) {
+        if (isSelected && row != null && runStartRowId === null) {
           runStartRowId = row.id
         } else if (!isSelected && runStartRowId !== null) {
           const runEndRowId = rows[rowIndex - 1]?.id ?? runStartRowId
@@ -602,7 +616,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     const focusedCell = getFocusedCell()
     const isUtilityCellFocused = focusedCell !== null && !getIsDataColumnId(focusedCell.columnId)
     // The focused cell stays the active range so selecting rows elsewhere doesn't move focus and scroll to them.
-    if (focusedCell) {
+    if (focusedCell != null) {
       ranges.push({
         anchorRowId: focusedCell.rowId,
         anchorColumnId: focusedCell.columnId,
@@ -626,15 +640,15 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
   function getEventCell(event: React.SyntheticEvent) {
     const container = dataGridRef.current
     const target = event.target
-    if (!container || !(target instanceof Element)) return null
+    if (container == null || !(target instanceof Element)) return null
     if (!container.contains(target)) return null
 
     // Utility cells manage their own pointer and focus events.
     const cellElement = target.closest<HTMLElement>('[data-slot="data-grid-cell"]:not([data-utility])')
-    if (!cellElement) return null
+    if (cellElement == null) return null
 
     const { rowId, columnId } = cellElement.dataset
-    if (!rowId || !columnId) return null
+    if (rowId === undefined || Str.isEmpty(rowId) || columnId === undefined || Str.isEmpty(columnId)) return null
 
     const editingCell = tableRef.current?.getEditingCell()
     if (editingCell?.rowId === rowId && editingCell.columnId === columnId) {
@@ -651,42 +665,42 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
   const dataGridBodyEventHandlers: React.ComponentProps<"div"> = {
     onClick: (event) => {
       const cell = getPressedCell(event)
-      if (!cell) return
+      if (cell == null) return
       event.preventDefault()
       onCellClick(cell.rowId, cell.columnId, event)
     },
     onDoubleClick: (event) => {
       const cell = getPressedCell(event)
-      if (!cell) return
+      if (cell == null) return
       event.preventDefault()
       onCellDoubleClick(cell.rowId, cell.columnId, undefined)
     },
     onMouseDown: (event) => {
       const cell = getPressedCell(event)
-      if (cell) onCellMouseDown(cell.rowId, cell.columnId, event)
+      if (cell != null) onCellMouseDown(cell.rowId, cell.columnId, event)
     },
     onMouseOver: (event) => {
       const cell = getEventCell(event)
-      const cellKey = cell ? getCellKey(cell.rowId, cell.columnId) : null
+      const cellKey = cell != null ? getCellKey(cell.rowId, cell.columnId) : null
       if (cellKey === hoveredCellKey) return
       hoveredCellKey = cellKey
-      if (cell) onCellMouseEnter(cell.rowId, cell.columnId)
+      if (cell != null) onCellMouseEnter(cell.rowId, cell.columnId)
     },
     onMouseLeave: () => {
       hoveredCellKey = null
     },
     onMouseUp: (event) => {
-      if (getEventCell(event)) onCellMouseUp()
+      if (getEventCell(event) != null) onCellMouseUp()
     },
     onContextMenu: (event) => {
       const cell = getEventCell(event)
-      if (cell) onCellContextMenu(cell.rowId, cell.columnId, event)
+      if (cell != null) onCellContextMenu(cell.rowId, cell.columnId, event)
     }
   }
 
   function skipDataGridTabStop() {
     const container = dataGridRef.current
-    if (!container) return
+    if (container == null) return
 
     container.tabIndex = -1
     requestAnimationFrame(() => {
@@ -697,7 +711,10 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
   const addRow = addRowOf(grid, focusCell)
 
   function onRowAdd(event?: React.MouseEvent<HTMLDivElement> | React.KeyboardEvent<HTMLDivElement>) {
-    return addRow({ reason: "add-row-press", event }, getNavigableColumnIds().find(getIsDataColumnId))
+    return addRow(
+      { reason: "add-row-press", event },
+      O.getOrUndefined(A.findFirst(getNavigableColumnIds(), (columnId) => getIsDataColumnId(columnId)))
+    )
   }
 
   function getColumnHeaderTrigger(columnId: string) {
@@ -710,7 +727,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
 
   function focusColumnHeader(columnId: string) {
     const trigger = getColumnHeaderTrigger(columnId)
-    if (!trigger) return false
+    if (trigger == null) return false
 
     tableRef.current?.resetCellSelection(true)
     tableRef.current?.clearRowSelection()
@@ -729,21 +746,24 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
       return false
     }
 
-    const headerColumnIds = getColumnIds().filter((id) => getColumnHeaderTrigger(id))
-    const headerIndex = headerColumnIds.indexOf(columnId)
+    const headerColumnIds = A.filter(getColumnIds(), (id) => getColumnHeaderTrigger(id) != null)
+    const headerIndex = O.getOrElse(
+      A.findFirstIndex(headerColumnIds, (id) => id === columnId),
+      () => -1
+    )
     if (headerIndex === -1) return false
 
     const rtl = isRtl()
 
     function focusColumnHeaderAt(index: number) {
       const targetColumnId = headerColumnIds[index]
-      if (targetColumnId) focusColumnHeader(targetColumnId)
+      if (targetColumnId !== undefined && Str.isNonEmpty(targetColumnId)) focusColumnHeader(targetColumnId)
     }
 
     function resizeColumnBy(delta: number) {
       const currentTable = tableRef.current
       const column = currentTable?.getColumn(columnId)
-      if (!currentTable || !column?.getCanResize()) return
+      if (currentTable == null || column?.getCanResize() !== true) return
 
       const defaultColumnDef = currentTable.getDefaultColumnDef()
       const minSize = column.columnDef.minSize ?? defaultColumnDef.minSize ?? 0
@@ -782,7 +802,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
         // Stops the menu trigger from opening its menu.
         event.stopPropagation()
         const firstRowId = getRowIdAtDisplayIndex(0)
-        if (!firstRowId) return "prevent"
+        if (firstRowId === undefined || Str.isEmpty(firstRowId)) return "prevent"
         tableRef.current?.clearRowSelection()
         focusCell(firstRowId, columnId)
         return "prevent"
@@ -803,7 +823,14 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
         } else {
           const firstRowId = getRowIdAtDisplayIndex(0)
           const firstColumnId = getNavigableColumnIds()[0]
-          if (!firstRowId || !firstColumnId) return "keep"
+          if (
+            firstRowId === undefined ||
+            Str.isEmpty(firstRowId) ||
+            firstColumnId === undefined ||
+            Str.isEmpty(firstColumnId)
+          ) {
+            return "keep"
+          }
           tableRef.current?.clearRowSelection()
           focusCell(firstRowId, firstColumnId)
         }
@@ -820,7 +847,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
 
   function onDataGridKeyDown(event: KeyboardEvent) {
     const currentTable = tableRef.current
-    if (!currentTable) return
+    if (currentTable == null) return
     const gridProps = props()
 
     const cellSelection = currentTable.atoms.cellSelection.get()
@@ -829,13 +856,13 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     const { key, ctrlKey, metaKey, shiftKey, altKey } = event
     const isCtrlPressed = ctrlKey || metaKey
 
-    if (currentTable.options.enableSearch && isCtrlPressed && !shiftKey && key === SEARCH_SHORTCUT_KEY) {
+    if (currentTable.options.enableSearch === true && isCtrlPressed && !shiftKey && key === SEARCH_SHORTCUT_KEY) {
       event.preventDefault()
       currentTable.openSearch()
       return
     }
 
-    if (currentTable.getSearchOpen() && !currentTable.getEditingCell()) {
+    if (currentTable.getSearchOpen() && currentTable.getEditingCell() == null) {
       if (key === "Enter") {
         event.preventDefault()
         if (shiftKey) {
@@ -853,20 +880,24 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
       return
     }
 
-    if (currentTable.getEditingCell()) return
+    if (currentTable.getEditingCell() != null) return
 
     const headerCell =
       event.target instanceof Element ? event.target.closest<HTMLElement>('[data-slot="data-grid-header-cell"]') : null
     const headerColumnId = headerCell?.dataset.columnId
-    if (headerColumnId && onColumnHeaderKeyDown(event, headerColumnId)) {
+    if (
+      headerColumnId !== undefined &&
+      Str.isNonEmpty(headerColumnId) &&
+      onColumnHeaderKeyDown(event, headerColumnId)
+    ) {
       return
     }
 
     if (
       isCtrlPressed &&
       (key === "Backspace" || key === "Delete") &&
-      !gridProps?.readOnly &&
-      gridProps?.enableRowDeletion
+      gridProps?.readOnly !== true &&
+      gridProps?.enableRowDeletion === true
     ) {
       // Local change: a list without repeats (`A.dedupe`, which keeps the first of each, in order) for upstream's `Set`.
       const rowIds: string[] = []
@@ -874,13 +905,13 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
       if (currentTable.getHasRowSelection()) {
         const rowSelection = currentTable.atoms.rowSelection.get()
         for (const row of currentTable.getRowModel().rows) {
-          if (rowSelection[row.id]) rowIds.push(row.id)
+          if (rowSelection[row.id] === true) rowIds.push(row.id)
         }
       } else if (hasCellRangeSelection) {
         for (const { rowId } of currentTable.getSelectedCells()) {
           rowIds.push(rowId)
         }
-      } else if (focusedCell) {
+      } else if (focusedCell != null) {
         rowIds.push(focusedCell.rowId)
       }
 
@@ -892,13 +923,16 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
       return
     }
 
-    if (!focusedCell) return
+    if (focusedCell == null) return
 
-    if (!headerColumnId && (key === "ContextMenu" || (shiftKey && key === "F10"))) {
+    if (
+      (headerColumnId === undefined || Str.isEmpty(headerColumnId)) &&
+      (key === "ContextMenu" || (shiftKey && key === "F10"))
+    ) {
       event.preventDefault()
       const container = dataGridRef.current
       const cellElement = container && getCellElement(container, focusedCell.rowId, focusedCell.columnId)
-      if (!cellElement) return
+      if (cellElement == null) return
       const rect = cellElement.getBoundingClientRect()
       currentTable.openContextMenu({
         x: isRtl() ? rect.right : rect.left,
@@ -914,7 +948,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     if (
       isUtilityCellFocused &&
       shiftKey &&
-      (key.startsWith("Arrow") || key === "Home" || key === "End" || key === "PageUp" || key === "PageDown")
+      (pipe(key, Str.startsWith("Arrow")) || key === "Home" || key === "End" || key === "PageUp" || key === "PageDown")
     ) {
       event.preventDefault()
       return
@@ -935,7 +969,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
       return
     }
 
-    if (isCtrlPressed && !shiftKey && key === "x" && canCopyCells && !gridProps?.readOnly) {
+    if (isCtrlPressed && !shiftKey && key === "x" && canCopyCells && gridProps?.readOnly !== true) {
       event.preventDefault()
       // Local change: start the clipboard Effect within the key event.
       pageRuntime().runFork(currentTable.cutSelectedCells())
@@ -943,12 +977,12 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     }
 
     if (
-      gridProps?.enablePaste &&
+      gridProps?.enablePaste === true &&
       isCtrlPressed &&
       !shiftKey &&
       key === "v" &&
       !isUtilityCellFocused &&
-      !gridProps.readOnly
+      gridProps.readOnly !== true
     ) {
       event.preventDefault()
       // Local change: start the clipboard Effect within the key event.
@@ -956,7 +990,12 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
       return
     }
 
-    if ((key === "Delete" || key === "Backspace") && !isCtrlPressed && !isUtilityCellFocused && !gridProps?.readOnly) {
+    if (
+      (key === "Delete" || key === "Backspace") &&
+      !isCtrlPressed &&
+      !isUtilityCellFocused &&
+      gridProps?.readOnly !== true
+    ) {
       const cellsToClear = currentTable.getSelectedCells()
 
       if (A.isReadonlyArrayNonEmpty(cellsToClear)) {
@@ -975,7 +1014,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
       return
     }
 
-    if (key === "Enter" && shiftKey && !gridProps?.readOnly && gridProps?.createRow) {
+    if (key === "Enter" && shiftKey && gridProps?.readOnly !== true && gridProps?.createRow != null) {
       event.preventDefault()
       const currentColumnId = isUtilityCellFocused ? getNavigableColumnIds()[0] : focusedCell.columnId
 
@@ -1039,7 +1078,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
       Match.orElse((): Move => null)
     )
 
-    if (!direction) return
+    if (direction === null) return
     event.preventDefault()
 
     const extend = shiftKey && key !== "Tab"
@@ -1051,7 +1090,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
 
   function onGlobalKeyDown(event: KeyboardEvent) {
     const dataGridElement = dataGridRef.current
-    if (!dataGridElement) return
+    if (dataGridElement == null) return
 
     const target = event.target
     if (!(target instanceof HTMLElement)) return
@@ -1060,7 +1099,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     const isCommandPressed = ctrlKey || metaKey
 
     const currentTable = tableRef.current
-    if (currentTable?.options.enableSearch && isCommandPressed && !shiftKey && key === SEARCH_SHORTCUT_KEY) {
+    if (currentTable?.options.enableSearch === true && isCommandPressed && !shiftKey && key === SEARCH_SHORTCUT_KEY) {
       const isInInput = target.tagName === "INPUT" || target.tagName === "TEXTAREA"
       const isInDataGrid = dataGridElement.contains(target)
       const isInSearchInput = target.closest('[role="search"]') !== null
@@ -1085,15 +1124,15 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     const isInDataGrid = dataGridElement.contains(target)
 
     // Works from anywhere but text fields, editors and another grid, like an app's undo.
-    const undoRedoKey = key.toLowerCase()
+    const undoRedoKey = Str.toLowerCase(key)
     if (
-      currentTable &&
+      currentTable != null &&
       isCommandPressed &&
       (undoRedoKey === "z" || undoRedoKey === "y") &&
-      (currentTable.options.enableUndoRedo ?? !currentTable.options.readOnly) &&
+      (currentTable.options.enableUndoRedo ?? currentTable.options.readOnly !== true) &&
       !getIsEditableTarget(target) &&
-      !(getIsInPopover(target) && !target.closest('[role="toolbar"]')) &&
-      (isInDataGrid || !target.closest('[role="grid"]'))
+      !(getIsInPopover(target) && target.closest('[role="toolbar"]') === null) &&
+      (isInDataGrid || target.closest('[role="grid"]') === null)
     ) {
       event.preventDefault()
       const isRedo = undoRedoKey === "y" || shiftKey
@@ -1111,7 +1150,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     if (key === "Escape") {
       const hasSelections = tableRef.current?.getHasCellRangeSelection() || tableRef.current?.getHasRowSelection()
 
-      if (hasSelections) {
+      if (hasSelections === true) {
         grid.committed.current?.onEscapeKeyDown?.(event)
         if (event.defaultPrevented) return
 
@@ -1185,11 +1224,12 @@ const listenOnScreen: {
       const draw = grid.rendered.current
       const autoFocus = draw?.props.autoFocus
       if (
-        !draw ||
-        !autoFocus ||
+        draw == null ||
+        autoFocus == null ||
+        autoFocus === false ||
         A.isReadonlyArrayEmpty(draw.data) ||
         A.isReadonlyArrayEmpty(draw.columns) ||
-        getFocusedCell()
+        getFocusedCell() != null
       )
         return
       if (A.isReadonlyArrayEmpty(getNavigableColumnIds())) return
@@ -1198,14 +1238,24 @@ const listenOnScreen: {
 
         if (typeof autoFocus === "object") {
           const rowId = autoFocus.rowId ?? firstRowId
-          if (rowId && autoFocus.columnId) {
+          if (
+            rowId !== undefined &&
+            Str.isNonEmpty(rowId) &&
+            autoFocus.columnId !== undefined &&
+            Str.isNonEmpty(autoFocus.columnId)
+          ) {
             focusCell(rowId, autoFocus.columnId)
           }
           return
         }
 
         const firstColumnId = getNavigableColumnIds()[0]
-        if (firstRowId && firstColumnId) {
+        if (
+          firstRowId !== undefined &&
+          Str.isNonEmpty(firstRowId) &&
+          firstColumnId !== undefined &&
+          Str.isNonEmpty(firstColumnId)
+        ) {
           focusCell(firstRowId, firstColumnId)
         }
       })
@@ -1229,7 +1279,7 @@ const listenOnScreen: {
 
       function getFirstVisibleRowIndex() {
         const currentContainer = dataGridRef.current
-        if (!currentContainer) return 0
+        if (currentContainer == null) return 0
 
         const viewportTop =
           currentContainer.getBoundingClientRect().top + (headerRef.current?.getBoundingClientRect().height ?? 0)
@@ -1253,21 +1303,28 @@ const listenOnScreen: {
 
         const currentContainer = dataGridRef.current
         const relatedTarget = event.relatedTarget
-        if (!currentContainer || !(relatedTarget instanceof Node) || currentContainer.contains(relatedTarget)) {
+        if (currentContainer == null || !(relatedTarget instanceof Node) || currentContainer.contains(relatedTarget)) {
           return
         }
 
-        if (tableRef.current?.getEditingCell() || tableRef.current?.getSearchOpen()) return
+        if (tableRef.current?.getEditingCell() != null || tableRef.current?.getSearchOpen() === true) return
 
         const focusedCell = getFocusedCell()
-        if (focusedCell) {
+        if (focusedCell != null) {
           focusCellElement(focusedCell, true)
           return
         }
 
         const firstColumnId = getNavigableColumnIds()[0]
         const firstVisibleRowId = tableRef.current?.getRowModel().rows[getFirstVisibleRowIndex()]?.id
-        if (!firstColumnId || !firstVisibleRowId) return
+        if (
+          firstColumnId === undefined ||
+          Str.isEmpty(firstColumnId) ||
+          firstVisibleRowId === undefined ||
+          Str.isEmpty(firstVisibleRowId)
+        ) {
+          return
+        }
 
         focusCell(firstVisibleRowId, firstColumnId)
       }
@@ -1285,7 +1342,7 @@ const listenOnScreen: {
     function onFocusIn(event: FocusEvent) {
       const target = event.target
       if (!(target instanceof Element)) return
-      if (!dataGridRef.current?.contains(target)) return
+      if (dataGridRef.current?.contains(target) !== true) return
 
       const columnId = target.closest<HTMLElement>('[data-slot="data-grid-header-cell"]')?.dataset.columnId ?? null
       if (tableRef.current?.getFocusedHeaderColumnId() === columnId) return
@@ -1299,13 +1356,13 @@ const listenOnScreen: {
       let focusOutFrame = 0
 
       function onFocusOut(event: FocusEvent) {
-        if (event.relatedTarget || tableRef.current?.getEditingCell()) return
+        if (event.relatedTarget != null || tableRef.current?.getEditingCell() != null) return
 
         cancelAnimationFrame(focusOutFrame)
         focusOutFrame = requestAnimationFrame(() => {
           const focusedCell = getFocusedCell()
-          if (!focusedCell || !document.hasFocus()) return
-          if (document.activeElement && document.activeElement !== document.body) return
+          if (focusedCell == null || !document.hasFocus()) return
+          if (document.activeElement != null && document.activeElement !== document.body) return
 
           focusCellElement(focusedCell, false)
         })
@@ -1326,26 +1383,31 @@ const listenOnScreen: {
         const ranges = table.atoms.cellSelection.get()
         const focusedCell = getFocusedCellPosition(ranges)
         const edgeCell = getSelectionEdgePosition(ranges)
-        const focusKey = focusedCell ? getCellKey(focusedCell.rowId, focusedCell.columnId) : null
-        const edgeKey = edgeCell ? getCellKey(edgeCell.rowId, edgeCell.columnId) : null
+        const focusKey = focusedCell != null ? getCellKey(focusedCell.rowId, focusedCell.columnId) : null
+        const edgeKey = edgeCell != null ? getCellKey(edgeCell.rowId, edgeCell.columnId) : null
         const isFocusChanged = focusKey !== prevFocusKey
         const isEdgeChanged = edgeKey !== prevEdgeKey
         prevFocusKey = focusKey
         prevEdgeKey = edgeKey
 
-        if (isFocusChanged && focusedCell) {
+        if (isFocusChanged && focusedCell != null) {
           if (table.getSearchOpen()) {
             revealCell(focusedCell, { shouldFocus: false, shouldScroll: true })
           } else if (
             table.getFocusedHeaderColumnId() === null &&
-            dataGridRef.current?.contains(document.activeElement)
+            dataGridRef.current?.contains(document.activeElement) === true
           ) {
             focusCellElement(focusedCell, true)
           }
           return
         }
 
-        if (isEdgeChanged && edgeCell && !table.atoms.cellDragAnchor.get() && !table.getHasRowSelection()) {
+        if (
+          isEdgeChanged &&
+          edgeCell != null &&
+          table.atoms.cellDragAnchor.get() == null &&
+          !table.getHasRowSelection()
+        ) {
           revealCell(edgeCell, { shouldFocus: false, shouldScroll: true })
         }
       })
@@ -1353,12 +1415,12 @@ const listenOnScreen: {
       let prevEditingCell = table.atoms.editingCell.get()
       const editingSubscription = table.atoms.editingCell.subscribe(() => {
         const editingCell = table.atoms.editingCell.get()
-        const wasEditing = !!prevEditingCell
+        const wasEditing = prevEditingCell != null
         prevEditingCell = editingCell
-        if (!wasEditing || editingCell) return
+        if (!wasEditing || editingCell != null) return
 
         const focusedCell = getFocusedCellPosition(table.atoms.cellSelection.get())
-        if (focusedCell) focusCellElement(focusedCell, false)
+        if (focusedCell != null) focusCellElement(focusedCell, false)
       })
 
       let prevSearchOpen = table.atoms.searchOpen.get()
@@ -1369,7 +1431,7 @@ const listenOnScreen: {
         if (!wasSearchOpen || searchOpen) return
 
         const focusedCell = getFocusedCellPosition(table.atoms.cellSelection.get())
-        if (focusedCell) focusCellElement(focusedCell, true)
+        if (focusedCell != null) focusCellElement(focusedCell, true)
         else dataGridRef.current?.focus()
       })
 
@@ -1394,7 +1456,7 @@ const listenOnScreen: {
         cancelAnimationFrame(pasteFrame)
         pasteFrame = requestAnimationFrame(() => {
           const focusedCell = getFocusedCellPosition(cellSelectionAtom.get())
-          if (focusedCell) focusCellElement(focusedCell, true)
+          if (focusedCell != null) focusCellElement(focusedCell, true)
         })
       })
 
@@ -1408,15 +1470,15 @@ const listenOnScreen: {
     addFinalizer(
       afterEachCommit(table, () => {
         const pending = pendingFocusRef.current
-        if (!pending) return
+        if (pending == null) return
 
         const focusedCell = getFocusedCell()
         const isStale =
-          !focusedCell ||
+          focusedCell == null ||
           focusedCell.rowId !== pending.cell.rowId ||
           focusedCell.columnId !== pending.cell.columnId ||
-          !!tableRef.current?.getEditingCell() ||
-          !dataGridRef.current?.contains(document.activeElement)
+          tableRef.current?.getEditingCell() != null ||
+          dataGridRef.current?.contains(document.activeElement) !== true
 
         if (
           isStale ||
@@ -1436,15 +1498,15 @@ const listenOnScreen: {
       }
 
       const target = event.target
-      if (dataGridRef.current && !(target instanceof Node && dataGridRef.current.contains(target))) {
+      if (dataGridRef.current != null && !(target instanceof Node && dataGridRef.current.contains(target))) {
         const elements = document.elementsFromPoint(event.clientX, event.clientY)
 
-        const isInsidePopover = elements.some((element) => getIsInPopover(element))
+        const isInsidePopover = A.some(elements, (element) => getIsInPopover(element))
 
         if (!isInsidePopover) {
           const hasSelections = tableRef.current?.getHasCellRangeSelection() || tableRef.current?.getHasRowSelection()
           blurCell()
-          if (hasSelections) tableRef.current?.clearSelection()
+          if (hasSelections === true) tableRef.current?.clearSelection()
         }
       }
     }
@@ -1468,7 +1530,7 @@ const listenOnScreen: {
       }
 
       const subscription = table.atoms.cellDragAnchor.subscribe(() => {
-        if (table.atoms.cellDragAnchor.get()) {
+        if (table.atoms.cellDragAnchor.get() != null) {
           document.addEventListener("selectstart", onSelectStart)
           document.addEventListener("contextmenu", onContextMenu)
           document.body.style.userSelect = "none"
@@ -1530,9 +1592,9 @@ const autoScrollWhileDragging: {
       cachedHdrH = headerRef.current?.getBoundingClientRect().height ?? 0
       cachedFtrH = footerRef.current?.getBoundingClientRect().height ?? 0
       const tbl = tableRef.current
-      if (tbl) {
-        cachedLpw = tbl.getStartVisibleLeafColumns().reduce((s, c) => s + c.getSize(), 0)
-        cachedRpw = tbl.getEndVisibleLeafColumns().reduce((s, c) => s + c.getSize(), 0)
+      if (tbl != null) {
+        cachedLpw = A.reduce(tbl.getStartVisibleLeafColumns(), 0, (s, c) => s + c.getSize())
+        cachedRpw = A.reduce(tbl.getEndVisibleLeafColumns(), 0, (s, c) => s + c.getSize())
       }
     }
 
@@ -1541,12 +1603,12 @@ const autoScrollWhileDragging: {
       const container = dataGridRef.current
       const tbl = tableRef.current
 
-      if (!container || !tbl) {
+      if (container == null || tbl == null) {
         onAutoScrollStop()
         return
       }
 
-      if (!mouseReady || !cachedRect) {
+      if (!mouseReady || cachedRect == null) {
         rafId = requestAnimationFrame(tick)
         return
       }
@@ -1598,7 +1660,7 @@ const autoScrollWhileDragging: {
       const absY = container.scrollTop + (clampedY - dataTop)
       const rowId = rows[Math.max(0, Math.min(Math.floor(absY / rh), rows.length - 1))]?.id
 
-      if (!rowId) {
+      if (rowId === undefined || Str.isEmpty(rowId)) {
         rafId = requestAnimationFrame(tick)
         return
       }
@@ -1664,11 +1726,11 @@ const autoScrollWhileDragging: {
         }
       }
 
-      if (!columnId) {
+      if (columnId === undefined || Str.isEmpty(columnId)) {
         columnId = selectionEdge?.columnId ?? columnIds[0] ?? ""
       }
 
-      if (dragStartCell && (rowId !== selectionEdge?.rowId || columnId !== selectionEdge?.columnId)) {
+      if (dragStartCell != null && (rowId !== selectionEdge?.rowId || columnId !== selectionEdge?.columnId)) {
         handlers.selectRange(dragStartCell, { rowId, columnId })
         lastSelectionTime = now
       }
@@ -1691,7 +1753,7 @@ const autoScrollWhileDragging: {
       if (active) return
 
       const container = dataGridRef.current
-      if (!container) return
+      if (container == null) return
 
       active = true
       mouseReady = false
@@ -1701,12 +1763,12 @@ const autoScrollWhileDragging: {
       document.addEventListener("mouseup", onUp)
       resizeObserver = new ResizeObserver(() => {
         const currentContainer = dataGridRef.current
-        if (currentContainer) cacheLayout(currentContainer)
+        if (currentContainer != null) cacheLayout(currentContainer)
       })
       resizeObserver.observe(container)
       rafId = requestAnimationFrame(() => {
         const currentContainer = dataGridRef.current
-        if (currentContainer) cacheLayout(currentContainer)
+        if (currentContainer != null) cacheLayout(currentContainer)
         rafId = requestAnimationFrame(tick)
       })
     }
@@ -1725,7 +1787,7 @@ const autoScrollWhileDragging: {
       }
     }
 
-    if (table.atoms.cellDragAnchor.get()) onAutoScrollStart()
+    if (table.atoms.cellDragAnchor.get() != null) onAutoScrollStart()
 
     const subscription = table.atoms.cellDragAnchor.subscribe(() => {
       const isDragging = table.atoms.cellDragAnchor.get() !== null
@@ -1765,8 +1827,8 @@ function useDataGrid<TData extends RowData>({
   const { handlers } = grid
 
   const tableColumns = grid.keep.columns([columns], () =>
-    columns.map((column) =>
-      column.id && HashSet.has(UTILITY_COLUMN_IDS, column.id)
+    A.map(columns, (column) =>
+      column.id !== undefined && Str.isNonEmpty(column.id) && HashSet.has(UTILITY_COLUMN_IDS, column.id)
         ? {
             ...column,
             enableCellSelection: column.enableCellSelection ?? false,
@@ -1783,8 +1845,8 @@ function useDataGrid<TData extends RowData>({
 
   const stableProps = grid.keep.stableProps([stablePropsKey(props)], () => stablePropsOf(props, grid))
 
-  const enableCellEditing = !props.readOnly && props.enableCellEditing !== false
-  const hasRowAdd = !!props.createRow
+  const enableCellEditing = props.readOnly !== true && props.enableCellEditing !== false
+  const hasRowAdd = props.createRow != null
 
   const tableOptions = grid.keep.options(
     [stableProps, data, tableColumns, enableCellEditing, dir],
@@ -1864,9 +1926,9 @@ let nextObjectId = 0
 const objectIds = new WeakMap<object, number>()
 
 /** The props as one text, functions left out: a change of a function alone does not make the table's props anew. */
-function stablePropsKey(props: object): string {
+function stablePropsKey(props: { readonly [name: string]: unknown }): string {
   let propsKey = ""
-  for (const [name, value] of Object.entries(props)) {
+  for (const [name, value] of R.toEntries(props)) {
     let valueKey = `${typeof value}${String(value)}`
     if (typeof value === "function") {
       valueKey = "fn"
@@ -1889,7 +1951,8 @@ const stablePropsOf: {
   <TData extends RowData>(props: GridRestProps<TData>, grid: Grid<TData>): GridRestProps<TData>
 } = dual(2, <TData extends RowData>(props: GridRestProps<TData>, grid: Grid<TData>): GridRestProps<TData> => {
   const stableProps = { ...props }
-  for (const [key, value] of Object.entries(props)) {
+  const entries: { readonly [key: string]: unknown } = props
+  for (const [key, value] of R.toEntries(entries)) {
     if (typeof value !== "function") continue
     Reflect.set(stableProps, key, (...args: unknown[]) => {
       const callback: unknown = Reflect.get(grid.committed.current?.props ?? props, key)

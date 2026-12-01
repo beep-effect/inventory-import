@@ -9,6 +9,8 @@
 import { useAtom, useAtomMount, useAtomSet } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
 import type { Column, ReactTable, RowData } from "@tanstack/react-table"
@@ -101,7 +103,7 @@ const menuShortcut = Atom.family((instance: string) =>
         return
       }
       if (getIsEditableTarget(event.target)) return
-      if (event.key.toLowerCase() !== FILTER_SHORTCUT_KEY || !(event.ctrlKey || event.metaKey) || !event.shiftKey) {
+      if (Str.toLowerCase(event.key) !== FILTER_SHORTCUT_KEY || !(event.ctrlKey || event.metaKey) || !event.shiftKey) {
         return
       }
 
@@ -160,13 +162,13 @@ function DataTableFilterMenuContent<TData extends RowData>({
 
   // Worked out in each draw: the table handed in is a new object in each draw of its owner, so upstream's memo on it
   // never kept anything.
-  const columns = table.getAllLeafColumns().filter((column) => column.getCanFilter())
+  const columns = A.filter(table.getAllLeafColumns(), (column) => column.getCanFilter())
 
   const hasFilters = A.isReadonlyArrayNonEmpty(filters)
 
   function onFilterAdd() {
     const column = columns[0]
-    if (!column) return
+    if (column === undefined) return
 
     table.addColumnFilter({
       ...getDefaultFilter(column),
@@ -192,8 +194,8 @@ function DataTableFilterMenuContent<TData extends RowData>({
   }
 
   function onTriggerKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
-    const lastFilter = filters.at(-1)
-    if (!lastFilter || !getIsRemoveKey(event)) return
+    const lastFilter = O.getOrUndefined(A.last(filters))
+    if (lastFilter === undefined || !getIsRemoveKey(event)) return
 
     event.preventDefault()
     onFilterRemove(lastFilter.filterId)
@@ -238,7 +240,7 @@ function DataTableFilterMenuContent<TData extends RowData>({
                 role="list"
                 className="grid max-h-75 grid-cols-[minmax(4.5rem,auto)_auto_8rem_minmax(10rem,max-content)_auto_auto] gap-x-2 gap-y-2 overflow-y-auto p-1 max-md:max-h-[60svh] max-md:grid-cols-[minmax(4.5rem,auto)_minmax(0,1fr)_auto_auto] max-md:gap-y-4"
               >
-                {filters.map((filter, index) => (
+                {A.map(filters, (filter, index) => (
                   <DataTableFilterItem<TData>
                     key={filter.filterId}
                     filter={filter}
@@ -284,7 +286,7 @@ function DataTableFilterMenuContent<TData extends RowData>({
 }
 
 function getIsRemoveKey(event: React.KeyboardEvent) {
-  return REMOVE_FILTER_SHORTCUTS.includes(event.key.toLowerCase())
+  return A.contains(REMOVE_FILTER_SHORTCUTS, Str.toLowerCase(event.key))
 }
 
 interface DataTableFilterItemProps<TData extends RowData> {
@@ -313,8 +315,8 @@ function DataTableFilterItem<TData extends RowData>({
 }: DataTableFilterItemProps<TData>) {
   const [activeSelector, setActiveSelector] = useAtom(activeSelectorOf(React.useId()))
 
-  const column = columns.find((column) => column.id === filter.id)
-  if (!column) return null
+  const column = O.getOrUndefined(A.findFirst(columns, (column) => column.id === filter.id))
+  if (column === undefined) return null
 
   const label = column.columnDef.meta?.label ?? column.id
 
@@ -326,7 +328,7 @@ function DataTableFilterItem<TData extends RowData>({
   }
 
   function onItemKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    if (activeSelector || getIsEditableTarget(event.target)) return
+    if (activeSelector !== null || getIsEditableTarget(event.target)) return
     if (!getIsRemoveKey(event)) return
 
     event.preventDefault()
@@ -416,7 +418,7 @@ function FilterJoinOperator({ index, joinOperator, listboxId, onJoinOperatorChan
       </SelectTrigger>
       <SelectContent id={listboxId} position="popper" className="min-w-(--radix-select-trigger-width) lowercase">
         <SelectGroup>
-          {JOIN_OPERATORS.map((joinOperator) => (
+          {A.map(JOIN_OPERATORS, (joinOperator) => (
             <SelectItem key={joinOperator} value={joinOperator}>
               {joinOperator}
             </SelectItem>
@@ -459,8 +461,8 @@ function FilterFieldSelector<TData extends RowData>({
       onOpenChange={onOpenChange}
       value={filter.id}
       onValueChange={(columnId) => {
-        const column = columns.find((column) => column.id === columnId)
-        if (column) {
+        const column = O.getOrUndefined(A.findFirst(columns, (column) => column.id === columnId))
+        if (column !== undefined) {
           onFilterUpdate(filter.filterId, getDefaultFilter(column))
         }
       }}
@@ -481,7 +483,7 @@ function FilterFieldSelector<TData extends RowData>({
         <FacetedList>
           <FacetedEmpty>No fields found.</FacetedEmpty>
           <FacetedGroup>
-            {columns.map((column) => (
+            {A.map(columns, (column) => (
               <FacetedItem key={column.id} value={column.id}>
                 <bdi className="truncate">{column.columnDef.meta?.label ?? column.id}</bdi>
                 <FacetedItemIndicator />
@@ -530,7 +532,7 @@ function FilterOperatorSelector({
       </SelectTrigger>
       <SelectContent id={listboxId}>
         <SelectGroup>
-          {getFilterOperators(filter.variant).map((operator) => (
+          {A.map(getFilterOperators(filter.variant), (operator) => (
             <SelectItem key={operator.value} value={operator.value} className="lowercase">
               {operator.label}
             </SelectItem>
@@ -672,7 +674,7 @@ function SelectFilterValue<TData extends RowData>({
         <FacetedList>
           <FacetedEmpty>No options found.</FacetedEmpty>
           <FacetedGroup>
-            {getColumnSelectOptions(columnMeta).map((option) => (
+            {A.map(getColumnSelectOptions(columnMeta), (option) => (
               <FacetedItem key={option.value} value={option.value}>
                 {option.icon && <option.icon />}
                 <bdi className="flex-1 truncate">{option.label}</bdi>
@@ -707,7 +709,7 @@ function DateFilterValue<TData extends RowData>({
           aria-controls={listboxId}
           aria-label={`${label} date filter`}
           variant="outline"
-          className={cn("w-full justify-start text-start", !startDate && "text-muted-foreground")}
+          className={cn("w-full justify-start text-start", startDate === undefined && "text-muted-foreground")}
         >
           <CalendarIcon />
           <bdi className="truncate">{getDateFilterLabel(filter) ?? "Pick a date"}</bdi>
@@ -720,10 +722,10 @@ function DateFilterValue<TData extends RowData>({
             autoFocus
             captionLayout="dropdown"
             mode="range"
-            selected={startDate ? { from: startDate, to: endDate } : undefined}
+            selected={startDate === undefined ? undefined : { from: startDate, to: endDate }}
             onSelect={(range) =>
               onFilterUpdate(filter.filterId, {
-                value: range ? [getFilterDateValue(range.from), getFilterDateValue(range.to)] : []
+                value: range === undefined ? [] : [getFilterDateValue(range.from), getFilterDateValue(range.to)]
               })
             }
           />

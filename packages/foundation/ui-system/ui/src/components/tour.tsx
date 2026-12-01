@@ -24,7 +24,12 @@
 
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -44,6 +49,8 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react"
 import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui"
 import * as React from "react"
 import * as ReactDOM from "react-dom"
+
+import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
 import { Button } from "@inventory/ui/components/button"
 import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
@@ -383,13 +390,18 @@ const setValue: {
 
   draw.onValueChange?.(next)
 
-  if (nextStep && draw.autoScroll) {
+  if (nextStep !== undefined && draw.autoScroll) {
     const targetElement = getTargetElement(nextStep.target)
-    if (targetElement) {
+    if (targetElement !== null) {
       onScrollToElement(targetElement, { scrollBehavior: draw.scrollBehavior, scrollOffset: draw.scrollOffset })
     }
   }
 })
+
+/** Runs `run` once the current task is done, as upstream's `setTimeout(run, 0)`. */
+function afterThisTask(run: () => void): void {
+  pageRuntime().runFork(Duration.zero.pipe(Effect.sleep, Effect.andThen(Effect.sync(run))))
+}
 
 /** A handler of a tour event as a listener for it. */
 function asListener(handler: ((event: CustomEvent<Record<string, never>>) => void) | undefined) {
@@ -431,7 +443,7 @@ const whileOpen: {
   function onKeyDown(event: KeyboardEvent) {
     if (event.key !== "Escape" || !openNow(tour)) return
     const onEscapeKeyDown = tour.drawn.current?.onEscapeKeyDown
-    if (onEscapeKeyDown) {
+    if (onEscapeKeyDown !== undefined) {
       onEscapeKeyDown(event)
       if (event.defaultPrevented) return
     }
@@ -455,25 +467,25 @@ function afterClose(tour: TourInstance): void {
     draw.onSkip?.()
   }
 
-  setTimeout(() => {
+  afterThisTask(() => {
     const container = tour.portal.current ?? document.body
     const closeAutoFocusEvent = new CustomEvent(CLOSE_AUTO_FOCUS, EVENT_OPTIONS)
     const onCloseAutoFocus = asListener(tour.drawn.current?.onCloseAutoFocus)
 
-    if (onCloseAutoFocus) {
+    if (onCloseAutoFocus !== undefined) {
       container.addEventListener(CLOSE_AUTO_FOCUS, onCloseAutoFocus, { once: true })
     }
     container.dispatchEvent(closeAutoFocusEvent)
 
     if (!closeAutoFocusEvent.defaultPrevented) {
       const elementToFocus = tour.opener.current
-      if (elementToFocus && document.body.contains(elementToFocus)) {
+      if (elementToFocus !== null && document.body.contains(elementToFocus)) {
         elementToFocus.focus({ preventScroll: true })
       }
     }
 
     tour.opener.current = null
-  }, 0)
+  })
 }
 
 /** Upstream's `useScrollLock`, while a modal tour is open. */
@@ -512,7 +524,10 @@ function makeTour(registry: AtomRegistry.AtomRegistry): TourInstance {
         addFocusGuards()
         get.addFinalizer(() => {
           removeFocusGuards()
-          registry.update(tour.steps, (steps) => steps.filter((each) => each !== step))
+          registry.update(
+            tour.steps,
+            A.filter((each) => each !== step)
+          )
         })
         return step
       }).pipe(Atom.setIdleTTL(0))
@@ -591,10 +606,16 @@ const onScrollToElement: {
 )
 
 function getSideAndAlignFromPlacement(placement: Placement): readonly [Side, Align] {
-  const [side, align = "center"] = placement.split("-")
+  const [side, align = "center"] = Str.split(placement, "-")
   return [
-    SIDE_OPTIONS.find((option) => option === side) ?? "bottom",
-    ALIGN_OPTIONS.find((option) => option === align) ?? "center"
+    O.getOrElse(
+      A.findFirst(SIDE_OPTIONS, (option) => option === side),
+      (): Side => "bottom"
+    ),
+    O.getOrElse(
+      A.findFirst(ALIGN_OPTIONS, (option) => option === align),
+      (): Align => "center"
+    )
   ]
 }
 
@@ -707,13 +728,13 @@ const startFocusTrap: {
     const walker = document.createTreeWalker(container, NodeFilter.SHOW_ELEMENT, {
       acceptNode: (node: Node) => {
         if (!(node instanceof HTMLElement || node instanceof SVGElement)) return NodeFilter.FILTER_SKIP
-        const isHidden = node instanceof HTMLElement && node.hidden
+        const isHidden = node instanceof HTMLElement && node.hidden !== false
         const isHiddenInput = node instanceof HTMLInputElement && node.type === "hidden"
         if (isHidden || isHiddenInput) return NodeFilter.FILTER_SKIP
         return node.tabIndex >= 0 ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP
       }
     })
-    while (walker.nextNode()) {
+    while (walker.nextNode() !== null) {
       const node = walker.currentNode
       if (node instanceof HTMLElement || node instanceof SVGElement) nodes.push(node)
     }
@@ -741,9 +762,7 @@ const startFocusTrap: {
     if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return
 
     const [first, last] = getTabbableEdges()
-    const hasTabbableElements = first && last
-
-    if (!hasTabbableElements) {
+    if (first === undefined || last === undefined) {
       if (document.activeElement === container) event.preventDefault()
       return
     }
@@ -759,7 +778,7 @@ const startFocusTrap: {
 
   const openAutoFocusEvent = new CustomEvent(OPEN_AUTO_FOCUS, EVENT_OPTIONS)
   const onOpenAutoFocus = asListener(tour.drawn.current?.onOpenAutoFocus)
-  if (onOpenAutoFocus) {
+  if (onOpenAutoFocus !== undefined) {
     container.addEventListener(OPEN_AUTO_FOCUS, onOpenAutoFocus, { once: true })
   }
   container.dispatchEvent(openAutoFocusEvent)
@@ -782,26 +801,26 @@ const startFocusTrap: {
 
     if (openNow(tour)) return
 
-    setTimeout(() => {
+    afterThisTask(() => {
       const onCloseAutoFocus = asListener(tour.drawn.current?.onCloseAutoFocus)
       const closeAutoFocusEvent = new CustomEvent(CLOSE_AUTO_FOCUS, EVENT_OPTIONS)
-      if (onCloseAutoFocus) {
+      if (onCloseAutoFocus !== undefined) {
         container.addEventListener(CLOSE_AUTO_FOCUS, onCloseAutoFocus, { once: true })
       }
       container.dispatchEvent(closeAutoFocusEvent)
 
       if (
         !closeAutoFocusEvent.defaultPrevented &&
-        previouslyFocusedElement &&
+        previouslyFocusedElement !== null &&
         document.body.contains(previouslyFocusedElement)
       ) {
         previouslyFocusedElement.focus({ preventScroll: true })
       }
 
-      if (onCloseAutoFocus) {
+      if (onCloseAutoFocus !== undefined) {
         container.removeEventListener(CLOSE_AUTO_FOCUS, onCloseAutoFocus)
       }
-    }, 0)
+    })
   }
 })
 
@@ -817,7 +836,7 @@ const startStep: {
 
   function onPointerDown(event: PointerEvent) {
     const draw = tour.drawn.current
-    if (draw && event.target && !step.pointerInside.current) {
+    if (draw !== null && event.target !== null && !step.pointerInside.current) {
       const pointerDownOutsideEvent = new CustomEvent(POINTER_DOWN_OUTSIDE, {
         ...EVENT_OPTIONS,
         detail: { originalEvent: event }
@@ -846,13 +865,13 @@ const startStep: {
   function onFocusIn(event: FocusEvent) {
     const target = event.target instanceof Node ? event.target : null
     const options = step.drawn.current?.options
-    const targetElement = options ? getTargetElement(options.target) : null
+    const targetElement = options !== undefined ? getTargetElement(options.target) : null
 
     const isFocusInStep = stepElement.contains(target)
-    const isFocusInTarget = targetElement?.contains(target)
+    const isFocusInTarget = targetElement?.contains(target) === true
 
     const draw = tour.drawn.current
-    if (draw && event.target && !step.focusInside.current && !isFocusInStep && !isFocusInTarget) {
+    if (draw !== null && event.target !== null && !step.focusInside.current && !isFocusInStep && !isFocusInTarget) {
       const interactOutsideEvent = new CustomEvent(INTERACT_OUTSIDE, {
         ...EVENT_OPTIONS,
         detail: { originalEvent: event }
@@ -974,7 +993,7 @@ const TourPartsContext = React.createContext<PartsDraw | null>(null)
 function useTourParts(consumerName: string) {
   // oxlint-disable-next-line no-restricted-properties -- the parts read what the tour and their step were drawn with (file header)
   const parts = React.useContext(TourPartsContext)
-  if (!parts) {
+  if (parts === null) {
     throw new Error(`\`${consumerName}\` must be used within \`${ROOT_NAME}\``)
   }
   return parts
@@ -984,7 +1003,7 @@ const stepPartsOf: {
   (consumerName: string): (parts: PartsDraw) => StepParts
   (parts: PartsDraw, consumerName: string): StepParts
 } = dual(2, (parts: PartsDraw, consumerName: string): StepParts => {
-  if (!parts.step) {
+  if (parts.step === null) {
     throw new Error(`\`${consumerName}\` must be used within \`${STEP_NAME}\``)
   }
   return parts.step
@@ -1095,7 +1114,7 @@ function Tour(props: TourProps) {
     defaultFooter: false
   }))
 
-  const RootPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const RootPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <TourPartsContext.Provider value={parts}>
@@ -1157,16 +1176,16 @@ const getMiddleware: {
             left: stepData.collisionPadding?.left ?? 0
           }
 
-    const boundary = Array.isArray(stepData.collisionBoundary)
+    const boundary = A.isArray(stepData.collisionBoundary)
       ? stepData.collisionBoundary
-      : stepData.collisionBoundary
+      : P.isNotNullish(stepData.collisionBoundary)
         ? [stepData.collisionBoundary]
         : []
     const hasExplicitBoundaries = A.isReadonlyArrayNonEmpty(boundary)
 
     const detectOverflowOptions = {
       padding,
-      boundary: boundary.filter((b): b is Element => b !== null),
+      boundary: A.filter(boundary, (b): b is Element => b !== null),
       altBoundary: hasExplicitBoundaries
     }
 
@@ -1176,7 +1195,7 @@ const getMiddleware: {
         alignmentAxis: crossAxisOffset
       })
     ]
-    if (stepData.avoidCollisions) {
+    if (stepData.avoidCollisions === true) {
       middleware.push(
         shift({
           mainAxis: true,
@@ -1187,10 +1206,10 @@ const getMiddleware: {
         flip({ ...detectOverflowOptions })
       )
     }
-    if (arrow) {
+    if (arrow !== null) {
       middleware.push(onArrow({ element: arrow, padding: stepData.arrowPadding }))
     }
-    if (stepData.hideWhenDetached) {
+    if (stepData.hideWhenDetached === true) {
       middleware.push(
         hide({
           strategy: "referenceHidden",
@@ -1259,12 +1278,17 @@ function TourStep(props: TourStepProps) {
   }
   step.drawn.current = { tour, options: stepOptions }
 
-  const isCurrentStep = steps.indexOf(step) === value
+  const isCurrentStep =
+    O.getOrElse(
+      A.findFirstIndex(steps, (entry) => entry === step),
+      () => -1
+    ) === value
   // The current step's options: what upstream read as the steps' entry at the current value.
   const stepData = isCurrentStep ? stepOptions : undefined
-  const targetElement = stepData ? getTargetElement(stepData.target) : null
+  const targetElement = stepData !== undefined ? getTargetElement(stepData.target) : null
 
-  const middleware = stepData ? getMiddleware(stepData, resolvedSideOffset, resolvedAlignOffset, arrow) : NO_MIDDLEWARE
+  const middleware =
+    stepData !== undefined ? getMiddleware(stepData, resolvedSideOffset, resolvedAlignOffset, arrow) : NO_MIDDLEWARE
 
   const placement = getPlacement(stepData?.side ?? side, stepData?.align ?? align)
 
@@ -1289,7 +1313,7 @@ function TourStep(props: TourStepProps) {
   const arrowX = middlewareData.arrow?.x
   const arrowY = middlewareData.arrow?.y
   const cannotCenterArrow = middlewareData.arrow?.centerOffset !== 0
-  const isHidden = hideWhenDetached && middlewareData.hide?.referenceHidden
+  const isHidden = hideWhenDetached && middlewareData.hide?.referenceHidden === true
 
   const stepParts = step.keep.parts(
     [parts, stepId, arrowX, arrowY, placedSide, placedAlign, cannotCenterArrow],
@@ -1310,11 +1334,11 @@ function TourStep(props: TourStepProps) {
   )
   const defaultFooterParts = step.keep.defaultFooter([stepParts], () => ({ ...stepParts, defaultFooter: true }))
 
-  if (!open || !stepData || (!targetElement && !forceMount) || !isCurrentStep) {
+  if (!open || stepData === undefined || (targetElement === null && !forceMount) || !isCurrentStep) {
     return null
   }
 
-  const StepPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const StepPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <TourPartsContext.Provider value={stepParts}>
@@ -1354,7 +1378,7 @@ function TourStep(props: TourStepProps) {
         }}
       >
         {children}
-        {!footer && (
+        {footer === null && (
           <TourPartsContext.Provider value={defaultFooterParts}>{parts.stepFooter}</TourPartsContext.Provider>
         )}
       </StepPrimitive>
@@ -1374,7 +1398,7 @@ function TourSpotlight(props: TourSpotlightProps) {
 
   if (!open && !forceMount) return null
 
-  const SpotlightPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const SpotlightPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <SpotlightPrimitive
@@ -1404,9 +1428,9 @@ function TourSpotlightRing(props: TourSpotlightRingProps) {
   const spotlightRect = useAtomValue(tour.mask, maskRectOf)
 
   if (!open && !forceMount) return null
-  if (!spotlightRect) return null
+  if (spotlightRect === null) return null
 
-  const RingPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const RingPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <RingPrimitive
@@ -1489,7 +1513,7 @@ function TourArrow(props: TourArrowProps) {
         {...arrowProps}
         className={cn("block fill-popover stroke-border", className)}
       >
-        {asChild ? children : <polygon points="0,0 30,0 15,10" />}
+        {asChild === true ? children : <polygon points="0,0 30,0 15,10" />}
       </svg>
     </span>
   )
@@ -1500,7 +1524,7 @@ function TourHeader(props: DivProps) {
 
   const { dir } = useTourParts(HEADER_NAME)
 
-  const HeaderPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const HeaderPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <HeaderPrimitive
@@ -1517,7 +1541,7 @@ function TourTitle(props: DivProps) {
 
   const { dir, step } = useTourParts(TITLE_NAME)
 
-  const TitlePrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const TitlePrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <TitlePrimitive
@@ -1535,7 +1559,7 @@ function TourDescription(props: DivProps) {
 
   const { dir, step } = useTourParts(DESCRIPTION_NAME)
 
-  const DescriptionPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const DescriptionPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <DescriptionPrimitive
@@ -1564,7 +1588,7 @@ function TourClose(props: TourCloseProps) {
     closeTour(tour)
   }
 
-  const ClosePrimitive = asChild ? SlotPrimitive.Slot : "button"
+  const ClosePrimitive = asChild === true ? SlotPrimitive.Slot : "button"
 
   return (
     <ClosePrimitive
@@ -1688,7 +1712,7 @@ function TourStepCounter(props: TourStepCounterProps) {
   const { tour, value } = useTourParts(STEP_COUNTER_NAME)
   const steps = useAtomValue(tour.steps)
 
-  const StepCounterPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const StepCounterPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <StepCounterPrimitive
@@ -1712,7 +1736,7 @@ function TourFooter(props: DivProps) {
   const footerRef = useAtomValue(footerRefs(refKey([instance, ref, step, parts.defaultFooter])))
   footerRef.draw(footer.attach({ userRef: ref, step, isDefault: parts.defaultFooter }))
 
-  const FooterPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const FooterPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <FooterPrimitive

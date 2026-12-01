@@ -13,6 +13,8 @@
 
 import { useAtomValue } from "@effect/atom-react"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
 import type { Cell, RowData } from "@tanstack/react-table"
@@ -110,7 +112,7 @@ export const DataGridDataCell = React.memo(DataGridDataCellImpl, (prev, next) =>
     return false
   }
   // Written cells take their values straight from `updateCells`.
-  if (next.cell.column.columnDef.meta?.writeCell) return true
+  if (next.cell.column.columnDef.meta?.writeCell !== undefined) return true
   if (getHasCustomCell(next.cell.column) || getHasCustomDisplay(next.cell.column)) {
     return prev.cell.row.original === next.cell.row.original
   }
@@ -126,7 +128,7 @@ function DataGridDataCellImpl<TData extends RowData>({ isScrolling, ...props }: 
   const rowId = cell.row.id
   const isPreview = useAtomValue(cellKept(React.useId())).isPreview(rowId, isScrolling)
 
-  if (writeCell) {
+  if (writeCell !== undefined) {
     return <DataGridWrittenCell key={rowId} {...props} writeCell={writeCell} />
   }
 
@@ -224,14 +226,12 @@ function DataGridCustomCellContentImpl<TData extends RowData>({
 const cellPairKey: {
   (columnId: string): (rowId: string) => string
   (rowId: string, columnId: string): string
-} = dual(2, (rowId: string, columnId: string): string => {
-  return `${rowId.length}:${rowId}${columnId}`
-})
+} = dual(2, (rowId: string, columnId: string): string => `${rowId.length}:${rowId}${columnId}`)
 
 function cellPairOf(key: string) {
-  const colon = key.indexOf(":")
-  const rowEnd = colon + 1 + Number(key.slice(0, colon))
-  return { rowId: key.slice(colon + 1, rowEnd), columnId: key.slice(rowEnd) }
+  const colon = O.getOrElse(Str.indexOf(":")(key), () => -1)
+  const rowEnd = colon + 1 + Number(Str.slice(0, colon)(key))
+  return { rowId: Str.slice(colon + 1, rowEnd)(key), columnId: Str.slice(rowEnd)(key) }
 }
 
 // How many times each cell of a table on screen was updated, as an atom that subscribes to the table's cell while

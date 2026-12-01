@@ -12,16 +12,22 @@
 
 // Local change: `Effect` and `Result` carry grid actions' outcomes.
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
-import { dual, identity } from "effect/Function"
+import * as Fiber from "effect/Fiber"
+import { dual, identity, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import * as Str from "effect/String"
 
 import type {
   Cell,
@@ -55,6 +61,9 @@ import {
   sortFn_text,
   tableFeatures
 } from "@tanstack/react-table"
+
+// Local change: timers and the history clock run on the page's one runtime.
+import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
 import {
   createDataGridCoreRowModel,
@@ -116,6 +125,9 @@ export type GridActionResult = Effect.Effect<void>
 type DataGridInstance = Table<DataGridFeatures, RowData>
 type DataGridColumnInstance = Column<DataGridFeatures, RowData>
 type DataGridCellInstance = Cell<DataGridFeatures, RowData>
+
+// Local change: upstream's truthiness test of an optional text, written out (a defined, non-empty string).
+const isFilledText = (value: string | undefined): value is string => P.isNotUndefined(value) && Str.isNonEmpty(value)
 
 interface TableState_DataGridRowHeight {
   rowHeight: RowHeightValue
@@ -469,7 +481,9 @@ const dataGridRowHeightFeature: TableFeature = {
       table_setRowHeight: { fn: setRowHeight },
       table_resetRowHeight: {
         fn: (defaultState?: boolean) =>
-          setRowHeight(defaultState ? DEFAULT_ROW_HEIGHT : (instance.initialState.rowHeight ?? DEFAULT_ROW_HEIGHT))
+          setRowHeight(
+            defaultState === true ? DEFAULT_ROW_HEIGHT : (instance.initialState.rowHeight ?? DEFAULT_ROW_HEIGHT)
+          )
       }
     })
   }
@@ -505,16 +519,16 @@ const dataGridCellEditingFeature: TableFeature = {
       table_setEditingCell: { fn: setEditingCell },
       table_resetEditingCell: {
         fn: (defaultState?: boolean) =>
-          setEditingCell(defaultState ? null : (instance.initialState.editingCell ?? null))
+          setEditingCell(defaultState === true ? null : (instance.initialState.editingCell ?? null))
       },
       table_stopEditing: {
         fn: (options?: StopEditingOptions) => {
-          if (!instance.atoms.editingCell.get()) return
+          if (instance.atoms.editingCell.get() === null) return
 
           setEditingCell(null)
 
-          const direction = options?.moveToNextRow ? "down" : options?.direction
-          if (direction) instance.navigate(direction, {})
+          const direction = options?.moveToNextRow === true ? "down" : options?.direction
+          if (direction !== undefined) instance.navigate(direction, {})
         }
       }
     })
@@ -545,7 +559,9 @@ const dataGridCellEditingFeature: TableFeature = {
             rowId: cell.row.id,
             columnId: cell.column.id
           }
-          if (options?.pendingChar) editingCell.pendingChar = options.pendingChar
+          if (isFilledText(options?.pendingChar)) {
+            editingCell.pendingChar = options.pendingChar
+          }
           table.setEditingCell(editingCell)
         }
       }
@@ -556,7 +572,7 @@ const dataGridCellEditingFeature: TableFeature = {
 function getCanEditColumn<TData extends RowData>(column: Column<DataGridFeatures, TData>) {
   const { options } = column.table
   return (
-    !options.readOnly &&
+    options.readOnly !== true &&
     options.enableCellEditing !== false &&
     column.columnDef.enableCellEditing !== false &&
     !getHasCustomCell(column)
@@ -586,7 +602,7 @@ const getMoveTarget: {
   if (!column.getCanOrder()) return null
   const position = column.getIsPinned() || "center"
   const target = column.table.getPinnedVisibleLeafColumns(position)[column.getIndex(position) + step]
-  return target?.getCanOrder() ? target : null
+  return target?.getCanOrder() === true ? target : null
 })
 
 const moveColumn: {
@@ -594,11 +610,11 @@ const moveColumn: {
   (column: DataGridColumnInstance, step: number): void
 } = dual(2, (column: DataGridColumnInstance, step: number): void => {
   const target = getMoveTarget(column, step)
-  if (!target) return
+  if (target === null) return
   const { table } = column
   const position = column.getIsPinned()
 
-  if (position) {
+  if (position !== false) {
     table.setColumnPinning((prev) => ({
       ...prev,
       [position]: swapItems(prev[position] ?? [], column.id, target.id)
@@ -606,10 +622,13 @@ const moveColumn: {
     return
   }
 
-  const leafColumnIds = table.getAllLeafColumns().map(({ id }) => id)
+  const leafColumnIds = A.map(table.getAllLeafColumns(), ({ id }) => id)
   table.setColumnOrder((prev) =>
     swapItems(
-      [...prev.filter((id) => leafColumnIds.includes(id)), ...leafColumnIds.filter((id) => !prev.includes(id))],
+      [
+        ...A.filter(prev, (id) => A.contains(leafColumnIds, id)),
+        ...A.filter(leafColumnIds, (id) => !A.contains(prev, id))
+      ],
       column.id,
       target.id
     )
@@ -624,6 +643,8 @@ interface IndexedRow {
   row: RowData
   index: number
 }
+
+const byIndex: Order.Order<IndexedRow> = Order.mapInput(Order.Number, (row: IndexedRow) => row.index)
 
 interface RowInsert {
   row: RowData
@@ -657,8 +678,8 @@ interface CellUpdateStore {
   rowIndexes: WeakMap<readonly RowData[], MutableHashMap.MutableHashMap<string, number>>
   reason: DataChangeReason | null
   isFrameScheduled: boolean
-  frameHandle: ReturnType<typeof setTimeout> | number
-  commitTimer: ReturnType<typeof setTimeout> | null
+  frameHandle: Fiber.Fiber<void> | number
+  commitTimer: Fiber.Fiber<void> | null
 }
 
 const dataGridDataFeature: TableFeature = {
@@ -677,7 +698,7 @@ const dataGridDataFeature: TableFeature = {
 
     assignTableAPIs("dataGridDataFeature", table, {
       table_getIsReadOnly: {
-        fn: () => !!instance.options.readOnly
+        fn: () => instance.options.readOnly === true
       },
       table_updateCells: {
         fn: dual(2, (updates: CellUpdate | RowUpdate | (CellUpdate | RowUpdate)[], options: UpdateCellsOptions): void =>
@@ -696,7 +717,7 @@ const dataGridDataFeature: TableFeature = {
         fn: (cells: CellPosition[]) =>
           updateEditableCells(
             instance,
-            cells.map(({ rowId, columnId }) => ({
+            A.map(cells, ({ rowId, columnId }) => ({
               rowId,
               columnId,
               value: getEmptyValueForColumn(instance, columnId)
@@ -807,8 +828,8 @@ const subscribeCell: {
 const entryOf: {
   <K, V>(key: K, make: () => V): (map: MutableHashMap.MutableHashMap<K, V>) => V
   <K, V>(map: MutableHashMap.MutableHashMap<K, V>, key: K, make: () => V): V
-} = dual(3, <K, V>(map: MutableHashMap.MutableHashMap<K, V>, key: K, make: () => V): V => {
-  return O.match(MutableHashMap.get(map, key), {
+} = dual(3, <K, V>(map: MutableHashMap.MutableHashMap<K, V>, key: K, make: () => V): V =>
+  O.match(MutableHashMap.get(map, key), {
     onNone: () => {
       const made = make()
       MutableHashMap.set(map, key, made)
@@ -816,13 +837,13 @@ const entryOf: {
     },
     onSome: identity
   })
-})
+)
 
 const cellUpdateStores = new WeakMap<object, CellUpdateStore>()
 
 function getCellUpdateStore(table: DataGridInstance) {
   let store = cellUpdateStores.get(table)
-  if (!store) {
+  if (store === undefined) {
     store = {
       listeners: MutableHashMap.empty(),
       queued: MutableHashMap.empty(),
@@ -852,7 +873,7 @@ const dependentColumnIdsCache = new WeakMap<object, string[]>()
 function getDependentColumnIds(table: DataGridInstance) {
   const columns = table.getAllLeafColumns()
   let columnIds = dependentColumnIdsCache.get(columns)
-  if (!columnIds) {
+  if (columnIds === undefined) {
     columnIds = []
     for (const column of columns) {
       const { accessorKey } = column.columnDef as { accessorKey?: unknown }
@@ -877,7 +898,7 @@ const applyRowValues: {
 
     for (const [rowId, values] of rows) {
       const row = coreRowsById[rowId]
-      if (!row) continue
+      if (row === undefined) continue
 
       const current = row.original as RowValues
       const listening = MutableHashMap.get(store.listeners, rowId)
@@ -893,7 +914,7 @@ const applyRowValues: {
           const cellListeners = MutableHashMap.get(rowListeners, columnId)
           if (O.isSome(cellListeners)) MutableHashSet.add(store.notify, cellListeners.value)
         }
-        if (!copy) continue
+        if (copy === null) continue
         dependentColumnIds ??= getDependentColumnIds(table)
         for (const dependentColumnId of dependentColumnIds) {
           const cellListeners = MutableHashMap.get(rowListeners, dependentColumnId)
@@ -904,7 +925,7 @@ const applyRowValues: {
       }
 
       const shownRow = shownRowsById[rowId]
-      for (const target of shownRow && shownRow !== row ? [row, shownRow] : [row]) {
+      for (const target of shownRow !== undefined && shownRow !== row ? [row, shownRow] : [row]) {
         target.original = copy
         patchedRows.add(target)
         if (getHasKeys(target._valuesCache)) {
@@ -941,12 +962,12 @@ const updateEditableCells: {
   (updates: CellUpdate | CellUpdate[]): (table: DataGridInstance) => void
   (table: DataGridInstance, updates: CellUpdate | CellUpdate[]): void
 } = dual(2, (table: DataGridInstance, updates: CellUpdate | CellUpdate[]): void => {
-  if (table.options.readOnly) return
-  const updateArray = Array.isArray(updates) ? updates : [updates]
+  if (table.options.readOnly === true) return
+  const updateArray = A.isArray(updates) ? updates : [updates]
   runWithReason(table, "edit", () =>
     updateCells(
       table,
-      updateArray.filter(({ columnId }) => getCanEditCell(table, columnId)),
+      A.filter(updateArray, ({ columnId }) => getCanEditCell(table, columnId)),
       {}
     )
   )
@@ -957,7 +978,7 @@ const runWithReason: {
   <T>(table: DataGridInstance, reason: DataChangeReason, fn: () => T): T
 } = dual(3, <T>(table: DataGridInstance, reason: DataChangeReason, fn: () => T): T => {
   const store = getCellUpdateStore(table)
-  if (store.reason) return fn()
+  if (store.reason !== null) return fn()
   commitCellUpdates(table, store)
   store.reason = reason
   // Local change: `Result.try` where upstream has `try` and `finally`. The reason is cleared whether `fn` returns or
@@ -972,7 +993,7 @@ const commitCellUpdates: {
   (table: DataGridInstance, store: CellUpdateStore): void
 } = dual(2, (table: DataGridInstance, store: CellUpdateStore): void => {
   if (store.commitTimer !== null) {
-    clearTimeout(store.commitTimer)
+    pageRuntime().runFork(Fiber.interrupt(store.commitTimer))
     store.commitTimer = null
   }
   flushCellUpdates(table, store, { isComplete: true })
@@ -981,7 +1002,7 @@ const commitCellUpdates: {
     return
   }
 
-  if (!table.options.onDataChange) {
+  if (table.options.onDataChange == null) {
     MutableHashSet.clear(store.pending)
     MutableHashMap.clear(store.copies)
     MutableHashMap.clear(store.recordedCells)
@@ -1040,7 +1061,7 @@ const commitCellUpdates: {
       changes: recordedChanges,
       addedRows: [],
       removedRows: [],
-      timestamp: Date.now(),
+      timestamp: pageRuntime().runSync(Clock.currentTimeMillis),
       editingCellKey: getEditingCellKey(table, recordedChanges)
     })
   }
@@ -1081,13 +1102,24 @@ const flushCellUpdates: {
   }
 )
 
-function cancelFrame(handle: ReturnType<typeof setTimeout> | number) {
-  if (typeof cancelAnimationFrame === "function" && typeof handle === "number") {
-    cancelAnimationFrame(handle)
+// Local change: a frame is a number from `requestAnimationFrame`, or the fiber `runAfter` started where the platform
+// has none (upstream's `setTimeout`), interrupted to cancel it.
+function cancelFrame(handle: Fiber.Fiber<void> | number) {
+  if (typeof handle === "number") {
+    if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(handle)
   } else {
-    clearTimeout(handle)
+    pageRuntime().runFork(Fiber.interrupt(handle))
   }
 }
+
+// Local change: an Effect fiber that runs `run` once `ms` milliseconds have passed, for upstream's `setTimeout`;
+// interrupting the fiber cancels the wait.
+const runAfter: {
+  (ms: number): (run: () => void) => Fiber.Fiber<void>
+  (run: () => void, ms: number): Fiber.Fiber<void>
+} = dual(2, (run: () => void, ms: number): Fiber.Fiber<void> =>
+  pageRuntime().runFork(Duration.millis(ms).pipe(Effect.sleep, Effect.andThen(Effect.sync(run))))
+)
 
 function notifyCells(store: CellUpdateStore) {
   const notify = A.fromIterable(store.notify)
@@ -1114,7 +1146,7 @@ const getDataIndex: {
   }
   const { rowIndexes } = getCellUpdateStore(table)
   let indexes = rowIndexes.get(data)
-  if (!indexes) {
+  if (indexes === undefined) {
     indexes = MutableHashMap.empty()
     for (let index = 0; index < data.length; index++) {
       const row = data[index]
@@ -1158,20 +1190,20 @@ const pushHistory: {
   (table: DataGridInstance, store: CellUpdateStore, entry: HistoryEntry): void
 } = dual(3, (table: DataGridInstance, store: CellUpdateStore, entry: HistoryEntry): void => {
   if (!getIsUndoRedoEnabled(table)) return
-  const last = store.undoStack.at(-1)
+  const last = O.getOrUndefined(A.last(store.undoStack))
   const byKey = MutableHashMap.empty<string, CellChange>()
   if (P.isNotUndefined(last)) {
     for (const change of last.changes) MutableHashMap.set(byKey, getCellKey(change.rowId, change.columnId), change)
   }
 
   if (
-    last &&
+    last !== undefined &&
     !store.isHistorySealed &&
     getIsCellsOnly(last) &&
     getIsCellsOnly(entry) &&
     (entry.timestamp - last.timestamp < HISTORY_MERGE_DELAY ||
       (entry.editingCellKey !== undefined && entry.editingCellKey === last.editingCellKey)) &&
-    entry.changes.every((change) => MutableHashMap.has(byKey, getCellKey(change.rowId, change.columnId)))
+    A.every(entry.changes, (change) => MutableHashMap.has(byKey, getCellKey(change.rowId, change.columnId)))
   ) {
     for (const change of entry.changes) {
       const key = getCellKey(change.rowId, change.columnId)
@@ -1184,8 +1216,10 @@ const pushHistory: {
         })
       )
     }
-    last.changes = A.fromIterable(MutableHashMap.values(byKey)).filter(
-      (change) => !Object.is(change.previousValue, change.newValue)
+    last.changes = byKey.pipe(
+      MutableHashMap.values,
+      A.fromIterable,
+      A.filter((change) => !Object.is(change.previousValue, change.newValue))
     )
     last.timestamp = entry.timestamp
     if (A.isReadonlyArrayEmpty(last.changes)) store.undoStack.pop()
@@ -1207,7 +1241,7 @@ const getEditingCellKey: {
   const editingCell = table.atoms.editingCell.get()
   const [change] = changes
   if (
-    !change ||
+    change === undefined ||
     changes.length !== 1 ||
     change.rowId !== editingCell?.rowId ||
     change.columnId !== editingCell.columnId
@@ -1223,7 +1257,7 @@ function sealHistory(table: DataGridInstance) {
 
 function getIsUndoRedoEnabled(table: DataGridInstance) {
   const { enableUndoRedo, readOnly } = table.options
-  return enableUndoRedo ?? !readOnly
+  return enableUndoRedo ?? readOnly !== true
 }
 
 function getIsCellsOnly(step: HistoryEntry) {
@@ -1246,7 +1280,9 @@ const getCanEditCell: {
   (table: DataGridInstance, columnId: string): boolean
 } = dual(2, (table: DataGridInstance, columnId: string): boolean => {
   const column = table.getAllFlatColumnsById()[columnId]
-  return column ? column.getCanEdit() : !table.options.readOnly && table.options.enableCellEditing !== false
+  return column !== undefined
+    ? column.getCanEdit()
+    : table.options.readOnly !== true && table.options.enableCellEditing !== false
 })
 
 const getEmptyValueForColumn: {
@@ -1275,13 +1311,16 @@ const addRows: {
       }
     }
 
-    return applyRowChanges(
-      table,
-      store,
-      rows.map((row, offset) => ({ row, index: index + offset })),
-      [],
-      {}
-    ).map(({ row, index: rowIndex }) => table.getRowId(row, rowIndex))
+    return A.map(
+      applyRowChanges(
+        table,
+        store,
+        A.map(rows, (row, offset) => ({ row, index: index + offset })),
+        [],
+        {}
+      ),
+      ({ row, index: rowIndex }) => table.getRowId(row, rowIndex)
+    )
   }
 )
 
@@ -1313,32 +1352,33 @@ const applyRowChanges: {
     commitCellUpdates(table, store)
     const data = getCurrentData(table, store)
 
-    const removedRows: IndexedRow[] = []
+    const foundRows: IndexedRow[] = []
     for (const rowId of removedRowIds) {
       const index = getDataIndex(table, data, rowId)
       const row = data[index]
-      if (index !== -1 && row !== undefined) removedRows.push({ row, index })
+      if (index !== -1 && row !== undefined) foundRows.push({ row, index })
     }
-    removedRows.sort((a, b) => a.index - b.index)
+    const removedRows = A.sort(foundRows, byIndex)
 
     let remaining: RowData[] = [...data]
     if (A.isReadonlyArrayNonEmpty(removedRows)) {
-      const removedIndexes = MutableHashSet.fromIterable(removedRows.map(({ index }) => index))
-      remaining = data.filter((_, index) => !MutableHashSet.has(removedIndexes, index))
+      const removedIndexes = MutableHashSet.fromIterable(A.map(removedRows, ({ index }) => index))
+      remaining = A.filter(data, (_, index) => !MutableHashSet.has(removedIndexes, index))
     }
 
-    const addedRows: IndexedRow[] = inserts
-      .map(({ row, index }) => ({
+    const addedRows: IndexedRow[] = A.sort(
+      A.map(inserts, ({ row, index }) => ({
         row,
         index: Math.max(0, index ?? Number.POSITIVE_INFINITY)
-      }))
-      .sort((a, b) => a.index - b.index)
+      })),
+      byIndex
+    )
     const nextData: RowData[] = []
     let insertAt = 0
     for (let index = 0; index <= remaining.length; index++) {
       while (insertAt < addedRows.length) {
         const insert = addedRows[insertAt]
-        if (!insert || insert.index > nextData.length) break
+        if (insert === undefined || insert.index > nextData.length) break
         insert.index = nextData.length
         nextData.push(insert.row)
         insertAt++
@@ -1347,7 +1387,7 @@ const applyRowChanges: {
     }
     for (; insertAt < addedRows.length; insertAt++) {
       const insert = addedRows[insertAt]
-      if (!insert) continue
+      if (insert === undefined) continue
       insert.index = nextData.length
       nextData.push(insert.row)
     }
@@ -1355,20 +1395,20 @@ const applyRowChanges: {
     if (A.isReadonlyArrayEmpty(addedRows) && A.isReadonlyArrayEmpty(removedRows)) return addedRows
     rowChangeHints.set(nextData, {
       from: data,
-      removedIndexes: removedRows.map(({ index }) => index),
-      insertedIndexes: addedRows.map(({ index }) => index)
+      removedIndexes: A.map(removedRows, ({ index }) => index),
+      insertedIndexes: A.map(addedRows, ({ index }) => index)
     })
     reportDataChange(table, store, nextData, {
       changes: [],
-      addedRows: addedRows.map(({ row }) => row),
-      removedRows: removedRows.map(({ row }) => row)
+      addedRows: A.map(addedRows, ({ row }) => row),
+      removedRows: A.map(removedRows, ({ row }) => row)
     })
     if (history) {
       pushHistory(table, store, {
         changes: [],
         addedRows,
         removedRows,
-        timestamp: Date.now()
+        timestamp: pageRuntime().runSync(Clock.currentTimeMillis)
       })
       store.isHistorySealed = true
     }
@@ -1388,7 +1428,7 @@ const deleteRows: {
   let firstDeletedIndex = -1
   for (let index = 0; index < rows.length; index++) {
     const row = rows[index]
-    if (!row || !MutableHashSet.has(rowIdSet, row.id)) continue
+    if (row === undefined || !MutableHashSet.has(rowIdSet, row.id)) continue
     if (firstDeletedIndex === -1) firstDeletedIndex = index
     deletedRows.push(row)
   }
@@ -1397,28 +1437,28 @@ const deleteRows: {
   let nextFocusedRow = rows[firstDeletedIndex - 1]
   for (let index = firstDeletedIndex + 1; index < rows.length; index++) {
     const row = rows[index]
-    if (row && !MutableHashSet.has(rowIdSet, row.id)) {
+    if (row !== undefined && !MutableHashSet.has(rowIdSet, row.id)) {
       nextFocusedRow = row
       break
     }
   }
   const focusedColumn = table.getFocusedCell()?.column
   const focusedColumnId =
-    focusedColumn && !getIsDataColumn(focusedColumn)
-      ? table.getVisibleLeafColumns().find(getIsDataColumn)?.id
+    focusedColumn !== undefined && !getIsDataColumn(focusedColumn)
+      ? O.getOrUndefined(A.findFirst(table.getVisibleLeafColumns(), (column) => getIsDataColumn(column)))?.id
       : focusedColumn?.id
 
   applyRowChanges(
     table,
     getCellUpdateStore(table),
     [],
-    deletedRows.map((row) => row.id),
+    A.map(deletedRows, (row) => row.id),
     {}
   )
 
   table.resetEditingCell(true)
   table.resetRowSelection(true)
-  if (nextFocusedRow && focusedColumnId) {
+  if (nextFocusedRow !== undefined && isFilledText(focusedColumnId)) {
     table.setFocusedCell(nextFocusedRow.id, focusedColumnId)
     table.options.onCellFocus?.({
       rowId: nextFocusedRow.id,
@@ -1436,7 +1476,7 @@ function undo(table: DataGridInstance) {
     return 0
   }
   const entry = store.undoStack.pop()
-  if (!entry) return 0
+  if (entry === undefined) return 0
   const count = applyHistoryEntry(table, store, entry, true)
   store.redoStack.push(entry)
   store.isHistorySealed = true
@@ -1447,9 +1487,11 @@ function undo(table: DataGridInstance) {
 const getIsHistoryStale: {
   (store: CellUpdateStore): (table: DataGridInstance) => boolean
   (table: DataGridInstance, store: CellUpdateStore): boolean
-} = dual(2, (table: DataGridInstance, store: CellUpdateStore): boolean => {
-  return !table.options.getRowId && store.reported !== null && getCurrentData(table, store) !== store.reported.data
-})
+} = dual(
+  2,
+  (table: DataGridInstance, store: CellUpdateStore): boolean =>
+    table.options.getRowId == null && store.reported !== null && getCurrentData(table, store) !== store.reported.data
+)
 
 function clearHistory(table: DataGridInstance) {
   const store = getCellUpdateStore(table)
@@ -1465,18 +1507,18 @@ const applyHistoryEntry: {
   const applyCells = () =>
     updateCells(
       table,
-      entry.changes.map(({ rowId, columnId, previousValue, newValue }) => ({
+      A.map(entry.changes, ({ rowId, columnId, previousValue, newValue }) => ({
         rowId,
         columnId,
         value: isUndo ? previousValue : newValue
       })),
       { history: false }
     )
-  const getRowIds = (rows: IndexedRow[]) => rows.map(({ row, index }) => table.getRowId(row, index))
+  const getRowIds = (rows: IndexedRow[]) => A.map(rows, ({ row, index }) => table.getRowId(row, index))
   const getMissingRows = (rows: IndexedRow[]) => {
-    if (!table.options.getRowId) return rows
+    if (table.options.getRowId == null) return rows
     const data = getCurrentData(table, store)
-    return rows.filter(({ row, index }) => getDataIndex(table, data, table.getRowId(row, index)) === -1)
+    return A.filter(rows, ({ row, index }) => getDataIndex(table, data, table.getRowId(row, index)) === -1)
   }
   const applyRows = () =>
     isUndo
@@ -1510,11 +1552,11 @@ const updateCells: {
     updates: CellUpdate | RowUpdate | (CellUpdate | RowUpdate)[],
     options: UpdateCellsOptions
   ): void => {
-    const updateArray = Array.isArray(updates) ? updates : [updates]
+    const updateArray = A.isArray(updates) ? updates : [updates]
     if (A.isReadonlyArrayEmpty(updateArray)) return
     const store = getCellUpdateStore(table)
 
-    if (options?.history ?? !options?.batch) {
+    if (options?.history ?? options?.batch !== true) {
       for (const update of updateArray) {
         const columnIds = entryOf(store.recordedCells, update.rowId, () => MutableHashSet.empty<string>())
         if ("values" in update) {
@@ -1525,7 +1567,7 @@ const updateCells: {
       }
     }
 
-    if (options?.batch) {
+    if (options?.batch === true) {
       mergeUpdates(updateArray, (rowId) => (MutableHashMap.has(store.listeners, rowId) ? store.queued : store.deferred))
       if (MutableHashMap.size(store.queued) > 0 && !store.isFrameScheduled) {
         store.isFrameScheduled = true
@@ -1534,10 +1576,10 @@ const updateCells: {
           flushCellUpdates(table, store, {})
         })
       }
-      store.commitTimer ??= setTimeout(
-        () => commitCellUpdates(table, store),
-        table.options.batchUpdateDelay ?? DEFAULT_BATCH_UPDATE_DELAY
-      )
+      store.commitTimer ??= runAfter(() => {
+        store.commitTimer = null
+        commitCellUpdates(table, store)
+      }, table.options.batchUpdateDelay ?? DEFAULT_BATCH_UPDATE_DELAY)
       return
     }
 
@@ -1572,7 +1614,7 @@ const mergeUpdates: {
 )
 
 function requestFrame(callback: () => void) {
-  return typeof requestAnimationFrame === "function" ? requestAnimationFrame(callback) : setTimeout(callback, 16)
+  return typeof requestAnimationFrame === "function" ? requestAnimationFrame(callback) : runAfter(callback, 16)
 }
 
 function redo(table: DataGridInstance) {
@@ -1582,7 +1624,7 @@ function redo(table: DataGridInstance) {
     return 0
   }
   const entry = store.redoStack.pop()
-  if (!entry) return 0
+  if (entry === undefined) return 0
   const count = applyHistoryEntry(table, store, entry, false)
   store.undoStack.push(entry)
   store.isHistorySealed = true
@@ -1645,16 +1687,16 @@ const navigate: {
   (table: DataGridInstance, direction: NavigationDirection, options: NavigateOptions): CellPosition | null => {
     const ranges = table.atoms.cellSelection.get()
     const activeRange = ranges[ranges.length - 1]
-    if (!activeRange) return null
+    if (activeRange === undefined) return null
 
-    if (!options.extend) {
+    if (options.extend !== true) {
       const target = getNavigationTarget(
         table,
         { rowId: activeRange.anchorRowId, columnId: activeRange.anchorColumnId },
         direction,
         options
       )
-      if (!target) return null
+      if (target === null) return null
       table.setFocusedCell(target.rowId, target.columnId)
       table.setEditingCell(null)
       return target
@@ -1666,9 +1708,9 @@ const navigate: {
       direction,
       options
     )
-    if (!target) return null
+    if (target === null) return null
     table.setCellSelection([
-      ...ranges.slice(0, -1),
+      ...A.dropRight(ranges, 1),
       {
         ...activeRange,
         focusRowId: target.rowId,
@@ -1703,11 +1745,12 @@ const getNavigationTarget: {
     const rowIndex = getRowDisplayIndex(table, from.rowId)
     if (rowIndex === -1) return null
 
-    const columnIds = table.getVisibleLeafColumns().map((column) => column.id)
-    const dataColumnIds = table
-      .getVisibleLeafColumns()
-      .filter(getIsDataColumn)
-      .map((column) => column.id)
+    const columnIds = A.map(table.getVisibleLeafColumns(), (column) => column.id)
+    const dataColumnIds = pipe(
+      table.getVisibleLeafColumns(),
+      A.filter((column) => getIsDataColumn(column)),
+      A.map((column) => column.id)
+    )
     const firstDataColumnId = dataColumnIds[0]
     const lastDataColumnId = dataColumnIds[dataColumnIds.length - 1]
     const lastRowIndex = rows.length - 1
@@ -1724,14 +1767,20 @@ const getNavigationTarget: {
       columnId: nextColumn
     }))
     const sideways = (toward: "left" | "right"): Landing => {
-      const horizontalIds = options.extend ? dataColumnIds : columnIds
-      const columnIndex = horizontalIds.indexOf(from.columnId)
+      const horizontalIds = options.extend === true ? dataColumnIds : columnIds
+      const columnIndex = O.getOrElse(
+        A.findFirstIndex(horizontalIds, (id) => id === from.columnId),
+        () => -1
+      )
       const step = (toward === "right") !== (table.options.dir === "rtl") ? 1 : -1
       const adjacentColumnId = horizontalIds[columnIndex + step]
-      return at(rowIndex, columnIndex !== -1 && adjacentColumnId ? adjacentColumnId : from.columnId)
+      return at(rowIndex, columnIndex !== -1 && isFilledText(adjacentColumnId) ? adjacentColumnId : from.columnId)
     }
     const pageSideways = (toward: "pageleft" | "pageright"): Landing => {
-      const columnIndex = dataColumnIds.indexOf(from.columnId)
+      const columnIndex = O.getOrElse(
+        A.findFirstIndex(dataColumnIds, (id) => id === from.columnId),
+        () => -1
+      )
       if (columnIndex === -1) return at(rowIndex, from.columnId)
       const step = toward === "pageright" ? HORIZONTAL_PAGE_SIZE : -HORIZONTAL_PAGE_SIZE
       return at(
@@ -1749,7 +1798,7 @@ const getNavigationTarget: {
         isBackward: toward === "shift+tab",
         getIsColumnTabbable: (columnId) => MutableHashSet.has(dataColumnIdSet, columnId)
       })
-      return target ? at(target.rowIndex, target.columnId) : null
+      return target !== null ? at(target.rowIndex, target.columnId) : null
     }
 
     const landing = NavigationDirections.match(direction, {
@@ -1770,12 +1819,12 @@ const getNavigationTarget: {
       tab: tabbed,
       "shift+tab": tabbed
     })
-    if (!landing) return null
+    if (landing === null) return null
     const nextRowIndex = landing.rowIndex
     const nextColumnId = landing.columnId
 
     const nextRow = rows[nextRowIndex]
-    if (!nextRow) return null
+    if (nextRow === undefined) return null
     if (nextRow.id === from.rowId && nextColumnId === from.columnId) return null
 
     return { rowId: nextRow.id, columnId: nextColumnId }
@@ -1820,7 +1869,8 @@ const dataGridClipboardFeature: TableFeature = {
       },
       table_setCutCellGrid: { fn: setCutCellGrid },
       table_resetCutCellGrid: {
-        fn: (defaultState?: boolean) => setCutCellGrid(defaultState ? [] : (instance.initialState.cutCellGrid ?? []))
+        fn: (defaultState?: boolean) =>
+          setCutCellGrid(defaultState === true ? [] : (instance.initialState.cutCellGrid ?? []))
       },
       table_getPasteDialog: {
         fn: () => instance.atoms.pasteDialog.get()
@@ -1829,7 +1879,7 @@ const dataGridClipboardFeature: TableFeature = {
       table_resetPasteDialog: {
         fn: (defaultState?: boolean) =>
           setPasteDialog(
-            defaultState ? DEFAULT_PASTE_DIALOG : (instance.initialState.pasteDialog ?? DEFAULT_PASTE_DIALOG)
+            defaultState === true ? DEFAULT_PASTE_DIALOG : (instance.initialState.pasteDialog ?? DEFAULT_PASTE_DIALOG)
           )
       },
       table_copySelectedCells: {
@@ -1854,10 +1904,10 @@ const writeSelectedCells: {
   Effect.fnUntraced(
     function* (table: DataGridInstance, isCut: boolean): Effect.fn.Return<void, string> {
       const notify = table.options.onClipboardNotice
-      if (isCut && table.options.readOnly) return
+      if (isCut && table.options.readOnly === true) return
 
       const serialized = serializeSelectedCells(table, isCut)
-      if (!serialized) return
+      if (serialized === null) return
 
       yield* Effect.tryPromise({
         try: () => navigator.clipboard.writeText(serialized.text),
@@ -1874,7 +1924,7 @@ const writeSelectedCells: {
       effect.pipe(
         Effect.catch((message) => {
           const notify = table.options.onClipboardNotice
-          return notify
+          return notify != null
             ? Effect.sync(() => notify({ variant: "error", message }))
             : Effect.logWarning("Grid clipboard write failed")
         })
@@ -1894,37 +1944,43 @@ const serializeSelectedCells: {
 } = dual(2, (table: DataGridInstance, includeCellGrid: boolean): SelectedCellsPayload | null => {
   const bounds = table.getCellSelectionBounds()
   const [bound] = bounds
-  if (bounds.length === 1 && bound) {
+  if (bounds.length === 1 && bound !== undefined) {
     return serializeCellRange(table, bound, includeCellGrid)
   }
 
   const cells = getSelectedCells(table)
   if (A.isReadonlyArrayEmpty(cells)) return null
 
-  const cellKeys = MutableHashSet.fromIterable(cells.map((c) => getCellKey(c.rowId, c.columnId)))
-  const rowIds = MutableHashSet.fromIterable(cells.map((cell) => cell.rowId))
-  const columnIdSet = MutableHashSet.fromIterable(cells.map((cell) => cell.columnId))
-  const rows = table.getRowModel().rows.filter((row) => MutableHashSet.has(rowIds, row.id))
-  const columnIds = getDataColumnIds(table).filter((id) => MutableHashSet.has(columnIdSet, id))
+  const cellKeys = MutableHashSet.fromIterable(A.map(cells, (c) => getCellKey(c.rowId, c.columnId)))
+  const rowIds = MutableHashSet.fromIterable(A.map(cells, (cell) => cell.rowId))
+  const columnIdSet = MutableHashSet.fromIterable(A.map(cells, (cell) => cell.columnId))
+  const rows = A.filter(table.getRowModel().rows, (row) => MutableHashSet.has(rowIds, row.id))
+  const columnIds = A.filter(getDataColumnIds(table), (id) => MutableHashSet.has(columnIdSet, id))
 
-  const cellGrid = rows.map((row) =>
-    columnIds.map((columnId) =>
+  const cellGrid = A.map(rows, (row) =>
+    A.map(columnIds, (columnId) =>
       MutableHashSet.has(cellKeys, getCellKey(row.id, columnId)) ? { rowId: row.id, columnId } : null
     )
   )
 
-  const text = rows
-    .map((row) => {
+  const text = pipe(
+    rows,
+    A.map((row) => {
       const cellsByColumnId = row.getAllCellsByColumnId()
-      return columnIds
-        .map((columnId) => {
+      return pipe(
+        columnIds,
+        A.map((columnId) => {
           if (!MutableHashSet.has(cellKeys, getCellKey(row.id, columnId))) return ""
           const cell = cellsByColumnId[columnId]
-          return cell ? quoteTsvField(serializeCellValue(cell.getValue(), cell.column.columnDef.meta?.variant)) : ""
-        })
-        .join("\t")
-    })
-    .join("\n")
+          return cell !== undefined
+            ? quoteTsvField(serializeCellValue(cell.getValue(), cell.column.columnDef.meta?.variant))
+            : ""
+        }),
+        A.join("\t")
+      )
+    }),
+    A.join("\n")
+  )
 
   return { text, cellGrid, cellCount: cells.length }
 })
@@ -1947,7 +2003,7 @@ const serializeCellRange: {
     includeCellGrid: boolean
   ): SelectedCellsPayload<CellPosition[][]> | null => {
     const columnIndexes = table.getCellSelectionColumnIndexes()
-    const columns = table.getVisibleLeafColumns().filter((column) => {
+    const columns = A.filter(table.getVisibleLeafColumns(), (column) => {
       const columnIndex = columnIndexes[column.id]
       return (
         getIsDataColumn(column) &&
@@ -1956,11 +2012,11 @@ const serializeCellRange: {
         columnIndex <= bound.maxColumnIndex
       )
     })
-    const rows = table.getRowModel().rows.slice(bound.minRowIndex, bound.maxRowIndex + 1)
+    const rows = pipe(table.getRowModel().rows, A.take(bound.maxRowIndex + 1), A.drop(bound.minRowIndex))
     if (A.isReadonlyArrayEmpty(columns) || A.isReadonlyArrayEmpty(rows)) return null
 
-    const readValues = columns.map(getColumnValueReader)
-    const variants = columns.map((column) => column.columnDef.meta?.variant)
+    const readValues = A.map(columns, (column) => getColumnValueReader(column))
+    const variants = A.map(columns, (column) => column.columnDef.meta?.variant)
     const lines: string[] = []
     for (const row of rows) {
       let line = ""
@@ -1972,9 +2028,9 @@ const serializeCellRange: {
     }
 
     return {
-      text: lines.join("\n"),
+      text: A.join(lines, "\n"),
       cellGrid: includeCellGrid
-        ? rows.map((row) => columns.map((column) => ({ rowId: row.id, columnId: column.id })))
+        ? A.map(rows, (row) => A.map(columns, (column) => ({ rowId: row.id, columnId: column.id })))
         : [],
       cellCount: rows.length * columns.length
     }
@@ -1982,7 +2038,7 @@ const serializeCellRange: {
 )
 
 function quoteTsvField(field: string) {
-  return /[\t\n\r]/.test(field) || field.startsWith('"') ? `"${field.replaceAll('"', '""')}"` : field
+  return /[\t\n\r]/.test(field) || Str.startsWith('"')(field) ? `"${Str.replaceAll('"', '""')(field)}"` : field
 }
 
 function getSelectedCells(table: DataGridInstance) {
@@ -1991,7 +2047,7 @@ function getSelectedCells(table: DataGridInstance) {
 
   const rows = table.getRowModel().rows
   const columnIds: string[] = []
-  for (const [columnId, columnIndex] of Object.entries(table.getCellSelectionColumnIndexes())) {
+  for (const [columnId, columnIndex] of R.toEntries(table.getCellSelectionColumnIndexes())) {
     columnIds[columnIndex] = columnId
   }
   const dataColumnIds = MutableHashSet.fromIterable(getDataColumnIds(table))
@@ -2000,11 +2056,11 @@ function getSelectedCells(table: DataGridInstance) {
   for (const bound of bounds) {
     for (let rowIndex = bound.minRowIndex; rowIndex <= bound.maxRowIndex; rowIndex++) {
       const rowId = rows[rowIndex]?.id
-      if (!rowId) continue
+      if (!isFilledText(rowId)) continue
 
       for (let columnIndex = bound.minColumnIndex; columnIndex <= bound.maxColumnIndex; columnIndex++) {
         const columnId = columnIds[columnIndex]
-        if (columnId && MutableHashSet.has(dataColumnIds, columnId)) {
+        if (isFilledText(columnId) && MutableHashSet.has(dataColumnIds, columnId)) {
           cells.push({ rowId, columnId })
         }
       }
@@ -2014,10 +2070,11 @@ function getSelectedCells(table: DataGridInstance) {
 }
 
 function getDataColumnIds(table: DataGridInstance) {
-  return table
-    .getVisibleLeafColumns()
-    .filter(getIsDataColumn)
-    .map((column) => column.id)
+  return pipe(
+    table.getVisibleLeafColumns(),
+    A.filter((column) => getIsDataColumn(column)),
+    A.map((column) => column.id)
+  )
 }
 
 function pluralizeCells(count: number) {
@@ -2034,20 +2091,20 @@ const pasteCells: {
     function* (table: DataGridInstance, { expandRows = false }: PasteCellsOptions): Effect.fn.Return<void, string> {
       const { readOnly, createRow, onClipboardNotice: notify } = table.options
       const fallback = "Failed to paste. Please try again."
-      if (readOnly) return
+      if (readOnly === true) return
 
       const focusedCell = table.getFocusedCell()
-      if (!focusedCell) return
+      if (focusedCell === undefined) return
 
       const pasteDialog = table.atoms.pasteDialog.get()
       const dataColumnIds = getDataColumnIds(table)
-      const clipboardText =
-        pasteDialog.clipboardText ||
-        (yield* Effect.tryPromise({
-          try: () => navigator.clipboard.readText(),
-          catch: (error) => (P.isError(error) ? error.message : fallback)
-        }))
-      if (!clipboardText) return
+      const clipboardText = Str.isNonEmpty(pasteDialog.clipboardText)
+        ? pasteDialog.clipboardText
+        : yield* Effect.tryPromise({
+            try: () => navigator.clipboard.readText(),
+            catch: (error) => (P.isError(error) ? error.message : fallback)
+          })
+      if (Str.isEmpty(clipboardText)) return
 
       const target = getPasteTarget(
         table,
@@ -2060,8 +2117,8 @@ const pasteCells: {
       const rowCount = table.getRowModel().rows.length
       const rowsNeeded = target.rowIndex + target.values.length - rowCount
 
-      if (rowsNeeded > 0 && createRow) {
-        if (!expandRows && !pasteDialog.clipboardText) {
+      if (rowsNeeded > 0 && createRow != null) {
+        if (!expandRows && Str.isEmpty(pasteDialog.clipboardText)) {
           table.setPasteDialog({ open: true, rowsNeeded, clipboardText })
           return
         }
@@ -2069,7 +2126,7 @@ const pasteCells: {
           const newRows: RowData[] = []
           for (let i = 0; i < rowsNeeded; i++) {
             const row = yield* settle(() => createRow({ reason: "paste" }), fallback)
-            if (row) newRows.push(row)
+            if (row != null) newRows.push(row)
           }
           runWithReason(table, "paste", () => table.addRows(newRows, {}))
           yield* waitForRowCount(table, rowCount + newRows.length)
@@ -2088,19 +2145,19 @@ const pasteCells: {
       for (const [pasteRowIndex, pasteRow] of target.values.entries()) {
         const rowIndex = target.rowIndex + pasteRowIndex
         const rowId = rows[rowIndex]?.id
-        if (!rowId) break
+        if (!isFilledText(rowId)) break
 
         for (const [pasteColumnIndex, text] of pasteRow.entries()) {
           const columnIndex = target.columnIndex + pasteColumnIndex
           const columnId = dataColumnIds[columnIndex]
-          if (!columnId) break
+          if (!isFilledText(columnId)) break
 
           endRowIndex = Math.max(endRowIndex, rowIndex)
           endColumnIndex = Math.max(endColumnIndex, columnIndex)
 
           const column = table.getAllFlatColumnsById()[columnId]
-          const parsed = column?.getCanEdit() ? parsePastedCellValue(text, column.columnDef.meta) : null
-          if (!parsed) {
+          const parsed = column?.getCanEdit() === true ? parsePastedCellValue(text, column.columnDef.meta) : null
+          if (parsed === null) {
             skippedCount++
             continue
           }
@@ -2109,17 +2166,19 @@ const pasteCells: {
           MutableHashSet.add(writtenCellKeys, getCellKey(rowId, columnId))
 
           const sourceCell = target.isFill ? cutCellGrid[0]?.[0] : cutCellGrid[pasteRowIndex]?.[pasteColumnIndex]
-          if (sourceCell) movedSourceCells.push(sourceCell)
+          if (sourceCell != null) movedSourceCells.push(sourceCell)
         }
       }
 
       if (A.isReadonlyArrayNonEmpty(updates)) {
-        const clearedSourceUpdates = movedSourceCells
-          .filter((cell) => !MutableHashSet.has(writtenCellKeys, getCellKey(cell.rowId, cell.columnId)))
-          .map((cell) => ({
+        const clearedSourceUpdates = pipe(
+          movedSourceCells,
+          A.filter((cell) => !MutableHashSet.has(writtenCellKeys, getCellKey(cell.rowId, cell.columnId))),
+          A.map((cell) => ({
             ...cell,
             value: getEmptyValueForColumn(table, cell.columnId)
           }))
+        )
         table.resetCutCellGrid(true)
         runWithReason(table, "paste", () => updateEditableCells(table, [...updates, ...clearedSourceUpdates]))
 
@@ -2127,7 +2186,12 @@ const pasteCells: {
         const startColumnId = dataColumnIds[target.columnIndex]
         const endRowId = rows[endRowIndex]?.id
         const endColumnId = dataColumnIds[endColumnIndex]
-        if (startRowId && startColumnId && endRowId && endColumnId) {
+        if (
+          isFilledText(startRowId) &&
+          isFilledText(startColumnId) &&
+          isFilledText(endRowId) &&
+          isFilledText(endColumnId)
+        ) {
           table.selectCellRange({
             anchorRowId: startRowId,
             anchorColumnId: startColumnId,
@@ -2156,7 +2220,7 @@ const pasteCells: {
       effect.pipe(
         Effect.catch((message) => {
           const notify = table.options.onClipboardNotice
-          return notify
+          return notify != null
             ? Effect.sync(() => notify({ variant: "error", message }))
             : Effect.logWarning("Grid paste failed")
         })
@@ -2189,7 +2253,10 @@ const getPasteTarget: {
     const rows = table.getRowModel().rows
     const target = {
       rowIndex: getRowDisplayIndex(table, focusedCell.rowId),
-      columnIndex: dataColumnIds.indexOf(focusedCell.columnId),
+      columnIndex: O.getOrElse(
+        A.findFirstIndex(dataColumnIds, (id) => id === focusedCell.columnId),
+        () => -1
+      ),
       values: clipboardRows,
       isFill: false
     }
@@ -2201,14 +2268,17 @@ const getPasteTarget: {
       return target
     }
 
-    const rowIndexById = MutableHashMap.fromIterable(rows.map((row, index) => [row.id, index] as const))
+    const rowIndexById = MutableHashMap.fromIterable(A.map(rows, (row, index) => [row.id, index] as const))
     let minRow = Infinity
     let maxRow = -Infinity
     let minColumn = Infinity
     let maxColumn = -Infinity
     for (const { rowId, columnId } of selectedCells) {
       const rowIndex = O.match(MutableHashMap.get(rowIndexById, rowId), { onNone: () => -1, onSome: identity })
-      const columnIndex = dataColumnIds.indexOf(columnId)
+      const columnIndex = O.getOrElse(
+        A.findFirstIndex(dataColumnIds, (id) => id === columnId),
+        () => -1
+      )
       if (rowIndex === -1 || columnIndex === -1) continue
       minRow = Math.min(minRow, rowIndex)
       maxRow = Math.max(maxRow, rowIndex)
@@ -2220,9 +2290,7 @@ const getPasteTarget: {
     return {
       rowIndex: minRow,
       columnIndex: minColumn,
-      values: Array.from({ length: maxRow - minRow + 1 }, () =>
-        Array.from({ length: maxColumn - minColumn + 1 }, () => singleValue)
-      ),
+      values: A.makeBy(maxRow - minRow + 1, () => A.makeBy(maxColumn - minColumn + 1, () => singleValue)),
       isFill: true
     }
   }
@@ -2309,8 +2377,8 @@ const dataGridSearchFeature: TableFeature = {
     const setSearchQuery = (query: string) => {
       setStateSlice(instance, "searchQuery", query)
       const firstMatch = instance.getSearchMatches()[0]
-      setStateSlice(instance, "searchMatchIndex", firstMatch ? 0 : -1)
-      if (firstMatch) {
+      setStateSlice(instance, "searchMatchIndex", firstMatch !== undefined ? 0 : -1)
+      if (firstMatch !== undefined) {
         instance.setFocusedCell(firstMatch.rowId, firstMatch.columnId)
       }
     }
@@ -2321,7 +2389,7 @@ const dataGridSearchFeature: TableFeature = {
       },
       table_openSearch: {
         fn: () => {
-          if (!instance.options.enableSearch) return
+          if (instance.options.enableSearch !== true) return
           setStateSlice(instance, "searchOpen", true)
           warmSearchTextCache(instance, searchTextCache)
         }
@@ -2408,7 +2476,11 @@ const warmSearchTextCache: {
   const rows = table.getRowModel().rows
   const columns = table.getVisibleLeafColumns()
   getSearchColumnIds(columns, cache)
-  const readValues = columns.filter(getIsDataColumn).map(getColumnValueReader)
+  const readValues = pipe(
+    columns,
+    A.filter((column) => getIsDataColumn(column)),
+    A.map((column) => getColumnValueReader(column))
+  )
   const columnsKey = cache.columnsKey
   const lowerByValue = makeLowerTexts()
   let index = 0
@@ -2419,7 +2491,7 @@ const warmSearchTextCache: {
     }
     while (index < rows.length && deadline.timeRemaining() > 1) {
       const row = rows[index++]
-      if (row) getRowSearchTexts(row, readValues, cache, lowerByValue)
+      if (row !== undefined) getRowSearchTexts(row, readValues, cache, lowerByValue)
     }
     if (index < rows.length) requestIdleCallback(onIdle)
   }
@@ -2431,11 +2503,15 @@ const getSearchMatches: {
   (query: string, columns: SearchColumns, cache: SearchTextCache): (rows: SearchRow[]) => CellPosition[]
   (rows: SearchRow[], query: string, columns: SearchColumns, cache: SearchTextCache): CellPosition[]
 } = dual(4, (rows: SearchRow[], query: string, columns: SearchColumns, cache: SearchTextCache): CellPosition[] => {
-  const lowerQuery = query.trim().toLowerCase()
-  if (!lowerQuery) return []
+  const lowerQuery = pipe(query, Str.trim, Str.toLowerCase)
+  if (Str.isEmpty(lowerQuery)) return []
 
   const dataColumnIds = getSearchColumnIds(columns, cache)
-  const readValues = columns.filter(getIsDataColumn).map(getColumnValueReader)
+  const readValues = pipe(
+    columns,
+    A.filter((column) => getIsDataColumn(column)),
+    A.map((column) => getColumnValueReader(column))
+  )
   const lowerByValue = makeLowerTexts()
 
   const previous = cache.result
@@ -2445,7 +2521,7 @@ const getSearchMatches: {
     previous !== null &&
     previous.rows === rows &&
     previous.columnsKey === cache.columnsKey &&
-    lowerQuery.includes(previous.query)
+    Str.includes(previous.query)(lowerQuery)
   const candidateCount = isNarrowing ? previous.matchedRows.length : rows.length
 
   const hasSameRows = previous !== null && previous.rows === rows && previous.columnsKey === cache.columnsKey
@@ -2461,7 +2537,7 @@ const getSearchMatches: {
     const rowIndex = isNarrowing ? previous.matchedRows[candidate] : candidate
     if (rowIndex === undefined) continue
     const row = rows[rowIndex]
-    if (!row) continue
+    if (row === undefined) continue
 
     if (reusable?.rows[rowIndex] === row && !patchedRows.has(row)) {
       const setKey = reusable.rowKeys[rowIndex]
@@ -2479,7 +2555,7 @@ const getSearchMatches: {
     }
 
     let texts = rowTexts[rowIndex]
-    if (!texts) {
+    if (texts === undefined) {
       texts = getRowSearchTexts(row, readValues, cache, lowerByValue)
       rowTexts[rowIndex] = texts
     }
@@ -2488,7 +2564,8 @@ const getSearchMatches: {
     let maskKey = ""
     for (let index = 0; index < texts.length; index++) {
       const columnId = dataColumnIds[index]
-      if (columnId === undefined || !texts[index]?.includes(lowerQuery)) {
+      const text = texts[index]
+      if (columnId === undefined || text === undefined || !Str.includes(lowerQuery)(text)) {
         continue
       }
       matches.push({ rowId: row.id, columnId })
@@ -2496,16 +2573,21 @@ const getSearchMatches: {
       else maskKey += `${index},`
     }
     const setKey = useBitmask ? mask : maskKey
-    if (!setKey) continue
+    if (P.isNumber(setKey) ? setKey === 0 : Str.isEmpty(setKey)) continue
 
     const columnSet = O.match(MutableHashMap.get(cache.columnSets, setKey), {
       onNone: () => {
         const columnIds = useBitmask
-          ? dataColumnIds.filter((_, index) => mask & (1 << index))
-          : maskKey
-              .slice(0, -1)
-              .split(",")
-              .flatMap((index) => dataColumnIds[Number(index)] ?? [])
+          ? A.filter(dataColumnIds, (_, index) => (mask & (1 << index)) !== 0)
+          : pipe(
+              maskKey,
+              Str.slice(0, -1),
+              Str.split(","),
+              A.flatMap((index) => {
+                const columnId = dataColumnIds[Number(index)]
+                return columnId === undefined ? [] : [columnId]
+              })
+            )
         const made: SearchColumnSet = { columnIds, set: HashSet.fromIterable(columnIds) }
         MutableHashMap.set(cache.columnSets, setKey, made)
         return made
@@ -2534,9 +2616,13 @@ const getSearchColumnIds: {
   (cache: SearchTextCache): (columns: SearchColumns) => string[]
   (columns: SearchColumns, cache: SearchTextCache): string[]
 } = dual(2, (columns: SearchColumns, cache: SearchTextCache): string[] => {
-  const dataColumnIds = columns.filter(getIsDataColumn).map((column) => column.id)
+  const dataColumnIds = pipe(
+    columns,
+    A.filter((column) => getIsDataColumn(column)),
+    A.map((column) => column.id)
+  )
 
-  const columnsKey = dataColumnIds.join("\u0000")
+  const columnsKey = A.join(dataColumnIds, "\u0000")
   if (cache.columnsKey !== columnsKey) {
     cache.columnsKey = columnsKey
     cache.textsByRow = new WeakMap()
@@ -2555,18 +2641,18 @@ const getRowSearchTexts: {
     const original = row.original
     const isCacheable = typeof original === "object" && original !== null
     let texts = isCacheable ? cache.textsByRow.get(original) : undefined
-    if (texts) return texts
+    if (texts !== undefined) return texts
 
-    texts = readValues.map((readValue) => {
+    texts = A.map(readValues, (readValue) => {
       const value = readValue(row)
       if (P.isObjectOrArray(value)) {
         const known = lowerByValue.objects.get(value)
         if (known !== undefined) return known
-        const text = stringifyUnknown(value).toLowerCase()
+        const text = Str.toLowerCase(stringifyUnknown(value))
         lowerByValue.objects.set(value, text)
         return text
       }
-      return entryOf(lowerByValue.primitives, value, () => stringifyUnknown(value).toLowerCase())
+      return entryOf(lowerByValue.primitives, value, () => Str.toLowerCase(stringifyUnknown(value)))
     })
     if (isCacheable) cache.textsByRow.set(original, texts)
     return texts
@@ -2582,7 +2668,7 @@ const goToSearchMatch: {
 
   const index = (table.atoms.searchMatchIndex.get() + step + matches.length) % matches.length
   const match = matches[index]
-  if (!match) return
+  if (match === undefined) return
 
   setStateSlice(table, "searchMatchIndex", index)
   table.setFocusedCell(match.rowId, match.columnId)
@@ -2673,7 +2759,7 @@ const dataGridSelectionFeature: TableFeature = {
 
     const clearSelection = () => {
       const focusedCell = getFocusedCellPosition(instance.atoms.cellSelection.get())
-      if (focusedCell) {
+      if (focusedCell !== null) {
         instance.setFocusedCell(focusedCell.rowId, focusedCell.columnId)
       } else {
         instance.resetCellSelection(true)
@@ -2692,12 +2778,12 @@ const dataGridSelectionFeature: TableFeature = {
       table_getIsCellSelected: {
         fn: dual(2, (rowId: string, columnId: string): boolean => {
           if (
-            !instance.options.enableSingleCellSelection &&
+            instance.options.enableSingleCellSelection !== true &&
             !getHasCellRangeSelection(instance.atoms.cellSelection.get())
           ) {
             return false
           }
-          if (getHasRowSelection(instance) && !instance.atoms.rowSelection.get()[rowId]) {
+          if (getHasRowSelection(instance) && instance.atoms.rowSelection.get()[rowId] !== true) {
             return false
           }
           const row = instance.getRowModel().rowsById[rowId]
@@ -2706,7 +2792,8 @@ const dataGridSelectionFeature: TableFeature = {
       },
       table_getSelectedRangeCellCount: {
         fn: () =>
-          instance.options.enableSingleCellSelection || getHasCellRangeSelection(instance.atoms.cellSelection.get())
+          instance.options.enableSingleCellSelection === true ||
+          getHasCellRangeSelection(instance.atoms.cellSelection.get())
             ? instance.getSelectedCellCount()
             : 0
       },
@@ -2721,7 +2808,7 @@ const dataGridSelectionFeature: TableFeature = {
         fn: (cell: CellPosition) => {
           instance.setCellSelection((ranges) => {
             const activeRange = ranges[ranges.length - 1]
-            if (!activeRange) {
+            if (activeRange === undefined) {
               return [
                 {
                   anchorRowId: cell.rowId,
@@ -2732,7 +2819,7 @@ const dataGridSelectionFeature: TableFeature = {
               ]
             }
             return [
-              ...ranges.slice(0, -1),
+              ...A.dropRight(ranges, 1),
               {
                 ...activeRange,
                 focusRowId: cell.rowId,
@@ -2744,14 +2831,14 @@ const dataGridSelectionFeature: TableFeature = {
       },
       table_selectColumnCells: {
         fn: (columnId: string) => {
-          if (!instance.options.enableColumnSelection) {
+          if (instance.options.enableColumnSelection !== true) {
             clearSelection()
             return
           }
           const rows = instance.getRowModel().rows
           const firstRowId = rows[0]?.id
           const lastRowId = rows[rows.length - 1]?.id
-          if (!firstRowId || !lastRowId) return
+          if (!isFilledText(firstRowId) || !isFilledText(lastRowId)) return
           instance.selectCellRange({
             anchorRowId: firstRowId,
             anchorColumnId: columnId,
@@ -2771,7 +2858,7 @@ const dataGridSelectionFeature: TableFeature = {
       },
       table_endCellDrag: {
         fn: () => {
-          if (instance.atoms.cellDragAnchor.get()) {
+          if (instance.atoms.cellDragAnchor.get() !== null) {
             setStateSlice(instance, "cellDragAnchor", null)
           }
         }
@@ -2801,7 +2888,7 @@ function clearRowSelection(table: DataGridInstance) {
 }
 
 function getHasRowSelection(table: DataGridInstance) {
-  return A.isReadonlyArrayNonEmpty(Object.keys(table.atoms.rowSelection.get()))
+  return A.isReadonlyArrayNonEmpty(R.keys(table.atoms.rowSelection.get()))
 }
 
 function selectAllDataCells(table: DataGridInstance) {
@@ -2811,7 +2898,14 @@ function selectAllDataCells(table: DataGridInstance) {
   const lastRowId = rows[rows.length - 1]?.id
   const firstColumnId = dataColumnIds[0]
   const lastColumnId = dataColumnIds[dataColumnIds.length - 1]
-  if (!firstRowId || !lastRowId || !firstColumnId || !lastColumnId) return
+  if (
+    !isFilledText(firstRowId) ||
+    !isFilledText(lastRowId) ||
+    !isFilledText(firstColumnId) ||
+    !isFilledText(lastColumnId)
+  ) {
+    return
+  }
 
   const allRange = {
     anchorRowId: firstRowId,
@@ -2822,7 +2916,7 @@ function selectAllDataCells(table: DataGridInstance) {
   const focusedCell = getFocusedCellPosition(table.atoms.cellSelection.get())
 
   table.setCellSelection(
-    focusedCell
+    focusedCell !== null
       ? [
           allRange,
           {

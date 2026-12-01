@@ -76,7 +76,7 @@ refused, and so is a comment placed after an opening `"use client"`. In a source
 and so is a JSDoc block with no `@packageDocumentation`, which is either a header missing its tag or the doc of the
 first declaration. A test is a file under a `test/`, `tests/` or `__tests__/` folder or one named `*.test.*` or
 `*.spec.*`; a configuration file is one named `*.config.*`; the vendored ui components are
-`packages/foundation/ui-system/ui/src/components/` and `packages/foundation/ui-system/ui/src/hooks/`, Stage D of the type-check (`docs/laws.md`). Everything
+`packages/foundation/ui-system/ui/src/components/` and `packages/foundation/ui-system/ui/src/hooks/`. Everything
 else is a source module.
 
 ## ID-3. A list method the type-check does not flag is still an `effect/Array` call
@@ -105,12 +105,13 @@ Check: `bun run beep laws native-arrays` (`native-arrays:check`, in `bun run che
 eight methods on any value, and `Array.from(…)` or `Array.of(…)`, through an optional chain too. It reads syntax only:
 the string methods of the same names never reach it, since the type-check refuses them first. It does not read a call
 on a namespace import (`A.sort(…)`, `Str.slice(…)`), on a tagged union's guards (`ViewChange.guards.sort(change)`,
-whose keys are case names) or on a computed member, nor a plain `.mjs` script, nor the vendored ui components.
+whose keys are case names) or on a computed member, nor a plain `.mjs` script. It reads the vendored ui components
+as well.
 
 ## The laws' lists
 
 Each law reads every code file git would commit but `.agents/`, `.codex/`, `scratchpad/`, `vendor/` and the files
-beep-effect's kit holds by their hashes. The first two read the vendored ui components as well; ID-3 leaves them out.
+beep-effect's kit holds by their hashes. All three read the vendored ui components as well.
 No law has a ledger: the sweep of goals/idiom-rules emptied the first two and deleted them, and `native-arrays:check`
 came in with none, so every place is refused. The lists left are the named exceptions in each law's source
 (`emptyChecksSpec` and `nativeArraysSpec` in `packages/tooling/tool/cli/src/commands/Laws/IdiomRules.check.ts`), each

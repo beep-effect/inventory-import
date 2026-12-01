@@ -7,6 +7,8 @@
 "use client"
 
 import * as A from "effect/Array"
+import * as P from "effect/Predicate"
+import * as Str from "effect/String"
 
 import type { Column, ReactTable, RowData } from "@tanstack/react-table"
 import { Subscribe } from "@tanstack/react-table"
@@ -84,9 +86,9 @@ export function DataTableToolbar<TData extends RowData>({
 }: DataTableToolbarProps<TData>) {
   // Worked out in each draw: the table handed in is a new object in each draw of its owner, so upstream's memo on it
   // never kept anything.
-  const filterable = table.getAllLeafColumns().filter((column) => column.getCanFilter())
+  const filterable = A.filter(table.getAllLeafColumns(), (column) => column.getCanFilter())
   const columns =
-    quick === undefined ? filterable : quick.flatMap((id) => filterable.filter((column) => column.id === id))
+    quick === undefined ? filterable : A.flatMap(quick, (id) => A.filter(filterable, (column) => column.id === id))
 
   function onReset() {
     table.resetColumnFilters(true)
@@ -102,7 +104,9 @@ export function DataTableToolbar<TData extends RowData>({
     >
       <div className="flex min-w-[min(100%,24rem)] flex-1 flex-wrap items-center gap-2">
         {search}
-        {globalFilterPlaceholder && table.options.enableGlobalFilter !== false ? (
+        {globalFilterPlaceholder !== undefined &&
+        Str.isNonEmpty(globalFilterPlaceholder) &&
+        table.options.enableGlobalFilter !== false ? (
           <Subscribe source={table.atoms.globalFilter} selector={(globalFilter) => readFilterInputValue(globalFilter)}>
             {(globalFilter) => (
               <Input
@@ -116,7 +120,7 @@ export function DataTableToolbar<TData extends RowData>({
           </Subscribe>
         ) : null}
         {search === undefined
-          ? columns.map((column) => <DataTableToolbarFilter key={column.id} column={column} />)
+          ? A.map(columns, (column) => <DataTableToolbarFilter key={column.id} column={column} />)
           : null}
         <table.Subscribe
           selector={(state) => A.isReadonlyArrayNonEmpty(state.columnFilters) || Boolean(state.globalFilter)}
@@ -136,7 +140,7 @@ export function DataTableToolbar<TData extends RowData>({
             the menus. */}
         {search === undefined
           ? null
-          : columns.map((column) => <DataTableToolbarFilter key={column.id} column={column} />)}
+          : A.map(columns, (column) => <DataTableToolbarFilter key={column.id} column={column} />)}
         {children}
         <DataTableViewOptions table={table} align="end" />
       </div>
@@ -150,7 +154,7 @@ interface DataTableToolbarFilterProps<TData extends RowData> {
 
 function DataTableToolbarFilter<TData extends RowData>({ column }: DataTableToolbarFilterProps<TData>) {
   const columnMeta = column.columnDef.meta
-  if (!columnMeta?.variant) return null
+  if (columnMeta?.variant === undefined) return null
 
   const title = columnMeta.label ?? column.id
   const placeholder = columnMeta.placeholder ?? columnMeta.label
@@ -228,7 +232,7 @@ function DataTableFilterInput<TData extends RowData>({
             column.setFilterValue(event.target.value || undefined)
         }
 
-        if (!unit) return <Input {...inputProps} className={className} />
+        if (unit === undefined || Str.isEmpty(unit)) return <Input {...inputProps} className={className} />
 
         return (
           <InputGroup className={className}>
@@ -248,8 +252,12 @@ function readFilterInputValue(value: unknown) {
     return String(value)
   }
 
-  if (Array.isArray(value)) {
-    return value.join(",")
+  if (A.isArray(value)) {
+    // As the native join: a missing item is empty, any other is its string.
+    return A.join(
+      A.map(value, (item) => (P.isNullish(item) ? "" : String(item))),
+      ","
+    )
   }
 
   return ""

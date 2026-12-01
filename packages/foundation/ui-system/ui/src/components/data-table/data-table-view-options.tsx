@@ -6,6 +6,8 @@
 
 "use client"
 
+import * as A from "effect/Array"
+
 import type { ReactTable, RowData } from "@tanstack/react-table"
 import { Subscribe } from "@tanstack/react-table"
 import { cn } from "cn"
@@ -41,14 +43,20 @@ export function DataTableViewOptions<TData extends RowData>({
   const dir = useDirection()
   // Worked out in each draw: the table handed in is a new object in each draw of its owner, so upstream's memo on it
   // never kept anything.
-  const columns = table.getAllLeafColumns().filter((column) => column.accessorFn !== undefined && column.getCanHide())
+  const columns = A.filter(
+    table.getAllLeafColumns(),
+    (column) => column.accessorFn !== undefined && column.getCanHide()
+  )
 
   return (
     <Subscribe source={table.atoms.columnVisibility}>
       {(columnVisibility) => (
         <Faceted
           multiple
-          value={columns.filter((column) => columnVisibility[column.id] !== false).map((column) => column.id)}
+          value={A.map(
+            A.filter(columns, (column) => columnVisibility[column.id] !== false),
+            (column) => column.id
+          )}
         >
           <FacetedTrigger asChild>
             <Button aria-label="View columns" variant="outline" className="ms-auto" disabled={disabled}>
@@ -61,7 +69,7 @@ export function DataTableViewOptions<TData extends RowData>({
             <FacetedList>
               <FacetedEmpty>No columns found.</FacetedEmpty>
               <FacetedGroup>
-                {columns.map((column) => (
+                {A.map(columns, (column) => (
                   <FacetedItem key={column.id} value={column.id} onSelect={() => column.toggleVisibility()}>
                     <bdi className="truncate">{column.columnDef.meta?.label ?? column.id}</bdi>
                     <FacetedItemIndicator />

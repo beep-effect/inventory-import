@@ -7,6 +7,7 @@
 "use client"
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as Str from "effect/String"
 
@@ -48,7 +49,7 @@ export function DataTableRangeFilter<TData extends RowData>({
   const meta = column.columnDef.meta
   const bounds = getColumnNumberOptions(meta)
 
-  const [startValue, endValue] = getRangeFilterValues(filter.value).map(getInputValue)
+  const [startValue, endValue] = A.map(getRangeFilterValues(filter.value), getInputValue)
   // The boxes' drafts and the ring's delay are atoms of this filter's own; the delay is cleared when it leaves.
   const instance = React.useId()
   const [{ drafts, showInvalid }, setBounds] = useAtom(boundsDraft(instance))
@@ -86,8 +87,8 @@ export function DataTableRangeFilter<TData extends RowData>({
     setDrafts(nextDrafts)
 
     const nextBounds = getValidRangeFilterBounds(getInputValues(nextDrafts), {})
-    if (nextBounds) onBoundsUpdate(nextBounds)
-    onInvalidChange(!nextBounds)
+    if (nextBounds !== null) onBoundsUpdate(nextBounds)
+    onInvalidChange(nextBounds === null)
   })
 
   function onDraftCommit() {
@@ -149,7 +150,7 @@ export function DataTableRangeFilter<TData extends RowData>({
 }
 
 function getRangeFilterValues(value: string | string[]): [string, string] {
-  if (Array.isArray(value)) return [value[0] ?? "", value[1] ?? ""]
+  if (A.isArray(value)) return [value[0] ?? "", value[1] ?? ""]
   return [value, ""]
 }
 
