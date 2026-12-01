@@ -35,6 +35,10 @@ import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
 import type { GitHub } from "../src/commands/Pr/GitHub.service.ts"
 import { GitHubLive } from "../src/commands/Pr/GitHub.service.ts"
+import type { MergeCheck } from "../src/commands/Pr/MergeCheck.service.ts"
+import { MergeCheckLive } from "../src/commands/Pr/MergeCheck.service.ts"
+import type { MergeGitHub } from "../src/commands/Pr/MergeGitHub.service.ts"
+import { MergeGitHubLive } from "../src/commands/Pr/MergeGitHub.service.ts"
 import type { SessionSources } from "../src/commands/Pr/SessionSources.service.ts"
 import { SessionSourcesLive } from "../src/commands/Pr/SessionSources.service.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
@@ -44,6 +48,8 @@ const services = Layer.mergeAll(
   Workstation.layer,
   Vitest.layer,
   GitHubLive,
+  MergeGitHubLive,
+  MergeCheckLive,
   SessionSourcesLive,
   CheckedOutLive,
   AlchemyRegistry.layer.pipe(Layer.provide(FetchHttpClient.layer)),
@@ -116,6 +122,8 @@ layer(services)("beep, the root command", (it) => {
       | Digest.Digest
       | FileSystem.FileSystem
       | GitHub
+      | MergeCheck
+      | MergeGitHub
       | Path.Path
       | RefusingProxy
       | Repo
@@ -144,6 +152,8 @@ layer(services)("beep, the root command", (it) => {
       | Digest.Digest
       | FileSystem.FileSystem
       | GitHub
+      | MergeCheck
+      | MergeGitHub
       | Path.Path
       | RefusingProxy
       | Repo

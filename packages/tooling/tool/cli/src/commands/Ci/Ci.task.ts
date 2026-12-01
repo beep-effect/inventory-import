@@ -48,7 +48,7 @@ import {
   sharedCacheSentence,
   stickyComment
 } from "./Ci.rules.ts"
-import { BaseCandidate, CacheSettings, RobotPin, SecurityReport } from "./Ci.schema.ts"
+import { BaseCandidate, CacheSettings, RobotPin, RunnerLine, SecurityReport } from "./Ci.schema.ts"
 import { CiGitHub, commentEdit, issueRef, labelQuery, newComment, newIssue } from "./CiGitHub.service.ts"
 import { Runner } from "./Runner.service.ts"
 
@@ -238,6 +238,31 @@ const lsRemote = Effect.fn("Ci.lsRemote")(function* (ref: string): Effect.fn.Ret
     .pipe(Effect.catch((error) => Effect.as(Console.error(error.message), { stdout: "", stderr: "" })))
   yield* showStderr(answer.stderr)
   return answer.stdout
+})
+
+/**
+ * `ci tested-main` (ci.yml, `rest`, on a pull request): the `main` the run merged the pull request's head with, the
+ * checkout's first parent, handed to the runner as `main`. The next step carries it in its name, which is where the
+ * merge gate (`pr merge`) reads the `main` a run tested. A checkout with no first parent stops the job.
+ *
+ * @category programs
+ */
+export const testedMainStep = Effect.fn("Ci.testedMain")(function* (): Effect.fn.Return<
+  void,
+  RepoError,
+  Repo | Runner
+> {
+  const repo = yield* Repo
+  const runner = yield* Runner
+  const said = yield* repo.run("git", ["rev-parse", "--verify", "HEAD^1^{commit}"])
+  if (said.code !== 0)
+    return yield* RepoError.make({
+      path: "HEAD^1",
+      message: `The checkout has no first parent, so the main this run tested is unknown: ${Str.trim(said.stderr)}`
+    })
+  const main = Str.trim(said.stdout)
+  yield* Console.log(`ci tested-main: this run merged the head with main at ${main}`)
+  yield* runner.output(A.of(RunnerLine.cases.Plain.make({ name: "main", value: main })))
 })
 
 /**
