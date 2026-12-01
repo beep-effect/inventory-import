@@ -54,8 +54,8 @@ depends on. Packages in one wave run at once, at most four at a time. The vendor
 | E | `@inventory/access-host` (session C) | #380 | 4 | done |
 | E | `@inventory/catalog-host` (session A) | #388 | 4 | done |
 | E | `@inventory/catalog-web` | | | todo |
-| F | `@inventory/model-app` (`apps/model`) | | | todo |
-| G | `@beep/infra` | | | todo |
+| F | `@inventory/model-app` (`apps/model`) (session C) | #402 | 4 | done |
+| G | `@beep/infra` (session C) | #410: round 1 only; rounds 2 to 4 reviewed nothing (Codex out of quota) and are running again on Claude Opus 5.5 | 1 | doing |
 | H | `@inventory/app` (`apps/inventory`, its `scripts/` included) | | | todo |
 | I | The root's scripts and configs: `alchemy.run.ts`, `vitest.shared.ts`, `turbo.json`, the `tsconfig` files | | | todo |
 
@@ -107,7 +107,7 @@ vocabulary 10, openrouter 8, better-auth 5, d1 2. Each would change what a perso
 verifier's call, not checked one by one); none was changed. Ten of csv's closed on 2026-11-29, when the code they
 were in (the streaming channels and `Csv.decodeSchema`) was deleted, so 76 remain, csv 12. Two more went on the refresh after #222: the machine's state now keeps each cell's text and quotation flag together, and the streaming reader with its cumulative positions is gone; the header-row codec's half of a third stays, its streaming writer's half went. So 74 remain, csv 10, each cited at today's lines.
 
-Wave A's repo-cli (#242) held 25 and wave B 26 (kernel 2, review 24), in the same file. Waves C and D so far held 58 (access-contract 6, catalog-contract 28, access-domain 9, ontology 15; usage-contract and usage-domain none), each re-cited against `main` after its pull request merged, and each still standing. The rest of waves C to E so far held 48 more (client 15, form 11, access-host 5, catalog-domain 6, catalog-host 2, access-web 9), re-cited against `main` on 2026-11-30 and each still standing; 34 had moved to other lines, none was fixed or gone. client's two Fallow warnings on #374 are written beside its findings.
+Wave A's repo-cli (#242) held 25 and wave B 26 (kernel 2, review 24), in the same file. Waves C and D so far held 58 (access-contract 6, catalog-contract 28, access-domain 9, ontology 15; usage-contract and usage-domain none), each re-cited against `main` after its pull request merged, and each still standing. The rest of waves C to E so far held 48 more (client 15, form 11, access-host 5, catalog-domain 6, catalog-host 2, access-web 9), re-cited against `main` on 2026-11-30 and each still standing; 34 had moved to other lines, none was fixed or gone. client's two Fallow warnings on #374 are written beside its findings. Waves F and G so far held 10 (model-app 3; infra 7, from its round 1 alone), re-cited against `main` on 2026-11-30 and each still standing; 7 had moved to other lines, none was fixed or gone.
 
 ### Decided
 
@@ -147,6 +147,13 @@ None yet.
   access-host, model-app, infra. The rows and the held findings stay with this session.
 - **`@inventory/form` was missing from the table.** access-web depends on it; it ran as a wave D package.
 - **access-web's walk found a defect the rounds had surfaced.** The sign-in screen gave `press(() => form.handleSubmit())` to an `Atom.fn` setter, and a setter given a function calls it as an updater, so the atom got TanStack's promise and failed with "f is not a function" while the sign-in still went out. On `main` that failure was a silent defect; round 1's typed press made every Sign in log "The sign-in form stopped before it was sent". #399 hands the atom the form instead, and the walk saw a clean console after it.
+- **A model when Codex ran out** (2026-11-30): every Codex lane answered 429 until 2026-12-02 13:01, so infra's
+  rounds 2 to 4 reviewed nothing. A round in which every lens fails now stops as `blocked` and does not count. Benjamin
+  first chose Cursor's Opus 5.5 (`cursor-agent --model claude-opus-5-5-medium`), but that seat was out of Opus until
+  12/11. He then said "just use opus": the driver's `QL_BACKEND=claude` runs every lane as headless Claude
+  `claude-opus-5-5` medium with the same prompts, schemas and gates. Reviewers and the verifier may only read, the
+  fixer does not commit (the driver does), and each round records its model, which the pull request's body names.
+  Infra's rounds 2 to 4 are the first to run on it.
 - **The driver stages before it checks.** client's first round was rolled back because the fixer deleted a file
   without staging the deletion, and `encoded:write` reads paths from the index. The round was recovered from its
   repair commit, and `check:changed` now runs after `git add -A`.
