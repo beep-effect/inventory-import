@@ -382,9 +382,10 @@ ledger part, so a base from before the marker is still a base.
 
 - **`laws block-files`** reads every package's `src`, and a domain's `test`. It refuses a file whose ending names no
   kind, a kind its layer does not hold, or one another kind says (`.store.ts` is `.port.ts`), and a file with no
-  ending outside a library, or in the kit or the form package (rule `holds`). A library's file named for its module and one vendored from beep-effect are not asked. A
-  file under `internal/` is not asked outside a UI package; in a UI package (`internal/uiPackages.ts`: a slice's web
-  package, the client, the review kit, the kit, the form package and an app's `src/web/`) `internal/` is no exemption:
+  ending outside a library, or in the kit or the form package (rule `holds`). A library's file named for its module,
+  outside the kit and the form package, and one vendored from beep-effect are not asked. A file under `internal/` is
+  not asked outside a UI package; in a UI package (`internal/uiPackages.ts`: a slice's web package, the client, the
+  review kit, the kit, the form package and an app's `src/web/`) `internal/` is no exemption:
   `src/internal/` holds `identity.ts` and nothing else, and every other file under an `internal/` folder there, a
   nested `identity.ts` included, is refused and told to move to its module's folder, keeping its name where its
   ending is a kind its layer holds and taking the ending of its kind where it is not (explorations/ideal-architecture,

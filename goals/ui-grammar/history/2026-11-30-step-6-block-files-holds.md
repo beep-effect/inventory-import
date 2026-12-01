@@ -29,22 +29,35 @@ registry what its file holds, as a word the law reads (`uiHolds` in `Kinds.schem
 - **Reads** every file of a UI package (`internal/uiPackages.ts`) whose layer holds its kind and whose row has a
   `uiHolds` other than `machine`, through oxc's syntax tree (`internal/uiHoldsCode.ts`): each `export const`,
   `function`, `class`, `default`, `export { … }` and `export … from`. A component is what `uiComponentsOf`, the one
-  finder of components, says is one; a hook is a `use<X>` name.
+  finder of components, says is one; a hook is a `use<X>` name. Both are known by the local's own name, whatever name it
+  is exported under (`export { Row as RowLine }`, `export { ItemsPage as default }`, `export default function
+  useItems`). In a screen or a component file a capitalised export the finder does not name (an opaque call, a flat
+  compound built with `Object.assign(() => <tr />, { Cell })`) may be a component and passes.
 - **A hand-on** (`export … from`) of a file of another kind is one line in every row, unless the other file is a
   `.state.ts` (rule `state`'s), of the same kind, or of no kind the registry knows (an `internal/` file with no
-  ending).
+  ending). A specifier's `.js` is read through (`./Items.atoms.js` is an atoms file).
 - **Passes in every kind**: a tagged error (a class whose superclass chain calls `TaggedError…`), a type or an
   interface, and a name ending `Words` or `Sentence` (`laws words`').
 - **Not read**: a file under `internal/` (rule `internal`'s), a test, the kit's vendored folders, a file vendored
-  from beep-effect, a `.state.ts`, and a file its layer does not hold (refused for its ending already).
+  from beep-effect, a `.state.ts`, and a file its layer does not hold (refused for its ending already). A file whose
+  kind has no UI row is not read either: 10 today, `.schema.ts` 3 (`packages/review/src/ReviewDecision.schema.ts`),
+  `.layer.ts` 5, `.config.ts` 1 and `.metrics.ts` 1 (`apps/inventory/src/web/lib/Otlp.layer.ts`, `Settings.config.ts`).
 - **The two names**: a UI `.value.ts` exports the name its file is named for; a slice's root runtime
   (`src/<Context>.runtime.ts`) exports `<Context>Client` and `<context>Api`. Both of today's root runtimes pass.
 - **The library lift**: a file of the kit or the form package with no ending was held as a library's file named for its
   module; `place` now gives it `NoEnding` when the package is UI, and that line is counted as rule `holds`' place.
-  Another library's such file is still held.
+  Another library's such file is still held. The lift covers the kit's seven files the UI layers' batch of kinds names
+  and the form package's `Form.ts`, an eighth, under that decision's reason ("in every UI package"). It also changes
+  rule `internal`'s words, not its count, for the three ui-system files under `internal/`
+  (`form/src/internal/errorMessage.ts`, `form/src/internal/NormalizedFieldProblem.ts`, `ui/src/internal/browser.ts`):
+  each is now told to take the ending of its kind in place of keeping its name.
 - **Each refusal** names the export, what it is, what its file holds, and where it goes: the file of its kind beside
   it, only a kind the layer holds. An export with no such home is not refused (none today: a scratch count of the
-  real tree found 0 dropped for that reason).
+  real tree found 0 dropped for that reason). The client holds no data and no hook kind, so a literal constant or a
+  hook in a client `.atoms.ts` passes unread: a known gap, 0 files today, whose answer (where such an export goes) is
+  Benjamin's.
+- **The runtime row** refuses a component, a hook and JSX. A literal constant and a schema pass: the decision on a
+  module's runtime file names neither, and no runtime file exports one today.
 
 ## Its places
 
@@ -76,7 +89,10 @@ The design's census counted about 94 in 41 files. It counted the names a web `.s
 cannot. An opaque call passes, so a file whose export is a call the parser cannot name is not refused.
 
 31 of the 40 `screen` and `component` places are the exports `fast-refresh:check` counts already; `FormHook`'s 9 are
-not, because that law does not read the form package.
+not, because that law does not read the form package. Some are also atoms `laws atom-builds` lists where they are
+built: 10 of the screen and component files with a holds line are in an `atom-builds.json` too
+(`TableAssistant.screen.tsx` exports `assistantScreen` and `assistantPresent`, atoms built in a screen). Each pair of
+lines falls together when the export moves to its own kind's file.
 
 ## The ledger
 
@@ -99,6 +115,10 @@ Each by breaking it once, seeing the test fail, and restoring it:
 - A UI row without `uiHolds`: Kinds' row test fails.
 - The `Unheld` sentence changed: its row in `Findings.test.ts` fails.
 - The components row refusing a component: the pilot test fails on `KeptNotices` and `PageHeader`.
+- A hand-on from another kind passing, or a `.js` specifier read as no kind: the hand-on test fails.
+- A `Words` or `Sentence` name read: the words test fails.
+- The components row refusing a capitalised value, or a capitalised value that draws JSX: the capitalised test fails.
+- A renamed component or hook judged by its exported name: the own-name test fails.
 
 ## Not checked
 

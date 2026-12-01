@@ -1510,8 +1510,8 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
               workspace.layer === "library" &&
               ui &&
               Placement.guards.NoEnding(place({ file, layer: workspace.layer, ui }))
-            const holds = A.appendAll(lifted ? ending : [], heldIn(file, source))
-            return { file, findings: A.appendAll(ending, heldIn(file, source)), holds }
+            const held = heldIn(file, source)
+            return { file, findings: A.appendAll(ending, held), holds: A.appendAll(lifted ? ending : [], held) }
           }),
           { concurrency: 1 }
         )

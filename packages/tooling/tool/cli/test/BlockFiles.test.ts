@@ -1546,6 +1546,8 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
     }
   })
 
+  // `.data.tsx` is not an ending the repository writes (the cells decision keeps one extension a kind); it is used here
+  // so the parser reads the JSX. A real `.data.ts` holding JSX gives an Unread line: see the case below.
   it("passes a data file that names a component, and refuses one that draws JSX", () => {
     expect(
       said(
@@ -1581,6 +1583,72 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
   it("reads no state file, and no file whose layer does not hold its kind", () => {
     expect(said("packages/shop/web/src/Cart.state.ts", "export const limit = 3\n")).toEqual([])
     expect(said("packages/shop/host/src/Items.atoms.ts", "export const limit = 3\n", "host")).toEqual([])
+  })
+
+  it("refuses a value handed on from a file of another kind, and passes one of the same kind, a state file or a key", () => {
+    const rules = "packages/shop/web/src/Items.rules.ts"
+    expect(
+      refused(
+        rules,
+        'export * from "./Items.atoms.ts"\nexport { limit } from "./Items.data"\nexport * from "./Basket.atoms.js"\n'
+      )
+    ).toEqual(["*", "limit", "*"])
+    expect(
+      said(
+        rules,
+        'export * from "./Totals.rules.ts"\nexport { picked } from "./Cart.state.ts"\nexport { api } from "@inventory/client/Api"\n'
+      )
+    ).toEqual([])
+  })
+
+  it("leaves a name ending Words or Sentence to the words law, whatever it is", () => {
+    expect(said("packages/shop/web/src/Items.rules.ts", 'export const itemsWords = { title: "Items" }\n')).toEqual([])
+    expect(
+      said(
+        "packages/shop/web/src/Review.data.ts",
+        "export const reviewWords = (n: number) => n\nexport const countSentence = () => 1\n"
+      )
+    ).toEqual([])
+  })
+
+  it("passes a capitalised value a component file exports, which may be a component, and refuses a lowercase one", () => {
+    const row = "packages/shop/web/src/Row.component.tsx"
+    expect(said(row, "export const RowContext = createContext(null)\n")).toEqual([])
+    expect(said(row, "export const Row = Object.assign(() => <tr />, { Cell: () => <td /> })\n")).toEqual([])
+    expect(refused(row, "export const rowContext = createContext(null)\nexport const row = () => <tr />\n")).toEqual([
+      "rowContext",
+      "row"
+    ])
+  })
+
+  it("knows a component or a hook by its own name, whatever name it is exported under", () => {
+    expect(
+      said("packages/shop/web/src/Row.component.tsx", "const Row = () => <tr />\nexport { Row as RowLine }\n")
+    ).toEqual([])
+    expect(
+      said(
+        "packages/shop/web/src/Items.screen.tsx",
+        "const ItemsPage = () => <main />\nexport { ItemsPage as default }\n"
+      )
+    ).toEqual([])
+    expect(said("packages/shop/web/src/Items.hook.ts", "export default function useItems() { return 1 }\n")).toEqual([])
+    expect(
+      said("packages/shop/web/src/Items.hook.ts", "const useItems = () => 1\nexport { useItems as default }\n")
+    ).toEqual([])
+  })
+
+  it("says a .data.ts that holds JSX could not be read, since a .ts is parsed without JSX", () => {
+    expect(
+      A.map(
+        holdsIn({
+          file: "packages/shop/web/src/Items.data.ts",
+          source: 'export const columns = [{ id: "price", cell: () => <b /> }]\n',
+          layer: "web",
+          root: O.none()
+        }),
+        BlockFilesFinding.guards.Unread
+      )
+    ).toEqual([true])
   })
 
   /** The law's report once main holds the tree and the branch has written `after`. */

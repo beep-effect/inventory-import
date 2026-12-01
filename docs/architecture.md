@@ -460,7 +460,7 @@ that is not the kit or the form package.
 Three kinds of file are not asked: one under `internal/`, which is its package's own, but in a UI package (a slice's web
 package, the client, the review kit, the kit, the form package, an app's `src/web/`), where `src/internal/` holds
 `identity.ts` and nothing else and every other file under an `internal/` folder in it is refused against `ledgers/block-files.json`; a library's file
-named for its module, as Effect's are (`Csv.ts`); and one vendored from beep-effect. The endings in use, counted from `git ls-files` under
+named for its module, as Effect's are (`Csv.ts`), outside the kit and the form package; and one vendored from beep-effect. The endings in use, counted from `git ls-files` under
 each package's `src`, tests, `internal/` and vendored files left out:
 
 | Layer | Packages | Endings its files have today, with their count | Held, no file yet |
@@ -493,8 +493,8 @@ and an app's `src/web/`) each kind's file exports only what its row says it hold
 
 | Kind | Its file exports |
 | --- | --- |
-| `.screen.tsx`, `.component.tsx` | React components (a `Words` table and a type beside them) |
-| `.atoms.ts` | atoms and what answers one; no literal constant, schema, hook or component |
+| `.screen.tsx`, `.component.tsx` | React components and types (a `Words` or `Sentence` name is `laws words`') |
+| `.atoms.ts` | atoms and what answers one; no literal constant, schema, hook, component or JSX |
 | `.runtime.ts` | the atom runtime and what works through the registry; no component or hook |
 | `.state.ts` | one machine (rule `state`) |
 | `.rules.ts` | functions; no literal constant, schema, hook or component |

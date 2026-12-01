@@ -34,13 +34,16 @@
  * What each row refuses (`refusedIn`), and what the syntax half cannot tell, which passes and is left to review or to
  * the typed half of a later pull request:
  *
- * - `components` (`.screen.tsx`, `.component.tsx`): every export that is not a component. A capitalised `value` (an
- *   opaque call such as `memo`-like wrappers the finder does not know, an alias) may be one and passes. Which
+ * - `components` (`.screen.tsx`, `.component.tsx`): every export that is not a component. A capitalised `value` or
+ *   `jsx` (an opaque call such as `memo`-like wrappers the finder does not know, an alias, a flat compound built with
+ *   `Object.assign`) may be one and passes. A component or a hook is known by its local name, whatever name it is
+ *   exported under. Which
  *   components a file declares and their names are component-names', and their props props-types'.
- * - `atoms`: a hook, a constant, a schema, JSX. Whether a function or a call answers an atom needs the type-checker.
+ * - `atoms`: a component, a hook, a constant, a schema, JSX. Whether a function or a call answers an atom needs the type-checker.
  * - `runtime`: a hook, JSX, a component (2026-11-30, "a module's runtime file holds free-named registry functions").
+ *   A literal constant and a schema pass: the decision names neither, and no runtime file exports one today.
  *   Whether a function works through the registry needs the type-checker. A slice's root runtime file
- *   (`src/<Context>.runtime.ts`) exports `<Context>Client` and `<context>Api` (`rootRuntimeNames`).
+ *   (`src/<Context>.runtime.ts`) exports `<Context>Client` and `<context>Api` (`holdsIn`, `BlockFiles.check.ts`).
  * - `shape` (a UI `.value.ts`): a hook, JSX, a component; and the file exports its stem (`Unexported`). Whether a
  *   second exported schema is "a shape another file imports" needs every other file, and passes.
  * - `functions` (`.rules.ts`): a constant, a schema, a hook, JSX. Whether a function asks for no service, and whether a
@@ -50,7 +53,7 @@
  *   accessor) is not read.
  * - `browser`: a constant, a schema, a hook, JSX. Whether a function answers an Option or an Effect needs the
  *   type-checker.
- * - `hooks` (`.hook.ts`): every export whose name is not `use<X>`.
+ * - `hooks` (`.hook.ts`): every export that is not a hook (`use<X>` by its own name, a default export too).
  * - `form`: a hook, JSX, a component. "One form" is decision 37's parity test's, not this rule's.
  * - `entry` (`.main.ts`): every export.
  * - `machine` (a web `.state.ts`): nothing here; rule `state` reads it.
@@ -431,6 +434,19 @@ export const uiExportsOf = ({
   const componentNames = A.map(components, (one) => one.name)
   const defaultIsComponent = A.some(components, (one) => A.some(one.exports, ComponentExport.guards.Default))
 
+  /**
+   * What a local is by its own name, whatever name it leaves under (`export { Row as RowLine }`, `export { useItems as
+   * default }`, `export default function useItems`): a component the finder found, a hook by its name, or `form`.
+   */
+  const ownForm = (local: string, form: ExportForm): ExportForm =>
+    form === "error" || form === "handedOn" || form === "component"
+      ? form
+      : A.contains(componentNames, local)
+        ? "component"
+        : /^use[A-Z]/.test(local)
+          ? "hook"
+          : form
+
   /** What a name of this module is when it is exported: a hand-on of an import, a local, or a value it cannot tell. */
   const resolved = (local: string, start: number, name: string): ReadonlyArray<Found> =>
     O.match(
@@ -441,8 +457,9 @@ export const uiExportsOf = ({
           O.match(
             A.findFirst(locals, (one) => one.name === local),
             {
-              onSome: (one) => (one.type ? [] : [{ name, start, form: one.form, from: O.none<string>() }]),
-              onNone: () => [{ name, start, form: unknownValue, from: O.none<string>() }]
+              onSome: (one) =>
+                one.type ? [] : [{ name, start, form: ownForm(local, one.form), from: O.none<string>() }],
+              onNone: () => [{ name, start, form: ownForm(local, unknownValue), from: O.none<string>() }]
             }
           )
       }
@@ -472,7 +489,17 @@ export const uiExportsOf = ({
           if (!isNode(value)) return []
           if (defaultIsComponent) return [{ name: "default", start: value.start, form: "component", from: O.none() }]
           if (value.type === "Identifier") return resolved(nameOf(value), value.start, "default")
-          return [{ name: "default", start: value.start, form: formOfValue(value, names), from: O.none() }]
+          return [
+            {
+              name: "default",
+              start: value.start,
+              form: ownForm(
+                O.match(child(value, "id"), { onNone: () => "", onSome: nameOf }),
+                formOfValue(value, names)
+              ),
+              from: O.none()
+            }
+          ]
         }
       })
     if (statement.type !== "ExportNamedDeclaration" || typeOnly) return []
@@ -525,12 +552,17 @@ export const uiExportsOf = ({
   )
 }
 
-/** The kind a specifier names by its ending, written with its extension or without one (`./Draft.atoms`). */
-const kindOfSpecifier = (specifier: string): O.Option<string> =>
-  O.filter(
+/**
+ * The kind a specifier names by its ending, written with its extension, without one (`./Draft.atoms`) or with the
+ * `.js` a compiled path takes (`./Draft.atoms.js`).
+ */
+const kindOfSpecifier = (written: string): O.Option<string> => {
+  const specifier = Str.replace(/\.jsx?$/, "")(written)
+  return O.filter(
     O.orElse(endingOf(specifier), () => O.flatMap(Str.match(/\.([a-z-]+)$/)(specifier), (found) => A.get(found, 1))),
     (ending) => R.has(kinds, ending)
   )
+}
 
 /** What each row refuses by form, beside a hand-on from another kind, which every row refuses. */
 const refusedForms: Readonly<Record<UiHolds, ReadonlyArray<ExportForm>>> = {
@@ -563,26 +595,13 @@ export const refusedIn: {
   if (holds === "entry") return true
   if (exported.form === "handedOn")
     return O.exists(O.flatMap(exported.from, kindOfSpecifier), (kind) => kind !== ending && kind !== "state")
-  if (holds === "hooks") return !/^use[A-Z]/.test(exported.name)
-  // A capitalised value a screen or a component file exports may be a component the syntax does not show.
-  if (holds === "components" && exported.form === "value")
+  if (holds === "hooks") return exported.form !== "hook"
+  // A capitalised value a screen or a component file exports may be a component the syntax does not show: an opaque
+  // call, or a value that draws JSX the finder does not name (a flat compound, `Object.assign(() => <tr />, { Cell })`).
+  if (holds === "components" && (exported.form === "value" || exported.form === "jsx"))
     return !/^[A-Z]/.test(exported.name) && exported.name !== "default"
   return A.contains(refusedForms[holds], exported.form)
 })
-
-/**
- * Every export of a UI file's tree that its row refuses, in the order of their lines.
- *
- * @example unheldOf({ file: "a.rules.ts", holds: "functions", program, source: "export const limit = 3" }) // [limit]
- * @category rules
- */
-export const unheldOf = (input: {
-  readonly file: string
-  readonly holds: UiHolds
-  readonly program: Node
-  readonly source: string
-}): ReadonlyArray<UiExport> =>
-  A.filter(uiExportsOf(input), refusedIn({ holds: input.holds, ending: O.getOrElse(endingOf(input.file), () => "") }))
 
 /**
  * Every value a UI file exports, or where and why it was not read: one the scan before parsing refuses or the parser
