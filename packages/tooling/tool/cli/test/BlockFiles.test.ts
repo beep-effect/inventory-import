@@ -1365,6 +1365,37 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
       ])
     })
   )
+
+  it.effect(
+    "while it rises, counts a web test's and a test beside its source's state picks as rule state's, and a model test's picks as internal's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const draft = "packages/shop/web/src/internal/draft.ts"
+      const onMainOnly = {
+        ...R.filter(whole, (_, file) => file !== marker),
+        [draft]: 'import { initial } from "../Cart.state.ts"\nexport const draft = initial\n',
+        [webLedger]: json({ [draft]: 1 })
+      }
+      const webTest = "packages/shop/web/test/Till.test.ts"
+      const besideTest = "packages/shop/web/src/Till.test.ts"
+      const modelTest = "packages/shop/domain/test/Opened.test.ts"
+      const modelLedger = `packages/shop/domain/${blockFilesLedger}`
+      const rose = yield* inTree(
+        onMainOnly,
+        onBranch({
+          [marker]: json({ reads: blockFilesRules }),
+          [webTest]: 'import { initial } from "../src/Cart.state.ts"\nexport const t = initial\n',
+          [besideTest]: 'import { update } from "./Cart.state.ts"\nexport const t = update\n',
+          [modelTest]: 'import { evolve } from "../src/Basket/events/Opened.event.ts"\nexport const t = evolve\n',
+          [webLedger]: json({ [draft]: 2, [webTest]: 1, [besideTest]: 1 }),
+          [modelLedger]: json({ [modelTest]: 1 })
+        })
+      )
+      // The two web tests' picks are rule state's and come in; the model test's pick is rule internal's and may not.
+      expect(A.drop(printed(rose), 1)).toEqual([
+        `err:   ${modelTest}  is in ${modelLedger} but not on main, at 1, and the rule state of block-files, which its ledger rises once for, finds 0 of those places: only that rule's places join the ledger. Fix the file's other places instead, or, if they came from files main lists (a split, or a move git does not see), write its line as { "places": 1, "from": [those files] }`
+      ])
+    })
+  )
 })
 
 layer(here)("the pilot's real files against rule state", (it) => {

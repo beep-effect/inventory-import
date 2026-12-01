@@ -452,7 +452,10 @@ const carriedAgainst = (input: {
       A.map(A.appendAll(carried, own), (file) => `${file} ${count(file)} in ${input.partOf(file)}`),
       ", "
     )
-    const joining = extra === 0 ? "" : `, and the rule its ledger rises once for finds ${extra} places in them`
+    const joining =
+      extra === 0
+        ? ""
+        : `, and the rule its ledger rises once for finds ${extra} ${extra === 1 ? "place" : "places"} in them`
     return [
       `${O.getOrElse(A.head(carried), () => "")}  is carried from ${A.join(A.sort(group.sources, Order.String), " and ")}, which main's ${input.path} holds at ${held}${joining}, but the lines that hold them now come to ${total} (${told}): a split only moves places. Lower those lines to ${held + extra} in all, or fix the new places`
     ]
@@ -1186,9 +1189,10 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
     // A file renamed since then is held at what main held it under its old name.
     const was = wasOf(file)
     return O.match(R.get(before, was), {
-      // A carried line the base does not list is held with its sources, below.
+      // A carried line the base does not list is held with its sources, below; while it rises, a line for a file the
+      // law reads not at all is refused once, as missing, above.
       onNone: () =>
-        R.has(carried, file) || (A.isReadonlyArrayNonEmpty(rising) && now <= extra)
+        R.has(carried, file) || (A.isReadonlyArrayNonEmpty(rising) && (now <= extra || !A.contains(input.files, file)))
           ? []
           : [
               O.match(R.get(base.retaken, file), {
@@ -1205,7 +1209,7 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
           ? []
           : [
               A.isReadonlyArrayNonEmpty(rising)
-                ? `${file}  is held at ${now} in ${partOf(file)}, above the ${held} main holds it to and the ${extra} places the rule ${risingFor} of ${law}, which its ledger rises once for, finds in it: only that rule's places join the ledger, and the rest only fall`
+                ? `${file}  is held at ${now} in ${partOf(file)}, above the ${held} main holds it to and the ${extra} ${extra === 1 ? "place" : "places"} the rule ${risingFor} of ${law}, which its ledger rises once for, finds in it: only that rule's places join the ledger, and the rest only fall`
                 : `${file}  is held at ${now} in ${partOf(file)}, above the ${held} main holds it to: a number only falls`
             ]
     })

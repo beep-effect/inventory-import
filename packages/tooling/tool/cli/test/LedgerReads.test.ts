@@ -240,9 +240,8 @@ describe("a ledger may rise once, for a rule its law newly reads", () => {
         rules: handing({ [a]: 1, [b]: 3 })
       })
       expect(rising).toEqual([
+        // A file that is not there is refused once, as missing: the rise's sentence, to fix its places, would mislead.
         `${gone}  is in ${part} but the law reads no file at that path (deleted, ignored or out of its reach): take its line off, so a new file at its path inherits nothing`,
-        // A file that is not there has no places of the new rule, so its line does not come in by the rise either.
-        `${gone}  is in ${part} but not on main, at 1, and the rule two of demo, which its ledger rises once for, finds 0 of those places: only that rule's places join the ledger. Fix the file's other places instead, or, if they came from files main lists (a split, or a move git does not see), write its line as { "places": 1, "from": [those files] }`,
         `${b}  is in ${part} with ${nowhere} in its from, but main's ${shard} does not list ${nowhere}: from names the files main lists that its places came from (the first file of a chain, if ${nowhere} is new in this change too), or fix the file instead`
       ])
       // A carried line may hold its sources and the new rule's places in it while the ledger rises, no more, and only
@@ -252,7 +251,7 @@ describe("a ledger may rise once, for a rule its law newly reads", () => {
       expect(lifted).toEqual([])
       const over = yield* onBranch({ main, after: { ...split, [marker]: both }, rules: handing({ [b]: 1 }) })
       expect(over).toEqual([
-        `${b}  is carried from ${a}, which main's ${shard} holds at 1, and the rule its ledger rises once for finds 1 places in them, but the lines that hold them now come to 3 (${b} 3 in ${part}): a split only moves places. Lower those lines to 2 in all, or fix the new places`
+        `${b}  is carried from ${a}, which main's ${shard} holds at 1, and the rule its ledger rises once for finds 1 place in them, but the lines that hold them now come to 3 (${b} 3 in ${part}): a split only moves places. Lower those lines to 2 in all, or fix the new places`
       ])
       const capped = yield* onBranch({ main: { ...main, [marker]: both }, after: split, rules: handing({ [b]: 2 }) })
       expect(capped).toEqual([
@@ -296,7 +295,8 @@ describe("a ledger may rise once, for a rule its law newly reads", () => {
           // Against a LEDGER_BASE that holds the marker (the first commit here), it rises no further, whatever main holds.
           vi.stubEnv("LEDGER_BASE", firstPush)
           const second = yield* said(twoFinds)
-          // A commit that keeps the rise the first one made is not refused for it against that base.
+          // A commit that keeps the rise the first one made is the ordinary hold against that base, which holds a.ts at 2:
+          // it proves no rise code, only that a rise already made is not refused again.
           yield* write({ [part]: json({ [a]: 2 }), [b]: "export const b = 2\n" })
           yield* commit("keeps the rise")
           const kept = yield* said(twoFinds)

@@ -180,7 +180,9 @@ beside a `LEDGER_BASE`, and while the ledger rose, every rule's numbers were unc
 
 - **(a) One base.** The ledger rises only against the commit it is compared with. A `LEDGER_BASE` that holds the
   marker with every rule lets nothing rise, whatever main holds. Before, where HEAD left main lifted the cap there
-  too.
+  too. This moves no CI path of main or of a pull request: on a push to main, where HEAD left main is HEAD, and a pull
+  request's check has no `LEDGER_BASE`. It matters for a release branch's push and a local run that sets
+  `LEDGER_BASE`; what bounds a pull request's checks is the per-rule cap below.
 - **(b) The merge base needs nothing more.** When the base is where HEAD left main, the ledger rises only if that
   commit's marker lacks a rule. HEAD's marker must equal the law's list, or it is refused. So the marker's change is
   always among the commits being judged when the ledger rises. No code was added for this.
@@ -190,7 +192,12 @@ beside a `LEDGER_BASE`, and while the ledger rose, every rule's numbers were unc
   main's number plus the new rule's places in that file. A file main does not list comes in at no more than those
   places, and carried lines at no more than their sources and those places. This is sound because main's number held
   every place the old rules found, and the law refuses a number that is not its file's places. On the real tree, the
-  rise against main passes under this cap: every file's rise is rule `state`'s places.
+  rise against main passes under this cap: every file's rise is rule `state`'s places. Which lines are rule `state`'s
+  is held by a test (`BlockFiles.test.ts`, "while it rises, counts a web test's ..."): a web package's test and a
+  test beside its source come in by their state picks, and a model package's test, whose picks are rule `internal`'s,
+  is refused. Counting a model test's picks as `state`, or leaving either web test's out, each fails it.
+- **A line for a file that is not there** is refused once while the ledger rises, as missing; the rise's sentence,
+  which told the person to fix the file's places, is no longer said beside it.
 
 What stays held by review, because git cannot tell it:
 
