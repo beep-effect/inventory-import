@@ -323,6 +323,7 @@
         "explorations/**",
         "goals/**",
         "packages/tooling/tool/cli/src/**",
+        "turbo.json",
         ".agents/skills/okf-open-knowledge-format/**"
       ],
       "outputs": []
@@ -1134,12 +1135,15 @@
       "outputs": []
     },
     // A test that calls a real service on the network (`*.live.test.ts`: the breach check against Have I Been
-    // Pwned). The service's answer is in no file, so a result is never replayed.
-    "test:live": { "dependsOn": ["transit"], "cache": false },
+    // Pwned). The service's answer is in no file, so a result is never replayed. `PROPERTY_RUNS` is named so it
+    // reaches the task under strict `envMode`, as the slow tests' limits provide it (vitest.shared.ts).
+    "test:live": { "dependsOn": ["transit"], "cache": false, "env": ["PROPERTY_RUNS"] },
     // The slow tests: workerd, a real D1 database and sign-in. Everything they read is in their package or one it
-    // imports, so like the fast tests they are replayed until one of those changes.
+    // imports, so like the fast tests they are replayed until one of those changes. Their limits provide
+    // `PROPERTY_RUNS` too (vitest.shared.ts), so it is in the hash, as it is in the fast tests'.
     "test:slow": {
       "dependsOn": ["transit"],
+      "env": ["PROPERTY_RUNS"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
       "outputs": []
     },

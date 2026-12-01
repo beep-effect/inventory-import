@@ -22,3 +22,4 @@ from: explorations/merge-conflicts
 | 7 | `beep conflicts census`; the 50-merge count | 1 to 6 | doing [notes](history/2026-11-29-step-7-census.md) |
 | 8 | A law that refuses the lines of a merge conflict in any file git would commit (`beep laws conflict-markers`) | nothing | done [notes](history/2026-11-29-conflict-markers-law.md) |
 | 9 | `beep pr open` refuses a branch that puts a file back to its copy before a change `main` has (pull request 263) | nothing | done [notes](history/2026-11-29-pr-open-revert-guard.md) |
+| 10 | `docs/commands.md` generated from the commands' own rows (`beep docs commands`), refused by `docs:check` when out of date | 7 | done [notes](history/2026-11-29-step-7-census.md) |

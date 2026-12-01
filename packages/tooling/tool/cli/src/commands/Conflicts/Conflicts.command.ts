@@ -13,6 +13,7 @@ import * as Flag from "effect/cli/Flag"
 
 import type { Line } from "../../Report.schema.ts"
 import { emit } from "../../Report.schema.ts"
+import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { census } from "./Conflicts.task.ts"
 
 /** `conflicts census`. */
@@ -38,7 +39,14 @@ export const conflictsCensusCommand = Command.make(
 ).pipe(
   Command.withDescription(
     "Replay every merge with git merge-tree and count its conflicted files by kind: logs, status documents, generated files, root registries, source"
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep conflicts census`",
+      does: "Every merge reachable from `origin/main` (`--at <rev>`) replayed with `git merge-tree`, its conflicted files counted by kind: logs, status documents, generated files, root registries, source (goals/merge-conflicts, step 7). `--after <rev> [--limit 50]` is the goal's count: it fails on each of the first 50 merges after that commit that conflicted in bookkeeping only. Writes nothing"
+    })
+  ])
 )
 
 /** The `conflicts` group. */

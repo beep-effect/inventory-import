@@ -4,7 +4,9 @@
  * the previews' (staging runs there too, decision I4), production's model key and sign-up list (I5, I8), the emails
  * that may open a preview (goals/alchemy-uptake, step 7), the rule that `main` takes a change only
  * through a pull request whose check passed, with an admin bypass (I7), and the release rules (decision "releases and
- * deploys"): only an admin creates, moves or deletes a `v*` tag, and a `release/*` branch is never rewritten. And one
+ * deploys"): only an admin creates, moves or deletes a `v*` tag, and a `release/*` branch is never rewritten. The
+ * reference point (docs/reference.md): the branch `reference`, which only GitHub Actions may make, move or delete, and
+ * never by a rewrite, so the one thing that moves it is `reference.yml` after a push run of main passed. And one
  * setting of the repository itself: a pull request's branch is deleted once it merges. And, once its three settings
  * are given, the shared turbo cache: the Worker's address and team as variables, the read token as a repository
  * secret, and the write token in an environment only main may use (goals/ci-speed, step 9; `TurboCache.rules.ts`).
@@ -113,7 +115,14 @@ const requiredChecks = ["Check, test and build", "Proofs and search of the model
 /** GitHub's id of the repository role "admin", the one actor that may bypass the rule on `main`. */
 const adminRole = 5
 
-/** The one bypass every ruleset here has: an admin, always. */
+/**
+ * GitHub's id of its own app, GitHub Actions: the one actor that may push the reference point, through the
+ * `GITHUB_TOKEN` of `reference.yml`'s job. Unverified until Benjamin's deploy: GitHub must accept the app as a
+ * bypass on a repository a person owns.
+ */
+const gitHubActionsApp = 15368
+
+/** The one bypass every ruleset here but the reference point's has: an admin, always. */
 const adminBypass: NonNullable<GitHub.RulesetProps["bypassActors"]> = [
   { actorType: "RepositoryRole", actorId: adminRole, bypassMode: "always" }
 ]
@@ -357,6 +366,22 @@ export const github = Effect.gen(function* () {
     enforcement: "active",
     conditions: { include: ["refs/heads/release/*"] },
     bypassActors: adminBypass,
+    deletion: true,
+    nonFastForward: true
+  })
+
+  // Reference-grade, step 4: the reference point is the commit another project's agent reads this repository at, and
+  // only a push run of main that passed may move it (decision "the reference point is the branch reference"). No
+  // person may push it, an admin neither: GitHub Actions is the one bypass, and the workflow pushes forward only.
+  yield* GitHub.Ruleset("ReferencePoint", {
+    ...repository,
+    name: "reference point",
+    target: "branch",
+    enforcement: "active",
+    conditions: { include: ["refs/heads/reference"] },
+    bypassActors: [{ actorType: "Integration", actorId: gitHubActionsApp, bypassMode: "always" }],
+    creation: true,
+    update: true,
     deletion: true,
     nonFastForward: true
   })
