@@ -90,7 +90,13 @@ import { stagedTableOf } from "./support.ts"
 
 const id = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const importStream = `Import/${id}`
-const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
+const ana: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "ana",
+  name: "Ana",
+  role: "editor",
+  agent: O.none()
+})
 
 // The texts as the screen writes them: a decision's flags, a group's patches and the rows that got each.
 const leftOut = '{"out":true}'

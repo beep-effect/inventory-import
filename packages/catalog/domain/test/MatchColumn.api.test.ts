@@ -43,8 +43,20 @@ import { memoryOnTestClock } from "./memory.ts"
 import { CatalogHandlersAnyone, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c56")
-const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
-const ben: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ben", role: "editor", agent: O.none() })
+const ana: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "ana",
+  name: "Ana",
+  role: "editor",
+  agent: O.none()
+})
+const ben: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "ben",
+  name: "Ben",
+  role: "editor",
+  agent: O.none()
+})
 
 /** Ben's press on row 2, from a screen that shows no decision there and the given matching. */
 const pressOn = (madeOn: number) => ({

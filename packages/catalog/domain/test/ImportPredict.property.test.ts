@@ -56,9 +56,21 @@ const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c58")
 
 /** Who may send an act: an editor of the import's organization, a viewer of it, and an admin of another. */
 const actors = {
-  ana: Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() }),
-  priya: Actor.make({ organizationId: "org_prairie", memberId: "priya", role: "viewer", agent: O.none() }),
-  elena: Actor.make({ organizationId: "org_northline", memberId: "elena", role: "admin", agent: O.none() })
+  ana: Actor.make({ organizationId: "org_prairie", memberId: "ana", name: "Ana", role: "editor", agent: O.none() }),
+  priya: Actor.make({
+    organizationId: "org_prairie",
+    memberId: "priya",
+    name: "Priya",
+    role: "viewer",
+    agent: O.none()
+  }),
+  elena: Actor.make({
+    organizationId: "org_northline",
+    memberId: "elena",
+    name: "Elena",
+    role: "admin",
+    agent: O.none()
+  })
 }
 
 type Who = keyof typeof actors

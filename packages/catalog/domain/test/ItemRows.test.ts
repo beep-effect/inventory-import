@@ -53,7 +53,7 @@ import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
 
-const ana = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
+const ana = Actor.make({ organizationId: "org_prairie", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
 const first = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const second = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c56")
 const prairie = { organizationId: "org_prairie", sku: "BLT-0042" }
