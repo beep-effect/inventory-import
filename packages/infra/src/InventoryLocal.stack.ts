@@ -8,7 +8,8 @@
  * git-ignored, files of mode 0600). That record holds the database's local id and the hashes of the migrations and
  * seeds it was given, so a restart finds the same database where the in-memory state alone made a new, empty one each
  * start. The two Workers have fixed names, so the Durable Objects' records (`.alchemy/local`, named after the Worker)
- * are found again too.
+ * are found again too. A linked worktree's names carry a mark of that worktree (`LinkedWorktree`): Alchemy finds the
+ * model's Worker by name in one registry for the whole machine, so two checkouts started at once must not share one.
  *
  * Must not break: no secret is written by this entry. The sign-in secret and the site's other settings (the model's
  * key among them) are read from the app's git-ignored `.dev.vars` (`db migrate` writes the secret there the first
@@ -24,6 +25,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { flow } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
 
@@ -36,6 +38,7 @@ import {
   GivenLocalSettings,
   GivenSignInSecret,
   KeptAcrossRestarts,
+  LinkedWorktree,
   inventory,
   stackProviders
 } from "./Inventory.stack.ts"
@@ -143,6 +146,21 @@ const devVarsSettings = Effect.flatMap(devVars, (provider) =>
 )
 
 /**
+ * The linked worktree this checkout is, as its folder's absolute path: a linked worktree's `.git` is a file naming its
+ * clone, the primary clone's is a folder. None for the primary clone, and when there is no `.git` at all.
+ */
+const linkedWorktree = Effect.gen(function* () {
+  const path = yield* Path.Path
+  const fs = yield* FileSystem.FileSystem
+  const root = path.resolve(import.meta.dirname, "../../..")
+  const git = yield* Effect.option(fs.stat(path.join(root, ".git")))
+  return O.as(
+    O.filter(git, (entry) => entry.type === "File"),
+    root
+  )
+})
+
+/**
  * The app on this machine: `bun run dev` from the repository root.
  *
  * @category stacks
@@ -153,6 +171,7 @@ export default Alchemy.Stack(
   inventory.pipe(
     Effect.provideService(KeptAcrossRestarts, true),
     Effect.provideServiceEffect(GivenSignInSecret, devVarsSecret),
+    Effect.provideServiceEffect(LinkedWorktree, linkedWorktree),
     Effect.provideServiceEffect(GivenLocalSettings, devVarsSettings),
     Effect.provideServiceEffect(InfraStage, InfraStage.personal)
   )
