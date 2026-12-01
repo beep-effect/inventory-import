@@ -226,6 +226,25 @@ split of a file either lists is Benjamin's to settle.
 **How a UI file is written**, the laws of the UI grammar (goals/ui-grammar, step 6), in name order. Each asks
 `Laws/internal/uiPackages.ts` which files are UI and which are vendored:
 
+- **`laws atom-builds`** (`atom-builds:check`; docs/ui.md, "State is atoms") reads the source of every UI package (a
+  package's `src/`, an app's `src/web/`; tests, declarations and the kit's vendored folders left out, tests by
+  Benjamin's ruling of 2026-11-30) and refuses an atom built in a file whose ending is neither `atoms` nor `runtime`
+  (a screen, a component, a hook, a state, a form, a rules file, a library file with no ending), at module level or
+  while a component draws, with words that say to move it to the module's `.atoms.ts`; and `Atom.family` called
+  outside the package whose source exports `perKey`, in an atoms or a runtime file too, with words that say to key it
+  with `perKey`. That package is found from the code, not written in the law (`packages/client/` on 2026-11-30;
+  `@beep/browser` from step 7), and none or two refuse the run. A build is a reference, called or handed on, to a
+  builder of `effect/reactivity/Atom` (`make`, `readable`, `writable`, `fn`, `family`, `runtime`, the combinators that
+  answer a new atom such as `map` and `keepAlive`, and the rest listed in `Laws/internal/atomBuildsCode.ts`), of
+  `AtomRef`, `ScopedAtom.make`, `AtomHttpApi.Service` and `AtomRpc.Service`, and a runtime's `atom`, `fn`, `pull` and
+  `subscriptionRef` on a name imported from a `.runtime` file or bound to `Atom.runtime(…)`; one outermost build is one
+  place, so `perKey(k => Atom.make(k))` and `Atom.make(0).pipe(Atom.keepAlive)` are one each. It reads the syntax tree
+  alone: a builder reached through another file (a re-export, a helper such as `perKey`, `ofMember` or a kit's
+  `query` and `write`, a runtime known only by its type) is not seen, which left 17 such builds in 10 files unread on
+  2026-11-30, the type-checker half left for a follow-up. A type, `Atom.Reset`, `Atom.batch`, `useAtomValue` and the
+  other readers are no builds. Its ledger (`ledgers/atom-builds.json`, in each package, a number a file) held 145
+  places in 34 files on 2026-11-30 and only falls. Its tests are `packages/tooling/tool/cli/test/AtomBuilds.test.ts`.
+
 - **`laws atom-names`** (`atom-names:check`; docs/ui.md, "State is atoms") reads the exported names of every
   `.atoms.ts` file of the UI packages, their tests and the kit's vendored folders left out, and refuses a name ending
   in `Atom` (`regionAtom`: write `region`), an export made by `perKey(…)` or `Atom.family(…)` that does not end in `Of`

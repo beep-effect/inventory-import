@@ -16,6 +16,7 @@ import { expectTypeOf } from "vitest"
 
 import type { Line } from "../src/Report.schema.ts"
 import { OkfFinding, okfSentence } from "../src/commands/Docs/Okf.check.ts"
+import { AtomBuildsFinding, atomBuildsSentence } from "../src/commands/Laws/AtomBuilds.check.ts"
 import { AtomNamesFinding, atomNamesSentence } from "../src/commands/Laws/AtomNames.check.ts"
 import { BlockFilesFinding, blockFilesSentence } from "../src/commands/Laws/BlockFiles.check.ts"
 import { BoundariesFinding, boundariesSentence } from "../src/commands/Laws/Boundaries.check.ts"
@@ -85,6 +86,65 @@ const members: {
       }
     })
 )
+
+/** The atom-builds law's words: where an atom may be built, where Atom.family may be called, and what it cannot see. */
+const atomBuildsRead =
+  "the source of every UI package is read (a package's src/, an app's src/web/), its tests and the kit's vendored folders left out; a builder reached through another file (a re-export, a helper such as perKey, a kit's query or write, a runtime known only by its type) is not seen; the files in ledgers/atom-builds.json are listed"
+
+members<AtomBuildsFinding>("laws atom-builds", AtomBuildsFinding, atomBuildsSentence, {
+  Clean: [
+    AtomBuildsFinding.cases.Clean.make({ listed: 2, home: "packages/client/" }),
+    `out: atom-builds:check OK  no new atom built outside a .atoms.ts or a .runtime.ts, nor Atom.family outside packages/client/, which declares perKey: ledgers/atom-builds.json still lists 2 files that hold one, each at its number (${atomBuildsRead})`
+  ],
+  Refused: [
+    AtomBuildsFinding.cases.Refused.make({ broken: true }),
+    `err: atom-builds:check FAIL  an atom is built outside a .atoms.ts or a .runtime.ts, or keyed with Atom.family. Do what each line says (${atomBuildsRead}):`
+  ],
+  Unlisted: [
+    AtomBuildsFinding.cases.Unlisted.make({ why: "not a git repository" }),
+    "err: git could not list the files, so none was checked: not a git repository"
+  ],
+  Ledger: [
+    AtomBuildsFinding.cases.Ledger.make({ said: "a.screen.tsx  is in ledgers/atom-builds.json but not on main" }),
+    "err: a.screen.tsx  is in ledgers/atom-builds.json but not on main"
+  ],
+  At: [
+    AtomBuildsFinding.cases.At.make({
+      place: "packages/catalog/web/src/Rows.screen.tsx:12",
+      built: "Atom.make",
+      fault: "outside",
+      home: "packages/client/"
+    }),
+    "err: packages/catalog/web/src/Rows.screen.tsx:12  `Atom.make` builds an atom in a file that is not a .atoms.ts or a .runtime.ts, and a screen, a component or a hook reads atoms and builds none: move it to the module's .atoms.ts and import it here (a factory that makes a kit of atoms goes to the module's .runtime.ts); see docs/ui.md, \"State is atoms\""
+  ],
+  Standing: [
+    AtomBuildsFinding.cases.Standing.make({ file: "a.screen.tsx", grew: false, words: "lower its number to 1" }),
+    "err: a.screen.tsx  lower its number to 1"
+  ],
+  Unread: [
+    AtomBuildsFinding.cases.Unread.make({ place: "a.screen.tsx:1", why: "the file could not be parsed" }),
+    "err: a.screen.tsx:1  the file could not be parsed"
+  ],
+  Home: [
+    AtomBuildsFinding.cases.Home.make({ said: "no package's source exports perKey" }),
+    "err: no package's source exports perKey"
+  ]
+})
+
+describe("laws atom-builds, each fault in words", () => {
+  it("says to key an atom with perKey, and to move it as well when it sits outside an atoms file", () => {
+    const said = (fault: "family" | "family-outside") =>
+      atomBuildsSentence(
+        AtomBuildsFinding.cases.At.make({ place: "a.ts:3", built: "Atom.family", fault, home: "packages/client/" })
+      ).text
+    expect(said("family")).toBe(
+      'a.ts:3  `Atom.family` keys an atom outside packages/client/, the package that declares perKey: key it with perKey, which keeps every entry while the page is open; see docs/ui.md, "State is atoms"'
+    )
+    expect(said("family-outside")).toBe(
+      'a.ts:3  `Atom.family` keys an atom outside packages/client/, the package that declares perKey, in a file that is not a .atoms.ts or a .runtime.ts: key it with perKey in the module\'s .atoms.ts and import it here; see docs/ui.md, "State is atoms"'
+    )
+  })
+})
 
 /** The atom-names law's words: every name of a misnamed export, the name to write, and what the law does not read. */
 const atomNamesRead =

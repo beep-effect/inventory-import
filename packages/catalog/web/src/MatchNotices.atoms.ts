@@ -10,7 +10,7 @@ import * as R from "effect/Record"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
-import { fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
+import { fields } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
 import type { ColumnsAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
@@ -55,25 +55,21 @@ const matchNoticesOf = (input: {
     const rows = A.map(ordered, ([rowId]) => rowId)
     if (A.isReadonlyArrayEmpty(rows)) return []
     const by = O.flatMap(change, (change) => R.get(review.namesByChange, String(change)))
-    const lead = O.match(O.all({ by, match }), {
-      onNone: () => `A match affected ${fieldLabels[part.field]}`,
-      onSome: ({ by, match }) => {
-        const before = O.map(R.get(matches, String(part.matching - 1)), (entry) => entry.columns[part.field])
-        const movedTo = O.flatMap(before, (column) =>
-          column.kind === "column"
-            ? A.findFirst(fields, (field) => {
-                const after = match.columns[field]
-                return field !== part.field && after.kind === "column" && after.index === column.index
-              })
-            : O.none()
-        )
-        return matchWords({
-          by,
-          field: part.field,
-          matched: movedTo,
-          reads: O.some(match.columns[part.field].kind === "column")
-        })
-      }
+    const before = O.map(R.get(matches, String(part.matching - 1)), (entry) => entry.columns[part.field])
+    const movedTo = O.flatMap(O.all({ before, match }), ({ before, match }) =>
+      before.kind === "column"
+        ? A.findFirst(fields, (field) => {
+            const after = match.columns[field]
+            return field !== part.field && after.kind === "column" && after.index === before.index
+          })
+        : O.none()
+    )
+    // A match saved before names were recorded has none: the same words, without it.
+    const lead = matchWords({
+      by,
+      field: part.field,
+      matched: movedTo,
+      reads: O.map(match, (entry) => entry.columns[part.field].kind === "column")
     })
     const words = takenPartsSentence({
       lead,
