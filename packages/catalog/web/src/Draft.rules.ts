@@ -102,8 +102,6 @@ const changedElsewhere: {
 } = dual(
   2,
   (stepped: Stepped, event: DraftEvent): boolean =>
-    !DraftEvent.guards.Settled(event) &&
-    !DraftEvent.guards.ConfirmPressed(event) &&
-    !DraftEvent.guards.SaveRefused(event) &&
+    !DraftEvent.isAnyOf(["Settled", "ConfirmPressed", "SaveRefused"])(event) &&
     !A.some(stepped.effects, (effect) => DraftEffect.guards.Say(effect) && Said.guards.AcceptsTakenBack(effect.what))
 )

@@ -13,9 +13,9 @@ import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
 import {
+  Change,
   changeBasis,
   changeConfidence,
-  changeDecidedBy,
   changeHowWords,
   changeSource
 } from "@inventory/catalog-contract/Import/values/Change.value"
@@ -38,7 +38,7 @@ const sourceWords = { rule: "Rule", model: "Model", person: "Person" } as const
 
 const proposedBy = (record: ChangeRecord): string => sourceWords[changeSource(record.change)]
 const decidedBy = (record: ChangeRecord): string =>
-  changeDecidedBy(record.change) === "rule"
+  Change.guards.appliedByRule(record.change)
     ? "Rule"
     : O.match(record.decidedByName, { onNone: () => importWords.notRecorded, onSome: (name) => name })
 /** How sure the proposal's source was, when the value came from a proposal. */
