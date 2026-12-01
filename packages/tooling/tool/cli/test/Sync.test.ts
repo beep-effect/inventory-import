@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -12,6 +13,8 @@ import {
   anchorless,
   arrayOf,
   blankComments,
+  decodeJsonc,
+  dropTrailingCommas,
   fits,
   isLocalPath,
   lineAt,
@@ -67,6 +70,22 @@ describe("the text a sync command reads and repairs", () => {
     expect(blanked).toContain('"b // not a comment"')
     expect(blankComments('{ "a": 1 } /* never closed')).toBe('{ "a": 1 }                ')
   })
+
+  it("drops a trailing comma before a closing bracket and keeps one inside a string, an escaped quote too", () => {
+    expect(dropTrailingCommas('{ "label": "a,}", "list": [1, 2 ,\n ], "q": "say \\",]", }')).toBe(
+      '{ "label": "a,}", "list": [1, 2 \n ], "q": "say \\",]" }'
+    )
+  })
+
+  it.effect("decodes a value whose text ends in a comma and a bracket as it is written", () =>
+    Effect.map(
+      decodeJsonc(S.Struct({ label: S.String, list: S.Array(S.Finite) }))(
+        "config.jsonc",
+        '{\n  // a comment\n  "label": "label,}",\n  "list": [1, 2,],\n}'
+      ),
+      (decoded) => expect(decoded).toEqual({ label: "label,}", list: [1, 2] })
+    )
+  )
 
   it("finds a key's string, array and object where the file writes them, not where a comment does", () => {
     const found = stringValues("extends")(config)

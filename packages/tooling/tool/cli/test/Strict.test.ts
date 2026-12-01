@@ -30,6 +30,10 @@ describe("quality strict", () => {
     )
   })
 
+  it("keeps a comma and a bracket inside a string, so two plugin settings that differ there are not read alike", () => {
+    expect(stripJsonc('{ "a": "x,}", "b": ["y,]",], }')).toBe('{ "a": "x,}", "b": ["y,]"] }')
+  })
+
   it("groups findings by rule, most first then by name, each finding once", () => {
     const grouped = groupFindings([
       finding("a.ts", 1, "preferEffectString"),

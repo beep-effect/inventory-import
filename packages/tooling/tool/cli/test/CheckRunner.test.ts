@@ -11,10 +11,27 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
 import { checkRun } from "../src/commands/Check/CheckRunner.task.ts"
+import { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
 import { inTree } from "./support/tree.ts"
 
 describe("the check runner", () => {
+  it.effect("runs the check and keeps its exit code when the run records cannot be listed before it", () =>
+    inTree(
+      // `.turbo/runs` is a file, not a folder: listing the records fails before the child starts.
+      { ".turbo/runs": "not a folder\n" },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const refused = yield* Effect.flip(checkRun(["sh", "-c", "touch ran; exit 3"]))
+        assertTrue(S.is(CheckRunFailed)(refused), "expected the check's own failure, with its code")
+        expect(refused).toMatchObject({ code: 3 })
+        const ran = yield* repo.exists(repo.join(repo.root, "ran"))
+        expect(ran).toBe(true)
+      })
+    )
+  )
+
   it.effect("says a child that a signal stopped ended without an exit code, naming the child", () =>
     inTree(
       {},
