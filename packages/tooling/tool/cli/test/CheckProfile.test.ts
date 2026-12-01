@@ -282,7 +282,7 @@ const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provi
 layer(here)("on this repository", (it) => {
   it.effect(
     "each file and folder on the list is here, so a renamed path never leaves the list silently",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Repo> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       for (const entry of alwaysRun) {
         if (AlwaysRunPath.guards.Named(entry)) continue

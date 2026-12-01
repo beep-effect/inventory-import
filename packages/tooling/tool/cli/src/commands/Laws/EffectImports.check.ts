@@ -107,7 +107,9 @@ export const effectImports: {
     })
     const perHolder = yield* Effect.forEach(holders, namesIn, { concurrency: 1 })
     const packageNames = A.dedupe(A.flatten(perHolder))
-    const dirOf = Effect.fn("EffectImports.dirOf")(function* (name: string): Effect.fn.Return<O.Option<string>, never> {
+    const dirOf = Effect.fn("EffectImports.dirOf")(function* (
+      name: string
+    ): Effect.fn.Return<O.Option<string>, RepoError> {
       return yield* Effect.findFirst(
         A.map(holders, (holder) => repo.join(holder, name)),
         (dir) => repo.exists(repo.join(dir, "package.json"))

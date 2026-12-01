@@ -129,8 +129,11 @@ export interface RepoShape {
   readonly dirname: (path: string) => string
   /** An absolute path from segments, the first of which may be relative to the starting folder. */
   readonly resolve: (...segments: ReadonlyArray<string>) => string
-  /** Whether a file or folder exists. */
-  readonly exists: (path: string) => Effect.Effect<boolean>
+  /**
+   * Whether a file or folder exists. Only "not found" is `false`: any other failure to look (a folder that cannot be
+   * searched, a path too long) is a `RepoError` the caller sees, never a file taken as absent.
+   */
+  readonly exists: (path: string) => Effect.Effect<boolean, RepoError>
   /** A file's text. */
   readonly text: (path: string) => Effect.Effect<string, RepoError>
   /** A file's bytes. */
@@ -196,7 +199,16 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I`Repo`) {
         const digest = yield* Digest.Digest
         const cwd: RepoShape["cwd"] = path.resolve(options.cwd ?? ".")
 
-        const exists: RepoShape["exists"] = (file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false))
+        // FileSystem.exists answers false for NotFound alone and fails with every other platform error.
+        const exists: RepoShape["exists"] = (file) =>
+          fs.exists(file).pipe(
+            Effect.mapError((cause) =>
+              RepoError.make({
+                path: file,
+                message: `${file} could not be checked for: ${Formatter.format(cause)}`
+              })
+            )
+          )
         const text: RepoShape["text"] = (file) => fs.readFileString(file).pipe(Effect.mapError(unreadable(file)))
         const bytes: RepoShape["bytes"] = (file) => fs.readFile(file).pipe(Effect.mapError(unreadable(file)))
         const writeText: RepoShape["write"] = dual(2, (file: string, content: string) =>
