@@ -440,9 +440,15 @@ test(
       A.some(written, (path) => Str.includes("/d1/")(path) && Str.endsWith(".sqlite")(path)),
       true
     )
+    // A file the running stack removed between the listing and the read (a database's `-shm` index, once the
+    // object that held it closes) holds nothing on disk any more.
     const holding = yield* Effect.filter(
       written,
-      (path) => Effect.map(fs.readFile(path), (bytes) => Str.includes(text)(new TextDecoder("latin1").decode(bytes))),
+      (path) =>
+        fs.readFile(path).pipe(
+          Effect.map((bytes) => Str.includes(text)(new TextDecoder("latin1").decode(bytes))),
+          Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(false))
+        ),
       { concurrency: 1 }
     )
     deepStrictEqual(holding, [])
