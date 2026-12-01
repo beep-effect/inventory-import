@@ -13,6 +13,7 @@ import { dual } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import type * as Ordering from "effect/Ordering"
 import * as S from "effect/Schema"
 
 import { ColumnSize } from "../ReviewRegion.schema.ts"
@@ -89,9 +90,7 @@ export function planColumns(input: {
       b: { readonly column: SizedColumn; readonly index: number }
     ) =>
       a.column.size !== b.column.size
-        ? a.column.size === "fit"
-          ? -1
-          : 1
+        ? ColumnSize.match(a.column.size, { fit: (): Ordering.Ordering => -1, fill: (): Ordering.Ordering => 1 })
         : Num.sign(a.column.priority - b.column.priority || b.index - a.index)
   )
   for (const { column } of candidates) {
@@ -102,7 +101,7 @@ export function planColumns(input: {
   const shown = A.filter(columns, isShown)
   const used = total()
   const scrolls = used > room
-  const fills = A.filter(shown, (column) => column.size === "fill")
+  const fills = A.filter(shown, (column) => ColumnSize.is.fill(column.size))
   // What is left over goes to the `fill` columns in equal parts; with none, the first column takes it.
   const extra = scrolls ? 0 : room - used
   const share = A.isReadonlyArrayEmpty(fills) ? 0 : Math.floor(extra / fills.length)
@@ -113,12 +112,10 @@ export function planColumns(input: {
   return ColumnPlan.make({
     shown: A.map(shown, (column) => ({
       id: column.id,
-      width:
-        column.size === "fill"
-          ? column.need + share
-          : A.isReadonlyArrayEmpty(fills) && O.contains(flex, column.id)
-            ? column.need + extra
-            : column.need
+      width: ColumnSize.match(column.size, {
+        fill: () => column.need + share,
+        fit: () => (A.isReadonlyArrayEmpty(fills) && O.contains(flex, column.id) ? column.need + extra : column.need)
+      })
     })),
     flex,
     folded: A.map(

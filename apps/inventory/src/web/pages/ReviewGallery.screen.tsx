@@ -21,7 +21,7 @@ import { toast } from "sonner"
 import { proposing } from "@inventory/review/ReviewDraft"
 import { ReviewRegion } from "@inventory/review/ReviewRegion"
 import type { ReviewState } from "@inventory/review/ReviewTypes"
-import { Problem, ProblemKind, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
+import { LoadState, Problem, ProblemKind, RegionMode, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
 import {
   activity,
   columns,
@@ -89,19 +89,19 @@ const storedRows: ReadonlyArray<ReviewRow> = [
     id: "stored-1",
     line: 180,
     cells: { name: "Hex bolt M8 × 30", sku: "HB-M8-30", unit: "pcs", onHand: "400" },
-    stored: true
+    standing: { kind: "stored" }
   }),
   ReviewRow.make({
     id: "stored-2",
     line: 181,
     cells: { name: "Flat bar 40 × 5", sku: "FB-40-5", unit: "m", onHand: "60" },
-    stored: true
+    standing: { kind: "stored" }
   }),
   ReviewRow.make({
     id: "stored-3",
     line: 182,
     cells: { name: "Weld wire 0.9 mm", sku: "WW-09", unit: "kg", onHand: "15" },
-    stored: true
+    standing: { kind: "stored" }
   })
 ]
 
@@ -131,12 +131,14 @@ const elsewhereRows: ReadonlyArray<ReviewRow> = A.map(elsewhereItems, ([name, sk
     id: `elsewhere-${index + 1}`,
     line: 183 + index,
     cells: { name, sku, unit: "pcs", onHand: "10", supplier },
-    problem: O.some(
-      Problem.make({
-        kind: newSupplier.id,
-        column: O.some("supplier"),
-        reason: O.some(`Supplier ${supplier} is not in your supplier list yet.`)
-      })
+    standing: ReviewRow.standingOf(
+      O.some(
+        Problem.make({
+          kind: newSupplier.id,
+          answer: { kind: "type", column: "supplier" },
+          reason: O.some(`Supplier ${supplier} is not in your supplier list yet.`)
+        })
+      )
     )
   })
 )
@@ -192,7 +194,7 @@ const belowZero: {
   O.exists(readMonthComparison(onHand), Str.startsWith("-"))
     ? Problem.makeOption({
         kind: "below",
-        column: O.some("onHand"),
+        answer: { kind: "type", column: "onHand" },
         reason: O.some(`On hand "${onHand}" for ${month} is below zero.`)
       })
     : O.none()
@@ -208,7 +210,7 @@ const monthRows: ReadonlyArray<ReviewRow> = A.flatMap(monthItems, (item, index) 
       line,
       label: O.some(`${line} · ${month}`),
       cells: { name: item.name, sku: item.sku, month, unit: item.unit, onHand },
-      problem
+      standing: ReviewRow.standingOf(problem)
     })
   })
 )
@@ -338,7 +340,9 @@ export default function ReviewGallery() {
           summary={[`${monthItems.length} rows in the file, ${monthRows.length} records`]}
           recheck={monthRecheck}
           rowAction={leaveItemOut}
-          onImport={(result) => toast(`Would import ${result.ready.length} records and hold ${result.held.length}`)}
+          mode={RegionMode.Standalone({
+            onImport: (result) => toast(`Would import ${result.ready.length} records and hold ${result.held.length}`)
+          })}
         />
       ) : (
         <ReviewRegion
@@ -353,11 +357,18 @@ export default function ReviewGallery() {
           summary={[]}
           activity={activity(rows.length)}
           recheck={galleryRecheck}
-          state={state === "loading" ? "loading" : state === "error" ? "error" : "ready"}
-          error="The file could not be read: the first sheet has no header row. Check the file and upload it again."
-          onRetry={() => choose("default")}
+          load={
+            state === "loading"
+              ? LoadState.Loading()
+              : state === "error"
+                ? LoadState.Failed({
+                    error:
+                      "The file could not be read: the first sheet has no header row. Check the file and upload it again.",
+                    onRetry: O.some(() => choose("default"))
+                  })
+                : LoadState.Ready()
+          }
           readOnly={galleryLooking}
-          importNote="Each row becomes a new item; nothing already in stock is updated."
           readOnlyNote="View only. An editor can import."
           emptyAction={
             <Button variant="outline" size="sm" onClick={() => choose("default")}>
@@ -368,7 +379,10 @@ export default function ReviewGallery() {
             toast(`${source} matched to ${columnId}`)
             choose("default")
           })}
-          onImport={(result) => toast(`Would import ${result.ready.length} items and hold ${result.held.length}`)}
+          mode={RegionMode.Standalone({
+            onImport: (result) => toast(`Would import ${result.ready.length} items and hold ${result.held.length}`),
+            importNote: "Each row becomes a new item; nothing already in stock is updated."
+          })}
         />
       )}
     </AppShell>

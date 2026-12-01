@@ -4,8 +4,8 @@
  * (`field.TextField`, `form.SubmitButton`). TanStack owns the form's state; each box reads its field from TanStack's
  * context.
  *
- * This is the one module that reads TanStack's store through its hook. The atoms lint names the exception
- * in `.oxlintrc.atoms.jsonc`, and `docs/standards/forms.md` describes how the bridge works.
+ * This is the one module that reads TanStack's store through its hook. The package's `.oxlintrc.json` makes the
+ * exception for this file alone, and `docs/standards/forms.md` describes how the bridge works.
  *
  * @packageDocumentation
  */
@@ -15,8 +15,7 @@ import * as A from "effect/Array"
 import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 
-// The one exception the atoms lint names (`.oxlintrc.atoms.jsonc`): the fields and the form read TanStack's store here.
-// oxlint-disable-next-line no-restricted-imports
+// The one exception to the atoms lint: the fields and the form read TanStack's store here (the package's `.oxlintrc.json`).
 import { useSelector } from "@tanstack/react-form"
 import * as React from "react"
 
