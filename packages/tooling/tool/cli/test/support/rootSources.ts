@@ -32,6 +32,11 @@ export const fastRefreshProfileSource = ".oxlintrc.fast-refresh.jsonc"
 export const promisesProfileSource = ".oxlintrc.promises.jsonc"
 export const sortImportsProfileSource = ".oxlintrc.sort-imports.jsonc"
 
+/** The atoms rule, and the two packages whose overrides restate its list but for one exception each. */
+export const atomsProfileSource = ".oxlintrc.atoms.jsonc"
+export const formLintSource = "packages/foundation/ui-system/form/.oxlintrc.json"
+export const reviewLintSource = "packages/review/.oxlintrc.json"
+
 /** Real files the finder of a `.tsx` file's components is held to: the pilot's compound and a screen with helpers. */
 export const pageHeaderSource = "packages/foundation/ui-system/ui/src/PageHeader.component.tsx"
 export const peopleScreenSource = "packages/access/web/src/People.screen.tsx"
@@ -50,6 +55,9 @@ export const rootSources = [
   { path: fastRefreshProfileSource, folder: false },
   { path: promisesProfileSource, folder: false },
   { path: sortImportsProfileSource, folder: false },
+  { path: atomsProfileSource, folder: false },
+  { path: formLintSource, folder: false },
+  { path: reviewLintSource, folder: false },
   { path: stackSource, folder: false },
   { path: modelWorkerSource, folder: false },
   { path: backfillWaitSource, folder: false },
