@@ -17,7 +17,7 @@ import { afterEach, vi } from "vitest"
 
 import { browserStorage } from "@beep/browser/Storage.browser"
 
-import { serverAnswered } from "@inventory/client/ConnectionAtoms"
+import { serverAnswered } from "@inventory/client/Connection.browser"
 import type { LockAsked } from "@inventory/client/Locks.browser"
 import { lockOf, takingOf, thisTab } from "@inventory/client/TabAtoms"
 

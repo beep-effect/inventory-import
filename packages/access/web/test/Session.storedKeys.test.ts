@@ -102,7 +102,7 @@ const server = vi.hoisted(() => ({
   pending: Array<Deferred.Deferred<Response, HttpClientError.HttpClientError>>(),
   asked: Array<RequestInfo | URL>()
 }))
-vi.mock("@inventory/client/Http", () => ({
+vi.mock("@inventory/client/Http.browser", () => ({
   request: (input: RequestInfo | URL) =>
     Effect.suspend(() => {
       server.asked.push(input)

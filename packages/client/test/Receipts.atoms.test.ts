@@ -28,7 +28,7 @@ import * as InMemory from "@alchemy.run/domain/InMemory"
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { onTestFinished, vi } from "vitest"
 
-import { serverAnswered } from "@inventory/client/ConnectionAtoms"
+import { serverAnswered } from "@inventory/client/Connection.browser"
 import { provideMember } from "@inventory/client/MemberAtoms"
 import { Commit, makeModelAtoms } from "@inventory/client/Model"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"

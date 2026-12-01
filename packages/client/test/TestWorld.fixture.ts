@@ -39,7 +39,7 @@
  *   answer's `AsyncResult` timestamp, itself `Date.now()` for a request's answer. An answer a screen gave a read is
  *   stamped from the runtime's clock, so on the test's clock it reads as long stale to `Atom.swr`;
  * - `Atom.debounce`: `setTimeout`;
- * - what runs on Effect's default runtime: `sayError`'s log, and `request` (`@inventory/client/Http`), whose fetch runs
+ * - what runs on Effect's default runtime: `sayError`'s log, and `request` (`@inventory/client/Http.browser`), whose fetch runs
  *   on a runtime of its own.
  *
  * A test that crosses the idle sweep or `Atom.swr`'s freshness fakes the library's wall clock with vi, scoped to the

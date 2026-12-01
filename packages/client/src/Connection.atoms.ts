@@ -14,28 +14,15 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { browserWindow } from "@beep/browser/Window.browser"
-
 import { apiRuntime } from "./Api.atoms.ts"
-import { failureOf, statusMayPass } from "./SayError.rules.ts"
-
-/** The event the page sends itself when the server has answered a request. */
-const answered = "inventory:server-answered"
-
-/**
- * The server answered a request with this status: said to whatever waits for the connection to be back. The server's
- * own failure, and its "too many requests", are no answer.
- */
-export const serverAnswered = (status: number): void => {
-  if (statusMayPass(status)) return
-  O.map(browserWindow(), (window) => window.dispatchEvent(new Event(answered)))
-}
+import { heardWhenBack } from "./Connection.browser.ts"
+import { failureOf } from "./SayError.rules.ts"
 
 /**
  * How long a read that could not be made waits, when nothing else is answered meanwhile, before it is asked again by
  * itself: a quiet page whose server failed for a while recovers without a press. Half a minute.
  */
-export const askAgainEvery = Duration.seconds(30)
+const askAgainEvery = Duration.seconds(30)
 
 /**
  * Asks a read again by itself, for as long as this is mounted: when the browser says it is online, when the server has
@@ -59,20 +46,14 @@ export const askedAgainWhenBack = <A, E>(input: {
       : Effect.void
   )
   return Atom.readable((get) => {
-    const browser = browserWindow()
-    if (O.isNone(browser)) return
-    const window = browser.value
     const registry = get.registry
-    get.mount(input.read)
-    get.mount(timer)
     const back = () => {
       if (standsFailed(registry.get(input.read))) input.askAgain(registry)
     }
-    window.addEventListener("online", back)
-    window.addEventListener(answered, back)
-    get.addFinalizer(() => {
-      window.removeEventListener("online", back)
-      window.removeEventListener(answered, back)
+    O.map(heardWhenBack(back), (stop) => {
+      get.mount(input.read)
+      get.mount(timer)
+      get.addFinalizer(stop)
     })
   })
 }

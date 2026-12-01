@@ -45,7 +45,7 @@ import * as InMemory from "@alchemy.run/domain/InMemory"
 import { expectTypeOf } from "vitest"
 
 import { forgetReads, heldReadMembers, keepUnwatched, makeHolds, provideApi } from "@inventory/client/Api"
-import { modelHttpClient } from "@inventory/client/Http"
+import { modelHttpClient } from "@inventory/client/Http.browser"
 import {
   NotSentElsewhere,
   keyOfMember,

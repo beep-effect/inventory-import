@@ -386,7 +386,7 @@ const commandRegistry = Atom.make(true).pipe(Atom.keepAlive)
  * The HTTP kit's atoms and a model's command, read, watch and predicted view, for the key of one model's client, run
  * on `apiRuntime`. A web package calls it once, at module level, with the client's key the app's layer provides
  * (`SomeApi.Client`) and how a member's live reads reach the model (`LiveReads`). That layer gives the model's
- * protocol the kit's `modelHttpClient` (`@inventory/client/Http`), so a 503, a 502 or a 429 from the edge fails as its
+ * protocol the kit's `modelHttpClient` (`@inventory/client/Http.browser`), so a 503, a 502 or a 429 from the edge fails as its
  * status, which a command sends again, and not as an unreadable answer.
  */
 export const makeModelAtoms: {

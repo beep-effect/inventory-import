@@ -58,7 +58,7 @@
  * Benjamin. These helpers, `testTime`, `onTestClock`, `settle` and `answersAfter` are the client's
  * (`@inventory/client/TestWorld`, `packages/client/test/TestWorld.fixture.ts`): import them from there.
  *
- * The repository's `sayError` logger and `request` (`@inventory/client/Http`) run on separate runtimes.
+ * The repository's `sayError` logger and `request` (`@inventory/client/Http.browser`) run on separate runtimes.
  * The catalog fixture supplies its clock only to the runtimes it builds.
  *
  * @packageDocumentation

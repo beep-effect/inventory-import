@@ -34,7 +34,7 @@ import { onTestFinished, vi } from "vitest"
 
 import { ChunkNotLoaded, loadChunk } from "@inventory/client/Chunk.browser"
 import { FileMoved, fileBytes } from "@inventory/client/File.browser"
-import { modelHttpClient } from "@inventory/client/Http"
+import { modelHttpClient } from "@inventory/client/Http.browser"
 import {
   failureOf,
   installRejectionSentences,

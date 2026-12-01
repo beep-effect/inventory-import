@@ -121,7 +121,7 @@ vi.mock("sonner", () => ({
 }))
 vi.mock("../src/ReviewStep.screen.tsx", () => ({ ReviewStep: () => null }))
 // What is asked of the server as the page goes, at the app's own edge to the browser's fetch: each method, answered.
-vi.mock("@inventory/client/Http", () => ({
+vi.mock("@inventory/client/Http.browser", () => ({
   request: (_input: RequestInfo | URL, init?: RequestInit) =>
     Effect.sync(() => {
       browser.asked.push(O.fromUndefinedOr(init?.method))

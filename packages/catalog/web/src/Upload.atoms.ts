@@ -46,7 +46,7 @@ import { savedRows } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { invalidate, nextMicrotask, onceEnded } from "@inventory/client/Api"
 import { ChunkNotLoaded, prefetchChunk } from "@inventory/client/Chunk.browser"
 import { FileMoved } from "@inventory/client/File.browser"
-import { request } from "@inventory/client/Http"
+import { request } from "@inventory/client/Http.browser"
 import {
   askWhoIsSignedIn,
   beforeOwnSwitch,

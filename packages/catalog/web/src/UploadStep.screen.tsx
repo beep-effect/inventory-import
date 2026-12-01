@@ -23,7 +23,7 @@ import { data, droppedFiles, inputInPicker, query } from "@beep/browser/Dom.brow
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { apiNow, registryOf } from "@inventory/client/Api"
-import { request } from "@inventory/client/Http"
+import { request } from "@inventory/client/Http.browser"
 import { member, ofMember } from "@inventory/client/MemberAtoms"
 import { fileNotKept, sayError } from "@inventory/client/SayError"
 import { StoredFile } from "@inventory/review/SavedProgress"

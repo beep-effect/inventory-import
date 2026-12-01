@@ -17,7 +17,7 @@ import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
-import { serverAnswered } from "@inventory/client/ConnectionAtoms"
+import { serverAnswered } from "@inventory/client/Connection.browser"
 import {
   askWhoIsSignedIn,
   memberKey,
