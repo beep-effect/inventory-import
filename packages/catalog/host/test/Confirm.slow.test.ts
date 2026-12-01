@@ -9,6 +9,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Tracer from "effect/Tracer"
@@ -339,7 +340,19 @@ layer(stores)("D1 confirm", (it) => {
         ]
       })
       const draft = yield* startDraft
-      const changed = (item: ItemFields, rowNumber: number) => ({
+      // A row of the plan whose name the editor changed from the sheet's.
+      type Changed = {
+        readonly rowNumber: number
+        readonly part: number
+        readonly sku: ItemFields["sku"]
+        readonly name: ItemFields["name"]
+        readonly item: ItemFields
+        readonly changes: ReadonlyArray<PlannedChange>
+      }
+      const changed: {
+        (rowNumber: number): (item: ItemFields) => Changed
+        (item: ItemFields, rowNumber: number): Changed
+      } = dual(2, (item: ItemFields, rowNumber: number): Changed => ({
         rowNumber,
         part: 0,
         sku: item.sku,
@@ -351,7 +364,7 @@ layer(stores)("D1 confirm", (it) => {
             decidedByName: O.some(editor.name)
           })
         ]
-      })
+      }))
       const replacement = ItemFields.make({ ...original, name: "Replacement bracket" })
       const kept = ItemFields.make({ ...original, sku: "KPT-0002", name: "New bracket" })
       const removed = ItemFields.make({ ...original, sku: "KPT-0003", name: "Untouched bracket" })

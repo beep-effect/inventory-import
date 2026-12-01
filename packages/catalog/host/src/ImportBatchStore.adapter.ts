@@ -12,6 +12,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -227,9 +228,15 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
       })
 
       /** The condition every statement of a write is under: its event's marker is not there. */
-      const freshOf = (organizationId: string, place: InputPlace): Statement.Fragment =>
-        sql`NOT EXISTS (SELECT 1 FROM projectionMarker WHERE organizationId = ${organizationId}
+      const freshOf: {
+        (place: InputPlace): (organizationId: string) => Statement.Fragment
+        (organizationId: string, place: InputPlace): Statement.Fragment
+      } = dual(
+        2,
+        (organizationId: string, place: InputPlace): Statement.Fragment =>
+          sql`NOT EXISTS (SELECT 1 FROM projectionMarker WHERE organizationId = ${organizationId}
           AND projection = ${projection} AND stream = ${place.stream} AND seq = ${place.seq})`
+      )
 
       /** The statements of one write, each conditional on its event's marker, then the marker. */
       const marked = (input: {

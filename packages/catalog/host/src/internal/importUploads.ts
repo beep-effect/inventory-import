@@ -13,6 +13,7 @@ import { dual } from "effect/Function"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
+import type * as Statement from "effect/sql/Statement"
 
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
@@ -44,10 +45,22 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
 
   // -- Guards every write of a batch shares ----------------------------------------------------------------
 
-  const stillOpen = (org: string, id: string) => sql`EXISTS (SELECT 1 FROM importDraft
+  const stillOpen: {
+    (id: string): (org: string) => Statement.Fragment
+    (org: string, id: string): Statement.Fragment
+  } = dual(
+    2,
+    (org: string, id: string): Statement.Fragment => sql`EXISTS (SELECT 1 FROM importDraft
       WHERE organizationId = ${org} AND id = ${id} AND status = 'open')`
-  const stillUploading = (org: string, actor: string, id: string) => sql`EXISTS (SELECT 1 FROM importUpload
+  )
+  const stillUploading: {
+    (actor: string, id: string): (org: string) => Statement.Fragment
+    (org: string, actor: string, id: string): Statement.Fragment
+  } = dual(
+    3,
+    (org: string, actor: string, id: string): Statement.Fragment => sql`EXISTS (SELECT 1 FROM importUpload
       WHERE organizationId = ${org} AND id = ${id} AND actorId = ${actor})`
+  )
 
   // -- Uploads ---------------------------------------------------------------------------------------------
 
@@ -74,38 +87,80 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
 
   // What the span says: the sizes the browser announced, the upload's id once there is one, and `refused` for a file
   // whose headings are too long to store. Never the file's name.
-  const beginSpan = <E, R>(
-    effect: Effect.Effect<Result.Result<ImportId, FileProblem>, E, R>,
-    _head: StagedHead,
-    _actor: Member,
-    _key: string,
-    counts: { readonly rowCount: number; readonly chunkCount: number }
-  ) =>
-    effect.pipe(
-      Span.before({ "upload.rows": counts.rowCount, "upload.chunks": counts.chunkCount }),
-      Span.after(Result.match({ onFailure: () => ({}), onSuccess: (id) => ({ "import.id": id }) })),
-      Span.outcome(Result.isFailure)
-    )
+  const beginSpan: {
+    (
+      _head: StagedHead,
+      _actor: Member,
+      _key: string,
+      counts: { readonly rowCount: number; readonly chunkCount: number }
+    ): <E, R>(
+      effect: Effect.Effect<Result.Result<ImportId, FileProblem>, E, R>
+    ) => Effect.Effect<Result.Result<ImportId, FileProblem>, E, R>
+    <E, R>(
+      effect: Effect.Effect<Result.Result<ImportId, FileProblem>, E, R>,
+      _head: StagedHead,
+      _actor: Member,
+      _key: string,
+      counts: { readonly rowCount: number; readonly chunkCount: number }
+    ): Effect.Effect<Result.Result<ImportId, FileProblem>, E, R>
+  } = dual(
+    5,
+    <E, R>(
+      effect: Effect.Effect<Result.Result<ImportId, FileProblem>, E, R>,
+      _head: StagedHead,
+      _actor: Member,
+      _key: string,
+      counts: { readonly rowCount: number; readonly chunkCount: number }
+    ): Effect.Effect<Result.Result<ImportId, FileProblem>, E, R> =>
+      effect.pipe(
+        Span.before({ "upload.rows": counts.rowCount, "upload.chunks": counts.chunkCount }),
+        Span.after(Result.match({ onFailure: () => ({}), onSuccess: (id) => ({ "import.id": id }) })),
+        Span.outcome(Result.isFailure)
+      )
+  )
   // One piece: which upload, which piece and how many rows; the body adds its size. `refused` for cells too long.
-  const chunkSpan = <E, R>(
-    effect: Effect.Effect<Result.Result<void, FileProblem>, E, R>,
-    upload: Upload,
-    _actor: Member,
-    seq: number,
-    rows: ReadonlyArray<StagedRow>
-  ) =>
-    effect.pipe(
-      Effect.orDie,
-      Span.before({ "import.id": upload.id, "upload.seq": seq, "upload.rows": rows.length }),
-      Span.outcome(Result.isFailure)
-    )
+  const chunkSpan: {
+    (
+      upload: Upload,
+      _actor: Member,
+      seq: number,
+      rows: ReadonlyArray<StagedRow>
+    ): <E, R>(
+      effect: Effect.Effect<Result.Result<void, FileProblem>, E, R>
+    ) => Effect.Effect<Result.Result<void, FileProblem>, never, R>
+    <E, R>(
+      effect: Effect.Effect<Result.Result<void, FileProblem>, E, R>,
+      upload: Upload,
+      _actor: Member,
+      seq: number,
+      rows: ReadonlyArray<StagedRow>
+    ): Effect.Effect<Result.Result<void, FileProblem>, never, R>
+  } = dual(
+    5,
+    <E, R>(
+      effect: Effect.Effect<Result.Result<void, FileProblem>, E, R>,
+      upload: Upload,
+      _actor: Member,
+      seq: number,
+      rows: ReadonlyArray<StagedRow>
+    ): Effect.Effect<Result.Result<void, FileProblem>, never, R> =>
+      effect.pipe(
+        Effect.orDie,
+        Span.before({ "import.id": upload.id, "upload.seq": seq, "upload.rows": rows.length }),
+        Span.outcome(Result.isFailure)
+      )
+  )
   // The upload becoming an import: `finished`, or `gone` when another request finished or dropped it first.
-  const finishSpan = <E, R>(effect: Effect.Effect<boolean, E, R>, upload: Upload) =>
+  const finishSpan: {
+    (upload: Upload): <E, R>(effect: Effect.Effect<boolean, E, R>) => Effect.Effect<boolean, E, R>
+    <E, R>(effect: Effect.Effect<boolean, E, R>, upload: Upload): Effect.Effect<boolean, E, R>
+  } = dual(2, <E, R>(effect: Effect.Effect<boolean, E, R>, upload: Upload): Effect.Effect<boolean, E, R> =>
     effect.pipe(
       Span.before({ "import.id": upload.id }),
       Span.after((finished) => ({ "import.result": finished ? "finished" : "gone" })),
       Span.outcome((finished) => !finished)
     )
+  )
 
   const beginUpload: ImportStoreShape["beginUpload"] = dual(
     4,

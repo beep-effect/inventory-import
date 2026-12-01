@@ -9,6 +9,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import type * as Statement from "effect/sql/Statement"
 
@@ -27,13 +28,19 @@ export const failedOf = (deps: Pick<ImportStoreKit, "sql" | "run" | "Ids">) => {
 
   // The line, with the import's file name as its detail, read in the same statement: none when the import is not the
   // organization's. `landed` is the attempt's own write as it would be stored.
-  const insertLine = (line: Line.Encoded, draft: string, landed: Statement.Fragment) =>
-    sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, agent, reference, createdAt)
+  const insertLine: {
+    (draft: string, landed: Statement.Fragment): (line: Line.Encoded) => Statement.Statement<unknown>
+    (line: Line.Encoded, draft: string, landed: Statement.Fragment): Statement.Statement<unknown>
+  } = dual(
+    3,
+    (line: Line.Encoded, draft: string, landed: Statement.Fragment): Statement.Statement<unknown> =>
+      sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, agent, reference, createdAt)
         SELECT ${line.id}, ${line.org}, ${line.actor}, ${line.name}, ${line.action}, d.fileName, ${line.agent},
           ${line.reference}, ${line.at}
         FROM importDraft d
         WHERE d.organizationId = ${line.org} AND d.id = ${draft} AND NOT EXISTS (${landed})
         RETURNING id`
+  )
 
   // A confirm landed when one of the confirms it sent is stored: each confirm's batch writes its own row first.
   const confirmLine = D1.statement({

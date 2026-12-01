@@ -14,6 +14,7 @@ import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
+import type * as Statement from "effect/sql/Statement"
 
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
@@ -117,8 +118,14 @@ export const columnsOf = (
           AND revision = ${r.revision} AND choicesJson = ${r.before})
           AND ${itemsAsRead(r.org, r.id, r)}`
   })
-  const thisMatch = (org: string, activity: string) =>
-    sql`EXISTS (SELECT 1 FROM activity WHERE organizationId = ${org} AND id = ${activity})`
+  const thisMatch: {
+    (activity: string): (org: string) => Statement.Fragment
+    (org: string, activity: string): Statement.Fragment
+  } = dual(
+    2,
+    (org: string, activity: string): Statement.Fragment =>
+      sql`EXISTS (SELECT 1 FROM activity WHERE organizationId = ${org} AND id = ${activity})`
+  )
   // The choices, the moves and what was taken back that the match leaves, at the revision it moves the draft to,
   // under the same condition and only when this batch wrote the match's audit line.
   const saveChoice = D1.statement({
