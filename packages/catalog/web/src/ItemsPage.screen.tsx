@@ -13,6 +13,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -30,6 +31,7 @@ import type { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payl
 import { maxSearch, maxSearchWords } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { Field } from "@inventory/catalog-contract/values/Field.value"
 import { wordsLeftOut } from "@inventory/catalog-domain/Item/ItemSearch.rules"
 import { answerOf, registryOf } from "@inventory/client/Api.atoms"
 import { apiNow } from "@inventory/client/Api.runtime"
@@ -779,15 +781,21 @@ export function ItemsPage() {
   const blank: {
     (item: StoredItem): (columnId: string) => boolean
     (columnId: string, item: StoredItem): boolean
-  } = dual(
-    2,
-    (columnId: string, item: StoredItem): boolean =>
-      (columnId === "reorderPoint" && O.isNone(item.reorderPoint)) ||
-      (columnId === "tags" && A.isReadonlyArrayEmpty(item.tags)) ||
-      (columnId === "firstReceivedOn" && O.isNone(item.firstReceivedOn)) ||
-      (columnId === "discontinuedOn" && O.isNone(discontinuedOn(item.stocking))) ||
-      (columnId === "dimensions" && O.isNone(item.dimensions)) ||
-      (columnId === "vendors" && A.isReadonlyArrayEmpty(item.vendors))
+  } = dual(2, (columnId: string, item: StoredItem): boolean =>
+    O.exists(S.decodeUnknownOption(Field)(columnId), (field) =>
+      Field.matchOrElse(
+        field,
+        {
+          reorderPoint: () => O.isNone(item.reorderPoint),
+          tags: () => A.isReadonlyArrayEmpty(item.tags),
+          firstReceivedOn: () => O.isNone(item.firstReceivedOn),
+          discontinuedOn: () => O.isNone(discontinuedOn(item.stocking)),
+          dimensions: () => O.isNone(item.dimensions),
+          vendors: () => A.isReadonlyArrayEmpty(item.vendors)
+        },
+        () => false
+      )
+    )
   )
 
   return (
