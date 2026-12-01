@@ -1,0 +1,21 @@
+/**
+ * Who prepared a proposed value: a fixed rule, a model, or the person.
+ *
+ * @packageDocumentation
+ */
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+/** Who prepared a change: a fixed rule, a model, or the person. `undefined` when the caller did not say. */
+export const ProposalSource = LiteralKit(["rule", "model", "person"]).annotate({
+  identifier: "ProposalSource",
+  description: "Who prepared a proposed value."
+})
+
+/** The decoded value of `ProposalSource`. */
+export type ProposalSource = typeof ProposalSource.Type
+
+export declare namespace ProposalSource {
+  /** A proposal's source on the wire. */
+  export type Encoded = "rule" | "model" | "person"
+}

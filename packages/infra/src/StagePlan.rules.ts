@@ -13,6 +13,7 @@
 
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
+import * as Hash from "effect/Hash"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
@@ -256,10 +257,27 @@ export const localSettingNames = [
  * disk, in folders named after the Worker, are found again on the next start. `-` for `_`, as Alchemy names a Worker;
  * a personal stage's name is lower case already (`PersonalStageName`).
  *
- * @example localWorkerName({ stage: "dev_ada", worker: "model" }) // "inventory-model-dev-ada"
+ * The name is also how one Worker finds another under `alchemy dev`: the site's `MODEL` binding is looked up by name in
+ * Alchemy's one dev registry for the whole machine (`~/.local/state/alchemy/registry`), and the newest Worker of a
+ * name takes it over. So a linked worktree (`linkedWorktree`, its folder's absolute path) adds a mark of its own: two
+ * checkouts never share a name, and one checkout's site never sends its calls to another checkout's model, which
+ * would read another database and another secret and refuse every call "no session". The primary clone keeps the
+ * plain name, so the data its earlier starts kept is found again.
+ *
+ * @example localWorkerName({ stage: "dev_ada", worker: "model", linkedWorktree: O.none() }) // "inventory-model-dev-ada"
  */
-export const localWorkerName = (input: { readonly stage: string; readonly worker: string }): string =>
-  pipe(`inventory-${input.worker}-${input.stage}`, Str.replaceAll("_", "-"))
+export const localWorkerName = (input: {
+  readonly stage: string
+  readonly worker: string
+  readonly linkedWorktree: O.Option<string>
+}): string =>
+  pipe(
+    `inventory-${input.worker}-${input.stage}${O.match(input.linkedWorktree, {
+      onNone: () => "",
+      onSome: (folder) => `-${Math.abs(Hash.string(folder)).toString(36)}`
+    })}`,
+    Str.replaceAll("_", "-")
+  )
 
 /**
  * The repository's stack deployed with no sign-up list for production. Stopped: writing none, or `closed` in its

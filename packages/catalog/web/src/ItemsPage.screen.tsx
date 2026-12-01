@@ -36,20 +36,20 @@ import { loadChunk } from "@inventory/client/Chunk"
 import { member } from "@inventory/client/MemberAtoms"
 import { sayError } from "@inventory/client/SayError"
 import { hasRole } from "@inventory/kernel/Role"
-import { Code } from "@inventory/ui/Code"
-import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth"
-import { NotSet } from "@inventory/ui/NotSet"
+import { Code } from "@inventory/ui/Code.component"
+import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth.atoms"
+import { NotSet } from "@inventory/ui/NotSet.component"
 import {
   PageHeader,
   PageHeaderActions,
   PageHeaderContent,
   PageHeaderLine,
   PageHeaderTitle
-} from "@inventory/ui/PageHeader"
-import { ReferenceLine } from "@inventory/ui/ReferenceLine"
-import { navigate } from "@inventory/ui/Route"
-import { TableSkeleton } from "@inventory/ui/Skeletons"
-import { TableSearch } from "@inventory/ui/TableSearch"
+} from "@inventory/ui/PageHeader.component"
+import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
+import { navigate } from "@inventory/ui/Route.browser"
+import { TableSearch } from "@inventory/ui/TableSearch.component"
+import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 import { DataTable } from "@inventory/ui/components/data-table/data-table"

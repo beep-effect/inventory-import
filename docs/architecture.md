@@ -332,11 +332,16 @@ apps/model/             @inventory/model-app: the model's Worker (Benjamin, 2026
                         kept (`src/Retention.data.ts`) and how long a deploy waits for a new view (`src/BackfillWait.data.ts`).
                         Its tests call it through its own `fetch` in process; `*.slow.test.ts` needs D1.
 packages/foundation/ui-system/ui/             @inventory/ui: the vendored shadcn, Dice UI and tablecn components and hooks (as published, one
-                        exact export each), the theme (`theme.css`, the Tailwind entry) and the shared screen pieces.
+                        exact export each), the theme (`theme.css`, the Tailwind entry) and the shared screen pieces,
+                        flat, each file named for its kind and read by its kind's pattern key
+                        (`@inventory/ui/TableSkeleton.component`, `@inventory/ui/Route.browser`).
 packages/foundation/ui-system/form/  @inventory/form: the layer between TanStack Form and Effect (a form declared once from
                         the schema of its boxes, its submit an atom, a refusal put back on its boxes) and TanStack's
-                        form hook bound to the kit's fields. The one module that reads TanStack's store
-                        (`FormHook.component.tsx`, the atoms lint's named exception).
+                        form hook bound to the kit's fields, flat and read by kind: `Form.runtime.ts` (the one
+                        `makeForms`), `Form.rules.ts`, `Form.atoms.ts` (`formStateOf`), `FormFocus.browser.ts`, the
+                        shapes in `values/`, the bound fields in `Form.component.tsx` (the one module that reads
+                        TanStack's store, the atoms lint's named exception), and TanStack's contexts and form hook in
+                        `Form.hook.ts` and `FormApp.hook.ts`.
 packages/review/         @inventory/review: the review region and its saved progress.
 packages/client/         @inventory/client: the browser's seam to the API with no contract in it (the API's atoms: reads,
                         writes and optimistic writes bound to a client; who is signed in, as an atom; `sayError`; the
@@ -537,7 +542,7 @@ and an app's `src/web/`) each kind's file exports only what its row says it hold
 | `.value.ts` | the one shape it is named for, with its helpers; no component or hook |
 | `.data.ts` | tables of constants, which may name a component but draw no JSX |
 | `.browser.ts` | functions that reach the browser; no constant, schema, hook or component |
-| `.hook.ts` | `use<X>` functions alone |
+| `.hook.ts` | `use<X>` functions, and beside them the React contexts they read (a `createContext` call, or names taken apart from one call beside a `use<X>` name) |
 | `.form.ts` | one form; no component or hook |
 | `.main.ts` | nothing: an entry |
 
@@ -588,7 +593,7 @@ rules, data and state the same way (`exportedBy`), each only once the app reads 
 opens one so far, `"./*.component": "./src/*.component.tsx"`, read as
 `@inventory/catalog-web/Notices/KeptNotices.component`, and keeps a key for each of its other exported files.
 `bun run beep laws pattern-keys` reads every UI package's keys against the registry as `laws boundaries` reads a
-domain's; the exact keys the UI packages keep today (`@inventory/client/Api`, `@inventory/ui/Theme`) are each
+domain's; the exact keys the UI packages keep today (`@inventory/client/Api`) are each
 package's `ledgers/pattern-keys.json`, which shrinks package by package (`goals/ui-grammar`, steps 8 to 13). A host, a
 driver and a foundation package keep a key for each file they export, which no law reads.
 

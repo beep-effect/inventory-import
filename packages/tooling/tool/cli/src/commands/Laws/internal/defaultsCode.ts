@@ -1,7 +1,8 @@
 /**
  * The places one file settles absence, a starting value or a clean-up in its own code, read from its syntax tree and
  * from nothing else: no types, no flow, no judgement of what the code means. Four things are found, each by how it is
- * written: a fallback (`??`, `??=`, `||` and `||=` before a value written out, `getOrElse`, and outside a `.tsx` file a
+ * written: a fallback (`??`, `??=`, `||` and `||=` before a value written out, `getOrElse`, an `O.match` whose `onSome`
+ * gives its value back (decision of 2026-12-01, "an O.match identity is a fallback"), and outside a `.tsx` file a
  * parameter or a destructured name given a default: in a `.tsx` file that is where a component's optional prop takes
  * its default, Benjamin's decision of 2026-11-23, and the reader cannot tell a component from another function),
  * a comparison with `null` or `undefined`, a test if/ternary guarded by Option/Result/Exit, and in contract/domain/host
@@ -28,6 +29,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { linesOf } from "./lines.ts"
+import { isIdentityMatch } from "./loopLawsCode.ts"
 import type { Node } from "./tryCode.ts"
 import { child, children, isNode } from "./tryCode.ts"
 
@@ -123,6 +125,7 @@ export const whatIsCounted: ReadonlyArray<string> = [
   "|| value",
   "||= value",
   ...fallbacks,
+  "O.match whose onSome gives its value back",
   "name = value outside .tsx",
   "null",
   "undefined",
@@ -402,11 +405,16 @@ const kindOf: {
         return O.some("fallback")
     }
     if (test && testGuard(node, ancestors)) return O.some("absence")
+    // `O.match(x, { onNone: () => 0, onSome: identity })` is `O.getOrElse(x, () => 0)` written so the getOrElse is
+    // not seen: the same fallback, counted once, at the call.
+    if (isIdentityMatch(node)) return O.some("fallback")
     if (
       business &&
       node.type === "Property" &&
       node["computed"] !== true &&
       propertyIs(node, "onNone") &&
+      // Inside an O.match that gives its value back, the whole call is the one place, counted there.
+      !O.exists(A.get(ancestors, A.length(ancestors) - 2), isIdentityMatch) &&
       O.exists(
         child(node, "value"),
         (value) =>

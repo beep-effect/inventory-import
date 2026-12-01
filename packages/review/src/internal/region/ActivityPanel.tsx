@@ -11,7 +11,7 @@ import * as O from "effect/Option"
 import { CheckIcon } from "lucide-react"
 import * as React from "react"
 
-import { AgentRun } from "@inventory/ui/AgentRun"
+import { AgentRun } from "@inventory/ui/AgentRun.component"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@inventory/ui/components/sheet"
 
 import type { Activity } from "../../ReviewRegion.schema.ts"

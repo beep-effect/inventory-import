@@ -178,6 +178,18 @@ What was checked: `Ci.test.ts` runs the command against a real git with a bare o
 run that passes second among them; `ReferenceWorkflow.test.ts` reads the workflow as GitHub parses it (its trigger,
 its condition, its permissions, every step); `StackDeclarations.test.ts` reads the ruleset.
 
+Seen on GitHub, 2026-12-01, after #479 merged (`a8daa7df`):
+
+| Run of `reference.yml` | For CI's push run of | That run | What it did |
+| --- | --- | --- | --- |
+| [46605837363](https://github.com/kriegcloud/inventory-import/actions/runs/46605837363) | `a8daa7df` (#479's merge) | passed | "The reference point starts at a8daa7df…": `git ls-remote origin refs/heads/reference` reads `a8daa7df` |
+| four runs, 08:09 to 08:10 UTC | `a91edecc`, `6a1c34ad`, `ccbbba7d`, `0c792ed4` | cancelled by the next push | skipped: nothing moved |
+| [46603707390](https://github.com/kriegcloud/inventory-import/actions/runs/46603707390) | `65e1a984`, merged before #479 | passed | failed: `Unknown subcommand "reference"`. The job checked out the commit CI checked and ran that commit's CLI, which had no such command |
+
+The last row is a defect of #479's workflow, fixed in the follow-up: the job checks out `main` as the workflow runs it,
+so the command is always `main`'s, and the commit it is given is looked up in that history. A push run of `main` that
+failed, rather than one cancelled, has not happened yet; when one does, its skipped run is added here.
+
 **Waits** for two things that are not the agent's. The workflow runs from `main`, so the first move is the first push
 run of `main` that passes after this step merges; one run that moves it and one failed run that does not are written
 here then. The ruleset is live only once Benjamin deploys the GitHub stack, and whether GitHub takes its own app as a

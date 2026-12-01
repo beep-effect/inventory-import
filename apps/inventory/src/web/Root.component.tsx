@@ -8,7 +8,7 @@
 
 import { RegistryContext } from "@effect/atom-react"
 
-import { ThemeProvider } from "@inventory/ui/Theme"
+import { ThemeProvider } from "@inventory/ui/Theme.component"
 import { Toaster } from "@inventory/ui/components/sonner"
 import { TooltipProvider } from "@inventory/ui/components/tooltip"
 

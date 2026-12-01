@@ -26,7 +26,7 @@ import type { SpreadsheetTable } from "@inventory/catalog-domain/values/Spreadsh
 import { ChunkNotLoaded } from "@inventory/client/Chunk"
 import { FileMoved } from "@inventory/client/File"
 import { Invariant } from "@inventory/kernel/Invariant"
-import { stringify } from "@inventory/ui/Json"
+import { stringify } from "@inventory/ui/Json.rules"
 
 import { ReadMessage, ReadRequest, ReaderCause, StagedRows } from "./protocol.ts"
 import type { ReadProgress } from "./spreadsheet/read.ts"

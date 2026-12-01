@@ -36,7 +36,7 @@ import {
   nameEmpty,
   quantityEmpty
 } from "@inventory/catalog-web/ItemEdit"
-import { Problems } from "@inventory/form/Form"
+import { Problems } from "@inventory/form/values/Problems.value"
 
 import type { DigestFailed } from "./support/promised.ts"
 import { sha256 } from "./support/promised.ts"

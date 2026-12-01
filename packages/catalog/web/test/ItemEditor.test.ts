@@ -38,7 +38,7 @@ import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.v
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { itemEditForm } from "@inventory/catalog-web/ItemEdit"
 import { answersAfter, libraryClockFaked, libraryTimePasses, settle } from "@inventory/client/TestWorld"
-import { noProblems } from "@inventory/form/Form"
+import { noProblems } from "@inventory/form/values/Problems.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"

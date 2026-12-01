@@ -12,18 +12,19 @@ import { cn } from "cn"
 import { ArrowRightIcon, CheckIcon, CircleHelpIcon, SparklesIcon } from "lucide-react"
 import type * as React from "react"
 
-import type { ProposalSource } from "./ProposalSource.ts"
-import { sourceWordsFor } from "./ProposalSource.ts"
+import { sourceWordsFor } from "./ProposalSource.rules.ts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "./components/tooltip.tsx"
+import type { ProposalSource } from "./values/ProposalSource.value.ts"
 
-export type { ProposalSource } from "./ProposalSource.ts"
+/** What `ProposedValueSource` takes: the source the caller names, or none. */
+export type ProposedValueSourceProps = { readonly source: ProposalSource | undefined }
 
 /**
  * The mark beside a proposed value that says who is behind it, with the words on hover and for a screen reader: a
  * sparkle for a model, a question mark for a suggestion whose source the caller did not name, and nothing to see for a
  * fixed rule (its words are still read out). The words come from the source the caller passes, never assumed.
  */
-export function SourceMark(props: { readonly source: ProposalSource | undefined }) {
+export function ProposedValueSource(props: ProposedValueSourceProps) {
   const words = sourceWordsFor(O.fromUndefinedOr(props.source))
   if (props.source === "rule" || props.source === "person") return <span className="sr-only"> ({words.hidden})</span>
   return (
@@ -43,12 +44,15 @@ export function SourceMark(props: { readonly source: ProposalSource | undefined 
   )
 }
 
+/** What `ProposedValueChip` takes: the new value, and whether it waits for the person or was taken. */
+export type ProposedValueChipProps = { readonly children: React.ReactNode; readonly state?: "proposed" | "accepted" }
+
 /**
  * The new value of a change, in one of its states. `proposed` is not applied yet: an outlined chip, no colour.
  * `accepted` is what the person took: green with a tick. Never colour alone: the outline, the tick and the hidden
  * word differ too.
  */
-export function ProposedChip(props: { readonly children: React.ReactNode; readonly state?: "proposed" | "accepted" }) {
+export function ProposedValueChip(props: ProposedValueChipProps) {
   return props.state === "accepted" ? (
     <span className="inline-flex h-5 max-w-full min-w-0 items-center gap-1 rounded-chip bg-success px-1.5 font-medium text-success-foreground">
       <span className="truncate">{props.children}</span>
@@ -62,16 +66,8 @@ export function ProposedChip(props: { readonly children: React.ReactNode; readon
   )
 }
 
-/**
- * A change shown in place: the file's value struck through and the value that would be imported beside it. Real
- * `<del>` and `<ins>`, with hidden "was" and "now" because most screen readers do not announce those elements.
- * It only shows the change; accepting or rejecting happens in a row action or a group heading.
- *
- * `state` picks the look a review table uses: `proposed` waits for the person (an outlined chip after an arrow),
- * `applied` is in force (plain, with a check). With `state`, the value carries its source's mark (`SourceMark`): a
- * sparkle only when the caller says a model made it.
- */
-export function ProposedValue(props: {
+/** What `ProposedValue` takes: the file's value, the value that would be imported, and how the change stands. */
+export type ProposedValueProps = {
   readonly from: React.ReactNode
   readonly to: React.ReactNode
   /**
@@ -82,8 +78,19 @@ export function ProposedValue(props: {
   /** `proposed` waits for the person, `accepted` is what they took, `applied` is what a rule did by itself. */
   readonly state?: "proposed" | "applied" | "accepted"
   readonly className?: string
-}) {
-  const mark = props.source === undefined ? null : <SourceMark source={props.source} />
+}
+
+/**
+ * A change shown in place: the file's value struck through and the value that would be imported beside it. Real
+ * `<del>` and `<ins>`, with hidden "was" and "now" because most screen readers do not announce those elements.
+ * It only shows the change; accepting or rejecting happens in a row action or a group heading.
+ *
+ * `state` picks the look a review table uses: `proposed` waits for the person (an outlined chip after an arrow),
+ * `applied` is in force (plain, with a check). With `state`, the value carries its source's mark (`ProposedValueSource`): a
+ * sparkle only when the caller says a model made it.
+ */
+export function ProposedValue(props: ProposedValueProps) {
+  const mark = props.source === undefined ? null : <ProposedValueSource source={props.source} />
   return (
     <span className={cn("inline-flex max-w-full min-w-0 flex-wrap items-center gap-x-1.5", props.className)}>
       {/* Short of room, the old value is the part that is cut; the new one stays whole. */}
@@ -112,10 +119,10 @@ export function ProposedValue(props: {
           <ArrowRightIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
           <ins className="shrink-0 no-underline">
             <span className="sr-only">{props.state === "accepted" ? "accepted " : "proposed "}</span>
-            <ProposedChip state={props.state}>
+            <ProposedValueChip state={props.state}>
               {props.to}
               {mark}
-            </ProposedChip>
+            </ProposedValueChip>
           </ins>
         </>
       )}

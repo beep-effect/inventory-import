@@ -1,8 +1,8 @@
 /**
  * The reference point's workflow (`reference.yml`), read from the file GitHub runs and parsed as YAML: it starts only
  * on CI's completed run on main, its one job moves the point only after a push run of main in this repository that
- * passed (so a failed or cancelled run moves nothing), it alone may write, and its steps are the checkout of the
- * commit CI checked with its whole history and the command, in order. What the command does is `Ci.test.ts`'s, run
+ * passed (so a failed or cancelled run moves nothing), it alone may write, and its steps are the checkout of main
+ * with its whole history (so the command is main's, whatever commit it is given) and the command, in order. What the command does is `Ci.test.ts`'s, run
  * against a real git with a bare origin.
  *
  * @packageDocumentation
@@ -107,10 +107,8 @@ layer(here)("the reference point's workflow", (it) => {
           env: step.env
         }))
       ).toEqual([
-        {
-          uses: "actions/checkout@v4",
-          with: { ref: "${{ github.event.workflow_run.head_sha }}", "fetch-depth": 0 }
-        },
+        // main's own checkout, never the checked commit's, so the command is always main's.
+        { uses: "actions/checkout@v4", with: { "fetch-depth": 0 } },
         { uses: "actions/setup-node@v4", with: { "node-version-file": ".tool-versions" } },
         { uses: "oven-sh/setup-bun@v2", with: { "bun-version-file": ".bun-version" } },
         { run: "bun install --frozen-lockfile" },

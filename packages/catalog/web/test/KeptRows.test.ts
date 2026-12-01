@@ -36,7 +36,7 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 import { progressKey } from "@inventory/review/SavedProgress"
-import { leavingApp } from "@inventory/ui/Route"
+import { leavingApp } from "@inventory/ui/Route.data"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import { DraftEvent } from "../src/Draft.state.ts"

@@ -33,10 +33,11 @@ import * as React from "react"
 import { refCallback } from "@beep/browser/Dom.browser"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { contentBelow, narrowBelow } from "@inventory/ui/ContentWidth"
-import { sourceAndConfidence } from "@inventory/ui/ProposalSource"
-import { ProposedChip, SourceMark } from "@inventory/ui/ProposedValue"
-import { StatusPill } from "@inventory/ui/StatusPill"
+import { contentBelowOf } from "@inventory/ui/ContentWidth.atoms"
+import { narrowBelow } from "@inventory/ui/ContentWidth.data"
+import { sourceAndConfidence } from "@inventory/ui/ProposalSource.rules"
+import { ProposedValueChip, ProposedValueSource } from "@inventory/ui/ProposedValue.component"
+import { StatusPill } from "@inventory/ui/StatusPill.component"
 import { Button } from "@inventory/ui/components/button"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@inventory/ui/components/hover-card"
@@ -82,7 +83,7 @@ const Layout = LiteralKit(["wide", "medium", "narrow"]).pipe(
 /** Which review layout the available width selects. */
 export type Layout = typeof Layout.Type
 
-// Widths of the page's own area (the window less the sidebar), from `@inventory/ui/ContentWidth`.
+// Widths of the page's own area (the window less the sidebar), from `@inventory/ui/ContentWidth.data`.
 const narrowUnder = narrowBelow
 const mediumUnder = 1101
 
@@ -91,9 +92,9 @@ const mediumUnder = 1101
  * so nothing measures layout. Every part of the region reads it here.
  */
 export const regionLayout: Atom.Atom<Layout> = Atom.readable((get) =>
-  get(contentBelow(narrowUnder))
+  get(contentBelowOf(narrowUnder))
     ? Layout.Enum.narrow
-    : get(contentBelow(mediumUnder))
+    : get(contentBelowOf(mediumUnder))
       ? Layout.Enum.medium
       : Layout.Enum.wide
 )
@@ -314,7 +315,7 @@ const markSource = (by: MarkSource): "rule" | "model" | undefined => (by === "un
 
 /** The mark beside a value someone other than the person proposed: who it was, as the caller said. */
 export function FixMark(props: { readonly by: MarkSource }) {
-  return <SourceMark source={markSource(props.by)} />
+  return <ProposedValueSource source={markSource(props.by)} />
 }
 
 /** The reason a row needs the person: an icon and three words at most. Never colour alone. */
@@ -433,10 +434,10 @@ export function CellValue(props: {
             <TooltipTrigger asChild>
               <ins className="inline-flex max-w-full min-w-0 no-underline">
                 <span className="sr-only">{alone ? "spaces removed, proposed " : "was empty, proposed "}</span>
-                <ProposedChip>
+                <ProposedValueChip>
                   {mark.to}
                   <FixMark by={mark.by} />
-                </ProposedChip>
+                </ProposedValueChip>
               </ins>
             </TooltipTrigger>
             <TooltipContent>
@@ -474,10 +475,10 @@ export function CellValue(props: {
               <ArrowRightIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
               <ins className="shrink-0 no-underline">
                 <span className="sr-only">{state === "accepted" ? "accepted " : "proposed "}</span>
-                <ProposedChip state={state}>
+                <ProposedValueChip state={state}>
                   {mark.to}
                   {source}
-                </ProposedChip>
+                </ProposedValueChip>
               </ins>
             </>
           )}
@@ -601,12 +602,14 @@ export function GroupChange(props: {
               </span>
             ) : props.oneLine === true ? (
               <span className="flex-none">
-                <ProposedChip>
+                <ProposedValueChip>
                   {O.match(group.label, { onNone: () => group.to, onSome: (label) => label })}
-                </ProposedChip>
+                </ProposedValueChip>
               </span>
             ) : (
-              <ProposedChip>{O.match(group.label, { onNone: () => group.to, onSome: (label) => label })}</ProposedChip>
+              <ProposedValueChip>
+                {O.match(group.label, { onNone: () => group.to, onSome: (label) => label })}
+              </ProposedValueChip>
             ),
           onSome: (present) => (
             <span>

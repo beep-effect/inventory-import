@@ -23,20 +23,21 @@ import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
 import { failureOf, sayError } from "@inventory/client/SayError"
+import { noProblems } from "@inventory/form/values/Problems.value"
 import { Role, hasRole } from "@inventory/kernel/Role"
-import { when } from "@inventory/ui/Dates"
-import type { ListColumn } from "@inventory/ui/ListTable"
-import { ListTable } from "@inventory/ui/ListTable"
-import { NotSet } from "@inventory/ui/NotSet"
+import { when } from "@inventory/ui/Dates.rules"
+import type { ListColumn } from "@inventory/ui/ListTable.component"
+import { ListTable } from "@inventory/ui/ListTable.component"
+import { NotSet } from "@inventory/ui/NotSet.component"
 import {
   PageHeader,
   PageHeaderActions,
   PageHeaderContent,
   PageHeaderLine,
   PageHeaderTitle
-} from "@inventory/ui/PageHeader"
-import { ReferenceLine } from "@inventory/ui/ReferenceLine"
-import { TableSkeleton } from "@inventory/ui/Skeletons"
+} from "@inventory/ui/PageHeader.component"
+import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
+import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {
   AlertDialog,
@@ -116,7 +117,7 @@ const pressAddPerson = reportFormPress("Add a person's form stopped before it wa
  * email nobody signed up with comes back as data, said on the email box so it can be corrected in place.
  */
 function AddPersonFields() {
-  const form = addPersonForm.useForm({ initial: {} })
+  const form = addPersonForm.useForm({ initial: {}, problems: noProblems })
   const waiting = useAtomValue(addPersonForm.submit, (result) => result.waiting)
   return (
     <form

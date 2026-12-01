@@ -26,7 +26,7 @@ A step's own census corrects them.
 | 5. Benjamin reads the pilot | The two pilot pull requests; the open rulings the pilot met | The grammar stands or is corrected. His | done [his answer](../../explorations/module-taxonomy/decisions/2026-11-30-the-ui-grammar-stands-as-the-pilot-shows-it.md) |
 | 6. The laws | One law a pull request, each with a ledger of today's failures: what a UI file holds, `internal/` holds `identity.ts`, a screen's one component and a component's names, where an atom is built and `Atom.family`, an atom's names, pattern keys, the module folders a package lists, the four conventions | Each law refuses a new failure in a test; each ledger's count is written here | done |
 | 7. The shared browser package | `create-package` learns the foundation kind `browser`; the package is made, `@beep/browser`; the DOM and storage helpers, the page runtime and `perKey` move in; the three `browser.ts` copies and the kit's `PageRuntime.ts` go | The app installs one page runtime. Seen on screen: the app loads, a table sorts, a theme change is kept after a reload | done [the package](history/2026-11-30-step-7-the-shared-browser-package.md) |
-| 8. The kit's house files, and the form package | 24 files: 7 move, 7 split, the endings of the batch; `Skeletons` splits, the review's and the upload's skeletons leave the kit; 4 hooks nothing calls are deleted; pattern keys | Seen on screen: the loading page of each screen, with the network held | todo |
+| 8. The kit's house files, and the form package | 24 files: 7 move, 7 split, the endings of the batch; `Skeletons` splits, the review's and the upload's skeletons leave the kit; 4 hooks nothing calls are deleted; pattern keys | Seen on screen: the loading page of each screen, with the network held | done [the kit and the form](history/2026-12-01-step-8-the-kit-and-the-form.md) |
 | 9. The client | 18 files, flat: 7 split, the factories to `.runtime.ts`, `SayError` in three files; about 152 import lines elsewhere change | The tests; seen on screen: a refused save says its words | todo |
 | 10. The review region | 45 files into seven module folders; the two re-export files become values and rules files; `parts.tsx` splits; `onState` and `onAct` renamed | The tests; seen on screen: the review at desk and phone width, a decision, undo | todo |
 | 11. `packages/access/web` | Five module folders; People and Session split. After step 4 of the forms goal | Seen on screen: sign in, the People page, add a person | todo |
@@ -64,10 +64,12 @@ side by side: each adds its script, its turbo task and its command where its nam
 
 ## Current blocker
 
-Step 8 (the kit's house files and the form package) waits for pull request 465 of `goals/dual-everywhere`, which
-changes 31 files of the kit and the form package: a package waits until no open pull request touches it. Step 8
-needs a screen check, so it asks Benjamin for a dev server.
+Step 10 (the review region) waits until step 4 of `goals/schema-and-unions` has merged: it changes 56 places of
+`packages/review`, and a package waits until no open pull request touches it. Step 12 (`packages/catalog/web`) waits
+on the Alchemy domain uptake, which is moving its write side. Step 9 (the client) is next; a step that needs a screen
+check asks Benjamin for a dev server.
 
+Step 8 is done with pull request 487: the kit and the form package have no ledger left.
 Steps 6 and 7 are done: every law is in `main` (the last with pull request 444), and `@beep/browser` with pull
 request 463. A step's pull request merges through the gate (`bun run beep pr merge <n> --wait --head <sha>`), which
 refuses while `main`'s last finished run is red.

@@ -3,7 +3,7 @@ import * as R from "effect/Record"
 
 import { afterEach, expect, it, vi } from "vitest"
 
-import { textWidth } from "@inventory/ui/TextWidth"
+import { textWidth } from "@inventory/ui/TextWidth.browser"
 
 afterEach(() => vi.unstubAllGlobals())
 

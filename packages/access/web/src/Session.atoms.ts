@@ -54,7 +54,7 @@ import {
 import { failureOf } from "@inventory/client/SayError"
 import { NotSignedInCause } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
-import { leaveApp, navigate } from "@inventory/ui/Route"
+import { leaveApp, navigate } from "@inventory/ui/Route.browser"
 
 import { $AccessWebId } from "./internal/identity.ts"
 import { withPageContext } from "./internal/pageContext.ts"
