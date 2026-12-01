@@ -241,7 +241,12 @@ it.effect(
       Catalog.layer(CatalogHandlers).pipe(
         Layer.provide(memory.layer),
         Layer.provideMerge(
-          Layer.mergeAll(Layer.succeedContext(drafts), Layer.provideMerge(HeldItemsMemory, itemRowsMemory), ConfirmPlanStoreMemory, directory)
+          Layer.mergeAll(
+            Layer.succeedContext(drafts),
+            Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
+            ConfirmPlanStoreMemory,
+            directory
+          )
         )
       )
     ).pipe(Effect.orDie)

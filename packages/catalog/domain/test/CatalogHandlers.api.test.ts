@@ -51,7 +51,9 @@ const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", 
 const ports = Layer.mergeAll(
   EveryoneStillIn,
   Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
-  draftRowsMemory, ConfirmPlanStoreMemory)
+  draftRowsMemory,
+  ConfirmPlanStoreMemory
+)
 
 /** The model as a host builds it from a Layer of handlers: on the memory platform, over the ports' twins. */
 const hostedWith = (handlers: typeof CatalogHandlers) =>

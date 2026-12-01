@@ -164,7 +164,11 @@ export const SignedOutAuth = BetterAuthTest.signedOut
  * The catalog's model stores, as their twins in memory: what a test that hosts the models gives them in
  * place of the D1 stores the Worker and `bun run dev` write.
  */
-export const CatalogTwins = Layer.mergeAll(draftRowsMemory, Layer.provideMerge(HeldItemsMemory, itemRowsMemory), ConfirmPlanStoreMemory)
+export const CatalogTwins = Layer.mergeAll(
+  draftRowsMemory,
+  Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
+  ConfirmPlanStoreMemory
+)
 
 // Both test hosts stamp commands with the fixture's clock.
 const clockedPlatform = Layer.unwrap(

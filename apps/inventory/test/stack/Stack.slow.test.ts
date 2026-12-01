@@ -496,7 +496,11 @@ test(
       modelsOn({
         platform: Domain.InMemory,
         sessions: sessionsOverSite(url),
-        catalogStores: Layer.mergeAll(draftRowsMemory, Layer.provideMerge(HeldItemsMemory, itemRowsMemory), ConfirmPlanStoreMemory)
+        catalogStores: Layer.mergeAll(
+          draftRowsMemory,
+          Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
+          ConfirmPlanStoreMemory
+        )
       })
     )
     const hosted = Context.get(built, HostedModels)

@@ -104,7 +104,11 @@ export const PeopleStillIn = Layer.sync(SessionLookup, () => {
  * The catalog's `DraftStore` and `ItemRowStore` as their twins in memory, each test its own: what a fast test of the
  * Worker's composition gives `modelsOn` in place of the D1 stores.
  */
-export const CatalogTwins = Layer.mergeAll(draftRowsMemory, Layer.provideMerge(HeldItemsMemory, itemRowsMemory), ConfirmPlanStoreMemory)
+export const CatalogTwins = Layer.mergeAll(
+  draftRowsMemory,
+  Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
+  ConfirmPlanStoreMemory
+)
 
 /**
  * A client whose requests the Worker's `fetch` answers in process, in its own child of `scope`. The

@@ -1042,7 +1042,7 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
       Effect.promise(() => import("effect/http/Headers")),
       Effect.promise(() => import("@inventory/catalog-domain/Draft/DraftStore.memory")),
       Effect.promise(() => import("@inventory/catalog-domain/Item/ItemRowStore.memory")),
-          Effect.promise(() => import("@inventory/catalog-domain/Item/HeldItems.memory"))
+      Effect.promise(() => import("@inventory/catalog-domain/Item/HeldItems.memory"))
     ],
     { concurrency: "unbounded" }
   )
@@ -1085,7 +1085,11 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
     modelApp.modelsOn({
       platform: Domain.InMemory,
       sessions: Layer.succeed(lookups.SessionLookup, lookup),
-      catalogStores: Layer.mergeAll(draftTwin.draftRowsMemory, Layer.provideMerge(heldTwin.HeldItemsMemory, itemTwin.itemRowsMemory), ConfirmPlanStoreMemory)
+      catalogStores: Layer.mergeAll(
+        draftTwin.draftRowsMemory,
+        Layer.provideMerge(heldTwin.HeldItemsMemory, itemTwin.itemRowsMemory),
+        ConfirmPlanStoreMemory
+      )
     })
   )
   const hosted = yield* Effect.provideContext(Effect.service(modelApp.HostedModels), built)
