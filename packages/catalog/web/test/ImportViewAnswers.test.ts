@@ -10,6 +10,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { vi } from "vitest"
@@ -106,16 +107,22 @@ it.effect(
     })
     const after = viewAt({ revision: 11, status: "takenBack" })
     const answer = yield* Deferred.make<ImportView>()
-    const writes: Array<{ readonly id: typeof importId; readonly seen: number }> = []
+    const writes: Array<{ readonly id: typeof importId; readonly seen: number; readonly keptAlive: boolean }> = []
     let reads = 0
     const registry = yield* registryOnTestClock({
       ...registryStart,
       endpoints: {
         imports: {
           get: () => Effect.succeed(pressed),
+          // The request goes as the browser keeps it when the page is left (`keepalive`): a person who leaves right
+          // after pressing still has the import taken back.
           takeBack: ({ params, payload }) =>
-            Effect.suspend(() => {
-              writes.push({ id: params.id, seen: payload.seen })
+            Effect.flatMap(Effect.serviceOption(FetchHttpClient.RequestInit), (init) => {
+              writes.push({
+                id: params.id,
+                seen: payload.seen,
+                keptAlive: O.exists(init, (asked) => asked.keepalive === true)
+              })
               return Deferred.await(answer)
             })
         },
@@ -136,7 +143,7 @@ it.effect(
     expect(reads).toBe(1)
     registry.set(takeBackImport, pressed)
     yield* settle
-    expect(writes).toEqual([{ id: importId, seen: 4 }])
+    expect(writes).toEqual([{ id: importId, seen: 4, keptAlive: true }])
     expect(AsyncResult.value(registry.get(read))).toEqual(O.some(pressed))
     expect(registry.get(takeBackImport).waiting).toBe(true)
     expect(reads).toBe(1)
