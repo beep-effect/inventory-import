@@ -22,8 +22,10 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type { ChangedItem } from "@inventory/catalog-contract/Import/values/ChangedItem.value"
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import type { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
+import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import { RowOutcome, outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -86,10 +88,16 @@ const columns: ReadonlyArray<RecordColumn<RowOutcome>> = [
     label: "Reason",
     blank: (row) => O.match(outcomeReasonOf(row), { onNone: () => true, onSome: Str.isEmpty }),
     // Why, for a row that was already there or not imported; and who left it out, when someone did.
-    cell: (row) =>
-      RowOutcome.guards.notImported(row) && row.decidedBy.kind === "person"
-        ? `${row.reason} (${O.match(row.decidedBy.name, { onNone: () => importWords.notRecorded, onSome: (name) => name })})`
-        : O.match(outcomeReasonOf(row), { onNone: () => null, onSome: (reason) => reason })
+    cell: (row) => {
+      const reason = O.match(outcomeReasonOf(row), { onNone: () => null, onSome: (said) => said })
+      return RowOutcome.guards.notImported(row)
+        ? DecidedBy.match(row.decidedBy, {
+            person: (person) =>
+              `${row.reason} (${O.match(person.name, { onNone: () => importWords.notRecorded, onSome: (name) => name })})`,
+            nobody: () => reason
+          })
+        : reason
+    }
   },
   {
     id: "sku",
@@ -186,7 +194,7 @@ const filterOf = (input: {
   O.match(input.chosen, {
     onSome: (chosen) => chosen,
     onNone: () =>
-      input.view.status === "takenBack"
+      ImportStatus.is.takenBack(input.view.status)
         ? Filter.Enum.takenBack
         : input.result.notImported > 0
           ? Filter.Enum.notImported
@@ -294,7 +302,7 @@ export function ResultStep(props: {
   const leftOver = useAtomValue(rowsLeftOver(view.id))
 
   const { removable, restorable, changed, changedCount, kept, keptCount, confirms } = view.takeBack
-  const takenBack = view.status === "takenBack"
+  const takenBack = ImportStatus.is.takenBack(view.status)
   const lastTakeBack = A.findLast(view.history, ImportEvent.guards.TakenBack)
   // A take-back is possible while a confirm is in force and one of its items is as it created or replaced it.
   const canTakeBack =
@@ -330,7 +338,7 @@ export function ResultStep(props: {
             fileName: `not-imported-${Str.replace(/\.[^.]+$/, "")(view.fileName)}.csv`,
             table,
             rows: A.flatMap(result.rows, (row) =>
-              row.outcome === "notImported"
+              RowOutcome.guards.notImported(row)
                 ? [
                     {
                       rowNumber: row.rowNumber,
