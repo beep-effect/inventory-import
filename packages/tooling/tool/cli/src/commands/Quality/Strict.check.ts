@@ -30,7 +30,7 @@ import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
-import { RepoError } from "../../Cli.errors.ts"
+import { RepoError, Unencodable } from "../../Cli.errors.ts"
 import { StrictCeiling } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -357,8 +357,16 @@ export const strict: {
     if (O.isNone(own) || O.isNone(root)) {
       return A.of<StrictFinding>(StrictFinding.cases.NoPlugin.make({}))
     }
-    const ownText = yield* asJson({ ...own.value, overrides: [] }).pipe(Effect.orDie)
-    const rootText = yield* asJson({ ...root.value, overrides: [] }).pipe(Effect.orDie)
+    const ownText = yield* asJson({ ...own.value, overrides: [] }).pipe(
+      Effect.catchTag("SchemaError", () =>
+        Effect.die(Unencodable.make({ message: "this package's Effect plugin options did not encode" }))
+      )
+    )
+    const rootText = yield* asJson({ ...root.value, overrides: [] }).pipe(
+      Effect.catchTag("SchemaError", () =>
+        Effect.die(Unencodable.make({ message: "the root's Effect plugin options did not encode" }))
+      )
+    )
     const drift =
       ownText === rootText ? A.empty<StrictFinding>() : A.of<StrictFinding>(StrictFinding.cases.Drift.make({}))
 
@@ -372,7 +380,11 @@ export const strict: {
         message: "@effect/tsgo/dist/effect-tsgo.cjs is not installed: run `bun install` at the repository root."
       })
     }
-    const lspconfig = yield* asJson(withoutLedger(own.value, ledger.rules)).pipe(Effect.orDie)
+    const lspconfig = yield* asJson(withoutLedger(own.value, ledger.rules)).pipe(
+      Effect.catchTag("SchemaError", () =>
+        Effect.die(Unencodable.make({ message: "the language server's options did not encode" }))
+      )
+    )
     // The command exits 1 when it finds an error; its report is still on standard output.
     const answer = yield* repo.run("node", [
       tsgo,

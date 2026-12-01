@@ -24,6 +24,7 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 
 import type { RepoError } from "../../Cli.errors.ts"
+import { Unencodable } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -379,8 +380,16 @@ export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (
       )
 
       const own = yield* repo.json(ExportsOnly)(repo.join(dir, "package.json"))
-      const ownExports = yield* asJson(own.exports).pipe(Effect.orDie)
-      const recorded = yield* asJson(manifest.exports).pipe(Effect.orDie)
+      const ownExports = yield* asJson(own.exports).pipe(
+        Effect.catchTag("SchemaError", () =>
+          Effect.die(Unencodable.make({ message: "the package's own exports did not encode" }))
+        )
+      )
+      const recorded = yield* asJson(manifest.exports).pipe(
+        Effect.catchTag("SchemaError", () =>
+          Effect.die(Unencodable.make({ message: "the exports vendor.json records did not encode" }))
+        )
+      )
       const exportsDiffer =
         ownExports === recorded ? nothing : problem(VendorCheckFinding.cases.ExportsDiffer.make({ where }))
       return merge([

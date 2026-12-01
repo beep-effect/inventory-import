@@ -292,6 +292,13 @@ good deploy rules it out; the `never` ones removed. The 47 places that are an `E
 (`die:check`); the 8 of them whose kind the rule does not allow (6 `external`, 1 `input-decode`, 1 `rejection`) are
 rewritten in their package's pull request too.
 
+Emptied so far:
+
+- `tooling/tool/cli`, 11 places, all the CLI encoding a value it made (a request to oxlint, the provenance footer, the
+  Effect plugin's options, a vendored package's files): each catches its `SchemaError` and dies with the CLI's own
+  `Unencodable` (`src/Cli.errors.ts`), saying which value, as the kernel's `Invariant` is out of the tooling's reach.
+  Only a developer meets these, so nothing was looked at on screen.
+
 ## Step 7, checks turned off
 
 `bun run silenced:check` (`beep laws silenced`) refuses every comment that turns a linter's rule off (`oxlint-disable`
