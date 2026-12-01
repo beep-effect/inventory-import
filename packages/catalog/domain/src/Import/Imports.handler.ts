@@ -82,7 +82,7 @@ import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ActivityId, TraceId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Answerer } from "../Answer/Answerer.port.ts"
 import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
@@ -399,13 +399,16 @@ export const importsEndpoints = Effect.gen(function* () {
     })
   )
 
-  // A confirm or take-back that dies on our side leaves its audit line ("Import failed, nothing was written"), so the
-  // person and their colleagues see in Activity that it was tried and that nothing changed. Only a defect does: a
-  // typed failure is a refusal the person reads (not allowed, the import gone or no longer open, busy, a row the
-  // review refused, a draft moved on) and leaves nothing, as before, and an interrupt is not a failure. The line is
+  // A confirm or take-back that fails on our side leaves its audit line ("Import failed, nothing was written"), so the
+  // person and their colleagues see in Activity that it was tried and that nothing changed. A defect does, and so does
+  // the records not being reached (`StorageUnavailable`), which was a defect until it was typed: the other typed
+  // failures are refusals the person reads (not allowed, the import gone or no longer open, busy, a row the review
+  // refused, a draft moved on) and leave nothing, as before, and an interrupt is not a failure. The line is
   // written after the failed write and on its own, so the write's rollback cannot take it along, and the store writes
   // it only while nothing the attempt sent is stored. The failure goes on to the person and to the log as it was:
   // the line never replaces it, and a line that cannot be written is logged at Warn and let go.
+  const failedOnOurSide = <E>(cause: Cause.Cause<E>): boolean =>
+    Cause.hasDies(cause) || O.exists(Cause.findErrorOption(cause), S.is(StorageUnavailable))
   const saidWhenDies: {
     (failure: {
       readonly actor: Member
@@ -431,7 +434,7 @@ export const importsEndpoints = Effect.gen(function* () {
       }
     ): Effect.Effect<A, E, R> =>
       Effect.flatMap(currentReference, (reference) =>
-        Effect.onErrorIf(self, Cause.hasDies, () =>
+        Effect.onErrorIf(self, failedOnOurSide, () =>
           auditLine(failure.actor, failedAction[failure.kind]).pipe(
             Effect.map((line) => Activity.make({ ...line, reference })),
             Effect.flatMap(failure.write),
