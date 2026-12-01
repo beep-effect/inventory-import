@@ -49,6 +49,15 @@ export const reasonCommand = Command.make("reason", {}, () => runReason()).pipe(
   Command.withDescription("Gate 9: run the reasoner on the generated ontology and each fixture, with the pinned ROBOT"),
   Command.provide(
     machineLive.pipe(
+      // A machine that cannot be built for a reason of the gate's (the pin, no cache folder) is a refusal, said as one.
+      Layer.catch((refusal) =>
+        Layer.effect(
+          Machine,
+          Console.error(`reason FAIL  gate 9, the reasoner:\n${refusalSentence(refusal)}`).pipe(
+            Effect.andThen(Effect.fail(failed))
+          )
+        )
+      ),
       Layer.catchCause((cause) =>
         Layer.effect(Machine, Effect.failCause(cause).pipe(Effect.catchDefect(stoppedReason)))
       )

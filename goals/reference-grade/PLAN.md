@@ -311,8 +311,17 @@ Emptied so far:
   in `StageUploadOverCatalog` the staging's send, in `ImportCommandsOverCatalog` the read of an import's last change
   (`lastChange`) and the sends of Confirm, Take back, Reopen and Remove. No sentence a person reads changed; the
   places a person can meet stay as they were, so the walk on `bun run dev` only checked that nothing else did.
+- `ontology`, 6 places, all in `ReasonMachine.service.ts`, done with part 20's finding on the machine's failures
+  ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-ontologys-defects-lane-builds-the-machines-typed-failures.md)).
+  Typed: no cache folder (`CacheFolderUnset`, the machine is not built) and a run's work folder or document not
+  written (`WorkFileNotWritten`, ROBOT not started), each a refusal of gate 9 with its sentence; the pin's decoding
+  error stays typed through the machine's layer, and the `reason` command says each as a refusal. Named with the
+  kernel's `Invariant`: a Java probe's version that does not read (both decodes are total) and the process's
+  environment not read for `JAVA_HOME`. Seen in a terminal: `bun src/bin.main.ts reason` with neither `HOME` nor
+  `XDG_CACHE_HOME` set prints the refusal's sentence and exits 1, where `main` printed "the reasoner stopped" with
+  the bare `ConfigError`.
 
-What is left, 136 places in 45 files, for the session that takes each package as it frees up (the orchestrator's
+What is left, 130 places in 44 files, for the session that takes each package as it frees up (the orchestrator's
 plan, night of 2026-12-01: one fresh session, one pull request a package, its dev stack on ports 1347 and 1348). The
 kinds are the census's rows for the package ([defects-census.md](defects-census.md)), its `Effect.die` among them;
 the places are the `orDie` its `ledgers/or-die.json` holds. An open pull request that holds the
@@ -326,7 +335,6 @@ package's source on 2026-12-01 goes first; the lane starts once it merges.
 | `apps/inventory` | 1 | 1 | the allowance's take (external), and the six `Effect.die` of the model's Worker on the catalog's Apis | yes | the catalog lane (decisions of 2026-12-01) |
 | `infra` | 3 | 7 | config 7, encode, rejection (`Deployment.config.ts:66`) | no | #511 |
 | `catalog/web` | 1 | 7 | own-decode 6 (the reader worker's messages), invariant 3, encode 2, input-decode | yes | Alchemy move 3 |
-| `ontology` | 1 | 6 | config 2, external 2, own-decode, input-decode | no | #507 |
 | `apps/model` | 2 | 5 | config 3, encode 2, stored-decode 2 (the expiry sweep) | in the background | #511 |
 | `drivers/better-auth` | 1 | 3 | external 2, own-decode, rejection | yes | #505 |
 | `drivers/d1` | 1 | 1 | external (its test layer) | no | |

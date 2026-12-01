@@ -29,8 +29,11 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { Invariant } from "@inventory/kernel/Invariant"
+
 import type { MachineShape, RobotRequest } from "./Reason.service.ts"
 import {
+  CacheFolderUnset,
   JarFound,
   JarNotFetched,
   JavaFound,
@@ -38,6 +41,7 @@ import {
   Machine,
   RobotCommand,
   RobotResult,
+  WorkFileNotWritten,
   robotPin
 } from "./Reason.service.ts"
 import { ProcessResult } from "./internal/ProcessResult.schema.ts"
@@ -58,7 +62,7 @@ const machine = Effect.gen(function* () {
   const pin = yield* robotPin
   const cache = yield* Config.schema(S.String, "XDG_CACHE_HOME").pipe(
     Config.orElse(() => Config.map(Config.schema(S.String, "HOME"), (home) => path.join(home, ".cache"))),
-    Effect.orDie
+    Effect.mapError((cause) => CacheFolderUnset.make({ cause }))
   )
   const folder = path.join(cache, "inventory-import", "robot", pin.release)
   const jarFile = path.join(folder, pin.file)
@@ -110,12 +114,21 @@ const machine = Effect.gen(function* () {
         Stopped: () => Effect.succeed(O.none<string>())
       }).pipe(
         Effect.flatMap((version) => S.decodeEffect(JavaFound)({ where, version })),
-        Effect.orDie
+        Effect.catchTag("SchemaError", () =>
+          Effect.die(
+            Invariant.make({ message: "a Java's version, or the place it was found, did not read as a probe" })
+          )
+        )
       )
     )
 
   const javas: MachineShape["javas"] = Effect.gen(function* () {
-    const home = yield* Config.schema(S.String, "JAVA_HOME").pipe(Config.option, Effect.orDie)
+    const home = yield* Config.schema(S.String, "JAVA_HOME").pipe(
+      Config.option,
+      Effect.catchTag("ConfigError", () =>
+        Effect.die(Invariant.make({ message: "the process's environment could not be read for JAVA_HOME" }))
+      )
+    )
     const installed = yield* Effect.orElseSucceed(fs.readDirectory(vendorFolder), (): ReadonlyArray<string> => [])
     const places = [
       ...A.fromOption(O.map(home, (where) => path.join(where, "bin", "java"))),
@@ -159,14 +172,18 @@ const machine = Effect.gen(function* () {
 
   const robot: MachineShape["robot"] = Effect.fn("reason.robot")(function* (
     input: RobotRequest
-  ): Effect.fn.Return<RobotResult> {
+  ): Effect.fn.Return<RobotResult, WorkFileNotWritten> {
     // The temporary folder is removed when the run's scope closes.
     return yield* Effect.scoped(
       Effect.gen(function* () {
-        const work = yield* Effect.orDie(fs.makeTempDirectoryScoped({ prefix: "reason-" }))
+        const work = yield* fs
+          .makeTempDirectoryScoped({ prefix: "reason-" })
+          .pipe(Effect.mapError((cause) => WorkFileNotWritten.make({ step: "make the work folder", cause })))
         const document = path.join(work, "run.ttl")
         const report = path.join(work, "profile.txt")
-        yield* Effect.orDie(fs.writeFileString(document, input.document))
+        yield* fs
+          .writeFileString(document, input.document)
+          .pipe(Effect.mapError((cause) => WorkFileNotWritten.make({ step: "write the document", cause })))
         const flags = RobotCommand.match(input.command, {
           "validate-profile": () => ["--profile", "DL", "--output", report],
           reason: () => ["--reasoner", "hermit"]
@@ -187,11 +204,12 @@ const machine = Effect.gen(function* () {
 })
 
 /**
- * The machine on supplied filesystem, subprocess, HTTP and digest services.
+ * The machine on supplied filesystem, subprocess, HTTP and digest services. It fails to build when the pin does not
+ * read or no cache folder is set, each a refusal of gate 9 (`refusalSentence`).
  *
  * @category layers
  */
-export const machineLayer = Layer.effect(Machine, Effect.orDie(machine))
+export const machineLayer = Layer.effect(Machine, machine)
 
 /**
  * The reasoner's HTTP client and digest with platform services supplied by the entry point.

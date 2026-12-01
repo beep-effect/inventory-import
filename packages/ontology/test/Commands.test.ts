@@ -108,17 +108,16 @@ layer(BunServices.layer, { timeout: "60 seconds" })("the ontology's CLI", (it) =
   )
 
   it.effect(
-    "reason with neither HOME nor XDG_CACHE_HOME says the reasoner stopped, and fails with GateFailed: exit 1",
+    "reason with neither HOME nor XDG_CACHE_HOME refuses, naming the settings to set, and fails with GateFailed: exit 1",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Services> {
       const { ended, out, err } = yield* ran(
         ontology(["reason"]).pipe(Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({})))
       )
       assertFailure(ended, GateFailed.make({ gate: "reason" }))
       expect(out).toEqual([])
-      expect(A.length(err)).toBe(1)
-      const said = A.join(err, "\n")
-      expect(Str.startsWith("reason FAIL  gate 9, the reasoner stopped:\n")(said)).toBe(true)
-      expect(Str.includes("HOME")(said)).toBe(true)
+      expect(err).toEqual([
+        "reason FAIL  gate 9, the reasoner:\nThe reasoner's jar is kept under the cache folder, and neither XDG_CACHE_HOME nor HOME is set. Set one of them and run again."
+      ])
       // The CLI's ending adds nothing to a gate's own lines.
       assertNone(GateFailed.make({ gate: "reason" }).pipe(Cause.fail, endingText))
     })

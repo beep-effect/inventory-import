@@ -16,6 +16,7 @@ import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import { dual, pipe } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
@@ -328,6 +329,67 @@ export declare namespace RunRefused {
   }
 }
 
+/**
+ * Neither `XDG_CACHE_HOME` nor `HOME` is set, so the machine has no folder to keep the jar in. `cause` is the
+ * setting's own refusal.
+ *
+ * @category errors
+ */
+export class CacheFolderUnset extends S.TaggedError<CacheFolderUnset, { readonly brand: unique symbol }>(
+  $I`CacheFolderUnset`
+)(
+  "CacheFolderUnset",
+  { cause: S.Defect({ includeStack: false }).pipe(S.annotateKey({ description: "The setting's own refusal" })) },
+  $I.annoteError<CacheFolderUnset>("CacheFolderUnset", {
+    description: "No cache folder is set for the reasoner's jar."
+  })
+) {}
+/** `CacheFolderUnset` on the wire. */
+export declare namespace CacheFolderUnset {
+  export interface Encoded {
+    readonly _tag: "CacheFolderUnset"
+    readonly cause: S.Json
+  }
+}
+
+/** The step of a run that writes a file before ROBOT is started. */
+export const WorkStep = LiteralKit(["make the work folder", "write the document"]).pipe(
+  $I.annoteSchema("WorkStep", { description: "A step of a run that writes to the temporary folder" })
+)
+/** Runtime type of {@link WorkStep}. */
+export type WorkStep = typeof WorkStep.Type
+/** `WorkStep` on the wire. */
+export declare namespace WorkStep {
+  export type Encoded = "make the work folder" | "write the document"
+}
+
+/**
+ * A run's temporary folder, or the document in it, could not be written, so ROBOT was not started. `cause` is the
+ * file system's own failure.
+ *
+ * @category errors
+ */
+export class WorkFileNotWritten extends S.TaggedError<WorkFileNotWritten, { readonly brand: unique symbol }>(
+  $I`WorkFileNotWritten`
+)(
+  "WorkFileNotWritten",
+  {
+    step: WorkStep.pipe(S.annotateKey({ description: "The step that failed" })),
+    cause: S.Defect({ includeStack: false }).pipe(S.annotateKey({ description: "The file system's own failure" }))
+  },
+  $I.annoteError<WorkFileNotWritten>("WorkFileNotWritten", {
+    description: "A run's work folder or document could not be written."
+  })
+) {}
+/** `WorkFileNotWritten` on the wire. */
+export declare namespace WorkFileNotWritten {
+  export interface Encoded {
+    readonly _tag: "WorkFileNotWritten"
+    readonly step: WorkStep.Encoded
+    readonly cause: S.Json
+  }
+}
+
 /** The two commands gate 9 runs in order. */
 export const RobotCommand = LiteralKit(["validate-profile", "reason"]).pipe(
   $I.annoteSchema("RobotCommand", { description: "The profile validation or reasoning command" })
@@ -368,8 +430,9 @@ export interface MachineShape {
   readonly jar: Effect.Effect<O.Option<JarFound>>
   /** Fetches the jar from `url` to where `jar` reads it. */
   readonly fetch: (url: string) => Effect.Effect<void, JarNotFetched>
-  /** Runs one command of ROBOT on one Turtle document, with the Java at `java`. */
-  readonly robot: (input: RobotRequest) => Effect.Effect<RobotResult>
+  /** Runs one command of ROBOT on one Turtle document, with the Java at `java`. Fails when the document could not be
+   * written for it, and ROBOT was not started. */
+  readonly robot: (input: RobotRequest) => Effect.Effect<RobotResult, WorkFileNotWritten>
 }
 
 /**
@@ -628,11 +691,14 @@ const pinnedJar = Effect.fnUntraced(function* (
 
 /** One run: the profile check, then the reasoner, held to what the run must come to. Answers its line of the report. */
 const reasonOne: {
-  (run: Run): (java: string) => Effect.Effect<string, RunRefused, Machine>
-  (java: string, run: Run): Effect.Effect<string, RunRefused, Machine>
+  (run: Run): (java: string) => Effect.Effect<string, RunRefused | WorkFileNotWritten, Machine>
+  (java: string, run: Run): Effect.Effect<string, RunRefused | WorkFileNotWritten, Machine>
 } = dual(
   2,
-  Effect.fnUntraced(function* (java: string, run: Run): Effect.fn.Return<string, RunRefused, Machine> {
+  Effect.fnUntraced(function* (
+    java: string,
+    run: Run
+  ): Effect.fn.Return<string, RunRefused | WorkFileNotWritten, Machine> {
     const machine = yield* Machine
     const document = Run.documentOf(run)
     const profile = yield* machine.robot(RobotRequest.make({ java, command: "validate-profile", document }))
@@ -671,21 +737,29 @@ const reasonOne: {
   })
 )
 
-type ReasonRefusal = S.SchemaError | JavaNotPinned | JarNotFetched | JarNotPinned | RunRefused
+/** What gate 9 refuses with: its own refusals, the machine's, and the pin's decoding error. */
+export type ReasonRefusal =
+  | S.SchemaError
+  | CacheFolderUnset
+  | JavaNotPinned
+  | JarNotFetched
+  | JarNotPinned
+  | RunRefused
+  | WorkFileNotWritten
 
 /**
  * Gate 9: reads the pin, holds Java and the jar to it, and makes every run. Answers the lines of its report, one for
  * the tools, naming the version the Java that ran said it is, and one for each run, each naming the forbidden
  * conclusion or the fixture it stands for.
  *
- * It fails with `JavaNotPinned`, `JarNotFetched`, `JarNotPinned` or `RunRefused`, and with the pin's own decoding
- * error when `robot.lock.json` is not a pin.
+ * It fails with `JavaNotPinned`, `JarNotFetched`, `JarNotPinned`, `RunRefused` or `WorkFileNotWritten`, and with the
+ * pin's own decoding error when `robot.lock.json` is not a pin.
  *
  * @example reason() // seventeen lines when the machine has Java 17 and the approved jar
  */
 export const reason = Effect.fn("ontology.reason")(function* (): Effect.fn.Return<
   ReadonlyArray<string>,
-  ReasonRefusal,
+  Exclude<ReasonRefusal, CacheFolderUnset>,
   Machine
 > {
   const pin = yield* robotPin
@@ -711,6 +785,10 @@ export const refusalSentence = Match.typeTags<ReasonRefusal, string>()({
   JarNotPinned: (refusal) =>
     `The reasoner's jar is not the approved file (decision 112): its sha256 is ${refusal.found} over ${ByteSize.toNumberUnsafe(refusal.bytes)} bytes, and the pin names ${refusal.expected}. Delete it and run again to fetch the pinned one.`,
   RunRefused: (refusal) => `${refusal.run}: ${refusal.reason}.\n${refusal.output}`,
+  CacheFolderUnset: () =>
+    "The reasoner's jar is kept under the cache folder, and neither XDG_CACHE_HOME nor HOME is set. Set one of them and run again.",
+  WorkFileNotWritten: (refusal) =>
+    `The reasoner was not started: its temporary files could not be written (${refusal.step}): ${Formatter.format(refusal.cause)}. Check that the temporary folder has room and may be written to, then run again.`,
   SchemaError: (refusal) =>
     `robot.lock.json is not a pin, or the gate stopped for a reason of its own: ${String(refusal)}`
 })
