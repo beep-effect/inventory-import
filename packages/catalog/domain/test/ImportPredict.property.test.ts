@@ -18,10 +18,13 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 import type { RpcClientError } from "effect/rpc/RpcClientError"
+import * as TestClock from "effect/testing/TestClock"
 
 import type { ClientOf } from "@alchemy.run/domain/Api"
 import * as InMemory from "@alchemy.run/domain/InMemory"
@@ -48,6 +51,7 @@ import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImp
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { ImportCommand } from "../src/Import/commands/ImportCommand.union.ts"
 import { ImportEvent } from "../src/Import/events/ImportEvent.union.ts"
@@ -293,12 +297,33 @@ const sameAsTheHost = Effect.fnUntraced(function* (
       // What Ana's screen holds: the view's state and cursor once it has every write so far.
       const held = yield* O.match(state.last, {
         onNone: () => Effect.succeed({ state: Import.definition.initial, cursor: 0 }),
-        onSome: (commits) =>
-          ana.ImportStatus.snapshot(importId, { atLeast: commits }).pipe(
+        onSome: (commits) => {
+          const read = ana.ImportStatus.snapshot(importId, { atLeast: commits }).pipe(
             Effect.flatMap(({ cursor, state }) =>
               Effect.map(Effect.fromOption(O.fromNullOr(state)), (state) => ({ state, cursor }))
             )
           )
+          // A take-back's walk records `ItemsTakenBack` on its own, some time after the press. The screen waits for
+          // it before predicting, as the slow tests' `itemsTakenBack` does: a walk landing between this read and the
+          // send would answer an act predicted from a state it has since changed. A walk not recorded within a minute
+          // of real time is a broken walk, and dies saying so.
+          const walked = ana.ImportStatus.watch(importId).pipe(
+            Stream.filter(({ state }) => P.isNotNull(state) && !ImportState.itemsBeingTakenBack(state)),
+            Stream.runHead,
+            Effect.orDie,
+            Effect.timeoutOrElse({
+              duration: "60 seconds",
+              orElse: () =>
+                Effect.die(Invariant.make({ message: "The take-back's walk was not recorded within 60 seconds" }))
+            }),
+            TestClock.withLive
+          )
+          return Effect.filterOrElse(
+            read,
+            (first) => !ImportState.itemsBeingTakenBack(first.state),
+            () => Effect.andThen(walked, read)
+          )
+        }
       })
       const act = actOf(step, held.state)
       const commandId = `step-${index}`
