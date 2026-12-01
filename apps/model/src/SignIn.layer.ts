@@ -65,7 +65,14 @@ const siteSecret = Effect.gen(function* () {
         Invariant.make({ message: "A secret of the model Worker's own would read no session the site signed." })
       )
   })
-}).pipe(Effect.orDie)
+}).pipe(
+  // The stack binds the site's secret to this Worker: a setting that cannot be read, or one too short, is a deploy's.
+  Effect.catchTags({
+    ConfigError: () =>
+      Effect.die(Invariant.make({ message: `The model Worker's ${secretBinding} setting could not be read.` })),
+    BetterAuthConfigError: (refused) => Effect.die(Invariant.make({ message: refused.message }))
+  })
+)
 
 /**
  * `@beep/better-auth`'s `BetterAuth` over Alchemy's, on the database `AuthDatabase` gives. `session` reads the cookie
