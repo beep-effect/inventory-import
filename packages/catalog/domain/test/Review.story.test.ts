@@ -98,12 +98,38 @@ const row7 = Row.ref(`${id}/row-7`)
 const row12 = Row.ref(`${id}/row-12`)
 const g1 = Group.ref(`${id}/g1`)
 
-const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
-const dana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "dana", role: "editor", agent: O.none() })
-const admin: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ada", role: "admin", agent: O.none() })
+/** The name a member's press records: each test actor is named for its member id ("ana" is Ana). */
+const nameOf = (member: string): O.Option<string> => O.some(Str.capitalize(member))
+const ana: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "ana",
+  name: "Ana",
+  role: "editor",
+  agent: O.none()
+})
+const dana: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "dana",
+  name: "Dana",
+  role: "editor",
+  agent: O.none()
+})
+const admin: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "ada",
+  name: "Ada",
+  role: "admin",
+  agent: O.none()
+})
 const anaViewer: Actor = Actor.make({ ...ana, role: "viewer" })
 // An admin of another organization: a role is no key to an organization's imports.
-const oli: Actor = Actor.make({ organizationId: "org_other", memberId: "oli", role: "admin", agent: O.none() })
+const oli: Actor = Actor.make({
+  organizationId: "org_other",
+  memberId: "oli",
+  name: "Oli",
+  role: "admin",
+  agent: O.none()
+})
 const staged = ImportStaged.Event.make({
   organizationId: "org_prairie",
   fileName: "items.csv",
@@ -205,6 +231,7 @@ const counted = (
     holds: given.change,
     by: given.by,
     actor: given.by,
+    actorName: nameOf(given.by),
     flags: given.flags,
     madeOn: given.madeOn
   })
@@ -231,6 +258,7 @@ const undone = (
     holds: given.holds,
     by: given.by,
     actor: given.actor,
+    actorName: nameOf(given.actor),
     flags: given.flags,
     madeOn: given.madeOn
   })
@@ -368,6 +396,7 @@ const groupDecidedIn: {
     organizationId: given.organizationId,
     change,
     by: "ana",
+    byName: O.some("Ana"),
     step: given.step,
     patch,
     rows: rowsThreeAndTwelve,
@@ -403,7 +432,10 @@ it.effect("a suggestion is recorded as its asker's and changes no number; a view
     Story.then(life, SuggestionRecorded.Event.make({ by: "dana", agent: O.none() })),
     // The next change is still number 1.
     Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
-    Story.then(life, ColumnMatched.Event.make({ change: 1, matching: 1, columns: tagsNone, by: "dana" })),
+    Story.then(
+      life,
+      ColumnMatched.Event.make({ change: 1, matching: 1, columns: tagsNone, by: "dana", byName: O.some("Dana") })
+    ),
     Story.provide(CurrentActor, anaViewer),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
     Story.rejected(NotPermitted.make({ required: "editor" }))
@@ -1024,7 +1056,10 @@ it.effect(
       Story.then(life),
       // None, on purpose, for a column its heading gave: that is a match.
       Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
-      Story.then(life, ColumnMatched.Event.make({ change: 1, matching: 1, columns: tagsNone, by: "ana" })),
+      Story.then(
+        life,
+        ColumnMatched.Event.make({ change: 1, matching: 1, columns: tagsNone, by: "ana", byName: O.some("Ana") })
+      ),
       Story.provide(CurrentActor, dana),
       Story.when(MatchColumn.Command.make({ importId: id, columns: uomUnit, saw: 0, opening: 0 })),
       Story.rejected(MatchedSince.make({ matching: 1 }))
@@ -1032,7 +1067,11 @@ it.effect(
 )
 it.effect("an act made on an older matching is refused, whatever it decides", () =>
   story(
-    Story.given(life, staged, ColumnMatched.Event.make({ change: 1, matching: 1, columns: skuInB, by: "dana" })),
+    Story.given(
+      life,
+      staged,
+      ColumnMatched.Event.make({ change: 1, matching: 1, columns: skuInB, by: "dana", byName: O.some("Dana") })
+    ),
     Story.provide(CurrentActor, ana),
     Story.when(act({ row: "row-12", step: "a1", saw: 0, flags: '{"stored":"replace"}', madeOn: 0 })),
     Story.rejected(MatchedSince.make({ matching: 1 })),
@@ -1050,7 +1089,10 @@ it.effect(
       Story.given(life, staged),
       Story.provide(CurrentActor, dana),
       Story.when(MatchColumn.Command.make({ importId: id, columns: uomUnit, saw: 0, opening: 0 })),
-      Story.then(life, ColumnMatched.Event.make({ change: 1, matching: 1, columns: uomUnit, by: "dana" })),
+      Story.then(
+        life,
+        ColumnMatched.Event.make({ change: 1, matching: 1, columns: uomUnit, by: "dana", byName: O.some("Dana") })
+      ),
       // Ana's screen has not received change 1: what she would confirm was read before the match took anything back.
       Story.provide(CurrentActor, ana),
       Story.when(confirm({ seen: 0, planAt: 0 })),
@@ -1072,7 +1114,10 @@ it.effect(
       ...recorded({ change: 1, by: "ana", step: "a1", flags: kept }, row12, "row-12"),
       Story.provide(CurrentActor, dana),
       Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
-      Story.then(life, ColumnMatched.Event.make({ change: 2, matching: 1, columns: tagsNone, by: "dana" })),
+      Story.then(
+        life,
+        ColumnMatched.Event.make({ change: 2, matching: 1, columns: tagsNone, by: "dana", byName: O.some("Dana") })
+      ),
       // A screen that has neither the match nor Ana's keep sends the same keep on the matching before: refused with
       // the matching now, not "no change". So is one that has the keep.
       Story.provide(CurrentActor, admin),
@@ -1128,7 +1173,16 @@ it.effect(
       Story.rejected(ConfirmedSince.make({})),
       // Made in this opening, the match is taken.
       Story.when(MatchColumn.Command.make({ importId: id, columns: unitCostListPrice, saw: 0, opening: 1 })),
-      Story.then(life, ColumnMatched.Event.make({ change: 5, matching: 1, columns: unitCostListPrice, by: "ana" }))
+      Story.then(
+        life,
+        ColumnMatched.Event.make({
+          change: 5,
+          matching: 1,
+          columns: unitCostListPrice,
+          by: "ana",
+          byName: O.some("Ana")
+        })
+      )
     )
 )
 it.effect(
@@ -1148,6 +1202,7 @@ it.effect(
           holds: 1,
           by: "ana",
           actor: "dana",
+          actorName: O.some("Dana"),
           flags: leftOut,
           madeOn: 0
         }),
@@ -1221,6 +1276,7 @@ it.effect(
           holds: 1,
           by: "ana",
           actor: "dana",
+          actorName: O.some("Dana"),
           flags: leftOut,
           madeOn: 0
         })
@@ -1397,6 +1453,7 @@ it.effect(
           holds: 1,
           by: "ana",
           actor: "dana",
+          actorName: O.some("Dana"),
           flags: leftOut,
           madeOn: 0
         })
@@ -1450,6 +1507,7 @@ it.effect(
           holds: 1,
           by: "ana",
           actor: "dana",
+          actorName: O.some("Dana"),
           flags: leftOut,
           madeOn: 0
         })
@@ -1480,7 +1538,10 @@ it.effect(
       ...recorded({ change: 1, by: "dana", step: "d1", flags: kept }, row12, "row-12"),
       Story.provide(CurrentActor, admin),
       Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
-      Story.then(life, ColumnMatched.Event.make({ change: 2, matching: 1, columns: tagsNone, by: "ada" })),
+      Story.then(
+        life,
+        ColumnMatched.Event.make({ change: 2, matching: 1, columns: tagsNone, by: "ada", byName: O.some("Ada") })
+      ),
       // The answer to Dana's keep was lost and her screen sends the very same press: the row holds it already, as
       // hers, under that step, with that text on the matching it was made on. Nothing more is recorded, and she is
       // not told it was made on an older matching, which would have her screen hold a press that is on the row.
@@ -1543,7 +1604,10 @@ it.effect(
       ...recorded({ change: 2, by: "dana", step: "d1", flags: kept }, row12, "row-12"),
       Story.provide(CurrentActor, admin),
       Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
-      Story.then(life, ColumnMatched.Event.make({ change: 3, matching: 1, columns: tagsNone, by: "ada" })),
+      Story.then(
+        life,
+        ColumnMatched.Event.make({ change: 3, matching: 1, columns: tagsNone, by: "ada", byName: O.some("Ada") })
+      ),
       // Dana's undo would put Ana's decision back on the row, made on the older matching, from a screen that does
       // not show the match. It is refused with the matching now, as her act on the row would be.
       Story.provide(CurrentActor, dana),
@@ -1563,6 +1627,7 @@ it.effect(
           holds: 1,
           by: "ana",
           actor: "dana",
+          actorName: O.some("Dana"),
           flags: leftOut,
           madeOn: 0
         })

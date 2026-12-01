@@ -92,13 +92,25 @@ const noFileStaged = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62")
 const ana: Actor = Actor.make({
   organizationId: "org_prairie",
   memberId: "ana",
-  name: O.some("Ana at save"),
+  name: "Ana at save",
   role: "editor",
   agent: O.none()
 })
-const priya: Actor = Actor.make({ organizationId: "org_prairie", memberId: "priya", role: "viewer", agent: O.none() })
+const priya: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "priya",
+  name: "Priya",
+  role: "viewer",
+  agent: O.none()
+})
 // An admin of the second organization: a role is no key to another organization's imports.
-const elena: Actor = Actor.make({ organizationId: "org_northline", memberId: "elena", role: "admin", agent: O.none() })
+const elena: Actor = Actor.make({
+  organizationId: "org_northline",
+  memberId: "elena",
+  name: "Elena",
+  role: "admin",
+  agent: O.none()
+})
 
 // The texts as the screen writes them: a decision's flags, a group's patch and the rows that got it.
 const typed = '{"edits":{"name":"Hex bolt M8"}}'

@@ -38,11 +38,35 @@ import { CatalogHandlersAnyone } from "./session.ts"
 
 const story = Story.make(Catalog, { layer: CatalogHandlersAnyone })
 
-const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
-const dana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "dana", role: "admin", agent: O.none() })
-const priya: Actor = Actor.make({ organizationId: "org_prairie", memberId: "priya", role: "viewer", agent: O.none() })
+const ana: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "ana",
+  name: "Ana",
+  role: "editor",
+  agent: O.none()
+})
+const dana: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "dana",
+  name: "Dana",
+  role: "admin",
+  agent: O.none()
+})
+const priya: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "priya",
+  name: "Priya",
+  role: "viewer",
+  agent: O.none()
+})
 // An admin of the second organization: a role is no key to another organization's items.
-const elena: Actor = Actor.make({ organizationId: "org_northline", memberId: "elena", role: "admin", agent: O.none() })
+const elena: Actor = Actor.make({
+  organizationId: "org_northline",
+  memberId: "elena",
+  name: "Elena",
+  role: "admin",
+  agent: O.none()
+})
 
 // Two imports of Prairie: the first creates the bolt, the second replaces it.
 const first = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
