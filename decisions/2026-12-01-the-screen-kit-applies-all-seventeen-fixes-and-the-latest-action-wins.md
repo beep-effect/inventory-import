@@ -1,0 +1,14 @@
+---
+type: Decision
+title: "The shared screen kit applies all 17 fixes, and the latest thing the person did wins"
+date: 2026-12-01
+state: answered
+---
+
+**Decision:** 17 findings in the shared screen kit (@inventory/ui) behind every table, search and upload, for example use-data-table.ts:335: after Back, a filter typed earlier is written over the filters Back restored. A stale search draft can reappear and be sent (TableSearch.atoms.ts:150). A finished upload flips back to 'uploading' or keeps an old 'Error' (file-upload.tsx:478, :112). A slow step check moves the stepper after a newer click (stepper.tsx:415). A link with '?' in the search loses part of it (Route.atoms.ts:37). A closing tour steals focus from a reopened one, and page scroll and selection are not restored. Values like '__proto__' or 'constructor' break facets and filters. Apply the loop's fixes? Held by the package quality loop; shortlist round 4 ([shortlist](../goals/package-quality-loop/shortlist.md), "Table screens").
+
+**Answer:** Apply all 17, latest wins. One pull request to @inventory/ui. The latest thing the person did wins, a change from elsewhere discards stale drafts, body styles are restored exactly, and malformed entries are dropped where they enter. I chose; the agent recommended the same.
+
+**Why:** Back, search, upload, the stepper and the tour each do what the person did last, and an odd value in a column never breaks a filter. Rejected: Only the 12 person-visible (Leave the five crash-path and input-check fixes for later); Decide one by one (Each of the 17 comes back as its own question).
+
+**Where:** `packages/foundation/ui-system/ui/src/hooks/use-data-table.ts:335`, `packages/foundation/ui-system/ui/src/hooks/use-data-table.ts:412`, `packages/foundation/ui-system/ui/src/internal/TableSearch.atoms.ts:150`, `packages/foundation/ui-system/ui/src/internal/TableSearch.atoms.ts:137`, `packages/foundation/ui-system/ui/src/Route.atoms.ts:37`, `packages/foundation/ui-system/ui/src/hooks/use-data-table.ts:491`, `packages/foundation/ui-system/ui/src/components/file-upload.tsx:112`, `packages/foundation/ui-system/ui/src/components/file-upload.tsx:478`, `packages/foundation/ui-system/ui/src/components/stepper.tsx:415`, `packages/foundation/ui-system/ui/src/components/tour.tsx:458`, `packages/foundation/ui-system/ui/src/components/tour.tsx:480`, `packages/foundation/ui-system/ui/src/components/data-grid/use-data-grid.ts:1464`, `packages/foundation/ui-system/ui/src/components/data-table/data-table-utils.ts:343`, `packages/foundation/ui-system/ui/src/hooks/use-data-table.ts:398`, `packages/foundation/ui-system/ui/src/ListTable.component.tsx:88`, `packages/foundation/ui-system/ui/src/components/data-grid/data-grid-utils.ts:112`, `packages/foundation/ui-system/ui/src/components/file-upload.tsx:473`, on `main` at 16b14fe6 (2026-12-01). Not built yet.

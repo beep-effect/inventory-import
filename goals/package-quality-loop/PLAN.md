@@ -10,7 +10,7 @@ from: goals/quality
 [SPEC](SPEC.md) holds the objective, acceptance and the decisions of 2026-11-29. Status is one of `todo`, `waiting`,
 `doing`, `done`.
 
-**Current blocker:** none. Every package is through the loop (2026-12-01). What is left is his: the [shortlist](shortlist.md), 27 questions in 7 rounds over every held finding, the law candidates and the beep-effect list.
+**Current blocker:** none. Every package is through the loop (2026-12-01), and Benjamin answered all 27 questions of the [shortlist](shortlist.md) the same day, each the recommendation, each its own decision file (18 in `decisions/`, 9 in `explorations/ideal-architecture/decisions/`, each linked under its question). Building what they decided is later work, outside this goal.
 
 ## Step 0: where `main` stands
 
