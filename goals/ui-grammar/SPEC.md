@@ -133,7 +133,7 @@ named `on<X>` is a function. A package exports one pattern key for each kind it 
 - [ ] Every UI package's `exports` are pattern keys, but for the exceptions the law names (the vendored files, the
   stylesheets, the test helper, the test fixtures); `bun run beep laws pattern-keys` passes with an empty ledger,
   and `bun run beep laws exports` passes.
-- [ ] The shared browser package exists, made by `create-package --family foundation --kind browser`; the app
+- [x] The shared browser package exists, made by `create-package --family foundation --kind browser`; the app
   installs one page runtime; no `browser.ts` is written twice.
 - [ ] The four conventions hold by law: `<Component>Props`, `on<X>` a function, `test/<Module>/`, `...Words` a table.
 - [ ] `docs/architecture.md`, `docs/ui.md`, `docs/kit.md`, `docs/laws.md`, the standards, `CLAUDE.md`'s UI section
@@ -198,6 +198,7 @@ In `explorations/module-taxonomy/decisions/`:
   [a hand-on of a web state file is a named pick](../../explorations/module-taxonomy/decisions/2026-11-30-a-hand-on-of-a-web-state-file-is-a-named-pick.md),
   [an export its layer holds no kind for is refused](../../explorations/module-taxonomy/decisions/2026-11-30-an-export-its-layer-holds-no-kind-for-is-refused.md),
   [a runtime file refuses a literal constant and a schema](../../explorations/module-taxonomy/decisions/2026-11-30-a-runtime-file-refuses-a-literal-constant-and-a-schema.md),
+  [rule holds reads the browser package's browser and runtime files](../../explorations/module-taxonomy/decisions/2026-11-30-rule-holds-reads-the-browser-packages-browser-and-runtime-files.md),
   and [an export two UI laws count stays in both ledgers](../../explorations/module-taxonomy/decisions/2026-11-30-an-export-two-ui-laws-count-stays-in-both-ledgers.md)
 
 In `explorations/ideal-architecture/decisions/`, since each changes a rule of the whole repository:
