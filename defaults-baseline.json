@@ -165,6 +165,7 @@
     "packages/ontology/test/Pointers.test.ts": [3, 0, 0, 0],
     "packages/ontology/test/Reason.test.ts": [1, 0, 0, 0],
     "packages/ontology/test/support/coverage.ts": [2, 0, 0, 0],
+    "packages/review/src/Draft/values/TotalCells.value.ts": [1, 0, 0, 0],
     "packages/review/src/ReviewDraft.rules.ts": [1, 0, 0, 0],
     "packages/review/src/ReviewRegion.atoms.ts": [5, 0, 0, 0],
     "packages/review/src/ReviewRegion.component.tsx": [2, 0, 0, 0],
@@ -181,7 +182,6 @@
     "packages/review/src/internal/draft/standing.ts": [2, 0, 0, 0],
     "packages/review/src/internal/draft/words.ts": [5, 0, 0, 0],
     "packages/review/src/internal/parts.tsx": [5, 0, 0, 0],
-    "packages/review/src/internal/schema/totalCells.ts": [1, 0, 0, 0],
     "packages/review/src/internal/sizing.ts": [1, 0, 0, 0],
     "packages/review/test/fixtures/jobs.ts": [2, 0, 0, 0]
   }

@@ -37,7 +37,7 @@ import { Label } from "@inventory/ui/components/label"
 import { Progress } from "@inventory/ui/components/progress"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 
-import { TotalCells } from "../ReviewDraft.rules.ts"
+import { TotalCells } from "../Draft/values/TotalCells.value.ts"
 import { OtherAnswer } from "../ReviewDraft.rules.ts"
 import {
   RowAnswer,

@@ -11,7 +11,6 @@
     "./ReviewRegion": "./src/ReviewRegion.component.tsx",
     "./ReviewTypes": "./src/ReviewRegion.schema.ts",
     "./ReviewWords": "./src/ReviewWords.data.ts",
-    "./ReviewDecision": "./src/ReviewDecision.schema.ts",
     "./ReviewDraft": "./src/ReviewDraft.rules.ts",
     "./*.value": "./src/*.value.ts",
     "./*.rules": "./src/*.rules.ts",
@@ -64,6 +63,7 @@
     "family": "ui-system",
     "layer": "review",
     "modules": [
+      "Draft",
       "Kept",
       "SavedProgress"
     ]

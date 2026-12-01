@@ -22,7 +22,7 @@ import { Button } from "@inventory/ui/components/button"
 import { ButtonGroup } from "@inventory/ui/components/button-group"
 import { StickyTableBand } from "@inventory/ui/components/sticky-table"
 
-import { TotalCells } from "../ReviewDraft.rules.ts"
+import { TotalCells } from "../Draft/values/TotalCells.value.ts"
 import { choicesOf, groupUse, inSentence, rowsWord, shownWith, valueWords } from "../ReviewDraft.rules.ts"
 import type { GroupActions } from "../ReviewRegion.atoms.ts"
 import type { FixGroup } from "../ReviewRegion.schema.ts"

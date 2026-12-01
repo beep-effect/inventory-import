@@ -21,7 +21,8 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { ReviewDecision, isLeftOut, kept, putBack } from "./ReviewDecision.schema.ts"
+import { ReviewDecision } from "./Draft/values/ReviewDecision.value.ts"
+import { isLeftOut, kept, putBack } from "./Draft/values/RowPlace.value.ts"
 import type {
   Choice,
   Counts,
@@ -70,7 +71,6 @@ import { $ReviewId } from "./internal/identity.ts"
 /** How a sentence names a row after "row". */
 export const rowName = ReviewRow.nameOf
 
-export { TotalCells, totalCells } from "./internal/schema/totalCells.ts"
 export { heldCsv } from "./internal/draft/heldCsv.ts"
 export { emptyState, fromDraft, proposing, restored, saved, toDraft } from "./internal/draft/state.ts"
 export { fixableBy, leftOutByPerson, leftOutForKept, viewRows } from "./internal/draft/standing.ts"

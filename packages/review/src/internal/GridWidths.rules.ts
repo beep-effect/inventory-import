@@ -13,7 +13,7 @@ import * as Str from "effect/String"
 
 import { textWidth } from "@inventory/ui/TextWidth.browser"
 
-import { TotalCells } from "../ReviewDraft.rules.ts"
+import { TotalCells } from "../Draft/values/TotalCells.value.ts"
 import {
   RowAnswer,
   answerOf,

@@ -70,3 +70,32 @@ One commit for each part, in the plan's order (plan step 1 was the two questions
    without `perKey`, the new test of it failed (one atom per key). Not caught by any test: the hook setting `notKept`
    false where the save fails (tried in the review, `RefusedStorage` and `UploadOwner` suites); unchanged code, left
    as it was.
+5. **Draft values I.** `ReviewDecision.schema.ts` split into seven files under `Draft/values/`: `RowKey`, `ColumnKey`,
+   `CellText`, `RowPlace` (with `RowPlaceKind`, the three private cases, `open`, `kept`, `leftOut`, `putBack`,
+   `isLeftOut`, `remembersKeep`, `isKept`), `ReviewDecision`, `DecisionFlags` (with `toFlags`, `fromFlags` and the two
+   conversions `flagsFromDecision` and `decisionFromFlags`, now exported since the codec calls them) and
+   `ReviewDecisionFromFlags`, each with `$ReviewId.create("ReviewDecision")`. `internal/CountStart.schema.ts` is
+   `CountStart.value.ts` (git rename) and `FacetStart.value.ts`, both with `create("internal/CountStart")`;
+   `internal/schema/totalCells.ts` is `TotalCells.value.ts` (git rename, `TotalCells`, `totalCells`, `originText`);
+   `internal/schema/history.ts` is `ReviewHistory.value.ts` (git rename, with `HistoryBinding`) and
+   `HistoryStep.value.ts` (with `HistoryPress`). Before the move nothing pinned these identifiers;
+   `StoredKeys.test.ts` now pins all eleven (`@beep/inventory/review/ReviewDecision/<Name>`,
+   `@beep/inventory/review/internal/CountStart/<Name>`, `@beep/inventory/review/ReviewDraft/TotalCells`).
+
+   The hubs hand none of them on: `ReviewDraft.rules.ts` lost `export { TotalCells, totalCells }` and
+   `ReviewRegion.schema.ts` lost `HistoryStep`, `ReviewHistory`, `HistoryBinding` and `HistoryPress`, so their readers
+   import the value files. The `./ReviewDecision` key went. 29 files rewritten: inside the review 16 source files and
+   8 tests, catalog-web 3 source files (`ImportReview.rules.ts`, `internal/reviewHistoryAct.ts`, `LiveReview.atoms.ts`)
+   and 3 tests, and the comment in catalog-contract's `RowPlace.value.ts` that names the review's rule. The three
+   property tests moved to `test/Draft/`. `beep.modules` gains `Draft`.
+
+   Lines: pattern-keys `ReviewDecision.schema.ts` 1 falls; module-folders `ReviewDecision.schema.ts` and the three
+   tests fall (4); block-files `internal/CountStart.schema.ts`, `internal/schema/history.ts`,
+   `internal/schema/totalCells.ts` fall (3). Carried: unchecked `ReviewDecision.schema.ts` 1 is
+   `Draft/values/ReviewDecisionFromFlags.value.ts` `{ "places": 1, "from": ["packages/review/src/ReviewDecision.schema.ts"] }`
+   (the encode's `DecisionFlags.make(..., { disableChecks: true })`, unchanged). Moved with its rename: the defaults
+   baseline's `internal/schema/totalCells.ts` `[1, 0, 0, 0]` is `Draft/values/TotalCells.value.ts` (by hand, not
+   `laws defaults --write`, which would also lower three lines of main's); test-asserts `ReviewDecision.property` 6
+   and `TotalCells.property` 5. Proven by breaking once: an identity string changed in `RowPlace` and in `FacetStart`,
+   each pin failed; `flagsFromDecision` forgetting a keep made before a leave-out, 6 failed; `totalCells` completing a
+   missing column with `x`, 2 failed.

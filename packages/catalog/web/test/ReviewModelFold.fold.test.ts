@@ -86,8 +86,10 @@ import { SessionLookup } from "@inventory/kernel/SessionLookup"
 // The screen's presses are sent as the model's commands (a group act is one DecideGroup.Command, an undo of it one UndoGroup.Command,
 // a redo a new act naming the undone unit's own rows and patches) to the real model in memory, under `Story`, whose
 // instances are read back and folded.
-import type { DecisionFlags } from "@inventory/review/ReviewDecision"
-import { ReviewDecision, isLeftOut, toFlags } from "@inventory/review/ReviewDecision"
+import type { DecisionFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
+import { toFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
+import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
+import { isLeftOut } from "@inventory/review/Draft/values/RowPlace.value"
 import { fixableBy } from "@inventory/review/ReviewDraft"
 import {
   Action,

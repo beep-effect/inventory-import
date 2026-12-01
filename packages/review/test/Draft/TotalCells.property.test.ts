@@ -13,6 +13,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import { TotalCells, totalCells } from "@inventory/review/Draft/values/TotalCells.value"
 import {
   Action,
   act,
@@ -25,7 +26,6 @@ import {
   toDraft,
   viewRows
 } from "@inventory/review/ReviewDraft"
-import { TotalCells, totalCells } from "@inventory/review/ReviewDraft"
 import type { ReviewState } from "@inventory/review/ReviewTypes"
 import { Fix, Problem, ReviewColumn, ReviewRow, RowView, Why } from "@inventory/review/ReviewTypes"
 import { defaultReviewWords } from "@inventory/review/ReviewWords"

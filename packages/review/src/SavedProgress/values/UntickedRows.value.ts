@@ -7,7 +7,7 @@
 
 import * as S from "effect/Schema"
 
-import { RowKey } from "../../ReviewDecision.schema.ts"
+import { RowKey } from "../../Draft/values/RowKey.value.ts"
 import { $ReviewId } from "../../internal/identity.ts"
 
 const $I = $ReviewId.create("SavedProgress")

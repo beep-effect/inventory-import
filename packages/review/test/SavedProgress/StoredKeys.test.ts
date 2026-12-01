@@ -25,8 +25,17 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { vi } from "vitest"
 
 import { Density, density } from "@inventory/review/Density.atoms"
+import { CellText } from "@inventory/review/Draft/values/CellText.value"
+import { ColumnKey } from "@inventory/review/Draft/values/ColumnKey.value"
+import { CountStart } from "@inventory/review/Draft/values/CountStart.value"
+import { DecisionFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
+import { FacetStart } from "@inventory/review/Draft/values/FacetStart.value"
+import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
+import { ReviewDecisionFromFlags } from "@inventory/review/Draft/values/ReviewDecisionFromFlags.value"
+import { RowKey } from "@inventory/review/Draft/values/RowKey.value"
+import { RowPlace, RowPlaceKind, kept as keptPlace, leftOut } from "@inventory/review/Draft/values/RowPlace.value"
+import { TotalCells } from "@inventory/review/Draft/values/TotalCells.value"
 import { kept } from "@inventory/review/Kept/Kept.atoms"
-import { ReviewDecision, kept as keptPlace, leftOut } from "@inventory/review/ReviewDecision"
 import type { FileNotKept } from "@inventory/review/SavedProgress/SavedFile.browser"
 import { dropFile, loadFile, saveFile } from "@inventory/review/SavedProgress/SavedFile.browser"
 import { progressOf } from "@inventory/review/SavedProgress/SavedProgress.atoms"
@@ -161,6 +170,26 @@ describe("the names of the stored schemas", () => {
     expect(S.resolveAnnotations(ProgressStep)?.identifier).toBe("@beep/inventory/review/SavedProgress/ProgressStep")
     expect(S.resolveAnnotations(UntickedRows)?.identifier).toBe("@beep/inventory/review/SavedProgress/UntickedRows")
     expect(S.resolveAnnotations(SavedProgress)?.identifier).toBe("@beep/inventory/review/SavedProgress/SavedProgress")
+  })
+
+  it("are those of a decision as a draft stores it, as first written in ReviewDecision.schema.ts", () => {
+    for (const [schema, name] of [
+      [RowKey, "RowKey"],
+      [ColumnKey, "ColumnKey"],
+      [CellText, "CellText"],
+      [RowPlaceKind, "RowPlaceKind"],
+      [RowPlace, "RowPlace"],
+      [ReviewDecision, "ReviewDecision"],
+      [DecisionFlags, "DecisionFlags"],
+      [ReviewDecisionFromFlags, "ReviewDecisionFromFlags"]
+    ] as const)
+      expect(S.resolveAnnotations(schema)?.identifier).toBe(`@beep/inventory/review/ReviewDecision/${name}`)
+  })
+
+  it("are those the counts' starts and a row's completed text had under internal/", () => {
+    expect(S.resolveAnnotations(CountStart)?.identifier).toBe("@beep/inventory/review/internal/CountStart/CountStart")
+    expect(S.resolveAnnotations(FacetStart)?.identifier).toBe("@beep/inventory/review/internal/CountStart/FacetStart")
+    expect(S.resolveAnnotations(TotalCells)?.identifier).toBe("@beep/inventory/review/ReviewDraft/TotalCells")
   })
 })
 

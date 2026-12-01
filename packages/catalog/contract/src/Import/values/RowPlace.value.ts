@@ -47,7 +47,7 @@ class PlaceLeftOut extends S.Opaque<PlaceLeftOut, { readonly brand: unique symbo
 
 /**
  * Where a row stands by the person's own word: open, kept over its rivals, or left out (remembering a keep made
- * before). The same rule as the review region's own (`@inventory/review/ReviewDecision`), which this module cannot
+ * before). The same rule as the review region's own (`@inventory/review/Draft/values/RowPlace.value`), which this module cannot
  * import.
  */
 export const RowPlace = RowPlaceKind.mapMembers(() => Tuple.make(PlaceOpen, PlaceKept, PlaceLeftOut)).pipe(

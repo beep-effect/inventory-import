@@ -16,7 +16,9 @@ import * as R from "effect/Record"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { ReviewDecision, isKept, isLeftOut, leftOut, remembersKeep } from "../../ReviewDecision.schema.ts"
+import { ReviewDecision } from "../../Draft/values/ReviewDecision.value.ts"
+import { isKept, isLeftOut, leftOut, remembersKeep } from "../../Draft/values/RowPlace.value.ts"
+import { originText, totalCells } from "../../Draft/values/TotalCells.value.ts"
 import type {
   CellMark,
   Decided,
@@ -30,7 +32,6 @@ import type {
 } from "../../ReviewRegion.schema.ts"
 import { Problem, ReviewRow, RowStanding, appliedMark, proposalMark, typedMark } from "../../ReviewRegion.schema.ts"
 import { $ReviewId } from "../identity.ts"
-import { originText, totalCells } from "../schema/totalCells.ts"
 
 /** True when the person left the row out. */
 const leftOutRow = (decision: O.Option<RowDecision>): boolean => O.isSome(decision) && isLeftOut(decision.value.place)

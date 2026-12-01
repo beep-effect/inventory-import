@@ -13,11 +13,11 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Str from "effect/String"
 
+import { CountStart } from "../../Draft/values/CountStart.value.ts"
+import { originText } from "../../Draft/values/TotalCells.value.ts"
 import type { Counts, Fix, GroupHeading } from "../../ReviewRegion.schema.ts"
 import { FilterId, FixGroup, Problem, RowView, countedCannot } from "../../ReviewRegion.schema.ts"
-import { CountStart } from "../CountStart.schema.ts"
 import { ReviewText } from "../ReviewText.rules.ts"
-import { originText } from "../schema/totalCells.ts"
 
 /** Undecided rows of one problem kind: none when the kind has no row waiting. */
 export const kindCount = dual<(kind: string) => (counts: Counts) => number, (counts: Counts, kind: string) => number>(

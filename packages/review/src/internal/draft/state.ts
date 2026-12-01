@@ -10,7 +10,7 @@ import * as HashMap from "effect/HashMap"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 
-import { ReviewDecision } from "../../ReviewDecision.schema.ts"
+import { ReviewDecision } from "../../Draft/values/ReviewDecision.value.ts"
 import type { ReviewRow, SavedDecisions } from "../../ReviewRegion.schema.ts"
 import { DraftStep, ReviewDraft, ReviewState } from "../../ReviewRegion.schema.ts"
 

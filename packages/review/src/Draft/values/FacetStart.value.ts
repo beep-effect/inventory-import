@@ -1,6 +1,6 @@
 /**
- * Starting values for the review's counts and facet spelling groups. Both construction and decoding start at zero,
- * and each new group starts with its own empty spelling record.
+ * One newly met facet spelling group, before rows have been counted or spellings recorded: each new group starts
+ * with its own empty spelling record. Its identity is the one it had in `internal/CountStart.schema.ts`.
  *
  * @packageDocumentation
  */
@@ -8,21 +8,9 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { $ReviewId } from "./identity.ts"
-const $I = $ReviewId.create("internal/CountStart")
+import { $ReviewId } from "../../internal/identity.ts"
 
-/** A count starts at zero before its first member is counted. */
-export class CountStart extends S.Opaque<CountStart, { readonly brand: unique symbol }>()(
-  S.Struct({
-    value: S.Natural.pipe(S.withConstructorDefault(Effect.succeed(0)), S.withDecodingDefaultTypeKey(Effect.succeed(0)))
-  }).pipe($I.annoteSchema("CountStart", { description: "A count before any member" }))
-) {}
-/** `CountStart` as it is encoded. */
-export declare namespace CountStart {
-  export interface Encoded {
-    readonly value?: number
-  }
-}
+const $I = $ReviewId.create("internal/CountStart")
 
 /** One newly encountered facet spelling group, before rows have been counted or spellings recorded. */
 export class FacetStart extends S.Opaque<FacetStart, { readonly brand: unique symbol }>()(

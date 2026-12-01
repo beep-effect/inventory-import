@@ -37,9 +37,12 @@ import * as Tuple from "effect/Tuple"
 
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
-import { CellText, ColumnKey, ReviewDecision, RowKey } from "./ReviewDecision.schema.ts"
+import { CellText } from "./Draft/values/CellText.value.ts"
+import { ColumnKey } from "./Draft/values/ColumnKey.value.ts"
+import { ReviewDecision } from "./Draft/values/ReviewDecision.value.ts"
+import { RowKey } from "./Draft/values/RowKey.value.ts"
+import { TotalCells } from "./Draft/values/TotalCells.value.ts"
 import { $ReviewId } from "./internal/identity.ts"
-import { TotalCells } from "./internal/schema/totalCells.ts"
 import {
   ActType,
   AnswerKind,
@@ -91,8 +94,6 @@ export {
 } from "./internal/schema/vocabulary.ts"
 export { Activity, ActivitySource, ActivityStep, Fact } from "./internal/schema/activity.ts"
 export { ReviewWords } from "./internal/schema/words.ts"
-export type { HistoryBinding, HistoryPress } from "./internal/schema/history.ts"
-export { HistoryStep, ReviewHistory } from "./internal/schema/history.ts"
 export type { CellEditor, ReviewRegionProps, RowAction, Total } from "./internal/schema/props.ts"
 export { LoadState, RegionMode } from "./internal/schema/props.ts"
 
@@ -887,7 +888,7 @@ export declare namespace ReviewRow {
 }
 
 /**
- * What the person has decided about one row: `ReviewDecision` (`@inventory/review/ReviewDecision`). Only the person
+ * What the person has decided about one row: `ReviewDecision` (`@inventory/review/Draft/values/ReviewDecision.value`). Only the person
  * writes these; proposals never do.
  */
 export type RowDecision = ReviewDecision

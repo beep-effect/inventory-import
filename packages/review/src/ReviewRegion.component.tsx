@@ -62,11 +62,12 @@ import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-gr
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 
+import { ReviewHistory } from "./Draft/values/ReviewHistory.value.ts"
 import { Action, Primary, confirmLine, heldLine, importSummary, primary, result } from "./ReviewDraft.rules.ts"
 import type { Region, RegionInput, RegionTable } from "./ReviewRegion.atoms.ts"
 import { Density, RegionScope, TableScope, density as keptDensity } from "./ReviewRegion.atoms.ts"
 import type { ImportResult, ReviewRegionProps, RowView } from "./ReviewRegion.schema.ts"
-import { ColumnMatch, ReviewHistory, notImported } from "./ReviewRegion.schema.ts"
+import { ColumnMatch, notImported } from "./ReviewRegion.schema.ts"
 import { FilterId, LoadState, RegionMode } from "./ReviewRegion.schema.ts"
 import { GridScope } from "./internal/ReviewGrid.atoms.ts"
 import { ReviewGrid } from "./internal/ReviewGrid.tsx"

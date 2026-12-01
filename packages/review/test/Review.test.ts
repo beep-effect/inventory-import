@@ -13,9 +13,10 @@ import * as Str from "effect/String"
 import * as Csv from "@beep/csv/Csv"
 import { CsvReadOptions } from "@beep/csv/CsvOptions"
 
-import { ReviewDecision, kept as keptPlace } from "@inventory/review/ReviewDecision"
+import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
+import { kept as keptPlace } from "@inventory/review/Draft/values/RowPlace.value"
+import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
 import type { Outcome } from "@inventory/review/ReviewDraft"
-import { totalCells } from "@inventory/review/ReviewDraft"
 import { fixableBy, leftOutForKept } from "@inventory/review/ReviewDraft"
 import {
   Action,

@@ -16,6 +16,7 @@ import * as Str from "effect/String"
 
 import type { CsvRecord } from "@beep/csv/CsvTable"
 
+import { TotalCells } from "../../Draft/values/TotalCells.value.ts"
 import type { FixGroup, ProblemKind, ReviewColumn, ReviewWords } from "../../ReviewRegion.schema.ts"
 import {
   AppliedHow,
@@ -31,7 +32,6 @@ import {
   Why
 } from "../../ReviewRegion.schema.ts"
 import { ReviewText } from "../ReviewText.rules.ts"
-import { TotalCells } from "../schema/totalCells.ts"
 
 /** What the import will carry, by how each row got ready: the lines of the confirm step. */
 export function importSummary(

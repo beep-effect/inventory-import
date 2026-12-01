@@ -11,6 +11,7 @@ import type * as Atom from "effect/reactivity/Atom"
 
 import type * as React from "react"
 
+import type { HistoryBinding } from "../../Draft/values/ReviewHistory.value.ts"
 import type {
   Act,
   ImportResult,
@@ -22,7 +23,6 @@ import type {
 } from "../../ReviewRegion.schema.ts"
 import type { UntickedRows } from "../../SavedProgress/values/UntickedRows.value.ts"
 import type { Activity } from "./activity.ts"
-import type { HistoryBinding } from "./history.ts"
 import type { RuleFixMode } from "./vocabulary.ts"
 import type { ReviewWords } from "./words.ts"
 

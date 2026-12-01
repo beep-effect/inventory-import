@@ -31,8 +31,8 @@ import { fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-cont
 import { filledAt } from "@inventory/catalog-domain/Review/CellRules.rules"
 import type { Problem, Proposal, Review, ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
 import { problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
-import type { ReviewDecision } from "@inventory/review/ReviewDecision"
-import { DecisionFlags, fromFlags, toFlags } from "@inventory/review/ReviewDecision"
+import { DecisionFlags, fromFlags, toFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
+import type { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 import type { ProblemAnswer, SavedDecisions as RegionDecisions, RowStanding } from "@inventory/review/ReviewTypes"
 import {
   Choice,

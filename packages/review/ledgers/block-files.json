@@ -1,7 +1,6 @@
 {
   "packages/review/src/Density.atoms.ts": 1,
   "packages/review/src/ReviewDraft.rules.ts": 2,
-  "packages/review/src/internal/CountStart.schema.ts": 1,
   "packages/review/src/internal/GridBands.tsx": 1,
   "packages/review/src/internal/GridRow.tsx": 1,
   "packages/review/src/internal/GridWidths.rules.ts": 1,
@@ -26,9 +25,7 @@
   "packages/review/src/internal/region/ToolButton.tsx": 1,
   "packages/review/src/internal/schema/EditText.schema.ts": 1,
   "packages/review/src/internal/schema/activity.ts": 1,
-  "packages/review/src/internal/schema/history.ts": 1,
   "packages/review/src/internal/schema/props.ts": 1,
-  "packages/review/src/internal/schema/totalCells.ts": 1,
   "packages/review/src/internal/schema/vocabulary.ts": 1,
   "packages/review/src/internal/schema/words.ts": 1,
   "packages/review/src/internal/sizing.ts": 1,

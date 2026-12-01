@@ -35,8 +35,11 @@ import { saveCsv } from "@inventory/ui/SaveFile.browser"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
 import { Density, density } from "./Density.atoms.ts"
+import { CountStart } from "./Draft/values/CountStart.value.ts"
+import { FacetStart } from "./Draft/values/FacetStart.value.ts"
+import type { HistoryBinding } from "./Draft/values/ReviewHistory.value.ts"
+import { TotalCells } from "./Draft/values/TotalCells.value.ts"
 import type { Action } from "./ReviewDraft.rules.ts"
-import { TotalCells } from "./ReviewDraft.rules.ts"
 import {
   appliedGroups,
   count,
@@ -48,7 +51,7 @@ import {
   waitingGroups,
   workList
 } from "./ReviewDraft.rules.ts"
-import type { Act, Entry, HistoryBinding } from "./ReviewRegion.schema.ts"
+import type { Act, Entry } from "./ReviewRegion.schema.ts"
 import type {
   Counts,
   FixGroup,
@@ -63,7 +66,6 @@ import type { RowAction } from "./ReviewRegion.schema.ts"
 import { CellMark, FilterId, Problem, openProblem } from "./ReviewRegion.schema.ts"
 import { reviewWords } from "./ReviewWords.data.ts"
 import type { UntickedRows } from "./SavedProgress/values/UntickedRows.value.ts"
-import { CountStart, FacetStart } from "./internal/CountStart.schema.ts"
 import { ReviewText } from "./internal/ReviewText.rules.ts"
 import { AtomContext } from "./internal/atomContext.adapter.ts"
 import type { Stop, Wanted } from "./internal/atoms/moves.ts"

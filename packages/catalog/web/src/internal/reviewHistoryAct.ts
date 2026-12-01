@@ -23,7 +23,8 @@ import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import type { RequestId } from "@inventory/kernel/Ids"
-import { HistoryStep, ReviewHistory } from "@inventory/review/ReviewTypes"
+import { HistoryStep } from "@inventory/review/Draft/values/HistoryStep.value"
+import { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.value"
 
 import { QueuedReviewAct } from "./QueuedReviewAct.schema.ts"
 import type { ReviewRead } from "./reviewPressAct.ts"
