@@ -42,8 +42,9 @@ import { modelsOn, modelsWorker } from "@inventory/model-app/Models"
 import { ModelAllowanceGateway, usedUpSentence } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import { taken, usedUp } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
 
+import { modelRoutePrefix } from "../../src/api/Model.contract.ts"
 import type { ModelBinding } from "../../src/server/Models.service.ts"
-import { ModelAllowanceOverUsage, Models, modelRoutePrefix } from "../../src/server/Models.service.ts"
+import { ModelAllowanceOverUsage, Models } from "../../src/server/Models.service.ts"
 import { CatalogTwins } from "./support/app.ts"
 import { recordingTracer } from "./support/spans.ts"
 

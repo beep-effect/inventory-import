@@ -32,8 +32,6 @@ import type { FileProblem } from "@inventory/catalog-contract/Staging/values/Fil
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { itemsOfRow, needsAtStart } from "@inventory/catalog-domain/Review/Review.rules"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -41,18 +39,10 @@ import type { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import { marcus as marcusMember } from "./support/members.ts"
 import { statusOf } from "./support/model.ts"
 import { pressed, removeOf, takeBackOf } from "./support/press.ts"
 import { beginUpload, sendChunk } from "./support/upload.ts"
-
-// A seeded member of a seeded organization (seeds/organizations.sql), as the store takes the person who finished it.
-const marcusMember = Member.make({
-  id: MemberId.make("mem_marcus"),
-  name: "Marcus Bell",
-  role: "editor",
-  organizationId: OrganizationId.make("org_prairie"),
-  organizationName: "Example Works (test)"
-})
 
 layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it) => {
   it.effect(

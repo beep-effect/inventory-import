@@ -10,17 +10,20 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import { vi } from "vitest"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { NoOrganization, Ready, SessionState, SignedOut } from "@inventory/access-contract/Session/SessionState.read"
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
@@ -215,15 +218,34 @@ const organizations = [
 ]
 /** A session answer as the server writes it, through the contract's own schema. */
 const sessionJson = (state: SessionState): string =>
-  Effect.runSync(S.encodeEffect(S.fromJsonString(SessionState))(state))
+  Result.getOrThrowWith(S.encodeResult(S.fromJsonString(SessionState))(state), identity)
+
+/** The web fixtures' test accounts, named in lower case. */
+export const TestAccount = LiteralKit(["dana", "marcus"]).annotate({ description: "A web fixture's test account" })
+/** The decoded value of `TestAccount`. */
+export type TestAccount = typeof TestAccount.Type
+/** The encoded value of `TestAccount`, written out. */
+export declare namespace TestAccount {
+  export type Encoded = "dana" | "marcus"
+}
+/** The web fixtures' organizations, named in lower case. */
+export const TestOrganization = LiteralKit(["prairie", "northline"]).annotate({
+  description: "A web fixture's organization"
+})
+/** The decoded value of `TestOrganization`. */
+export type TestOrganization = typeof TestOrganization.Type
+/** The encoded value of `TestOrganization`, written out. */
+export declare namespace TestOrganization {
+  export type Encoded = "prairie" | "northline"
+}
 
 /** The session's answer for a member: their account (named in lower case), and the organization they act in. */
 export const signedInAs = ({
   who,
   organization
 }: {
-  readonly who: "dana" | "marcus"
-  readonly organization: "prairie" | "northline"
+  readonly who: TestAccount
+  readonly organization: TestOrganization
 }): string =>
   sessionJson(
     Ready.make({

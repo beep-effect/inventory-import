@@ -126,7 +126,7 @@ export function ActivityPage() {
         onNone: () =>
           ActivityView.match(view, {
             imports: () =>
-              O.match(loading ? O.none() : past.data, {
+              O.match(past.data, {
                 onNone: () => (
                   <TableSkeleton caption={pastImportsCaption} columns={skeletonColumns(pastImportColumns)} />
                 ),

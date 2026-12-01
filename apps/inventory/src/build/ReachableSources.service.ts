@@ -137,8 +137,8 @@ const exportTarget = (input: {
   readonly key: string
 }): O.Option<string> => {
   const { exports, key } = input
-  const path = (value: unknown): O.Option<string> => (P.isString(value) ? O.some(value) : O.none())
-  const exact = O.flatMap(R.get(exports, key), path)
+  const asPath = O.liftPredicate(P.isString)
+  const exact = O.flatMap(R.get(exports, key), asPath)
   if (O.isSome(exact)) return exact
   const matching = A.filter(
     A.filterMap(R.keys(exports), (pattern) =>
@@ -156,7 +156,7 @@ const exportTarget = (input: {
       Str.length(key) >= Str.length(before) + Str.length(after)
   )
   return O.flatMap(A.head(A.sort(matching, longestFirst)), (best) =>
-    O.map(O.flatMap(R.get(exports, best.pattern), path), (target) =>
+    O.map(O.flatMap(R.get(exports, best.pattern), asPath), (target) =>
       Str.replaceAll("*", Str.slice(Str.length(best.before), Str.length(key) - Str.length(best.after))(key))(target)
     )
   )

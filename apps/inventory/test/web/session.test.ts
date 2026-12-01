@@ -53,6 +53,7 @@ import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { HostedModelsShape } from "@inventory/model-app/Models"
 import type { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
+import type { TestOrganization } from "./support/page.ts"
 import {
   answerAt,
   failAt,
@@ -949,14 +950,14 @@ describe("a read refused while the person switches organization", () => {
     "is not taken where she went, and is read again when she is back: never left as being read for good",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* browserWithServer()
-      const go = Effect.fnUntraced(function* (organization: "prairie" | "northline"): Effect.fn.Return<void, never> {
+      const go = Effect.fnUntraced(function* (organization: TestOrganization): Effect.fn.Return<void, never> {
         t.registry.mount(t.session.switchOrganization)
         t.registry.set(t.session.switchOrganization, `org_${organization}`)
         t.server.cookie = `mem_dana/org_${organization}`
         // A read of the organization she is leaving goes out before the switch's own answer is back.
         t.registry.refresh(t.rows)
         yield* settle
-        t.page.asked[t.page.asked.length - 1]?.answer(signedInAs({ who: "dana", organization }), 200)
+        answerAt(t.page, t.page.asked.length - 1, signedInAs({ who: "dana", organization }), 200)
         yield* settle
       })
       yield* go("northline")

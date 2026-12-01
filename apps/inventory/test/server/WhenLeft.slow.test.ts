@@ -8,6 +8,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
@@ -104,10 +105,13 @@ const serving = Effect.gen(function* () {
 })
 
 /** The attributes of the last span named `name`, and none when no such span was made. */
-const lastOf = (read: { readonly spans: ReadonlyArray<Tracer.NativeSpan>; readonly name: string }) =>
-  O.match(
+const lastOf = (read: {
+  readonly spans: ReadonlyArray<Tracer.NativeSpan>
+  readonly name: string
+}): O.Option<Record<string, unknown>> =>
+  O.map(
     A.findLast(read.spans, (span) => span.name === read.name),
-    { onNone: (): Record<string, unknown> => ({}), onSome: (span) => R.fromEntries(span.attributes) }
+    (span) => R.fromEntries(span.attributes)
   )
 
 it.live("a read whose client leaves stops, and its span ends as interrupted", () =>
@@ -156,14 +160,18 @@ it.live("a Confirm whose client leaves still writes every row and records its re
       // so does the confirm's wait for the model's rows, `ImportReview`, host-18: its caller closes it once answered.)
       expect(A.filter(A.drop(spans, before), (span) => endedInterrupted(span) && !answeredLiveRead(span))).toEqual([])
       // The write, as its own span says it, and the handler's result around it.
-      expect(lastOf({ spans, name: "Imports.commit" })).toMatchObject({
+      const commit = lastOf({ spans, name: "Imports.commit" })
+      assertTrue(O.isSome(commit), "no span named Imports.commit")
+      expect(commit.value).toMatchObject({
         "import.id": staged.id,
         "import.rows": 200,
         "import.rows.created": 155,
         "import.result": "confirmed",
         "app.outcome": "ok"
       })
-      expect(lastOf({ spans, name: "imports.confirmChecked" })).toMatchObject({
+      const confirmChecked = lastOf({ spans, name: "imports.confirmChecked" })
+      assertTrue(O.isSome(confirmChecked), "no span named imports.confirmChecked")
+      expect(confirmChecked.value).toMatchObject({
         "import.id": staged.id,
         "app.outcome": "ok"
       })

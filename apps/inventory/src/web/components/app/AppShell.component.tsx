@@ -38,17 +38,14 @@ export function AppShell(props: {
   /** Where the person is, beside the sidebar's button: a breadcrumb. */
   readonly crumbs?: React.ReactNode
   readonly actions?: React.ReactNode
-  /** Full width with a gutter, for a page that is mostly a table. Default is a centred reading column. */
-  readonly wide?: boolean
   /**
    * The page fills the screen below the header and never scrolls; what is inside scrolls in its own frame (a review
-   * table). The page brings its own gutters. Implies `wide`.
+   * table). The page brings its own gutters, full width. Default is a centred reading column.
    */
   readonly fill?: boolean
   readonly children: React.ReactNode
 }) {
-  const frame =
-    props.wide === true || props.fill === true ? "w-full px-4 sm:px-9" : "mx-auto w-full max-w-5xl px-4 sm:px-6"
+  const frame = props.fill === true ? "w-full px-4 sm:px-9" : "mx-auto w-full max-w-5xl px-4 sm:px-6"
   const [expanded, setExpanded] = useAtom(sidebarExpanded)
   const setSlot = useAtomSet(barSlot)
   if (props.sidebar !== undefined) {

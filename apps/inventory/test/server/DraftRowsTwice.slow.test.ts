@@ -62,37 +62,38 @@ class Held extends S.Opaque<Held, { readonly brand: unique symbol }>()(
   S.Struct({ what: S.String, n: S.Int }).annotate({ description: "How many rows of an import one table holds" })
 ) {}
 
-/** The import a statement names, as the statement is given it. */
-type Named = { readonly importId: string; readonly organizationId: string }
-
 class Asked extends S.Opaque<Asked, { readonly brand: unique symbol }>()(
   S.Struct({ importId: S.String, organizationId: S.String }).annotate({ description: "The import a read names" })
 ) {}
+declare namespace Asked {
+  /** The import a statement names, as the statement is given it. */
+  export type Encoded = { readonly importId: string; readonly organizationId: string }
+}
 
 /** How many rows each table `DraftRows` writes holds of the import, and the organization's Activity lines. */
 const heldOf = Effect.fn("test.heldOf")(function* (
   asked: Asked
 ): Effect.fn.Return<ReadonlyArray<Held>, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
   const sql = yield* SqlClient.SqlClient
-  const read = (statement: (named: Named) => Statement.Statement<unknown>) =>
+  const read = (statement: (named: Asked.Encoded) => Statement.Statement<unknown>) =>
     SqlSchema.findAll({ Request: Asked, Result: Held, execute: statement })(asked)
   // One statement a table: D1 takes few terms in one compound SELECT.
   const tables = yield* Effect.forEach(
     [
-      ({ importId, organizationId }: Named) => sql`SELECT 'draft' AS what, COUNT(*) AS n
+      ({ importId, organizationId }: Asked.Encoded) => sql`SELECT 'draft' AS what, COUNT(*) AS n
         FROM importDraft WHERE organizationId = ${organizationId} AND id = ${importId}`,
-      ({ importId, organizationId }: Named) => sql`SELECT 'decision' AS what, COUNT(*) AS n
+      ({ importId, organizationId }: Asked.Encoded) => sql`SELECT 'decision' AS what, COUNT(*) AS n
         FROM importDecision WHERE organizationId = ${organizationId} AND importId = ${importId}`,
-      ({ importId, organizationId }: Named) => sql`SELECT 'history' AS what, COUNT(*) AS n
+      ({ importId, organizationId }: Asked.Encoded) => sql`SELECT 'history' AS what, COUNT(*) AS n
         FROM importDecisionHistory WHERE organizationId = ${organizationId} AND importId = ${importId}`,
-      ({ importId, organizationId }: Named) => sql`SELECT 'fact' AS what, COUNT(*) AS n
+      ({ importId, organizationId }: Asked.Encoded) => sql`SELECT 'fact' AS what, COUNT(*) AS n
         FROM importDraftFact WHERE organizationId = ${organizationId} AND importId = ${importId}`,
-      ({ importId, organizationId }: Named) => sql`SELECT 'takenBack' AS what, COUNT(*) AS n
+      ({ importId, organizationId }: Asked.Encoded) => sql`SELECT 'takenBack' AS what, COUNT(*) AS n
         FROM importDraftTakenBack WHERE organizationId = ${organizationId} AND importId = ${importId}`,
-      ({ importId, organizationId }: Named) => sql`SELECT 'marker' AS what, COUNT(*) AS n
+      ({ importId, organizationId }: Asked.Encoded) => sql`SELECT 'marker' AS what, COUNT(*) AS n
         FROM projectionMarker
         WHERE organizationId = ${organizationId} AND projection = 'DraftRows' AND importId = ${importId}`,
-      ({ organizationId }: Named) => sql`SELECT 'activity' AS what, COUNT(*) AS n
+      ({ organizationId }: Asked.Encoded) => sql`SELECT 'activity' AS what, COUNT(*) AS n
         FROM activity WHERE organizationId = ${organizationId}`
     ],
     read,

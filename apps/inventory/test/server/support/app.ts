@@ -603,10 +603,7 @@ export const send = Effect.fn("test.send")(function* (options: {
   readonly headers: Record<string, string>
 }): Effect.fn.Return<TestResponse, never, TestFetch> {
   const { handle } = yield* TestFetch
-  const body = yield* O.match(options.body, {
-    onNone: () => Effect.succeed(O.none<string>()),
-    onSome: (value) => toJson(value).pipe(Effect.orDie, Effect.asSome)
-  })
+  const body = yield* Effect.transposeOption(O.map(options.body, (value) => Effect.orDie(toJson(value))))
   const headers = new Headers({
     ...options.headers,
     ...R.getSomes({ "x-acting-as": options.actingAs, "content-type": O.as(body, "application/json") })
@@ -615,7 +612,7 @@ export const send = Effect.fn("test.send")(function* (options: {
     new Request(`${testOrigin}${options.path}`, {
       method: options.method,
       headers,
-      ...O.match(body, { onNone: () => ({}), onSome: (body) => ({ body }) })
+      ...R.getSomes({ body })
     })
   )
   const text = yield* textOf(response)
@@ -707,18 +704,15 @@ export const browser = (address: string) => {
         "sec-fetch-site": "same-origin",
         "cf-connecting-ip": address,
         ...R.getSomes({ cookie: MutableRef.get(cookie) }),
-        ...O.match(body, { onNone: () => ({}), onSome: () => ({ "content-type": "application/json" }) }),
+        ...R.getSomes({ "content-type": O.as(body, "application/json") }),
         ...extra
       }
-      const payload = yield* O.match(body, {
-        onNone: () => Effect.succeed(O.none<string>()),
-        onSome: (value) => toJson(value).pipe(Effect.orDie, Effect.asSome)
-      })
+      const payload = yield* Effect.transposeOption(O.map(body, (value) => Effect.orDie(toJson(value))))
       const response = yield* handle(
         new Request(`${testOrigin}${path}`, {
           method,
           headers: R.filter(headers, Str.isNonEmpty),
-          ...O.match(payload, { onNone: () => ({}), onSome: (body) => ({ body }) })
+          ...R.getSomes({ body: payload })
         })
       )
       const setCookie = A.findFirst(response.headers.getSetCookie(), (line) =>

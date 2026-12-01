@@ -107,14 +107,10 @@ import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middle
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
+import { modelRoutePrefix } from "../api/Model.contract.ts"
+
 /** The client of the usage model's server Api (`TakeCall`), which only the site's own code holds. */
 export type UsageServerClient = ClientOf<typeof UsageServerApi>
-
-/**
- * Where a page reaches the models on the site's own origin: `/api/model/<model>/member` (`/api/model/usage/member`),
- * and a live read's address under it. Past this prefix, a path is the model Worker's own (`memberPathOf`).
- */
-export const modelRoutePrefix = "/api/model"
 
 /** The address the binding is reached at: a Worker's binding takes any host, and the path chooses the Api. */
 const bound = "http://model"

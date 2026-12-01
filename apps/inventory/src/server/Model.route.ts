@@ -32,7 +32,8 @@ import { RequestSource } from "@inventory/kernel/SameOrigin"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { HostedModel } from "@inventory/model-app/HostedModel"
 
-import { Models, modelRoutePrefix } from "./Models.service.ts"
+import { modelRoutePrefix } from "../api/Model.contract.ts"
+import { Models } from "./Models.service.ts"
 import { crossSiteReason, logRefused, requestSourceOf } from "./SameOrigin.layer.ts"
 
 /**

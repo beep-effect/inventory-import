@@ -36,11 +36,12 @@ import { memberPathOf } from "@inventory/model-app/HostedModel"
 import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
+import { modelRoutePrefix } from "../../api/Model.contract.ts"
 import { pageMemberNow } from "./OfThisPage.rules.ts"
 import { traceContextHeld } from "./TraceContext.layer.ts"
 
 /** A path under the forwarding route, as an address on the app's own origin (the library's socket needs one whole). */
-const onOwnOrigin = (path: string): string => `${globalThis.location.origin}/api/model${path}`
+const onOwnOrigin = (path: string): string => `${globalThis.location.origin}${modelRoutePrefix}${path}`
 
 /**
  * The page's member header on every model call. A command goes
