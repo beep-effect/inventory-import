@@ -382,6 +382,21 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
   )
 
   it.effect(
+    "RobotLock takes a release only in its canonical spelling: v and a semantic version with no leading zero",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RobotLock> {
+      const decode = S.decodeUnknownEffect(RobotLock)
+      for (const release of ["v01.9.11", "v1.09.11", "v1.9.011", "1.9.11", "v1.9"]) {
+        const failure = yield* decode({ ...lock, release }).pipe(Effect.flip)
+        expect(failure, release).toBeInstanceOf(S.SchemaError)
+      }
+      for (const release of ["v1.9.11", "v0.10.0", "v10.0.100"]) {
+        const pin = yield* Effect.orDie(decode({ ...lock, release }))
+        expect(pin.release).toBe(release)
+      }
+    })
+  )
+
+  it.effect(
     "JavaNotPinned round-trips a positive major and rejects zero and negative majors",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, JavaNotPinned> {
       const diagnostic = JavaNotPinned.make({ major: 17, found: ["java: 27.0.1"] })
