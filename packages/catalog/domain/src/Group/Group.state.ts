@@ -142,9 +142,10 @@ export const inForce = (group: Decided): boolean => group.undoneAt === 0
  * @category models
  * @since 0.0.0
  */
-export const State = S.Union([Untouched, Decided])
-  .annotate({ description: "What one act on a group of rows holds" })
-  .pipe(S.toTaggedUnion("status"))
+export const State = S.Union([Untouched, Decided]).pipe(
+  S.annotate({ description: "What one act on a group of rows holds" }),
+  S.toTaggedUnion("status")
+)
 /**
  * The decoded value of `State`: `Untouched` or `Decided`, told apart by `status`.
  *
