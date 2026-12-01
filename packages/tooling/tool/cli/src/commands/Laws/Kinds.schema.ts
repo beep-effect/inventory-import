@@ -302,9 +302,15 @@ const plain: ReadonlyArray<Layer> = [...words, ...outside]
  * Its value, browser, hook, main and form files stay closed. The review region, the client, the kit and the form
  * package each open the kinds other packages read of them, counted at each one's step of goals/ui-grammar (8 to 10;
  * the same log, 2026-11-30, each UI package opens the kinds others read of it): the kit and the form package at step 8
- * (`opensToOthers`); the app's web folder opens none.
+ * (`opensToOthers`), the client at step 9 (`opensFromTheClient`); the app's web folder opens none.
  */
 const opensToTheApp: ReadonlyArray<Layer> = ["web"]
+/**
+ * The client opens the kinds other packages read of it, counted at step 9 of goals/ui-grammar: atoms, runtime, rules,
+ * browser and schema (catalog-web reads `Commit` and `PredictAt`, two wire shapes). It is the one package of its layer,
+ * so the layer's row is its row.
+ */
+const opensFromTheClient: ReadonlyArray<Layer> = ["client"]
 /**
  * A library opens the kinds other packages read of the kit and the form package (goals/ui-grammar, step 8): the kit
  * opens component, atoms, rules, browser, data and hook (the vendored sonner reads `useTheme` through its key), the form
@@ -399,7 +405,8 @@ export const kinds: Readonly<Record<string, Kind>> = {
   schema: Kind.make({
     declares: "a schema that is no value object: a wire shape, a tool's input, a registry",
     heldBy: plain,
-    importedBy: everyone
+    importedBy: everyone,
+    exportedBy: opensFromTheClient
   }),
   read: Kind.make({
     declares: "what an endpoint answers",
@@ -481,7 +488,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     declares: "functions that ask for no service",
     heldBy: [...plain, "web"],
     importedBy: everyone,
-    exportedBy: [...words, ...opensToTheApp, ...opensToOthers],
+    exportedBy: [...words, ...opensToTheApp, ...opensToOthers, ...opensFromTheClient],
     uiHolds: O.some("functions")
   }),
   aggregate: Kind.make({
@@ -622,7 +629,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     declares: "atoms, write atoms and functions that answer an atom",
     heldBy: ["web", "client", "review", "app", "library"],
     importedBy: screens,
-    exportedBy: [...opensToTheApp, ...opensToOthers],
+    exportedBy: [...opensToTheApp, ...opensToOthers, ...opensFromTheClient],
     uiHolds: O.some("atoms")
   }),
   runtime: Kind.make({
@@ -639,7 +646,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
         "the atom runtime, the factories that make a kit of atoms and the functions and Effects that work through the registry"
     },
     importedBy: screens,
-    exportedBy: [...opensToTheApp, ...opensToOthers],
+    exportedBy: [...opensToTheApp, ...opensToOthers, ...opensFromTheClient],
     uiHolds: O.some("runtime")
   }),
   // One file is one form, made with `@inventory/form`, so a form is found by its name and its parity test stands
@@ -718,7 +725,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     declares: "a browser API, as calls that answer an Option or an Effect",
     heldBy: ["web", "client", "review", "app", "library"],
     importedBy: everyone,
-    exportedBy: opensToOthers,
+    exportedBy: [...opensToOthers, ...opensFromTheClient],
     uiHolds: O.some("browser")
   }),
   check: Kind.make({

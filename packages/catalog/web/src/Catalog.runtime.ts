@@ -19,11 +19,11 @@ import type * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 
 import type { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
-import { makeApiAtoms } from "@inventory/client/Api"
-import type { Api, Call, Fork } from "@inventory/client/ApiRuntime"
-import { makeApi } from "@inventory/client/ApiRuntime"
-import type { LiveReads } from "@inventory/client/Model"
-import { makeModelAtoms } from "@inventory/client/Model"
+import { makeApiAtoms } from "@inventory/client/Api.runtime"
+import type { Api, Call, Fork } from "@inventory/client/Call.runtime"
+import { makeApi } from "@inventory/client/Call.runtime"
+import type { LiveReads } from "@inventory/client/Model.runtime"
+import { makeModelAtoms } from "@inventory/client/Model.runtime"
 import type { SameOrigin } from "@inventory/kernel/SameOrigin"
 
 /**

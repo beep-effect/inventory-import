@@ -128,8 +128,8 @@ export function SignIn(props: { readonly features: O.Option<SignInFeatures> }) {
     })
     sendSignIn(Atom.Reset)
     resetSignUp(Atom.Reset)
-    signInForm.put(signInBoxes, "onSubmit", noProblems)
-    signUpForm.put(signUpBoxes, "onSubmit", noProblems)
+    signInForm.put(signInBoxes, "onServer", noProblems)
+    signUpForm.put(signUpBoxes, "onServer", noProblems)
     setShown(other)
   }
 

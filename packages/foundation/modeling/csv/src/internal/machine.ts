@@ -359,7 +359,7 @@ class Run {
   constructor(state: MachineState, config: MachineConfig) {
     this.config = config
     this.mode = MutableRef.make<Mode>(state.mode.mode)
-    this.spaces = MutableRef.make<number>(state.mode.mode === "afterQuoteSpaces" ? state.mode.spaces : 0)
+    this.spaces = MutableRef.make<number>(MachineMode.guards.afterQuoteSpaces(state.mode) ? state.mode.spaces : 0)
     MutableList.appendAll(this.cells, state.cells)
     this.field = MutableRef.make<string>(state.field)
     this.fieldQuoted = MutableRef.make<boolean>(state.fieldQuoted)
@@ -384,10 +384,9 @@ class Run {
   }
 
   snapshot(): Step {
-    const mode: MachineMode =
-      this.mode.current === "afterQuoteSpaces"
-        ? AfterQuoteSpaces.make({ spaces: this.spaces.current })
-        : MachineMode.cases[this.mode.current].make({})
+    const mode: MachineMode = Mode.is.afterQuoteSpaces(this.mode.current)
+      ? AfterQuoteSpaces.make({ spaces: this.spaces.current })
+      : MachineMode.cases[this.mode.current].make({})
     return {
       state: MachineState.make({
         mode,
@@ -475,7 +474,7 @@ class Run {
 
   /** Finishes the current record's last field and emits the record with how it ended. */
   endRecord(end: CsvRecordEnd): void {
-    if (this.mode.current !== "fieldStart" || this.cells.length === 0 || this.content.current) this.endField()
+    if (!Mode.is.fieldStart(this.mode.current) || this.cells.length === 0 || this.content.current) this.endField()
     if (this.stopped.current) return
     const cells = MutableList.takeAll(this.cells)
     const recordIndex = this.record.current
@@ -487,13 +486,14 @@ class Run {
     )
     this.content.current = false
     this.record.current += 1
-    if (end !== "EndOfInput") {
+    if (!CsvRecordEnd.is.EndOfInput(end)) {
       O.match(this.firstEnd.current, {
         onNone: () => {
           this.firstEnd.current = O.some(end)
         },
         onSome: (first) => {
-          if (first !== end && !this.mixedReported.current) {
+          // The first ending kept is never the end of the input (it is kept only above), so both are line breaks.
+          if (first !== end && !CsvRecordEnd.is.EndOfInput(first) && !this.mixedReported.current) {
             this.mixedReported.current = true
             this.report(
               CsvDiagnostic.cases.warning.make({
@@ -505,7 +505,12 @@ class Run {
       })
     }
     if (!A.isArrayNonEmpty(cells)) return
-    if (this.config.blankLines === "skip" && cells.length === 1 && !cells[0].quoted && Str.isEmpty(cells[0].text))
+    if (
+      CsvBlankLineRule.is.skip(this.config.blankLines) &&
+      cells.length === 1 &&
+      !cells[0].quoted &&
+      Str.isEmpty(cells[0].text)
+    )
       return
     O.match(this.width.current, {
       onNone: () => {
@@ -519,7 +524,7 @@ class Run {
               RaggedRecord.make({ at: span, record: recordIndex, expected: width, actual: cells.length })
             )
           )
-          if (this.config.ragged === "pad") {
+          if (CsvRaggedRule.is.pad(this.config.ragged)) {
             while (cells.length < width) {
               cells.push(FinishedCell.make({ text: "", quoted: false }))
             }
@@ -602,7 +607,7 @@ class Run {
     const length = text.length
     const c = text[i]
     if (c === "\r" || c === "\n") {
-      if (this.mode.current === "fieldStart" && !this.content.current) {
+      if (Mode.is.fieldStart(this.mode.current) && !this.content.current) {
         // A blank line: a record of one empty cell.
         this.startRecordIfNeeded()
       }
@@ -621,7 +626,7 @@ class Run {
       this.advance(1)
       return i + 1
     }
-    if (c === '"' && this.mode.current === "fieldStart") {
+    if (c === '"' && Mode.is.fieldStart(this.mode.current)) {
       this.mode.current = "quoted"
       this.fieldQuoted.current = true
       this.quoteOffset.current = this.offset.current
@@ -750,7 +755,7 @@ class Run {
       return i + 1
     }
     if (c === delimiter || c === "\r" || c === "\n") {
-      if (this.config.quotes === "strict") {
+      if (CsvQuoteRule.is.strict(this.config.quotes)) {
         this.quoteFinding(TextAfterClosingQuote)
         return i
       }
@@ -783,7 +788,7 @@ class Run {
       this.releaseHeld(false)
       return
     }
-    if (this.mode.current === "quoted") {
+    if (Mode.is.quoted(this.mode.current)) {
       const at = this.span(this.quoteOffset.current, 1, this.quoteLine.current, this.quoteCharacter.current)
       this.report(
         CsvDiagnostic.cases.fatal.make({
@@ -792,7 +797,7 @@ class Run {
       )
       return
     }
-    if (this.mode.current === "afterQuoteSpaces" && this.config.quotes === "strict") {
+    if (Mode.is.afterQuoteSpaces(this.mode.current) && CsvQuoteRule.is.strict(this.config.quotes)) {
       this.quoteFinding(TextAfterClosingQuote)
       return
     }

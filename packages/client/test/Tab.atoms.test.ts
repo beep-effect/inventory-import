@@ -23,7 +23,8 @@ import { afterEach, onTestFinished, vi } from "vitest"
 import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime.runtime"
 import { throwInTest } from "@beep/test-throw"
 
-import { lockOf, takingOf, thisTab } from "@inventory/client/TabAtoms"
+import { thisTab } from "@inventory/client/Tab.atoms"
+import { lockOf, takingOf } from "@inventory/client/Tab.rules"
 
 import { settle } from "./TestWorld.fixture"
 import { assertedValue } from "./support"

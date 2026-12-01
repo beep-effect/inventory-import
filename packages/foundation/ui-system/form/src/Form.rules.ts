@@ -78,9 +78,19 @@ const sentenceOf = S.decodeUnknownOption(ErrorMessage)
 /** The sentence a raw error of TanStack's carries, when it carries one: text, or the text of its `message`. */
 export const errorSentence = (error: unknown): O.Option<string> => sentenceOf(error)
 
+/** A raw error of TanStack's read as what it says of the whole form: a `FormSentence`, or the text it carries. */
+const SaidOfForm = S.Union([
+  S.toType(FormSentence),
+  ErrorMessage.pipe(
+    S.decodeTo(
+      S.toType(FormSentence),
+      SchemaTransformation.transform({ decode: plainSentence, encode: (said: FormSentence) => said.sentence })
+    )
+  )
+]).annotate({ description: "What a raw form error says of the whole form" })
+
 /** What a raw error of TanStack's says of the whole form: a `FormSentence` as it is, or a plain one from its text. */
-export const formSentence = (error: unknown): O.Option<FormSentence> =>
-  FormSentence.is(error) ? O.some(error) : O.map(sentenceOf(error), plainSentence)
+export const formSentence = (error: unknown): O.Option<FormSentence> => S.decodeUnknownOption(SaidOfForm)(error)
 
 /**
  * What the layer cannot know and is handed once, by the package that owns the words: the sentence for a failed
@@ -252,7 +262,10 @@ export interface ErrorsHolder {
   setErrorMap(errorMap: { readonly onSubmit?: Written | undefined; readonly onServer?: Written | undefined }): void
 }
 
-/** Where a problem is put: a submit just refused, or a form opened again on a refusal. TanStack clears both as the form is corrected. */
+/**
+ * Where a problem is put. `onServer` holds a refusal, from a submit just refused or a form opened again on one: kept
+ * when a box is left, cleared as the form is corrected. `onSubmit` is cleared by TanStack on any check, a blur's too.
+ */
 export type ProblemsKey = "onSubmit" | "onServer"
 
 /**
@@ -281,11 +294,8 @@ export const putProblems: {
   (form: ErrorsHolder, key: ProblemsKey, problems: Problems): void
 } = dual(3, (form: ErrorsHolder, key: ProblemsKey, problems: Problems): void => {
   const shown = shownOn(form, problems)
-  const written: Written = {
-    ...O.match(shown.form, { onNone: () => ({}), onSome: (sentence) => ({ form: sentence }) }),
-    fields: shown.fields
-  }
-  form.setErrorMap(key === "onSubmit" ? { onSubmit: written } : { onServer: written })
+  const written: Written = { ...R.getSomes({ form: shown.form }), fields: shown.fields }
+  form.setErrorMap({ [key]: written })
 })
 
 /** The part of a form the layer reads its state from: TanStack's store. */

@@ -7,11 +7,11 @@
  *     const registry = yield* registryOnTestClock({ api: layer, initialValues: [provideMember(signedIn)], idleTTL: O.none() })
  *     registry.mount(rows)
  *     yield* TestClock.adjust("200 millis") // a stand-in written `answersAfter("200 millis")` answers
- *     yield* settle // what the read does once answered (`later` in `@inventory/client/Api`)
+ *     yield* settle // what the read does once answered (`later` in `@inventory/client/Api.runtime`)
  *     expect(AsyncResult.value(registry.get(rows))).toEqual(O.some("rows"))
  *
  * `api` is the layer a test gives `provideApi`; the test's `Clock` and `Scheduler` are merged into it, and the API's
- * runtime is held for the test, as the app's root holds it for the page. Then everything `@inventory/client/Api` times
+ * runtime is held for the test, as the app's root holds it for the page. Then everything `@inventory/client/Api.runtime` times
  * runs on the test's clock: a read's start (`askAgain`'s `since` is compared with it), the time an answer was given
  * and its age, a write's retries (400 ms exponential, jittered: adjust by 1.2 times each step), the five minutes
  * `keepUnwatched` holds a read, the turn `later` waits; so do the model atoms' live reads, `askedAgainWhenBack`'s half
@@ -39,7 +39,7 @@
  *   answer's `AsyncResult` timestamp, itself `Date.now()` for a request's answer. An answer a screen gave a read is
  *   stamped from the runtime's clock, so on the test's clock it reads as long stale to `Atom.swr`;
  * - `Atom.debounce`: `setTimeout`;
- * - what runs on Effect's default runtime: `sayError`'s log, and `request` (`@inventory/client/Http`), whose fetch runs
+ * - what runs on Effect's default runtime: `sayError`'s log, and `request` (`@inventory/client/Http.browser`), whose fetch runs
  *   on a runtime of its own.
  *
  * A test that crosses the idle sweep or `Atom.swr`'s freshness fakes the library's wall clock with vi, scoped to the
@@ -68,7 +68,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
-import { apiRuntime, provideApi } from "@inventory/client/Api"
+import { apiRuntime, provideApi } from "@inventory/client/Api.runtime"
 
 /** The test's clock and scheduler, as a layer for a runtime: the two `it.effect` gives the test's own fiber. */
 export const testTime: Effect.Effect<Layer.Layer<never>> = Effect.map(Effect.context<never>(), (services) =>

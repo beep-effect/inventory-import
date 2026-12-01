@@ -37,7 +37,7 @@ import * as Span from "@beep/observability/Span"
 
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
 import type { BetterAuthOperation } from "./BetterAuth.errors.ts"
-import { BetterAuthConfigError, BetterAuthError } from "./BetterAuth.errors.ts"
+import { BetterAuthConfigError, BetterAuthError, BetterAuthInvariant } from "./BetterAuth.errors.ts"
 import type { AuthSession } from "./BetterAuth.schema.ts"
 import {
   AuthDriverOptions,
@@ -192,8 +192,11 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
           // Better Auth starts its database adapter and plugins when it is made, in a Promise it awaits only on the
           // first request. A setup that cannot start fails here, so the Worker does not report itself ready.
           yield* Effect.tryPromise({ try: () => auth.$context, catch: failedAt("start") })
+          // The options read back are the ones `options(...)` gave it just above.
           const { basePath, skipTrailingSlashes } = yield* S.decodeEffect(AuthDriverOptions)(auth.options).pipe(
-            Effect.orDie
+            Effect.catchTag("SchemaError", () =>
+              Effect.die(BetterAuthInvariant.make({ message: "The options given to Better Auth did not read back" }))
+            )
           )
           const tracePrefix = parseUrl(auth.options.baseURL).pipe(
             O.flatMap(({ pathname }) => S.decodeOption(RoutePath)(pathname)),
@@ -280,9 +283,23 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
           ): Effect.fn.Return<HttpServerResponse.HttpServerResponse> {
             const refused = yield* options.guard(request, auth.publicOrigin)
             if (O.isSome(refused)) return refused.value
-            const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie)
-            const response = yield* auth.handle(web).pipe(Effect.orDie)
-            return HttpServerResponse.fromWeb(response)
+            // In a Worker the request came as a web `Request`, which `toWeb` hands back as it is: it cannot fail here.
+            const web = yield* HttpServerRequest.toWeb(request).pipe(
+              Effect.catch(() =>
+                Effect.die(BetterAuthInvariant.make({ message: "An /api/auth request was not a web request" }))
+              )
+            )
+            // Better Auth answers a refusal itself; one that rejects failed on our side (its database, say). Answered as
+            // a 503 with no body, which the sign-in form says in its own words, and logged with the cause.
+            return yield* auth.handle(web).pipe(
+              Effect.map(HttpServerResponse.fromWeb),
+              Effect.catchTag("BetterAuthError", (failed) =>
+                Effect.as(
+                  Effect.logError("Better Auth could not answer an /api/auth request", failed.cause),
+                  HttpServerResponse.empty({ status: 503 })
+                )
+              )
+            )
           })
         )
       })

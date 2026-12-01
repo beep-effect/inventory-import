@@ -12,7 +12,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 
-import { sayCause, sayError, sayRequestIssue } from "@inventory/client/SayError"
+import { sayCause, sayError, sayRequestIssue } from "@inventory/client/SayError.rules"
 import type { PathIssue } from "@inventory/form/Form.rules"
 import { makeForms } from "@inventory/form/Form.runtime"
 

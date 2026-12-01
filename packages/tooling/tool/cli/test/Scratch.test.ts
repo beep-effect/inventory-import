@@ -147,7 +147,7 @@ const read = Effect.fnUntraced(function* (file: string): Effect.fn.Return<string
   const repo = yield* Repo
   return yield* repo.text(repo.join(repo.root, file))
 })
-const there = Effect.fnUntraced(function* (file: string): Effect.fn.Return<boolean, never, Repo> {
+const there = Effect.fnUntraced(function* (file: string): Effect.fn.Return<boolean, RepoError, Repo> {
   const repo = yield* Repo
   return yield* repo.exists(repo.join(repo.root, file))
 })

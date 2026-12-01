@@ -1,0 +1,94 @@
+/**
+ * What the app gives `sayError` once at start (the app's web.main.tsx), because this package holds no runtime to log
+ * on and no contract to word a model's failure with: the way to log a failure and report a defect, the sentences a
+ * model's trouble is said in, and the words of each model's refusals. The rule this file protects: until the app gives
+ * them, nothing is logged, no defect has a reference and a refusal reads in `sayError`'s fallback words; once given,
+ * every `sayError` call reads them, since this module is one instance for the page.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
+import { constVoid, dual } from "effect/Function"
+import * as Match from "effect/Match"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import type { TraceId } from "@inventory/kernel/Ids"
+
+/**
+ * What the app does with a failure once it is said, given once at start (the app's web.main.tsx) because this
+ * package holds no runtime to log on: `failure` writes the line of a failure that is not a bug, and `defect` reports
+ * a bug under a trace it opens and answers that trace's id, the reference the person reads (decision "a defect in the
+ * browser opens a trace for its report"). Until it is given, nothing is logged and no defect has a reference.
+ */
+export type FailureReporting = {
+  readonly failure: (error: unknown) => void
+  readonly defect: (cause: Cause.Cause<unknown>) => O.Option<TraceId>
+}
+
+let reporting: FailureReporting = { failure: constVoid, defect: () => O.none() }
+
+/** Gives `sayError` the app's way to log a failure and report a defect, as `installTroubleSentences` gives words. */
+export const installFailureReporting = (next: FailureReporting): void => {
+  reporting = next
+}
+
+/** The way to log a failure and report a defect the app gave last, and one that does neither until it gives one. */
+export const installedReporting = (): FailureReporting => reporting
+
+let troubles: Readonly<Record<string, string>> = {}
+
+/**
+ * The sentences a model failure is said in, by kind (the app passes the contract's `modelSentences` at start). An
+ * unknown kind reads as the `down` sentence.
+ */
+export const installTroubleSentences = (sentences: Readonly<Record<string, string>>): void => {
+  troubles = sentences
+}
+
+/** The sentences of a model's trouble the app gave last, by kind, and none until it gives them. */
+export const installedTroubles = (): Readonly<Record<string, string>> => troubles
+
+/** A model's refusal in words: a short title and the sentence under it, worked out from the refusal itself. */
+export type RefusalWords = { readonly title: string; readonly sentence: string }
+
+/** A refusal: a tagged failure a model declares. */
+type Refusal = { readonly _tag: string }
+
+/**
+ * The words for every refusal of `Refused`, one entry per tag and none missing: an entry left out, or one named for no
+ * refusal, fails the type-check. Each entry words its own refusal, from its fields.
+ */
+export type RefusalSentences<Refused extends Refusal> = {
+  readonly [Tag in Refused["_tag"]]: (rejection: Extract<Refused, { readonly _tag: Tag }>) => RefusalWords
+}
+
+let refusals: ReadonlyArray<(error: unknown) => O.Option<RefusalWords>> = []
+
+/**
+ * The sentences a model's refusals are said in, given once per web package at start, as `installTroubleSentences`
+ * is (the app's web.main.tsx): `rejections` is the schema of an Api's refusals (`SomeApi.rejections`, which holds its
+ * commands' only), or of a served view's, stream's or query's own, and `words` has one entry per refusal of it, by
+ * tag, so a refusal left without words fails the type-check here, whoever calls it. `sayError` reads them before its
+ * fallbacks, so a refusal given words never reads "Something went wrong".
+ *
+ * @example installRejectionSentences(SomeApi.rejections, { NotOpen: () => ({ title: "...", sentence: "..." }) })
+ */
+export const installRejectionSentences: {
+  <Refused extends Refusal>(words: RefusalSentences<Refused>): (rejections: S.Schema<Refused>) => void
+  <Refused extends Refusal>(rejections: S.Schema<Refused>, words: RefusalSentences<Refused>): void
+} = dual(
+  2,
+  // Typed for the lookup: the entry under a tag is given only a refusal of that tag, as `RefusalSentences` types it.
+  (rejections: S.Schema<Refusal>, words: Readonly<Record<string, (rejection: Refusal) => RefusalWords>>): void => {
+    const isOne = S.is(rejections)
+    const sayOne = (error: unknown): O.Option<RefusalWords> =>
+      isOne(error) ? O.some(Match.valueTags(error, words)) : O.none()
+    refusals = A.append(refusals, sayOne)
+  }
+)
+
+/** The words of every model's refusals the app gave, in the order given, and none until it gives them. */
+export const installedRefusals = (): ReadonlyArray<(error: unknown) => O.Option<RefusalWords>> => refusals

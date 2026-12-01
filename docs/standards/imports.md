@@ -130,8 +130,8 @@ Which kinds a layer opens is the registry's `exportedBy` (`Kinds.schema.ts`); a 
 component, atoms, runtime, rules, data and state, each only once another package reads a file of that kind
 (explorations/ideal-architecture, 2026-11-30), and the client,
 the review region, the kit and the form package each open the kinds other packages read of them, counted at each
-one's step (the same log, 2026-11-30; the kit and the form package at step 8 of goals/ui-grammar); until then they
-open none. A key that names one
+one's step (the same log, 2026-11-30; the kit and the form package at step 8 of goals/ui-grammar, the client at
+step 9: atoms, runtime, rules, browser and schema); the review region opens none until its step (step 10). A key that names one
 file stays only where a decision names it (the kit's stylesheets and `StorageTwin`, the client's `TestWorld`, the test fixtures of catalog-web
 and review, the kit's vendored components and hooks) or where the package's `ledgers/pattern-keys.json` lists it
 today. Checked by `laws pattern-keys` (`bun run pattern-keys:check`); a domain's and a contract's keys by

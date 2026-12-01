@@ -104,7 +104,7 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "stringify is the synchronous edge a component's draw needs; its Effect.runSync encodes a value the codec cannot refuse (Benjamin, 2026-11-26)"
   },
   {
-    file: "packages/client/src/Api.atoms.ts",
+    file: "packages/client/src/Api.runtime.ts",
     kinds: ["fallback"],
     why: "The one Reactivity is made at module level, where atoms are made; its Effect.runSync runs an Effect that cannot fail (Benjamin, 2026-11-26)"
   },

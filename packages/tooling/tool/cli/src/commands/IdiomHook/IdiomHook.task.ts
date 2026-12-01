@@ -16,13 +16,17 @@
  */
 
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Config from "effect/Config"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { constFalse, dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
+import * as Random from "effect/Random"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
@@ -43,6 +47,16 @@ import {
 const STATE_LIMIT = 2000
 
 const STATE_FILE_MODE = 0o600
+
+/**
+ * How many times a hook tries for the state file's lock, and how far apart: about two seconds in all, after which it
+ * prints nothing rather than show a hint another hook may be showing.
+ */
+const LOCK_TRIES = 40
+const LOCK_SPACING = Duration.millis(50)
+
+/** A lock older than this was left by a hook that ended holding it, and is taken over. */
+const LOCK_STALE = Duration.seconds(30)
 
 const decodeHookInput = S.decodeUnknownEffect(S.fromJsonString(IdiomHookInput))
 
@@ -119,13 +133,97 @@ const writeSeen: {
       onNone: () => Effect.void,
       onSome: (file) =>
         S.encodeEffect(SeenHintsJson)(A.takeRight(seen, STATE_LIMIT)).pipe(
-          Effect.flatMap((text) => fs.writeFileString(file, text, { mode: STATE_FILE_MODE })),
-          Effect.andThen(fs.chmod(file, STATE_FILE_MODE)),
+          // Written beside it, then renamed over it: a hook that reads the file never sees half of it.
+          Effect.flatMap((text) =>
+            Effect.flatMap(Random.nextIntBetween(0, 2_147_483_647), (n) => {
+              const temp = `${file}.${n.toString(36)}.tmp`
+              return fs.writeFileString(temp, text, { mode: STATE_FILE_MODE }).pipe(
+                Effect.andThen(fs.chmod(temp, STATE_FILE_MODE)),
+                Effect.andThen(fs.rename(temp, file)),
+                Effect.onError(() =>
+                  fs.remove(temp, { force: true }).pipe(
+                    Effect.ignore({
+                      log: "Debug",
+                      message: "A state file not renamed into place could not be removed"
+                    })
+                  )
+                )
+              )
+            })
+          ),
           Effect.ignore({ log: "Debug", message: "The seen hints could not be written" })
         )
     })
   })
 )
+
+/**
+ * One try for the state file's lock: a folder beside it, which `mkdir` makes for one hook only. `some(true)`: this
+ * hook holds it. `some(false)`: another hook does; a lock older than {@link LOCK_STALE} was left by one that ended
+ * holding it, and is removed so the next try can take it. `none`: no lock can be made there (its folder is absent or
+ * not writable), so the state cannot be written either.
+ */
+const claimStateLock = Effect.fn("IdiomHook.claimStateLock")(function* (
+  lock: string
+): Effect.fn.Return<O.Option<boolean>, never, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  const made = yield* Effect.result(fs.makeDirectory(lock, { mode: 0o700 }))
+  if (Result.isSuccess(made)) return O.some(true)
+  const info = yield* Effect.option(fs.stat(lock))
+  if (O.isNone(info)) return O.none()
+  const now = yield* Clock.currentTimeMillis
+  const stale = O.exists(info.value.mtime, (since) => now - since.getTime() > Duration.toMillis(LOCK_STALE))
+  if (stale) {
+    yield* fs
+      .remove(lock, { recursive: true })
+      .pipe(Effect.ignore({ log: "Debug", message: "A stale idiom hook lock could not be removed" }))
+  }
+  return O.some(false)
+})
+
+/** Tries for the lock {@link LOCK_TRIES} times, {@link LOCK_SPACING} apart, while another hook holds it. */
+const takeStateLock = Effect.fn("IdiomHook.takeStateLock")(function* (
+  lock: string
+): Effect.fn.Return<O.Option<boolean>, never, FileSystem.FileSystem> {
+  for (let tried = 1; tried <= LOCK_TRIES; tried += 1) {
+    const claimed = yield* claimStateLock(lock)
+    if (!O.contains(claimed, false)) return claimed
+    if (tried < LOCK_TRIES) yield* Effect.sleep(LOCK_SPACING)
+  }
+  return O.some(false)
+})
+
+/**
+ * Runs `use` while this hook holds the state file's lock, so reading the shown hints, choosing the new ones and
+ * writing them back is one step for every hook at once. While another hook holds it past the wait, this one shows
+ * nothing. Where no lock can be made, the state cannot be written either, and `use` runs as it did without one: its
+ * hints are shown, advisory, each time.
+ */
+const withStateLock: {
+  (
+    file: string
+  ): (
+    use: Effect.Effect<O.Option<string>, S.SchemaError, FileSystem.FileSystem>
+  ) => Effect.Effect<O.Option<string>, S.SchemaError, FileSystem.FileSystem>
+  (
+    use: Effect.Effect<O.Option<string>, S.SchemaError, FileSystem.FileSystem>,
+    file: string
+  ): Effect.Effect<O.Option<string>, S.SchemaError, FileSystem.FileSystem>
+} = dual(2, (use: Effect.Effect<O.Option<string>, S.SchemaError, FileSystem.FileSystem>, file: string) => {
+  const lock = `${file}.lock`
+  return Effect.acquireUseRelease(
+    takeStateLock(lock),
+    (claimed) => (O.contains(claimed, false) ? Effect.succeed(O.none<string>()) : use),
+    (claimed) =>
+      O.contains(claimed, true)
+        ? Effect.flatMap(FileSystem.FileSystem, (fs) =>
+            fs
+              .remove(lock, { recursive: true })
+              .pipe(Effect.ignore({ log: "Warn", message: "The idiom hook's lock could not be released" }))
+          )
+        : Effect.void
+  )
+})
 
 const renderFresh: {
   (scanners: ReadonlyArray<IdiomScanner>): (fresh: ReadonlyArray<KeyedHint>) => string
@@ -215,25 +313,34 @@ export const idiomHookOutput: {
       if (!A.isReadonlyArrayNonEmpty(keyed)) {
         return O.none<string>()
       }
-      const seen = yield* readSeen(statePath)
-      const seenSet = HashSet.fromIterable(seen)
-      const fresh = A.filter(keyed, (entry) => !HashSet.has(seenSet, entry.key))
-      if (!A.isReadonlyArrayNonEmpty(fresh)) {
-        return O.none<string>()
-      }
-      const output = yield* encodeHookOutput(
-        IdiomHookOutput.make({
-          hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: renderFresh(fresh, accepting) }
-        })
-      )
-      yield* writeSeen(
-        statePath,
-        A.appendAll(
-          seen,
-          A.map(fresh, (entry) => entry.key)
+      const shownOnce = Effect.fnUntraced(function* (): Effect.fn.Return<
+        O.Option<string>,
+        S.SchemaError,
+        FileSystem.FileSystem
+      > {
+        const seen = yield* readSeen(statePath)
+        const seenSet = HashSet.fromIterable(seen)
+        const fresh = A.filter(keyed, (entry) => !HashSet.has(seenSet, entry.key))
+        if (!A.isReadonlyArrayNonEmpty(fresh)) {
+          return O.none<string>()
+        }
+        const output = yield* encodeHookOutput(
+          IdiomHookOutput.make({
+            hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: renderFresh(fresh, accepting) }
+          })
         )
-      )
-      return O.some(output)
+        yield* writeSeen(
+          statePath,
+          A.appendAll(
+            seen,
+            A.map(fresh, (entry) => entry.key)
+          )
+        )
+        return O.some(output)
+      })
+      // With a state file, read, choose and write under its lock: two hooks at once never both show a hint, nor drop
+      // the keys the other wrote.
+      return yield* O.match(statePath, { onNone: shownOnce, onSome: (file) => withStateLock(shownOnce(), file) })
     },
     Effect.catchCause(() => Effect.succeed(O.none<string>()))
   )

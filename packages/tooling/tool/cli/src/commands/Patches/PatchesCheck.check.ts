@@ -373,7 +373,7 @@ const { cases } = PatchesCheckFinding
 /** What a patch file says of itself: its name, its header and its test. */
 const ofItself = Effect.fn("PatchesCheck.ofItself")(function* (
   file: PatchFile
-): Effect.fn.Return<ReadonlyArray<PatchesCheckFinding>, never, Repo> {
+): Effect.fn.Return<ReadonlyArray<PatchesCheckFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const test = O.map(patchHeader(file.read), (header) => `${patchesFolder}/${header.test}`)
   const testThere = yield* O.match(test, {

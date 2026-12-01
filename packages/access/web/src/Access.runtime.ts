@@ -11,7 +11,7 @@ import type * as HttpApiClient from "effect/http-api/HttpApiClient"
 import type * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 
 import type { ActivityApi, IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
-import { makeApiAtoms } from "@inventory/client/Api"
+import { makeApiAtoms } from "@inventory/client/Api.runtime"
 import type { SameOrigin } from "@inventory/kernel/SameOrigin"
 
 import { $AccessWebId } from "./internal/identity.ts"

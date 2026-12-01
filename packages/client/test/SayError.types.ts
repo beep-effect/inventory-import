@@ -6,7 +6,7 @@
 
 import * as S from "effect/Schema"
 
-import { installRejectionSentences } from "@inventory/client/SayError"
+import { installRejectionSentences } from "@inventory/client/SayError.runtime"
 
 import { BelowZero, CountingApi, TooHigh } from "./Counting.fixture"
 

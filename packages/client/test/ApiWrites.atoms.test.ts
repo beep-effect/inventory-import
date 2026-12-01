@@ -21,8 +21,8 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestClock from "effect/testing/TestClock"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { makeApiAtoms } from "@inventory/client/Api"
-import { makeApi } from "@inventory/client/ApiRuntime"
+import { makeApiAtoms } from "@inventory/client/Api.runtime"
+import { makeApi } from "@inventory/client/Call.runtime"
 import { Forbidden } from "@inventory/kernel/AccessError"
 
 import { onTestClock, registryOnTestClock, settle } from "./TestWorld.fixture"

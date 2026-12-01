@@ -175,9 +175,9 @@ describe("the registry of kinds", () => {
   })
 
   // A slice's web package opens the kinds the app reads of it (explorations/ideal-architecture, 2026-11-30); a library
-  // opens the kinds others read of the kit and the form package (goals/ui-grammar, step 8). What the review region,
-  // the client and the app open is still Benjamin's, asked at each one's step.
-  it("opens from a web package the seven kinds the app reads, from a library the kit's and the form's, and nothing from the other UI layers", () => {
+  // opens the kinds others read of the kit and the form package (goals/ui-grammar, step 8); the client the five others
+  // read of it (step 9). What the review region opens is counted at its step; the app opens nothing.
+  it("opens from a web package the seven kinds the app reads, from a library the kit's and the form's, from the client five, and nothing from the review region or the app", () => {
     const openedBy = (layer: Layer): ReadonlyArray<string> =>
       A.sort(
         A.map(
@@ -188,14 +188,16 @@ describe("the registry of kinds", () => {
       )
     expect(openedBy("web")).toEqual(["atoms", "component", "data", "rules", "runtime", "screen", "state"])
     expect(openedBy("library")).toEqual(["atoms", "browser", "component", "data", "hook", "rules", "runtime", "value"])
-    const others: ReadonlyArray<Layer> = ["review", "app", "client"]
+    expect(openedBy("client")).toEqual(["atoms", "browser", "rules", "runtime", "schema"])
+    const others: ReadonlyArray<Layer> = ["review", "app"]
     expect(
       A.filter(R.toEntries(kinds), ([, kind]) => A.some(others, (layer) => A.contains(kind.exportedBy, layer)))
     ).toEqual([])
     expect(O.map(R.get(kinds, "value"), (kind) => kind.exportedBy)).toEqual(O.some(["contract", "domain", "library"]))
     expect(O.map(R.get(kinds, "rules"), (kind) => kind.exportedBy)).toEqual(
-      O.some(["contract", "domain", "web", "library"])
+      O.some(["contract", "domain", "web", "library", "client"])
     )
+    expect(O.map(R.get(kinds, "schema"), (kind) => kind.exportedBy)).toEqual(O.some(["client"]))
     expect(O.map(R.get(kinds, "state"), (kind) => kind.exportedBy)).toEqual(O.some(["domain", "web"]))
   })
 

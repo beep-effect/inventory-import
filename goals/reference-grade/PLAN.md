@@ -318,11 +318,23 @@ Emptied so far:
   a step's recorded result no longer reads; the next run sweeps again") instead of dying, and the next hour's run
   starts afresh. Nobody but the logs meets it, so nothing was looked at on screen. The sweep's own retries and its
   handling of a candidate's failure are part 18 of quality-shortlist-build, untouched here.
+- `drivers/d1`, 1 place: the test layer's release of its D1 proxy. A finalizer cannot fail and the tests it ends have
+  run, so a dispose that fails is dropped by name at Warn ("The D1 test proxy could not be disposed"), never made a
+  defect. Only the tests meet it, so nothing was looked at on screen.
+- `drivers/better-auth`, 3 places, and its hook's `Effect.die`. Named with the driver's own `BetterAuthInvariant` (the
+  kernel is out of its reach): the options it gave Better Auth reading back, and a Worker's /api/auth request being a
+  web request. Typed: a Better Auth handler that rejects (its database failing, say) is answered as an empty 503 and
+  logged with the cause, which the sign-in form says as it said the 500 before ("Something went wrong. Try again."). A
+  hook's refusal now fails with Better Auth's own `APIError("FORBIDDEN")` rather than dying with it; the Promise
+  rejects with the same error, so Better Auth answers the same 403.
+- `drivers/openrouter`, 1 place: token totals the provider sent that are not counts are a malformed reply,
+  `ModelUnavailable` with `badAnswer`, as decided for malformed replies
+  ([decision](../../decisions/2026-12-01-when-ai-cannot-answer-the-person-is-told-at-once.md)).
 - `access/web`, 1 place: the slug's words read from an organization's name. Every name reads as a stem
   ("organization" when it has no letter or digit), so the decode is named with the kernel's `Invariant` rather than
   removed, which keeps the schema the slug is read through.
 
-What is left, 130 places in 42 files, for the session that takes each package as it frees up (the orchestrator's
+What is left, 125 places in 39 files, for the session that takes each package as it frees up (the orchestrator's
 plan, night of 2026-12-01: one fresh session, one pull request a package, its dev stack on ports 1347 and 1348). The
 kinds are the census's rows for the package ([defects-census.md](defects-census.md)), its `Effect.die` among them;
 the places are the `orDie` its `ledgers/or-die.json` holds. An open pull request that holds the
@@ -337,9 +349,6 @@ package's source on 2026-12-01 goes first; the lane starts once it merges.
 | `infra` | 3 | 7 | config 7, encode, rejection (`Deployment.config.ts:66`) | no | #511 |
 | `catalog/web` | 1 | 7 | own-decode 6 (the reader worker's messages), invariant 3, encode 2, input-decode | yes | Alchemy move 3 |
 | `ontology` | 1 | 6 | config 2, external 2, own-decode, input-decode | no | #507 |
-| `drivers/better-auth` | 1 | 3 | external 2, own-decode, rejection | yes | #505 |
-| `drivers/d1` | 1 | 1 | external (its test layer) | no | |
-| `drivers/openrouter` | 1 | 1 | input-decode, invariant | yes | #505 |
 
 In each: a failure a person can meet becomes a typed failure the screen words through `sayError`, seen on screen where a
 person meets it; a setting, an encode or a decode of our own value, and a broken invariant are named at the place

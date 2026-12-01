@@ -22,7 +22,7 @@ import type { AppShape, ToolRun } from "../src/App.service.ts"
 import { CommandFailed, ToolExited } from "../src/Cli.errors.ts"
 import { passedThrough } from "../src/Cli.rules.ts"
 import { devCommand } from "../src/commands/Dev/Dev.command.ts"
-import { chosenPair, madeLines, noCertificate } from "../src/commands/Dev/Https.rules.ts"
+import { madeLines, noCertificate, ownPair } from "../src/commands/Dev/Https.rules.ts"
 import { cliOf, ranIn } from "./support/folder.ts"
 
 const dev = cliOf(devCommand)
@@ -103,8 +103,6 @@ describe("dev https, run through its command line", () => {
   )
 })
 
-const made = { cert: "/app/.wrangler/certs/localhost.pem", key: "/app/.wrangler/certs/localhost-key.pem" }
-
 describe("dev https", () => {
   it("hands Vite's own words on after `--`, and leaves every other command and the CLI's help alone", () => {
     expect(passedThrough(["dev", "https", "--port", "5174", "--strictPort"])).toEqual([
@@ -122,11 +120,8 @@ describe("dev https", () => {
   })
 
   it("uses your own certificate only when both files are named, and otherwise the one it makes", () => {
-    expect(chosenPair({ cert: O.some("c.pem"), key: O.some("k.pem"), made })).toEqual({
-      pair: { cert: "c.pem", key: "k.pem" },
-      own: true
-    })
-    expect(chosenPair({ cert: O.some("c.pem"), key: O.none(), made })).toEqual({ pair: made, own: false })
-    expect(chosenPair({ cert: O.none(), key: O.none(), made })).toEqual({ pair: made, own: false })
+    expect(ownPair({ cert: O.some("c.pem"), key: O.some("k.pem") })).toEqual(O.some({ cert: "c.pem", key: "k.pem" }))
+    expect(ownPair({ cert: O.some("c.pem"), key: O.none() })).toEqual(O.none())
+    expect(ownPair({ cert: O.none(), key: O.none() })).toEqual(O.none())
   })
 })

@@ -197,6 +197,31 @@ export declare namespace MetricLabel {
 export type MetricLabels = { readonly [K in MetricLabel]?: string }
 
 /**
+ * The kind of a span, as Effect's tracer writes it (`Tracer.SpanKind`): `server` is the span that serves a request.
+ *
+ * @category schemas
+ */
+export const SpanKind = LiteralKit(["internal", "server", "client", "producer", "consumer"]).pipe(
+  $I.annoteSchema("SpanKind", { description: "The kind of a span: internal, server, client, producer or consumer" })
+)
+
+/**
+ * One of the five kinds.
+ *
+ * @category models
+ */
+export type SpanKind = typeof SpanKind.Type
+
+/**
+ * `SpanKind` as it is written: the same word.
+ *
+ * @category models
+ */
+export declare namespace SpanKind {
+  export type Encoded = "internal" | "server" | "client" | "producer" | "consumer"
+}
+
+/**
  * How a span's work ended, in one word (Benjamin, 2026-11-29, "outcome attribute"): `ok`; `refused`, a typed failure
  * or an answer the caller counts as one; `defect`, a bug on our side; `interrupted`, the caller left.
  *

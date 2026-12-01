@@ -303,8 +303,8 @@ export declare namespace ScriptsHookInput {
 const decodeHookInput = S.decodeUnknownOption(S.fromJsonString(ScriptsHookInput))
 
 /** The nearest folder at or above `dir` that is there: a file about to be written may be in a folder not made yet. */
-const nearestFolder: (dir: string) => Effect.Effect<string, never, Repo> = Effect.fn("Scripts.nearestFolder")(
-  function* (dir: string): Effect.fn.Return<string, never, Repo> {
+const nearestFolder: (dir: string) => Effect.Effect<string, RepoError, Repo> = Effect.fn("Scripts.nearestFolder")(
+  function* (dir: string): Effect.fn.Return<string, RepoError, Repo> {
     const repo = yield* Repo
     if (yield* repo.exists(dir)) return dir
     const parent = repo.dirname(dir)

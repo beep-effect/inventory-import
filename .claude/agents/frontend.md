@@ -54,8 +54,9 @@ The upload's atoms (`startUpload`, `uploadState`, `cancelUpload` in `packages/ca
 a chosen CSV or Excel file in a worker and send its rows to the server in pieces, with progress, Cancel and
 `SheetChooser` (`packages/catalog/web/src/internal/SheetChooser.tsx`) for the sheet: never write another reader.
 The rest of a screen's behaviour: `useSavedProgress` from `@inventory/review/SavedProgressHook` (a refresh loses
-nothing), `sayError` from `@inventory/client/SayError` (words for any failure), `newRequestId` from
-`@inventory/client/ApiRuntime` (one write per press), and the kit's skeletons
+nothing), `sayError` from `@inventory/client/SayError.rules` (words for any failure) and `toastError` from
+`@inventory/client/Toast.browser` (the same words as a toast), `newRequestId` from `@inventory/client/Call.runtime`
+(one write per press), and the kit's skeletons
 (`@inventory/ui/TableSkeleton.component`, `@inventory/ui/TablePageSkeleton.component`) (loading in the real boxes). Use them before writing your own.
 
 For how a component is meant to be used, ask the shadcn tools (`mcp__shadcn`) or the `shadcn` skill before guessing
@@ -107,9 +108,9 @@ may go without one, but a header it has is JSDoc, and its `"use client"` comes a
 
 Server data comes through the typed client as atoms (`docs/building.md`, "Adding a feature: follow the Items example",
 step 5). A read is an atom, made once in the module's `.atoms.ts`: `catalogApi.query((api) => api.group.endpoint(...), {
-reactivityKeys })` (`packages/catalog/web/src/Catalog.runtime.ts`, from `makeApiAtoms` in `@inventory/client/Api`),
+reactivityKeys })` (`packages/catalog/web/src/Catalog.runtime.ts`, from `makeApiAtoms` in `@inventory/client/Api.runtime`),
 read with `useAtomValue`; what a write changed is said with `invalidate(keys)`. A write of a value the person chose is
-optimistic through `optimisticWrite` (`@inventory/client/OptimisticAtoms`; copy `ItemEditor.screen.tsx`); a write
+optimistic through `optimisticWrite` (`@inventory/client/Optimistic.atoms`; copy `ItemEditor.screen.tsx`); a write
 whose outcome only the server knows (a confirm, a take-back) is `catalogApi.ask` and shows its progress. A screen's
 own state is an atom too (`docs/ui.md`, "State is atoms"): no `useState`, `useMemo` or `useEffect`. Never `fetch` by
 hand. Show the typed error the endpoint returns, in words.

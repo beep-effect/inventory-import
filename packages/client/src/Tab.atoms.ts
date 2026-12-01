@@ -22,6 +22,7 @@ import { browserLocks } from "@beep/browser/Window.browser"
 
 import type { LockRefused } from "./Locks.browser.ts"
 import { holdLock, waitForLock } from "./Locks.browser.ts"
+import { lockOf, takingOf } from "./Tab.rules.ts"
 
 /** Where a tab keeps its id: in the tab's own storage, which a reload of the tab keeps and a new tab does not. */
 const tabSlot = "inventory:tab"
@@ -36,22 +37,6 @@ const newId = (): string => {
   tabStorage.write(tabSlot, id)
   return id
 }
-
-/**
- * The lock a tab holds for as long as it is open: another tab tells it is gone when nobody holds it.
- *
- * @example lockOf("6f1c…") // "inventory-tab:6f1c…"
- */
-export const lockOf = (tab: string): string => `inventory-tab:${tab}`
-
-/**
- * The lock another tab holds (shared) while it takes up what the tab of this id kept, believing it gone. The tab takes
- * it whole, once, before its id is its own: a take-up that had begun is over by then, so what it kept is read by one of
- * the two, never both; and one that begins later finds the tab's own lock held.
- *
- * @example takingOf("6f1c…") // "inventory-taking:6f1c…"
- */
-export const takingOf = (tab: string): string => `inventory-taking:${tab}`
 
 /**
  * The id this tab holds its lock under, starting from `first`: an id whose lock another open tab holds (this tab is a

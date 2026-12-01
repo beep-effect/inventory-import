@@ -17,7 +17,7 @@ import * as HttpClientError from "effect/http/HttpClientError"
 
 import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
-import { request } from "./Http.runtime.ts"
+import { request } from "./Http.browser.ts"
 
 /** An early GET on its way: the fiber that sends it, joined by whoever takes the answer. */
 type Started = { readonly path: string; readonly response: Fiber.Fiber<Response, HttpClientError.HttpClientError> }

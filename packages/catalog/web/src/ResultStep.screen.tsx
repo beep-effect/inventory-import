@@ -29,8 +29,9 @@ import { RowOutcome, outcomeReasonOf } from "@inventory/catalog-contract/Import/
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
-import { answerOf, apiNow, invalidate, press, registryOf } from "@inventory/client/Api"
-import { toastCause } from "@inventory/client/SayError"
+import { answerOf, registryOf } from "@inventory/client/Api.atoms"
+import { apiNow, invalidate, press } from "@inventory/client/Api.runtime"
+import { toastCause } from "@inventory/client/Toast.browser"
 import { Code } from "@inventory/ui/Code.component"
 import { whenShort } from "@inventory/ui/Dates.rules"
 import {

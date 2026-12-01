@@ -104,9 +104,9 @@ Bottom-up by tier. A lane clears its package's `unions` ledger, and its `disable
 
 | Lane | Package | Places | Open | Meets |
 | --- | --- | ---: | ---: | --- |
-| a | `@beep/csv`, `@beep/vocabulary`, `@beep/observability` | 20 | 20 | |
+| a | `@beep/csv`, `@beep/vocabulary`, `@beep/observability` | 20 | 0 | Done in branch `schema-unions/lane-a-foundation`: 12 moved, 8 kept |
 | b | `@beep/xlsx` | 40 | 0 | Order 2 above is its first commit. Done in branch `schema-unions/lane-b-xlsx`: 14 moved, 26 kept |
-| c | `@inventory/ui` house files, `@inventory/form` | 15 | 15 | ui-grammar steps 7 to 14 move these files |
+| c | `@inventory/ui` house files, `@inventory/form` | 15 | 0 | Done in branch `schema-unions/lane-c-ui-form`: 10 moved (line 8 by ui-grammar step 8) and 5 kept, three for ui-grammar steps 10 to 12 (`ListColumn`'s screens, the sticky table's review-region callers). The kit's `unions` ledger is empty |
 | d | better-auth, openrouter | 8 | 0 | Done in branch `schema-unions/lane-d-drivers`: 5 moved, 3 kept |
 | e | `@inventory/review` | 56 | 0 | Done: step 4 moved 48 and kept 8, and step 3's pull request read `WorkList.tsx`'s two `mode` compares through `ListMode` |
 | f | catalog-contract, client | 35 | 33 | ui-grammar's `@beep/browser` split |
@@ -116,7 +116,7 @@ Bottom-up by tier. A lane clears its package's `unions` ledger, and its `disable
 | j | catalog-host | 38 | 38 | alchemy-domain-uptake's write side |
 | k | catalog-web | 124 | 105 | ui-grammar. alchemy-domain-uptake |
 | l | `apps/model`, infra | 15 | 0 | Done in branch `schema-unions/lane-l-model-infra`: 9 moved, 6 kept. infra's `unions` ledger line is off |
-| m | `apps/inventory` | 54 | 54 | package-quality-loop's H. ui-grammar's app web folder |
+| m | `apps/inventory` | 54 | 0 | Done in branch `schema-unions/lane-m-inventory`: 34 moved (13 of them already on `main` when the lane began) and 20 kept, two for lane f (the client's member key), one for lane c (the theme's schema) and one for ui-grammar step 13 (the preload's page paths) |
 | n | the CLI (step 7) | 430 | 430 | It holds the laws: it goes last, in parts of about 60 places |
 
 Before a lane starts, its owner fetches `main` and reads the plans of the goals in its "Meets" cell. A file another

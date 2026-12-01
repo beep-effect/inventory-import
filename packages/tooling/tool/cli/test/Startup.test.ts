@@ -11,17 +11,19 @@ import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-// Decision T7: one entry that loads the whole CLI, and a budget. Every package's check starts the CLI, so a command
-// that does nothing must start fast. If this fails for real, give `src/bin.main.ts` a fast path that loads only the
-// command asked for, as beep-effect's does.
+// Decision T7: one entry, and a budget. Every package's check starts the CLI, so a command that does nothing must start
+// fast. Loading the whole tree grew from about 185 ms of processor time to about 330 ms over 2026-12-01's merges, and
+// a CI runner measured 705 ms against this budget; so `src/bin.main.ts` answers `--version` alone from a bare root,
+// loading no command and no service, as beep-effect's fast path does.
 //
 // What is held to the budget is the processor time the start used (user and system, as bash's `time` reports them for
 // the one process it started), not the time on the clock. The clock measures the machine as much as the CLI: on a
 // four-core CI runner busy with the rest of the check, five starts took over five seconds, and on a pinned core here
 // one start took 19 s on the clock for 0.13 s of work. Processor time does not grow while a process waits its turn.
 //
-// Measured: 110 ms on the clock and about 185 ms of processor time on an idle machine (bun starts several threads, so
-// its processor time is above its clock time). The budget was 400 ms on the clock, 3.6 times the start; it is the same
+// Measured, with the fast path: about 85 ms on the clock and 120 to 135 ms of processor time on an idle machine (five
+// starts on 2026-12-01; the whole tree took about 210 ms and 320 to 350 ms there). Bun starts several threads, so its
+// processor time is above its clock time. The budget was 400 ms on the clock, 3.6 times the start; it is the same
 // multiple in processor time, which also leaves room for a runner's slower cores. The fastest of up to five starts is
 // what is held to it, and the test stops at the first start within it.
 const budgetCpuMs = 700

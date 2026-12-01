@@ -93,9 +93,16 @@ const written = Effect.fn("parity.written")(function* <E>(input: {
   const fs = yield* FileSystem.FileSystem
   const failed = (cause: { readonly message: string }) =>
     CommandFailed.make({ message: `${input.file} could not be written: ${cause.message}` })
-  const wire: { readonly table: unknown } | { readonly problem: E } = Result.isSuccess(input.result)
-    ? { table: yield* S.encodeEffect(SpreadsheetTable)(input.result.success).pipe(Effect.mapError(failed)) }
-    : { problem: input.result.failure }
+  const wire = yield* Result.match(input.result, {
+    onSuccess: (table) =>
+      S.encodeEffect(SpreadsheetTable)(table).pipe(
+        Effect.mapBoth({
+          onSuccess: (encoded): { readonly table: unknown } | { readonly problem: E } => ({ table: encoded }),
+          onFailure: failed
+        })
+      ),
+    onFailure: (problem) => Effect.succeed({ problem })
+  })
   const text = yield* S.encodeEffect(Snapshot)(wire).pipe(Effect.mapError(failed))
   yield* fs.writeFileString(input.file, `${text}\n`).pipe(Effect.mapError(failed))
 })

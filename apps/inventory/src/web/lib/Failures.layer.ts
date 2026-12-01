@@ -38,6 +38,13 @@ import { TraceId } from "@inventory/kernel/Ids"
 /** The annotation a line names its failure's kind under, by tag: all a deployed console says of the failure. */
 export const errorType = "error.type"
 
+/** What names a failure: its `name`, its own or its class's (an `Error`'s is on its prototype, and read there). */
+class Named extends S.Opaque<Named, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String.pipe(S.annotateKey({ description: "The failure's name: a tagged error's identifier, or a class's" }))
+  }).annotate({ description: "A failure's name" })
+) {}
+
 /**
  * A failure's kind, and nothing else of it: the last part of its `name`, as the server's lines say it. A schema's
  * tagged error is named by its identifier, whose last part is its tag; a platform's error by its class.
@@ -45,7 +52,7 @@ export const errorType = "error.type"
  * @example tagOf(Forbidden.make({ reason, required })) // O.some("Forbidden")
  */
 export const tagOf = (error: unknown): O.Option<string> =>
-  P.hasProperty(error, "name") && P.isString(error.name) ? A.last(Str.split(error.name, "/")) : O.none()
+  O.flatMap(S.decodeUnknownOption(Named)(error), ({ name }) => A.last(Str.split(name, "/")))
 
 /** The tag of what a cause holds: its typed failure's, else its first defect's. */
 const tagOfCause = (cause: Cause.Cause<unknown>): O.Option<string> =>

@@ -314,7 +314,7 @@ not installed until move 2).
 | A sweep of rows no instance owns (unused confirm plans) | Open: decision 56 (a workflow on the Worker that has D1, or only the sagas) | Name 56 under "Blocked by" |
 | `servicesWith` in `App.layer.ts`, group Layers in `App.handlers.ts` | `Model.layer(handlers)` and the platform Layer | Decisions 27, 29 |
 | A stack with one Worker and one D1 (`Inventory.stack.ts`, `InventoryDev.stack.ts`) | A second, Effect-native Worker with `layerDurableObjects` and `providers()`; a backfill as a resource of the stack | Decisions 27, 29, 30; an object class is `Model.Name`; hosting is his |
-| A read asked again when the connection returns, a request started early (`Connection.atoms.ts`, `Early.browser.ts`), the contract-derived client (`Api.atoms.ts`) | `Api.client` with `protocolWebSocket` (8 reconnects) and a view's `watch` | Decision 31; `sayError` keeps the words |
+| A read asked again when the connection returns, a request started early (`Connection.atoms.ts`, `Early.browser.ts`), the contract-derived client (`makeApiAtoms`, `Api.runtime.ts`) | `Api.client` with `protocolWebSocket` (8 reconnects) and a view's `watch` | Decision 31; `sayError` keeps the words |
 | `send(...)` test support, `*.slow.test.ts` for a rule | Story; `clientInProcess` on `Domain.InMemory` | A D1 rule stays a slow test |
 | `it.prop` on a rule of one record, a hand list of rule names | `Prove`, the lock | No list of rule names by hand (the brief's Proof 2) |
 | The table assistant's tool loop | `toToolkit` (what it exposes: decision 50, open) | Decisions 50, 51 |
