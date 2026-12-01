@@ -228,7 +228,7 @@ split of a file either lists is Benjamin's to settle.
 file (Benjamin, 2026-11-30: explorations/ideal-architecture, "a ledger may rise once"), so a rule added later finds
 places main's ledger does not hold. The law names its rules in its own code, in the order they joined it
 (`blockFilesRules` in `BlockFiles.check.ts`), and its ledger says which it was written for in one file at the root,
-`ledgers/<law>.reads.json`, `{ "reads": ["internal", "state"] }`, as `defaults-baseline.json` says in `reads`. With
+`ledgers/<law>.reads.json`, `{ "reads": ["internal", "state", "holds"] }`, as `defaults-baseline.json` says in `reads`. With
 no such file it reads as written for the first rule alone, so a ledger from before its law's second rule needs none, nor does a law whose ledger has no part. The file must say the
 law's list exactly, in its order, or the ledger is refused with what to write: a rise always comes with a change to
 the law's code, seen in review. The ledger may rise while the one base it is compared with was written for fewer
@@ -382,9 +382,10 @@ ledger part, so a base from before the marker is still a base.
 
 - **`laws block-files`** reads every package's `src`, and a domain's `test`. It refuses a file whose ending names no
   kind, a kind its layer does not hold, or one another kind says (`.store.ts` is `.port.ts`), and a file with no
-  ending outside a library. A library's file named for its module and one vendored from beep-effect are not asked. A
-  file under `internal/` is not asked outside a UI package; in a UI package (`internal/uiPackages.ts`: a slice's web
-  package, the client, the review kit, the kit, the form package and an app's `src/web/`) `internal/` is no exemption:
+  ending outside a library, or in the kit or the form package (rule `holds`). A library's file named for its module,
+  outside the kit and the form package, and one vendored from beep-effect are not asked. A file under `internal/` is
+  not asked outside a UI package; in a UI package (`internal/uiPackages.ts`: a slice's web package, the client, the
+  review kit, the kit, the form package and an app's `src/web/`) `internal/` is no exemption:
   `src/internal/` holds `identity.ts` and nothing else, and every other file under an `internal/` folder there, a
   nested `identity.ts` included, is refused and told to move to its module's folder, keeping its name where its
   ending is a kind its layer holds and taking the ending of its kind where it is not (explorations/ideal-architecture,
@@ -401,9 +402,15 @@ ledger part, so a base from before the marker is still a base.
   region and the kit hold no `.state.ts`, and the review region's machine stays in `ReviewDraft.rules.ts`. A domain's
   `.state.ts` is the domain's. The files that break the law today are listed in `ledgers/block-files.json`, one part a
   package, each with the number of the law's lines that name it, whatever rule said them; the number only falls, against
-  the files there are and against main. The ledger was written for the rules `internal` and `state`
-  (`ledgers/block-files.reads.json`), and rose once when `state` joined, by that rule's places alone (see "How a
-  ledger rises once for a new rule"). In a domain and a
+  the files there are and against main. Its rule `holds` reads every file of a UI layer's kind outside `internal/`
+  and the tests: each export is one its kind's file holds (the row's `uiHolds`), a tagged error and a type in every
+  kind, and every other export is one line naming what it is and the file of its kind beside it (a literal constant in
+  a `.atoms.ts` goes to the `.data.ts`, a function in a `.data.ts` to the `.rules.ts`, JSX in a `.data.ts` to named
+  components the table names); a UI `.value.ts` exports the shape it is named for, a slice's root runtime its
+  `<Context>Client` and `<context>Api`, and a hand-on from a file of another kind is one line too (the table:
+  [architecture](architecture.md), "What a UI file holds"). The ledger was written for the rules `internal`, `state`
+  and `holds` (`ledgers/block-files.reads.json`), and rose once when `state` joined and once when `holds` joined, each
+  time by that rule's places alone (see "How a ledger rises once for a new rule"). In a domain and a
   contract it holds each block of `@alchemy.run/domain` to the file its ending names: a command and an event each in
   a file of its own, never in an aggregate's or a decision's file, in the module's `commands/` and `events/` whatever
   their count; a value or an id in `values/`, the file exporting the name it is named for and an id's file one id. An

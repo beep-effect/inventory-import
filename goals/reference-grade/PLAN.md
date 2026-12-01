@@ -16,7 +16,7 @@ from: explorations/ideal-architecture
 | --- | --- | --- | --- | --- |
 | 0 | Decisions, one round (2026-11-30): a merge queue, decode or prove, close at Alchemy's ceiling ([SPEC](SPEC.md#decisions)) | all | Benjamin | done |
 | 1 | This packet | all | agent | done |
-| 2 | Why `main` fails: each failing job of the 21 failed runs sorted as a flake, a limit under load or two branches that met, in a table here; each flake fixed or its test rewritten | Trunk health, Test depth | agent | todo |
+| 2 | Why `main` fails: each failing job of the 21 failed runs sorted as a flake, a limit under load or two branches that met, in a table here; each flake fixed or its test rewritten ([the table](#step-2-why-main-failed)) | Trunk health, Test depth | agent | done |
 | 3 | The merge queue: `main`'s ruleset in `GitHub.stack.ts` gains it, the workflows run the required checks for the queue's own event, and a pair of pull requests that pass apart and fail together is shown refused; the stack's deploy is his | Trunk health, Enforcement | agent, then Benjamin | todo |
 | 4 | The reference point: a `beep ci` command a passing push run of `main` calls to move it, its schemas first, a ruleset that refuses anyone else's push, and a line in `README.md` and `docs/reference.md` naming it | Trunk health, Fit to purpose | agent, then Benjamin | todo |
 | 5 | Unchecked values: the rule (decode or prove) written into `docs/standards/schema-first.md`; a law that reads every `disableChecks`, landed with today's 163 places in its ledger; each place where a refusal would come earlier listed first; then the ledger emptied, a package a pull request | Type and schema discipline | agent, Benjamin where a person would see a change | todo |
@@ -37,6 +37,56 @@ because they read everything the others changed.
 
 Not steps, and Benjamin's throughout: merging each pull request, deploying the GitHub stack, a repository setting, a
 change to a rule of a standard, and accepting a line of "Known wrong or missing" as it is.
+
+## Step 2, why `main` failed
+
+Read on 2026-11-30 from `gh run list --branch main --workflow CI --event push` and `gh run view --log-failed`: every
+push run of CI on `main` from 2026-11-29 00:00 to 2026-12-01 02:50 UTC that failed, 26 of them (the baseline's 21
+counted a shorter window). Each failing job's log was read to the test or the law, and each cause was traced through
+`git log` to the pull requests that brought it and the one that fixed it, with `gh pr view` for when each merged and
+how its own run ended. A run is named by the pull request whose merge it ran on.
+
+The kinds: a **flake** passes and fails on the same tree; a **limit under load** is a time bound a busy machine
+misses; **two branches that met** each passed their own run, and `main` failed once both were in. Two causes fit
+none of the three and are named as they are: **merged red**, a pull request merged while its own run failed the same
+way (one of the two required checks was red, so the admin bypass merged it), and **Node differs**, a test that
+fails on one of the workstation's Node 26 and CI's Node 22 only.
+
+| # | Job | What failed | Runs on `main` | Kind | Why | Fixed by |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Check, test and build (all but the two longest) | `squash:check`: a `Cause.squash` in `packages/ui/src/SaveFile.ts:36` | #193, #204 | two branches that met | #193 brought the law. The ui package's quality loop had put a `Cause.squash` in `saveCsv`, on `main` when #193 merged and not in its branch | #192 |
+| 2 | Check, test and build (all but the two longest) | `dual:check` (a two-value helper in `BundleReport.rules.ts` and `Migrate.test.ts`, two deleted `.mjs` files still in `dual.json`) and `swallow:check` (`apps/inventory/cli/src/App.service.ts:160`) | #216 | two branches that met | The widened dual law and the swallow law (#203) landed beside branches that added places or deleted the ledger's files | #223 |
+| 3 | Check, test and build (all but the two longest) | `dual:check`: a two-value helper in `packages/review/test/HeldFile.test.ts:30` | #238, #233 | two branches that met | #225, tested on a base without the widened dual law, merged after it | #222 |
+| 4 | Check, test and build (all but the two longest) | `waits:check`: an `Effect.sleep` in `packages/tooling/tool/cli/test/Vitest.test.ts:82` | #230 | two branches that met | #242 added the sleep and #239 the law, three minutes apart | #243 |
+| 5 | Check, test and build (all but the two longest) | `runs:check`: `packages/client/src/Early.browser.ts:26` runs on Effect's default runtime | #267, #270 | two branches that met | #265 and #267, merged three minutes apart | #268 |
+| 6 | Check, test and build (all but the two longest) | `@inventory/client`: `SayError.test.ts:154`, "logged once" | #270, #274 | two branches that met | #270 changed the test's spy while #265 removed what it spied on | #280 |
+| 7 | Check, test and build (all but the two longest) | `fn-return:check`: the fn-gen ledger, in `AddressLimit.test.ts`, `Observability.test.ts`, `Reference.test.ts` and catalog-domain's tests | #274, #280, #284 | two branches that met | #274's ledger was counted before eleven test files on `main` gained `Effect.gen` callbacks; #274 then merged with its own run red | #283 |
+| 8 | Slow tests and the data grid | `@beep/repo-cli`: `CreatePackage.slow.test.ts:288`, the fn-gen ledger missing in the test's own repository | #274, #280 | merged red | #274's own slow job failed the same way | #283 |
+| 9 | Check, test and build (all but the two longest) | `@beep/repo-cli`: `PatchMutants.test.ts:145`, the broken fixture read as held, not NOT CODE | #333 | merged red, and Node differs | #310 merged with its run red. On Node 22 a `.js` fixture with no `package.json` is not checked as an ES module; workstations ran Node 26 | #342 |
+| 10 | Check, test and build (all but the two longest) | `@beep/repo-cli`: `DeployWorkflow.test.ts:216`, `vars.TELEMETRY_TRACE_SAMPLING_RATE` not in the pinned lists | #324 | merged red | #344 gave staging and production the variable with its own run red on this test | #348, #355 |
+| 11 | Slow tests and the data grid | `@inventory/app`: `Stack.slow.test.ts`, `waited <= 75_000` (line 529 then, 782 now) | #159 | limit under load | A wall-clock bound on a read that closes about 70 s after it opens. Locally too, 83 s once at load 30 to 50, with five passing runs on the same head | Not changed: [left to its owner](../../explorations/effect-test-services/decisions/2026-11-30-the-stack-tests-75-second-bound-is-left-to-its-owner.md) (Benjamin, 2026-11-30, in #445) |
+| 12 | Slow tests and the data grid | `@inventory/app`: `RichSpans.slow.test.ts:92`, no span named `Imports.finishUpload` | #359 | two branches that met | #333's span assertions, and #347's staged finish, which no longer made that span | #364 |
+| 13 | Slow tests and the data grid | `@inventory/app`: `Stack.slow.test.ts` (line 629 then), a retried finish read 0 Ready, not 25 | #359, #371 | two branches that met | #347's retry test staged the rows that the file's first test confirms for the same account; it passed alone | #377 |
+| 14 | The search of the model | `@inventory/catalog-domain`: `Catalog.verify.test.ts:195`, 149 rules proved, not 148 | #308, #315 | merged red | #308's own search failed: a rule became proved and the count was not raised | #318 |
+| 15 | The search of the model | `@inventory/catalog-domain`: "DecideRow has more than 4096 paths", the search stopped at its budget, `ARowBelongsToItsImportsOrganization` only checked | #407, #415, #426, #428, #429, #430 | merged red | #407 made the actor's display name optional, and DecideRow went from 450 paths to 570. Each later merge's own run was red the same way | #418 (fewer paths), #435 |
+| 16 | Check, test and build (all but the two longest) | `@inventory/catalog-host`: `WriteCodecs.property.test.ts`, a `Matched` fact with `byName: undefined` | #407, #415 | merged red | #407's optional names admitted an explicit `undefined` that JSON drops. A random property found it on some seeds, so it looked like a flake | #418 |
+| 17 | The model against the review region, and a sample of its mutants | `@inventory/catalog-domain` `mutants:sample`: `NOT RUN group-groupdecided-label` | #407, #415 | merged red | #407 changed the text the mutant's window anchors on | #418 |
+| 18 | Two reviewers on one draft | `TimeoutError` waiting for the button "Undo: 2 fixes accepted" | #403, #404, #407, #415 | merged red | #403's own run failed it. The in-memory model's deliveries, forked from a request, were dropped once that request answered, so the group's undo never arrived | #426 |
+| 19 | The root laws | `atom-names:check` and `words:check`: `packages/catalog/web/src/Imports.atoms.ts`, `internal/leftOver.ts` | #415 | two branches that met | #411 merged 39 s after #408's atom-names law | #417 |
+| 20 | The root laws | `module-folders:check`: `test/MatchWords.test.ts` at the test root | #426 | two branches that met | #422 merged 23 s before #424's law | #427 |
+
+The baseline names three more that no failed push run shows:
+
+| # | Where | What failed | Kind | Why | Fixed by |
+| --- | --- | --- | --- | --- | --- |
+| 21 | `bun run check` in `packages/catalog/domain` at `29c0ac0c` (its push run was cancelled) | `TakeBackHosted.test.ts(61,26)`, an actor with no name | two branches that met | #435 made the presser's name required while #433 added the hosted take-back test | #436 |
+| 22 | The workstation only | `@beep/repo-cli` tests that start processes (`HookCommand`, `PrHook`, `PushHook`, `Ending`, `OxlintReport`) at their 30 s limit | limit under load | Seen at load averages of 77 to 280, many sessions' checks on one machine; never on CI. The six files ran 136 tests in 2.75 s at load 30 on 2026-11-30 | Not changed |
+| 23 | The workstation only | `@inventory/catalog-web`: `DraftModel.test.ts`, "the live press atom saves a command ..." | Node differs | Node 26 has `navigator.locks` and Node 22 has none. With locks, the tab's id (`thisTab`) is settled on the page's runtime after the test's `world.drain` has returned, so the press is not sent yet | This step: the test stubs a browser without Web Locks |
+
+What it says for the next steps: no failure on CI was a flake. Eleven were two branches that met, which a merge
+queue refuses because it tests each pull request merged with the ones ahead of it. Eight were merged red, which the
+queue refuses as long as the merge goes through it and not through the admin bypass. One (row 11) is a time bound a
+busy runner can miss: in the queue it would send a pull request back once, not turn `main` red.
 
 ## What waits on other goals
 
