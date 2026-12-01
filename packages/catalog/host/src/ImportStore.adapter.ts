@@ -30,6 +30,7 @@ import { D1Instant } from "@beep/d1/D1Instant"
 import { changeFromStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
+import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -183,18 +184,31 @@ class BatchRow extends S.Opaque<BatchRow, { readonly brand: unique symbol }>()(
       S.toType(
         S.Struct({
           ...batchColumns,
-          attribution: S.Option(S.Struct({ by: S.String, at: Instant }))
+          attribution: S.Option(S.Struct({ by: S.String, at: Instant })),
+          confirmed: ImportEvent.cases.Confirmed
         })
       ),
       {
         decode: SchemaGetter.transform(({ takenBackByName, takenBackAt, ...row }) => ({
           ...row,
-          attribution: O.all({ by: takenBackByName, at: takenBackAt })
+          attribution: O.all({ by: takenBackByName, at: takenBackAt }),
+          // The history's event of this confirm, made with its checks.
+          confirmed: ImportEvent.cases.Confirmed.make({
+            batchId: row.id,
+            by: row.confirmedByName,
+            at: row.confirmedAt,
+            created: row.created,
+            updated: row.updated,
+            already: row.already,
+            notImported: row.notImported
+          })
         })),
         encode: SchemaGetter.forbiddenEncoding
       }
     ),
-    S.annotate({ description: "One confirm of an import, and its take-back when there was one" })
+    S.annotate({
+      description: "One confirm of an import, its event in the history, and its take-back when there was one"
+    })
   )
 ) {}
 

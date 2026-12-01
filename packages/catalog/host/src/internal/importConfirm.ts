@@ -233,7 +233,7 @@ export const confirmOf = (
           json_extract(value, '$.decidedByName'), json_extract(value, '$.how'), json_extract(value, '$.basis'),
           json_extract(value, '$.confidence'), ${r.at}
         FROM json_each(${r.changes})
-        WHERE ${thisConfirm(r.org, r.batch)} AND (json_extract(value, '$.update') = 1
+        WHERE ${thisConfirm(r.org, r.batch)} AND (json_extract(value, '$.status') = 'update'
           OR EXISTS (SELECT 1 FROM item WHERE item.organizationId = ${r.org}
             AND item.batchId = ${r.batch} AND item.sourceRow = json_extract(value, '$.rowNumber')
             AND item.sourcePart = json_extract(value, '$.part')))
@@ -344,23 +344,7 @@ export const confirmOf = (
       const items = yield* entries(A.zip(ready, write.itemIds))
       const replacements = yield* entries(A.map(replacing, (row) => [row, ""] as const))
       const outcomes = yield* outcomePieces(A.map(rows, outcomeInsertOf))
-      const changes = yield* changePieces(
-        A.flatMap(written, (row) =>
-          A.map(row.changes, (entry) =>
-            ChangeInsert.make(
-              {
-                change: entry.change,
-                decidedByName: entry.decidedByName,
-                rowNumber: row.rowNumber,
-                part: row.part,
-                sku: row.sku,
-                update: PlannedRow.guards.update(row)
-              },
-              { disableChecks: true }
-            )
-          )
-        )
-      )
+      const changes = yield* changePieces(A.flatMap(written, ChangeInsert.ofPlanned))
       const lists = { org: audit.organizationId, id: write.draft, write: write.confirm }
       const reads = yield* putRead(lists, write.read)
       const unsaved = yield* decisionPieces(write.unsaved.set)

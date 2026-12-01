@@ -112,9 +112,20 @@ catalog-host, 41 in catalog-domain and 6 in catalog-web.
     writers.
   - The totals row decodes straight into the facets' summary.
   - `ChangeWire` takes its fields from `BatchChange`.
-- **Part 6b** takes the import internals: confirm, rows, staged and take-back. It also takes the draft's JSON columns
-  (line 24, a change to catalog-domain's `Draft`) and the stores' remaining rows.
-- **Part 6c** takes the catalog-domain and catalog-web lines that wait on them.
+- **Part 6b** (branch `schema-unions/step-5-order-6-host-b`, built on 6a) moves five catalog-host lines (6, 22, 27,
+  33 and 34):
+  - `ItemRowFromCreated` and `ReplacedCopyFromRow` read the held items' two tables.
+  - `SuggestionColumns` reads and writes a suggestion through its table's columns. The read selects only the rows
+    that say a whole suggestion, the rows the save's guard counts.
+  - `ChangeInsert.ofPlanned` makes each change with its checks and carries the row's status.
+  - `BatchRow` decodes each confirm's history event.
+  - `TakeBackPreviewRead.fromState` builds the preview in both twins.
+
+  It keeps three lines with their reasons (1, 13 and 31). Lines 12 and 32 wait for #612, as line 37 does.
+- **Part 6c** takes the lines that change a catalog-domain shape: the draft store's `DraftCompared` and `DraftWrite`
+  (lines 2 and 5), `BatchWritten.plan` (8), `StoredResult` with the result row's codec (11), and the draft's JSON
+  columns (24). It also takes the catalog-domain and catalog-web lines that wait on them.
+- **The last part**, after #612: lines 12, 32, 36 and 37, the ones in `importUploads.ts` and `importReads.ts`.
 - **Part 29's files.** Line 36 (`importUploads.ts`), and everything in `importReads.ts` and `pieces.ts`, wait for
   quality-shortlist part 29 (#612), which shares those files. Line 36 goes in the last part.
 
