@@ -5,6 +5,7 @@
  * workstation too.
  *
  * - `ci ledger-base` (ci.yml, `rest`): the base the bans' ledgers are compared with on a push.
+ * - `ci tested-main` (ci.yml, `rest`): on a pull request, the `main` the run merged the head with, for the merge gate.
  * - `ci shared-cache` (ci.yml, four jobs): turbo's shared cache for the job, or a sentence when there is none.
  * - `ci robot-pin` (ci.yml, `reason`): the reasoner's pin, for the steps that set up Java and keep the jar.
  * - `ci main-head <commit>` (deploy.yml, `staging`) and `ci release-head <branch> <tag> <commit>` (`production`):
@@ -28,7 +29,8 @@ import {
   releaseHeadStep,
   robotPinStep,
   securityStep,
-  sharedCacheStep
+  sharedCacheStep,
+  testedMainStep
 } from "./Ci.task.ts"
 import { CiGitHubLive } from "./CiGitHub.service.ts"
 import { RunnerLive } from "./Runner.service.ts"
@@ -53,6 +55,13 @@ export const ciSharedCacheCommand = Command.make("shared-cache", {}, () => share
 export const ciRobotPinCommand = Command.make("robot-pin", {}, () => robotPinStep()).pipe(
   Command.withDescription(
     "The reasoner's pin (packages/ontology/robot.lock.json): XDG_CACHE_HOME for the job, and java, sha256 and folder as the step's outputs"
+  )
+)
+
+/** `ci tested-main`. */
+export const ciTestedMainCommand = Command.make("tested-main", {}, () => testedMainStep()).pipe(
+  Command.withDescription(
+    "On a pull request: the main the run merged the head with (the checkout's first parent), as the step's `main`, which the next step's name shows the merge gate"
   )
 )
 
@@ -113,6 +122,7 @@ export const ciNightlyFailedCommand = Command.make(
 /** The group's steps, which a test runs with a runner and a GitHub of its own. */
 export const ciSteps = A.make(
   ciLedgerBaseCommand,
+  ciTestedMainCommand,
   ciSharedCacheCommand,
   ciRobotPinCommand,
   ciMainHeadCommand,

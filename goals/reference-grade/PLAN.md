@@ -19,6 +19,7 @@ own pull request.
 | 1 | This packet | all | agent | done |
 | 2 | Why `main` fails: each failing job of the 21 failed runs sorted as a flake, a limit under load or two branches that met, in a table here; each flake fixed or its test rewritten ([the table](#step-2-why-main-failed)) | Trunk health, Test depth | agent | done |
 | 3 | The merge queue: `main`'s ruleset in `GitHub.stack.ts` gains it, the workflows run the required checks for the queue's own event, and a pair of pull requests that pass apart and fail together is shown refused; the stack's deploy is his. Waits for the repository's move to an organization and for his goals to be done | Trunk health, Enforcement | agent, then Benjamin | todo [waits](#step-3-the-merge-queue-waits) |
+| 3b | The check at merge, until the queue: `bun run beep pr merge <n>`, its schemas first, which refuses while `main` or the pull request's own run is red, checks the head merged with the current `main` when `main` has moved since that run, and merges at once; CI names the `main` each pull request's run tested; the hook refuses `gh pr merge` ([the design](#step-3b-the-check-at-merge)) | Trunk health, Enforcement | agent | doing |
 | 4 | The reference point: a `beep ci` command a passing push run of `main` calls to move it, its schemas first, a ruleset that refuses anyone else's push, and a line in `README.md` and `docs/reference.md` naming it | Trunk health, Fit to purpose | agent, then Benjamin | todo |
 | 5 | Unchecked values: the rule (decode or prove) written into `docs/standards/schema-first.md`; a law that reads every `disableChecks`, landed with today's 163 places in its ledger; each place where a refusal would come earlier listed first; then the ledger emptied, a package a pull request | Type and schema discipline | agent, Benjamin where a person would see a change | todo |
 | 6 | Defects: a census of the 209 `orDie` and `die` by the kind of file and of failure; the rule proposed to Benjamin from it; the standard, the law and its ledger; the ledger emptied | Type and schema discipline | agent, Benjamin for the rule | todo |
@@ -33,6 +34,7 @@ own pull request.
 | 15 | The re-rating, by reviewers in sessions of their own; the closing note | all | reviewers, then agent | todo |
 
 Step 3 needs step 2's table, because a queue that waits for checks stalls every merge while a check fails by chance.
+Step 3b needs nothing but step 2's table, and holds until step 3's queue replaces it.
 Step 4 needs `main` to pass. Steps 5 to 12 do not depend on one another. Steps 13 to 15 need step 4, and are last
 because they read everything the others changed.
 
@@ -82,6 +84,7 @@ and CI's Node 22 only.
 | 19 | The root laws | `atom-names:check` and `words:check`: `packages/catalog/web/src/Imports.atoms.ts`, `internal/leftOver.ts` | #415 | two branches that met | #411 merged 39 s after #408's atom-names law; its last run had started ten minutes before #408 merged (and was red, as `main` was) | #417 |
 | 20 | The root laws | `module-folders:check`: `test/MatchWords.test.ts` at the test root | #426 | two branches that met | #422 merged 23 s before #424's law, whose last run had started four minutes before | #427 |
 | 24 | The model against the review region, and a sample of its mutants (under the required "Proofs and search of the model") | `@inventory/catalog-web` `fold`: `ReviewModelFold.fold.test.ts`, "a member resumes the same review from a generated stream cursor" (seed 20261130), the expected `ActCounted` with no `actorName` | #439 (each later push run, to #448, was cancelled by the next) | merged red | #435 made every press carry the presser's name. Its own run failed this property at 02:51, 27 minutes after #435 merged at 02:24; #443 merged past it too, with its own run red on this job | Being fixed by the package quality loop's owner (`fix/catalog-web-fold-presser-name`) |
+| 25 | Check and test the catalog's screens | `@inventory/catalog-web` `check`: TS1117, an object literal with two properties named `byName`, in `ReviewModelFold.fold.test.ts:1017` | #452 | two branches that met | #451 and #452 each fixed row 24 by adding `byName` to the same `GroupDecided.Event.make`, on different lines, so git merged them without a conflict. They merged 14 s apart, 03:32:06 and 03:32:20 on 2026-12-01, each before its own run had finished; #452's run had started before #451 merged | #455 |
 
 The baseline names three more that no failed push run shows:
 
@@ -96,7 +99,7 @@ were two branches that met (1, 2, 5, 6, 19, 20), which a merge queue refuses bec
 merged with the ones ahead of it. Fourteen were merged red, which nothing but waiting for the pull request's own run
 would have stopped, and which the queue refuses as long as the merge goes through it and not through the admin
 bypass. One (row 11) is a time bound a busy runner can miss: in the queue it would send a pull request back once, not
-turn `main` red. A job that is red on `main` stays red across the merges after it: row 24 has been red since #439, and #443 merged past it.
+turn `main` red. A job that is red on `main` stays red across the merges after it: row 24 has been red since #439, and #443 merged past it. Row 25 came after the count: two branches that met, the kind step 3b's merge check catches.
 
 ## Step 3, the merge queue waits
 
@@ -121,7 +124,31 @@ What changes once he says the move is done:
   against the new remote.
 - Then the queue's proof: a pair of pull requests that pass apart and fail together, refused.
 
-## What waits on other goals
+## Step 3b, the check at merge
+
+The queue waits for the move (step 3), and Benjamin asked for assurance before then that `main` will not go red. A
+check when a pull request is opened or pushed tests the tree its CI run already tests: it would have stopped none of
+the 20 causes in step 2's table that were not a limit. `main` goes red at the merge, so the check is there. He chose
+it on 2026-11-30
+([decision](../../explorations/ideal-architecture/decisions/2026-11-30-pull-requests-merge-through-a-check-at-merge.md)).
+
+`bun run beep pr merge <n>`, in this order:
+
+1. `main`: its last finished push run of CI (a cancelled one is passed over). While a job of it is red, the merge is
+   refused, unless the pull request's body names that job on a line `Mends main: <job>`.
+2. The pull request's own run of CI on its head: refused while any job of it is red, counting every job and not only
+   the two the rule requires (rows 18 and 24 failed under them); while it runs, `--wait` waits for it.
+3. The `main` that run tested, which the run names in a step of `rest` ("The main this run tested, <sha>"). When it
+   is the current `main`, nothing runs locally. When `main` has moved, or the run names none, the head is merged into
+   the current `main` in a scratch worktree (`.claude/worktrees/pr-merge-<n>`), and `check changed --base <that main>`
+   runs there at `--concurrency=2`: every task the difference reaches, both sides. A conflict or a red task refuses.
+4. `main` read again: moved meanwhile, step 3 again (three times at most); unmoved, `gh pr merge --merge
+   --match-head-commit <head>` at once, never `--auto`, which merges later on a `main` nobody checked.
+
+What it catches of step 2's table: the fourteen merged red, at step 2; the six met pairs and row 25, at step 3, since
+`main` had moved on before each second merge. What stays open: two merges within the seconds between the last read
+and the merge, and a merge made without the command (the hook refuses an agent's `gh pr merge`; Benjamin's own merges
+go through it by his choice). The queue closes both.
 
 ## What waits on other goals
 

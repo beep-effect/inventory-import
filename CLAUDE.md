@@ -108,8 +108,10 @@ the line to write; `bun run imports:fix` repairs code. The order of the imports,
   with changes or an unmerged branch may be another session's, so it is listed for Benjamin, never removed.
 - **Never** commit a secret. Never push to `main` or a `release/*` branch, force-push, push a tag, merge a pull
   request or deploy unless Benjamin asks in that message.
-- **When Benjamin asks for a merge**, it is `gh pr merge <n> --merge --auto --match-head-commit <sha>`: the pull
-  request merges itself once the required checks pass, and its branch is deleted. Nobody waits on the checks.
+- **When Benjamin asks for a merge**, it is `bun run beep pr merge <n> --wait --head <sha>`: the gate refuses while `main` or the
+  pull request's own run is red, checks the head merged with the current `main` when `main` has moved since that
+  run, and merges at once with `--match-head-commit`; its branch is deleted. `--auto` is gone: it merged later, on a
+  `main` nobody checked (Benjamin, 2026-11-30). The Bash hook refuses `gh pr merge`.
 
 ## Rules for an import
 
