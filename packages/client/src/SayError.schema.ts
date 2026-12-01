@@ -7,6 +7,23 @@
 
 import * as S from "effect/Schema"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+/**
+ * What an HTTP status says to the page: too many requests (429), a server's failure of its own (from 500), or any other
+ * status, which no later attempt changes. `httpStatusKind` reads a status into it.
+ */
+export const HttpStatusKind = LiteralKit(["tooMany", "serverFailed", "other"]).annotate({
+  identifier: "@inventory/client/SayError/HttpStatusKind",
+  description: "What an HTTP status says: too many requests, a server's failure, or any other status"
+})
+/** The decoded value of `HttpStatusKind`. */
+export type HttpStatusKind = typeof HttpStatusKind.Type
+/** `HttpStatusKind` written out. */
+export declare namespace HttpStatusKind {
+  export type Encoded = "tooMany" | "serverFailed" | "other"
+}
+
 /** "Too many requests": the one status below 500 that may pass on a later attempt. */
 export const TooManyStatus = S.Literal(429).annotate({
   identifier: "@inventory/client/SayError/TooManyStatus",

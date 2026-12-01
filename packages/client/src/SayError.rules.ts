@@ -32,7 +32,7 @@ import { ChunkNotLoaded } from "./Chunk.browser.ts"
 import { ConsistencyTimeout } from "./ConsistencyTimeout.schema.ts"
 import { FileMoved } from "./File.browser.ts"
 import { installedRefusals, installedReporting, installedTroubles } from "./SayError.runtime.ts"
-import { StatusMayPass, TooManyStatus } from "./SayError.schema.ts"
+import { HttpStatusKind, ServerStatus, TooManyStatus } from "./SayError.schema.ts"
 
 /** A failure as the person reads it: a short title, one or two sentences, and every problem when there are several. */
 export type Said = {
@@ -456,17 +456,32 @@ const Met = S.TaggedUnion({
 }).annotate({ description: "What a request met before any handler answered it." })
 type Met = typeof Met.Type
 
-/** Whether an HTTP response status can pass on a later attempt. */
-export const statusMayPass = (status: number): boolean => S.is(StatusMayPass)(status)
+/** What an HTTP status says: too many requests (429), a server's failure of its own (from 500), or any other. */
+export const httpStatusKind = (status: number): HttpStatusKind =>
+  S.is(TooManyStatus)(status)
+    ? HttpStatusKind.Enum.tooMany
+    : S.is(ServerStatus)(status)
+      ? HttpStatusKind.Enum.serverFailed
+      : HttpStatusKind.Enum.other
+
+/** Whether an HTTP response status can pass on a later attempt: too many requests, or a server's failure. */
+export const statusMayPass = (status: number): boolean =>
+  HttpStatusKind.match(httpStatusKind(status), {
+    tooMany: () => true,
+    serverFailed: () => true,
+    other: () => false
+  })
 
 /** What to say and whether to retry. A lost live read reconnects through its own atom. */
 const metDecision = Met.match({
   Unreached: () => ({ words: unreached, retry: true }),
   LiveReadLost: () => ({ words: unreached, retry: false }),
-  Answered: ({ status }) => {
-    const retry = statusMayPass(status)
-    return { words: S.is(TooManyStatus)(status) ? tooMany : retry ? ourSide : unreadable, retry }
-  },
+  Answered: ({ status }) =>
+    HttpStatusKind.match(httpStatusKind(status), {
+      tooMany: () => ({ words: tooMany, retry: true }),
+      serverFailed: () => ({ words: ourSide, retry: true }),
+      other: () => ({ words: unreadable, retry: false })
+    }),
   Unreadable: () => ({ words: unreadable, retry: false })
 })
 
