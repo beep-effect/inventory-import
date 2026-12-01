@@ -13,7 +13,8 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Str from "effect/String"
 
-import type { Counts, FilterId, Fix, FixGroup, RowView } from "../../ReviewRegion.schema.ts"
+import type { Counts, Fix, GroupHeading } from "../../ReviewRegion.schema.ts"
+import { FilterId, FixGroup, Problem, RowView, countedCannot } from "../../ReviewRegion.schema.ts"
 import { CountStart } from "../CountStart.schema.ts"
 import { ReviewText } from "../ReviewText.rules.ts"
 import { originText } from "../schema/totalCells.ts"
@@ -31,20 +32,24 @@ export function visible(input: {
   readonly filter: FilterId
   readonly kind: O.Option<string>
 }): ReadonlyArray<RowView> {
-  if (input.filter === "all") return input.views
-  if (input.filter === "auto") return A.filter(input.views, (view) => O.contains(view.decided, "auto"))
-  // A row that must have a value typed first is listed under "cannot", though it still takes answers.
-  if (input.filter === "cannot")
-    return A.filter(input.views, (view) => view.status === "cannot" || view.blocked === true)
-  return A.filter(
-    input.views,
-    (view) =>
-      view.status === input.filter &&
-      view.blocked !== true &&
-      (input.filter !== "needs" ||
-        O.isNone(input.kind) ||
-        O.exists(view.problem, (problem) => O.contains(input.kind, problem.kind)))
-  )
+  const { views } = input
+  return FilterId.match(input.filter, {
+    all: () => views,
+    auto: () => A.filter(views, (view) => RowView.guards.ready(view) && O.contains(view.decided, "auto")),
+    // A row that must have a value typed first is listed under "cannot", though it still takes answers.
+    cannot: () => A.filter(views, countedCannot),
+    needs: () =>
+      A.filter(
+        views,
+        (view) =>
+          RowView.guards.needs(view) &&
+          !view.blocked &&
+          (O.isNone(input.kind) || O.contains(input.kind, view.problem.kind))
+      ),
+    ready: () => A.filter(views, RowView.guards.ready),
+    out: () => A.filter(views, RowView.guards.out),
+    stored: () => A.filter(views, RowView.guards.stored)
+  })
 }
 
 /** A group being gathered: its fix, its rows and the file's spelling on each. */
@@ -80,10 +85,15 @@ export const gathered = (input: { readonly fix: Fix; readonly rowId: string; rea
   }
 }
 
-/** One value named for rows that get different ones would be false: such a group says so, unless it has a label. */
-export const mixedOf = (group: Gathered): { readonly mixed: boolean } => ({
-  mixed: group.mixed && O.isNone(group.fix.label)
-})
+/**
+ * How a group's heading names its change: by the caller's label when it gave one; with none, by no value when its
+ * rows end in different values (one value named for rows that get different ones would be false), or by its value.
+ */
+export const headingOf = (group: Gathered): GroupHeading =>
+  O.match(group.fix.label, {
+    onSome: (label): GroupHeading => ({ kind: "labelled", label }),
+    onNone: (): GroupHeading => (group.mixed ? { kind: "mixed" } : { kind: "value" })
+  })
 
 export const variantsOf = (
   froms: ReadonlyArray<string>
@@ -102,19 +112,13 @@ export const variantsOf = (
 }
 
 /** The display fields shared by a waiting or already applied group. */
-export const fixGroupOf = ([id, group]: readonly [string, Gathered]): FixGroup => ({
-  id,
-  kind: group.fix.kind,
-  column: group.fix.column,
-  to: group.fix.to,
-  label: group.fix.label,
-  ...mixedOf(group),
-  by: group.fix.by,
-  confidence: group.fix.confidence,
-  variants: variantsOf(group.froms),
-  rowIds: group.rowIds,
-  why: group.fix.why
-})
+export const fixGroupOf = ([id, group]: readonly [string, Gathered]): FixGroup =>
+  FixGroup.fromFix(group.fix, {
+    id,
+    heading: headingOf(group),
+    variants: variantsOf(group.froms),
+    rowIds: group.rowIds
+  })
 
 /**
  * The grouped fixes still waiting, largest first. Only undecided rows whose open problem carries a grouped fix are
@@ -126,11 +130,11 @@ export function waitingGroups(input: {
 }): ReadonlyArray<FixGroup> {
   const found = MutableHashMap.empty<string, Gathered>()
   for (const view of input.views) {
-    const proposed = O.flatMap(view.problem, (problem) => problem.fix)
     // A row that cannot be imported as written is never part of a one-press group.
-    if (view.status !== "needs" || view.blocked === true || O.isNone(proposed) || O.isNone(proposed.value.group))
-      continue
-    if (O.isSome(input.kind) && !O.exists(view.problem, (problem) => O.contains(input.kind, problem.kind))) continue
+    if (!RowView.guards.needs(view) || view.blocked) continue
+    const proposed = Problem.fixOf(view.problem)
+    if (O.isNone(proposed) || O.isNone(proposed.value.group)) continue
+    if (O.isSome(input.kind) && !O.contains(input.kind, view.problem.kind)) continue
     const fix = proposed.value
     const groupId = proposed.value.group.value
     const from = originText(view.original, fix.column)
