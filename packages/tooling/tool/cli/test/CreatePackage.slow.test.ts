@@ -3,7 +3,8 @@
  * of every family and layer or kind is made through the command's own task, with its root registration, and then the
  * repository's laws, `config-sync --check`, the formatter's check, and each package's own `check`, `lint` and `test`
  * scripts run over them. Slow, because it starts the compiler, the linter and vitest for each of twelve packages. The
- * web and review packages are made with a first module, as a package with module folders is (decision of 2026-11-30).
+ * web and review packages are made with a first module, as a package with module folders is, and their shells write
+ * its data file (decisions of 2026-11-30): `laws module-folders` and the other laws of the UI grammar pass them clean.
  *
  * The packages are made in a temporary repository, not in this one: its root holds the configuration the packages
  * name (the compiler profile, vitest's shared limits, the lint and format settings) copied from this repository, an
@@ -18,13 +19,12 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { folderOf, moduleOf, targetOf } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
+import { folderOf, targetOf } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
 import { PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
 import type { Tools } from "../src/commands/CreatePackage/CreatePackage.task.ts"
 import { createPackage, rootFormat } from "../src/commands/CreatePackage/CreatePackage.task.ts"
@@ -62,6 +62,8 @@ const requestOf = (encoded: PackageRequest.Encoded): PackageRequest =>
 /** The laws a package's files can break; the ones about other things (ledgers, decisions, hooks) read none of them. */
 const laws = [
   "assertions",
+  "atom-builds",
+  "atom-names",
   "block-files",
   "boundaries",
   "cause-string",
@@ -70,6 +72,7 @@ const laws = [
   "deprecated-apis",
   "dual",
   "empty-checks",
+  "event-props",
   "exports",
   "fallow-projects",
   "fn-return",
@@ -79,7 +82,9 @@ const laws = [
   "module-headers",
   "native-arrays",
   "opaque-structs",
+  "pattern-keys",
   "promises",
+  "props-types",
   "readonly",
   "schema-types",
   "screens",
@@ -88,7 +93,8 @@ const laws = [
   "swallow",
   "tags",
   "throw",
-  "try"
+  "try",
+  "words"
 ]
 
 const assertionLists = ".oxlintrc.assertions.jsonc"
@@ -130,7 +136,7 @@ const copied = [
 
 // The root a package is registered in: its workspaces, fallow's projects, the app's two screen lists.
 const root = {
-  "package.json": json({ name: "root", private: true, workspaces: ["apps/*"] }),
+  "package.json": json({ name: "root", private: true, workspaces: ["apps/*", "packages/client"] }),
   "tsconfig.json": json({ files: [], references: [] }),
   ".fallowrc.jsonc": lines([
     "{",
@@ -138,6 +144,7 @@ const root = {
     '    "projects": [',
     '      "apps/inventory/tsconfig.json",',
     '      "apps/inventory/tsconfig.public.json",',
+    '      "packages/client/tsconfig.json",',
     '      "packages/foundation/typing/unsafe-assert/tsconfig.json",',
     '      "tsconfig.config.json"',
     "    ]",
@@ -164,6 +171,41 @@ const root = {
   // The theme a web package's components.json names: the kit's, which this repository holds and the temporary one
   // does not otherwise.
   "packages/foundation/ui-system/ui/src/theme.css": "\n",
+  // The package whose source exports perKey, where laws atom-builds lets Atom.family be called: this repository's is
+  // packages/client/src/Api.atoms.ts, whose imports the temporary one does not hold, so a stand-in declares it as that
+  // file does.
+  "packages/client/package.json": json({
+    name: "@inventory/client",
+    private: true,
+    scripts: {},
+    dependencies: { effect: "catalog:" },
+    beep: { family: "web-kit" }
+  }),
+  "packages/client/tsconfig.json": json({ extends: "../../tsconfig.base.json", include: ["src"] }),
+  "packages/client/src/Api.atoms.ts": lines([
+    "/**",
+    " * A stand-in for the client's atoms file: its `perKey`, as packages/client/src/Api.atoms.ts declares it.",
+    " *",
+    " * @packageDocumentation",
+    " */",
+    "",
+    'import * as MutableHashMap from "effect/MutableHashMap"',
+    'import * as O from "effect/Option"',
+    "",
+    "/** One atom per key, made on first use and held with an ordinary reference. */",
+    "export const perKey = <K, A>(make: (key: K) => A): ((key: K) => A) => {",
+    "  const made = MutableHashMap.empty<K, A>()",
+    "  return (key) =>",
+    "    O.match(MutableHashMap.get(made, key), {",
+    "      onSome: (atom) => atom,",
+    "      onNone: () => {",
+    "        const atom = make(key)",
+    "        MutableHashMap.set(made, key, atom)",
+    "        return atom",
+    "      }",
+    "    })",
+    "}"
+  ]),
   // The ledgers the bans read, empty: this repository's name files the temporary one does not hold, and a new package
   // inherits no place in any of them.
   ...R.fromEntries(
@@ -210,40 +252,6 @@ const held = (answer: {
   return answer.code !== 0 && A.isReadonlyArrayEmpty(said) ? { ...answer, code: 0 } : answer
 }
 
-/**
- * What `laws module-folders` says of a shell with module folders while which file a new module starts with is open
- * (a question for Benjamin, goals/ui-grammar/history/2026-11-30-step-6-create-package-module.md): the shell lists its
- * first module, whose folder holds no source file yet. These lines, and only these, are set aside, so the law's run
- * fails on any other line; and once a shell writes a file there the law passes, and this test says the set-aside is
- * no longer needed.
- */
-const emptyModule = (shell: { readonly folder: string; readonly module: string }): string =>
-  `${shell.folder}/package.json  lists the module "${shell.module}", but ${shell.folder}/src/${shell.module}/ holds no file: take it off the list, or move the module's files there; see docs/architecture.md, "Folders, and one to a file"`
-
-const withoutEmptyModules =
-  (expected: ReadonlyArray<string>) =>
-  (answer: {
-    readonly code: number
-    readonly stdout: string
-    readonly stderr: string
-  }): { readonly code: number; readonly stdout: string; readonly stderr: string } => {
-    if (answer.code === 0) {
-      return {
-        code: 1,
-        stdout: "",
-        stderr:
-          "laws module-folders passed the web and review shells: their first module holds a file now, so take off emptyModule and its set-aside"
-      }
-    }
-    const said = A.filter(
-      Str.split("\n")(`${answer.stdout}\n${answer.stderr}`),
-      (line) => Str.isNonEmpty(line) && !Str.startsWith("module-folders:check FAIL  ")(line)
-    )
-    return A.join(A.sort(said, Order.String), "\n") === A.join(A.sort(expected, Order.String), "\n")
-      ? { ...answer, code: 0 }
-      : answer
-  }
-
 const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   yield* Effect.forEach(
@@ -286,19 +294,6 @@ const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<Readonly
     "packages"
   ])
 
-  const shells = yield* Effect.forEach(
-    requests,
-    (request) =>
-      targetOf(requestOf(request)).pipe(
-        Effect.fromResult,
-        Effect.orDie,
-        Effect.map((target) => O.map(moduleOf(target), (module) => ({ folder: folderOf(target), module })))
-      ),
-    { concurrency: 1 }
-  )
-  const emptyModules = A.map(A.getSomes(shells), emptyModule)
-  expect(A.length(emptyModules)).toBe(2)
-
   const bun = (args: ReadonlyArray<string>, cwd: string) => repo.run("bun", args, { cwd, env: { LEDGER_BASE: "" } })
   const lawFailures = yield* Effect.forEach(
     laws,
@@ -306,7 +301,7 @@ const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<Readonly
       Effect.map(bun([cli, "laws", law], repo.root), (answer) =>
         failure({
           what: `laws ${law}`,
-          answer: law === "module-folders" ? withoutEmptyModules(emptyModules)(answer) : held(answer)
+          answer: held(answer)
         })
       ),
     { concurrency: 1 }
@@ -344,7 +339,7 @@ const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<Readonly
 })
 
 describe("create-package's empty shell", () => {
-  // Twelve packages, each type-checked twice, linted and tested, and 28 laws: about two minutes on a workstation.
+  // Twelve packages, each type-checked twice, linted and tested, and 34 laws: about two minutes on a workstation.
   it.effect(
     "passes the laws, config-sync, the formatter and its own check, lint and test, for every family and layer",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {

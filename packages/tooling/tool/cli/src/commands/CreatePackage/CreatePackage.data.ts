@@ -2,7 +2,9 @@
  * The files of a new package, by its family (goals/create-package, step 2): what its siblings hold and nothing else.
  * Every package has its licence, its `package.json`, its two TypeScript projects, its vitest config, its identity
  * composer (`src/internal/identity.ts`) and one test that its identity composes, in `test/<Module>/` of its first
- * module where it has module folders (`laws module-folders`) and in `test/` otherwise; a package with screens also has
+ * module where it has module folders (`laws module-folders`) and in `test/` otherwise; a package with module folders
+ * also has its first module's data file, `src/<Module>/<Module>.data.ts` (decision of 2026-11-30, "a new module's
+ * first file is its data file"), so the module it lists holds a file; a package with screens also has
  * `components.json` and `.oxlintrc.json`, and a domain the multi-project vitest config and its `turbo.json`. The
  * `package.json` is a value (`manifestOf`), encoded through its schema by the task. A test holds each family's files
  * and manifest keys equal to a sibling's (`test/CreatePackageParity.test.ts`).
@@ -13,6 +15,7 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 
 import {
   beepOf,
@@ -21,6 +24,7 @@ import {
   folderOf,
   hasScreens,
   identifierRootOf,
+  moduleDataPathOf,
   moduleOf,
   packageNameOf,
   pascal,
@@ -387,6 +391,41 @@ const identity = (target: PackageTarget): PackageFile => {
 }
 
 /**
+ * A module's name as a string literal of TypeScript: a name `--module` accepts holds no line break, so only `\` and
+ * `"` are escaped.
+ */
+const literal = (text: string): string => `"${Str.replace(/([\\"])/g, "\\$1")(text)}"`
+
+/**
+ * The first module's data file, `src/<Module>/<Module>.data.ts`, for a package with module folders (decision of
+ * 2026-11-30, "a new module's first file is its data file"): the module's folder must hold a file for `laws
+ * module-folders` to pass, and a table of constants is a kind both the web and the review layer hold and invents no
+ * UI. Its one constant is the module's name, under a name that is an identifier whatever the module is called.
+ */
+const moduleData = (target: PackageTarget): ReadonlyArray<PackageFile> =>
+  O.match(moduleOf(target), {
+    onNone: A.empty,
+    onSome: (module) => [
+      {
+        path: moduleDataPathOf(module),
+        text: lines([
+          "/**",
+          ` * The ${module} module of ${wordsOf(target)}.`,
+          " *",
+          " * What the person sees there is built in this folder: its first screen or component beside this file, and its",
+          ` * tests in \`test/${module}/\`.`,
+          " *",
+          " * @packageDocumentation",
+          " */",
+          "",
+          "/** The module's name, as the package's `beep.modules` lists it and its folder is named. */",
+          `export const moduleName = ${literal(module)}`
+        ])
+      }
+    ]
+  })
+
+/**
  * The package's first test, `test/<Module>/Identity.test.ts` in its first module's folder where it has module folders
  * (every test of such a package sits in one), `test/Identity.test.ts` otherwise; its import climbs from where it sits.
  */
@@ -432,6 +471,8 @@ export const filesOf = (target: PackageTarget): ReadonlyArray<PackageFile> => {
     [vitestConfig({ up, domain })],
     domain ? [turboJson(up)] : [],
     screens ? screenFiles({ folder, up }) : [],
-    [identity(target), smokeTest(target)]
+    [identity(target)],
+    moduleData(target),
+    [smokeTest(target)]
   ])
 }

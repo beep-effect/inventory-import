@@ -208,7 +208,7 @@ const nextSteps = (input: {
       O.match(moduleOf(input.target), {
         onNone: () => [],
         onSome: (module) => [
-          `write the first file of the ${module} module in ${folder}/src/${module}/ (laws module-folders refuses a listed module whose folder holds no file), its tests in ${folder}/test/${module}/, and each further module as a folder of its own listed in beep.modules`
+          `write the ${module} module's first screen or component in ${folder}/src/${module}/, beside its data file ${module}.data.ts, its tests in ${folder}/test/${module}/, and each further module as a folder of its own listed in beep.modules`
         ]
       }),
       [

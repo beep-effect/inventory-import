@@ -1,7 +1,8 @@
 /**
  * `create-package` refuses a `--layer` or `--kind` outside its closed list before anything runs, naming the values
- * there are, and a `--module` missing for a package with module folders, given to any other, or one laws
- * module-folders would refuse; a refused run writes nothing (goals/create-package, step 1; decision of 2026-11-30).
+ * there are, and a `--module` missing for a package with module folders, given to any other, one laws module-folders
+ * would refuse, or one too long to name the module's data file; a refused run writes nothing (goals/create-package,
+ * step 1; decisions of 2026-11-30).
  *
  * @packageDocumentation
  */
@@ -18,6 +19,7 @@ import type { PlatformError } from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import type { Scope } from "effect/Scope"
+import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
 import * as TestConsole from "effect/testing/TestConsole"
@@ -29,6 +31,9 @@ import { json } from "./support/tree.ts"
 const TestLayer = Layer.merge(TestConsole.layer, NodeServices.layer).pipe(Layer.provideMerge(Digest.layerWebCrypto))
 
 const runCreatePackage = Command.runWith(createPackageCommand, { version: "0.0.0" })
+
+// A module name the law accepts whose data file's name, `<Module>.data.ts`, is longer than a file name may be.
+const tooLong = Str.repeat(248)("A")
 
 // The files under a folder, in order: what a refused run must leave as it found.
 const listing = Effect.fn(function* (
@@ -58,7 +63,11 @@ layer(TestLayer)((it) => {
       ["charts", "--family", "ui-system", "--layer", "review", "--module", "Charts/Bars"],
       '--module "Charts/Bars" cannot name a module\'s folder, and laws module-folders would refuse it in beep.modules'
     ],
-    [["stripe", "--family", "drivers", "--module", "Stripe"], "--family drivers takes no --module (Stripe)"]
+    [["stripe", "--family", "drivers", "--module", "Stripe"], "--family drivers takes no --module (Stripe)"],
+    [
+      ["pricing", "--family", "context", "--layer", "web", "--module", tooLong],
+      `--module "${tooLong}" is too long for the module's first file`
+    ]
   ] as const) {
     it.effect(
       `refuses ${A.join(args, " ")} and writes nothing`,

@@ -116,10 +116,12 @@ bun run check
   the comments around it stay; the list holds no comment of its own today.
 - The slow test (`test/CreatePackage.slow.test.ts`) makes the twelve packages in a temporary repository through the
   task, with a stand-in install (a real one would write through the linked `node_modules` into this repository), and
-  runs 28 laws, `config-sync --check`, the formatter's check and each package's `check`, `lint` and `test`. The
+  runs 34 laws (28 until goals/ui-grammar step 6 added the six UI-grammar laws it did not run, with the web and review
+  shells' data file), `config-sync --check`, the formatter's check and each package's `check`, `lint` and `test`. The
   temporary root carries what those laws read of this repository that no new package brings: empty ledgers, the
   assertion ban's settings without this repository's listed files, the unsafe assertion's package, the app's browser
-  script and its project. The `defaults` law's exemptions name this repository's files, so a line saying one is not
+  script and its project, and a stand-in for the client's `perKey`, where `laws atom-builds` lets `Atom.family` be
+  called. The `defaults` law's exemptions name this repository's files, so a line saying one is not
   there is set aside, and only that line. A `new Map` planted in the identity template failed it on `laws
   collections`, so it fails on what it should.
 - The standard is `docs/standards/new-packages.md`, listed under "Look up when the task touches it" beside

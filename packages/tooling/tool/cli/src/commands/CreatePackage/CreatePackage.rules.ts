@@ -187,6 +187,19 @@ export const moduleOf: (target: PackageTarget) => O.Option<string> = PackageTarg
   "ui-system": ({ module }) => module
 })
 
+/**
+ * The path of a module's data file inside its package's folder: `src/Prices/Prices.data.ts`.
+ *
+ * @category rules
+ */
+export const moduleDataPathOf = (module: string): string => `src/${module}/${module}.data.ts`
+
+/** The most bytes one file name holds on Linux's file systems (`NAME_MAX`, ext4's limit). */
+const nameBytes = 255
+
+/** Whether a module's name, and the name of its data file (`<Module>.data.ts`), each fit one file name. */
+const fitsAFileName = (module: string): boolean => new TextEncoder().encode(`${module}.data.ts`).length <= nameBytes
+
 /** The flags that name a package's family, as a person writes them: `--family context --layer web`. */
 const flagsOf: (target: PackageTarget) => string = PackageTarget.match({
   context: ({ layer }) => `--family context --layer ${layer}`,
@@ -208,7 +221,8 @@ const withModule = (module: ModuleName): ((target: PackageTarget) => PackageTarg
 
 /**
  * The package with its first module, or the sentence that refuses it: a package with module folders needs `--module`,
- * a name `laws module-folders` would refuse in `beep.modules` is refused here, and any other package takes none.
+ * a name `laws module-folders` would refuse in `beep.modules` is refused here, and so is one too long to name the
+ * module's data file (`<Module>.data.ts`, which the shell writes); any other package takes none.
  */
 const placeModule =
   (module: O.Option<string>) =>
@@ -220,11 +234,15 @@ const placeModule =
               `${flagsOf(target)} makes a package with module folders, so it needs --module: the folder name of its first module, named for what the person sees there (Notices, Items). Its package.json lists it in beep.modules and its first test sits in test/<Module>/`
             ),
           onSome: (name) =>
-            S.is(ModuleName)(name)
-              ? Result.succeed(withModule(name)(target))
-              : Result.fail(
+            !S.is(ModuleName)(name)
+              ? Result.fail(
                   `--module "${name}" cannot name a module's folder, and laws module-folders would refuse it in beep.modules: write one name with no slash, dot or space, never values or internal (Notices, Items)`
                 )
+              : fitsAFileName(name)
+                ? Result.succeed(withModule(name)(target))
+                : Result.fail(
+                    `--module "${name}" is too long for the module's first file: ${moduleDataPathOf(name)} needs a file name of at most ${nameBytes} bytes, so write a shorter name (Notices, Items)`
+                  )
         })
       : O.match(module, {
           onNone: () => Result.succeed(target),
@@ -237,7 +255,8 @@ const placeModule =
 /**
  * The package a request names, or the sentence that refuses it: a name that cannot name a package, a family the
  * command makes none of, a layer or a kind missing, unknown to the family, or given to a family that takes none, and
- * a first module missing, given to a package with no module folders, or one `laws module-folders` would refuse. Each
+ * a first module missing, given to a package with no module folders, one `laws module-folders` would refuse, or one too
+ * long for its data file's name. Each
  * sentence says what to write instead.
  *
  * @category rules
