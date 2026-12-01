@@ -22,6 +22,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  */
 export class DraftMatchActivity extends S.Opaque<DraftMatchActivity, { readonly brand: unique symbol }>()(
   S.Struct({
+    kind: S.tag("match"),
     id: S.String.check(S.isUUID(4)).pipe(
       S.annotateKey({ description: "The line's key, worked out from the import and the match's matching, as a UUID" })
     ),
@@ -47,6 +48,7 @@ export class DraftMatchActivity extends S.Opaque<DraftMatchActivity, { readonly 
  */
 export declare namespace DraftMatchActivity {
   export interface Encoded {
+    readonly kind: "match"
     readonly id: string
     readonly by: string
     readonly byName: string
