@@ -37,6 +37,7 @@ import {
 } from "@inventory/catalog-domain/Import/Rematch.rules"
 import type { ChoicesSaved } from "@inventory/catalog-domain/Import/values/ChoicesSaved.value"
 import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
+import { DraftStatus } from "@inventory/catalog-domain/Import/values/DraftStatus.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
@@ -171,7 +172,7 @@ export const columnsOf = (
         MatchContention | S.SchemaError | SqlError.SqlError | D1Error
       > {
         const found = yield* findDraft(Scope.make({ org, id: draft.id }, { disableChecks: true }))
-        if (O.isNone(found) || found.value.status !== "open") return "closed" as const
+        if (O.isNone(found) || !DraftStatus.is.open(found.value.status)) return "closed" as const
         const current = found.value
         const before = yield* S.decodeEffect(ChoicesJson)(current.choicesJson)
         // Choices that are already so are not a change: no audit line and no new revision.

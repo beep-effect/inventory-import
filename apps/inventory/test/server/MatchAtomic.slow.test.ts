@@ -55,8 +55,7 @@ import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { noComparison } from "@inventory/catalog-domain/Import/Rematch.rules"
-import type { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
-import { decisionsSaved } from "@inventory/catalog-domain/Import/values/Decided.value"
+import { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/StoreSuggestions.value"
@@ -1801,7 +1800,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       const saved = yield* client.imports.decide({ params, payload: waited(view) }).pipe(as("mem_dana"))
       // Two batches: the first found another save since its comparison, though the draft's revision had not moved.
       expect([first, MutableRef.get(sent), saved.decidedSince, saved.changed]).toEqual([
-        decisionsSaved({ revision: view.revision + 1, changed: true }),
+        Decided.cases.saved.make({ revision: view.revision + 1, changed: true }),
         2,
         [],
         true

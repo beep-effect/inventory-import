@@ -62,8 +62,7 @@ import {
   movesOfMatch,
   withoutStaleDecisions
 } from "@inventory/catalog-domain/Import/Rematch.rules"
-import type { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
-import { decisionsItemsChanged } from "@inventory/catalog-domain/Import/values/Decided.value"
+import { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import type { Forbidden } from "@inventory/kernel/AccessError"
@@ -1860,7 +1859,7 @@ describe("a save worked out again because something it read changed, and a colum
               ): Effect.fn.Return<Decided> {
                 if (MutableRef.updateAndGet(tries, (n) => n + 1) > 1) return yield* inner.decide(...args)
                 yield* Effect.orDie(match("Net cost"))
-                return decisionsItemsChanged
+                return Decided.cases.itemsChanged.make({})
               })
               return perform(self, actor, delta, read, expected)
             }

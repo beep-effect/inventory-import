@@ -21,12 +21,10 @@ import type { CatalogState } from "../Catalog.memory.ts"
 import { plannedItems } from "../Confirm/Confirm.rules.ts"
 import { stillAsRead } from "../Import/Rematch.rules.ts"
 import type { ConfirmWrite } from "../Import/values/ConfirmWrite.value.ts"
-import type { Confirmed } from "../Import/values/Confirmed.value.ts"
-import { confirmClosed, confirmItemsChanged, confirmMoved, confirmWritten } from "../Import/values/Confirmed.value.ts"
+import { Confirmed } from "../Import/values/Confirmed.value.ts"
 import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
-import type { TookBack } from "../Import/values/TookBack.value.ts"
-import { nothingInForce, tookBack } from "../Import/values/TookBack.value.ts"
+import { TookBack } from "../Import/values/TookBack.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import type { MemSet } from "./memoryRows.ts"
 import { MemChange, MemConfirm, MemDecision, MemItem, MemOutcome, MemReplaced } from "./memoryRows.ts"
@@ -74,12 +72,14 @@ export const commitStep: {
       state.drafts,
       (entry) => sameDraft(org, write.draft)(entry) && DraftStatus.is.open(entry.draft.status)
     )
-    if (O.isNone(open)) return [confirmClosed, state]
+    if (O.isNone(open)) return [Confirmed.cases.closed.make({}), state]
     // Made on another revision than the draft is at: nothing is written.
-    if (open.value.draft.revision !== write.expected) return [confirmMoved(open.value.draft.revision), state]
+    if (open.value.draft.revision !== write.expected)
+      return [Confirmed.cases.moved.make({ revision: open.value.draft.revision }), state]
     // A stored item, created row or suggestion the confirm's judgement read changed since: nothing is written, and the
     // confirm is judged again.
-    if (!stillAsRead(write.read)(readNow(state, org, write.draft))) return [confirmItemsChanged, state]
+    if (!stillAsRead(write.read)(readNow(state, org, write.draft)))
+      return [Confirmed.cases.itemsChanged.make({}), state]
     const at = audit.createdAt
     const written = plannedItems(write.plan)
     const ready = A.filter(written, PlannedRow.guards.ready)
@@ -314,7 +314,7 @@ export const commitStep: {
         }
       })
     )
-    return [confirmWritten, next]
+    return [Confirmed.cases.confirmed.make({}), next]
   }
 )
 
@@ -399,7 +399,7 @@ export const takeBackStep: {
     inForce(confirm) &&
     A.contains(write.confirms, confirm.id)
   const marked = A.map(A.filter(state.confirms, mine), (confirm) => confirm.id)
-  if (A.isReadonlyArrayEmpty(marked)) return [nothingInForce, state]
+  if (A.isReadonlyArrayEmpty(marked)) return [TookBack.cases.nothingInForce.make({}), state]
   const isMarked = (confirm: ConfirmId): boolean => A.contains(marked, confirm)
 
   // One pass marks the copies it will use, then writes them; a second pass reaches an item two confirms of this
@@ -538,5 +538,5 @@ export const takeBackStep: {
       }
     })
   )
-  return [tookBack, next]
+  return [TookBack.cases.tookBack.make({}), next]
 })

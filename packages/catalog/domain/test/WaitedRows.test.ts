@@ -51,8 +51,7 @@ import type { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
 import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { ComparedAt, ImportStore, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
-import type { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
-import { decisionsMoved } from "@inventory/catalog-domain/Import/values/Decided.value"
+import { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import type { ItemsOfRow as ItemsOfRowShape } from "@inventory/catalog-domain/Review/Review.rules"
 import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
@@ -1616,7 +1615,7 @@ describe("what lands between a save's comparison and its write", () => {
           noItemsRead,
           at
         )
-        expect([refused, nothing]).toEqual([decisionsMoved, decisionsMoved])
+        expect([refused, nothing]).toEqual([Decided.cases.moved.make({}), Decided.cases.moved.make({})])
         const now = yield* stored(["row-4"])
         expect(now).toEqual([O.none()])
       })
@@ -2384,7 +2383,7 @@ describe("a row that waited, and who last saved what is stored", () => {
         noItemsRead,
         O.some(ComparedAt.make({ revision: draft.revision, saves: held.saves }))
       )
-      expect(refused).toEqual(decisionsMoved)
+      expect(refused).toEqual(Decided.cases.moved.make({}))
     })
   )
 })

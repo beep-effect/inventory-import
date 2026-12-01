@@ -18,13 +18,7 @@ import * as Span from "@beep/observability/Span"
 
 import { plannedItems } from "@inventory/catalog-domain/Confirm/Confirm.rules"
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
-import {
-  Confirmed,
-  confirmClosed,
-  confirmItemsChanged,
-  confirmMoved,
-  confirmWritten
-} from "@inventory/catalog-domain/Import/values/Confirmed.value"
+import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
@@ -377,13 +371,16 @@ export const confirmOf = (
         dropLists(lists)
       ])
       // Only the confirm's own row and the close answer one, and only when this batch confirmed the import.
-      if (A.some(answers, A.isReadonlyArrayNonEmpty)) return confirmWritten
+      if (A.some(answers, A.isReadonlyArrayNonEmpty)) return Confirmed.cases.confirmed.make({})
       // Nothing was written. Still open at another revision: the draft moved on. Still open at the revision the confirm
       // was made on: a stored item its judgement read changed (revisions only go up, so the draft never came back).
       const open = yield* run(openRevision(Scope.make({ org: audit.org, id: write.draft }, { disableChecks: true })))
       return O.match(A.head(open), {
-        onNone: () => confirmClosed,
-        onSome: (row) => (row.revision === write.expected ? confirmItemsChanged : confirmMoved(row.revision))
+        onNone: () => Confirmed.cases.closed.make({}),
+        onSome: (row) =>
+          row.revision === write.expected
+            ? Confirmed.cases.itemsChanged.make({})
+            : Confirmed.cases.moved.make({ revision: row.revision })
       })
     },
     commitSpan<S.SchemaError | D1Error, never>
