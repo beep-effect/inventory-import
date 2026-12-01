@@ -94,8 +94,8 @@ import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
 import { suggest as suggestFor } from "../Suggestion/Suggestions.handler.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { importRows } from "./Import.metrics.ts"
-import type { ImportNotFound as ImportNotFoundRefusal, NotOpen } from "./Import.rejection.ts"
-import { NotPermitted, StillBeingTakenBack } from "./Import.rejection.ts"
+import type { ImportNotFound as ImportNotFoundRefusal } from "./Import.rejection.ts"
+import { NotOpen, NotPermitted, StillBeingTakenBack } from "./Import.rejection.ts"
 import type { ConfirmRefused, TakeBackRefused } from "./ImportCommands.port.ts"
 import { ImportCommands } from "./ImportCommands.port.ts"
 import { ComparedAt, ImportStore, draftTries } from "./ImportStore.port.ts"
@@ -131,8 +131,8 @@ import type { Upload } from "./values/Upload.value.ts"
 
 /** How a confirm's send to the catalog's model is refused, in today's words: before anything is written. */
 type ConfirmSendRefused = AlreadyImported | DraftBusy | DraftMoved | Forbidden | ImportNotFound
-/** A refusal of the model's that the confirm says in words: the rest go ahead with today's write (host-18). */
-type SaidConfirmRefusal = Exclude<ConfirmRefused, ImportNotFoundRefusal | NotOpen>
+/** A refusal of the model's that the confirm says in words; an import it has no record of goes ahead with today's write (host-18). */
+type SaidConfirmRefusal = Exclude<ConfirmRefused, ImportNotFoundRefusal>
 
 /**
  * What kept changing under a request that gave up busy: its import (a save or a match landed between its read and
@@ -1320,6 +1320,10 @@ export const importsEndpoints = Effect.gen(function* () {
     (actor: Member, draft: Draft, refused: SaidConfirmRefusal): Effect.Effect<never, ConfirmSendRefused>
   } = dual(3, (actor: Member, draft: Draft, refused: SaidConfirmRefusal): Effect.Effect<never, ConfirmSendRefused> => {
     if (S.is(NotPermitted)(refused)) return Effect.fail(notPermitted(actor))
+    // Another press's confirm stands in the model, and its write is not known to have failed (two tabs pressed at once):
+    // this press is answered as already imported, and D1 writes only the press the model took (Benjamin, 2026-11-30).
+    // A standing confirm of this press's own, or one whose write failed, is not refused (`ImportCommands.confirm`).
+    if (S.is(NotOpen)(refused)) return Effect.fail(closed(draft))
     if (S.is(ConfirmStillSaving)(refused)) return Effect.fail(busy({ draft: true, items: false }))
     if (S.is(StillBeingTakenBack)(refused)) return Effect.fail(DraftBusy.make({ reason: "Try again in a moment." }))
     return Effect.fail(moved(draft.revision))
@@ -1369,10 +1373,7 @@ export const importsEndpoints = Effect.gen(function* () {
                   importId: draft.id,
                   press: payload.commandId
                 }
-              ),
-            // An earlier confirm reached the model and the legacy batch failed. Retry that batch independently.
-            // The standing confirm's writer alone records ItemsWritten.
-            NotOpen: () => Effect.void
+              )
           }),
           Effect.catch((refused) => refusedConfirm(actor, draft, refused))
         )
@@ -1391,8 +1392,16 @@ export const importsEndpoints = Effect.gen(function* () {
       saidWhenDies({
         actor,
         kind: "confirm",
+        // The line carries the press's id as its own, so a later press can know this one failed and nothing of it was
+        // written (Benjamin, 2026-11-30: a press after a known failure is written; one beside a press in flight is not).
         write: (line) =>
-          Effect.map(Ref.get(tried), (confirms) => FailedWrite.cases.confirm.make({ draft: params.id, confirms, line }))
+          Effect.map(Ref.get(tried), (confirms) =>
+            FailedWrite.cases.confirm.make({
+              draft: params.id,
+              confirms,
+              line: Activity.make({ ...line, id: ActivityId.make(payload.commandId) })
+            })
+          )
       })
     )
   })

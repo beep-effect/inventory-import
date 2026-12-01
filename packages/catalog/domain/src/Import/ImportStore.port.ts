@@ -315,6 +315,14 @@ export interface ImportStoreShape {
    * Answers whether it wrote the line.
    */
   readonly failed: (write: FailedWrite) => Effect.Effect<boolean>
+  /**
+   * Whether the confirm `confirm` is known to have failed on our side: its "Import failed, nothing was written" line,
+   * which carries the press's id as its own, is stored in the organization. A confirm still being written has none.
+   */
+  readonly confirmFailed: (input: {
+    readonly confirm: string
+    readonly organizationId: OrganizationId
+  }) => Effect.Effect<boolean>
   /** Every confirm and take-back of the import, oldest first, with the numbers they stored. */
   readonly history: {
     (organizationId: OrganizationId): (self: string) => Effect.Effect<ReadonlyArray<ImportEvent>>
