@@ -9,7 +9,7 @@ import * as O from "effect/Option"
 
 import { AuthEmail, AuthOrganizationId, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuthSession"
 
-import { MemoryMembership } from "@inventory/access-domain/Access.memory"
+import { MembershipLink, MemoryMembership } from "@inventory/access-domain/Access.memory"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
@@ -25,9 +25,8 @@ export const danaAccount = { userId: "usr_mem_dana", name: dana.name, email: "da
 
 export const danaMembership = MemoryMembership.make({
   member: dana,
-  userId: O.some(UserId.make(danaAccount.userId)),
-  joinedAt: O.none(),
-  removed: false
+  link: MembershipLink.cases.linked.make({ userId: UserId.make(danaAccount.userId) }),
+  joinedAt: O.none()
 })
 
 /** The expiry Better Auth gives a new session at the test clock's epoch. */

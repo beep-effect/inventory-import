@@ -28,6 +28,7 @@ import { HookRefused, hook } from "@beep/better-auth/Hooks"
 
 import { signUpClosedMessage } from "@inventory/access-domain/Session/SignUp.rules"
 import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
+import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Role } from "@inventory/kernel/Role"
 
 import { $AccessHostId } from "./identity.ts"
@@ -48,6 +49,22 @@ export declare namespace InvalidAuthBaseUrl {
     readonly message: string
   }
 }
+
+/** A person's earliest membership, as Better Auth's adapter reads it for a new session: only its organization. */
+class EarliestMembership extends S.Opaque<EarliestMembership, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: OrganizationId.pipe(S.annotateKey({ description: "The organization the membership is in" }))
+  }).pipe($I.annoteSchema("EarliestMembership", { description: "A person's earliest membership, its organization" }))
+) {}
+
+/** A member row as Better Auth's adapter hands it over. */
+declare namespace EarliestMembership {
+  export interface Encoded {
+    readonly organizationId: OrganizationId.Encoded
+  }
+}
+
+const earliestMembership = S.decodeUnknownEffect(S.Array(EarliestMembership))
 
 /**
  * The app's roles as organisation-plugin roles. An admin holds every plugin permission (the plugin's owner), so
@@ -224,13 +241,16 @@ export const authRules = (input: AuthRulesInput) => {
                 onNone: () => Effect.undefined,
                 onSome: ({ context: { adapter } }) =>
                   Effect.promise(() =>
-                    adapter.findMany<{ readonly organizationId: string }>({
+                    adapter.findMany<unknown>({
                       model: "member",
                       where: [{ field: "userId", value: session.userId }],
                       sortBy: { field: "createdAt", direction: "asc" },
                       limit: 1
                     })
                   ).pipe(
+                    // A stored row the app's ids do not read is a fault of the database, as it is for the session.
+                    Effect.flatMap(earliestMembership),
+                    Effect.orDie,
                     // Nobody's member yet: Better Auth wants undefined back when there is nothing to change.
                     Effect.map(
                       A.matchLeft({

@@ -103,7 +103,7 @@ Bottom-up by tier. A lane clears its package's `unions` ledger, and its `disable
 | d | better-auth, openrouter | 8 | 8 | |
 | e | `@inventory/review` | 56 | 0 | Done: step 4 moved 48 and kept 8, and step 3's pull request read `WorkList.tsx`'s two `mode` compares through `ListMode` |
 | f | catalog-contract, client | 35 | 33 | ui-grammar's `@beep/browser` split |
-| g | access-domain, access-host, access-web | 18 | 18 | alchemy-domain-uptake's people blocks |
+| g | access-domain, access-host, access-web | 18 | 0 | Done: lane g moved 13 and kept 5, three of them for lanes that own the other side (client's member key, better-auth's resolved address and its refusal). alchemy-domain-uptake's people blocks meet the reshaped `MembershipLink` row |
 | h | catalog-domain | 164 | 128 | alchemy-domain-uptake's moves. The lock-held bodies |
 | i | ontology | 18 | 18 | |
 | j | catalog-host | 38 | 38 | alchemy-domain-uptake's write side |

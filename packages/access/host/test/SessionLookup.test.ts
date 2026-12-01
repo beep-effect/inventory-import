@@ -22,7 +22,7 @@ import { AuthEmail, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuth
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
-import { MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
+import { MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
@@ -38,9 +38,10 @@ const membership: {
 } = dual(2, (member: Member, removed: boolean): MemoryMembership =>
   MemoryMembership.make({
     member,
-    userId: removed ? O.none() : O.some(UserId.make(`usr_${member.id}`)),
-    joinedAt: O.none(),
-    removed
+    link: removed
+      ? MembershipLink.cases.removed.make({})
+      : MembershipLink.cases.linked.make({ userId: UserId.make(`usr_${member.id}`) }),
+    joinedAt: O.none()
   })
 )
 
