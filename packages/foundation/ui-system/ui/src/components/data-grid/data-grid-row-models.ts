@@ -511,7 +511,12 @@ const getSortedRowModel: {
     let order: number[]
     let getIsTie: SortCache["getIsTie"]
 
-    if (isTopLevel && previous !== null && previous.rows === rows && getIsFlippedSorting(previous.sorting, resolvedSorting)) {
+    if (
+      isTopLevel &&
+      previous !== null &&
+      previous.rows === rows &&
+      getIsFlippedSorting(previous.sorting, resolvedSorting)
+    ) {
       order = getFlippedOrder(previous.order, previous.getIsTie)
       getIsTie = previous.getIsTie
     } else {
@@ -674,7 +679,7 @@ const getLazyRowsComparator: {
     sorting: ResolvedSort[],
     readValues: ((row: SortedRow) => unknown)[]
   ): ((a: number, b: number) => number) =>
-  (a: number, b: number) => {
+    (a: number, b: number) => {
       const rowA = rows[a]
       const rowB = rows[b]
       if (rowA === undefined || rowB === undefined) return 0
@@ -782,10 +787,7 @@ function getAlphanumericSortKey(value: unknown) {
     if (code === 0 || code >= 0xff) return null
     const isNumeric = getIsDigit(code)
     let end = index + 1
-    while (
-      end < value.length &&
-      getIsDigit(O.getOrElse(Str.charCodeAt(value, end), () => Number.NaN)) === isNumeric
-    ) {
+    while (end < value.length && getIsDigit(O.getOrElse(Str.charCodeAt(value, end), () => Number.NaN)) === isNumeric) {
       end++
     }
     if (isNumeric) {

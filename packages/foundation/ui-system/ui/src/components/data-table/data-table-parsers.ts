@@ -5,13 +5,16 @@
  * @packageDocumentation
  */
 
-import { dual } from "effect/Function"
+import * as A from "effect/Array"
+import { dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { stringify } from "@inventory/ui/Json"
 import { createParser, parseAsNativeArrayOf } from "@inventory/ui/components/data-table/data-table-state"
 import type {
   ColumnFilterItem,
@@ -30,9 +33,9 @@ import {
 } from "@inventory/ui/components/data-table/data-table-utils"
 
 const OPERATORS_BY_NAME = HashMap.fromIterable(
-  getKeys(FILTER_OPERATORS).flatMap((operator): [string, FilterOperator][] => [
+  A.flatMap(getKeys(FILTER_OPERATORS), (operator): [string, FilterOperator][] => [
     [FILTER_OPERATORS[operator], operator],
-    [operator.toLowerCase(), operator]
+    [Str.toLowerCase(operator), operator]
   ])
 )
 
@@ -48,14 +51,17 @@ export function getSortingStateParser<TColumnId extends string = string>(
   return createParser<ColumnSortItem<TColumnId>[]>({
     parse: (value) => {
       const sorting = parseSorting(value)
-      return sorting && getHasKnownIds(sorting, validIds) ? sorting : null
+      return sorting !== null && getHasKnownIds(sorting, validIds) ? sorting : null
     },
     serialize: (value) => {
-      const compact = value.map((item) => `${item.id}.${item.desc ? "desc" : "asc"}`).join(",")
+      const compact = A.join(
+        A.map(value, (item) => `${item.id}.${item.desc ? "desc" : "asc"}`),
+        ","
+      )
       const parsed = parseSorting(compact)
 
       // Ids with a comma, or a first id starting with `[`, don't round-trip.
-      return parsed && getIsSameSorting(parsed, value) ? compact : JSON.stringify(value)
+      return parsed !== null && getIsSameSorting(parsed, value) ? compact : stringify(value)
     },
     eq: getIsSameSorting
   })
@@ -74,8 +80,8 @@ export const getColumnFilterParser: {
   <TColumnId extends string>(
     id: TColumnId,
     variant: FilterVariant
-  ): ReturnType<typeof parseAsNativeArrayOf<ColumnFilterItem<TColumnId>>> => {
-    return parseAsNativeArrayOf(
+  ): ReturnType<typeof parseAsNativeArrayOf<ColumnFilterItem<TColumnId>>> =>
+    parseAsNativeArrayOf(
       createParser<ColumnFilterItem<TColumnId>>({
         // nuqs drops items that parse to null, so `?title=` reads as no filter.
         parse: (param) => {
@@ -90,7 +96,6 @@ export const getColumnFilterParser: {
         )
       })
     )
-  }
 )
 
 export const parseColumnFilter: {
@@ -123,9 +128,9 @@ export function serializeColumnFilter(filter: ColumnFilterItem) {
   const name = FILTER_OPERATORS[filter.operator]
   if (getIsValuelessOperator(filter.operator)) return name
 
-  const rawValue = Array.isArray(filter.value) ? joinListValue(filter.value) : filter.value
+  const rawValue = A.isArray(filter.value) ? joinListValue(filter.value) : filter.value
 
-  if (filter.operator === getPlainFilterOperator(filter.variant, Array.isArray(filter.value))) {
+  if (filter.operator === getPlainFilterOperator(filter.variant, A.isArray(filter.value))) {
     const implicit = parseColumnFilter(filter.id, filter.variant, rawValue)
     if (getIsSameFilter(implicit, filter)) return rawValue
   }
@@ -146,24 +151,28 @@ export const getColumnFilters: {
   <TColumnId extends string>(
     columnIds: readonly TColumnId[],
     values: Partial<Record<string, unknown>>
-  ): ColumnFilterItem<TColumnId>[] => {
-    return columnIds.flatMap((id) => {
+  ): ColumnFilterItem<TColumnId>[] =>
+    A.flatMap(columnIds, (id) => {
       const filters: unknown = values[id]
-      if (!Array.isArray(filters)) return []
+      if (!getIsFilterList<TColumnId>(filters)) return []
 
-      return filters.map((filter: ColumnFilterItem<TColumnId>, index) => ({
+      return A.map(filters, (filter, index) => ({
         ...filter,
         filterId: `${id}-${index}`
       }))
     })
-  }
 )
+
+// A filter key's value is the list its column parser read (`getColumnFilterParser`), as upstream trusts it.
+function getIsFilterList<TColumnId extends string>(value: unknown): value is ColumnFilterItem<TColumnId>[] {
+  return A.isArray(value)
+}
 
 export const sortColumnFiltersByIds: {
   (columnIds: readonly string[]): <TFilter extends ColumnFilterItem>(filters: TFilter[]) => TFilter[]
   <TFilter extends ColumnFilterItem>(filters: TFilter[], columnIds: readonly string[]): TFilter[]
 } = dual(2, <TFilter extends ColumnFilterItem>(filters: TFilter[], columnIds: readonly string[]): TFilter[] => {
-  const positions = HashMap.fromIterable(columnIds.map((id, index): [string, number] => [id, index]))
+  const positions = HashMap.fromIterable(A.map(columnIds, (id, index): [string, number] => [id, index]))
   const positionOf = (id: string) =>
     O.match(HashMap.get(positions, id), { onNone: () => Number.POSITIVE_INFINITY, onSome: (index) => index })
 
@@ -171,39 +180,36 @@ export const sortColumnFiltersByIds: {
 })
 
 export function getColumnFiltersKey(filters: ColumnFilterItem[]) {
-  return filters
-    .map((filter) => `${filter.id}=${serializeColumnFilter(filter)}`)
-    .sort()
-    .join("&")
+  return A.join(A.map(filters, (filter) => `${filter.id}=${serializeColumnFilter(filter)}`).sort(), "&")
 }
 
 // Effect Schema instead of upstream's zod: one schema library in the app. Bad JSON and wrong shapes both read as no sort.
 const decodeSortingJson = S.decodeUnknownOption(S.fromJsonString(S.Array(S.Struct({ id: S.String, desc: S.Boolean }))))
 
 function parseSorting(value: string): ColumnSortItem[] | null {
-  if (value.startsWith("[")) {
+  if (pipe(value, Str.startsWith("["))) {
     return O.match(decodeSortingJson(value), {
       onNone: () => null,
-      onSome: (items) => items.map(({ id, desc }) => ({ id, desc }))
+      onSome: (items) => A.map(items, ({ id, desc }) => ({ id, desc }))
     })
   }
 
   const sorting: ColumnSortItem[] = []
 
-  for (const part of value.split(",")) {
-    const index = part.lastIndexOf(".")
-    const order = part.slice(index + 1)
+  for (const part of Str.split(value, ",")) {
+    const index = O.getOrElse(pipe(part, Str.lastIndexOf(".")), () => -1)
+    const order = pipe(part, Str.slice(index + 1))
 
     if (index <= 0 || (order !== "asc" && order !== "desc")) return null
 
-    sorting.push({ id: part.slice(0, index), desc: order === "desc" })
+    sorting.push({ id: pipe(part, Str.slice(0, index)), desc: order === "desc" })
   }
 
   return sorting
 }
 
 function getIdSet<TColumnId extends string>(ids?: readonly TColumnId[] | HashSet.HashSet<TColumnId>) {
-  if (!ids) return null
+  if (ids === undefined) return null
   return HashSet.isHashSet(ids) ? ids : HashSet.fromIterable(ids)
 }
 
@@ -224,16 +230,18 @@ const getHasKnownIds: {
     ids: HashSet.HashSet<TColumnId> | null
   ): items is (TColumnItem & { readonly id: TColumnId })[] => {
     const knownIds: HashSet.HashSet<string> | null = ids
-    return knownIds === null || items.every((item) => HashSet.has(knownIds, item.id))
+    return knownIds === null || A.every(items, (item) => HashSet.has(knownIds, item.id))
   }
 )
 
 const getIsSameSorting: {
   (b: ColumnSortItem[]): (a: ColumnSortItem[]) => boolean
   (a: ColumnSortItem[], b: ColumnSortItem[]): boolean
-} = dual(2, (a: ColumnSortItem[], b: ColumnSortItem[]): boolean => {
-  return a.length === b.length && a.every((item, index) => item.id === b[index]?.id && item.desc === b[index]?.desc)
-})
+} = dual(
+  2,
+  (a: ColumnSortItem[], b: ColumnSortItem[]): boolean =>
+    a.length === b.length && A.every(a, (item, index) => item.id === b[index]?.id && item.desc === b[index]?.desc)
+)
 
 type SplitFilter = { readonly operator: FilterOperator; readonly rawValue: string }
 
@@ -241,19 +249,19 @@ const splitFilterOperator: {
   (variant: FilterVariant): (param: string) => SplitFilter
   (param: string, variant: FilterVariant): SplitFilter
 } = dual(2, (param: string, variant: FilterVariant): SplitFilter => {
-  const parts = param.split(".")
+  const parts = Str.split(param, ".")
 
   for (let count = Math.min(MAX_OPERATOR_PART_COUNT, parts.length); count > 0; count--) {
-    const found = HashMap.get(OPERATORS_BY_NAME, parts.slice(0, count).join(".").toLowerCase())
+    const found = HashMap.get(OPERATORS_BY_NAME, Str.toLowerCase(A.join(parts.slice(0, count), ".")))
     if (O.isNone(found) || !getIsVariantOperator(found.value, variant)) continue
     const operator = found.value
     if (count === parts.length && !getIsValuelessOperator(operator)) continue
 
-    return { operator, rawValue: parts.slice(count).join(".") }
+    return { operator, rawValue: A.join(parts.slice(count), ".") }
   }
 
   return {
-    operator: getPlainFilterOperator(variant, param.includes(",")),
+    operator: getPlainFilterOperator(variant, pipe(param, Str.includes(","))),
     rawValue: param
   }
 })
@@ -261,9 +269,9 @@ const splitFilterOperator: {
 const getIsVariantOperator: {
   (variant: FilterVariant): (operator: FilterOperator) => boolean
   (operator: FilterOperator, variant: FilterVariant): boolean
-} = dual(2, (operator: FilterOperator, variant: FilterVariant): boolean => {
-  return getFilterOperators(variant).some((option) => option.value === operator)
-})
+} = dual(2, (operator: FilterOperator, variant: FilterVariant): boolean =>
+  A.some(getFilterOperators(variant), (option) => option.value === operator)
+)
 
 const parseListValue: {
   (operator: FilterOperator): (rawValue: string) => string[]
@@ -286,23 +294,26 @@ const parseListValue: {
         wasQuoted = true
       }
     } else if (char === "," && !isQuoted) {
-      items.push(wasQuoted ? item : item.trim())
+      items.push(wasQuoted ? item : Str.trim(item))
       item = ""
       wasQuoted = false
     } else {
       item += char
     }
   }
-  if (Str.isNonEmpty(rawValue)) items.push(wasQuoted ? item : item.trim())
+  if (Str.isNonEmpty(rawValue)) items.push(wasQuoted ? item : Str.trim(item))
 
   if (operator === "isBetween") return [items[0] ?? "", items[1] ?? ""]
-  return items.filter(Str.isNonEmpty)
+  return A.filter(items, Str.isNonEmpty)
 })
 
 function joinListValue(values: string[]) {
-  return values
-    .map((value) => (/[,"]/.test(value) || value !== value.trim() ? `"${value.replaceAll('"', '""')}"` : value))
-    .join(",")
+  return A.join(
+    A.map(values, (value) =>
+      /[,"]/.test(value) || value !== Str.trim(value) ? `"${pipe(value, Str.replaceAll('"', '""'))}"` : value
+    ),
+    ","
+  )
 }
 
 const getIsSameFilter: {
@@ -310,13 +321,13 @@ const getIsSameFilter: {
   (a: ColumnFilterItem, b: ColumnFilterItem): boolean
 } = dual(2, (a: ColumnFilterItem, b: ColumnFilterItem): boolean => {
   if (a.operator !== b.operator) return false
-  if (!Array.isArray(a.value) || !Array.isArray(b.value)) {
+  if (!A.isArray(a.value) || !A.isArray(b.value)) {
     return a.value === b.value
   }
   const otherValue = b.value
-  return a.value.length === otherValue.length && a.value.every((item, index) => item === otherValue[index])
+  return a.value.length === otherValue.length && A.every(a.value, (item, index) => item === otherValue[index])
 })
 
 function getKeys<TKey extends string>(record: Record<TKey, unknown>) {
-  return Object.keys(record).filter((key): key is TKey => Object.hasOwn(record, key))
+  return A.filter(R.keys(record), (key) => R.has(record, key))
 }

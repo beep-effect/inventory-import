@@ -1,6 +1,7 @@
 "use client"
 
 import * as A from "effect/Array"
+import * as Str from "effect/String"
 
 import type { Column, RowData } from "@tanstack/react-table"
 import { Subscribe } from "@tanstack/react-table"
@@ -38,7 +39,7 @@ export function DataTableFacetedFilter<TData extends RowData, TValue>({
   column,
   ...props
 }: DataTableFacetedFilterProps<TData, TValue>) {
-  if (!column) {
+  if (column === undefined) {
     return <DataTableFacetedFilterContent {...props} />
   }
 
@@ -64,13 +65,13 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
   columnFilterValue
 }: DataTableFacetedFilterContentProps<TData, TValue>) {
   const dir = useDirection()
-  const selectedValues = Array.isArray(columnFilterValue)
-    ? columnFilterValue.filter((value): value is string => typeof value === "string")
+  const selectedValues = A.isArray(columnFilterValue)
+    ? A.filter(columnFilterValue, (value): value is string => typeof value === "string")
     : []
   const hasSelection = A.isReadonlyArrayNonEmpty(selectedValues)
 
   function onValueChange(value: string | string[] | undefined) {
-    const values = Array.isArray(value) ? value : value ? [value] : []
+    const values = A.isArray(value) ? value : value !== undefined && Str.isNonEmpty(value) ? [value] : []
     column?.setFilterValue(A.isReadonlyArrayNonEmpty(values) ? values : undefined)
   }
 
@@ -111,7 +112,7 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
                         <bdi>{selected.length} selected</bdi>
                       </FacetedBadge>
                     ) : (
-                      selected.map((item) => (
+                      A.map(selected, (item) => (
                         <FacetedBadge key={item.value} className="max-w-40" title={item.label}>
                           <bdi className="truncate">{item.label}</bdi>
                         </FacetedBadge>
@@ -129,7 +130,7 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
         <FacetedList className="max-h-full">
           <FacetedEmpty>No results found.</FacetedEmpty>
           <FacetedGroup className="max-h-75 scroll-py-1 overflow-x-hidden overflow-y-auto">
-            {options.map((option) => (
+            {A.map(options, (option) => (
               <FacetedItem key={option.value} value={option.value}>
                 {option.icon && <option.icon />}
                 <bdi className="flex-1 truncate" title={option.label}>

@@ -22,11 +22,13 @@ import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 // Local change: `Effect` and `Result` carry the file actions' outcomes.
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashSet from "effect/MutableHashSet"
+import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Atom from "effect/reactivity/Atom"
 
 import type { RowData } from "@tanstack/react-table"
@@ -188,7 +190,7 @@ export function LongTextCell<TData extends RowData>(props: DataGridCellProps<TDa
 
   const onOpenFocus = () => {
     const textarea = textareaRef.current
-    if (!textarea) return
+    if (textarea === null) return
 
     textarea.focus()
     const length = textarea.value.length
@@ -302,7 +304,7 @@ export function NumberCell<TData extends RowData>(props: DataGridCellProps<TData
     if (input === null) return
     kept.setCancelling(false)
     input.focus()
-    if (getPendingChar(cell)) input.select()
+    if (hasPendingChar(cell)) input.select()
     return () => {
       inputRef.current = null
     }
@@ -343,9 +345,9 @@ export function UrlCell<TData extends RowData>(props: DataGridCellProps<TData>) 
   const onWrapperKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (!isEditing && isFocused && event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
       event.preventDefault()
-      if (!value) return
+      if (Str.isEmpty(value)) return
       const href = getUrlHref(value)
-      if (href) {
+      if (Str.isNonEmpty(href)) {
         window.open(href, "_blank", "noopener,noreferrer")
       } else {
         toastDangerousUrl()
@@ -360,7 +362,7 @@ export function UrlCell<TData extends RowData>(props: DataGridCellProps<TData>) 
     }
 
     const href = getUrlHref(value)
-    if (!href) {
+    if (Str.isEmpty(href)) {
       event.preventDefault()
       toastDangerousUrl()
       return
@@ -370,12 +372,12 @@ export function UrlCell<TData extends RowData>(props: DataGridCellProps<TData>) 
   }
 
   const displayValue = isEditing ? "" : value
-  const urlHref = displayValue ? getUrlHref(displayValue) : ""
-  const isDangerousUrl = displayValue && !urlHref
+  const urlHref = Str.isNonEmpty(displayValue) ? getUrlHref(displayValue) : ""
+  const isDangerousUrl = Str.isNonEmpty(displayValue) && Str.isEmpty(urlHref)
 
   return (
     <DataGridCell<TData> {...props} onCommit={onCommit} onCancel={onCancel} onKeyDown={onWrapperKeyDown} commitOnEnter>
-      {!isEditing && displayValue ? (
+      {!isEditing && Str.isNonEmpty(displayValue) ? (
         <div data-slot="data-grid-cell-content" dir="auto" className="size-full overflow-hidden">
           <a
             data-focused={isFocused && !isDangerousUrl ? "" : undefined}
@@ -488,7 +490,7 @@ export function SelectCell<TData extends RowData>(props: DataGridCellProps<TData
     commandRef.current?.focus()
   }
 
-  const displayLabel = value ? getOptionLabel(value, options) : null
+  const displayLabel = value !== undefined && Str.isNonEmpty(value) ? getOptionLabel(value, options) : null
 
   return (
     <DataGridCell<TData> {...props} ref={containerRef} onMouseDown={isEditing ? onEditingCellMouseDown : undefined}>
@@ -505,12 +507,12 @@ export function SelectCell<TData extends RowData>(props: DataGridCellProps<TData
           ref={commandRef}
           tabIndex={-1}
           className="bg-transparent p-px outline-none"
-          {...(value ? { defaultValue: value } : {})}
+          {...(value !== undefined && Str.isNonEmpty(value) ? { defaultValue: value } : {})}
           loop
         >
           <CommandList>
             <CommandGroup className="p-1.5">
-              {options.map((option) => (
+              {A.map(options, (option) => (
                 <CommandItem
                   key={option.value}
                   value={option.value}
@@ -525,7 +527,7 @@ export function SelectCell<TData extends RowData>(props: DataGridCellProps<TData
           </CommandList>
         </Command>
       </CellEditorPopover>
-      {displayLabel ? (
+      {displayLabel !== null && Str.isNonEmpty(displayLabel) ? (
         <Badge
           data-slot="data-grid-cell-content"
           dir="auto"
@@ -575,7 +577,7 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
   const onValueChange = (value: string) => {
     if (readOnly) return
     commitValues(
-      selectedValues.includes(value) ? selectedValues.filter((v) => v !== value) : [...selectedValues, value]
+      selectedValues.includes(value) ? A.filter(selectedValues, (v) => v !== value) : [...selectedValues, value]
     )
     clearSearch()
   }
@@ -587,7 +589,7 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
     if (readOnly) return
     event.stopPropagation()
     event.preventDefault()
-    commitValues(selectedValues.filter((v) => v !== valueToRemove))
+    commitValues(A.filter(selectedValues, (v) => v !== valueToRemove))
   })
 
   const clearAll = () => {
@@ -631,7 +633,10 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
     }
   }
 
-  const displayLabels = selectedValues.map((value) => getOptionLabel(value, options)).filter(Boolean)
+  const displayLabels = A.filter(
+    A.map(selectedValues, (value) => getOptionLabel(value, options)),
+    (label) => Str.isNonEmpty(label)
+  )
 
   const selectedValuesSet = MutableHashSet.fromIterable(selectedValues)
 
@@ -660,7 +665,7 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
         >
           <Command className="bg-transparent p-px **:data-[slot=command-input-wrapper]:min-w-16 **:data-[slot=command-input-wrapper]:flex-1 **:data-[slot=command-input-wrapper]:p-0 **:data-[slot=input-group]:h-auto! **:data-[slot=input-group]:rounded-none! **:data-[slot=input-group]:border-none **:data-[slot=input-group]:bg-transparent **:data-[slot=input-group-addon]:hidden **:data-[slot=input-group]:dark:bg-transparent">
             <div className="flex flex-wrap items-center gap-1 border-b px-3.5 py-2 has-data-[slot=badge]:px-1.75">
-              {selectedValues.map((value) => {
+              {A.map(selectedValues, (value) => {
                 const label = getOptionLabel(value, options)
 
                 return (
@@ -693,7 +698,7 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
             <CommandList className="max-h-full">
               <CommandEmpty>No options found.</CommandEmpty>
               <CommandGroup className="max-h-75 scroll-py-1.5 overflow-x-hidden overflow-y-auto p-1.5">
-                {options.map((option) => {
+                {A.map(options, (option) => {
                   const isSelected = MutableHashSet.has(selectedValuesSet, option.value)
 
                   return (
@@ -724,7 +729,7 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
       ) : null}
       {A.isReadonlyArrayNonEmpty(displayLabels) ? (
         <div className="flex flex-wrap items-center gap-x-1 overflow-hidden">
-          {visibleLabels.map((label, index) => (
+          {A.map(visibleLabels, (label, index) => (
             <Badge
               key={selectedValues[index]}
               variant="secondary"
@@ -750,12 +755,12 @@ export function DateCell<TData extends RowData>(props: DataGridCellProps<TData>)
   const { cell, rowHeight, isEditing, readOnly } = props
   const value = getDateCellValue(useCellValue(cell))
   const containerRef = React.useRef<HTMLDivElement>(null)
-  const isInvalidDate = Str.isNonEmpty(value) && !parseLocalDate(value)
+  const isInvalidDate = Str.isNonEmpty(value) && parseLocalDate(value) === null
 
-  const selectedDate = value ? (parseLocalDate(value) ?? undefined) : undefined
+  const selectedDate = Str.isNonEmpty(value) ? (parseLocalDate(value) ?? undefined) : undefined
 
   const onDateSelect = (date: Date | undefined) => {
-    if (!date || readOnly) return
+    if (date === undefined || readOnly) return
 
     cell.setValue(formatDateToString(date))
     cell.table.stopEditing()
@@ -775,7 +780,7 @@ export function DateCell<TData extends RowData>(props: DataGridCellProps<TData>)
           autoFocus
           captionLayout="dropdown"
           mode="single"
-          {...(selectedDate ? { defaultMonth: selectedDate } : {})}
+          {...(selectedDate !== undefined ? { defaultMonth: selectedDate } : {})}
           selected={selectedDate}
           onSelect={onDateSelect}
         />
@@ -826,11 +831,14 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
   // timeout, cleared by an effect's cleanup).
   const errorTimer = useAtomValue(oneTimer(React.useId()))
 
-  const files = uploadingFiles ? [...cellValue, ...uploadingFiles] : cellValue
-  const uploadingIds = MutableHashSet.fromIterable(uploadingFiles === null ? [] : uploadingFiles.map((file) => file.id))
+  const files = uploadingFiles !== null ? [...cellValue, ...uploadingFiles] : cellValue
+  const uploadingIds = MutableHashSet.fromIterable(
+    uploadingFiles === null ? [] : A.map(uploadingFiles, (file) => file.id)
+  )
   const isPending = uploadingFiles !== null || HashSet.size(deletingIds) > 0
 
-  const acceptedTypes = accept ? accept.split(",").map((t) => t.trim()) : null
+  const acceptedTypes =
+    accept !== undefined && Str.isNonEmpty(accept) ? A.map(Str.split(accept, ","), (t) => Str.trim(t)) : null
 
   const flashError: {
     (toastOptions: ExternalToast): (message: string) => void
@@ -846,7 +854,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
     if (readOnly || isPending || A.isReadonlyArrayEmpty(newFiles)) return
     clearError()
 
-    if (maxFiles && cellValue.length + newFiles.length > maxFiles) {
+    if (maxFiles !== 0 && cellValue.length + newFiles.length > maxFiles) {
       flashError(`Maximum ${maxFiles} files allowed`, {})
       return
     }
@@ -856,14 +864,14 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
 
     for (const file of newFiles) {
       const reason = validateFile(file, maxFileSize, acceptedTypes)
-      if (reason) {
+      if (reason !== null && Str.isNonEmpty(reason)) {
         rejected.push({ name: file.name, reason })
         continue
       }
       accepted.push({
         file,
         data: {
-          id: crypto.randomUUID(),
+          id: SecureRandom.uuidV4Unsafe(),
           name: file.name,
           size: file.size,
           type: file.type,
@@ -873,9 +881,9 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
     }
 
     const firstRejected = rejected[0]
-    if (firstRejected) {
+    if (firstRejected !== undefined) {
       const truncatedName =
-        firstRejected.name.length > 20 ? `${firstRejected.name.slice(0, 20)}...` : firstRejected.name
+        firstRejected.name.length > 20 ? `${pipe(firstRejected.name, Str.slice(0, 20))}...` : firstRejected.name
 
       flashError(firstRejected.reason, {
         description:
@@ -887,19 +895,19 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
 
     if (A.isReadonlyArrayEmpty(accepted)) return
 
-    setUploadingFiles(accepted.map(({ data }) => data))
+    setUploadingFiles(A.map(accepted, ({ data }) => data))
 
     let uploadedFiles: FileCellData[]
 
     const options = cell.table.options
     const uploadFiles = options.uploadFiles
-    if (uploadFiles) {
+    if (uploadFiles != null) {
       // Local change: a refused upload still shows a toast and clears the progress state.
       const uploaded = yield* Effect.result(
         settle(
           () =>
             uploadFiles.call(options, {
-              files: accepted.map(({ file }) => file),
+              files: A.map(accepted, ({ file }) => file),
               rowId,
               columnId
             }),
@@ -913,13 +921,13 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
       }
       uploadedFiles = uploaded.success
     } else {
-      uploadedFiles = accepted.map(({ file, data }) => ({
+      uploadedFiles = A.map(accepted, ({ file, data }) => ({
         ...data,
         url: createFileObjectUrl(cell.table, file)
       }))
     }
 
-    cell.setValue([...getFilesCellValue(cell.getValue()), ...uploadedFiles.filter((file) => file.url !== undefined)])
+    cell.setValue([...getFilesCellValue(cell.getValue()), ...A.filter(uploadedFiles, (file) => file.url !== undefined)])
     clearUploadingFiles()
   })
 
@@ -928,18 +936,18 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
     if (readOnly || isPending) return
     clearError()
 
-    const filesToDelete = cellValue.filter((file) => fileIds.includes(file.id))
+    const filesToDelete = A.filter(cellValue, (file) => fileIds.includes(file.id))
     if (A.isReadonlyArrayEmpty(filesToDelete)) return
 
     // Local change: the ids in the cell's order (`A.dedupe`), which `deleteFiles` is given as upstream's `Set` gave them,
     // and as a `HashSet`, which the atom holds and the cell reads.
-    const idListToDelete = A.dedupe(filesToDelete.map((file) => file.id))
+    const idListToDelete = A.dedupe(A.map(filesToDelete, (file) => file.id))
     const idsToDelete = HashSet.fromIterable(idListToDelete)
     setDeletingIds(idsToDelete)
 
     const options = cell.table.options
     const deleteFiles = options.deleteFiles
-    if (deleteFiles) {
+    if (deleteFiles != null) {
       // Local change: a refused delete still shows a toast and clears the pending state.
       const deleted = yield* Effect.result(
         settle(
@@ -959,7 +967,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
       }
     }
 
-    cell.setValue(getFilesCellValue(cell.getValue()).filter((file) => !HashSet.has(idsToDelete, file.id)))
+    cell.setValue(A.filter(getFilesCellValue(cell.getValue()), (file) => !HashSet.has(idsToDelete, file.id)))
     setDeletingIds(HashSet.empty())
   })
 
@@ -1058,10 +1066,10 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
               role="region"
               aria-labelledby={labelId}
               aria-describedby={descriptionId}
-              aria-invalid={!!error}
+              aria-invalid={error !== null && Str.isNonEmpty(error)}
               aria-disabled={isPending}
               data-dragging={isDragging ? "" : undefined}
-              data-invalid={error ? "" : undefined}
+              data-invalid={error !== null && Str.isNonEmpty(error) ? "" : undefined}
               data-disabled={isPending ? "" : undefined}
               tabIndex={isDragging || isPending ? -1 : 0}
               className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed p-6 transition-colors outline-none hover:bg-accent/30 focus-visible:border-ring/50 data-dragging:border-primary/30 data-dragging:bg-accent/30 data-invalid:border-destructive data-invalid:ring-destructive/20 data-disabled:pointer-events-none data-disabled:opacity-50"
@@ -1076,9 +1084,9 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
                 <p className="text-xs text-muted-foreground">or click to browse</p>
               </div>
               <p id={descriptionId} className="text-xs text-muted-foreground">
-                {maxFileSize
-                  ? `Max size: ${formatFileSize(maxFileSize)}${maxFiles ? ` • Max ${maxFiles} files` : ""}`
-                  : maxFiles
+                {maxFileSize !== 0 && !Number.isNaN(maxFileSize)
+                  ? `Max size: ${formatFileSize(maxFileSize)}${maxFiles !== 0 && !Number.isNaN(maxFiles) ? ` • Max ${maxFiles} files` : ""}`
+                  : maxFiles !== 0 && !Number.isNaN(maxFiles)
                     ? `Max ${maxFiles} files`
                     : "Select files to upload"}
               </p>
@@ -1104,7 +1112,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
                     variant="ghost"
                     className="h-6 text-xs text-muted-foreground"
                     onClick={() => {
-                      pageRuntime().runFork(deleteFiles(cellValue.map((file) => file.id)))
+                      pageRuntime().runFork(deleteFiles(A.map(cellValue, (file) => file.id)))
                     }}
                     disabled={isPending}
                   >
@@ -1112,7 +1120,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
                   </Button>
                 </div>
                 <div className="max-h-50 space-y-1 overflow-y-auto">
-                  {files.map((file) => {
+                  {A.map(files, (file) => {
                     const FileIcon = getFileIcon(file.type)
                     const isFileUploading = MutableHashSet.has(uploadingIds, file.id)
                     const isFileDeleting = HashSet.has(deletingIds, file.id)
@@ -1164,7 +1172,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
         </div>
       ) : A.isReadonlyArrayNonEmpty(files) ? (
         <div className="flex flex-wrap items-center gap-x-1 overflow-hidden">
-          {visibleFiles.map((file) => {
+          {A.map(visibleFiles, (file) => {
             const isUploading = MutableHashSet.has(uploadingIds, file.id)
 
             if (isUploading) {
@@ -1236,7 +1244,7 @@ function CellEditorPopover<TData extends RowData>({
   ...props
 }: CellEditorPopoverProps<TData>) {
   const onEditorOpenChange = (nextOpen: boolean) => {
-    if (onOpenChange) {
+    if (onOpenChange != null) {
       onOpenChange(nextOpen)
     } else {
       setCellEditing(cell, nextOpen, readOnly)
@@ -1259,9 +1267,9 @@ function CellEditorPopover<TData extends RowData>({
         aria-label={getColumnLabel(cell.column)}
         data-grid-cell-editor=""
         align="start"
-        sideOffset={overlap ? getOverlapOffset(rowHeight) : 0}
+        sideOffset={overlap === true ? getOverlapOffset(rowHeight) : 0}
         className={cn(CELL_EDITOR_CLASS_NAME, className)}
-        onOpenAutoFocus={onOpenFocus ? onOpenAutoFocus : undefined}
+        onOpenAutoFocus={onOpenFocus != null ? onOpenAutoFocus : undefined}
         onPointerDownOutside={onPointerDownOutside}
         onCloseAutoFocus={onCloseAutoFocus}
         {...props}
@@ -1302,13 +1310,13 @@ function useEditableText<TData extends RowData>({
           if (element === null) return
           element.focus()
 
-          if (!element.textContent && value) {
+          if (Str.isEmpty(element.textContent) && Str.isNonEmpty(value)) {
             element.textContent = value
           }
 
-          if (getPendingChar(cell)) {
+          if (hasPendingChar(cell)) {
             selectEditableText(element)
-          } else if (element.textContent) {
+          } else if (Str.isNonEmpty(element.textContent)) {
             moveCaretToEnd(element)
           }
           return () => {
@@ -1346,7 +1354,7 @@ function useEditableText<TData extends RowData>({
   const onCancel = () => {
     clearDraft()
     const element = textRef.current
-    if (!element) return
+    if (element === null) return
     // Blurring saves the DOM text, so the typed text is undone first.
     element.textContent = initialValue
     element.blur()
@@ -1372,7 +1380,7 @@ function parsePlainText(text: string) {
 }
 
 function parseUrlText(text: string) {
-  return text.trim() || null
+  return Str.trim(text) || null
 }
 
 interface EditableTextProps extends React.ComponentProps<"div"> {
@@ -1442,7 +1450,7 @@ const editorKept = Atom.family((_instance: string) =>
         if (
           kept !== undefined &&
           kept.deps.length === deps.length &&
-          kept.deps.every((dep, index) => Object.is(dep, deps[index]))
+          A.every(kept.deps, (dep, index) => Object.is(dep, deps[index]))
         ) {
           return kept.ref
         }
@@ -1535,7 +1543,7 @@ function filesOf(value: unknown): FileCellData[] {
 function getCellEditorDismiss(containerRef: React.RefObject<HTMLDivElement | null>) {
   const onPointerDownOutside = (event: Event) => {
     const container = containerRef.current
-    if (event.target instanceof Node && container?.contains(event.target)) {
+    if (event.target instanceof Node && container?.contains(event.target) === true) {
       event.preventDefault()
     }
   }
@@ -1543,7 +1551,7 @@ function getCellEditorDismiss(containerRef: React.RefObject<HTMLDivElement | nul
   const onCloseAutoFocus = (event: Event) => {
     event.preventDefault()
     const container = containerRef.current
-    if (!container?.closest('[role="grid"]')?.contains(document.activeElement)) {
+    if (container?.closest('[role="grid"]')?.contains(document.activeElement) !== true) {
       container?.focus()
     }
   }
@@ -1570,6 +1578,12 @@ function getPendingChar<TData extends RowData>(cell: DataGridCellProps<TData>["c
   return cell.table.getEditingCell()?.pendingChar ?? null
 }
 
+/** Whether the editing was opened by a key that the editor will type. */
+function hasPendingChar<TData extends RowData>(cell: DataGridCellProps<TData>["cell"]) {
+  const pendingChar = getPendingChar(cell)
+  return pendingChar !== null && Str.isNonEmpty(pendingChar)
+}
+
 function onEditingCellMouseDown(event: React.MouseEvent) {
   event.preventDefault()
 }
@@ -1577,26 +1591,28 @@ function onEditingCellMouseDown(event: React.MouseEvent) {
 const getOptionLabel: {
   (options: ColumnSelectOption[]): (value: string) => string
   (value: string, options: ColumnSelectOption[]): string
-} = dual(2, (value: string, options: ColumnSelectOption[]): string => {
-  return options.find((option) => option.value === value)?.label ?? value
-})
+} = dual(
+  2,
+  (value: string, options: ColumnSelectOption[]): string =>
+    O.getOrUndefined(A.findFirst(options, (option) => option.value === value))?.label ?? value
+)
 
 const validateFile: {
   (maxFileSize: number, acceptedTypes: string[] | null): (file: File) => string | null
   (file: File, maxFileSize: number, acceptedTypes: string[] | null): string | null
 } = dual(3, (file: File, maxFileSize: number, acceptedTypes: string[] | null): string | null => {
-  if (maxFileSize && file.size > maxFileSize) {
+  if (maxFileSize !== 0 && file.size > maxFileSize) {
     return `File size exceeds ${formatFileSize(maxFileSize)}`
   }
-  if (acceptedTypes) {
-    const fileExtension = `.${file.name.split(".").pop()}`
-    const isAccepted = acceptedTypes.some((type) => {
-      if (type.endsWith("/*")) {
-        const baseType = type.slice(0, -2)
-        return file.type.startsWith(`${baseType}/`)
+  if (acceptedTypes !== null) {
+    const fileExtension = `.${A.lastNonEmpty(Str.split(file.name, "."))}`
+    const isAccepted = A.some(acceptedTypes, (type) => {
+      if (pipe(type, Str.endsWith("/*"))) {
+        const baseType = pipe(type, Str.slice(0, -2))
+        return pipe(file.type, Str.startsWith(`${baseType}/`))
       }
-      if (type.startsWith(".")) {
-        return fileExtension.toLowerCase() === type.toLowerCase()
+      if (pipe(type, Str.startsWith("."))) {
+        return Str.toLowerCase(fileExtension) === Str.toLowerCase(type)
       }
       return file.type === type
     })

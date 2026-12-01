@@ -1,5 +1,7 @@
 "use client"
 
+import * as A from "effect/Array"
+
 import type { ReactTable, RowData } from "@tanstack/react-table"
 import { cn } from "cn"
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react"
@@ -117,7 +119,7 @@ function DataTablePaginationContent<TData extends RowData>({
             </SelectTrigger>
             <SelectContent side="top">
               <SelectGroup>
-                {sizeOptions.map((size) => (
+                {A.map(sizeOptions, (size) => (
                   <SelectItem key={size} value={`${size}`}>
                     {size}
                   </SelectItem>

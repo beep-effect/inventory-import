@@ -29,6 +29,8 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import * as React from "react"
 
+import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+
 import { stringify } from "@inventory/ui/Json"
 import { location, navigate } from "@inventory/ui/Route"
 
@@ -76,9 +78,9 @@ const sameValue: {
 } = dual(2, <T>(a: T, b: T): boolean => a === b)
 
 export function createParser<T>(options: {
-  parse: (value: string) => T | null
-  serialize: (value: T) => string
-  eq?: {
+  readonly parse: (value: string) => T | null
+  readonly serialize: (value: T) => string
+  readonly eq?: {
     (b: T): (a: T) => boolean
     (a: T, b: T): boolean
   }
@@ -167,7 +169,9 @@ type LoaderOptions<P> = { readonly urlKeys?: Partial<Record<keyof P, string>> }
 
 /** Reads a query string with the same parsers, for a server that filters and sorts. */
 export const createLoader: {
-  <P extends Record<string, AnyParser>>(options: LoaderOptions<P>): (parsers: P) => (input: LoaderInput) => ParserValues<P>
+  <P extends Record<string, AnyParser>>(
+    options: LoaderOptions<P>
+  ): (parsers: P) => (input: LoaderInput) => ParserValues<P>
   <P extends Record<string, AnyParser>>(parsers: P, options: LoaderOptions<P>): (input: LoaderInput) => ParserValues<P>
 } = dual(
   2,
@@ -175,15 +179,15 @@ export const createLoader: {
     parsers: P,
     options: LoaderOptions<P>
   ): ((input: LoaderInput) => ParserValues<P>) =>
-  (input: LoaderInput): ParserValues<P> => {
-    const params = toSearchParams(input)
-    const values: Record<string, unknown> = {}
-    for (const key of R.keys(parsers)) {
-      const parser = parsers[key] as AnyParser
-      values[key] = readValue(params, parser, options.urlKeys?.[key] ?? key)
+    (input: LoaderInput): ParserValues<P> => {
+      const params = toSearchParams(input)
+      const values: Record<string, unknown> = {}
+      for (const key of R.keys(parsers)) {
+        const parser = parsers[key] as AnyParser
+        values[key] = readValue(params, parser, options.urlKeys?.[key] ?? key)
+      }
+      return values as ParserValues<P>
     }
-    return values as ParserValues<P>
-  }
 )
 
 /** The state as it is kept: the keys that are set, in the order they were first set, with their parsed values. */
@@ -221,22 +225,23 @@ export const oneTimer = Atom.family((_instance: string) =>
   Atom.readable((get): OneTimer => {
     let waiting: Fiber.Fiber<void> | undefined
     const cancel = () => {
-      if (waiting !== undefined) waiting.pipe(Fiber.interrupt, Effect.runFork)
+      if (waiting !== undefined) pageRuntime().runFork(Fiber.interrupt(waiting))
       waiting = undefined
     }
     get.addFinalizer(cancel)
     return {
       start: dual(2, (run: () => void, ms: number): void => {
         cancel()
-        waiting = Duration.millis(ms).pipe(
-          Effect.sleep,
-          Effect.andThen(
-            Effect.sync(() => {
-              waiting = undefined
-              run()
-            })
-          ),
-          Effect.runFork
+        waiting = pageRuntime().runFork(
+          Duration.millis(ms).pipe(
+            Effect.sleep,
+            Effect.andThen(
+              Effect.sync(() => {
+                waiting = undefined
+                run()
+              })
+            )
+          )
         )
       }),
       cancel
@@ -435,7 +440,10 @@ export type TableStates<P extends Record<string, AnyParser>> = readonly [
   () => { values: ParserValues<P>; setKeys: string[] }
 ]
 
-function useTableStatesOf<P extends Record<string, AnyParser>>(parsers: P, options: TableStatesOptions): TableStates<P> {
+function useTableStatesOf<P extends Record<string, AnyParser>>(
+  parsers: P,
+  options: TableStatesOptions
+): TableStates<P> {
   const { urlKeys } = options
   const local = localTableState(React.useId())
   const registry = useAtomValue(atomRegistry)

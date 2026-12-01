@@ -7,9 +7,9 @@
 "use client"
 
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
-import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Random from "effect/Random"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
 import type { VariantProps } from "class-variance-authority"
@@ -18,6 +18,8 @@ import { cn } from "cn"
 import { PanelLeftIcon } from "lucide-react"
 import { Slot } from "radix-ui"
 import * as React from "react"
+
+import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
 import { Button } from "@inventory/ui/components/button"
 import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
@@ -549,7 +551,7 @@ function SidebarMenuButton({
     />
   )
 
-  if (tooltip === undefined || tooltip === "") {
+  if (tooltip === undefined || (typeof tooltip === "string" && Str.isEmpty(tooltip))) {
     return button
   }
 
@@ -620,7 +622,7 @@ function SidebarMenuBadge({ className, ...props }: React.ComponentProps<"div">) 
 
 /** One skeleton line's random width, made for each skeleton (its `useId`) and kept while it is on screen. */
 const skeletonWidth = Atom.family((_instance: string) =>
-  Atom.make(`${Effect.runSync(Random.nextIntBetween(50, 89))}%`).pipe(Atom.setIdleTTL("1 second"))
+  Atom.make(`${pageRuntime().runSync(Random.nextIntBetween(50, 89))}%`).pipe(Atom.setIdleTTL("1 second"))
 )
 
 function SidebarMenuSkeleton({

@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
@@ -15,6 +16,8 @@ import * as MutableHashSet from "effect/MutableHashSet"
 // Local change: `Option` and `Effect`, for the `try` statements upstream has here.
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type {
@@ -72,6 +75,16 @@ const VALID_BOOLEANS = HashSet.make("true", "false", "1", "0", "yes", "no", "che
 const CELL_KEY_SEPARATOR = "\u001f"
 const SCROLLBAR_HITBOX_SIZE = 16
 
+// JSON read and written through Schema: a value JSON cannot write, or text that is not JSON, is `None`.
+const JsonText = S.fromJsonString(S.Unknown)
+const readJson = S.decodeUnknownOption(JsonText)
+const writeJson = S.encodeUnknownOption(JsonText)
+
+// The date `new Date(text)` reads, through `Date.parse`, or `None` where it reads an invalid date.
+const readDate = (text: string): O.Option<Date> => O.map(DateTime.make(Date.parse(text)), DateTime.toDateUtc)
+
+const isNonEmptyText = (text: string | undefined): text is string => text !== undefined && Str.isNonEmpty(text)
+
 const ROW_HEIGHTS: Record<RowHeightValue, number> = {
   short: 36,
   medium: 56,
@@ -92,8 +105,8 @@ export function stringifyUnknown(value: unknown): string {
     return String(value)
   }
   if (value instanceof Date) return value.toISOString()
-  // Local change: `Option.liftThrowable` where upstream has a `try` statement; a value JSON cannot write is "".
-  return O.getOrElse(O.liftThrowable(() => JSON.stringify(value) ?? "")(), () => "")
+  // Local change: Schema's JSON writer where upstream has a `try` statement; a value JSON cannot write is "".
+  return O.getOrElse(writeJson(value), () => "")
 }
 
 /**
@@ -105,12 +118,15 @@ export const settle: {
   <T>(run: () => T | Effect.Effect<T, string>, fallback: string): Effect.Effect<T, string>
 } = dual(2, <T>(run: () => T | Effect.Effect<T, string>, fallback: string): Effect.Effect<T, string> =>
   Effect.try({ try: run, catch: (error) => (P.isError(error) ? error.message : fallback) }).pipe(
-    Effect.flatMap((running) => (Effect.isEffect(running) ? running : Effect.succeed(running)))
+    Effect.flatMap(toEffect)
   )
 )
 
+const toEffect = <T>(running: T | Effect.Effect<T, string>): Effect.Effect<T, string> =>
+  Effect.isEffect(running) ? running : Effect.succeed(running)
+
 export function getIsFileCellData(item: unknown): item is FileCellData {
-  return !!item && typeof item === "object" && "id" in item && "name" in item && "size" in item && "type" in item
+  return typeof item === "object" && item !== null && "id" in item && "name" in item && "size" in item && "type" in item
 }
 
 export function getTextCellValue(value: unknown): string {
@@ -119,7 +135,7 @@ export function getTextCellValue(value: unknown): string {
 
 export function getNumberCellValue(value: unknown): number | null {
   if (typeof value === "number") return Number.isFinite(value) ? value : null
-  if (typeof value !== "string" || Str.isEmpty(value.trim())) return null
+  if (typeof value !== "string" || Str.isEmpty(Str.trim(value))) return null
   const num = Number(value)
   return Number.isFinite(num) ? num : null
 }
@@ -133,12 +149,12 @@ export const formatNumberForDisplay: {
   (options: NumberFormatOptions): (value: number) => string
   (value: number, options: NumberFormatOptions): string
 } = dual(2, (value: number, { format: options }: NumberFormatOptions): string => {
-  if (!options) {
+  if (options === undefined) {
     defaultNumberFormat ??= new Intl.NumberFormat()
     return defaultNumberFormat.format(value)
   }
   let formatter = numberFormatCache.get(options)
-  if (!formatter) {
+  if (formatter === undefined) {
     formatter = new Intl.NumberFormat(undefined, options)
     numberFormatCache.set(options, formatter)
   }
@@ -148,7 +164,7 @@ export const formatNumberForDisplay: {
 export function getBooleanCellValue(value: unknown): boolean {
   if (typeof value === "boolean") return value
   if (typeof value === "string") {
-    return HashSet.has(TRUTHY_BOOLEANS, value.toLowerCase())
+    return HashSet.has(TRUTHY_BOOLEANS, Str.toLowerCase(value))
   }
   return value === 1
 }
@@ -166,12 +182,12 @@ export function getOptionCellValue(value: unknown): string | undefined {
 }
 
 export function getOptionsCellValue(value: unknown): string[] {
-  if (!Array.isArray(value)) return []
-  return value.filter((item): item is string => typeof item === "string")
+  if (!A.isArray(value)) return []
+  return A.filter(value, P.isString)
 }
 
 export function getFilesCellValue(value: unknown): FileCellData[] {
-  return Array.isArray(value) ? value.filter(getIsFileCellData) : []
+  return A.isArray(value) ? A.filter(value, getIsFileCellData) : []
 }
 
 export function getEmptyCellValue(variant: ColumnVariant | undefined): unknown {
@@ -188,7 +204,7 @@ export const serializeCellValue: {
   (value: unknown, variant: ColumnVariant | undefined): string
 } = dual(2, (value: unknown, variant: ColumnVariant | undefined): string => {
   if (variant === "file" || variant === "multi-select") {
-    return value ? JSON.stringify(value) : ""
+    return P.isTruthy(value) ? O.getOrElse(writeJson(value), () => "") : ""
   }
   return stringifyUnknown(value)
 })
@@ -231,62 +247,61 @@ type PastedValue = { value: unknown } | null
 export const parsePastedCellValue: {
   (meta: DataGridColumnMeta | undefined): (text: string) => PastedValue
   (text: string, meta: DataGridColumnMeta | undefined): PastedValue
-} = dual(2, (text: string, meta: DataGridColumnMeta | undefined): PastedValue => {
-  return Match.value(meta).pipe(
+} = dual(2, (text: string, meta: DataGridColumnMeta | undefined): PastedValue =>
+  Match.value(meta).pipe(
     Match.when({ variant: "number" }, (): PastedValue => {
-      if (!text) return { value: null }
+      if (Str.isEmpty(text)) return { value: null }
       const num = Number.parseFloat(text)
       return Number.isNaN(num) ? null : { value: num }
     }),
     Match.when({ variant: "boolean" }, (): PastedValue => {
-      if (!text) return { value: false }
-      const lower = text.toLowerCase()
+      if (Str.isEmpty(text)) return { value: false }
+      const lower = Str.toLowerCase(text)
       return HashSet.has(VALID_BOOLEANS, lower) ? { value: HashSet.has(TRUTHY_BOOLEANS, lower) } : null
     }),
     Match.when({ variant: "date" }, (): PastedValue => {
-      if (!text) return { value: null }
-      const date = new Date(text)
-      return Number.isNaN(date.getTime()) ? null : { value: date }
+      if (Str.isEmpty(text)) return { value: null }
+      return O.match(readDate(text), { onNone: () => null, onSome: (date) => ({ value: date }) })
     }),
     Match.when({ variant: "select" }, (meta): PastedValue => {
-      if (!text) return { value: null }
+      if (Str.isEmpty(text)) return { value: null }
       const matched = matchSelectOption(text, meta.options)
-      return matched ? { value: matched } : null
+      return isNonEmptyText(matched) ? { value: matched } : null
     }),
     Match.when({ variant: "multi-select" }, (meta): PastedValue => {
       const values = parseMultiSelectValues(text)
-      const validated = values.flatMap((item) => {
+      const validated = A.flatMap(values, (item) => {
         const matched = matchSelectOption(item, meta.options)
-        return matched ? [matched] : []
+        return isNonEmptyText(matched) ? [matched] : []
       })
       return A.isReadonlyArrayNonEmpty(values) && A.isReadonlyArrayEmpty(validated) ? null : { value: validated }
     }),
     Match.when({ variant: "file" }, (): PastedValue => {
-      if (!text) return { value: [] }
-      // Local change: `Option.liftThrowable` where upstream has a `try` statement; text that is not JSON is refused.
-      const read = O.liftThrowable((): unknown => JSON.parse(text))()
+      if (Str.isEmpty(text)) return { value: [] }
+      // Local change: Schema's JSON reader where upstream has a `try` statement; text that is not JSON is refused.
+      const read = readJson(text)
       if (O.isNone(read)) return null
       const parsed = read.value
-      if (!Array.isArray(parsed)) return null
-      const validFiles = parsed.filter(getIsFileCellData)
+      if (!A.isArray(parsed)) return null
+      const validFiles = A.filter(parsed, getIsFileCellData)
       return A.isReadonlyArrayNonEmpty(parsed) && A.isReadonlyArrayEmpty(validFiles) ? null : { value: validFiles }
     }),
     Match.when({ variant: "url" }, (): PastedValue => {
-      if (!text) return { value: "" }
+      if (Str.isEmpty(text)) return { value: "" }
       if (text[0] === "[" || text[0] === "{") return null
       // Local change: `Option.liftThrowable` where upstream has a `try` statement; text that is no URL may be a domain.
       if (O.isSome(O.liftThrowable(() => new URL(text))())) return { value: text }
       return DOMAIN_REGEX.test(text) ? { value: text } : null
     }),
-    Match.orElse((): PastedValue => ({ value: text ? parseTextValue(text) : "" }))
+    Match.orElse((): PastedValue => ({ value: Str.isNonEmpty(text) ? parseTextValue(text) : "" }))
   )
-})
+)
 
 export const parseTsv: {
   (fallbackColumnCount: number): (text: string) => string[][]
   (text: string, fallbackColumnCount: number): string[][]
 } = dual(2, (text: string, fallbackColumnCount: number): string[][] => {
-  if (text.startsWith('"') || text.includes('\t"')) {
+  if (Str.startsWith('"')(text) || Str.includes('\t"')(text)) {
     const rows: string[][] = []
     let currentRow: string[] = []
     let currentField = ""
@@ -294,7 +309,7 @@ export const parseTsv: {
     let i = 0
     const pushRow = () => {
       currentRow.push(currentField)
-      if (currentRow.length > 1 || currentRow.some(Str.isNonEmpty)) {
+      if (currentRow.length > 1 || A.some(currentRow, Str.isNonEmpty)) {
         rows.push(currentRow)
       }
       currentRow = []
@@ -341,7 +356,7 @@ export const parseTsv: {
     return rows
   }
 
-  const lines = text.split("\n").map((l) => l.replace(/\r$/, ""))
+  const lines = A.map(Str.split(text, "\n"), (l) => Str.replace(/\r$/, "")(l))
   let maxTabCount = 0
   for (const line of lines) {
     const n = countTabs(line)
@@ -359,40 +374,39 @@ export const parseTsv: {
     const tc = countTabs(line)
 
     if (tc === expectedTabCount) {
-      if (buf && bufTabCount === expectedTabCount) rows.push(buf.split("\t"))
+      if (Str.isNonEmpty(buf) && bufTabCount === expectedTabCount) rows.push(Str.split(buf, "\t"))
       buf = ""
       bufTabCount = 0
-      rows.push(line.split("\t"))
+      rows.push(Str.split(line, "\t"))
     } else {
-      buf = buf ? `${buf}\n${line}` : line
+      buf = Str.isNonEmpty(buf) ? `${buf}\n${line}` : line
       bufTabCount += tc
       if (bufTabCount === expectedTabCount) {
-        rows.push(buf.split("\t"))
+        rows.push(Str.split(buf, "\t"))
         buf = ""
         bufTabCount = 0
       }
     }
   }
 
-  if (buf && bufTabCount === expectedTabCount) rows.push(buf.split("\t"))
+  if (Str.isNonEmpty(buf) && bufTabCount === expectedTabCount) rows.push(Str.split(buf, "\t"))
 
-  return A.isReadonlyArrayNonEmpty(rows) ? rows : lines.filter(Str.isNonEmpty).map((l) => l.split("\t"))
+  return A.isReadonlyArrayNonEmpty(rows) ? rows : A.map(A.filter(lines, Str.isNonEmpty), (l) => Str.split(l, "\t"))
 })
 
 export const getCellKey: {
   (columnId: string): (rowId: string) => string
   (rowId: string, columnId: string): string
-} = dual(2, (rowId: string, columnId: string): string => {
-  return `${rowId}${CELL_KEY_SEPARATOR}${columnId}`
-})
+} = dual(2, (rowId: string, columnId: string): string => `${rowId}${CELL_KEY_SEPARATOR}${columnId}`)
 
 export function parseCellKey(cellKey: string): CellPosition {
-  const separatorIndex = cellKey.indexOf(CELL_KEY_SEPARATOR)
-  if (separatorIndex === -1) return { rowId: "", columnId: "" }
-  return {
-    rowId: cellKey.slice(0, separatorIndex),
-    columnId: cellKey.slice(separatorIndex + CELL_KEY_SEPARATOR.length)
-  }
+  return O.match(Str.indexOf(CELL_KEY_SEPARATOR)(cellKey), {
+    onNone: (): CellPosition => ({ rowId: "", columnId: "" }),
+    onSome: (separatorIndex): CellPosition => ({
+      rowId: Str.slice(0, separatorIndex)(cellKey),
+      columnId: Str.slice(separatorIndex + CELL_KEY_SEPARATOR.length)(cellKey)
+    })
+  })
 }
 
 export const getRowCellSelectionKey: {
@@ -409,17 +423,17 @@ export const getRowCellSelectionKey: {
 
 export function getFocusedCellPosition(ranges: CellSelectionState): CellPosition | null {
   const range = getActiveCellRange(ranges)
-  return range ? { rowId: range.anchorRowId, columnId: range.anchorColumnId } : null
+  return range !== null ? { rowId: range.anchorRowId, columnId: range.anchorColumnId } : null
 }
 
 export function getSelectionEdgePosition(ranges: CellSelectionState): CellPosition | null {
   const range = getActiveCellRange(ranges)
-  return range ? { rowId: range.focusRowId, columnId: range.focusColumnId } : null
+  return range !== null ? { rowId: range.focusRowId, columnId: range.focusColumnId } : null
 }
 
 export function getHasCellRangeSelection(ranges: CellSelectionState) {
   const range = getActiveCellRange(ranges)
-  if (!range) return false
+  if (range === null) return false
 
   return ranges.length > 1 || range.anchorRowId !== range.focusRowId || range.anchorColumnId !== range.focusColumnId
 }
@@ -431,7 +445,7 @@ export function renderDefaultCell(context: { renderValue: () => unknown }) {
 export function getHasCustomCell<TData extends RowData>(column: Column<DataGridFeatures, TData>) {
   const { cell, meta } = column.columnDef
 
-  return !meta?.variant && cell !== undefined && cell !== renderDefaultCell
+  return meta?.variant === undefined && cell !== undefined && cell !== renderDefaultCell
 }
 
 // Local patch: a column with both `meta.variant` and its own `cell` shows that `cell` while the person is not
@@ -439,7 +453,7 @@ export function getHasCustomCell<TData extends RowData>(column: Column<DataGridF
 export function getHasCustomDisplay<TData extends RowData>(column: Column<DataGridFeatures, TData>) {
   const { cell, meta } = column.columnDef
 
-  return !!meta?.variant && cell !== undefined && cell !== renderDefaultCell
+  return meta?.variant !== undefined && cell !== undefined && cell !== renderDefaultCell
 }
 
 export function getIsDataColumn<TData extends RowData>(column: Column<DataGridFeatures, TData> | undefined) {
@@ -458,7 +472,7 @@ export function getColumnLabel<TData extends RowData, TValue = unknown>(
   column: Column<DataGridFeatures, TData, TValue>
 ): string {
   const { header, meta } = column.columnDef
-  if (meta?.label) return meta.label
+  if (isNonEmptyText(meta?.label)) return meta.label
 
   return typeof header === "string" ? header : column.id
 }
@@ -506,13 +520,13 @@ export function getColumnVariantLabel(meta?: DataGridColumnMeta): {
 export const swapItems: {
   <T>(first: T, second: T): (items: T[]) => T[]
   <T>(items: T[], first: T, second: T): T[]
-} = dual(3, <T>(items: T[], first: T, second: T): T[] => {
-  return items.map((item) => {
+} = dual(3, <T>(items: T[], first: T, second: T): T[] =>
+  A.map(items, (item) => {
     if (item === first) return second
     if (item === second) return first
     return item
   })
-})
+)
 
 export function getColumnBorderVisibility<TData extends RowData>({
   column,
@@ -528,7 +542,7 @@ export function getColumnBorderVisibility<TData extends RowData>({
   const nextIsPinned = nextColumn?.getIsPinned()
   const isBeforeRightPinned = nextIsPinned === "end" && nextColumn?.getIsFirstColumn("end")
 
-  const showEndBorder = !isBeforeRightPinned && !isLastRightPinnedColumn
+  const showEndBorder = isBeforeRightPinned !== true && !isLastRightPinnedColumn
   const showStartBorder = isFirstRightPinnedColumn
 
   return {
@@ -545,8 +559,8 @@ export const getWindowedColumns: {
   (columnWindow: ColumnWindow | null): <T>(items: T[]) => WindowedColumnEntry<T>[]
   <T>(items: T[], columnWindow: ColumnWindow | null): WindowedColumnEntry<T>[]
 } = dual(2, <T>(items: T[], columnWindow: ColumnWindow | null): WindowedColumnEntry<T>[] => {
-  if (!columnWindow) {
-    return items.map((item, colIndex) => ({ type: "column", item, colIndex }))
+  if (columnWindow === null) {
+    return A.map(items, (item, colIndex): WindowedColumnEntry<T> => ({ type: "column", item, colIndex }))
   }
 
   const { startCount, centerCount, centerStart, centerEnd } = columnWindow
@@ -597,10 +611,10 @@ export function getColumnPinningStyle<TData extends RowData>(
   return {
     insetInlineStart: isPinned === "start" ? `${column.getStart("start")}px` : undefined,
     insetInlineEnd: isPinned === "end" ? `${column.getAfter("end")}px` : undefined,
-    position: isPinned ? "sticky" : "relative",
+    position: isPinned !== false ? "sticky" : "relative",
     background: "var(--background)",
     width: column.getSize(),
-    zIndex: isPinned ? 20 : undefined
+    zIndex: isPinned !== false ? 20 : undefined
   }
 }
 
@@ -625,9 +639,9 @@ export function getCellLayoutStyle({
   return {
     insetInlineStart: pinned === "start" ? `${pinnedOffset}px` : undefined,
     insetInlineEnd: pinned === "end" ? `${pinnedOffset}px` : undefined,
-    position: pinned ? "sticky" : "relative",
+    position: pinned !== false ? "sticky" : "relative",
     width,
-    zIndex: pinned ? 20 : undefined
+    zIndex: pinned !== false ? 20 : undefined
   }
 }
 
@@ -704,9 +718,11 @@ export function getColumnFitSize({
 export const getRowDisplayIndex: {
   (rowId: string): <TData extends RowData>(table: Table<DataGridFeatures, TData>) => number
   <TData extends RowData>(table: Table<DataGridFeatures, TData>, rowId: string): number
-} = dual(2, <TData extends RowData>(table: Table<DataGridFeatures, TData>, rowId: string): number => {
-  return table.getRowModel().rowsById[rowId]?.getDisplayIndex() ?? -1
-})
+} = dual(
+  2,
+  <TData extends RowData>(table: Table<DataGridFeatures, TData>, rowId: string): number =>
+    table.getRowModel().rowsById[rowId]?.getDisplayIndex() ?? -1
+)
 
 export function getTabTargetCell({
   rowIndex,
@@ -724,7 +740,7 @@ export function getTabTargetCell({
   getIsColumnTabbable?: (columnId: string) => boolean
 }): { rowIndex: number; columnId: string } | null {
   const colIndex = columnIds.indexOf(columnId)
-  if (colIndex === -1 || !columnIds.some(getIsColumnTabbable)) return null
+  if (colIndex === -1 || !A.some(columnIds, getIsColumnTabbable)) return null
 
   const step = isBackward ? -1 : 1
   let nextRowIndex = rowIndex
@@ -743,7 +759,7 @@ export function getTabTargetCell({
     if (nextRowIndex < 0 || nextRowIndex >= rowCount) return null
 
     const nextColumnId = columnIds[nextColIndex]
-    if (nextColumnId && getIsColumnTabbable(nextColumnId)) {
+    if (isNonEmptyText(nextColumnId) && getIsColumnTabbable(nextColumnId)) {
       return { rowIndex: nextRowIndex, columnId: nextColumnId }
     }
   }
@@ -752,32 +768,35 @@ export function getTabTargetCell({
 const matchSelectOption: {
   (options: ReadonlyArray<Pick<ColumnSelectOption, "value" | "label">>): (value: string) => string | undefined
   (value: string, options: ReadonlyArray<Pick<ColumnSelectOption, "value" | "label">>): string | undefined
-} = dual(
-  2,
-  (value: string, options: ReadonlyArray<Pick<ColumnSelectOption, "value" | "label">>): string | undefined => {
-    return options.find(
-      (o) =>
-        o.value === value ||
-        o.value.toLowerCase() === value.toLowerCase() ||
-        o.label.toLowerCase() === value.toLowerCase()
-    )?.value
-  }
+} = dual(2, (value: string, options: ReadonlyArray<Pick<ColumnSelectOption, "value" | "label">>): string | undefined =>
+  O.getOrUndefined(
+    O.map(
+      A.findFirst(
+        options,
+        (o) =>
+          o.value === value ||
+          Str.toLowerCase(o.value) === Str.toLowerCase(value) ||
+          Str.toLowerCase(o.label) === Str.toLowerCase(value)
+      ),
+      (o) => o.value
+    )
+  )
 )
 
 function parseMultiSelectValues(text: string): string[] {
-  // Local change: `Option.liftThrowable` where upstream has a `try` statement.
-  const parsed = O.getOrUndefined(O.liftThrowable((): unknown => JSON.parse(text))())
-  if (Array.isArray(parsed)) {
-    return parsed.filter((item): item is string => typeof item === "string")
+  // Local change: Schema's JSON reader where upstream has a `try` statement.
+  const parsed = O.getOrUndefined(readJson(text))
+  if (A.isArray(parsed)) {
+    return A.filter(parsed, P.isString)
   }
   // Falls back to comma-separated values.
-  return text ? text.split(",").map((item) => item.trim()) : []
+  return Str.isNonEmpty(text) ? A.map(Str.split(text, ","), (item) => Str.trim(item)) : []
 }
 
 function parseTextValue(text: string): unknown {
   if (ISO_DATE_REGEX.test(text)) {
-    const date = new Date(text)
-    if (!Number.isNaN(date.getTime())) return date.toLocaleDateString()
+    const date = readDate(text)
+    if (O.isSome(date)) return date.value.toLocaleDateString()
   }
 
   const firstChar = text[0]
@@ -785,22 +804,25 @@ function parseTextValue(text: string): unknown {
     return text
   }
 
-  // Local change: `Option.liftThrowable` where upstream has a `try` statement.
-  const read = O.liftThrowable((): unknown => JSON.parse(text))()
+  // Local change: Schema's JSON reader where upstream has a `try` statement.
+  const read = readJson(text)
   if (O.isNone(read)) {
-    const lower = text.toLowerCase()
+    const lower = Str.toLowerCase(text)
     if (lower === "true" || lower === "false") {
       return lower === "true" ? "Checked" : "Unchecked"
     }
     return text
   }
   const parsed = read.value
-  if (Array.isArray(parsed)) {
-    if (A.isReadonlyArrayNonEmpty(parsed) && parsed.every(getIsFileCellData)) {
-      return parsed.map((file) => file.name).join(", ")
+  if (A.isArray(parsed)) {
+    if (A.isReadonlyArrayNonEmpty(parsed) && A.every(parsed, getIsFileCellData)) {
+      return A.join(
+        A.map(parsed, (file) => file.name),
+        ", "
+      )
     }
-    if (parsed.every((item) => typeof item === "string")) {
-      return parsed.join(", ")
+    if (A.every(parsed, P.isString)) {
+      return A.join(parsed, ", ")
     }
   } else if (typeof parsed === "boolean") {
     return parsed ? "Checked" : "Unchecked"
@@ -861,13 +883,13 @@ export function scrollCellIntoView<TData extends RowData>(params: {
 
   const currentTable = tableRef.current
   const columnId = targetCell.dataset.columnId
-  if (columnId && currentTable?.getColumn(columnId)?.getIsPinned()) return
+  if (isNonEmptyText(columnId) && (currentTable?.getColumn(columnId)?.getIsPinned() ?? false) !== false) return
 
   const leftPinnedColumns = currentTable?.getStartVisibleLeafColumns() ?? []
   const rightPinnedColumns = currentTable?.getEndVisibleLeafColumns() ?? []
 
-  const leftPinnedWidth = leftPinnedColumns.reduce((sum, c) => sum + c.getSize(), 0)
-  const rightPinnedWidth = rightPinnedColumns.reduce((sum, c) => sum + c.getSize(), 0)
+  const leftPinnedWidth = A.reduce(leftPinnedColumns, 0, (sum, c) => sum + c.getSize())
+  const rightPinnedWidth = A.reduce(rightPinnedColumns, 0, (sum, c) => sum + c.getSize())
 
   const viewportLeft = isActuallyRtl
     ? containerRect.left + rightPinnedWidth + viewportOffset
@@ -885,7 +907,7 @@ export function scrollCellIntoView<TData extends RowData>(params: {
 
   let scrollDelta = 0
 
-  if (!direction) {
+  if (direction === undefined) {
     if (isClippedRight) {
       scrollDelta = cellRect.right - viewportRight
     } else if (isClippedLeft) {
@@ -909,11 +931,11 @@ export function scrollCellIntoView<TData extends RowData>(params: {
 export const getCellElement: {
   (rowId: string, columnId: string): (container: HTMLElement) => HTMLDivElement | null
   (container: HTMLElement, rowId: string, columnId: string): HTMLDivElement | null
-} = dual(3, (container: HTMLElement, rowId: string, columnId: string): HTMLDivElement | null => {
-  return container.querySelector<HTMLDivElement>(
+} = dual(3, (container: HTMLElement, rowId: string, columnId: string): HTMLDivElement | null =>
+  container.querySelector<HTMLDivElement>(
     `[data-slot="data-grid-cell"]:not([data-preview])[data-row-id="${escapeAttributeValue(rowId)}"][data-column-id="${escapeAttributeValue(columnId)}"]`
   )
-})
+)
 
 export function getCellFocusTarget(cellElement: HTMLElement): HTMLElement {
   if (cellElement.dataset.utility === undefined) return cellElement
@@ -948,7 +970,7 @@ export const getIsPointOnScrollbar: {
   (clientX: number, clientY: number): (container: HTMLElement | null) => boolean
   (container: HTMLElement | null, clientX: number, clientY: number): boolean
 } = dual(3, (container: HTMLElement | null, clientX: number, clientY: number): boolean => {
-  if (!container) return false
+  if (container === null) return false
 
   const rect = container.getBoundingClientRect()
   const isRtl = getComputedStyle(container).direction === "rtl"
@@ -1001,10 +1023,10 @@ export function moveCaretToEnd(element: HTMLElement) {
 }
 
 export function getUrlHref(urlString: string): string {
-  const trimmed = urlString.trim()
-  if (!trimmed || UNSAFE_PROTOCOL_REGEX.test(trimmed)) return ""
+  const trimmed = Str.trim(urlString)
+  if (Str.isEmpty(trimmed) || UNSAFE_PROTOCOL_REGEX.test(trimmed)) return ""
 
-  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+  if (Str.startsWith("http://")(trimmed) || Str.startsWith("https://")(trimmed)) {
     return trimmed
   }
 
@@ -1012,14 +1034,20 @@ export function getUrlHref(urlString: string): string {
 }
 
 export function parseLocalDate(dateStr: unknown): Date | null {
-  if (!dateStr) return null
   if (dateStr instanceof Date) return dateStr
   if (typeof dateStr !== "string") return null
   const match = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|T)/.exec(dateStr)
-  if (!match) return null
-  const [year, month, day] = match.slice(1).map(Number)
-  if (!year || !month || !day) return null
-  const date = new Date(year, month - 1, day)
+  if (match === null) return null
+  const [year, month, day] = A.map(match.slice(1), Number)
+  if (year === undefined || year === 0 || month === undefined || month === 0 || day === undefined || day === 0) {
+    return null
+  }
+  // Local change: `new Date(year, month - 1, day)` read a year below 100 as 19xx, so the check below refused it.
+  if (year < 100) return null
+  // Local change: the same local midnight as upstream's `new Date(year, month - 1, day)`, read from its ISO text.
+  const read = readDate(`${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}T00:00:00`)
+  if (O.isNone(read)) return null
+  const date = read.value
   if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
     return null
   }
@@ -1028,14 +1056,19 @@ export function parseLocalDate(dateStr: unknown): Date | null {
 
 export function formatDateToString(date: Date): string {
   const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, "0")
-  const day = String(date.getDate()).padStart(2, "0")
+  const month = pad(date.getMonth() + 1, 2)
+  const day = pad(date.getDate(), 2)
   return `${year}-${month}-${day}`
 }
 
+const pad: {
+  (length: number): (value: number) => string
+  (value: number, length: number): string
+} = dual(2, (value: number, length: number): string => Str.padStart(length, "0")(String(value)))
+
 export function formatDateForDisplay(dateStr: unknown): string {
   const date = parseLocalDate(dateStr)
-  if (!date) return typeof dateStr === "string" ? dateStr : ""
+  if (date === null) return typeof dateStr === "string" ? dateStr : ""
   return date.toLocaleDateString()
 }
 
@@ -1048,25 +1081,27 @@ export function formatFileSize(bytes: number): string {
 }
 
 export function getFileIcon(type: string): React.ComponentType<React.SVGProps<SVGSVGElement>> {
-  if (type.startsWith("image/")) return FileImage
-  if (type.startsWith("video/")) return FileVideo
-  if (type.startsWith("audio/")) return FileAudio
-  if (type.includes("pdf")) return FileText
-  if (type.includes("zip") || type.includes("rar")) return FileArchive
-  if (type.includes("word") || type.includes("document") || type.includes("doc")) {
+  const startsWith = (prefix: string) => Str.startsWith(prefix)(type)
+  const includes = (part: string) => Str.includes(part)(type)
+  if (startsWith("image/")) return FileImage
+  if (startsWith("video/")) return FileVideo
+  if (startsWith("audio/")) return FileAudio
+  if (includes("pdf")) return FileText
+  if (includes("zip") || includes("rar")) return FileArchive
+  if (includes("word") || includes("document") || includes("doc")) {
     return FileText
   }
-  if (type.includes("sheet") || type.includes("excel") || type.includes("xls")) {
+  if (includes("sheet") || includes("excel") || includes("xls")) {
     return FileSpreadsheet
   }
-  if (type.includes("presentation") || type.includes("powerpoint") || type.includes("ppt")) {
+  if (includes("presentation") || includes("powerpoint") || includes("ppt")) {
     return Presentation
   }
   return File
 }
 
 function escapeAttributeValue(value: string) {
-  return value.replace(/["\\]/g, "\\$&")
+  return Str.replace(/["\\]/g, "\\$&")(value)
 }
 
 // Local change: upstream's `dispatchInsertTextInput(element, text)` stood here, which told React of text its fallbacks
@@ -1083,7 +1118,7 @@ export const createFileObjectUrl: {
 } = dual(2, <TData extends RowData>(table: Table<DataGridFeatures, TData>, file: File): string => {
   const url = URL.createObjectURL(file)
   let urls = objectUrlsByStore.get(table.store)
-  if (!urls) {
+  if (urls === undefined) {
     urls = MutableHashSet.empty()
     objectUrlsByStore.set(table.store, urls)
   }
@@ -1100,14 +1135,14 @@ export const revokeFileObjectUrls: {
   2,
   <TData extends RowData>(table: Table<DataGridFeatures, TData>, { data = [] }: RevokeFileObjectUrlsOptions): void => {
     const urls = objectUrlsByStore.get(table.store)
-    if (!urls) return
+    if (urls === undefined) return
     objectUrlsByStore.delete(table.store)
 
     const keptUrls = MutableHashSet.empty<string>()
     for (const row of data) {
-      if (typeof row !== "object" || row === null) continue
-      for (const value of Object.values(row)) {
-        if (!Array.isArray(value)) continue
+      if (!P.isObjectOrArray(row)) continue
+      for (const value of A.isArray(row) ? row : R.values(row)) {
+        if (!A.isArray(value)) continue
         for (const file of value) {
           const url = (file as { url?: unknown } | null)?.url
           if (typeof url === "string" && MutableHashSet.has(urls, url)) MutableHashSet.add(keptUrls, url)
@@ -1123,6 +1158,7 @@ export const revokeFileObjectUrls: {
 const getSizeVar: {
   (prefix: string): (id: string) => string
   (id: string, prefix: string): string
-} = dual(2, (id: string, prefix: string): string => {
-  return `calc(var(--${prefix}-${id.replace(/[^\w-]/g, "\\$&")}-size) * 1px)`
-})
+} = dual(
+  2,
+  (id: string, prefix: string): string => `calc(var(--${prefix}-${Str.replace(/[^\w-]/g, "\\$&")(id)}-size) * 1px)`
+)

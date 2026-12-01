@@ -586,7 +586,7 @@ function SortableOverlay(props: SortableOverlayProps) {
     >
       <SortableOverlayContext.Provider value={true}>
         {context.activeId !== null &&
-        context.activeId !== "" &&
+        !(typeof context.activeId === "string" && Str.isEmpty(context.activeId)) &&
         context.activeId !== 0 &&
         !Number.isNaN(context.activeId)
           ? typeof children === "function"

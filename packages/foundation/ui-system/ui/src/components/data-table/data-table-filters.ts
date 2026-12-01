@@ -6,15 +6,27 @@
  */
 
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
+import * as DateTime from "effect/DateTime"
+import { dual, pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-import type { ColumnFilter, FilterFn, Row, RowData, RowModel, Table, TableFeatures } from "@tanstack/react-table"
+import type {
+  ColumnFilter,
+  ExtractFilterMeta,
+  FilterFn,
+  Row,
+  RowData,
+  RowModel,
+  Table,
+  TableFeatures
+} from "@tanstack/react-table"
 import { constructFilterFn, constructRow, makeObjectMap, tableMemo } from "@tanstack/react-table"
 
+import { stringify } from "@inventory/ui/Json"
 import type {
   ColumnFilterItem,
   DataTableColumnMeta,
@@ -49,9 +61,11 @@ export const matchesFilter: {
   const ordered = (ordering: OrderingOperators) => compare(cellValue, value, ordering, isDate)
 
   return FilterOperators.match(operator, {
-    iLike: () => (typeof value === "string" ? getLowercaseText(cellValue).includes(value.toLowerCase()) : true),
+    iLike: () =>
+      typeof value === "string" ? pipe(getLowercaseText(cellValue), Str.includes(Str.toLowerCase(value))) : true,
 
-    notILike: () => (typeof value === "string" ? !getLowercaseText(cellValue).includes(value.toLowerCase()) : true),
+    notILike: () =>
+      typeof value === "string" ? !pipe(getLowercaseText(cellValue), Str.includes(Str.toLowerCase(value))) : true,
 
     eq: () => {
       if (variant === "boolean") return getBooleanString(cellValue) === value
@@ -67,9 +81,9 @@ export const matchesFilter: {
       return stringifyFilterValue(cellValue) !== String(value)
     },
 
-    inArray: () => (Array.isArray(value) ? value.includes(stringifyFilterValue(cellValue)) : true),
+    inArray: () => (A.isArray(value) ? value.includes(stringifyFilterValue(cellValue)) : true),
 
-    notInArray: () => (Array.isArray(value) ? !value.includes(stringifyFilterValue(cellValue)) : true),
+    notInArray: () => (A.isArray(value) ? !value.includes(stringifyFilterValue(cellValue)) : true),
 
     lt: ordered,
     lte: ordered,
@@ -84,14 +98,36 @@ export const matchesFilter: {
   })
 })
 
-export const dataTableFilterFn = constructFilterFn({
+const dataTableFilterDef = constructFilterFn({
   filter: (dataValue, filterValue, row, columnId) => {
     const variant = getFilterVariant(row.table.getColumn(columnId)?.columnDef.meta as DataTableColumnMeta | undefined)
     const item = createPlainFilter(columnId, variant, filterValue)
-    return !item || matchesFilter(dataValue, item)
+    return item === null || matchesFilter(dataValue, item)
   },
   autoRemove: (value) => value === undefined
 })
+
+// `filterValue` is `any`, as TanStack's `FilterFn` takes it.
+type DataTableFilterFnDual = {
+  <TRowFeatures extends TableFeatures, TRowData extends RowData>(
+    columnId: string,
+    filterValue: any,
+    addMeta?: ((meta: ExtractFilterMeta<TRowFeatures>) => void) | undefined
+  ): (row: Row<TRowFeatures, TRowData>) => boolean
+  <TRowFeatures extends TableFeatures, TRowData extends RowData>(
+    row: Row<TRowFeatures, TRowData>,
+    columnId: string,
+    filterValue: any,
+    addMeta?: ((meta: ExtractFilterMeta<TRowFeatures>) => void) | undefined
+  ): boolean
+}
+
+// Local change: the table calls it row first; a call that starts with the column id (a string, never a row) returns
+// the test for a row. Its `filter` and `autoRemove` stay on it, as `constructFilterFn` left them.
+export const dataTableFilterFn: typeof dataTableFilterDef & DataTableFilterFnDual = Object.assign(
+  dual<DataTableFilterFnDual, typeof dataTableFilterDef>((args) => !P.isString(args[0]), dataTableFilterDef),
+  dataTableFilterDef
+)
 
 export function createDataTableFilteredRowModel<TFeatures extends TableFeatures, TData extends RowData>() {
   return (table: Table<TFeatures, TData>) => {
@@ -118,7 +154,7 @@ export function createDataTableFilteredRowModel<TFeatures extends TableFeatures,
       fn: () => {
         const rows = table.getPreFilteredRowModel()
         const key = getFilteringKey(instance)
-        if (previous && previous.rows === rows && previous.key === key) {
+        if (previous !== undefined && previous.rows === rows && previous.key === key) {
           return previous.result
         }
 
@@ -156,7 +192,7 @@ export function createDataTableFacetedRowModel<TFeatures extends TableFeatures, 
 }
 
 function getLowercaseText(value: unknown) {
-  return stringifyFilterValue(value).toLowerCase()
+  return Str.toLowerCase(stringifyFilterValue(value))
 }
 
 function getBooleanString(value: unknown) {
@@ -177,16 +213,24 @@ function parseTime(value: unknown) {
   return parseFilterDate(value)?.getTime() ?? Number.NaN
 }
 
+// The local clock set on the instant, as `Date#setHours` sets it; NaN where the instant is not a date.
+const setLocalTime: {
+  (hours: number, minutes: number, seconds: number, milliseconds: number): (time: number) => number
+  (time: number, hours: number, minutes: number, seconds: number, milliseconds: number): number
+} = dual(5, (time: number, hours: number, minutes: number, seconds: number, milliseconds: number): number =>
+  O.match(DateTime.make(time), {
+    onNone: () => Number.NaN,
+    onSome: (instant) =>
+      DateTime.toEpochMillis(DateTime.mutate(instant, (date) => date.setHours(hours, minutes, seconds, milliseconds)))
+  })
+)
+
 function startOfDay(time: number) {
-  const date = new Date(time)
-  date.setHours(0, 0, 0, 0)
-  return date.getTime()
+  return setLocalTime(time, 0, 0, 0, 0)
 }
 
 function endOfDay(time: number) {
-  const date = new Date(time)
-  date.setHours(23, 59, 59, 999)
-  return date.getTime()
+  return setLocalTime(time, 23, 59, 59, 999)
 }
 
 function parseNumber(value: unknown) {
@@ -198,7 +242,7 @@ const compare: {
   (value: unknown, operator: "lt" | "lte" | "gt" | "gte", isDate: boolean): (cellValue: unknown) => boolean
   (cellValue: unknown, value: unknown, operator: "lt" | "lte" | "gt" | "gte", isDate: boolean): boolean
 } = dual(4, (cellValue: unknown, value: unknown, operator: "lt" | "lte" | "gt" | "gte", isDate: boolean): boolean => {
-  if (Array.isArray(value)) return true
+  if (A.isArray(value)) return true
 
   let cell: number
   let target: number
@@ -226,11 +270,11 @@ const getIsBetween: {
   (value: unknown, isDate: boolean): (cellValue: unknown) => boolean
   (cellValue: unknown, value: unknown, isDate: boolean): boolean
 } = dual(3, (cellValue: unknown, value: unknown, isDate: boolean): boolean => {
-  if (!Array.isArray(value) || value.length !== 2) return true
+  if (!A.isArray(value) || value.length !== 2) return true
 
   const [rawStart, rawEnd] = value
-  const hasStart = Str.isNonEmpty(stringifyFilterValue(rawStart).trim())
-  const hasEnd = Str.isNonEmpty(stringifyFilterValue(rawEnd).trim())
+  const hasStart = Str.isNonEmpty(Str.trim(stringifyFilterValue(rawStart)))
+  const hasEnd = Str.isNonEmpty(Str.trim(stringifyFilterValue(rawEnd)))
 
   if (!hasStart && !hasEnd) return true
 
@@ -254,7 +298,7 @@ function getIsEmptyValue(value: unknown) {
     value === null ||
     value === undefined ||
     (P.isString(value) && Str.isEmpty(value)) ||
-    (Array.isArray(value) && A.isReadonlyArrayEmpty(value))
+    (A.isArray(value) && A.isReadonlyArrayEmpty(value))
   )
 }
 
@@ -290,7 +334,7 @@ function getFilteringKey<TFeatures extends TableFeatures, TData extends RowData>
 ) {
   const filters = asFilterItems(instance.atoms.columnFilters?.get() ?? [])
 
-  return JSON.stringify([
+  return stringify([
     getActiveFiltersKey(filters),
     instance.atoms.joinOperator?.get() ?? "and",
     stringifyFilterValue(instance.atoms.globalFilter?.get())
@@ -318,8 +362,8 @@ const getFilteredRowModel: {
 
     for (const filter of asFilterItems(instance.atoms.columnFilters?.get() ?? [])) {
       const column = instance.getColumn(filter.id)
-      const test = column ? getFilterTest(column, filter) : null
-      if (!test) continue
+      const test = column === undefined ? null : getFilterTest(column, filter)
+      if (test === null) continue
       MutableHashMap.set(
         testsByColumn,
         filter.id,
@@ -338,10 +382,11 @@ const getFilteredRowModel: {
 
       if (hasFilters) {
         for (const [columnId, tests] of testsByColumn) {
-          results[columnId] = joinOperator === "or" ? tests.some((test) => test(row)) : tests.every((test) => test(row))
+          results[columnId] =
+            joinOperator === "or" ? A.some(tests, (test) => test(row)) : A.every(tests, (test) => test(row))
         }
         if (A.isReadonlyArrayNonEmpty(globalTests)) {
-          results[GLOBAL_FILTER_ID] = globalTests.some((test) => test(row))
+          results[GLOBAL_FILTER_ID] = A.some(globalTests, (test) => test(row))
         }
       }
 
@@ -372,7 +417,7 @@ const getFilterTest: {
   ): RowTest<TFeatures, TData> | null => {
     const filterFn = column.getFilterFn?.()
 
-    if (getIsPlainFilter(filter) && filterFn && !Object.is(filterFn, dataTableFilterFn)) {
+    if (getIsPlainFilter(filter) && filterFn !== undefined && !Object.is(filterFn, dataTableFilterFn)) {
       const plainValue = getPlainFilterValue(filter)
       const value = filterFn.resolveFilterValue?.(plainValue) ?? plainValue
       return (row) => filterFn(row, column.id, value)
@@ -394,17 +439,19 @@ function getGlobalFilterTests<TFeatures extends TableFeatures, TData extends Row
     globalFilter === undefined ||
     globalFilter === null ||
     (P.isString(globalFilter) && Str.isEmpty(globalFilter)) ||
-    !filterFn
+    filterFn === undefined
   ) {
     return []
   }
 
   const value = filterFn.resolveFilterValue?.(globalFilter) ?? globalFilter
 
-  return instance
-    .getAllLeafColumns()
-    .filter((column) => column.getCanGlobalFilter?.())
-    .map((column) => (row) => filterFn(row, column.id, value))
+  return A.map(
+    A.filter(instance.getAllLeafColumns(), (column) => column.getCanGlobalFilter?.() === true),
+    (column): RowTest<TFeatures, TData> =>
+      (row) =>
+        filterFn(row, column.id, value)
+  )
 }
 
 type SetFilterResultsOptions = { readonly results?: Record<string, boolean> | undefined }
@@ -513,7 +560,7 @@ const filterRows: {
       return filtered
     })
 
-    if (instance.options.filterFromLeafRows) {
+    if (instance.options.filterFromLeafRows === true) {
       const filtered = fromLeafs(rows, 0)
       addToFlat(filtered)
       return { rows: filtered, flatRows, rowsById }
@@ -548,10 +595,12 @@ const getRowPasses: {
       return false
     }
 
-    const columnIds = Object.keys(results).filter((id) => id !== GLOBAL_FILTER_ID && id !== excludedColumnId)
+    const columnIds = A.filter(R.keys(results), (id) => id !== GLOBAL_FILTER_ID && id !== excludedColumnId)
     if (A.isReadonlyArrayEmpty(columnIds)) return true
 
-    return joinOperator === "or" ? columnIds.some((id) => results[id]) : columnIds.every((id) => results[id])
+    return joinOperator === "or"
+      ? A.some(columnIds, (id) => results[id] === true)
+      : A.every(columnIds, (id) => results[id] === true)
   }
 )
 
@@ -579,7 +628,7 @@ const getFacetedRowModel: {
       globalFilter !== null &&
       !(P.isString(globalFilter) && Str.isEmpty(globalFilter))
     const hasOtherFilters =
-      hasGlobalFilter || (instance.atoms.columnFilters?.get() ?? []).some((filter) => filter.id !== columnId)
+      hasGlobalFilter || A.some(instance.atoms.columnFilters?.get() ?? [], (filter) => filter.id !== columnId)
 
     if (!hasOtherFilters || A.isReadonlyArrayEmpty(rowModel.rows)) return rowModel
 

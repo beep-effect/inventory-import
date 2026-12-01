@@ -416,24 +416,24 @@ function DataGridViewport<TData extends RowData>({
     [rowVirtualizerRef, rowSize],
     () =>
       ({ startIndex, endIndex, overscan: overscanProp, count }: Range) => {
-      const overscan = viewport.scroll.current.isJumping ? 0 : overscanProp
-      const direction = rowVirtualizerRef.current?.scrollDirection ?? null
-      const before =
-        direction === "forward"
-          ? Math.ceil(overscan / 3)
-          : direction === "backward"
-            ? overscan * 2 - Math.ceil(overscan / 3)
-            : overscan
-      const viewportHeight = rowVirtualizerRef.current?.scrollRect?.height ?? 0
-      const visibleCount = viewportHeight > 0 ? Math.ceil(viewportHeight / rowSize) + 1 : endIndex - startIndex + 1
-      const total = Math.min(count, visibleCount + overscan * 2)
-      const start = Math.max(0, Math.min(startIndex - before, count - total))
-      const indexes: number[] = []
-      for (let index = start; index < start + total; index++) {
-        indexes.push(index)
+        const overscan = viewport.scroll.current.isJumping ? 0 : overscanProp
+        const direction = rowVirtualizerRef.current?.scrollDirection ?? null
+        const before =
+          direction === "forward"
+            ? Math.ceil(overscan / 3)
+            : direction === "backward"
+              ? overscan * 2 - Math.ceil(overscan / 3)
+              : overscan
+        const viewportHeight = rowVirtualizerRef.current?.scrollRect?.height ?? 0
+        const visibleCount = viewportHeight > 0 ? Math.ceil(viewportHeight / rowSize) + 1 : endIndex - startIndex + 1
+        const total = Math.min(count, visibleCount + overscan * 2)
+        const start = Math.max(0, Math.min(startIndex - before, count - total))
+        const indexes: number[] = []
+        for (let index = start; index < start + total; index++) {
+          indexes.push(index)
+        }
+        return indexes
       }
-      return indexes
-    }
   )
 
   const getRowKey = viewport.keep.getRowKey([rowSize], () => (index: number) => `${index}:${rowSize}`)
@@ -456,7 +456,7 @@ function DataGridViewport<TData extends RowData>({
     const activeColumnIds = [table.getFocusedCell()?.column.id, table.atoms.editingCell.get()?.columnId]
     const columnsNow = viewport.latest.current?.centerColumns ?? []
     for (const columnId of activeColumnIds) {
-      if (columnId === undefined || columnId === "") continue
+      if (columnId === undefined || Str.isEmpty(columnId)) continue
       const index = O.getOrElse(
         A.findFirstIndex(columnsNow, (column) => column.id === columnId),
         () => -1
@@ -583,20 +583,20 @@ function DataGridViewport<TData extends RowData>({
           <DataGridRowContext value={rowContext}>
             {pipe(rowVirtualizer.getVirtualItems(), (items) =>
               A.map(items, (virtualItem) => {
-              const row = rows[virtualItem.index]
-              if (row === undefined) return null
+                const row = rows[virtualItem.index]
+                if (row === undefined) return null
 
-              return (
-                <DataGridRow
-                  key={virtualItem.index % items.length}
-                  row={row}
-                  leafColumns={leafColumns}
-                  virtualItem={virtualItem}
-                  columnWindow={columnWindow}
-                  isScrolling={isScrolling || deferredIsScrolling}
-                />
-              )
-            })
+                return (
+                  <DataGridRow
+                    key={virtualItem.index % items.length}
+                    row={row}
+                    leafColumns={leafColumns}
+                    virtualItem={virtualItem}
+                    columnWindow={columnWindow}
+                    isScrolling={isScrolling || deferredIsScrolling}
+                  />
+                )
+              })
             )}
           </DataGridRowContext>
         </div>
@@ -662,7 +662,7 @@ function getColumnWindowKey(params: {
 }
 
 function parseColumnWindowKey(key: string): ColumnWindow | null {
-  if (key === "") return null
+  if (Str.isEmpty(key)) return null
   const [startCount, centerCount, centerStart, centerEnd, items = ""] = Str.split(key, "|")
   return {
     startCount: Number(startCount),
@@ -671,7 +671,7 @@ function parseColumnWindowKey(key: string): ColumnWindow | null {
     centerEnd: Number(centerEnd),
     items: pipe(
       Str.split(items, ","),
-      A.filter((item) => item !== ""),
+      A.filter((item) => Str.isNonEmpty(item)),
       A.map((item) => {
         const [index, start, end] = A.map(Str.split(item, ":"), Number)
         return { index: index ?? 0, start: start ?? 0, end: end ?? 0 }

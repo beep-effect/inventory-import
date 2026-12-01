@@ -15,6 +15,7 @@ import * as A from "effect/Array"
 import { dual, identity, pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 import type { Column, Header, ReactTable, RowData, SortDirection, Table } from "@tanstack/react-table"
 import { Subscribe } from "@tanstack/react-table"
@@ -211,19 +212,19 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
                 ["right", rightPosition]
               ] as const,
               ([side, position]) => {
-              const isPinned = pinnedPosition === position
+                const isPinned = pinnedPosition === position
 
-              return (
-                <DropdownMenuItem
-                  key={side}
-                  className="[&_svg]:text-muted-foreground"
-                  onSelect={() => column.pin(isPinned ? false : position)}
-                >
-                  {isPinned ? <PinOffIcon /> : <PinIcon />}
-                  {isPinned ? `Unpin from ${side}` : `Pin to ${side}`}
-                </DropdownMenuItem>
-              )
-            }
+                return (
+                  <DropdownMenuItem
+                    key={side}
+                    className="[&_svg]:text-muted-foreground"
+                    onSelect={() => column.pin(isPinned ? false : position)}
+                  >
+                    {isPinned ? <PinOffIcon /> : <PinIcon />}
+                    {isPinned ? `Unpin from ${side}` : `Pin to ${side}`}
+                  </DropdownMenuItem>
+                )
+              }
             )}
           </DropdownMenuGroup>
         </>
@@ -307,15 +308,16 @@ function DataGridColumnResizerImpl<TData extends RowData, TValue>({
   function onDoubleClick(event: React.MouseEvent<HTMLDivElement>) {
     const column = header.column
     const gridElement = event.currentTarget.closest<HTMLElement>('[role="grid"]')
-    const fitSize = gridElement !== null
-      ? getColumnFitSize({
-          gridElement,
-          columnId: column.id,
-          minSize,
-          maxSize,
-          wrapperContentSize: getBadgeColumnContentSize(column, table)
-        })
-      : null
+    const fitSize =
+      gridElement !== null
+        ? getColumnFitSize({
+            gridElement,
+            columnId: column.id,
+            minSize,
+            maxSize,
+            wrapperContentSize: getBadgeColumnContentSize(column, table)
+          })
+        : null
 
     if (fitSize === null) {
       column.resetSize()
@@ -381,8 +383,10 @@ const getBadgeColumnContentSize: {
               items: pipe(
                 value,
                 A.filter((item): item is string => typeof item === "string"),
-                A.map((item) => O.match(MutableHashMap.get(labelByValue, item), { onNone: () => item, onSome: identity })),
-                A.filter((label) => label !== "")
+                A.map((item) =>
+                  O.match(MutableHashMap.get(labelByValue, item), { onNone: () => item, onSome: identity })
+                ),
+                A.filter((label) => Str.isNonEmpty(label))
               ),
               getLabel: (label) => label
             })

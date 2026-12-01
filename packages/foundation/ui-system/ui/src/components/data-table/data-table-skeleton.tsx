@@ -1,3 +1,5 @@
+import * as A from "effect/Array"
+
 import { cn } from "cn"
 
 import { Skeleton } from "@inventory/ui/components/skeleton"
@@ -39,7 +41,7 @@ export function DataTableSkeleton({
       <span className="sr-only">Loading table…</span>
       <div aria-hidden="true" className="flex w-full items-center justify-between gap-2 overflow-auto p-1">
         <div className="flex flex-1 items-center gap-2">
-          {Array.from({ length: filterCount }).map((_, i) => (
+          {A.map(Array.from({ length: filterCount }), (_, i) => (
             <Skeleton key={i} className="h-8 w-18 rounded-lg" />
           ))}
         </div>
@@ -49,7 +51,7 @@ export function DataTableSkeleton({
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              {Array.from({ length: columnCount }).map((_, j) => (
+              {A.map(Array.from({ length: columnCount }), (_, j) => (
                 <TableHead
                   key={j}
                   style={{
@@ -63,9 +65,9 @@ export function DataTableSkeleton({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {Array.from({ length: rowCount }).map((_, i) => (
+            {A.map(Array.from({ length: rowCount }), (_, i) => (
               <TableRow key={i} className="hover:bg-transparent">
-                {Array.from({ length: columnCount }).map((_, j) => (
+                {A.map(Array.from({ length: columnCount }), (_, j) => (
                   <TableCell
                     key={j}
                     style={{

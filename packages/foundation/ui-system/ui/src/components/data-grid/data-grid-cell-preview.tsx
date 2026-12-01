@@ -9,6 +9,7 @@
 import * as A from "effect/Array"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 import type { Cell, ColumnPinningPosition, RowData } from "@tanstack/react-table"
 import { cn } from "cn"
@@ -180,11 +181,12 @@ function getPreviewContent<TData extends RowData>({
       )
 
       return {
-        content: label !== undefined && label !== "" ? (
-          <span dir="auto" className={cn(BADGE_CLASS_NAME, "h-auto whitespace-pre-wrap", lineClampClassName)}>
-            {label}
-          </span>
-        ) : null
+        content:
+          label !== undefined && Str.isNonEmpty(label) ? (
+            <span dir="auto" className={cn(BADGE_CLASS_NAME, "h-auto whitespace-pre-wrap", lineClampClassName)}>
+              {label}
+            </span>
+          ) : null
       }
     }),
     Match.when({ variant: "multi-select" }, (meta): CellPreview => {
@@ -278,7 +280,7 @@ function getPreviewContent<TData extends RowData>({
         content: (
           <div
             dir="auto"
-            data-invalid={date !== "" && parseLocalDate(date) === null ? "" : undefined}
+            data-invalid={Str.isNonEmpty(date) && parseLocalDate(date) === null ? "" : undefined}
             className={cn(lineClampClassName, "data-invalid:text-destructive")}
           >
             {formatDateForDisplay(date)}
@@ -288,13 +290,13 @@ function getPreviewContent<TData extends RowData>({
     }),
     Match.when({ variant: "url" }, (): CellPreview => {
       const url = getTextCellValue(value)
-      if (url === "") return { content: null }
+      if (Str.isEmpty(url)) return { content: null }
 
       return {
         content: (
           <div dir="auto" className={cn("size-full overflow-hidden", lineClampClassName)}>
             <span
-              data-invalid={getUrlHref(url) !== "" ? undefined : ""}
+              data-invalid={Str.isNonEmpty(getUrlHref(url)) ? undefined : ""}
               className="truncate text-primary underline decoration-primary/30 underline-offset-2 data-invalid:text-destructive data-invalid:decoration-destructive/50"
             >
               {url}
@@ -313,14 +315,12 @@ function getPreviewContent<TData extends RowData>({
         )
       }
     }),
-    Match.orElse(
-      (): CellPreview => ({
-        content: (
-          <div dir="auto" className={lineClampClassName}>
-            {getTextCellValue(value)}
-          </div>
-        )
-      })
-    )
+    Match.orElse((): CellPreview => ({
+      content: (
+        <div dir="auto" className={lineClampClassName}>
+          {getTextCellValue(value)}
+        </div>
+      )
+    }))
   )
 }

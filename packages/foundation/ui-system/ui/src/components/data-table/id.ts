@@ -3,6 +3,8 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Random from "effect/Random"
 
+import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+
 const DEFAULT_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 interface GenerateIdOptions {
@@ -18,7 +20,7 @@ export const generateId: {
 
   const { alphabet = DEFAULT_ALPHABET, length = 12 } = options
 
-  const draws = Random.next.pipe(Effect.replicateEffect(length), Effect.runSync)
+  const draws = pageRuntime().runSync(Random.next.pipe(Effect.replicateEffect(length)))
   return A.join(
     A.map(draws, (draw) => alphabet[(draw * alphabet.length) | 0] ?? ""),
     ""

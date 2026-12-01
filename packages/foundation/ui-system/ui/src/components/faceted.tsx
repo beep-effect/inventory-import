@@ -15,6 +15,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -80,7 +81,7 @@ function getLabels(items: FacetedOption[]) {
 
 function getSelectedValues(value: string | string[] | undefined) {
   if (A.isArray(value)) return value
-  return value !== undefined && value !== "" ? [value] : []
+  return value !== undefined && Str.isNonEmpty(value) ? [value] : []
 }
 
 const getSelectedItems: {
@@ -129,10 +130,10 @@ const composeEventHandlers: {
     theirs: ((event: E) => void) | undefined,
     ours: (event: E) => void
   ): ((event: E) => void) =>
-  (event: E) => {
-    theirs?.(event)
-    if (!event.defaultPrevented) ours(event)
-  }
+    (event: E) => {
+      theirs?.(event)
+      if (!event.defaultPrevented) ours(event)
+    }
 )
 
 /** One ref callback that hands the node to each ref, and cleans up after each when the node goes. */
@@ -363,7 +364,7 @@ function followActiveItem(input: HTMLInputElement | null) {
 
   const onSync = () => {
     const id = root.querySelector("[cmdk-item][aria-selected='true']")?.id
-    if (id === undefined || id === "") {
+    if (id === undefined || Str.isEmpty(id)) {
       input.removeAttribute("aria-activedescendant")
       return
     }

@@ -8,6 +8,7 @@
 
 import * as A from "effect/Array"
 import { dual, pipe } from "effect/Function"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
@@ -92,7 +93,7 @@ const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
     R.toEntries(config),
     ([, config]) =>
       (config.theme !== undefined && config.theme !== null) ||
-      (typeof config.color === "string" && config.color !== "")
+      (typeof config.color === "string" && Str.isNonEmpty(config.color))
   )
 
   if (A.isReadonlyArrayEmpty(colorConfig)) {
@@ -111,7 +112,7 @@ ${A.join(
   // A colour that is not there gives an empty line, as the `null` upstream's native `join` drew as "".
   A.map(colorConfig, ([key, itemConfig]) => {
     const color = itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ?? itemConfig.color
-    return color !== undefined && color !== "" ? `  --color-${key}: ${color};` : ""
+    return color !== undefined && Str.isNonEmpty(color) ? `  --color-${key}: ${color};` : ""
   }),
   "\n"
 )}
@@ -160,13 +161,16 @@ function ChartTooltipContent({
     const [item] = payload
     const key = `${labelKey ?? item?.dataKey ?? item?.name ?? "value"}`
     const itemConfig = getPayloadConfigFromPayload(config, item, key)
-    const value = (labelKey === undefined || labelKey === "") && typeof label === "string" ? (config[label]?.label ?? label) : itemConfig?.label
+    const value =
+      (labelKey === undefined || Str.isEmpty(labelKey)) && typeof label === "string"
+        ? (config[label]?.label ?? label)
+        : itemConfig?.label
 
     if (labelFormatter !== undefined) {
       return <div className={cn("font-medium", labelClassName)}>{labelFormatter(value, payload)}</div>
     }
 
-    if (!Boolean(value)) {
+    if (!P.isTruthy(value)) {
       return null
     }
 
@@ -206,7 +210,7 @@ function ChartTooltipContent({
                 {formatter !== undefined &&
                 item?.value !== undefined &&
                 item.name !== undefined &&
-                item.name !== "" &&
+                !(typeof item.name === "string" && Str.isEmpty(item.name)) &&
                 item.name !== 0 &&
                 !Number.isNaN(item.name) ? (
                   formatter(item.value, item.name, item, index, item.payload)

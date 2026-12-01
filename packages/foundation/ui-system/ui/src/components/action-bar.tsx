@@ -79,10 +79,8 @@ const focusFirst: {
 const wrapArray: {
   (startIndex: number): <T>(array: ReadonlyArray<T>) => ReadonlyArray<T>
   <T>(array: ReadonlyArray<T>, startIndex: number): ReadonlyArray<T>
-} = dual(
-  2,
-  <T,>(array: ReadonlyArray<T>, startIndex: number): ReadonlyArray<T> =>
-    A.appendAll(A.drop(array, startIndex), A.take(array, startIndex))
+} = dual(2, <T,>(array: ReadonlyArray<T>, startIndex: number): ReadonlyArray<T> =>
+  A.appendAll(A.drop(array, startIndex), A.take(array, startIndex))
 )
 
 type DirectionOptions = { readonly dir?: Direction | undefined }

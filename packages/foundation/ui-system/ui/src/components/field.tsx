@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as P from "effect/Predicate"
 
 import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
@@ -182,7 +183,7 @@ function FieldError({
 }) {
   // A plain value (local change): it was a memo of the children and errors, which are new in each draw of a caller.
   const content = (() => {
-    if (Boolean(children)) {
+    if (P.isTruthy(children)) {
       return children
     }
 
@@ -204,7 +205,7 @@ function FieldError({
     )
   })()
 
-  if (!Boolean(content)) {
+  if (!P.isTruthy(content)) {
     return null
   }
 

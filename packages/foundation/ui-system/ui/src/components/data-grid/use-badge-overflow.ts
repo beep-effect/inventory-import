@@ -11,6 +11,7 @@
 import * as A from "effect/Array"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 import { getRootFontScale } from "@inventory/ui/components/data-grid/data-grid-utils"
 
@@ -52,7 +53,7 @@ export function getBadgeListWidth<T>({
     width +=
       measureBadgeWidth({
         label,
-        cacheKey: cacheKeyPrefix !== "" ? `${cacheKeyPrefix}:${label}` : label,
+        cacheKey: Str.isNonEmpty(cacheKeyPrefix) ? `${cacheKeyPrefix}:${label}` : label,
         iconSize,
         maxWidth
       }) + badgeGap
@@ -97,7 +98,7 @@ export function getBadgeOverflow<T>({
 
   for (const item of items) {
     const label = getLabel(item)
-    const cacheKey = cacheKeyPrefix !== "" ? `${cacheKeyPrefix}:${label}` : label
+    const cacheKey = Str.isNonEmpty(cacheKeyPrefix) ? `${cacheKeyPrefix}:${label}` : label
     const badgeWidth = Math.min(containerWidth - badgeGap, measureBadgeWidth({ label, cacheKey, iconSize, maxWidth }))
     const widthWithGap = badgeWidth + badgeGap
 
@@ -197,7 +198,7 @@ function measureTextWidth(text: string): number {
   }
   if (measureContext === null) return text.length * 7
 
-  if (measureFont === null || measureFont === "") {
+  if (measureFont === null || Str.isEmpty(measureFont)) {
     const fontFamily = getComputedStyle(document.body).fontFamily
     measureFont = `${BADGE_FONT_WEIGHT} ${BADGE_FONT_SIZE}px ${fontFamily}`
   }

@@ -25,10 +25,10 @@ import * as HashSet from "effect/HashSet"
 import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
-import * as Atom from "effect/reactivity/Atom"
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as Atom from "effect/reactivity/Atom"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import type {
   CellSelectionState,
@@ -269,11 +269,9 @@ type AddRow = {
 const addRowOf: {
   (focusCell: FocusCell): <TData extends RowData>(grid: Omit<Grid<TData>, "handlers" | "keep">) => AddRow
   <TData extends RowData>(grid: Omit<Grid<TData>, "handlers" | "keep">, focusCell: FocusCell): AddRow
-} = dual(
-  2,
-  <TData extends RowData>(grid: Omit<Grid<TData>, "handlers" | "keep">, focusCell: FocusCell): AddRow =>
-    // Local change: wait for row creation as an Effect and keep the existing refusal toast.
-    dual(
+} = dual(2, <TData extends RowData>(grid: Omit<Grid<TData>, "handlers" | "keep">, focusCell: FocusCell): AddRow =>
+  // Local change: wait for row creation as an Effect and keep the existing refusal toast.
+  dual(
     2,
     Effect.fnUntraced(
       function* (trigger: CreateRowDetails, columnId: string | undefined): Effect.fn.Return<void, string> {
@@ -288,7 +286,7 @@ const addRowOf: {
           [row],
           trigger.reason === "insert-below" ? { afterRowId: trigger.afterRowId } : {}
         )
-        if (rowId === undefined || rowId === "" || columnId === undefined || columnId === "") return
+        if (rowId === undefined || Str.isEmpty(rowId) || columnId === undefined || Str.isEmpty(columnId)) return
 
         currentTable.clearSelection()
         focusCell(rowId, columnId)
@@ -569,7 +567,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     const focusedColumnId = getFocusedCell()?.columnId
     if (
       focusedColumnId !== undefined &&
-      focusedColumnId !== "" &&
+      Str.isNonEmpty(focusedColumnId) &&
       currentTable.atoms.columnVisibility.get()[focusedColumnId] === false
     ) {
       currentTable.resetCellSelection(true)
@@ -589,7 +587,12 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     const rows = currentTable.getRowModel().rows
     const ranges: CellSelectionState = []
 
-    if (firstColumnId !== undefined && firstColumnId !== "" && lastColumnId !== undefined && lastColumnId !== "") {
+    if (
+      firstColumnId !== undefined &&
+      Str.isNonEmpty(firstColumnId) &&
+      lastColumnId !== undefined &&
+      Str.isNonEmpty(lastColumnId)
+    ) {
       let runStartRowId: string | null = null
       for (let rowIndex = 0; rowIndex <= rows.length; rowIndex++) {
         const row = rows[rowIndex]
@@ -645,7 +648,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     if (cellElement == null) return null
 
     const { rowId, columnId } = cellElement.dataset
-    if (rowId === undefined || rowId === "" || columnId === undefined || columnId === "") return null
+    if (rowId === undefined || Str.isEmpty(rowId) || columnId === undefined || Str.isEmpty(columnId)) return null
 
     const editingCell = tableRef.current?.getEditingCell()
     if (editingCell?.rowId === rowId && editingCell.columnId === columnId) {
@@ -751,7 +754,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
 
     function focusColumnHeaderAt(index: number) {
       const targetColumnId = headerColumnIds[index]
-      if (targetColumnId !== undefined && targetColumnId !== "") focusColumnHeader(targetColumnId)
+      if (targetColumnId !== undefined && Str.isNonEmpty(targetColumnId)) focusColumnHeader(targetColumnId)
     }
 
     function resizeColumnBy(delta: number) {
@@ -796,7 +799,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
         // Stops the menu trigger from opening its menu.
         event.stopPropagation()
         const firstRowId = getRowIdAtDisplayIndex(0)
-        if (firstRowId === undefined || firstRowId === "") return "prevent"
+        if (firstRowId === undefined || Str.isEmpty(firstRowId)) return "prevent"
         tableRef.current?.clearRowSelection()
         focusCell(firstRowId, columnId)
         return "prevent"
@@ -817,7 +820,12 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
         } else {
           const firstRowId = getRowIdAtDisplayIndex(0)
           const firstColumnId = getNavigableColumnIds()[0]
-          if (firstRowId === undefined || firstRowId === "" || firstColumnId === undefined || firstColumnId === "") {
+          if (
+            firstRowId === undefined ||
+            Str.isEmpty(firstRowId) ||
+            firstColumnId === undefined ||
+            Str.isEmpty(firstColumnId)
+          ) {
             return "keep"
           }
           tableRef.current?.clearRowSelection()
@@ -874,7 +882,11 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     const headerCell =
       event.target instanceof Element ? event.target.closest<HTMLElement>('[data-slot="data-grid-header-cell"]') : null
     const headerColumnId = headerCell?.dataset.columnId
-    if (headerColumnId !== undefined && headerColumnId !== "" && onColumnHeaderKeyDown(event, headerColumnId)) {
+    if (
+      headerColumnId !== undefined &&
+      Str.isNonEmpty(headerColumnId) &&
+      onColumnHeaderKeyDown(event, headerColumnId)
+    ) {
       return
     }
 
@@ -911,7 +923,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     if (focusedCell == null) return
 
     if (
-      (headerColumnId === undefined || headerColumnId === "") &&
+      (headerColumnId === undefined || Str.isEmpty(headerColumnId)) &&
       (key === "ContextMenu" || (shiftKey && key === "F10"))
     ) {
       event.preventDefault()
@@ -1084,12 +1096,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     const isCommandPressed = ctrlKey || metaKey
 
     const currentTable = tableRef.current
-    if (
-      currentTable?.options.enableSearch === true &&
-      isCommandPressed &&
-      !shiftKey &&
-      key === SEARCH_SHORTCUT_KEY
-    ) {
+    if (currentTable?.options.enableSearch === true && isCommandPressed && !shiftKey && key === SEARCH_SHORTCUT_KEY) {
       const isInInput = target.tagName === "INPUT" || target.tagName === "TEXTAREA"
       const isInDataGrid = dataGridElement.contains(target)
       const isInSearchInput = target.closest('[role="search"]') !== null
@@ -1228,14 +1235,24 @@ const listenOnScreen: {
 
         if (typeof autoFocus === "object") {
           const rowId = autoFocus.rowId ?? firstRowId
-          if (rowId !== undefined && rowId !== "" && autoFocus.columnId !== undefined && autoFocus.columnId !== "") {
+          if (
+            rowId !== undefined &&
+            Str.isNonEmpty(rowId) &&
+            autoFocus.columnId !== undefined &&
+            Str.isNonEmpty(autoFocus.columnId)
+          ) {
             focusCell(rowId, autoFocus.columnId)
           }
           return
         }
 
         const firstColumnId = getNavigableColumnIds()[0]
-        if (firstRowId !== undefined && firstRowId !== "" && firstColumnId !== undefined && firstColumnId !== "") {
+        if (
+          firstRowId !== undefined &&
+          Str.isNonEmpty(firstRowId) &&
+          firstColumnId !== undefined &&
+          Str.isNonEmpty(firstColumnId)
+        ) {
           focusCell(firstRowId, firstColumnId)
         }
       })
@@ -1299,9 +1316,9 @@ const listenOnScreen: {
         const firstVisibleRowId = tableRef.current?.getRowModel().rows[getFirstVisibleRowIndex()]?.id
         if (
           firstColumnId === undefined ||
-          firstColumnId === "" ||
+          Str.isEmpty(firstColumnId) ||
           firstVisibleRowId === undefined ||
-          firstVisibleRowId === ""
+          Str.isEmpty(firstVisibleRowId)
         ) {
           return
         }
@@ -1640,7 +1657,7 @@ const autoScrollWhileDragging: {
       const absY = container.scrollTop + (clampedY - dataTop)
       const rowId = rows[Math.max(0, Math.min(Math.floor(absY / rh), rows.length - 1))]?.id
 
-      if (rowId === undefined || rowId === "") {
+      if (rowId === undefined || Str.isEmpty(rowId)) {
         rafId = requestAnimationFrame(tick)
         return
       }
@@ -1706,7 +1723,7 @@ const autoScrollWhileDragging: {
         }
       }
 
-      if (columnId === undefined || columnId === "") {
+      if (columnId === undefined || Str.isEmpty(columnId)) {
         columnId = selectionEdge?.columnId ?? columnIds[0] ?? ""
       }
 
@@ -1808,7 +1825,7 @@ function useDataGrid<TData extends RowData>({
 
   const tableColumns = grid.keep.columns([columns], () =>
     A.map(columns, (column) =>
-      column.id !== undefined && column.id !== "" && HashSet.has(UTILITY_COLUMN_IDS, column.id)
+      column.id !== undefined && Str.isNonEmpty(column.id) && HashSet.has(UTILITY_COLUMN_IDS, column.id)
         ? {
             ...column,
             enableCellSelection: column.enableCellSelection ?? false,
