@@ -337,6 +337,32 @@ describe("the lift", () => {
   )
 
   it.effect(
+    "refuses a path whose field's name cannot end a node's IRI, naming the field",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const context = yield* threadContext
+      const value = yield* ravi
+      const encoded = yield* S.encodeEffect(Member)(value)
+      const { data } = yield* names
+      const path = aboutPath([
+        { property: "inv:grantedTo", node: "inv:Grant", reverse: true, fixed: [] },
+        { property: "inv:grantScope" }
+      ])
+      const spaced = memberWith({
+        "role label": S.String.annotate(aboutScheme("inv:GrantScopeKindScheme")).annotateKey(path)
+      })
+      const record = yield* S.decodeEffect(spaced)({ ...encoded, "role label": "organization" })
+      const refused = yield* Effect.result(lift(context, spaced, record))
+      assertFailure(
+        refused,
+        LiftRefused.make({
+          field: O.some("role label"),
+          reason: `the field's name cannot end the IRI of the node it makes: ${data(value.organizationId, "Member", value.id)}/role label`
+        })
+      )
+    })
+  )
+
+  it.effect(
     "writes no grant when role's mark says the field stands for no term",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused> {
       const context = yield* threadContext
