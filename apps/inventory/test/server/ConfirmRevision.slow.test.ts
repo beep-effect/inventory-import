@@ -26,6 +26,7 @@ import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
+import * as SqlSchema from "effect/sql/SqlSchema"
 import * as TestClock from "effect/testing/TestClock"
 
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -291,9 +292,11 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
         A.filter(events, (event) => event.tag === "ImportConfirmed" && A.contains(ids, event.commandId))
       ).toHaveLength(1)
       // D1 holds one confirm's rows: one batch for the import, and its 25 items.
-      const batches = yield* sql<{
-        readonly n: number
-      }>`SELECT COUNT(*) AS n FROM importBatch WHERE importId = ${staged.id}`
+      const batches = yield* SqlSchema.findAll({
+        Request: S.Void,
+        Result: S.Struct({ n: S.Int }),
+        execute: () => sql`SELECT COUNT(*) AS n FROM importBatch WHERE importId = ${staged.id}`
+      })(undefined)
       expect(A.map(batches, (row) => row.n)).toEqual([1])
       expect((yield* client.items.list().pipe(marcus)).length).toBe(before + 25)
     })
