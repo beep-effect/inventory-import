@@ -79,8 +79,8 @@ Each lands in its owner package before the lanes that use it. Tiers are the work
 | 1 | C22 | An `Option` from `""` getter beside `nullAsNone` in `Wire.schema.ts`. It waits for the move of that file into `@beep/schema` (decisions of 2026-12-01) | `@beep/schema` (local file) | access-web, client, the app, the CLI |
 | 2 | C26 | `XlsxValue.match`, the OOXML attribute codecs, `CellReference` | `@beep/xlsx` | catalog-domain, catalog-web |
 | 3 | C13 | `FixGroup`, `CellMark`, `RowView` (step 4 does this one) | `@inventory/review` | catalog-web |
-| 4 | C12, C19, C21, C16 | The five outcomes as one `LiteralKit`. `RowId`, `ItemInstanceId` and `WriteMark` as `S.TemplateLiteralParser`. The `Field` registry. Each command's refusals closed | `@inventory/catalog-contract` | catalog-domain, catalog-host, catalog-web, client, the app |
-| 5 | C11, C30 | `InForce` or `Undone`, `Below`, `PlanHistory`. The stored column keeps 0 through a getter | `@inventory/catalog-domain` | catalog-host, catalog-web |
+| 4 | C12, C19, C21, C16 | The five outcomes as one `LiteralKit`. `RowId` as `S.TemplateLiteralParser`. The `Field` registry. Each command's refusals closed | `@inventory/catalog-contract` | catalog-domain, catalog-host, catalog-web, client, the app |
+| 5 | C11, C30, C19 | `InForce` or `Undone`, `Below`, `PlanHistory`. The stored column keeps 0 through a getter. `ItemInstanceId` and `WriteMark` as `S.TemplateLiteralParser` ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-item-instance-and-write-mark-parsers-go-in-catalog-domain.md)) | `@inventory/catalog-domain` | catalog-host, catalog-web |
 | 6 | C17, C18 | A stored-row codec for each table. `S.fromJsonString` on each JSON column | `@inventory/catalog-host` | catalog-web, the app |
 | 7 | C25 | `HttpStatusKind` | `@inventory/client` | catalog-web, the app |
 
@@ -96,6 +96,26 @@ lines are `kept`.
 
 C10, C15, C27 and C28 are not one schema. Each is the same idiom used on a union that exists: the lane of the
 package does it.
+
+Order 4 landed in branch `schema-unions/step-5-contract`, with three decisions of 2026-12-01: the review's five
+outcomes move to the contract, the item instance and write mark parsers go in catalog-domain with order 5, and the
+Field registry holds each field's label, word and whether it is required.
+
+- `ReviewOutcome` (`Import/values/ReviewOutcome.value.ts`) is the review's five (ready, decision, cannot, out,
+  already). catalog-domain's `RowOutcome` is that kit, imported, with the same words and identifier. #584's
+  `OutcomeWord` can follow as its spelling in a pull request of its own.
+- `RowIdParts` and `RowPositionFromRowId` in `values/RowPosition.value.ts` (one id to an `.id.ts` file): two `S.TemplateLiteralParser`s, `row-` and the row's
+  number, then `.` and the part. They read exactly the texts `rowIdPattern` passes, into a `RowPosition` (`RowNumber`,
+  `Option` of `RowPart`), and write it back as the same text. `rowId` stays a pure maker (`schemaSync`, LANE.md).
+  catalog-domain's census line 51 (`placeInFile`) and line 34 read through it in their lanes.
+- `FieldInfo` and `fieldInfo` (`Field.match`) in `values/Field.value.ts`. `fieldLabels`, `fieldWords` and
+  `requiredFields` are derived from it, with the same words and order, so no caller changed.
+- Each command's refusals are one union closed with `S.toTaggedUnion("_tag")`: `UploadRejection`, `MatchRejection`,
+  `SuggestRejection`, `DecideRejection`, `CommitRejection`, `TakeBackRejection`, `ReopenRejection` and
+  `RemoveRejection` in `Import/Import.rejection.ts`, and `EditRejection` beside the item refusals. Each endpoint
+  declares `error: X.members`, so every refusal keeps its status: the error schemas and statuses of all 20 endpoints
+  read the same as on `main`. catalog-web's `reviewActOutcome.ts` and catalog-domain's `refusedConfirm` read them in
+  lanes k and h.
 
 ## Lanes (step 6)
 
