@@ -215,6 +215,11 @@ cross-site check. The server Api remains on the model Worker's private binding. 
 the server-only command boundary, and a stage and read through the local Durable Objects stack. The upload
 handler and screens switch to Catalog in their own items. Preview timing still waits for a stage Benjamin deploys.
 
+**Open: a sign-in alert on the first Upload → Review.** Seen once: after the upload finished and before the browser's
+first Catalog member call, `GET /api/v1/imports/open` answered "no session", and the screen showed a sign-in alert. One
+reload recovered. Not reproduced in four fresh runs, on b2eee347 (before #403) and on 94b65201 (#403's head). Cause
+unknown.
+
 ## What Benjamin does by hand
 
 - Signed the brief on 2026-11-26.
