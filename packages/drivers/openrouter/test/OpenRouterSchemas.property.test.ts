@@ -211,13 +211,24 @@ it("supplies each access and status discriminator on construction and requires i
   assertNone(S.decodeUnknownOption(ModelStatus.cases.off)({ model, why: "noKey" }))
 })
 
-it("refuses empty and whitespace-only API keys at the settings boundary", () => {
+it("decodes an empty or whitespace-only API key to no key, so AI is off, and never builds settings holding one", () => {
   const model = ModelId.make("test/primary")
   for (const text of ["", "   "]) {
     const apiKey = Redacted.make(text)
     expect(() => OpenRouterSettings.make({ model, apiKey: O.some(apiKey) })).toThrow()
-    assertNone(S.decodeOption(OpenRouterSettings)({ model, apiKey }))
+    const decoded = S.decodeOption(OpenRouterSettings)({ model, apiKey })
+    assertSome(decoded, OpenRouterSettings.make({ model }))
+    expect(O.map(decoded, (settings) => modelStatusOf(modelAccessOf(settings)))).toEqual(
+      O.some({ kind: "off", model, why: "noKey" })
+    )
   }
+})
+
+it("keeps a key with text exactly, spaces around it included", () => {
+  const model = ModelId.make("test/primary")
+  const apiKey = Redacted.make("  sk-or-key  ")
+  const decoded = S.decodeOption(OpenRouterSettings)({ model, apiKey })
+  expect(O.map(decoded, (settings) => O.map(settings.apiKey, Redacted.value))).toEqual(O.some(O.some("  sk-or-key  ")))
 })
 
 it("projects access to status with the same models and off reasons", () => {
