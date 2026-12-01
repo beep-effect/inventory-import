@@ -45,7 +45,10 @@ export interface MemberDirectoryShape {
   readonly organizationsOf: (user: UserId) => Effect.Effect<ReadonlyArray<OrganizationChoice>, StorageUnavailable>
   /** One organization's people, by name. */
   readonly inOrganization: (organization: OrganizationId) => Effect.Effect<ReadonlyArray<Member>, StorageUnavailable>
-  /** Those of these users that have an account here, in the order given, each with their memberships. */
+  /**
+   * Those of these users that have an account here and at least one current membership, in the order given, each with
+   * their memberships. An account in no organization is not offered: it has nowhere to sign in to.
+   */
   readonly testAccounts: (users: ReadonlyArray<UserId>) => Effect.Effect<ReadonlyArray<TestAccount>, StorageUnavailable>
   /** One member by id, whatever their organization: the test identity's lookup, where a header names the member. */
   readonly byId: (member: MemberId) => Effect.Effect<O.Option<Member>, StorageUnavailable>
@@ -136,18 +139,21 @@ export class MemberDirectory extends Context.Service<MemberDirectory, MemberDire
         users: ReadonlyArray<UserId>
       ): Effect.fn.Return<ReadonlyArray<TestAccount>> {
         const state = yield* Ref.get(ref)
+        // As D1, which joins accounts to their memberships: an account with no current membership is left out.
         return A.getSomes(
           A.map(users, (user) =>
-            O.map(
+            O.flatMap(
               A.findFirst(state.accounts, (account) => account.userId === user),
               (account) =>
-                TestAccount.make({
-                  email: account.email,
-                  name: account.name,
-                  memberships: A.map(of(state, user), (row) =>
-                    Membership.make({ organizationName: row.member.organizationName, role: row.member.role })
-                  )
-                })
+                O.map(O.liftPredicate(of(state, user), A.isReadonlyArrayNonEmpty), (rows) =>
+                  TestAccount.make({
+                    email: account.email,
+                    name: account.name,
+                    memberships: A.map(rows, (row) =>
+                      Membership.make({ organizationName: row.member.organizationName, role: row.member.role })
+                    )
+                  })
+                )
             )
           )
         )
