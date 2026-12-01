@@ -21,6 +21,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
+import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { alchemyCheck, readPin } from "./AlchemyCheck.check.ts"
 import { installWithoutRegistry } from "./AlchemyInstall.task.ts"
 import { alchemyRepin } from "./AlchemyRepin.task.ts"
@@ -49,7 +50,14 @@ export const alchemyCheckCommand = Command.make(
 ).pipe(
   Command.withDescription(
     "Check that the Alchemy files kept match sources.json, and the overrides, workspaces, lockfile and README agree"
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`alchemy:check`",
+      does: "The Alchemy packages kept as files against their recorded hashes (`beep vendor alchemy check`)"
+    })
+  ])
 )
 
 const commit = Argument.String("commit").pipe(
@@ -63,7 +71,16 @@ const noFullCheck = Flag.Boolean("no-full-check").pipe(
 /** `vendor alchemy repin <commit> [--no-full-check]`. */
 export const alchemyRepinCommand = Command.make("repin", { commit, noFullCheck }, (flags) =>
   alchemyRepin({ commit: flags.commit, fullCheck: !flags.noFullCheck })
-).pipe(Command.withDescription("Move the Alchemy packages kept as files to another commit of the library's main"))
+).pipe(
+  Command.withDescription("Move the Alchemy packages kept as files to another commit of the library's main"),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run alchemy:repin -- <commit>`",
+      does: "Moves the Alchemy packages kept as files in `vendor/alchemy` to another commit of the library's `main`: the files, the root `overrides`, the lockfile's hashes, the repository's patches to them carried to the new files (it stops on one that no longer applies, or is no longer needed), an install that is refused the library's registry, then `check:full` with nothing replayed from the cache (`vendor/alchemy/README.md`). Benjamin asks for it; it commits nothing. It is `beep vendor alchemy repin <commit> [--no-full-check]`; `bun run alchemy:check` (`beep vendor alchemy check [--install]`) checks the pin as it stands"
+    })
+  ])
+)
 
 /** The `vendor alchemy` group. */
 export const alchemyCommand = Command.make("alchemy").pipe(

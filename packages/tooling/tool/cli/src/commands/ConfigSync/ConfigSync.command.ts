@@ -10,6 +10,7 @@ import * as Flag from "effect/cli/Flag"
 
 import { emit } from "../../Report.schema.ts"
 import { syncSentence } from "../../Sync.schema.ts"
+import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { bunInstall } from "../Scratch/Scratch.task.ts"
 import { configSync } from "./ConfigSync.task.ts"
 
@@ -28,5 +29,17 @@ export const configSyncCommand = Command.make("config-sync", { check, dryRun }, 
 ).pipe(
   Command.withDescription(
     "Write the configuration that follows from the workspaces: syncpack's sources, tsconfig references, each package's scripts, the paths that depend on a package's depth"
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run config-sync`",
+      does: "Writes what follows from the workspaces: syncpack's sources and its list of the catalog's names, tsconfig references, each package's scripts, the paths that depend on a package's depth, and says when a root task of `turbo.json` has no script; installs when it wrote a package.json. `config-sync:check` only compares, `-- --dry-run` lists what would be written"
+    }),
+    CommandsRow.make({
+      table: "check",
+      command: "`config-sync:check`",
+      does: "The configuration that follows from the workspaces"
+    })
+  ])
 )
