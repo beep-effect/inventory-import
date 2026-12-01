@@ -38,6 +38,7 @@ import {
   CsvDelimiter,
   CsvDelimiterChoice,
   CsvEncodingChoice,
+  CsvEncodingName,
   CsvReadOptions,
   CsvWriteOptions
 } from "./CsvOptions.schema.ts"
@@ -203,14 +204,14 @@ const decodeInput: {
   let found: CsvEncodingFound
   if (isFixedEncoding(options.encoding)) {
     const encoding = options.encoding.encoding
-    if (encoding === "utf-8") {
+    if (CsvEncodingName.is["utf-8"](encoding)) {
       const invalid = firstInvalidUtf8(bytes)
       if (O.isSome(invalid)) return Result.fail(fatal(InvalidUtf8.make({ byteOffset: invalid.value })))
     }
     found = CsvEncodingGiven.make({ encoding, bom: O.isSome(bomOf(bytes)) })
   } else {
     const mark = bomOf(bytes)
-    if (O.isSome(mark) && mark.value !== "utf-8") {
+    if (O.isSome(mark) && !CsvEncodingName.is["utf-8"](mark.value)) {
       found = CsvEncodingFromBom.make({ encoding: mark.value })
     } else {
       const invalid = firstInvalidUtf8(bytes)

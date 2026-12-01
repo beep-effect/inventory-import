@@ -95,7 +95,7 @@ Bottom-up by tier. A lane clears its package's `unions` ledger, and its `disable
 
 | Lane | Package | Places | Open | Meets |
 | --- | --- | ---: | ---: | --- |
-| a | `@beep/csv`, `@beep/vocabulary`, `@beep/observability` | 20 | 20 | |
+| a | `@beep/csv`, `@beep/vocabulary`, `@beep/observability` | 20 | 0 | Done in branch `schema-unions/lane-a-foundation`: 12 moved, 8 kept |
 | b | `@beep/xlsx` | 40 | 21 | Order 2 above is its first commit |
 | c | `@inventory/ui` house files, `@inventory/form` | 15 | 15 | ui-grammar steps 7 to 14 move these files |
 | d | better-auth, openrouter | 8 | 8 | |

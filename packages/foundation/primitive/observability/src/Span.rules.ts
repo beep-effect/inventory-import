@@ -16,10 +16,13 @@ import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 import type * as Tracer from "effect/Tracer"
 
 import type { SpanAttributes, SpanValue } from "./Keys.vocab.ts"
+import { SpanKind } from "./Keys.vocab.ts"
 
 /**
  * Writes `attributes` on the current span before `self` runs, so they are there however it ends. The record is
@@ -71,7 +74,7 @@ export const under =
 /** The span that serves the request `span` belongs to: itself or the nearest above it of kind `server`, if any. */
 const servingOf = (span: Tracer.AnySpan): O.Option<Tracer.Span> =>
   Match.valueTags(span, {
-    Span: (one) => (one.kind === "server" ? O.some(one) : O.flatMap(one.parent, servingOf)),
+    Span: (one) => (SpanKind.is.server(one.kind) ? O.some(one) : O.flatMap(one.parent, servingOf)),
     ExternalSpan: () => O.none()
   })
 
@@ -142,6 +145,19 @@ export const after =
   <E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
     Effect.tap(self, (a) => Effect.annotateCurrentSpan(attributes(a)))
 
+/** A failure with a name: what `error.type` is read from. */
+class NamedFailure extends S.Opaque<NamedFailure, { readonly brand: unique symbol }>()(
+  S.Struct({ name: S.NonEmptyString })
+) {}
+
+/** A named failure read as the last part of its name: the class identifier's own word. */
+const ErrorName = NamedFailure.pipe(
+  S.decodeTo(S.String, {
+    decode: SchemaGetter.transform((failure: NamedFailure) => A.lastNonEmpty(Str.split(failure.name, "/"))),
+    encode: SchemaGetter.forbidden(() => "a short name cannot be written back as a failure")
+  })
+)
+
 /**
  * A typed failure's name as `error.type` says it: the last part of a class identifier
  * ("@beep/inventory/kernel/AccessError/Forbidden" reads "Forbidden"), and "unknown" for a failure with no name.
@@ -150,9 +166,7 @@ export const after =
  * @category rules
  */
 export const errorType = (error: unknown): string =>
-  P.hasProperty(error, "name") && P.isString(error.name) && Str.isNonEmpty(error.name)
-    ? O.match(A.last(Str.split(error.name, "/")), { onNone: () => "unknown", onSome: identity })
-    : "unknown"
+  O.match(S.decodeUnknownOption(ErrorName)(error), { onNone: () => "unknown", onSome: identity })
 
 /**
  * What a cause says on a span: `interrupted` when nothing but an interrupt ended the work, `defect` when anything
