@@ -22,11 +22,11 @@ Benjamin chose this order on 2026-12-01 (by dialog, relayed by the orchestrator)
 
 | # | Part | Answer | Package | Waits for | Check | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0 | This packet | all | `goals/` | nothing | `bun run docs:check` | doing |
-| 1 | The four laws, one commit each: (a) a test that narrows a `Result`, `Exit` or `Option` by hand (`assertTrue(Result.isSuccess(x))`) or with `expect(...).toBe(true)`, one law; (b) `O.match` with an identity `onSome`; (c) a type alias that is a union of string literals; (d) an arrow test body that returns `Effect.gen`. Each has a ledger at today's count, one part a package | 26 | `@beep/repo-cli`, a ledger part in each package that has places | nothing | Each law's test builds a tree with each spelling. The law refuses each spelling and prints the fix, and it passes the fixed spelling. `bun run beep laws <law>` passes on `main` with the ledger, and it refuses one place added. No screen | todo |
-| 2 | `PROPERTY_RUNS` joins the cache keys of `test:slow` and `test:live`, and `slowLimits` provides `propertyRuns` (`vitest.shared.ts:58`) | 24 | the root (`turbo.json`, `vitest.shared.ts`) | nothing | `turbo run test:slow --dry=json` gives one hash for `PROPERTY_RUNS=short` and `full` on `main`, and two hashes after the change. No screen | todo |
-| 3 | The xlsx reader's 19 findings. A value that cannot be read faithfully becomes an unreadable cell with its reason. `maxCellChars` measures decoded text. A selected alias sheet is refused as malformed | 15 | `@beep/xlsx` | nothing now. schema-and-unions lane b meets it later | One test a finding reads a built workbook that has the case. On `main`, it gives a wrong value, a date, or a failed read. After the change, it gives an unreadable cell with its reason. Seen on screen: a workbook with a blank shared-string index, uploaded. Review names the cell and its reason, and the other rows import | todo |
-| 4 | The csv reader's 7 findings, as part 3 says | 15 | `@beep/csv` | nothing now. schema-and-unions lane a meets it later | One test a finding, as in part 3. Seen on screen: a .csv with the case, uploaded. Review names the cell and its reason | todo |
+| 0 | This packet | all | `goals/` | nothing | `bun run docs:check` | done [#480](https://github.com/kriegcloud/inventory-import/pull/480) |
+| 1 | The four laws, one commit each: (a) a test that narrows a `Result`, `Exit` or `Option` by hand (`assertTrue(Result.isSuccess(x))`) or with `expect(...).toBe(true)`, one law; (b) `O.match` with an identity `onSome`; (c) a type alias that is a union of string literals; (d) an arrow test body that returns `Effect.gen`. Each has a ledger at today's count, one part a package | 26 | `@beep/repo-cli`, a ledger part in each package that has places | nothing | Each law's test builds a tree with each spelling. The law refuses each spelling and prints the fix, and it passes the fixed spelling. `bun run beep laws <law>` passes on `main` with the ledger, and it refuses one place added. No screen | done [#482](https://github.com/kriegcloud/inventory-import/pull/482) |
+| 2 | `PROPERTY_RUNS` joins the cache keys of `test:slow` and `test:live`, and `slowLimits` provides `propertyRuns` (`vitest.shared.ts:58`) | 24 | the root (`turbo.json`, `vitest.shared.ts`) | nothing | `turbo run test:slow --dry=json` gives one hash for `PROPERTY_RUNS=short` and `full` on `main`, and two hashes after the change. No screen | done [#483](https://github.com/kriegcloud/inventory-import/pull/483) |
+| 3 | The xlsx reader's 19 findings. A value that cannot be read faithfully becomes an unreadable cell with its reason. `maxCellChars` measures decoded text. A selected alias sheet is refused as malformed | 15 | `@beep/xlsx` | nothing now. schema-and-unions lane b meets it later | One test a finding reads a built workbook that has the case. On `main`, it gives a wrong value, a date, or a failed read. After the change, it gives an unreadable cell with its reason. Seen on screen: a workbook with a blank shared-string index, uploaded. Review names the cell and its reason, and the other rows import | done [#493](https://github.com/kriegcloud/inventory-import/pull/493) |
+| 4 | The csv reader's 7 findings, as part 3 says | 15 | `@beep/csv` | nothing now. schema-and-unions lane a meets it later | One test a finding, as in part 3. Seen on screen: a .csv with the case, uploaded. Review names the cell and its reason | done [#485](https://github.com/kriegcloud/inventory-import/pull/485) |
 
 The reader parts were checked first: neither package has a `vendor.json`, so both are this repository's own code, not
 copies from beep-effect.
@@ -103,6 +103,23 @@ Benjamin's to open, or to give to an agent in beep-effect.
   first commit, so the packet is based on `main` at `029ba859`.
 - 2026-12-01: The four laws are one pull request with one commit each, because Benjamin's order names them as one
   item.
+- 2026-12-01: As built, the four laws went in as one commit, not four, in pull request 482. A second commit
+  folded part (b) into the defaults law: an `O.match` whose `onSome` gives its value back is counted there as a
+  fallback, and `option-identity` reads only where the defaults law does not. Benjamin chose this by dialog; it is
+  recorded in `explorations/ideal-architecture/decisions/2026-12-01-an-option-match-identity-is-a-fallback.md`.
+- 2026-12-01: Of part 3's findings, the format of more than 30 decimals was already handled on `main`: a test there
+  keeps it not shown, and keeps wider zero-padded formats shown. Pull request 493 leaves `XlsxCell.shown` as it was.
+- 2026-12-01: Part 3's reader opens a workbook whose main part has another name, and `catalog/web`'s `read.ts`
+  refused such a zip as damaged before calling the reader. Benjamin delegated the choice to the orchestrator for the
+  night, which chose to change it now in its own pull request ([#501](https://github.com/kriegcloud/inventory-import/pull/501)): an Office-looking zip goes to the reader,
+  and a plain zip is still refused as a zip archive
+  (`decisions/2026-12-01-a-workbook-whose-main-part-is-renamed-is-read.md`).
+- 2026-12-01: Main went red on `defaults:check` and `literal-aliases:check` once part 1 merged: #487 had split six
+  files that part 1's new baseline named while part 1 was in CI. The defaults baseline now carries a split from the
+  files main names, as the ledgers do (#494, "Mends main: The root laws"); the orchestrator chose that over fixing
+  the 16 places in ui-grammar's files or undoing the fold. The fold also turned "Slow tests and the data grid" red:
+  create-package's empty shell held a stand-in `perKey` with an `O.match` whose `onSome` gives its value back, and
+  no baseline line for it. #494 rewrites the stand-in with `O.isSome`, and the law is unchanged.
 
 ## Current blocker
 

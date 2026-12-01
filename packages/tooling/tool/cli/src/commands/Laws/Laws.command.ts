@@ -103,6 +103,7 @@ import {
   serviceShapes
 } from "./ShapeRules.check.ts"
 import { dualHelpers, dualSentence, readonlyProperties, readonlySentence } from "./Shapes.check.ts"
+import { silenced, silencedSentence } from "./Silenced.check.ts"
 import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
 import { tags, tagsSentence } from "./Tags.check.ts"
 import { throwSentence, throwStatements } from "./Throw.check.ts"
@@ -1011,6 +1012,22 @@ export const tryCommand = Command.make("try", {}, () => Effect.flatMap(tryStatem
   ])
 )
 
+/** `laws silenced`: no comment turns a linter's or the compiler's check off in code of ours. */
+export const silencedCommand = Command.make("silenced", {}, () =>
+  Effect.flatMap(silenced(), emit(silencedSentence))
+).pipe(
+  Command.withDescription(
+    "No comment turns a check off (a linter's disable directive, @ts-ignore, @ts-nocheck) under apps/ and packages/, but the copied components"
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`silenced:check`",
+      does: "No comment turns a linter's or the compiler's check off in `apps/` and `packages/`, tests included; the one exception is the components copied into `@inventory/ui` (`docs/laws.md`)"
+    })
+  ])
+)
+
 /** `laws unchecked`: no constructor's checks are turned off outside a schema's decode, but in the files its ledger names. */
 export const uncheckedCommand = Command.make("unchecked", {}, () =>
   Effect.flatMap(unchecked(), emit(uncheckedSentence))
@@ -1179,6 +1196,7 @@ export const lawsCommand = Command.make("laws").pipe(
     scriptsHookCommand,
     serviceShapeCommand,
     shapesCommand,
+    silencedCommand,
     spanKeysCommand,
     squashCommand,
     swallowCommand,

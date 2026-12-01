@@ -169,13 +169,14 @@ const archiveKind: {
         O.some("Save it as .xlsx or CSV UTF-8 and choose it again.")
       ),
     word: () => refuse(fileName, "a Word document", O.none()),
-    // An Office file cut short (a failed download, a full disk) loses the list of its parts at the end.
+    // A zip whose bytes name no workbook part may still be one: its main part can have another name, which only its
+    // root relationships and content types say, and the workbook reader reads them. So an Office-looking zip goes to
+    // the reader, which reads it, or refuses it, and an Office file cut short (a failed download, a full disk) is
+    // still said to be damaged or incomplete there.
     otherZip: (): Sniffed =>
       contains(bytes, "[Content_Types].xml") ||
       O.exists(extensionOf(fileName), (extension) => extension === "xlsx" || extension === "xlsm")
-        ? Sniffed.cases.Refuse.make({
-            error: fileProblem.unreadable({ fileName, why: ": it looks damaged or incomplete" })
-          })
+        ? workbook()
         : refuse(fileName, "a zip archive", O.none()),
     encrypted: (): Sniffed => Sniffed.cases.Refuse.make({ error: fileProblem.protectedWorkbook({ fileName }) }),
     legacyXls: (): Sniffed => Sniffed.cases.Refuse.make({ error: fileProblem.oldExcel({ fileName }) }),

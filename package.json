@@ -104,6 +104,7 @@
     "screens:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws screens",
     "scripts:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws scripts",
     "service-shape:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws service-shape",
+    "silenced:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws silenced",
     "sort-imports:check": "oxlint --disable-nested-config --deny-warnings -c .oxlintrc.sort-imports.jsonc .",
     "sort-imports:fix": "oxlint --disable-nested-config -c .oxlintrc.sort-imports.jsonc --fix . && oxfmt",
     "span-keys:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws span-keys",

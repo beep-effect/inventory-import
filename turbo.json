@@ -891,6 +891,19 @@
       ],
       "outputs": []
     },
+    // No comment turns a linter's or the compiler's check off in code of ours (`beep laws silenced`; reference-grade,
+    // step 7): every code file under apps/ and packages/ is an input, with the law's own source.
+    "//#silenced:check": {
+      "inputs": [
+        ".gitignore",
+        "{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // The names in an import's braces are sorted, case first (`docs/standards/imports.md`, IM-3; oxlint's
     // `sort-imports`, `.oxlintrc.sort-imports.jsonc`, from the root); `sort-imports:fix` repairs code.
     "//#sort-imports:check": {

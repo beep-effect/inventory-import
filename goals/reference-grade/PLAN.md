@@ -23,7 +23,7 @@ own pull request.
 | 4 | The reference point: a `beep ci` command a passing push run of `main` calls to move it, its schemas first, a ruleset that refuses anyone else's push, and a line in `README.md` and `docs/reference.md` naming it | Trunk health, Fit to purpose | agent, then Benjamin | doing [waits](#step-4-the-reference-point) |
 | 5 | Unchecked values: the rule (decode or prove) written into `docs/standards/schema-first.md`; a law that reads every `disableChecks`, landed with today's 163 places in its ledger; each place where a refusal would come earlier listed first; then the ledger emptied, a package a pull request | Type and schema discipline | agent, Benjamin where a person would see a change | doing [the law](#step-5-unchecked-values) |
 | 6 | Defects: a census of the 209 `orDie` and `die` by the kind of file and of failure; the rule proposed to Benjamin from it; the standard, the law and its ledger; the ledger emptied | Type and schema discipline | agent, Benjamin for the rule | doing |
-| 7 | Checks turned off: the two comments of ours gone, the kit's eight casts added to the list for beep-effect, the vendored components named as the one exception in the law that reads them | Type and schema discipline | agent | todo |
+| 7 | Checks turned off: the two comments of ours gone, the kit's eight casts added to the list for beep-effect, the vendored components named as the one exception in the law that reads them | Type and schema discipline | agent | done |
 | 8 | Mutants: `mutants:sample` in each `*-domain` and `*-contract` package and `@inventory/review`, survivors killed or named; the nightly proofs' failure of 2026-11-30 found and fixed | Test depth | agent | todo |
 | 9 | "Known wrong or missing": the 18 lines as a table here, each fixed and seen, put to Benjamin, or tied to the goal that owns it | Domain modelling | agent, Benjamin for each acceptance | todo |
 | 10 | The map: a command writes `docs/reference.md` from the module kinds, the laws' registry and the standards' rules; `docs:check` refuses a stale map and a rule with no check and no judge | Documentation, Fit to purpose | agent | todo |
@@ -190,10 +190,18 @@ The last row is a defect of #479's workflow, fixed in the follow-up: the job che
 so the command is always `main`'s, and the commit it is given is looked up in that history. A push run of `main` that
 failed, rather than one cancelled, has not happened yet; when one does, its skipped run is added here.
 
-**Waits** for two things that are not the agent's. The workflow runs from `main`, so the first move is the first push
-run of `main` that passes after this step merges; one run that moves it and one failed run that does not are written
-here then. The ruleset is live only once Benjamin deploys the GitHub stack, and whether GitHub takes its own app as a
-bypass on a repository a person owns is seen there first; a person's push refused is written here after it.
+**Waits** for Benjamin's deploy of the GitHub stack, which he chose on 2026-12-01 to make later
+([decision](../../explorations/ideal-architecture/decisions/2026-12-01-the-reference-points-ruleset-is-deployed-later.md)).
+Until then CI moves `reference` forward only, and nothing refuses a person's push to it. A push run of `main` that
+failed, rather than one cancelled, is added to the table above when one happens.
+
+- The deploy, his, from a workstation: `bunx alchemy deploy packages/infra/src/GitHub.stack.ts --stage prod`. It also
+  shows whether GitHub takes its own app (GitHub Actions, 15368) as the only bypass on a repository a person owns; a
+  refusal there names the ruleset.
+- Then the check, the agent's, once: `gh api repos/kriegcloud/inventory-import/rulesets` lists "reference point", and
+  a push from a workstation, `git push origin origin/reference^:refs/heads/reference` (a move back, which git would
+  also call a rewrite), and `git push origin origin/main:refs/heads/reference` (a move forward), are both refused by
+  the ruleset, with what GitHub said written here. Neither is tried before the deploy.
 
 ## Step 5, unchecked values
 
@@ -283,6 +291,25 @@ with its words where a person can meet it, seen on screen where a person does; a
 good deploy rules it out; the `never` ones removed. The 47 places that are an `Effect.die` already name what broke
 (`die:check`); the 8 of them whose kind the rule does not allow (6 `external`, 1 `input-decode`, 1 `rejection`) are
 rewritten in their package's pull request too.
+
+## Step 7, checks turned off
+
+`bun run silenced:check` (`beep laws silenced`) refuses every comment that turns a linter's rule off (`oxlint-disable`
+or `eslint-disable`) or the compiler's (`@ts-ignore`, `@ts-nocheck`) in code under `apps/` and `packages/`, tests
+included; `@ts-expect-error` passes, as a test of the types. The one folder it leaves out, by name, is the components
+copied into `packages/foundation/ui-system/ui/src/components/` (its 20 comments stay as their registry wrote them).
+It read 1,987 files on 2026-12-01 and found none.
+
+- The two comments of ours are gone. `PlanCheck.check.ts` builds its colour-code pattern from
+  `String.fromCharCode(27)`, so no control character is written in a regular expression. `Form.component.tsx`'s
+  import of `useSelector` is let through by an `overrides` entry of `@inventory/form`'s `.oxlintrc.json`
+  ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-the-form-reads-tanstacks-store-by-an-override.md),
+  delegated to the orchestrator the night of 2026-12-01). Two more that the census of 2026-11-30 left out, as it read
+  no test, went the same way: `@inventory/review`'s two tests that import `@tanstack/store`.
+  `LintOverrides.test.ts` holds each restated list equal to the atoms rule's but for its one exception.
+- The kit's eight `as unknown as` (`Id.ts` 3, `LiteralKit.schema.ts` 4, `Predicate.ts` 1) are rows of
+  [package-quality-loop's list for beep-effect](../package-quality-loop/beep-effect.md), "The kit's casts". The
+  copied components' seven stay, as oxlint's assertion ban lets them.
 
 ## What waits on other goals
 

@@ -26,8 +26,8 @@ import type { SortingState, Updater } from "@tanstack/react-table"
 // heading that is not on screen, and a region that has left the page still writing the decisions of the one that took
 // its place.
 import { constructTable, functionalUpdate } from "@tanstack/react-table"
-// The table's own store, driven as the table drives it: a devDependency for this test, refused in src by the atoms lint.
-// oxlint-disable-next-line no-restricted-imports
+// The table's own store, driven as the table drives it: a devDependency for this test, refused in src by the atoms lint
+// (the package's `.oxlintrc.json` allows it in tests).
 import { batch, createAtom, shallow } from "@tanstack/store"
 import { createRenderPhaseSource, renderPhaseReactivity } from "@tanstack/table-core/reactivity"
 import { table_publishExternalState, table_setOptions } from "@tanstack/table-core/static-functions"
