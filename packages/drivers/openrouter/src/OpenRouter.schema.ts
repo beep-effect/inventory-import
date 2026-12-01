@@ -76,25 +76,40 @@ export declare namespace ModelName {
 }
 
 /**
- * Whether the model that answered is one of the fallbacks: its reported name starts with a fallback's id, since a
- * provider reports a dated variant of the model asked (`vendor/model-2026-01-01`).
+ * Whether the model that answered is one of the fallbacks. A provider reports a dated variant of the model asked
+ * (`vendor/model-2026-01-01`), so the longest id the reported name starts with says which one answered, and the model
+ * asked wins a tie: a name that is the model asked, or a dated variant of it, is never a fallback, even when a
+ * fallback's id is the start of it (`openai/gpt-4o-mini` asked, `openai/gpt-4o` its fallback).
  *
  * @category behaviour
  */
 export const isFallbackOf: {
-  (fallbackModels: ReadonlyArray<ModelId>): (model: ModelName) => boolean
-  (model: ModelName, fallbackModels: ReadonlyArray<ModelId>): boolean
-} = dual(2, (model: ModelName, fallbackModels: ReadonlyArray<ModelId>): boolean =>
-  A.some(fallbackModels, (fallback) => Str.startsWith(fallback)(model))
+  (asked: {
+    readonly model: ModelId
+    readonly fallbackModels: ReadonlyArray<ModelId>
+  }): (answered: ModelName) => boolean
+  (answered: ModelName, asked: { readonly model: ModelId; readonly fallbackModels: ReadonlyArray<ModelId> }): boolean
+} = dual(
+  2,
+  (
+    answered: ModelName,
+    { model, fallbackModels }: { readonly model: ModelId; readonly fallbackModels: ReadonlyArray<ModelId> }
+  ): boolean => {
+    const matched = (id: ModelId): number => (Str.startsWith(id)(answered) ? Str.length(id) : -1)
+    const asked = matched(model)
+    return A.some(fallbackModels, (fallback) => matched(fallback) > asked)
+  }
 )
 
 /**
- * Why AI is off: no key is set, or it was turned off with a key set.
+ * Why AI is off: it was turned off (with a key set or not: turning it off wins), or no key is set.
  *
  * @category schemas
  */
 export const OffReason = LiteralKit(["noKey", "disabled"]).pipe(
-  $I.annoteSchema("OffReason", { description: "noKey: no key is set. disabled: turned off with a key set" })
+  $I.annoteSchema("OffReason", {
+    description: "noKey: no key is set, and AI is not turned off. disabled: AI is turned off, with or without a key"
+  })
 )
 
 /**
@@ -280,13 +295,13 @@ export const modelStatusOf = (access: ModelAccess): ModelStatus =>
   })
 
 /**
- * The five ways a model call can fail that a product can word: no key (or AI off), refused (the key or its credit),
+ * The six ways a model call can fail that a product can word: no key, AI turned off, refused (the key or its credit),
  * busy (rate-limited), a bad answer (one that did not fit), and down (anything else).
  *
  * @category schemas
  */
-export const ModelTrouble = LiteralKit(["noKey", "refused", "busy", "badAnswer", "down"]).pipe(
-  $I.annoteSchema("ModelTrouble", { description: "noKey, refused, busy, badAnswer or down" })
+export const ModelTrouble = LiteralKit(["noKey", "off", "refused", "busy", "badAnswer", "down"]).pipe(
+  $I.annoteSchema("ModelTrouble", { description: "noKey, off, refused, busy, badAnswer or down" })
 )
 
 /**
@@ -302,7 +317,7 @@ export type ModelTrouble = typeof ModelTrouble.Type
  * @category models
  */
 export declare namespace ModelTrouble {
-  export type Encoded = "noKey" | "refused" | "busy" | "badAnswer" | "down"
+  export type Encoded = "noKey" | "off" | "refused" | "busy" | "badAnswer" | "down"
 }
 
 /**
@@ -312,7 +327,7 @@ export declare namespace ModelTrouble {
  */
 export class Trouble extends S.Opaque<Trouble, { readonly brand: unique symbol }>()(
   S.Struct({
-    trouble: ModelTrouble.pipe(S.annotateKey({ description: "Which of the five troubles it is" })),
+    trouble: ModelTrouble.pipe(S.annotateKey({ description: "Which of the six troubles it is" })),
     retryable: S.Boolean.pipe(
       S.annotateKey({ description: "True when trying again later may work (busy, down, too slow)" })
     )

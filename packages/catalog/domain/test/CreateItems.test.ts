@@ -60,6 +60,7 @@ import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { Activity } from "@inventory/kernel/Activity"
 import type { CurrentActor as KernelCurrentActor } from "@inventory/kernel/Actor"
 import { ActivityId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { CreateItems, CreateItemsLive } from "../src/Item/CreateItems.saga.ts"
 import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
@@ -76,7 +77,7 @@ class CreateItemsModel extends Domain.Model("CreateItemsModel", {
 
 it.effect(
   "writes each remaining ready item once when another import stored one of them first",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
     const memory = InMemory.make({ manual: true })
     const planStore = Layer.provideMerge(
       CreateItemsModel.layer(Layer.mergeAll(CreateItemsLive, ItemRowsLive, WriteOnConfirmLive)).pipe(
@@ -179,7 +180,7 @@ it.effect(
 
 it.effect(
   "preserves an edit made after confirmation and records the replacement as not imported",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
     const memory = InMemory.make({ manual: true })
     const model = yield* Layer.build(
       CreateItemsModel.layer(Layer.mergeAll(CreateItemsLive, ItemRowsLive, WriteOnConfirmLive)).pipe(
@@ -336,7 +337,7 @@ const manyTable = stagedTableOf({
 
 it.effect(
   "writes a piece's items side by side and waits for their stored rows once a piece, not once an item",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
     const memory = InMemory.make({ manual: true })
     // How many commits each write of `ItemRows` finds already made.
     const commitsAtWrite = yield* Ref.make<ReadonlyArray<number>>([])
@@ -345,7 +346,7 @@ it.effect(
       Effect.map(Effect.service(ItemRowStore), (inner) =>
         ItemRowStore.of({
           ...inner,
-          write: Effect.fn("ItemRowStore.write")(function* (writes): Effect.fn.Return<void> {
+          write: Effect.fn("ItemRowStore.write")(function* (writes): Effect.fn.Return<void, StorageUnavailable> {
             yield* Ref.update(commitsAtWrite, A.append(memory.control.commits.length))
             yield* inner.write(writes)
           })
@@ -433,7 +434,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("the memory confi
     "pairs each supplied item id with the item from the corresponding ready row",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      Effect.Error<ReturnType<typeof stage>>,
+      Effect.Error<ReturnType<typeof stage>> | StorageUnavailable,
       Exclude<Effect.Services<ReturnType<typeof stage>>, KernelCurrentActor> | Effect.Services<typeof itemsEndpoints>
     > {
       const staged = yield* stage(confirmTable).pipe(as(marcus))

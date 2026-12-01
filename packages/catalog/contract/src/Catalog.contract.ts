@@ -23,15 +23,15 @@ import { ViewOutcome } from "./Assistant/View.read.ts"
 import { ConfirmRequest, SaveRequest } from "./Import/Decision.payload.ts"
 import { ImportView, OpenImports, PastImports, SuggestOutcome } from "./Import/Import.read.ts"
 import {
-  AcceptsTakenBack,
-  AlreadyImported,
-  ColumnNotFound,
-  DraftBusy,
-  DraftMoved,
-  ImportKept,
+  CommitRejection,
+  DecideRejection,
   ImportNotFound,
-  RevisionAhead,
-  UploadNotFound
+  MatchRejection,
+  RemoveRejection,
+  ReopenRejection,
+  SuggestRejection,
+  TakeBackRejection,
+  UploadRejection
 } from "./Import/Import.rejection.ts"
 import { RemoveRequest, TakeBackRequest } from "./Import/Press.payload.ts"
 import { ChangeRecord } from "./Import/values/ChangeRecord.value.ts"
@@ -104,7 +104,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
           rows: S.Int.annotateKey({ description: "Rows in it" })
         })
       ),
-      error: [Forbidden, UploadNotFound]
+      error: UploadRejection.members
     })
       .annotate(OpenApi.Summary, "Send one piece of an upload's rows")
       .annotate(
@@ -114,7 +114,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
     HttpApiEndpoint.post("finishUpload", "/uploads/:id/finish", {
       params: importId,
       success: StagingOutcome(ImportView),
-      error: [Forbidden, UploadNotFound]
+      error: UploadRejection.members
     })
       .annotate(OpenApi.Summary, "Turn a complete upload into an import")
       .annotate(
@@ -163,7 +163,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
         )
       }),
       success: ImportView,
-      error: [Forbidden, ImportNotFound, AlreadyImported, ColumnNotFound, DraftBusy]
+      error: MatchRejection.members
     })
       .annotate(OpenApi.Summary, "Point a field at a file column, or at none")
       .annotate(
@@ -173,7 +173,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
     HttpApiEndpoint.post("suggest", "/:id/suggest", {
       params: importId,
       success: SuggestOutcome,
-      error: [Forbidden, ImportNotFound, AlreadyImported]
+      error: SuggestRejection.members
     })
       .annotate(OpenApi.Summary, "Suggest what the rules cannot")
       .annotate(
@@ -203,7 +203,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
         description:
           "The decisions are saved: the draft's revision, whether this save is what moved it, the parts of decisions it did not apply, and the rows that waited and were decided otherwise since"
       }),
-      error: [Forbidden, ImportNotFound, AlreadyImported, RevisionAhead, DraftBusy]
+      error: DecideRejection.members
     })
       .annotate(OpenApi.Summary, "Save the decisions made since the last save")
       .annotate(
@@ -214,7 +214,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
       params: importId,
       payload: ConfirmRequest,
       success: ImportView,
-      error: [Forbidden, ImportNotFound, AlreadyImported, DraftMoved, AcceptsTakenBack, RevisionAhead, DraftBusy]
+      error: CommitRejection.members
     })
       .annotate(OpenApi.Summary, "Confirm: write the items the review says are ready")
       .annotate(
@@ -225,7 +225,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
       params: importId,
       payload: TakeBackRequest,
       success: ImportView,
-      error: [Forbidden, ImportNotFound, DraftMoved, DraftBusy]
+      error: TakeBackRejection.members
     })
       .annotate(OpenApi.Summary, "Take a confirmed import back while its items are unchanged")
       .annotate(
@@ -235,7 +235,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
     HttpApiEndpoint.post("reopen", "/:id/reopen", {
       params: importId,
       success: ImportView,
-      error: [Forbidden, ImportNotFound, DraftBusy]
+      error: ReopenRejection.members
     })
       .annotate(OpenApi.Summary, "Open a confirmed or taken-back import again")
       .annotate(
@@ -246,7 +246,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
       params: importId,
       payload: RemoveRequest,
       success: HttpApiSchema.NoContent,
-      error: [Forbidden, ImportNotFound, ImportKept, DraftMoved]
+      error: RemoveRejection.members
     })
       .annotate(OpenApi.Summary, "Remove an import nobody has confirmed")
       .annotate(
@@ -372,6 +372,18 @@ export declare namespace ItemChanged {
   }
 }
 
+/** Why an edit of an item is refused: each refusal `edit` answers with, closed once. */
+export const EditRejection = S.Union([Forbidden, ItemNotFound, ItemChanged]).pipe(
+  S.annotate({ identifier: "EditRejection", description: "Why an edit of an item is refused" }),
+  S.toTaggedUnion("_tag")
+)
+/** The decoded value of `EditRejection`. */
+export type EditRejection = typeof EditRejection.Type
+/** `EditRejection` on the wire. */
+export declare namespace EditRejection {
+  export type Encoded = Forbidden.Encoded | ItemNotFound.Encoded | ItemChanged.Encoded
+}
+
 /**
  * The items an organization has. Items are created by confirming an import; an editor can change one afterwards,
  * which also means the import that created it can no longer take it back.
@@ -406,7 +418,7 @@ export class ItemsApi extends HttpApiGroup.make("items")
       },
       payload: ItemEdit,
       success: StoredItem,
-      error: [Forbidden, ItemNotFound, ItemChanged]
+      error: EditRejection.members
     })
       .annotate(OpenApi.Summary, "Change one item")
       .annotate(

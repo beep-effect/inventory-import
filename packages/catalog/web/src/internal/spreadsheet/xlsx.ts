@@ -18,8 +18,9 @@ import * as Str from "effect/String"
 
 import * as Xlsx from "@beep/xlsx/Xlsx"
 import { columnLetters } from "@beep/xlsx/XlsxAddress"
-import { XlsxCell, XlsxNumberFormat, XlsxValue } from "@beep/xlsx/XlsxCell"
+import { XlsxCell, XlsxFormatKind, XlsxNumberFormat, XlsxValue } from "@beep/xlsx/XlsxCell"
 import type { XlsxContainer } from "@beep/xlsx/XlsxDiagnostic"
+import { XlsxFatalFinding, XlsxLimit } from "@beep/xlsx/XlsxDiagnostic"
 import type { XlsxParseError } from "@beep/xlsx/XlsxError"
 import { XlsxLimits, XlsxReadOptions } from "@beep/xlsx/XlsxOptions"
 import type { XlsxDateSystem } from "@beep/xlsx/XlsxSerial"
@@ -96,10 +97,13 @@ const problemOf: {
   (error: XlsxParseError, fileName: string, bytes: number): FileProblem
 } = dual(3, (error: XlsxParseError, fileName: string, bytes: number): FileProblem => {
   const finding = error.fatal.finding
-  if (finding.kind === "LimitExceeded" && finding.limit === "inputBytes") {
+  if (XlsxFatalFinding.guards.LimitExceeded(finding) && XlsxLimit.is.inputBytes(finding.limit)) {
     return fileProblem.tooManyBytes({ fileName, bytes, limitBytes: maxFileBytes.xlsx, what: "workbooks" })
   }
-  if (finding.kind === "LimitExceeded" && (finding.limit === "inflatedBytes" || finding.limit === "partBytes")) {
+  if (
+    XlsxFatalFinding.guards.LimitExceeded(finding) &&
+    (XlsxLimit.is.inflatedBytes(finding.limit) || XlsxLimit.is.partBytes(finding.limit))
+  ) {
     return fileProblem.unreadable({
       fileName,
       why: `: it unpacks to more than ${Math.round(maxWorkbookInflatedBytes / (1024 * 1024))} MB`,
@@ -205,13 +209,13 @@ export const readXlsx = Effect.fn("Spreadsheet.readXlsx")(function* (input: {
         const cells = blank()
         for (const cell of row.cells) {
           cells[cell.column] = toCell(cell, system)
-          if (cell.value.kind === "Unreadable") {
+          if (XlsxValue.guards.Unreadable(cell.value)) {
             unreadable.push(`${columnLetters(cell.column)}${row.number}`)
             if (!A.contains(unreadableRows, row.number)) unreadableRows.push(row.number)
           } else if (
-            (cell.value.kind === "Number" || cell.value.kind === "Date") &&
+            XlsxValue.isAnyOf(["Number", "Date"])(cell.value) &&
             O.isNone(XlsxCell.shown(cell, system)) &&
-            XlsxNumberFormat.kind(cell.format).kind !== "General"
+            !XlsxFormatKind.guards.General(XlsxNumberFormat.kind(cell.format))
           ) {
             const code = cell.format.code
             O.match(MutableHashMap.get(notShown, code), {

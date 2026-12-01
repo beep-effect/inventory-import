@@ -17,9 +17,10 @@ import * as Str from "effect/String"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { decidedByNobody } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import type { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
+import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 
-import type { ItemWriteSkipReason, ItemWriteTotals } from "../Import/values/ItemWriteTotals.value.ts"
+import type { ItemWriteTotals } from "../Import/values/ItemWriteTotals.value.ts"
+import { ItemWriteSkipReason } from "../Import/values/ItemWriteTotals.value.ts"
 import type { TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
 import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
@@ -131,9 +132,14 @@ export const rowCame: {
     O.match(skipped, {
       onNone: (): RowCame => ({ outcome, reason: "", decidedBy: decidedByNobody }),
       onSome: (why): RowCame =>
-        why === "changedSince"
-          ? { outcome: "notImported", reason: changedAfterConfirm(sku), decidedBy: decidedByNobody }
-          : { outcome: "already", reason: alreadyThere, decidedBy: decidedByNobody }
+        ItemWriteSkipReason.match(why, {
+          changedSince: (): RowCame => ({
+            outcome: "notImported",
+            reason: changedAfterConfirm(sku),
+            decidedBy: decidedByNobody
+          }),
+          alreadyThere: (): RowCame => ({ outcome: "already", reason: alreadyThere, decidedBy: decidedByNobody })
+        })
     })
   )
   return PlannedRow.match(row, {
@@ -309,7 +315,7 @@ export const afterWalk: {
   const kept = HashSet.fromIterable(A.map(walk.keptRows, (one) => one.row))
   return HashSet.has(kept, skipKeyOf(row))
     ? BatchOutcome.make({ ...row, reason: keptChangedSince(row.sku) })
-    : (row.outcome === "created" || row.outcome === "updated") && Str.isEmpty(row.reason)
+    : (OutcomeKind.is.created(row.outcome) || OutcomeKind.is.updated(row.outcome)) && Str.isEmpty(row.reason)
       ? BatchOutcome.make({ ...row, outcome: "takenBack", reason: "", decidedBy: decidedByNobody })
       : row
 })

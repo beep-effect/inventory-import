@@ -365,7 +365,57 @@ Emptied so far:
   `XDG_CACHE_HOME` set prints the refusal's sentence and exits 1, where `main` printed "the reasoner stopped" with
   the bare `ConfigError`.
 
-What is left, 94 places in 30 files, for the session that takes each package as it frees up (the orchestrator's
+- `catalog/host`, part 1: 9 of its 67 places, those no port change reaches
+  ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-catalog-hosts-defects-lane-splits-at-its-ports.md)).
+  Named with the kernel's `Invariant` (`src/internal/ownValue.ts`): a model question as OpenRouter's prompt, at
+  `askModel` and `Answerer.ask`; the file's headings encoded for storage; a filter's and a search's lists of values
+  encoded for SQL; an import's stored choices, column moves and taken-back matches read back. Removed, as `never`:
+  `beginUpload`'s decode of the upload key, which the port hands it already read. The question the model's prompt
+  refuses is tested at both entry points (it dies named, and nothing is sent). Only a developer meets these, so
+  nothing was looked at on screen. The 58 left are all storage, and wait for part 2 with the ports.
+- `catalog/host`, part 2: its 58 storage places, and `catalog/domain`'s 18. Typed: every store method's SQL failing
+  is the kernel's `StorageUnavailable` (a read as "read", a method that writes as "write", as one D1 batch saves
+  nothing of itself), said once by `storageRefused` (`packages/catalog/host/src/internal/storage.ts`) with the driver's
+  error logged at Warn beside it and never on the wire. The 11 catalog storage ports declare it, and so do the
+  handlers, the queries' and the stream's rejects, the confirm and take-back commands, and `apps/inventory`'s and
+  `apps/model`'s callers; every catalog endpoint carries it through the `/api/v1` `Identity` middleware, and `sayError`
+  says it as the access context does: "The records could not be reached", then "Nothing could be loaded just now. Try
+  again in a moment." or "Nothing was saved. Try again in a moment." Named at the place, each with `Invariant`: a
+  statement D1 could not encode, rows it could not decode, a request or stored rows our own Schema refuses, a count
+  with no row; in `catalog/domain` our own values that fail their Schema (`ownValue`, the domain's twin of the
+  host's) and a saga step's failure (`stepDefect`, the step and the failure's tag). Where no person waits (the
+  `DraftRows`, `ImportBatches` and `ItemRows` projections, the two sagas' reads), the refusal stays a defect named by
+  itself, as the runtime gives the batch or the step again
+  ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-a-storage-refusal-where-no-person-waits-stays-a-named-defect.md)).
+  The confirm-plan sweep turns the refusal into its retried step. Checked by tests: a store over a D1 that fails
+  answers the refusal (`MatchRetry`, `Suggestions`, `UploadTiming`), and the open imports' list over a database
+  that fails every statement answers it through the app (`StorageRefused.slow.test.ts`). Not seen on screen: no
+  stored row was broken by hand to reach it, and the words are the access context's, unchanged. Catalog's lock did
+  not change.
+
+- The catalog lane, part 3: `apps/inventory`'s last place and its six `Effect.die`, and `access/host`'s last place.
+  Typed: `SessionLookup.memberNow` answers the kernel's `StorageUnavailable` ("read") where the member directory
+  cannot be read, and the catalog's guarded reads that call it declare it (`ImportStatus` and `AllowanceToday`
+  views reject it). The model's Worker failing on the catalog's Apis, unreachable or with a fault, is the records not
+  reached, "write" for the staging's send and the sends of Confirm, Take back, Reopen and Remove, "read" for
+  `lastChange`, with the failure logged at Warn beside it ("The catalog model's Worker failed"); a refusal the Worker
+  answered passes through as it was made
+  ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-the-model-workers-faults-are-the-records-not-reached.md)).
+  Where a person read "Something went wrong on our side", they read "The records could not be reached", then
+  "Nothing was saved. Try again in a moment." (a send) or "Nothing could be loaded just now. Try again in a moment."
+  (the read). The allowance's take that cannot count answers a third allowance answer, `uncounted`
+  ([decision](../../decisions/2026-12-01-when-the-ai-calls-cannot-be-counted-the-rules-answer.md)): the model is not
+  asked, the suggestions and the table assistant answer by their rules with the sentence "The AI calls could not be
+  counted just now, so the model was not asked. Try again in a moment.", and the check that the key works refuses
+  with it (`ModelCallsUncounted`, 503). The usage model refusing the asker's session, a signed-in asker not
+  permitted, and the asker's own organization with no allowance are named with `Invariant`. Checked by tests: the
+  gateway over a binding that cannot be reached or answers 500 answers `uncounted` and logs it, the staging's send
+  over the same bindings refuses with a write (`ModelGateway.test.ts`), the suggestions and the assistant answer by
+  their rules with the sentence (`Suggestions.test.ts`, catalog/domain's `Endpoints.test.ts`). Not seen on screen: the
+  model's Worker runs in the same local runtime under `bun run dev`, so its failure cannot be provoked without changing
+  code. Both packages' ledger files are gone.
+
+What is left, 7 places in 1 file, for the session that takes each package as it frees up (the orchestrator's
 plan, night of 2026-12-01: one fresh session, one pull request a package, its dev stack on ports 1347 and 1348). The
 kinds are the census's rows for the package ([defects-census.md](defects-census.md)), its `Effect.die` among them;
 the places are the `orDie` its `ledgers/or-die.json` holds. An open pull request that holds the
@@ -373,10 +423,7 @@ package's source on 2026-12-01 goes first; the lane starts once it merges.
 
 | Package | Files | `orDie` places | Kinds in the census | A person sees it | Held by |
 | --- | ---: | ---: | --- | --- | --- |
-| `catalog/host` | 19 | 67 | storage 58, invariant 11, stored-decode 3, encode 3, own-decode 2, input-decode 1 | yes, mostly a bare 500 | Alchemy move 3 |
-| `catalog/domain` | 8 | 18 | invariant 9, stored-decode 7 (memory stores), encode 5, rejection 4, timeout 2 | in the background, and the dev host | #496, Alchemy move 3 |
-| `apps/inventory` | 1 | 1 | the allowance's take (external), and the six `Effect.die` of the model's Worker on the catalog's Apis | yes | the catalog lane (decisions of 2026-12-01) |
-| `catalog/web` | 1 | 7 | own-decode 6 (the reader worker's messages), invariant 3, encode 2, input-decode | yes | Alchemy move 3 |
+| `catalog/web` | 1 | 7 | own-decode 6 (the reader worker's messages), invariant 3, encode 2, input-decode | yes | schema-and-unions lane k (#596) |
 
 In each: a failure a person can meet becomes a typed failure the screen words through `sayError`, seen on screen where a
 person meets it; a setting, an encode or a decode of our own value, and a broken invariant are named at the place

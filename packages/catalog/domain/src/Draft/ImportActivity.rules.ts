@@ -107,11 +107,7 @@ export const matchedLineId = ({
 const sameColumn: {
   (b: FieldColumn): (a: FieldColumn) => boolean
   (a: FieldColumn, b: FieldColumn): boolean
-} = dual(
-  2,
-  (a: FieldColumn, b: FieldColumn): boolean =>
-    a.kind === b.kind && (!FieldColumn.guards.column(a) || (FieldColumn.guards.column(b) && a.index === b.index))
-)
+} = dual(2, S.toEquivalence(FieldColumn))
 
 /**
  * The fields a match pressed, in the item's order: the ones it gave a column they did not read; when it gave none a

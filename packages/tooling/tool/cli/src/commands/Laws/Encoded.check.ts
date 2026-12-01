@@ -26,6 +26,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { readEntries, readLine } from "../../Text.schema.ts"
 import { shapesLeftOut } from "./Shapes.check.ts"
 import { asOwner, exportName } from "./internal/importPathsCode.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
@@ -177,12 +178,15 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
 ): Effect.fn.Return<ReadonlyArray<EncodedFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
-  if (git.code !== 0) return [EncodedFinding.cases.Unlisted.make({ why: Str.trim(git.stderr) })]
+  if (git.code !== 0) {
+    const why = yield* readLine(git.stderr)
+    return [EncodedFinding.cases.Unlisted.make({ why })]
+  }
   const hashed = yield* hashedKitFiles()
+  const entries = yield* readEntries(git.stdout)
   const tracked = A.filter(
-    Str.split("\0")(git.stdout),
-    (file) =>
-      Str.isNonEmpty(file) && !A.some(shapesLeftOut, (path) => Str.startsWith(path)(file)) && !A.contains(hashed, file)
+    entries,
+    (file) => !A.some(shapesLeftOut, (path) => Str.startsWith(path)(file)) && !A.contains(hashed, file)
   )
   const packages = A.sort(
     A.flatMap(tracked, (file) =>

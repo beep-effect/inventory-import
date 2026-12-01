@@ -17,6 +17,7 @@ import { fields } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
 import type { ColumnsAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
+import { FieldColumn } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import type { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
 import { member } from "@inventory/client/Member.atoms"
 import { hasRole } from "@inventory/kernel/Role"
@@ -60,10 +61,10 @@ const matchNoticesOf = (input: {
     const by = O.flatMap(change, (change) => R.get(review.namesByChange, String(change)))
     const before = O.map(HashMap.get(matches, part.matching - 1), (entry) => entry.columns[part.field])
     const movedTo = O.flatMap(O.all({ before, match }), ({ before, match }) =>
-      before.kind === "column"
+      FieldColumn.guards.column(before)
         ? A.findFirst(fields, (field) => {
             const after = match.columns[field]
-            return field !== part.field && after.kind === "column" && after.index === before.index
+            return field !== part.field && FieldColumn.guards.column(after) && after.index === before.index
           })
         : O.none()
     )
@@ -72,7 +73,7 @@ const matchNoticesOf = (input: {
       by,
       field: part.field,
       matched: movedTo,
-      reads: O.map(match, (entry) => entry.columns[part.field].kind === "column")
+      reads: O.map(match, (entry) => FieldColumn.guards.column(entry.columns[part.field]))
     })
     const words = takenPartsSentence({
       lead,

@@ -20,6 +20,7 @@ import type { StagedRow } from "@inventory/catalog-contract/Staging/values/Stage
 import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
 
 import {
+  DateReadings,
   booleanWord,
   canonicalTags,
   categoryKey,
@@ -178,13 +179,25 @@ export const canonical: {
   (field: Field, text: string): string
 } = dual(2, (field: Field, text: string): string => {
   const trimmed = Str.trim(text)
-  if (field === "description") return text
-  if (field === "sku") return isSku(Str.toUpperCase(trimmed)) ? Str.toUpperCase(trimmed) : trimmed
-  if (field === "uom") return isUom(Str.toUpperCase(trimmed)) ? Str.toUpperCase(trimmed) : trimmed
-  if (field === "category") return isCategory(categoryKey(trimmed)) ? categoryKey(trimmed) : trimmed
-  if (isBooleanField(field)) return O.match(booleanWord(trimmed), { onNone: () => trimmed, onSome: identity })
-  if (field === "tags") return canonicalTags(trimmed)
-  return trimmed
+  const asTyped = (): string => trimmed
+  const asBoolean = (): string => O.match(booleanWord(trimmed), { onNone: () => trimmed, onSome: identity })
+  return Field.match(field, {
+    sku: () => (isSku(Str.toUpperCase(trimmed)) ? Str.toUpperCase(trimmed) : trimmed),
+    name: asTyped,
+    description: () => text,
+    category: () => (isCategory(categoryKey(trimmed)) ? categoryKey(trimmed) : trimmed),
+    uom: () => (isUom(Str.toUpperCase(trimmed)) ? Str.toUpperCase(trimmed) : trimmed),
+    unitCost: asTyped,
+    quantityOnHand: asTyped,
+    reorderPoint: asTyped,
+    isActive: asBoolean,
+    lotTracked: asBoolean,
+    tags: () => canonicalTags(trimmed),
+    firstReceivedOn: asTyped,
+    discontinuedOn: asTyped,
+    dimensions: asTyped,
+    vendors: asTyped
+  })
 })
 
 /**
@@ -208,6 +221,9 @@ export const sameValues: {
   A.every(fields, (field) => Str.trim(a[field]) === Str.trim(b[field]))
 )
 
+// A form-only fix of one cell: the value it reads as, and the rule that says so in words.
+type FormRule = { readonly to: string; readonly rule: string }
+
 /**
  * The fixed rules' form-only reading of one cell that does not read as written, or none: spaces round a SKU or a
  * name, a listed unit or category in other capitals, a "$" before a cost, a word that can only mean true or false,
@@ -216,53 +232,58 @@ export const sameValues: {
  *
  * @example ruleFor({ field: "uom", text: "bx" }) // Some({ to: "BX", rule: "the same unit in capitals" })
  */
-export const ruleFor = (input: {
-  readonly field: Field
-  readonly text: string
-}): O.Option<{ readonly to: string; readonly rule: string }> => {
+export const ruleFor = (input: { readonly field: Field; readonly text: string }): O.Option<FormRule> => {
   const { field, text } = input
   const trimmed = Str.trim(text)
   if (Str.isEmpty(trimmed)) return O.none()
-  if (field === "sku") {
-    return text !== trimmed && isSku(trimmed) ? O.some({ to: trimmed, rule: "spaces around the value" }) : O.none()
-  }
-  if (field === "name") {
-    return text !== trimmed && isName(trimmed) ? O.some({ to: trimmed, rule: "spaces around the value" }) : O.none()
-  }
-  if (field === "uom") {
-    const upper = Str.toUpperCase(trimmed)
-    return !isUom(text) && isUom(upper) ? O.some({ to: upper, rule: "the same unit in capitals" }) : O.none()
-  }
-  if (field === "category") {
-    const key = categoryKey(text)
-    return !isCategory(text) && isCategory(key)
-      ? O.some({ to: key, rule: "the same category in the list's own form" })
-      : O.none()
-  }
-  if (field === "unitCost") {
-    const bare = Str.trim(Str.replace(/^\$/, "")(trimmed))
-    return Str.startsWith("$")(trimmed) && O.isSome(readDecimal(bare))
-      ? O.some({ to: bare, rule: "the same amount without the $" })
-      : O.none()
-  }
-  if (isBooleanField(field)) {
-    return text === "true" || text === "false"
+  const noRule = (): O.Option<FormRule> => O.none()
+  const spacesRound = (fits: (value: string) => boolean) => (): O.Option<FormRule> =>
+    text !== trimmed && fits(trimmed) ? O.some({ to: trimmed, rule: "spaces around the value" }) : O.none()
+  const booleanForm = (): O.Option<FormRule> =>
+    text === "true" || text === "false"
       ? O.none()
       : O.map(booleanWord(text), (to) => ({ to, rule: `a usual way to write ${to}` }))
-  }
-  if (field === "tags") {
-    const to = canonicalTags(text)
-    return to !== text && Str.isNonEmpty(to) ? O.some({ to, rule: "lower case, each tag once" }) : O.none()
-  }
   // A year written with two digits is a guess at the century: never a form-only fix, and never proposed at all.
-  if (isDateField(field) && O.isNone(readDate(text)) && !twoDigitYear(text)) {
-    const { dayFirst, monthFirst } = dateReadings(text)
-    if (O.isSome(dayFirst) && O.isNone(monthFirst)) {
-      return O.some({ to: dayFirst.value, rule: "the same date written year-month-day" })
-    }
-    if (O.isNone(dayFirst) && O.isSome(monthFirst)) {
-      return O.some({ to: monthFirst.value, rule: "the same date written year-month-day" })
-    }
-  }
-  return O.none()
+  const dateForm = (): O.Option<FormRule> =>
+    O.isSome(readDate(text)) || twoDigitYear(text)
+      ? O.none()
+      : DateReadings.$match(dateReadings(text), {
+          none: noRule,
+          dayFirst: ({ date }) => O.some({ to: date, rule: "the same date written year-month-day" }),
+          monthFirst: ({ date }) => O.some({ to: date, rule: "the same date written year-month-day" }),
+          both: noRule
+        })
+  return Field.match(field, {
+    sku: spacesRound(isSku),
+    name: spacesRound(isName),
+    description: noRule,
+    category: () => {
+      const key = categoryKey(text)
+      return !isCategory(text) && isCategory(key)
+        ? O.some({ to: key, rule: "the same category in the list's own form" })
+        : O.none()
+    },
+    uom: () => {
+      const upper = Str.toUpperCase(trimmed)
+      return !isUom(text) && isUom(upper) ? O.some({ to: upper, rule: "the same unit in capitals" }) : O.none()
+    },
+    unitCost: () => {
+      const bare = Str.trim(Str.replace(/^\$/, "")(trimmed))
+      return Str.startsWith("$")(trimmed) && O.isSome(readDecimal(bare))
+        ? O.some({ to: bare, rule: "the same amount without the $" })
+        : O.none()
+    },
+    quantityOnHand: noRule,
+    reorderPoint: noRule,
+    isActive: booleanForm,
+    lotTracked: booleanForm,
+    tags: () => {
+      const to = canonicalTags(text)
+      return to !== text && Str.isNonEmpty(to) ? O.some({ to, rule: "lower case, each tag once" }) : O.none()
+    },
+    firstReceivedOn: dateForm,
+    discontinuedOn: dateForm,
+    dimensions: noRule,
+    vendors: noRule
+  })
 }

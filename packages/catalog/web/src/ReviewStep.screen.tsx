@@ -12,6 +12,7 @@ import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -26,11 +27,12 @@ import { perKey } from "@beep/browser/PerKey.runtime"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
+import { Field, fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { recheckRow, review, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
+import { ProblemKindId } from "@inventory/catalog-domain/Review/values/ProblemKindId.value"
 import { readerWarnings } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { offersSuggestions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 import { registryOf } from "@inventory/client/Api.atoms"
@@ -111,20 +113,29 @@ import { importAddress } from "./internal/route.ts"
 const whole = new Intl.NumberFormat("en-US")
 
 /** The two cells that hold JSON are fixed in a form of their own, not as raw text in one box. */
+const fieldOf = S.decodeUnknownOption(Field)
+
 const cellEditor = (input: { readonly row: ReviewRow; readonly column: string; readonly value: string }) =>
-  input.column === "dimensions"
-    ? O.some({
-        label: "Fix dimensions",
-        title: `Dimensions, row ${rowName(input.row)}`,
-        render: (save: (value: string) => void) => <DimensionsForm value={input.value} onSave={save} />
-      })
-    : input.column === "vendors"
-      ? O.some({
-          label: "Fix vendors",
-          title: `Vendors, row ${rowName(input.row)}`,
-          render: (save: (value: string) => void) => <VendorsForm value={input.value} onSave={save} />
-        })
-      : O.none()
+  O.flatMap(fieldOf(input.column), (field) =>
+    Field.matchOrElse(
+      field,
+      {
+        dimensions: () =>
+          O.some({
+            label: "Fix dimensions",
+            title: `Dimensions, row ${rowName(input.row)}`,
+            render: (save: (value: string) => void) => <DimensionsForm value={input.value} onSave={save} />
+          }),
+        vendors: () =>
+          O.some({
+            label: "Fix vendors",
+            title: `Vendors, row ${rowName(input.row)}`,
+            render: (save: (value: string) => void) => <VendorsForm value={input.value} onSave={save} />
+          })
+      },
+      () => O.none()
+    )
+  )
 
 /** The review of every row with the decisions shown: the same pure review the server runs at the confirm. */
 const reviewFor = ({ id, modeled }: { readonly id: ImportId; readonly modeled: boolean }) =>
@@ -217,7 +228,8 @@ const recheckOf = perKey((id: ImportId) =>
         // The check knows the typed values and not the keep-or-replace answer: once that is given, what is still open
         // is what the review of every decision says (the row's own problem).
         const answered = O.exists(R.get(asked.cells, storedChoice), isStoredAnswer)
-        if (O.exists(problem, (open) => open.kind === "changed") && answered) return ReviewRow.problemOf(asked.row)
+        if (O.exists(problem, (open) => ProblemKindId.is.changed(open.kind)) && answered)
+          return ReviewRow.problemOf(asked.row)
         return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false }))
       }
     })
@@ -349,11 +361,8 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
     ...A.map(current.unusedColumns, notImportedColumn)
   ]
   // A file column suggested for a field that still has none: offered, matched only when the person presses it.
-  const columnSuggestions = A.filter(
-    view.suggestions,
-    (suggestion): suggestion is Extract<Suggestion, { readonly kind: "column" }> =>
-      suggestion.kind === "column" &&
-      A.some(current.mapping, (matched) => matched.field === suggestion.field && O.isNone(matchedColumn(matched)))
+  const columnSuggestions = A.filter(A.filter(view.suggestions, Suggestion.guards.column), (suggestion) =>
+    A.some(current.mapping, (matched) => matched.field === suggestion.field && O.isNone(matchedColumn(matched)))
   )
   // Offered for a row that cannot be imported, and for a heading no field reads while a field has no column.
   const canSuggest = offersSuggestions({
@@ -494,7 +503,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
                 O.map(
                   O.all({
                     column: A.findFirst(table.columns, (candidate) => candidate.label === source),
-                    field: A.findFirst(fields, (candidate) => candidate === columnId)
+                    field: fieldOf(columnId)
                   }),
                   ({ column, field }) => {
                     const working = toast.loading(`Matching ${column.label}`)

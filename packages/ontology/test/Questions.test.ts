@@ -2513,6 +2513,35 @@ describe("the question runner", () => {
       expect(refusal.reason).toBe("the query returned no table of solutions")
     })
   )
+
+  // Oxigraph gives a graph query's answer as an array of quads, and one that finds nothing as an empty array, which
+  // read as a table of no rows. The runner asks for SPARQL Results JSON, which a graph query has none of.
+  it.effect(
+    "refuses a CONSTRUCT that finds nothing, so a graph query is never read as an empty table",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | readonly (readonly string[])[] | LiftRefused | TurtleRefused
+    > {
+      const graph = yield* threadGraph()
+      const refusal = yield* Effect.flip(
+        ask(graph, "CONSTRUCT { ?member ?p ?o } WHERE { ?member <https://example.org/none> ?o }", ["member"])
+      )
+      expect(refusal.reason).toContain("sparql-results+json")
+    })
+  )
+
+  it.effect(
+    "reads a variable a solution leaves unbound as empty, in the order the variables are asked for",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
+      const graph = yield* threadGraph()
+      const rows = yield* ask(
+        graph,
+        "SELECT ?member ?nothing WHERE { ?member ?p ?o OPTIONAL { ?member <https://example.org/none> ?nothing } } LIMIT 1",
+        ["nothing", "member"]
+      )
+      expect(A.map(rows, A.map(Str.isNonEmpty))).toStrictEqual([[false, true]])
+    })
+  )
 })
 
 describe("the boolean runner", () => {

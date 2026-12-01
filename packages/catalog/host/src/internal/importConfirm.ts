@@ -18,20 +18,16 @@ import * as Span from "@beep/observability/Span"
 
 import { plannedItems } from "@inventory/catalog-domain/Confirm/Confirm.rules"
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
-import {
-  Confirmed,
-  confirmClosed,
-  confirmItemsChanged,
-  confirmMoved,
-  confirmWritten
-} from "@inventory/catalog-domain/Import/values/Confirmed.value"
+import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
-import { lineOf } from "./auditLine.ts"
 import type { ImportLists } from "./importLists.ts"
 import { ItemInsert, ItemsPiece, OutcomeInsert, outcomeInsertOf } from "./importRows.ts"
 import { piece } from "./pieces.ts"
+import type { StorageFailure } from "./storage.ts"
+import { storageRefused } from "./storage.ts"
 
 /** The member that writes a confirm. */
 export const confirmOf = (
@@ -237,7 +233,7 @@ export const confirmOf = (
           json_extract(value, '$.decidedByName'), json_extract(value, '$.how'), json_extract(value, '$.basis'),
           json_extract(value, '$.confidence'), ${r.at}
         FROM json_each(${r.changes})
-        WHERE ${thisConfirm(r.org, r.batch)} AND (json_extract(value, '$.update') = 1
+        WHERE ${thisConfirm(r.org, r.batch)} AND (json_extract(value, '$.status') = 'update'
           OR EXISTS (SELECT 1 FROM item WHERE item.organizationId = ${r.org}
             AND item.batchId = ${r.batch} AND item.sourceRow = json_extract(value, '$.rowNumber')
             AND item.sourcePart = json_extract(value, '$.part')))
@@ -275,11 +271,19 @@ export const confirmOf = (
   // add up to `import.rows`), how it ended, and `refused` for each answer that wrote nothing. Never the file's name.
   // The same is logged once, as one Info line: a Confirm that wrote nothing is then more than an HTTP status.
   const commitSpan: {
-    (write: ConfirmWrite): <E, R>(effect: Effect.Effect<Confirmed, E, R>) => Effect.Effect<Confirmed, never, R>
-    <E, R>(effect: Effect.Effect<Confirmed, E, R>, write: ConfirmWrite): Effect.Effect<Confirmed, never, R>
+    (
+      write: ConfirmWrite
+    ): <R>(effect: Effect.Effect<Confirmed, StorageFailure, R>) => Effect.Effect<Confirmed, StorageUnavailable, R>
+    <R>(
+      effect: Effect.Effect<Confirmed, StorageFailure, R>,
+      write: ConfirmWrite
+    ): Effect.Effect<Confirmed, StorageUnavailable, R>
   } = dual(
     2,
-    <E, R>(effect: Effect.Effect<Confirmed, E, R>, write: ConfirmWrite): Effect.Effect<Confirmed, never, R> => {
+    <R>(
+      effect: Effect.Effect<Confirmed, StorageFailure, R>,
+      write: ConfirmWrite
+    ): Effect.Effect<Confirmed, StorageUnavailable, R> => {
       const rows = write.plan.rows
       const asked = {
         "import.id": write.draft,
@@ -291,7 +295,7 @@ export const confirmOf = (
         "import.rows.not_imported": A.countBy(rows, PlannedRow.guards.notImported)
       } as const
       return effect.pipe(
-        Effect.orDie,
+        storageRefused({ step: "Imports.commit", during: "write" }),
         Span.before(asked),
         Span.after((done) => ({ "import.result": done.kind })),
         Effect.tap((done) =>
@@ -307,15 +311,15 @@ export const confirmOf = (
 
   const commit = Effect.fn("Imports.commit")(
     function* (write: ConfirmWrite): Effect.fn.Return<Confirmed, S.SchemaError | D1Error> {
-      const audit = lineOf(write.audit)
+      const audit = write.audit
       const scope = CommitScope.make(
         {
-          org: audit.org,
-          actor: audit.actor,
-          name: audit.name,
+          org: audit.organizationId,
+          actor: audit.actorId,
+          name: audit.actorName,
           id: write.draft,
           batch: write.confirm,
-          at: audit.at
+          at: audit.createdAt
         },
         { disableChecks: true }
       )
@@ -340,24 +344,8 @@ export const confirmOf = (
       const items = yield* entries(A.zip(ready, write.itemIds))
       const replacements = yield* entries(A.map(replacing, (row) => [row, ""] as const))
       const outcomes = yield* outcomePieces(A.map(rows, outcomeInsertOf))
-      const changes = yield* changePieces(
-        A.flatMap(written, (row) =>
-          A.map(row.changes, (entry) =>
-            ChangeInsert.make(
-              {
-                change: entry.change,
-                decidedByName: entry.decidedByName,
-                rowNumber: row.rowNumber,
-                part: row.part,
-                sku: row.sku,
-                update: PlannedRow.guards.update(row)
-              },
-              { disableChecks: true }
-            )
-          )
-        )
-      )
-      const lists = { org: audit.org, id: write.draft, write: write.confirm }
+      const changes = yield* changePieces(A.flatMap(written, ChangeInsert.ofPlanned))
+      const lists = { org: audit.organizationId, id: write.draft, write: write.confirm }
       const reads = yield* putRead(lists, write.read)
       const unsaved = yield* decisionPieces(write.unsaved.set)
       const cleared = yield* textPieces(write.unsaved.clear)
@@ -377,16 +365,21 @@ export const confirmOf = (
         dropLists(lists)
       ])
       // Only the confirm's own row and the close answer one, and only when this batch confirmed the import.
-      if (A.some(answers, A.isReadonlyArrayNonEmpty)) return confirmWritten
+      if (A.some(answers, A.isReadonlyArrayNonEmpty)) return Confirmed.cases.confirmed.make({})
       // Nothing was written. Still open at another revision: the draft moved on. Still open at the revision the confirm
       // was made on: a stored item its judgement read changed (revisions only go up, so the draft never came back).
-      const open = yield* run(openRevision(Scope.make({ org: audit.org, id: write.draft }, { disableChecks: true })))
+      const open = yield* run(
+        openRevision(Scope.make({ org: audit.organizationId, id: write.draft }, { disableChecks: true }))
+      )
       return O.match(A.head(open), {
-        onNone: () => confirmClosed,
-        onSome: (row) => (row.revision === write.expected ? confirmItemsChanged : confirmMoved(row.revision))
+        onNone: () => Confirmed.cases.closed.make({}),
+        onSome: (row) =>
+          row.revision === write.expected
+            ? Confirmed.cases.itemsChanged.make({})
+            : Confirmed.cases.moved.make({ revision: row.revision })
       })
     },
-    commitSpan<S.SchemaError | D1Error, never>
+    commitSpan<never>
   )
 
   return { commit }

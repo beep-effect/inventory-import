@@ -34,6 +34,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
 import { entriesOf, objectOf } from "../../Sync.rules.ts"
+import { readLine } from "../../Text.schema.ts"
 import type { VendorFile } from "./Vendor.schema.ts"
 import type { KitPackage } from "./VendorSubset.data.ts"
 import {
@@ -265,15 +266,17 @@ export const vendorSync: {
       ...args: ReadonlyArray<string>
     ): Effect.fn.Return<ToolAnswer, RepoError> {
       const answer = yield* repo.run("git", ["-C", from, ...args])
-      if (answer.code !== 0)
-        return yield* stop(`git ${A.join(args, " ")} failed in ${from}: ${Str.trim(answer.stderr)}`)
+      if (answer.code !== 0) {
+        const said = yield* readLine(answer.stderr)
+        return yield* stop(`git ${A.join(args, " ")} failed in ${from}: ${said}`)
+      }
       return answer
     })
     const head = yield* git(
       "rev-parse",
       O.getOrElse(wanted, () => "HEAD")
     )
-    const commit = Str.trim(head.stdout)
+    const commit = yield* readLine(head.stdout)
     const short = Str.slice(0, 12)(commit)
     const show = (file: string) => Effect.map(git("show", `${commit}:${file}`), (answer) => answer.bytes)
     const posixDir = (file: string) => repo.dirname(file)

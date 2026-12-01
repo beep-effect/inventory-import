@@ -46,7 +46,6 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -59,7 +58,7 @@ import { Unread, unreadable } from "./budget.ts"
 import { bare } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, parsedAs } from "./tryCode.ts"
+import { child, isNode, nameOf, nodes, parsedAs, sourceOf, specifierName } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/atomNamesCode")
 
@@ -172,20 +171,6 @@ interface Makers {
   /** Names bound only as types: by `import type` or `import { type A }`. */
   readonly types: ReadonlyArray<string>
 }
-
-/** A module specifier's text, or "" when the node holds none. */
-const sourceOf = (statement: Node): string =>
-  O.match(child(statement, "source"), {
-    onNone: () => "",
-    onSome: (source) => (P.isString(source["value"]) ? source["value"] : "")
-  })
-
-/** A name a specifier gives or reads: an identifier's, or a string literal's (`export { a as "b" }`). */
-const specifierName = (node: O.Option<Node>): string =>
-  O.match(node, {
-    onNone: () => "",
-    onSome: (named) => (named.type === "Literal" && P.isString(named["value"]) ? named["value"] : nameOf(named))
-  })
 
 /** What one import declaration binds, as the makers read it. */
 const importedBy = (statement: Node): Makers => {

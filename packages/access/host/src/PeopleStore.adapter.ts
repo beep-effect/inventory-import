@@ -17,16 +17,17 @@ import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import type * as Statement from "effect/sql/Statement"
 
-import { D1 } from "@beep/d1/D1"
+import { D1, NoRows } from "@beep/d1/D1"
 
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { PeopleStoreShape } from "@inventory/access-domain/People/PeopleStore.port"
-import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
+import { PeopleStore, SetRoleWrite } from "@inventory/access-domain/People/PeopleStore.port"
 import { Account } from "@inventory/access-domain/People/values/Account.value"
 import { AddWrite } from "@inventory/access-domain/People/values/AddWrite.value"
 import { RemoveWrite } from "@inventory/access-domain/People/values/RemoveWrite.value"
 import { RoleWrite } from "@inventory/access-domain/People/values/RoleWrite.value"
+import { Activity } from "@inventory/kernel/Activity"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -118,30 +119,51 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
       guard: (r) => sql`EXISTS (SELECT 1 FROM member WHERE organizationId = ${r.org} AND id = ${r.member})`
     })
 
+    // A current member of the organization: a removal that lands first leaves nothing to change or record.
+    const current = (r: { readonly org: string; readonly member: string }) =>
+      sql`organizationId = ${r.org} AND id = ${r.member} AND removedAt IS NULL`
+    // The role may be given unless it takes the last admin's away; the change and its line share it.
+    const keepsAnAdmin = (r: { readonly org: string; readonly member: string; readonly role: Role }) =>
+      sql`(role != 'admin' OR ${r.role === "admin" ? sql`1 = 1` : anotherAdmin(r.org, r.member)})`
+
+    const roleChange = {
+      org: OrganizationId.pipe(S.annotateKey({ description: "The tenant where the role changes" })),
+      member: MemberId.pipe(S.annotateKey({ description: "The member whose role changes" })),
+      role: Role.pipe(S.annotateKey({ description: "The role granted by this update" }))
+    }
     const updateRole = D1.statement({
-      Request: S.Struct({
-        org: OrganizationId.pipe(S.annotateKey({ description: "The tenant where the role changes" })),
-        member: MemberId.pipe(S.annotateKey({ description: "The member whose role changes" })),
-        role: Role.pipe(S.annotateKey({ description: "The role granted by this update" }))
-      }),
+      Request: S.Struct(roleChange),
       Result: Ids,
-      execute: (r) => sql`UPDATE member SET role = ${r.role}
-        WHERE organizationId = ${r.org} AND id = ${r.member}
-          AND (role != 'admin' OR ${r.role === "admin" ? sql`1 = 1` : anotherAdmin(r.org, r.member)})
-        RETURNING id`
+      execute: (r) => sql`UPDATE member SET role = ${r.role} WHERE ${current(r)} AND ${keepsAnAdmin(r)} RETURNING id`
     })
-    const roleLine: {
-      (before: Role): (role: Role) => ReturnType<typeof auditLine>
-      (role: Role, before: Role): ReturnType<typeof auditLine>
-    } = dual(2, (role: Role, before: Role): ReturnType<typeof auditLine> =>
-      auditLine({
-        sql,
-        guard: (
-          r
-        ) => sql`EXISTS (SELECT 1 FROM member WHERE organizationId = ${r.org} AND id = ${r.member} AND role = ${role})
-          AND ${before} != ${role}`
-      })
-    )
+    // Sent before the update, so each guard reads the role as stored when the batch lands: the line whose `from` is
+    // that role is written, and none when it is already the role asked for. Two requests for the same change record
+    // it once, and a change made in between is named by the role it really replaced.
+    const roleLines = D1.statement({
+      Request: S.Struct({
+        ...roleChange,
+        lines: S.NonEmptyArray(
+          S.Struct({
+            from: Role.pipe(S.annotateKey({ description: "The stored role this line is written for" })),
+            line: Activity.annotateKey({ description: "The line naming the change from that role" })
+          })
+        ).pipe(S.annotateKey({ description: "One line for each role the member may hold as the batch lands" }))
+      }),
+      Result: NoRows,
+      execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
+        ${sql.join(
+          " UNION ALL ",
+          false
+        )(
+          A.map(
+            r.lines,
+            ({ from, line }) => sql`SELECT ${line.id}, ${line.organizationId}, ${line.actorId}, ${line.actorName},
+              ${line.action}, ${line.detail}, ${line.createdAt}
+            WHERE ${from} != ${r.role}
+              AND EXISTS (SELECT 1 FROM member WHERE ${current(r)} AND role = ${from} AND ${keepsAnAdmin(r)})`
+          )
+        )}`
+    })
 
     // A member may be removed while they are not the last admin: the audit line and the removal share it.
     const removable = (r: { readonly org: string; readonly member: string }) =>
@@ -216,10 +238,11 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
       RoleWrite,
       StorageUnavailable
     > {
-      const org = write.audit.organizationId
-      const [updated] = yield* batch([
-        updateRole({ org, member: write.member, role: write.role }),
-        roleLine(write.role, write.before)({ line: write.audit, member: write.member })
+      const org = SetRoleWrite.organizationOf(write)
+      const change = { org, member: write.member, role: write.role }
+      const [, updated] = yield* batch([
+        roleLines({ ...change, lines: A.map(write.lines, ({ from, audit }) => ({ from, line: audit })) }),
+        updateRole(change)
       ]).pipe(writeRefused("People.setRole"))
       const person = yield* find({ organization: org, member: write.member })
       if (O.isNone(person)) return RoleWrite.cases.missing.make({})

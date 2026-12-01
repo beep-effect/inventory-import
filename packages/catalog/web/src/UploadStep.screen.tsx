@@ -673,7 +673,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
               onSome: (message) => (
                 <Alert variant="destructive">
                   <AlertTitle>
-                    {O.exists(failed, (failure) => failure.step === "save")
+                    {O.exists(failed, (failure) => UploadFailureStep.is.save(failure.step))
                       ? "The file was not saved"
                       : "The file was not read"}
                   </AlertTitle>

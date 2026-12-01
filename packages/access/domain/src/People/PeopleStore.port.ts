@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 
@@ -57,22 +58,60 @@ export declare namespace AddPersonWrite {
   }
 }
 
-/** The target and both roles, with the audit line to record if the role changes. */
-export class SetRoleWrite extends S.Opaque<SetRoleWrite, { readonly brand: unique symbol }>()(
-  S.Struct({ member: MemberId, role: Role, before: Role, audit: Activity.pipe(S.toType) }).pipe(
-    $I.annoteSchema("SetRoleWrite", { description: "The member's requested role, previous role, and audit line" })
-  )
+/** The audit line of a role change, for one role the member may hold when the change lands. */
+export class RoleLine extends S.Opaque<RoleLine, { readonly brand: unique symbol }>()(
+  S.Struct({
+    from: Role.pipe(S.annotateKey({ description: "The role the member must hold, as stored, for this line" })),
+    audit: Activity.pipe(S.toType, S.annotateKey({ description: "The line that names the change from that role" }))
+  }).pipe($I.annoteSchema("RoleLine", { description: "The audit line of a role change from one stored role" }))
 ) {}
+
+/** A role line at the schema boundary. */
+export declare namespace RoleLine {
+  export interface Encoded {
+    readonly from: Role.Encoded
+    readonly audit: Activity
+  }
+}
+
+/**
+ * The target and the requested role, with a line for each role the member may hold when the write lands. The store
+ * records the line whose `from` is the stored role at that moment, and none when that role is the one asked for, so
+ * two overlapping requests record one change and the line names the role that was really replaced.
+ */
+export class SetRoleWrite extends S.Opaque<SetRoleWrite, { readonly brand: unique symbol }>()(
+  S.Struct({ member: MemberId, role: Role, lines: S.NonEmptyArray(RoleLine) }).pipe(
+    $I.annoteSchema("SetRoleWrite", {
+      description: "The member's requested role, and the audit line for each role they may hold as it lands"
+    })
+  )
+) {
+  /** The organization the write is scoped by: its lines'. */
+  static readonly organizationOf = (write: SetRoleWrite): OrganizationId =>
+    A.headNonEmpty(write.lines).audit.organizationId
+}
 
 /** A role write at the schema boundary. */
 export declare namespace SetRoleWrite {
   export interface Encoded {
     readonly member: MemberId.Encoded
     readonly role: Role.Encoded
-    readonly before: Role.Encoded
-    readonly audit: Activity
+    readonly lines: readonly [RoleLine.Encoded, ...ReadonlyArray<RoleLine.Encoded>]
   }
 }
+
+/** The line to record when the member's stored role is `stored`: none when that is the role asked for. */
+export const lineFor: {
+  (stored: Role): (write: SetRoleWrite) => O.Option<Activity>
+  (write: SetRoleWrite, stored: Role): O.Option<Activity>
+} = dual(2, (write: SetRoleWrite, stored: Role): O.Option<Activity> =>
+  stored === write.role
+    ? O.none()
+    : O.map(
+        A.findFirst(write.lines, (line) => line.from === stored),
+        (line) => line.audit
+      )
+)
 
 /** The member to remove and the audit line to write with the removal. */
 export class RemovePersonWrite extends S.Opaque<RemovePersonWrite, { readonly brand: unique symbol }>()(
@@ -88,6 +127,12 @@ export declare namespace RemovePersonWrite {
     readonly audit: Activity
   }
 }
+
+// By name, then member id: the order D1's list reads in (`ORDER BY name, m.id`), so tests on the twin see the app's.
+const byName = Order.combine(
+  Order.mapInput(Order.String, (person: Person) => person.name),
+  Order.mapInput(Order.String, (person: Person) => person.memberId)
+)
 
 /**
  * What the people store does: read an organization's people, and add, change or remove one with its audit line.
@@ -106,7 +151,10 @@ export interface PeopleStoreShape {
   readonly accountByEmail: (email: AccountEmail) => Effect.Effect<O.Option<Account>, StorageUnavailable>
   /** Adds the account as `member` with `role`; the audit line is written only if the member is. */
   readonly add: (write: AddPersonWrite) => Effect.Effect<AddWrite, StorageUnavailable>
-  /** Gives `member` the role, unless that would leave no admin; the audit line is written only if the role changed. */
+  /**
+   * Gives a current `member` the role, unless that would leave no admin. The audit line is the write's line for the
+   * role stored as it lands, written only if that role differs from the one asked for.
+   */
   readonly setRole: (write: SetRoleWrite) => Effect.Effect<RoleWrite, StorageUnavailable>
   /**
    * Removes `member`, unless that would leave no admin. The row stays (the audit trail and their imports point at
@@ -167,7 +215,10 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
         organization: OrganizationId
       ): Effect.fn.Return<ReadonlyArray<Person>> {
         const state = yield* Ref.get(ref)
-        return A.map(inOrganization(state, organization), (row) => personOf(state, row))
+        return A.sort(
+          A.map(inOrganization(state, organization), (row) => personOf(state, row)),
+          byName
+        )
       })
       const find: PeopleStoreShape["find"] = Effect.fn("People.one")(function* (scope): Effect.fn.Return<
         O.Option<Person>
@@ -220,7 +271,7 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
       })
       const setRole: PeopleStoreShape["setRole"] = Effect.fn("People.setRole")(
         function* (write): Effect.fn.Return<RoleWrite> {
-          const organization = write.audit.organizationId
+          const organization = SetRoleWrite.organizationOf(write)
           return yield* Ref.modify(ref, (state): readonly [RoleWrite, AccessMemoryState] => {
             const row = found(state, organization, write.member)
             if (O.isNone(row)) return [RoleWrite.cases.missing.make({}), state]
@@ -234,8 +285,12 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
             const next = AccessMemoryState.make({
               ...state,
               memberships: A.map(state.memberships, (each) => (each === row.value ? changed : each)),
-              // Asked for the role they have: nothing changed, so nothing is recorded.
-              lines: write.before === write.role ? state.lines : A.append(state.lines, write.audit)
+              // Decided from the role stored now, not the one the handler read: asked for the role they have,
+              // nothing changed, so nothing is recorded.
+              lines: O.match(lineFor(write, row.value.member.role), {
+                onNone: () => state.lines,
+                onSome: (line) => A.append(state.lines, line)
+              })
             })
             return [RoleWrite.cases.changed.make({ person: personOf(next, changed) }), next]
           })

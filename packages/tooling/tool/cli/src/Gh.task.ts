@@ -7,10 +7,10 @@
  */
 
 import * as Effect from "effect/Effect"
-import * as Str from "effect/String"
 
 import { RepoError } from "./Cli.errors.ts"
 import type { RepoShape } from "./Repo.service.ts"
+import { readLine } from "./Text.schema.ts"
 
 /**
  * `gh` through a repository: each call names its step in words, its arguments and what it is given on standard
@@ -27,9 +27,10 @@ export const ghOf = (repo: RepoShape) =>
   }): Effect.fn.Return<string, RepoError> {
     const answer = yield* repo.run("gh", call.args, { stdin: call.stdin })
     if (answer.code !== 0) {
+      const said = yield* readLine(answer.stderr)
       return yield* RepoError.make({
         path: "gh",
-        message: `${call.step} failed (gh exited ${answer.code}): ${Str.trim(answer.stderr)}`
+        message: `${call.step} failed (gh exited ${answer.code}): ${said}`
       })
     }
     return answer.stdout

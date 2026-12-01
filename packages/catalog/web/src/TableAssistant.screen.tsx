@@ -28,6 +28,7 @@ import { perKey } from "@beep/browser/PerKey.runtime"
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { maxPrompt } from "@inventory/catalog-contract/Assistant/View.read"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
+import { ColumnType } from "@inventory/catalog-contract/Assistant/values/ColumnType.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { rulesRead } from "@inventory/catalog-domain/Assistant/TableView.rules"
 import { registryOf } from "@inventory/client/Api.atoms"
@@ -145,15 +146,15 @@ export const keptVisibility: {
 
 const suggestionsFor = (columns: ColumnCatalog): ReadonlyArray<string> => [
   ...O.match(
-    A.findFirst(columns, (column) => column.sortable && column.type === "text"),
+    A.findFirst(columns, (column) => column.sortable && ColumnType.is.text(column.type)),
     { onNone: A.empty, onSome: (column) => [`Sort by ${column.label}`] }
   ),
   ...O.match(
-    A.findFirst(columns, (column) => column.type === "select" && A.isReadonlyArrayNonEmpty(column.values)),
+    A.findFirst(columns, (column) => ColumnType.is.select(column.type) && A.isReadonlyArrayNonEmpty(column.values)),
     { onNone: A.empty, onSome: (column) => [`Only ${column.values[0]}`] }
   ),
   ...O.match(
-    A.findFirst(columns, (column) => column.hideable && column.type === "text"),
+    A.findFirst(columns, (column) => column.hideable && ColumnType.is.text(column.type)),
     { onNone: A.empty, onSome: (column) => [`Hide ${column.label}`] }
   ),
   "Clear"

@@ -46,9 +46,11 @@ import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/S
 import { Field } from "@inventory/catalog-contract/values/Field.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { matchColumns } from "../Review/Mapping.rules.ts"
-import type { ItemsOfRow, StoredDifference } from "../Review/Review.rules.ts"
+import type { ItemsOfRow } from "../Review/Review.rules.ts"
+import { StoredDifference } from "../Review/Review.rules.ts"
 import { carryDecisions, readsAsItem, review, ruleFixes } from "../Review/Review.rules.ts"
 import { applyPatch } from "../Review/ReviewFold.rules.ts"
 import { Patch as GroupPatch } from "../Review/values/Patch.value.ts"
@@ -384,16 +386,17 @@ type RowComparison = { readonly reads: boolean; readonly stored: ReadonlyArray<S
 /** A row's comparison with its stored item, by its id: none when the review has no such row. */
 type Compare = (rowId: string) => O.Option<RowComparison>
 
+const sameDifference = S.toEquivalence(StoredDifference)
+const hasDifference = A.containsWith(sameDifference)
+
+// The same differences in any order: a row's stored differences are a set, whatever order the review drew them in.
 const sameDifferences: {
   (a: ReadonlyArray<StoredDifference>, b: ReadonlyArray<StoredDifference>): boolean
   (b: ReadonlyArray<StoredDifference>): (a: ReadonlyArray<StoredDifference>) => boolean
 } = dual(
   2,
   (a: ReadonlyArray<StoredDifference>, b: ReadonlyArray<StoredDifference>): boolean =>
-    a.length === b.length
-    && A.every(a, (one) =>
-      A.some(b, (other) => other.field === one.field && other.stored === one.stored && other.file === one.file)
-    )
+    a.length === b.length && A.every(a, (one) => hasDifference(b, one))
 )
 
 const sameComparison: {
@@ -898,7 +901,7 @@ export const takenBackAt: {
       A.filter(found.takenBack, (part) => part.matching === matching),
       (part): StaleAccept => StaleAccept.make({ rowId: part.rowId, field: part.field, kind: part.kind })
     ),
-    (a, b) => a.rowId === b.rowId && a.field === b.field && a.kind === b.kind
+    S.toEquivalence(StaleAccept)
   )
 )
 
@@ -916,23 +919,28 @@ export const stillAsRead =
     readonly items: ReadonlyArray<{ readonly id: string; readonly sku: string; readonly revision: number }>
     readonly created: ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>
     readonly suggestions: ReadonlyArray<string>
-  }): boolean => {
-    if (!read.asked) return true
-    const keys = HashSet.fromIterable(read.keys)
-    const under = A.filter(now.items, (item) => HashSet.has(keys, skuKey(item)))
-    const sameItems =
-      under.length === read.items.length
-      && A.every(read.items, (seen) => A.some(under, (item) => item.id === seen.id && item.revision === seen.revision))
-    const sameCreated =
-      now.created.length === read.created.length
-      && A.every(read.created, (seen) =>
-        A.some(now.created, (row) => row.rowNumber === seen.rowNumber && row.part === seen.part)
-      )
-    const sameSuggestions =
-      now.suggestions.length === read.suggestions.length
-      && A.every(read.suggestions, (seen) => A.contains(now.suggestions, seen))
-    return sameItems && sameCreated && sameSuggestions
-  }
+  }): boolean =>
+    ItemsAsRead.match(read, {
+      skipped: () => true,
+      performed: (performed) => {
+        const keys = HashSet.fromIterable(performed.keys)
+        const under = A.filter(now.items, (item) => HashSet.has(keys, skuKey(item)))
+        const sameItems =
+          under.length === performed.items.length
+          && A.every(performed.items, (seen) =>
+            A.some(under, (item) => item.id === seen.id && item.revision === seen.revision)
+          )
+        const sameCreated =
+          now.created.length === performed.created.length
+          && A.every(performed.created, (seen) =>
+            A.some(now.created, (row) => row.rowNumber === seen.rowNumber && row.part === seen.part)
+          )
+        const sameSuggestions =
+          now.suggestions.length === performed.suggestions.length
+          && A.every(performed.suggestions, (seen) => A.contains(now.suggestions, seen))
+        return sameItems && sameCreated && sameSuggestions
+      }
+    })
 
 /** One question to the file's review, and whether one try of a request found the row's comparison changed. */
 export class Answered extends S.Opaque<Answered, { readonly brand: unique symbol }>()(
@@ -1113,7 +1121,7 @@ export type CompareAtMatch = (asked: {
   readonly choices: ReadonlyArray<MappingChoice>
   readonly moves: ReadonlyArray<ColumnMove>
   readonly questions: ReadonlyArray<ComparisonQuestion>
-}) => Effect.Effect<S.Struct.Type<typeof Compared.fields>>
+}) => Effect.Effect<S.Struct.Type<typeof Compared.fields>, StorageUnavailable>
 
 /** A match that does not have the file's review at hand: no Replace is taken back for a column other than the SKU. */
 export const noComparison: CompareAtMatch = () => Effect.succeed(Compared.make({ changed: [], read: noItemsRead }))
@@ -1271,7 +1279,7 @@ export const planMatch = Effect.fnUntraced(function* (input: {
   readonly choice: { readonly field: Field; readonly column: O.Option<number> }
   readonly revision: number
   readonly compare: CompareAtMatch
-}): Effect.fn.Return<MatchPlan> {
+}): Effect.fn.Return<MatchPlan, StorageUnavailable> {
   const { field, column } = input.choice
   const at = input.revision + 1
   const leaving = (stamp: number): ReadonlyArray<MappingChoice> => [

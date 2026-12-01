@@ -22,7 +22,11 @@ import type { Forbidden } from "@inventory/kernel/AccessError"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { requireRole } from "@inventory/kernel/Actor"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
-import { ModelAllowanceGateway, ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import {
+  ModelAllowanceGateway,
+  ModelCallsUncounted,
+  ModelCallsUsedUp
+} from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import { AllowanceAnswer } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
 
 import { AiCheck, Api, SystemStatus } from "../api/v1/Api.contract.ts"
@@ -51,7 +55,7 @@ const systemEndpoints = Effect.gen(function* () {
   })
   const checkAi = Effect.fn("system.checkAi")(function* (): Effect.fn.Return<
     AiCheck,
-    AiUnavailable | Forbidden | ModelCallsUsedUp,
+    AiUnavailable | Forbidden | ModelCallsUsedUp | ModelCallsUncounted,
     CurrentActor
   > {
     // It spends the key: an editor or above, like any write, and one of the day's model calls.
@@ -59,6 +63,7 @@ const systemEndpoints = Effect.gen(function* () {
     if (modelIsOn(openRouter.status)) {
       const call = yield* allowance.take("check")
       if (AllowanceAnswer.guards.usedUp(call)) return yield* ModelCallsUsedUp.make({ reason: call.reason })
+      if (AllowanceAnswer.guards.uncounted(call)) return yield* ModelCallsUncounted.make({ reason: call.reason })
     }
     const [took, answer] = yield* Effect.timed(
       askModel(openRouter, {

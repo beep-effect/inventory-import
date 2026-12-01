@@ -17,6 +17,7 @@ import type * as O from "effect/Option"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type * as ImportStaged from "../Import/events/ImportStaged.event.ts"
 import type { Change } from "../values/Change.value.ts"
@@ -49,33 +50,42 @@ export type DraftCompared = {
  */
 export interface DraftStoreShape {
   /** The organization of the staged import, including before any act. */
-  readonly organizationOf: (importId: ImportKey) => Effect.Effect<O.Option<string>>
+  readonly organizationOf: (importId: ImportKey) => Effect.Effect<O.Option<string>, StorageUnavailable>
   /** One member's decisions, newest decision or undo first, strictly before the cursor when given. */
   readonly mySteps: {
-    (by: string, before: number, take: number): (self: ImportKey) => Effect.Effect<ReadonlyArray<DecisionStep>>
-    (self: ImportKey, by: string, before: number, take: number): Effect.Effect<ReadonlyArray<DecisionStep>>
+    (
+      by: string,
+      before: number,
+      take: number
+    ): (self: ImportKey) => Effect.Effect<ReadonlyArray<DecisionStep>, StorageUnavailable>
+    (
+      self: ImportKey,
+      by: string,
+      before: number,
+      take: number
+    ): Effect.Effect<ReadonlyArray<DecisionStep>, StorageUnavailable>
   }
   /** The undo input for an actor's current decision, identified by its change. */
   readonly undoLevel: {
-    (by: string, change: Change): (self: ImportKey) => Effect.Effect<O.Option<UndoLevel>>
-    (self: ImportKey, by: string, change: Change): Effect.Effect<O.Option<UndoLevel>>
+    (by: string, change: Change): (self: ImportKey) => Effect.Effect<O.Option<UndoLevel>, StorageUnavailable>
+    (self: ImportKey, by: string, change: Change): Effect.Effect<O.Option<UndoLevel>, StorageUnavailable>
   }
   /** The facts earlier inputs of the import wrote, in any order. */
-  readonly facts: (importId: ImportKey) => Effect.Effect<ReadonlyArray<DraftFact>>
+  readonly facts: (importId: ImportKey) => Effect.Effect<ReadonlyArray<DraftFact>, StorageUnavailable>
   /** What the review is compared against, including the upload when its committed staging is being projected. */
   readonly compared: (input: {
     readonly importId: ImportKey
     readonly staging?: O.Option<Pick<ImportStaged.Event, "organizationId" | "by">>
-  }) => Effect.Effect<DraftCompared>
+  }) => Effect.Effect<DraftCompared, StorageUnavailable>
   /** What is written of the import: its start, rows, take-backs and place. */
-  readonly read: (importId: ImportKey) => Effect.Effect<DraftRead>
+  readonly read: (importId: ImportKey) => Effect.Effect<DraftRead, StorageUnavailable>
   /**
    * Writes one import's writes, in order, each at most once by its place. A removing write records Activity, then
    * deletes the import's rows in foreign-key order. On D1 that is importSuggestion, importDecision, importChunk,
    * importChange, importOutcome, importReplaced, importBatch, and then importDraft. Activity and the marker survive.
    * A match's "Matched a column" line is kept by its own key, whatever the place: handed again, it adds nothing.
    */
-  readonly write: (writes: ReadonlyArray<DraftWrite>) => Effect.Effect<void>
+  readonly write: (writes: ReadonlyArray<DraftWrite>) => Effect.Effect<void, StorageUnavailable>
 }
 
 /**

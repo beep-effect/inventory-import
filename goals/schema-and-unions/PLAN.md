@@ -23,12 +23,12 @@ branch from fresh `main` and its own pull request.
 | 2 | Standards: SF-6 gains the split of decision 2 and names its law. `docs/building.md` says a named literal domain is a `LiteralKit`. `docs/laws.md` and `docs/commands.md` name `unions:check`. The split and the `LiteralKit` sentence landed alone (see "Step 2 in two parts"); the law's name came with step 3 | agent | done |
 | 3 | The law `unions:check` with today's ledger and its test. It waits for reference-grade's step 5 (decision 7). Same pull request as the half of step 2 that names the law. Branch `schema-unions/step-3-law`: 229 places in 88 files (see "What the law reads") | agent | done |
 | 4 | Worked example by hand: `packages/review` (56 places, clusters C13 and its share of C12), then seen on screen. 48 lines moved, 8 kept with their reasons (see "Step 4: what the worked example found"); branch `schema-unions/step-4-review`, seen on screen | agent | done |
-| 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below | agent | todo |
+| 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below. Orders 2, 3, 4, 5 and 7 landed; 1 waits for the move of `Wire.schema.ts`; 6 is moving in parts (see "Order 6 in parts") | agent | doing |
 | 6 | Lanes, one package each, in the order of "Lanes" below | lanes | todo |
-| 7 | The CLI's lane, last: its internal schemas first (C01 to C09), then its 430 places in parts | lanes | todo |
-| 8 | Agents and hook: `backend.md`, `frontend.md` and `domain.md` name the rules. The edit hook names a new break | agent | todo |
+| 7 | The CLI's lane, last: its internal schemas first (C01 to C09), then its 430 places in parts | lanes | doing [history](history/2026-12-01-step-7-cli.md) |
+| 8 | Agents and hook: `backend.md`, `frontend.md` and `domain.md` name the rules. The edit hook names a new break | agent | done [history](history/2026-12-01-step-8.md) |
 | 9 | The lock-held bodies, one list with each body before and after, for one approval (decision 6) | Benjamin | todo |
-| 10 | The kit's 20 places go on package-quality-loop's list for beep-effect. An issue or a pull request there is on Benjamin's word | agent | todo |
+| 10 | The kit's 20 places go on package-quality-loop's list for beep-effect. An issue or a pull request there is on Benjamin's word | agent | done [list](../package-quality-loop/beep-effect.md) |
 | 11 | Close: the ledger empty and deleted, the kept lines shown to Benjamin, `bun run check:full`, the walk, the closing note | agent | todo |
 
 Benjamin's throughout, and not steps: a change that a person would see, a new exception in the law, a stored shape
@@ -79,8 +79,8 @@ Each lands in its owner package before the lanes that use it. Tiers are the work
 | 1 | C22 | An `Option` from `""` getter beside `nullAsNone` in `Wire.schema.ts`. It waits for the move of that file into `@beep/schema` (decisions of 2026-12-01) | `@beep/schema` (local file) | access-web, client, the app, the CLI |
 | 2 | C26 | `XlsxValue.match`, the OOXML attribute codecs, `CellReference` | `@beep/xlsx` | catalog-domain, catalog-web |
 | 3 | C13 | `FixGroup`, `CellMark`, `RowView` (step 4 does this one) | `@inventory/review` | catalog-web |
-| 4 | C12, C19, C21, C16 | The five outcomes as one `LiteralKit`. `RowId`, `ItemInstanceId` and `WriteMark` as `S.TemplateLiteralParser`. The `Field` registry. Each command's refusals closed | `@inventory/catalog-contract` | catalog-domain, catalog-host, catalog-web, client, the app |
-| 5 | C11, C30 | `InForce` or `Undone`, `Below`, `PlanHistory`. The stored column keeps 0 through a getter | `@inventory/catalog-domain` | catalog-host, catalog-web |
+| 4 | C12, C19, C21, C16 | The five outcomes as one `LiteralKit`. `RowId` as `S.TemplateLiteralParser`. The `Field` registry. Each command's refusals closed | `@inventory/catalog-contract` | catalog-domain, catalog-host, catalog-web, client, the app |
+| 5 | C11, C30, C19 | `InForce` or `Undone`, `Below`, `PlanHistory`. The stored column keeps 0 through a getter. `ItemInstanceId` and `WriteMark` as `S.TemplateLiteralParser` ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-item-instance-and-write-mark-parsers-go-in-catalog-domain.md)) | `@inventory/catalog-domain` | catalog-host, catalog-web |
 | 6 | C17, C18 | A stored-row codec for each table. `S.fromJsonString` on each JSON column | `@inventory/catalog-host` | catalog-web, the app |
 | 7 | C25 | `HttpStatusKind` | `@inventory/client` | catalog-web, the app |
 
@@ -94,8 +94,78 @@ callers now use `.matchOrElse` and `.guards`. The cell reference is three codecs
 `isTrue`, the `.rels` reader and `unescaped` are readers that the defaults law exempts (decision 3), so their census
 lines are `kept`.
 
+Order 7 landed in branch `schema-unions/step-5-http-status-kind`. Lane f had told the statuses apart with
+`TooManyStatus`, `ServerStatus` and `StatusMayPass` and a nested ternary. `HttpStatusKind` (`tooMany`, `serverFailed`,
+`other`) is now the `LiteralKit` in `SayError.schema.ts`. `httpStatusKind` reads a status into it once, and
+`statusMayPass` and the words of an answered request read it with `.match`. No sentence changed, and no other package
+tells an HTTP status apart today: catalog-web and the app read `statusMayPass` and `sayError` through the client.
+
+Order 6 in parts. It began once #601 and lane j (#604) were in, which left it about 68 census lines: 21 in
+catalog-host, 41 in catalog-domain and 6 in catalog-web.
+
+- **Part 6a** (branch `schema-unions/step-5-order-6-host`) moves four catalog-host lines (7, 21, 23 and 38):
+  - `StockingColumns` reads the two stocking columns as one `Stocking`.
+  - `StoredItemFromRow` reads an item row as the item it holds. The item store's three readers take it as their
+    result. Line 37 stays kept until the import's two readers in `importReads.ts` follow, after quality-shortlist
+    part 29 (#612) is in.
+  - `ActivityLine` writes an `Activity` as the activity table holds it, so `lineOf` is no longer called at the five
+    writers.
+  - The totals row decodes straight into the facets' summary.
+  - `ChangeWire` takes its fields from `BatchChange`.
+- **Part 6b** (branch `schema-unions/step-5-order-6-host-b`, built on 6a) moves five catalog-host lines (6, 22, 27,
+  33 and 34):
+  - `ItemRowFromCreated` and `ReplacedCopyFromRow` read the held items' two tables.
+  - `SuggestionColumns` reads and writes a suggestion through its table's columns. The read selects only the rows
+    that say a whole suggestion, the rows the save's guard counts.
+  - `ChangeInsert.ofPlanned` makes each change with its checks and carries the row's status.
+  - `BatchRow` decodes each confirm's history event.
+  - `TakeBackPreviewRead.fromState` builds the preview in both twins.
+
+  It keeps three lines with their reasons (1, 13 and 31). Lines 12 and 32 wait for #612, as line 37 does.
+- **Part 6c** takes the lines that change a catalog-domain shape: the draft store's `DraftCompared` and `DraftWrite`
+  (lines 2 and 5), `BatchWritten.plan` (8), `StoredResult` with the result row's codec (11), and the draft's JSON
+  columns (24). It also takes the catalog-domain and catalog-web lines that wait on them.
+- **The last part**, after #612: lines 12, 32, 36 and 37, the ones in `importUploads.ts` and `importReads.ts`.
+- **Part 29's files.** Line 36 (`importUploads.ts`), and everything in `importReads.ts` and `pieces.ts`, wait for
+  quality-shortlist part 29 (#612), which shares those files. Line 36 goes in the last part.
+
 C10, C15, C27 and C28 are not one schema. Each is the same idiom used on a union that exists: the lane of the
 package does it.
+
+Order 4 landed in branch `schema-unions/step-5-contract`, with three decisions of 2026-12-01: the review's five
+outcomes move to the contract, the item instance and write mark parsers go in catalog-domain with order 5, and the
+Field registry holds each field's label, word and whether it is required.
+
+- `ReviewOutcome` (`Import/values/ReviewOutcome.value.ts`) is the review's five (ready, decision, cannot, out,
+  already). catalog-domain's `RowOutcome` is that kit, imported, with the same words and identifier. #584's
+  `OutcomeWord` can follow as its spelling in a pull request of its own.
+- `RowIdParts` and `RowPositionFromRowId` in `values/RowPosition.value.ts` (one id to an `.id.ts` file): two `S.TemplateLiteralParser`s, `row-` and the row's
+  number, then `.` and the part. They read exactly the texts `rowIdPattern` passes, into a `RowPosition` (`RowNumber`,
+  `Option` of `RowPart`), and write it back as the same text. `rowId` stays a pure maker (`schemaSync`, LANE.md).
+  catalog-domain's census line 51 (`placeInFile`) and line 34 read through it in their lanes.
+- `FieldInfo` and `fieldInfo` (`Field.match`) in `values/Field.value.ts`. `fieldLabels`, `fieldWords` and
+  `requiredFields` are derived from it, with the same words and order, so no caller changed.
+- Each command's refusals are one union closed with `S.toTaggedUnion("_tag")`: `UploadRejection`, `MatchRejection`,
+  `SuggestRejection`, `DecideRejection`, `CommitRejection`, `TakeBackRejection`, `ReopenRejection` and
+  `RemoveRejection` in `Import/Import.rejection.ts`, and `EditRejection` beside the item refusals. Each endpoint
+  declares `error: X.members`, so every refusal keeps its status: the error schemas and statuses of all 20 endpoints
+  read the same as on `main`. catalog-web's `reviewActOutcome.ts` and catalog-domain's `refusedConfirm` read them in
+  lanes k and h.
+
+Order 5 landed in branch `schema-unions/step-5-domain` (#603). Each schema reads the stored shape it replaces and
+writes the same text back, so no stored column and no lock-held body changed.
+
+- `ActStandingFromUndoneAt` (`values/ActStanding.value.ts`) reads a group act's `undoneAt` as `InForce` (0) or
+  `Undone` with its change. `inForce` and the `undoneAt` field are lock-held, so census lines 43 and 61 wait for step 9.
+- `BelowStateFromText` (`values/Below.value.ts`) reads a row's `below` as `NothingBelow`, `CutBelow` or `SealedBelow`.
+  `CUT` and `below` are read by the lock's bodies and the prover, so lines 16 and 160 wait for step 9.
+- `PlanHistoryFromStored` and `PlanIdsFromText` (`Import/values/ConfirmPlanHistory.value.ts`) read the two plan texts
+  as `RecordedPlans` (accepted and fenced as sets of `PlanId`) or `UnrecordedPlans`. `PlanId` refuses the boundary.
+  The import state keeps its two texts until lane j reads the host's import row through the codec (lines 52 to 58).
+- `ItemInstanceId` (`Item/values/ItemInstance.value.ts`) and `WriteMark` (`Item/values/WritePlace.value.ts`) are
+  `S.TemplateLiteralParser`s: an organization and a SKU, a stream and a sequence. `HeldItems.memory.ts` reads the
+  organization through `ItemInstanceId` (line 68 moved), and the take-back saga's `skuOf` its SKU (line 73, moved once
+  #601 was in). The makers (lines 69 and 71) stay for order 6.
 
 ## Lanes (step 6)
 
@@ -111,10 +181,10 @@ Bottom-up by tier. A lane clears its package's `unions` ledger, and its `disable
 | e | `@inventory/review` | 56 | 0 | Done: step 4 moved 48 and kept 8, and step 3's pull request read `WorkList.tsx`'s two `mode` compares through `ListMode` |
 | f | catalog-contract, client | 35 | 0 | ui-grammar's `@beep/browser` split. Done: 14 moved and 21 kept (2 of them before the lane), most for lanes h, j and k, which move the contract's callers ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-lane-f-keeps-the-contract-callers-for-their-lanes.md)). First part #554, then the client's `SayError.rules.ts` after #545 in branch `schema-unions/lane-f-say-error` ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-lane-f-ships-say-error-after-545.md)) |
 | g | access-domain, access-host, access-web | 18 | 0 | Done: lane g moved 13 and kept 5, three of them for lanes that own the other side (client's member key, better-auth's resolved address and its refusal). alchemy-domain-uptake's people blocks meet the reshaped `MembershipLink` row |
-| h | catalog-domain | 164 | 128 | alchemy-domain-uptake's moves. The lock-held bodies |
+| h | catalog-domain | 164 | 0 | alchemy-domain-uptake's moves. The lock-held bodies. Done: the lane moved 26 and kept 102, and the unions ledger is empty and gone. Part 1 (Answer, Assistant, `Catalog.memory`, Reading, Review, Row, Staging, Suggestion, `values/`; #579): 11 moved, 39 kept. 16 of the kept wait for step 9's one round: 15 are rule bodies `Catalog.lock.json` holds, or the fields and the `seal` those bodies read, and one is the reply's 0 that goes with them. 10 wait for their readers in catalog-web (lane k), 1 for catalog-host (lane j), and 12 keep their place with a reason in the census. Part 2 (Confirm, Draft, Group, Import, Item, `internal/`; branch `schema-unions/lane-h-import`): 15 moved, 63 kept. 9 of the kept wait for step 9 (lock-held bodies and the fields they read), 7 for the contract's key parsers (shared schemas order 4), and 43 for catalog-host (lane j): the stored rows' codecs and keys (order 6), the confirm plan's history (order 5), the in-memory twins of the host's stores, and the makers the host still calls. 3 wait on a replace case beside the five outcomes, which are Benjamin's, and 1 on `schemaSync` |
 | i | ontology | 18 | 0 | Done in branch `schema-unions/lane-i-ontology`: 12 moved, 6 kept. It adds `Direction`, `LiftRoute` and `LiftRouteFromPath` to `@beep/vocabulary`'s `Pointer.ts` (lane a did not touch that file) |
-| j | catalog-host | 38 | 38 | alchemy-domain-uptake's write side |
-| k | catalog-web | 124 | 105 | ui-grammar. alchemy-domain-uptake |
+| j | catalog-host | 38 | 0 | alchemy-domain-uptake's write side. PR #604: 7 moved, 31 kept. Moved: the filter operand's and operator's own guards and one `matchOrElse` for a number filter, `WordMatch.match`, the sort kinds as a `Data.taggedEnum`, `ItemsAsRead.guards.skipped` and `DraftStatus.is.*`; the unions ledger is gone. Of the kept, 27 wait for the shared schemas (order 4, #591 open: the outcomes kit and the `Field` registry; order 5; order 6: the host's own stored-row and JSON-column codecs), 2 are storage-port shapes whose union comes with the order-6 codecs (reference-grade step 6, #601, gave those ports only a storage refusal), and 2 are a stored event's field and a guard bind that go with the order-6 codecs. The lane also removed catalog-domain's `Confirmed`, `Decided` and `TookBack` makers (domain census 59, 60 and 66, moved), and restated the 41 domain lines and 1 catalog-web line that said "lane j" with the order or the step that owns them |
+| k | catalog-web | 124 | 0 | ui-grammar. alchemy-domain-uptake. Part 1 (the package's top-level files; branch `schema-unions/lane-k-web`): 18 moved, 34 kept. Of the kept, 10 wait for the shared schemas (order 4: `RowId`'s parser and the refusals closed in the contract; order 6: the stored codecs) and 1 for catalog-host's facet query (lane j). 19 go with their other side: this browser's storage keys, the draft's confirm phase, the import and Items addresses, and `openedOf`'s reads; `SavedProgress` in `@inventory/review`; the contract's `ColumnCatalog`; and the stored conversation. 4 keep their place with a reason in the census. Part 2 (`internal/`; branch `schema-unions/lane-k-internal`, built on part 1): 8 moved, 45 kept, and the reasons of four part-1 lines that pointed at part 2 restated. Of the kept, 10 wait for the shared schemas (orders 4, 5 and 6), 2 are codecs `schemaSync` refuses in a pure loop, 20 go with the draft machine ui-grammar step 12 renames or with this browser's stored `Waiting`, its keys and its addresses, 8 with a union in catalog-domain or the contract, 1 would make two files import each other, and 4 are not union sites. The unions ledger keeps 2: the stored conversation and the upload's saved step |
 | l | `apps/model`, infra | 15 | 0 | Done in branch `schema-unions/lane-l-model-infra`: 9 moved, 6 kept. infra's `unions` ledger line is off |
 | m | `apps/inventory` | 54 | 0 | Done in branch `schema-unions/lane-m-inventory`: 34 moved (13 of them already on `main` when the lane began) and 20 kept, two for lane f (the client's member key), one for lane c (the theme's schema) and one for ui-grammar step 13 (the preload's page paths) |
 | n | the CLI (step 7) | 430 | 430 | It holds the laws: it goes last, in parts of about 60 places |

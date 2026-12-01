@@ -21,6 +21,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
@@ -49,7 +50,7 @@ export class ImportOutcomes extends Domain.Query(
     paged: true,
     waitsFor: [ImportBatches],
     middleware: [Session],
-    rejects: [ImportNotFound, NotPermitted]
+    rejects: [ImportNotFound, NotPermitted, StorageUnavailable]
   },
   {
     description:
@@ -72,7 +73,7 @@ export const ImportOutcomesLive = ImportOutcomes.toLayer(
     return Effect.fn("ImportOutcomes.read")(function* (
       { importId },
       { after, take }
-    ): Effect.fn.Return<Domain.Query.Page<RowOutcome>, ImportNotFound, CurrentActor> {
+    ): Effect.fn.Return<Domain.Query.Page<RowOutcome>, ImportNotFound | StorageUnavailable, CurrentActor> {
       const actor = yield* CurrentActor
       const life = yield* imports.get(Import.ref(importId))
       if (!(yield* mayRead({ organization: organizationOf(life), actor, sessions }))) return yield* notThere
