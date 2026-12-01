@@ -23,9 +23,10 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
+import { MAX_COLUMN, MAX_ROW } from "./XlsxAddress.schema.ts"
 import { XlsxBlank, XlsxCell, XlsxText, XlsxValue, recordHeading } from "./XlsxCell.schema.ts"
 import type { XlsxContainer, XlsxFatal, XlsxWarning } from "./XlsxDiagnostic.schema.ts"
-import { MissingPart } from "./XlsxDiagnostic.schema.ts"
+import { InvalidOptions, MalformedPart, MissingPart } from "./XlsxDiagnostic.schema.ts"
 import { XlsxParseError, XlsxStringifyError } from "./XlsxError.errors.ts"
 import { XlsxCodecOptions, XlsxReadOptions, XlsxSheetChoice, XlsxWriteOptions } from "./XlsxOptions.schema.ts"
 import { XlsxOutline, XlsxRead, XlsxSheetOutline } from "./XlsxRead.schema.ts"
@@ -95,6 +96,24 @@ const readerOf: {
     })
 )
 
+/** Why a read stopped, with the oddities read past before it did, in the order of the sheets. */
+interface Stopped {
+  readonly fatal: XlsxFatal
+  readonly warnings: ReadonlyArray<XlsxWarning>
+}
+
+/** A stop before any sheet was read: nothing was read past. */
+const alone = (fatal: XlsxFatal): Stopped => ({ fatal, warnings: [] })
+
+const isReadOptions = S.is(S.toType(XlsxReadOptions))
+
+/**
+ * The read options, held to the bounds `XlsxReadOptions` sets before any cap is taken from them: options built
+ * without the schema (from JavaScript, or a cast) are refused with `InvalidOptions`, never read past their bounds.
+ */
+const checkedOptions = (options: AnyReadOptions): Effect.Effect<ReadOptions, XlsxFatal> =>
+  isReadOptions(options) ? Effect.succeed(options) : Effect.fail(stop(InvalidOptions.make({})))
+
 interface SheetRead {
   readonly reader: SheetReader
   readonly rows: MutableList.MutableList<ReadRow>
@@ -106,17 +125,25 @@ const readSheets = Effect.fnUntraced(function* (input: {
   readonly opened: Opened
   readonly wanted: ReadonlyArray<SheetEntry>
   readonly keep: boolean
-}): Effect.fn.Return<MutableHashMap.MutableHashMap<string, SheetRead>, XlsxFatal> {
+}): Effect.fn.Return<MutableHashMap.MutableHashMap<string, SheetRead>, Stopped> {
   const { opened, keep } = input
   const reads = MutableHashMap.empty<string, SheetRead>()
+  const order: Array<SheetRead> = []
   for (const entry of input.wanted) {
-    if (!MutableHashMap.has(reads, entry.path)) {
-      MutableHashMap.set(reads, entry.path, {
-        reader: readerOf(entry, opened),
-        rows: MutableList.make<ReadRow>(),
-        layout: MutableRef.make(O.none())
-      })
+    // Two sheets read that name one part would be shown one sheet's rows under two names (Benjamin, 2026-12-01:
+    // a selected alias sheet is refused as malformed).
+    if (MutableHashMap.has(reads, entry.path)) {
+      return yield* Effect.fail(
+        alone(stop(MalformedPart.make({ path: Str.slice(0, 1024)(entry.path), problem: "sharedBySheets" })))
+      )
     }
+    const read: SheetRead = {
+      reader: readerOf(entry, opened),
+      rows: MutableList.make<ReadRow>(),
+      layout: MutableRef.make(O.none())
+    }
+    MutableHashMap.set(reads, entry.path, read)
+    order.push(read)
   }
   yield* bodiesOf({ bytes: opened.bytes, wanted: (path) => MutableHashMap.has(reads, path) }).pipe(
     Stream.mapEffect((part) => {
@@ -138,7 +165,12 @@ const readSheets = Effect.fnUntraced(function* (input: {
         })
       )
     }),
-    Stream.runDrain
+    Stream.runDrain,
+    // What each sheet's reader read past before the stop goes with it, in the order of the sheets.
+    Effect.mapError((fatal): Stopped => ({
+      fatal,
+      warnings: A.flatMap(order, (read) => A.fromIterable(read.reader.warnings))
+    }))
   )
   return reads
 })
@@ -169,16 +201,19 @@ const infoOf: {
 )
 
 const readWorkbook: {
-  (options: ReadOptions): (bytes: Uint8Array) => Effect.Effect<XlsxRead, XlsxFatal>
-  (bytes: Uint8Array, options: ReadOptions): Effect.Effect<XlsxRead, XlsxFatal>
+  (options: AnyReadOptions): (bytes: Uint8Array) => Effect.Effect<XlsxRead, Stopped>
+  (bytes: Uint8Array, options: AnyReadOptions): Effect.Effect<XlsxRead, Stopped>
 } = dual(
   2,
-  Effect.fnUntraced(function* (bytes: Uint8Array, options: ReadOptions): Effect.fn.Return<XlsxRead, XlsxFatal> {
-    const opened = yield* open({ bytes, limits: options.limits })
-    const reads = yield* readSheets({ opened, wanted: chosen(opened, options), keep: true })
+  Effect.fnUntraced(function* (bytes: Uint8Array, given: AnyReadOptions): Effect.fn.Return<XlsxRead, Stopped> {
+    const options = yield* Effect.mapError(checkedOptions(given), alone)
+    const opened = yield* Effect.mapError(open({ bytes, limits: options.limits }), alone)
+    const wanted = chosen(opened, options)
+    const reads = yield* readSheets({ opened, wanted, keep: true })
     const warnings: Array<XlsxWarning> = []
     const sheets = A.map(opened.sheets, (entry) => {
-      const read = MutableHashMap.get(reads, entry.path)
+      // A sheet not chosen has no read of its own, even when a chosen one reads the same part.
+      const read = A.contains(wanted, entry) ? MutableHashMap.get(reads, entry.path) : O.none()
       const layout = O.flatMap(read, (found) => found.layout.current)
       if (O.isSome(read)) for (const warning of read.value.reader.warnings) warnings.push(warning)
       return XlsxWorksheet.make(
@@ -218,7 +253,8 @@ const readWorkbook: {
   })
 )
 
-const parseError = (fatal: XlsxFatal): XlsxParseError => XlsxParseError.make({ fatal })
+const parseError = (stopped: Stopped): XlsxParseError =>
+  XlsxParseError.make({ fatal: stopped.fatal, warnings: stopped.warnings })
 
 const issue: {
   (actual: unknown): (error: { readonly message: string }) => SchemaIssue.Issue
@@ -228,6 +264,30 @@ const issue: {
   (error: { readonly message: string }, actual: unknown): SchemaIssue.Issue =>
     new SchemaIssue.InvalidValue({ message: error.message }, actual)
 )
+
+const isWorkbook = S.is(S.toType(XlsxWorkbook))
+
+/** The runtime could not deflate: what `stringify` says, with the way to write the file anyway. */
+class NoDeflate extends S.TaggedError<NoDeflate, { readonly brand: unique symbol }>()("NoDeflate", {
+  message: S.String
+}) {}
+
+/**
+ * Whether the runtime can deflate, asked once before a deflated write: Effect's zip writer dies when no
+ * `deflate-raw` compressor can be made, which no error mapping sees. A stored write needs none.
+ */
+const deflates = (method: "Deflate" | "Store"): Effect.Effect<void, NoDeflate> =>
+  method === "Store"
+    ? Effect.void
+    : Effect.asVoid(
+        Effect.try({
+          try: () => new CompressionStream("deflate-raw"),
+          catch: () =>
+            NoDeflate.make({
+              message: "this runtime cannot deflate (no deflate-raw CompressionStream): write with compression store"
+            })
+        })
+      )
 
 const write: {
   (
@@ -243,14 +303,29 @@ const write: {
     workbook: Pick<XlsxWorkbook, "dateSystem" | "sheets">,
     options: WriteOptions
   ): Effect.Effect<Uint8Array, XlsxStringifyError> =>
-    Effect.mapError(
-      Effect.suspend(() =>
-        Effect.flatMap(Effect.fromResult(partsOf(XlsxWorkbook.canonical(workbook))), (parts) =>
-          archiveOf({ parts, method: options.compression === "store" ? "Store" : "Deflate" })
+    Effect.suspend(() => {
+      // What is written is held to the workbook's own schema first (two sheets of one name, a cell past its
+      // bounds), then to the number format ids there are, so neither reaches a constructor that throws.
+      if (!isWorkbook({ dateSystem: workbook.dateSystem, sheets: workbook.sheets, dropped: [] })) {
+        return Effect.fail(XlsxStringifyError.make({ reason: "the workbook is not one XlsxWorkbook allows" }))
+      }
+      if (!XlsxWorkbook.formatsFit(workbook)) {
+        return Effect.fail(
+          XlsxStringifyError.make({
+            reason: "the workbook has more custom number formats than the ids 164 to 65,535 can number"
+          })
         )
-      ),
-      (error) => XlsxStringifyError.make({ reason: error.message })
-    )
+      }
+      const method = options.compression === "store" ? "Store" : "Deflate"
+      return Effect.mapError(
+        Effect.flatMap(deflates(method), () =>
+          Effect.flatMap(Effect.fromResult(partsOf(XlsxWorkbook.canonical(workbook))), (parts) =>
+            archiveOf({ parts, method })
+          )
+        ),
+        (error) => XlsxStringifyError.make({ reason: error.message })
+      )
+    })
 )
 
 /** A sheet's rows under the headings of its first row. A heading that is empty or used twice stops the read. */
@@ -283,11 +358,18 @@ const toRecords = (sheet: Pick<XlsxWorksheet, "rows" | "info">): Result.Result<R
     }
   })
 
-/** Records as one sheet: the headings of the first record in the first row, a date under Excel's short date. */
+const isText = S.is(S.toType(XlsxText))
+
+/**
+ * Records as one sheet: the headings of the first record in the first row, a date under Excel's short date. What the
+ * sheet could not hold, or a read of it could not give back, is refused in words: an empty heading (the read refuses
+ * it), records with no heading at all (no row could be written), a heading no cell holds, more headings than columns
+ * and more records than rows. A heading of spaces is kept.
+ */
 const fromRecords: {
-  (name: XlsxSheetName): (records: ReadonlyArray<XlsxRecord>) => XlsxWorkbook
-  (records: ReadonlyArray<XlsxRecord>, name: XlsxSheetName): XlsxWorkbook
-} = dual(2, (records: ReadonlyArray<XlsxRecord>, name: XlsxSheetName): XlsxWorkbook => {
+  (name: XlsxSheetName): (records: ReadonlyArray<XlsxRecord>) => Result.Result<XlsxWorkbook, string>
+  (records: ReadonlyArray<XlsxRecord>, name: XlsxSheetName): Result.Result<XlsxWorkbook, string>
+} = dual(2, (records: ReadonlyArray<XlsxRecord>, name: XlsxSheetName): Result.Result<XlsxWorkbook, string> => {
   const headings: Array<string> = []
   const seen = MutableHashSet.empty<string>()
   for (const record of records) {
@@ -295,6 +377,21 @@ const fromRecords: {
       if (MutableHashSet.has(seen, heading)) continue
       MutableHashSet.add(seen, heading)
       headings.push(heading)
+    }
+  }
+  if (A.isReadonlyArrayNonEmpty(records) && A.isReadonlyArrayEmpty(headings)) {
+    return Result.fail("the records have no heading, so no row of them could be written")
+  }
+  if (headings.length > MAX_COLUMN + 1) {
+    return Result.fail(`the records have ${headings.length} headings, more than a sheet's ${MAX_COLUMN + 1} columns`)
+  }
+  if (records.length >= MAX_ROW) {
+    return Result.fail(`${records.length} records do not fit below a heading row: a sheet has ${MAX_ROW} rows`)
+  }
+  for (const [column, heading] of headings.entries()) {
+    if (Str.isEmpty(heading)) return Result.fail(`the heading in column ${column + 1} is empty, which a read refuses`)
+    if (!isText({ kind: "Text", text: heading })) {
+      return Result.fail(`the heading in column ${column + 1} is not text a cell can hold`)
     }
   }
   const header = XlsxRow.make({
@@ -314,14 +411,16 @@ const fromRecords: {
       )
     })
   )
-  return XlsxWorkbook.make({
-    sheets: [
-      XlsxWorksheet.make({
-        info: XlsxSheetInfo.make({ name }),
-        rows: A.isReadonlyArrayEmpty(headings) ? [] : [header, ...rows]
-      })
-    ]
-  })
+  return Result.succeed(
+    XlsxWorkbook.make({
+      sheets: [
+        XlsxWorksheet.make({
+          info: XlsxSheetInfo.make({ name }),
+          rows: A.isReadonlyArrayEmpty(headings) ? [] : [header, ...rows]
+        })
+      ]
+    })
+  )
 })
 
 /** The read options a reading operation takes: the schema's own, or a codec's read half. */
@@ -394,9 +493,10 @@ export const outline: {
   2,
   Effect.fn("Xlsx.outline")(function* (
     bytes: Uint8Array,
-    options: AnyReadOptions
-  ): Effect.fn.Return<XlsxOutline, XlsxFatal> {
-    const opened = yield* open({ bytes, limits: options.limits })
+    given: AnyReadOptions
+  ): Effect.fn.Return<XlsxOutline, Stopped> {
+    const options = yield* Effect.mapError(checkedOptions(given), alone)
+    const opened = yield* Effect.mapError(open({ bytes, limits: options.limits }), alone)
     const reads = yield* readSheets({ opened, wanted: opened.sheets, keep: false })
     return XlsxOutline.make({
       dateSystem: opened.dateSystem,
@@ -448,25 +548,35 @@ export const rows: {
   (sheet: string, options: AnyReadOptions): (bytes: Uint8Array) => Stream.Stream<XlsxRow, XlsxParseError>
 } = dual(3, (bytes: Uint8Array, sheet: string, options: AnyReadOptions): Stream.Stream<XlsxRow, XlsxParseError> =>
   Stream.unwrap(
-    Effect.map(open({ bytes, limits: options.limits }), (opened) => {
-      const entry = findSheetByName(opened.sheets, sheet, (found) => found.name)
-      if (O.isNone(entry)) {
-        return Stream.fail(stop(MissingPart.make({ path: Str.slice(0, 1024)(`the sheet ${sheet}`) })))
+    Effect.map(
+      Effect.flatMap(checkedOptions(options), (checked) => open({ bytes, limits: checked.limits })),
+      (opened) => {
+        const entry = findSheetByName(opened.sheets, sheet, (found) => found.name)
+        if (O.isNone(entry)) {
+          return Stream.fail(stop(MissingPart.make({ path: Str.slice(0, 1024)(`the sheet ${sheet}`) })))
+        }
+        const reader = readerOf(entry.value, opened)
+        return bodiesOf({ bytes, wanted: (path) => path === entry.value.path }).pipe(
+          Stream.take(1),
+          Stream.flatMap((part) =>
+            eventsOf({ path: part.path, body: part.body, cellChars: opened.limits.maxCellChars })
+          ),
+          Stream.takeWhile(() => O.isNone(reader.failed)),
+          Stream.mapAccum(
+            () => reader,
+            (state, event) => [state, state.push(event)] as const
+          ),
+          Stream.map(toRow),
+          Stream.concat(
+            Stream.suspend(() => O.match(reader.failed, { onNone: () => Stream.empty, onSome: Stream.fail }))
+          )
+        )
       }
-      const reader = readerOf(entry.value, opened)
-      return bodiesOf({ bytes, wanted: (path) => path === entry.value.path }).pipe(
-        Stream.take(1),
-        Stream.flatMap((part) => eventsOf({ path: part.path, body: part.body, cellChars: opened.limits.maxCellChars })),
-        Stream.takeWhile(() => O.isNone(reader.failed)),
-        Stream.mapAccum(
-          () => reader,
-          (state, event) => [state, state.push(event)] as const
-        ),
-        Stream.map(toRow),
-        Stream.concat(Stream.suspend(() => O.match(reader.failed, { onNone: () => Stream.empty, onSome: Stream.fail })))
-      )
-    })
-  ).pipe(Stream.mapError(parseError), Stream.withSpan("Xlsx.rows"))
+    )
+  ).pipe(
+    Stream.mapError((fatal) => parseError(alone(fatal))),
+    Stream.withSpan("Xlsx.rows")
+  )
 )
 
 /**
@@ -482,12 +592,13 @@ export const sheetLayout: {
   Effect.fn("Xlsx.sheetLayout")(function* (
     bytes: Uint8Array,
     sheet: string,
-    options: AnyReadOptions
-  ): Effect.fn.Return<XlsxWorksheet, XlsxFatal> {
-    const opened = yield* open({ bytes, limits: options.limits })
+    given: AnyReadOptions
+  ): Effect.fn.Return<XlsxWorksheet, Stopped> {
+    const options = yield* Effect.mapError(checkedOptions(given), alone)
+    const opened = yield* Effect.mapError(open({ bytes, limits: options.limits }), alone)
     const entry = findSheetByName(opened.sheets, sheet, (found) => found.name)
     if (O.isNone(entry)) {
-      return yield* Effect.fail(stop(MissingPart.make({ path: Str.slice(0, 1024)(`the sheet ${sheet}`) })))
+      return yield* Effect.fail(alone(stop(MissingPart.make({ path: Str.slice(0, 1024)(`the sheet ${sheet}`) }))))
     }
     const reads = yield* readSheets({ opened, wanted: [entry.value], keep: false })
     const layout = O.flatMap(MutableHashMap.get(reads, entry.value.path), (found) => found.layout.current)
@@ -577,10 +688,12 @@ export const recordsFromBytes: {
               })
           ).pipe(Effect.withSpan("Xlsx.recordsFromBytes.decode")),
         encode: (records: ReadonlyArray<XlsxRecord>) =>
-          Effect.suspend(() => write(fromRecords(records, input.sheet), options.write)).pipe(
-            Effect.mapError((error) => issue(error, records)),
-            Effect.withSpan("Xlsx.recordsFromBytes.encode")
-          )
+          Effect.suspend(() =>
+            Result.match(fromRecords(records, input.sheet), {
+              onFailure: (message) => Effect.fail(issue({ message }, records)),
+              onSuccess: (workbook) => Effect.mapError(write(workbook, options.write), (error) => issue(error, records))
+            })
+          ).pipe(Effect.withSpan("Xlsx.recordsFromBytes.encode"))
       })
     )
   )
