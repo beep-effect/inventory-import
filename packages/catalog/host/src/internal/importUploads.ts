@@ -27,7 +27,7 @@ import type { StagedHead } from "@inventory/catalog-contract/Staging/values/Stag
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { abandonedAfterMinutes, maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
@@ -37,6 +37,7 @@ import type { ImportStoreKit } from "../ImportStore.adapter.ts"
 import { uploadPieceChars, uploadPieceDuration } from "../Upload.metrics.ts"
 import type { ImportReads } from "./importReads.ts"
 import { AbandonedBefore, Acting, UploadInsert } from "./importRows.ts"
+import { ownValue } from "./ownValue.ts"
 
 /** The guards a batch's writes share, and the upload's members. */
 export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadByKey" | "findUploadChunks">) => {
@@ -167,15 +168,16 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
     Effect.fn("Imports.beginUpload")(function* (
       head: StagedHead,
       actor: Member,
-      key: string,
+      key: UploadKey,
       counts: { readonly rowCount: number; readonly chunkCount: number }
     ): Effect.fn.Return<Result.Result<ImportId, FileProblem>> {
       const made = yield* random.uuidV4()
       const id = ImportId.make(made)
-      const uploadKey = yield* S.decodeEffect(UploadKey)(key).pipe(Effect.orDie)
       const at = yield* now
       const before = DateTime.subtract(at, { minutes: abandonedAfterMinutes })
-      const headJson = yield* S.encodeEffect(StagedHeadJson)(head).pipe(Effect.orDie)
+      const headJson = yield* S.encodeEffect(StagedHeadJson)(head).pipe(
+        ownValue("Imports.beginUpload: the file's headings did not encode for storage")
+      )
       // D1 refuses a value over 2 MB. Say so in words before it does.
       if (headJson.length > maxChunkChars) {
         return Result.fail(fileProblem.tooLong({ fileName: head.fileName, part: "headings" }))
@@ -187,7 +189,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
         insertUpload({
           ...acting(actor),
           id,
-          key: uploadKey,
+          key,
           fileName: head.fileName,
           headJson,
           ...counts,
@@ -195,7 +197,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
         })
       ]).pipe(Effect.orDie)
       // The upload this key started: the one just written, or the one an earlier begin with the same key wrote.
-      const started = yield* findUploadByKey({ org, actor: actor.id, key: uploadKey }).pipe(Effect.orDie)
+      const started = yield* findUploadByKey({ org, actor: actor.id, key }).pipe(Effect.orDie)
       return Result.succeed(started.id)
     }, beginSpan)
   )

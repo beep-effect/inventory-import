@@ -56,6 +56,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 
 import { ItemRow, itemColumns, storedItem } from "./internal/itemRow.ts"
+import { ownValue } from "./internal/ownValue.ts"
 import { stockingColumns, stockingToColumns } from "./internal/stockingColumns.ts"
 
 // The stored column behind each id the table may send. Typed as a field of a stored item, so a column that does not
@@ -347,7 +348,9 @@ export const ItemStoreD1 = Layer.effect(
         patterns: ReadonlyArray<string>,
         columns: ReadonlyArray<"name" | "sku" | "description">
       ): Effect.fn.Return<Statement.Fragment, never> {
-        const json = yield* S.encodeEffect(StringList)(patterns).pipe(Effect.orDie)
+        const json = yield* S.encodeEffect(StringList)(patterns).pipe(
+          ownValue("Items.anyLike: the search patterns did not encode as a JSON list")
+        )
         const tests = A.map(columns, (column) => sql`${sql(column)} LIKE value ESCAPE '\\'`)
         return sql`EXISTS (SELECT 1 FROM json_each(${json}) WHERE ${sql.or(tests)})`
       })
@@ -490,7 +493,9 @@ export const ItemStoreD1 = Layer.effect(
         return O.some(operator === "eq" ? sql`(${column} = ${operand.value})` : sql`(${column} <> ${operand.value})`)
       }
       if (!arrayOperand(operand)) return O.none()
-      const json = yield* S.encodeEffect(StringList)(operand.value).pipe(Effect.orDie)
+      const json = yield* S.encodeEffect(StringList)(operand.value).pipe(
+        ownValue("Items.page: a filter's list of values did not encode as a JSON list")
+      )
       return O.some(
         operator === "inArray"
           ? sql`(${column} IN (SELECT value FROM json_each(${json})))`
