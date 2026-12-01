@@ -129,15 +129,12 @@ const request = (input: SaveInput) => {
   const save = Save.make(input)
   const set = flags(save.set)
   const { clear } = save
-  return SaveRequest.make(
-    {
-      madeOn: R.fromEntries(A.map([...R.keys(set), ...clear], (row) => [row, save.on] as const)),
-      set,
-      clear,
-      over: R.map(save.over, A.map(O.map(decisionFromFlags)))
-    },
-    { disableChecks: true }
-  )
+  return SaveRequest.make({
+    madeOn: R.fromEntries(A.map([...R.keys(set), ...clear], (row) => [row, save.on] as const)),
+    set,
+    clear,
+    over: R.map(save.over, A.map(O.map(decisionFromFlags)))
+  })
 }
 
 /** The two items stocked, then the reviewed file staged; and what people do with it, each as themselves. */
@@ -147,10 +144,7 @@ const seeded = Effect.gen(function* () {
   yield* client.imports
     .commit({
       params: { id: first.id },
-      payload: ConfirmRequest.make(
-        { ...pressed(first), revision: first.revision, madeOn: {}, set: {}, clear: [] },
-        { disableChecks: true }
-      )
+      payload: ConfirmRequest.make({ ...pressed(first), revision: first.revision, madeOn: {}, set: {}, clear: [] })
     })
     .pipe(marcus)
   const view = yield* upload({ client, table: reviewed }).pipe(marcus)
@@ -408,10 +402,7 @@ const seededSacks = Effect.gen(function* () {
     yield* client.imports
       .commit({
         params: at,
-        payload: ConfirmRequest.make(
-          { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
-          { disableChecks: true }
-        )
+        payload: ConfirmRequest.make({ ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] })
       })
       .pipe(marcus)
     const done = yield* client.imports.get({ params: at }).pipe(marcus)
@@ -668,10 +659,13 @@ layer(TypedApp)("a row that waited across a match whose take-backs a confirm let
       yield* client.imports
         .commit({
           params,
-          payload: ConfirmRequest.make(
-            { ...pressed(before), revision: before.revision, madeOn: {}, set: {}, clear: [] },
-            { disableChecks: true }
-          )
+          payload: ConfirmRequest.make({
+            ...pressed(before),
+            revision: before.revision,
+            madeOn: {},
+            set: {},
+            clear: []
+          })
         })
         .pipe(marcus)
       yield* client.imports.reopen({ params }).pipe(marcus)

@@ -1,0 +1,37 @@
+/**
+ * A setting's schema read on both sides: by the server's settings (src/server/Settings.config.ts) and by the page's
+ * public flags (src/web/lib/Settings.config.ts).
+ *
+ * @packageDocumentation
+ */
+
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+
+/**
+ * An address setting decoded straight to its Option: empty is none, anything else must be a URL. Read it with
+ * `Config.withDefault(O.none())` so an unset setting is none too.
+ */
+export const OptionalUrl = S.Union([
+  S.Literal("").pipe(
+    S.decodeTo(S.Option(S.URL), {
+      decode: SchemaGetter.transform(() => O.none()),
+      encode: SchemaGetter.forbiddenEncoding
+    })
+  ),
+  S.URLFromString.pipe(
+    S.decodeTo(S.Option(S.URL), {
+      decode: SchemaGetter.transform(O.some),
+      encode: SchemaGetter.forbiddenEncoding
+    })
+  )
+]).annotate({ identifier: "OptionalUrl", description: "An address setting: empty is none, anything else a URL" })
+
+/** The decoded value of `OptionalUrl`: none, or the address. */
+export type OptionalUrl = typeof OptionalUrl.Type
+
+/** The encoded value of `OptionalUrl`, written out: the setting's text. */
+export declare namespace OptionalUrl {
+  export type Encoded = string
+}

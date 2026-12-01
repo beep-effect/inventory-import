@@ -2,10 +2,11 @@ import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 
+import { SessionState } from "@inventory/access-contract/Session/SessionState.read"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 
 import type { TestFetch } from "./support/app.ts"
-import { browser, signInApp, signInStart } from "./support/app.ts"
+import { answerAs, browser, signInApp, signInStart } from "./support/app.ts"
 
 // The test accounts on a deployed test or preview stage (decision "infra, the test accounts' password"), through the
 // Worker's own composition on a real D1 database seeded the way such a stage is: the stage's own password opens them,
@@ -59,7 +60,7 @@ layer(signInApp({ ...signInStart, production: true, settings: { TEST_ACCOUNT_PAS
       expect(refused.status).toBe(403)
       const page = yield* stranger.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })
       expect(page.json).toMatchObject({ status: "signed-out", features: { signUp: "closed" } })
-      expect(page.json.features.testAccounts).toBeNull()
+      expect((yield* answerAs(page, SessionState)).features.testAccounts).toBeNull()
       // Not even when the setting that offers them is on: the page would have to hand out the password.
     })
   )
@@ -83,7 +84,7 @@ layer(
         body: O.none(),
         extra: {}
       })
-      expect(page.json.features.testAccounts).toBeNull()
+      expect((yield* answerAs(page, SessionState)).features.testAccounts).toBeNull()
     })
   )
 })

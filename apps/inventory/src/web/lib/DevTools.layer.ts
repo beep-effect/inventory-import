@@ -16,7 +16,7 @@
 
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Str from "effect/String"
+import * as O from "effect/Option"
 import * as DevTools from "effect/devtools/DevTools"
 
 import { BrowserSettings, publicSettings } from "./Settings.config.ts"
@@ -30,7 +30,9 @@ import { BrowserSettings, publicSettings } from "./Settings.config.ts"
 export const devToolsLayer: Layer.Layer<never> = Layer.unwrap(
   Effect.map(BrowserSettings, (settings) =>
     import.meta.env.DEV && settings.effectDevTools
-      ? DevTools.layer(Str.isEmpty(settings.effectDevToolsUrl) ? "ws://localhost:34437" : settings.effectDevToolsUrl)
+      ? DevTools.layer(
+          O.match(settings.effectDevToolsUrl, { onNone: () => "ws://localhost:34437", onSome: (url) => url.href })
+        )
       : Layer.empty
   )
 ).pipe(Layer.provide(publicSettings))

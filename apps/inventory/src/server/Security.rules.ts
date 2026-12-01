@@ -101,6 +101,12 @@ export declare namespace UnreadablePage {
   }
 }
 
+/** `response` with the headers above set on it, replacing any it had: a fresh response, made by the caller. */
+const secure = (response: Response): Response => {
+  A.forEach(headers, ([name, value]) => response.headers.set(name, value))
+  return response
+}
+
 /**
  * The API response with the headers above set, replacing any the handler chose. The API reference page, which only a
  * development build serves, gets its own content security policy instead of the API's, from the hashes of its inline
@@ -116,8 +122,7 @@ export const withSecurityHeaders: {
     response: Response,
     request: Request
   ): Effect.fn.Return<Response, UnreadablePage, Digest.Digest> {
-    const secured = new Response(response.body, response)
-    for (const [name, value] of headers) secured.headers.set(name, value)
+    const secured = secure(new Response(response.body, response))
     if (!import.meta.env.DEV || new URL(request.url).pathname !== docsPath || response.status !== 200) return secured
     const html = yield* Effect.tryPromise({
       try: () => secured.text(),
@@ -143,11 +148,7 @@ export const withSecurityHeaders: {
  * The answer when a response could not be given its headers: a bare 500 that carries them, so nothing leaves the
  * Worker without the API's policies.
  */
-export const unsecuredAnswer = (): Response => {
-  const refused = new Response(null, { status: 500 })
-  for (const [name, value] of headers) refused.headers.set(name, value)
-  return refused
-}
+export const unsecuredAnswer = (): Response => secure(new Response(null, { status: 500 }))
 
 /**
  * A place to send a person back to, if it is a path on this site; otherwise none. Use it for any `return to` or

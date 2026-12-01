@@ -161,10 +161,13 @@ layer(TypedApp)("ImportBatches hosted on D1, beside today's confirm", (it) => {
       const committed = yield* client.imports
         .commit({
           params: { id: staged.id },
-          payload: ConfirmRequest.make(
-            { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
-            { disableChecks: true }
-          )
+          payload: ConfirmRequest.make({
+            ...pressed(staged),
+            revision: staged.revision,
+            madeOn: {},
+            set: {},
+            clear: []
+          })
         })
         .pipe(marcus)
       assertTrue(O.isSome(committed.result), "expected today's confirm to answer its result")
@@ -173,7 +176,7 @@ layer(TypedApp)("ImportBatches hosted on D1, beside today's confirm", (it) => {
 
       // The Result step's numbers, through the registered query, from ImportBatches' own tables.
       const counts = yield* resultWritten(ours)
-      if (!ResultCounts.guards.written(counts)) return expect.fail(`expected the counts, read ${counts.kind}`)
+      assertTrue(ResultCounts.guards.written(counts), `expected the counts, read ${counts.kind}`)
       expect([counts.created, counts.updated, counts.already, counts.notImported, counts.takenBack]).toEqual([
         155, 0, 0, 45, 0
       ])

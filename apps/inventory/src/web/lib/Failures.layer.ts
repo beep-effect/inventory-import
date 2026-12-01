@@ -22,6 +22,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import type * as Fiber from "effect/Fiber"
+import * as LogLevel from "effect/LogLevel"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -66,8 +67,8 @@ const referenceOf = (fiber: Fiber.Fiber<unknown, unknown>): O.Option<TraceId> =>
  * // "The chosen file was not kept Reference 7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c"
  */
 export const quietConsole = Logger.make<unknown, void>((options) => {
-  if (options.logLevel !== "Warn" && options.logLevel !== "Error" && options.logLevel !== "Fatal") return
-  const words = A.filter(A.isArray(options.message) ? options.message : [options.message], P.isString)
+  if (LogLevel.isLessThan(options.logLevel, "Warn")) return
+  const words = A.filter(A.ensure(options.message), P.isString)
   const annotated = O.filter(R.get(options.fiber.getRef(References.CurrentLogAnnotations), errorType), P.isString)
   const tag = O.orElse(annotated, () => tagOfCause(options.cause))
   const line = A.join(

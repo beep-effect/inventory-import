@@ -14,7 +14,7 @@ import { visualizer } from "rollup-plugin-visualizer"
 import type { Plugin, PluginOption } from "vite"
 import { defineConfig, loadEnv } from "vite"
 
-import { ReachableSources } from "./src/build/ReachableSources.service.ts"
+import { ReachableSources, Walk } from "./src/build/ReachableSources.service.ts"
 
 // One dev server: Vite serves the React app, and the Cloudflare plugin runs
 // src/server/worker.main.ts in workerd (the production runtime) for /api/*.
@@ -134,13 +134,15 @@ const usedSourcesOnly = (): Plugin => ({
     // `SourcesUnreachable`, and the build stops on it.
     return Effect.runPromise(
       Effect.flatMap(ReachableSources, (walk) =>
-        walk.reachable({
-          entry: `${web}/web.main.tsx`,
-          root: web,
-          alias: web,
-          packages: screenPackages,
-          except: developmentPages
-        })
+        walk.reachable(
+          Walk.make({
+            entry: `${web}/web.main.tsx`,
+            root: web,
+            alias: web,
+            packages: screenPackages,
+            except: developmentPages
+          })
+        )
       ).pipe(
         Effect.map((files) => {
           const sources = A.join(

@@ -55,11 +55,9 @@ export const preload = () => {
     prefetchChunk(load)
   // The import page's and the breadcrumb's atoms (`importViewShown`, `importTable`) take these answers on their first
   // request (`takeEarly`): asked for now, they are on their way before the page's code has loaded. Nothing else asks.
-  O.map(
-    O.filter(opened, (id) => id.length <= 64),
-    (id) => {
-      early(`${apiPrefix}/imports/${encodeURIComponent(id)}`)
-      early(`${apiPrefix}/imports/${encodeURIComponent(id)}/table`)
-    }
-  )
+  const asked = O.filter(opened, (id) => id.length <= 64)
+  if (O.isSome(asked)) {
+    early(`${apiPrefix}/imports/${encodeURIComponent(asked.value)}`)
+    early(`${apiPrefix}/imports/${encodeURIComponent(asked.value)}/table`)
+  }
 }

@@ -22,15 +22,12 @@ import { vi } from "vitest"
 
 import { progressKey } from "@inventory/review/SavedProgress"
 
-import { openPage, pageStart, signedInAs } from "./support/page.ts"
+import { answerAt, failAt, openPage, pageStart, signedInAs } from "./support/page.ts"
 import { openRoot, settle } from "./support/root.ts"
 
 // Drawn on a server, where no effect runs: what a component mounts is told as it is drawn.
 const mounted: Array<unknown> = []
 vi.mock("@effect/atom-react", { spy: true })
-vi.mock("sonner", () => ({
-  toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0, loading: () => 0, success: () => 0 })
-}))
 // The pages, each by its name: this test is about what is above them.
 vi.mock("@inventory/catalog-web/ImportPage", () => ({ ImportPage: () => "THE IMPORT PAGE" }))
 vi.mock("@inventory/catalog-web/ItemsPage", () => ({ ItemsPage: () => "THE ITEMS PAGE" }))
@@ -76,7 +73,7 @@ const load: {
     )
     const registry = yield* openRoot({ rootRegistry: root.rootRegistry, api: Layer.empty })
     yield* settle
-    page.asked[0]?.answer(signedInAs({ who: "dana", organization: "prairie" }), 200)
+    answerAt(page, 0, signedInAs({ who: "dana", organization: "prairie" }), 200)
     yield* AtomRegistry.getResult(registry, session.session, { suspendOnWaiting: true }).pipe(Effect.orDie)
     const drawn = Effect.suspend(() => {
       mounted.length = 0
@@ -128,7 +125,7 @@ describe("the workspace", () => {
       t.member.askWhoIsSignedIn(t.registry)
       yield* settle
       const asking = yield* t.drawn
-      t.page.asked[1]?.fail()
+      failAt(t.page, 1)
       yield* settle
       const unread = yield* t.drawn
       expect(

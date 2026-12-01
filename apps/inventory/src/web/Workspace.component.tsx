@@ -15,6 +15,8 @@ import * as Atom from "effect/reactivity/Atom"
 
 import * as React from "react"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { session, sessionView } from "@inventory/access-web/Session"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { askBeforeLeaving, importViewShown } from "@inventory/catalog-web/Imports"
@@ -46,6 +48,19 @@ import { AppShell } from "@/components/app/AppShell.component"
 import type { AppPage } from "@/components/app/AppSidebar.component"
 import { AppSidebar, appPages } from "@/components/app/AppSidebar.component"
 
+/** The path of one of the workspace's pages: the sidebar's links, and the page and skeleton the workspace draws. */
+const AppPath = LiteralKit(["/", "/items", "/activity", "/people"]).annotate({
+  description: "The path of one of the workspace's pages"
+})
+
+/** The decoded value of `AppPath`. */
+export type AppPath = typeof AppPath.Type
+
+/** The encoded value of `AppPath`, written out. */
+export declare namespace AppPath {
+  export type Encoded = "/" | "/items" | "/activity" | "/people"
+}
+
 // Each page is its own chunk, fetched when it is first opened: the shell loads without the review table, the
 // spreadsheet reader or the other pages.
 const importPage: ChunkLoad<typeof import("@inventory/catalog-web/ImportPage")> = () =>
@@ -65,26 +80,23 @@ const PeoplePage = lazyScreen(
   loadChunk(() => import("@inventory/access-web/People")).pipe(Effect.map((module) => module.PeoplePage))
 )
 
-const peoplePath = "/people"
-
 /**
  * What shows for the moment a page's code is on its way: a skeleton of that page, in its own boxes, so nothing moves
  * when the page arrives. The import page's depends on its step.
  */
-function PageSkeleton(props: { readonly path: string; readonly params: URLSearchParams }) {
+function PageSkeleton(props: { readonly path: AppPath; readonly params: URLSearchParams }) {
   const { path, params } = props
   const { actor } = useAtomValue(sessionView)
   // A place is held for a page's action only for the person who gets one: on a phone the action has a row of its
   // own under the title, so holding it for a viewer moves the page up when it arrives.
   const may = (role: Role) => O.exists(actor, (member) => hasRole(member.role, role))
-  if (path === "/items") {
-    return <TablePageSkeleton title="Items" line action={may("editor")} caption="Items" columns={someColumns(7)} />
-  }
-  if (path === "/activity") {
-    return <TablePageSkeleton title="Activity" views={2} caption="Activity" columns={someColumns(8)} />
-  }
-  if (path === peoplePath) {
-    return (
+  return AppPath.match(path, {
+    "/": () => <ImportPageSkeleton params={params} />,
+    "/items": () => (
+      <TablePageSkeleton title="Items" line action={may("editor")} caption="Items" columns={someColumns(7)} />
+    ),
+    "/activity": () => <TablePageSkeleton title="Activity" views={2} caption="Activity" columns={someColumns(8)} />,
+    "/people": () => (
       <TablePageSkeleton
         title="People"
         line
@@ -93,8 +105,12 @@ function PageSkeleton(props: { readonly path: string; readonly params: URLSearch
         columns={someColumns(4)}
       />
     )
-  }
-  const address = UrlParams.fromInput(params)
+  })
+}
+
+/** The import page's skeleton, by its step. */
+function ImportPageSkeleton(props: { readonly params: URLSearchParams }) {
+  const address = UrlParams.fromInput(props.params)
   const step = O.match(UrlParams.getFirst(address, "import"), {
     onNone: () => "upload",
     onSome: () => O.match(UrlParams.getFirst(address, "step"), { onNone: () => "review", onSome: (step) => step })
@@ -127,7 +143,7 @@ function Crumbs(props: { readonly page: AppPage; readonly importId: O.Option<Imp
   // The same read the import page shows: no second request.
   const opened = useAtomValue(O.match(props.importId, { onNone: () => noImport, onSome: importViewShown }))
   const fileName = AsyncResult.isSuccess(opened) ? O.some(opened.value.fileName) : O.none()
-  const inImport = props.page.path === "/" && O.isSome(props.importId)
+  const inImport = AppPath.is["/"](props.page.path) && O.isSome(props.importId)
   // The organization is already named at the top of the sidebar: beside a narrow page the bar keeps its room.
   const short = useAtomValue(contentBelow(1024))
   return (
@@ -191,7 +207,7 @@ export default function Workspace() {
     () => A.head(appPages)
   )
   if (O.isNone(current)) return null
-  return <WorkspaceFrame current={current.value} path={path} params={params} />
+  return <WorkspaceFrame current={current.value} params={params} />
 }
 
 /**
@@ -222,8 +238,8 @@ function SessionNotice() {
   )
 }
 
-function WorkspaceFrame(props: { readonly current: AppPage; readonly path: string; readonly params: URLSearchParams }) {
-  const { current, path, params } = props
+function WorkspaceFrame(props: { readonly current: AppPage; readonly params: URLSearchParams }) {
+  const { current, params } = props
   return (
     <AppShell
       fill
@@ -236,16 +252,13 @@ function WorkspaceFrame(props: { readonly current: AppPage; readonly path: strin
         <KeptNotices />
         <SessionNotice />
         <div className="min-h-0 flex-1">
-          <React.Suspense fallback={<PageSkeleton path={path} params={params} />}>
-            {current.path === peoplePath ? (
-              <PeoplePage />
-            ) : current.path === "/items" ? (
-              <ItemsPage />
-            ) : current.path === "/activity" ? (
-              <ActivityPage />
-            ) : (
-              <ImportPage />
-            )}
+          <React.Suspense fallback={<PageSkeleton path={current.path} params={params} />}>
+            {AppPath.match(current.path, {
+              "/": () => <ImportPage />,
+              "/items": () => <ItemsPage />,
+              "/activity": () => <ActivityPage />,
+              "/people": () => <PeoplePage />
+            })}
           </React.Suspense>
         </div>
       </div>

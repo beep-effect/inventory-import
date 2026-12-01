@@ -178,10 +178,13 @@ const confirmedThroughModel = Effect.fn("test.confirmedThroughModel")(function* 
   yield* client.imports
     .commit({
       params: { id: uploaded.id },
-      payload: ConfirmRequest.make(
-        { ...pressed(uploaded), revision: uploaded.revision, madeOn: {}, set: {}, clear: [] },
-        { disableChecks: true }
-      )
+      payload: ConfirmRequest.make({
+        ...pressed(uploaded),
+        revision: uploaded.revision,
+        madeOn: {},
+        set: {},
+        clear: []
+      })
     })
     .pipe(marcus)
   yield* itemsWritten({ importId: uploaded.id, memberId })

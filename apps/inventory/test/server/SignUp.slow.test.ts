@@ -2,9 +2,10 @@ import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 
 import type { TestFetch } from "./support/app.ts"
-import { browser, signInApp, signInStart } from "./support/app.ts"
+import { answerAs, browser, signInApp, signInStart } from "./support/app.ts"
 
 // Closed sign-up end to end (decision "infra I8"), through the Worker's own composition on a real D1 database: a
 // production build makes no account for anyone the owner has not named, by any route, and the person he names makes
@@ -29,7 +30,7 @@ layer(signInApp({ ...signInStart, production: true }), { timeout: "60 seconds" }
           extra: {}
         })
         expect(refused.status).toBe(403)
-        expect(refused.json.message).toBe(signUpClosedMessage)
+        expect(refused.json).toMatchObject({ message: signUpClosedMessage })
         const signIn = yield* ada.send("/api/auth/sign-in/email", {
           method: "POST",
           body: O.some({
@@ -60,11 +61,13 @@ layer(
         extra: {}
       })
       expect(refused.status).toBe(403)
-      expect(refused.json.message).toBe(signUpClosedMessage)
+      expect(refused.json).toMatchObject({ message: signUpClosedMessage })
       const page = yield* stranger.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })
       expect(page.json).toMatchObject({ status: "signed-out", features: { signUp: "invited" } })
       // The emails themselves are not told to the browser.
-      expect(R.keys(page.json.features)).toEqual(["testAccounts", "pwnedPasswordCheck", "signUp"])
+      // Read as written, every key kept: the contract's schema would leave an extra one out.
+      const sent = yield* answerAs(page, S.Struct({ features: S.Record(S.String, S.Unknown) }))
+      expect(R.keys(sent.features)).toEqual(["testAccounts", "pwnedPasswordCheck", "signUp"])
 
       const owner = browser("10.0.2.2")
       const made = yield* owner.send("/api/auth/sign-up/email", {

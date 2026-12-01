@@ -8,6 +8,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
@@ -35,6 +36,7 @@ import { Collector, RequestTelemetry } from "../../src/server/RequestTelemetry.s
 import { TestApp, afterAnswerInto, settingsLayer, settled, testOrigin, testSettings } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { pressed } from "./support/press.ts"
+import { recordingTracer } from "./support/spans.ts"
 import { upload } from "./support/upload.ts"
 
 /** Whether a span ended because its fiber was interrupted, and for no other reason. */
@@ -63,19 +65,16 @@ const aClient = (): AbortController => new AbortController()
  * closes the tab while the server works.
  */
 const serving = Effect.gen(function* () {
-  const spans: Array<Tracer.NativeSpan> = []
   const pending: Array<Fiber.Fiber<void>> = []
   const leaveAt = MutableRef.make(O.none<string>())
   const client = MutableRef.make(aClient())
-  const tracer = Tracer.make({
-    span: (options) => {
-      const span = new Tracer.NativeSpan(options)
-      spans.push(span)
-      if (O.contains(MutableRef.get(leaveAt), options.name)) MutableRef.get(client).abort()
-      return span
+  const recording = recordingTracer({
+    onStart: (name) => {
+      if (O.contains(MutableRef.get(leaveAt), name)) MutableRef.get(client).abort()
     }
   })
-  const exports: RequestExports = { tracer, context: Context.empty() }
+  const spans = recording.spans()
+  const exports: RequestExports = { tracer: recording.tracer, context: Context.empty() }
   const served = yield* Effect.acquireRelease(
     Effect.sync(() =>
       toTracedServe({
@@ -106,10 +105,13 @@ const serving = Effect.gen(function* () {
 })
 
 /** The attributes of the last span named `name`, and none when no such span was made. */
-const lastOf = (read: { readonly spans: ReadonlyArray<Tracer.NativeSpan>; readonly name: string }) =>
-  O.match(
+const lastOf = (read: {
+  readonly spans: ReadonlyArray<Tracer.NativeSpan>
+  readonly name: string
+}): O.Option<Record<string, unknown>> =>
+  O.map(
     A.findLast(read.spans, (span) => span.name === read.name),
-    { onNone: (): Record<string, unknown> => ({}), onSome: (span) => R.fromEntries(span.attributes) }
+    (span) => R.fromEntries(span.attributes)
   )
 
 it.live("a read whose client leaves stops, and its span ends as interrupted", () =>
@@ -141,10 +143,13 @@ it.live("a Confirm whose client leaves still writes every row and records its re
       const table = yield* stage(new File([messy], "items_messy.csv"))
       const staged = yield* upload({ client: api, table })
       const params = { id: staged.id }
-      const payload = ConfirmRequest.make(
-        { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
-        { disableChecks: true }
-      )
+      const payload = ConfirmRequest.make({
+        ...pressed(staged),
+        revision: staged.revision,
+        madeOn: {},
+        set: {},
+        clear: []
+      })
       // The client leaves as the store begins its write: after the review, before the batch.
       const before = spans.length
       MutableRef.set(leaveAt, O.some("Imports.commit"))
@@ -155,14 +160,18 @@ it.live("a Confirm whose client leaves still writes every row and records its re
       // so does the confirm's wait for the model's rows, `ImportReview`, host-18: its caller closes it once answered.)
       expect(A.filter(A.drop(spans, before), (span) => endedInterrupted(span) && !answeredLiveRead(span))).toEqual([])
       // The write, as its own span says it, and the handler's result around it.
-      expect(lastOf({ spans, name: "Imports.commit" })).toMatchObject({
+      const commit = lastOf({ spans, name: "Imports.commit" })
+      assertTrue(O.isSome(commit), "no span named Imports.commit")
+      expect(commit.value).toMatchObject({
         "import.id": staged.id,
         "import.rows": 200,
         "import.rows.created": 155,
         "import.result": "confirmed",
         "app.outcome": "ok"
       })
-      expect(lastOf({ spans, name: "imports.confirmChecked" })).toMatchObject({
+      const confirmChecked = lastOf({ spans, name: "imports.confirmChecked" })
+      assertTrue(O.isSome(confirmChecked), "no span named imports.confirmChecked")
+      expect(confirmChecked.value).toMatchObject({
         "import.id": staged.id,
         "app.outcome": "ok"
       })

@@ -19,7 +19,7 @@ import * as TestConsole from "effect/testing/TestConsole"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import { browserReporter, quietConsole, tagOf } from "@/lib/Failures.layer"
+import { browserReporter, errorType, quietConsole, tagOf } from "@/lib/Failures.layer"
 
 /** A deployed stage's browser logging: the quiet console alone, the reporter, and a console the test reads. */
 const deployed = Layer.mergeAll(Logger.layer([quietConsole]), ErrorReporter.layer([browserReporter])).pipe(
@@ -31,7 +31,7 @@ const address = "http://localhost:5173/api/v1/imports/imp_secret/rows"
 
 layer(deployed)("a deployed stage's console", (it) => {
   it.effect(
-    "prints Warn and Error lines with their words, tag and trace id, and nothing lower",
+    "prints Warn, Error and Fatal lines with their words, tag and trace id, and nothing lower",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError> {
       yield* Effect.logInfo("Read the items")
       yield* Effect.logDebug("A detail")
@@ -40,6 +40,7 @@ layer(deployed)("a deployed stage's console", (it) => {
         "The file reader stopped",
         Cause.die(Invariant.make({ message: "no row" }))
       ).pipe(Effect.andThen(Effect.currentSpan), Effect.withSpan("a read"))
+      yield* Effect.logFatal("The page stopped")
       const lines = yield* Effect.all(
         {
           log: TestConsole.logLines,
@@ -55,8 +56,21 @@ layer(deployed)("a deployed stage's console", (it) => {
         info: [],
         debug: [],
         warn: ["The chosen file was not kept"],
-        error: [`The file reader stopped (Invariant) Reference ${span.traceId}`]
+        error: [`The file reader stopped (Invariant) Reference ${span.traceId}`, "The page stopped"]
       })
+    })
+  )
+})
+
+layer(deployed)("a deployed stage's console, given a line that names its error", (it) => {
+  it.effect(
+    "names the line's error.type annotation before the tag of its cause",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      yield* Effect.logError("Refused", Cause.die(Invariant.make({ message: "no row" }))).pipe(
+        Effect.annotateLogs(errorType, "Forbidden")
+      )
+      const errors = yield* TestConsole.errorLines
+      expect(errors).toEqual(["Refused (Forbidden)"])
     })
   )
 })

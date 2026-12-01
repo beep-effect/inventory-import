@@ -5,13 +5,11 @@
  * @packageDocumentation
  */
 
-import { it } from "@effect/vitest"
+import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-
-import { expect } from "vitest"
 
 import { formProblems, problemOf } from "../../src/web/lib/Form.rules.ts"
 

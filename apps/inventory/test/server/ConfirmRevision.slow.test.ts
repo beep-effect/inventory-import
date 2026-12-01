@@ -96,15 +96,12 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       const theirs = yield* client.imports
         .decide({
           params,
-          payload: SaveRequest.make(
-            {
-              over: {},
-              madeOn: R.map(acceptComma, () => staged.revision),
-              set: acceptComma,
-              clear: []
-            },
-            { disableChecks: true }
-          )
+          payload: SaveRequest.make({
+            over: {},
+            madeOn: R.map(acceptComma, () => staged.revision),
+            set: acceptComma,
+            clear: []
+          })
         })
         .pipe(dana)
       expect(theirs).toEqual({ revision: staged.revision + 1, changed: true, notApplied: [], decidedSince: [] })
@@ -114,16 +111,13 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
         client.imports
           .commit({
             params,
-            payload: ConfirmRequest.make(
-              {
-                ...pressed(staged),
-                revision: staged.revision,
-                madeOn: R.map(undoUnit, () => staged.revision),
-                set: undoUnit,
-                clear: ["row-55"]
-              },
-              { disableChecks: true }
-            )
+            payload: ConfirmRequest.make({
+              ...pressed(staged),
+              revision: staged.revision,
+              madeOn: R.map(undoUnit, () => staged.revision),
+              set: undoUnit,
+              clear: ["row-55"]
+            })
           })
           .pipe(marcus)
       )
@@ -139,16 +133,13 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       const confirmed = yield* client.imports
         .commit({
           params,
-          payload: ConfirmRequest.make(
-            {
-              ...pressed(still),
-              revision: still.revision,
-              madeOn: R.map(undoUnit, () => still.revision),
-              set: undoUnit,
-              clear: []
-            },
-            { disableChecks: true }
-          )
+          payload: ConfirmRequest.make({
+            ...pressed(still),
+            revision: still.revision,
+            madeOn: R.map(undoUnit, () => still.revision),
+            set: undoUnit,
+            clear: []
+          })
         })
         .pipe(marcus)
       const resultOption = confirmed.result
@@ -190,15 +181,12 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       const moved = yield* client.imports
         .decide({
           params,
-          payload: SaveRequest.make(
-            {
-              over: {},
-              madeOn: { "row-2": staged.revision },
-              set: { "row-2": decisionFromFlags({ out: true }) },
-              clear: []
-            },
-            { disableChecks: true }
-          )
+          payload: SaveRequest.make({
+            over: {},
+            madeOn: { "row-2": staged.revision },
+            set: { "row-2": decisionFromFlags({ out: true }) },
+            clear: []
+          })
         })
         .pipe(marcus)
       // The write a handler would send had it read the draft a moment before that save landed.
@@ -268,10 +256,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       // (The test app names one signed-in person at a time, so two people cannot press at once here.)
       const presses = A.map(["mem_marcus", "mem_marcus"] as const, (memberId) => ({
         memberId,
-        payload: ConfirmRequest.make(
-          { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
-          { disableChecks: true }
-        )
+        payload: ConfirmRequest.make({ ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] })
       }))
       const answers = yield* Effect.forEach(
         presses,
@@ -340,10 +325,13 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
       const params = { id: staged.id }
-      const payload = ConfirmRequest.make(
-        { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
-        { disableChecks: true }
-      )
+      const payload = ConfirmRequest.make({
+        ...pressed(staged),
+        revision: staged.revision,
+        madeOn: {},
+        set: {},
+        clear: []
+      })
       const first = yield* client.imports.commit({ params, payload }).pipe(marcus)
       // The same press again, as a page sends it when the first answer never reached it.
       const again = yield* client.imports.commit({ params, payload }).pipe(marcus)
@@ -394,10 +382,7 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
         client.imports
           .commit({
             params: { id: view.id },
-            payload: ConfirmRequest.make(
-              { ...pressed(view), revision: view.revision, madeOn: {}, set: {}, clear: [] },
-              { disableChecks: true }
-            )
+            payload: ConfirmRequest.make({ ...pressed(view), revision: view.revision, madeOn: {}, set: {}, clear: [] })
           })
           .pipe(marcus)
 

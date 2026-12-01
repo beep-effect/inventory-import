@@ -17,10 +17,8 @@
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
-import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type * as RpcClient from "effect/rpc/RpcClient"
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 import * as Socket from "effect/socket/Socket"
@@ -32,17 +30,18 @@ import { Session as CatalogSession } from "@inventory/catalog-domain/Actor/Sessi
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { serverAnswered } from "@inventory/client/ConnectionAtoms"
 import { modelHttpClient } from "@inventory/client/Http"
-import { memberKey } from "@inventory/client/MemberAtoms"
 import { makeModelAtoms } from "@inventory/client/Model"
 import type { Member } from "@inventory/kernel/Member"
 import { memberPathOf } from "@inventory/model-app/HostedModel"
 import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
+import { modelRoutePrefix } from "../../api/Model.contract.ts"
+import { pageMemberNow } from "./OfThisPage.rules.ts"
 import { traceContextHeld } from "./TraceContext.layer.ts"
 
 /** A path under the forwarding route, as an address on the app's own origin (the library's socket needs one whole). */
-const onOwnOrigin = (path: string): string => `${globalThis.location.origin}/api/model${path}`
+const onOwnOrigin = (path: string): string => `${globalThis.location.origin}${modelRoutePrefix}${path}`
 
 /**
  * The page's member header on every model call. A command goes
@@ -54,13 +53,10 @@ const onOwnOrigin = (path: string): string => `${globalThis.location.origin}/api
  */
 const pageHeaders = (headers: Headers.Headers): Effect.Effect<Headers.Headers> =>
   Effect.map(
-    Effect.serviceOption(AtomRegistry.AtomRegistry),
+    pageMemberNow,
     O.match({
       onNone: () => headers,
-      onSome: (registry) => {
-        const sentFor = registry.get(memberKey)
-        return Str.isEmpty(sentFor) ? headers : Headers.set(headers, pageMemberHeader, sentFor)
-      }
+      onSome: (sentFor) => Headers.set(headers, pageMemberHeader, sentFor)
     })
   )
 
