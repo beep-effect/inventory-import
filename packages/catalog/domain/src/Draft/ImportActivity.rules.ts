@@ -78,8 +78,12 @@ export const nameUuidOf = (name: string): O.Option<string> =>
       ),
       ""
     )
-    const part = (from: number, to?: number) => Str.slice(from, to)(hex)
-    return `${part(0, 8)}-${part(8, 12)}-${part(12, 16)}-${part(16, 20)}-${part(20)}`
+    // An MD5 is 16 bytes, so `hex` is 32 digits: the last part runs from 20 to 32.
+    const part: {
+      (to: number): (from: number) => string
+      (from: number, to: number): string
+    } = dual(2, (from: number, to: number): string => Str.slice(from, to)(hex))
+    return `${part(0, 8)}-${part(8, 12)}-${part(12, 16)}-${part(16, 20)}-${part(20, 32)}`
   })
 
 /**

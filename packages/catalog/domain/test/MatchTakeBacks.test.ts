@@ -517,11 +517,16 @@ describe("which field was matched by hand, and whether the field named reads a c
               )
             })
             .pipe(as(marcus))
-        const said = (entries: ReadonlyArray<MatchTakeBack>, revision: number) =>
+        type Said = ReadonlyArray<MatchTakeBack["field"] | MatchTakeBack["matched"] | MatchTakeBack["reads"]>
+        const said: {
+          (revision: number): (entries: ReadonlyArray<MatchTakeBack>) => ReadonlyArray<Said>
+          (entries: ReadonlyArray<MatchTakeBack>, revision: number): ReadonlyArray<Said>
+        } = dual(2, (entries: ReadonlyArray<MatchTakeBack>, revision: number): ReadonlyArray<Said> =>
           A.map(
             A.filter(entries, (entry) => entry.revision === revision),
             (entry) => [entry.field, entry.matched, entry.reads]
           )
+        )
         yield* accept(view.revision)
         // Name takes the column headed "uom": the unit reads none since.
         const displaced = yield* imports

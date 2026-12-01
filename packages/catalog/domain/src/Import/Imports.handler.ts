@@ -318,7 +318,11 @@ const withUnsaved: {
       unsaved.delta.set,
       (decision, id) => !O.exists(R.get(stored.decisions, id), (old) => sameDecision(old, decision))
     )
-    const cleared = (_: unknown, id: string): boolean => !A.contains(unsaved.delta.clear, id)
+    // Handed to `R.filter` by name, so its values keep the order a record's predicate takes: the value, then its key.
+    const cleared: {
+      (id: string): (_: unknown) => boolean
+      (_: unknown, id: string): boolean
+    } = dual(2, (_: unknown, id: string): boolean => !A.contains(unsaved.delta.clear, id))
     return StoredDecisions.make(
       {
         decisions: R.filter({ ...stored.decisions, ...unsaved.delta.set }, cleared),
@@ -530,10 +534,15 @@ export const importsEndpoints = Effect.gen(function* () {
   )
 
   // The same, as a match asks it.
-  const compareFor =
+  const compareFor: {
+    (draft: Draft, table: StagedTable): (actor: Member) => CompareAtMatch
+    (actor: Member, draft: Draft, table: StagedTable): CompareAtMatch
+  } = dual(
+    3,
     (actor: Member, draft: Draft, table: StagedTable): CompareAtMatch =>
-    (asked) =>
-      compared(actor, draft, asked, table)
+      (asked) =>
+        compared(actor, draft, asked, table)
+  )
 
   // The file's head as staged: its columns, with no row read.
   const headOf = (draft: Draft) => S.decodeEffect(StagedHeadJson)(draft.headJson).pipe(Effect.orDie)
@@ -698,8 +707,12 @@ export const importsEndpoints = Effect.gen(function* () {
     )
   )
 
-  const viewOf = (actor: Member, draft: Draft) =>
+  const viewOf: {
+    (draft: Draft): (actor: Member) => Effect.Effect<ImportView>
+    (actor: Member, draft: Draft): Effect.Effect<ImportView>
+  } = dual(2, (actor: Member, draft: Draft): Effect.Effect<ImportView> =>
     Effect.flatMap(imports.table(draft, actor.organizationId), (table) => viewWith(actor, draft, table))
+  )
 
   const viewWith: {
     (draft: Draft, table: StagedTable): (actor: Member) => Effect.Effect<ImportView>
@@ -1407,26 +1420,40 @@ export const importsEndpoints = Effect.gen(function* () {
   })
 
   // A refusal of the take-back by the catalog's model, in words the Result step shows. Nothing was written.
-  const refusedTakeBack = (
-    actor: Member,
-    draft: Draft,
-    refused: Exclude<TakeBackRefused, ImportNotFoundRefusal | MoreKeptThanInForce | NotImported>
-  ): Effect.Effect<never, DraftBusy | DraftMoved | Forbidden> => {
-    if (S.is(NotPermitted)(refused)) return Effect.fail(notPermitted(actor))
-    if (S.is(ItemsStillBeingWritten)(refused)) {
+  type TakeBackWordedRefusal = Exclude<TakeBackRefused, ImportNotFoundRefusal | MoreKeptThanInForce | NotImported>
+  const refusedTakeBack: {
+    (
+      draft: Draft,
+      refused: TakeBackWordedRefusal
+    ): (actor: Member) => Effect.Effect<never, DraftBusy | DraftMoved | Forbidden>
+    (
+      actor: Member,
+      draft: Draft,
+      refused: TakeBackWordedRefusal
+    ): Effect.Effect<never, DraftBusy | DraftMoved | Forbidden>
+  } = dual(
+    3,
+    (
+      actor: Member,
+      draft: Draft,
+      refused: TakeBackWordedRefusal
+    ): Effect.Effect<never, DraftBusy | DraftMoved | Forbidden> => {
+      if (S.is(NotPermitted)(refused)) return Effect.fail(notPermitted(actor))
+      if (S.is(ItemsStillBeingWritten)(refused)) {
+        return Effect.fail(
+          DraftBusy.make({
+            reason: `The items of ${draft.fileName} are still being written, so nothing was taken back. Take it back again in a moment.`
+          })
+        )
+      }
       return Effect.fail(
-        DraftBusy.make({
-          reason: `The items of ${draft.fileName} are still being written, so nothing was taken back. Take it back again in a moment.`
+        DraftMoved.make({
+          reason: `${draft.fileName} changed since your screen read it, so nothing was taken back. Look at it again, then take it back.`,
+          revision: draft.revision
         })
       )
     }
-    return Effect.fail(
-      DraftMoved.make({
-        reason: `${draft.fileName} changed since your screen read it, so nothing was taken back. Look at it again, then take it back.`,
-        revision: draft.revision
-      })
-    )
-  }
+  )
 
   // Takes back everything the import has in force. Where the server runs the catalog's model, the take-back is
   // recorded there first, with how many of the created and of the replaced items someone changed since, as D1 counts

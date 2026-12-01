@@ -254,7 +254,10 @@ export const guard = (input: {
   const rows = source.review.rows
   const rowOf = (rowNumber: number): O.Option<ReviewedRow> => A.findFirst(rows, (row) => row.rowNumber === rowNumber)
   type Judged = Result.Result<ProposedSuggestion, Refused>
-  const no = (what: string, why: string): Judged => Result.fail(Refused.make({ what, why }))
+  const no: {
+    (why: string): (what: string) => Judged
+    (what: string, why: string): Judged
+  } = dual(2, (what: string, why: string): Judged => Result.fail(Refused.make({ what, why })))
 
   const names = A.map(
     A.dedupeWith(input.answer.names, (a, b) => a.rowNumber === b.rowNumber),
