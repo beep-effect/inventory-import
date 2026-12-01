@@ -14,6 +14,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import { AuthSession } from "@beep/better-auth/BetterAuthSession"
 
 import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import { $AccessHostId } from "./identity.ts"
 
@@ -48,7 +49,11 @@ export declare namespace SignedInUserFromAuthSession {
  * database, not of the request: it dies, as the brands' own constructors did.
  */
 export const signedIn = (session: O.Option<AuthSession>): Effect.Effect<O.Option<SignedInUser>> =>
-  Effect.transposeOption(O.map(session, S.decodeEffect(SignedInUserFromAuthSession))).pipe(Effect.orDie)
+  Effect.transposeOption(O.map(session, S.decodeEffect(SignedInUserFromAuthSession))).pipe(
+    Effect.catchTag("SchemaError", () =>
+      Effect.die(Invariant.make({ message: "a decoded Better Auth session did not read as a signed-in user" }))
+    )
+  )
 
 /** A request's headers, as Effect holds them, in the form Better Auth's `getSession` takes. */
 export const webHeadersOf = (headers: Readonly<Record<string, string>>): Headers => new Headers(headers)

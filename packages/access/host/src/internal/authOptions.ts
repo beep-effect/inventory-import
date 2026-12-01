@@ -29,6 +29,7 @@ import { HookRefused, hook } from "@beep/better-auth/Hooks"
 import { signUpClosedMessage } from "@inventory/access-domain/Session/SignUp.rules"
 import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import type { Role } from "@inventory/kernel/Role"
 
 import { $AccessHostId } from "./identity.ts"
@@ -250,7 +251,9 @@ export const authRules = (input: AuthRulesInput) => {
                   ).pipe(
                     // A stored row the app's ids do not read is a fault of the database, as it is for the session.
                     Effect.flatMap(earliestMembership),
-                    Effect.orDie,
+                    Effect.catchTag("SchemaError", () =>
+                      Effect.die(Invariant.make({ message: "a stored membership's organization id did not decode" }))
+                    ),
                     // Nobody's member yet: Better Auth wants undefined back when there is nothing to change.
                     Effect.map(
                       A.matchLeft({
