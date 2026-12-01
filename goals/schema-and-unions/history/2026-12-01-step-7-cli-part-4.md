@@ -54,3 +54,19 @@ digits and a colon. The CLI's 2,020 tests pass.
 - 415: the compiler's file list.
 
 The four path-kind lines (200, 203, 288 and 325) go with C04's `RepoPath`.
+
+**Part 4b, as it landed.** 13 lines moved and 2 kept.
+
+- New codecs in `GitAnswer.schema.ts`: `StatusEntries`, `StatusPaths`, `Renames`, `RawChanges`, `CherryPickedFrom` and
+  `BlobLines`.
+- New local codecs where one command reads them: `Uid`, `UnmatchedLog`, `PrNumberFromAddress`, `TitlesOn` and
+  `ProgramFiles`.
+- `PatchText` is beside `PatchRead`.
+- Kept: 186 and the rest of 376 are trims of a tool's text written into a message. 393 is a pure rules file.
+
+Two readings changed:
+
+- AlchemyRepin's uncommitted files no longer list a rename's first name as a file of its own.
+- Reverts reads a file missing at both ends as the same copy, which already found no revert.
+
+The CLI's 2,031 tests pass.

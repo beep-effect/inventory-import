@@ -18,10 +18,11 @@ export class MappingChoice extends S.Opaque<MappingChoice, { readonly brand: uni
     field: Field,
     column: S.Int.pipe(nullAsNone({ description: "The file column's position, from 0; null for none, on purpose" })),
     by: S.Literals(["person"]).annotateKey({ description: "Who chose it: always a person" }),
-    at: S.Int.pipe(S.withDecodingDefaultKey(Effect.succeed(0))).annotateKey({
+    // The key's description sits before the decoding default, so the published document keeps it.
+    at: S.Int.annotateKey({
       description:
         "The first revision of the draft on which the field read this column by a person's choice: a decision made on an earlier revision was made before the field read this column, so a decision that rests on the field's column (an accept, an undone fix, and for the SKU a Replace, a Keep-stored or a keep-one-of-two) is not applied. Choosing the column the field already reads changes nothing: the choice keeps the revision it had, 0 when the field read the column by its heading"
-    })
+    }).pipe(S.withDecodingDefaultKey(Effect.succeed(0)))
   }).annotate({
     identifier: "MappingChoice",
     description: "A column the person chose for a field; column null means none, on purpose"

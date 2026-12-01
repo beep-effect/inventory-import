@@ -66,8 +66,7 @@ export class ImportView extends S.Class<ImportView, { readonly brand: unique sym
     decisions: SavedDecisions.annotateKey({ description: "The saved draft: what has been decided about each row" }),
     suggestions: S.Array(Suggestion).annotateKey({
       description:
-        "The stored suggestions for this import (`suggest` makes them): pass them to the review as `suggestions`, as the server does at the confirm, so each shows as a proposal on its row. A column suggestion is offered for the person to match",
-      default: []
+        "The stored suggestions for this import (`suggest` makes them): pass them to the review as `suggestions`, as the server does at the confirm, so each shows as a proposal on its row. A column suggestion is offered for the person to match"
     }),
     revision: S.Int.annotateKey({ description: "Goes up with every saved decision, from any screen", examples: [3] }),
     progress: S.Struct({
@@ -89,8 +88,7 @@ export class ImportView extends S.Class<ImportView, { readonly brand: unique sym
     takeBack: TakeBackState,
     takenBack: S.Array(MatchTakeBack).annotateKey({
       description:
-        "What each match of this open import took back from the stored decisions, oldest first: what a screen names as taken back. Empty once the import is confirmed",
-      default: []
+        "What each match of this open import took back from the stored decisions, oldest first: what a screen names as taken back. Empty once the import is confirmed"
     }),
     press: PressPicture.pipe(
       nullAsNone({
@@ -183,9 +181,11 @@ export const openImportsShown = 5
 /** The organization's imports nobody has confirmed yet, so the first screen can offer to continue or remove each. */
 export class OpenImports extends S.Opaque<OpenImports, { readonly brand: unique symbol }>()(
   S.Struct({
-    views: S.Array(ImportView).annotateKey({
-      description: `The open imports, newest first, at most ${openImportsShown}`
-    }),
+    views: S.Array(ImportView)
+      .check(S.isMaxLength(openImportsShown))
+      .annotateKey({
+        description: `The open imports, newest first, at most ${openImportsShown}`
+      }),
     older: S.Int.annotateKey({
       description: "How many more open imports there are, older than those in views. Zero when every one is shown"
     })
@@ -209,9 +209,11 @@ export const pastImportsShown = 50
 /** The organization's confirmed imports, newest first, and how many older ones were left out. */
 export class PastImports extends S.Opaque<PastImports, { readonly brand: unique symbol }>()(
   S.Struct({
-    imports: S.Array(PastImport).annotateKey({
-      description: `The confirmed imports, last confirmed first, at most ${pastImportsShown}`
-    }),
+    imports: S.Array(PastImport)
+      .check(S.isMaxLength(pastImportsShown))
+      .annotateKey({
+        description: `The confirmed imports, last confirmed first, at most ${pastImportsShown}`
+      }),
     older: S.Int.annotateKey({ description: "How many more there are, older than those listed. Zero when all are" })
   }).annotate({ identifier: "PastImports", description: "The organization's confirmed imports, newest first" })
 ) {}

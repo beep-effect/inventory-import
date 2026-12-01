@@ -574,6 +574,13 @@ describe("the Items address", () => {
     { refused: "page 0", input: { ...address, page: "0" } },
     { refused: "a page that is not whole", input: { ...address, page: "1.5" } },
     { refused: "a page that is not digits", input: { ...address, page: "two" } },
+    // Read as a number these are 16, 100 and 2: a link written so would open another page than it says.
+    { refused: "a page in hexadecimal", input: { ...address, page: "0x10" } },
+    { refused: "a page with an exponent", input: { ...address, page: "1e2" } },
+    { refused: "a page with a decimal point", input: { ...address, page: "2.0000000000000001" } },
+    { refused: "a page with a sign", input: { ...address, page: "+2" } },
+    { refused: "a page with a space", input: { ...address, page: " 2" } },
+    { refused: "rows a page with an exponent", input: { ...address, perPage: "2e1" } },
     { refused: "51 rows a page", input: { ...address, perPage: "51" } },
     { refused: "an order that is not JSON", input: { ...address, sort: "name" } },
     {
