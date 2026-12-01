@@ -848,3 +848,55 @@ layer(Layer.empty)("the reasoner machine with neither XDG_CACHE_HOME nor HOME", 
     })
   )
 })
+
+// Relative settings: each is read from the folder the command runs in, so the Java probed and the jar read are the ones
+// ROBOT is given from its temporary folder.
+const relativeSettings = machineLayer.pipe(
+  Layer.provideMerge(
+    Layer.mergeAll(
+      fakeHttp,
+      fakeFs,
+      fakeSpawner,
+      Path.layer,
+      Digest.layerWebCrypto,
+      ConfigProvider.layer(ConfigProvider.fromUnknown({ XDG_CACHE_HOME: "cache", JAVA_HOME: "java-home" }))
+    )
+  ),
+  Layer.provideMerge(Layer.effect(Fixture)(fixture))
+)
+
+layer(relativeSettings)("the reasoner machine with relative JAVA_HOME and XDG_CACHE_HOME", (it) => {
+  it.effect(
+    "resolves both against the folder the command runs in",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      MachineNotRead | WorkFileNotWritten,
+      Machine | Fixture | Path.Path
+    > {
+      const machine = yield* Machine
+      const state = yield* Fixture
+      const path = yield* Path.Path
+      const cwd = path.resolve(".")
+      yield* Ref.set(state.process, "succeed")
+      yield* Ref.set(state.operations, [])
+      const javas = yield* machine.javas
+      yield* machine.jar
+      yield* machine.robot(request)
+      const operations = yield* Ref.get(state.operations)
+      const jar = path.join(cwd, "cache", "inventory-import", "robot", "v1.9.11", "robot.jar")
+      expect(A.head(javas).pipe(O.map((java) => java.where))).toStrictEqual(
+        O.some(path.join(cwd, "java-home", "bin", "java"))
+      )
+      expect(A.filter(operations, Operation.guards.Read)).toStrictEqual([Operation.cases.Read.make({ path: jar })])
+      expect(A.map(A.filter(operations, Operation.guards.Spawn), (spawn) => spawn.args)).toContainEqual([
+        "-jar",
+        jar,
+        "reason",
+        "--input",
+        "/fake/work/run.ttl",
+        "--reasoner",
+        "hermit"
+      ])
+    })
+  )
+})
