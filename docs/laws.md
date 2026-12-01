@@ -269,9 +269,11 @@ split of a file either lists is Benjamin's to settle.
   returns text and a constant it draws as JSX (`lazyScreen(…)`, `React.lazy(…)`, an alias) among them, and so is a screen whose
   one component is named otherwise or leaves under another name, and one with none. A screen is read at every depth:
   a function component declared inside one of its functions (a declaration, an arrow or function expression bound to a
-  capitalised name, `memo`, `forwardRef`) is a second one too, and its sentence names the `.component.tsx` to move it
-  to; a constant of another value declared there and drawn as JSX (a local alias, `const Icon = open ? A : B`) is not
-  read, since the lazy-constant ruling speaks of a constant at the top of the module only. Every component a component file
+  capitalised name, `memo`, `forwardRef`, `memo(Inner)` around another component it draws) is a second one too, and its
+  sentence names the `.component.tsx` to move it to; a constant of another value declared there and drawn as JSX (a
+  local alias, `const Icon = open ? A : B`) is not read, since the lazy-constant ruling speaks of a constant at the top
+  of the module only, nor a component bound with `let` or `var` (the finder reads `const`), nor a `memo(Inner)` the
+  screen does not draw. Every component a component file
   exports, by its declared name and each name it is exported under, is its stem or starts with it (`PageHeader`,
   `PageHeaderContent`, `PageHeaderSkeleton`); a component it does not export passes, the app's `lazyScreen` constants
   among them, and nothing declared inside its functions is read. A component's skeleton is `<Component>Skeleton` in

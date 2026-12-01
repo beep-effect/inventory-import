@@ -12,7 +12,8 @@
  *   screen that declares none. A screen is read at every depth (2026-11-30, "a component declared inside a screen's
  *   component is a second component"): a function component declared inside a function of the screen, as the finder
  *   finds one at depth `any` (a declaration, an arrow or function expression bound to a capitalised name, `memo(…)`,
- *   `forwardRef(…)`), is a second one too (`nested`), made anew on every draw. A skeleton declared in a screen is a
+ *   `forwardRef(…)`, around a function written in place or around another component the screen draws, `memo(Inner)`),
+ *   is a second one too (`nested`), made anew on every draw. A skeleton declared in a screen is a
  *   second component like any other: a screen's skeleton is its own `<Screen>Skeleton.component.tsx` in the screen's
  *   module (2026-11-30, "a screen's skeleton is a component file named for the screen");
  * - every component a `.component.tsx` exports, by the name it is declared under and each name it is exported under,
@@ -25,7 +26,9 @@
  * `KeptNotices`). "Starts with" is read as written: `Codex` starts with `Code`. A default export with no name has no
  * name to give and is refused in both kinds. Not read: a constant of another value declared inside a function of a
  * screen and drawn as JSX (a local alias, `const Icon = open ? A : B`: the lazy-constant ruling speaks of a constant
- * at the top of the module only, so at depth only a declared function component counts), anything declared inside a
+ * at the top of the module only, so at depth only a declared function component counts), a component bound with `let`
+ * or `var` (the finder reads `const` only, at every depth), a `memo(Inner)` the screen does not draw (passed on as a
+ * value: the finder sees no component), anything declared inside a
  * function of a component file (its rule binds the exports, which are at the top), a re-export of another file's
  * component, a constant drawn only through a member (`<ReviewGallery.value />` of an `O.some(lazyScreen(…))`: the finder sees no
  * name drawn), a class component (the finder counts none), and whether a component file has a root named for its stem
@@ -40,6 +43,7 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -47,8 +51,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Stopped } from "./budget.ts"
 import { Unread, unreadable } from "./budget.ts"
+import { bare, isNamed } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
-import { parsedAs } from "./tryCode.ts"
+import { nodesOf } from "./shapesCode.ts"
+import type { Node } from "./tryCode.ts"
+import { child, isNode, nameOf, parsedAs } from "./tryCode.ts"
 import type { UiComponent } from "./uiComponentsCode.ts"
 import { ComponentExport, uiComponentsOf } from "./uiComponentsCode.ts"
 
@@ -214,24 +221,68 @@ const componentFaults = ({
     )
   )
 
+/** Whether a value is a call that makes a component of what it is given: `memo(…)`, `forwardRef(…)`, or either read from `React`. */
+const isWrapperCall = (value: unknown): boolean => {
+  const call = bare(value)
+  if (!isNode(call) || call.type !== "CallExpression") return false
+  const callee = bare(call["callee"])
+  const name =
+    isNode(callee) && callee.type === "MemberExpression" && callee["computed"] !== true ? callee["property"] : callee
+  return isNamed(name, ["memo", "forwardRef"])
+}
+
+/** A constant bound to `memo(…)` or `forwardRef(…)`: its line, from 1, and its name. */
+export interface WrappedAt {
+  readonly line: number
+  readonly name: string
+}
+
+/**
+ * Every constant a tree binds to `memo(…)` or `forwardRef(…)`, whatever it wraps, by line and name: the finder gives
+ * one around a component declared elsewhere (`memo(Inner)`) as a drawn `value`, and this tells it from an alias.
+ *
+ * @example wrappedIn({ program, source: "function A() { const Kept = memo(Inner); return <Kept /> }" }) // [{ line: 1, name: "Kept" }]
+ */
+export const wrappedIn = ({
+  program,
+  source
+}: {
+  readonly program: Node
+  readonly source: string
+}): ReadonlyArray<WrappedAt> => {
+  const lineAt = linesOf(source)
+  return A.filterMap(nodesOf(program), (node) =>
+    node.type === "VariableDeclarator" && isWrapperCall(node["init"])
+      ? Result.succeed({
+          line: lineAt(node.start),
+          name: O.match(child(node, "id"), { onNone: () => "", onSome: nameOf })
+        })
+      : Result.failVoid
+  )
+}
+
 /**
  * The function components a screen declares inside its functions: those the finder gives at depth `any` and not at the
- * top, a constant of another value left out (`const Icon = open ? A : B`, a local alias: only a constant at the top of
- * the module is ruled a component, 2026-11-30, "a lazyScreen constant is a second component").
+ * top. A constant of another value is left out (`const Icon = open ? A : B`, a local alias: only a constant at the top
+ * of the module is ruled a component, 2026-11-30, "a lazyScreen constant is a second component"), except one bound to
+ * `memo(…)` or `forwardRef(…)` (`wrapped`): `memo(Inner)` made inside a draw is a new component on every draw.
  *
- * @example nestedIn({ top: [Items], all: [Items, Row] }) // [Row]
+ * @example nestedIn({ top: [Items], all: [Items, Row], wrapped: [] }) // [Row]
  */
 export const nestedIn = ({
   top,
-  all
+  all,
+  wrapped
 }: {
   readonly top: ReadonlyArray<UiComponent>
   readonly all: ReadonlyArray<UiComponent>
+  readonly wrapped: ReadonlyArray<WrappedAt>
 }): ReadonlyArray<UiComponent> =>
   A.filter(
     all,
     (component) =>
-      component.declared !== "value" &&
+      (component.declared !== "value" ||
+        A.some(wrapped, (at) => at.line === component.line && at.name === component.name)) &&
       !A.some(top, (atTop) => atTop.line === component.line && atTop.name === component.name)
   )
 
@@ -288,7 +339,11 @@ export const readComponentNames = (input: { readonly file: string; readonly sour
   // A screen is read at every depth; a component file's rule binds its exports, which are at the top.
   const nested =
     kind === "screen"
-      ? nestedIn({ top: components, all: uiComponentsOf({ program: whole.program.value, source, depth: "any" }) })
+      ? nestedIn({
+          top: components,
+          all: uiComponentsOf({ program: whole.program.value, source, depth: "any" }),
+          wrapped: wrappedIn({ program: whole.program.value, source })
+        })
       : A.empty<UiComponent>()
   return { stem, found: namesFaultsOf({ kind, stem, components, nested }), unread: O.none() }
 }

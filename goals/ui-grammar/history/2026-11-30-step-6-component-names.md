@@ -41,7 +41,9 @@ changed, so props-types and event-props, which read it, find what they found.
   first), and every other one is a second: a screen of `n` components and none named for its stem holds `n` places.
 - **A component declared inside a screen's function** is a second one too (`nested`): what the finder gives at depth
   `any` and not at the top, a function declaration, an arrow or function expression bound to a capitalised name,
-  `memo(…)` or `forwardRef(…)`, at any depth and inside any function of the screen. Its sentence says it is made anew on
+  `memo(…)` or `forwardRef(…)` (around a function written in place, or, after review, around another component the
+  screen draws: `memo(Inner)`, which the finder gives as a drawn `value` and this law keeps), at any depth and inside
+  any function of the screen. Its sentence says it is made anew on
   every draw and names the file to move it to, `<Name>.component.tsx` in the screen's module. A constant of another
   value declared there and drawn as JSX (the finder's `value` at depth, a local alias such as
   `const Icon = open ? A : B`) is left out in this law: the lazy-constant ruling speaks of a constant at the top of the
@@ -85,7 +87,8 @@ changed, so props-types and event-props, which read it, find what they found.
   today. An unexported skeleton in a component
   file passes, as any private part does (`PageSkeleton` in `Workspace.component.tsx`, `CardsSkeleton` and
   `GridSkeleton` in `Skeletons.component.tsx`). No `data-slot` is read.
-- **Not read**: a constant of another value declared inside a screen's function (above), anything declared inside a
+- **Not read**: a constant of another value declared inside a screen's function (above), a component bound there with
+  `let` or `var` (the finder reads `const` only), a `memo(Inner)` the screen does not draw, anything declared inside a
   component file's functions, a class component (the finder counts none; none exists today), and whether a component file has a
   root named exactly for its stem. The decision's law sentence binds the
   exports' names; `Skeletons.component.tsx` and `FormHook.component.tsx` have no root of their stem's name, and
@@ -148,7 +151,8 @@ other components are not exported).
 Each rule was broken once in the law's code, its test seen to fail, and the code restored: a second component in a
 screen not refused; a drawn constant not told apart as `constant`; a screen's component not named for its stem passed; a
 screen exported under another name passed; a screen with no component passed; a component file's exported-as name not
-read; a component file's unexported component read; depth `any` (the nested-function test fails); the stem taken from
+read; a component file's unexported component read; depth `any` read in a component file (the nested-function test
+fails); the stem taken from
 the whole path (the pilot's test fails among 15); `.tsx` files of other endings read; tests read (after a test with a
 `__tests__/` and an app's `test/` folder was added, since the first form of the test passed without `isTest`); the
 vendored folders read; a file outside a package's `src/` read (a case added after review, since the first form
@@ -157,14 +161,16 @@ of the test passed without that clause); the ledger not held against main; an un
 
 The follow-up that applied Benjamin's two answers was proven the same way: nested components not read in a screen
 (the function, arrow, `memo`, `forwardRef` and nested-skeleton cases fail); the finder's `value` at depth not left out
-(the local alias case fails); the top's components not told apart from the nested ones (eight screen tests fail);
+(the local alias case fails); a `memo(Inner)` drawn inside the screen's component left out with the aliases (its case,
+added after review, fails); the reach narrowed to the screen's one component (the case of a component inside a
+lower-case helper, added after review, fails); the top's components not told apart from the nested ones (eight screen tests fail);
 nested components read in a component file (its case fails); a skeleton named for its screen given both homes (the
 sentences' test fails); and the finder taking a lower-case name as a component (the two lower-case helper cases fail;
 the finder was restored at once, and this pull request does not change it).
 
 Other laws: the finder, the UI sources and every other law's code are untouched, so no other law's findings move. Run
 before and after the follow-up: `component-names:check` 15 files each at its number, `props-types:check` 36 files,
-`event-props:check` 1 file and `block-files:check` 96 files, the same each time.
+`event-props:check` 1 file and `block-files:check` 96 files, the same each time. The same four counts after the review's fix (`memo(Inner)` kept at depth): no screen holds one today.
 
 ## Not checked
 

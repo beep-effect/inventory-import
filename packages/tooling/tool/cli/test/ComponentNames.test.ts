@@ -190,6 +190,26 @@ export function ItemsPage() {
       ])
     })
 
+    it("refuses memo or forwardRef around another component, made inside the screen's component and drawn", () => {
+      const source = `export function ItemsPage() {
+  const Kept = memo(Inner)
+  const Field = React.forwardRef(Input)
+  return <table><Kept /><Field /></table>
+}
+`
+      expect(inScreen(source)).toEqual(["2 Kept nested", "3 Field nested"])
+    })
+
+    it("refuses a component declared inside any function of the screen, a lower-case helper at its top among them", () => {
+      const source = `function columnsOf() {
+  const Cell = () => <td />
+  return [Cell]
+}
+export function ItemsPage() { return <table /> }
+`
+      expect(inScreen(source)).toEqual(["2 Cell nested"])
+    })
+
     it("passes what is no component inside the screen's component: a constant of another value drawn as JSX, a lower-case helper, a capitalised value never drawn", () => {
       const source = `export function ItemsPage({ open }: ItemsPageProps) {
   const Icon = open ? ChevronDown : ChevronRight
