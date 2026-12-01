@@ -46,9 +46,11 @@ import * as RemoveImport from "@inventory/catalog-domain/Import/commands/RemoveI
 import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 
 import type { ImportCommand } from "../src/Import/commands/ImportCommand.union.ts"
+import { ImportEvent } from "../src/Import/events/ImportEvent.union.ts"
 import { columnsByHeading, skuInA, skuInB } from "./columnTexts.ts"
 import { CatalogHandlersAnyone, sessionAs } from "./session.ts"
 
@@ -56,9 +58,21 @@ const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c58")
 
 /** Who may send an act: an editor of the import's organization, a viewer of it, and an admin of another. */
 const actors = {
-  ana: Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() }),
-  priya: Actor.make({ organizationId: "org_prairie", memberId: "priya", role: "viewer", agent: O.none() }),
-  elena: Actor.make({ organizationId: "org_northline", memberId: "elena", role: "admin", agent: O.none() })
+  ana: Actor.make({ organizationId: "org_prairie", memberId: "ana", name: "Ana", role: "editor", agent: O.none() }),
+  priya: Actor.make({
+    organizationId: "org_prairie",
+    memberId: "priya",
+    name: "Priya",
+    role: "viewer",
+    agent: O.none()
+  }),
+  elena: Actor.make({
+    organizationId: "org_northline",
+    memberId: "elena",
+    name: "Elena",
+    role: "admin",
+    agent: O.none()
+  })
 }
 
 type Who = keyof typeof actors
@@ -308,12 +322,23 @@ const sameAsTheHost = Effect.fnUntraced(function* (
         onSuccess: Effect.succeed
       })
       const recorded = yield* ana.ImportStatus.list(importId, { atLeast: receipt.commits, after: held.cursor })
-      expect(A.map(recorded.entries, ({ event }) => event)).toEqual(prediction.events)
-      expect(A.map(recorded.entries, ({ envelope }) => [envelope.seq, envelope.commandId])).toEqual(
+      // What the act itself recorded; a take-back's walk (`TakeBackItemsOnTakenBack`) records `ItemsTakenBack` after
+      // it under its own id, which no prediction of the screen's act holds: it is folded onto the prediction.
+      const own = A.filter(recorded.entries, ({ envelope }) => envelope.commandId === commandId)
+      const after = A.filter(recorded.entries, ({ envelope }) => envelope.commandId !== commandId)
+      expect(A.map(own, ({ event }) => event)).toEqual(prediction.events)
+      expect(A.map(own, ({ envelope }) => [envelope.seq, envelope.commandId])).toEqual(
         A.map(prediction.envelopes, (envelope) => [envelope.seq, envelope.commandId])
       )
-      const after = yield* ana.ImportStatus.get(importId, { atLeast: receipt.commits })
-      expect(after).toEqual(prediction.state)
+      const walks = A.filter(after, ({ event }) => ImportEvent.guards.ItemsTakenBack(event))
+      expect(A.map(after, ({ envelope }) => envelope.commandId)).toEqual(
+        A.map(walks, ({ envelope }) => envelope.commandId)
+      )
+      const expected = A.reduce(walks, prediction.state, (held, { event }) =>
+        ImportEvent.guards.ItemsTakenBack(event) ? ItemsTakenBack.evolve(held, event) : held
+      )
+      const status = yield* ana.ImportStatus.get(importId, { atLeast: receipt.commits })
+      expect(status).toEqual(expected)
       return { last: O.some(receipt.commits), accepted: state.accepted + 1 }
     })
   )

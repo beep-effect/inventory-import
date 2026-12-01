@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertExitFailure, assertTrue } from "@effect/vitest/utils"
+import { assertExitFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -19,6 +19,7 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -31,18 +32,15 @@ import { AlchemyContext } from "alchemy/AlchemyContext"
 import { AuthProvidersLive, ProfileStore } from "alchemy/Auth"
 import { vi } from "vitest"
 
-import { opEnvFile, ownEnvFile, referencesIn, secretNamesOf } from "@beep/infra/OpReferences"
+import { ReferenceValue, opEnvFile, ownEnvFile, referencesIn, secretNamesOf } from "@beep/infra/OpReferences"
 import { SecretReferencesError, opEnvReferences, referencesWanted } from "@beep/infra/OpReferencesSecrets"
-import { planFor } from "@beep/infra/StagePlan"
+
+import { planOf } from "./planOf.ts"
 
 /** A value that must reach nothing. */
 const secret = "sk-live-do-not-hand-on"
 
-const names = (stage: string) => {
-  const plan = planFor(stage)
-  assertTrue(Result.isSuccess(plan), "Expected plan to be a success")
-  return secretNamesOf(plan.success)
-}
+const names = (stage: string) => secretNamesOf(planOf(stage))
 
 vi.mock("@alchemy.run/1password", { spy: true })
 
@@ -106,11 +104,13 @@ describe("the references a stack asks 1Password for", () => {
         `E=${secret}`,
         "F=op://vault/item/first",
         "  F=op://vault/item/last  ",
-        "G=op://vault/item/not-asked-for"
+        "G=op://vault/item/not-asked-for",
+        'I="op://<vault>/<item>/<field>"',
+        "J=op://vault/item"
       ],
       "\n"
     )
-    expect(referencesIn({ text, names: ["OPENROUTER_API_KEY", "A", "B", "C", "D", "E", "F", "H"] })).toEqual({
+    expect(referencesIn({ text, names: ["OPENROUTER_API_KEY", "A", "B", "C", "D", "E", "F", "H", "I", "J"] })).toEqual({
       A: "op://vault/item/field",
       B: "op://A Vault/An Item/section/field",
       F: "op://vault/item/last"
@@ -126,11 +126,17 @@ describe("the references a stack asks 1Password for", () => {
     ).toEqual({ A: "op://A Vault/An Item/ field " })
   })
 
+  it.each(["op://vault/item/field", '"op://A Vault/An Item/ field "'])("writes %s back as it was read", (text) => {
+    assertSuccess(Result.flatMap(S.decodeResult(ReferenceValue)(text), S.encodeResult(ReferenceValue)), text)
+  })
+
   it("a stage is asked only for what its plan reads: a test stage for nothing, production for its key and sign-up list, a preview for its gate", () => {
     expect(names("prod")).toEqual(["OPENROUTER_API_KEY", "SIGN_UP"])
     expect(names("pr-42")).toEqual(["PREVIEW_TEST_ACCOUNT_PASSWORD", "PREVIEW_ACCESS"])
     expect(names("staging")).toEqual(["PREVIEW_TEST_ACCOUNT_PASSWORD"])
     expect(names("test_ben")).toEqual([])
+    // A personal stage's stack names no secrets provider: its plan names no secret.
+    expect(names("dev_ben")).toEqual([])
   })
 })
 

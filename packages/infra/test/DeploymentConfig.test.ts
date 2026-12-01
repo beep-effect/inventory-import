@@ -12,7 +12,7 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Redacted from "effect/Redacted"
 
-import { exactTrueOf, secretOf, textOf } from "../src/internal/Deployment.config.ts"
+import { exactTrueOf, nonBlankTextOf, redactedTextOf, secretOf, textOf } from "../src/internal/Deployment.config.ts"
 
 const provider = ConfigProvider.layer(
   ConfigProvider.fromEnv({
@@ -24,7 +24,8 @@ const provider = ConfigProvider.layer(
       ZERO: "0",
       YES: "yes",
       SPACES: " \t\u00a0 ",
-      SECRET: "  synthetic secret\u00a0 "
+      SECRET: "  synthetic secret\u00a0 ",
+      PADDED: "  https://cache.example.test "
     }
   })
 )
@@ -65,6 +66,20 @@ layer(provider)("deploy settings", (it) => {
   )
 
   it.effect(
+    "treats blank text as absent and preserves every byte of nonblank text",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
+      const unset = yield* nonBlankTextOf("UNSET")
+      const empty = yield* nonBlankTextOf("EMPTY")
+      const whitespace = yield* nonBlankTextOf("SPACES")
+      const padded = yield* nonBlankTextOf("PADDED")
+      assertNone(unset)
+      assertNone(empty)
+      assertNone(whitespace)
+      assertSome(padded, "  https://cache.example.test ")
+    })
+  )
+
+  it.effect(
     "filters blank secrets and preserves every byte of a nonblank secret",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
       const unset = yield* secretOf("UNSET")
@@ -78,15 +93,43 @@ layer(provider)("deploy settings", (it) => {
       expect(Redacted.value(secret.value)).toBe("  synthetic secret\u00a0 ")
     })
   )
+
+  it.effect(
+    "reads text as a secret, absent only when empty, every byte kept",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
+      const unset = yield* redactedTextOf("UNSET")
+      const empty = yield* redactedTextOf("EMPTY")
+      const whitespace = yield* redactedTextOf("SPACES")
+      const secret = yield* redactedTextOf("SECRET")
+      assertNone(unset)
+      assertNone(empty)
+      assertSome(whitespace, Redacted.make(" \t\u00a0 "))
+      expect(Redacted.isRedacted(whitespace.value)).toBe(true)
+      assertSome(secret, Redacted.make("  synthetic secret\u00a0 "))
+      expect(Redacted.value(secret.value)).toBe("  synthetic secret\u00a0 ")
+    })
+  )
 })
+
+/** Each reader of a deploy setting, which must hand a failed source's error on. */
+const readers: ReadonlyArray<{
+  readonly reading: string
+  readonly read: (variable: string) => Config.Config<unknown>
+}> = [
+  { reading: "text", read: textOf },
+  { reading: "non-blank text", read: nonBlankTextOf },
+  { reading: "a secret", read: secretOf },
+  { reading: "text as a secret", read: redactedTextOf },
+  { reading: "a flag", read: exactTrueOf }
+]
 
 const unavailable = new ConfigProvider.SourceError({ message: "synthetic config unavailable" })
 
 layer(ConfigProvider.layer(ConfigProvider.make(() => Effect.fail(unavailable))))("failed config source", (it) => {
-  it.effect(
-    "propagates provider failure reading text",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
-      const exit = yield* Effect.exit(textOf("SETTING"))
+  it.effect.each(readers)(
+    "propagates provider failure reading $reading",
+    Effect.fnUntraced(function* ({ read }): Effect.fn.Return<void, Config.ConfigError> {
+      const exit = yield* Effect.exit(read("SETTING"))
       assertExitFailure(exit, Cause.fail(new Config.ConfigError(unavailable)))
     })
   )

@@ -28,6 +28,7 @@ import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { HistoryEnds, NotWhatWasUnder } from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
@@ -40,8 +41,8 @@ import { EveryoneStillIn, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61")
 const organizationId = "org_prairie"
-const ana = Actor.make({ organizationId, memberId: "ana", role: "editor", agent: O.none() })
-const dana = Actor.make({ organizationId, memberId: "dana", role: "editor", agent: O.none() })
+const ana = Actor.make({ organizationId, memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+const dana = Actor.make({ organizationId, memberId: "dana", name: "Dana", role: "editor", agent: O.none() })
 const row1 = RowId.make("row-1")
 const row2 = RowId.make("row-2")
 const row3 = RowId.make("row-3")
@@ -96,7 +97,7 @@ const hosted = Effect.gen(function* () {
       Layer.provide(EveryoneStillIn),
       Layer.provide(draftRowsMemory),
       Layer.provide(ConfirmPlanStoreMemory),
-      Layer.provide(itemRowsMemory)
+      Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory))
     )
   )
   const as = Effect.fn("MySteps.test.as")(function* (who: Actor): Effect.fn.Return<MemberClient, never, Scope.Scope> {

@@ -44,6 +44,7 @@ import type { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/St
 import type { ItemsStillBeingWritten } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import type { MoreKeptThanInForce } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import type { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 
@@ -54,7 +55,7 @@ import { stagedTableOf } from "./support.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63")
 const neverStaged = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c64")
-const ana = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
+const ana = Actor.make({ organizationId: "org_prairie", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
 const table = stagedTableOf({
   fileName: "items.csv",
   headings: ["Name", "Cost", "SKU"],
@@ -84,7 +85,7 @@ const staged = Effect.gen(function* () {
       Layer.provide(memory.layer),
       Layer.provide(EveryoneStillIn),
       Layer.provide(ConfirmPlanStoreMemory),
-      Layer.provide(itemRowsMemory),
+      Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
       Layer.provide(Layer.succeedContext(drafts))
     )
   )
@@ -149,15 +150,14 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       expect(refused).toEqual(ReviewMovedOn.make({ last: 1 }))
       expect(commitCount()).toBe(before)
       const lines = yield* activity
-      // The match's own line stands; the refused remove adds none. This session records no name, so the member record
-      // names the line.
+      // The match's own line stands, with the name the press recorded; the refused remove adds none.
       expect(lines).toEqual(
         O.some([
           uploaded,
           DraftMatchActivity.make({
             id: O.getOrThrow(matchedLineId({ importId, matching: 1 })),
             by: "ana",
-            byName: "Member ana",
+            byName: "Ana",
             action: "Matched a column",
             detail: 'SKU reads column A "Name" in items.csv'
           })

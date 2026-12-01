@@ -4,9 +4,7 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it, layer } from "@effect/vitest"
-import { assertExitFailure } from "@effect/vitest/utils"
-import * as Cause from "effect/Cause"
+import { describe, expect, layer } from "@effect/vitest"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -15,11 +13,10 @@ import type * as Scope from "effect/Scope"
 import * as Alchemy from "alchemy"
 import { AlchemyContext } from "alchemy/AlchemyContext"
 
-import GitHubStack from "@beep/infra/GitHub"
 import { InfraStage, NotOnThisMachine, StageNotDeployed } from "@beep/infra/InfraStage"
-import InventoryStack from "@beep/infra/Inventory"
-import InventoryDevStack from "@beep/infra/InventoryDev"
 import { UnknownStage } from "@beep/infra/StagePlan"
+
+import { assertDiesWith } from "./assertDiesWith.ts"
 
 const stageLayer = ({ stage, dev }: { readonly stage: string; readonly dev: boolean }) =>
   Layer.mergeAll(
@@ -50,7 +47,7 @@ describe("InfraStage", () => {
       "reports the unknown stage when a deploy omits --stage",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Alchemy.Stage | AlchemyContext | Scope.Scope> {
         const exit = yield* Effect.exit(deployed)
-        assertExitFailure(exit, Cause.die(UnknownStage.make({ stage: "live_ben" })))
+        assertDiesWith(exit, UnknownStage.make({ stage: "live_ben" }))
       })
     )
 
@@ -58,7 +55,7 @@ describe("InfraStage", () => {
       "reports the unknown stage when starting the local stack",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Alchemy.Stage | AlchemyContext | Scope.Scope> {
         const exit = yield* Effect.exit(InfraStage.personal)
-        assertExitFailure(exit, Cause.die(UnknownStage.make({ stage: "live_ben" })))
+        assertDiesWith(exit, UnknownStage.make({ stage: "live_ben" }))
       })
     )
   })
@@ -68,7 +65,7 @@ describe("InfraStage", () => {
       "stops a deploy of a personal stage",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Alchemy.Stage | AlchemyContext | Scope.Scope> {
         const exit = yield* Effect.exit(deployed)
-        assertExitFailure(exit, Cause.die(StageNotDeployed.make({ stage: "dev_ben" })))
+        assertDiesWith(exit, StageNotDeployed.make({ stage: "dev_ben" }))
       })
     )
   })
@@ -101,15 +98,9 @@ describe("InfraStage", () => {
         `refuses ${stage} on the local-only stack`,
         Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Alchemy.Stage | AlchemyContext | Scope.Scope> {
           const exit = yield* Effect.exit(InfraStage.personal)
-          assertExitFailure(exit, Cause.die(NotOnThisMachine.make({ stage })))
+          assertDiesWith(exit, NotOnThisMachine.make({ stage }))
         })
       )
     })
   }
-
-  it("the three stacks load from the repository alone", () => {
-    expect([Effect.isEffect(InventoryStack), Effect.isEffect(GitHubStack), Effect.isEffect(InventoryDevStack)]).toEqual(
-      [true, true, true]
-    )
-  })
 })

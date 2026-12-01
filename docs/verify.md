@@ -50,7 +50,7 @@ recorded, with the events it should record, is held by tests: the stories (`test
 and the property that drives the model with the review region's own presses
 (`packages/catalog/web/test/ReviewModelFold.fold.test.ts`). Verify checks reachability in its three-command search
 and longer walks. A fixed memory-host story stages and confirms the import, records the written items, takes it
-back, records the take-back walk, and reopens it. The story requires the event from each command. Verify and
+back (the registered walk records `ItemsTakenBack` in the same step), and reopens it. The story requires the event from each command. Verify and
 the nightly search use that witness for take-back and reopen reachability and require the search to reach the
 other commands.
 
@@ -382,10 +382,20 @@ runs the policy's own reaction, so its tests carry that route.
 
 #### The confirm writer
 
-The symbolic search leaves out `WriteOnConfirm`. Its policy reads the import through an aggregate client, and the
+The symbolic search leaves out `WriteOnConfirm`: its policy reads the import through an aggregate client, and the
 saga reads the staged plan and waits for `ItemRows`. The memory-host test in `ImportsTwin.test.ts` and the two-Worker
-test in `Stack.slow.test.ts` use the registered policy and wait for the completion it records. Verify still requires
-every locked rule, including the guard against reopening while items are being written, to be proved.
+test in `Stack.slow.test.ts` use the registered policy and wait for the completion it records.
+
+#### The take-back walk, followed
+
+`TakeBackItemsOnTakenBack` is not left out: the search reads it and runs the walk `TakeBackItems` behind each
+`ImportTakenBack` (seen in the run of 2026-11-30), so Verify and the nightly search name only `WriteOnConfirm` as
+skipped. Its route, from `TakeBackImport` through `ItemsTakenBack`, is also run by `test/TakeBackHosted.test.ts` on the
+hosted `Catalog` (the walk, an item changed since kept and named by its row, the reopen after it), by
+`test/TakeBackItems.test.ts`, by the take-back stories, and on the app's harness by the catalog-22 case of
+`apps/inventory/test/server/TakeBack.slow.test.ts`. These are tests of what each valid act does, not proofs: the sagas
+and policies have no rule the prover reads. Verify still requires every locked rule, including the guards against
+reopening or confirming while items are being written or taken back, to be proved.
 
 ## The lock file
 

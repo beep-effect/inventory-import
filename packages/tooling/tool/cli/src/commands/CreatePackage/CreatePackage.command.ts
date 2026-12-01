@@ -33,6 +33,12 @@ const kind = Flag.Literals("kind", FoundationKind.literals).pipe(
   Flag.withDescription("The kind of a foundation package: modeling, primitive, testing or typing"),
   Flag.optional
 )
+const firstModule = Flag.String("module").pipe(
+  Flag.withDescription(
+    "The folder name of the first module of a package with module folders, a context's web layer or a ui-system review package, named for what the person sees there (Notices): its package.json lists it in beep.modules and its first test sits in test/<Module>/. Refused for any other package"
+  ),
+  Flag.optional
+)
 const description = Flag.String("description").pipe(
   Flag.withDescription("The package.json description: what the package holds"),
   Flag.optional
@@ -43,11 +49,11 @@ const dryRun = Flag.Boolean("dry-run").pipe(
 )
 
 /**
- * `create-package <name> --family <family> [--layer <layer>] [--kind <kind>] [--description <text>] [--dry-run]`.
+ * `create-package <name> --family <family> [--layer <layer>] [--kind <kind>] [--module <Module>] [--description <text>] [--dry-run]`.
  */
 export const createPackageCommand = Command.make(
   "create-package",
-  { name, family, layer, kind, description, dryRun },
+  { name, family, layer, kind, module: firstModule, description, dryRun },
   (flags) =>
     Effect.flatMap(
       createPackage(PackageRequest.make(flags), { install: rootInstall, format: rootFormat }),

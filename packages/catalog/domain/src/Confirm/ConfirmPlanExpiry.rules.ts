@@ -29,6 +29,7 @@ export const sweepConfirmPlan = Effect.fn("ConfirmPlanSweep.remove")(function* (
   const actor = Actor.make({
     organizationId: candidate.organizationId,
     memberId: "catalog-plan-sweep",
+    name: "Confirm plan sweep",
     role: "editor",
     agent: O.none()
   })
