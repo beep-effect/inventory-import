@@ -108,7 +108,9 @@ stands. Step 10 failing leaves the pin moved, and prints the one line that goes 
 `--no-full-check` to the command leaves step 10 out.
 
 It commits nothing. What is left by hand: read the difference and what the library changed, fix what step 10 found,
-and commit.
+and commit. A move that passed ends with the same line that goes back after step 10 fails, for a move you leave
+instead (a rehearsal, or a build you do not want yet): it puts the files back as committed, removes the new files from
+this folder and runs `bun install`.
 
 ## Patches to these packages
 

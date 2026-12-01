@@ -26,10 +26,10 @@ import * as OtlpTracer from "effect/observability/OtlpTracer"
 
 import * as Meter from "@beep/observability/Meter"
 
+import { otlpSignalPath } from "../../api/Otlp.contract.ts"
 import { pageLoads } from "./Otlp.metrics.ts"
 import { plugIn } from "./Telemetry.layer.ts"
 
-const baseUrl = "/api/otlp"
 // Each page load is its own instance: its counters start at zero, so without an id of its own every page's
 // `web_page_loads` would be one series stuck at 1, however many pages were opened.
 const resource = {
@@ -41,9 +41,12 @@ const resource = {
 }
 
 const exporters = Layer.mergeAll(
-  Layer.effect(Tracer.Tracer, OtlpTracer.make({ url: `${baseUrl}/v1/traces`, resource, exportInterval: "2 seconds" })),
-  Layer.effectDiscard(OtlpMetrics.make({ url: `${baseUrl}/v1/metrics`, resource, exportInterval: "10 seconds" })),
-  Logger.layer([OtlpLogger.make({ url: `${baseUrl}/v1/logs`, resource, exportInterval: "2 seconds" })])
+  Layer.effect(
+    Tracer.Tracer,
+    OtlpTracer.make({ url: otlpSignalPath("traces"), resource, exportInterval: "2 seconds" })
+  ),
+  Layer.effectDiscard(OtlpMetrics.make({ url: otlpSignalPath("metrics"), resource, exportInterval: "10 seconds" })),
+  Logger.layer([OtlpLogger.make({ url: otlpSignalPath("logs"), resource, exportInterval: "2 seconds" })])
 ).pipe(
   Layer.provideMerge(OtlpExporter.layerFlusher),
   Layer.provide(OtlpSerialization.layerJson),

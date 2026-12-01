@@ -87,10 +87,13 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       const first = yield* client.imports
         .commit({
           params,
-          payload: ConfirmRequest.make(
-            { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
-            { disableChecks: true }
-          )
+          payload: ConfirmRequest.make({
+            ...pressed(staged),
+            revision: staged.revision,
+            madeOn: {},
+            set: {},
+            clear: []
+          })
         })
         .pipe(marcus)
       const firstResultOption = first.result
@@ -108,16 +111,13 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       const second = yield* client.imports
         .commit({
           params,
-          payload: ConfirmRequest.make(
-            {
-              ...pressed(reopened),
-              revision: reopened.revision,
-              madeOn: { "row-55": reopened.revision },
-              set: { "row-55": decisionFromFlags({ accepted: ["unitCost"] }) },
-              clear: []
-            },
-            { disableChecks: true }
-          )
+          payload: ConfirmRequest.make({
+            ...pressed(reopened),
+            revision: reopened.revision,
+            madeOn: { "row-55": reopened.revision },
+            set: { "row-55": decisionFromFlags({ accepted: ["unitCost"] }) },
+            clear: []
+          })
         })
         .pipe(marcus)
       expect([second.takeBack.confirms.length, second.takeBack.removable]).toEqual([2, 156])
@@ -181,10 +181,7 @@ const importWithReplacement = Effect.fn("test.importWithReplacement")(function* 
   yield* client.imports
     .commit({
       params: { id: first.id },
-      payload: ConfirmRequest.make(
-        { ...pressed(first), revision: first.revision, madeOn: {}, set: {}, clear: [] },
-        { disableChecks: true }
-      )
+      payload: ConfirmRequest.make({ ...pressed(first), revision: first.revision, madeOn: {}, set: {}, clear: [] })
     })
     .pipe(marcus)
   const source = createAlso ? Str.replace("GZN-1338,", "AAA-0002,")(clean) : clean
@@ -197,16 +194,13 @@ const importWithReplacement = Effect.fn("test.importWithReplacement")(function* 
   const replaced = yield* client.imports
     .commit({
       params: { id: second.id },
-      payload: ConfirmRequest.make(
-        {
-          ...pressed(second),
-          revision: second.revision,
-          madeOn: { "row-2": second.revision },
-          set: { "row-2": decisionFromFlags({ stored: "replace" }) },
-          clear: []
-        },
-        { disableChecks: true }
-      )
+      payload: ConfirmRequest.make({
+        ...pressed(second),
+        revision: second.revision,
+        madeOn: { "row-2": second.revision },
+        set: { "row-2": decisionFromFlags({ stored: "replace" }) },
+        clear: []
+      })
     })
     .pipe(marcus)
   const replacedResultOption = replaced.result
@@ -487,10 +481,13 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
       yield* client.imports
         .commit({
           params: { id: staged.id },
-          payload: ConfirmRequest.make(
-            { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
-            { disableChecks: true }
-          )
+          payload: ConfirmRequest.make({
+            ...pressed(staged),
+            revision: staged.revision,
+            madeOn: {},
+            set: {},
+            clear: []
+          })
         })
         .pipe(marcus)
       const stored = yield* client.items.list().pipe(marcus)
@@ -567,10 +564,13 @@ layer(TypedApp)("a take-back walked by the catalog's model (catalog-22)", (it) =
       const confirmed = yield* client.imports
         .commit({
           params,
-          payload: ConfirmRequest.make(
-            { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
-            { disableChecks: true }
-          )
+          payload: ConfirmRequest.make({
+            ...pressed(staged),
+            revision: staged.revision,
+            madeOn: {},
+            set: {},
+            clear: []
+          })
         })
         .pipe(marcus)
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
@@ -626,10 +626,13 @@ layer(TypedApp)("an item edited on the Items page, then a take-back walked by th
       const confirmed = yield* client.imports
         .commit({
           params,
-          payload: ConfirmRequest.make(
-            { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
-            { disableChecks: true }
-          )
+          payload: ConfirmRequest.make({
+            ...pressed(staged),
+            revision: staged.revision,
+            madeOn: {},
+            set: {},
+            clear: []
+          })
         })
         .pipe(marcus)
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })

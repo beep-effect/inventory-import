@@ -22,7 +22,10 @@ import * as Atom from "effect/reactivity/Atom"
 
 import * as React from "react"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import {
+  SessionView,
   refreshSession,
   reloadStalePage,
   session,
@@ -54,6 +57,11 @@ const Waiting = () => <Skeleton className="mx-auto h-80 w-full max-w-sm" aria-la
 /** Signing out from the page that asks for a first organization. A refusal leaves the person where they are. */
 const signOutHere = Atom.fn((_: void) => Effect.ignore(signOut, { log: "Warn", message: "Signing out was refused" }))
 
+/** Where the development sign-in as the first test account stands. */
+const DevelopmentSignIn = LiteralKit(["idle", "failed", "signing-in"]).annotate({
+  description: "The development sign-in: not wanted or ended, failed, or on its way"
+})
+
 const developmentSignIn = Atom.make((get) => {
   const view = get(sessionView)
   // The first test account the answer offers, with the password they share.
@@ -61,16 +69,18 @@ const developmentSignIn = Atom.make((get) => {
     O.flatMap(view.features, (features) => features.testAccounts),
     (offer) => O.map(A.head(offer.accounts), (account) => ({ email: account.email, password: offer.password }))
   )
-  if (!import.meta.env.DEV || view.status !== "signed-out" || O.isNone(first)) {
-    return Effect.succeed("idle" as const)
+  if (!import.meta.env.DEV || !SessionView.guards["signed-out"](view) || O.isNone(first)) {
+    return Effect.succeed(DevelopmentSignIn.Enum.idle)
   }
-  if (signedOutHere()) return Effect.succeed("idle" as const)
+  if (signedOutHere()) return Effect.succeed(DevelopmentSignIn.Enum.idle)
   const { email, password } = first.value
   return signInWithPassword({ email, password }).pipe(
     Effect.andThen(Effect.sync(() => get.set(refreshSession, undefined))),
-    Effect.as("idle" as const),
+    Effect.as(DevelopmentSignIn.Enum.idle),
     Effect.catch((cause) =>
-      Effect.logError("Signing in as the first test account failed", cause).pipe(Effect.as("failed" as const))
+      Effect.logError("Signing in as the first test account failed", cause).pipe(
+        Effect.as(DevelopmentSignIn.Enum.failed)
+      )
     )
   )
 })
@@ -128,15 +138,25 @@ export function StalePage() {
  * organization the person switches to.
  */
 export function SignedIn(props: { readonly title: string; readonly children: React.ReactNode }) {
-  const { status, error, features, probablySignedOut } = useAtomValue(sessionView)
+  const view = useAtomValue(sessionView)
+  const { error, features, probablySignedOut } = view
   const retry = useAtomRefresh(session)
   const refresh = useAtomSet(refreshSession)
   const leave = useAtomSet(signOutHere)
   const signingIn = useAtomValue(developmentSignIn)
   const drawnFor = useAtomValue(memberKey)
   // On its way while the sign-in runs; "idle" or "failed" once it has ended or was not wanted.
-  const development = AsyncResult.isSuccess(signingIn) && !signingIn.waiting ? signingIn.value : "signing-in"
-  if (status === "ready") return <React.Fragment key={drawnFor}>{props.children}</React.Fragment>
+  const development =
+    AsyncResult.isSuccess(signingIn) && !signingIn.waiting ? signingIn.value : DevelopmentSignIn.Enum["signing-in"]
+  if (SessionView.guards.ready(view)) return <React.Fragment key={drawnFor}>{props.children}</React.Fragment>
+  // Until the answer comes, `features` is none: the test accounts appear with it. A good sign-in asks who is signed in
+  // again itself (`refreshSession`, set by the sign-in forms), which this component keeps mounted.
+  const signInPage = () => (
+    <>
+      {sessionEnded() ? <Ended /> : null}
+      <SignIn features={features} />
+    </>
+  )
   return (
     <AppShell title={props.title}>
       {O.isSome(error) ? (
@@ -154,21 +174,16 @@ export function SignedIn(props: { readonly title: string; readonly children: Rea
             </div>
           </AlertDescription>
         </Alert>
-      ) : development === "signing-in" ? (
+      ) : DevelopmentSignIn.is["signing-in"](development) ? (
         <Waiting />
-      ) : status === "signed-out" ||
-        // In development the first test account is about to sign in: the placeholder, not a form that vanishes.
-        (status === "loading" && probablySignedOut && !(import.meta.env.DEV && !signedOutHere())) ? (
-        // Until the answer comes, `features` is none: the test accounts appear with it. A good sign-in asks who is
-        // signed in again itself (`refreshSession`, set by the sign-in forms), which this component keeps mounted.
-        <>
-          {sessionEnded() ? <Ended /> : null}
-          <SignIn features={features} />
-        </>
-      ) : status === "no-organization" ? (
-        <CreateOrganization onCreated={() => refresh()} onSignOut={() => leave()} />
       ) : (
-        <Waiting />
+        SessionView.match(view, {
+          "signed-out": signInPage,
+          // In development the first test account is about to sign in: the placeholder, not a form that vanishes.
+          loading: () => (probablySignedOut && !(import.meta.env.DEV && !signedOutHere()) ? signInPage() : <Waiting />),
+          "no-organization": () => <CreateOrganization onCreated={() => refresh()} onSignOut={() => leave()} />,
+          ready: () => <Waiting />
+        })
       )}
     </AppShell>
   )

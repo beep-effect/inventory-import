@@ -6,20 +6,36 @@
  * @packageDocumentation
  */
 
+import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
-import * as Str from "effect/String"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import { vi } from "vitest"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { NoOrganization, Ready, SessionState, SignedOut } from "@inventory/access-contract/Session/SessionState.read"
+import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
+import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { LockAsked } from "@inventory/client/Locks"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+import { DisplayName } from "@inventory/kernel/Text"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
+
+import "./sonner.ts"
 
 /** What a page did and has, for the test to look at and to set. */
 interface Page {
@@ -48,18 +64,9 @@ const storage = (of: Record<string, string>) =>
     removeItem: (key: string) => {
       delete of[key]
     },
-    key: (index: number) => {
-      let at = 0
-      for (const key in of) {
-        if (at === index) return key
-        at += 1
-      }
-      return null
-    },
+    key: (index: number) => O.match(A.get(R.keys(of), index), { onNone: () => null, onSome: identity }),
     get length() {
-      let count = 0
-      for (const key in of) if (Str.isNonEmpty(key)) count += 1
-      return count
+      return R.size(of)
     }
   }) satisfies Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">
 
@@ -121,6 +128,30 @@ vi.mock("@inventory/client/Locks", () => ({
 
 /** A fresh browser page starts here; its stores belong to that page. */
 export const pageStart = () => ({ at: "/", kept: {}, tab: {} })
+
+/** The request at `index` of those that asked who is signed in, which must have been sent. */
+const askedAt: {
+  (index: number): (page: Page) => Page["asked"][number]
+  (page: Page, index: number): Page["asked"][number]
+} = dual(2, (page: Page, index: number): Page["asked"][number] => {
+  const request = A.get(page.asked, index)
+  assertTrue(O.isSome(request), `no request ${index} asked who is signed in`)
+  return request.value
+})
+
+/** Answers the request at `index` with `body` and `status`; fails the test at once when it was never sent. */
+export const answerAt: {
+  (index: number, body: string, status: number): (page: Page) => void
+  (page: Page, index: number, body: string, status: number): void
+} = dual(4, (page: Page, index: number, body: string, status: number): void =>
+  askedAt(page, index).answer(body, status)
+)
+
+/** Fails the request at `index` as a network failure; fails the test at once when it was never sent. */
+export const failAt: {
+  (index: number): (page: Page) => void
+  (page: Page, index: number): void
+} = dual(2, (page: Page, index: number): void => askedAt(page, index).fail())
 
 /** Puts a page in place of the one before it, at `at`, with what the browser keeps, and gives what it does. */
 export const openPage = (input: {
@@ -185,20 +216,60 @@ export const openPage = (input: {
   return page
 }
 
-const features = `"features":{"testAccounts":null,"pwnedPasswordCheck":false,"signUp":"closed"}`
-const organizations = `"organizations":[{"id":"org_prairie","name":"Prairie"},{"id":"org_northline","name":"Northline"}]`
+const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false, signUp: "closed" })
+const organizations = [
+  OrganizationChoice.make({ id: OrganizationId.make("org_prairie"), name: DisplayName.make("Prairie") }),
+  OrganizationChoice.make({ id: OrganizationId.make("org_northline"), name: DisplayName.make("Northline") })
+]
+/** A session answer as the server writes it, through the contract's own schema. */
+const sessionJson = (state: SessionState): string =>
+  Result.getOrThrowWith(S.encodeResult(S.fromJsonString(SessionState))(state), identity)
+
+/** The web fixtures' test accounts, named in lower case. */
+export const TestAccount = LiteralKit(["dana", "marcus"]).annotate({ description: "A web fixture's test account" })
+/** The decoded value of `TestAccount`. */
+export type TestAccount = typeof TestAccount.Type
+/** The encoded value of `TestAccount`, written out. */
+export declare namespace TestAccount {
+  export type Encoded = "dana" | "marcus"
+}
+/** The web fixtures' organizations, named in lower case. */
+export const TestOrganization = LiteralKit(["prairie", "northline"]).annotate({
+  description: "A web fixture's organization"
+})
+/** The decoded value of `TestOrganization`. */
+export type TestOrganization = typeof TestOrganization.Type
+/** The encoded value of `TestOrganization`, written out. */
+export declare namespace TestOrganization {
+  export type Encoded = "prairie" | "northline"
+}
 
 /** The session's answer for a member: their account (named in lower case), and the organization they act in. */
 export const signedInAs = ({
   who,
   organization
 }: {
-  readonly who: "dana" | "marcus"
-  readonly organization: "prairie" | "northline"
+  readonly who: TestAccount
+  readonly organization: TestOrganization
 }): string =>
-  `{"status":"ready","email":"${who}@example.com","actor":{"id":"mem_${who}","name":"${who}","role":"admin",` +
-  `"organizationId":"org_${organization}","organizationName":"${organization}"},${organizations},${features}}`
+  sessionJson(
+    Ready.make({
+      email: AccountEmail.make(`${who}@example.com`),
+      actor: Member.make({
+        id: MemberId.make(`mem_${who}`),
+        name: DisplayName.make(who),
+        role: "admin",
+        organizationId: OrganizationId.make(`org_${organization}`),
+        organizationName: DisplayName.make(organization)
+      }),
+      organizations,
+      features
+    })
+  )
 
 /** The session's answer when nobody is signed in, and when the account is in no organization. */
-export const nobody = `{"status":"signed-out",${features}}`
-export const inNoOrganization = `{"status":"no-organization","email":"dana@example.com","organizations":[],${features}}`
+export const nobody = sessionJson(SignedOut.make({ features }))
+/** The session's answer when the account named by `email` is in no organization. */
+export const inNoOrganizationAs = (email: string): string =>
+  sessionJson(NoOrganization.make({ email: AccountEmail.make(email), organizations: [], features }))
+export const inNoOrganization = inNoOrganizationAs("dana@example.com")

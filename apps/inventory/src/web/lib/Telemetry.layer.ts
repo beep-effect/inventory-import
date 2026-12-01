@@ -14,7 +14,6 @@ import * as ErrorReporter from "effect/ErrorReporter"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Tracer from "effect/Tracer"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
@@ -22,6 +21,7 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import { loadChunk } from "@inventory/client/Chunk"
 
+import { OtlpStatus, otlpStatusPath } from "../../api/Otlp.contract.ts"
 import { browserReporter, quietConsole } from "./Failures.layer.ts"
 import { sendTraceContext, traceContextGate } from "./TraceContext.layer.ts"
 
@@ -62,10 +62,12 @@ export const browserTelemetry = Layer.mergeAll(
 )
 
 /** Whether the server forwards the browser's telemetry. False when it cannot say: the page then sends nothing. */
-const telemetryIsOn = HttpClient.get("/api/otlp/status").pipe(
-  Effect.flatMap(HttpClientResponse.schemaBodyJson(S.Struct({ on: S.Boolean }))),
+const telemetryIsOn = HttpClient.get(otlpStatusPath).pipe(
+  Effect.flatMap(HttpClientResponse.schemaBodyJson(OtlpStatus)),
   Effect.map((answer) => answer.on),
-  Effect.orElseSucceed(() => false)
+  Effect.catch((failure) =>
+    Effect.as(Effect.logDebug("Telemetry status could not be read; the page sends nothing", failure), false)
+  )
 )
 
 /** Asks the server once and, when telemetry is on, loads and plugs in the exporters. Called once, at start. */

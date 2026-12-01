@@ -32,5 +32,8 @@ export const openRoot = <R>(options: { readonly rootRegistry: typeof rootRegistr
 export const disposeRoot = (registry: AtomRegistry.AtomRegistry): Effect.Effect<void> =>
   Effect.sync(() => registry.dispose())
 
+/** Lets the page's own work go on, turn by turn, until `done` holds: no real wait. */
+export const until = (done: () => boolean): Effect.Effect<void> => Effect.repeat(Effect.yieldNow, { until: done })
+
 /** Gives atom work and the page's promises their turns on the scheduler, with the clock standing still. */
 export const settle = Effect.replicateEffect(Effect.yieldNow, 10, { discard: true })

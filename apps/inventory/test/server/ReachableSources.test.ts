@@ -9,7 +9,7 @@
  */
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
-import { describe, expect, it, layer } from "@effect/vitest"
+import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -19,14 +19,13 @@ import type { PlatformError } from "effect/PlatformError"
 import type { Scope } from "effect/Scope"
 import * as Str from "effect/String"
 
-import type { Walk } from "../../src/build/ReachableSources.service.ts"
-import { ReachableSources, SourcesUnreachable } from "../../src/build/ReachableSources.service.ts"
+import { ReachableSources, SourcesUnreachable, Walk } from "../../src/build/ReachableSources.service.ts"
 
 const at = (path: string) => new URL(`../../${path}`, import.meta.url).pathname
 const web = at("src/web")
 const review = at("../../packages/review")
 
-const walked = (walk: Walk) => Effect.flatMap(ReachableSources, (sources) => sources.reachable(walk))
+const walked = (walk: Walk.Encoded) => Effect.flatMap(ReachableSources, (sources) => sources.reachable(Walk.make(walk)))
 
 layer(Layer.provideMerge(ReachableSources.layer, NodeServices.layer))("the stylesheet's sources", (it) => {
   it.effect("follows a package's pattern export to the file its target names", () =>
@@ -76,10 +75,61 @@ layer(Layer.provideMerge(ReachableSources.layer, NodeServices.layer))("the style
       expect(unreachable).toEqual(SourcesUnreachable.make({ message: 'a.tsx imports "./gone", which was not found' }))
     })
   )
-})
 
-describe("the stylesheet's sources, on the app", () => {
-  it("is a service the build provides itself", () => {
-    expect(ReachableSources.key).toBe("@inventory/app/build/ReachableSources.service/ReachableSources")
-  })
+  it.effect(
+    "leaves out a development-only page and what only it imports",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SourcesUnreachable | PlatformError,
+      Scope | FileSystem.FileSystem | Path.Path | ReachableSources
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "inventory-sources-" })
+      yield* fs.writeFileString(path.join(root, "main.tsx"), 'import { a } from "./a"\nimport { dev } from "./dev"\n')
+      yield* fs.writeFileString(path.join(root, "a.tsx"), "export const a = 1\n")
+      yield* fs.writeFileString(path.join(root, "dev.tsx"), 'export { only as dev } from "./only-dev"\n')
+      yield* fs.writeFileString(path.join(root, "only-dev.tsx"), "export const only = 1\n")
+      const files = yield* walked({
+        entry: path.join(root, "main.tsx"),
+        root,
+        alias: root,
+        packages: {},
+        except: [path.join(root, "dev.tsx")]
+      })
+      expect(A.map(files, (file) => path.relative(root, file))).toEqual(["a.tsx", "main.tsx"])
+    })
+  )
+
+  it.effect(
+    "follows the pattern key with the longest part before its star",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SourcesUnreachable | PlatformError,
+      Scope | FileSystem.FileSystem | Path.Path | ReachableSources
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "inventory-sources-" })
+      const app = path.join(root, "app")
+      const pkg = path.join(root, "pkg")
+      yield* fs.makeDirectory(app)
+      yield* fs.makeDirectory(path.join(pkg, "everything"), { recursive: true })
+      yield* fs.makeDirectory(path.join(pkg, "fixtures"), { recursive: true })
+      yield* fs.writeFileString(
+        path.join(pkg, "package.json"),
+        '{"exports":{"./*":"./everything/*.ts","./fixtures/*":"./fixtures/*.ts"}}'
+      )
+      yield* fs.writeFileString(path.join(pkg, "fixtures", "x.ts"), "export const x = 1\n")
+      yield* fs.writeFileString(path.join(app, "main.tsx"), 'import { x } from "pkg/fixtures/x"\n')
+      const files = yield* walked({
+        entry: path.join(app, "main.tsx"),
+        root: app,
+        alias: app,
+        packages: { pkg },
+        except: []
+      })
+      expect(A.map(files, (file) => path.relative(root, file))).toEqual(["app/main.tsx", "pkg/fixtures/x.ts"])
+    })
+  )
 })

@@ -17,13 +17,9 @@ import * as React from "react"
 import { vi } from "vitest"
 
 import mainSource from "../../src/web/web.main.tsx?raw"
-import { openPage, pageStart, signedInAs } from "./support/page.ts"
+import { answerAt, openPage, pageStart, signedInAs } from "./support/page.ts"
 import { disposeRoot, settle, testTime } from "./support/root.ts"
 
-vi.mock("sonner", () => ({
-  Toaster: () => null,
-  toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0, loading: () => 0, success: () => 0 })
-}))
 describe("the page's registry", () => {
   it.effect(
     "is the root's, the one the page is drawn in, and the only one",
@@ -47,7 +43,7 @@ describe("the page's registry", () => {
       )
       yield* Effect.addFinalizer(() => disposeRoot(root.pageRegistry))
       yield* settle
-      page.asked[0]?.answer(signedInAs({ who: "dana", organization: "prairie" }), 200)
+      answerAt(page, 0, signedInAs({ who: "dana", organization: "prairie" }), 200)
       yield* AtomRegistry.getResult(root.pageRegistry, session.session, { suspendOnWaiting: true }).pipe(Effect.orDie)
       const drawn = root.Root()
       // Made by `rootRegistry`: its member is the session's, and this tab's lock was taken as it was made.

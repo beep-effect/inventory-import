@@ -120,26 +120,29 @@ describe("the document's components", () => {
     "a numbered copy is folded into its original exactly when both are JSON and say the same thing, and a part that " +
       "is not JSON only into the very same value",
     [Arbitrary.schema(Pair)],
-    ([pair]) =>
-      Effect.sync(() => {
-        const copy =
-          pair.copy === "drawn"
-            ? pair.other
-            : pair.copy === "reordered"
-              ? reordered(pair.original)
-              : listsAsObjects(pair.original)
-        const [first, second] = [valueOf(pair.original), valueOf(copy)]
-        const spec = describeDocument({ paths: {}, components: { schemas: { Part: first, Part_1: second } } })
-        const folded = !R.has(spec["components"]["schemas"], "Part_1")
-        expect(R.keys(spec["components"]["schemas"])).toContain("Part")
-        const [original, copied] = [written(pair.original), written(copy)]
-        expect(
-          O.match(O.all([original, copied]), {
-            onNone: () => !folded || first === second,
-            onSome: ([original, copied]) => folded === (original === copied)
-          })
-        ).toBe(true)
-      }),
+    Effect.fnUntraced(function* ([pair]): Effect.fn.Return<void, S.SchemaError> {
+      const copy =
+        pair.copy === "drawn"
+          ? pair.other
+          : pair.copy === "reordered"
+            ? reordered(pair.original)
+            : listsAsObjects(pair.original)
+      const [first, second] = [valueOf(pair.original), valueOf(copy)]
+      const spec = describeDocument({ paths: {}, components: { schemas: { Part: first, Part_1: second } } })
+      const { components } = yield* S.decodeUnknownEffect(
+        S.Struct({ components: S.Struct({ schemas: S.Record(S.String, S.Unknown) }) })
+      )(spec)
+      const schemas = components.schemas
+      const folded = !R.has(schemas, "Part_1")
+      expect(R.keys(schemas)).toContain("Part")
+      const [original, copied] = [written(pair.original), written(copy)]
+      expect(
+        O.match(O.all([original, copied]), {
+          onNone: () => !folded || first === second,
+          onSome: ([original, copied]) => folded === (original === copied)
+        })
+      ).toBe(true)
+    }),
     { arbitrary: { runs: 500 } }
   )
 })

@@ -166,10 +166,13 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
         client.imports
           .commit({
             params: { id: staged.id },
-            payload: ConfirmRequest.make(
-              { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
-              { disableChecks: true }
-            )
+            payload: ConfirmRequest.make({
+              ...pressed(staged),
+              revision: staged.revision,
+              madeOn: {},
+              set: {},
+              clear: []
+            })
           })
           .pipe(marcus)
       )
@@ -190,7 +193,7 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
       expect(meanwhile).toBeUndefined()
       yield* host.batchesWritten.open
       const counts = yield* asked.pipe(Fiber.join, delivering)
-      if (!ResultCounts.guards.written(counts)) return expect.fail(`expected the counts, read ${counts.kind}`)
+      assertTrue(ResultCounts.guards.written(counts), `expected the counts, read ${counts.kind}`)
       expect([counts.created, counts.updated, counts.already, counts.notImported, counts.takenBack]).toEqual([
         155, 0, 0, 45, 0
       ])
@@ -218,10 +221,13 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
         client.imports
           .commit({
             params: { id: staged.id },
-            payload: ConfirmRequest.make(
-              { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
-              { disableChecks: true }
-            )
+            payload: ConfirmRequest.make({
+              ...pressed(staged),
+              revision: staged.revision,
+              madeOn: {},
+              set: {},
+              clear: []
+            })
           })
           .pipe(marcus)
       )
@@ -259,7 +265,7 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
       // Read with the receipt of the take-back's walk, the Result says what the walk did: every row taken back.
       const walked = yield* receiptOf({ importId: staged.id, is: isA.ItemsTakenBack })
       const counts = yield* delivering(countsAfter({ importId: staged.id, receipt: walked }))
-      if (!ResultCounts.guards.written(counts)) return expect.fail(`expected the counts, read ${counts.kind}`)
+      assertTrue(ResultCounts.guards.written(counts), `expected the counts, read ${counts.kind}`)
       expect([
         counts.created,
         counts.updated,

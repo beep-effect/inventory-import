@@ -12,6 +12,8 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { AuditEvents, auditEventColumns, auditEvents, auditEventsCaption } from "@inventory/access-web/AuditEvents"
 import {
   ImportDecisions,
@@ -30,8 +32,19 @@ import { Views } from "@inventory/ui/Views"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 
+/** The three lists of the page. */
+const ActivityView = LiteralKit(["decisions", "events", "imports"]).annotate({
+  description: "The lists of the Activity page: import decisions, audit events, confirmed imports"
+})
+/** One of the Activity page's lists. */
+type ActivityView = typeof ActivityView.Type
+
 /** The list the person chose; none until they choose, and the page opens on the one with something in it. */
-export const chosenView = ofMember((): O.Option<"decisions" | "events" | "imports"> => O.none())
+export const chosenView = ofMember((): O.Option<ActivityView> => O.none())
+
+/** A table's columns as its skeleton draws them. */
+const skeletonColumns = (columns: ReadonlyArray<{ readonly label: string; readonly width: O.Option<number> }>) =>
+  A.map(columns, (column) => ({ label: O.some(column.label), ...R.getSomes({ width: column.width }) }))
 
 /** One list as the page shows it: what was read, why it failed, whether it is being read again, and how to ask. */
 type Shaped<A> = {
@@ -48,7 +61,7 @@ type Shaped<A> = {
  */
 export function ActivityPage() {
   const [chosen, choose] = useAtom(chosenView)
-  const setView = (view: "decisions" | "events" | "imports") => choose(O.some(view))
+  const setView = (view: ActivityView) => choose(O.some(view))
   const changesRead = useAtomValue(importDecisions)
   const askChangesAgain = useAtomRefresh(importDecisions)
   const pastRead = useAtomValue(pastImports)
@@ -77,9 +90,8 @@ export function ActivityPage() {
         ? "events"
         : "decisions"
   })
-  const shown = view === "decisions" ? changes : view === "events" ? events : past
-  const loading =
-    view === "decisions" ? O.isNone(changes.data) : view === "events" ? O.isNone(events.data) : O.isNone(past.data)
+  const shown = ActivityView.match(view, { decisions: () => changes, events: () => events, imports: () => past })
+  const loading = O.isNone<unknown>(shown.data)
   return (
     <div className="flex h-full flex-col">
       <PageHeader>
@@ -88,13 +100,23 @@ export function ActivityPage() {
         </PageHeaderContent>
       </PageHeader>
       <Views label="What to show">
-        <Button variant="ghost" size="sm" aria-pressed={view === "decisions"} onClick={() => setView("decisions")}>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-pressed={ActivityView.is.decisions(view)}
+          onClick={() => setView("decisions")}
+        >
           Decisions {O.match(changes.data, { onNone: () => "", onSome: (rows) => rows.length })}
         </Button>
-        <Button variant="ghost" size="sm" aria-pressed={view === "events"} onClick={() => setView("events")}>
+        <Button variant="ghost" size="sm" aria-pressed={ActivityView.is.events(view)} onClick={() => setView("events")}>
           Events {O.match(events.data, { onNone: () => "", onSome: (rows) => rows.length })}
         </Button>
-        <Button variant="ghost" size="sm" aria-pressed={view === "imports"} onClick={() => setView("imports")}>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-pressed={ActivityView.is.imports(view)}
+          onClick={() => setView("imports")}
+        >
           Imports {O.match(past.data, { onNone: () => "", onSome: (page) => page.imports.length + page.older })}
         </Button>
       </Views>
@@ -114,42 +136,27 @@ export function ActivityPage() {
           </div>
         ),
         onNone: () =>
-          loading ? (
-            view === "imports" ? (
-              <TableSkeleton
-                caption={pastImportsCaption}
-                columns={A.map(pastImportColumns, (column) => ({
-                  label: O.some(column.label),
-                  ...R.getSomes({ width: column.width })
-                }))}
-              />
-            ) : (
-              <TableSkeleton
-                caption={view === "decisions" ? importDecisionsCaption : auditEventsCaption}
-                columns={A.map(view === "decisions" ? importDecisionColumns : auditEventColumns, (column) => ({
-                  label: O.some(column.label),
-                  ...R.getSomes({ width: column.width })
-                }))}
-              />
-            )
-          ) : view === "imports" ? (
-            O.match(past.data, {
-              onNone: () => (
-                <TableSkeleton
-                  caption={pastImportsCaption}
-                  columns={A.map(pastImportColumns, (column) => ({
-                    label: O.some(column.label),
-                    ...R.getSomes({ width: column.width })
-                  }))}
-                />
+          ActivityView.match(view, {
+            imports: () =>
+              O.match(past.data, {
+                onNone: () => (
+                  <TableSkeleton caption={pastImportsCaption} columns={skeletonColumns(pastImportColumns)} />
+                ),
+                onSome: (page) => <PastImportsList older={page.older} />
+              }),
+            decisions: () =>
+              loading ? (
+                <TableSkeleton caption={importDecisionsCaption} columns={skeletonColumns(importDecisionColumns)} />
+              ) : (
+                <ImportDecisions />
               ),
-              onSome: (page) => <PastImportsList older={page.older} />
-            })
-          ) : view === "decisions" ? (
-            <ImportDecisions />
-          ) : (
-            <AuditEvents updating={events.updating} />
-          )
+            events: () =>
+              loading ? (
+                <TableSkeleton caption={auditEventsCaption} columns={skeletonColumns(auditEventColumns)} />
+              ) : (
+                <AuditEvents updating={events.updating} />
+              )
+          })
       })}
     </div>
   )

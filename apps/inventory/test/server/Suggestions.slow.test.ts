@@ -80,15 +80,12 @@ layer(TypedApp)("suggestions for an import", (it) => {
       yield* client.imports
         .decide({
           params: { id: staged.id },
-          payload: SaveRequest.make(
-            {
-              over: {},
-              madeOn: { "row-7": view.revision },
-              set: { "row-7": decisionFromFlags({ accepted: ["name"] }) },
-              clear: []
-            },
-            { disableChecks: true }
-          )
+          payload: SaveRequest.make({
+            over: {},
+            madeOn: { "row-7": view.revision },
+            set: { "row-7": decisionFromFlags({ accepted: ["name"] }) },
+            clear: []
+          })
         })
         .pipe(marcus)
       const accepted = yield* client.imports.get({ params: { id: staged.id } }).pipe(marcus)

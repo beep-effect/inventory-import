@@ -32,7 +32,17 @@ const sessionCookie = {
     "itself; nothing in a header or a payload can choose who a request acts as."
 }
 
-type Json = Record<string, any>
+/** The document, or one of its objects, as JSON writes it: each read is narrowed where it is made. */
+type Json = Record<string, unknown>
+
+/** The object `node` holds under `key`, the very one so a write to it lands in the document; empty when there is none. */
+const objectAt: {
+  (key: string): (node: Json) => Json
+  (node: Json, key: string): Json
+} = dual(2, (node: Json, key: string): Json => {
+  const child = node[key]
+  return P.isObject(child) ? child : {}
+})
 
 const methods = ["get", "put", "post", "delete", "patch", "head", "options"]
 
@@ -62,27 +72,29 @@ class ResponseReference extends S.Opaque<ResponseReference, { readonly brand: un
       S.Struct({
         schema: S.Struct({
           $ref: S.String.pipe(S.annotateKey({ description: "Component reference" }), S.OptionFromOptionalKey)
-        }).pipe(S.annotateKey({ description: "Response schema" }), S.OptionFromOptionalNullOr)
+        }).pipe(S.annotateKey({ description: "Response schema" }), S.OptionFromOptionalKey)
       })
-    ).pipe(S.annotateKey({ description: "Response media types" }), S.OptionFromOptionalNullOr)
+    ).pipe(S.annotateKey({ description: "Response media types" }), S.OptionFromOptionalKey)
   }).annotate({ description: "Reference fields of an OpenAPI response" })
 ) {}
 
 /** Every operation of the document, decoded where read, beside its original mutable write target. */
 const operationsOf = (
   spec: Json
-): Array<{ readonly method: string; readonly operation: Json; readonly read: Operation }> => {
-  const found: Array<{ readonly method: string; readonly operation: Json; readonly read: Operation }> = []
-  const paths = O.map(O.fromNullishOr(spec["paths"]), (paths) => R.values<string, Json>(paths))
-  for (const item of O.match(paths, { onNone: A.empty, onSome: identity })) {
-    for (const method of methods) {
-      O.map(S.decodeUnknownOption(Operation)(item[method]), (read) => {
-        found.push({ method, operation: item[method], read })
-      })
-    }
-  }
-  return found
-}
+): Array<{ readonly method: string; readonly operation: Json; readonly read: Operation }> =>
+  A.flatMap(R.values(objectAt(spec, "paths")), (item) =>
+    P.isObject(item)
+      ? A.getSomes(
+          A.map(methods, (method) =>
+            O.map(S.decodeUnknownOption(Operation)(item[method]), (read) => ({
+              method,
+              operation: objectAt(item, method),
+              read
+            }))
+          )
+        )
+      : []
+  )
 
 const refPrefix = "#/components/schemas/"
 
@@ -97,7 +109,7 @@ const renameRefs: {
   }
   if (!P.isObject(node)) return
   const ref = node["$ref"]
-  if (typeof ref === "string" && Str.startsWith(refPrefix)(ref)) {
+  if (P.isString(ref) && Str.startsWith(refPrefix)(ref)) {
     const name = Str.slice(refPrefix.length)(ref)
     if (R.has(renamed, name)) node["$ref"] = `${refPrefix}${renamed[name]}`
   }
@@ -122,7 +134,14 @@ const DocumentPart = S.suspend((): S.Codec<S.Json> =>
  * Derived from the structure, so it compares afresh on every pass: `Equal.equals` would remember a pair of objects
  * that a later pass has changed in place.
  */
-const sameShape = S.toEquivalence(DocumentPart)
+const sameJson = S.toEquivalence(DocumentPart)
+const isDocumentPart = S.is(DocumentPart)
+const sameShape: {
+  (other: unknown): (one: unknown) => boolean
+  (one: unknown, other: unknown): boolean
+} = dual(2, (one: unknown, other: unknown): boolean =>
+  isDocumentPart(one) && isDocumentPart(other) ? sameJson(one, other) : one === other
+)
 
 /** A regular expression's first capture, present only when the complete name matches. */
 const nameGroup: {
@@ -134,7 +153,7 @@ const nameGroup: {
 
 /** One pass of naming: true when a component was renamed or folded, so another pass may find more. */
 const nameOnce = (spec: Json): boolean => {
-  const schemas: Json = spec["components"]["schemas"]
+  const schemas = objectAt(objectAt(spec, "components"), "schemas")
   const renamed: Record<string, string> = {}
   for (const name of R.keys(schemas)) {
     const original = O.filter(
@@ -160,7 +179,7 @@ const nameOnce = (spec: Json): boolean => {
     const to = O.match(O.fromNullishOr(renamed[name]), { onNone: () => name, onSome: identity })
     if (!R.has(next, to)) next[to] = schema
   }
-  spec["components"]["schemas"] = next
+  objectAt(spec, "components")["schemas"] = next
   renameRefs(spec, renamed)
   return !R.isEmptyRecord(renamed)
 }
@@ -181,21 +200,19 @@ const nameComponents = (spec: Json): void => {
  */
 const dropImpossibleResponses = (spec: Json): void => {
   for (const { method, operation, read } of operationsOf(spec)) {
-    O.map(read.responses, (responses) => {
-      const refused = O.flatMap(
-        O.flatMap(R.get(responses, "403"), S.decodeUnknownOption(ResponseReference)),
-        (response) =>
-          O.flatMap(response.content, (content) =>
-            O.flatMap(R.get(content, "application/json"), (media) => O.flatMap(media.schema, (schema) => schema.$ref))
-          )
-      )
-      if (method === "get" && O.contains(refused, `${refPrefix}CrossSiteRequest`)) delete operation["responses"]["403"]
-      const noParameters = O.match(read.parameters, {
-        onNone: () => true,
-        onSome: A.isReadonlyArrayEmpty
-      })
-      if (noParameters && O.isNone(read.requestBody)) delete operation["responses"]["400"]
-    })
+    if (O.isNone(read.responses)) continue
+    const responses = read.responses.value
+    const refused = O.flatMap(
+      O.flatMap(R.get(responses, "403"), S.decodeUnknownOption(ResponseReference)),
+      (response) =>
+        O.flatMap(response.content, (content) =>
+          O.flatMap(R.get(content, "application/json"), (media) => O.flatMap(media.schema, (schema) => schema.$ref))
+        )
+    )
+    if (method === "get" && O.contains(refused, `${refPrefix}CrossSiteRequest`))
+      delete objectAt(operation, "responses")["403"]
+    const noParameters = !O.exists(read.parameters, A.isReadonlyArrayNonEmpty)
+    if (noParameters && O.isNone(read.requestBody)) delete objectAt(operation, "responses")["400"]
   }
 }
 
@@ -205,8 +222,9 @@ const dropImpossibleResponses = (spec: Json): void => {
  * nobody too, has no 401, and stays open.
  */
 const declareSessionCookie = (spec: Json): void => {
-  spec["components"]["securitySchemes"] = {
-    ...spec["components"]["securitySchemes"],
+  const components = objectAt(spec, "components")
+  components["securitySchemes"] = {
+    ...objectAt(components, "securitySchemes"),
     [sessionCookieScheme]: sessionCookie
   }
   for (const { operation, read } of operationsOf(spec)) {

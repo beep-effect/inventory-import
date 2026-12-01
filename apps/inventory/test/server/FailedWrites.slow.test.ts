@@ -28,6 +28,7 @@ import * as SqlClient from "effect/sql/SqlClient"
 import type { D1Shape, Pending } from "@beep/d1/D1"
 import { D1 } from "@beep/d1/D1"
 import { D1Error } from "@beep/d1/D1Error"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
@@ -68,13 +69,30 @@ declare namespace AnswerLost {
 }
 
 /** How the next confirm's or take-back's batch breaks: part-way inside D1, or after it landed. */
-type Break = "midway" | "afterward"
+const Break = LiteralKit(["midway", "afterward"]).annotate({
+  description: "How the next batch breaks: part-way inside D1, or after it landed"
+})
+type Break = typeof Break.Type
+/** Which write's batch breaks: a confirm's or a take-back's. */
+const BatchAt = LiteralKit(["commit", "takeBack"]).annotate({ description: "Which write's batch breaks" })
+type BatchAt = typeof BatchAt.Type
 /** What a test asked for, waiting for the store's next confirm or take-back. */
-const armed = MutableRef.make<O.Option<{ readonly at: "commit" | "takeBack"; readonly how: Break }>>(O.none())
+class Armed extends S.Opaque<Armed, { readonly brand: unique symbol }>()(
+  S.Struct({
+    at: BatchAt.pipe(S.annotateKey({ description: "The write whose batch breaks" })),
+    how: Break.pipe(S.annotateKey({ description: "How it breaks" }))
+  }).annotate({ description: "A break a test asked for, waiting for the store's next confirm or take-back" })
+) {}
+declare namespace Armed {
+  export interface Encoded {
+    readonly at: BatchAt
+    readonly how: Break
+  }
+}
+const armed = MutableRef.make<O.Option<Armed>>(O.none())
 /** What the next batch does, once that write has begun. */
 const nextBatch = MutableRef.make<O.Option<Break>>(O.none())
-const arm = (next: { readonly at: "commit" | "takeBack"; readonly how: Break }) =>
-  Effect.sync(() => MutableRef.set(armed, O.some(next)))
+const arm = (next: Armed.Encoded) => Effect.sync(() => MutableRef.set(armed, O.some(Armed.make(next))))
 const nothingArmed = () => {
   MutableRef.set(armed, O.none())
   MutableRef.set(nextBatch, O.none())
@@ -118,7 +136,7 @@ const BreakingD1 = Layer.effect(
         return O.match(how, {
           onNone: () => d1.batch(queries),
           onSome: (how) =>
-            how === "midway"
+            Break.is.midway(how)
               ? Effect.andThen(
                   d1.batch(failingBeforeLast({ queries, failing })),
                   Effect.die(AnswerLost.make({ message: "the batch with a failing statement answered" }))
@@ -139,7 +157,7 @@ const Around = Layer.effect(
   ImportStore,
   Effect.gen(function* () {
     const inner = yield* ImportStore
-    const begin = (at: "commit" | "takeBack") =>
+    const begin = (at: BatchAt) =>
       Effect.sync(() =>
         O.match(
           O.filter(MutableRef.get(armed), (armedFor) => armedFor.at === at),
@@ -234,7 +252,7 @@ const confirmOf: {
   (revision: number): (view: ImportView) => ConfirmRequest
   (view: ImportView, revision: number): ConfirmRequest
 } = dual(2, (view: ImportView, revision: number): ConfirmRequest =>
-  ConfirmRequest.make({ ...pressed(view), revision, madeOn: {}, set: {}, clear: [] }, { disableChecks: true })
+  ConfirmRequest.make({ ...pressed(view), revision, madeOn: {}, set: {}, clear: [] })
 )
 
 layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
@@ -411,10 +429,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       yield* client.imports
         .decide({
           params,
-          payload: SaveRequest.make(
-            { over: {}, madeOn: { "row-2": staged.revision }, set, clear: [] },
-            { disableChecks: true }
-          )
+          payload: SaveRequest.make({ over: {}, madeOn: { "row-2": staged.revision }, set, clear: [] })
         })
         .pipe(as("mem_dana"))
       const before = yield* client.activity.recent().pipe(marcus)

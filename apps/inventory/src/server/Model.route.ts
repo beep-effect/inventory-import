@@ -32,7 +32,8 @@ import { RequestSource } from "@inventory/kernel/SameOrigin"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { HostedModel } from "@inventory/model-app/HostedModel"
 
-import { Models, modelRoutePrefix } from "./Models.service.ts"
+import { modelRoutePrefix } from "../api/Model.contract.ts"
+import { Models } from "./Models.service.ts"
 import { crossSiteReason, logRefused, requestSourceOf } from "./SameOrigin.layer.ts"
 
 /**
@@ -71,10 +72,26 @@ const pageMemberFor: {
 )
 
 /** What a request's address names: the model, and for a live read the member. */
-interface Addressed {
-  readonly model: O.Option<string>
-  readonly member: O.Option<string>
+class Addressed extends S.Opaque<Addressed, { readonly brand: unique symbol }>()(
+  S.Struct({
+    model: S.String.pipe(S.annotateKey({ description: "The model the address names" }), S.OptionFromOptional),
+    member: S.String.pipe(
+      S.annotateKey({ description: "The member a live read's address names" }),
+      S.OptionFromOptional
+    )
+  }).annotate({ description: "What a request's address names: the model, and for a live read the member" })
+) {}
+
+/** The encoded form of `Addressed`: the route's path parameters. */
+declare namespace Addressed {
+  export interface Encoded {
+    readonly model?: string | undefined
+    readonly member?: string | undefined
+  }
 }
+
+/** The route's path parameters, decoded; every parameter is a string or absent, so the decode cannot fail. */
+const addressedNow = Effect.flatMap(HttpRouter.params, S.decodeUnknownEffect(Addressed)).pipe(Effect.orDie)
 
 /**
  * One request to the route, on the models and the session lookup the route was built with: judged, then forwarded or
@@ -116,21 +133,9 @@ const forward = (reach: { readonly models: Models["Service"]; readonly sessions:
 const withRouter = HttpRouter.use
 
 export const ModelRoute = withRouter(
-  Effect.fn(function* (router): Effect.fn.Return<void, never, Models | SessionLookup> {
+  Effect.fnUntraced(function* (router): Effect.fn.Return<void, never, Models | SessionLookup> {
     const answer = forward({ models: yield* Models, sessions: yield* SessionLookup })
-    const addressedBy = (params: Readonly<Record<string, string | undefined>>): Addressed => ({
-      model: O.fromUndefinedOr(params["model"]),
-      member: O.fromUndefinedOr(params["member"])
-    })
-    yield* router.add(
-      "*",
-      memberRoute,
-      Effect.flatMap(HttpRouter.params, (params) => answer(addressedBy(params)))
-    )
-    yield* router.add(
-      "*",
-      `${memberRoute}/:member`,
-      Effect.flatMap(HttpRouter.params, (params) => answer(addressedBy(params)))
-    )
+    yield* router.add("*", memberRoute, Effect.flatMap(addressedNow, answer))
+    yield* router.add("*", `${memberRoute}/:member`, Effect.flatMap(addressedNow, answer))
   })
 )

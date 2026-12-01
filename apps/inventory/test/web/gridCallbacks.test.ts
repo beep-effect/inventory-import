@@ -6,12 +6,12 @@
  * @packageDocumentation
  */
 
-import { it } from "@effect/vitest"
+import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Result from "effect/Result"
 
-import { expect, vi } from "vitest"
+import { vi } from "vitest"
 
 import { throwInTest } from "@beep/test-throw"
 

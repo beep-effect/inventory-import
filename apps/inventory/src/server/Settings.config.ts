@@ -1,29 +1,35 @@
+/**
+ * SETTINGS. Every setting and secret the server reads is declared here, as an `effect/Config`, and nowhere else reads
+ * the environment. The Worker builds a ConfigProvider from its `env` (worker.main.ts); a test passes its own. Secrets
+ * are `Config.Redacted`: printed, logged or serialised they read "<redacted>", and only `Redacted.value` at the one
+ * call that needs the key opens them. Each variable, with its valid values, is listed in `.dev.vars.example`.
+ *
+ * The browser never reads these. It sees only public `VITE_*` flags (src/web/lib/Api.runtime.ts).
+ *
+ * The logging settings (`LOG_LEVEL`, `LOG_FORMAT`) are `logSettings` of `@beep/observability/Logging`, which both
+ * Workers read.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
+
+import { ModelId } from "@beep/openrouter/OpenRouterModel"
 
 import { traceSamplingRate } from "@inventory/model-app/TraceSampling"
 
-// SETTINGS. Every setting and secret the server reads is declared here, as an `effect/Config`, and nowhere else reads
-// the environment. The Worker builds a ConfigProvider from its `env` (worker.main.ts); a test passes its own. Secrets are
-// `Config.Redacted`: printed, logged or serialised they read "<redacted>", and only `Redacted.value` at the one call
-// that needs the key opens them. Each variable, with its valid values, is listed in `.dev.vars.example`.
-//
-// The browser never reads these. It sees only public `VITE_*` flags (src/web/lib/Api.runtime.ts).
+import { OptionalUrl } from "../api/Settings.schema.ts"
 
-// The logging settings (`LOG_LEVEL`, `LOG_FORMAT`) are `logSettings` of `@beep/observability/Logging`, which both
-// Workers read.
-
-/** An address setting: unset or blank is none, anything else must be a URL. */
-export const optionalUrl = (name: string) =>
-  Config.schema(S.Union([S.Literal(""), S.URL]), name).pipe(
-    Config.withDefault(""),
-    Config.map((url) => (P.isString(url) ? O.none() : O.some(url)))
-  )
+/** An address setting: unset or empty is none, anything else must be a URL. */
+export const optionalUrl = (name: string) => Config.schema(OptionalUrl, name).pipe(Config.withDefault(O.none<URL>()))
 
 /**
  * The Worker's Effect DevTools client (src/server/RequestTelemetry.service.ts): `EFFECT_DEVTOOLS_URL`, the DevTools server's
@@ -54,10 +60,13 @@ const present = (key: O.Option<Redacted.Redacted<string>>) =>
  */
 export const aiSettings = Config.all({
   enabled: Config.Boolean("AI_ENABLED").pipe(Config.withDefault(true)),
-  model: Config.schema(S.Trim.check(S.isNonEmpty()), "AI_MODEL"),
+  model: Config.schema(S.Trim.check(S.isNonEmpty()).pipe(S.decodeTo(ModelId)), "AI_MODEL"),
   fallbackModels: Config.Array(S.Trim, "AI_FALLBACK_MODELS").pipe(
     Config.map(A.filter(Str.isNonEmpty)),
-    Config.withDefault<ReadonlyArray<string>>([])
+    Config.mapEffect((ids) =>
+      S.decodeEffect(S.Array(ModelId))(ids).pipe(Effect.mapError((invalid) => new Config.ConfigError(invalid)))
+    ),
+    Config.withDefault<ReadonlyArray<ModelId>>([])
   ),
   openRouterKey: Config.Redacted("OPENROUTER_API_KEY").pipe(Config.option, Config.map(present))
 })
@@ -71,12 +80,26 @@ const OtlpAuthorization = S.Union([HeaderValue.pipe(S.decodeTo(S.StringFromUriCo
   description: "A collector authorization value in the OTLP headers setting."
 })
 
-/** Read the collector's authorization from the standard comma-separated OTLP headers setting. */
+/** A header's name, in lower case: OpenTelemetry's names are read without regard to case. */
+const HeaderName = S.String.pipe(
+  S.decodeTo(S.String, { decode: SchemaGetter.toLowerCase(), encode: SchemaGetter.passthrough() })
+)
+
+/** OpenTelemetry's headers setting (`name=value,name=value`), split into its entries, names lower-cased, both trimmed. */
+const OtlpHeaders = S.String.pipe(
+  S.decodeTo(S.Record(HeaderName, S.String), {
+    decode: SchemaGetter.splitKeyValue({ separator: ",", keyValueSeparator: "=", trim: true }),
+    encode: SchemaGetter.joinKeyValue({ separator: ",", keyValueSeparator: "=" })
+  })
+).annotate({ description: "The collector's headers in OpenTelemetry's comma-separated form." })
+
+/** Read the collector's authorization from the standard comma-separated OTLP headers setting, its name in any case. */
 const authorization = (headers: Redacted.Redacted<string>): O.Option<Redacted.Redacted<string>> =>
   headers.pipe(
     Redacted.value,
-    Str.match(/(?:^|,)\s*authorization\s*=([^,]*)/i),
-    O.flatMap((entry) => S.decodeUnknownOption(OtlpAuthorization)(entry[1])),
+    S.decodeOption(OtlpHeaders),
+    O.flatMap(R.get("authorization")),
+    O.flatMap(S.decodeOption(OtlpAuthorization)),
     O.map(Redacted.make)
   )
 

@@ -20,10 +20,10 @@ import { refusals as refusalsCounted } from "@beep/observability/Refusals"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
 import { TestFetch, inMemoryApp, logMark, loggedSince, noNetwork, send, testSettings } from "./support/app.ts"
+import { dana, priya } from "./support/members.ts"
 
 /**
  * The in-memory app acting as `member`, logging JSON at Info. `TestFetch` hands the app the test's console, so the
@@ -47,22 +47,6 @@ const refusals = Effect.map(TestConsole.logLines, (lines) =>
     Str.includes("Refused")
   )
 )
-
-const priya = Member.make({
-  id: MemberId.make("mem_priya"),
-  name: "Priya Nair",
-  role: "viewer",
-  organizationId: OrganizationId.make("org_prairie"),
-  organizationName: "Example Works (test)"
-})
-
-const dana = Member.make({
-  id: MemberId.make("mem_dana"),
-  name: "Dana Whitfield",
-  role: "admin",
-  organizationId: OrganizationId.make("org_prairie"),
-  organizationName: "Example Works (test)"
-})
 
 layer(appAs(priya))("a viewer's write", (it) => {
   it.effect(

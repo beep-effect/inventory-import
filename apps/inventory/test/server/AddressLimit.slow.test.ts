@@ -1,4 +1,5 @@
 import { expect, layer } from "@effect/vitest"
+import { assertNone, assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -40,7 +41,7 @@ layer(signInApp({ ...signInStart, limit: RefusesOne }), { timeout: "60 seconds" 
         const refusal = yield* S.decodeUnknownEffect(TooManyRequests)(signIn.json)
         expect(refusal.reason).toBe("Too many attempts from this address. Wait a minute, then try again.")
         // The right password signed nobody in.
-        expect(refused.cookie()).toBe("")
+        assertNone(refused.cookie())
         const signUp = yield* refused.send("/api/auth/sign-up/email", {
           method: "POST",
           body: O.some({ name: "Ada Park", email: "ada@example.test", password: "a long enough password" }),
@@ -59,7 +60,7 @@ layer(signInApp({ ...signInStart, limit: RefusesOne }), { timeout: "60 seconds" 
         const other = browser("10.0.0.67")
         const signIn = yield* other.send("/api/auth/sign-in/email", { method: "POST", body: O.some(dana), extra: {} })
         expect(signIn.status).toBe(200)
-        expect(other.cookie()).not.toBe("")
+        assertTrue(O.isSome(other.cookie()), "expected a session cookie")
       })
     )
   }

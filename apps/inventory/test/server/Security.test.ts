@@ -11,8 +11,6 @@ import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
 import { logRefused } from "../../src/server/SameOrigin.layer.ts"
@@ -27,17 +25,11 @@ import {
   testOrigin,
   testSettings
 } from "./support/app.ts"
+import { dana } from "./support/members.ts"
+import { viewRequest } from "./support/view.ts"
 
 // What the Worker sends back over HTTP, through the same `fetch` it exports: headers, the cross-origin policy, the
 // cross-site write check, request validation and the OpenAPI document. Storage is in memory; nothing here needs SQL.
-
-const dana = Member.make({
-  id: MemberId.make("mem_dana"),
-  name: "Dana Whitfield",
-  role: "admin",
-  organizationId: OrganizationId.make("org_prairie"),
-  organizationName: "Example Works (test)"
-})
 
 const App = TestFetch.layer(
   inMemoryApp({
@@ -73,12 +65,7 @@ class ProblemDocument extends S.Opaque<ProblemDocument, { readonly brand: unique
 ) {}
 
 // A request to the table assistant: a POST any member may send, so it stands for every write in these tests.
-const view = (prompt: string) => ({
-  prompt,
-  table: "Items",
-  columns: [{ id: "name", label: "Name", type: "text", sortable: true, hideable: false, operators: [], values: [] }],
-  searchable: false
-})
+const view = viewRequest
 
 layer(App)("the API over HTTP", (it) => {
   it.effect(
@@ -251,9 +238,31 @@ layer(App)("the API over HTTP", (it) => {
         O.some({ get: expect.objectContaining({ security: [] }) })
       )
       // A read is never refused as cross-site, so no GET lists that 403; and no component keeps Effect's suffix.
-      for (const [method, operation] of operations) {
-        if (method === "get") expect(R.has(operation.responses, "403")).toBe(false)
-      }
+      expect(A.some(operations, ([method]) => method === "get")).toBe(true)
+      expect(
+        A.filter(operations, ([method, operation]) => method === "get" && R.has(operation.responses, "403"))
+      ).toEqual([])
+      // An operation with no parameter and no body lists no 400; one with a body keeps it.
+      expect(
+        A.map(
+          [
+            ["/api/v1/system/status", "get"],
+            ["/api/v1/assistant/view", "post"]
+          ] as const,
+          ([path, method]) =>
+            O.exists(O.flatMap(R.get(spec.paths, path), R.get(method)), (operation) =>
+              R.has(operation.responses, "400")
+            )
+        )
+      ).toEqual([false, true])
+      // Every `$ref` names a component the document has, under the name it was given.
+      const refs = A.getSomes(
+        A.map(A.fromIterable(Str.matchAll(/"\$ref":\s*"#\/components\/schemas\/([^"]+)"/g)(document.text)), (match) =>
+          A.get(match, 1)
+        )
+      )
+      expect(A.isReadonlyArrayNonEmpty(refs)).toBe(true)
+      expect(A.filter(refs, (name) => !R.has(spec.components.schemas, name))).toEqual([])
       expect(A.filter(R.keys(spec.components.schemas), Str.endsWith("Encoded"))).toEqual([])
       // Nor a numbered second copy of a schema, nor one named by its whole path: each shape is in the document once.
       expect(A.filter(R.keys(spec.components.schemas), (name) => /_\d+$|^_beep_/.test(name))).toEqual([])

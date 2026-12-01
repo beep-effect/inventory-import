@@ -37,11 +37,11 @@ const SkuText = S.Union([
   S.String
 ])
 /** A key: the SKU's own, the SKU as it is written, or any text. */
-class KeyChoice extends S.Opaque<KeyChoice, { readonly brand: unique symbol }>()(
-  S.Struct({ of: S.Literals(["own", "written", "other"]), other: S.String }).annotate({
-    description: "Which key the test checks against the stored item."
-  })
-) {}
+const KeyChoice = S.Union([
+  S.Struct({ of: S.tag("own") }),
+  S.Struct({ of: S.tag("written") }),
+  S.Struct({ of: S.tag("other"), other: S.String.annotateKey({ description: "Any text, as the key" }) })
+]).pipe(S.annotate({ description: "Which key the test checks against the stored item." }), S.toTaggedUnion("of"))
 
 // The rows an item points at: a seeded member of a seeded organization (seeds/organizations.sql), and one import and
 // its confirm, made once and kept.
@@ -111,7 +111,7 @@ layer(TestDatabase, { timeout: "60 seconds" })("the item table's own checks", (i
     Effect.fnUntraced(function* ([sku, key, cost]): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
       const sql = yield* parents
       const own = skuKey({ sku })
-      const given = key.of === "own" ? own : key.of === "written" ? sku : key.other
+      const given = KeyChoice.match(key, { own: () => own, written: () => sku, other: ({ other }) => other })
       const written = yield* writeItem({ sku, key: given, cost }, sql)
       expect(written).toBe(skuPattern.test(sku) && given === own)
     }, Effect.ensuring(removeItem)),

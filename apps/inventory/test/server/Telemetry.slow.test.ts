@@ -13,9 +13,6 @@ import * as TestClock from "effect/testing/TestClock"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
-
 import { toTracedServe } from "../../src/server/App.layer.ts"
 import { RequestTelemetry } from "../../src/server/RequestTelemetry.service.ts"
 import { collector } from "../../src/server/Telemetry.layer.ts"
@@ -29,6 +26,7 @@ import {
   testSettings,
   unreachable
 } from "./support/app.ts"
+import { tom } from "./support/members.ts"
 
 // A collector that cannot be reached (src/server/Telemetry.layer.ts): its exporters retry each batch for seconds under
 // `waitUntil`. The first failed connection marks a miss, and for thirty seconds after it nothing is built for the
@@ -36,14 +34,6 @@ import {
 // app's HTTP client, answered in Effect. The exporters' retry delays and the cooldown share the test clock.
 
 const endpoint = "http://collector.test"
-
-const tom = Member.make({
-  id: MemberId.make("mem_tom"),
-  name: "Tom Becker",
-  role: "editor",
-  organizationId: OrganizationId.make("org_northline"),
-  organizationName: "Sample Supply Co. (test)"
-})
 
 it.effect(
   "after a refused connection, the next requests build nothing for the collector until the cooldown ends",

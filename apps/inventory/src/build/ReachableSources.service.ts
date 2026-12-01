@@ -49,18 +49,38 @@ export declare namespace SourcesUnreachable {
   }
 }
 
-/** Where the walk starts and what it may follow. */
-export interface Walk {
-  /** The browser's entry. */
-  readonly entry: string
-  /** The app's browser folder: a file under it is followed. */
-  readonly root: string
-  /** The folder `@/` names. */
-  readonly alias: string
-  /** The workspace packages whose files are followed, by name, with their folders. */
-  readonly packages: Readonly<Record<string, string>>
-  /** Files that are not followed: pages only a development build shows. */
-  readonly except: ReadonlyArray<string>
+/**
+ * Where the walk starts and what it may follow.
+ *
+ * @category models
+ */
+export class Walk extends S.Opaque<Walk, { readonly brand: unique symbol }>()(
+  S.Struct({
+    entry: S.String.pipe(S.annotateKey({ description: "The browser's entry" })),
+    root: S.String.pipe(S.annotateKey({ description: "The app's browser folder: a file under it is followed" })),
+    alias: S.String.pipe(S.annotateKey({ description: "The folder `@/` names" })),
+    packages: S.Record(S.String, S.String).pipe(
+      S.annotateKey({ description: "The workspace packages whose files are followed, by name, with their folders" })
+    ),
+    except: S.Array(S.String).pipe(
+      S.annotateKey({ description: "Files that are not followed: pages only a development build shows" })
+    )
+  }).annotate({ description: "Where the walk starts and what it may follow" })
+) {}
+
+/**
+ * `Walk` as it is written.
+ *
+ * @category models
+ */
+export declare namespace Walk {
+  export interface Encoded {
+    readonly entry: string
+    readonly root: string
+    readonly alias: string
+    readonly packages: Readonly<Record<string, string>>
+    readonly except: ReadonlyArray<string>
+  }
 }
 
 /**
@@ -86,8 +106,9 @@ const assets = /\.(css|svg|png|woff2?)$/
 /** The part of a package's `package.json` the walk reads: its exports, each a path. */
 const Manifest = S.fromJsonString(
   S.Struct({
-    exports: S.optionalKey(
-      S.Record(S.String, S.Unknown).pipe(S.annotateKey({ description: "The package's exports, by specifier" }))
+    exports: S.Record(S.String, S.Unknown).pipe(
+      S.annotateKey({ description: "The package's exports, by specifier" }),
+      S.OptionFromOptionalKey
     )
   })
 )
@@ -116,8 +137,8 @@ const exportTarget = (input: {
   readonly key: string
 }): O.Option<string> => {
   const { exports, key } = input
-  const path = (value: unknown): O.Option<string> => (P.isString(value) ? O.some(value) : O.none())
-  const exact = O.flatMap(R.get(exports, key), path)
+  const asPath = O.liftPredicate(P.isString)
+  const exact = O.flatMap(R.get(exports, key), asPath)
   if (O.isSome(exact)) return exact
   const matching = A.filter(
     A.filterMap(R.keys(exports), (pattern) =>
@@ -135,7 +156,7 @@ const exportTarget = (input: {
       Str.length(key) >= Str.length(before) + Str.length(after)
   )
   return O.flatMap(A.head(A.sort(matching, longestFirst)), (best) =>
-    O.map(O.flatMap(R.get(exports, best.pattern), path), (target) =>
+    O.map(O.flatMap(R.get(exports, best.pattern), asPath), (target) =>
       Str.replaceAll("*", Str.slice(Str.length(best.before), Str.length(key) - Str.length(best.after))(key))(target)
     )
   )
@@ -148,18 +169,13 @@ const make = Effect.gen(function* () {
   const unreachable = (message: string) => SourcesUnreachable.make({ message })
 
   /** The first of `paths` that is a file. */
-  const firstFile = Effect.fnUntraced(function* (paths: ReadonlyArray<string>): Effect.fn.Return<O.Option<string>> {
-    const files = yield* Effect.filter(
-      paths,
-      (candidate) =>
-        fs.stat(candidate).pipe(
-          Effect.map((info) => info.type === "File"),
-          Effect.orElseSucceed(() => false)
-        ),
-      { concurrency: 1 }
+  const firstFile = (paths: ReadonlyArray<string>): Effect.Effect<O.Option<string>> =>
+    Effect.findFirst(paths, (candidate) =>
+      fs.stat(candidate).pipe(
+        Effect.map((info) => info.type === "File"),
+        Effect.orElseSucceed(() => false)
+      )
     )
-    return A.head(files)
-  })
 
   /** The file a workspace package's export names, none when the specifier is not one of `packages`. */
   const exported = Effect.fnUntraced(function* (input: {
@@ -180,7 +196,7 @@ const make = Effect.gen(function* () {
       Effect.mapError((cause) => unreachable(`${manifest} is not a package's manifest: ${cause.message}`))
     )
     const key = input.specifier === name ? "." : `./${Str.slice(Str.length(name) + 1)(input.specifier)}`
-    const target = O.flatMap(O.fromUndefinedOr(read.exports), (exports) => exportTarget({ exports, key }))
+    const target = O.flatMap(read.exports, (exports) => exportTarget({ exports, key }))
     if (O.isNone(target)) return yield* unreachable(`"${input.specifier}" is not an export of ${name}`)
     return O.some(path.resolve(dir, target.value))
   })
@@ -209,7 +225,7 @@ const make = Effect.gen(function* () {
     input: Walk
   ): Effect.fn.Return<ReadonlyArray<string>, SourcesUnreachable> {
     const packages = R.map(input.packages, (dir) => path.resolve(dir))
-    const walk: Walk = { ...input, packages }
+    const walk = Walk.make({ ...input, packages })
     const except = MutableHashSet.fromIterable(A.map(input.except, (file) => path.resolve(file)))
     const inside = (file: string) =>
       Str.startsWith(input.root)(file) || A.some(R.values(packages), (dir) => Str.startsWith(`${dir}/`)(file))
@@ -226,8 +242,11 @@ const make = Effect.gen(function* () {
       const text = yield* fs
         .readFileString(file)
         .pipe(Effect.mapError((cause) => unreachable(`${file} could not be read: ${cause.message}`)))
-      const named = A.map(A.fromIterable(Str.matchAll(specifiers)(text)), (match) =>
-        O.match(A.head(A.getSomes(A.map(A.drop(match, 1), O.fromUndefinedOr))), { onNone: () => "", onSome: String })
+      // A match with no capture names nothing, and is never followed.
+      const named = A.getSomes(
+        A.map(A.fromIterable(Str.matchAll(specifiers)(text)), (match) =>
+          A.head(A.getSomes(A.map(A.drop(match, 1), O.fromUndefinedOr)))
+        )
       )
       const next = yield* Effect.forEach(named, (specifier) => followed({ specifier, file, walk }), {
         concurrency: 1

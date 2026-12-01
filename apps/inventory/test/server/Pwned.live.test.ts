@@ -29,7 +29,7 @@ layer(signInApp({ ...signInStart, settings: { PWNED_PASSWORD_CHECK: "true" } }),
           }),
           extra: {}
         })
-        expect([refused.status, refused.json.message]).toEqual([400, pwnedPasswordMessage])
+        expect([refused.status, refused.json]).toMatchObject([400, { message: pwnedPasswordMessage }])
 
         // Twenty random bytes as hex: a password no breach can have held.
         const strong = A.join(

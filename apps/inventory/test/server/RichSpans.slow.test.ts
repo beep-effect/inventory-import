@@ -17,7 +17,6 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-import * as Tracer from "effect/Tracer"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 
 import * as Meter from "@beep/observability/Meter"
@@ -36,24 +35,15 @@ import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { itemsWritten } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
+import { recordingTracer } from "./support/spans.ts"
 import { upload } from "./support/upload.ts"
 
-const ended: Array<Tracer.NativeSpan> = []
-const Recording = Layer.succeed(
-  Tracer.Tracer,
-  Tracer.make({
-    span: (options) => {
-      const span = new Tracer.NativeSpan(options)
-      ended.push(span)
-      return span
-    }
-  })
-)
+const recording = recordingTracer()
 
 /** The attributes of every span named `name`, oldest first. */
 const attributesOf = (name: string): ReadonlyArray<Record<string, unknown>> =>
   A.map(
-    A.filter(ended, (span) => span.name === name),
+    A.filter(recording.spans(), (span) => span.name === name),
     (span) => R.fromEntries(span.attributes)
   )
 
@@ -67,7 +57,7 @@ const lastOf = (name: string): Record<string, unknown> => {
 /** The lines logged inside the last span named `name`: each line's words and what it was annotated with. */
 const linesOf = (name: string): ReadonlyArray<readonly [string, Record<string, unknown>]> =>
   O.match(
-    A.findLast(ended, (span) => span.name === name),
+    A.findLast(recording.spans(), (span) => span.name === name),
     { onNone: () => [], onSome: (span) => A.map(span.events, ([words, , attributes]) => [words, attributes]) }
   )
 
@@ -89,7 +79,7 @@ const outcomeWords = [
   "import.rows.already_there"
 ]
 
-layer(TypedApp.pipe(Layer.provideMerge(Recording), Layer.provideMerge(RedactedParams)))(
+layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(RedactedParams)))(
   "the spans of an import",
   (it) => {
     it.effect(
@@ -125,10 +115,13 @@ layer(TypedApp.pipe(Layer.provideMerge(Recording), Layer.provideMerge(RedactedPa
         })
 
         const params = { id: staged.id }
-        const payload = ConfirmRequest.make(
-          { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
-          { disableChecks: true }
-        )
+        const payload = ConfirmRequest.make({
+          ...pressed(staged),
+          revision: staged.revision,
+          madeOn: {},
+          set: {},
+          clear: []
+        })
         yield* client.imports.commit({ params, payload }).pipe(marcus)
 
         // The confirm as the handler judged it: whose it is by ids, and its rows by the five words the screens count by.
@@ -186,7 +179,7 @@ layer(TypedApp.pipe(Layer.provideMerge(Recording), Layer.provideMerge(RedactedPa
         // A second confirm of an import already confirmed (a new press: the same press sent again is answered as the
         // first) is refused, and its span names the refusal.
         yield* client.imports
-          .commit({ params, payload: ConfirmRequest.make({ ...payload, ...pressed(staged) }, { disableChecks: true }) })
+          .commit({ params, payload: ConfirmRequest.make({ ...payload, ...pressed(staged) }) })
           .pipe(marcus, Effect.flip)
         // A confirm that was refused counts no row.
         const rowsRefused = yield* rowsCounted
@@ -222,7 +215,7 @@ layer(TypedApp.pipe(Layer.provideMerge(Recording), Layer.provideMerge(RedactedPa
       "say a search of Items in counts, with no word of it on any span",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, TestApiNeeds<"imports" | "items">> {
         const client = yield* HttpApiTest.groups(Api, ["items"])
-        const before = ended.length
+        const before = recording.spans().length
         const page = yield* client.items
           .page({
             query: ItemQueryParams.make({
@@ -248,7 +241,7 @@ layer(TypedApp.pipe(Layer.provideMerge(Recording), Layer.provideMerge(RedactedPa
         // Every attribute of every span the search made, as text: the request's own span, whose query string the
         // server's redacted names cover, and the driver's SQL, which holds placeholders and never a value.
         // A log line is an event on its span, so the lines the search logged are read here too.
-        const said = A.flatMap(A.drop(ended, before), (span) => [
+        const said = A.flatMap(A.drop(recording.spans(), before), (span) => [
           ...A.map(A.fromIterable(span.attributes), ([key, value]) => `${span.name} ${key}=${String(value)}`),
           ...A.map(span.events, ([name, , attributes]) => `${span.name} ${name} ${Formatter.format(attributes)}`)
         ])
