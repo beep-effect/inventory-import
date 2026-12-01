@@ -152,12 +152,13 @@ export interface NoTermMaker<Slice extends string> {
 export const noTermFor = <Slice extends string>(): NoTermMaker<Slice> => {
   // The body writes what it was given and decides nothing: a call the overloads refuse, reached only past the type
   // checker, writes a mark the reader reports as malformed.
+  // One value, as `NoTermMaker` writes it: `deferred` and its slice are one mark, never a value piped into a second.
   function noTerm(reason: NoTermReason): ClosedNoTermMark
-  function noTerm(reason: "deferred", slice: Slice): DeferredNoTermMark<Slice>
-  function noTerm(
-    reason: NoTermRead.Encoded["reason"],
-    ...slice: ReadonlyArray<Slice>
-  ): { readonly noTerm: { readonly reason: NoTermRead.Encoded["reason"]; readonly slice?: Slice } } {
+  function noTerm(...deferred: readonly [reason: "deferred", slice: Slice]): DeferredNoTermMark<Slice>
+  function noTerm(...mark: readonly [reason: NoTermRead.Encoded["reason"], ...slice: ReadonlyArray<Slice>]): {
+    readonly noTerm: { readonly reason: NoTermRead.Encoded["reason"]; readonly slice?: Slice }
+  } {
+    const [reason, ...slice] = mark
     return O.match(A.head(slice), {
       onNone: () => ({ noTerm: { reason } }),
       onSome: (named) => ({ noTerm: { reason, slice: named } })

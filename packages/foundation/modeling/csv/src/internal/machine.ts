@@ -415,9 +415,12 @@ class Run {
     }
   }
 
-  span(offset: number, length: number, line: number, character: number): CsvTextSpan {
-    return CsvTextSpan.make({ offset, length, line, character })
-  }
+  readonly span: {
+    (length: number, line: number, character: number): (offset: number) => CsvTextSpan
+    (offset: number, length: number, line: number, character: number): CsvTextSpan
+  } = dual(4, (offset: number, length: number, line: number, character: number): CsvTextSpan =>
+    CsvTextSpan.make({ offset, length, line, character })
+  )
 
   here(length: number): CsvTextSpan {
     return this.span(this.offset.current, length, this.line.current, this.character.current)
@@ -428,9 +431,12 @@ class Run {
     if (isFatal(diagnostic)) this.stopped.current = true
   }
 
-  limit(limit: CsvTextLimit, maximum: number, at: CsvTextSpan): void {
+  readonly limit: {
+    (maximum: number, at: CsvTextSpan): (limit: CsvTextLimit) => void
+    (limit: CsvTextLimit, maximum: number, at: CsvTextSpan): void
+  } = dual(3, (limit: CsvTextLimit, maximum: number, at: CsvTextSpan): void => {
     this.report(CsvDiagnostic.cases.fatal.make({ finding: LimitExceeded.make({ limit, maximum, at }) }))
-  }
+  })
 
   /** Moves past one consumed unit that is not a line break. */
   advance(units: number): void {
@@ -585,7 +591,10 @@ class Run {
   })
 
   /** At the start of a field, or inside one written without quotes. */
-  private readonly plainStep = (text: string, i: number): number => {
+  private readonly plainStep: {
+    (i: number): (text: string) => number
+    (text: string, i: number): number
+  } = dual(2, (text: string, i: number): number => {
     const delimiter = this.config.delimiter
     const length = text.length
     const c = text[i]
@@ -637,10 +646,13 @@ class Run {
     this.advance(j - i)
     this.checkField()
     return j
-  }
+  })
 
   /** Inside quotes: everything up to the next quote is the field's text, line breaks included. */
-  private readonly quotedStep = (text: string, i: number): number => {
+  private readonly quotedStep: {
+    (i: number): (text: string) => number
+    (text: string, i: number): number
+  } = dual(2, (text: string, i: number): number => {
     const length = text.length
     if (text[i] === '"') {
       this.mode.current = "quoteInQuoted"
@@ -672,10 +684,13 @@ class Run {
     this.field.current += Str.slice(i, j)(text)
     this.checkField()
     return j
-  }
+  })
 
   /** Just after a quote inside quotes: a second quote is a quote in the text, anything else closes the field. */
-  private readonly closingQuoteStep = (text: string, i: number): number => {
+  private readonly closingQuoteStep: {
+    (i: number): (text: string) => number
+    (text: string, i: number): number
+  } = dual(2, (text: string, i: number): number => {
     const c = text[i]
     this.crInQuotes.current = false
     if (c === '"') {
@@ -704,10 +719,13 @@ class Run {
     this.field.current += '"'
     this.mode.current = "quoted"
     return i
-  }
+  })
 
   /** Spaces after a closing quote: a delimiter or a line break next drops them. */
-  private readonly afterSpacesStep = (text: string, i: number): number => {
+  private readonly afterSpacesStep: {
+    (i: number): (text: string) => number
+    (text: string, i: number): number
+  } = dual(2, (text: string, i: number): number => {
     const delimiter = this.config.delimiter
     const c = text[i]
     if (c === " ") {
@@ -739,7 +757,7 @@ class Run {
     this.mode.current = "quoteInQuoted"
     this.advance(1)
     return i + 1
-  }
+  })
 
   end(): void {
     if (this.stopped.current) return

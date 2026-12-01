@@ -390,7 +390,10 @@ export const parseBytes: {
 interface Progress {
   readonly options: CsvReadOptions
   readonly pieceChars: number
-  readonly onPiece: (records: number, charsRead: number, charsTotal: number) => void
+  readonly onPiece: {
+    (charsRead: number, charsTotal: number): (records: number) => void
+    (records: number, charsRead: number, charsTotal: number): void
+  }
 }
 
 /**

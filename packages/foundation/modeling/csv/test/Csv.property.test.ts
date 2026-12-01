@@ -10,6 +10,7 @@ import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
@@ -89,7 +90,11 @@ describe("chunk invariance", () => {
       const text = A.join(chars, "")
       const bytes = new TextEncoder().encode(text)
       const whole = Csv.parseBytesResult(bytes, readWith(","))
-      const pieces = Csv.parseBytesInPiecesResult(bytes, { options: readWith(","), pieceChars, onPiece: () => {} })
+      const pieces = Csv.parseBytesInPiecesResult(bytes, {
+        options: readWith(","),
+        pieceChars,
+        onPiece: dual(3, (_records: number, _charsRead: number, _charsTotal: number): void => {})
+      })
       expect(pieces).toEqual(whole)
     },
     runs
@@ -104,7 +109,9 @@ describe("progress", () => {
     const result = Csv.parseBytesInPiecesResult(bytes, {
       options,
       pieceChars: 3,
-      onPiece: (records, charsRead, charsTotal) => progress.push([records, charsRead, charsTotal])
+      onPiece: dual(3, (records: number, charsRead: number, charsTotal: number): void => {
+        progress.push([records, charsRead, charsTotal])
+      })
     })
     assertSuccess(
       Result.map(result, (read) => read.table.records),
@@ -128,10 +135,14 @@ describe("progress", () => {
         encoding: CsvFixedEncoding.make({ encoding: "utf-8" })
       }),
       pieceChars: 4,
-      onPiece(records: number, read: number, total: number) {
-        expect(this).toBe(progress)
-        calls.push([records, read, total])
-      }
+      // Dual by its arguments' count, so the body keeps the `this` the reader calls it with.
+      onPiece: dual(
+        (args: IArguments) => args.length >= 3,
+        function (this: unknown, records: number, read: number, total: number): void {
+          expect(this).toBe(progress)
+          calls.push([records, read, total])
+        }
+      )
     }
     const textFailure = Csv.parseBytesInPiecesResult(new TextEncoder().encode('a,b\nc,d"e\nf,g'), progress)
     assertFailure(
