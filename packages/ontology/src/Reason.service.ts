@@ -26,6 +26,8 @@ import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { Invariant } from "@inventory/kernel/Invariant"
+
 import tradingFixture from "../../../explorations/erp-ontology/assets/requirements/cq/CQ-P01.fixture.ttl?raw"
 import rolelessFixture from "../../../explorations/erp-ontology/assets/requirements/cq/CQ-P02.fixture.ttl?raw"
 import contactsFixture from "../../../explorations/erp-ontology/assets/requirements/cq/CQ-P03.fixture.ttl?raw"
@@ -642,7 +644,11 @@ const reasonOne: {
       })
     }
     const reasoned = yield* machine.robot(RobotRequest.make({ java, command: "reason", document }))
-    const outcome = yield* Effect.orDie(S.decodeEffect(ReasonOutcomeFromResult)(reasoned))
+    const outcome = yield* S.decodeEffect(ReasonOutcomeFromResult)(reasoned).pipe(
+      Effect.catchTag("SchemaError", () =>
+        Effect.die(Invariant.make({ message: "a reasoner's result did not read as one of its three outcomes" }))
+      )
+    )
     const refuse = (reason: string) => RunRefused.make({ run: run.name, reason, output: reasoned.output })
     yield* Verdict.match(run.must, {
       consistent: () =>
