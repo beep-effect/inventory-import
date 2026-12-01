@@ -480,6 +480,21 @@
       ],
       "outputs": []
     },
+    // Every file of a package with module folders sits in a module its package.json lists, and every test in
+    // test/<Module>/ (`beep laws module-folders`). It reads paths and package.json files alone, never a file's text.
+    "//#module-folders:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "{apps,packages}/**/{src,test}/**",
+        "{apps,packages}/**/package.json",
+        "!**/node_modules/**",
+        "**/ledgers/module-folders.json",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // Every module opens with a JSDoc header, and every source module has one (`beep laws module-headers`).
     "//#module-headers:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.

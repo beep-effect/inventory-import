@@ -253,6 +253,22 @@ split of a file either lists is Benjamin's to settle.
   a file) held 2 props in 1 file on 2026-11-30, the review region's `onState` and `onAct`, and only falls. Its tests
   are `packages/tooling/tool/cli/test/EventProps.test.ts`.
 
+- **`laws module-folders`** (`module-folders:check`; docs/architecture.md, "Folders, and one to a file") reads the
+  packages with module folders, a slice's web package, the review region and the app's `src/web/`, from their paths
+  and `package.json` alone. Each lists its modules as `"beep": { "modules": [...] }`, `[]` while it has none: a list
+  missing there is refused, and so is one on any other package. Every source file sits in a listed module's folder
+  (`<Module>/<Stem>.<kind>.<ext>`, `<Module>/values/<Name>.value.ts`), in the package's `values/`, or at the root when
+  its stem is the package's context (`beep.context`: `Catalog.runtime.ts`) or it is the app's entry (`web.main.tsx`,
+  `index.css`); a folder that is no listed module, a file deeper than its module, a value outside `values/` and a file
+  in `values/` that is no value are refused, and so is a listed module with no file. Every test (`*.test.ts`,
+  `*.test.tsx`) sits in `test/<Module>/` (the app's `test/web/<Module>/`) of a listed module; test support, fixtures
+  and helpers are no tests. It reads no `internal/` folder, which is block-files', and no flat package (the client, the
+  kit, the form package). Each line says where the file goes: the folder, when the file's stem starts with a listed
+  module's name or its path makes it plain, else the module that shows it, which a person chooses. Its ledger
+  (`ledgers/module-folders.json`, in each package, a file at 1) held 163 files in 4 packages on 2026-11-30 and only
+  falls: a file's line comes off in the commit that moves it into its module. Its tests are
+  `packages/tooling/tool/cli/test/ModuleFolders.test.ts`.
+
 **Where a file sits and how it is read**, laws over the registry of kinds
 (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`; the layers and the endings each holds are in
 [architecture](architecture.md), "Layout"):

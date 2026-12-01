@@ -63,4 +63,9 @@ family the command does not offer is a design question for Benjamin, not a copy.
 - `test/CreatePackage.test.ts` and `test/CreatePackageCommand.test.ts` prove each refusal from a planted case,
   writing nothing.
 
+Not yet true of two shells: a context's web layer and a review package have module folders, and `laws
+module-folders` (not among the slow test's laws) refuses the shell's `package.json`, which lists no
+`beep.modules`, and would refuse its `test/Identity.test.ts`, a test outside `test/<Module>/`. How the command
+writes those two is open (goals/ui-grammar, step 6's history of module-folders).
+
 What no check sees: a package made by copying. Its laws still run on it, but nothing says it was copied.

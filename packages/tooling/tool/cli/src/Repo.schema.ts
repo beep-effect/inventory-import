@@ -47,9 +47,20 @@ export class BeepBlock extends S.Class<BeepBlock, { readonly brand: unique symbo
       S.annotateKey({ description: "contract, domain, host or web of a context; review or library of ui-system" }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
+    ),
+    modules: S.String.pipe(
+      S.Array,
+      S.annotateKey({
+        description:
+          "The module folders of a package with module folders (a slice's web package, the review region, the app's src/web/), each a folder of its source and of its tests, named for what the person sees"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     )
   },
-  $I.annote("BeepBlock", { description: "A workspace's family, and for a context package its context and layer" })
+  $I.annote("BeepBlock", {
+    description: "A workspace's family, for a context package its context and layer, and its module folders"
+  })
 ) {}
 
 /** The encoded value of `BeepBlock`, written out. */
@@ -58,6 +69,7 @@ export declare namespace BeepBlock {
     readonly family?: string
     readonly context?: string
     readonly layer?: string
+    readonly modules?: ReadonlyArray<string>
   }
 }
 
