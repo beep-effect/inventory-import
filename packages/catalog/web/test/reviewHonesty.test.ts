@@ -1,18 +1,19 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { firstDecisions, itemsOfRow, noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
-import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { vendorsDraft } from "@inventory/catalog-web/CellDrafts"
 import {
   reasonShown,
@@ -22,8 +23,14 @@ import {
   toRegionRows
 } from "@inventory/catalog-web/ImportReview"
 import { leftToDecide } from "@inventory/catalog-web/ImportWords"
-import { costText, dimensionsCellText, vendorsCellText } from "@inventory/catalog-web/ItemText"
-import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
+import {
+  costText,
+  countText,
+  dimensionsCellText,
+  totalText,
+  vendorsCellText,
+  vendorsText
+} from "@inventory/catalog-web/ItemText"
 import {
   Primary,
   act,
@@ -50,15 +57,7 @@ import { sourceLead, sourceWordsFor } from "@inventory/ui/ProposalSource"
 // about why, rows nothing here can fix counted as decisions, an enabled import button that could do nothing, money
 // shown as "31.4", and the same status word kept in two places. A table wider than the screen is the review package's
 // own (`packages/review/test/ReviewLayout.test.ts`, "the table fits at 1440").
-import { readBytes } from "./support/fixture.ts"
-
-const sample = (name: string): File =>
-  new File([readBytes(new URL(`./fixtures/samples/${name}`, import.meta.url))], name)
-
-const stage = (file: File): Effect.Effect<StagedTable> =>
-  Effect.orDie(
-    Effect.map(readSpreadsheet({ onProgress: () => {}, sheet: O.none(), file }), (table) => stageTable({ table }))
-  )
+import { sample, stage } from "./support/files.ts"
 
 type SampleRows = {
   readonly current: Review
@@ -408,4 +407,92 @@ describe("a cost, the dimensions and the vendors in the review", () => {
       }
     )
   )
+
+  it.effect("stand the name first, the description last, and every other field between in the screens' order", () =>
+    Effect.map(stage(sample("items_messy.csv")), (table) => {
+      const current = review({ ...noHistory, table, choices: [], decisions: {}, storedItems: [] })
+      expect(A.map(regionColumns(current.mapping, current.unusedColumns, table), (column) => column.id)).toEqual([
+        "name",
+        "sku",
+        "category",
+        "uom",
+        "unitCost",
+        "quantityOnHand",
+        "reorderPoint",
+        "isActive",
+        "lotTracked",
+        "tags",
+        "firstReceivedOn",
+        "discontinuedOn",
+        "dimensions",
+        "vendors",
+        "description",
+        "storedItem"
+      ])
+    })
+  )
+})
+
+// A total, a count and the vendors, as the review and the Items table write them: the stock value a person compares
+// with their source before Confirm is rounded half up from the file's digits, and a count that is not a whole number
+// stays as the file has it.
+/** A plain amount as a file can hold it: up to twelve whole digits and up to six decimals. */
+const Amount = S.String.check(S.isPattern(/^\d{1,12}(\.\d{1,6})?$/))
+
+/** The amount rounded half up to the cent through BigDecimal, written as `totalText` writes it. */
+const roundedByBigDecimal = (amount: BigDecimal.BigDecimal): string => {
+  const cents = BigDecimal.scale(BigDecimal.round(amount, { scale: 2, mode: "half-from-zero" }), 2).value
+  return `$${(cents / 100n).toLocaleString("en-US")}.${Str.padStart(2, "0")(`${cents % 100n}`)}`
+}
+
+describe("a stock value in the review", () => {
+  it("is rounded half up to the cent from the file's digits, with thousands separators", () => {
+    expect(totalText("40259038.2675")).toBe("$40,259,038.27")
+    expect(totalText("0.005")).toBe("$0.01")
+    expect(totalText("0.004")).toBe("$0.00")
+    expect(totalText("0.995")).toBe("$1.00")
+    expect(totalText("12")).toBe("$12.00")
+    expect(totalText("007.5")).toBe("$7.50")
+  })
+
+  it("stays as the file has it where it is no plain amount", () => {
+    expect(totalText("TBD")).toBe("TBD")
+  })
+
+  it.prop("is the amount rounded half up to the cent, whatever its digits", { amount: Amount }, ({ amount }) => {
+    const parsed = BigDecimal.fromString(amount)
+    assertTrue(O.isSome(parsed), `BigDecimal reads ${amount}`)
+    expect(totalText(amount)).toBe(roundedByBigDecimal(parsed.value))
+  })
+})
+
+describe("a count in the review", () => {
+  it("is a whole number with thousands separators, without leading zeros or spaces", () => {
+    expect(countText("3911")).toBe("3,911")
+    expect(countText("0042")).toBe("42")
+    expect(countText(" 7 ")).toBe("7")
+  })
+
+  it("stays as the file has it where it is not a whole number, so a fraction of an Each shows", () => {
+    expect(countText("12.5")).toBe("12.5")
+  })
+})
+
+describe("an item's vendors on the Items table", () => {
+  it("say how many there are and which are preferred", () => {
+    expect(vendorsText([{ name: "Acme Industrial", preferred: false }])).toBe("1 · none preferred")
+    expect(
+      vendorsText([
+        { name: "Ridgeline Metals", preferred: true },
+        { name: "Acme Industrial", preferred: true }
+      ])
+    ).toBe("2 · Ridgeline Metals and Acme Industrial preferred")
+    expect(
+      vendorsText([
+        { name: "A", preferred: true },
+        { name: "B", preferred: true },
+        { name: "C", preferred: true }
+      ])
+    ).toBe("3 · A, B and C preferred")
+  })
 })

@@ -6,30 +6,26 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertExitFailure } from "@effect/vitest/utils"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
-import { CatalogUnbound, apiPrefixOf, call, catalogRuntime, fork } from "@inventory/catalog-web/Catalog"
+import { CatalogUnbound, apiPrefixOf, call, callWrite, catalogRuntime, fork } from "@inventory/catalog-web/Catalog"
 
-const isUnbound = S.is(CatalogUnbound)
-
-/** The defect an exit died with, or none when it did not die. */
-const defectOf = <A, E>(exit: Exit.Exit<A, E>): O.Option<unknown> =>
-  Exit.match(exit, {
-    onFailure: (cause): O.Option<unknown> => cause.pipe(Cause.squash, O.some),
-    onSuccess: () => O.none()
-  })
+const unbound = Cause.die(
+  CatalogUnbound.make({ message: "configureCatalog was not called before a catalog screen ran" })
+)
 
 describe("a catalog call before the app binds the screens", () => {
   it.effect(
     "ends a call with CatalogUnbound",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const called = yield* Effect.exit(call(() => Effect.succeed(1)))
-      expect(O.exists(defectOf(called), isUnbound)).toBe(true)
+      const written = yield* Effect.exit(callWrite(() => Effect.succeed(1)))
+      assertExitFailure(called, unbound)
+      assertExitFailure(written, unbound)
     })
   )
 
@@ -39,9 +35,9 @@ describe("a catalog call before the app binds the screens", () => {
       const forked = yield* Fiber.await(fork(() => Effect.succeed(1)))
       const ran = yield* Fiber.await(catalogRuntime().runFork(Effect.succeed(1)))
       const onRuntime = yield* Effect.exit(catalogRuntime().contextEffect)
-      expect(O.exists(defectOf(forked), isUnbound)).toBe(true)
-      expect(O.exists(defectOf(ran), isUnbound)).toBe(true)
-      expect(O.exists(defectOf(onRuntime), isUnbound)).toBe(true)
+      assertExitFailure(forked, unbound)
+      assertExitFailure(ran, unbound)
+      assertExitFailure(onRuntime, unbound)
     })
   )
 

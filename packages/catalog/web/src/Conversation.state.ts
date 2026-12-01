@@ -12,7 +12,9 @@ import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 
+import { AiProvider } from "@inventory/catalog-contract/Answer/values/AiProvider.value"
 import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { storageText } from "@inventory/client/Storage"
@@ -20,16 +22,17 @@ import { browserStorage } from "@inventory/client/Storage"
 import type { ProgressScope } from "@inventory/review/SavedProgress"
 import { progressKey } from "@inventory/review/SavedProgress"
 
-import { Patch } from "./internal/view.ts"
+import type { ViewState } from "./internal/view.ts"
+import { Patch, overtaken, takeBack } from "./internal/view.ts"
 
 /** One change a request made, what it says, what takes it back, and whether the person removed it. */
 export class Applied extends S.Opaque<Applied, { readonly brand: unique symbol }>()(
   S.Struct({
     change: ViewChange,
     label: S.String,
-    patch: Patch,
-    removed: S.Boolean
-  })
+    patch: Patch.annotateKey({ description: "The table state needed to undo this change" }),
+    removed: S.Boolean.pipe(S.withConstructorDefault(Effect.succeed(false)))
+  }).annotate({ description: "An assistant change with its label and inverse patch" })
 ) {}
 export declare namespace Applied {
   export interface Encoded {
@@ -50,10 +53,27 @@ export class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
     answeredBy: S.OptionFromNullOr(AnsweredBy),
     note: S.OptionFromNullOr(S.String),
     reason: S.OptionFromNullOr(S.String),
-    applied: S.Array(Applied),
-    undone: S.Boolean
-  })
-) {}
+    applied: S.Array(Applied).pipe(S.withConstructorDefault(Effect.succeed([]))),
+    undone: S.Boolean.pipe(S.withConstructorDefault(Effect.succeed(false)))
+  }).annotate({ description: "A request and its recorded outcome" })
+) {
+  /** Take back a request's changes while keeping any later changes still in force. */
+  static undo(input: {
+    readonly entry: Entry
+    readonly now: ViewState
+    readonly before: ReadonlyArray<Applied>
+    readonly after: ReadonlyArray<ViewChange>
+  }): { readonly entry: Entry; readonly next: ViewState } {
+    const { entry, now, before, after } = input
+    const next = A.reduceRight(entry.applied, now, (view, one, index) =>
+      one.removed || overtaken(one.change, after)
+        ? view
+        : takeBack(view, one, [...before, ...A.take(entry.applied, index)])
+    )
+    const applied = A.map(entry.applied, (one) => (one.removed ? one : Applied.make({ ...one, removed: true })))
+    return { entry: Entry.make({ ...entry, undone: true, applied }), next }
+  }
+}
 export declare namespace Entry {
   export interface Encoded {
     readonly id: string
@@ -71,10 +91,10 @@ export declare namespace Entry {
 /** Everything kept for one table, including the columns as the assistant left them. */
 export class Conversation extends S.Opaque<Conversation, { readonly brand: unique symbol }>()(
   S.Struct({
-    version: S.Literal(2).pipe(S.withConstructorDefault(Effect.succeed(2 as const))),
+    version: S.tag(2),
     entries: S.Array(Entry).pipe(S.withConstructorDefault(Effect.succeed([]))),
     visibility: S.Record(S.String, S.Boolean).pipe(S.withConstructorDefault(Effect.succeed({})))
-  })
+  }).annotate({ description: "The saved conversation and current column visibility" })
 ) {}
 export declare namespace Conversation {
   export interface Encoded {
@@ -86,14 +106,16 @@ export declare namespace Conversation {
 
 // Version 1 kept who answered as a name: "Rules", or the model's id. Everything else is the same shape.
 class EntryV1 extends S.Opaque<EntryV1, { readonly brand: unique symbol }>()(
-  S.Struct({ ...Entry.fields, answeredBy: S.OptionFromNullOr(S.String) })
+  S.Struct({ ...Entry.fields, answeredBy: S.OptionFromNullOr(S.String) }).annotate({
+    description: "One request and its answer as version 1 kept it, who answered as a name"
+  })
 ) {}
 class ConversationV1 extends S.Opaque<ConversationV1, { readonly brand: unique symbol }>()(
   S.Struct({
-    version: S.Literal(1),
+    version: S.tag(1),
     entries: S.Array(EntryV1),
     visibility: S.Record(S.String, S.Boolean)
-  })
+  }).annotate({ description: "The saved conversation as version 1 kept it" })
 ) {}
 
 /** The full Rules attribution kept by a legacy entry, with its unchanged missing-note value on its field. */
@@ -115,13 +137,12 @@ const answeredByV1: {
 } = dual(2, (name: string, note: O.Option<string>): AnsweredBy =>
   name === "Rules"
     ? O.match(note, { onNone: () => LegacyRules.make({}), onSome: (reason) => AnsweredBy.cases.Rules.make({ reason }) })
-    : AnsweredBy.cases.Model.make({ provider: "openrouter", model: name, fallback: false })
+    : AnsweredBy.cases.Model.make({ provider: AiProvider.Enum.openrouter, model: name, fallback: false })
 )
 
 /** A version 1 conversation as version 2: each entry's answerer turned into its case, the rest kept as it was. */
 const fromV1 = (old: ConversationV1): Conversation =>
   Conversation.make({
-    version: 2,
     entries: A.map(old.entries, (entry) =>
       Entry.make({
         ...entry,
@@ -150,8 +171,15 @@ export const lastAnsweredByRules = (entries: ReadonlyArray<Entry>): boolean =>
 /** A conversation before anything was asked. */
 export const emptyConversation: Conversation = Conversation.make({})
 
-const decode = S.decodeUnknownOption(S.fromJsonString(Conversation))
-const decodeV1 = S.decodeUnknownOption(S.fromJsonString(ConversationV1))
+/** A version 1 conversation read as version 2. Only ever read: a conversation is written as version 2. */
+const ConversationFromV1 = ConversationV1.pipe(
+  S.decodeTo(S.toType(Conversation), {
+    decode: SchemaGetter.transform(fromV1),
+    encode: SchemaGetter.forbidden(() => "A conversation is written as version 2, never as version 1")
+  })
+)
+
+const decode = S.decodeUnknownOption(S.fromJsonString(S.Union([Conversation, ConversationFromV1])))
 const encode = S.encodeOption(S.fromJsonString(Conversation))
 
 /** The storage key of one table's conversation for one person. */
@@ -173,7 +201,7 @@ export const readConversation = (key: string): Conversation =>
       conversations.attempt((storage) => {
         const text = storageText(key)(storage)
         if (O.isNone(text)) return O.none()
-        const found = O.orElse(decode(text.value), () => O.map(decodeV1(text.value), fromV1))
+        const found = decode(text.value)
         if (O.isNone(found)) storage.removeItem(key)
         return found
       })

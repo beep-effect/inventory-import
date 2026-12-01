@@ -11,8 +11,20 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { Draft, Side, Sides, Stepped } from "../Draft.state.ts"
-import { DraftEffect, DraftEvent, Said, only, sameDecision, thenStep as then } from "../Draft.state.ts"
+import type { Sides } from "../Draft.state.ts"
+import {
+  ConfirmPhase,
+  Draft,
+  DraftEffect,
+  DraftEvent,
+  Picture,
+  Said,
+  Side,
+  Stepped,
+  only,
+  sameDecision,
+  thenStep as then
+} from "../Draft.state.ts"
 import { confirming, holdingBack } from "./draftConfirm.ts"
 import {
   changeLatest,
@@ -63,7 +75,7 @@ const notConfirmed: {
     O.match(outWith(draft, id), {
       onNone: () => only(withoutStray(draft, id)),
       onSome: (rows) => {
-        const back: Draft = { ...by.back(draft, rows), confirm: "idle" }
+        const back: Draft = { ...by.back(draft, rows), confirm: ConfirmPhase.Enum.idle }
         return O.match(draft.closedSeen, { onNone: () => by.next(back, rows), onSome: (seen) => closing(back, seen) })
       }
     })
@@ -73,28 +85,32 @@ export const transition: {
   (draft: Draft, event: DraftEvent): Stepped
   (event: DraftEvent): (draft: Draft) => Stepped
 } = dual(2, (draft: Draft, event: DraftEvent): Stepped =>
-  DraftEvent.$match(event, {
+  DraftEvent.match(event, {
     // What this browser kept from before a reload comes back as it was. Nothing is sent here: the picture the step
     // finds arrives next, and says whether the import can still be decided.
     Opened: ({ kept }) => {
-      const opened: Draft = { ...draft, onScreen: true }
+      const opened: Draft = Draft.make({ ...draft, onScreen: true }, { disableChecks: true })
       if (!holdsNothing(opened) || O.isNone(kept)) return only(opened)
       const { confirms, leftOver, lines, rows } = kept.value
       return only(
         O.isSome(leftOver) ? { ...opened, leftOver, ended: true } : { ...opened, unsent: rows, lines, confirms }
       )
     },
-    Left: () => only(letGo({ ...draft, onScreen: false, matching: false })),
+    Left: () => only(letGo(Draft.make({ ...draft, onScreen: false, matching: false }, { disableChecks: true }))),
     TakenUp: ({ here, kept }) => takingUpAll(draft, kept, here === true),
-    LeftOverNamed: () => only(draft.ended ? { ...draft, leftOver: O.none() } : draft),
-    MatchStarted: () => only({ ...draft, matching: true }),
-    MatchEnded: () => only({ ...draft, matching: false }),
+    LeftOverNamed: () =>
+      only(draft.ended ? Draft.make({ ...draft, leftOver: O.none() }, { disableChecks: true }) : draft),
+    MatchStarted: () => only(Draft.make({ ...draft, matching: true }, { disableChecks: true })),
+    MatchEnded: () => only(Draft.make({ ...draft, matching: false }, { disableChecks: true })),
     // The person's rows, the latest over the earliest; sent at once unless a save is out, with whatever waits.
     Decided: ({ changes }) =>
       sending(
-        editing(decidedAgain({ ...draft, leftOver: O.none() }, R.keys(changes)), (book) => {
-          for (const [rowId, decision] of R.toEntries(changes)) deciding(draft, book, rowId, decision)
-        })
+        editing(
+          decidedAgain(Draft.make({ ...draft, leftOver: O.none() }, { disableChecks: true }), R.keys(changes)),
+          (book) => {
+            for (const [rowId, decision] of R.toEntries(changes)) deciding(draft, book, rowId, decision)
+          }
+        )
       ),
     // Lines are drawn over a picture: before one is held, a row's own waiting decision is not on its line yet, and a
     // pick would drop it unseen.
@@ -113,35 +129,44 @@ export const transition: {
             )
           ),
     SaveAgain: () => sending(draft),
-    SaveFailed: ({ id }) => failing(draft, id, Said.NotSaved()),
+    SaveFailed: ({ id }) => failing(draft, id, Said.cases.NotSaved.make({})),
     // Nobody signed in: the rows wait as after a failure, and are sent once a save is taken again.
-    SaveSignedOut: ({ id }) => failing(draft, id, Said.SignedOut()),
+    SaveSignedOut: ({ id }) => failing(draft, id, Said.cases.SignedOut.make({})),
     // The screen goes back to the decisions the server holds, and the import is asked again. The rows the refused save
     // carried stay on their lines with the server's sentence (beside a closed tab's where one is alive: "Keep both, she
     // picks", Benjamin, 2026-11-21), unless decided again since. The rows behind it, never sent, still wait.
     SaveRefused: ({ id, reason }) =>
       O.match(outWith(draft, id), {
         onNone: () => only(withoutStray(draft, id)),
-        onSome: (rows): Stepped => ({
-          draft: {
-            ...editing(noneLive({ ...draft, flight: O.none() }), (book) => {
-              for (const [rowId, sent] of R.toEntries(rows)) {
-                if (O.isSome(latest(book, rowId))) continue
-                const refused: Side = { ...sent, live: false, refused: O.some(reason) }
-                // The server's word is the newest of the same decision: refused, whichever tab also had it.
-                putLine(
-                  book,
-                  rowId,
-                  A.map(withSides([refused], sidesOf(book, rowId)), (side) =>
-                    sameDecision(side.decision, refused.decision) ? { ...side, refused: refused.refused } : side
-                  )
-                )
-              }
-            }),
-            confirm: "idle"
-          },
-          effects: [DraftEffect.Say({ what: Said.Refused({ reason }) }), DraftEffect.Ask()]
-        })
+        onSome: (rows): Stepped =>
+          Stepped.make(
+            {
+              draft: {
+                ...editing(noneLive(Draft.make({ ...draft, flight: O.none() }, { disableChecks: true })), (book) => {
+                  for (const [rowId, sent] of R.toEntries(rows)) {
+                    if (O.isSome(latest(book, rowId))) continue
+                    const refused: Side = { ...sent, live: false, refused: O.some(reason) }
+                    // The server's word is the newest of the same decision: refused, whichever tab also had it.
+                    putLine(
+                      book,
+                      rowId,
+                      A.map(withSides([refused], sidesOf(book, rowId)), (side) =>
+                        sameDecision(side.decision, refused.decision)
+                          ? Side.make({ ...side, refused: refused.refused })
+                          : side
+                      )
+                    )
+                  }
+                }),
+                confirm: ConfirmPhase.Enum.idle
+              },
+              effects: [
+                DraftEffect.cases.Say.make({ what: Said.cases.Refused.make({ reason }) }),
+                DraftEffect.cases.Ask.make({})
+              ]
+            },
+            { disableChecks: true }
+          )
       }),
     SaveAnswered: (answer) =>
       O.match(outWith(draft, answer.id), {
@@ -150,21 +175,31 @@ export const transition: {
       }),
     ConfirmPressed: () => {
       // While the newer picture is being read after a confirm that was not made, the button waits for it.
-      if (draft.confirm !== "idle" || O.isNone(draft.held) || O.exists(draft.heldBack, (why) => !why.read)) {
+      if (
+        draft.confirm !== ConfirmPhase.Enum.idle ||
+        O.isNone(draft.held) ||
+        O.exists(draft.heldBack, (why) => !why.read)
+      ) {
         return only(draft)
       }
-      const pressed: Draft = { ...draft, heldBack: O.none(), pressedOn: shown(draft) }
+      const pressed: Draft = Draft.make(
+        { ...draft, heldBack: O.none(), pressedOn: shown(draft) },
+        { disableChecks: true }
+      )
       // A line asks: said at once, whatever is out.
       if (!R.isEmptyReadonlyRecord(pressed.lines)) return confirming(pressed)
       // Their own save is out: the confirm waits for its answer, and goes on the picture that save leaves.
-      if (O.isSome(pressed.flight)) return only({ ...pressed, confirm: "waiting" })
+      if (O.isSome(pressed.flight)) return only({ ...pressed, confirm: ConfirmPhase.Enum.waiting })
       // The picture held is known to be behind (somebody else saved before the person's last save): the newer one
       // is asked for, and the confirm waits for the person to have seen it.
       if (O.isSome(pressed.landed)) {
-        return {
-          draft: holdingBack(pressed, { until: pressed.landed.value.at, accepts: [] }),
-          effects: [DraftEffect.Ask()]
-        }
+        return Stepped.make(
+          {
+            draft: holdingBack(pressed, { until: pressed.landed.value.at, accepts: [] }),
+            effects: [DraftEffect.cases.Ask.make({})]
+          },
+          { disableChecks: true }
+        )
       }
       return confirming(pressed)
     },
@@ -173,17 +208,25 @@ export const transition: {
     ConfirmDone: ({ decisions, id, revision }) =>
       O.isNone(outWith(draft, id))
         ? only(withoutStray(draft, id))
-        : closing({ ...draft, confirm: "idle", flight: O.none() }, { revision, decisions }),
+        : closing(
+            Draft.make({ ...draft, confirm: ConfirmPhase.Enum.idle, flight: O.none() }, { disableChecks: true }),
+            Picture.make({ revision, decisions }, { disableChecks: true })
+          ),
     // Nothing was written. The newer picture is asked for, and the person's rows are saved as any decision is.
     ConfirmMoved: ({ id }) =>
       notConfirmed(draft, id, {
         back: notLanded,
         // The server is past the revision the confirm named: the newer picture is one after it, at least.
         next: (back) =>
-          then(sending(holdingBack(back, { until: draft.confirmOn + 1, accepts: [] })), (after) => ({
-            draft: after,
-            effects: [DraftEffect.Ask()]
-          }))
+          then(sending(holdingBack(back, { until: draft.confirmOn + 1, accepts: [] })), (after) =>
+            Stepped.make(
+              {
+                draft: after,
+                effects: [DraftEffect.cases.Ask.make({})]
+              },
+              { disableChecks: true }
+            )
+          )
       }),
     // Refused for another reason than a moved draft (the import is closed), or the answer was lost on its way back:
     // what was written is not known. Nothing is sent and nothing offered as a save: the import is asked for, and a
@@ -191,7 +234,11 @@ export const transition: {
     ConfirmFailed: ({ id }) =>
       notConfirmed(draft, id, {
         back: landingUnknown,
-        next: (back) => ({ draft: { ...back, waitsForPicture: true }, effects: [DraftEffect.Ask()] })
+        next: (back) =>
+          Stepped.make(
+            { draft: { ...back, waitsForPicture: true }, effects: [DraftEffect.cases.Ask.make({})] },
+            { disableChecks: true }
+          )
       }),
     // Nothing was written. The accepts are taken out of the rows the confirm carried, which are then saved as any
     // decision is (a row left with only what the server holds is not sent); the person is told which, and confirms
@@ -212,10 +259,18 @@ export const transition: {
               })
             }
           })
-          return then(sending(holdingBack(stripped, { until: draft.confirmOn, accepts })), (after) => ({
-            draft: after,
-            effects: [DraftEffect.Say({ what: Said.AcceptsTakenBack({ accepts }) }), DraftEffect.Ask()]
-          }))
+          return then(sending(holdingBack(stripped, { until: draft.confirmOn, accepts })), (after) =>
+            Stepped.make(
+              {
+                draft: after,
+                effects: [
+                  DraftEffect.cases.Say.make({ what: Said.cases.AcceptsTakenBack.make({ accepts }) }),
+                  DraftEffect.cases.Ask.make({})
+                ]
+              },
+              { disableChecks: true }
+            )
+          )
         }
       }),
     ViewArrived: (event) => arriving(draft, event)

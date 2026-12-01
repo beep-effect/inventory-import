@@ -15,12 +15,14 @@
 import { useAtomSuspense } from "@effect/atom-react"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
 import * as React from "react"
 
 import type { ChunkNotLoaded } from "@inventory/client/Chunk"
+import { pageRuntime } from "@inventory/client/PageRuntime"
 
 import { NewerVersion } from "./NewerVersion.screen.tsx"
 
@@ -34,9 +36,14 @@ export const lazyScreen = <P extends object>(
   screen: Effect.Effect<React.ComponentType<P>, ChunkNotLoaded>
 ): React.FunctionComponent<P> => {
   // Fetched once, when first drawn, and kept: a chunk that did not load stays so until the person reloads.
-  const loaded = Atom.make(
-    screen.pipe(Effect.tapError((unloaded) => Effect.logWarning("A screen's code did not load", Cause.fail(unloaded))))
-  ).pipe(Atom.keepAlive)
+  const runtime = Effect.suspend(() => pageRuntime().contextEffect).pipe(Layer.effectContext, Atom.runtime)
+  const loaded = runtime
+    .atom(
+      screen.pipe(
+        Effect.tapError((unloaded) => Effect.logWarning("A screen's code did not load", Cause.fail(unloaded)))
+      )
+    )
+    .pipe(Atom.keepAlive)
   return function LazyScreen(props: P) {
     const result = useAtomSuspense(loaded, { includeFailure: true })
     return AsyncResult.isSuccess(result)

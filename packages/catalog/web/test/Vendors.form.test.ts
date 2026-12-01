@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertDefined } from "@effect/vitest/utils"
+import { assertDefined, assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
@@ -27,6 +27,8 @@ import { noProblems } from "@inventory/form/Form"
 
 import type { VendorsValues } from "../src/Vendors.form.ts"
 import { vendorsForm } from "../src/Vendors.form.ts"
+import type { SubmitFailed } from "./support/promised.ts"
+import { submitted } from "./support/promised.ts"
 
 const cannotBeRead = "Vendors cannot be read: the cell is cut off or is not a list of vendors."
 
@@ -72,7 +74,7 @@ describe("the vendors form against readVendors, on the same typed lines", () => 
   it(`reads exactly when the reader reads the cell, and Save writes that cell (${every.length} cases)`, () => {
     A.forEach(every, (typedLines) => {
       Result.match(vendorsForm.read(typed(typedLines)), {
-        onFailure: () => expect(O.isSome(readerSaid(typedLines)), vendorsCell(typedLines)).toBe(true),
+        onFailure: () => assertTrue(O.isSome(readerSaid(typedLines)), vendorsCell(typedLines)),
         onSuccess: (read) => {
           expect(readerSaid(typedLines), vendorsCell(typedLines)).toEqual(O.none())
           expect(vendorsCell(read.vendors)).toBe(vendorsCell(typedLines))
@@ -84,7 +86,7 @@ describe("the vendors form against readVendors, on the same typed lines", () => 
   it("says the reader's sentence, on a box of the form, and nothing of the form as a whole", () => {
     A.forEach(every, (typedLines) => {
       const problems = formSaid(typedLines)
-      expect(O.isNone(problems.form)).toBe(true)
+      assertNone(problems.form)
       O.match(readerSaid(typedLines), {
         onNone: () => expect(problems).toEqual(noProblems),
         onSome: (sentence) => expect(R.values(problems.fields), vendorsCell(typedLines)).toContain(sentence)
@@ -177,11 +179,11 @@ const shown = (form: ReturnType<typeof opened>["form"]) =>
 describe("the popover's lines, on TanStack Form", () => {
   it.effect(
     "marks each bad box on Save, follows what is typed, and a line added or removed takes its marks",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SubmitFailed> {
       const { form, saved } = opened(typed([line({ sku: "K-1" })]))
       expect(form.state.errorMap.onDynamic).toBeUndefined()
 
-      yield* Effect.promise(() => form.handleSubmit())
+      yield* submitted(form)
       expect(shown(form)).toEqual(O.some({ "vendors[0].name": ["Vendor 1 has no name."] }))
 
       // Named, the line's own cost is said as it is typed.
@@ -206,7 +208,7 @@ describe("the popover's lines, on TanStack Form", () => {
       expect(shown(form)).toEqual(O.none())
       expect(saved).toEqual([])
 
-      yield* Effect.promise(() => form.handleSubmit())
+      yield* submitted(form)
       expect(saved).toEqual([
         '[{"vendor_name":"Acme","vendor_sku":"K-1","unit_cost":7,"lead_time_days":null,"is_preferred":false}]'
       ])

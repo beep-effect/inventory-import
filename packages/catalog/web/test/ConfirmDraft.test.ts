@@ -17,6 +17,7 @@ import * as Effect from "effect/Effect"
 import type * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
@@ -45,7 +46,7 @@ import {
   reviewLocal,
   shownDecisions
 } from "../src/ReviewDraft.atoms.ts"
-import { importNo, registryFor, registryStart, viewAt } from "./support/catalog.ts"
+import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
 
 // The page: where the person is taken, and what is said to them.
 const page = vi.hoisted(() => {
@@ -100,9 +101,9 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
   }> = []
   const confirms: Array<{ readonly payload: ConfirmRequest; readonly answer: Deferred.Deferred<ImportView, Refusal> }> =
     []
-  const registry = registryFor({
+  return registryOnTime({
     ...registryStart,
-    time: O.some(time),
+    time,
     endpoints: {
       imports: {
         get: () => {
@@ -124,48 +125,51 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
         }
       }
     }
-  })
-  const atRevision = (parts: Partial<ImportView> & { readonly revision: number }) => viewAt({ id, ...parts })
-  registry.set(importView(id), atRevision({ revision: 10, decisions: { "row-7": kept } }))
-  registry.mount(importViewShown(id))
-  registry.mount(reviewLocal(id))
-  registry.mount(followDraft(id))
-  const happened = (event: DraftEvent) => registry.set(draftEvents(id), event)
-  return {
-    registry,
-    atRevision,
-    gets,
-    saves,
-    confirms,
-    // What each confirm said of the draft; its press (`commandId`, `seen`, `shown`) is read by `pressed`.
-    sent: () => A.map(confirms, ({ payload: { revision, madeOn, set, clear } }) => ({ revision, madeOn, set, clear })),
-    pressed: () => A.map(confirms, ({ payload: { commandId, seen, shown } }) => ({ commandId, seen, shown })),
-    decide: (rowId: string) => happened(DraftEvent.Decided({ changes: { [rowId]: O.some(out) } })),
-    press: () => happened(DraftEvent.ConfirmPressed()),
-    confirming: () => registry.get(confirmingImport(id)),
-    heldBack: () => registry.get(confirmHeldBack(id)),
-    shown: () => {
-      const expectedSome1 = registry.get(shownDecisions(id))
-      assertTrue(O.isSome(expectedSome1), "expected registry.get(shownDecisions(id))")
-      return expectedSome1.value
-    },
-    held: () => {
-      const expectedSome2 = registry.get(importView(id)).pipe(AsyncResult.value)
-      assertTrue(O.isSome(expectedSome2), "expected registry.get(importView(id)).pipe(AsyncResult.value)")
-      return expectedSome2.value
-    },
-    draft: () => registry.get(draftOf(id))
-  }
+  }).pipe(
+    Effect.map((registry) => {
+      const atRevision = (parts: Partial<ImportView> & { readonly revision: number }) => viewAt({ id, ...parts })
+      registry.set(importView(id), atRevision({ revision: 10, decisions: { "row-7": kept } }))
+      registry.mount(importViewShown(id))
+      registry.mount(reviewLocal(id))
+      registry.mount(followDraft(id))
+      const happened = (event: DraftEvent) => registry.set(draftEvents(id), event)
+      return {
+        registry,
+        atRevision,
+        gets,
+        saves,
+        confirms,
+        // What each confirm said of the draft; its press (`commandId`, `seen`, `shown`) is read by `pressed`.
+        sent: () =>
+          A.map(confirms, ({ payload: { revision, madeOn, set, clear } }) => ({ revision, madeOn, set, clear })),
+        pressed: () => A.map(confirms, ({ payload: { commandId, seen, shown } }) => ({ commandId, seen, shown })),
+        decide: (rowId: string) => happened(DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(out) } })),
+        press: () => happened(DraftEvent.cases.ConfirmPressed.make({})),
+        confirming: () => registry.get(confirmingImport(id)),
+        heldBack: () => registry.get(confirmHeldBack(id)),
+        shown: () => {
+          const expectedSome1 = registry.get(shownDecisions(id))
+          assertTrue(O.isSome(expectedSome1), "expected registry.get(shownDecisions(id))")
+          return expectedSome1.value
+        },
+        held: () => {
+          const expectedSome2 = registry.get(importView(id)).pipe(AsyncResult.value)
+          assertTrue(O.isSome(expectedSome2), "expected registry.get(importView(id)).pipe(AsyncResult.value)")
+          return expectedSome2.value
+        },
+        draft: () => registry.get(draftOf(id))
+      }
+    })
+  )
 }
 
 /** The server for one import, on the clock of the `it.effect` test that asks for it. */
-const world = (id: ImportId): Effect.Effect<ReturnType<typeof worldOn>> =>
-  Effect.map(testTime, (time) => worldOn({ id, time }))
+const world = (id: ImportId): ReturnType<typeof worldOn> => Effect.flatMap(testTime, (time) => worldOn({ id, time }))
 
 describe("a confirm", () => {
   it.effect(
     "waits for the save that is out, then names the revision that save left and carries nothing else",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(31)
       const t = yield* world(id)
       yield* settle
@@ -195,7 +199,7 @@ describe("a confirm", () => {
 
   it.effect(
     "refused because the draft moved on is said on the screen, asks for the newer picture, and is not sent again",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(32)
       const t = yield* world(id)
       yield* settle
@@ -272,7 +276,7 @@ describe("a confirm", () => {
 
   it.effect(
     "refused because somebody else confirmed it is said, and the import is asked again",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(33)
       const t = yield* world(id)
       yield* settle
@@ -306,13 +310,13 @@ describe("a confirm", () => {
 
   it.effect(
     "a save answered without an accept says so, and the row shows its proposal open again",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(35)
       const t = yield* world(id)
       yield* settle
       page.said.length = 0
       const accepted = decisionFromFlags({ accepted: ["unitCost"] })
-      t.registry.set(draftEvents(id), DraftEvent.Decided({ changes: { "row-55": O.some(accepted) } }))
+      t.registry.set(draftEvents(id), DraftEvent.cases.Decided.make({ changes: { "row-55": O.some(accepted) } }))
       yield* settle
       expect(t.saves[0]?.madeOn).toEqual({ "row-55": 10 })
       const requiredEntry6 = A.get(t.saves, 0)
@@ -331,13 +335,13 @@ describe("a confirm", () => {
 
   it.effect(
     "refused for an accept made before its column was matched again: nothing was imported, the accept is named, the button is free at once, and a row that was only that accept writes nothing",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(36)
       const t = yield* world(id)
       yield* settle
       page.said.length = 0
       const accepted = decisionFromFlags({ accepted: ["unitCost"] })
-      t.registry.set(draftEvents(id), DraftEvent.Decided({ changes: { "row-55": O.some(accepted) } }))
+      t.registry.set(draftEvents(id), DraftEvent.cases.Decided.make({ changes: { "row-55": O.some(accepted) } }))
       yield* settle
       // The save fails: the row waits, and rides with the confirm.
       const requiredEntry7 = A.get(t.saves, 0)

@@ -86,6 +86,17 @@ export const rowsOf = (progress: Pick<ReaderProgress, "rowsAbout" | "exact">): R
     onSome: (n) => (progress.exact ? RowEstimate.cases.counted.make({ n }) : RowEstimate.cases.about.make({ n }))
   })
 
+/** The step where an upload failed. */
+export const UploadFailureStep = LiteralKit(["read", "save"]).annotate({
+  identifier: "UploadFailureStep",
+  description: "Reading the file or saving its rows"
+})
+/** The decoded upload failure step. */
+export type UploadFailureStep = typeof UploadFailureStep.Type
+export declare namespace UploadFailureStep {
+  export type Encoded = "read" | "save"
+}
+
 /**
  * Where one upload stands, as the screen shows it. Each state carries only what is needed to say so in words and
  * numbers; `progressOf` turns it into a bar.
@@ -118,7 +129,7 @@ export const UploadState = S.TaggedUnion({
   /** Something that is not the file stopped it (the network, the server, the browser): the sentence says what to do. */
   Failed: {
     fileName: S.String,
-    step: S.Literals(["read", "save"]).annotateKey({ description: "Reading the file, or saving it" }),
+    step: UploadFailureStep.annotateKey({ description: "Reading the file, or saving it" }),
     message: S.String.annotateKey({ description: "What happened and what to do, for the person" })
   }
 }).annotate({ description: "Where one upload stands, as the screen shows it" })
@@ -186,7 +197,7 @@ export declare namespace UploadState {
     export interface Encoded {
       readonly _tag: "Failed"
       readonly fileName: string
-      readonly step: "read" | "save"
+      readonly step: UploadFailureStep.Encoded
       readonly message: string
     }
   }
@@ -228,7 +239,11 @@ export const progressOf = (input: { readonly state: UploadState }): UploadProgre
       Reading: (state) =>
         UploadProgress.make({
           done: Math.max(0, state.rowsRead),
-          total: state.rows.kind === "unknown" ? O.none() : O.some(Math.max(state.rows.n, state.rowsRead, 0))
+          total: RowEstimate.match(state.rows, {
+            unknown: () => O.none(),
+            about: ({ n }) => O.some(Math.max(n, state.rowsRead, 0)),
+            counted: ({ n }) => O.some(Math.max(n, state.rowsRead, 0))
+          })
         }),
       Saving: (state) =>
         UploadProgress.make({ done: Math.min(Math.max(0, state.rowsSaved), state.rows), total: O.some(state.rows) }),

@@ -48,7 +48,7 @@ const measureBox = (key: "length" | "width" | "height") =>
   })
 
 /** The four boxes, each read into what the item stores. */
-class DimensionsBoxes extends S.Opaque<DimensionsBoxes, { readonly brand: unique symbol }>()(
+export class DimensionsBoxes extends S.Opaque<DimensionsBoxes, { readonly brand: unique symbol }>()(
   S.Struct({
     length: measureBox("length").annotateKey({ description: "The length as typed" }),
     width: measureBox("width").annotateKey({ description: "The width as typed" }),

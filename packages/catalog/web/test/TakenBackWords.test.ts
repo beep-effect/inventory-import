@@ -14,6 +14,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import type * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -43,8 +44,9 @@ import {
   shownDecisions,
   takeBacksNamed
 } from "../src/ReviewDraft.atoms.ts"
+import { takenPartsSentence } from "../src/TakeBack.rules.ts"
 import { takeBackWords } from "../src/internal/leftOver.ts"
-import { importNo, registryFor, registryStart, viewAt } from "./support/catalog.ts"
+import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
 
 // What is said to the person, title and description.
 const page = vi.hoisted(() => {
@@ -97,13 +99,13 @@ const worldOn = (options: {
   readonly id: ImportId
   readonly parts: Partial<ImportView>
   readonly time: Layer.Layer<never>
-}): World => {
+}): Effect.Effect<World, never, Scope.Scope> => {
   const { id, parts, time } = options
   const saves: Array<Deferred.Deferred<Saved, HttpApiError.InternalServerErrorProblem>> = []
   const confirms: Array<Deferred.Deferred<ImportView, AcceptsTakenBack>> = []
-  const registry = registryFor({
+  return registryOnTime({
     ...registryStart,
-    time: O.some(time),
+    time,
     endpoints: {
       imports: {
         get: () => Deferred.await(Deferred.makeUnsafe<ImportView>()),
@@ -119,22 +121,25 @@ const worldOn = (options: {
         }
       }
     }
-  })
-  registry.set(importView(id), viewAt({ id, revision: 10, ...parts }))
-  registry.mount(importViewShown(id))
-  registry.mount(reviewLocal(id))
-  registry.mount(followDraft(id))
-  const happened = (event: DraftEvent) => registry.set(draftEvents(id), event)
-  const shownHere = (): SavedDecisions => {
-    const expectedSome1 = registry.get(shownDecisions(id))
-    assertTrue(O.isSome(expectedSome1), "expected registry.get(shownDecisions(id))")
-    return expectedSome1.value
-  }
-  return { registry, saves, confirms, happened, shownHere }
+  }).pipe(
+    Effect.map((registry) => {
+      registry.set(importView(id), viewAt({ id, revision: 10, ...parts }))
+      registry.mount(importViewShown(id))
+      registry.mount(reviewLocal(id))
+      registry.mount(followDraft(id))
+      const happened = (event: DraftEvent) => registry.set(draftEvents(id), event)
+      const shownHere = (): SavedDecisions => {
+        const expectedSome1 = registry.get(shownDecisions(id))
+        assertTrue(O.isSome(expectedSome1), "expected registry.get(shownDecisions(id))")
+        return expectedSome1.value
+      }
+      return { registry, saves, confirms, happened, shownHere }
+    })
+  )
 }
 
-const world = (options: Omit<Parameters<typeof worldOn>[0], "time">): Effect.Effect<World> =>
-  Effect.map(testTime, (time) => worldOn({ ...options, time }))
+const world = (options: Omit<Parameters<typeof worldOn>[0], "time">): Effect.Effect<World, never, Scope.Scope> =>
+  Effect.flatMap(testTime, (time) => worldOn({ ...options, time }))
 
 /** One match's take-backs as the view carries them, read through the contract's schema. */
 const takenBack = [
@@ -151,12 +156,12 @@ const takenBack = [
   })
 ]
 
-const decides = DraftEvent.Decided({ changes: { "row-7": O.some(replaced), "row-9": O.some(keepStored) } })
+const decides = DraftEvent.cases.Decided.make({ changes: { "row-7": O.some(replaced), "row-9": O.some(keepStored) } })
 
 describe("a Replace and a Keep-stored taken back because another column than the SKU was matched again", () => {
   it.effect(
     "are named by a save's answer, with the field and the rows, and each row is undecided again",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world({ id: importNo(91), parts: {} })
       yield* settle
       page.said.length = 0
@@ -181,7 +186,7 @@ describe("a Replace and a Keep-stored taken back because another column than the
 
   it.effect(
     "are named by a confirm's refusal, in the toast and above the review, where nothing was imported",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(92)
       const t = yield* world({ id, parts: {} })
       yield* settle
@@ -193,7 +198,7 @@ describe("a Replace and a Keep-stored taken back because another column than the
       yield* Deferred.fail(requiredEntry2.value, HttpApiError.InternalServerErrorProblem.make({}))
       yield* settle
       page.said.length = 0
-      t.happened(DraftEvent.ConfirmPressed())
+      t.happened(DraftEvent.cases.ConfirmPressed.make({}))
       yield* settle
       const requiredEntry3 = A.get(t.confirms, 0)
       assertTrue(O.isSome(requiredEntry3), "expected t.confirms[0]")
@@ -217,7 +222,7 @@ describe("a Replace and a Keep-stored taken back because another column than the
 
   it.effect(
     "are named from the import's view above the review: who matched which field, and the rows",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(93)
       const t = yield* world({ id, parts: { takenBack } })
       t.registry.mount(takeBacksNamed(id))
@@ -227,4 +232,37 @@ describe("a Replace and a Keep-stored taken back because another column than the
       ])
     })
   )
+})
+
+// The count and the rows one take-back names, in every kind and both numbers, past the ten rows named by number, and
+// with no rows to name.
+describe("the sentence a take-back ends with", () => {
+  const rows = (...numbers: ReadonlyArray<number>) => A.map(numbers, (n) => `row-${n}`)
+
+  it("names ten rows and counts the rest", () => {
+    expect(
+      takenPartsSentence({ lead: "L", kind: "accept", count: 12, rows: rows(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12) })
+    ).toBe("L: 12 accepted proposals were taken back, on rows 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 and 2 more.")
+  })
+
+  it("says one row kept over its twin, and two undone fixes", () => {
+    expect(takenPartsSentence({ lead: "L", kind: "twin", count: 1, rows: rows(4) })).toBe(
+      "L: 1 row kept over its twin was taken back, on row 4."
+    )
+    expect(takenPartsSentence({ lead: "L", kind: "twin", count: 2, rows: rows(4, 9) })).toBe(
+      "L: 2 rows kept over their twins were taken back, on rows 4 and 9."
+    )
+    expect(takenPartsSentence({ lead: "L", kind: "undo", count: 1, rows: rows(4) })).toBe(
+      "L: 1 undone fix was taken back, on row 4."
+    )
+    expect(takenPartsSentence({ lead: "L", kind: "undo", count: 2, rows: rows(4, 9) })).toBe(
+      "L: 2 undone fixes were taken back, on rows 4 and 9."
+    )
+  })
+
+  it("names no rows when it has none to name", () => {
+    expect(takenPartsSentence({ lead: "L", kind: "stored", count: 3, rows: [] })).toBe(
+      "L: 3 keep-or-replace answers were taken back."
+    )
+  })
 })

@@ -9,10 +9,13 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
-import { vi } from "vitest"
+import { onTestFinished, vi } from "vitest"
 
+import { HideChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+import { answeredByLine } from "@inventory/catalog-web/AnsweredByWords"
 import { Entry, answererName, lastAnsweredByRules, readConversation } from "@inventory/catalog-web/Conversation"
+import { Patch } from "@inventory/catalog-web/TableViewState"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 const entry = (answeredBy: AnsweredBy | null): Entry =>
@@ -53,6 +56,9 @@ describe("who answered the assistant", () => {
 describe("a conversation kept as version 1", () => {
   it("comes back with its entries, who answered as a case, and its columns", () => {
     const kept: Record<string, string> = {}
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
     vi.stubGlobal("localStorage", {
       getItem: (key: string) => StorageTwin.getItem(kept, key),
       setItem: (key: string, value: string) => {
@@ -68,7 +74,12 @@ describe("a conversation kept as version 1", () => {
       `"applied":[{"change":{"kind":"hide","column":"cost"},"label":"Hid Cost","patch":{"visibility":{"cost":true}},` +
       `"removed":false}],"undone":false}`
     const entries = A.join(
-      [entry(`"Rules"`, `"No AI key is set up."`), entry(`"anthropic/claude-haiku"`, "null"), entry("null", "null")],
+      [
+        entry(`"Rules"`, `"No AI key is set up."`),
+        entry(`"anthropic/claude-haiku"`, "null"),
+        entry("null", "null"),
+        entry(`"Rules"`, "null")
+      ],
       ","
     )
     kept["v1"] = `{"version":1,"entries":[${entries}],"visibility":{"cost":false,"name":true}}`
@@ -78,10 +89,37 @@ describe("a conversation kept as version 1", () => {
     expect(A.map(found.entries, (each) => each.answeredBy)).toEqual([
       O.some(AnsweredBy.cases.Rules.make({ reason: "No AI key is set up." })),
       O.some(AnsweredBy.cases.Model.make({ provider: "openrouter", model: "anthropic/claude-haiku", fallback: false })),
-      O.none()
+      O.none(),
+      // Kept with no line under it: the rules, with no reason to say.
+      O.some(AnsweredBy.cases.Rules.make({ reason: "" }))
     ])
-    expect(A.map(found.entries, (each) => each.applied.length)).toEqual([1, 1, 1])
+    // Each comes back with what its Undo reads: the change it made and the column state that takes it back.
+    const undo = [
+      [HideChange.make({ kind: "hide", column: "cost" }), Patch.make({ visibility: O.some({ cost: true }) })]
+    ]
+    expect(A.map(found.entries, (each) => A.map(each.applied, (applied) => [applied.change, applied.patch]))).toEqual([
+      undo,
+      undo,
+      undo,
+      undo
+    ])
     expect(kept["v1"]).toBeDefined()
-    vi.unstubAllGlobals()
+  })
+})
+
+// The line under a result that says which path answered it, for each path.
+describe("who answered, in a line", () => {
+  it("says the rules with their reason, and a model, fallback or not, with its provider", () => {
+    expect(answeredByLine(AnsweredBy.cases.Rules.make({ reason: "No AI key is set up." }))).toBe(
+      "Answered by the rules: No AI key is set up."
+    )
+    expect(
+      answeredByLine(AnsweredBy.cases.Model.make({ provider: "openrouter", model: "anthropic/claude", fallback: true }))
+    ).toBe("Answered by a fallback model, anthropic/claude through OpenRouter")
+    expect(
+      answeredByLine(
+        AnsweredBy.cases.Model.make({ provider: "openrouter", model: "anthropic/claude", fallback: false })
+      )
+    ).toBe("Answered by anthropic/claude through OpenRouter")
   })
 })

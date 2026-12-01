@@ -8,6 +8,8 @@ import { constant } from "effect/Function"
 import * as Match from "effect/Match"
 import * as S from "effect/Schema"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import type * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import type * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import type * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
@@ -24,7 +26,7 @@ type Kind = keyof Rejections
 type ActRefusal = { readonly [K in Kind]: readonly [kind: K, rejection: Rejections[K]] }[Kind]
 
 /** How the queue settles a refusal or waits for information it needs. */
-export const Outcome = S.Literals([
+export const Outcome = LiteralKit([
   "Held",
   "HeldThenSentAgain",
   "ByTheGroupsRows",
@@ -47,14 +49,14 @@ export declare namespace Outcome {
     | "NotSaved"
 }
 
-const held = constant("Held" as const)
-const heldThenSentAgain = constant("HeldThenSentAgain" as const)
-const byTheGroupsRows = constant("ByTheGroupsRows" as const)
-const sentAgainWithout = constant("SentAgainWithout" as const)
-const pressAgain = constant("PressAgain" as const)
-const staysUntil = constant("StaysUntil" as const)
-const namedAndDropped = constant("NamedAndDropped" as const)
-const notSaved = constant("NotSaved" as const)
+const held = constant(Outcome.Enum.Held)
+const heldThenSentAgain = constant(Outcome.Enum.HeldThenSentAgain)
+const byTheGroupsRows = constant(Outcome.Enum.ByTheGroupsRows)
+const sentAgainWithout = constant(Outcome.Enum.SentAgainWithout)
+const pressAgain = constant(Outcome.Enum.PressAgain)
+const staysUntil = constant(Outcome.Enum.StaysUntil)
+const namedAndDropped = constant(Outcome.Enum.NamedAndDropped)
+const notSaved = constant(Outcome.Enum.NotSaved)
 
 const row = Match.type<Rejections["row"]>().pipe(
   Match.withReturnType<Outcome>(),

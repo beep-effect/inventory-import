@@ -21,6 +21,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as HttpApiError from "effect/http-api/HttpApiError"
+import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -33,7 +34,7 @@ import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/Row
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { catalogRuntime, fork } from "@inventory/catalog-web/Catalog"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
-import { memberKey } from "@inventory/client/MemberAtoms"
+import { memberKey, whoIsSignedInAsked } from "@inventory/client/MemberAtoms"
 import { answersAfter, libraryClockFaked, libraryTimePasses, settle } from "@inventory/client/TestWorld"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { OrganizationId } from "@inventory/kernel/Ids"
@@ -43,7 +44,7 @@ import { DraftEvent } from "../src/Draft.state.ts"
 import { draftEvents, draftOf, followDraft, reviewLocal, shownDecisions } from "../src/ReviewDraft.atoms.ts"
 import { openedOf } from "../src/internal/result.ts"
 import type { SaveAnswer } from "./support/catalog.ts"
-import { importNo, registryOnTestClock, registryStart, viewAt } from "./support/catalog.ts"
+import { importNo, registryFor, registryOnTestClock, registryStart, viewAt } from "./support/catalog.ts"
 import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
 
 // The browser: its storage, which outlives a page, and the tab's own.
@@ -269,7 +270,7 @@ const page: {
       confirmSent,
       onScreen: () => registry.get(draftOf(id)).onScreen,
       decide: (rowId: string) =>
-        registry.set(draftEvents(id), DraftEvent.Decided({ changes: { [rowId]: O.some(out) } })),
+        registry.set(draftEvents(id), DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(out) } })),
       /** The rows of every save sent, in order. */
       sent: () => A.map(saves, (save) => R.keys(save.payload.set))
     }
@@ -334,8 +335,8 @@ describe("the review while who is signed in is asked again", () => {
       const id = importNo(92)
       const t = yield* askedAgain(id)
       t.decide("row-7")
-      t.registry.set(draftEvents(id), DraftEvent.SaveAgain())
-      t.registry.set(draftEvents(id), DraftEvent.ConfirmPressed())
+      t.registry.set(draftEvents(id), DraftEvent.cases.SaveAgain.make({}))
+      t.registry.set(draftEvents(id), DraftEvent.cases.ConfirmPressed.make({}))
       yield* idleSweep
       yield* t.session.answer(marcus)
       yield* idleSweep
@@ -396,7 +397,7 @@ describe("the review while who is signed in is asked again", () => {
       yield* openReview(t)
       t.registry.refresh(t.session.signedIn)
       yield* sessionAsked({ page: t, times: 1 })
-      t.registry.set(draftEvents(id), DraftEvent.ConfirmPressed())
+      t.registry.set(draftEvents(id), DraftEvent.cases.ConfirmPressed.make({}))
       yield* idleSweep
       expect([t.registry.get(t.session.asked), t.commits]).toEqual([true, []])
       yield* t.session.answer(dana)
@@ -546,5 +547,93 @@ it.effect(
     yield* saw({ signal: pageStopped, what: "the catalog runtime's fiber was interrupted" })
     yield* saw({ signal: atomStopped, what: "the registry request was interrupted" })
     expect(registry.getNodes().size).toBe(0)
+  })
+)
+
+it.live(
+  "closing a live catalog fixture interrupts pending page and retry-runtime work and clears the registry",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const started = yield* Deferred.make<void>()
+    const stopped = yield* Deferred.make<void>()
+    const writeStarted = yield* Deferred.make<void>()
+    const writeStopped = yield* Deferred.make<void>()
+    const id = importNo(97)
+    const registry = yield* Effect.scoped(
+      Effect.gen(function* () {
+        const registry = yield* registryFor({
+          ...registryStart,
+          retryWrites: true,
+          signedIn: O.some(sessionStandIn(dana).signedIn),
+          endpoints: {
+            imports: {
+              get: () => Effect.succeed(viewAt({ id, revision: 4 })),
+              decide: () =>
+                Deferred.succeed(writeStarted, undefined).pipe(
+                  Effect.andThen(Effect.never),
+                  Effect.onInterrupt(() => Deferred.succeed(writeStopped, undefined))
+                )
+            }
+          }
+        })
+        registry.mount(followDraft(id))
+        yield* settle
+        registry.set(draftEvents(id), DraftEvent.cases.Decided.make({ changes: { "row-2": O.some(out) } }))
+        catalogRuntime().runFork(
+          Deferred.succeed(started, undefined).pipe(
+            Effect.andThen(Effect.never),
+            Effect.onInterrupt(() => Deferred.succeed(stopped, undefined))
+          )
+        )
+        yield* saw({ signal: started, what: "the live page work started" })
+        yield* saw({ signal: writeStarted, what: "the retry runtime started a draft save" })
+        return registry
+      })
+    )
+    yield* saw({ signal: stopped, what: "the live page work was interrupted" })
+    yield* saw({ signal: writeStopped, what: "the retry runtime interrupted the draft save" })
+    expect(registry.getNodes().size).toBe(0)
+  })
+)
+
+it.live(
+  "disposes pending save and confirm session waits before a later session answer",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const saveId = importNo(87)
+    const confirmId = importNo(88)
+    const asked = Atom.make(true)
+    const requests: Array<string> = []
+    const registry = yield* registryFor({
+      ...registryStart,
+      idleTTL: O.some(20),
+      signedIn: dana.pipe((who) => Atom.make(who), O.some),
+      asked: O.some(asked),
+      endpoints: {
+        imports: {
+          get: ({ params }) => Effect.succeed(viewAt({ id: params.id, revision: 4 })),
+          decide: () => Effect.sync(() => requests.push("save")).pipe(Effect.andThen(Effect.never)),
+          commit: () => Effect.sync(() => requests.push("confirm")).pipe(Effect.andThen(Effect.never))
+        }
+      }
+    })
+    registry.mount(followDraft(saveId))
+    registry.mount(followDraft(confirmId))
+    yield* settle
+    const session = registry.ensureNode(whoIsSignedInAsked)
+    const listeners = session.listeners.size
+    registry.set(draftEvents(saveId), DraftEvent.cases.Decided.make({ changes: { "row-2": O.some(out) } }))
+    registry.set(draftEvents(confirmId), DraftEvent.cases.ConfirmPressed.make({}))
+    yield* settle
+    expect(registry.get(whoIsSignedInAsked)).toBe(true)
+    const { flight } = registry.get(draftOf(saveId))
+    assertTrue(O.isSome(flight))
+    expect(registry.get(draftOf(confirmId)).confirm).toBe("out")
+    expect(requests).toEqual([])
+    expect(session.listeners.size).toBe(listeners + 2)
+    yield* catalogRuntime().disposeEffect
+    expect(session.listeners.size).toBe(listeners)
+    registry.set(asked, false)
+    yield* settle
+    expect(registry.get(whoIsSignedInAsked)).toBe(false)
+    expect(requests).toEqual([])
   })
 )

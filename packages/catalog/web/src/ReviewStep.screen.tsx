@@ -43,10 +43,18 @@ import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/al
 import { Button } from "@inventory/ui/components/button"
 import { Spinner } from "@inventory/ui/components/spinner"
 
+import { catalogRuntime } from "./Catalog.runtime.ts"
 import { useColumnMatch } from "./ColumnMatch.hook.ts"
-import type { HeldBack, LinePick } from "./Draft.state.ts"
-import { DraftEvent } from "./Draft.state.ts"
-import { regionColumns, regionKinds, storedChoice, toRegionProblem, toRegionRows } from "./ImportReview.rules.ts"
+import type { HeldBack } from "./Draft.state.ts"
+import { DraftEvent, LinePick } from "./Draft.state.ts"
+import {
+  isStoredAnswer,
+  regionColumns,
+  regionKinds,
+  storedChoice,
+  toRegionProblem,
+  toRegionRows
+} from "./ImportReview.rules.ts"
 import { followMatchReviewOf, importView, suggestFixes } from "./Imports.atoms.ts"
 import {
   dismissLiveReviewRefusal,
@@ -65,6 +73,7 @@ import {
 } from "./LiveReview.atoms.ts"
 import { dismissModelMatchNoticeOf, modelMatchNoticesOf } from "./MatchNotices.atoms.ts"
 import {
+  ReviewLocal,
   confirmHeldBack,
   confirmingImport,
   dismissTakeBack,
@@ -86,7 +95,7 @@ import {
 import { acceptsWords } from "./ReviewDraft.atoms.ts"
 import { DimensionsForm, VendorsForm } from "./internal/CellForms.tsx"
 import { WhyFlagged } from "./internal/WhyFlagged.tsx"
-import { refCallback } from "./internal/browser.ts"
+import { refCallback, restoreReviewFocus } from "./internal/browser.ts"
 import { heldBackSentence, notImportedColumn, reviewStepWords } from "./internal/format.tsx"
 import { totalText } from "./internal/itemText.ts"
 import type { LineGroup } from "./internal/leftOver.ts"
@@ -201,7 +210,7 @@ const recheckOf = perKey((id: ImportId) =>
         const problem = check({ id: asked.row.id, values: asked.cells })
         // The check knows the typed values and not the keep-or-replace answer: once that is given, what is still open
         // is what the review of every decision says (the row's own problem).
-        const answered = asked.cells[storedChoice] === "keep" || asked.cells[storedChoice] === "replace"
+        const answered = O.exists(R.get(asked.cells, storedChoice), isStoredAnswer)
         if (O.exists(problem, (open) => open.kind === "changed") && answered) return asked.row.problem
         return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false }))
       }
@@ -278,7 +287,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
       value: view.id,
       ended: (exit) =>
         Exit.match(exit, {
-          onSuccess: (suggested) => setLocal((now) => ({ ...now, suggested: O.some(suggested) })),
+          onSuccess: (suggested) => setLocal((now) => ReviewLocal.make({ ...now, suggested: O.some(suggested) })),
           onFailure: (cause) => toastCause(cause, { lead: O.some("No suggestions were made.") })
         })
     })
@@ -314,7 +323,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
         return
       }
     }
-    happened(DraftEvent.ConfirmPressed())
+    happened(DraftEvent.cases.ConfirmPressed.make({}))
   }
 
   if (O.isNone(worked) || O.isNone(recheckRead)) return <ReviewSkeleton title={`Review ${view.fileName}`} />
@@ -422,13 +431,13 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
             id={view.id}
             canDecide={props.canImport}
             modeled={modeled}
-            onSettle={(picks) => (modeled ? settleModel(picks) : happened(DraftEvent.Settled({ picks })))}
+            onSettle={(picks) => (modeled ? settleModel(picks) : happened(DraftEvent.cases.Settled.make({ picks })))}
           />
           {modeled ? <ReviewRefusals id={view.id} /> : null}
           <NotImportedYet why={heldBack} />
           <NotSavedYet
             rows={notSaved}
-            onSaveAgain={() => (modeled ? retryModel() : happened(DraftEvent.SaveAgain()))}
+            onSaveAgain={() => (modeled ? retryModel() : happened(DraftEvent.cases.SaveAgain.make({})))}
           />
           <MatchTakeBacks taken={matchNotices} />
           <ReaderWarnings table={table} />
@@ -581,12 +590,7 @@ const goThere = (found: O.Option<HTMLElement>): void => {
   go()
   // Pressed in the import's own confirm step, which gives the Import button its focus back once it has closed (after
   // this is drawn): that one move is taken back, so the person lands on the line.
-  const back = (event: FocusEvent): void => {
-    document.removeEventListener("focusin", back)
-    if (event.target instanceof HTMLElement && event.target.hasAttribute("data-import-button")) go()
-  }
-  document.addEventListener("focusin", back)
-  window.setTimeout(() => document.removeEventListener("focusin", back), 1000)
+  catalogRuntime().runFork(restoreReviewFocus(go))
 }
 
 const goToLine = refCallback(goThere)
@@ -674,7 +678,7 @@ function LinesOf(props: {
                   key={action.label}
                   variant="outline"
                   size="xs"
-                  onClick={() => props.onSettle([{ rowId: line.rowId, keep: action.keep }])}
+                  onClick={() => props.onSettle([LinePick.make({ rowId: line.rowId, keep: action.keep })])}
                 >
                   {action.label}
                 </Button>

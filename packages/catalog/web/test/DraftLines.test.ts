@@ -10,7 +10,6 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
-import type * as Data from "effect/Data"
 import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -24,8 +23,19 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/S
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
 import { step } from "../src/Draft.rules.ts"
-import type { Draft, Stepped, Waiting } from "../src/Draft.state.ts"
-import { DraftEffect, DraftEvent, Keep, Side, emptyDraft } from "../src/Draft.state.ts"
+import {
+  Draft,
+  DraftEffect,
+  DraftEvent,
+  Keep,
+  Line,
+  LinePick,
+  Picture,
+  Side,
+  Stepped,
+  Waiting,
+  emptyDraft
+} from "../src/Draft.state.ts"
 import type { LineShown } from "../src/internal/draftHolds.ts"
 import { shown } from "../src/internal/draftHolds.ts"
 import { decisionsIn } from "../src/internal/draftNaming.ts"
@@ -48,43 +58,33 @@ const play: {
   (events: ReadonlyArray<DraftEvent>): (from: Draft) => Stepped
   (from: Draft, events: ReadonlyArray<DraftEvent>): Stepped
 } = dual(2, (from: Draft, events: ReadonlyArray<DraftEvent>): Stepped =>
-  A.reduce(events, { draft: from, effects: Array<Stepped["effects"][number]>() } satisfies Stepped, (before, event) => {
+  A.reduce(events, Stepped.make({ draft: from }, { disableChecks: true }), (before, event) => {
     const next = step(before.draft, event)
-    return { draft: next.draft, effects: [...before.effects, ...next.effects] }
+    return Stepped.make({ draft: next.draft, effects: [...before.effects, ...next.effects] }, { disableChecks: true })
   })
 )
 
 const view: {
-  (
-    decisions: SavedDecisions,
-    matches: ReadonlyArray<number>
-  ): (revision: number) => Data.TaggedEnum.Value<DraftEvent, "ViewArrived">
-  (
-    revision: number,
-    decisions: SavedDecisions,
-    matches: ReadonlyArray<number>
-  ): Data.TaggedEnum.Value<DraftEvent, "ViewArrived">
-} = dual(
-  3,
-  (
-    revision: number,
-    decisions: SavedDecisions,
-    matches: ReadonlyArray<number>
-  ): Data.TaggedEnum.Value<DraftEvent, "ViewArrived"> =>
-    DraftEvent.ViewArrived({ waiting: false, takenBack: [], revision, decisions, open: true, confirms: 0, matches })
+  (decisions: SavedDecisions, matches: ReadonlyArray<number>): (revision: number) => DraftEvent.ViewArrived
+  (revision: number, decisions: SavedDecisions, matches: ReadonlyArray<number>): DraftEvent.ViewArrived
+} = dual(3, (revision: number, decisions: SavedDecisions, matches: ReadonlyArray<number>): DraftEvent.ViewArrived =>
+  DraftEvent.cases.ViewArrived.make(
+    { waiting: false, takenBack: [], revision, decisions, open: true, confirms: 0, matches },
+    { disableChecks: true }
+  )
 )
 
 /** The Review step drawn over revision 4, with these decisions stored. */
 const at4 = (decisions: SavedDecisions) =>
-  play(emptyDraft, [DraftEvent.Opened({ kept: O.none() }), view(4, decisions, [])]).draft
+  play(emptyDraft, [DraftEvent.cases.Opened.make({ kept: O.none() }), view(4, decisions, [])]).draft
 
 const decide: {
-  (decision: O.Option<Decision>): (rowId: string) => Data.TaggedEnum.Value<DraftEvent, "Decided">
-  (rowId: string, decision: O.Option<Decision>): Data.TaggedEnum.Value<DraftEvent, "Decided">
-} = dual(2, (rowId: string, decision: O.Option<Decision>): Data.TaggedEnum.Value<DraftEvent, "Decided"> =>
-  DraftEvent.Decided({ changes: { [rowId]: decision } })
+  (decision: O.Option<Decision>): (rowId: string) => DraftEvent.Decided
+  (rowId: string, decision: O.Option<Decision>): DraftEvent.Decided
+} = dual(2, (rowId: string, decision: O.Option<Decision>): DraftEvent.Decided =>
+  DraftEvent.cases.Decided.make({ changes: { [rowId]: decision } })
 )
-const sends = (stepped: Stepped) => A.filter(stepped.effects, DraftEffect.$is("Send"))
+const sends = (stepped: Stepped) => A.filter(stepped.effects, DraftEffect.guards.Send)
 const lastSend = (stepped: Stepped) => A.last(sends(stepped))
 
 interface Answer {
@@ -94,10 +94,10 @@ interface Answer {
 }
 const answerStart: Answer = { changed: true, notApplied: [], decidedSince: [] }
 const answered: {
-  (revision: number, more: Answer): (id: number) => Data.TaggedEnum.Value<DraftEvent, "SaveAnswered">
-  (id: number, revision: number, more: Answer): Data.TaggedEnum.Value<DraftEvent, "SaveAnswered">
-} = dual(3, (id: number, revision: number, more: Answer): Data.TaggedEnum.Value<DraftEvent, "SaveAnswered"> =>
-  DraftEvent.SaveAnswered({ id, revision, ...more })
+  (revision: number, more: Answer): (id: number) => DraftEvent.SaveAnswered
+  (id: number, revision: number, more: Answer): DraftEvent.SaveAnswered
+} = dual(3, (id: number, revision: number, more: Answer): DraftEvent.SaveAnswered =>
+  DraftEvent.cases.SaveAnswered.make({ id, revision, ...more })
 )
 
 /** One decision a closed tab kept of row a: made on revision 3, over what it saw. */
@@ -117,16 +117,17 @@ const closed: {
 } = dual(2, (parts: Side, decision: O.Option<Decision>): Side => Side.make({ ...parts, decision }))
 
 /** What a closed tab kept. */
-const entry = (parts: Partial<Waiting>): Waiting => ({
-  rows: {},
-  lines: {},
-  confirms: O.some(0),
-  leftOver: O.none(),
-  ...parts
-})
-const lineOfA = (sides: ReadonlyArray<Side>): Waiting => entry({ lines: { a: { sides, theirs: O.none() } } })
-const takeUp = (kept: Waiting) => DraftEvent.TakenUp({ here: false, kept })
-const pick = (keep: Keep) => DraftEvent.Settled({ picks: [{ rowId: "a", keep }] })
+const entry = (parts: Partial<Waiting>): Waiting =>
+  Waiting.make({
+    rows: {},
+    lines: {},
+    confirms: O.some(0),
+    leftOver: O.none(),
+    ...parts
+  })
+const lineOfA = (sides: ReadonlyArray<Side>): Waiting => entry({ lines: { a: Line.make({ sides, theirs: O.none() }) } })
+const takeUp = (kept: Waiting) => DraftEvent.cases.TakenUp.make({ here: false, kept })
+const pick = (keep: Keep) => DraftEvent.cases.Settled.make({ picks: [LinePick.make({ rowId: "a", keep })] })
 
 /** Row a's line as the screen reads it: each side's decision, whether it is this tab's and refused; and theirs. */
 const lineOf = (draft: Draft) =>
@@ -137,31 +138,37 @@ const lineOf = (draft: Draft) =>
 
 describe("a row that waited (the server decides whether it may be written)", () => {
   it("goes with what it may be written over, and a press that never waited goes without; nothing is asked first", () => {
-    const failed = play(at4({}), [decide("a", O.some(out)), DraftEvent.SaveFailed({ id: 1 })])
+    const failed = play(at4({}), [decide("a", O.some(out)), DraftEvent.cases.SaveFailed.make({ id: 1 })])
     expect(step(failed.draft, decide("b", O.some(kept))).effects).toEqual([
-      DraftEffect.Send({
-        id: 2,
-        delta: DecisionDelta.make({ set: { a: out, b: kept }, clear: [] }, { disableChecks: true }),
-        madeOn: { a: 4, b: 4 },
-        // What the server may hold of it from this tab: what it held when she began, and the leave-out sent before.
-        over: { a: [O.none(), O.some(out)] }
-      })
+      DraftEffect.cases.Send.make(
+        {
+          id: 2,
+          delta: DecisionDelta.make({ set: { a: out, b: kept }, clear: [] }, { disableChecks: true }),
+          madeOn: { a: 4, b: 4 },
+          // What the server may hold of it from this tab: what it held when she began, and the leave-out sent before.
+          over: { a: [O.none(), O.some(out)] }
+        },
+        { disableChecks: true }
+      )
     ])
   })
 
   it("is not sent by the picture given again while the import is asked anew; the next answer sends it over what it may hold", () => {
-    const failed = play(at4({}), [decide("a", O.some(out)), DraftEvent.SaveFailed({ id: 1 })]).draft
+    const failed = play(at4({}), [decide("a", O.some(out)), DraftEvent.cases.SaveFailed.make({ id: 1 })]).draft
     const again = step(
       failed,
-      DraftEvent.ViewArrived({
-        matches: [],
-        takenBack: [],
-        revision: 4,
-        decisions: {},
-        open: true,
-        confirms: 0,
-        waiting: true
-      })
+      DraftEvent.cases.ViewArrived.make(
+        {
+          matches: [],
+          takenBack: [],
+          revision: 4,
+          decisions: {},
+          open: true,
+          confirms: 0,
+          waiting: true
+        },
+        { disableChecks: true }
+      )
     )
     expect(sends(again)).toEqual([])
     expect(O.map(lastSend(step(again.draft, view(5, { b: kept }, []))), (send) => send.over)).toEqual(
@@ -170,7 +177,11 @@ describe("a row that waited (the server decides whether it may be written)", () 
   })
 
   it("decided since by somebody else, as the server answers, is a line with theirs, and is not sent again by itself", () => {
-    const sent = play(at4({}), [decide("a", O.some(out)), DraftEvent.SaveFailed({ id: 1 }), decide("b", O.some(kept))])
+    const sent = play(at4({}), [
+      decide("a", O.some(out)),
+      DraftEvent.cases.SaveFailed.make({ id: 1 }),
+      decide("b", O.some(kept))
+    ])
     const told = step(
       sent.draft,
       answered(2, 6, { ...answerStart, decidedSince: [DecidedSince.make({ rowId: "a", theirs: O.some(kept) })] })
@@ -189,23 +200,29 @@ describe("a row that waited (the server decides whether it may be written)", () 
   })
 
   it("over nothing, beside a picture that holds a decision with nothing in it, is not on a line: nobody decided it", () => {
-    const failed = play(at4({}), [decide("a", O.some(out)), DraftEvent.SaveFailed({ id: 1 })]).draft
+    const failed = play(at4({}), [decide("a", O.some(out)), DraftEvent.cases.SaveFailed.make({ id: 1 })]).draft
     const arrived = step(failed, view(5, { a: nothing }, []))
     expect([lineOf(arrived.draft), A.length(sends(arrived))]).toEqual([O.none(), 1])
   })
 
   it("over a stored decision a match took part of back is not on a line: the take-back is nobody's decision", () => {
-    const failed = play(at4({ a: accepted }), [decide("a", O.some(keptAccepted)), DraftEvent.SaveFailed({ id: 1 })])
+    const failed = play(at4({ a: accepted }), [
+      decide("a", O.some(keptAccepted)),
+      DraftEvent.cases.SaveFailed.make({ id: 1 })
+    ])
     // The match takes the stored accept back at revision 5, and names row a.
-    const taken = DraftEvent.ViewArrived({
-      waiting: false,
-      revision: 5,
-      decisions: { a: nothing },
-      open: true,
-      confirms: 0,
-      matches: [5],
-      takenBack: [{ revision: 5, rows: ["a"] }]
-    })
+    const taken = DraftEvent.cases.ViewArrived.make(
+      {
+        waiting: false,
+        revision: 5,
+        decisions: { a: nothing },
+        open: true,
+        confirms: 0,
+        matches: [5],
+        takenBack: [{ revision: 5, rows: ["a"] }]
+      },
+      { disableChecks: true }
+    )
     const arrived = step(failed.draft, taken)
     expect([lineOf(arrived.draft), A.length(sends(arrived))]).toEqual([O.none(), 1])
     // The same change with no take-back named is somebody's decision: it is said on a line.
@@ -237,8 +254,8 @@ describe("an answer belongs to its save", () => {
     const sent = step(at4({}), decide("a", O.some(out))).draft
     for (const event of [
       answered(9, 5, { ...answerStart }),
-      DraftEvent.SaveFailed({ id: 9 }),
-      DraftEvent.SaveRefused({ id: 9, reason: "No." })
+      DraftEvent.cases.SaveFailed.make({ id: 9 }),
+      DraftEvent.cases.SaveRefused.make({ id: 9, reason: "No." })
     ]) {
       expect(step(sent, event).draft).toEqual(sent)
     }
@@ -248,24 +265,30 @@ describe("an answer belongs to its save", () => {
     const sent = step(at4({}), decide("a", O.some(out))).draft
     // Somebody confirms and opens the import again while the save is out: the draft starts again.
     const reopened = play(sent, [
-      DraftEvent.ViewArrived({
-        waiting: false,
-        matches: [],
-        takenBack: [],
-        revision: 5,
-        decisions: {},
-        open: false,
-        confirms: 1
-      }),
-      DraftEvent.ViewArrived({
-        waiting: false,
-        matches: [],
-        takenBack: [],
-        revision: 6,
-        decisions: {},
-        open: true,
-        confirms: 1
-      }),
+      DraftEvent.cases.ViewArrived.make(
+        {
+          waiting: false,
+          matches: [],
+          takenBack: [],
+          revision: 5,
+          decisions: {},
+          open: false,
+          confirms: 1
+        },
+        { disableChecks: true }
+      ),
+      DraftEvent.cases.ViewArrived.make(
+        {
+          waiting: false,
+          matches: [],
+          takenBack: [],
+          revision: 6,
+          decisions: {},
+          open: true,
+          confirms: 1
+        },
+        { disableChecks: true }
+      ),
       decide("b", O.some(kept))
     ])
     expect(O.map(lastSend(reopened), (send) => send.id)).toEqual(O.some(2))
@@ -298,15 +321,18 @@ describe("one line per row", () => {
   it("is named whole when somebody else confirms the import: each side, and theirs", () => {
     const ended = step(
       takenUp.draft,
-      DraftEvent.ViewArrived({
-        waiting: false,
-        matches: [],
-        takenBack: [],
-        revision: 6,
-        decisions: { a: kept },
-        open: false,
-        confirms: 1
-      })
+      DraftEvent.cases.ViewArrived.make(
+        {
+          waiting: false,
+          matches: [],
+          takenBack: [],
+          revision: 6,
+          decisions: { a: kept },
+          open: false,
+          confirms: 1
+        },
+        { disableChecks: true }
+      )
     )
     expect(ended.draft.leftOver).toEqual(O.some({ rows: { a: O.some(out) }, beside: {}, theirs: { a: O.some(kept) } }))
   })
@@ -315,7 +341,7 @@ describe("one line per row", () => {
     // This tab kept row a and the save failed; a closed tab's left-out of it is taken up beside it.
     const asks = play(at4({}), [
       decide("a", O.some(kept)),
-      DraftEvent.SaveFailed({ id: 1 }),
+      DraftEvent.cases.SaveFailed.make({ id: 1 }),
       takeUp(entry({ rows: { a: closed({ ...closedStart }, O.some(out)) } }))
     ]).draft
     expect(lineOf(asks)).toEqual(
@@ -331,15 +357,18 @@ describe("one line per row", () => {
     expect(
       step(
         asks,
-        DraftEvent.ViewArrived({
-          waiting: false,
-          matches: [],
-          takenBack: [],
-          revision: 5,
-          decisions: {},
-          open: false,
-          confirms: 1
-        })
+        DraftEvent.cases.ViewArrived.make(
+          {
+            waiting: false,
+            matches: [],
+            takenBack: [],
+            revision: 5,
+            decisions: {},
+            open: false,
+            confirms: 1
+          },
+          { disableChecks: true }
+        )
       ).draft.leftOver
     ).toEqual(O.some(whole))
     // Removed: what this browser keeps of it is named, whole.
@@ -347,18 +376,21 @@ describe("one line per row", () => {
     // Confirmed and opened again: said, whole, and not sent into it.
     const outlived = step(
       asks,
-      DraftEvent.ViewArrived({
-        waiting: false,
-        matches: [],
-        takenBack: [],
-        revision: 6,
-        decisions: {},
-        open: true,
-        confirms: 1
-      })
+      DraftEvent.cases.ViewArrived.make(
+        {
+          waiting: false,
+          matches: [],
+          takenBack: [],
+          revision: 6,
+          decisions: {},
+          open: true,
+          confirms: 1
+        },
+        { disableChecks: true }
+      )
     )
     expect([
-      A.filter(outlived.effects, DraftEffect.$is("Say")).length,
+      A.filter(outlived.effects, DraftEffect.guards.Say).length,
       A.length(sends(outlived)),
       outlived.draft.lines
     ]).toEqual([1, 0, {}])
@@ -405,7 +437,7 @@ describe("one line per row", () => {
       closed({ ...closedStart }, O.some(out)),
       closed({ ...closedStart, seen: [saw, O.some(kept)] }, O.some(kept))
     ]
-    const picked = play(at4({}), [takeUp(lineOfA(sides)), pick(Keep.Side({ decision: O.some(out) }))])
+    const picked = play(at4({}), [takeUp(lineOfA(sides)), pick(Keep.cases.Side.make({ decision: O.some(out) }))])
     expect(O.map(lastSend(picked), (send) => [send.delta.set, send.over, send.madeOn])).toEqual(
       O.some([{ a: out }, { a: [O.none(), O.some(kept)] }, { a: 3 }])
     )
@@ -421,8 +453,8 @@ describe("one line per row", () => {
         ])
       )
     )
-    expect(sends(step(taken.draft, pick(Keep.Side({ decision: O.some(out) }))))).toEqual([])
-    const theirs = step(taken.draft, pick(Keep.Theirs()))
+    expect(sends(step(taken.draft, pick(Keep.cases.Side.make({ decision: O.some(out) }))))).toEqual([])
+    const theirs = step(taken.draft, pick(Keep.cases.Theirs.make({})))
     expect([sends(theirs), theirs.draft.lines]).toEqual([[], {}])
   })
 })
@@ -431,16 +463,18 @@ describe("the confirm while a line asks", () => {
   const asks = step(at4({}), takeUp(lineOfA([closed({ ...closedStart, refused: O.some("No.") }, O.some(out))]))).draft
 
   it("imports nothing: each press is counted, to take the person to the lines, and a dismissed line frees it", () => {
-    const once = step(asks, DraftEvent.ConfirmPressed())
-    const twice = step(once.draft, DraftEvent.ConfirmPressed())
-    expect([A.some(twice.effects, DraftEffect.$is("Confirm")), once.draft.stopped, twice.draft.stopped]).toEqual([
+    const once = step(asks, DraftEvent.cases.ConfirmPressed.make({}))
+    const twice = step(once.draft, DraftEvent.cases.ConfirmPressed.make({}))
+    expect([A.some(twice.effects, DraftEffect.guards.Confirm), once.draft.stopped, twice.draft.stopped]).toEqual([
       false,
       1,
       2
     ])
-    const dismissed = step(twice.draft, pick(Keep.Theirs()))
+    const dismissed = step(twice.draft, pick(Keep.cases.Theirs.make({})))
     expect(dismissed.draft.stopped).toBe(0)
-    expect(A.some(step(dismissed.draft, DraftEvent.ConfirmPressed()).effects, DraftEffect.$is("Confirm"))).toBe(true)
+    expect(
+      A.some(step(dismissed.draft, DraftEvent.cases.ConfirmPressed.make({})).effects, DraftEffect.guards.Confirm)
+    ).toBe(true)
   })
 })
 
@@ -593,32 +627,39 @@ describe("pictures that come late or show what she saw", () => {
     ])
     const late = step(
       answeredLater.draft,
-      DraftEvent.ViewArrived({
-        waiting: false,
-        matches: [],
-        takenBack: [],
-        revision: 5,
-        decisions: {},
-        open: false,
-        confirms: 1
-      })
+      DraftEvent.cases.ViewArrived.make(
+        {
+          waiting: false,
+          matches: [],
+          takenBack: [],
+          revision: 5,
+          decisions: {},
+          open: false,
+          confirms: 1
+        },
+        { disableChecks: true }
+      )
     )
     expect([late.draft.ended, O.isSome(late.draft.flight)]).toEqual([false, true])
   })
 
   it("a decision pressed on a screen that showed what the server holds stands over it: she saw it, and is not asked", () => {
-    // Her own kept of row b, never sent, waits beside a picture that holds the same (somebody kept it too).
-    const own: Side = {
+    // Her own kept of row row-2, never sent, waits beside a picture that holds the same (somebody kept it too).
+    const own = Side.make({
       ...closed({ ...closedStart }, O.some(kept)),
       here: true,
       madeOn: 4,
       seen: [O.none(), O.some(accepted)]
-    }
-    const draft: Draft = { ...at4({}), held: O.some({ revision: 5, decisions: { b: kept } }), unsent: { b: own } }
-    const pressed = step(draft, decide("b", O.some(accepted)))
-    expect([R.has(pressed.draft.lines, "b"), O.map(lastSend(pressed), (send) => send.over)]).toEqual([
+    })
+    const draft = Draft.make({
+      ...at4({}),
+      held: O.some(Picture.make({ revision: 5, decisions: { "row-2": kept } }, { disableChecks: true })),
+      unsent: { "row-2": own }
+    })
+    const pressed = step(draft, decide("row-2", O.some(accepted)))
+    expect([R.has(pressed.draft.lines, "row-2"), O.map(lastSend(pressed), (send) => send.over)]).toEqual([
       false,
-      O.some({ b: [O.none(), O.some(accepted), O.some(kept)] })
+      O.some({ "row-2": [O.none(), O.some(accepted), O.some(kept)] })
     ])
   })
 })
