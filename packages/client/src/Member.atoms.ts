@@ -59,7 +59,7 @@ export const whoIsSignedInAsked: Atom.Atom<boolean> = Atom.readable((get) => get
 
 /**
  * Who the API is being asked for, as one string ("member/organization", empty when nobody is known): a read is kept per
- * key (`@inventory/client/Api`), so signing in as someone else or switching organization starts every read afresh.
+ * key (`@inventory/client/Api.runtime`), so signing in as someone else or switching organization starts every read afresh.
  */
 export const memberKey: Atom.Atom<string> = Atom.map(member, keyOfMember)
 

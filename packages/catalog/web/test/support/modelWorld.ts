@@ -32,7 +32,7 @@ import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResul
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
-import { provideApi } from "@inventory/client/Api"
+import { provideApi } from "@inventory/client/Api.runtime"
 import { provideMember } from "@inventory/client/Member.runtime"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"

@@ -33,7 +33,7 @@ import { browserLocks, browserWindow } from "@beep/browser/Window.browser"
 
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { nextMicrotask } from "@inventory/client/Api"
+import { nextMicrotask } from "@inventory/client/Api.rules"
 import type { LockRefused } from "@inventory/client/Locks.browser"
 import { heldLocks, holdLock } from "@inventory/client/Locks.browser"
 import { member } from "@inventory/client/Member.atoms"

@@ -8,7 +8,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { ActivityApi, IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
 import { AccessClient } from "@inventory/access-web/Access"
-import { provideApi } from "@inventory/client/Api"
+import { provideApi } from "@inventory/client/Api.runtime"
 
 /** A registry owned by the test scope. */
 export const makeRegistry = (options?: Parameters<typeof AtomRegistry.make>[0]) =>

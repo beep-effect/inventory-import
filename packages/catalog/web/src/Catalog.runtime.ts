@@ -19,7 +19,7 @@ import type * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 
 import type { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
-import { makeApiAtoms } from "@inventory/client/Api"
+import { makeApiAtoms } from "@inventory/client/Api.runtime"
 import type { Api, Call, Fork } from "@inventory/client/ApiRuntime"
 import { makeApi } from "@inventory/client/ApiRuntime"
 import type { LiveReads } from "@inventory/client/Model"

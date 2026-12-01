@@ -45,7 +45,7 @@ import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchCol
 import { Event as ActCounted } from "@inventory/catalog-domain/Import/events/ActCounted.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
-import type { Query } from "@inventory/client/Api"
+import type { Query } from "@inventory/client/Api.runtime"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
@@ -484,7 +484,7 @@ describe("a write pressed on the page", () => {
       const [root, api, member, http, HttpClient, HttpClientRequest, HttpClientResponse] = yield* Effect.all(
         [
           Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
-          Effect.promise(() => import("@inventory/client/Api")),
+          Effect.promise(() => import("@inventory/client/Api.runtime")),
           Effect.promise(() => import("@inventory/client/Member.atoms")),
           Effect.promise(() => import("../../src/web/lib/OfThisPage.rules.ts")),
           Effect.promise(() => import("effect/http/HttpClient")),
@@ -671,7 +671,7 @@ interface BrowserWithServer {
   readonly save: Atom.AtomResultFn<void, string, NotSentElsewhere>
   readonly drawn: () => string
   readonly marcusSignsInElsewhere: (said: boolean) => void
-  readonly api: typeof import("@inventory/client/Api")
+  readonly api: typeof import("@inventory/client/Api.runtime")
   readonly member: typeof import("@inventory/client/Member.atoms")
   readonly memberRuntime: typeof import("@inventory/client/Member.runtime")
   readonly session: typeof import("@inventory/access-web/Session")
@@ -689,7 +689,7 @@ const browserWithServer = Effect.fnUntraced(function* (): Effect.fn.Return<Brows
     yield* Effect.all(
       [
         Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
-        Effect.promise(() => import("@inventory/client/Api")),
+        Effect.promise(() => import("@inventory/client/Api.runtime")),
         Effect.promise(() => import("@inventory/client/Member.atoms")),
         Effect.promise(() => import("@inventory/client/Member.runtime")),
         Effect.promise(() => import("@inventory/access-web/Session")),
@@ -1079,7 +1079,7 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
   ] = yield* Effect.all(
     [
       Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
-      Effect.promise(() => import("@inventory/client/Api")),
+      Effect.promise(() => import("@inventory/client/Api.runtime")),
       Effect.promise(() => import("@inventory/client/Member.atoms")),
       Effect.promise(() => import("@inventory/client/Member.runtime")),
       Effect.promise(() => import("@inventory/access-web/Session")),

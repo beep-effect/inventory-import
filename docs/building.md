@@ -35,7 +35,7 @@ Design in this order. Do not start from the UI.
    `src/server/App.layer.ts`.
 5. **UI** in the web package (`ItemsPage.screen.tsx`). A read is an atom, made once in the module's `.atoms.ts`:
    `catalogApi.query((api) => api.group.endpoint(...), { reactivityKeys })` (the package's `Catalog.runtime.ts`, from
-   `makeApiAtoms` in `@inventory/client/Api`), read with `useAtomValue`, with loading, empty and error states; what a
+   `makeApiAtoms` in `@inventory/client/Api.runtime`), read with `useAtomValue`, with loading, empty and error states; what a
    write changed is said with `invalidate(keys)`. A write of a value the person chose is optimistic through
    `optimisticWrite` (`@inventory/client/Optimistic.atoms`; copy `ItemEditor.screen.tsx` or the People page's role
    change); a write whose outcome only the server knows (a confirm, a take-back) is `catalogApi.ask` and shows its

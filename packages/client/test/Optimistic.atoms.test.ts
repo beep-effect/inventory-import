@@ -31,7 +31,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { beforeEach, vi } from "vitest"
 
-import { makeApiAtoms } from "@inventory/client/Api"
+import { makeApiAtoms } from "@inventory/client/Api.runtime"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import { provideMember } from "@inventory/client/Member.runtime"
 import { optimisticWrite, shown } from "@inventory/client/Optimistic.atoms"

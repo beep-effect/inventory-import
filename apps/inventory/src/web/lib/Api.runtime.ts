@@ -99,7 +99,7 @@ if (O.isSome(hot))
   })
 
 /**
- * The same runtime's services as a layer, for the atom registry (`provideApi` from `@inventory/client/Api`): the atoms
+ * The same runtime's services as a layer, for the atom registry (`provideApi` from `@inventory/client/Api.runtime`): the atoms
  * call the API through this one client, so there is one connection to DevTools and one set of traces.
  */
 export const appLayer = Layer.effectContext(appRuntime.contextEffect)

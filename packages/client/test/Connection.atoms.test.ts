@@ -33,7 +33,7 @@ import * as TestClock from "effect/testing/TestClock"
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { afterEach, beforeEach, vi } from "vitest"
 
-import { heldReadMembers, makeApiAtoms } from "@inventory/client/Api"
+import { heldReadMembers, makeApiAtoms } from "@inventory/client/Api.runtime"
 import { askedAgainWhenBack } from "@inventory/client/Connection.atoms"
 import { serverAnswered } from "@inventory/client/Connection.browser"
 import { request } from "@inventory/client/Http.browser"

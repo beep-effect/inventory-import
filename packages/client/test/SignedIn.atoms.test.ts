@@ -30,7 +30,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { onTestFinished } from "vitest"
 
-import { makeApiAtoms } from "@inventory/client/Api"
+import { makeApiAtoms } from "@inventory/client/Api.runtime"
 import { keptOfMember, ofMember } from "@inventory/client/Member.atoms"
 import { answeredFor, askedOfAnswer, memberOfAnswer } from "@inventory/client/Member.rules"
 import {

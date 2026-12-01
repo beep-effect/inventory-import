@@ -22,7 +22,8 @@ import { data, droppedFiles, inputInPicker, query } from "@beep/browser/Dom.brow
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { apiNow, registryOf } from "@inventory/client/Api"
+import { registryOf } from "@inventory/client/Api.atoms"
+import { apiNow } from "@inventory/client/Api.runtime"
 import { request } from "@inventory/client/Http.browser"
 import { member, ofMember } from "@inventory/client/Member.atoms"
 import { fileNotKept, sayError } from "@inventory/client/SayError"

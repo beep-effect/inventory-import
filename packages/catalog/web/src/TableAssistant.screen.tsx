@@ -30,7 +30,8 @@ import { maxPrompt } from "@inventory/catalog-contract/Assistant/View.read"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { rulesRead } from "@inventory/catalog-domain/Assistant/TableView.rules"
-import { apiNow, apiRuntime, press, registryOf } from "@inventory/client/Api"
+import { registryOf } from "@inventory/client/Api.atoms"
+import { apiNow, press } from "@inventory/client/Api.runtime"
 import { member, memberKey, ofMember } from "@inventory/client/Member.atoms"
 import { sayCause } from "@inventory/client/SayError"
 import type { ProgressScope } from "@inventory/review/SavedProgress"
@@ -40,7 +41,6 @@ import { Input } from "@inventory/ui/components/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import { Spinner } from "@inventory/ui/components/spinner"
 
-import { catalogApi } from "./Catalog.runtime.ts"
 import {
   answererName,
   conversationKey,
@@ -50,6 +50,7 @@ import {
   writeConversation
 } from "./Conversation.state.ts"
 import { Applied, Conversation, Entry } from "./Conversation.state.ts"
+import { askAssistant } from "./Items.atoms.ts"
 import { Sort, ViewState } from "./internal/view.ts"
 import { ViewFilter, applyAll, describe, overtaken, takeBack } from "./internal/view.ts"
 
@@ -274,20 +275,6 @@ export const stillAsked = (input: {
   )
 }
 
-/** What the assistant is asked: the words, the table, its columns, and whether it can be searched. */
-interface Asked {
-  readonly prompt: string
-  readonly table: string
-  readonly columns: ColumnCatalog
-  readonly searchable: boolean
-}
-
-/** One request to the assistant, sent once: a model's answer is not asked for twice. */
-const askAssistant = apiRuntime.fn<Asked>()((asked: Asked) =>
-  // The person's words, as typed: their bounds are checked as the request is encoded, as before.
-  catalogApi.ask((api) => api.assistant.view({ payload: ViewRequest.make(asked, { disableChecks: true }) }))
-)
-
 /** Where one table's conversation ends now: a new value when it has a new last line. */
 type LastLine = {
   readonly table: string
@@ -387,7 +374,11 @@ export function TableAssistant(props: {
       press({
         registry,
         write: askAssistant,
-        value: { prompt: typed, table: props.name, columns: props.columns, searchable: props.searchable },
+        // The person's words, as typed: their bounds are checked as the request is encoded, as before.
+        value: ViewRequest.make(
+          { prompt: typed, table: props.name, columns: props.columns, searchable: props.searchable },
+          { disableChecks: true }
+        ),
         ended: (exit) => {
           setOut(O.none())
           if (!stillAsked({ registry, table: props.name, asked })) {

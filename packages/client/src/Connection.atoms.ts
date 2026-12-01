@@ -14,7 +14,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { apiRuntime } from "./Api.atoms.ts"
+import { apiRuntime } from "./Api.runtime.ts"
 import { heardWhenBack } from "./Connection.browser.ts"
 import { failureOf } from "./SayError.rules.ts"
 

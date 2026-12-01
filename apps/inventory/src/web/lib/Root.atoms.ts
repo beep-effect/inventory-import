@@ -16,7 +16,7 @@ import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { actor, askedWhenChangedElsewhere, session, signedInAsked } from "@inventory/access-web/Session"
-import { provideApi } from "@inventory/client/Api"
+import { provideApi } from "@inventory/client/Api.runtime"
 import { askedAgainWhenBack } from "@inventory/client/Connection.atoms"
 import { provideMember, provideWhoIsSignedInAsked } from "@inventory/client/Member.runtime"
 import { thisTab } from "@inventory/client/Tab.atoms"
@@ -46,7 +46,7 @@ const kept: ReadonlyArray<Atom.Atom<unknown>> = [thisTab, sessionAskedAgain, ask
 /**
  * The app's registry, with everything the page starts with in it. `api` is the layer every web package's atoms call the
  * API through. An atom nobody reads is dropped 400 ms later; a read of the API is kept for `keepUnwatched`
- * (@inventory/client/Api).
+ * (@inventory/client/Api.runtime).
  */
 export const rootRegistry = <R>(input: { readonly api: Layer.Layer<R> }): AtomRegistry.AtomRegistry => {
   const registry = AtomRegistry.make({

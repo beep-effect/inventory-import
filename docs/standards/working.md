@@ -32,7 +32,7 @@ can follow.
   while it reads and saves.
 - **A long step is shown step by step**, never one long wait with no word: reading, checking, saving, each with its
   count. Check: the result of each step appears as it finishes, not all at the end.
-- **Data already fetched shows at once.** A read is an atom (`makeApiAtoms(tag).query` in `@inventory/client/Api`): what
+- **Data already fetched shows at once.** A read is an atom (`makeApiAtoms(tag).query` in `@inventory/client/Api.runtime`): what
   it answered is kept for five minutes after the last screen stops reading it, a return shows it at once and asks
   again behind it, the session is asked once, a write says what it changed (`invalidate(keys)`, the keys in each
   package's record of keys (`Catalog.data.ts`, `Access.data.ts`)), and its button is disabled while it is pending (the record editor's Save, `packages/catalog/web/src/ItemEditor.screen.tsx`). Check: switch views twice
