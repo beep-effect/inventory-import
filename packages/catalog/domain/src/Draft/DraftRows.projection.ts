@@ -338,7 +338,10 @@ const factsOf: {
   (input: DraftRowsInput, before: ReadonlyArray<DraftFact>): ReadonlyArray<DraftFact>
 } = dual(2, (input: DraftRowsInput, before: ReadonlyArray<DraftFact>): ReadonlyArray<DraftFact> => {
   const counted = (change: number) => DraftFact.cases.Counted.make({ change, group: false })
-  const stood = (change: number, standing: DraftStanding) => DraftFact.cases.Stood.make({ change, standing })
+  const stood: {
+    (standing: DraftStanding): (change: number) => DraftFact
+    (change: number, standing: DraftStanding): DraftFact
+  } = dual(2, (change: number, standing: DraftStanding): DraftFact => DraftFact.cases.Stood.make({ change, standing }))
   return Match.type<DraftRowsInput["event"]>().pipe(
     Match.tagsExhaustive({
       ImportStaged: (event): ReadonlyArray<DraftFact> => [

@@ -296,14 +296,21 @@ describe("a request's earlier tries, held", () => {
   const { rows: _rows, ...fromTable } = reviewed
   const head = StagedHead.make(fromTable)
   const net = column("Net cost")
-  const choice = (index: number, at: number): MappingChoice =>
+  const choice: {
+    (at: number): (index: number) => MappingChoice
+    (index: number, at: number): MappingChoice
+  } = dual(2, (index: number, at: number): MappingChoice =>
     MappingChoice.make({
       field: "unitCost",
       column: O.some(index),
       by: "person",
       at
     })
-  const move = (was: number, index: number, at: number): ColumnMove =>
+  )
+  const move: {
+    (index: number, at: number): (was: number) => ColumnMove
+    (was: number, index: number, at: number): ColumnMove
+  } = dual(3, (was: number, index: number, at: number): ColumnMove =>
     ColumnMove.make({
       field: "unitCost",
       at,
@@ -311,6 +318,7 @@ describe("a request's earlier tries, held", () => {
       column: O.some(index),
       knownFrom: O.none()
     })
+  )
   // A match of unit cost to "Net cost", asked of a draft at revision 4.
   const firstTry = heldToTries({
     earlier: O.none(),
@@ -490,8 +498,13 @@ describe("accepts made before their field's column was matched again, as the sav
     "row-55": { accepted: ["unitCost", "uom"], edits: { name: "Steel Tube 1in" } },
     "row-18": { reverted: ["name"] }
   })
-  const judgeWith = (madeOn: Readonly<Record<string, number>>, decisions: typeof set) =>
+  type Judged = ReturnType<typeof withoutStaleDecisions>
+  const judgeWith: {
+    (decisions: typeof set): (madeOn: Readonly<Record<string, number>>) => Judged
+    (madeOn: Readonly<Record<string, number>>, decisions: typeof set): Judged
+  } = dual(2, (madeOn: Readonly<Record<string, number>>, decisions: typeof set): Judged =>
     withoutStaleDecisions({ choices, moves, madeOn, set: decisions, changed: [] })
+  )
   const judge = (madeOn: Readonly<Record<string, number>>) => judgeWith(madeOn, set)
 
   it("are taken out and named; the rest of the decision, and every other row, is applied", () => {

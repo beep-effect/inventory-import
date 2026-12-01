@@ -198,11 +198,17 @@ export const commitStep: {
       })
     }
     const fresh = A.map(write.plan.rows, outcomeFor)
-    const sameRow = (a: MemOutcome, b: MemOutcome): boolean =>
-      a.organizationId === b.organizationId &&
-      a.importId === b.importId &&
-      a.rowNumber === b.rowNumber &&
-      a.part === b.part
+    const sameRow: {
+      (b: MemOutcome): (a: MemOutcome) => boolean
+      (a: MemOutcome, b: MemOutcome): boolean
+    } = dual(
+      2,
+      (a: MemOutcome, b: MemOutcome): boolean =>
+        a.organizationId === b.organizationId &&
+        a.importId === b.importId &&
+        a.rowNumber === b.rowNumber &&
+        a.part === b.part
+    )
     const outcomes = [...A.filter(state.outcomes, (old) => !A.some(fresh, (next) => sameRow(old, next))), ...fresh]
     // A changed value is recorded only for a row this confirm really wrote, and only once.
     const changes = A.reduce(written, state.changes, (list, row) => {
@@ -402,12 +408,16 @@ export const takeBackStep: {
     readonly items: ReadonlyArray<MemItem>
     readonly replaced: ReadonlyArray<MemReplaced>
   }): { readonly items: ReadonlyArray<MemItem>; readonly replaced: ReadonlyArray<MemReplaced> } => {
-    const usable = (copy: MemReplaced, items: ReadonlyArray<MemItem>): boolean =>
+    const usable: {
+      (items: ReadonlyArray<MemItem>): (copy: MemReplaced) => boolean
+      (copy: MemReplaced, items: ReadonlyArray<MemItem>): boolean
+    } = dual(2, (copy: MemReplaced, items: ReadonlyArray<MemItem>): boolean =>
       A.some(
         items,
         (entry) =>
           entry.organizationId === org && entry.item.id === copy.itemId && entry.item.revision === copy.revisionAfter
       )
+    )
     const replaced = A.map(from.replaced, (copy) =>
       copy.organizationId === org && !copy.restored && isMarked(copy.confirm) && usable(copy, from.items)
         ? { ...copy, restored: true }

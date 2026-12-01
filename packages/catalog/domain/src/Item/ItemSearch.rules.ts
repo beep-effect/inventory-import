@@ -8,6 +8,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -76,7 +77,10 @@ export const closeMatches = (word: string): ReadonlyArray<string> => {
   const before = (i: number) => A.take(letters, i)
   const after = (i: number) => A.drop(letters, i)
   // `A.range` is never empty (a range that runs backwards is its start), so an empty one is said here.
-  const indices = (from: number, to: number): ReadonlyArray<number> => (from > to ? [] : A.range(from, to))
+  const indices: {
+    (to: number): (from: number) => ReadonlyArray<number>
+    (from: number, to: number): ReadonlyArray<number>
+  } = dual(2, (from: number, to: number): ReadonlyArray<number> => (from > to ? [] : A.range(from, to)))
   const dropped = A.map(indices(0, n - 1), (i) => join([...before(i), ...after(i + 1)]))
   const wrong = A.map(indices(1, n - 2), (i) => join([...before(i), "_", ...after(i + 1)]))
   const missing = A.map(indices(1, n - 1), (i) => join([...before(i), "_", ...after(i)]))

@@ -388,11 +388,15 @@ export const ItemStoreMemory: Layer.Layer<ItemStore, never, CatalogMemoryRef> = 
   Effect.gen(function* () {
     const ref = yield* CatalogMemoryRef
     const random = yield* SecureRandom.SecureRandom
-    const of = (state: CatalogState, organizationId: OrganizationId): ReadonlyArray<StoredItem> =>
+    const of: {
+      (organizationId: OrganizationId): (state: CatalogState) => ReadonlyArray<StoredItem>
+      (state: CatalogState, organizationId: OrganizationId): ReadonlyArray<StoredItem>
+    } = dual(2, (state: CatalogState, organizationId: OrganizationId): ReadonlyArray<StoredItem> =>
       A.map(
         A.filter(state.items, (entry) => entry.organizationId === organizationId),
         (entry) => entry.item
       )
+    )
     const page: ItemStoreShape["page"] = dual(
       2,
       Effect.fnUntraced(function* (self: ItemQuery, organizationId: OrganizationId): Effect.fn.Return<ItemPage> {

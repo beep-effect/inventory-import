@@ -145,6 +145,9 @@ const request = (input: (typeof Save)["~type.make.in"]) => {
     { disableChecks: true }
   )
 }
+/** A match Marcus sends, as the import's endpoint answers it. */
+type Matched = Effect.Effect<Effect.Success<ReturnType<Imports["match"]>>, Effect.Error<ReturnType<Imports["match"]>>>
+
 interface People {
   readonly params: { readonly id: ImportId }
   readonly marcusSaves: (
@@ -153,10 +156,10 @@ interface People {
   readonly danaSaves: (
     save: (typeof Save)["~type.make.in"]
   ) => Effect.Effect<SaveAnswer, Effect.Error<ReturnType<Imports["decide"]>>>
-  readonly matched: (
-    field: Field,
-    heading: (typeof headings)[number]
-  ) => Effect.Effect<Effect.Success<ReturnType<Imports["match"]>>, Effect.Error<ReturnType<Imports["match"]>>>
+  readonly matched: {
+    (heading: (typeof headings)[number]): (field: Field) => Matched
+    (field: Field, heading: (typeof headings)[number]): Matched
+  }
   readonly stored: (rows: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<O.Option<RowDecision>>, ImportNotFound>
 }
 
@@ -177,8 +180,9 @@ const people: {
     /** Dana's save, with the rows that waited. */
     danaSaves: (save: (typeof Save)["~type.make.in"]) =>
       imports.decide({ params, payload: request(save) }).pipe(as(dana)),
-    matched: (field: Field, heading: (typeof headings)[number]) =>
-      imports.match({ params, payload: { field, column: O.some(column(heading)) } }).pipe(as(marcus)),
+    matched: dual(2, (field: Field, heading: (typeof headings)[number]): Matched =>
+      imports.match({ params, payload: { field, column: O.some(column(heading)) } }).pipe(as(marcus))
+    ),
     stored: (rows: ReadonlyArray<string>) =>
       Effect.map(imports.get({ params }).pipe(as(dana)), (now) => A.map(rows, (row) => R.get(now.decisions, row)))
   }
@@ -668,8 +672,12 @@ const seededSacks = Effect.gen(function* () {
 
 describe("a row that waited across a match, and the items since", () => {
   // Each on a store of its own: an item one stocks is never another's.
-  const alone = (name: string, body: () => Effect.Effect<void, unknown, Layer.Success<typeof App>>) =>
+  const alone: {
+    (body: () => Effect.Effect<void, unknown, Layer.Success<typeof App>>): (name: string) => void
+    (name: string, body: () => Effect.Effect<void, unknown, Layer.Success<typeof App>>): void
+  } = dual(2, (name: string, body: () => Effect.Effect<void, unknown, Layer.Success<typeof App>>): void =>
     layer(App)(name, (it) => it.effect(name, body))
+  )
 
   alone(
     "a Replace the match left, put back by a colleague since: named, though an item was stocked since",
@@ -1800,8 +1808,12 @@ describe("who may send a save with rows that waited", () => {
 
 describe("a row that waited, and who last saved what is stored", () => {
   // Each on a store of its own: an item one stocks is never another's.
-  const alone = (name: string, body: () => Effect.Effect<void, unknown, Layer.Success<typeof App>>) =>
+  const alone: {
+    (body: () => Effect.Effect<void, unknown, Layer.Success<typeof App>>): (name: string) => void
+    (name: string, body: () => Effect.Effect<void, unknown, Layer.Success<typeof App>>): void
+  } = dual(2, (name: string, body: () => Effect.Effect<void, unknown, Layer.Success<typeof App>>): void =>
     layer(App)(name, (it) => it.effect(name, body))
+  )
 
   /** The sacks staged and stocked, and a save as each person sends it: waited (`sends`) or live (`presses`). */
   const sackSeen = Effect.gen(function* () {

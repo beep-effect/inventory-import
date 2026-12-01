@@ -146,7 +146,10 @@ describe("a word with one letter different", () => {
   )
 
   it("covers the misspellings people type", () => {
-    const finds = (typed: string, text: string) => A.some(closeMatches(typed), (pattern) => like(text, pattern))
+    const finds: {
+      (text: string): (typed: string) => boolean
+      (typed: string, text: string): boolean
+    } = dual(2, (typed: string, text: string): boolean => A.some(closeMatches(typed), (pattern) => like(text, pattern)))
     expect(finds("washr", "Split lock washer M8")).toBe(true)
     expect(finds("gasgket", "Flange gasket 2 in")).toBe(true)
     expect(finds("swivle", "Swivel caster 3")).toBe(true)
