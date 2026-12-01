@@ -32,7 +32,7 @@ import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
-import { RepoError } from "../../Cli.errors.ts"
+import { RepoError, Unencodable } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -279,7 +279,11 @@ export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(functio
         { version: 2, configs: [{ file_paths: A.map(files, (file) => repo.join(repo.root, file)), rules: [] }] },
         { disableChecks: true }
       )
-    ).pipe(Effect.orDie)
+    ).pipe(
+      Effect.catchTag("SchemaError", () =>
+        Effect.die(Unencodable.make({ message: "the request to oxlint for the rules' owners did not encode" }))
+      )
+    )
     const answer = yield* repo.run(owners, ["headless"], { stdin: request, env: { OXC_LOG: "debug" } })
     const summary = Str.match(/Done assigning files to programs\. Total programs: \d+\. Unmatched files: (\d+)/)(
       answer.stderr
