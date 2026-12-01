@@ -10,7 +10,7 @@ import * as R from "effect/Record"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
-import { fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
+import { fields } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
 import type { ColumnsAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
@@ -21,7 +21,8 @@ import { hasRole } from "@inventory/kernel/Role"
 
 import { dismissalsKey, takeBackDismissals } from "./Draft.atoms.ts"
 import { liveReview } from "./LiveReview.atoms.ts"
-import { decidedAgain, inFileOrder, matchWords, takenPartsWords } from "./internal/leftOver.ts"
+import { takenPartsSentence } from "./TakeBack.rules.ts"
+import { decidedAgain, inFileOrder, matchWords } from "./internal/leftOver.ts"
 
 /** One line per matching, field and kind of decision, until its rows are decided again or the line is dismissed. */
 const matchNoticesOf = (input: {
@@ -54,27 +55,23 @@ const matchNoticesOf = (input: {
     const rows = A.map(ordered, ([rowId]) => rowId)
     if (A.isReadonlyArrayEmpty(rows)) return []
     const by = O.flatMap(change, (change) => R.get(review.namesByChange, String(change)))
-    const lead = O.match(O.all({ by, match }), {
-      onNone: () => `A match affected ${fieldLabels[part.field]}`,
-      onSome: ({ by, match }) => {
-        const before = O.map(R.get(matches, String(part.matching - 1)), (entry) => entry.columns[part.field])
-        const movedTo = O.flatMap(before, (column) =>
-          column.kind === "column"
-            ? A.findFirst(fields, (field) => {
-                const after = match.columns[field]
-                return field !== part.field && after.kind === "column" && after.index === column.index
-              })
-            : O.none()
-        )
-        return matchWords({
-          by,
-          field: part.field,
-          matched: movedTo,
-          reads: O.some(match.columns[part.field].kind === "column")
-        })
-      }
+    const before = O.map(R.get(matches, String(part.matching - 1)), (entry) => entry.columns[part.field])
+    const movedTo = O.flatMap(O.all({ before, match }), ({ before, match }) =>
+      before.kind === "column"
+        ? A.findFirst(fields, (field) => {
+            const after = match.columns[field]
+            return field !== part.field && after.kind === "column" && after.index === before.index
+          })
+        : O.none()
+    )
+    // A match saved before names were recorded has none: the same words, without it.
+    const lead = matchWords({
+      by,
+      field: part.field,
+      matched: movedTo,
+      reads: O.map(match, (entry) => entry.columns[part.field].kind === "column")
     })
-    const words = takenPartsWords({
+    const words = takenPartsSentence({
       lead,
       kind: part.kind,
       count: rows.length,
@@ -86,7 +83,7 @@ const matchNoticesOf = (input: {
 }
 
 /** The notices for this member and import, including matches made before this screen opened. */
-export const modelMatchNotices = perKey((id: ImportId) =>
+export const modelMatchNoticesOf = perKey((id: ImportId) =>
   Atom.readable((get) => {
     const actor = get(member)
     const review = AsyncResult.value(get(liveReview(id)))
@@ -106,7 +103,7 @@ export const modelMatchNotices = perKey((id: ImportId) =>
 )
 
 /** Dismiss this notice for this member and import. Other members' notices remain in their own browser state. */
-export const dismissModelMatchNotice = perKey((id: ImportId) =>
+export const dismissModelMatchNoticeOf = perKey((id: ImportId) =>
   Atom.writable(
     () => undefined,
     (ctx, notice: string) => {

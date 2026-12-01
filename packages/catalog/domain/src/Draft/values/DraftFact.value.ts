@@ -9,6 +9,8 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { absentAsNone } from "@inventory/kernel/Wire"
+
 import { Columns } from "../../Import/values/Columns.value.ts"
 import { Change } from "../../values/Change.value.ts"
 import { Flags } from "../../values/Flags.value.ts"
@@ -43,7 +45,14 @@ export const DraftFact = S.TaggedUnion({
       S.annotateKey({ description: "The import's matching: 0 as staged, one more at each match" })
     ),
     change: Change.pipe(S.annotateKey({ description: "The change that recorded the match; 0 for the staging" })),
-    byName: S.optional(S.String).annotateKey({ description: "The matcher’s display name at the press" }),
+    by: S.String.pipe(
+      absentAsNone({ description: "The member who matched; none for the staging" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    byName: S.String.pipe(
+      absentAsNone({ description: "The matcher’s display name at the press" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     columns: Columns.pipe(S.annotateKey({ description: "Which column fills each field, as the event says it" }))
   },
   Own: {
@@ -51,7 +60,10 @@ export const DraftFact = S.TaggedUnion({
     act: Change.pipe(S.annotateKey({ description: "The change of the act" })),
     step: Step.annotateKey({ description: "The step of the act" }),
     label: Label.annotateKey({ description: "The label of the act" }),
-    actorName: S.optional(S.String).annotateKey({ description: "The actor’s display name at the press" }),
+    actorName: S.String.pipe(
+      absentAsNone({ description: "The actor’s display name at the press" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     actor: S.String.annotateKey({ description: "The member who acted" }),
     redoes: Change.pipe(S.annotateKey({ description: "The undone change this act redoes" }), S.OptionFromOptionalKey),
     holds: Change.pipe(S.annotateKey({ description: "The change of the decision the row holds after it; 0 for none" })),
@@ -63,7 +75,10 @@ export const DraftFact = S.TaggedUnion({
     step: Step.pipe(S.annotateKey({ description: "The step that names the group" })),
     change: Change.pipe(S.annotateKey({ description: "The change that recorded it" })),
     by: S.String.pipe(S.annotateKey({ description: "The member who made it" })),
-    byName: S.optional(S.String).annotateKey({ description: "The group author’s display name at the press" }),
+    byName: S.String.pipe(
+      absentAsNone({ description: "The group author’s display name at the press" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     madeOn: S.Int.pipe(S.annotateKey({ description: "The import's matching it was made on" })),
     label: Label.annotateKey({ description: "The label of the group decision" }),
     patch: Patch.pipe(S.annotateKey({ description: "What it does to each of its rows, as one text" })),
@@ -108,7 +123,8 @@ export declare namespace DraftFact {
       readonly matching: number
       readonly change: number
       readonly columns: string
-      readonly byName?: string | undefined
+      readonly by?: string
+      readonly byName?: string
     }
   }
   export type Own = Extract<DraftFact, { readonly _tag: "Own" }>
@@ -120,7 +136,7 @@ export declare namespace DraftFact {
       readonly step: string
       readonly label: string
       readonly actor: string
-      readonly actorName?: string | undefined
+      readonly actorName?: string
       readonly redoes?: number
       readonly holds: number
       readonly by: string
@@ -135,7 +151,7 @@ export declare namespace DraftFact {
       readonly step: string
       readonly change: number
       readonly by: string
-      readonly byName?: string | undefined
+      readonly byName?: string
       readonly madeOn: number
       readonly label: string
       readonly patch: string

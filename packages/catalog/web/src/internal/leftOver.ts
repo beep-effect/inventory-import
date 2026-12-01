@@ -23,6 +23,7 @@ import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 
 import type { LinePick, Named, RowDecision, Side } from "../Draft.state.ts"
 import { Keep, sameDecision } from "../Draft.state.ts"
+import { takenPartsSentence } from "../TakeBack.rules.ts"
 import type { LineShown } from "./draftHolds.ts"
 
 const label = (field: string): string =>
@@ -317,28 +318,40 @@ export const linesTitle = (groups: ReadonlyArray<LineGroup>): string => {
   return `${rowsCounted(count)} ${count === 1 ? "waits" : "wait"} for you`
 }
 
-/** How many rows of one take-back are named by number before the rest are counted. */
-const rowsNamedInLine = 10
-
-/** What a match did to the field whose decisions it took back: matched again, cleared, or moved off its column. */
+/**
+ * What a match did to the field whose decisions it took back: matched again, cleared, or moved off its column, led by
+ * whoever matched. A match whose event has no recorded name says the same words without it (Benjamin, 2026-11-30).
+ *
+ * @example matchWords({ by: O.none(), field: "sku", matched: O.none(), reads: O.some(false) })
+ * // "The column of SKU was cleared"
+ */
 export const matchWords = ({
   by,
   field,
   matched,
   reads
-}: Omit<Pick<MatchTakeBack, "by" | "field" | "matched" | "reads">, "by"> & { readonly by: string }): string => {
+}: Pick<MatchTakeBack, "field" | "matched" | "reads"> & { readonly by: O.Option<string> }): string => {
   // An entry stored before either was kept says the field was matched again.
   const lost = O.exists(reads, (readsOne) => !readsOne)
-  return O.match(
-    O.filter(matched, (other) => other !== field),
-    {
-      onNone: () => (lost ? `${by} cleared the column of ${label(field)}` : `${by} matched ${label(field)} again`),
-      onSome: (other) =>
-        lost
-          ? `${by} gave the column of ${label(field)} to ${label(other)}`
-          : `${by} gave the column of ${label(field)} to ${label(other)}, and ${label(field)} now reads another`
-    }
-  )
+  const moved = O.filter(matched, (other) => other !== field)
+  return O.match(by, {
+    onNone: () =>
+      O.match(moved, {
+        onNone: () => (lost ? `The column of ${label(field)} was cleared` : `${label(field)} was matched again`),
+        onSome: (other) =>
+          lost
+            ? `The column of ${label(field)} was given to ${label(other)}`
+            : `The column of ${label(field)} was given to ${label(other)}, and ${label(field)} now reads another`
+      }),
+    onSome: (by) =>
+      O.match(moved, {
+        onNone: () => (lost ? `${by} cleared the column of ${label(field)}` : `${by} matched ${label(field)} again`),
+        onSome: (other) =>
+          lost
+            ? `${by} gave the column of ${label(field)} to ${label(other)}`
+            : `${by} gave the column of ${label(field)} to ${label(other)}, and ${label(field)} now reads another`
+      })
+  })
 }
 
 /**
@@ -348,36 +361,8 @@ export const matchWords = ({
  * @example takeBackWords({ by: "Marcus", field: "sku", kind: "stored", count: 2, rows: ["row-4", "row-9"] })
  * // "Marcus matched SKU again: 2 keep-or-replace answers were taken back, on rows 4 and 9."
  */
-export const takeBackWords = (taken: MatchTakeBack): string => takenPartsWords({ ...taken, lead: matchWords(taken) })
-
-/** Name a match's affected rows and count, using the available description of the match. */
-export const takenPartsWords = (taken: {
-  readonly lead: string
-  readonly kind: TakenBackKind
-  readonly count: number
-  readonly rows: ReadonlyArray<string>
-}): string => {
-  const one = taken.count === 1
-  const kinds: Record<TakenBackKind, string> = {
-    accept: one ? "accepted proposal was" : "accepted proposals were",
-    stored: one ? "keep-or-replace answer was" : "keep-or-replace answers were",
-    twin: one ? "row kept over its twin was" : "rows kept over their twins were",
-    undo: one ? "undone fix was" : "undone fixes were"
-  }
-  const numbers = A.map(A.take(taken.rows, rowsNamedInLine), (id) => Str.replace(/^row-/, "")(id))
-  const more = taken.count - numbers.length
-  const listed = A.match(numbers, {
-    onEmpty: () => "",
-    onNonEmpty: (numbers) =>
-      more > 0
-        ? `${A.join(numbers, ", ")} and ${more} more`
-        : numbers.length === 1
-          ? A.join(numbers, "")
-          : `${A.join(A.take(numbers, numbers.length - 1), ", ")} and ${A.lastNonEmpty(numbers)}`
-  })
-  const where = A.isReadonlyArrayEmpty(numbers) ? "" : `, on ${one ? "row" : "rows"} ${listed}`
-  return `${taken.lead}: ${taken.count} ${kinds[taken.kind]} taken back${where}.`
-}
+export const takeBackWords = (taken: MatchTakeBack): string =>
+  takenPartsSentence({ ...taken, lead: matchWords({ ...taken, by: O.some(taken.by) }) })
 
 /** True when a row's stored decision has that part again: it was decided again since the match took it back. */
 export const decidedAgain: {

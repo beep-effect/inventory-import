@@ -15,7 +15,7 @@ import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as EffectCsv from "effect/encoding/Csv"
 
-import { Csv } from "@beep/csv/Csv"
+import * as Csv from "@beep/csv/Csv"
 import type { CsvParseError } from "@beep/csv/CsvError"
 import { CsvFixedDelimiter, CsvReadOptions, CsvWriteOptions } from "@beep/csv/CsvOptions"
 import { CsvRecord, CsvTable } from "@beep/csv/CsvTable"

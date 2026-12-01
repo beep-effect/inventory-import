@@ -100,8 +100,12 @@ export class XlsxRow extends S.Opaque<XlsxRow, { readonly brand: unique symbol }
     A.every(row.cells, (cell) => !holdsSomething(cell.value))
 
   /** The cell at a column, when the row has one there. */
-  static readonly cellAt = (row: Pick<XlsxRow, "cells">, column: XlsxColumn): O.Option<XlsxRow["cells"][number]> =>
+  static readonly cellAt: {
+    (row: Pick<XlsxRow, "cells">, column: XlsxColumn): O.Option<XlsxRow["cells"][number]>
+    (column: XlsxColumn): (row: Pick<XlsxRow, "cells">) => O.Option<XlsxRow["cells"][number]>
+  } = dual(2, (row: Pick<XlsxRow, "cells">, column: XlsxColumn): O.Option<XlsxRow["cells"][number]> =>
     A.findFirst(row.cells, (cell) => cell.column === column)
+  )
 }
 
 /** `XlsxRow` on the wire. */
@@ -502,10 +506,12 @@ export class XlsxWorkbook extends S.Opaque<XlsxWorkbook, { readonly brand: uniqu
   }
 
   /** The sheet of a name, whatever the case, when the workbook has it. */
-  static readonly sheet = (
-    workbook: Pick<XlsxWorkbook, "sheets">,
-    name: string
-  ): O.Option<XlsxWorkbook["sheets"][number]> => findSheetByName(workbook.sheets, name, (sheet) => sheet.info.name)
+  static readonly sheet: {
+    (workbook: Pick<XlsxWorkbook, "sheets">, name: string): O.Option<XlsxWorkbook["sheets"][number]>
+    (name: string): (workbook: Pick<XlsxWorkbook, "sheets">) => O.Option<XlsxWorkbook["sheets"][number]>
+  } = dual(2, (workbook: Pick<XlsxWorkbook, "sheets">, name: string): O.Option<XlsxWorkbook["sheets"][number]> =>
+    findSheetByName(workbook.sheets, name, (sheet) => sheet.info.name)
+  )
 
   /** The sheets a person sees in Excel's tabs. */
   static readonly visible = (workbook: Pick<XlsxWorkbook, "sheets">): ReadonlyArray<XlsxWorkbook["sheets"][number]> =>

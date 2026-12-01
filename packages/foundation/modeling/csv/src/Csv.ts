@@ -6,7 +6,7 @@
  *
  * There are no streaming channels here: a strict read or write of a stream is Effect's own `effect/encoding/Csv`
  * (`decodeString`, `decode`, `encodeString`, `encode`), which the tests use as the oracle. A large file read leniently
- * goes through `Csv.parseBytesInPiecesResult`, which reports progress and gives the result of reading at once.
+ * goes through `parseBytesInPiecesResult`, which reports progress and gives the result of reading at once.
  *
  * Cycle firewall: the engine in `internal/` returns records and findings as schema values and never imports this
  * module; only this module decides that a fatal finding fails, and builds the `CsvParseError`.
@@ -304,9 +304,8 @@ const tableFromText: {
     })
   )
 )
-
 /**
- * A domain codec bound to its two directions, returned by {@link Csv.bind}.
+ * A domain codec bound to its two directions, returned by {@link bind}.
  *
  * @category models
  */
@@ -322,12 +321,12 @@ export interface CsvBoundCodec<T, RD = never, RE = never> {
 // ── the facade ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * Static entry points for reading and writing CSV. Not instantiable.
+ * Reads CSV text, synchronously. A lenient read succeeds with its warnings in `outcome`.
  *
  * **Example** (Read a messy file leniently)
  *
  * ```ts
- * import { Csv } from "@beep/csv/Csv"
+ * import * as Csv from "@beep/csv/Csv"
  * import { CsvReadOptions } from "@beep/csv/CsvOptions"
  * import { CsvRead } from "@beep/csv/CsvRead"
  * import * as Effect from "effect/Effect"
@@ -340,155 +339,224 @@ export interface CsvBoundCodec<T, RD = never, RE = never> {
  *
  * @category utilities
  */
-export class Csv {
-  private constructor() {}
+export const parseResult: {
+  (text: string, options: CsvReadOptions): Result.Result<CsvRead, CsvParseError>
+  (options: CsvReadOptions): (text: string) => Result.Result<CsvRead, CsvParseError>
+} = dual(2, (text: string, options: CsvReadOptions): Result.Result<CsvRead, CsvParseError> =>
+  readText(text, options, WHOLE, noProgress)
+)
 
-  /** Reads CSV text, synchronously. A lenient read succeeds with its warnings in `outcome`. */
-  static parseResult(text: string, options: CsvReadOptions): Result.Result<CsvRead, CsvParseError> {
-    return readText(text, options, WHOLE, noProgress)
-  }
+/**
+ * {@link parseResult} as an `Effect`, with its span.
+ *
+ * @category utilities
+ */
+export const parse: {
+  (text: string, options: CsvReadOptions): Effect.Effect<CsvRead, CsvParseError>
+  (options: CsvReadOptions): (text: string) => Effect.Effect<CsvRead, CsvParseError>
+} = dual(
+  2,
+  Effect.fn("Csv.parse")((text: string, options: CsvReadOptions) => Effect.fromResult(parseResult(text, options)))
+)
 
-  /** {@link Csv.parseResult} as an `Effect`, with its span. */
-  static readonly parse = Effect.fn("Csv.parse")((text: string, options: CsvReadOptions) =>
-    Effect.fromResult(Csv.parseResult(text, options))
+/**
+ * Reads CSV bytes, detecting or fixing the encoding; `source` says how.
+ *
+ * @category utilities
+ */
+export const parseBytesResult: {
+  (bytes: Uint8Array, options: CsvReadOptions): Result.Result<CsvRead, CsvParseError>
+  (options: CsvReadOptions): (bytes: Uint8Array) => Result.Result<CsvRead, CsvParseError>
+} = dual(2, (bytes: Uint8Array, options: CsvReadOptions): Result.Result<CsvRead, CsvParseError> =>
+  readBytes(bytes, options, WHOLE, noProgress)
+)
+
+/**
+ * {@link parseBytesResult} as an `Effect`, with its span.
+ *
+ * @category utilities
+ */
+export const parseBytes: {
+  (bytes: Uint8Array, options: CsvReadOptions): Effect.Effect<CsvRead, CsvParseError>
+  (options: CsvReadOptions): (bytes: Uint8Array) => Effect.Effect<CsvRead, CsvParseError>
+} = dual(
+  2,
+  Effect.fn("Csv.parseBytes")((bytes: Uint8Array, options: CsvReadOptions) =>
+    Effect.fromResult(parseBytesResult(bytes, options))
   )
+)
 
-  /** Reads CSV bytes, detecting or fixing the encoding; `source` says how. */
-  static parseBytesResult(bytes: Uint8Array, options: CsvReadOptions): Result.Result<CsvRead, CsvParseError> {
-    return readBytes(bytes, options, WHOLE, noProgress)
-  }
-
-  /** {@link Csv.parseBytesResult} as an `Effect`, with its span. */
-  static readonly parseBytes = Effect.fn("Csv.parseBytes")((bytes: Uint8Array, options: CsvReadOptions) =>
-    Effect.fromResult(Csv.parseBytesResult(bytes, options))
-  )
-
-  /**
-   * {@link Csv.parseBytesResult} read in pieces of `pieceChars` characters, telling `onPiece` after each how many
-   * records and characters are done, so a screen can show progress. The result is that of reading at once.
-   */
-  static parseBytesInPiecesResult(
-    bytes: Uint8Array,
-    progress: {
-      readonly options: CsvReadOptions
-      readonly pieceChars: number
-      readonly onPiece: (records: number, charsRead: number, charsTotal: number) => void
-    }
-  ): Result.Result<CsvRead, CsvParseError> {
-    return readBytes(bytes, progress.options, Math.max(1, progress.pieceChars), (records, read, total) =>
-      progress.onPiece(records, read, total)
-    )
-  }
-
-  /** Writes a table as canonical CSV text. Total: every table has a spelling. */
-  static stringify(table: Pick<CsvTable, "records">, options: CsvWriteOptions): string {
-    return writeTable({ table, options })
-  }
-
-  /** Writes a table as UTF-8 bytes. */
-  static stringifyBytes(table: Pick<CsvTable, "records">, options: CsvWriteOptions): Uint8Array {
-    return encodeUtf8(Csv.stringify(table, options))
-  }
-
-  /** A `Codec<CsvTable, string>`: decode reads (warnings are dropped; call `parse` to see them), encode writes. */
-  static fromString(options: CsvCodecOptions): S.Codec<CsvTable, string> {
-    return S.String.pipe(
-      S.decodeTo(
-        CsvTable,
-        SchemaTransformation.transformEffect({
-          decode: tableFromText(options),
-          encode: (table: CsvTable.Encoded) => Effect.succeed(writeTable({ table, options: options.write }))
-        })
-      )
-    )
-  }
-
-  /** {@link Csv.fromString} with every default, pre-bound. */
-  static readonly CsvFromString: S.Codec<CsvTable, string> = Csv.fromString(CsvCodecOptions.default)
-
-  /** A `Codec<CsvTable, Uint8Array>`: bytes decode through the encoding rules, encode as UTF-8. */
-  static fromBytes(options: CsvCodecOptions): S.Codec<CsvTable, Uint8Array> {
-    return S.Uint8Array.pipe(
-      S.decodeTo(
-        CsvTable,
-        SchemaTransformation.transformEffect({
-          decode: (bytes: Uint8Array) =>
-            Effect.mapBoth(Effect.fromResult(readBytes(bytes, options.read, WHOLE, noProgress)), {
-              onSuccess: (read) => read.table,
-              onFailure: (error) => issue(error, bytes)
-            }),
-          encode: (table: CsvTable.Encoded) => Effect.succeed(encodeUtf8(writeTable({ table, options: options.write })))
-        })
-      )
-    )
-  }
-
-  /**
-   * A codec of rows keyed by the first record's headings. An empty or repeated heading fails the decode; a heading
-   * named `__proto__` is an ordinary key.
-   */
-  static recordsFromString(options: CsvCodecOptions): S.Codec<ReadonlyArray<HeaderRow>, string> {
-    return S.String.pipe(
-      S.decodeTo(
-        S.Array(S.Record(S.String, S.String)),
-        SchemaTransformation.transformEffect({
-          decode: (text: string) =>
-            Effect.flatMap(tableFromText(text, options), (table) =>
-              Effect.mapError(Effect.fromResult(toHeaderRows(table)), (fatals) =>
-                issue(CsvParseError.make({ diagnostics: fatals }), text)
-              )
-            ),
-          encode: (rows: ReadonlyArray<HeaderRow>) => {
-            const header = O.match(A.head(rows), { onNone: A.empty<string>, onSome: R.keys })
-            const records = A.map(
-              [
-                header,
-                ...A.map(rows, (row) =>
-                  A.map(header, (name) =>
-                    O.match(O.fromUndefinedOr(row[name]), {
-                      onNone: () => emptyHeaderCell,
-                      onSome: (text) => text
-                    })
-                  )
-                )
-              ],
-              (r) => (A.isReadonlyArrayNonEmpty(r) ? r : ([""] as const))
-            )
-            return Effect.succeed(
-              writeTable({
-                table: CsvTable.make({ records: A.isReadonlyArrayEmpty(rows) ? [] : records }),
-                options: options.write
-              })
-            )
-          }
-        })
-      )
-    )
-  }
-
-  /** Composes the header view with a target schema: `Csv.schema(S.Array(Row))`. */
-  static readonly schema: TextDecodeTo<CsvCodecOptions> = makeTextDecodeTo((options?: CsvCodecOptions) =>
-    O.match(O.fromUndefinedOr(options), {
-      onNone: () => Csv.recordsFromString(CsvCodecOptions.default),
-      onSome: Csv.recordsFromString
-    })
-  )
-
-  /** Binds a target schema to the header view once, with its two directions. */
-  static bind<T, E, RD = never, RE = never>(
-    target: S.Codec<T, E, RD, RE>,
-    options: CsvCodecOptions
-  ): CsvBoundCodec<T, RD, RE> {
-    const schema = Csv.recordsFromString(options).pipe(S.decodeTo(target))
-    return { schema, decode: S.decodeEffect(schema), encode: S.encodeEffect(schema) }
-  }
-
-  /** The delimiter detected from a sample, or none. */
-  static sniff(sample: string, options: CsvReadOptions): O.Option<CsvDelimiter> {
-    return sniffDelimiter({
-      sample: Str.slice(0, SNIFF_WINDOW)(sample),
-      candidates: isDetectDelimiter(options.delimiter) ? options.delimiter.candidates : [options.delimiter.delimiter],
-      limits: options.limits
-    })
-  }
+/** How a read in pieces reports: its options, the size of a piece in characters, and what to tell after each. */
+interface Progress {
+  readonly options: CsvReadOptions
+  readonly pieceChars: number
+  readonly onPiece: (records: number, charsRead: number, charsTotal: number) => void
 }
+
+/**
+ * {@link parseBytesResult} read in pieces of `pieceChars` characters, telling `onPiece` after each how many records
+ * and characters are done, so a screen can show progress. The result is that of reading at once.
+ *
+ * @category utilities
+ */
+export const parseBytesInPiecesResult: {
+  (bytes: Uint8Array, progress: Progress): Result.Result<CsvRead, CsvParseError>
+  (progress: Progress): (bytes: Uint8Array) => Result.Result<CsvRead, CsvParseError>
+} = dual(2, (bytes: Uint8Array, progress: Progress): Result.Result<CsvRead, CsvParseError> =>
+  readBytes(bytes, progress.options, Math.max(1, progress.pieceChars), (records, read, total) =>
+    progress.onPiece(records, read, total)
+  )
+)
+
+/**
+ * Writes a table as canonical CSV text. Total: every table has a spelling.
+ *
+ * @category utilities
+ */
+export const stringify: {
+  (table: Pick<CsvTable, "records">, options: CsvWriteOptions): string
+  (options: CsvWriteOptions): (table: Pick<CsvTable, "records">) => string
+} = dual(2, (table: Pick<CsvTable, "records">, options: CsvWriteOptions): string => writeTable({ table, options }))
+
+/**
+ * Writes a table as UTF-8 bytes.
+ *
+ * @category utilities
+ */
+export const stringifyBytes: {
+  (table: Pick<CsvTable, "records">, options: CsvWriteOptions): Uint8Array
+  (options: CsvWriteOptions): (table: Pick<CsvTable, "records">) => Uint8Array
+} = dual(2, (table: Pick<CsvTable, "records">, options: CsvWriteOptions): Uint8Array =>
+  encodeUtf8(stringify(table, options))
+)
+
+/**
+ * A `Codec<CsvTable, string>`: decode reads (warnings are dropped; call `parse` to see them), encode writes.
+ *
+ * @category schemas
+ */
+export const fromString = (options: CsvCodecOptions): S.Codec<CsvTable, string> =>
+  S.String.pipe(
+    S.decodeTo(
+      CsvTable,
+      SchemaTransformation.transformEffect({
+        decode: tableFromText(options),
+        encode: (table: CsvTable.Encoded) => Effect.succeed(writeTable({ table, options: options.write }))
+      })
+    )
+  )
+
+/**
+ * {@link fromString} with every default, pre-bound.
+ *
+ * @category schemas
+ */
+export const CsvFromString: S.Codec<CsvTable, string> = fromString(CsvCodecOptions.default)
+
+/**
+ * A `Codec<CsvTable, Uint8Array>`: bytes decode through the encoding rules, encode as UTF-8.
+ *
+ * @category schemas
+ */
+export const fromBytes = (options: CsvCodecOptions): S.Codec<CsvTable, Uint8Array> =>
+  S.Uint8Array.pipe(
+    S.decodeTo(
+      CsvTable,
+      SchemaTransformation.transformEffect({
+        decode: (bytes: Uint8Array) =>
+          Effect.mapBoth(Effect.fromResult(readBytes(bytes, options.read, WHOLE, noProgress)), {
+            onSuccess: (read) => read.table,
+            onFailure: (error) => issue(error, bytes)
+          }),
+        encode: (table: CsvTable.Encoded) => Effect.succeed(encodeUtf8(writeTable({ table, options: options.write })))
+      })
+    )
+  )
+
+/**
+ * A codec of rows keyed by the first record's headings. An empty or repeated heading fails the decode; a heading
+ * named `__proto__` is an ordinary key.
+ *
+ * @category schemas
+ */
+export const recordsFromString = (options: CsvCodecOptions): S.Codec<ReadonlyArray<HeaderRow>, string> =>
+  S.String.pipe(
+    S.decodeTo(
+      S.Array(S.Record(S.String, S.String)),
+      SchemaTransformation.transformEffect({
+        decode: (text: string) =>
+          Effect.flatMap(tableFromText(text, options), (table) =>
+            Effect.mapError(Effect.fromResult(toHeaderRows(table)), (fatals) =>
+              issue(CsvParseError.make({ diagnostics: fatals }), text)
+            )
+          ),
+        encode: (rows: ReadonlyArray<HeaderRow>) => {
+          const header = O.match(A.head(rows), { onNone: A.empty<string>, onSome: R.keys })
+          const records = A.map(
+            [
+              header,
+              ...A.map(rows, (row) =>
+                A.map(header, (name) =>
+                  O.match(O.fromUndefinedOr(row[name]), {
+                    onNone: () => emptyHeaderCell,
+                    onSome: (text) => text
+                  })
+                )
+              )
+            ],
+            (r) => (A.isReadonlyArrayNonEmpty(r) ? r : ([""] as const))
+          )
+          return Effect.succeed(
+            writeTable({
+              table: CsvTable.make({ records: A.isReadonlyArrayEmpty(rows) ? [] : records }),
+              options: options.write
+            })
+          )
+        }
+      })
+    )
+  )
+
+/**
+ * Composes the header view with a target schema: `Csv.schema(S.Array(Row))`.
+ *
+ * @category schemas
+ */
+export const schema: TextDecodeTo<CsvCodecOptions> = makeTextDecodeTo((options?: CsvCodecOptions) =>
+  O.match(O.fromUndefinedOr(options), {
+    onNone: () => recordsFromString(CsvCodecOptions.default),
+    onSome: recordsFromString
+  })
+)
+
+/**
+ * Binds a target schema to the header view once, with its two directions.
+ *
+ * @category schemas
+ */
+export const bind: {
+  <T, E, RD = never, RE = never>(target: S.Codec<T, E, RD, RE>, options: CsvCodecOptions): CsvBoundCodec<T, RD, RE>
+  (options: CsvCodecOptions): <T, E, RD = never, RE = never>(target: S.Codec<T, E, RD, RE>) => CsvBoundCodec<T, RD, RE>
+} = dual(
+  2,
+  <T, E, RD = never, RE = never>(target: S.Codec<T, E, RD, RE>, options: CsvCodecOptions): CsvBoundCodec<T, RD, RE> => {
+    const bound = recordsFromString(options).pipe(S.decodeTo(target))
+    return { schema: bound, decode: S.decodeEffect(bound), encode: S.encodeEffect(bound) }
+  }
+)
+
+/**
+ * The delimiter detected from a sample, or none.
+ *
+ * @category utilities
+ */
+export const sniff: {
+  (sample: string, options: CsvReadOptions): O.Option<CsvDelimiter>
+  (options: CsvReadOptions): (sample: string) => O.Option<CsvDelimiter>
+} = dual(2, (sample: string, options: CsvReadOptions): O.Option<CsvDelimiter> =>
+  sniffDelimiter({
+    sample: Str.slice(0, SNIFF_WINDOW)(sample),
+    candidates: isDetectDelimiter(options.delimiter) ? options.delimiter.candidates : [options.delimiter.delimiter],
+    limits: options.limits
+  })
+)

@@ -67,7 +67,7 @@ The only time a module takes another name is when its own is already taken in th
 CSV reader's test, where `Csv` is the package under test:
 
 ```ts
-import { Csv } from "@beep/csv/Csv"
+import * as Csv from "@beep/csv/Csv"
 import * as EffectCsv from "effect/encoding/Csv"
 ```
 
@@ -113,8 +113,10 @@ its module (`import type { PlatformError } from "effect/PlatformError"`); beep-e
 
 ## EI-5. The kit
 
-A kit module is imported by its own path, by name: `import { LiteralKit } from "@beep/schema/LiteralKit"`,
-`import { Csv } from "@beep/csv/Csv"`, `import { $CatalogModelId } from "@beep/identity/packages"`. The names in EI-2
+A kit module is imported by its own path: by name when it exports one thing of that name
+(`import { LiteralKit } from "@beep/schema/LiteralKit"`, `import { $CatalogModelId } from "@beep/identity/packages"`),
+and whole, under its own name, when the module is a namespace of operations (`import * as Csv from "@beep/csv/Csv"`,
+[format facades](../../explorations/ideal-architecture/decisions/2026-11-30-format-facades-are-module-namespaces.md)). The names in EI-2
 always mean the Effect module: a kit helper never takes `A`, `O`, `R`, `P`, `S` or `Str` in this repository's own
 code. Not checked.
 

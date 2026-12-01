@@ -371,11 +371,23 @@ The screen had seen up to change -1, the import was at 0, and the group was reco
 - **`checked`** is a rule over every instance at once: it held in every sequence the search ran. **`reached`** is a
   rule that a command can be taken: one sequence got there, and the report prints it.
 
-### The confirm writer and the take-back walk
+### The policies the search leaves out
+
+A policy the symbolic search cannot follow is left out only by name, in `allow.skipped` of
+`test/Catalog.verify.test.ts`. The test asserts that exact list, so a new one fails until it is named, and this section
+names each with the tests that run its route (Benjamin, 2026-11-30:
+`explorations/alchemy-domain/decisions/2026-11-30-a-policy-verify-cannot-follow-is-skipped-by-name.md`). Leaving a
+policy out changes no proof: every locked rule is still required proved. What is lost is that no searched sequence
+runs the policy's own reaction, so its tests carry that route.
+
+#### The confirm writer
 
 The symbolic search leaves out `WriteOnConfirm`: its policy reads the import through an aggregate client, and the
 saga reads the staged plan and waits for `ItemRows`. The memory-host test in `ImportsTwin.test.ts` and the two-Worker
-test in `Stack.slow.test.ts` use the registered policy and wait for the completion it records. The take-back's
+test in `Stack.slow.test.ts` use the registered policy and wait for the completion it records.
+
+#### The take-back walk, followed
+
 `TakeBackItemsOnTakenBack` is not left out: the search reads it and runs the walk `TakeBackItems` behind each
 `ImportTakenBack` (seen in the run of 2026-11-30), so Verify and the nightly search name only `WriteOnConfirm` as
 skipped. Its route, from `TakeBackImport` through `ItemsTakenBack`, is also run by `test/TakeBackHosted.test.ts` on the

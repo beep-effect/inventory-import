@@ -13,7 +13,9 @@
  * when the place passes it, from the facts made before it, so neither depends on which event came first.
  *
  * What a match took back is read by `outOfForce` (catalog-08), never by a second review: the rows read through it, and
- * the parts it names are its own. A projection never sends a command, so running it again over the history (a new
+ * the parts it names are its own. Once its place passes a match, its "Matched a column" Activity line is written, in the legacy
+ * batch's words, with the name the match recorded at the press and what it took back counted; the line is keyed by the
+ * match, so a store handed it twice writes it once. A projection never sends a command, so running it again over the history (a new
  * `version`) acts on nothing but the store.
  *
  * @packageDocumentation
@@ -34,6 +36,9 @@ import * as Tuple from "effect/Tuple"
 
 import * as Domain from "@alchemy.run/domain"
 import type * as Projection from "@alchemy.run/domain/Projection"
+
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
 import { Group } from "../Group/Group.aggregate.ts"
 import * as GroupDecided from "../Group/events/GroupDecided.event.ts"
@@ -64,11 +69,13 @@ import { RowKey } from "../values/RowKey.id.ts"
 import { decisionHistoryOf } from "./DecisionHistory.rules.ts"
 import type { DraftCompared } from "./DraftStore.port.ts"
 import { DraftStore } from "./DraftStore.port.ts"
-import { removedLine, reopenedLine } from "./ImportActivity.rules.ts"
+import { matchedLine, matchedLineId, removedLine, reopenedLine } from "./ImportActivity.rules.ts"
 import { ImportActs } from "./ImportActs.stream.ts"
+import { formerMember } from "./ImportBatches.rules.ts"
 import { DecisionRow } from "./values/DecisionRow.value.ts"
 import { DraftActivity } from "./values/DraftActivity.value.ts"
 import { DraftFact, changeOf } from "./values/DraftFact.value.ts"
+import { DraftMatchActivity } from "./values/DraftMatchActivity.value.ts"
 import { DraftPlace } from "./values/DraftPlace.value.ts"
 import type { DraftStanding } from "./values/DraftStanding.value.ts"
 import { DraftStart } from "./values/DraftStart.value.ts"
@@ -249,8 +256,8 @@ const foldAt = (facts: ReadonlyArray<DraftFact>) => {
             ? fact.actorName
             : DraftFact.guards.Group(fact) || DraftFact.guards.Matched(fact)
               ? fact.byName
-              : undefined
-          return O.map(O.fromUndefinedOr(name), (name) => [String(changeOf(fact)), name] as const)
+              : O.none<string>()
+          return O.map(name, (name) => [String(changeOf(fact)), name] as const)
         })
       )
     ),
@@ -343,7 +350,8 @@ const factsOf: {
           matching: event.matching,
           change: event.change,
           columns: event.columns,
-          ...R.getSomes({ byName: O.fromUndefinedOr(event.byName) })
+          by: O.some(event.by),
+          byName: event.byName
         }),
         counted(event.change)
       ],
@@ -354,7 +362,7 @@ const factsOf: {
           step: event.step,
           label: event.label,
           actor: event.actor,
-          ...R.getSomes({ actorName: O.fromUndefinedOr(event.actorName) }),
+          actorName: event.actorName,
           redoes: O.fromUndefinedOr(event.redoes),
           holds: event.holds,
           by: event.by,
@@ -379,7 +387,7 @@ const factsOf: {
           step: event.step,
           change: event.change,
           by: event.by,
-          ...R.getSomes({ byName: O.fromUndefinedOr(event.byName) }),
+          byName: event.byName,
           madeOn: event.madeOn,
           label: event.label,
           patch: event.patch,
@@ -452,6 +460,62 @@ const namedAt = (input: {
   )
 
 /**
+ * The "Matched a column" line of a match whose place has passed, with what it took back and who made it: the name the
+ * match recorded at the press; for a match that recorded none, the member record's name when the line is written, or
+ * "A former member" (Benjamin, 2026-11-30). None for a match recorded before its fact kept who made it, or whose
+ * columns, or those before it, do not read: no field can be named.
+ */
+const matchedLineOf = (input: {
+  readonly importId: string
+  readonly facts: ReadonlyArray<DraftFact>
+  readonly compared: DraftCompared
+  readonly names: Readonly<Record<string, string>>
+  readonly match: DraftFact.Matched
+  readonly takenBack: ReadonlyArray<TakenBack>
+}): O.Option<DraftMatchActivity> => {
+  const { match } = input
+  const earlier = A.last(
+    A.sort(
+      A.filter(matchedOf(input.facts), (fact) => fact.matching < match.matching),
+      byMatching
+    )
+  )
+  const before = O.flatMap(earlier, (fact) => readColumns(fact.columns))
+  return O.flatMap(
+    O.all({
+      id: matchedLineId({ importId: input.importId, matching: match.matching }),
+      by: match.by,
+      before,
+      after: readColumns(match.columns)
+    }),
+    ({ id, by, before, after }) => {
+      const byName = O.match(
+        O.orElse(match.byName, () => R.get(input.names, by)),
+        {
+          onNone: () => formerMember,
+          onSome: (name) => name
+        }
+      )
+      const line = matchedLine({
+        fileName: input.compared.table.fileName,
+        columns: input.compared.table.columns,
+        before,
+        after,
+        takenBack: input.takenBack
+      })
+      return O.some(
+        DraftMatchActivity.make({
+          id,
+          by,
+          byName,
+          ...line
+        })
+      )
+    }
+  )
+}
+
+/**
  * What one import's batch writes: for each input in order, the facts it adds, the touched rows as they read from every
  * fact so far, its act on a row, what the matches whose place it passed took back, Activity, and the place after it.
  *
@@ -460,6 +524,7 @@ const namedAt = (input: {
  */
 export const writesOf = (input: {
   readonly organizationId: O.Option<string>
+  readonly names: Readonly<Record<string, string>>
   readonly stored: ReadonlyArray<DraftFact>
   readonly compared: DraftCompared
   readonly batch: ReadonlyArray<DraftRowsInput>
@@ -485,6 +550,11 @@ export const writesOf = (input: {
         (match) => match.matching >= 1 && match.change > before && match.change <= after
       )
       const named = A.map(passed, (match) => namedAt({ facts, compared: input.compared, match }))
+      const matched = A.getSomes(
+        A.zipWith(passed, named, (match, takenBack) =>
+          matchedLineOf({ importId: one.key.id, facts, compared: input.compared, names: input.names, match, takenBack })
+        )
+      )
       const event = one.event
       const { table } = input.compared
       const removes = eventGuards.ImportRemoved(event)
@@ -527,6 +597,7 @@ export const writesOf = (input: {
             )
           : O.none(),
         activity,
+        matched,
         fromUpload: eventGuards.ImportStaged(event) && one.envelope.commandId === one.key.id,
         removes,
         decisionHistory: O.match(organizationId, {
@@ -581,6 +652,27 @@ export const DraftRowsLive = DraftRows.toLayer(
   Effect.gen(function* () {
     const store = yield* DraftStore
     const acts = yield* ImportActs
+    const sessions = yield* SessionLookup
+    // The member record's name now of each member who made a match that recorded no name: what its line is named by.
+    const namesNow = Effect.fn("DraftRows.namesNow")(function* (input: {
+      readonly organizationId: O.Option<string>
+      readonly facts: ReadonlyArray<DraftFact>
+    }): Effect.fn.Return<Readonly<Record<string, string>>> {
+      if (O.isNone(input.organizationId)) return R.empty<string, string>()
+      const organizationId = OrganizationId.make(input.organizationId.value)
+      const unnamed = A.dedupe(
+        A.getSomes(A.map(matchedOf(input.facts), (fact) => (O.isNone(fact.byName) ? fact.by : O.none())))
+      )
+      const found = yield* Effect.forEach(
+        unnamed,
+        (by) =>
+          Effect.map(sessions.memberNow({ id: MemberId.make(by), organizationId }), (member) =>
+            O.map(member, (one) => [by, one.name] as const)
+          ),
+        { concurrency: 1 }
+      )
+      return R.fromEntries(A.getSomes(found))
+    })
     return Effect.fn("DraftRows.write")(function* (batch: ReadonlyArray<DraftRowsInput>): Effect.fn.Return<void> {
       const first = A.head(batch)
       if (O.isNone(first)) return
@@ -592,7 +684,13 @@ export const DraftRowsLive = DraftRows.toLayer(
         staging: eventGuards.ImportStaged(event) ? O.some(event) : O.none()
       })
       const organizationId = yield* store.organizationOf(importId)
-      yield* store.write(writesOf({ stored, compared, batch, organizationId }))
+      const names = yield* namesNow({
+        organizationId: O.orElse(organizationId, () =>
+          eventGuards.ImportStaged(event) ? O.some(event.organizationId) : O.none()
+        ),
+        facts: [...stored, ...A.flatMap(batch, (input) => factsOf(input, stored))]
+      })
+      yield* store.write(writesOf({ stored, compared, batch, organizationId, names }))
       for (const input of batch) {
         if (!eventGuards.ImportStaged(input.event)) yield* acts.append(input, input.event)
       }

@@ -22,11 +22,11 @@ import { toastCause } from "@inventory/client/SayError"
 
 import { catalogRuntime } from "./Catalog.runtime.ts"
 import { modelColumnPick } from "./ColumnMatch.rules.ts"
-import { importMatching, sendColumnMatch } from "./Imports.atoms.ts"
+import { importMatching, sendColumnMatchOf } from "./Imports.atoms.ts"
 
 /** The visible matching and the same command press on Match and Review. */
 export function useColumnMatch({ id, table }: { readonly id: ImportId; readonly table: StagedTable }) {
-  const write = sendColumnMatch(id)
+  const write = sendColumnMatchOf(id)
   const sending = useAtomValue(write).waiting
   const pending = useAtomValue(importMatching.pending(id))
   const live = useAtomValue(importMatching.shown(id))

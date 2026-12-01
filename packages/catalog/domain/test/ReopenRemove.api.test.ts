@@ -25,6 +25,8 @@ import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { matchedLineId } from "@inventory/catalog-domain/Draft/ImportActivity.rules"
+import { DraftMatchActivity } from "@inventory/catalog-domain/Draft/values/DraftMatchActivity.value"
 import type { ConfirmedSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { MatchedSince } from "@inventory/catalog-domain/Import/Import.rejection"
@@ -148,7 +150,20 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       expect(refused).toEqual(ReviewMovedOn.make({ last: 1 }))
       expect(commitCount()).toBe(before)
       const lines = yield* activity
-      expect(lines).toEqual(O.some([uploaded]))
+      // The match's own line stands; the refused remove adds none. This session records no name, so the member record
+      // names the line.
+      expect(lines).toEqual(
+        O.some([
+          uploaded,
+          DraftMatchActivity.make({
+            id: O.getOrThrow(matchedLineId({ importId, matching: 1 })),
+            by: "ana",
+            byName: "Member ana",
+            action: "Matched a column",
+            detail: 'SKU reads column A "Name" in items.csv'
+          })
+        ])
+      )
     }, Effect.scoped)
   )
 

@@ -7,15 +7,17 @@
  * changed must still show his value and the group's fix and say it was his change that stayed, and the other row
  * must have lost the group's fix (goals/repository-acceptance, step 4).
  *
- * Until the review is on the model (goals/alchemy-domain-uptake, move 3) the screen does what Verify calls today's
- * `act`: the group's undo takes Marcus's decision with it. `--expect former` holds that behaviour exactly, so CI keeps
- * playing the journey and says the moment it changes; the cutover changes CI's `--expect former` to the default,
- * `--expect chosen`. Run without it now, it fails, and its observations are the failing control.
+ * Once Dana's undo has landed, her screen must also say, once, that the row Marcus changed stays ("Row 2 was changed
+ * by Marcus Oyelaran and stays"; decisions/2026-11-30-review-names-who-changed-a-row-on-the-row-and-after-a-group-undo).
+ *
+ * CI runs `--expect chosen`, the review on the model. `--expect former` holds the group undo from before the review
+ * moved to the model, which took the later change with it.
  *
  * The draft is a file of five rows made from `public/samples/items_clean.csv` (`TwoReviewers.rules.ts`, `draftText`),
- * uploaded through the Upload step as a chosen file is. Each run starts this checkout's development server on a free
- * port and on an empty database of its own (`INVENTORY_LOCAL_STATE`, a new folder), so the developer's database is
- * never touched.
+ * uploaded through the Upload step as a chosen file is. `--expect chosen` starts the local two-Worker stack
+ * (`bun run dev:alchemy`), which keeps its state in memory, so every start has an empty database. `--expect former` starts this checkout's
+ * development server on a free port and an empty database of its own (`INVENTORY_LOCAL_STATE`, a new folder). Neither
+ * touches the developer's database.
  *
  * It needs Chromium or Chrome: CHROME_PATH, or the first of the usual places. With none it fails.
  *
@@ -56,6 +58,7 @@ import {
   noBrowser,
   passedLine,
   seenText,
+  staysSentence,
   stoppedWords,
   untouched
 } from "./TwoReviewers.rules.ts"
@@ -234,11 +237,29 @@ const marcusSettles = Effect.fn("journey.twoReviewers.marcusSettles")(function* 
   return before
 })
 
+/**
+ * What Dana's screen says once her undo has landed: the sentence naming the row that stays, or "" when none came. The
+ * chosen behaviour waits for it; the former one says none, so a short look is enough.
+ */
+const toldAfterUndo = Effect.fn("journey.twoReviewers.toldAfterUndo")(function* (input: {
+  readonly dana: Page
+  readonly expect: Expectation
+}): Effect.fn.Return<string> {
+  const sentence = input.dana.getByText(staysSentence).first()
+  const timeout = input.expect === "chosen" ? 60_000 : 5_000
+  return yield* Effect.tryPromise({ try: () => sentence.waitFor({ timeout }), catch: threw }).pipe(
+    Effect.andThen(Effect.tryPromise({ try: () => sentence.innerText(), catch: threw })),
+    Effect.map(spaced),
+    Effect.orElseSucceed(() => "")
+  )
+})
+
 /** The journey played: both sign in, Dana accepts, Marcus settles, Dana undoes, and both reload. */
 const play = Effect.fn("journey.twoReviewers.play")(function* (input: {
   readonly browser: Browser
   readonly origin: string
   readonly file: string
+  readonly expect: Expectation
 }): Effect.fn.Return<Seen, StepThrew | JourneyFailed> {
   const problems: Problems = MutableRef.make([])
   const dana = yield* person({ browser: input.browser, problems })
@@ -251,9 +272,10 @@ const play = Effect.fn("journey.twoReviewers.play")(function* (input: {
     try: () => dana.getByRole("button", { name: "Undo: 2 fixes accepted" }).click(),
     catch: threw
   })
+  const told = yield* toldAfterUndo({ dana, expect: input.expect })
   yield* Effect.sleep("2 seconds")
   const after = { Dana: yield* afterReload(dana), Marcus: yield* afterReload(marcus) }
-  return { who, fresh, accepted, marcusBefore, after, problems: MutableRef.get(problems) }
+  return { who, fresh, accepted, marcusBefore, told, after, problems: MutableRef.get(problems) }
 })
 
 /** The empty database: the migrations and the seeds' test accounts, in the run's own folder. */
@@ -296,21 +318,26 @@ const played = Effect.fn("journey.twoReviewers.played")(function* (input: {
 > {
   const journey = yield* Journey
   const fs = yield* FileSystem.FileSystem
-  const port = yield* journey.freePort
   return yield* Effect.scoped(
     Effect.gen(function* () {
       const folder = yield* fs
         .makeTempDirectoryScoped({ prefix: "two-reviewers-" })
         .pipe(Effect.mapError((cause) => JourneyFailed.make({ message: cause.message })))
-      const state = `${folder}/state`
-      yield* migrated(state)
       const file = yield* drafted(folder)
-      yield* journey.served({ port, env: { INVENTORY_LOCAL_STATE: state } })
+      const origin = yield* input.expect === "chosen"
+        ? journey.servedCatalog
+        : Effect.gen(function* () {
+            const port = yield* journey.freePort
+            const state = `${folder}/state`
+            yield* migrated(state)
+            yield* journey.served({ port, env: { INVENTORY_LOCAL_STATE: state } })
+            return `http://localhost:${port}`
+          })
       const browser = yield* journey.launched(input.executablePath)
       yield* Console.log(
-        headerLine({ executablePath: input.executablePath, version: browser.version(), port, expect: input.expect })
+        headerLine({ executablePath: input.executablePath, version: browser.version(), origin, expect: input.expect })
       )
-      const seen = yield* play({ browser, origin: `http://localhost:${port}`, file })
+      const seen = yield* play({ browser, origin, file, expect: input.expect })
       const wrong = differences({ seen, expect: input.expect })
       yield* Console.log(seenText(seen))
       yield* Effect.forEach(wrong, (line) => Console.error(line), { concurrency: 1, discard: true })

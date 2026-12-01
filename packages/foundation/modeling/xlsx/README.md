@@ -4,7 +4,7 @@ An Excel workbook as an Effect Schema codec: `.xlsx` and `.xlsm` bytes read into
 read past, written back by value, and the round trip as one `effect/Schema` codec.
 
 ```ts
-import { Xlsx } from "@beep/xlsx/Xlsx"
+import * as Xlsx from "@beep/xlsx/Xlsx"
 import { XlsxReadOptions, XlsxWriteOptions } from "@beep/xlsx/XlsxOptions"
 
 const read = yield* Xlsx.parse(bytes, XlsxReadOptions.default) // the workbook and its warnings

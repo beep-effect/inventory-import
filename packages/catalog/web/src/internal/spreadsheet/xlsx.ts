@@ -16,7 +16,7 @@ import * as O from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
-import { Xlsx } from "@beep/xlsx/Xlsx"
+import * as Xlsx from "@beep/xlsx/Xlsx"
 import { columnLetters } from "@beep/xlsx/XlsxAddress"
 import { XlsxCell, XlsxNumberFormat, XlsxValue } from "@beep/xlsx/XlsxCell"
 import type { XlsxContainer } from "@beep/xlsx/XlsxDiagnostic"
