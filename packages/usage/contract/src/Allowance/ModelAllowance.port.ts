@@ -39,6 +39,49 @@ export const usedUpWords = `The day's ${dailyModelCalls} AI calls are used`
 export const usedUpSentence = Sentence.make(`${usedUpWords}. They come back at midnight UTC.`)
 
 /**
+ * The sentence a person reads when the day's calls could not be counted (the usage model's Worker unreachable or
+ * failing) and nothing answers by its rules instead (the check that the key works), and the reason the rules give
+ * when they answer in the model's place (decision of 2026-12-01, "When the day's AI calls cannot be counted, the model
+ * is not asked and the rules answer").
+ */
+export const uncountedSentence = Sentence.make(
+  "The AI calls could not be counted just now, so the model was not asked. Try again in a moment."
+)
+
+/**
+ * The day's model calls could not be counted: nothing was asked. Only the check that the key works fails with it;
+ * a feature with a non-AI path answers by its rules instead.
+ *
+ * @category errors
+ */
+export class ModelCallsUncounted extends S.TaggedError<ModelCallsUncounted, { readonly brand: unique symbol }>(
+  $I`ModelCallsUncounted`
+)(
+  "ModelCallsUncounted",
+  { reason: Sentence.pipe(S.annotateKey({ description: "What happened, in words for the person." })) },
+  $I.annoteError<ModelCallsUncounted>("ModelCallsUncounted", {
+    description: "The day's model calls could not be counted: the model was not asked.",
+    httpApiStatus: 503
+  })
+) {
+  /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Warn"
+  }
+}
+/**
+ * `ModelCallsUncounted` on the wire.
+ *
+ * @category models
+ */
+export declare namespace ModelCallsUncounted {
+  export interface Encoded {
+    readonly _tag: "ModelCallsUncounted"
+    readonly reason: Sentence.Encoded
+  }
+}
+
+/**
  * The organization has used the day's model calls: nothing was asked. Every model feature draws on the same
  * allowance; a feature with a non-AI path answers by its rules instead of failing with this.
  *

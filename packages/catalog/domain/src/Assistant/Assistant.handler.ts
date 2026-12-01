@@ -135,6 +135,10 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
   if (AllowanceAnswer.guards.usedUp(call)) {
     return answerByRules({ request, why: usedUpSentence(call.reason) })
   }
+  // The calls could not be counted: the model is not asked, and the rules answer with the sentence that says so.
+  if (AllowanceAnswer.guards.uncounted(call)) {
+    return answerByRules({ request, why: call.reason })
+  }
   const asked = yield* answerer
     .ask(
       ModelQuestion.make({

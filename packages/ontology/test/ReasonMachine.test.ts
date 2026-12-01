@@ -125,6 +125,8 @@ interface FixtureShape {
   readonly unreadable: Ref.Ref<ReadonlyArray<string>>
   /** Whether the folder of installed Javas is there. */
   readonly vendorThere: Ref.Ref<boolean>
+  /** Whether the profile check wrote its report. */
+  readonly reportThere: Ref.Ref<boolean>
 }
 
 class Fixture extends Context.Service<Fixture, FixtureShape>()($I`Fixture`) {}
@@ -143,6 +145,7 @@ const fixture = Effect.gen(function* () {
   const process: FixtureShape["process"] = yield* Ref.make<ProcessMode>("hang")
   const unreadable: FixtureShape["unreadable"] = yield* Ref.make<ReadonlyArray<string>>([])
   const vendorThere: FixtureShape["vendorThere"] = yield* Ref.make(true)
+  const reportThere: FixtureShape["reportThere"] = yield* Ref.make(true)
   return Fixture.of({
     operations,
     status,
@@ -156,7 +159,8 @@ const fixture = Effect.gen(function* () {
     released,
     process,
     unreadable,
-    vendorThere
+    vendorThere,
+    reportThere
   })
 })
 
@@ -218,7 +222,14 @@ const fakeFs = Layer.effect(FileSystem.FileSystem)(
           Effect.flatMap((released) =>
             Ref.update(state.operations, A.append(Operation.cases.Report.make({ path, released })))
           ),
-          Effect.andThen(path === reportPath ? Effect.succeed(profileReport) : Effect.fail(badWrite))
+          Effect.andThen(Effect.zip(Ref.get(state.unreadable), Ref.get(state.reportThere))),
+          Effect.flatMap(([refused, there]) =>
+            A.contains(refused, path)
+              ? Effect.fail(unreadableFile)
+              : path === reportPath && there
+                ? Effect.succeed(profileReport)
+                : real.readFileString(`${nowhere}${path}`)
+          )
         ),
       makeTempDirectoryScoped: () => Effect.succeed("/fake/work"),
       writeFileString: (path, document) =>
@@ -311,7 +322,11 @@ const liveUnderTest = machineLayer.pipe(
 layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
   it.effect.each(["immediate", "delayed"])(
     "stops a hanging process at the deadline and releases its scope (%s spawn)",
-    Effect.fnUntraced(function* (spawn): Effect.fn.Return<void, WorkFileNotWritten, Machine | Fixture> {
+    Effect.fnUntraced(function* (spawn): Effect.fn.Return<
+      void,
+      WorkFileNotWritten | MachineNotRead,
+      Machine | Fixture
+    > {
       const machine = yield* Machine
       const state = yield* Fixture
       yield* Ref.set(state.process, "hang")
@@ -320,7 +335,9 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       if (spawn === "immediate") {
         yield* Deferred.succeed(state.allowSpawn, undefined)
       }
-      const running = yield* Effect.forkChild(machine.robot(request))
+      const running = yield* Effect.forkChild(
+        machine.robot(RobotRequest.make({ ...request, command: "validate-profile" }))
+      )
       if (spawn === "delayed") {
         yield* Deferred.await(state.spawning)
         const started = yield* Deferred.isDone(state.started)
@@ -339,8 +356,8 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
   )
 
   it.effect(
-    "passes the exact ROBOT commands and returns the profile report after both streams",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, WorkFileNotWritten, Machine | Fixture> {
+    "passes the exact ROBOT commands, and reads the profile report after both streams for the profile check alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, WorkFileNotWritten | MachineNotRead, Machine | Fixture> {
       const machine = yield* Machine
       const state = yield* Fixture
       yield* Ref.set(state.process, "succeed")
@@ -372,15 +389,12 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
           command: "/fake/java",
           args: ["-jar", cacheJar, "reason", "--input", "/fake/work/run.ttl", "--reasoner", "hermit"],
           cwd: "/fake/work"
-        }),
-        Operation.cases.Report.make({ path: reportPath, released: 2 })
+        })
       ])
-      const expected = RobotResult.cases.Exited.make({
-        code: 0,
-        output: 'stdout\nversion "17.0.2"\nthe profile report'
-      })
-      expect(profile).toStrictEqual(expected)
-      expect(reason).toStrictEqual(expected)
+      expect(profile).toStrictEqual(
+        RobotResult.cases.Exited.make({ code: 0, output: 'stdout\nversion "17.0.2"\nthe profile report' })
+      )
+      expect(reason).toStrictEqual(RobotResult.cases.Exited.make({ code: 0, output: 'stdout\nversion "17.0.2"' }))
     })
   )
 
@@ -430,10 +444,8 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       const failed = yield* machine.javas
       yield* Ref.set(state.process, "missing")
       const missing = yield* machine.robot(request)
-      expect(nonzero).toStrictEqual(
-        RobotResult.cases.Exited.make({ code: 7, output: 'stdout\nversion "17.0.2"\nthe profile report' })
-      )
-      expect(missing).toStrictEqual(RobotResult.cases.Stopped.make({ output: `${profileReport}\n${String(badSpawn)}` }))
+      expect(nonzero).toStrictEqual(RobotResult.cases.Exited.make({ code: 7, output: 'stdout\nversion "17.0.2"' }))
+      expect(missing).toStrictEqual(RobotResult.cases.Stopped.make({ output: String(badSpawn) }))
       expect(A.map(failed, (java) => java.version)).toStrictEqual([O.none(), O.none(), O.none(), O.none()])
     })
   )
@@ -495,6 +507,27 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       expect(refused).toStrictEqual(
         MachineNotRead.make({ step: "list the Java installations", cause: unreadableFolder })
       )
+    })
+  )
+
+  it.effect(
+    "gives the profile check the report it wrote, none when it wrote none, and refuses one it cannot read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      WorkFileNotWritten | MachineNotRead | RobotResult,
+      Machine | Fixture
+    > {
+      const machine = yield* Machine
+      const state = yield* Fixture
+      const profile = RobotRequest.make({ ...request, command: "validate-profile" })
+      yield* Ref.set(state.process, "fail")
+      yield* Ref.set(state.reportThere, false)
+      const unwritten = yield* machine.robot(profile)
+      yield* Ref.set(state.reportThere, true)
+      yield* Ref.set(state.unreadable, [reportPath])
+      const refused = yield* Effect.flip(machine.robot(profile))
+      expect(unwritten).toStrictEqual(RobotResult.cases.Exited.make({ code: 7, output: 'stdout\nversion "17.0.2"' }))
+      expect(refused).toStrictEqual(MachineNotRead.make({ step: "read the profile report", cause: unreadableFile }))
     })
   )
 
@@ -655,7 +688,7 @@ layer(lifecycleMachine, { buildPerTest: true })("the reasoner with the real Bun 
     "force-kills a child that ignores SIGTERM before releasing the temporary directory (attempt %i)",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      Cause.TimeoutError | PlatformError.PlatformError | WorkFileNotWritten,
+      Cause.TimeoutError | PlatformError.PlatformError | WorkFileNotWritten | MachineNotRead,
       Machine | FileSystem.FileSystem | Lifecycle
     > {
       const machine = yield* Machine

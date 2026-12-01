@@ -1,8 +1,10 @@
 /**
- * What asking for a model call comes to: one call was taken, or the day's calls are used up. The `ModelAllowance`
- * gateway answers with it.
+ * What asking for a model call comes to: one call was taken, the day's calls are used up, or they could not be
+ * counted (the usage model's Worker unreachable or failing). The `ModelAllowance` gateway answers with it.
  *
- * The one thing not to break: `usedUp` carries the sentence a person reads, so nothing that gets it has to write one.
+ * The one thing not to break: the model is asked only on `taken`, and `usedUp` and `uncounted` carry the sentence a
+ * person reads, so nothing that gets them has to write one; on either the askers answer by their rules (decision of
+ * 2026-12-01, "When the day's AI calls cannot be counted, the model is not asked and the rules answer").
  *
  * @packageDocumentation
  */
@@ -20,12 +22,15 @@ import { $UsageContractId } from "../../internal/identity.ts"
 const $I = $UsageContractId.create("Allowance/ModelAllowance")
 
 /**
- * The two answers to "may I make a model call": one was taken, or the day's are used up.
+ * The three answers to "may I make a model call": one was taken, the day's are used up, or they could not be
+ * counted.
  *
  * @category schemas
  */
-export const AllowanceAnswerKind = LiteralKit(["taken", "usedUp"]).pipe(
-  $I.annoteSchema("AllowanceAnswerKind", { description: "A call was taken, or the day's calls are used up" })
+export const AllowanceAnswerKind = LiteralKit(["taken", "usedUp", "uncounted"]).pipe(
+  $I.annoteSchema("AllowanceAnswerKind", {
+    description: "A call was taken, the day's calls are used up, or they could not be counted"
+  })
 )
 
 /**
@@ -40,7 +45,7 @@ export type AllowanceAnswerKind = typeof AllowanceAnswerKind.Type
  * @category models
  */
 export declare namespace AllowanceAnswerKind {
-  export type Encoded = "taken" | "usedUp"
+  export type Encoded = "taken" | "usedUp" | "uncounted"
 }
 
 /** One call was taken. */
@@ -83,14 +88,37 @@ export declare namespace UsedUp {
   }
 }
 
+/** The day's calls could not be counted. */
+export class Uncounted extends S.Opaque<Uncounted, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag(AllowanceAnswerKind.Enum.uncounted).pipe(
+      S.annotateKey({ description: "A call not counted because the allowance could not be reached" })
+    ),
+    reason: Sentence.pipe(S.annotateKey({ description: "That the calls could not be counted, for the person" }))
+  }).pipe(
+    S.annotateKey({ description: "The day's calls could not be counted: the model must not be asked" }),
+    $I.annoteSchema("Uncounted", { description: "The day's calls could not be counted: the model must not be asked" })
+  )
+) {}
+
+/** `Uncounted` on the wire. */
+export declare namespace Uncounted {
+  export interface Encoded {
+    readonly kind: "uncounted"
+    readonly reason: Sentence.Encoded
+  }
+}
+
 /**
  * What asking for a model call comes to. Branch with `AllowanceAnswer.match`.
  *
  * @category schemas
  */
-export const AllowanceAnswer = AllowanceAnswerKind.mapMembers(() => Tuple.make(Taken, UsedUp)).pipe(
+export const AllowanceAnswer = AllowanceAnswerKind.mapMembers(() => Tuple.make(Taken, UsedUp, Uncounted)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("AllowanceAnswer", { description: "A call was taken, or the day's calls are used up" })
+  $I.annoteSchema("AllowanceAnswer", {
+    description: "A call was taken, the day's calls are used up, or they could not be counted"
+  })
 )
 
 /**
@@ -105,10 +133,12 @@ export type AllowanceAnswer = typeof AllowanceAnswer.Type
  * @category models
  */
 export declare namespace AllowanceAnswer {
-  export type Encoded = Taken.Encoded | UsedUp.Encoded
+  export type Encoded = Taken.Encoded | UsedUp.Encoded | Uncounted.Encoded
 }
 
 /** One call was taken. */
 export const taken: AllowanceAnswer = Taken.make({})
 /** The day's calls are used; `reason` says so for the person. */
 export const usedUp = (reason: Sentence): AllowanceAnswer => UsedUp.make({ reason })
+/** The day's calls could not be counted; `reason` says so for the person. */
+export const uncounted = (reason: Sentence): AllowanceAnswer => Uncounted.make({ reason })

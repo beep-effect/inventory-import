@@ -13,6 +13,7 @@ import * as O from "effect/Option"
 
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { Actor } from "../Actor/Actor.context.ts"
 import { ImportNotFound, NoImportThere } from "./Import.rejection.ts"
@@ -47,7 +48,7 @@ export const mayRead = Effect.fn("ImportReader.mayRead")(function* (read: {
   readonly organization: O.Option<string>
   readonly actor: Actor
   readonly sessions: SessionLookupShape
-}): Effect.fn.Return<boolean> {
+}): Effect.fn.Return<boolean, StorageUnavailable> {
   const { actor } = read
   if (!O.exists(read.organization, (id) => id === actor.organizationId)) return false
   const stillIn = yield* read.sessions.memberNow({

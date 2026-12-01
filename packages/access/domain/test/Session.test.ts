@@ -101,10 +101,10 @@ layer(accessMemory(seed))("the session", (it) => {
   )
 
   it.effect(
-    "a member reads the people of their own organization only",
+    "a member reads the people of their own organization only, by name as D1 lists them",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NoSuchElementError | StorageUnavailable, MemberDirectory> {
       const members = yield* membersOfActor().pipe(as(elena))
-      expect(A.map(members, (member) => member.name)).toEqual(["Elena Sokolova", "Dana Whitfield"])
+      expect(A.map(members, (member) => member.name)).toEqual(["Dana Whitfield", "Elena Sokolova"])
     })
   )
 })
