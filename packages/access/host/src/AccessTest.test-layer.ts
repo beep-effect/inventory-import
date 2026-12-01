@@ -145,7 +145,7 @@ export const actingAs = (options: { readonly member: Member; readonly lines: Rea
   ).pipe(
     Layer.provideMerge(
       accessMemory({
-        memberships: [{ member: options.member, userId: O.none(), joinedAt: O.none(), removed: false }],
+        memberships: [{ member: options.member, link: { state: "unlinked" }, joinedAt: O.none() }],
         lines: options.lines
       })
     )

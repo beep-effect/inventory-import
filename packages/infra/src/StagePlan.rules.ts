@@ -22,17 +22,18 @@ import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { PlanSource } from "./Stage.schema.ts"
 import {
   AccessEmails,
   CollectorAddress,
   PersonalPlan,
+  PlanSource,
   PreviewPlan,
   ProductionPlan,
   StageKind,
   StageName,
   StagePlan,
   StagingPlan,
+  TelemetrySource,
   TestPlan,
   VariableName,
   collectorEndpoints,
@@ -415,15 +416,20 @@ export const accessEmailsFor = (input: {
   readonly stage: PreviewSettingStage
   readonly source: StagePlan["access"]
   readonly given: O.Option<string>
-}): Result.Result<O.Option<AccessEmails>, MissingPreviewAccess> => {
-  if (input.source.from === "nowhere") return Result.succeed(O.none())
-  const { variable } = input.source
-  const stoppedError = (reason: AccessRefusal) => MissingPreviewAccess.make({ stage: input.stage, variable, reason })
-  return Result.fromOption(input.given, () => stoppedError("unset")).pipe(
-    Result.flatMap((text) => Result.fromOption(S.decodeOption(AccessEmails)(text), () => stoppedError("unreadable"))),
-    Result.map(O.some)
-  )
-}
+}): Result.Result<O.Option<AccessEmails>, MissingPreviewAccess> =>
+  PlanSource.match(input.source, {
+    nowhere: (): Result.Result<O.Option<AccessEmails>, MissingPreviewAccess> => Result.succeed(O.none()),
+    environment: ({ variable }) => {
+      const stoppedError = (reason: AccessRefusal) =>
+        MissingPreviewAccess.make({ stage: input.stage, variable, reason })
+      return Result.fromOption(input.given, () => stoppedError("unset")).pipe(
+        Result.flatMap((text) =>
+          Result.fromOption(S.decodeOption(AccessEmails)(text), () => stoppedError("unreadable"))
+        ),
+        Result.map(O.some)
+      )
+    }
+  })
 
 /**
  * The emails that may open a preview, as the repository's stack writes them to the `preview` environment: what it
@@ -519,16 +525,22 @@ export const telemetryFor = <Secret>(input: {
     readonly authorization: O.Option<Secret>
   }>,
   UnreadableCollector
-> => {
-  if (input.source.to === "nowhere" || O.isNone(input.address)) return Result.succeed(O.none())
-  const { address: variable } = input.source
-  return Result.map(
-    Result.fromOption(S.decodeOption(CollectorAddress)(input.address.value), () =>
-      UnreadableCollector.make({ stage: input.stage, variable })
-    ),
-    (address) => O.some({ collector: address, ...collectorEndpoints(address), authorization: input.authorization })
-  )
-}
+> =>
+  TelemetrySource.match(input.source, {
+    nowhere: () => Result.succeed(O.none()),
+    collector: ({ address: variable }) =>
+      O.match(input.address, {
+        onNone: () => Result.succeed(O.none()),
+        onSome: (given) =>
+          Result.map(
+            Result.fromOption(S.decodeOption(CollectorAddress)(given), () =>
+              UnreadableCollector.make({ stage: input.stage, variable })
+            ),
+            (address) =>
+              O.some({ collector: address, ...collectorEndpoints(address), authorization: input.authorization })
+          )
+      })
+  })
 
 /**
  * What the stack hands the model's Worker for its own spans, logs and metrics (host-05): the collector's base address
@@ -674,8 +686,11 @@ export const modelKeyFor = <Key>(input: {
   readonly source: PlanSource
   readonly key: O.Option<Key>
   readonly withoutOnPurpose: boolean
-}): Result.Result<O.Option<Key>, MissingModelKey> => {
-  if (input.source.from === "nowhere") return Result.succeed(O.none())
-  if (O.isSome(input.key) || input.withoutOnPurpose) return Result.succeed(input.key)
-  return Result.fail(MissingModelKey.make({ stage: input.stage, variable: input.source.variable }))
-}
+}): Result.Result<O.Option<Key>, MissingModelKey> =>
+  PlanSource.match(input.source, {
+    nowhere: (): Result.Result<O.Option<Key>, MissingModelKey> => Result.succeed(O.none()),
+    environment: ({ variable }) =>
+      O.isSome(input.key) || input.withoutOnPurpose
+        ? Result.succeed(input.key)
+        : Result.fail(MissingModelKey.make({ stage: input.stage, variable }))
+  })

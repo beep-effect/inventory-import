@@ -103,29 +103,45 @@ export const configureSession = (options: SessionSetup): void => {
 const signedInKey = "signed-in"
 const signedOutKey = "signed-out-here"
 
+/** A flag kept in storage: the word "yes" while it is set, and no key at all while it is not. */
+const StoredFlag = S.Option(S.String).pipe(
+  S.decodeTo(
+    S.Boolean,
+    SchemaTransformation.transform({
+      decode: O.contains("yes"),
+      encode: (set: boolean): O.Option<string> => (set ? O.some("yes") : O.none())
+    })
+  ),
+  $I.annoteSchema("StoredFlag", { description: "A flag kept in storage: yes while set, no key while not." })
+)
+const readFlag = S.decodeOption(StoredFlag)
+const flagText = S.encodeOption(StoredFlag)
+
 /**
  * Whether this browser was signed in when it last asked. It decides only what is drawn before the session answer
  * comes (the sign-in page at once, or a placeholder for the app); it grants nothing, and the answer always wins.
  */
-export const wasSignedIn = (): boolean => O.contains(sharedStorage.read(signedInKey), "yes")
+export const wasSignedIn = (): boolean => O.contains(readFlag(sharedStorage.read(signedInKey)), true)
 
-const rememberSignedIn = (signedIn: boolean) => {
-  // Private windows can refuse storage: the placeholder is then drawn until the answer comes.
-  if (signedIn) sharedStorage.write(signedInKey, "yes")
-  else sharedStorage.remove(signedInKey)
-}
+// Private windows can refuse storage: the placeholder is then drawn until the answer comes.
+const rememberSignedIn = (signedIn: boolean) =>
+  O.match(O.flatten(flagText(signedIn)), {
+    onNone: () => sharedStorage.remove(signedInKey),
+    onSome: (text) => sharedStorage.write(signedInKey, text)
+  })
 
 /**
  * Whether the person signed out in this tab. Development signs a visitor in as the first test account on its own
  * (the app's sign-in gate); after a sign-out it does not, so the sign-in page can be seen and another account chosen there.
  */
-export const signedOutHere = (): boolean => O.contains(tabStorage.read(signedOutKey), "yes")
+export const signedOutHere = (): boolean => O.contains(readFlag(tabStorage.read(signedOutKey)), true)
 
-const rememberSignedOut = (signedOut: boolean) => {
-  // Without storage a sign-out in development is followed by the first test account again: nothing is lost.
-  if (signedOut) tabStorage.write(signedOutKey, "yes")
-  else tabStorage.remove(signedOutKey)
-}
+// Without storage a sign-out in development is followed by the first test account again: nothing is lost.
+const rememberSignedOut = (signedOut: boolean) =>
+  O.match(O.flatten(flagText(signedOut)), {
+    onNone: () => tabStorage.remove(signedOutKey),
+    onSome: (text) => tabStorage.write(signedOutKey, text)
+  })
 
 /**
  * Said in localStorage each time who is signed in changes in this tab on purpose (a sign-in, a sign-out, a switch of
@@ -142,11 +158,12 @@ const sayChanged = (): void => {
 
 const endedKey = "session-ended"
 
+/** The two lines kept when a session ends: whose it was (none before joining an organization), and where they were. */
 const EndedSession = S.String.pipe(
   S.decodeTo(
     S.Struct({
-      of: S.String.pipe(
-        S.annotateKey({ description: "The previous member's key, empty before joining an organization" })
+      of: S.Option(S.String).pipe(
+        S.annotateKey({ description: "The previous member's key; none before joining an organization" })
       ),
       at: S.String.pipe(S.annotateKey({ description: "The address of the page that was left" }))
     }),
@@ -154,11 +171,11 @@ const EndedSession = S.String.pipe(
       decode: (text) => {
         const parts = Str.split(text, "\n")
         return {
-          of: O.match(A.get(parts, 0), { onNone: () => "", onSome: identity }),
+          of: O.filter(A.get(parts, 0), Str.isNonEmpty),
           at: O.match(A.get(parts, 1), { onNone: () => "", onSome: identity })
         }
       },
-      encode: ({ of, at }) => `${of}\n${at}`
+      encode: ({ of, at }) => `${O.getOrElse(of, () => "")}\n${at}`
     })
   ),
   $I.annoteSchema("EndedSession", { description: "The two lines kept when a session ends." })
@@ -176,7 +193,7 @@ const rememberEnded = (who: O.Option<Member>) => {
   // Without storage the sign-in page says nothing, and signing in again lands on the first screen. Where the page has
   // no address to read (no window), nothing is kept either.
   O.liftThrowable(() => `${window.location.pathname}${window.location.search}`)().pipe(
-    O.flatMap((at) => writeEnded({ of: keyOfMember(who), at })),
+    O.flatMap((at) => writeEnded({ of: O.liftPredicate(keyOfMember(who), Str.isNonEmpty), at })),
     O.map((stored) => tabStorage.write(endedKey, stored))
   )
 }
@@ -191,7 +208,7 @@ const takeEnded = (who: O.Option<Member>): O.Option<string> => {
   if (O.isNone(tabStorage.remove(endedKey))) return O.none()
   return kept.pipe(
     O.flatMap(readEnded),
-    O.filter(({ of }) => Str.isNonEmpty(of) && of === keyOfMember(who)),
+    O.filter(({ of }) => O.contains(of, keyOfMember(who))),
     O.flatMap(({ at }) => S.decodeOption(ReturnPath)(at))
   )
 }

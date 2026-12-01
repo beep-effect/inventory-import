@@ -283,6 +283,7 @@ test, read from the syntax tree. Its ledger landed with the places of 2026-12-01
 | `infra` | 3 | 7 |
 | `ontology` | 1 | 6 |
 | `apps/model` | 2 | 5 |
+| `drivers/better-auth` | 1 | 3 |
 | `access/web`, `drivers/d1`, `drivers/openrouter` | 1 each | 1 each |
 
 Then the ledger is emptied a package a pull request, each place rewritten by its kind in the census: a typed failure
@@ -297,6 +298,19 @@ Emptied so far:
   Effect plugin's options, a vendored package's files): each catches its `SchemaError` and dies with the CLI's own
   `Unencodable` (`src/Cli.errors.ts`), saying which value, as the kernel's `Invariant` is out of the tooling's reach.
   Only a developer meets these, so nothing was looked at on screen.
+- `apps/inventory`, 11 of its 12 places. Named at the place, each with the kernel's `Invariant`: the 403 and the 429
+  bodies, whether the browser's telemetry is on, and the upload's field columns, each encoded from a value the app made;
+  the model route's path parameters, each a string or absent; the request a page sends the model's Worker, a web
+  `Request` in a Worker; the CLI's own module address and its own `package.json`. Removed, as `never`: the OTLP
+  exporters' build and the CLI's trim of what a dev server said. Typed: the CLI's write to standard error fails the
+  command with `CommandFailed`. The one left is the allowance's take (`Models.service.ts`, `ModelAllowanceOverUsage`):
+  when the usage model cannot count, the askers are to answer by their rules
+  ([decision](../../decisions/2026-12-01-when-the-ai-calls-cannot-be-counted-the-rules-answer.md)), built with the
+  catalog's ports. So are the six `Effect.die` of the model's Worker failing on the catalog's Apis
+  ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-the-model-workers-faults-are-typed-in-the-catalog-lane.md)):
+  in `StageUploadOverCatalog` the staging's send, in `ImportCommandsOverCatalog` the read of an import's last change
+  (`lastChange`) and the sends of Confirm, Take back, Reopen and Remove. No sentence a person reads changed; the
+  places a person can meet stay as they were, so the walk on `bun run dev` only checked that nothing else did.
 - `drivers/better-auth`, 3 places, and its hook's `Effect.die`. Named with the driver's own `BetterAuthInvariant` (the
   kernel is out of its reach): the options it gave Better Auth reading back, and a Worker's /api/auth request being a
   web request. Typed: a Better Auth handler that rejects (its database failing, say) is answered as an empty 503 and
@@ -307,7 +321,7 @@ Emptied so far:
   `ModelUnavailable` with `badAnswer`, as decided for malformed replies
   ([decision](../../decisions/2026-12-01-when-ai-cannot-answer-the-person-is-told-at-once.md)).
 
-What is left, 143 places in 49 files, for the session that takes each package as it frees up (the orchestrator's
+What is left, 132 places in 43 files, for the session that takes each package as it frees up (the orchestrator's
 plan, night of 2026-12-01: one fresh session, one pull request a package, its dev stack on ports 1347 and 1348). The
 kinds are the census's rows for the package ([defects-census.md](defects-census.md)), its `Effect.die` among them;
 the places are the `orDie` its `ledgers/or-die.json` holds. An open pull request that holds the
@@ -318,12 +332,11 @@ package's source on 2026-12-01 goes first; the lane starts once it merges.
 | `catalog/host` | 19 | 67 | storage 58, invariant 11, stored-decode 3, encode 3, own-decode 2, input-decode 1 | yes, mostly a bare 500 | Alchemy move 3 |
 | `access/host` | 6 | 19 | storage 15, external 2, invariant, encode, input-decode | yes | schema-and-unions, lane g |
 | `catalog/domain` | 8 | 18 | invariant 9, stored-decode 7 (memory stores), encode 5, rejection 4, timeout 2 | in the background, and the dev host | #496, Alchemy move 3 |
-| `apps/inventory` | 7 | 12 | external 11 (8 the model's Worker), encode 4, never 2, invariant 2, config, input-decode | yes | |
+| `apps/inventory` | 1 | 1 | the allowance's take (external), and the six `Effect.die` of the model's Worker on the catalog's Apis | yes | the catalog lane (decisions of 2026-12-01) |
 | `infra` | 3 | 7 | config 7, encode, rejection (`Deployment.config.ts:66`) | no | #511 |
 | `catalog/web` | 1 | 7 | own-decode 6 (the reader worker's messages), invariant 3, encode 2, input-decode | yes | Alchemy move 3 |
 | `ontology` | 1 | 6 | config 2, external 2, own-decode, input-decode | no | #507 |
 | `apps/model` | 2 | 5 | config 3, encode 2, stored-decode 2 (the expiry sweep) | in the background | #511 |
-| `drivers/better-auth` | 1 | 3 | external 2, own-decode, rejection | yes | #505 |
 | `drivers/d1` | 1 | 1 | external (its test layer) | no | |
 | `access/web` | 1 | 1 | never | yes | schema-and-unions, lane g |
 

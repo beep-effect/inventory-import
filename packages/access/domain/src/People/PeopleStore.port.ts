@@ -23,7 +23,13 @@ import { Member } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"
 
 import { $AccessDomainId } from "../internal/identity.ts"
-import { AccessMemoryRef, AccessMemoryState, MemoryMembership } from "../internal/memory.ts"
+import {
+  AccessMemoryRef,
+  AccessMemoryState,
+  MembershipLink,
+  MemoryAccount,
+  MemoryMembership
+} from "../internal/memory.ts"
 import { AdminCandidate, keepsAnAdmin } from "./LastAdmin.rules.ts"
 import { Account } from "./values/Account.value.ts"
 import { AddWrite } from "./values/AddWrite.value.ts"
@@ -124,15 +130,10 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
         (row: MemoryMembership): (state: AccessMemoryState) => Person
         (state: AccessMemoryState, row: MemoryMembership): Person
       } = dual(2, (state: AccessMemoryState, row: MemoryMembership): Person => {
-        const account = O.flatMap(row.userId, (userId) => A.findFirst(state.accounts, (a) => a.userId === userId))
-        return Person.make({
-          memberId: row.member.id,
-          // The account's current name wins; the membership's own is the fallback for a member with no account.
-          name: O.match(account, { onNone: () => row.member.name, onSome: (a) => a.name }),
-          email: O.map(account, (a) => a.email),
-          role: row.member.role,
-          joinedAt: row.joinedAt
-        })
+        const account = O.flatMap(MemoryMembership.userOf(row), (userId) =>
+          A.findFirst(state.accounts, (a) => a.userId === userId)
+        )
+        return MemoryMembership.toPerson(row, account)
       })
       const inOrganization: {
         (organization: OrganizationId): (state: AccessMemoryState) => ReadonlyArray<MemoryMembership>
@@ -146,7 +147,7 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
       } = dual(2, (state: AccessMemoryState, organization: OrganizationId): ReadonlyArray<AdminCandidate> =>
         A.map(
           A.filter(state.memberships, (row) => row.member.organizationId === organization),
-          (row) => AdminCandidate.make({ memberId: row.member.id, role: row.member.role, linked: O.isSome(row.userId) })
+          MemoryMembership.toAdminCandidate
         )
       )
       const found: {
@@ -179,7 +180,7 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
         const state = yield* Ref.get(ref)
         return O.map(
           A.findFirst(state.accounts, (account) => account.emailKey === email),
-          (account) => Account.make({ userId: account.userId, name: account.name })
+          MemoryAccount.toAccount
         )
       })
       const add: PeopleStoreShape["add"] = Effect.fn("People.add")(function* (write): Effect.fn.Return<AddWrite> {
@@ -205,9 +206,8 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
               organizationId: organization,
               organizationName
             }),
-            userId: O.some(write.account.userId),
-            joinedAt: O.some(write.audit.createdAt),
-            removed: false
+            link: MembershipLink.cases.linked.make({ userId: write.account.userId }),
+            joinedAt: O.some(write.audit.createdAt)
           })
           const next = AccessMemoryState.make({
             ...state,

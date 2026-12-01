@@ -32,15 +32,15 @@ import type * as SchemaAST from "effect/SchemaAST"
 
 import type { XsdDatatype } from "@beep/vocabulary/Model"
 import { RangeTarget } from "@beep/vocabulary/Model"
-import type { LiftPathRead } from "@beep/vocabulary/Pointer"
-import { MarkReading, fieldsOf, readKeyMark } from "@beep/vocabulary/Pointer"
+import type { LiftRoute, NodeStepRead } from "@beep/vocabulary/Pointer"
+import { Direction, MarkReading, fieldsOf, readKeyMark } from "@beep/vocabulary/Pointer"
 import { RdfVocab } from "@beep/vocabulary/Rdf"
 
 import type { Iri, Triple } from "./Graph.schema.ts"
 import { link, literal } from "./Graph.schema.ts"
 import type { ProjectContext } from "./Project.rules.ts"
 import { conceptIri, datatypeIri, projectFields } from "./Project.rules.ts"
-import { misread } from "./Write.rules.ts"
+import { BooleanText, misread } from "./Write.rules.ts"
 import { $OntologyId } from "./internal/identity.ts"
 import { Property, classOf, localOf, propertyOf, schemaTermOf, schemeOf, storesNoId } from "./internal/terms.ts"
 
@@ -183,16 +183,16 @@ const objectOf: {
   })
 )
 
-/** A literal's text from a field's encoded value: a boolean's `true` or `false` for `xsd:boolean`, else a string. */
+/**
+ * A literal's text from a field's encoded value: a boolean read as its word for `xsd:boolean`, else a string. The
+ * datatype is any XSD term, so only the one that reads a boolean is named.
+ */
 const textOf: {
   (datatype: XsdDatatype): (encoded: unknown) => O.Option<string>
   (encoded: unknown, datatype: XsdDatatype): O.Option<string>
-} = dual(2, (encoded: unknown, datatype: XsdDatatype): O.Option<string> => {
-  if (datatype === "xsd:boolean") {
-    return P.isBoolean(encoded) ? O.some(encoded ? "true" : "false") : O.none()
-  }
-  return P.isString(encoded) ? O.some(encoded) : O.none()
-})
+} = dual(2, (encoded: unknown, datatype: XsdDatatype): O.Option<string> =>
+  datatype === "xsd:boolean" ? S.decodeUnknownOption(BooleanText)(encoded) : S.decodeUnknownOption(S.String)(encoded)
+)
 
 /**
  * What a field marked with an attribute states (section 4.1, case (a)): one literal of the attribute's datatype, its
@@ -346,7 +346,7 @@ const attributePath: {
   (
     organization: string,
     field: Field,
-    step: O.Option<LiftPathRead[number]>,
+    step: O.Option<NodeStepRead>,
     terminal: string,
     property: Attribute,
     value: O.Option<unknown>,
@@ -357,7 +357,7 @@ const attributePath: {
     context: LiftContext,
     organization: string,
     field: Field,
-    step: O.Option<LiftPathRead[number]>,
+    step: O.Option<NodeStepRead>,
     terminal: string,
     property: Attribute,
     value: O.Option<unknown>,
@@ -370,7 +370,7 @@ const attributePath: {
     context: LiftContext,
     organization: string,
     field: Field,
-    step: O.Option<LiftPathRead[number]>,
+    step: O.Option<NodeStepRead>,
     terminal: string,
     property: Attribute,
     value: O.Option<unknown>,
@@ -378,13 +378,15 @@ const attributePath: {
     siblings: Siblings
   ): Effect.fn.Return<ReadonlyArray<Triple>, LiftRefused> {
     const at = O.some(field.name)
-    if (O.isNone(step) || !("node" in step.value)) {
+    if (O.isNone(step)) {
       return yield* refused(
         at,
         `${property.key} takes a literal, which the lift writes for a field's own property only`
       )
     }
-    if (O.isSome(step.value.reverse)) {
+    // A reverse step makes the record's own node the object: no other field fills it, so the attribute states nothing.
+    const nodeIsSubject = Direction.match(step.value.direction, { forward: () => false, reverse: () => true })
+    if (nodeIsSubject) {
       return []
     }
     const linking = step.value.property
@@ -415,7 +417,7 @@ const pathTriples: {
     organization: string,
     subject: Iri,
     field: Field,
-    path: LiftPathRead,
+    path: LiftRoute,
     value: O.Option<unknown>,
     encoded: O.Option<unknown>,
     siblings: Siblings
@@ -425,7 +427,7 @@ const pathTriples: {
     organization: string,
     subject: Iri,
     field: Field,
-    path: LiftPathRead,
+    path: LiftRoute,
     value: O.Option<unknown>,
     encoded: O.Option<unknown>,
     siblings: Siblings
@@ -437,20 +439,18 @@ const pathTriples: {
     organization: string,
     subject: Iri,
     field: Field,
-    path: LiftPathRead,
+    path: LiftRoute,
     value: O.Option<unknown>,
     encoded: O.Option<unknown>,
     siblings: Siblings
   ): Effect.fn.Return<ReadonlyArray<Triple>, LiftRefused> {
     const at = O.some(field.name)
-    const nodeSteps = A.dropRight(path, 1)
-    const last = A.last(path)
-    if (nodeSteps.length > 1 || O.isNone(last)) {
+    if (path.nodes.length > 1) {
       return yield* refused(at, "a path is at most one node step and then one value step")
     }
-    const terminal = last.value.property
+    const terminal = path.value.property
     const ending = yield* propertyNamed(context, at, terminal)
-    const step = A.head(nodeSteps)
+    const step = A.head(path.nodes)
     if (Property.guards.datatype(ending)) {
       return yield* attributePath(context, organization, field, step, terminal, ending, value, encoded, siblings)
     }
@@ -462,9 +462,6 @@ const pathTriples: {
         return { from: subject, triples: [] }
       }
       const nodeStep = step.value
-      if (!("node" in nodeStep)) {
-        return yield* refused(at, "a step before the last creates no node")
-      }
       if (O.exists(localOf(context.prefix)(nodeStep.node), (local) => storesNoId(context.vocabulary, local))) {
         return yield* refused(at, `${nodeStep.node} stores no id, so the lift makes no node of it from this record`)
       }
@@ -486,7 +483,10 @@ const pathTriples: {
         triples: [
           typed,
           ...fixed,
-          O.isSome(nodeStep.reverse) ? link(node, linking, subject) : link(subject, linking, node)
+          Direction.match(nodeStep.direction, {
+            forward: () => link(subject, linking, node),
+            reverse: () => link(node, linking, subject)
+          })
         ]
       }
     })

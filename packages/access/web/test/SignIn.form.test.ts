@@ -54,6 +54,7 @@ import { TestAccountsOffer } from "@inventory/access-contract/Session/values/Tes
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { CreateOrganization, SignIn } from "@inventory/access-web/SignIn"
 import {
+  RefusedBox,
   SignInForm,
   SignUpForm,
   emailMissing,
@@ -1216,3 +1217,21 @@ it.effect(
     expect(Str.split(payload, "FormPressFailed")).toHaveLength(3)
   })
 )
+
+describe("a sign-up refusal code", () => {
+  it.effect(
+    "names the email for a duplicate account and the password for a breached one, and no box for any other code",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const asserts = new TestSchema.Asserts(RefusedBox)
+      yield* asserts.decoding().succeedEffect("USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL", "email")
+      yield* asserts.decoding().succeedEffect("USER_ALREADY_EXISTS", "email")
+      yield* asserts.decoding().succeedEffect("PASSWORD_COMPROMISED", "password")
+      yield* asserts
+        .decoding()
+        .failEffect(
+          "INVALID_EMAIL_OR_PASSWORD",
+          'Expected "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" | "USER_ALREADY_EXISTS" | "PASSWORD_COMPROMISED"'
+        )
+    })
+  )
+})

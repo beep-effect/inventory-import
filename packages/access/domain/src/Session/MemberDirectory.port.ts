@@ -70,7 +70,8 @@ export class MemberDirectory extends Context.Service<MemberDirectory, MemberDire
         (row: MemoryMembership, user: UserId): boolean
       } = dual(
         2,
-        (row: MemoryMembership, user: UserId): boolean => !row.removed && MemoryMembership.isLinkedTo(row, user)
+        // A removed membership is linked to no account, so a link alone says the membership is current.
+        (row: MemoryMembership, user: UserId): boolean => MemoryMembership.isLinkedTo(row, user)
       )
       const of: {
         (user: UserId): (state: AccessMemoryState) => ReadonlyArray<MemoryMembership>

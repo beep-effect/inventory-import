@@ -19,6 +19,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -26,7 +27,7 @@ import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
-import type { RepoError } from "../../Cli.errors.ts"
+import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -178,7 +179,10 @@ export const patchesProveSentence: (finding: PatchesProveFinding) => Line = Patc
 
 const { cases } = PatchesProveFinding
 
-/** Where the copies are made, from the root: git ignores it, and it is removed when the proof ends. */
+/**
+ * Where the copies are made, from the root: git ignores it. Each run makes a folder of its own in it, and removes only
+ * that folder when the proof ends, so two runs at once never delete each other's copies.
+ */
 export const proofFolder = ".scratch/patch-proof"
 
 /**
@@ -278,11 +282,20 @@ export const withoutSome: {
 export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* (): Effect.fn.Return<
   A.NonEmptyReadonlyArray<PatchesProveFinding>,
   RepoError,
-  Repo
+  Repo | FileSystem.FileSystem
 > {
   const repo = yield* Repo
+  const fs = yield* FileSystem.FileSystem
   const { sets } = yield* readPatches()
-  const home = repo.join(repo.root, proofFolder)
+  const folder = repo.join(repo.root, proofFolder)
+  const unmade = (cause: { readonly message: string }) =>
+    RepoError.make({
+      path: folder,
+      message: `${proofFolder} has no folder for this run: ${cause.message}. Make it writable and run it again`
+    })
+  yield* fs.makeDirectory(folder, { recursive: true }).pipe(Effect.mapError(unmade))
+  // This run's own folder: another run's copies are in folders of their own, which this one never removes.
+  const home = yield* fs.makeTempDirectory({ directory: folder, prefix: "run-" }).pipe(Effect.mapError(unmade))
   const vitest = repo.join(repo.root, "node_modules/vitest/vitest.mjs")
 
   /** Runs a test from a folder that holds its files and, under `node_modules`, the package it is to meet. */

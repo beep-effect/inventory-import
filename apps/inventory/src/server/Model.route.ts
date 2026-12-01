@@ -28,6 +28,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { MemberId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { HostedModel } from "@inventory/model-app/HostedModel"
@@ -49,7 +50,11 @@ const isUpgrade = (request: HttpServerRequest.HttpServerRequest): boolean =>
 const refusedAsCrossSite = HttpServerResponse.schemaJson(CrossSiteRequest)(
   CrossSiteRequest.make({ reason: crossSiteReason }),
   { status: 403 }
-).pipe(Effect.orDie)
+).pipe(
+  Effect.catchTag("HttpBodyError", () =>
+    Effect.die(Invariant.make({ message: "The 403 for a call from another site did not encode" }))
+  )
+)
 
 /**
  * The page's member header a live read is forwarded with: none when the session is the address's member's (or there
@@ -91,7 +96,13 @@ declare namespace Addressed {
 }
 
 /** The route's path parameters, decoded; every parameter is a string or absent, so the decode cannot fail. */
-const addressedNow = Effect.flatMap(HttpRouter.params, S.decodeUnknownEffect(Addressed)).pipe(Effect.orDie)
+const addressedNow = Effect.flatMap(HttpRouter.params, S.decodeUnknownEffect(Addressed)).pipe(
+  Effect.catchTag("SchemaError", () =>
+    Effect.die(
+      Invariant.make({ message: "The model route's path parameters, each a string or absent, did not decode" })
+    )
+  )
+)
 
 /**
  * One request to the route, on the models and the session lookup the route was built with: judged, then forwarded or

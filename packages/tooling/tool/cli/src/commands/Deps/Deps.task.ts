@@ -29,6 +29,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
@@ -860,35 +861,49 @@ export const depsUpdate: {
 
     // Every file is written before the one install, so the lockfile is made from what the files finally say: the
     // moves, then what version-sync brings along (the scratchpad, the documents, the pins in code). What each held
-    // before is kept, and if the install fails all of it goes back, the lockfile too: a second run then finds the same
-    // moves, not a tree half moved.
-    const kept = MutableHashMap.empty<string, string>()
+    // before its first write is kept, absent too, and if anything after the first write does not finish (an install
+    // that fails or cannot start, a version-sync that fails, an interruption) all of it goes back, the lockfile too: a
+    // second run then finds the same moves, not a tree half moved.
+    const kept = MutableHashMap.empty<string, O.Option<string>>()
     const keep = Effect.fn("Deps.keep")(function* (file: string): Effect.fn.Return<void, RepoError> {
       const absolute = repo.join(repo.root, file)
-      if (MutableHashMap.has(kept, absolute) || !(yield* repo.exists(absolute))) return
+      if (MutableHashMap.has(kept, absolute)) return
+      if (!(yield* repo.exists(absolute))) {
+        MutableHashMap.set(kept, absolute, O.none())
+        return
+      }
       const text = yield* repo.text(absolute)
-      MutableHashMap.set(kept, absolute, text)
+      MutableHashMap.set(kept, absolute, O.some(text))
     })
-    yield* keep("bun.lock")
-    yield* Effect.forEach(plan.drifts, (drift) => keep(drift.file), { concurrency: 1, discard: true })
-    yield* settle(Plan.make({ checked: asks.length, drifts: plan.drifts, problems: [] }), {
-      command: "deps:update",
-      repair: "bun run deps:update",
-      mode
-    })
-    const following = yield* versionSyncPlan()
-    yield* Effect.forEach(following.drifts, (drift) => keep(drift.file), { concurrency: 1, discard: true })
-    const synced = yield* settle(following, {
-      command: "version-sync",
-      repair: "bun run version-sync -- --write",
-      mode: "write"
-    })
-    const install = yield* packages.install
-    if (install.code !== 0) {
-      yield* Effect.forEach(A.fromIterable(kept), ([absolute, text]) => repo.write(absolute, text), {
-        concurrency: 1,
-        discard: true
+    // Read when it runs: by then `kept` holds every file written.
+    const putBack = Effect.suspend(() =>
+      Effect.forEach(
+        A.fromIterable(kept),
+        ([absolute, before]) =>
+          O.match(before, { onNone: () => repo.remove(absolute), onSome: (text) => repo.write(absolute, text) }),
+        { concurrency: 1, discard: true }
+      )
+    )
+    const moved = Effect.gen(function* () {
+      yield* keep("bun.lock")
+      yield* Effect.forEach(plan.drifts, (drift) => keep(drift.file), { concurrency: 1, discard: true })
+      yield* settle(Plan.make({ checked: asks.length, drifts: plan.drifts, problems: [] }), {
+        command: "deps:update",
+        repair: "bun run deps:update",
+        mode
       })
+      const following = yield* versionSyncPlan()
+      yield* Effect.forEach(following.drifts, (drift) => keep(drift.file), { concurrency: 1, discard: true })
+      const synced = yield* settle(following, {
+        command: "version-sync",
+        repair: "bun run version-sync -- --write",
+        mode: "write"
+      })
+      const install = yield* packages.install
+      return { synced, install }
+    }).pipe(Effect.onExit((exit) => (Exit.isSuccess(exit) && exit.value.install.code === 0 ? Effect.void : putBack)))
+    const { synced, install } = yield* moved
+    if (install.code !== 0) {
       const lines = Str.split("\n")(install.output)
       return A.append<DepsFinding, DepsFinding>(
         plan.findings,

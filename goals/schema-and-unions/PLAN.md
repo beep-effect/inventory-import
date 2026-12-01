@@ -110,12 +110,12 @@ Bottom-up by tier. A lane clears its package's `unions` ledger, and its `disable
 | d | better-auth, openrouter | 8 | 0 | Done in branch `schema-unions/lane-d-drivers`: 5 moved, 3 kept |
 | e | `@inventory/review` | 56 | 0 | Done: step 4 moved 48 and kept 8, and step 3's pull request read `WorkList.tsx`'s two `mode` compares through `ListMode` |
 | f | catalog-contract, client | 35 | 33 | ui-grammar's `@beep/browser` split |
-| g | access-domain, access-host, access-web | 18 | 18 | alchemy-domain-uptake's people blocks |
+| g | access-domain, access-host, access-web | 18 | 0 | Done: lane g moved 13 and kept 5, three of them for lanes that own the other side (client's member key, better-auth's resolved address and its refusal). alchemy-domain-uptake's people blocks meet the reshaped `MembershipLink` row |
 | h | catalog-domain | 164 | 128 | alchemy-domain-uptake's moves. The lock-held bodies |
-| i | ontology | 18 | 18 | |
+| i | ontology | 18 | 0 | Done in branch `schema-unions/lane-i-ontology`: 12 moved, 6 kept. It adds `Direction`, `LiftRoute` and `LiftRouteFromPath` to `@beep/vocabulary`'s `Pointer.ts` (lane a did not touch that file) |
 | j | catalog-host | 38 | 38 | alchemy-domain-uptake's write side |
 | k | catalog-web | 124 | 105 | ui-grammar. alchemy-domain-uptake |
-| l | `apps/model`, infra | 15 | 15 | |
+| l | `apps/model`, infra | 15 | 0 | Done in branch `schema-unions/lane-l-model-infra`: 9 moved, 6 kept. infra's `unions` ledger line is off |
 | m | `apps/inventory` | 54 | 54 | package-quality-loop's H. ui-grammar's app web folder |
 | n | the CLI (step 7) | 430 | 430 | It holds the laws: it goes last, in parts of about 60 places |
 

@@ -25,6 +25,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import { TooManyRequests } from "@inventory/kernel/AccessError"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 /** How many counted requests one address may send in `addressWindow`. The binding holds the same two numbers. */
 export const addressLimit = 30
@@ -100,7 +101,11 @@ export const counted = (request: { readonly method: string; readonly path: strin
 const refused = HttpServerResponse.schemaJson(TooManyRequests)(
   TooManyRequests.make({ reason: "Too many attempts from this address. Wait a minute, then try again." }),
   { status: 429, headers: { "retry-after": `${Duration.toSeconds(addressWindow)}` } }
-).pipe(Effect.orDie)
+).pipe(
+  Effect.catchTag("HttpBodyError", () =>
+    Effect.die(Invariant.make({ message: "The 429 for too many attempts from an address did not encode" }))
+  )
+)
 
 /**
  * The limit in front of every route, Better Auth's included. A counted request with a visitor address
