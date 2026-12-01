@@ -182,6 +182,15 @@ copied tests included, with no override.
   a comment or a string is no place; the kit's hashed files and every test are left out. What it does not see is in
   the header of `Laws/internal/uncheckedCode.ts`. Its ledger (`ledgers/unchecked.json`, in each package) held 214
   places in 67 files on 2026-12-01, compared with main's as the bans' ledgers are, and only falls.
+- **No check is turned off in code of ours** (goals/reference-grade, step 7): no comment turns a linter's rule off
+  (`oxlint-disable` or `eslint-disable`, for a line, the next one or the file) and none the compiler's (`@ts-ignore`,
+  `@ts-nocheck`), in any code file under `apps/` and `packages/`, tests included (`silenced:check`,
+  `bun run beep laws silenced`). `@ts-expect-error` passes: it is a test of the types. A rule's exception is written
+  where the rule is set, an `overrides` entry of the package's `.oxlintrc.json` (`@inventory/form` and
+  `@inventory/review`), and `LintOverrides.test.ts` holds each restated list equal to the atoms rule's but for its one
+  exception. The one folder left out is the components copied into `packages/foundation/ui-system/ui/src/components/`,
+  kept as their registry wrote them. A cast (`as unknown as`) is the assertion ban's; the kit's eight are listed for
+  beep-effect (`goals/package-quality-loop/beep-effect.md`).
 - **The package quality loop's four laws** (Benjamin, 2026-12-01; explorations/ideal-architecture, "four law
   candidates start as laws"; `Laws/LoopLaws.check.ts`). The loop saw each pattern in three packages or more. A test
   narrows a `Result`, an `Exit` or an `Option` with the assert of `@effect/vitest/utils` that names the expected

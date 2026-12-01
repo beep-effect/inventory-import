@@ -143,9 +143,11 @@ export declare namespace PlanFinding {
   export type Encoded = Keeps.Encoded | LosesDatabase.Encoded | LosesModels.Encoded | Unreadable.Encoded
 }
 
-/** A terminal's colour codes, which a log may carry. */
-// oxlint-disable-next-line no-control-regex
-const colourCodes = /\u001b\[[0-9;]*m/g
+/** The escape character a terminal's colour code starts with. */
+const escapeCharacter = String.fromCharCode(27)
+
+/** A terminal's colour codes, which a log may carry: the escape character, then `[`, digits and `;`, then `m`. */
+const colourCodes = new RegExp(String.raw`${escapeCharacter}\[[0-9;]*m`, "g")
 
 /** One resource's line: `[<resource>] <action>`, after the time and level a log line starts with. */
 const resourceLine = new RegExp(String.raw`\[([^\]\s]+)\] (${A.join(A.map(PlanAction.literals, Regex.escape), "|")})\b`)

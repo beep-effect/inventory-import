@@ -142,6 +142,7 @@ ledger rises once for a new rule").
 | `screens:check` | The two stylesheet lists |
 | `scripts:check` | Every runnable thing a command on a CLI's `bin.main.ts`: no script file, interpreter line in a package.json or inline script in a workflow (`docs/standards/commands-only.md`) |
 | `service-shape:check` | Every service's shape a named `XShape` interface whose layers name each member |
+| `silenced:check` | No comment turns a linter's or the compiler's check off in `apps/` and `packages/`, tests included; the one exception is the components copied into `@inventory/ui` (`docs/laws.md`) |
 | `sort-imports:check` | The names in an import's braces sorted, case first (`sort-imports:fix` repairs code) |
 | `span-keys:check` | No span attribute is written by hand, past the registry's keys |
 | `squash:check` | No cause squashed outside a test (`docs/standards/errors.md`) |
