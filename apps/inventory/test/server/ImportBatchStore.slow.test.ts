@@ -172,8 +172,16 @@ type Case = {
     readonly again: Imported
     readonly plan: StagedConfirmPlan
   }) => ReadonlyArray<Write>
-  /** What is checked beyond the twin's answer, on the D1 store's holdings. */
-  readonly holds: (held: { readonly prairie: Held; readonly northline: Held; readonly rows: number }) => void
+  /**
+   * What is checked beyond the twin's answer, on the D1 store's holdings and what the Result step reads of our import
+   * as fixed by a rule (none before its items are written).
+   */
+  readonly holds: (held: {
+    readonly prairie: Held
+    readonly northline: Held
+    readonly rows: number
+    readonly fixed: O.Option<{ readonly rows: number; readonly cells: number }>
+  }) => void
 }
 
 /** Everything the saga writes, nothing skipped: the counts are the plan's. */
@@ -203,6 +211,7 @@ const cases: ReadonlyArray<Case> = [
       ])
       expect(A.map(held.prairie.lines, (line) => line.detail)).toEqual(["Created 155 items from items_messy.csv"])
       expect(held.prairie.marks.length).toBe(3)
+      expect(held.fixed).toEqual(O.some({ rows: 17, cells: 20 }))
       expect(held.northline.batches).toEqual([])
     }
   },
@@ -288,6 +297,8 @@ const cases: ReadonlyArray<Case> = [
         )
       ).toEqual([false, true])
       expect(held.prairie.lines.length).toBe(3)
+      // What the second confirm fixed, as the first did: never the two confirms' changes added up.
+      expect(held.fixed).toEqual(O.some({ rows: 17, cells: 20 }))
     }
   },
   {
@@ -595,7 +606,9 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
           prairie: yield* heldBy(ours),
           northline: yield* heldBy(theirs)
         }
-        testCase.holds({ ...held, rows: plan.plan.rows.length })
+        const oursLatest = yield* d1Results.latest({ importId: ours.importId, organizationId: ours.organizationId })
+        const fixed = O.flatMap(oursLatest, (latest) => O.map(latest.stored, (stored) => stored.fixed))
+        testCase.holds({ ...held, rows: plan.plan.rows.length, fixed })
         // The Result step's reads over each store's tables, for each import and for a member of the other organization.
         const asks = [ours, theirs, { ...ours, organizationId: northline }, { ...theirs, organizationId: prairie }]
         for (const one of asks) {

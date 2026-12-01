@@ -264,6 +264,8 @@ export const columnsOf = (
     }, Effect.orDie)
   )
 
+  // Only the changes of the confirm in force, the newest (the outcome rows are its): a confirm taken back and made
+  // again wrote its own, and the result never adds the two up.
   const findFixed = SqlSchema.findOne({
     Request: Scope,
     Result: S.Struct({ rows: S.Int, cells: S.Int }),
@@ -272,7 +274,9 @@ export const columnsOf = (
           JOIN importOutcome o ON o.organizationId = c.organizationId AND o.importId = c.importId
             AND o.rowNumber = c.rowNumber AND o.part = c.part
           WHERE c.organizationId = ${org} AND c.importId = ${id} AND c.how = 'applied by a rule'
-            AND o.outcome IN ('created', 'updated')`
+            AND o.outcome IN ('created', 'updated')
+            AND c.batchId = (SELECT b.id FROM importBatch b WHERE b.organizationId = ${org} AND b.importId = ${id}
+              ORDER BY b.confirmedAt DESC, b.id DESC LIMIT 1)`
   })
 
   return { choices, moves, takenBack, matchColumn, createdRows, storedAmong, findFixed }

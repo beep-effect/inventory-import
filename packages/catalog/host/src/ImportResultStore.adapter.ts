@@ -41,15 +41,22 @@ class Asked extends S.Opaque<Asked, { readonly brand: unique symbol }>()(
 
 class NewestRow extends S.Opaque<NewestRow, { readonly brand: unique symbol }>()(
   S.Struct({
+    id: S.String,
     confirmedByName: S.String,
     confirmedAt: D1Instant,
     created: S.OptionFromNullOr(S.Int)
-  }).annotate({ description: "An import's newest confirm: who and when, and whether its counts are written" })
+  }).annotate({ description: "An import's newest confirm: its id, who and when, and whether its counts are written" })
+) {}
+
+class InForce extends S.Opaque<InForce, { readonly brand: unique symbol }>()(
+  S.Struct({ organizationId: S.String, importId: S.String, batch: S.String }).annotate({
+    description: "One organization's import and the confirm the Result step shows"
+  })
 ) {}
 
 class FixedRow extends S.Opaque<FixedRow, { readonly brand: unique symbol }>()(
   S.Struct({ rows: S.Int, cells: S.Int }).annotate({
-    description: "The rows and the cells the form-only rules changed in the rows the confirms wrote"
+    description: "The rows and the cells the form-only rules changed in the rows the confirm in force wrote"
   })
 ) {}
 
@@ -74,7 +81,10 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, SqlClien
     const findNewest = SqlSchema.findOneOption({
       Request: Asked,
       Result: NewestRow,
-      execute: ({ organizationId, importId }) => sql`SELECT confirmedByName, confirmedAt, created FROM importBatchRow
+      execute: ({
+        organizationId,
+        importId
+      }) => sql`SELECT id, confirmedByName, confirmedAt, created FROM importBatchRow
         WHERE organizationId = ${organizationId} AND importId = ${importId}
         ORDER BY confirmedAt DESC, id DESC LIMIT 1`
     })
@@ -86,18 +96,19 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, SqlClien
         FROM importOutcomeRow WHERE organizationId = ${organizationId} AND importId = ${importId}
         ORDER BY rowNumber, part`
     })
-    // A value a rule wrote counts where its row was created or replaced: each row once, each value once. A count
-    // always reads one row.
+    // A value a rule wrote counts where its row was created or replaced: each row once, each value once, and only
+    // the confirm in force's (the one the outcome rows are of): a confirm taken back and made again wrote its own. A
+    // count always reads one row.
     const findFixed = SqlSchema.findOne({
-      Request: Asked,
+      Request: InForce,
       Result: FixedRow,
-      execute: ({ organizationId, importId }) => sql`SELECT COUNT(DISTINCT c.rowNumber || '.' || c.part) AS rows,
+      execute: ({ organizationId, importId, batch }) => sql`SELECT COUNT(DISTINCT c.rowNumber || '.' || c.part) AS rows,
           COUNT(*) AS cells
         FROM importChangeRow c JOIN importOutcomeRow o
           ON o.organizationId = c.organizationId AND o.importId = c.importId AND o.rowNumber = c.rowNumber
             AND o.part = c.part
-        WHERE c.organizationId = ${organizationId} AND c.importId = ${importId} AND c.how = 'appliedByRule'
-          AND o.outcome IN ('created', 'updated')`
+        WHERE c.organizationId = ${organizationId} AND c.importId = ${importId} AND c.batch = ${batch}
+          AND c.how = 'appliedByRule' AND o.outcome IN ('created', 'updated')`
     })
 
     const rowsOf = Effect.fn("ImportResultStore.rowsOf")(function* (
@@ -117,7 +128,7 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, SqlClien
       const asStored = { importedBy: confirm.confirmedByName, importedAt: confirm.confirmedAt }
       if (O.isNone(confirm.created)) return O.some({ ...asStored, stored: O.none() })
       const outcomes = yield* rowsOf(at)
-      const fixed = yield* findFixed(at)
+      const fixed = yield* findFixed(InForce.make({ ...at, batch: confirm.id }))
       return O.some({ ...asStored, stored: O.some({ outcomes, fixed: { rows: fixed.rows, cells: fixed.cells } }) })
     }, Effect.orDie)
 

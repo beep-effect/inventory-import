@@ -12,6 +12,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -77,6 +78,7 @@ import { Api } from "../../src/api/v1/Api.contract.ts"
 import { digits } from "../support/cost.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { inMemoryHandlers } from "./support/app.ts"
+import { confirmTwice } from "./support/confirmAgain.ts"
 import { stage } from "./support/files.ts"
 import { marcus } from "./support/members.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
@@ -197,6 +199,29 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         expect(A.map(taken, (event) => [event.removed, event.kept])).toEqual([[155, 0]])
         const left = yield* client.items.list()
         expect([back.status, left.length]).toEqual(["takenBack", 1])
+      })
+    )
+  }
+)
+
+layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId.make("test/model")) }))(
+  "the messy sample confirmed, taken back and confirmed again, over the twins",
+  (it) => {
+    it.effect(
+      "says what was fixed by the confirm in force, as D1 does",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Effect.Error<ReturnType<typeof confirmTwice>> | SchemaError | FileProblem,
+        TestApiNeeds<"imports">
+      > {
+        const client = yield* HttpApiTest.groups(Api, ["imports"])
+        const table = yield* stage(new File([messy], "items_messy.csv"))
+        const { first, again } = yield* confirmTwice({ client, table, acting: identity })
+        expect([first.created, again.created]).toEqual([155, 155])
+        expect([first.fixed, again.fixed]).toEqual([
+          { rows: 17, cells: 20 },
+          { rows: 17, cells: 20 }
+        ])
       })
     )
   }
