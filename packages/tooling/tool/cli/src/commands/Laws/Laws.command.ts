@@ -93,6 +93,7 @@ import { tags, tagsSentence } from "./Tags.check.ts"
 import { throwSentence, throwStatements } from "./Throw.check.ts"
 import { trySentence, tryStatements } from "./Try.check.ts"
 import { waits, waitsExceptions, waitsSentence } from "./Waits.check.ts"
+import { words, wordsSentence } from "./Words.check.ts"
 
 const write = Flag.Boolean("write").pipe(
   Flag.withDescription("Repair the code that can be repaired mechanically, then check"),
@@ -567,6 +568,13 @@ export const waitsCommand = Command.make("waits", {}, () =>
   )
 )
 
+/** `laws words`: every `...Words` value is a table in a `.data.ts`, every `...Sentence` function in a `.rules.ts`. */
+export const wordsCommand = Command.make("words", {}, () => Effect.flatMap(words(), emit(wordsSentence))).pipe(
+  Command.withDescription(
+    "Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts"
+  )
+)
+
 /** The `laws` group. */
 export const lawsCommand = Command.make("laws").pipe(
   Command.withDescription("The repository's rules over its own source"),
@@ -625,6 +633,7 @@ export const lawsCommand = Command.make("laws").pipe(
     tagsCommand,
     throwCommand,
     tryCommand,
-    waitsCommand
+    waitsCommand,
+    wordsCommand
   ])
 )

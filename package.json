@@ -114,7 +114,8 @@
     "typecheck": "turbo run check",
     "vendor:check": "bun packages/tooling/tool/cli/src/bin.main.ts vendor check",
     "version-sync": "bun packages/tooling/tool/cli/src/bin.main.ts version-sync",
-    "waits:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws waits"
+    "waits:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws waits",
+    "words:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws words"
   },
   "devDependencies": {
     "@effect/tsgo": "catalog:",
