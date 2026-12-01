@@ -577,7 +577,7 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
   const onValueChange = (value: string) => {
     if (readOnly) return
     commitValues(
-      selectedValues.includes(value) ? A.filter(selectedValues, (v) => v !== value) : [...selectedValues, value]
+      A.contains(selectedValues, value) ? A.filter(selectedValues, (v) => v !== value) : [...selectedValues, value]
     )
     clearSearch()
   }
@@ -623,7 +623,7 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
     if (event.key === "Backspace" && Str.isEmpty(searchValue)) {
       event.preventDefault()
       if (A.isReadonlyArrayNonEmpty(selectedValues)) {
-        commitValues(selectedValues.slice(0, -1))
+        commitValues(A.dropRight(selectedValues, 1))
       } else {
         queueMicrotask(() => inputRef.current?.focus())
       }
@@ -936,7 +936,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
     if (readOnly || isPending) return
     clearError()
 
-    const filesToDelete = A.filter(cellValue, (file) => fileIds.includes(file.id))
+    const filesToDelete = A.filter(cellValue, (file) => A.contains(fileIds, file.id))
     if (A.isReadonlyArrayEmpty(filesToDelete)) return
 
     // Local change: the ids in the cell's order (`A.dedupe`), which `deleteFiles` is given as upstream's `Set` gave them,
@@ -994,7 +994,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
   }
 
   const onFileInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFiles = Array.from(event.target.files ?? [])
+    const selectedFiles = A.fromIterable(event.target.files ?? [])
     pageRuntime().runFork(addFiles(selectedFiles))
     event.target.value = ""
   }
@@ -1629,7 +1629,7 @@ function useFileDropTarget(onDropFiles: (files: File[]) => void) {
   const onDragEnter = (event: React.DragEvent) => {
     event.preventDefault()
     event.stopPropagation()
-    if (event.dataTransfer.types.includes("Files")) {
+    if (A.contains(event.dataTransfer.types, "Files")) {
       setIsDragActive(true)
     }
   }
@@ -1645,7 +1645,7 @@ function useFileDropTarget(onDropFiles: (files: File[]) => void) {
     event.stopPropagation()
     setIsDragActive(false)
 
-    const droppedFiles = Array.from(event.dataTransfer.files)
+    const droppedFiles = A.fromIterable(event.dataTransfer.files)
     if (A.isReadonlyArrayNonEmpty(droppedFiles)) {
       onDropFiles(droppedFiles)
     }

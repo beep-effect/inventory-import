@@ -64,7 +64,7 @@ const getIsValueSelected: {
   (multiple: boolean, itemValue: string): (value: string | string[] | undefined) => boolean
   (value: string | string[] | undefined, multiple: boolean, itemValue: string): boolean
 } = dual(3, (value: string | string[] | undefined, multiple: boolean, itemValue: string): boolean => {
-  if (multiple) return A.isArray(value) && value.includes(itemValue)
+  if (multiple) return A.isArray(value) && A.contains(value, itemValue)
   return value === itemValue
 })
 
@@ -214,7 +214,7 @@ function Faceted<Multiple extends boolean = false>({
       if (multiple) {
         const selected = A.isArray(value) ? value : []
         commitValue(
-          selected.includes(selectedValue)
+          A.contains(selected, selectedValue)
             ? A.filter(selected, (item) => item !== selectedValue)
             : [...selected, selectedValue]
         )

@@ -665,7 +665,7 @@ export function getColumnFitSize({
   const cellElements = gridElement.querySelectorAll<HTMLElement>(
     `:is([data-slot="data-grid-header-cell"], [data-slot="data-grid-cell"])[data-column-id="${CSS.escape(columnId)}"]`
   )
-  if (A.isReadonlyArrayEmpty(Array.from(cellElements))) return null
+  if (A.isReadonlyArrayEmpty(A.fromIterable(cellElements))) return null
 
   let cellChromeSize = 0
   for (const cellElement of cellElements) {
@@ -739,7 +739,10 @@ export function getTabTargetCell({
   isBackward: boolean
   getIsColumnTabbable?: (columnId: string) => boolean
 }): { rowIndex: number; columnId: string } | null {
-  const colIndex = columnIds.indexOf(columnId)
+  const colIndex = O.getOrElse(
+    A.findFirstIndex(columnIds, (id) => id === columnId),
+    () => -1
+  )
   if (colIndex === -1 || !A.some(columnIds, getIsColumnTabbable)) return null
 
   const step = isBackward ? -1 : 1
@@ -1038,7 +1041,7 @@ export function parseLocalDate(dateStr: unknown): Date | null {
   if (typeof dateStr !== "string") return null
   const match = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|T)/.exec(dateStr)
   if (match === null) return null
-  const [year, month, day] = A.map(match.slice(1), Number)
+  const [year, month, day] = A.map(A.drop(match, 1), Number)
   if (year === undefined || year === 0 || month === undefined || month === 0 || day === undefined || day === 0) {
     return null
   }

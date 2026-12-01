@@ -56,15 +56,17 @@ export function DataTableFrameSkeleton(props: {
             </TableRow>
           </TableHeader>
           <TableBody aria-hidden>
-            {Array.from({ length: rows }, (_, row) => (
-              <TableRow key={row} className="hover:bg-transparent">
-                {A.map(props.columns, (column, index) => (
-                  <TableCell key={index} className="h-9">
-                    <Bar seed={row + index} right={column.align === "right"} />
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))}
+            {rows >= 1
+              ? A.makeBy(rows, (row) => (
+                  <TableRow key={row} className="hover:bg-transparent">
+                    {A.map(props.columns, (column, index) => (
+                      <TableCell key={index} className="h-9">
+                        <Bar seed={row + index} right={column.align === "right"} />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              : []}
           </TableBody>
         </Table>
       </div>

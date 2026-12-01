@@ -87,23 +87,24 @@ function getFileIcon(file: File) {
     return <FileAudioIcon />
   }
 
-  if (pipe(type, Str.startsWith("text/")) || ["txt", "md", "rtf", "pdf"].includes(extension)) {
+  if (pipe(type, Str.startsWith("text/")) || A.contains(["txt", "md", "rtf", "pdf"], extension)) {
     return <FileTextIcon />
   }
 
   if (
-    ["html", "css", "js", "jsx", "ts", "tsx", "json", "xml", "php", "py", "rb", "java", "c", "cpp", "cs"].includes(
+    A.contains(
+      ["html", "css", "js", "jsx", "ts", "tsx", "json", "xml", "php", "py", "rb", "java", "c", "cpp", "cs"],
       extension
     )
   ) {
     return <FileCodeIcon />
   }
 
-  if (["zip", "rar", "7z", "tar", "gz", "bz2"].includes(extension)) {
+  if (A.contains(["zip", "rar", "7z", "tar", "gz", "bz2"], extension)) {
     return <FileArchiveIcon />
   }
 
-  if (["exe", "msi", "app", "apk", "deb", "rpm"].includes(extension) || pipe(type, Str.startsWith("application/"))) {
+  if (A.contains(["exe", "msi", "app", "apk", "deb", "rpm"], extension) || pipe(type, Str.startsWith("application/"))) {
     return <FileCogIcon />
   }
 
@@ -203,7 +204,7 @@ const withFilesSetTo: {
   (list: ReadonlyArray<File>): (files: ReadonlyArray<FileState>) => ReadonlyArray<FileState>
   (files: ReadonlyArray<FileState>, list: ReadonlyArray<File>): ReadonlyArray<FileState>
 } = dual(2, (files: ReadonlyArray<FileState>, list: ReadonlyArray<File>): ReadonlyArray<FileState> => {
-  const next = A.filter(files, (fileState) => list.includes(fileState.file))
+  const next = A.filter(files, (fileState) => A.some(list, (file) => file === fileState.file))
   for (const file of list) {
     if (stateOf(next, file) === undefined) next.push({ file, progress: 0, status: "idle" })
   }
@@ -547,10 +548,10 @@ const makeInstance: {
       const remainingSlotCount = Math.max(0, maxFiles - currentCount)
 
       if (remainingSlotCount < filesToProcess.length) {
-        const rejectedFiles = filesToProcess.slice(remainingSlotCount)
+        const rejectedFiles = A.drop(filesToProcess, remainingSlotCount)
         invalid = true
 
-        filesToProcess = filesToProcess.slice(0, remainingSlotCount)
+        filesToProcess = A.take(filesToProcess, remainingSlotCount)
 
         for (const file of rejectedFiles) {
           let rejectionMessage = `Maximum ${maxFiles} files allowed`
@@ -667,7 +668,7 @@ const makeInstance: {
   }
 
   const onInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.target.files ?? [])
+    const files = A.fromIterable(event.target.files ?? [])
     onFilesChange(files)
     event.target.value = ""
   }
@@ -952,7 +953,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     event.preventDefault()
     instance.dispatch({ type: "SET_DRAG_OVER", dragOver: false })
 
-    const files = Array.from(event.dataTransfer.files)
+    const files = A.fromIterable(event.dataTransfer.files)
     const inputElement = instance.inputRef.current
     if (inputElement === null) return
 

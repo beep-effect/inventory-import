@@ -409,7 +409,7 @@ function DataGridUtilityCellImpl<TData extends RowData>({
 
     if (table.getHasRowSelection()) {
       table.setCellSelection([
-        ...ranges.slice(0, -1),
+        ...A.dropRight(ranges, 1),
         {
           anchorRowId: row.id,
           anchorColumnId: column.id,

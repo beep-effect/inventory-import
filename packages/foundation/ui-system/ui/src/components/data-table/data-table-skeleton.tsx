@@ -5,6 +5,9 @@ import { cn } from "cn"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@inventory/ui/components/table"
 
+/** The indexes 0 to count - 1, none for a count below one, as `Array.from({ length: count })` gave them. */
+const indexesBelow = (count: number): ReadonlyArray<number> => (count >= 1 ? A.makeBy(count, (index) => index) : [])
+
 interface DataTableSkeletonProps extends React.ComponentProps<"div"> {
   columnCount: number
   rowCount?: number
@@ -26,10 +29,7 @@ export function DataTableSkeleton({
   className,
   ...props
 }: DataTableSkeletonProps) {
-  const cozyCellWidths = Array.from(
-    { length: columnCount },
-    (_, index) => cellWidths[index % cellWidths.length] ?? "auto"
-  )
+  const cozyCellWidths = A.map(indexesBelow(columnCount), (index) => cellWidths[index % cellWidths.length] ?? "auto")
 
   return (
     <div
@@ -41,7 +41,7 @@ export function DataTableSkeleton({
       <span className="sr-only">Loading table…</span>
       <div aria-hidden="true" className="flex w-full items-center justify-between gap-2 overflow-auto p-1">
         <div className="flex flex-1 items-center gap-2">
-          {A.map(Array.from({ length: filterCount }), (_, i) => (
+          {A.map(indexesBelow(filterCount), (_, i) => (
             <Skeleton key={i} className="h-8 w-18 rounded-lg" />
           ))}
         </div>
@@ -51,7 +51,7 @@ export function DataTableSkeleton({
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              {A.map(Array.from({ length: columnCount }), (_, j) => (
+              {A.map(indexesBelow(columnCount), (_, j) => (
                 <TableHead
                   key={j}
                   style={{
@@ -65,9 +65,9 @@ export function DataTableSkeleton({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {A.map(Array.from({ length: rowCount }), (_, i) => (
+            {A.map(indexesBelow(rowCount), (_, i) => (
               <TableRow key={i} className="hover:bg-transparent">
-                {A.map(Array.from({ length: columnCount }), (_, j) => (
+                {A.map(indexesBelow(columnCount), (_, j) => (
                   <TableCell
                     key={j}
                     style={{

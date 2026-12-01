@@ -178,7 +178,7 @@ function DataTableSortMenuContent<TData extends RowData>({
   }
 
   function onTriggerKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
-    if (REMOVE_SORT_SHORTCUTS.includes(Str.toLowerCase(event.key)) && A.isReadonlyArrayNonEmpty(sorting)) {
+    if (A.contains(REMOVE_SORT_SHORTCUTS, Str.toLowerCase(event.key)) && A.isReadonlyArrayNonEmpty(sorting)) {
       event.preventDefault()
       onSortingReset()
     }
@@ -303,7 +303,7 @@ function DataTableSortItem({
       return
     }
 
-    if (REMOVE_SORT_SHORTCUTS.includes(Str.toLowerCase(event.key))) {
+    if (A.contains(REMOVE_SORT_SHORTCUTS, Str.toLowerCase(event.key))) {
       event.preventDefault()
       onSortRemove(sort.id)
     }

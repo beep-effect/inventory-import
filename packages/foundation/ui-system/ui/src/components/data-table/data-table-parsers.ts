@@ -10,6 +10,7 @@ import { dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -176,11 +177,20 @@ export const sortColumnFiltersByIds: {
   const positionOf = (id: string) =>
     O.match(HashMap.get(positions, id), { onNone: () => Number.POSITIVE_INFINITY, onSome: (index) => index })
 
-  return [...filters].sort((a, b) => positionOf(a.id) - positionOf(b.id))
+  return A.sort(
+    filters,
+    Order.mapInput(Order.Number, (filter: ColumnFilterItem) => positionOf(filter.id))
+  )
 })
 
 export function getColumnFiltersKey(filters: ColumnFilterItem[]) {
-  return A.join(A.map(filters, (filter) => `${filter.id}=${serializeColumnFilter(filter)}`).sort(), "&")
+  return A.join(
+    A.sort(
+      A.map(filters, (filter) => `${filter.id}=${serializeColumnFilter(filter)}`),
+      Order.String
+    ),
+    "&"
+  )
 }
 
 // Effect Schema instead of upstream's zod: one schema library in the app. Bad JSON and wrong shapes both read as no sort.
@@ -252,12 +262,12 @@ const splitFilterOperator: {
   const parts = Str.split(param, ".")
 
   for (let count = Math.min(MAX_OPERATOR_PART_COUNT, parts.length); count > 0; count--) {
-    const found = HashMap.get(OPERATORS_BY_NAME, Str.toLowerCase(A.join(parts.slice(0, count), ".")))
+    const found = HashMap.get(OPERATORS_BY_NAME, Str.toLowerCase(A.join(A.take(parts, count), ".")))
     if (O.isNone(found) || !getIsVariantOperator(found.value, variant)) continue
     const operator = found.value
     if (count === parts.length && !getIsValuelessOperator(operator)) continue
 
-    return { operator, rawValue: A.join(parts.slice(count), ".") }
+    return { operator, rawValue: A.join(A.drop(parts, count), ".") }
   }
 
   return {

@@ -1278,7 +1278,11 @@ function TourStep(props: TourStepProps) {
   }
   step.drawn.current = { tour, options: stepOptions }
 
-  const isCurrentStep = steps.indexOf(step) === value
+  const isCurrentStep =
+    O.getOrElse(
+      A.findFirstIndex(steps, (entry) => entry === step),
+      () => -1
+    ) === value
   // The current step's options: what upstream read as the steps' entry at the current value.
   const stepData = isCurrentStep ? stepOptions : undefined
   const targetElement = stepData !== undefined ? getTargetElement(stepData.target) : null

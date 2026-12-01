@@ -11,15 +11,14 @@
  *   comment, and every source module has one; a blank line follows the header (`docs/standards/imports.md`, IM-2).
  * - `native-arrays:check` (ID-3): an array method `@effect/tsgo`'s `preferEffectArray` does not flag (`.includes`,
  *   `.slice`, `.at`, `.indexOf`, `.lastIndexOf`, `.sort`, `.reverse`, `.concat`) and `Array.from`/`Array.of` are
- *   `effect/Array` calls (Benjamin, 2026-11-29, "native array and string methods"). It reads TypeScript only, and
- *   leaves the vendored ui components out too.
+ *   `effect/Array` calls (Benjamin, 2026-11-29, "native array and string methods"). It reads TypeScript only, the
+ *   vendored ui components among it.
  *
  * What none reads is what the shapes laws leave out (`shapesLeftOut`), the kit's hashed files among it.
  *
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
@@ -28,7 +27,6 @@ import { emptinessTests, headersBroken, nativeArrayCalls } from "./internal/idio
 import type { ListedSource, ListedSpec } from "./internal/listed.ts"
 import { listedLawOf, listedSentence } from "./internal/listed.ts"
 import type { Node } from "./internal/tryCode.ts"
-import { vendoredFolders } from "./internal/uiPackages.ts"
 
 /** What the emptiness-test law is (I2). */
 export const emptyChecksSpec: ListedSpec = {
@@ -77,7 +75,7 @@ export const nativeArraysSpec: ListedSpec = {
   instead:
     "a native array method on a list (on a text, the type-check names the Str function instead): write A.contains(xs, x) for .includes, A.take / A.drop / A.takeRight / A.dropRight for .slice, A.get(xs, i) or A.last(xs) for .at, A.findFirstIndex / A.findLastIndex for .indexOf / .lastIndexOf, A.sort(xs, order) for .sort (a copy: never rely on the sort in place), A.reverse(xs) for .reverse, A.appendAll(xs, ys) for .concat, A.fromIterable(it) or A.makeBy(n, f) for Array.from and A.make(…) for Array.of; a typed array or a class of its own with these methods is an exception, named with its reason",
   ledger: O.none(),
-  leftOut: A.appendAll(shapesLeftOut, vendoredFolders),
+  leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: nativeArrayCalls,
   exceptions: [

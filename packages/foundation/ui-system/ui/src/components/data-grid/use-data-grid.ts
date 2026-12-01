@@ -583,7 +583,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     const newRowSelection = functionalUpdate(updater, currentTable.atoms.rowSelection.get())
 
     const firstColumnId = getNavigableColumnIds()[0]
-    const lastColumnId = getNavigableColumnIds().at(-1)
+    const lastColumnId = O.getOrUndefined(A.last(getNavigableColumnIds()))
     const rows = currentTable.getRowModel().rows
     const ranges: CellSelectionState = []
 
@@ -747,7 +747,10 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     }
 
     const headerColumnIds = A.filter(getColumnIds(), (id) => getColumnHeaderTrigger(id) != null)
-    const headerIndex = headerColumnIds.indexOf(columnId)
+    const headerIndex = O.getOrElse(
+      A.findFirstIndex(headerColumnIds, (id) => id === columnId),
+      () => -1
+    )
     if (headerIndex === -1) return false
 
     const rtl = isRtl()

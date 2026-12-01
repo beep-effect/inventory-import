@@ -3,6 +3,7 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 
 import type { Column, RowData, SortDirection, SortingState } from "@tanstack/react-table"
 import { Subscribe } from "@tanstack/react-table"
@@ -91,10 +92,9 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
     column.table.setSorting((prev) => {
       const sort = { id: column.id, desc: direction === "desc" }
       if (!column.getCanMultiSort()) return [sort]
-      return [sort, ...A.filter(prev, (item) => item.id !== column.id)].slice(
-        0,
-        column.table.options.maxMultiSortColCount
-      )
+      const next = [sort, ...A.filter(prev, (item) => item.id !== column.id)]
+      const max = column.table.options.maxMultiSortColCount
+      return P.isUndefined(max) ? next : A.take(next, max)
     })
   }
 

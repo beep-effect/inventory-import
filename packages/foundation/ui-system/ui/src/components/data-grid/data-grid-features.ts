@@ -23,6 +23,7 @@ import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -624,7 +625,10 @@ const moveColumn: {
   const leafColumnIds = A.map(table.getAllLeafColumns(), ({ id }) => id)
   table.setColumnOrder((prev) =>
     swapItems(
-      [...A.filter(prev, (id) => leafColumnIds.includes(id)), ...A.filter(leafColumnIds, (id) => !prev.includes(id))],
+      [
+        ...A.filter(prev, (id) => A.contains(leafColumnIds, id)),
+        ...A.filter(leafColumnIds, (id) => !A.contains(prev, id))
+      ],
       column.id,
       target.id
     )
@@ -639,6 +643,8 @@ interface IndexedRow {
   row: RowData
   index: number
 }
+
+const byIndex: Order.Order<IndexedRow> = Order.mapInput(Order.Number, (row: IndexedRow) => row.index)
 
 interface RowInsert {
   row: RowData
@@ -1184,7 +1190,7 @@ const pushHistory: {
   (table: DataGridInstance, store: CellUpdateStore, entry: HistoryEntry): void
 } = dual(3, (table: DataGridInstance, store: CellUpdateStore, entry: HistoryEntry): void => {
   if (!getIsUndoRedoEnabled(table)) return
-  const last = store.undoStack.at(-1)
+  const last = O.getOrUndefined(A.last(store.undoStack))
   const byKey = MutableHashMap.empty<string, CellChange>()
   if (P.isNotUndefined(last)) {
     for (const change of last.changes) MutableHashMap.set(byKey, getCellKey(change.rowId, change.columnId), change)
@@ -1346,13 +1352,13 @@ const applyRowChanges: {
     commitCellUpdates(table, store)
     const data = getCurrentData(table, store)
 
-    const removedRows: IndexedRow[] = []
+    const foundRows: IndexedRow[] = []
     for (const rowId of removedRowIds) {
       const index = getDataIndex(table, data, rowId)
       const row = data[index]
-      if (index !== -1 && row !== undefined) removedRows.push({ row, index })
+      if (index !== -1 && row !== undefined) foundRows.push({ row, index })
     }
-    removedRows.sort((a, b) => a.index - b.index)
+    const removedRows = A.sort(foundRows, byIndex)
 
     let remaining: RowData[] = [...data]
     if (A.isReadonlyArrayNonEmpty(removedRows)) {
@@ -1360,10 +1366,13 @@ const applyRowChanges: {
       remaining = A.filter(data, (_, index) => !MutableHashSet.has(removedIndexes, index))
     }
 
-    const addedRows: IndexedRow[] = A.map(inserts, ({ row, index }) => ({
-      row,
-      index: Math.max(0, index ?? Number.POSITIVE_INFINITY)
-    })).sort((a, b) => a.index - b.index)
+    const addedRows: IndexedRow[] = A.sort(
+      A.map(inserts, ({ row, index }) => ({
+        row,
+        index: Math.max(0, index ?? Number.POSITIVE_INFINITY)
+      })),
+      byIndex
+    )
     const nextData: RowData[] = []
     let insertAt = 0
     for (let index = 0; index <= remaining.length; index++) {
@@ -1701,7 +1710,7 @@ const navigate: {
     )
     if (target === null) return null
     table.setCellSelection([
-      ...ranges.slice(0, -1),
+      ...A.dropRight(ranges, 1),
       {
         ...activeRange,
         focusRowId: target.rowId,
@@ -1759,13 +1768,19 @@ const getNavigationTarget: {
     }))
     const sideways = (toward: "left" | "right"): Landing => {
       const horizontalIds = options.extend === true ? dataColumnIds : columnIds
-      const columnIndex = horizontalIds.indexOf(from.columnId)
+      const columnIndex = O.getOrElse(
+        A.findFirstIndex(horizontalIds, (id) => id === from.columnId),
+        () => -1
+      )
       const step = (toward === "right") !== (table.options.dir === "rtl") ? 1 : -1
       const adjacentColumnId = horizontalIds[columnIndex + step]
       return at(rowIndex, columnIndex !== -1 && isFilledText(adjacentColumnId) ? adjacentColumnId : from.columnId)
     }
     const pageSideways = (toward: "pageleft" | "pageright"): Landing => {
-      const columnIndex = dataColumnIds.indexOf(from.columnId)
+      const columnIndex = O.getOrElse(
+        A.findFirstIndex(dataColumnIds, (id) => id === from.columnId),
+        () => -1
+      )
       if (columnIndex === -1) return at(rowIndex, from.columnId)
       const step = toward === "pageright" ? HORIZONTAL_PAGE_SIZE : -HORIZONTAL_PAGE_SIZE
       return at(
@@ -1997,7 +2012,7 @@ const serializeCellRange: {
         columnIndex <= bound.maxColumnIndex
       )
     })
-    const rows = table.getRowModel().rows.slice(bound.minRowIndex, bound.maxRowIndex + 1)
+    const rows = pipe(table.getRowModel().rows, A.take(bound.maxRowIndex + 1), A.drop(bound.minRowIndex))
     if (A.isReadonlyArrayEmpty(columns) || A.isReadonlyArrayEmpty(rows)) return null
 
     const readValues = A.map(columns, (column) => getColumnValueReader(column))
@@ -2238,7 +2253,10 @@ const getPasteTarget: {
     const rows = table.getRowModel().rows
     const target = {
       rowIndex: getRowDisplayIndex(table, focusedCell.rowId),
-      columnIndex: dataColumnIds.indexOf(focusedCell.columnId),
+      columnIndex: O.getOrElse(
+        A.findFirstIndex(dataColumnIds, (id) => id === focusedCell.columnId),
+        () => -1
+      ),
       values: clipboardRows,
       isFill: false
     }
@@ -2257,7 +2275,10 @@ const getPasteTarget: {
     let maxColumn = -Infinity
     for (const { rowId, columnId } of selectedCells) {
       const rowIndex = O.match(MutableHashMap.get(rowIndexById, rowId), { onNone: () => -1, onSome: identity })
-      const columnIndex = dataColumnIds.indexOf(columnId)
+      const columnIndex = O.getOrElse(
+        A.findFirstIndex(dataColumnIds, (id) => id === columnId),
+        () => -1
+      )
       if (rowIndex === -1 || columnIndex === -1) continue
       minRow = Math.min(minRow, rowIndex)
       maxRow = Math.max(maxRow, rowIndex)
@@ -2269,9 +2290,7 @@ const getPasteTarget: {
     return {
       rowIndex: minRow,
       columnIndex: minColumn,
-      values: Array.from({ length: maxRow - minRow + 1 }, () =>
-        Array.from({ length: maxColumn - minColumn + 1 }, () => singleValue)
-      ),
+      values: A.makeBy(maxRow - minRow + 1, () => A.makeBy(maxColumn - minColumn + 1, () => singleValue)),
       isFill: true
     }
   }
@@ -2800,7 +2819,7 @@ const dataGridSelectionFeature: TableFeature = {
               ]
             }
             return [
-              ...ranges.slice(0, -1),
+              ...A.dropRight(ranges, 1),
               {
                 ...activeRange,
                 focusRowId: cell.rowId,

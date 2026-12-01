@@ -121,8 +121,8 @@ const getFocusIntent: {
   2,
   (event: React.KeyboardEvent<TriggerElement>, { dir, orientation }: FocusIntentOptions): FocusIntent | undefined => {
     const key = getDirectionAwareKey(event.key, { dir })
-    if (orientation === "horizontal" && ["ArrowUp", "ArrowDown"].includes(key)) return undefined
-    if (orientation === "vertical" && ["ArrowLeft", "ArrowRight"].includes(key)) return undefined
+    if (orientation === "horizontal" && A.contains(["ArrowUp", "ArrowDown"], key)) return undefined
+    if (orientation === "vertical" && A.contains(["ArrowLeft", "ArrowRight"], key)) return undefined
     return MAP_KEY_TO_FOCUS_INTENT[key]
   }
 )
@@ -1114,14 +1114,14 @@ function StepperTrigger(props: ButtonProps) {
       let candidates = A.map(items, (item) => item.element)
 
       if (focusIntent === "last") {
-        candidates.reverse()
+        candidates = A.reverse(candidates)
       } else if (focusIntent === "prev" || focusIntent === "next") {
-        if (focusIntent === "prev") candidates.reverse()
+        if (focusIntent === "prev") candidates = A.reverse(candidates)
         const currentIndex = O.getOrElse(
           A.findFirstIndex(candidates, (element) => element === event.currentTarget),
           () => -1
         )
-        candidates = loop ? wrapArray(candidates, currentIndex + 1) : candidates.slice(currentIndex + 1)
+        candidates = loop ? wrapArray(candidates, currentIndex + 1) : A.drop(candidates, currentIndex + 1)
       }
 
       if (store.hasValidation() && A.isReadonlyArrayNonEmpty(candidates)) {
@@ -1386,7 +1386,12 @@ function StepperPrev(props: ButtonProps) {
   const { value, steps } = useAtomValue(context.state)
 
   const stepKeys = A.map(steps, (step) => step.value)
-  const currentIndex = Str.isNonEmpty(value) ? stepKeys.indexOf(value) : -1
+  const currentIndex = Str.isNonEmpty(value)
+    ? O.getOrElse(
+        A.findFirstIndex(stepKeys, (key) => key === value),
+        () => -1
+      )
+    : -1
   const isDisabled = disabled || currentIndex <= 0
 
   // Local change: the previous step needs no asynchronous validation.
@@ -1415,7 +1420,12 @@ function StepperNext(props: ButtonProps) {
   const { value, steps } = useAtomValue(context.state)
 
   const stepKeys = A.map(steps, (step) => step.value)
-  const currentIndex = Str.isNonEmpty(value) ? stepKeys.indexOf(value) : -1
+  const currentIndex = Str.isNonEmpty(value)
+    ? O.getOrElse(
+        A.findFirstIndex(stepKeys, (key) => key === value),
+        () => -1
+      )
+    : -1
   const isDisabled = disabled || currentIndex >= stepKeys.length - 1
 
   // Local change: run forward validation when Next is pressed.

@@ -112,31 +112,38 @@ const tableColumnsOf: {
     const col = createColumnHelper<DataTableFeatures, Row>()
     const next = col.columns(
       A.map(columns, (column) =>
-        col.accessor((row) => column.sort?.(row) ?? "", {
-          id: column.id,
-          header: ({ column: header }) => (
-            <DataTableColumnHeader column={header} className={column.align === "right" ? "justify-end" : undefined} />
-          ),
-          cell: ({ row }) => {
-            const content = column.cell(row.original)
-            const hover = column.title?.(row.original) ?? (typeof content === "string" ? content : undefined)
-            // The record's name, first, in semibold; numbers at the right in tabular figures.
-            const face =
-              column.align === "right"
-                ? "block truncate text-right tabular-nums"
-                : column.id === columns[0]?.id
-                  ? "block truncate font-semibold"
-                  : "block truncate"
-            return (
-              <span className={face} title={hover}>
-                {content}
-              </span>
-            )
+        col.accessor(
+          (row) => {
+            // The column's own sort-key reader, read by name: `column.sort(…)` reads as a list's sort to ID-3.
+            const sortKeyOf = column.sort
+            return sortKeyOf?.(row) ?? ""
           },
-          meta: { label: column.label },
-          enableHiding: false,
-          size: column.width ?? flexible
-        })
+          {
+            id: column.id,
+            header: ({ column: header }) => (
+              <DataTableColumnHeader column={header} className={column.align === "right" ? "justify-end" : undefined} />
+            ),
+            cell: ({ row }) => {
+              const content = column.cell(row.original)
+              const hover = column.title?.(row.original) ?? (typeof content === "string" ? content : undefined)
+              // The record's name, first, in semibold; numbers at the right in tabular figures.
+              const face =
+                column.align === "right"
+                  ? "block truncate text-right tabular-nums"
+                  : column.id === columns[0]?.id
+                    ? "block truncate font-semibold"
+                    : "block truncate"
+              return (
+                <span className={face} title={hover}>
+                  {content}
+                </span>
+              )
+            },
+            meta: { label: column.label },
+            enableHiding: false,
+            size: column.width ?? flexible
+          }
+        )
       )
     )
     made.set(columns, { flexible, columns: next })

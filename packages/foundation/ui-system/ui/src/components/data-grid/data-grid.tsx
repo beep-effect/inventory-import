@@ -21,6 +21,7 @@ import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
@@ -461,9 +462,9 @@ function DataGridViewport<TData extends RowData>({
         A.findFirstIndex(columnsNow, (column) => column.id === columnId),
         () => -1
       )
-      if (index !== -1 && !indexes.includes(index)) indexes.push(index)
+      if (index !== -1 && !A.contains(indexes, index)) indexes.push(index)
     }
-    return indexes.sort((a, b) => a - b)
+    return A.sort(indexes, Order.Number)
   })
 
   const columnVirtualizer = useVirtualizer({

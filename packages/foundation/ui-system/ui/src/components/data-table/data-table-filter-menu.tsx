@@ -194,7 +194,7 @@ function DataTableFilterMenuContent<TData extends RowData>({
   }
 
   function onTriggerKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
-    const lastFilter = filters.at(-1)
+    const lastFilter = O.getOrUndefined(A.last(filters))
     if (lastFilter === undefined || !getIsRemoveKey(event)) return
 
     event.preventDefault()
@@ -286,7 +286,7 @@ function DataTableFilterMenuContent<TData extends RowData>({
 }
 
 function getIsRemoveKey(event: React.KeyboardEvent) {
-  return REMOVE_FILTER_SHORTCUTS.includes(Str.toLowerCase(event.key))
+  return A.contains(REMOVE_FILTER_SHORTCUTS, Str.toLowerCase(event.key))
 }
 
 interface DataTableFilterItemProps<TData extends RowData> {

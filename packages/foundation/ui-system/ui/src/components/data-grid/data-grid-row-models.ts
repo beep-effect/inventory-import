@@ -10,7 +10,9 @@ import * as A from "effect/Array"
 import { dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashSet from "effect/MutableHashSet"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
@@ -182,7 +184,7 @@ const getShiftedRowModel: {
   ): RowModel<TableFeatures, RowData> => {
     const { data } = table.options
     const { rowsById } = previous
-    const rows: CoreRow[] = Array.from({ length: data.length })
+    const rows: CoreRow[] = []
     let previousIndex = 0
     let removed = 0
     let inserted = 0
@@ -216,7 +218,7 @@ const getShiftedRowModel: {
     }
     skipRemoved()
 
-    return { rows, flatRows: rows.slice(), rowsById }
+    return { rows, flatRows: A.copy(rows), rowsById }
   }
 )
 
@@ -242,7 +244,7 @@ const getCoreRowModel: {
     const { data, getSubRows } = table.options
 
     if (previous !== null && getSubRows == null && previous.rows.length === data.length) {
-      const rows = previous.rows.slice()
+      const rows = A.copy(previous.rows)
       const changedRows: CoreRow[] = []
       let isSameShape = true
       for (let i = 0; i < data.length; i++) {
@@ -266,7 +268,7 @@ const getCoreRowModel: {
       if (isSameShape) {
         const rowsById = previous.rowsById
         for (const row of changedRows) rowsById[row.id] = row
-        return { rows, flatRows: rows.slice(), rowsById }
+        return { rows, flatRows: A.copy(rows), rowsById }
       }
     }
 
@@ -439,7 +441,7 @@ const getSortedRowModel: {
       const row = unfilteredRows[index]
       if (row !== undefined) rows.push(row)
     }
-    return { rows, flatRows: rows.slice(), rowsById }
+    return { rows, flatRows: A.copy(rows), rowsById }
   }
 
   function getRowsComparator(rows: SortedRow[]) {
@@ -521,8 +523,10 @@ const getSortedRowModel: {
       getIsTie = previous.getIsTie
     } else {
       const compare = getRowsComparator(rows)
-      order = A.map(rows, (_, index) => index)
-      order.sort((a, b) => compare(a, b) || (rows[a]?.index ?? 0) - (rows[b]?.index ?? 0))
+      order = A.sort(
+        A.map(rows, (_, index) => index),
+        Order.make((a: number, b: number) => Num.sign(compare(a, b) || (rows[a]?.index ?? 0) - (rows[b]?.index ?? 0)))
+      )
       getIsTie = dual(2, (a: number, b: number): boolean => compare(a, b) === 0)
     }
 
@@ -633,11 +637,14 @@ const getUpdatedUnfilteredCache: {
 
     const changedSet = MutableHashSet.fromIterable(changed)
     const remaining = A.filter(cache.order, (index) => !MutableHashSet.has(changedSet, index))
-    changed.sort(compareWithTie)
+    const sortedChanged = A.sort(
+      changed,
+      Order.make((a: number, b: number) => Num.sign(compareWithTie(a, b)))
+    )
 
     const order: number[] = []
     let from = 0
-    for (const index of changed) {
+    for (const index of sortedChanged) {
       let low = from
       let high = remaining.length
       while (low < high) {

@@ -15,6 +15,7 @@ import * as A from "effect/Array"
 import { dual, identity, pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
 import type { Column, Header, ReactTable, RowData, SortDirection, Table } from "@tanstack/react-table"
@@ -170,7 +171,9 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
     table.setSorting((prev) => {
       const sort = { id: column.id, desc: direction === "desc" }
       if (!column.getCanMultiSort()) return [sort]
-      return [sort, ...A.filter(prev, (item) => item.id !== column.id)].slice(0, table.options.maxMultiSortColCount)
+      const next = [sort, ...A.filter(prev, (item) => item.id !== column.id)]
+      const max = table.options.maxMultiSortColCount
+      return P.isUndefined(max) ? next : A.take(next, max)
     })
   }
 

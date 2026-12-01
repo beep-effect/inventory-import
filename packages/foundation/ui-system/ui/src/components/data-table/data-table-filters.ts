@@ -81,9 +81,9 @@ export const matchesFilter: {
       return stringifyFilterValue(cellValue) !== String(value)
     },
 
-    inArray: () => (A.isArray(value) ? value.includes(stringifyFilterValue(cellValue)) : true),
+    inArray: () => (A.isArray(value) ? A.contains(value, stringifyFilterValue(cellValue)) : true),
 
-    notInArray: () => (A.isArray(value) ? !value.includes(stringifyFilterValue(cellValue)) : true),
+    notInArray: () => (A.isArray(value) ? !A.contains(value, stringifyFilterValue(cellValue)) : true),
 
     lt: ordered,
     lte: ordered,

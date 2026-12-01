@@ -2,6 +2,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
@@ -364,7 +365,10 @@ export function getActiveFilters<TFilterItem extends ColumnFilterItem>(filters: 
 
 export function getActiveFiltersKey(filters: ColumnFilterItem[]) {
   return stringify(
-    A.map(getActiveFilters(filters), (filter) => stringify([filter.id, filter.operator, filter.value])).sort()
+    A.sort(
+      A.map(getActiveFilters(filters), (filter) => stringify([filter.id, filter.operator, filter.value])),
+      Order.String
+    )
   )
 }
 

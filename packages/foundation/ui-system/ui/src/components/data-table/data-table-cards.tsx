@@ -63,7 +63,7 @@ export function DataTableCards<TData extends RowData>({
             ) : (
               <ul className="flex flex-col">
                 {A.map(rows, (row) => {
-                  const [first, ...rest] = A.filter(row.getVisibleCells(), (cell) => !hide.includes(cell.column.id))
+                  const [first, ...rest] = A.filter(row.getVisibleCells(), (cell) => !A.contains(hide, cell.column.id))
                   return (
                     <li key={row.id} className="flex flex-col gap-1 border-b px-4 py-3 sm:px-9">
                       {first === undefined ? null : (
