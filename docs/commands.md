@@ -81,7 +81,7 @@ package's task and replays it when nothing it reads has changed. The app's own s
 | `lighthouse` | Lighthouse on the production build, mobile and desktop. `-- /path` for another page. Prints the scores and every audit that scored below 100 |
 | `auth:schema` | After a change to Better Auth's options, prints the migration it still needs |
 | `grid:keys` | Types on every data grid editor in Chromium and reads what is stored (needs `CHROME_PATH`); by hand, after a change to the grid. The app CLI's `journey grid-keys` |
-| `two-reviewers` | Two reviewers on one draft in Chromium, judged on both screens after a reload (needs `CHROME_PATH`); `-- --expect former` holds today's group undo, as CI runs it. The app CLI's `journey two-reviewers` |
+| `two-reviewers` | Two reviewers on one draft in Chromium, judged on both screens after a reload (needs `CHROME_PATH`); `-- --expect chosen` runs the model-backed group undo on a fresh local Alchemy stack, as CI runs it. `-- --expect former` exercises the pre-cutover expectation on plain Vite. The app CLI's `journey two-reviewers` |
 
 | Model Worker command (`apps/model`, `bun run --cwd apps/model <script>`) | What it does |
 | --- | --- |
