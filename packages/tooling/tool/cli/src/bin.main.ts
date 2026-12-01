@@ -2,8 +2,9 @@
 /**
  * The entry: `bun run beep <group> <command>` from the root, `beep-cli <group> <command>` from a package.
  *
- * `hook <name>` is started by Claude Code around an agent's tool calls, before every Bash call among them, so it loads
- * the `hook` group alone, over Bun's services and a digest; every other command loads the whole tree and the services
+ * `--version` alone loads no command (every package's check starts the CLI so, within a budget). `hook <name>` is
+ * started by Claude Code around an agent's tool calls, before every Bash call among them, so it loads the `hook` group
+ * alone, over Bun's services and a digest; every other command loads the whole tree and the services
  * the commands need. The one thing not to break: nothing this file imports by name loads a command, so a hook pays
  * for what it runs and nothing more.
  *
@@ -28,6 +29,13 @@ import { sayEnding } from "./Ending.rules.ts"
 
 /** What `--version` prints, kept equal to the package's own by `version-sync`. */
 const runOptions = { version: "0.0.0" }
+
+/**
+ * `--version` alone: the bare root answers it as the whole tree would (`beep v0.0.0`), with no command and no service
+ * loaded. Every package's check starts the CLI this way, so it is held to a start-up budget (`test/Startup.test.ts`).
+ */
+const version = (args: ReadonlyArray<string>) => Command.runWith(Command.make("beep"), runOptions)(args)
+const asksVersionOnly = (args: ReadonlyArray<string>) => args.length === 1 && O.contains(A.head(args), "--version")
 
 /** `hook <name>`: the `hook` group under a root of its own, and nothing else loaded. */
 const hooks = (args: ReadonlyArray<string>) =>
@@ -87,9 +95,11 @@ const everything = (args: ReadonlyArray<string>) =>
     )
   )
 
-// The entry point: the arguments decide what is loaded; Bun's services and the digest are given to both.
+// The entry point: the arguments decide what is loaded; Bun's services and the digest are given to each.
 Stdio.Stdio.use(({ args }) =>
-  Effect.flatMap(args, (args) => (O.contains(A.head(args), "hook") ? hooks(args) : everything(args)))
+  Effect.flatMap(args, (args) =>
+    asksVersionOnly(args) ? version(args) : O.contains(A.head(args), "hook") ? hooks(args) : everything(args)
+  )
 ).pipe(
   Effect.scoped,
   Effect.provide([BunServices.layer, Digest.layerWebCrypto]),
