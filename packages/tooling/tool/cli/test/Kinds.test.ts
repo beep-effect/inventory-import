@@ -122,7 +122,9 @@ describe("the registry of kinds", () => {
     ["src/Items/Items.hook.ts", ["web", "app", "library"], "client"],
     ["src/Review.runtime.ts", ["review", "library"], "kernel"],
     ["src/Units.data.ts", ["library"], "driver"],
-    ["src/Reader.main.ts", ["web"], "review"]
+    ["src/Reader.main.ts", ["web"], "review"],
+    // The review region's shapes are all values since step 10 of goals/ui-grammar: it holds no schema file.
+    ["src/Review.schema.ts", ["client", "library"], "review"]
   ]
 
   it("holds each kind of the UI layers' batch in the layers it joins, and still refuses it elsewhere", () => {

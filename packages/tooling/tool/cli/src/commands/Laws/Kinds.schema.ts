@@ -297,6 +297,12 @@ const outside: ReadonlyArray<Layer> = [
 /** A kind every package may hold but a context's host and web: schemas and functions that ask for no service. */
 const plain: ReadonlyArray<Layer> = [...words, ...outside]
 /**
+ * `plain` but the review region, for `schema`: the UI layers stop holding `schema` once their files are values
+ * (explorations/module-taxonomy, 2026-11-29, a UI shape is a file for each exported shape), and the review region's
+ * are since step 10 of goals/ui-grammar.
+ */
+const plainButTheReview: ReadonlyArray<Layer> = A.filter(plain, (layer) => layer !== "review")
+/**
  * A slice's web package opens the kinds the app reads of it, and only those: screen, component, atoms, runtime, rules,
  * data and state (explorations/ideal-architecture, 2026-11-30, a slice's web package opens the kinds the app reads).
  * Its value, browser, hook, main and form files stay closed. The review region, the client, the kit and the form
@@ -412,7 +418,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
   }),
   schema: Kind.make({
     declares: "a schema that is no value object: a wire shape, a tool's input, a registry",
-    heldBy: plain,
+    heldBy: plainButTheReview,
     importedBy: everyone,
     exportedBy: opensFromTheClient
   }),

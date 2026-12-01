@@ -503,7 +503,8 @@ ledger part, so a base from before the marker is still a base.
   refused. The client, the one package of its layer, opens atoms, runtime, rules, browser and
   schema, the kinds other packages read of it, counted at step 9 (`exportedBy`). The review region, the one package of
   its layer, opens value, rules, component, data, atoms, hook and browser, counted at step 10, so its runtime files are
-  read by path in its own tests; its exact keys are lines until the step moves their readers. No source file is read. Its tests are
+  read by path in its own tests; since that step it names no file by an exact key but `./fixtures/*`, kept by name,
+  and holds no ledger of the law. No source file is read. Its tests are
   `packages/tooling/tool/cli/test/PatternKeys.test.ts`.
 
 **Not checked by the profile**, and still rules:

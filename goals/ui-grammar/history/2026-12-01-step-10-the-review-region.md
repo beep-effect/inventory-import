@@ -361,3 +361,51 @@ One commit for each part, in the plan's order (plan step 1 was the two questions
 
     Proven by breaking once: one gallery line given `onState` again, the app's type-check failed; the table's runtime
     no longer writing `keepState`, 16 review tests failed. Nothing stored or shown changes.
+
+13. **The close.** The review leaves `schema`'s `heldBy` in `Kinds.schema.ts` (`plainButTheReview`, by "a UI shape is
+    a file for each exported shape", 2026-11-29: the UI layers stop holding `schema` once their files are values), and
+    `Kinds.test.ts` refuses a `.schema.ts` in the review layer and still holds it in the client and a library; with the
+    old `heldBy`, that case failed. `packages/review/src/internal/` holds `identity.ts` alone. Docs:
+    `docs/architecture.md` (the review package's line in "Layout", and the review kit's row of endings: `value` 74,
+    `rules` 22, `component` 21, `atoms` 12, `data` 6, `runtime` 5, `browser` 3, `hook` 1, no `schema`),
+    `docs/laws.md` (the review's pattern keys: no exact key but `./fixtures/*`, no ledger). `docs/review-table.md`,
+    `docs/standards/building-screens.md`, `docs/ui.md`, `docs/kit.md`, `docs/standards/saved-progress.md` and the two
+    agent files were brought up to date by the parts that moved what they name.
+
+## The review's ledgers, before the step and after it
+
+| Ledger | Before (the plan's census at `50c540da`, 2026-12-01) | After |
+| --- | --- | --- |
+| atom-builds | 35 places in 7 files | removed (part 11) |
+| atom-names | 3 in 2 files | removed (part 11) |
+| block-files | 44 places in 37 files | removed (part 11) |
+| event-props | 2 in 1 file | removed (part 12) |
+| fast-refresh | 5 in 2 files | removed (part 9) |
+| module-folders | 23 files | removed (part 11) |
+| pattern-keys | 8 exact keys | removed (part 11) |
+| props-types | 20 in 10 files | removed (part 11) |
+| words | 5 in 3 files | removed (part 11) |
+| unchecked | 2 | 2, carried with `from` (`Draft/Act.rules.ts`, `Draft/values/ReviewDecisionFromFlags.value.ts`) |
+| test-asserts | 9 files, 79 | 9 files, 79, the paths moved with their renames |
+| test-bodies | 4 files, 16 | 4 files, 16, moved with their renames |
+| unsafe-asserts | 1 file, 1 reason | 1 file, 1 reason, `test/Region/ReviewRegion.atoms.test.ts` |
+| defaults baseline (review lines) | 19 | carried line by line as each part says, with `held` and `from` where a file split |
+
+## Not checked
+
+- On screen: nothing in parts 10 to 13 was seen in a browser by the builder (it may not start a dev server); the
+  orchestrator's screen check is the proof of the desk and phone widths, a decision, undo and redo, the density kept
+  after a reload, saved progress after a refresh, the phone drawer and the held rows download.
+- Not caught by any test, moved unchanged: the work-list strip's scroll and wheel (`StripScope`); where focus goes after
+  a phone card takes a decided one's place (`focusCard` calls the page's `document`, which the tests stub).
+
+## What differs from the plan
+
+- Part 10: `Place` and `Card` had no pin before the move, since they were private; the pins came in the same commit, and
+  were proven by breaking. `cardKey` and `page` were caught by no test, so "a phone queue's atoms" was added.
+- Part 11: the plan put the eight default atoms in `Region/ReviewRegion.atoms.ts` unexported beside `region`; the
+  component reads them, so they are exported. A test of their values was added, since `deciding` set to `true` failed
+  no test. `AtomNames.test.ts` now expects no misnamed atom in the review (it expected `regionAtom` and
+  `regionTableAtom`), and its helper `withoutLine`, read only there, went.
+- Part 12: `docs/laws.md`, `docs/standards/building-screens.md` and `EventProps.check.ts` said the step would rename the
+  two props; they now say it did.
