@@ -60,6 +60,7 @@ import { RegionScope, TableScope } from "../ReviewRegion.atoms.ts"
 import type { Fix, FixGroup, ProblemKind, QueueEntry, ReviewColumn, ReviewRegionProps } from "../ReviewRegion.schema.ts"
 import {
   Entry,
+  FilterId,
   GroupHeading,
   Problem,
   ReviewRow,
@@ -124,7 +125,7 @@ const makeQueue = (region: Region): Queue => {
   const place = Atom.make(Place.make({}))
   const split = Atom.map(region.ui, (now) => now.split)
   const decisions = Atom.readable((get) =>
-    queue({ views: get(region.views), split: get(split), blocked: get(region.filter) === "cannot" })
+    queue({ views: get(region.views), split: get(split), blocked: FilterId.is.cannot(get(region.filter)) })
   )
   return {
     place,

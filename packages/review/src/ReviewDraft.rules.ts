@@ -989,7 +989,7 @@ export function result(input: {
   const ready: Array<ReadyRow> = []
   const held: Array<HeldRow> = []
   for (const view of input.views) {
-    if (view.status === "ready") {
+    if (RowView.guards.ready(view)) {
       const changes = A.getSomes(
         A.map(R.toEntries(view.marks), ([column, mark]) => ImportChange.fromMark(column, mark))
       )
@@ -1009,7 +1009,7 @@ export function result(input: {
           id: view.row.id,
           line: view.row.line,
           reason,
-          decidedBy: view.status === "out" ? "person" : view.status === "stored" ? "stored" : "nobody"
+          decidedBy: RowView.guards.out(view) ? "person" : RowView.guards.stored(view) ? "stored" : "nobody"
         })
       )
     }

@@ -21,7 +21,7 @@ import { toast } from "sonner"
 import { proposing } from "@inventory/review/ReviewDraft"
 import { ReviewRegion } from "@inventory/review/ReviewRegion"
 import type { ReviewState } from "@inventory/review/ReviewTypes"
-import { Problem, ProblemKind, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
+import { LoadState, Problem, ProblemKind, RegionMode, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
 import {
   activity,
   columns,
@@ -340,7 +340,9 @@ export default function ReviewGallery() {
           summary={[`${monthItems.length} rows in the file, ${monthRows.length} records`]}
           recheck={monthRecheck}
           rowAction={leaveItemOut}
-          onImport={(result) => toast(`Would import ${result.ready.length} records and hold ${result.held.length}`)}
+          mode={RegionMode.Standalone({
+            onImport: (result) => toast(`Would import ${result.ready.length} records and hold ${result.held.length}`)
+          })}
         />
       ) : (
         <ReviewRegion
@@ -355,11 +357,18 @@ export default function ReviewGallery() {
           summary={[]}
           activity={activity(rows.length)}
           recheck={galleryRecheck}
-          state={state === "loading" ? "loading" : state === "error" ? "error" : "ready"}
-          error="The file could not be read: the first sheet has no header row. Check the file and upload it again."
-          onRetry={() => choose("default")}
+          load={
+            state === "loading"
+              ? LoadState.Loading()
+              : state === "error"
+                ? LoadState.Failed({
+                    error:
+                      "The file could not be read: the first sheet has no header row. Check the file and upload it again.",
+                    onRetry: O.some(() => choose("default"))
+                  })
+                : LoadState.Ready()
+          }
           readOnly={galleryLooking}
-          importNote="Each row becomes a new item; nothing already in stock is updated."
           readOnlyNote="View only. An editor can import."
           emptyAction={
             <Button variant="outline" size="sm" onClick={() => choose("default")}>
@@ -370,7 +379,10 @@ export default function ReviewGallery() {
             toast(`${source} matched to ${columnId}`)
             choose("default")
           })}
-          onImport={(result) => toast(`Would import ${result.ready.length} items and hold ${result.held.length}`)}
+          mode={RegionMode.Standalone({
+            onImport: (result) => toast(`Would import ${result.ready.length} items and hold ${result.held.length}`),
+            importNote: "Each row becomes a new item; nothing already in stock is updated."
+          })}
         />
       )}
     </AppShell>

@@ -56,6 +56,7 @@ import { DefaultValue } from "./GridBands.tsx"
 import { cellText } from "./GridWidths.rules.ts"
 import { reasonColumn } from "./ReviewGrid.atoms.ts"
 import { CellValue, CutText, DecisionTag, EditForm, Overlay, ReasonTag, WhyBody, codeFace } from "./parts.tsx"
+import { WhyActions } from "./schema/props.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.applied
@@ -226,11 +227,11 @@ export const Row = React.memo(function Row(props: {
           <WhyBody
             fix={fix.value}
             size="sm"
-            onAccept={() => {
-              close()
-              actions.accept(view.row.id)
-            }}
-            {...R.getSomes({
+            actions={WhyActions.Proposed({
+              onAccept: () => {
+                close()
+                actions.accept(view.row.id)
+              },
               all: O.map(
                 O.filter(props.group, (group) => group.rowIds.length >= 2),
                 (group) => ({
@@ -240,19 +241,16 @@ export const Row = React.memo(function Row(props: {
                     props.groupActions.accept(group.id)
                   }
                 })
-              )
-            })}
-            onPick={(picked) => {
-              close()
-              if (picked === fix.value.to) actions.accept(view.row.id)
-              else actions.edit(view.row.id, columnFor(fix.value, picked), picked)
-            }}
-            onReject={O.match(actions.reject, {
-              onNone: () => undefined,
-              onSome: () => () => {
+              ),
+              onPick: (picked) => {
                 close()
-                O.map(actions.reject, (reject) => reject(view.row.id, fix.value.column))
-              }
+                if (picked === fix.value.to) actions.accept(view.row.id)
+                else actions.edit(view.row.id, columnFor(fix.value, picked), picked)
+              },
+              onReject: O.map(actions.reject, (reject) => () => {
+                close()
+                reject(view.row.id, fix.value.column)
+              })
             })}
           />
         )}
@@ -290,10 +288,12 @@ export const Row = React.memo(function Row(props: {
           <WhyBody
             fix={made}
             size="sm"
-            onUndoFix={() => {
-              close()
-              actions.undoFix(view.row.id, column.id)
-            }}
+            actions={WhyActions.Applied({
+              onUndo: () => {
+                close()
+                actions.undoFix(view.row.id, column.id)
+              }
+            })}
           />
         )}
       </Overlay>
@@ -305,8 +305,8 @@ export const Row = React.memo(function Row(props: {
       const reason = reasonOf({ view, kinds: props.kinds, words: props.words })
       // The whole reason, on as many lines as it takes: it is the sentence the person acts on. A row left out
       // because another row was kept says which row; one the person left out says that they did.
-      const said = view.status === "out" && O.isNone(view.leftOut) ? leftOutByPerson : reason
-      return Str.isEmpty(said) || view.status === "stored" ? null : (
+      const said = RowView.guards.out(view) && O.isNone(view.leftOut) ? leftOutByPerson : reason
+      return Str.isEmpty(said) || RowView.guards.stored(view) ? null : (
         <span className="block py-1.5 leading-snug whitespace-normal">{said}</span>
       )
     }

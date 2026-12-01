@@ -56,6 +56,7 @@ import { CellMark, Decided, RowView, headingValue, isTypedMark, markSourceOf } f
 import { defaultReviewWords } from "../ReviewWords.data.ts"
 import { ReviewText } from "./ReviewText.rules.ts"
 import { editText } from "./schema/EditText.schema.ts"
+import { WhyActions } from "./schema/props.ts"
 import { Layout } from "./schema/vocabulary.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
@@ -159,7 +160,7 @@ function OverlayBody(props: OverlayProps) {
   const setByHover = (next: boolean) =>
     setHeld((before) => (before.byHover === next ? before : { ...before, byHover: next }))
   const trigger = React.useRef<HTMLElement>(null)
-  if (layout === "narrow") {
+  if (Layout.is.narrow(layout)) {
     return (
       <>
         <Slot.Root
@@ -637,18 +638,7 @@ export function Reason(props: {
 }
 
 /** The answer to "Why?": the reason, then what accepting applies to: this row, or every row with the same fix. */
-export function WhyBody(props: {
-  readonly fix: Fix
-  readonly size: "sm" | "touch"
-  readonly onAccept?: (() => void) | undefined
-  /** Present when other rows wait on the same fix. */
-  readonly all?: { readonly count: number; readonly onAccept: () => void } | undefined
-  readonly onPick?: ((value: string) => void) | undefined
-  /** The proposal is turned down: the file's value stands and the row waits for the person. One undo step. */
-  readonly onReject?: (() => void) | undefined
-  /** The fix is in force: this takes it out again. One undo step. */
-  readonly onUndoFix?: (() => void) | undefined
-}) {
+export function WhyBody(props: { readonly fix: Fix; readonly size: "sm" | "touch"; readonly actions: WhyActions }) {
   const { fix } = props
   const choices = choicesOf(fix)
   const to = valueWords(fix, fix.to)
@@ -658,41 +648,55 @@ export function WhyBody(props: {
         <Reason fix={fix} />
       </p>
       <div className="flex flex-wrap gap-2">
-        {props.onUndoFix !== undefined ? (
-          <Button variant="outline" size={props.size} onClick={props.onUndoFix}>
-            Undo this fix
-          </Button>
-        ) : O.isSome(choices) && props.onPick !== undefined ? (
-          A.map(choices.value, (value) => (
-            <Button
-              key={value}
-              variant="secondary"
-              size={props.size}
-              className="h-auto min-h-8"
-              onClick={() => props.onPick?.(value)}
-            >
-              <span className="py-1 whitespace-normal">Use {valueWords(fix, value)}</span>
+        {WhyActions.$match(props.actions, {
+          Applied: ({ onUndo }) => (
+            <Button variant="outline" size={props.size} onClick={onUndo}>
+              Undo this fix
             </Button>
-          ))
-        ) : (
-          <>
-            {props.onAccept === undefined ? null : (
-              <Button variant="secondary" size={props.size} onClick={props.onAccept}>
-                Use {to} here
-              </Button>
-            )}
-            {props.all === undefined ? null : (
-              <Button variant="secondary" size={props.size} onClick={props.all.onAccept}>
-                Use {to} for all {props.all.count}
-              </Button>
-            )}
-          </>
-        )}
-        {props.onReject === undefined ? null : (
-          <Button variant="outline" size={props.size} onClick={props.onReject}>
-            Reject this proposal
-          </Button>
-        )}
+          ),
+          Proposed: ({ onAccept, all, onPick, onReject }) => (
+            <>
+              {O.match(choices, {
+                // A fix with alternatives offers each value; one without is taken here or on every row it waits on.
+                onSome: (present) =>
+                  A.map(present, (value) => (
+                    <Button
+                      key={value}
+                      variant="secondary"
+                      size={props.size}
+                      className="h-auto min-h-8"
+                      onClick={() => onPick(value)}
+                    >
+                      <span className="py-1 whitespace-normal">Use {valueWords(fix, value)}</span>
+                    </Button>
+                  )),
+                onNone: () => (
+                  <>
+                    <Button variant="secondary" size={props.size} onClick={onAccept}>
+                      Use {to} here
+                    </Button>
+                    {O.match(all, {
+                      onNone: () => null,
+                      onSome: (all) => (
+                        <Button variant="secondary" size={props.size} onClick={all.onAccept}>
+                          Use {to} for all {all.count}
+                        </Button>
+                      )
+                    })}
+                  </>
+                )
+              })}
+              {O.match(onReject, {
+                onNone: () => null,
+                onSome: (onReject) => (
+                  <Button variant="outline" size={props.size} onClick={onReject}>
+                    Reject this proposal
+                  </Button>
+                )
+              })}
+            </>
+          )
+        })}
       </div>
     </>
   )

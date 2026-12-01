@@ -17,7 +17,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { restored, saved } from "@inventory/review/ReviewDraft"
 import { ReviewRegion } from "@inventory/review/ReviewRegion"
-import { ReviewRow } from "@inventory/review/ReviewTypes"
+import { RegionMode, ReviewRow } from "@inventory/review/ReviewTypes"
 import {
   JobReview,
   lineColumns,
@@ -254,7 +254,7 @@ export function JobsReview() {
         questions: () => (
           <div className="min-h-0 flex-1">
             <ReviewRegion
-              embedded
+              mode={RegionMode.Embedded()}
               title="Lines waiting on you"
               noun={["line", "lines"]}
               columns={lineColumnsAtom}
@@ -266,7 +266,6 @@ export function JobsReview() {
               recheck={lineRecheck}
               words={lineWords}
               rowAction={leaveJobAction}
-              onImport={() => undefined}
             />
           </div>
         )
