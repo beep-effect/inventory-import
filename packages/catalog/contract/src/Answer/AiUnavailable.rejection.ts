@@ -38,7 +38,7 @@ export class AiUnavailable extends S.TaggedError<AiUnavailable, { readonly brand
     kind: AiTrouble,
     retryable: S.Boolean.annotateKey({
       description:
-        "True when trying again later may work (busy, down). False for no key, AI turned off, a refused key, a bad answer."
+        "True when trying again may work: a busy or down provider, or a bad answer (the next answer may fit, and its sentence says try again). False for no key, AI turned off, a refused key."
     })
   },
   { httpApiStatus: 503, description: "No model could answer. Features fall back to their non-AI path." }
