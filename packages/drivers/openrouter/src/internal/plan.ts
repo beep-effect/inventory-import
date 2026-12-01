@@ -186,7 +186,7 @@ export const ask = Effect.fnUntraced(
       value: response.value,
       answered: ModelAnswered.make({
         model,
-        fallback: isFallbackOf(model, options.fallbackModels),
+        fallback: isFallbackOf(model, { model: options.model, fallbackModels: options.fallbackModels }),
         usage: ModelUsage.make({ inputTokens, outputTokens, costMicroUsd })
       })
     }
