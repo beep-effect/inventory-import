@@ -14,6 +14,7 @@
 
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
@@ -33,6 +34,7 @@ import ModelWorker, {
   Collector,
   ModelWorkerCollector,
   ModelWorkerEnv,
+  ModelWorkerName,
   modelWorkerEnv,
   traceSamplingRate
 } from "@inventory/model-app/Worker"
@@ -45,6 +47,7 @@ import { TelemetrySource, TestPassword } from "./Stage.schema.ts"
 import {
   accessEmailsFor,
   givenTestPassword,
+  localWorkerName,
   modelCollectorFor,
   modelKeyFor,
   planFor,
@@ -71,6 +74,43 @@ const textFrom = settingFrom(textOf)
 const secretFrom = settingFrom(secretOf)
 
 /**
+ * The sign-in secret a personal stage is given in place of minting one: the local stack (`InventoryDev.stack.ts`)
+ * reads it from the app's git-ignored `.dev.vars`, so a restart of `bun run dev` keeps every person signed in and the
+ * secret is never kept in Alchemy's state on disk. None, and on every deployed stage, the stack mints its own.
+ *
+ * @category references
+ */
+export const GivenSignInSecret = Context.Reference<O.Option<Redacted.Redacted<string>>>(
+  "@beep/infra/Inventory.stack/GivenSignInSecret",
+  { defaultValue: O.none }
+)
+
+/**
+ * The settings a personal stage's site is given from the app's `.dev.vars` (`localSettingNames`), each as a secret,
+ * since some are: the local stack (`InventoryLocal.stack.ts`) reads them, and they are held in memory, never in
+ * Alchemy's state on disk. Each one given wins over the stack's own setting of that name, as `.dev.vars` won over
+ * `wrangler.jsonc` when Vite ran the Worker alone. A deployed stage never reads them.
+ *
+ * @category references
+ */
+export const GivenLocalSettings = Context.Reference<R.ReadonlyRecord<string, Redacted.Redacted<string>>>(
+  "@beep/infra/Inventory.stack/GivenLocalSettings",
+  { defaultValue: () => ({}) }
+)
+
+/**
+ * Whether a personal stage keeps its data across restarts (`bun run dev`, `InventoryLocal.stack.ts`): then its two
+ * Workers get fixed names, so the next start finds the Durable Objects' records on disk where the last one left them.
+ * False, and every start is a new, empty app (`bun run dev:alchemy`, which the two-reviewers journey starts). A
+ * deployed stage never reads it.
+ *
+ * @category references
+ */
+export const KeptAcrossRestarts = Context.Reference<boolean>("@beep/infra/Inventory.stack/KeptAcrossRestarts", {
+  defaultValue: () => false
+})
+
+/**
  * What the app is made of, for the stage whose plan it is given: the database, the minted sign-in secret and the
  * Worker. The deployed stack below gives it a deployed stage's plan; the trial of `alchemy dev`
  * (`InventoryDev.stack.ts`) gives it a personal stage's, on a person's own machine.
@@ -87,8 +127,13 @@ export const inventory = Effect.gen(function* () {
     importFiles: A.map(plan.seeds, (seed) => path.join(app, "seeds", `${seed}.sql`))
   })
 
-  // Decision I3: minted once and kept in Alchemy's state. Losing the state signs every person out.
-  const signInSecret = yield* Alchemy.Random("SignInSecret", { bytes: 32 })
+  // Decision I3: minted once and kept in Alchemy's state. Losing the state signs every person out. A personal stage
+  // takes the one it is given (`GivenSignInSecret`), so its state, kept in memory but for the database's record, never
+  // has to keep one; a deployed stage never takes one given.
+  const givenSecret = plan.deployed ? O.none() : yield* GivenSignInSecret
+  const signInSecret = O.isSome(givenSecret)
+    ? givenSecret.value
+    : (yield* Alchemy.Random("SignInSecret", { bytes: 32 })).text
   // Decision "infra, a missing model key": a stage whose plan names a key stops without one, unless the flag
   // says it is meant. A stage whose plan names none never reads the variable.
   const given = yield* secretFrom(plan.modelKey)
@@ -185,8 +230,15 @@ export const inventory = Effect.gen(function* () {
   // when that is nowhere: the Worker is handed the collector's base address and header, never a variable's name. Its
   // own default is none, so this line is all that turns it on: the plan guard's test reads that it is here.
   const dev = yield* Alchemy.ALCHEMY_DEV
+  // A personal stage that keeps its data names its two Workers itself, so a restart of `bun run dev` finds the
+  // Durable Objects' records on disk where the last start left them (their folders are named after the Worker); any
+  // other stage keeps the names Alchemy makes.
+  const kept = plan.deployed ? false : yield* KeptAcrossRestarts
+  const localSettings = plan.deployed ? {} : yield* GivenLocalSettings
+  const named = (worker: string) => (kept ? O.some(localWorkerName({ stage: plan.stage, worker })) : O.none())
   const models = yield* ModelWorker.pipe(
-    Effect.provideService(ModelWorkerEnv, modelWorkerEnv({ database, secret: signInSecret.text, secureCookies: !dev })),
+    Effect.provideService(ModelWorkerName, named("model")),
+    Effect.provideService(ModelWorkerEnv, modelWorkerEnv({ database, secret: signInSecret, secureCookies: !dev })),
     Effect.provideService(
       ModelWorkerCollector,
       O.map(modelCollectorFor(sendsTo), (to) => Collector.make(to, { disableChecks: true }))
@@ -194,6 +246,7 @@ export const inventory = Effect.gen(function* () {
   )
 
   const website = yield* Cloudflare.Website.Vite("Website", {
+    ...O.match(named("website"), { onNone: () => ({}), onSome: (name) => ({ name }) }),
     rootDir: app,
     main: "src/server/worker.main.ts",
     // Written out: Better Auth's password hashing needs the flag, and Alchemy does not add it for this date.
@@ -222,14 +275,14 @@ export const inventory = Effect.gen(function* () {
       DB: database,
       // The service binding to the model's Worker, typed in the app's `env.d.ts`: the forwarding route a page reaches
       // the member Api by (host-04) and the allowance's gateway, which sends `TakeCall` to the server Api (usage-03),
-      // both in the app's `src/server/Models.ts`. Without it the site runs the models in memory (`bun run dev` only).
+      // both in the app's `src/server/Models.ts`. Without it the site runs the models in memory (plain Vite only).
       MODEL: models,
       // The coarse limit in front of sign-in and the model (the app's `AddressLimit.service.ts`): the same two numbers as
       // `wrangler.jsonc`. The namespace is one for the account, so the app keys each count by its own host.
       ABUSE_LIMIT: Cloudflare.RateLimit("ABUSE_LIMIT", { namespaceId: 1001, simple: { limit: 30, period: 60 } }),
       // Each stage trusts its own address; none is kept by hand.
       BETTER_AUTH_URL: Cloudflare.Worker.URL,
-      BETTER_AUTH_SECRET: signInSecret.text,
+      BETTER_AUTH_SECRET: signInSecret,
       ...modelIds,
       TELEMETRY_TRACE_SAMPLING_RATE: String(headSamplingRate),
       ...O.match(sendsTo, {
@@ -243,7 +296,12 @@ export const inventory = Effect.gen(function* () {
           })
         })
       }),
-      ...O.getSomesStruct({ OPENROUTER_API_KEY: modelKey, TEST_ACCOUNT_PASSWORD: testPassword.secret, SIGN_UP: signUp })
+      ...O.getSomesStruct({
+        OPENROUTER_API_KEY: modelKey,
+        TEST_ACCOUNT_PASSWORD: testPassword.secret,
+        SIGN_UP: signUp
+      }),
+      ...localSettings
     }
   })
 

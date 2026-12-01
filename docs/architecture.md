@@ -245,7 +245,7 @@ Dependencies point one way: the browser, the Worker and the domain all import th
 driver, a host or the server; and the browser never imports the server. The review screen and the confirm run the same
 pure `review` on the same staged rows and decisions, so the server refuses what the preview refused. Every model call
 first takes one from the organization's daily allowance, a `TakeCall` sent to the usage model (`src/server/Models.service.ts`:
-over the service binding to the model's Worker, or in memory under `bun run dev`); when it is used up, or there is no
+over the service binding to the model's Worker, or in memory under plain Vite); when it is used up, or there is no
 key, the feature's rules answer. The `modelCall` table stays, unused, until move 7.
 
 <!-- The two sections below moved here from CLAUDE.md word for word on 2026-11-26 (goals/focus-and-friction, step 4). -->

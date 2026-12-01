@@ -12,10 +12,12 @@
  */
 
 import * as A from "effect/Array"
+import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -223,6 +225,41 @@ export const givenTestPassword = <Password>(input: {
   Result.fromOption(input.given, () =>
     MissingPreviewPassword.make({ stage: input.stage, variable: previewPasswordVariable })
   )
+
+/**
+ * The settings `bun run dev` hands the site's Worker from the app's `.dev.vars` (documented in `.dev.vars.example`),
+ * as the Cloudflare plugin did when Vite ran the Worker alone: the model's key and choice, the logs, sign-in's
+ * switches, the developer tools and telemetry. Not the sign-in secret, which the stack is given apart
+ * (`GivenSignInSecret`), and not `BETTER_AUTH_URL` or `TEST_ACCOUNT_PASSWORD`, which the stack decides.
+ *
+ * @category constants
+ */
+export const localSettingNames = [
+  "OPENROUTER_API_KEY",
+  "AI_ENABLED",
+  "AI_MODEL",
+  "AI_FALLBACK_MODELS",
+  "LOG_LEVEL",
+  "LOG_FORMAT",
+  "PWNED_PASSWORD_CHECK",
+  "TEST_ACCOUNTS",
+  "SIGN_UP",
+  "EFFECT_DEVTOOLS_URL",
+  "OTEL_EXPORTER_OTLP_ENDPOINT",
+  "OTEL_EXPORTER_OTLP_HEADERS",
+  "TELEMETRY_TRACE_SAMPLING_RATE",
+  "OTEL_SERVICE_NAME"
+] as const
+
+/**
+ * The name a personal stage gives one of its Workers: fixed, so the Durable Objects' records `bun run dev` keeps on
+ * disk, in folders named after the Worker, are found again on the next start. `-` for `_`, as Alchemy names a Worker;
+ * a personal stage's name is lower case already (`PersonalStageName`).
+ *
+ * @example localWorkerName({ stage: "dev_ada", worker: "model" }) // "inventory-model-dev-ada"
+ */
+export const localWorkerName = (input: { readonly stage: string; readonly worker: string }): string =>
+  pipe(`inventory-${input.worker}-${input.stage}`, Str.replaceAll("_", "-"))
 
 /**
  * The repository's stack deployed with no sign-up list for production. Stopped: writing none, or `closed` in its
