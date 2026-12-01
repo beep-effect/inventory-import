@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertDefined, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertFalse, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -418,6 +418,18 @@ describe("reading marks that are not well formed", () => {
     }
   })
 
+  it("rejects several-mark keys out of the order term, path, noTerm, which the reader never reports", () => {
+    for (const keys of [
+      ["noTerm", "term"],
+      ["path", "term"],
+      ["noTerm", "path"],
+      ["term", "noTerm", "path"]
+    ]) {
+      assertFalse(S.is(SeveralMarks)({ kind: "several", keys }))
+    }
+    assertTrue(S.is(SeveralMarks)({ kind: "several", keys: ["term", "noTerm"] }))
+  })
+
   it("reports a hand-written term that is not a CURIE", () => {
     const reading = readKeyMark(S.String.pipe(S.annotateKey({ term: 5 })).ast)
     expect(reading).toMatchObject({ kind: "malformed", key: "term" })
@@ -616,11 +628,12 @@ describe("every reading schema generates only valid values", () => {
     )
   }
   it.prop(
-    "SeveralMarks has at least two unique keys",
+    "SeveralMarks has at least two unique keys, in the order term, path, noTerm",
     [Arbitrary.schema(SeveralMarks)],
     ([{ keys }]) => {
       expect(keys.length).toBeGreaterThanOrEqual(2)
       expect(A.dedupe(keys)).toEqual(keys)
+      expect(A.filter(MarkKey.literals, (key) => A.contains(keys, key))).toEqual(keys)
     },
     { arbitrary: { runs: 30 } }
   )
