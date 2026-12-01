@@ -6,6 +6,7 @@
 
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Match from "effect/Match"
 import * as S from "effect/Schema"
 
 import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
@@ -15,7 +16,6 @@ import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 
 import type { QueuedReviewAct } from "./QueuedReviewAct.schema.ts"
-import { QueuedCommand } from "./QueuedReviewAct.schema.ts"
 import { Outcome, outcomeOf } from "./reviewActOutcome.ts"
 
 type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
@@ -24,12 +24,14 @@ type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
 export const sendQueuedReviewAct = ({ client, act }: { readonly client: Client; readonly act: QueuedReviewAct }) => {
   const { command, commandId } = act
   const options = { commandId }
-  return QueuedCommand.match(command, {
-    DecideRow: (command) => client.DecideRow(command, options),
-    UndoRowStep: (command) => client.UndoRowStep(command, options),
-    DecideGroup: (command) => client.DecideGroup(command, options),
-    UndoGroup: (command) => client.UndoGroup(command, options)
-  })
+  return Match.value(command).pipe(
+    Match.tagsExhaustive({
+      DecideRow: (command) => client.DecideRow(command, options),
+      UndoRowStep: (command) => client.UndoRowStep(command, options),
+      DecideGroup: (command) => client.DecideGroup(command, options),
+      UndoGroup: (command) => client.UndoGroup(command, options)
+    })
+  )
 }
 
 const rowRefused = S.is(S.Union(DecideRow.Command.rejects))
@@ -59,23 +61,25 @@ export declare namespace QueuedActRefused {
 export const attemptQueuedReviewAct = (input: Parameters<typeof sendQueuedReviewAct>[0]) =>
   sendQueuedReviewAct(input).pipe(
     Effect.mapError((rejection) =>
-      QueuedCommand.match(input.act.command, {
-        DecideRow: () =>
-          rowRefused(rejection)
-            ? QueuedActRefused.make({ outcome: outcomeOf("row", rejection), rejection })
-            : rejection,
-        UndoRowStep: () =>
-          rowUndoRefused(rejection)
-            ? QueuedActRefused.make({ outcome: outcomeOf("rowUndo", rejection), rejection })
-            : rejection,
-        DecideGroup: () =>
-          groupRefused(rejection)
-            ? QueuedActRefused.make({ outcome: outcomeOf("group", rejection), rejection })
-            : rejection,
-        UndoGroup: () =>
-          groupUndoRefused(rejection)
-            ? QueuedActRefused.make({ outcome: outcomeOf("groupUndo", rejection), rejection })
-            : rejection
-      })
+      Match.value(input.act.command).pipe(
+        Match.tagsExhaustive({
+          DecideRow: () =>
+            rowRefused(rejection)
+              ? QueuedActRefused.make({ outcome: outcomeOf("row", rejection), rejection })
+              : rejection,
+          UndoRowStep: () =>
+            rowUndoRefused(rejection)
+              ? QueuedActRefused.make({ outcome: outcomeOf("rowUndo", rejection), rejection })
+              : rejection,
+          DecideGroup: () =>
+            groupRefused(rejection)
+              ? QueuedActRefused.make({ outcome: outcomeOf("group", rejection), rejection })
+              : rejection,
+          UndoGroup: () =>
+            groupUndoRefused(rejection)
+              ? QueuedActRefused.make({ outcome: outcomeOf("groupUndo", rejection), rejection })
+              : rejection
+        })
+      )
     )
   )
