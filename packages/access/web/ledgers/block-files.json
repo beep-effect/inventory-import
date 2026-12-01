@@ -1,0 +1,10 @@
+{
+  "packages/access/web/src/internal/People.atoms.ts": 1,
+  "packages/access/web/src/internal/Session.decode.ts": 1,
+  "packages/access/web/src/internal/authWords.ts": 1,
+  "packages/access/web/src/internal/firstOrganization.ts": 1,
+  "packages/access/web/src/internal/forms.ts": 1,
+  "packages/access/web/src/internal/organizationSlug.ts": 1,
+  "packages/access/web/src/internal/pageContext.ts": 1,
+  "packages/access/web/src/internal/roleWords.ts": 1
+}

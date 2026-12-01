@@ -9,6 +9,7 @@ import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-re
 import * as A from "effect/Array"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -34,7 +35,8 @@ import { toastCause } from "@inventory/client/SayError"
 import { hasRole } from "@inventory/kernel/Role"
 import { rowName } from "@inventory/review/ReviewDraft"
 import { ReviewRegion } from "@inventory/review/ReviewRegion"
-import type { Problem, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
+import type { Problem, ReviewColumn } from "@inventory/review/ReviewTypes"
+import { ReviewRow } from "@inventory/review/ReviewTypes"
 import { Activity } from "@inventory/review/ReviewTypes"
 import { isNarrow } from "@inventory/ui/ContentWidth"
 import { navigate } from "@inventory/ui/Route"
@@ -113,8 +115,9 @@ const cellEditor = (input: { readonly row: ReviewRow; readonly column: string; r
 const reviewFor = ({ id, modeled }: { readonly id: ImportId; readonly modeled: boolean }) =>
   Atom.readable((get) => {
     const source = get(reviewInput(id))
+    const saved = modeled ? AsyncResult.value(get(liveReview(id))) : O.none()
     const input = modeled
-      ? O.map(O.all({ input: source, at: AsyncResult.value(get(liveReview(id))) }), ({ input, at }) => ({
+      ? O.map(O.all({ input: source, at: saved }), ({ input, at }) => ({
           ...input,
           choices: at.choices,
           storedItems: at.storedItems,
@@ -125,9 +128,22 @@ const reviewFor = ({ id, modeled }: { readonly id: ImportId; readonly modeled: b
     const decisions = get(modeled ? liveReviewDecisions(id) : shownDecisions(id))
     if (O.isNone(input) || O.isNone(decisions)) return O.none()
     const current = review({ ...input.value, decisions: decisions.value })
+    const rows = toRegionRows(current, decisions.value)
     return O.some({
       current,
-      rows: toRegionRows(current, decisions.value),
+      rows: O.match(saved, {
+        onNone: () => rows,
+        onSome: ({ decisions, namesByChange }) => {
+          const names: Readonly<Record<string, string>> = R.fromEntries(
+            A.getSomes(
+              A.map(decisions, ({ row, holds }) =>
+                O.map(R.get(namesByChange, String(holds)), (name) => [row, name] as const)
+              )
+            )
+          )
+          return A.map(rows, (row) => ReviewRow.make({ ...row, decidedBy: R.get(names, row.id) }))
+        }
+      }),
       columns: regionColumns(current.mapping, current.unusedColumns, input.value.table)
     })
   })
