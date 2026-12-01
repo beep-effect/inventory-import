@@ -60,7 +60,7 @@ const standard = "docs/standards/building-screens.md"
  * Whether the law reads a file, from the root: a UI file (`isUiFile`, the vendored folders left out) in a package's
  * `src/` or an app's `src/web/`, and not a test.
  *
- * @example eventPropsRead(packages)("packages/review/src/ReviewRegion.component.tsx") // true
+ * @example eventPropsRead(packages)("packages/review/src/Region/ReviewRegion.component.tsx") // true
  */
 export const eventPropsRead =
   (packages: ReadonlyArray<UiPackage>) =>

@@ -199,6 +199,10 @@
       "from": ["packages/review/src/internal/ReviewGrid.atoms.ts"]
     },
     "packages/review/src/Queue/ReviewQueue.component.tsx": [6, 0, 0, 0],
+    "packages/review/src/Region/RegionTable.runtime.ts": [1, 0, 0, 0],
+    "packages/review/src/Region/ReviewRegion.component.tsx": [2, 0, 0, 0],
+    "packages/review/src/Region/ReviewRegion.runtime.ts": [5, 0, 0, 0],
+    "packages/review/src/Region/WorkList.component.tsx": [2, 0, 0, 0],
     "packages/review/src/Region/values/Problem.value.ts": {
       "held": [1, 0, 0, 0],
       "from": ["packages/review/src/ReviewRegion.schema.ts"]
@@ -207,14 +211,10 @@
       "held": [1, 0, 0, 0],
       "from": ["packages/review/src/ReviewRegion.schema.ts"]
     },
-    "packages/review/src/ReviewRegion.atoms.ts": [5, 0, 0, 0],
-    "packages/review/src/ReviewRegion.component.tsx": [2, 0, 0, 0],
     "packages/review/src/Row/CutText.component.tsx": {
       "held": [2, 0, 0, 0],
       "from": ["packages/review/src/internal/parts.tsx"]
     },
-    "packages/review/src/internal/WorkList.tsx": [2, 0, 0, 0],
-    "packages/review/src/internal/atoms/regionTable.ts": [1, 0, 0, 0],
     "packages/review/test/fixtures/jobs.ts": [2, 0, 0, 0]
   }
 }

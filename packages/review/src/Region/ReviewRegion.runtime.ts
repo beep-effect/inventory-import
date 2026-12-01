@@ -1,13 +1,13 @@
 /**
- * One region's atoms hold the tab, search, folds, and focus, and derive the counts, facets, and work list from
- * the caller's atoms. Keep the region's state in atoms so the table and queue agree about the person's decisions.
- * TanStack owns sort, hidden columns, and search. The region applies the selected facets before handing rows
- * to the table.
+ * One region's runtime: the tab, search, folds and focus it holds, and the counts, facets and work list it works out
+ * from the caller's atoms, made in the atom that holds the region (`ReviewRegion.atoms.ts`). Keep the region's state
+ * in atoms so the table and queue agree about the person's decisions. TanStack owns sort, hidden columns, and search.
+ * The region applies the selected facets before handing rows to the table. Moved from the root's
+ * `ReviewRegion.atoms.ts`, which kept the atom that holds it.
  *
  * @packageDocumentation
  */
 
-import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity, pipe } from "effect/Function"
@@ -23,7 +23,6 @@ import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import type { Table } from "@tanstack/react-table"
 import { createColumnHelper } from "@tanstack/react-table"
 import { toast } from "sonner"
 
@@ -34,59 +33,39 @@ import { contentWidth } from "@inventory/ui/ContentWidth.atoms"
 import { saveCsv } from "@inventory/ui/SaveFile.browser"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
-import { appliedGroups, count } from "./Draft/Counts.rules.ts"
-import { kindCount, visible, waitingGroups } from "./Draft/Groups.rules.ts"
-import { decisionsLeft, workList } from "./Draft/Lines.rules.ts"
-import { ReviewText } from "./Draft/ReviewText.rules.ts"
-import { fixableBy, viewRows } from "./Draft/Standing.rules.ts"
-import type { Act } from "./Draft/values/Act.value.ts"
-import type { Action } from "./Draft/values/Action.value.ts"
-import { CellMark } from "./Draft/values/CellMark.value.ts"
-import { CountStart } from "./Draft/values/CountStart.value.ts"
-import type { Counts } from "./Draft/values/Counts.value.ts"
-import type { Entry } from "./Draft/values/Entry.value.ts"
-import { FacetStart } from "./Draft/values/FacetStart.value.ts"
-import type { FixGroup } from "./Draft/values/FixGroup.value.ts"
-import type { HistoryBinding } from "./Draft/values/ReviewHistory.value.ts"
-import type { ReviewState } from "./Draft/values/ReviewState.value.ts"
-import type { RowView } from "./Draft/values/RowView.value.ts"
-import { openProblem } from "./Draft/values/RowView.value.ts"
-import { TotalCells } from "./Draft/values/TotalCells.value.ts"
-import { regionLayout } from "./Region/RegionLayout.atoms.ts"
-import type { RowAction } from "./Region/ReviewRegion.rules.ts"
-import { FilterId } from "./Region/values/FilterId.value.ts"
-import { Layout } from "./Region/values/Layout.value.ts"
-import { ListMode } from "./Region/values/ListMode.value.ts"
-import { Problem } from "./Region/values/Problem.value.ts"
-import type { ProblemKind } from "./Region/values/ProblemKind.value.ts"
-import type { ReviewColumn } from "./Region/values/ReviewColumn.value.ts"
-import type { ReviewRow } from "./Region/values/ReviewRow.value.ts"
-import { ReviewWords } from "./Region/values/ReviewWords.value.ts"
-import type { RuleFixMode } from "./Region/values/RuleFixMode.value.ts"
-import { ruleFixModes } from "./Region/values/RuleFixMode.value.ts"
-import type { UntickedRows } from "./SavedProgress/values/UntickedRows.value.ts"
-import { AtomContext } from "./internal/atomContext.adapter.ts"
-import type { Stop, Wanted } from "./internal/atoms/moves.ts"
-import { makeRegionTable } from "./internal/atoms/regionTable.ts"
-import { $ReviewId } from "./internal/identity.ts"
-
-class PhoneDrawerChunkNotLoaded extends S.TaggedError<PhoneDrawerChunkNotLoaded, { readonly brand: unique symbol }>()(
-  "PhoneDrawerChunkNotLoaded",
-  { cause: S.Defect({ includeStack: true }) }
-) {}
-
-type DrawerLoader = Extract<
-  Parameters<typeof Effect.tryPromise<unknown, PhoneDrawerChunkNotLoaded>>[0],
-  { readonly try: unknown }
->["try"]
-
-/** Fetches the drawer ahead of time and logs a failed speculative load. */
-export const preloadPhoneDrawer = Effect.fn("review.preloadPhoneDrawer")((load: DrawerLoader) =>
-  Effect.tryPromise({
-    try: load,
-    catch: (cause) => PhoneDrawerChunkNotLoaded.make({ cause })
-  }).pipe(Effect.ignore({ log: "Debug", message: "The phone drawer's code, fetched ahead, did not load" }))
-)
+import { appliedGroups, count } from "../Draft/Counts.rules.ts"
+import { kindCount, visible, waitingGroups } from "../Draft/Groups.rules.ts"
+import { decisionsLeft, workList } from "../Draft/Lines.rules.ts"
+import { ReviewText } from "../Draft/ReviewText.rules.ts"
+import { fixableBy, viewRows } from "../Draft/Standing.rules.ts"
+import type { Act } from "../Draft/values/Act.value.ts"
+import { CellMark } from "../Draft/values/CellMark.value.ts"
+import { CountStart } from "../Draft/values/CountStart.value.ts"
+import type { Counts } from "../Draft/values/Counts.value.ts"
+import { FacetStart } from "../Draft/values/FacetStart.value.ts"
+import type { FixGroup } from "../Draft/values/FixGroup.value.ts"
+import type { HistoryBinding } from "../Draft/values/ReviewHistory.value.ts"
+import type { ReviewState } from "../Draft/values/ReviewState.value.ts"
+import type { RowView } from "../Draft/values/RowView.value.ts"
+import { openProblem } from "../Draft/values/RowView.value.ts"
+import { TotalCells } from "../Draft/values/TotalCells.value.ts"
+import type { UntickedRows } from "../SavedProgress/values/UntickedRows.value.ts"
+import { $ReviewId } from "../internal/identity.ts"
+import { AtomContext } from "./AtomContext.rules.ts"
+import type { Wanted } from "./Moves.rules.ts"
+import { preloadPhoneDrawer } from "./PhoneDrawer.browser.ts"
+import { regionLayout } from "./RegionLayout.atoms.ts"
+import type { RowAction } from "./ReviewRegion.rules.ts"
+import { FilterId } from "./values/FilterId.value.ts"
+import { Layout } from "./values/Layout.value.ts"
+import { ListMode } from "./values/ListMode.value.ts"
+import { Problem } from "./values/Problem.value.ts"
+import type { ProblemKind } from "./values/ProblemKind.value.ts"
+import type { ReviewColumn } from "./values/ReviewColumn.value.ts"
+import type { ReviewRow } from "./values/ReviewRow.value.ts"
+import { ReviewWords } from "./values/ReviewWords.value.ts"
+import type { RuleFixMode } from "./values/RuleFixMode.value.ts"
+import { ruleFixModes } from "./values/RuleFixMode.value.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.applied
@@ -131,9 +110,6 @@ export interface RegionInput {
   /** Names the region's section on the page, so its actions find their own rows where a page has two regions. */
   readonly id: string
 }
-
-/** Where focus goes once the next draw is on screen: made in `internal/atoms/moves.ts`, handed on from here. */
-export { Wanted } from "./internal/atoms/moves.ts"
 
 const $I = $ReviewId.create("ReviewRegionAtoms")
 
@@ -363,7 +339,7 @@ const facetsOf: {
 )
 
 /** Makes one region's atoms from what its caller gives it. */
-const makeRegion: {
+export const makeRegion: {
   (registry: AtomRegistry.AtomRegistry): (input: RegionInput) => Region
   (input: RegionInput, registry: AtomRegistry.AtomRegistry): Region
 } = dual(2, (input: RegionInput, registry: AtomRegistry.AtomRegistry): Region => {
@@ -546,7 +522,7 @@ const makeRegion: {
     // first press opens them at once; never on a desk. Asked for again, the browser hands back the one it has.
     // One that does not load is logged at Debug: nothing is lost, the drawer's own React.lazy meets it when opened.
     if (Layout.is.narrow(layout)) {
-      pageRuntime().runFork(preloadPhoneDrawer(() => import("./Region/PhoneDrawer.component.tsx")))
+      pageRuntime().runFork(preloadPhoneDrawer(() => import("./PhoneDrawer.component.tsx")))
     }
     const shown = (mode: ListMode): O.Option<ListMode> =>
       FilterId.is.needs(get(filter)) && A.isReadonlyArrayNonEmpty(get(work)) ? O.some(mode) : O.none()
@@ -628,7 +604,7 @@ const makeRegion: {
       }
       // The writer brings the CSV reader with it: its own chunk, fetched at the press, as the reader is at the upload.
       pageRuntime().runFork(
-        Effect.promise(() => import("./Draft/HeldCsv.rules.ts")).pipe(
+        Effect.promise(() => import("../Draft/HeldCsv.rules.ts")).pipe(
           Effect.flatMap((writer) => Effect.sync(() => saveCsv(fileName, writer.heldCsv(held)))),
           Effect.catchCause(() =>
             Effect.sync(() => {
@@ -642,99 +618,3 @@ const makeRegion: {
     }
   }
 })
-
-/** One region's atoms as an atom: made in the registry that first reads it, with that registry to act through. */
-export const regionAtom = (input: RegionInput) => Atom.readable((get) => makeRegion(input, get.registry))
-
-/**
- * One region's atoms, made when the region is first drawn and let go with it: its parts (the table, the phone's
- * queue) read the same atoms from here, not from props handed down.
- */
-export const RegionScope = ScopedAtom.make(regionAtom)
-
-// ---------------------------------------------------------------------------------------------------------------
-// With the table: its order as an atom, the lines drawn, the stops of "Next problem", and the person's actions
-// ---------------------------------------------------------------------------------------------------------------
-
-/** What a row can ask the region to do. The same functions for the life of the region, so rows keep their memo. */
-export type RowActions = {
-  readonly accept: (rowId: string) => void
-  readonly keep: (rowId: string) => void
-  readonly leaveOut: (rowId: string) => void
-  readonly putBack: (rowId: string) => void
-  readonly edit: {
-    (column: string, value: string): (rowId: string) => void
-    (rowId: string, column: string, value: string): void
-  }
-  /** Takes a fix that is in force on one cell out again ("Undo this fix"). */
-  readonly undoFix: {
-    (column: string): (rowId: string) => void
-    (rowId: string, column: string): void
-  }
-  /** Turns a proposal down: the file's value stands and the row waits. Absent where a turned-down fix is offered again. */
-  readonly reject: O.Option<(rowId: string, column: string) => void>
-  /** The row as it stands now, for comparing two rows that cannot both be imported. */
-  readonly peek: (rowId: string) => O.Option<RowView>
-}
-
-/** What a group heading can ask for. Each is one undo step. */
-export type GroupActions = {
-  readonly accept: (groupId: string) => void
-  readonly choose: {
-    (value: string): (groupId: string) => void
-    (groupId: string, value: string): void
-  }
-  /** Take a row out of its group's action, or put it back. */
-  readonly toggle: (rowId: string) => void
-  /** Take the rules' lossless fixes for these rows in one step. */
-  readonly acceptRows: (rowIds: ReadonlyArray<string>) => void
-  /** Show or hide the rows under a problem kind's heading. */
-  readonly fold: (kindId: string) => void
-  readonly leaveOut: (rowIds: ReadonlyArray<string>) => void
-  readonly revert: (groupId: string) => void
-}
-
-/** The region's table: what follows from the order it shows the rows in, and what the person can do there. */
-export interface RegionTable {
-  /** The rows in the order the table shows them: sorted, searched and filtered by the table itself. */
-  readonly ordered: Atom.Atom<ReadonlyArray<RowView>>
-  /** The table's hidden and shown columns: `false` is off, `true` is one the person turned on, absent is untouched. */
-  readonly visibility: Atom.Atom<Readonly<Record<string, boolean>>>
-  /**
-   * The lines the table draws. "Needs you" shows the kind picked on the work list: its heading (what its rows need,
-   * and its bulk answers), each group of identical fixes above its rows, then the rows settled one at a time.
-   */
-  readonly lines: Atom.Atom<ReadonlyArray<Entry>>
-  /**
-   * The rows that need the person in the order the table shows them, sections and all. A folded kind is one stop: its
-   * rows are not drawn, and once it is opened they come in the table's order (groups first), which is not the order
-   * the kind lists them in. So the stop carries the kind to unfold and its rows to choose among.
-   */
-  readonly stops: Atom.Atom<ReadonlyArray<Stop>>
-  /** The rows on screen that are flagged (they need the person, or cannot be fixed here), for "Why flagged?". */
-  readonly flagged: Atom.Atom<ReadonlyArray<ReviewRow>>
-  /** A new value whenever a move may have to be settled: the lines changed, or a move was asked for. */
-  readonly moves: Atom.Atom<number>
-  /** For `moves`: settles the wanted move once the change is on screen. */
-  readonly settleSoon: () => void
-  readonly run: {
-    (from: O.Option<string>): (action: Action) => void
-    (action: Action, from: O.Option<string>): void
-  }
-  readonly step: (back: boolean) => void
-  readonly actions: RowActions
-  /** Where the rules' fixes are proposals there is nothing in force to turn down: the rows offer no "Reject". */
-  readonly plainActions: RowActions
-  readonly groupActions: GroupActions
-  /** The undo, redo and stepping keys, heard on the page while this is mounted. */
-  readonly keys: Atom.Atom<void>
-}
-
-/** What a region has once its table exists, as an atom made in the registry that first reads it. */
-export const regionTableAtom = (input: {
-  readonly region: Region
-  readonly table: Table<DataTableFeatures, RowView>
-}) => Atom.readable((get) => makeRegionTable(input, get))
-
-/** What a region has once its table exists, made once from the table the region was first drawn with. */
-export const TableScope = ScopedAtom.make(regionTableAtom)

@@ -18,11 +18,10 @@ import { renderPhaseReactivity } from "@tanstack/table-core/reactivity"
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
+import { facetColumn } from "@inventory/review/Region/FacetColumn.rules"
 import { DataTableFacetedFilter } from "@inventory/ui/components/data-table/data-table-faceted-filter"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
-
-import { facetColumn } from "../src/internal/facetColumn.ts"
 
 type Line = { readonly id: string; readonly kind: string }
 

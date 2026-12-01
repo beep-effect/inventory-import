@@ -42,7 +42,7 @@ export const pageHeaderSource = "packages/foundation/ui-system/ui/src/PageHeader
 export const peopleScreenSource = "packages/access/web/src/People.screen.tsx"
 
 /** Real files the law of event props is held to: the review region's props, and the pilot, which passes it. */
-export const reviewPropsSource = "packages/review/src/ReviewRegion.component.tsx"
+export const reviewPropsSource = "packages/review/src/Region/ReviewRegion.component.tsx"
 export const viewsSource = "packages/foundation/ui-system/ui/src/Views.component.tsx"
 export const noticesFolder = "packages/catalog/web/src/Notices"
 export const keptNoticesSource = "packages/catalog/web/src/Notices/KeptNotices.component.tsx"

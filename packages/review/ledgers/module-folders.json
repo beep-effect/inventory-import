@@ -1,6 +1,0 @@
-{
-  "packages/review/src/ReviewRegion.atoms.ts": 1,
-  "packages/review/src/ReviewRegion.component.tsx": 1,
-  "packages/review/test/FacetFilter.test.ts": 1,
-  "packages/review/test/ReviewRegion.atoms.test.ts": 1
-}

@@ -1,6 +1,7 @@
 /**
  * What a region has once its table exists: the table's order as an atom, the lines drawn, the stops of "Next
- * problem", and the person's actions. The review package's own: `ReviewRegion.atoms.ts` makes it into an atom.
+ * problem", and the person's actions. `RegionTable.atoms.ts` makes it into an atom. Moved from
+ * `internal/atoms/regionTable.ts`, with the types the root's `ReviewRegion.atoms.ts` gave it.
  *
  * @packageDocumentation
  */
@@ -24,21 +25,96 @@ import { closest, data, query } from "@beep/browser/Dom.browser"
 import { stringify } from "@inventory/ui/Json.rules"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
-import { Outcome, act, actsOf, focusOf, writtenOf } from "../../Draft/Act.rules.ts"
-import { entries as entriesOf, nextKind, sections as sectionsOf } from "../../Draft/Lines.rules.ts"
-import { ReviewText } from "../../Draft/ReviewText.rules.ts"
-import { Action } from "../../Draft/values/Action.value.ts"
-import { Entry } from "../../Draft/values/Entry.value.ts"
-import { RowView } from "../../Draft/values/RowView.value.ts"
-import { Step } from "../../Draft/values/Step.value.ts"
-import { regionLayout } from "../../Region/RegionLayout.atoms.ts"
-import { FilterId } from "../../Region/values/FilterId.value.ts"
-import { Layout } from "../../Region/values/Layout.value.ts"
-import type { ProblemKind } from "../../Region/values/ProblemKind.value.ts"
-import type { GroupActions, Region, RegionTable, RowActions } from "../../ReviewRegion.atoms.ts"
-import { AtomContext } from "../atomContext.adapter.ts"
-import { TanStackTable } from "../tanstackTable.adapter.ts"
-import { Stop, Wanted, isStopRow } from "./moves.ts"
+import { Outcome, act, actsOf, focusOf, writtenOf } from "../Draft/Act.rules.ts"
+import { entries as entriesOf, nextKind, sections as sectionsOf } from "../Draft/Lines.rules.ts"
+import { ReviewText } from "../Draft/ReviewText.rules.ts"
+import { Action } from "../Draft/values/Action.value.ts"
+import { Entry } from "../Draft/values/Entry.value.ts"
+import { RowView } from "../Draft/values/RowView.value.ts"
+import { Step } from "../Draft/values/Step.value.ts"
+import { AtomContext } from "./AtomContext.rules.ts"
+import { Stop, Wanted, isStopRow } from "./Moves.rules.ts"
+import { regionLayout } from "./RegionLayout.atoms.ts"
+import type { Region } from "./ReviewRegion.runtime.ts"
+import { TanStackTable } from "./TanStackTable.rules.ts"
+import { FilterId } from "./values/FilterId.value.ts"
+import { Layout } from "./values/Layout.value.ts"
+import type { ProblemKind } from "./values/ProblemKind.value.ts"
+import type { ReviewRow } from "./values/ReviewRow.value.ts"
+
+/** What a row can ask the region to do. The same functions for the life of the region, so rows keep their memo. */
+export type RowActions = {
+  readonly accept: (rowId: string) => void
+  readonly keep: (rowId: string) => void
+  readonly leaveOut: (rowId: string) => void
+  readonly putBack: (rowId: string) => void
+  readonly edit: {
+    (column: string, value: string): (rowId: string) => void
+    (rowId: string, column: string, value: string): void
+  }
+  /** Takes a fix that is in force on one cell out again ("Undo this fix"). */
+  readonly undoFix: {
+    (column: string): (rowId: string) => void
+    (rowId: string, column: string): void
+  }
+  /** Turns a proposal down: the file's value stands and the row waits. Absent where a turned-down fix is offered again. */
+  readonly reject: O.Option<(rowId: string, column: string) => void>
+  /** The row as it stands now, for comparing two rows that cannot both be imported. */
+  readonly peek: (rowId: string) => O.Option<RowView>
+}
+
+/** What a group heading can ask for. Each is one undo step. */
+export type GroupActions = {
+  readonly accept: (groupId: string) => void
+  readonly choose: {
+    (value: string): (groupId: string) => void
+    (groupId: string, value: string): void
+  }
+  /** Take a row out of its group's action, or put it back. */
+  readonly toggle: (rowId: string) => void
+  /** Take the rules' lossless fixes for these rows in one step. */
+  readonly acceptRows: (rowIds: ReadonlyArray<string>) => void
+  /** Show or hide the rows under a problem kind's heading. */
+  readonly fold: (kindId: string) => void
+  readonly leaveOut: (rowIds: ReadonlyArray<string>) => void
+  readonly revert: (groupId: string) => void
+}
+
+/** The region's table: what follows from the order it shows the rows in, and what the person can do there. */
+export interface RegionTable {
+  /** The rows in the order the table shows them: sorted, searched and filtered by the table itself. */
+  readonly ordered: Atom.Atom<ReadonlyArray<RowView>>
+  /** The table's hidden and shown columns: `false` is off, `true` is one the person turned on, absent is untouched. */
+  readonly visibility: Atom.Atom<Readonly<Record<string, boolean>>>
+  /**
+   * The lines the table draws. "Needs you" shows the kind picked on the work list: its heading (what its rows need,
+   * and its bulk answers), each group of identical fixes above its rows, then the rows settled one at a time.
+   */
+  readonly lines: Atom.Atom<ReadonlyArray<Entry>>
+  /**
+   * The rows that need the person in the order the table shows them, sections and all. A folded kind is one stop: its
+   * rows are not drawn, and once it is opened they come in the table's order (groups first), which is not the order
+   * the kind lists them in. So the stop carries the kind to unfold and its rows to choose among.
+   */
+  readonly stops: Atom.Atom<ReadonlyArray<Stop>>
+  /** The rows on screen that are flagged (they need the person, or cannot be fixed here), for "Why flagged?". */
+  readonly flagged: Atom.Atom<ReadonlyArray<ReviewRow>>
+  /** A new value whenever a move may have to be settled: the lines changed, or a move was asked for. */
+  readonly moves: Atom.Atom<number>
+  /** For `moves`: settles the wanted move once the change is on screen. */
+  readonly settleSoon: () => void
+  readonly run: {
+    (from: O.Option<string>): (action: Action) => void
+    (action: Action, from: O.Option<string>): void
+  }
+  readonly step: (back: boolean) => void
+  readonly actions: RowActions
+  /** Where the rules' fixes are proposals there is nothing in force to turn down: the rows offer no "Reject". */
+  readonly plainActions: RowActions
+  readonly groupActions: GroupActions
+  /** The undo, redo and stepping keys, heard on the page while this is mounted. */
+  readonly keys: Atom.Atom<void>
+}
 
 const isActionUndo = Action.guards.undo
 const isActionRedo = Action.guards.redo

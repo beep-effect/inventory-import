@@ -52,13 +52,24 @@ import { openProblem, rivalOf } from "@inventory/review/Draft/values/RowView.val
 import { Step } from "@inventory/review/Draft/values/Step.value"
 import { grid as gridAtom } from "@inventory/review/Grid/ReviewGrid.atoms"
 import { reasonColumn } from "@inventory/review/Grid/ReviewGrid.data"
+import { Wanted } from "@inventory/review/Region/Moves.rules"
+import { preloadPhoneDrawer } from "@inventory/review/Region/PhoneDrawer.browser"
 import { regionLayout } from "@inventory/review/Region/RegionLayout.atoms"
+import { regionTable as regionTableAtom } from "@inventory/review/Region/RegionTable.atoms"
+import {
+  deciding,
+  noHistory,
+  noRecheck,
+  noRowAction,
+  noWordsGiven,
+  proposes,
+  region as regionAtom
+} from "@inventory/review/Region/ReviewRegion.atoms"
 import { Fix } from "@inventory/review/Region/values/Fix.value"
 import { Problem } from "@inventory/review/Region/values/Problem.value"
 import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { Why } from "@inventory/review/Region/values/Why.value"
-import { Wanted, preloadPhoneDrawer, regionAtom, regionTableAtom } from "@inventory/review/ReviewRegion.atoms"
 import { progressOf, progressUnticked } from "@inventory/review/SavedProgress/SavedProgress.atoms"
 import { progressWith } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import type { UntickedRows } from "@inventory/review/SavedProgress/values/UntickedRows.value"
@@ -66,7 +77,7 @@ import { columns, makeRows, problemKinds, recheck } from "@inventory/review/fixt
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
-import { makeQueue } from "../src/Queue/ReviewQueue.runtime.ts"
+import { makeQueue } from "../../src/Queue/ReviewQueue.runtime.ts"
 
 const preloadLogs: Array<{ readonly level: string; readonly message: unknown; readonly cause: Cause.Cause<unknown> }> =
   []
@@ -1007,6 +1018,19 @@ describe("the review region's atoms", () => {
     expect(at.registry.get(at.region.ui).kind).toEqual(O.some(next.kind.id))
     expect(at.registry.get(at.region.activeKind)).toEqual(O.some(next.kind.id))
     expect(at.registry.get(at.region.activeKind)).not.toEqual(O.some(after.kind.id))
+  })
+})
+
+describe("what a caller that says nothing is taken to say", () => {
+  it("lets the person decide, proposes the rules' fixes, and has no check, own answer, words or history", () => {
+    const registry = AtomRegistry.make()
+    expect(registry.get(deciding)).toBe(false)
+    expect(registry.get(proposes)).toBe("propose")
+    expect(registry.get(noRecheck)).toEqual(O.none())
+    expect(registry.get(noRowAction)).toEqual(O.none())
+    expect(registry.get(noWordsGiven)).toEqual({})
+    expect(registry.get(noHistory)).toMatchObject({ undo: [], redo: [] })
+    registry.dispose()
   })
 })
 

@@ -99,7 +99,7 @@ file does not have is a `match: { state: "unmatched", candidates }` on that colu
 
 ```tsx
 import { AppShell } from "@/components/app/AppShell.component"
-import { ReviewRegion } from "@inventory/review/ReviewRegion"
+import { ReviewRegion } from "@inventory/review/Region/ReviewRegion.component"
 import { Problem } from "@inventory/review/Region/values/Problem.value"
 import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
 import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"

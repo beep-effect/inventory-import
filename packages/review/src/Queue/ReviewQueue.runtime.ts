@@ -13,8 +13,8 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { queue } from "../Draft/Lines.rules.ts"
 import { Entry } from "../Draft/values/Entry.value.ts"
+import type { Region } from "../Region/ReviewRegion.runtime.ts"
 import { FilterId } from "../Region/values/FilterId.value.ts"
-import type { Region } from "../ReviewRegion.atoms.ts"
 import { Card } from "./values/Card.value.ts"
 import { Place } from "./values/Place.value.ts"
 

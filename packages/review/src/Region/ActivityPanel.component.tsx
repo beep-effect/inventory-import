@@ -1,6 +1,6 @@
 /**
  * The region's own part: what the run did, behind the toolbar's Activity button.
- * `ReviewRegion.component.tsx` draws it; nothing here is exported from the package.
+ * `ReviewRegion.component.tsx` draws it. Moved from `internal/region/ActivityPanel.tsx`.
  *
  * @packageDocumentation
  */
@@ -14,18 +14,21 @@ import * as React from "react"
 import { AgentRun } from "@inventory/ui/AgentRun.component"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@inventory/ui/components/sheet"
 
-import { PhoneDrawerLazy } from "../../Region/PhoneDrawerLazy.component.tsx"
-import type { Activity } from "../../Region/values/Activity.value.ts"
+import { PhoneDrawerLazy } from "./PhoneDrawerLazy.component.tsx"
+import type { Activity } from "./values/Activity.value.ts"
 
 const stepTag = { read: "Read", rule: "Rule", model: "Model" } as const
-/** What the run did, behind one button: steps tagged Read, Rule or Model, what it was allowed to do, and what it cost. */
-export function ActivityPanel(props: {
+/** What the activity panel is given: the run, whether it is open, and where focus goes back to. */
+export type ActivityPanelProps = {
   readonly activity: Activity
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
   readonly narrow: boolean
   readonly returnFocus: React.RefObject<HTMLButtonElement | null>
-}) {
+}
+
+/** What the run did, behind one button: steps tagged Read, Rule or Model, what it was allowed to do, and what it cost. */
+export function ActivityPanel(props: ActivityPanelProps) {
   const body = (
     <div className="flex flex-col gap-5 overflow-y-auto px-4 pb-6 text-sm">
       <AgentRun

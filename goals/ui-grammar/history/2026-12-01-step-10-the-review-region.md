@@ -297,3 +297,53 @@ One commit for each part, in the plan's order (plan step 1 was the two questions
     Proven by breaking once: `Place`'s identity changed, the pin failed; `page` at 31, the new queue test failed (before
     it, all 291 review tests and catalog-web's 608 passed with `page` at 31, and with `cardKey` giving every row the same
     key); `cardKey` giving every row the same key and `moved` always true, the new test failed.
+
+11. **Region/.** Every file left at the root or in `internal/` but `identity.ts` moved into `Region/`, each by git
+    rename, and three of them split:
+    - The root's `ReviewRegion.atoms.ts` is `Region/ReviewRegion.runtime.ts` (git rename): `makeRegion` (now exported),
+      `RegionInput`, `Region`, `Facet`, `Nav`, `Recheck`, `RowActionFor`, with the private `RegionUi`, `FacetOption`,
+      `Opened`, `railWidth`, `col`, `defsOf`, `facetsOf` and the two `import()` calls (`./PhoneDrawer.component.tsx`,
+      `../Draft/HeldCsv.rules.ts`). Out of it: `Region/ReviewRegion.atoms.ts` (`region`, was `regionAtom`, and
+      `RegionScope`, identity `ReviewRegionAtoms` as written in the runtime), `Region/RegionTable.atoms.ts`
+      (`regionTable`, was `regionTableAtom`, and `TableScope`), `Region/PhoneDrawer.browser.ts` (`preloadPhoneDrawer`
+      with the private `PhoneDrawerChunkNotLoaded` and `DrawerLoader`). The types `RowActions`, `GroupActions` and
+      `RegionTable` went to `Region/RegionTable.runtime.ts`, which is `internal/atoms/regionTable.ts` (git rename). The
+      hand-on `export { Wanted }` went in the same commit: its one reader, the atoms test, imports
+      `Region/Moves.rules`.
+    - `ReviewRegion.component.tsx` is `Region/ReviewRegion.component.tsx` (git rename). Its eight default atoms went to
+      `Region/ReviewRegion.atoms.ts`, exported: `noKeys`, `noHistory`, `noRecheck`, `noRowAction`, `deciding`,
+      `noActs`, `proposes` and `noWordsGiven` (was `ownWords`, which the words law refused). `onMac`, the key labels,
+      `heldFileName` and the guards stay in the component, read when it loads as before.
+    - `internal/WorkList.tsx` is `Region/WorkList.component.tsx` (`WorkList`, `WorkListProps`; `Strip` and `StripBody`
+      private) and `Region/WorkList.atoms.ts` (`StripScope`, the private `More`).
+    - Moved whole: `internal/atoms/moves.ts` is `Region/Moves.rules.ts` (`Stop`, `Wanted`, `isStopRow`);
+      `internal/atomContext.adapter.ts` is `Region/AtomContext.rules.ts`; `internal/facetColumn.ts` is
+      `Region/FacetColumn.rules.ts`; `internal/tanstackTable.adapter.ts` is `Region/TanStackTable.rules.ts`;
+      `internal/region/ActivityPanel.tsx` is `Region/ActivityPanel.component.tsx` (with `ActivityPanelProps`);
+      `internal/region/ToolButton.tsx` is `Region/ToolButton.component.tsx` (with `ToolButtonProps`).
+    - Tests: `FacetFilter.test.ts` and `ReviewRegion.atoms.test.ts` are under `test/Region/` (git mv, whole); the atoms
+      test imports `region as regionAtom` and `regionTable as regionTableAtom`, so its body is unchanged.
+
+    The `./ReviewRegion` key went: its three readers (catalog-web's `ReviewStep.screen.tsx`, the app's
+    `ReviewGallery.screen.tsx` and `gallery/JobsReview.screen.tsx`) and `docs/review-table.md` read
+    `@inventory/review/Region/ReviewRegion.component`. 16 files inside the review re-pointed (the Grid's six, the
+    Queue's three, the moved files themselves and the two tests). Tooling: the defaults law's two exceptions name
+    `Region/AtomContext.rules.ts` and `Region/TanStackTable.rules.ts`, their reasons unchanged; `rootSources.ts`
+    (`reviewPropsSource`), the cli `turbo.json` input and two `@example` lines name `Region/ReviewRegion.component.tsx`;
+    `AtomNames.test.ts` reads `Region/ReviewRegion.atoms.ts` and `Region/RegionTable.atoms.ts` and finds no misnamed
+    atom (it found `regionAtom` and `regionTableAtom`).
+
+    Lines fallen, and the ledgers emptied and removed: atom-builds (`ReviewRegion.component.tsx` 8, `WorkList.tsx` 1,
+    `regionTable.ts` 10), atom-names (`ReviewRegion.atoms.ts` 2), block-files (the last 8 `internal/` files),
+    module-folders (the two root files and two tests), pattern-keys (`./ReviewRegion`), props-types (`WorkList`,
+    `ActivityPanel`, `ToolButton`), words (`ownWords`). Moved with their renames: event-props 2 is
+    `Region/ReviewRegion.component.tsx` (renamed in part 12); test-asserts 22, test-bodies 2 and unsafe-asserts 1 are
+    `test/Region/ReviewRegion.atoms.test.ts`; the defaults baseline's `ReviewRegion.atoms.ts` `[5, 0, 0, 0]` is
+    `Region/ReviewRegion.runtime.ts`, `ReviewRegion.component.tsx` `[2, 0, 0, 0]`, `WorkList.tsx` `[2, 0, 0, 0]` and
+    `regionTable.ts` `[1, 0, 0, 0]` follow their renames (`laws defaults --write`; main's two lines it lowered put
+    back).
+
+    Proven by breaking once: each `import()` of the runtime pointed at a missing file, the type-check failed on each;
+    `deciding` made `true`, all 292 review tests and catalog-web's 608 passed, so a test of the eight defaults was added
+    ("what a caller that says nothing is taken to say"), which then failed, and passes on the code as moved. Not caught
+    by any test: the strip's scroll and wheel (`StripScope`), moved unchanged.

@@ -62,44 +62,54 @@ import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-gr
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 
-import { Primary, confirmLine, heldLine, primary, result } from "./Draft/Confirm.rules.ts"
-import { importSummary } from "./Draft/DraftWords.rules.ts"
-import { ReviewText } from "./Draft/ReviewText.rules.ts"
-import type { Act } from "./Draft/values/Act.value.ts"
-import { Action } from "./Draft/values/Action.value.ts"
-import { notImported } from "./Draft/values/Counts.value.ts"
-import type { HistoryBinding } from "./Draft/values/ReviewHistory.value.ts"
-import { ReviewHistory } from "./Draft/values/ReviewHistory.value.ts"
-import type { ReviewState } from "./Draft/values/ReviewState.value.ts"
-import type { RowView } from "./Draft/values/RowView.value.ts"
-import { density as keptDensity } from "./Grid/Density.atoms.ts"
-import { GridScope } from "./Grid/ReviewGrid.atoms.ts"
-import { ReviewGrid } from "./Grid/ReviewGrid.component.tsx"
-import { Density } from "./Grid/values/Density.value.ts"
-import { ReviewQueue } from "./Queue/ReviewQueue.component.tsx"
-import { PhoneDrawerLazy } from "./Region/PhoneDrawerLazy.component.tsx"
-import { regionLayout } from "./Region/RegionLayout.atoms.ts"
-import type { CellEditor, RowAction } from "./Region/ReviewRegion.rules.ts"
-import { LoadState, RegionMode } from "./Region/ReviewRegion.rules.ts"
-import type { Activity } from "./Region/values/Activity.value.ts"
-import { ColumnMatch } from "./Region/values/ColumnMatch.value.ts"
-import { FilterId } from "./Region/values/FilterId.value.ts"
-import type { ImportResult } from "./Region/values/ImportResult.value.ts"
-import { Layout } from "./Region/values/Layout.value.ts"
-import type { Problem } from "./Region/values/Problem.value.ts"
-import type { ProblemKind } from "./Region/values/ProblemKind.value.ts"
-import type { ReviewColumn } from "./Region/values/ReviewColumn.value.ts"
-import type { ReviewRow } from "./Region/values/ReviewRow.value.ts"
-import type { ReviewWords } from "./Region/values/ReviewWords.value.ts"
-import type { RuleFixMode } from "./Region/values/RuleFixMode.value.ts"
-import { ruleFixModes } from "./Region/values/RuleFixMode.value.ts"
-import type { Region, RegionInput, RegionTable } from "./ReviewRegion.atoms.ts"
-import { RegionScope, TableScope } from "./ReviewRegion.atoms.ts"
-import type { UntickedRows } from "./SavedProgress/values/UntickedRows.value.ts"
-import { WorkList } from "./internal/WorkList.tsx"
-import { facetColumn } from "./internal/facetColumn.ts"
-import { ActivityPanel } from "./internal/region/ActivityPanel.tsx"
-import { ToolButton } from "./internal/region/ToolButton.tsx"
+import { Primary, confirmLine, heldLine, primary, result } from "../Draft/Confirm.rules.ts"
+import { importSummary } from "../Draft/DraftWords.rules.ts"
+import { ReviewText } from "../Draft/ReviewText.rules.ts"
+import type { Act } from "../Draft/values/Act.value.ts"
+import { Action } from "../Draft/values/Action.value.ts"
+import { notImported } from "../Draft/values/Counts.value.ts"
+import type { HistoryBinding } from "../Draft/values/ReviewHistory.value.ts"
+import type { ReviewState } from "../Draft/values/ReviewState.value.ts"
+import type { RowView } from "../Draft/values/RowView.value.ts"
+import { density as keptDensity } from "../Grid/Density.atoms.ts"
+import { GridScope } from "../Grid/ReviewGrid.atoms.ts"
+import { ReviewGrid } from "../Grid/ReviewGrid.component.tsx"
+import { Density } from "../Grid/values/Density.value.ts"
+import { ReviewQueue } from "../Queue/ReviewQueue.component.tsx"
+import type { UntickedRows } from "../SavedProgress/values/UntickedRows.value.ts"
+import { ActivityPanel } from "./ActivityPanel.component.tsx"
+import { facetColumn } from "./FacetColumn.rules.ts"
+import { PhoneDrawerLazy } from "./PhoneDrawerLazy.component.tsx"
+import { regionLayout } from "./RegionLayout.atoms.ts"
+import { TableScope } from "./RegionTable.atoms.ts"
+import type { RegionTable } from "./RegionTable.runtime.ts"
+import {
+  RegionScope,
+  deciding,
+  noActs,
+  noHistory,
+  noKeys,
+  noRecheck,
+  noRowAction,
+  noWordsGiven,
+  proposes
+} from "./ReviewRegion.atoms.ts"
+import type { CellEditor, RowAction } from "./ReviewRegion.rules.ts"
+import { LoadState, RegionMode } from "./ReviewRegion.rules.ts"
+import type { Region } from "./ReviewRegion.runtime.ts"
+import { ToolButton } from "./ToolButton.component.tsx"
+import { WorkList } from "./WorkList.component.tsx"
+import type { Activity } from "./values/Activity.value.ts"
+import { ColumnMatch } from "./values/ColumnMatch.value.ts"
+import { FilterId } from "./values/FilterId.value.ts"
+import type { ImportResult } from "./values/ImportResult.value.ts"
+import { Layout } from "./values/Layout.value.ts"
+import type { Problem } from "./values/Problem.value.ts"
+import type { ProblemKind } from "./values/ProblemKind.value.ts"
+import type { ReviewColumn } from "./values/ReviewColumn.value.ts"
+import type { ReviewRow } from "./values/ReviewRow.value.ts"
+import type { ReviewWords } from "./values/ReviewWords.value.ts"
+import type { RuleFixMode } from "./values/RuleFixMode.value.ts"
 
 // Each union's own guard, made once: these run for every row and every cell.
 const isColumnMatchUnmatched = ColumnMatch.guards.unmatched
@@ -114,27 +124,6 @@ const ApplePlatform = S.String.check(S.isPattern(/Mac|iPhone|iPad/))
 const onMac = O.exists(platform(), S.is(ApplePlatform))
 const undoKeys = onMac ? "\u2318Z" : "Ctrl+Z"
 const redoKeys = onMac ? "\u21e7\u2318Z" : "Ctrl+Shift+Z"
-/** No keys while the region is only looking. */
-const noKeys: Atom.Atom<void> = Atom.readable(() => undefined)
-const noHistory = Atom.make(ReviewHistory.make({ undo: [], redo: [] }))
-
-// What a caller that says nothing is taken to say, each an atom as the caller's own would be.
-/** No rule to check a typed value with. */
-const noRecheck: RegionInput["recheck"] = Atom.make(O.none())
-/** No answer of the caller's own on a row. */
-const noRowAction: RegionInput["rowAction"] = Atom.make(O.none())
-/** The person may decide. */
-const deciding: RegionInput["readOnly"] = Atom.make(false)
-/** Nobody takes the acts: a caller that keeps the decisions itself needs only the state. */
-const noActs: RegionInput["onAct"] = Atom.writable(
-  () => undefined,
-  () => undefined
-)
-/** The rules' fixes are proposals. */
-const proposes: RegionInput["ruleFixes"] = Atom.make<RuleFixMode>(ruleFixModes.propose)
-/** The region's own words. */
-const ownWords: RegionInput["words"] = Atom.make({})
-
 /** What the region is given: the rows and columns, the decisions and where it hands them, and the caller's words and forms. */
 export type ReviewRegionProps = {
   /** The page's `h1`: the job and the file ("Review items.csv"). */
@@ -269,7 +258,7 @@ export function ReviewRegion(props: ReviewRegionProps) {
   const {
     recheck = noRecheck,
     ruleFixes = proposes,
-    words = ownWords,
+    words = noWordsGiven,
     rowAction = noRowAction,
     readOnly = deciding,
     onAct = noActs

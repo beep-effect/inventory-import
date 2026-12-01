@@ -8,7 +8,8 @@
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as Atom from "effect/reactivity/Atom"
 
-import type { Region, RegionTable } from "../ReviewRegion.atoms.ts"
+import type { RegionTable } from "../Region/RegionTable.runtime.ts"
+import type { Region } from "../Region/ReviewRegion.runtime.ts"
 import { makeGrid } from "./ReviewGrid.runtime.ts"
 
 /** One grid's atoms and its virtual list, as an atom made in the registry that first reads it. */
