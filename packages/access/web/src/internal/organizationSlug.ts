@@ -16,6 +16,8 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
+import { Invariant } from "@inventory/kernel/Invariant"
+
 import { $AccessWebId } from "./identity.ts"
 
 const $I = $AccessWebId.create("OrganizationSlug")
@@ -48,7 +50,12 @@ const readStem = S.decodeEffect(organizationSlugCodecs.stem)
 export const slugFor = Effect.fn("OrganizationSlug.slugFor")(function* (
   name: string
 ): Effect.fn.Return<string, never, SecureRandom.SecureRandom> {
-  const stem = yield* readStem(name).pipe(Effect.orDie)
+  // Every name reads as a stem ("organization" when it has no letter or digit), so the decode cannot fail.
+  const stem = yield* readStem(name).pipe(
+    Effect.catchTag("SchemaError", () =>
+      Effect.die(Invariant.make({ message: "An organization's name did not read as a slug's words" }))
+    )
+  )
   const random = yield* SecureRandom.SecureRandom
   const suffix = yield* random.uuidV4()
   return `${stem}-${Str.takeLeft(suffix, 6)}`

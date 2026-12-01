@@ -9,6 +9,7 @@
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
 import { Confidence } from "../../Import/values/Confidence.value.ts"
@@ -136,25 +137,49 @@ export declare namespace Suggestion {
 }
 
 /** A suggestion before it is stored: everything but its id. */
-export type NewSuggestion =
-  | Omit<S.Struct.Type<typeof NameSuggestion.fields>, "id">
-  | Omit<S.Struct.Type<typeof CategorySuggestion.fields>, "id">
-  | Omit<S.Struct.Type<typeof ColumnSuggestion.fields>, "id">
+export const NewSuggestion = SuggestionKind.mapMembers(() =>
+  Tuple.make(
+    NameSuggestion.mapFields(Struct.omit(["id"])).annotate({
+      identifier: "NewNameSuggestion",
+      description: "A name suggested for a row, before it is stored"
+    }),
+    CategorySuggestion.mapFields(Struct.omit(["id"])).annotate({
+      identifier: "NewCategorySuggestion",
+      description: "A category suggested for a row, before it is stored"
+    }),
+    ColumnSuggestion.mapFields(Struct.omit(["id"])).annotate({
+      identifier: "NewColumnSuggestion",
+      description: "A file column suggested for a field, before it is stored"
+    })
+  )
+)
+  .annotate({ identifier: "NewSuggestion", description: "A suggestion before it is stored: everything but its id" })
+  .pipe(S.toTaggedUnion("kind"))
+/** The decoded value of `NewSuggestion`. */
+export type NewSuggestion = typeof NewSuggestion.Type
+/** `NewSuggestion` written out: a `Suggestion` with no id. */
+export declare namespace NewSuggestion {
+  export type Encoded =
+    | Omit<Suggestion.Name.Encoded, "id">
+    | Omit<Suggestion.Category.Encoded, "id">
+    | Omit<Suggestion.Column.Encoded, "id">
+}
 
 /** The field a suggestion is for: its own for a column, and the one its kind names for a row's cell. */
 export const suggestionField = (suggestion: NewSuggestion): Field =>
-  suggestion.kind === "column" ? suggestion.field : suggestion.kind
+  NewSuggestion.match(suggestion, {
+    name: (): Field => "name",
+    category: (): Field => "category",
+    column: (column) => column.field
+  })
 
 /** A new suggestion as it is stored, with its id. */
-export const storedSuggestion = (input: { readonly id: SuggestionId; readonly made: NewSuggestion }): Suggestion => {
-  const { id, made } = input
-  if (made.kind === "column") {
-    const { kind: _kind, ...column } = made
-    return ColumnSuggestion.make({ id, ...column })
-  }
-  const { kind, ...cell } = made
-  return kind === "name" ? NameSuggestion.make({ id, ...cell }) : CategorySuggestion.make({ id, ...cell })
-}
+export const storedSuggestion = (input: { readonly id: SuggestionId; readonly made: NewSuggestion }): Suggestion =>
+  NewSuggestion.match(input.made, {
+    name: (cell): Suggestion => NameSuggestion.make({ ...cell, id: input.id }),
+    category: (cell): Suggestion => CategorySuggestion.make({ ...cell, id: input.id }),
+    column: (column): Suggestion => ColumnSuggestion.make({ ...column, id: input.id })
+  })
 
 /**
  * A suggestion as the columns of `importSuggestion` hold it, decoded: a column suggestion has no row and a row's has
@@ -243,12 +268,9 @@ export const suggestionFits = (input: {
   readonly kind: SuggestionKind
   readonly to: string
   readonly file: Readonly<Record<Field, string>>
-}): boolean => {
-  if (input.kind === "name") {
-    return isBlank(input.file.name) && isProposableName(input.to)
-  }
-  if (input.kind === "category") {
-    return isCategory(input.to) && !isCategory(input.file.category)
-  }
-  return false
-}
+}): boolean =>
+  SuggestionKind.match(input.kind, {
+    name: () => isBlank(input.file.name) && isProposableName(input.to),
+    category: () => isCategory(input.to) && !isCategory(input.file.category),
+    column: () => false
+  })

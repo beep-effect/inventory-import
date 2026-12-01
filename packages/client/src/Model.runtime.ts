@@ -17,6 +17,7 @@
 
 import * as A from "effect/Array"
 import type * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -25,7 +26,6 @@ import { dual } from "effect/Function"
 import * as Hash from "effect/Hash"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
-import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -101,10 +101,18 @@ export interface Snapshot<S> {
  * rejection; or that only the server can tell. Only `Accepted` changes what the screen shows; the command is sent
  * whatever it says, and the server decides.
  */
-export type Prediction<Ev, Env> =
-  | { readonly _tag: "Accepted"; readonly events: ReadonlyArray<Ev>; readonly envelopes: ReadonlyArray<Env> }
-  | { readonly _tag: "Rejected" }
-  | { readonly _tag: "Unpredictable" }
+export type Prediction<Ev, Env> = Data.TaggedEnum<{
+  readonly Accepted: { readonly events: ReadonlyArray<Ev>; readonly envelopes: ReadonlyArray<Env> }
+  readonly Rejected: {}
+  readonly Unpredictable: {}
+}>
+
+interface PredictionOfAny extends Data.TaggedEnum.WithGenerics<2> {
+  readonly taggedEnum: Prediction<this["A"], this["B"]>
+}
+
+/** The constructors, guards and matcher of `Prediction`. */
+export const Prediction = Data.taggedEnum<PredictionOfAny>()
 
 /**
  * How one press changes what one view key shows until the server settles it, made from a `Predicting`
@@ -696,7 +704,7 @@ export const makeModelAtoms: {
                   member: registry.get(memberAtom)
                 })
               )
-              return Match.valueTags(prediction, {
+              return Prediction.$match(prediction, {
                 Accepted: ({ events, envelopes }) => {
                   const key = spec.key(input)
                   const steps = A.zip(events, envelopes)
@@ -707,8 +715,8 @@ export const makeModelAtoms: {
                       A.reduce(steps, state, (now, [event, envelope]) => view.fold(key, now, event, envelope))
                   })
                 },
-                Rejected: O.none,
-                Unpredictable: O.none
+                Rejected: () => O.none(),
+                Unpredictable: () => O.none()
               })
             })
         ),
