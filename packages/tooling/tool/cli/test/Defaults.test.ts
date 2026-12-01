@@ -1426,3 +1426,74 @@ describe("when git cannot list today's files", () => {
     })
   )
 })
+
+describe("a carried line", () => {
+  const left = "packages/a/src/left.ts"
+  const right = "packages/a/src/right.ts"
+  // Unlike the file split, so git sees no rename and each half is new to main.
+  const half = (name: string): string =>
+    `export const ${name}Total = (amount?: number): number => amount ?? Number.parseInt("1", 10)\n`
+  const start = { [held]: twoFallbacks, [baselineFile]: baseline({ [held]: [2, 0, 0, 0] }, {}) }
+  const carriedLine: {
+    (from: ReadonlyArray<string>): (places: number) => unknown
+    (places: number, from: ReadonlyArray<string>): unknown
+  } = dual(2, (places: number, from: ReadonlyArray<string>): unknown => ({ held: [places, 0, 0, 0], from }))
+
+  /** The run after `held` is split into `left` and `right`, with the baseline's lines for the two halves. */
+  const split = Effect.fnUntraced(function* (
+    lines: Readonly<Record<string, unknown>>
+  ): Effect.fn.Return<
+    { readonly check: ReadonlyArray<string>; readonly stored: string },
+    RepoError | S.SchemaError,
+    Repo
+  > {
+    const repo = yield* Repo
+    yield* onMain()
+    yield* repo.run("git", ["rm", "-q", held])
+    yield* repo.write(repo.join(repo.root, left), half("left"))
+    yield* repo.write(repo.join(repo.root, right), half("right"))
+    yield* repo.write(
+      repo.join(repo.root, baselineFile),
+      json({ counts: ["fallback", "absence", "unwrap", "normalise"], reads: whatIsCounted, files: lines })
+    )
+    const checked = yield* defaults([], { write: false, exempt: [] })
+    const check = printed(render(defaultsSentence)(checked))
+    yield* defaults([], { write: true, exempt: [] })
+    const stored = yield* repo.text(repo.join(repo.root, baselineFile))
+    return { check, stored }
+  })
+
+  it.effect(
+    "takes a split's places from the file main named, and --write keeps where they came from",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
+      const carried = yield* inTree(start, split({ [left]: carriedLine(1, [held]), [right]: carriedLine(1, [held]) }))
+      deepStrictEqual(carried.check, [
+        "out: defaults:check OK  2 files hold to the baseline (still held: 2 fallback, 0 absence, 0 unwrap, 0 normalise)"
+      ])
+      strictEqual(
+        Str.includes(`"${left}": {\n      "held": [1, 0, 0, 0],\n      "from": ["${held}"]\n    }`)(carried.stored),
+        true
+      )
+      // Without its from, a half is new to main, as before.
+      const plain = yield* inTree(start, split({ [left]: [1, 0, 0, 0], [right]: carriedLine(1, [held]) }))
+      deepStrictEqual(A.filter(plain.check, Str.includes("not on main")), [
+        `err: ${left}  is in ${baselineFile} but not on main: a baseline only loses files. Fix the file instead`
+      ])
+    })
+  )
+
+  it.effect(
+    "refuses halves that hold more than main's line lent, and a from main does not name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
+      const greedy = yield* inTree(start, split({ [left]: carriedLine(2, [held]), [right]: carriedLine(1, [held]) }))
+      deepStrictEqual(A.filter(greedy.check, Str.includes("are carried at")), [
+        `err: ${left}, ${right}  are carried at [3, 0, 0, 0] in ${baselineFile}, above the [2, 0, 0, 0] main's lines for ${held} leave: a carried line takes no more than its files held`
+      ])
+      const never = "packages/a/src/never.ts"
+      const unnamed = yield* inTree(start, split({ [left]: carriedLine(1, [never]), [right]: carriedLine(1, [held]) }))
+      deepStrictEqual(A.filter(unnamed.check, Str.includes("is named in a carried line's from")), [
+        `err: ${never}  is named in a carried line's from in ${baselineFile}, but main's baseline does not name it: carry places only from files main lists, or fix the file instead`
+      ])
+    })
+  )
+})

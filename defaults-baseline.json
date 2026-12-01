@@ -126,12 +126,38 @@
     "packages/foundation/modeling/xlsx/src/XlsxCell.schema.ts": [2, 0, 0, 0],
     "packages/foundation/primitive/observability/src/Logging.ts": [1, 0, 0, 0],
     "packages/foundation/primitive/observability/src/Span.rules.ts": [1, 0, 0, 0],
-    "packages/foundation/ui-system/form/src/Form.ts": [5, 0, 0, 0],
-    "packages/foundation/ui-system/ui/src/ListTable.component.tsx": [2, 0, 0, 0],
-    "packages/foundation/ui-system/ui/src/Skeletons.component.tsx": [5, 0, 0, 0],
-    "packages/foundation/ui-system/ui/src/TextWidth.ts": [2, 0, 0, 0],
-    "packages/foundation/ui-system/ui/src/Theme.tsx": [1, 0, 0, 0],
-    "packages/foundation/ui-system/ui/src/internal/TableSearch.atoms.ts": [1, 0, 0, 0],
+    "packages/foundation/ui-system/form/src/Form.rules.ts": {
+      "held": [2, 0, 0, 0],
+      "from": ["packages/foundation/ui-system/form/src/Form.ts"]
+    },
+    "packages/foundation/ui-system/form/src/Form.runtime.ts": {
+      "held": [3, 0, 0, 0],
+      "from": ["packages/foundation/ui-system/form/src/Form.ts"]
+    },
+    "packages/foundation/ui-system/ui/src/ListTable.runtime.ts": {
+      "held": [2, 0, 0, 0],
+      "from": ["packages/foundation/ui-system/ui/src/ListTable.component.tsx"]
+    },
+    "packages/foundation/ui-system/ui/src/TableSearch.runtime.ts": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/foundation/ui-system/ui/src/internal/TableSearch.atoms.ts"]
+    },
+    "packages/foundation/ui-system/ui/src/TableSkeleton.component.tsx": {
+      "held": [4, 0, 0, 0],
+      "from": ["packages/foundation/ui-system/ui/src/Skeletons.component.tsx"]
+    },
+    "packages/foundation/ui-system/ui/src/TextWidth.browser.ts": {
+      "held": [2, 0, 0, 0],
+      "from": ["packages/foundation/ui-system/ui/src/TextWidth.ts"]
+    },
+    "packages/foundation/ui-system/ui/src/Theme.atoms.ts": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/foundation/ui-system/ui/src/Theme.tsx"]
+    },
+    "packages/foundation/ui-system/ui/src/values/SkeletonColumn.value.ts": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/foundation/ui-system/ui/src/Skeletons.component.tsx"]
+    },
     "packages/kernel/src/SameOrigin.middleware.ts": [1, 0, 0, 0],
     "packages/ontology/src/Constructs.rules.ts": [1, 0, 0, 0],
     "packages/ontology/src/Pointers.rules.ts": [1, 0, 0, 0],
