@@ -50,6 +50,7 @@
   "beep": {
     "family": "context",
     "context": "access",
-    "layer": "web"
+    "layer": "web",
+    "modules": []
   }
 }

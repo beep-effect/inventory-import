@@ -15,8 +15,7 @@
  *
  * The draft is a file of five rows made from `public/samples/items_clean.csv` (`TwoReviewers.rules.ts`, `draftText`),
  * uploaded through the Upload step as a chosen file is. `--expect chosen` starts the local two-Worker stack
- * (`bun run dev:alchemy`), which keeps its state in memory, so every start has an empty database; on plain Vite the
- * live read after a group act does not finish yet, a bug of its own. `--expect former` starts this checkout's
+ * (`bun run dev:alchemy`), which keeps its state in memory, so every start has an empty database. `--expect former` starts this checkout's
  * development server on a free port and an empty database of its own (`INVENTORY_LOCAL_STATE`, a new folder). Neither
  * touches the developer's database.
  *
