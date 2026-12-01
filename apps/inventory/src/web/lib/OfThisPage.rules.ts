@@ -17,14 +17,9 @@ import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
-import { serverAnswered } from "@inventory/client/ConnectionAtoms"
-import {
-  askWhoIsSignedIn,
-  memberKey,
-  onceBackAs,
-  onceSignedInKnown,
-  whoIsSignedInAsked
-} from "@inventory/client/MemberAtoms"
+import { serverAnswered } from "@inventory/client/Connection.browser"
+import { memberKey, whoIsSignedInAsked } from "@inventory/client/Member.atoms"
+import { askWhoIsSignedIn, onceBackAs, onceSignedInKnown } from "@inventory/client/Member.runtime"
 
 /**
  * The member this page is for, as every call names it in `pageMemberHeader`: none where the page has no registry or

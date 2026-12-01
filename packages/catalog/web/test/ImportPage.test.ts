@@ -23,7 +23,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportPage, readAgainWhenBack } from "@inventory/catalog-web/ImportPage"
 import { followRemoval, importTable, importView, importViewShown } from "@inventory/catalog-web/Imports"
-import { serverAnswered } from "@inventory/client/ConnectionAtoms"
+import { serverAnswered } from "@inventory/client/Connection.browser"
 import { answersAfter, settle } from "@inventory/client/TestWorld"
 import { OrganizationId } from "@inventory/kernel/Ids"
 

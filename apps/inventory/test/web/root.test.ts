@@ -36,7 +36,7 @@ describe("the page's registry", () => {
       const [root, member, session] = yield* Effect.all(
         [
           Effect.promise(() => import("../../src/web/Root.component.tsx")),
-          Effect.promise(() => import("@inventory/client/MemberAtoms")),
+          Effect.promise(() => import("@inventory/client/Member.atoms")),
           Effect.promise(() => import("@inventory/access-web/Session"))
         ],
         { concurrency: "unbounded" }

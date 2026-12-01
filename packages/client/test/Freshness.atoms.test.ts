@@ -15,7 +15,7 @@ import type * as Scope from "effect/Scope"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as TestClock from "effect/testing/TestClock"
 
-import { heldReadMembers, makeApiAtoms } from "@inventory/client/Api"
+import { heldReadMembers, makeApiAtoms } from "@inventory/client/Api.runtime"
 
 import { libraryClockFaked, libraryTimePasses, registryOnTestClock, settle } from "./TestWorld.fixture"
 import { assertedValue } from "./support"

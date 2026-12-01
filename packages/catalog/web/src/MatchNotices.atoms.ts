@@ -18,7 +18,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
 import type { ColumnsAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
 import type { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
-import { member } from "@inventory/client/MemberAtoms"
+import { member } from "@inventory/client/Member.atoms"
 import { hasRole } from "@inventory/kernel/Role"
 
 import { dismissalsKey, takeBackDismissals } from "./Draft.atoms.ts"

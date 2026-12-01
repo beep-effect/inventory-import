@@ -12,9 +12,9 @@ import * as O from "effect/Option"
 import * as UrlParams from "effect/http/UrlParams"
 
 import { ImportStep, importInAddress, stepInAddress } from "@inventory/catalog-web/Route"
-import type { ChunkLoad } from "@inventory/client/Chunk"
-import { prefetchChunk } from "@inventory/client/Chunk"
-import { early } from "@inventory/client/Early"
+import type { ChunkLoad } from "@inventory/client/Chunk.browser"
+import { prefetchChunk } from "@inventory/client/Chunk.browser"
+import { early } from "@inventory/client/Early.browser"
 
 import { apiPrefix } from "../api/v1/Version.data.ts"
 

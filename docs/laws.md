@@ -127,7 +127,8 @@ copied tests included, with no override.
   schema-idioms`, `bun run beep effect-idioms`) are not laws: they advise, and only `index --check`, which compares a
   committed index with what it would generate, exits non-zero, when that index is stale.
 - **Failures** (Benjamin, 2026-11-29; `docs/standards/errors.md`, goals/failures-said): a cause reaches words whole,
-  through `failureOf`, `sayCause` or `toastCause` of `@inventory/client/SayError`, never through `Cause.squash`, which
+  through `failureOf` or `sayCause` of `@inventory/client/SayError.rules` or `toastCause` of
+  `@inventory/client/Toast.browser`, never through `Cause.squash`, which
   turns an interrupt into an error and drops a defect beside a failure (`squash:check`); and a cause is made text by
   `Formatter.format` of `effect/Formatter`, never by `String(cause)` or `${cause}` (`cause-string:check`); and a failure
   dropped on purpose names its log level, `Effect.ignore({ log: "Warn", message })`, never a bare `Effect.ignore`,
@@ -498,8 +499,9 @@ ledger part, so a base from before the marker is still a base.
   `./*.browser`, `./*.data` and `./*.hook`, so its values and runtime files are read by path in its own tests; the
   form package `./*.rules`, `./*.value`, `./*.runtime`, `./*.atoms` and `./*.browser`, so its component and hook files
   are read by path in its own tests. A key of a kind only the other opens (the form package's `./*.component`) is
-  refused. The client and the review region open no kind until
-  each one's step counts what other packages read of it (steps 9 and 10), so every one of their keys is a line. No source file is read. Its tests are
+  refused. The client, the one package of its layer, opens atoms, runtime, rules, browser and
+  schema, the kinds other packages read of it, counted at step 9 (`exportedBy`). The review region opens no kind until
+  its step counts what other packages read of it (step 10), so every one of its keys is a line. No source file is read. Its tests are
   `packages/tooling/tool/cli/test/PatternKeys.test.ts`.
 
 **Not checked by the profile**, and still rules:

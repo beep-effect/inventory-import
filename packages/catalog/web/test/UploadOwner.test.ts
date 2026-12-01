@@ -46,10 +46,10 @@ import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog"
 import { importTable, openWorkbook } from "@inventory/catalog-web/Imports"
 import { UploadEnd, cancelUpload, startUpload, uploadState } from "@inventory/catalog-web/Upload"
 import { UploadState } from "@inventory/catalog-web/UploadMachine"
-import { makeApi } from "@inventory/client/ApiRuntime"
-import { ChunkNotLoaded } from "@inventory/client/Chunk"
-import { FileMoved } from "@inventory/client/File"
-import { settledBeforeOwnSwitch } from "@inventory/client/MemberAtoms"
+import { makeApi } from "@inventory/client/Call.runtime"
+import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
+import { FileMoved } from "@inventory/client/File.browser"
+import { settledBeforeOwnSwitch } from "@inventory/client/Member.runtime"
 import { settle, testTime } from "@inventory/client/TestWorld"
 import { leavingApp } from "@inventory/ui/Route.data"
 
@@ -121,7 +121,7 @@ vi.mock("sonner", () => ({
 }))
 vi.mock("../src/ReviewStep.screen.tsx", () => ({ ReviewStep: () => null }))
 // What is asked of the server as the page goes, at the app's own edge to the browser's fetch: each method, answered.
-vi.mock("@inventory/client/Http", () => ({
+vi.mock("@inventory/client/Http.browser", () => ({
   request: (_input: RequestInfo | URL, init?: RequestInit) =>
     Effect.sync(() => {
       browser.asked.push(O.fromUndefinedOr(init?.method))

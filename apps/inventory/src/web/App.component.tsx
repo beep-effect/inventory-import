@@ -13,7 +13,7 @@ import * as Str from "effect/String"
 import * as React from "react"
 
 import { lazyScreen } from "@inventory/catalog-web/LazyScreen"
-import { loadChunk } from "@inventory/client/Chunk"
+import { loadChunk } from "@inventory/client/Chunk.browser"
 import { location } from "@inventory/ui/Route.atoms"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 

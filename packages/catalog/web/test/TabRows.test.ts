@@ -34,7 +34,7 @@ import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.reject
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { holdLock } from "@inventory/client/Locks"
+import { holdLock } from "@inventory/client/Locks.browser"
 import { settle, testTime } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -221,8 +221,8 @@ const tab: {
               catch: notLoaded("../src/Draft.state.ts")
             }),
             Effect.tryPromise({
-              try: () => import("@inventory/client/TabAtoms"),
-              catch: notLoaded("@inventory/client/TabAtoms")
+              try: () => import("@inventory/client/Tab.atoms"),
+              catch: notLoaded("@inventory/client/Tab.atoms")
             }),
             Effect.tryPromise({ try: () => import("./support/catalog.ts"), catch: notLoaded("./support/catalog.ts") }),
             Effect.tryPromise({

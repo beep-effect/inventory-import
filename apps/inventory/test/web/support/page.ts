@@ -29,7 +29,7 @@ import { NoOrganization, Ready, SessionState, SignedOut } from "@inventory/acces
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import type { LockAsked } from "@inventory/client/Locks"
+import type { LockAsked } from "@inventory/client/Locks.browser"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
@@ -120,7 +120,7 @@ const grant = (asked: LockAsked): Effect.Effect<boolean> =>
     )
   })
 
-vi.mock("@inventory/client/Locks", () => ({
+vi.mock("@inventory/client/Locks.browser", () => ({
   holdLock: grant,
   waitForLock: (asked: LockAsked) => Effect.asVoid(grant(asked)),
   heldLocks: () => Effect.sync(() => MutableRef.get(locks))

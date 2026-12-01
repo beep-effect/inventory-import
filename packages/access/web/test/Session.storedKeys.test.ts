@@ -56,7 +56,7 @@ import {
   switchOrganization,
   wasSignedIn
 } from "@inventory/access-web/Session"
-import { beforeOwnSwitch } from "@inventory/client/MemberAtoms"
+import { beforeOwnSwitch } from "@inventory/client/Member.atoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
@@ -102,7 +102,7 @@ const server = vi.hoisted(() => ({
   pending: Array<Deferred.Deferred<Response, HttpClientError.HttpClientError>>(),
   asked: Array<RequestInfo | URL>()
 }))
-vi.mock("@inventory/client/Http", () => ({
+vi.mock("@inventory/client/Http.browser", () => ({
   request: (input: RequestInfo | URL) =>
     Effect.suspend(() => {
       server.asked.push(input)

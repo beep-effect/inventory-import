@@ -19,7 +19,7 @@ import { afterEach, vi } from "vitest"
 
 import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
-import { early, forgetEarly, takeEarly } from "@inventory/client/Early"
+import { early, forgetEarly, takeEarly } from "@inventory/client/Early.browser"
 
 import { heldFetch, settle } from "./TestWorld.fixture"
 import { assertedValue } from "./support"

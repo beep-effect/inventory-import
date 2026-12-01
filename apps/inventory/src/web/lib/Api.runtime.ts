@@ -19,8 +19,8 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import { AccessClient } from "@inventory/access-web/Access"
 import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog"
-import { makeApi } from "@inventory/client/ApiRuntime"
-import { takeEarly } from "@inventory/client/Early"
+import { makeApi } from "@inventory/client/Call.runtime"
+import { takeEarly } from "@inventory/client/Early.browser"
 
 import { Api } from "../../api/v1/Api.contract.ts"
 import { apiPrefix } from "../../api/v1/Version.data.ts"
@@ -105,7 +105,7 @@ if (O.isSome(hot))
   })
 
 /**
- * The same runtime's services as a layer, for the atom registry (`provideApi` from `@inventory/client/Api`): the atoms
+ * The same runtime's services as a layer, for the atom registry (`provideApi` from `@inventory/client/Api.runtime`): the atoms
  * call the API through this one client, so there is one connection to DevTools and one set of traces.
  */
 export const appLayer = Layer.effectContext(appRuntime.contextEffect)
