@@ -56,7 +56,7 @@ export const CatalogHosted = Catalog.layer(CatalogHandlers, catalogLayerOptions)
 /**
  * The catalog's stores on D1: `DraftStoreD1` (with the import and
  * suggestion readers it is built on) and `ItemRowStoreD1`, and the confirm plans through `ConfirmPlanStoreD1`, on whatever D1 client the context holds: the site's under
- * `bun run dev`, where the site's Worker hosts the models in its memory. The Web Crypto random source is the ids' of
+ * plain Vite (`bun run --cwd apps/inventory dev`), where the site's Worker hosts the models in its memory. The Web Crypto random source is the ids' of
  * the rows the import store writes.
  */
 export const CatalogStoresD1 = Layer.mergeAll(DraftStoreD1, ItemRowStoreD1, ConfirmPlanStoreD1).pipe(
