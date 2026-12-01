@@ -237,6 +237,23 @@ split of a file either lists is Benjamin's to settle.
   (`ledgers/atom-names.json`, in each package, a number a file) held 49 names in 8 files on 2026-11-30 and only falls.
   Its tests are `packages/tooling/tool/cli/test/AtomNames.test.ts`.
 
+- **`laws component-names`** (Benjamin, 2026-11-29 and 2026-11-30, explorations/module-taxonomy: "a screen file holds
+  one component", "a house compound component is spelled flat", "a lazyScreen constant is a second component", "a
+  skeleton is held by its name, not a slot"; `component-names:check`; `docs/standards/building-screens.md`, "Also")
+  reads every `.screen.tsx` and `.component.tsx` of a UI package's `src/` and an app's `src/web/`, `internal/` included,
+  tests and the kit's vendored folders left out; a `.tsx` of no such ending is not read (its ending is
+  `laws block-files`'). A screen declares one component, named for its stem (`ItemsPage.screen.tsx` declares
+  `ItemsPage`): every other component it declares at its top, exported or not, is refused, a capitalised function that
+  returns text and a constant it draws as JSX (`lazyScreen(…)`, `React.lazy(…)`) among them, and so is a screen whose
+  one component is named otherwise or leaves under another name, and one with none. Every component a component file
+  exports, by its declared name and each name it is exported under, is its stem or starts with it (`PageHeader`,
+  `PageHeaderContent`, `PageHeaderSkeleton`); a component it does not export passes, the app's `lazyScreen` constants
+  among them. The stem is the file's name before its ending, never its folder (`Notices/KeptNotices.component.tsx`).
+  The components are the one finder's at the top of the module (`internal/uiComponentsCode.ts`): a function declared
+  inside another is not read, nor is any `data-slot`. Its ledger (`ledgers/component-names.json`, in each package, a
+  number a file) held 64 places in 15 files on 2026-11-30 and only falls. Its tests are
+  `packages/tooling/tool/cli/test/ComponentNames.test.ts`.
+
 - **`laws event-props`** (`event-props:check`; `docs/standards/building-screens.md`, "Also") reads the source of every
   UI package (a package's `src/`, an app's `src/web/`; tests and the kit's vendored folders left out) and refuses a
   prop named `on` and a capital letter whose declared type is not a function: an atom (`Atom.Writable`, `Atom.Atom`,

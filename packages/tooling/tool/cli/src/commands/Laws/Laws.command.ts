@@ -18,6 +18,7 @@ import { atomNames, atomNamesSentence } from "./AtomNames.check.ts"
 import { blockFiles, blockFilesSentence } from "./BlockFiles.check.ts"
 import { boundaries, boundariesSentence } from "./Boundaries.check.ts"
 import { collections, collectionsSentence } from "./Collections.check.ts"
+import { componentNames, componentNamesSentence } from "./ComponentNames.check.ts"
 import { conflictMarkers, conflictMarkersSentence } from "./ConflictMarkers.check.ts"
 import { defaults, defaultsSentence, exemptions } from "./Defaults.check.ts"
 import { deprecatedApis, deprecatedApisSentence } from "./DeprecatedApis.check.ts"
@@ -158,6 +159,18 @@ export const collectionsCommand = Command.make("collections", { files }, (flags)
 ).pipe(
   Command.withDescription(
     "Every collection is HashMap, HashSet, MutableHashMap or MutableHashSet, never the native Map or Set"
+  )
+)
+
+/**
+ * `laws component-names`: a screen declares one component, named for its stem, and every component a component file
+ * exports starts with its stem, but in the files its ledger names.
+ */
+export const componentNamesCommand = Command.make("component-names", {}, () =>
+  Effect.flatMap(componentNames(), emit(componentNamesSentence))
+).pipe(
+  Command.withDescription(
+    "A .screen.tsx declares one component named for its stem; every component a .component.tsx exports starts with its stem"
   )
 )
 
@@ -586,6 +599,7 @@ export const lawsCommand = Command.make("laws").pipe(
     boundariesCommand,
     causeStringCommand,
     collectionsCommand,
+    componentNamesCommand,
     conflictMarkersCommand,
     defaultsCommand,
     deprecatedApisCommand,

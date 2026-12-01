@@ -19,6 +19,7 @@ import { OkfFinding, okfSentence } from "../src/commands/Docs/Okf.check.ts"
 import { AtomNamesFinding, atomNamesSentence } from "../src/commands/Laws/AtomNames.check.ts"
 import { BlockFilesFinding, blockFilesSentence } from "../src/commands/Laws/BlockFiles.check.ts"
 import { BoundariesFinding, boundariesSentence } from "../src/commands/Laws/Boundaries.check.ts"
+import { ComponentNamesFinding, componentNamesSentence } from "../src/commands/Laws/ComponentNames.check.ts"
 import { DeprecatedApisFinding, deprecatedApisSentence } from "../src/commands/Laws/DeprecatedApis.check.ts"
 import {
   EffectImportsFinding,
@@ -201,6 +202,69 @@ members<BlockFilesFinding>("laws block-files", BlockFilesFinding, blockFilesSent
     }),
     "err:   packages/review/src/internal/sizing.ts  is in packages/review/ledgers/block-files.json but not on main: a ledger only loses files. Fix the file instead"
   ]
+})
+
+const componentNamesRead =
+  "every .screen.tsx and .component.tsx of a UI package's src/ and an app's src/web/ is read but tests and the kit's vendored folders; the files in ledgers/component-names.json are listed"
+
+members<ComponentNamesFinding>("laws component-names", ComponentNamesFinding, componentNamesSentence, {
+  Clean: [
+    ComponentNamesFinding.cases.Clean.make({ listed: 3 }),
+    `out: component-names:check OK  no new component is named against its file: ledgers/component-names.json still lists 3 files that hold one, each at its number (${componentNamesRead})`
+  ],
+  Refused: [
+    ComponentNamesFinding.cases.Refused.make({ broken: true }),
+    `err: component-names:check FAIL  a screen declares a second component or one not named for its file, or a component file exports a component that does not start with its stem. Write what each line says (${componentNamesRead}):`
+  ],
+  Unlisted: [
+    ComponentNamesFinding.cases.Unlisted.make({ why: "not a git repository" }),
+    "err: git could not list the files, so none was checked: not a git repository"
+  ],
+  Ledger: [
+    ComponentNamesFinding.cases.Ledger.make({ said: "ledgers/component-names.json is not a ledger" }),
+    "err: ledgers/component-names.json is not a ledger"
+  ],
+  At: [
+    ComponentNamesFinding.cases.At.make({
+      place: "packages/catalog/web/src/ItemsPage.screen.tsx:86",
+      stem: "ItemsPage",
+      component: "TableMenus",
+      fault: "second"
+    }),
+    "err: packages/catalog/web/src/ItemsPage.screen.tsx:86  TableMenus is a second component in the screen: a .screen.tsx declares one component, ItemsPage, so move TableMenus to a .component.tsx of its module and name it for that file's stem (a helper that is no component is named in lower case); see docs/standards/building-screens.md"
+  ],
+  Standing: [
+    ComponentNamesFinding.cases.Standing.make({
+      file: "packages/catalog/web/src/ItemsPage.screen.tsx",
+      grew: false,
+      words: "breaks the rule no more: take its line off"
+    }),
+    "err: packages/catalog/web/src/ItemsPage.screen.tsx  breaks the rule no more: take its line off"
+  ],
+  Unread: [
+    ComponentNamesFinding.cases.Unread.make({
+      place: "packages/catalog/web/src/a.screen.tsx:3",
+      why: "the file could not be parsed"
+    }),
+    "err: packages/catalog/web/src/a.screen.tsx:3  the file could not be parsed"
+  ]
+})
+
+describe("laws component-names, each fault in words", () => {
+  it("says a component file's exported component that does not start with its stem, and what to write", () => {
+    expect(
+      componentNamesSentence(
+        ComponentNamesFinding.cases.At.make({
+          place: "packages/foundation/ui-system/ui/src/ProposedValue.component.tsx:26",
+          stem: "ProposedValue",
+          component: "SourceMark",
+          fault: "prefix"
+        })
+      ).text
+    ).toBe(
+      "packages/foundation/ui-system/ui/src/ProposedValue.component.tsx:26  SourceMark is exported from ProposedValue.component.tsx, whose exported components are a compound spelled flat, each ProposedValue or starting with it: name it ProposedValue<Part>, or move it to a .component.tsx named for it; see docs/standards/building-screens.md"
+    )
+  })
 })
 
 members<DeprecatedApisFinding>("laws deprecated-apis", DeprecatedApisFinding, deprecatedApisSentence, {

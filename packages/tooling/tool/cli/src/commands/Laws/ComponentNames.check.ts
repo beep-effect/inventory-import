@@ -1,0 +1,301 @@
+/**
+ * A screen declares one component, named for its stem, and every component a component file exports starts with its
+ * stem (Benjamin, 2026-11-29 and 2026-11-30, explorations/module-taxonomy/decisions: "a screen file holds one
+ * component", "a house compound component is spelled flat", "a lazyScreen constant is a second component", "every
+ * capitalised function at the top of a UI .tsx is a component", "a skeleton is held by its name, not a slot";
+ * goals/ui-grammar, step 6; `docs/standards/building-screens.md`). `ItemsPage.screen.tsx` declares `ItemsPage` and
+ * nothing else; `PageHeader.component.tsx` exports `PageHeader`, `PageHeaderContent` and `PageHeaderSkeleton`.
+ *
+ * What is read: every `.screen.tsx` and `.component.tsx` git would commit in a UI package's `src/` and in an app's
+ * `src/web/` (`internal/uiPackages.ts`, the one answer to which files are UI), `internal/` included; not a test
+ * (`isTest`), and not the kit's vendored folders. A `.tsx` of no such ending (the app's entry, `Theme.tsx`, a file
+ * under `internal/` with no ending) is not read: which ending a file takes is `laws block-files`'. Which components a
+ * file declares is the one finder's answer at the top of the module (`internal/uiComponentsCode.ts`); what one file
+ * breaks, and what that reading does not see, is in `internal/componentNamesCode.ts`.
+ *
+ * `ledgers/component-names.json` in each package lists the files that broke the rule on 2026-11-30, each with how many
+ * components, which only falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not
+ * listed is refused for its first place. A file's line comes off in the commit that moves or renames its last one.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+import type { RepoError } from "../../Cli.errors.ts"
+import { Repo } from "../../Repo.service.ts"
+import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import { unreadSentence } from "./internal/budget.ts"
+import { NameFault, namedFileOf, readComponentNames } from "./internal/componentNamesCode.ts"
+import { isTest } from "./internal/idiomsCode.ts"
+import type { Ledger } from "./internal/ledger.ts"
+import {
+  Standing,
+  ledgerAgainst,
+  ledgerFiles,
+  ledgerShard,
+  readLedger,
+  standingOf,
+  standingWords
+} from "./internal/ledger.ts"
+import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
+import type { UiPackage } from "./internal/uiPackages.ts"
+import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
+
+const $I = $RepoCliId.create("commands/Laws/ComponentNames.rules")
+
+/** The ledger's file, from the root. */
+export const componentNamesLedger = ledgerShard("component-names")
+
+/** The standard the law holds, from the root: every sentence points to it. */
+const standard = "docs/standards/building-screens.md"
+
+/**
+ * Whether the law reads a file, from the root: a `.screen.tsx` or `.component.tsx` that is a UI file (`isUiFile`, the
+ * vendored folders left out) in a package's `src/` or an app's `src/web/`, and not a test.
+ *
+ * @example componentNamesRead(packages)("packages/catalog/web/src/ItemsPage.screen.tsx") // true
+ */
+export const componentNamesRead =
+  (packages: ReadonlyArray<UiPackage>) =>
+  (file: string): boolean =>
+    O.isSome(namedFileOf(file)) &&
+    isUiFile(file, packages) &&
+    !isTest(file) &&
+    A.some(packages, (ui) => Str.startsWith(ui.layer === "app" ? ui.folder : `${ui.dir}src/`)(file))
+
+/**
+ * What `laws component-names` finds: nothing; a refusal and each place, with its component and fault; a listed file
+ * whose number moved; what the ledger says; and a file it could not read.
+ *
+ * @category schemas
+ */
+export const ComponentNamesFinding = S.TaggedUnion({
+  Clean: {
+    listed: S.Int.pipe(
+      S.annotateKey({ description: "How many files the ledger still lists, each holding its number of places" })
+    )
+  },
+  ...ledgerLawCases,
+  At: {
+    place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
+    stem: S.String.pipe(S.annotateKey({ description: "The file's stem, the name its components are held to" })),
+    component: S.String.pipe(
+      S.annotateKey({ description: "The name at fault, as declared or exported; empty for a component with none" })
+    ),
+    fault: NameFault.pipe(S.annotateKey({ description: "What is wrong with its name, for its file" }))
+  },
+  Standing: {
+    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
+    grew: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether its number rose above the ledger's, which is a new place" })
+    ),
+    ...standingFindingFields()
+  },
+  Unread: unreadFindingCase()
+}).pipe(
+  $I.annoteSchema("ComponentNamesFinding", {
+    description:
+      "A screen declares one component named for its stem and a component file's exports start with its stem, or a refusal and each place"
+  })
+)
+
+/**
+ * The decoded value of `ComponentNamesFinding`.
+ *
+ * @category models
+ */
+export type ComponentNamesFinding = typeof ComponentNamesFinding.Type
+
+/**
+ * The encoded value of `ComponentNamesFinding`, written out.
+ *
+ * @category models
+ */
+export declare namespace ComponentNamesFinding {
+  export type Encoded =
+    | { readonly _tag: "Clean"; readonly listed: number }
+    | { readonly _tag: "Refused"; readonly broken: boolean }
+    | { readonly _tag: "Unlisted"; readonly why: string }
+    | {
+        readonly _tag: "At"
+        readonly place: string
+        readonly stem: string
+        readonly component: string
+        readonly fault: NameFault.Encoded
+      }
+    | { readonly _tag: "Standing"; readonly file: string; readonly grew: boolean; readonly words: string }
+    | { readonly _tag: "Ledger"; readonly said: string }
+    | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
+}
+
+/** What a place breaks, and what to write instead. */
+const insteadOf = ({
+  component,
+  fault,
+  stem
+}: {
+  readonly component: string
+  readonly fault: NameFault
+  readonly stem: string
+}): string => {
+  const see = `see ${standard}`
+  switch (fault) {
+    case "second":
+      return `${component} is a second component in the screen: a .screen.tsx declares one component, ${stem}, so move ${component} to a .component.tsx of its module and name it for that file's stem (a helper that is no component is named in lower case); ${see}`
+    case "lazy":
+      return `${component} is a constant the screen draws as JSX, so it is a second component: a .screen.tsx declares ${stem} alone, so draw what it loads through a component that takes it as a prop (LazyScreen, goals/ui-grammar step 12), not a constant of the screen's; ${see}`
+    case "unnamed":
+      return Str.isEmpty(component)
+        ? `the screen's component is a default export with no name: name it ${stem}, for its file; ${see}`
+        : `${component} is the screen's one component, but a screen's component is named for its file: name it ${stem}, and export it under that name alone, or name the file ${component}.screen.tsx; ${see}`
+    case "missing":
+      return `the screen declares no component: a .screen.tsx declares one, named for its file, ${stem}; ${see}`
+    case "prefix":
+      return Str.isEmpty(component)
+        ? `the default export is a component with no name: name it ${stem}, or a name that starts with ${stem}; ${see}`
+        : Str.endsWith("Skeleton")(component)
+          ? `${component} is a skeleton exported from ${stem}.component.tsx, and a skeleton is <Component>Skeleton in the file of the component it stands in for (PageHeaderSkeleton in PageHeader.component.tsx): move it to that file, its name starting with that file's stem; ${see}`
+          : `${component} is exported from ${stem}.component.tsx, whose exported components are a compound spelled flat, each ${stem} or starting with it: name it ${stem}<Part>, or move it to a .component.tsx named for it; ${see}`
+  }
+}
+
+const notRead = `every .screen.tsx and .component.tsx of a UI package's src/ and an app's src/web/ is read but tests and the kit's vendored folders; the files in ${componentNamesLedger} are listed`
+
+/**
+ * The line each finding prints.
+ *
+ * @category rendering
+ */
+export const componentNamesSentence: (finding: ComponentNamesFinding) => Line = ComponentNamesFinding.match({
+  // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
+  Clean: ({ listed }) =>
+    out(
+      listed === 0
+        ? `component-names:check OK  every screen declares one component, named for its file, and every component a component file exports starts with its stem (${notRead})`
+        : `component-names:check OK  no new component is named against its file: ${componentNamesLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
+    ),
+  Refused: ({ broken }) =>
+    broken
+      ? err(
+          `component-names:check FAIL  a screen declares a second component or one not named for its file, or a component file exports a component that does not start with its stem. Write what each line says (${notRead}):`
+        )
+      : err(`component-names:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+  At: (at) => err(`${at.place}  ${insteadOf(at)}`),
+  Standing: ({ file, words }) => err(`${file}  ${words}`),
+  Ledger: ({ said }) => err(said),
+  Unread: ({ place, why }) => err(`${place}  ${why}`)
+})
+
+/** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
+const answered = (input: {
+  readonly problems: ReadonlyArray<ComponentNamesFinding>
+  readonly listed: number
+}): ReadonlyArray<ComponentNamesFinding> =>
+  A.isReadonlyArrayNonEmpty(input.problems)
+    ? A.prepend(
+        input.problems,
+        ComponentNamesFinding.cases.Refused.make({
+          broken: A.some(
+            input.problems,
+            (problem) =>
+              ComponentNamesFinding.guards.At(problem) ||
+              (ComponentNamesFinding.guards.Standing(problem) && problem.grew)
+          )
+        })
+      )
+    : A.of(ComponentNamesFinding.cases.Clean.make({ listed: input.listed }))
+
+/** What one file's places say against the ledger: its places when it is not listed, else how its number moved. */
+const againstLedger =
+  (ledger: Ledger) => (at: { readonly file: string; readonly found: ReadonlyArray<ComponentNamesFinding> }) =>
+    O.match(standingOf(ledger, { file: at.file, now: A.length(at.found) }), {
+      onNone: () => at.found,
+      onSome: (standing) =>
+        O.match(standingWords(standing, componentNamesLedger), {
+          onNone: () => A.empty<ComponentNamesFinding>(),
+          // A file that gained a place shows them all, so the new one is found among them.
+          onSome: (words) => {
+            const grew = Standing.$is("Grew")(standing)
+            const said = ComponentNamesFinding.cases.Standing.make({ file: at.file, words, grew })
+            return grew ? A.prepend(at.found, said) : A.of<ComponentNamesFinding>(said)
+          }
+        })
+    })
+
+/** The places in one file, each as a finding at its line, or why it was not read. */
+const placesIn = Effect.fn("ComponentNames.placesIn")(function* (
+  file: string
+): Effect.fn.Return<ReadonlyArray<ComponentNamesFinding>, RepoError, Repo> {
+  const repo = yield* Repo
+  const source = yield* repo.text(repo.join(repo.root, file))
+  const read = readComponentNames({ file, source })
+  return O.match(read.unread, {
+    onNone: () =>
+      A.map(read.found, ({ component, fault, line }) =>
+        ComponentNamesFinding.cases.At.make({ place: `${file}:${line}`, stem: read.stem, component, fault })
+      ),
+    onSome: ({ line, unread }) =>
+      A.of<ComponentNamesFinding>(
+        ComponentNamesFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) })
+      )
+  })
+})
+
+/**
+ * Reads every `.screen.tsx` and `.component.tsx` of the UI packages' source git would commit, from the repository's
+ * root, and holds what it finds to the ledger.
+ *
+ * @category rules
+ */
+export const componentNames = Effect.fn("ComponentNames.componentNames")(function* (): Effect.fn.Return<
+  ReadonlyArray<ComponentNamesFinding>,
+  RepoError,
+  Repo
+> {
+  const ledger = yield* readLedger(componentNamesLedger)
+  if (Result.isFailure(ledger)) {
+    return A.make(
+      ComponentNamesFinding.cases.Refused.make({ broken: false }),
+      ComponentNamesFinding.cases.Ledger.make({ said: ledger.failure })
+    )
+  }
+  const ui = yield* uiPackages()
+  const listed = yield* codeFiles(componentNamesRead(ui))
+  if (Result.isFailure(listed)) {
+    return A.make(
+      ComponentNamesFinding.cases.Refused.make({ broken: false }),
+      ComponentNamesFinding.cases.Unlisted.make({ why: listed.failure })
+    )
+  }
+  const files = listed.success
+  const found = yield* Effect.forEach(
+    files,
+    (file) => Effect.map(placesIn(file), (places) => ({ file, found: places })),
+    { concurrency: 16 }
+  )
+  // A file the law could not read says only that: its places are unknown, so it is never held to the ledger, where it
+  // would read as clean and be told to take its line off, which the ledger cannot give back.
+  const held = A.flatMap(found, ({ file, found: places }) =>
+    A.some(places, ComponentNamesFinding.guards.Unread)
+      ? places
+      : againstLedger(ledger.success)({ file, found: places })
+  )
+  const against = yield* ledgerAgainst({ path: componentNamesLedger, now: ledger.success, files })
+  return answered({
+    problems: A.appendAll(
+      A.map(against, (said) => ComponentNamesFinding.cases.Ledger.make({ said })),
+      held
+    ),
+    listed: A.length(ledgerFiles(ledger.success))
+  })
+})

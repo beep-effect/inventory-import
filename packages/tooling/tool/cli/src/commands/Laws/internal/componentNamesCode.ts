@@ -1,0 +1,244 @@
+/**
+ * What the component-names law (`ComponentNames.check.ts`) reads in one `.screen.tsx` or `.component.tsx` file, from
+ * its syntax tree: the components the one finder gives at the top of the module (`uiComponentsCode.ts`, depth `top`),
+ * held to the names a file of that ending gives them (explorations/module-taxonomy/decisions):
+ *
+ * - a `.screen.tsx` declares one component, named for its stem (`ItemsPage.screen.tsx` declares `ItemsPage`;
+ *   2026-11-29, "a screen file holds one component"). Every other component it declares, exported or not, is a second
+ *   one: a capitalised function whatever its body draws (2026-11-30, "every capitalised function at the top of a UI
+ *   .tsx is a component"), and a constant the file draws as JSX, `lazyScreen(…)` or `React.lazy(…)` (2026-11-30, "a
+ *   lazyScreen constant is a second component"). A screen whose one component is named otherwise, or leaves the file
+ *   under another name, is refused, and so is a screen that declares none. A screen's skeleton is no exception: a
+ *   screen declares nothing but its one component, so its skeleton is a component file's;
+ * - every component a `.component.tsx` exports, by the name it is declared under and each name it is exported under,
+ *   is its stem or starts with it (2026-11-29, "a house compound component is spelled flat": `PageHeader`,
+ *   `PageHeaderContent`, `PageHeaderSkeleton`). A skeleton is held by that name alone (2026-11-30, "a skeleton is held
+ *   by its name, not a slot"): no `data-slot` is read. A component the file does not export is its own business and
+ *   passes, the app's `lazyScreen` constants in `App.component.tsx` and `Workspace.component.tsx` among them.
+ *
+ * The stem is the file's name before its ending, whatever folder it sits in (`Notices/KeptNotices.component.tsx` is
+ * `KeptNotices`). "Starts with" is read as written: `Codex` starts with `Code`. A default export with no name has no
+ * name to give and is refused in both kinds. Not read: a function declared inside another (the finder's depth `top`:
+ * it is a local of the component that declares it, not one of the file's), a re-export of another file's component,
+ * and whether a component file has a root named for its stem at all.
+ *
+ * The file is read the way the `try` law reads one (`tryCode.ts`): refused at the place being read when the scan before
+ * parsing or the parser cannot read it, never passed in silence.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { Stopped } from "./budget.ts"
+import { Unread, unreadable } from "./budget.ts"
+import { linesOf } from "./lines.ts"
+import { parsedAs } from "./tryCode.ts"
+import type { UiComponent } from "./uiComponentsCode.ts"
+import { ComponentExport, uiComponentsOf } from "./uiComponentsCode.ts"
+
+const $I = $RepoCliId.create("commands/Laws/internal/componentNamesCode")
+
+/**
+ * The two endings the law reads: a screen, which declares one component, and a component file, whose exports start
+ * with its stem.
+ *
+ * @category schemas
+ */
+export const NamedFileKind = LiteralKit(["screen", "component"]).pipe(
+  $I.annoteSchema("NamedFileKind", { description: "The ending of a file the component-names law reads" })
+)
+
+/**
+ * The decoded value of `NamedFileKind`.
+ *
+ * @category models
+ */
+export type NamedFileKind = typeof NamedFileKind.Type
+
+/** The encoded value of `NamedFileKind`, written out. */
+export declare namespace NamedFileKind {
+  export type Encoded = "screen" | "component"
+}
+
+/**
+ * What is wrong with a component's name: a second component in a screen (a function, or a constant the screen draws,
+ * `lazy`), the screen's one component named otherwise (`unnamed`), a screen with no component (`missing`), and a
+ * component a component file exports whose name does not start with the file's stem (`prefix`).
+ *
+ * @category schemas
+ */
+export const NameFault = LiteralKit(["second", "lazy", "unnamed", "missing", "prefix"]).pipe(
+  $I.annoteSchema("NameFault", { description: "What is wrong with a component's name, for its file" })
+)
+
+/**
+ * The decoded value of `NameFault`.
+ *
+ * @category models
+ */
+export type NameFault = typeof NameFault.Type
+
+/** The encoded value of `NameFault`, written out. */
+export declare namespace NameFault {
+  export type Encoded = "second" | "lazy" | "unnamed" | "missing" | "prefix"
+}
+
+/** A file the law reads: its ending's kind and its stem. */
+export interface NamedFile {
+  readonly kind: NamedFileKind
+  readonly stem: string
+}
+
+/** One component whose name breaks the rule: its line, from 1, the name at fault ("" for none), and the fault. */
+export interface ComponentNamesAt {
+  readonly line: number
+  readonly component: string
+  readonly fault: NameFault
+}
+
+/** What reading one file gives: its stem, the places, or where and why the law stopped. */
+export interface ComponentNamesRead {
+  /** The file's stem, the name its components are held to. */
+  readonly stem: string
+  /** The places, by line; none when the law stopped. */
+  readonly found: ReadonlyArray<ComponentNamesAt>
+  /** Where the law stopped reading and why (`budget.ts`): then nothing else of the file is said. */
+  readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
+}
+
+/** The endings the law reads, each with its kind. */
+const endings: ReadonlyArray<readonly [string, NamedFileKind]> = [
+  [".screen.tsx", "screen"],
+  [".component.tsx", "component"]
+]
+
+/**
+ * The kind and stem of a file the law reads, from its path: none for any other file.
+ *
+ * @example namedFileOf("packages/catalog/web/src/Notices/KeptNotices.component.tsx") // O.some({ kind: "component", stem: "KeptNotices" })
+ */
+export const namedFileOf = (file: string): O.Option<NamedFile> => {
+  const base = O.getOrElse(A.last(Str.split("/")(file)), () => file)
+  return A.findFirst(endings, ([ending, kind]) =>
+    Str.endsWith(ending)(base) && Str.length(base) > Str.length(ending)
+      ? O.some({ kind, stem: Str.slice(0, Str.length(base) - Str.length(ending))(base) })
+      : O.none()
+  )
+}
+
+/** The names a component leaves its file under: the names it is exported as, its default export none. */
+const exportedNames = (component: UiComponent): ReadonlyArray<string> =>
+  A.getSomes(
+    A.map(component.exports, (exported) => (ComponentExport.guards.Named(exported) ? O.some(exported.as) : O.none()))
+  )
+
+/** Whether a name is the stem, or starts with it. */
+const startsWithStem =
+  (stem: string) =>
+  (name: string): boolean =>
+    !Str.isEmpty(name) && Str.startsWith(stem)(name)
+
+const byLine: Order.Order<ComponentNamesAt> = Order.mapInput(Order.Number, (at: ComponentNamesAt) => at.line)
+
+/** A second component in a screen: a constant the file draws is `lazy`, any other `second`. */
+const secondOf = (component: UiComponent): ComponentNamesAt => ({
+  line: component.line,
+  component: component.name,
+  fault: component.declared === "value" ? "lazy" : "second"
+})
+
+/** What a screen's components break: one named for the stem and nothing else. */
+const screenFaults = ({
+  stem,
+  components
+}: {
+  readonly stem: string
+  readonly components: ReadonlyArray<UiComponent>
+}): ReadonlyArray<ComponentNamesAt> => {
+  if (A.isReadonlyArrayEmpty(components)) return [{ line: 1, component: "", fault: "missing" }]
+  // The screen's one component is the one named for the stem; failing that the first it exports, failing that its first.
+  const one = O.orElse(
+    O.orElse(
+      A.findFirst(components, (component) => component.name === stem),
+      () => A.findFirst(components, (component) => A.isReadonlyArrayNonEmpty(component.exports))
+    ),
+    () => A.head(components)
+  )
+  return A.flatMap(components, (component): ReadonlyArray<ComponentNamesAt> => {
+    if (!O.exists(one, (chosen) => chosen === component)) return [secondOf(component)]
+    if (component.name !== stem) return [{ line: component.line, component: component.name, fault: "unnamed" }]
+    // Named for the stem, it still leaves the file under that name alone.
+    return O.match(
+      A.findFirst(exportedNames(component), (as) => as !== stem),
+      {
+        onNone: () => [],
+        onSome: (as) => [{ line: component.line, component: as, fault: "unnamed" }]
+      }
+    )
+  })
+}
+
+/** What a component file's exported components break: each is its stem or starts with it. */
+const componentFaults = ({
+  stem,
+  components
+}: {
+  readonly stem: string
+  readonly components: ReadonlyArray<UiComponent>
+}): ReadonlyArray<ComponentNamesAt> =>
+  A.getSomes(
+    A.map(
+      A.filter(components, (component) => A.isReadonlyArrayNonEmpty(component.exports)),
+      (component) =>
+        O.map(
+          A.findFirst(A.prepend(exportedNames(component), component.name), (name) => !startsWithStem(stem)(name)),
+          (name): ComponentNamesAt => ({ line: component.line, component: name, fault: "prefix" })
+        )
+    )
+  )
+
+/**
+ * What the components of one file break, given its kind and stem, by line.
+ *
+ * @example namesFaultsOf({ kind: "screen", stem: "Items", components: [Items, Row] }) // [{ line: …, component: "Row", fault: "second" }]
+ */
+export const namesFaultsOf = (input: {
+  readonly kind: NamedFileKind
+  readonly stem: string
+  readonly components: ReadonlyArray<UiComponent>
+}): ReadonlyArray<ComponentNamesAt> =>
+  A.sort(input.kind === "screen" ? screenFaults(input) : componentFaults(input), byLine)
+
+/**
+ * Every component of a `.screen.tsx` or `.component.tsx` whose name breaks the rule, or where and why the file was not
+ * read; a file of any other ending holds none.
+ *
+ * @example readComponentNames({ file: "a/Panel.component.tsx", source: "export function Row() { return <b /> }" }).found // [{ line: 1, component: "Row", fault: "prefix" }]
+ */
+export const readComponentNames = (input: { readonly file: string; readonly source: string }): ComponentNamesRead => {
+  const { file, source } = input
+  const named = namedFileOf(file)
+  if (O.isNone(named)) return { stem: "", found: [], unread: O.none() }
+  const { kind, stem } = named.value
+  const lineAt = linesOf(source)
+  const unreadAt = (stopped: Stopped): ComponentNamesRead => ({
+    stem,
+    found: [],
+    unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
+  })
+  // The scan before parsing answers at its own edge: a place it stopped, or nothing.
+  const refused = O.fromUndefinedOr(unreadable(source))
+  if (O.isSome(refused)) return unreadAt(refused.value)
+  const whole = parsedAs({ file, source })
+  if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
+  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) })
+  const components = uiComponentsOf({ program: whole.program.value, source, depth: "top" })
+  return { stem, found: namesFaultsOf({ kind, stem, components }), unread: O.none() }
+}
