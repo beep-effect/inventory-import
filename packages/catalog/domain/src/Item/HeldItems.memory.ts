@@ -10,27 +10,25 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
-import * as Str from "effect/String"
+import * as S from "effect/Schema"
 
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import type { HeldItemsShape } from "./HeldItems.port.ts"
 import { HeldItems } from "./HeldItems.port.ts"
 import type { ItemRowsState } from "./ItemRowStore.memory.ts"
 import { ItemRowsMemory } from "./ItemRowStore.memory.ts"
-import { itemKeyOf } from "./ItemText.schema.ts"
 import { HeldByImport } from "./values/HeldByImport.value.ts"
+import { ItemInstanceId } from "./values/ItemInstance.value.ts"
 
 /** The import and organization a read is of. */
 type ImportOf = { readonly organizationId: string; readonly importId: ImportKey }
 
-/** What every item instance of the organization begins with: its key and the `/` (`itemKeyOf`). */
-const prefixOf = (key: ImportOf): string => itemKeyOf({ organizationId: key.organizationId, sku: "" })
-
 /**
  * What the import's confirms wrote in the organization that a take-back can still reach: the stored rows it created
  * (in no order), and its copies not put back, in the order they were written. A copy is the organization's when its item's instance
- * begins with the organization's key; one whose item is no longer stored is still read, and the item answers its
+ * reads as the organization's id and a SKU's key (`ItemInstanceId`); one whose item is no longer stored is still read, and the item answers its
  * restore `Kept`.
  *
  * @category behavior
@@ -48,7 +46,13 @@ export const heldIn: {
     ),
     replaced: A.filter(
       state.copies,
-      (copy) => copy.importId === key.importId && !copy.restored && Str.startsWith(prefixOf(key))(copy.item)
+      (copy) =>
+        copy.importId === key.importId &&
+        !copy.restored &&
+        O.exists(
+          S.decodeUnknownOption(ItemInstanceId)(copy.item),
+          ([organizationId]) => organizationId === key.organizationId
+        )
     )
   })
 )
