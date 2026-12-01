@@ -27,15 +27,9 @@ export const collectionsSpec: ListedSpec = {
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => collectionPlaces(program)),
-  // A library that hands back a native collection, which the code names to read it (Benjamin, "Effect's collections,
-  // round two").
-  exceptions: [
-    {
-      file: "packages/ontology/test/support/ask.ts",
-      places: 1,
-      reason: "Oxigraph returns each SPARQL solution as a native Map, and the guard names that type to read it"
-    }
-  ]
+  // The one exception (Oxigraph's solutions as native Maps, Benjamin, "Effect's collections, round two") went when the
+  // ontology's question runner read SPARQL Results JSON instead.
+  exceptions: []
 }
 
 /** `laws collections [file...]`: over the files named, or every file when none is. */

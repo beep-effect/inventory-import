@@ -14,13 +14,15 @@ import * as S from "effect/Schema"
 import * as Span from "@beep/observability/Span"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
-import { ModelAnswered, ModelPrompt, ModelStatus } from "@beep/openrouter/OpenRouterModel"
+import { ModelAnswered, ModelPrompt, ModelStatus, OffReason } from "@beep/openrouter/OpenRouterModel"
 
 import { AiUnavailable, aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import type { AnswererShape } from "@inventory/catalog-domain/Answer/Answerer.port"
 import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import type { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
+
+import { ownValue } from "./internal/ownValue.ts"
 
 /** A schema a model answers with: an object on the wire, decoded with no services. */
 type AnswerSchema = S.Codec<unknown, Record<string, unknown>, never, never>
@@ -86,7 +88,9 @@ export const askModel: {
   requestAnswer({
     router: self,
     name: options.name,
-    prompt: S.decodeEffect(ModelPrompt)(options).pipe(Effect.orDie),
+    prompt: S.decodeEffect(ModelPrompt)(options).pipe(
+      ownValue(`askModel: the question "${options.name}" did not read as the model's prompt`)
+    ),
     schema: options.schema
   })
 )
@@ -96,7 +100,10 @@ export const AnswererOpenRouter = Layer.effect(
   Answerer,
   Effect.gen(function* () {
     const openRouter = yield* OpenRouter
-    const status: AnswererShape["status"] = openRouter.status.kind
+    const status: AnswererShape["status"] = ModelStatus.match(openRouter.status, {
+      on: () => "on" as const,
+      off: ({ why }) => OffReason.match(why, { noKey: () => "noKey" as const, disabled: () => "off" as const })
+    })
     const ask: AnswererShape["ask"] = dual(
       2,
       Effect.fnUntraced(function* <Sc extends AnswerSchema>(
@@ -106,7 +113,9 @@ export const AnswererOpenRouter = Layer.effect(
         return yield* requestAnswer({
           router: openRouter,
           name: self.name,
-          prompt: ModelPrompt.makeEffect(self).pipe(Effect.orDie),
+          prompt: ModelPrompt.makeEffect(self).pipe(
+            ownValue(`Answerer.ask: the question "${self.name}" did not read as the model's prompt`)
+          ),
           schema
         })
       })

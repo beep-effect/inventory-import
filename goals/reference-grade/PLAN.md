@@ -365,7 +365,16 @@ Emptied so far:
   `XDG_CACHE_HOME` set prints the refusal's sentence and exits 1, where `main` printed "the reasoner stopped" with
   the bare `ConfigError`.
 
-What is left, 94 places in 30 files, for the session that takes each package as it frees up (the orchestrator's
+- `catalog/host`, part 1: 9 of its 67 places, those no port change reaches
+  ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-catalog-hosts-defects-lane-splits-at-its-ports.md)).
+  Named with the kernel's `Invariant` (`src/internal/ownValue.ts`): a model question as OpenRouter's prompt, at
+  `askModel` and `Answerer.ask`; the file's headings encoded for storage; a filter's and a search's lists of values
+  encoded for SQL; an import's stored choices, column moves and taken-back matches read back. Removed, as `never`:
+  `beginUpload`'s decode of the upload key, which the port hands it already read. The question the model's prompt
+  refuses is tested at both entry points (it dies named, and nothing is sent). Only a developer meets these, so
+  nothing was looked at on screen. The 58 left are all storage, and wait for part 2 with the ports.
+
+What is left, 85 places in 29 files, for the session that takes each package as it frees up (the orchestrator's
 plan, night of 2026-12-01: one fresh session, one pull request a package, its dev stack on ports 1347 and 1348). The
 kinds are the census's rows for the package ([defects-census.md](defects-census.md)), its `Effect.die` among them;
 the places are the `orDie` its `ledgers/or-die.json` holds. An open pull request that holds the
@@ -373,10 +382,10 @@ package's source on 2026-12-01 goes first; the lane starts once it merges.
 
 | Package | Files | `orDie` places | Kinds in the census | A person sees it | Held by |
 | --- | ---: | ---: | --- | --- | --- |
-| `catalog/host` | 19 | 67 | storage 58, invariant 11, stored-decode 3, encode 3, own-decode 2, input-decode 1 | yes, mostly a bare 500 | Alchemy move 3 |
-| `catalog/domain` | 8 | 18 | invariant 9, stored-decode 7 (memory stores), encode 5, rejection 4, timeout 2 | in the background, and the dev host | #496, Alchemy move 3 |
+| `catalog/host` | 18 | 58 | storage 58 (its 11 named invariants are done) | yes, mostly a bare 500 | part 2, after schema-and-unions lane h, with the ports |
+| `catalog/domain` | 8 | 18 | invariant 9, stored-decode 7 (memory stores), encode 5, rejection 4, timeout 2 | in the background, and the dev host | schema-and-unions lane h |
 | `apps/inventory` | 1 | 1 | the allowance's take (external), and the six `Effect.die` of the model's Worker on the catalog's Apis | yes | the catalog lane (decisions of 2026-12-01) |
-| `catalog/web` | 1 | 7 | own-decode 6 (the reader worker's messages), invariant 3, encode 2, input-decode | yes | Alchemy move 3 |
+| `catalog/web` | 1 | 7 | own-decode 6 (the reader worker's messages), invariant 3, encode 2, input-decode | yes | schema-and-unions lane k |
 
 In each: a failure a person can meet becomes a typed failure the screen words through `sayError`, seen on screen where a
 person meets it; a setting, an encode or a decode of our own value, and a broken invariant are named at the place

@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -34,7 +35,14 @@ export class MySteps extends Domain.Query(
   { description: "The member's decisions on this import, with their Undo and Redo status" }
 ) {}
 
-/** Read a page of the current member's history. */
+/** A cursor this query handed out: the change the next page starts below. */
+const StepCursor = S.FiniteFromString.check(S.isInt(), S.isGreaterThanOrEqualTo(0))
+const stepCursorOf = S.decodeUnknownOption(StepCursor)
+
+/**
+ * Read a page of the current member's history. A cursor this query never handed out reads as past the end: an empty
+ * last page.
+ */
 export const MyStepsLive = MySteps.toLayer(
   Effect.map(accessToDraft, ({ store, memberOf }) =>
     Effect.fn("MySteps.read")(function* (
@@ -42,8 +50,9 @@ export const MyStepsLive = MySteps.toLayer(
       { after, take }
     ): Effect.fn.Return<Domain.Query.Page<DecisionStep>, ImportNotFound, CurrentActor> {
       const by = yield* memberOf(importId)
-      const cursor = O.match(O.fromUndefinedOr(after), { onNone: () => Infinity, onSome: Number })
-      const found = yield* store.mySteps(importId, by, cursor, take + 1)
+      const cursor = O.match(O.fromUndefinedOr(after), { onNone: () => O.some(Infinity), onSome: stepCursorOf })
+      if (O.isNone(cursor)) return { entries: [], cursor: null }
+      const found = yield* store.mySteps(importId, by, cursor.value, take + 1)
       const entries = A.take(found, take)
       const last = A.last(entries)
       return {

@@ -3,8 +3,8 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { statusMayPass } from "@inventory/client/SayError.rules"
-import { StatusMayPass } from "@inventory/client/SayError.schema"
+import { httpStatusKind, statusMayPass } from "@inventory/client/SayError.rules"
+import { HttpStatusKind, StatusMayPass } from "@inventory/client/SayError.schema"
 
 describe("a status that may pass on a later attempt", () => {
   it.effect(
@@ -27,6 +27,38 @@ describe("a status that may pass on a later attempt", () => {
       false,
       true,
       true
+    ])
+  })
+})
+
+describe("what an HTTP status says", () => {
+  it.effect(
+    "is one of three words, each written as itself",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const asserts = new TestSchema.Asserts(HttpStatusKind)
+      asserts.arbitrary().verifyGeneration()
+      const decoding = asserts.decoding()
+      yield* decoding.succeedEffect("tooMany")
+      yield* decoding.succeedEffect("serverFailed")
+      yield* decoding.succeedEffect("other")
+      yield* decoding.failEffect("server", "Expected @inventory/client/SayError/HttpStatusKind")
+      const encoding = asserts.encoding()
+      yield* encoding.succeedEffect("serverFailed")
+    })
+  )
+
+  it("reads 429 as too many, from 500 as the server's failure, and every other status as other", () => {
+    expect(A.map([200, 401, 404, 428, 429, 430, 499, 500, 503, 599], httpStatusKind)).toEqual([
+      "other",
+      "other",
+      "other",
+      "other",
+      "tooMany",
+      "other",
+      "other",
+      "serverFailed",
+      "serverFailed",
+      "serverFailed"
     ])
   })
 })

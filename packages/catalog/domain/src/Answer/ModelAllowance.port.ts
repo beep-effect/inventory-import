@@ -13,8 +13,7 @@ import * as Ref from "effect/Ref"
 
 import { CurrentActor } from "@inventory/kernel/Actor"
 
-import type { AllowanceAnswer } from "./values/AllowanceAnswer.value.ts"
-import { taken, usedUp } from "./values/AllowanceAnswer.value.ts"
+import { AllowanceAnswer } from "./values/AllowanceAnswer.value.ts"
 import { CatalogModelPurpose } from "./values/CatalogModelPurpose.value.ts"
 
 /** The words a twin says when its calls are used. */
@@ -47,7 +46,9 @@ export class ModelAllowance extends Context.Service<ModelAllowance, ModelAllowan
         > {
           yield* CurrentActor
           const had = yield* Ref.getAndUpdate(calls, (n) => Math.max(0, n - 1))
-          return had > 0 ? taken : usedUp(memoryUsedUpWords)
+          return had > 0
+            ? AllowanceAnswer.cases.taken.make({})
+            : AllowanceAnswer.cases.usedUp.make({ reason: memoryUsedUpWords })
         })
 
         return ModelAllowance.of({ take })

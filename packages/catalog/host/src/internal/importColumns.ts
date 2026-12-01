@@ -45,6 +45,7 @@ import type { ImportStoreKit } from "../ImportStore.adapter.ts"
 import type { ImportLists } from "./importLists.ts"
 import type { ImportReads } from "./importReads.ts"
 import { storedItem } from "./itemRow.ts"
+import { ownValue } from "./ownValue.ts"
 import { piece } from "./pieces.ts"
 
 class MatchContention extends S.TaggedError<MatchContention, { readonly brand: unique symbol }>()(
@@ -92,19 +93,19 @@ export const columnsOf = (
     draft: Draft
   ): Effect.fn.Return<ReadonlyArray<MappingChoice>, S.SchemaError> {
     return yield* S.decodeEffect(ChoicesJson)(draft.choicesJson)
-  }, Effect.orDie)
+  }, ownValue("Imports.choices: the import's stored choices did not read as ChoicesJson"))
 
   const moves = Effect.fn("Imports.moves")(function* (
     draft: Draft
   ): Effect.fn.Return<ReadonlyArray<ColumnMove>, S.SchemaError> {
     return yield* S.decodeEffect(MovesJson)(draft.movesJson)
-  }, Effect.orDie)
+  }, ownValue("Imports.moves: the import's stored column moves did not read as MovesJson"))
 
   const takenBack = Effect.fn("Imports.takenBack")(function* (
     draft: Draft
   ): Effect.fn.Return<ReadonlyArray<MatchTakeBack>, S.SchemaError> {
     return yield* S.decodeEffect(TakenBackJson)(draft.takenBackJson)
-  }, Effect.orDie)
+  }, ownValue("Imports.takenBack: the import's stored taken-back matches did not read as TakenBackJson"))
 
   // The audit line, written only while the import is open at the revision and with the choices the match was worked
   // out from, and the stored items its review read are as read. It is the match's own row: every statement after it

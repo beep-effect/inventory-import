@@ -211,8 +211,7 @@ const replace = decisionFromFlags({ stored: "replace" })
 const out = decisionFromFlags({ out: true })
 
 /** What a judgement of the whole file read: each row's SKU, one stored item, and three created items a row. */
-const everything = ItemsAsRead.make({
-  asked: true,
+const everything = ItemsAsRead.cases.performed.make({
   keys: counted(maxStagedRows, sku),
   items: [{ id: itemId(0), revision: 1 }],
   created: A.flatMap(
@@ -662,7 +661,7 @@ layer(App)("a match and a confirm of a file of 50,000 rows", (it) => {
         })
       )
       // The last of the 150,000 created rows is not the one there: nothing is written.
-      const other = ItemsAsRead.make({
+      const other = ItemsAsRead.cases.performed.make({
         ...everything,
         created: A.append(A.dropRight(everything.created, 1), { rowNumber: 1, part: 1 })
       })

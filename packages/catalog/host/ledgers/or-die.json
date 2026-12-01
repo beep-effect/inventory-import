@@ -1,5 +1,4 @@
 {
-  "packages/catalog/host/src/Answerer.adapter.ts": 2,
   "packages/catalog/host/src/AssistantLog.adapter.ts": 1,
   "packages/catalog/host/src/ConfirmPlanStore.adapter.ts": 5,
   "packages/catalog/host/src/DraftStore.adapter.ts": 7,
@@ -8,14 +7,14 @@
   "packages/catalog/host/src/ImportResultStore.adapter.ts": 2,
   "packages/catalog/host/src/ImportStore.adapter.ts": 6,
   "packages/catalog/host/src/ItemRowStore.adapter.ts": 2,
-  "packages/catalog/host/src/ItemStore.adapter.ts": 5,
+  "packages/catalog/host/src/ItemStore.adapter.ts": 3,
   "packages/catalog/host/src/SuggestionStore.adapter.ts": 2,
-  "packages/catalog/host/src/internal/importColumns.ts": 6,
+  "packages/catalog/host/src/internal/importColumns.ts": 3,
   "packages/catalog/host/src/internal/importConfirm.ts": 1,
   "packages/catalog/host/src/internal/importFailed.ts": 2,
   "packages/catalog/host/src/internal/importLists.ts": 4,
   "packages/catalog/host/src/internal/importRemoving.ts": 1,
   "packages/catalog/host/src/internal/importStaged.ts": 2,
   "packages/catalog/host/src/internal/importTakeBack.ts": 5,
-  "packages/catalog/host/src/internal/importUploads.ts": 8
+  "packages/catalog/host/src/internal/importUploads.ts": 6
 }
