@@ -11,6 +11,7 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Str from "effect/String"
 
 import { NonBlankSecret } from "./Secret.ts"
 import { $InfraId } from "./identity.ts"
@@ -57,6 +58,66 @@ export const redactedTextOf = (variable: string): Config.Config<O.Option<Redacte
 /** Read text if the setting contains a non-whitespace character, its bytes kept as given. */
 export const nonBlankTextOf = (variable: string): Config.Config<O.Option<string>> =>
   Config.String(variable).pipe(Config.option, Config.map(O.filter(S.is(NonBlankSecret))))
+
+/**
+ * Whether the deploy runs in a workflow, read one way wherever it is asked (Benjamin's answer of 2026-12-01, settings
+ * are decoded at start-up): `CI` set to anything but nothing, `false` or `0` is a workflow. The references step and the
+ * app's stack read it here, so `CI=github` is a workflow to both.
+ */
+const Workflow = S.String.pipe(
+  S.decodeTo(
+    S.Boolean,
+    SchemaTransformation.transform({
+      decode: (value) => Str.isNonEmpty(value) && value !== "false" && value !== "0",
+      encode: String
+    })
+  ),
+  $I.annoteSchema("Workflow", {
+    description: "CI set to anything but nothing, false or 0: the deploy runs in a workflow"
+  })
+)
+
+/** Whether the deploy runs in a workflow (`CI`), false when it is not set. */
+export const inWorkflow: Config.Config<boolean> = Config.schema(Workflow, "CI").pipe(Config.withDefault(false))
+
+/** A Cloudflare account's id: 32 lower-case hex digits, as the dashboard shows it. */
+const CloudflareAccountId = S.String.check(S.isPattern(/^[0-9a-f]{32}$/)).pipe(
+  $I.annoteSchema("CloudflareAccountId", { description: "A Cloudflare account's id: 32 lower-case hex digits" })
+)
+
+/**
+ * Read a Cloudflare account's id: a missing or malformed one stops the deploy with a refusal naming the variable,
+ * before it goes into a token's policy or a GitHub variable.
+ */
+export const accountIdOf = (variable: string): Config.Config<string> => Config.schema(CloudflareAccountId, variable)
+
+/** A GitHub login: letters, digits and single hyphens between them, 39 at most. */
+const GitHubLogin = S.String.check(S.isPattern(/^[A-Za-z\d](?:[A-Za-z\d]|-(?=[A-Za-z\d])){0,38}$/)).pipe(
+  $I.annoteSchema("GitHubLogin", { description: "A GitHub login: letters, digits and single inner hyphens" })
+)
+
+/** Read a GitHub login: a missing or malformed one stops the deploy with a refusal naming the variable. */
+export const loginOf = (variable: string): Config.Config<string> => Config.schema(GitHubLogin, variable)
+
+const decodeUrl = S.decodeUnknownOption(S.URLFromString)
+
+/** Blank text, which reads as no address, or an address that parses as an `http` or `https` URL. */
+const HttpAddressOrBlank = S.String.check(
+  S.makeFilter(
+    (text: string) =>
+      !S.is(NonBlankSecret)(text) ||
+      O.exists(decodeUrl(text), (url) => url.protocol === "https:" || url.protocol === "http:"),
+    { expected: "an http or https address" }
+  )
+).pipe($I.annoteSchema("HttpAddressOrBlank", { description: "An http or https address, or blank text for none" }))
+
+/**
+ * Read an address if the setting contains a non-whitespace character, its bytes kept as given. A setting that holds
+ * text but no `http` or `https` address (`cache.example`, with no scheme) stops the deploy with a refusal naming the
+ * variable, instead of being written on as it is.
+ */
+export const httpAddressOf = (variable: string): Config.Config<O.Option<string>> =>
+  Config.schema(HttpAddressOrBlank, variable).pipe(Config.option, Config.map(O.filter(S.is(NonBlankSecret))))
 
 /** A refusal a person fixes by a setting or by the command they ran: each says what to do. */
 export interface Refusal {

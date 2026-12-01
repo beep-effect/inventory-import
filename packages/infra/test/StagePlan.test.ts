@@ -205,7 +205,10 @@ describe("the plan of a stage", () => {
         "otel.example.test",
         "https://",
         "https://otel.example.test/otlp#frag",
-        `https://otel.example.test/${Str.repeat(2000)("a")}`
+        `https://otel.example.test/${Str.repeat(2000)("a")}`,
+        // The shape is right and no URL has it: a port past 65535, and a host no address has.
+        "https://otel.example.test:65536/otlp",
+        "https://999.999.999.999/otlp"
       ]) {
         const stopped = telemetryFor({ ...staging, address: O.some(address), authorization: O.none<string>() })
         assertFailure(stopped, UnreadableCollector.make({ stage: "staging", variable: "TELEMETRY_COLLECTOR_URL" }))

@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
@@ -535,6 +536,13 @@ export declare namespace TelemetrySource {
   export type Encoded = SendsNothing.Encoded | ToCollector.Encoded
 }
 
+// The pattern admits an address no URL has (a port of 65536, a host of 999.999.999.999): the address must also parse
+// as a URL, or Cloudflare and both Workers are handed one they cannot send to. The text is kept as written.
+const decodeUrl = S.decodeUnknownOption(S.URLFromString)
+const parsesAsUrl = S.makeFilter((address: string) => O.isSome(decodeUrl(address)), {
+  expected: "an address that parses as a URL, its port and host among the rest"
+})
+
 /**
  * A collector's address as a person typed it into a variable: surrounding spaces dropped, `https` only, no query,
  * and without the slashes at its end, so `/v1/traces` and `/v1/logs` are added to it once.
@@ -546,7 +554,7 @@ export declare namespace TelemetrySource {
  */
 export const CollectorAddress = S.Trim.pipe(
   S.decodeTo(
-    S.String.check(S.isMaxLength(2000), S.isPattern(/^https:\/\/[^\s/?#]+(\/[^\s?#]*)?$/)),
+    S.String.check(S.isMaxLength(2000), S.isPattern(/^https:\/\/[^\s/?#]+(\/[^\s?#]*)?$/), parsesAsUrl),
     SchemaTransformation.transform({
       decode: (text: string) => Str.replace(/\/+$/, "")(text),
       encode: (address: string) => address
