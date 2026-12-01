@@ -197,3 +197,30 @@ Two reviewers read the build; what they found and what changed:
   `parts.tsx`): `main`'s, not this step's, left as they are.
 - Tooling test fixtures that name `packages/client/src/Api.atoms.ts` as made-up input (`Findings`, `AtomBuilds`), and
   two JSDoc examples of `failuresCode.ts` that name it, were left as written: the file still exists.
+
+## The screen check
+
+Seen on screen on 2026-12-01, on a dev server of this branch merged with main (plain Vite on port 5177, a fresh local
+database, signed in as Dana Whitfield, headless browser, 1400 px wide):
+
+- **A refused save says its words on the field.** People, "Add a person", `nobody@example-works.test`, Add: "Nobody
+  has signed up with nobody@example-works.test yet. Ask them to create an account, then add them here." under Email.
+- **A save that works.** `elena@sample-supply.test`, Add: the toast "Elena Sokolova added as editor", 4 people.
+- **A write the server cannot be reached for** (the People calls cut off in the browser): Remove Elena, confirmed:
+  the toast "The server could not be reached. Elena Sokolova was not removed. Check the connection and try again.
+  Nothing was lost on this page.", three requests in the console (the write and its two retries), and she stayed in
+  the list.
+- **The upload.** From `/`, "Use items_messy.csv": the page moved to Review by itself, 24 Needs a decision, 21 Cannot
+  import, 155 Ready, 200 in all. "Import 155, skip 45", confirmed: Result, "Imported 155", "Not imported 45".
+- **Items.** The first row of `?search=oak`, Edit, unit cost `abc`, Save: "Unit cost is not an amount in dollars with
+  up to 4 decimals. Write it as digits, for example 12.50.", focus in Unit cost. Then `2.75`, Save: the toast "Saved
+  ABA-6174" and the row reads $2.75.
+- **Reads are kept per member.** Switched the organization to Sample Supply Co. (test), where Dana is a viewer: Items
+  read "0 items. No items yet. An editor imports them." (Example Works showed its rows a moment before), People listed
+  that organization's 3 people with no Add or Remove.
+
+No page error. The console showed only the live-read WebSocket failures a plain Vite server always has, and the three
+cut-off requests above.
+
+Not seen on screen: a toast with its reload action; the read asked again when the connection comes back; a refusal
+for want of a role (a viewer is offered no write to press); two tabs and the tab lock; the table assistant.
