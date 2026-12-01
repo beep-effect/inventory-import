@@ -13,6 +13,8 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { toast } from "sonner"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { restored, saved } from "@inventory/review/ReviewDraft"
 import { ReviewRegion } from "@inventory/review/ReviewRegion"
 import { ReviewRow } from "@inventory/review/ReviewTypes"
@@ -34,10 +36,14 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle }
 import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-group"
 
 /** The two views of the jobs page: the jobs themselves, or the questions they wait on. */
-const View = S.Literals(["jobs", "questions"])
+const View = LiteralKit(["jobs", "questions"]).annotate({
+  description: "The two views of the jobs page: the jobs, or the questions they wait on"
+})
 type View = typeof View.Type
 /** Which jobs the list shows. */
-const JobFilter = S.Literals(["waiting", "ready", "out", "all"])
+const JobFilter = LiteralKit(["waiting", "ready", "out", "all"]).annotate({
+  description: "Which jobs the list shows: one status, or all of them"
+})
 type JobFilter = typeof JobFilter.Type
 
 const jobs = makeJobs()
@@ -107,12 +113,12 @@ export function JobsReview() {
   const [, setLeftOut] = useAtom(jobsLeftOut)
   const reviews = useAtomValue(jobReviews)
 
-  const tally = { ready: 0, waiting: 0, out: 0 }
-  for (const review of reviews) tally[review.status] += 1
+  const counted = (status: JobReview["status"]) => A.countBy(reviews, (review) => review.status === status)
+  const tally = { ready: counted("ready"), waiting: counted("waiting"), out: counted("out") }
   const questions = A.reduce(reviews, 0, (total, review) => total + review.waiting)
   const linesIn = A.reduce(reviews, 0, (total, review) => total + review.importing)
   const linesAll = A.reduce(jobs, 0, (total, job) => total + job.lines.length)
-  const shown = filter === "all" ? reviews : A.filter(reviews, (review) => review.status === filter)
+  const shown = JobFilter.is.all(filter) ? reviews : A.filter(reviews, (review) => review.status === filter)
   const filters: ReadonlyArray<{ readonly id: JobFilter; readonly label: string; readonly n: number }> = [
     { id: "waiting", label: pageWords.needs, n: tally.waiting },
     { id: "ready", label: pageWords.ready, n: tally.ready },

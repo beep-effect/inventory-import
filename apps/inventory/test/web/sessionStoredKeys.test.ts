@@ -17,18 +17,13 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
-import { inNoOrganization, nobody, openPage, pageStart, signedInAs } from "./support/page.ts"
+import { answerAt, inNoOrganization, nobody, openPage, pageStart, signedInAs } from "./support/page.ts"
+import { until } from "./support/root.ts"
 
-vi.mock("sonner", () => ({
-  toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0, loading: () => 0, success: () => 0 })
-}))
 // Better Auth agrees to every sign-out and sign-in.
-vi.mock("../../../../packages/drivers/better-auth/src/BetterAuthClient.service.ts", () => ({
+vi.mock("@beep/better-auth/Client", () => ({
   betterAuthClient: { signOut: Effect.void, signIn: () => Effect.void, setActiveOrganization: () => Effect.void }
 }))
-
-/** Lets the page's own work go on, turn by turn, until `done` holds: no real wait. */
-const until = (done: () => boolean): Effect.Effect<void> => Effect.repeat(Effect.yieldNow, { until: done })
 
 interface LoadedPage {
   readonly page: ReturnType<typeof openPage>
@@ -54,7 +49,7 @@ const loadAs: {
     )
     const registry = root.rootRegistry({ api: Layer.empty })
     yield* until(() => A.isReadonlyArrayNonEmpty(page.asked))
-    page.asked[0]?.answer(answer, 200)
+    answerAt(page, 0, answer, 200)
     yield* Effect.orDie(AtomRegistry.getResult(registry, session.session, { suspendOnWaiting: true }))
     return { page, registry, session }
   })
@@ -109,7 +104,7 @@ describe("session-ended, in the tab's own storage", () => {
       const t = yield* loadAs({ ...pageStart(), at: "/items?search=oak" }, dana)
       t.registry.refresh(t.session.session)
       yield* until(() => t.page.asked.length === 2)
-      t.page.asked[1]?.answer(nobody, 200)
+      answerAt(t.page, 1, nobody, 200)
       yield* until(() => O.isSome(t.registry.get(t.session.stalePage)))
       t.registry.set(t.session.reloadStalePage, undefined)
       expect(t.page.tab["session-ended"]).toBe("mem_dana/org_prairie\n/items?search=oak")

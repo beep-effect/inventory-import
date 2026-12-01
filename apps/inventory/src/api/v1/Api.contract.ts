@@ -7,6 +7,7 @@
  */
 
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
@@ -59,7 +60,7 @@ export declare namespace AiRoute {
 export class AiStatus extends S.Class<AiStatus, { readonly brand: unique symbol }>("AiStatus")(
   {
     available: S.Boolean.annotateKey({ description: "False with no key, or with AI_ENABLED=false." }),
-    provider: S.Literals(["openrouter", "none"]).annotateKey({
+    provider: S.Literals([...AiProvider.literals, "none"]).annotateKey({
       description: "The provider asked first, or none when AI is off."
     }),
     model: S.String.annotateKey({ description: "The model asked first (AI_MODEL), even when AI is off." }),
@@ -77,7 +78,7 @@ export class AiStatus extends S.Class<AiStatus, { readonly brand: unique symbol 
 export declare namespace AiStatus {
   export interface Encoded {
     readonly available: boolean
-    readonly provider: "openrouter" | "none"
+    readonly provider: AiProvider.Encoded | "none"
     readonly model: string
     readonly routes: ReadonlyArray<AiRoute.Encoded>
     readonly reason: string
@@ -89,7 +90,7 @@ export class SystemStatus extends S.Class<SystemStatus, { readonly brand: unique
   {
     database: S.Struct({
       ok: S.Boolean.annotateKey({ description: "True when the database answered this request" }),
-      activityCount: S.Int.annotateKey({
+      activityCount: S.Int.check(S.isGreaterThanOrEqualTo(0)).annotateKey({
         description: "Audit-trail rows in the actor's organization.",
         examples: [12]
       })
@@ -115,7 +116,7 @@ export class AiCheck extends S.Class<AiCheck, { readonly brand: unique symbol }>
     millis: S.Int.annotateKey({
       description: "How long the whole call took, retries and fallbacks included.",
       examples: [840]
-    }),
+    }).pipe(S.decodeTo(S.Duration, SchemaTransformation.durationFromMillis)),
     answeredBy: AnsweredBy
   },
   { description: "The model's answer to a short test prompt, and how long it took." }

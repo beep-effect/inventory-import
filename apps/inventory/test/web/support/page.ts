@@ -6,10 +6,15 @@
  * @packageDocumentation
  */
 
+import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
@@ -19,6 +24,8 @@ import { vi } from "vitest"
 
 import type { LockAsked } from "@inventory/client/Locks"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
+
+import "./sonner.ts"
 
 /** What a page did and has, for the test to look at and to set. */
 interface Page {
@@ -43,18 +50,9 @@ const storage = (of: Record<string, string>) => ({
   removeItem: (key: string) => {
     delete of[key]
   },
-  key: (index: number) => {
-    let at = 0
-    for (const key in of) {
-      if (at === index) return key
-      at += 1
-    }
-    return null
-  },
+  key: (index: number) => O.match(A.get(R.keys(of), index), { onNone: () => null, onSome: (key) => key }),
   get length() {
-    let count = 0
-    for (const key in of) if (Str.isNonEmpty(key)) count += 1
-    return count
+    return A.filter(R.keys(of), Str.isNonEmpty).length
   }
 })
 
@@ -115,6 +113,30 @@ vi.mock("@inventory/client/Locks", () => ({
 
 /** A fresh browser page starts here; its stores belong to that page. */
 export const pageStart = () => ({ at: "/", kept: {}, tab: {} })
+
+/** The request at `index` of those that asked who is signed in, which must have been sent. */
+const askedAt: {
+  (index: number): (page: Page) => Page["asked"][number]
+  (page: Page, index: number): Page["asked"][number]
+} = dual(2, (page: Page, index: number): Page["asked"][number] => {
+  const request = A.get(page.asked, index)
+  assertTrue(O.isSome(request), `no request ${index} asked who is signed in`)
+  return request.value
+})
+
+/** Answers the request at `index` with `body` and `status`; fails the test at once when it was never sent. */
+export const answerAt: {
+  (index: number, body: string, status: number): (page: Page) => void
+  (page: Page, index: number, body: string, status: number): void
+} = dual(4, (page: Page, index: number, body: string, status: number): void =>
+  askedAt(page, index).answer(body, status)
+)
+
+/** Fails the request at `index` as a network failure; fails the test at once when it was never sent. */
+export const failAt: {
+  (index: number): (page: Page) => void
+  (page: Page, index: number): void
+} = dual(2, (page: Page, index: number): void => askedAt(page, index).fail())
 
 /** Puts a page in place of the one before it, at `at`, with what the browser keeps, and gives what it does. */
 export const openPage = (input: {

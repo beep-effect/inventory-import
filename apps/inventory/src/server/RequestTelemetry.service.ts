@@ -99,6 +99,12 @@ const countingOpenSpans = (tracer: Tracer.Tracer) => {
  */
 let devToolsMissedAt = Number.NEGATIVE_INFINITY
 
+/** How long after a miss the DevTools client is left out. */
+const devToolsBackOff = Duration.seconds(30)
+
+/** How long a DevTools build takes when nothing answered: it gives up waiting after a second. */
+const devToolsGaveUp = Duration.millis(950)
+
 /** The members provided by `RequestTelemetry`. */
 export interface RequestTelemetryShape {
   /** Starts tracing for one request and hands back the bounded work to schedule under waitUntil. */
@@ -132,7 +138,7 @@ export class RequestTelemetry extends Context.Service<RequestTelemetry, RequestT
         const now = yield* Clock.currentTimeMillis
         // DevTools wraps the collector's tracer, so it sees every span the collector does.
         const traced =
-          import.meta.env.DEV && O.isSome(devTools) && Number(now) - devToolsMissedAt > 30_000
+          import.meta.env.DEV && O.isSome(devTools) && now - devToolsMissedAt > Duration.toMillis(devToolsBackOff)
             ? yield* Effect.map(
                 Effect.timed(
                   Layer.buildWithScope(
@@ -144,7 +150,7 @@ export class RequestTelemetry extends Context.Service<RequestTelemetry, RequestT
                 ),
                 ([took, context]) => {
                   // The build gives up waiting after a second: nothing answered.
-                  if (Duration.toMillis(took) >= 950) devToolsMissedAt = Number(now)
+                  if (Duration.isGreaterThanOrEqualTo(took, devToolsGaveUp)) devToolsMissedAt = now
                   return Context.get(context, Tracer.Tracer)
                 }
               )

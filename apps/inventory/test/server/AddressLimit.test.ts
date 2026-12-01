@@ -7,14 +7,13 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { TooManyRequests } from "@inventory/kernel/AccessError"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
 
 import { openApiPath } from "../../src/api/v1/Api.contract.ts"
 import type { AddressLimitShape } from "../../src/server/AddressLimit.service.ts"
@@ -25,20 +24,22 @@ import {
   counted,
   windowSeconds
 } from "../../src/server/AddressLimit.service.ts"
+import wrangler from "../../wrangler.jsonc?raw"
 import { TestFetch, inMemoryAppLimited, noNetwork, send, testSettings } from "./support/app.ts"
+import { dana } from "./support/members.ts"
+import { viewRequest } from "./support/view.ts"
+
+/** The rate-limit bindings wrangler.jsonc declares, as this test reads them. */
+const WranglerLimits = S.fromJsonString(
+  S.Struct({
+    ratelimits: S.Array(S.Struct({ simple: S.Struct({ limit: S.Int, period: S.Int }) }))
+  })
+)
 
 // The coarse limit in front of sign-in, sign-up and the model's endpoints (src/server/AddressLimit.service.ts), through the
 // Worker's own fetch on in-memory storage. The counter here is a stand-in that lets two requests of a key through
 // and refuses the third: what Cloudflare's binding does at 30 is the binding's, and is not counted to 30 here.
 // Sign-in's own routes are not in the in-memory app: AddressLimit.slow.test.ts holds the limit in front of them.
-
-const dana = Member.make({
-  id: MemberId.make("mem_dana"),
-  name: "Dana Whitfield",
-  role: "admin",
-  organizationId: OrganizationId.make("org_prairie"),
-  organizationName: "Example Works (test)"
-})
 
 const seen = MutableHashMap.empty<string, number>()
 
@@ -65,12 +66,7 @@ const App = TestFetch.layer(
   })
 )
 
-const view = {
-  prompt: "show the name",
-  table: "Items",
-  columns: [{ id: "name", label: "Name", type: "text", sortable: true, hideable: false, operators: [], values: [] }],
-  searchable: false
-}
+const view = viewRequest("show the name")
 
 const ask = (address: O.Option<string>) =>
   send({
@@ -112,9 +108,16 @@ describe("which requests count", () => {
     expect(A.filter(others, (path) => counted({ method: "POST", path }))).toEqual([])
   })
 
-  it("the numbers the binding is declared with", () => {
-    expect([addressLimit, windowSeconds]).toEqual([30, 60])
-  })
+  it.effect(
+    "the numbers the binding is declared with",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      // wrangler.jsonc is JSON with whole-line comments: those lines are dropped before it is read.
+      const declared = yield* S.decodeEffect(WranglerLimits)(Str.replace(/^\s*\/\/.*$/gm, "")(wrangler))
+      expect(A.map(declared.ratelimits, (binding) => binding.simple)).toEqual([
+        { limit: addressLimit, period: windowSeconds }
+      ])
+    })
+  )
 })
 
 layer(App)("the limit through the Worker's own fetch", (it) => {

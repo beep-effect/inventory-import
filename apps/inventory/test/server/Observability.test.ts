@@ -20,8 +20,6 @@ import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { LastAdmin } from "@inventory/access-contract/People/People.rejection"
 import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
 
 import type { AddressLimitShape } from "../../src/server/AddressLimit.service.ts"
 import { AddressLimit } from "../../src/server/AddressLimit.service.ts"
@@ -36,6 +34,7 @@ import {
   settingsLayer,
   testSettings
 } from "./support/app.ts"
+import { dana } from "./support/members.ts"
 
 // Logging and error reporting as configured by LOG_LEVEL and LOG_FORMAT, read through the same ConfigProvider the
 // Worker builds. The claims that would hurt most if wrong: a secret never prints, and a defect is never silent.
@@ -199,14 +198,6 @@ layer(Observability.layer({ production: false }).pipe(Layer.provide(settingsLaye
 // (here the coarse limit's counter, ahead of the handler) is answered 500, and its cause is written once, at Error.
 // "Once" is what the console shows, whichever part keeps it so: the cause has one reason, so Effect's reporter, which
 // skips a cause it has seen, holds it as much as `logReporter` does (the case of two reasons is above).
-const dana = Member.make({
-  id: MemberId.make("mem_dana"),
-  name: "Dana Whitfield",
-  role: "admin",
-  organizationId: OrganizationId.make("org_prairie"),
-  organizationName: "Example Works (test)"
-})
-
 /** A counter that dies: a bug in the code ahead of every counted request. */
 const DyingCounter = Layer.sync(AddressLimit, () => {
   const take: AddressLimitShape["take"] = Effect.fn("test.take")(() =>

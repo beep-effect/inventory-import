@@ -11,13 +11,12 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as S from "effect/Schema"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
 
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
-import { ModelId, ModelStatus, OffReason } from "@beep/openrouter/OpenRouterModel"
+import { ModelStatus, OffReason } from "@beep/openrouter/OpenRouterModel"
 
 import { AiRoute, AiStatus } from "../api/v1/Api.contract.ts"
 import { aiSettings } from "./Settings.config.ts"
@@ -33,13 +32,11 @@ export const modelLayer = (options: {
   Layer.unwrap(
     Effect.gen(function* () {
       const settings = yield* aiSettings
-      const model = yield* S.decodeEffect(ModelId)(settings.model)
-      const fallbackModels = yield* S.decodeEffect(S.Array(ModelId))(settings.fallbackModels)
       return OpenRouter.layer(
         OpenRouterSettings.make({
           enabled: settings.enabled,
-          model,
-          fallbackModels,
+          model: settings.model,
+          fallbackModels: settings.fallbackModels,
           providerText: !options.production,
           apiKey: settings.openRouterKey
         }),

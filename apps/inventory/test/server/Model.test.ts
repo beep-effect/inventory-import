@@ -104,6 +104,21 @@ describe("the model, as the app sees it", () => {
     )
   })
 
+  layer(modelOn(200, "{}", { ...keyed, OPENROUTER_API_KEY: "   " }))("a blank key", (it) => {
+    it.effect(
+      "is no key: AI is off and says why",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, OpenRouter> {
+        const openRouter = yield* OpenRouter
+        const status = aiStatusOf(openRouter.status)
+        expect([status.available, status.provider, status.reason]).toEqual([
+          false,
+          "none",
+          "AI suggestions are off: no AI key is set."
+        ])
+      })
+    )
+  })
+
   layer(modelOn(200, "{}", { ...keyed, AI_ENABLED: "false" }))("AI_ENABLED=false", (it) => {
     it.effect(
       "turns AI off even with a key set, and says so",

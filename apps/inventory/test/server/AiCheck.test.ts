@@ -5,6 +5,7 @@
  */
 
 import { expect, layer } from "@effect/vitest"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
@@ -62,7 +63,7 @@ layer(inMemoryHandlers({ member: editor, ai: slowModel }))("checking the AI mode
       const check = yield* client.system.checkAi().pipe(Effect.forkChild({ startImmediately: true }))
       yield* TestClock.adjust("1200 millis")
       const answer = yield* Fiber.join(check)
-      expect(answer.millis).toBe(1200)
+      expect(Duration.toMillis(answer.millis)).toBe(1200)
     })
   )
 })

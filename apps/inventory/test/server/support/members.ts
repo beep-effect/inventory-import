@@ -1,0 +1,27 @@
+/**
+ * The members the server tests act as, each built once: Dana, an admin, and Priya, a viewer, both of the seeded
+ * organization (seeds/organizations.sql).
+ *
+ * @packageDocumentation
+ */
+
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+
+/** Dana Whitfield, an admin of Example Works (test). */
+export const dana = Member.make({
+  id: MemberId.make("mem_dana"),
+  name: "Dana Whitfield",
+  role: "admin",
+  organizationId: OrganizationId.make("org_prairie"),
+  organizationName: "Example Works (test)"
+})
+
+/** Priya Nair, a viewer of Example Works (test). */
+export const priya = Member.make({
+  id: MemberId.make("mem_priya"),
+  name: "Priya Nair",
+  role: "viewer",
+  organizationId: OrganizationId.make("org_prairie"),
+  organizationName: "Example Works (test)"
+})

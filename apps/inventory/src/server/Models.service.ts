@@ -303,13 +303,24 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
           return yield* members[model].fetch.pipe(
             Effect.provideService(HttpServerRequest.HttpServerRequest, named),
             Effect.scoped,
-            Effect.orElseSucceed(() => HttpServerResponse.empty({ status: 400 }))
+            Effect.catch((failure) =>
+              Effect.as(
+                Effect.logWarning("The member Api could not answer the call in memory", failure),
+                HttpServerResponse.empty({ status: 400 })
+              )
+            )
           )
         })
         return Models.of({ usageServer, catalogServer, catalogMember, member })
       })
     ).pipe(Layer.provide(SessionSaidPerCall))
 }
+
+/** The carried headers of the request being answered, or none outside a request; read again at each yield. */
+const carriedNow: Effect.Effect<Headers.Headers> = Effect.map(
+  Effect.serviceOption(HttpServerRequest.HttpServerRequest),
+  O.match({ onNone: () => Headers.empty, onSome: (one) => carriedOf(one.headers) })
+)
 
 /**
  * Names, on the request that sends a command, the flow the command starts: `domain.correlation_id`, the key the domain
@@ -368,8 +379,7 @@ export const ModelAllowanceOverUsage = Layer.effect(
     const take: ModelAllowanceGatewayShape["take"] = Effect.fn("ModelAllowance.take")(
       function* (purpose: ModelCallPurpose): Effect.fn.Return<AllowanceAnswer, never, CurrentActor | Scope.Scope> {
         const actor = yield* CurrentActor
-        const request = yield* Effect.serviceOption(HttpServerRequest.HttpServerRequest)
-        const headers = O.match(request, { onNone: () => Headers.empty, onSome: (one) => carriedOf(one.headers) })
+        const headers = yield* carriedNow
         const server = yield* models.usageServer
         return yield* server.TakeCall({ organizationId: actor.organizationId, purpose }, { headers }).pipe(
           Effect.as(taken),
@@ -394,6 +404,9 @@ export const ModelAllowanceOverUsage = Layer.effect(
   })
 )
 
+/** The refusals a staging's send and a read of the import's last change are answered with; anything else is a defect. */
+const NotFoundOrNotPermitted = S.Union([ImportNotFound, NotPermitted]).pipe(S.toTaggedUnion("_tag"))
+
 /** Sends the staging command as the current session and waits for its D1 projection before the finish answers. */
 export const StageUploadOverCatalog = Layer.effect(
   StageUpload,
@@ -413,8 +426,7 @@ export const StageUploadOverCatalog = Layer.effect(
       table,
       actor
     }): Effect.fn.Return<void, Forbidden | UploadNotFound, Scope.Scope> {
-      const request = yield* Effect.serviceOption(HttpServerRequest.HttpServerRequest)
-      const headers = O.match(request, { onNone: () => Headers.empty, onSome: (one) => carriedOf(one.headers) })
+      const headers = yield* carriedNow
       const server = yield* models.catalogServer
       const member = yield* models.catalogMember
       yield* namesFlow(upload.id)
@@ -432,27 +444,23 @@ export const StageUploadOverCatalog = Layer.effect(
           )
         )
       yield* recorded.pipe(
-        Effect.matchEffect({
-          onSuccess: () => Effect.void,
-          onFailure: (failure): Effect.Effect<never, Forbidden | UploadNotFound> => {
-            if (S.is(ImportNotFound)(failure)) {
-              return Effect.fail(
-                UploadNotFound.make({
-                  reason:
-                    "This upload is no longer on the server: it was cancelled or left unfinished. Choose the file again."
-                })
-              )
-            }
-            if (S.is(NotPermitted)(failure)) {
-              return Effect.fail(
-                Forbidden.make({
-                  reason: `Finishing an upload in ${actor.organizationName} needs the editor role: ask an admin there.`,
-                  required: "editor"
-                })
-              )
-            }
-            return Effect.die(failure)
-          }
+        Effect.asVoid,
+        Effect.catchIf(S.is(NotFoundOrNotPermitted), Effect.fail, Effect.die),
+        Effect.catchTags({
+          ImportNotFound: () =>
+            Effect.fail(
+              UploadNotFound.make({
+                reason:
+                  "This upload is no longer on the server: it was cancelled or left unfinished. Choose the file again."
+              })
+            ),
+          NotPermitted: () =>
+            Effect.fail(
+              Forbidden.make({
+                reason: `Finishing an upload in ${actor.organizationName} needs the editor role: ask an admin there.`,
+                required: "editor"
+              })
+            )
         })
       )
     }, staged)
@@ -480,7 +488,7 @@ const ConfirmRefusal = S.Union([
   PlanBehind,
   ReviewMovedOn,
   StillBeingTakenBack
-])
+]).pipe(S.toTaggedUnion("_tag"))
 /** The refusals a take-back's send is answered with. */
 const TakeBackRefusal = S.Union([
   ImportNotFound,
@@ -489,7 +497,7 @@ const TakeBackRefusal = S.Union([
   NotImported,
   NotPermitted,
   ReviewMovedOn
-])
+]).pipe(S.toTaggedUnion("_tag"))
 /** The refusals a reopen's send is answered with. */
 const ReopenRefusal = S.Union([
   ImportNotFound,
@@ -498,9 +506,11 @@ const ReopenRefusal = S.Union([
   NotPermitted,
   ReviewMovedOn,
   StillBeingTakenBack
-])
+]).pipe(S.toTaggedUnion("_tag"))
 /** The refusals a removal's send is answered with. */
-const RemoveRefusal = S.Union([HasItemsInForce, ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn])
+const RemoveRefusal = S.Union([HasItemsInForce, ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn]).pipe(
+  S.toTaggedUnion("_tag")
+)
 
 /**
  * The import's commands sent to the catalog's model as the person whose request this is (host-18, Benjamin's "Three
@@ -521,9 +531,6 @@ export const ImportCommandsOverCatalog = Layer.effect(
     const itemRows = yield* ItemRowStore
     const sessions = yield* SessionLookup
 
-    const headersNow = Effect.map(Effect.serviceOption(HttpServerRequest.HttpServerRequest), (request) =>
-      O.match(request, { onNone: () => Headers.empty, onSome: (one) => carriedOf(one.headers) })
-    )
     // The items the review compares the rows against, as stored now, with their ids and revisions.
     const storedFor = (
       importId: ImportId,
@@ -559,12 +566,9 @@ export const ImportCommandsOverCatalog = Layer.effect(
     }): Effect.fn.Return<number, ImportNotFound | NotPermitted, Scope.Scope> {
       const member = yield* models.catalogMember
       const state = yield* member.ImportStatus.get(importId, { headers, atLeast: [] }).pipe(
-        Effect.catchIf(S.is(S.Union([ImportNotFound, NotPermitted])), Effect.fail, Effect.die)
+        Effect.catchIf(S.is(NotFoundOrNotPermitted), Effect.fail, Effect.die)
       )
-      const held = O.filter(
-        O.fromNullOr(state),
-        (one) => !ImportState.guards.Unstaged(one) && !ImportState.guards.Removed(one)
-      )
+      const held = O.filter(O.fromNullOr(state), ImportState.isAnyOf(["Open", "Imported", "TakenBack"]))
       if (O.isNone(held)) return yield* ImportNotFound.make({ reason: NoImportThere })
       return held.value.changes
     })
@@ -580,7 +584,9 @@ export const ImportCommandsOverCatalog = Layer.effect(
       const member = yield* models.catalogMember
       return yield* member.ImportStatus.get(importId, { headers, atLeast: [] }).pipe(
         Effect.map(O.fromNullOr),
-        Effect.orElseSucceed(() => O.none())
+        Effect.catch((failure) =>
+          Effect.as(Effect.logWarning("The import's state could not be read from the model", failure), O.none())
+        )
       )
     })
     // BRIDGE (host-18): where the model and D1 disagree, D1's write goes ahead (Benjamin, 2026-11-30), and the log
@@ -630,7 +636,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
       seen,
       shown
     }): Effect.fn.Return<void, ConfirmRefused, Scope.Scope> {
-      const headers = yield* headersNow
+      const headers = yield* carriedNow
       const server = yield* models.catalogServer
       const command = yield* prepareConfirm({
         importId,
@@ -683,7 +689,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
       seen,
       counts
     }): Effect.fn.Return<void, TakeBackRefused, Scope.Scope> {
-      const headers = yield* headersNow
+      const headers = yield* carriedNow
       const server = yield* models.catalogServer
       yield* namesFlow(commandId)
       const receipt = yield* server
@@ -694,7 +700,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
         .pipe(
           Effect.catchIf(S.is(TakeBackRefusal), Effect.fail, Effect.die),
           Effect.tapError((refused) =>
-            S.is(S.Union([MoreKeptThanInForce, NotImported]))(refused)
+            TakeBackRefusal.isAnyOf(["MoreKeptThanInForce", "NotImported"])(refused)
               ? disagreed({
                   importId,
                   press: commandId,
@@ -712,7 +718,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
       importId,
       commandId
     }): Effect.fn.Return<void, ReopenRefused, Scope.Scope> {
-      const headers = yield* headersNow
+      const headers = yield* carriedNow
       const member = yield* models.catalogMember
       const seen = yield* lastChange({ importId, headers })
       yield* namesFlow(commandId)
@@ -727,14 +733,14 @@ export const ImportCommandsOverCatalog = Layer.effect(
       commandId,
       seen
     }): Effect.fn.Return<void, RemoveRefused, Scope.Scope> {
-      const headers = yield* headersNow
+      const headers = yield* carriedNow
       const server = yield* models.catalogServer
       yield* namesFlow(commandId)
       const receipt = yield* server.RemoveImport({ importId, seen }, { commandId, headers }).pipe(
         Effect.catchIf(S.is(RemoveRefusal), Effect.fail, Effect.die),
         // The endpoint asked D1 first: it holds the import open, with no confirm standing and no item in force.
         Effect.tapError((refused) =>
-          S.is(S.Union([HasItemsInForce, NotOpen]))(refused)
+          RemoveRefusal.isAnyOf(["HasItemsInForce", "NotOpen"])(refused)
             ? disagreed({
                 importId,
                 press: commandId,

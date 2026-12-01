@@ -10,16 +10,12 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 
-import { vi } from "vitest"
-
 import { sayError } from "@inventory/client/SayError"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-vi.mock("sonner", () => ({
-  toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0, loading: () => 0, success: () => 0 })
-}))
+import "./support/sonner.ts"
 
 describe("the usage model's member Api, as the page meets it", () => {
   const fallback = sayError(undefined, { fields: {} })

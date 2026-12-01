@@ -9,11 +9,20 @@
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as TestClock from "effect/testing/TestClock"
+
+import type { AnswerSchema, ModelAnswer, OpenRouterShape } from "@beep/openrouter/OpenRouter"
+import { OpenRouter } from "@beep/openrouter/OpenRouter"
+import type { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
+import type { ModelPrompt } from "@beep/openrouter/OpenRouterModel"
+import { ModelId } from "@beep/openrouter/OpenRouterModel"
+import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -69,11 +78,7 @@ export const itemsWritten = Effect.fn("test.itemsWritten")(function* (
   input: Parameters<typeof statusOf>[0]
 ): Effect.fn.Return<void, never, Models> {
   const complete = (state: O.Option<ImportState.State>): boolean =>
-    O.exists(
-      state,
-      (held) =>
-        (ImportState.guards.Imported(held) || ImportState.guards.Open(held)) && held.writtenAt === held.confirmedAt
-    )
+    O.exists(state, (held) => ImportState.isAnyOf(["Imported", "Open"])(held) && held.writtenAt === held.confirmedAt)
   const state = yield* Effect.andThen(TestClock.adjust("25 millis"), statusOf(input)).pipe(
     Effect.repeat({ until: complete, times: 2000 })
   )
@@ -93,3 +98,21 @@ export const itemsTakenBack = Effect.fn("test.itemsTakenBack")(function* (
     Effect.repeat({ until: walked, times: 400 })
   )
 })
+
+/** A model whose every call dies with `defect`: a bug inside a handler, as the handler meets it. */
+export const dyingModel = (defect: unknown): Layer.Layer<OpenRouter> =>
+  Layer.effect(
+    OpenRouter,
+    Effect.gen(function* () {
+      const off = yield* OpenRouter
+      const generateObject: OpenRouterShape["generateObject"] = dual(
+        2,
+        <Sc extends AnswerSchema>(
+          _self: ModelPrompt,
+          _schema: Sc
+        ): Effect.Effect<ModelAnswer<Sc["Type"]>, ModelUnavailable> => Effect.die(defect)
+      )
+      const status: OpenRouterShape["status"] = off.status
+      return OpenRouter.of({ status, generateObject })
+    })
+  ).pipe(Layer.provide(OpenRouterTest.off("noKey", ModelId.make("test/model"))))

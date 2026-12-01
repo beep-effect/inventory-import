@@ -24,9 +24,7 @@ import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
-import { Member } from "@inventory/kernel/Member"
 
 import { toTracedServe } from "../../src/server/App.layer.ts"
 import { Collector, RequestTelemetry } from "../../src/server/RequestTelemetry.service.ts"
@@ -39,19 +37,12 @@ import {
   testOrigin,
   testSettings
 } from "./support/app.ts"
+import { dana } from "./support/members.ts"
 
 // Tracing that leaves the Worker is built per request (src/server/RequestTelemetry.service.ts): each request gets its own
 // exporters, its handler's spans go to them, and they are closed (which sends what they hold) only after the answer,
 // once the request's last span has ended, by what the Worker hands to `waitUntil`. Here a recording exporter stands
 // in for the collector or the DevTools client, which run the same way.
-
-const dana = Member.make({
-  id: MemberId.make("mem_dana"),
-  name: "Dana Whitfield",
-  role: "admin",
-  organizationId: OrganizationId.make("org_prairie"),
-  organizationName: "Example Works (test)"
-})
 
 const app = inMemoryApp({
   docs: false,

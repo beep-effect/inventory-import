@@ -61,6 +61,7 @@ import * as Meter from "@beep/observability/Meter"
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
+import { OtlpStatus } from "../api/Otlp.contract.ts"
 import type { RequestExports } from "./RequestTelemetry.service.ts"
 import { Collector } from "./RequestTelemetry.service.ts"
 import { telemetrySettings } from "./Settings.config.ts"
@@ -90,12 +91,15 @@ export const routeOf = (path: string): string => {
  */
 let collectorMissedAt = Number.NEGATIVE_INFINITY
 
+/** How long after a miss nothing is built for the collector. */
+const missBackOff = Duration.seconds(30)
+
 /** The exporters' HTTP client: the app's own, marking a miss when the collector cannot be reached at all. */
 const collectorClient = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
   HttpClient.tapError(client, (error) =>
     error.reason instanceof HttpClientError.TransportError
       ? Effect.map(Clock.currentTimeMillis, (now) => {
-          collectorMissedAt = Number(now)
+          collectorMissedAt = now
         })
       : Effect.void
   )
@@ -146,7 +150,7 @@ export const collector = (build: { readonly production: boolean }) =>
         // nothing. So the tracer is taken from the context that built it. Within thirty seconds of a miss, nothing.
         return Effect.fnUntraced(function* (scope: Scope.Scope): Effect.fn.Return<RequestExports> {
           const now = yield* Clock.currentTimeMillis
-          if (Number(now) - collectorMissedAt <= 30_000) {
+          if (now - collectorMissedAt <= Duration.toMillis(missBackOff)) {
             return { tracer: Tracer.nativeTracer, context: Context.empty() }
           }
           const context = yield* Layer.buildWithScope(exporters, scope).pipe(Effect.orDie)
@@ -182,7 +186,7 @@ export const RequestMetrics = HttpRouter.middleware(
       "http.response.status_class": `${Math.floor(response.status / 100)}xx`
     }
     yield* Meter.put(httpRequests, labels, 1)
-    yield* Meter.put(httpDuration, labels, Number(finished - started))
+    yield* Meter.put(httpDuration, labels, finished - started)
     return response
   }),
   { global: true }
@@ -242,6 +246,9 @@ const fromOurPage = Effect.map(HttpServerRequest.HttpServerRequest, (request) =>
     : false
 })
 
+/** The signals the page posts, each at `${otlpPrefix}/v1/<signal>`. */
+const otlpSignals = ["traces", "logs", "metrics"] as const
+
 /** The largest batch the page may post. */
 const maxBatch = ByteSize.mebibytes(1)
 
@@ -255,7 +262,7 @@ const collectorWaits = Duration.seconds(10)
  * `OTEL_EXPORTER_OTLP_ENDPOINT` (each signal's `/v1/<signal>` added) and its header in `OTEL_EXPORTER_OTLP_HEADERS`, so
  * the page never holds an ingest token. It refuses another site's post (403) and one over 1 MiB (413).
  */
-const relayed = relay({ signals: ["traces", "logs", "metrics"], maxBytes: Number(maxBatch), authorize: fromOurPage })
+const relayed = relay({ signals: otlpSignals, maxBytes: Number(maxBatch), authorize: fromOurPage })
 
 /**
  * The collector's own answer to a batch it did not take, as the page is given it: its status, its body and only its
@@ -264,7 +271,11 @@ const relayed = relay({ signals: ["traces", "logs", "metrics"], maxBytes: Number
 const collectorRefused = Effect.fnUntraced(function* (
   response: HttpClientResponse.HttpClientResponse
 ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never> {
-  const body = yield* response.arrayBuffer.pipe(Effect.orElseSucceed(() => new ArrayBuffer(0)))
+  const body = yield* response.arrayBuffer.pipe(
+    Effect.catch((failure) =>
+      Effect.as(Effect.logDebug("The collector's refusal body could not be read", failure), new ArrayBuffer(0))
+    )
+  )
   const headers = R.getSomes({ "retry-after": O.fromUndefinedOr(response.headers["retry-after"]) })
   return body.byteLength === 0
     ? HttpServerResponse.empty({ status: response.status, headers })
@@ -338,24 +349,27 @@ const forwardBatch: {
  * MiB. Not traced or logged itself.
  */
 export const OtlpProxyRoute = withRouter(
-  Effect.fn(function* (router): Effect.fn.Return<void, Config.ConfigError, HttpClient.HttpClient> {
+  Effect.fnUntraced(function* (router): Effect.fn.Return<void, Config.ConfigError, HttpClient.HttpClient> {
     const settings = yield* telemetrySettings
     yield* router.add(
       "GET",
       `${otlpPrefix}/status`,
-      HttpServerResponse.json({ on: O.isSome(settings.endpoint) }).pipe(Effect.orDie)
+      HttpServerResponse.schemaJson(OtlpStatus)(OtlpStatus.make({ on: O.isSome(settings.endpoint) })).pipe(Effect.orDie)
     )
     if (O.isNone(settings.endpoint)) return
     // The settings and the app's HTTP client the routes were built with: a request's own context carries neither, and
     // the relay reads the collector from the one and sends through the other (else it would use a fetch of its own).
     const provider = yield* ConfigProvider.ConfigProvider
     const client = yield* HttpClient.HttpClient
-    for (const signal of ["traces", "logs", "metrics"] as const) {
-      yield* router.add(
-        "POST",
-        `${otlpPrefix}/v1/${signal}`,
-        forwardBatch(client, provider).pipe(HttpMiddleware.withLoggerDisabled, Effect.withTracerEnabled(false))
-      )
-    }
+    yield* Effect.forEach(
+      otlpSignals,
+      (signal) =>
+        router.add(
+          "POST",
+          `${otlpPrefix}/v1/${signal}`,
+          forwardBatch(client, provider).pipe(HttpMiddleware.withLoggerDisabled, Effect.withTracerEnabled(false))
+        ),
+      { concurrency: 1, discard: true }
+    )
   })
 )

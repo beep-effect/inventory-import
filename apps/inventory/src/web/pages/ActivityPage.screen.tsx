@@ -11,6 +11,8 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { AuditEvents, auditEventColumns, auditEvents, auditEventsCaption } from "@inventory/access-web/AuditEvents"
 import {
   ImportDecisions,
@@ -29,8 +31,19 @@ import { Views } from "@inventory/ui/Views"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 
+/** The three lists of the page. */
+const ActivityView = LiteralKit(["decisions", "events", "imports"]).annotate({
+  description: "The lists of the Activity page: import decisions, audit events, confirmed imports"
+})
+/** One of the Activity page's lists. */
+type ActivityView = typeof ActivityView.Type
+
 /** The list the person chose; none until they choose, and the page opens on the one with something in it. */
-export const chosenView = ofMember((): O.Option<"decisions" | "events" | "imports"> => O.none())
+export const chosenView = ofMember((): O.Option<ActivityView> => O.none())
+
+/** A table's columns as its skeleton draws them. */
+const skeletonColumns = (columns: ReadonlyArray<{ readonly label: string; readonly width: O.Option<number> }>) =>
+  A.map(columns, (column) => ({ label: O.some(column.label), ...R.getSomes({ width: column.width }) }))
 
 /**
  * Who decided what: the shell over three lists. "Decisions" is the catalog screens' list of every value an import
@@ -39,7 +52,7 @@ export const chosenView = ofMember((): O.Option<"decisions" | "events" | "import
  */
 export function ActivityPage() {
   const [chosen, choose] = useAtom(chosenView)
-  const setView = (view: "decisions" | "events" | "imports") => choose(O.some(view))
+  const setView = (view: ActivityView) => choose(O.some(view))
   const changesRead = useAtomValue(importDecisions)
   const askChangesAgain = useAtomRefresh(importDecisions)
   const pastRead = useAtomValue(pastImports)
@@ -65,9 +78,8 @@ export function ActivityPage() {
         ? "events"
         : "decisions"
   })
-  const shown = view === "decisions" ? changes : view === "events" ? events : past
-  const loading =
-    view === "decisions" ? O.isNone(changes.data) : view === "events" ? O.isNone(events.data) : O.isNone(past.data)
+  const shown = ActivityView.match(view, { decisions: () => changes, events: () => events, imports: () => past })
+  const loading = O.isNone<unknown>(shown.data)
   return (
     <div className="flex h-full flex-col">
       <PageHeader>
@@ -104,33 +116,16 @@ export function ActivityPage() {
         onNone: () =>
           loading ? (
             view === "imports" ? (
-              <TableSkeleton
-                caption={pastImportsCaption}
-                columns={A.map(pastImportColumns, (column) => ({
-                  label: O.some(column.label),
-                  ...R.getSomes({ width: column.width })
-                }))}
-              />
+              <TableSkeleton caption={pastImportsCaption} columns={skeletonColumns(pastImportColumns)} />
             ) : (
               <TableSkeleton
                 caption={view === "decisions" ? importDecisionsCaption : auditEventsCaption}
-                columns={A.map(view === "decisions" ? importDecisionColumns : auditEventColumns, (column) => ({
-                  label: O.some(column.label),
-                  ...R.getSomes({ width: column.width })
-                }))}
+                columns={skeletonColumns(view === "decisions" ? importDecisionColumns : auditEventColumns)}
               />
             )
           ) : view === "imports" ? (
             O.match(past.data, {
-              onNone: () => (
-                <TableSkeleton
-                  caption={pastImportsCaption}
-                  columns={A.map(pastImportColumns, (column) => ({
-                    label: O.some(column.label),
-                    ...R.getSomes({ width: column.width })
-                  }))}
-                />
-              ),
+              onNone: () => <TableSkeleton caption={pastImportsCaption} columns={skeletonColumns(pastImportColumns)} />,
               onSome: (page) => <PastImportsList older={page.older} />
             })
           ) : view === "decisions" ? (

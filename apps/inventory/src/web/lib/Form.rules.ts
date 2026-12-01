@@ -22,9 +22,7 @@ export type FieldProblem<F extends string> = { readonly field: F; readonly sente
 export const formProblems = <F extends string>(checks: {
   readonly [K in F]: O.Option<string>
 }): ReadonlyArray<FieldProblem<F>> =>
-  A.flatMap(R.toEntries(checks), ([field, check]) =>
-    O.match(check, { onNone: () => [], onSome: (sentence) => [{ field, sentence }] })
-  )
+  A.flatMap(R.toEntries(checks), ([field, check]) => O.toArray(O.map(check, (sentence) => ({ field, sentence }))))
 
 /**
  * The sentence for one field, when it has a problem: what a field's `FieldError` shows. Data first or in a pipe.

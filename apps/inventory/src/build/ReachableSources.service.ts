@@ -49,18 +49,38 @@ export declare namespace SourcesUnreachable {
   }
 }
 
-/** Where the walk starts and what it may follow. */
-export interface Walk {
-  /** The browser's entry. */
-  readonly entry: string
-  /** The app's browser folder: a file under it is followed. */
-  readonly root: string
-  /** The folder `@/` names. */
-  readonly alias: string
-  /** The workspace packages whose files are followed, by name, with their folders. */
-  readonly packages: Readonly<Record<string, string>>
-  /** Files that are not followed: pages only a development build shows. */
-  readonly except: ReadonlyArray<string>
+/**
+ * Where the walk starts and what it may follow.
+ *
+ * @category models
+ */
+export class Walk extends S.Opaque<Walk, { readonly brand: unique symbol }>()(
+  S.Struct({
+    entry: S.String.pipe(S.annotateKey({ description: "The browser's entry" })),
+    root: S.String.pipe(S.annotateKey({ description: "The app's browser folder: a file under it is followed" })),
+    alias: S.String.pipe(S.annotateKey({ description: "The folder `@/` names" })),
+    packages: S.Record(S.String, S.String).pipe(
+      S.annotateKey({ description: "The workspace packages whose files are followed, by name, with their folders" })
+    ),
+    except: S.Array(S.String).pipe(
+      S.annotateKey({ description: "Files that are not followed: pages only a development build shows" })
+    )
+  }).annotate({ description: "Where the walk starts and what it may follow" })
+) {}
+
+/**
+ * `Walk` as it is written.
+ *
+ * @category models
+ */
+export declare namespace Walk {
+  export interface Encoded {
+    readonly entry: string
+    readonly root: string
+    readonly alias: string
+    readonly packages: Readonly<Record<string, string>>
+    readonly except: ReadonlyArray<string>
+  }
 }
 
 /**
@@ -86,8 +106,9 @@ const assets = /\.(css|svg|png|woff2?)$/
 /** The part of a package's `package.json` the walk reads: its exports, each a path. */
 const Manifest = S.fromJsonString(
   S.Struct({
-    exports: S.optionalKey(
-      S.Record(S.String, S.Unknown).pipe(S.annotateKey({ description: "The package's exports, by specifier" }))
+    exports: S.Record(S.String, S.Unknown).pipe(
+      S.annotateKey({ description: "The package's exports, by specifier" }),
+      S.OptionFromOptionalKey
     )
   })
 )
@@ -180,7 +201,7 @@ const make = Effect.gen(function* () {
       Effect.mapError((cause) => unreachable(`${manifest} is not a package's manifest: ${cause.message}`))
     )
     const key = input.specifier === name ? "." : `./${Str.slice(Str.length(name) + 1)(input.specifier)}`
-    const target = O.flatMap(O.fromUndefinedOr(read.exports), (exports) => exportTarget({ exports, key }))
+    const target = O.flatMap(read.exports, (exports) => exportTarget({ exports, key }))
     if (O.isNone(target)) return yield* unreachable(`"${input.specifier}" is not an export of ${name}`)
     return O.some(path.resolve(dir, target.value))
   })
@@ -209,7 +230,7 @@ const make = Effect.gen(function* () {
     input: Walk
   ): Effect.fn.Return<ReadonlyArray<string>, SourcesUnreachable> {
     const packages = R.map(input.packages, (dir) => path.resolve(dir))
-    const walk: Walk = { ...input, packages }
+    const walk = Walk.make({ ...input, packages })
     const except = MutableHashSet.fromIterable(A.map(input.except, (file) => path.resolve(file)))
     const inside = (file: string) =>
       Str.startsWith(input.root)(file) || A.some(R.values(packages), (dir) => Str.startsWith(`${dir}/`)(file))

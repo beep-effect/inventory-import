@@ -5,7 +5,6 @@
  * @packageDocumentation
  */
 
-import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
@@ -23,6 +22,7 @@ import type { Forbidden } from "@inventory/kernel/AccessError"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { requireRole } from "@inventory/kernel/Actor"
 import { ModelAllowanceGateway, ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import { AllowanceAnswer } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
 
 import { AiCheck, Api, SystemStatus } from "../api/v1/Api.contract.ts"
 import { aiStatusOf } from "./Model.layer.ts"
@@ -53,19 +53,19 @@ const systemEndpoints = Effect.gen(function* () {
     yield* requireRole("editor")
     if (modelIsOn(openRouter.status)) {
       const call = yield* allowance.take("check")
-      if (call.kind === "usedUp") return yield* ModelCallsUsedUp.make({ reason: call.reason })
+      if (AllowanceAnswer.guards.usedUp(call)) return yield* ModelCallsUsedUp.make({ reason: call.reason })
     }
-    const started = yield* Clock.currentTimeMillis
-    const answer = yield* askModel(openRouter, {
-      name: "greeting",
-      prompt: "Reply with a five-word greeting.",
-      schema: S.Struct({ greeting: S.String })
-    })
-    const finished = yield* Clock.currentTimeMillis
+    const [took, answer] = yield* Effect.timed(
+      askModel(openRouter, {
+        name: "greeting",
+        prompt: "Reply with a five-word greeting.",
+        schema: S.Struct({ greeting: S.String })
+      })
+    )
     return AiCheck.make({
       model: answer.answeredBy.model,
       reply: answer.value.greeting,
-      millis: Number(finished - started),
+      millis: took,
       answeredBy: answer.answeredBy
     })
   })
@@ -75,7 +75,7 @@ const systemEndpoints = Effect.gen(function* () {
 const SystemHandlers = HttpApiBuilder.group(
   Api,
   "system",
-  Effect.fn(function* (handlers): Effect.fn.Return<
+  Effect.fnUntraced(function* (handlers): Effect.fn.Return<
     Implemented<(typeof Api.groups)["system"]>,
     never,
     Effect.Services<typeof systemEndpoints>
@@ -89,7 +89,7 @@ const SystemHandlers = HttpApiBuilder.group(
 const ActivityHandlers = HttpApiBuilder.group(
   Api,
   "activity",
-  Effect.fn(function* (handlers): Effect.fn.Return<
+  Effect.fnUntraced(function* (handlers): Effect.fn.Return<
     Implemented<(typeof Api.groups)["activity"]>,
     never,
     Effect.Services<typeof activityEndpoints>
@@ -101,7 +101,7 @@ const ActivityHandlers = HttpApiBuilder.group(
 const IdentityHandlers = HttpApiBuilder.group(
   Api,
   "identity",
-  Effect.fn(function* (handlers): Effect.fn.Return<
+  Effect.fnUntraced(function* (handlers): Effect.fn.Return<
     Implemented<(typeof Api.groups)["identity"]>,
     never,
     Effect.Services<typeof identityEndpoints>
@@ -113,7 +113,7 @@ const IdentityHandlers = HttpApiBuilder.group(
 const PeopleHandlers = HttpApiBuilder.group(
   Api,
   "people",
-  Effect.fn(function* (handlers): Effect.fn.Return<
+  Effect.fnUntraced(function* (handlers): Effect.fn.Return<
     Implemented<(typeof Api.groups)["people"]>,
     never,
     Effect.Services<typeof peopleEndpoints>
@@ -128,7 +128,7 @@ const PeopleHandlers = HttpApiBuilder.group(
 const ImportHandlers = HttpApiBuilder.group(
   Api,
   "imports",
-  Effect.fn(function* (handlers): Effect.fn.Return<
+  Effect.fnUntraced(function* (handlers): Effect.fn.Return<
     Implemented<(typeof Api.groups)["imports"]>,
     never,
     Effect.Services<typeof importsEndpoints>
@@ -140,7 +140,7 @@ const ImportHandlers = HttpApiBuilder.group(
 const ItemHandlers = HttpApiBuilder.group(
   Api,
   "items",
-  Effect.fn(function* (handlers): Effect.fn.Return<
+  Effect.fnUntraced(function* (handlers): Effect.fn.Return<
     Implemented<(typeof Api.groups)["items"]>,
     never,
     Effect.Services<typeof itemsEndpoints>
@@ -152,7 +152,7 @@ const ItemHandlers = HttpApiBuilder.group(
 const AssistantHandlers = HttpApiBuilder.group(
   Api,
   "assistant",
-  Effect.fn(function* (handlers): Effect.fn.Return<
+  Effect.fnUntraced(function* (handlers): Effect.fn.Return<
     Implemented<(typeof Api.groups)["assistant"]>,
     never,
     Effect.Services<typeof assistantEndpoints>

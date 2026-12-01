@@ -83,7 +83,7 @@ const filesIn = Effect.fn("parity.filesIn")(
 const lookup =
   (files: HashMap.HashMap<string, Uint8Array>) =>
   (key: string): Uint8Array =>
-    O.match(HashMap.get(files, key), { onNone: () => new Uint8Array(), onSome: (bytes) => bytes })
+    O.getOrElse(HashMap.get(files, key), () => new Uint8Array())
 
 /** A reader's result as its snapshot's text, and the snapshot written with a line break at its end. */
 const written = Effect.fn("parity.written")(function* <E>(input: {

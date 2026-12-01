@@ -3,58 +3,29 @@ import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
-import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
-import type { AnswerSchema, ModelAnswer, OpenRouterShape } from "@beep/openrouter/OpenRouter"
-import { OpenRouter } from "@beep/openrouter/OpenRouter"
-import type { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
-import type { ModelPrompt } from "@beep/openrouter/OpenRouterModel"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
-
 import { TestFetch, inMemoryApp, noNetwork, send, testOrigin, testSettings } from "./support/app.ts"
+import { dana } from "./support/members.ts"
+import { dyingModel } from "./support/model.ts"
 
 // A crash leaves a record, and never reaches the response (decision "stack inside, none to the browser"). The claims
 // that would hurt most if wrong: a request to an app whose layer did not build is answered by the platform's own page,
 // without the security headers and with nothing in the log; and a defect's stack, a file path or its text reaches a
 // response body, where anyone with a network tab reads it.
 
-const dana = Member.make({
-  id: MemberId.make("mem_dana"),
-  name: "Dana Whitfield",
-  role: "admin",
-  organizationId: OrganizationId.make("org_prairie"),
-  organizationName: "Example Works (test)"
-})
-
 /** What the defect says, path and all: none of it may reach a response. */
 const defectText = "The model client broke at /srv/app/src/secret.ts"
 
 /** A model whose every call dies: a bug inside a handler, as the handler meets it. */
-const DyingModel = Layer.effect(
-  OpenRouter,
-  Effect.gen(function* () {
-    const off = yield* OpenRouter
-    const generateObject: OpenRouterShape["generateObject"] = dual(
-      2,
-      <Sc extends AnswerSchema>(
-        _self: ModelPrompt,
-        _schema: Sc
-      ): Effect.Effect<ModelAnswer<Sc["Type"]>, ModelUnavailable> =>
-        Effect.die(new DOMException(defectText, "InvalidStateError"))
-    )
-    const status: OpenRouterShape["status"] = off.status
-    return OpenRouter.of({ status, generateObject })
-  })
-).pipe(Layer.provide(OpenRouterTest.off("noKey", ModelId.make("test/model"))))
+const DyingModel = dyingModel(new DOMException(defectText, "InvalidStateError"))
 
 /** One log call as it was made: its level, its message's words, and its cause, pretty. */
 interface Written {
