@@ -36,11 +36,12 @@ import { HeaderSessions } from "@inventory/access-host/AccessTest"
 import { AuditTrailStoreD1 } from "@inventory/access-host/AuditTrailStoreD1"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { PeopleStoreD1 } from "@inventory/access-host/PeopleStoreD1"
-import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Instant } from "@inventory/kernel/Text"
 
 const app = new URL("../../../../apps/inventory/", import.meta.url)
@@ -99,7 +100,7 @@ const audit = (id: ActivityId) =>
 layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
   it.effect(
     "refuses a removed active organization and falls back to Prairie only without a selection",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PeopleStore | MemberDirectory> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | MemberDirectory> {
       const people = yield* PeopleStore
       const directory = yield* MemberDirectory
       const removed = yield* people.remove(
@@ -129,7 +130,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "chooses the earliest linked membership without an active organization even when its ID sorts later",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, MemberDirectory | SqlClient.SqlClient> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, MemberDirectory | SqlClient.SqlClient> {
       const directory = yield* MemberDirectory
       const sql = yield* SqlClient.SqlClient
       const earlier = MemberId.make("mem_dana_northline")
@@ -153,7 +154,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "uses the current account name for linked members and the stored name for unlinked members",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, MemberDirectory | SqlClient.SqlClient> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, MemberDirectory | SqlClient.SqlClient> {
       const directory = yield* MemberDirectory
       const sql = yield* SqlClient.SqlClient
       const unlinkedId = MemberId.make("mem_unlinked")
@@ -170,7 +171,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "keeps requested test-account order and repetitions, with earliest memberships first",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, MemberDirectory> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, MemberDirectory> {
       const directory = yield* MemberDirectory
       const empty = yield* directory.testAccounts([])
       const unknown = yield* directory.testAccounts([UserId.make("usr_unknown")])
@@ -189,7 +190,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "lets only one of two linked admins be demoted concurrently and audits only that change",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PeopleStore | AuditTrailStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
       const promoted = yield* people.setRole(
@@ -228,7 +229,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "keeps the person and audit count unchanged for a same-role write, including the sole linked admin",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PeopleStore | AuditTrailStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
       for (const [person, auditId] of [
@@ -254,7 +255,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "removes a linked admin when another linked admin remains and adds exactly one audit line",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PeopleStore | AuditTrailStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
       const marcusAdmin = Person.make({ ...seededMarcus, role: "admin" })
@@ -281,7 +282,11 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "an unlinked admin in the same organization cannot take the place of the last linked admin",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PeopleStore | AuditTrailStore | SqlClient.SqlClient> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable,
+      PeopleStore | AuditTrailStore | SqlClient.SqlClient
+    > {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
       const sql = yield* SqlClient.SqlClient
@@ -309,7 +314,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "returns the existing person without adding an audit line when the account is already a member",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PeopleStore | AuditTrailStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
       const existing = yield* people.find({ organization: prairie, member: marcus })
@@ -333,7 +338,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "audits a successful removal once and leaves no line for repeated or last-admin removals",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PeopleStore | AuditTrailStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
       const removed = yield* people.remove(RemovePersonWrite.make({ member: marcus, audit: audit(firstId) }))
@@ -351,7 +356,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "returns the newest 500 entries for one tenant and counts all its activity",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, AuditTrailStore | SqlClient.SqlClient> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, AuditTrailStore | SqlClient.SqlClient> {
       const sql = yield* SqlClient.SqlClient
       const activity = yield* AuditTrailStore
       yield* sql`WITH RECURSIVE entries(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM entries WHERE n < 501)
@@ -387,7 +392,7 @@ layer(HeaderSessions.pipe(Layer.provide(MemberDirectoryD1), Layer.provide(databa
   (it) => {
     it.effect(
       "defaults only an omitted header and refuses malformed and unknown members in the same words",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | void, SessionLookup> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable | void, SessionLookup> {
         const sessions = yield* SessionLookup
         const omitted = yield* sessions.verdictOf(Headers.empty)
         expect(omitted.member).toEqual(prairieDana)
@@ -399,7 +404,7 @@ layer(HeaderSessions.pipe(Layer.provide(MemberDirectoryD1), Layer.provide(databa
           const rejected = yield* sessions
             .verdictOf(Headers.set(Headers.empty, actingAsHeader, value))
             .pipe(Effect.asVoid, Effect.flip)
-          expect(rejected.reason).toBe("The test identity names no member of this app.")
+          expect(rejected).toEqual(NotSignedIn.make({ reason: "The test identity names no member of this app." }))
         }
       })
     )

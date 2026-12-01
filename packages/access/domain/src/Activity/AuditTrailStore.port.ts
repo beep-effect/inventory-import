@@ -14,6 +14,7 @@ import * as Ref from "effect/Ref"
 
 import type { Activity } from "@inventory/kernel/Activity"
 import type { OrganizationId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $AccessDomainId } from "../internal/identity.ts"
 import { AccessMemoryRef } from "../internal/memory.ts"
@@ -28,9 +29,9 @@ const $I = $AccessDomainId.create("Activity/AuditTrailStore")
  */
 export interface AuditTrailStoreShape {
   /** The organization's newest 500 lines, newest first. */
-  readonly recent: (organization: OrganizationId) => Effect.Effect<ReadonlyArray<Activity>>
+  readonly recent: (organization: OrganizationId) => Effect.Effect<ReadonlyArray<Activity>, StorageUnavailable>
   /** How many lines the organization has: the status endpoint's proof that the database answers for this tenant. */
-  readonly count: (organization: OrganizationId) => Effect.Effect<number>
+  readonly count: (organization: OrganizationId) => Effect.Effect<number, StorageUnavailable>
 }
 
 /**

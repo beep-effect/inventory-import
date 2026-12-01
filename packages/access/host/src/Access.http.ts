@@ -25,6 +25,7 @@ import type { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import type { MemberId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Sessions } from "./SessionIdentity.adapter.ts"
 
@@ -38,7 +39,7 @@ export const identityEndpoints = Effect.gen(function* () {
   const directory = yield* MemberDirectory
   const session = Effect.fn("identity.session")(function* (): Effect.fn.Return<
     SessionState,
-    never,
+    StorageUnavailable,
     HttpServerRequest.HttpServerRequest
   > {
     const request = yield* HttpServerRequest.HttpServerRequest
@@ -46,7 +47,7 @@ export const identityEndpoints = Effect.gen(function* () {
   })
   const members = Effect.fn("identity.members")(function* (): Effect.fn.Return<
     ReadonlyArray<Member>,
-    never,
+    StorageUnavailable,
     CurrentActor
   > {
     return yield* accessHandlers.membersOfActor().pipe(Effect.provideService(MemberDirectory, directory))
@@ -64,25 +65,29 @@ export const identityEndpoints = Effect.gen(function* () {
  */
 export const peopleEndpoints = Effect.gen(function* () {
   const ports = yield* Effect.context<PeopleStore | SecureRandom.SecureRandom>()
-  const list = Effect.fn("people.list")(function* (): Effect.fn.Return<ReadonlyArray<Person>, never, CurrentActor> {
+  const list = Effect.fn("people.list")(function* (): Effect.fn.Return<
+    ReadonlyArray<Person>,
+    StorageUnavailable,
+    CurrentActor
+  > {
     return yield* accessHandlers.listPeople().pipe(Effect.provideContext(ports))
   })
   const add = Effect.fn("people.add")(function* (request: {
     readonly payload: AddPerson
-  }): Effect.fn.Return<AddPersonOutcome, Forbidden, CurrentActor> {
+  }): Effect.fn.Return<AddPersonOutcome, Forbidden | StorageUnavailable, CurrentActor> {
     return yield* accessHandlers.addPerson(request.payload).pipe(Effect.provideContext(ports))
   })
   const setRole = Effect.fn("people.setRole")(function* (request: {
     readonly params: { readonly memberId: MemberId }
     readonly payload: ChangeRole
-  }): Effect.fn.Return<Person, Forbidden | PersonNotFound | LastAdmin, CurrentActor> {
+  }): Effect.fn.Return<Person, Forbidden | PersonNotFound | LastAdmin | StorageUnavailable, CurrentActor> {
     return yield* accessHandlers
       .changeRole({ member: request.params.memberId, command: request.payload })
       .pipe(Effect.provideContext(ports))
   })
   const remove = Effect.fn("people.remove")(function* (request: {
     readonly params: { readonly memberId: MemberId }
-  }): Effect.fn.Return<void, Forbidden | PersonNotFound | LastAdmin, CurrentActor> {
+  }): Effect.fn.Return<void, Forbidden | PersonNotFound | LastAdmin | StorageUnavailable, CurrentActor> {
     return yield* accessHandlers.removePerson(request.params.memberId).pipe(Effect.provideContext(ports))
   })
   return { list, add, setRole, remove }
@@ -97,7 +102,7 @@ export const activityEndpoints = Effect.gen(function* () {
   const store = yield* AuditTrailStore
   const recent = Effect.fn("activity.recent")(function* (): Effect.fn.Return<
     ReadonlyArray<Activity>,
-    never,
+    StorageUnavailable,
     CurrentActor
   > {
     return yield* accessHandlers.recentActivity().pipe(Effect.provideService(AuditTrailStore, store))
@@ -113,7 +118,7 @@ export const activityEndpoints = Effect.gen(function* () {
  */
 export const activityCount = Effect.gen(function* () {
   const store = yield* AuditTrailStore
-  return Effect.fn("activity.count")(function* (): Effect.fn.Return<number, never, CurrentActor> {
+  return Effect.fn("activity.count")(function* (): Effect.fn.Return<number, StorageUnavailable, CurrentActor> {
     return yield* accessHandlers.activityCount().pipe(Effect.provideService(AuditTrailStore, store))
   })
 })

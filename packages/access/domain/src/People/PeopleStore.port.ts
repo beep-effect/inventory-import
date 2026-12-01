@@ -21,6 +21,7 @@ import type { OrganizationId } from "@inventory/kernel/Ids"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $AccessDomainId } from "../internal/identity.ts"
 import {
@@ -95,23 +96,23 @@ export declare namespace RemovePersonWrite {
  */
 export interface PeopleStoreShape {
   /** Everyone in the organization, by name. */
-  readonly list: (organization: OrganizationId) => Effect.Effect<ReadonlyArray<Person>>
+  readonly list: (organization: OrganizationId) => Effect.Effect<ReadonlyArray<Person>, StorageUnavailable>
   /** One member of the organization, by id; none when they are not in it. */
   readonly find: (scope: {
     readonly organization: OrganizationId
     readonly member: MemberId
-  }) => Effect.Effect<O.Option<Person>>
+  }) => Effect.Effect<O.Option<Person>, StorageUnavailable>
   /** The account that signed up with this email, matched whatever its case (the email given is lower-cased). */
-  readonly accountByEmail: (email: AccountEmail) => Effect.Effect<O.Option<Account>>
+  readonly accountByEmail: (email: AccountEmail) => Effect.Effect<O.Option<Account>, StorageUnavailable>
   /** Adds the account as `member` with `role`; the audit line is written only if the member is. */
-  readonly add: (write: AddPersonWrite) => Effect.Effect<AddWrite>
+  readonly add: (write: AddPersonWrite) => Effect.Effect<AddWrite, StorageUnavailable>
   /** Gives `member` the role, unless that would leave no admin; the audit line is written only if the role changed. */
-  readonly setRole: (write: SetRoleWrite) => Effect.Effect<RoleWrite>
+  readonly setRole: (write: SetRoleWrite) => Effect.Effect<RoleWrite, StorageUnavailable>
   /**
    * Removes `member`, unless that would leave no admin. The row stays (the audit trail and their imports point at
    * it); unlinking the account ends their access at once.
    */
-  readonly remove: (write: RemovePersonWrite) => Effect.Effect<RemoveWrite>
+  readonly remove: (write: RemovePersonWrite) => Effect.Effect<RemoveWrite, StorageUnavailable>
 }
 
 /**

@@ -29,6 +29,7 @@ import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { dana, danaAccount, danaMembership, danaSession, sevenDayExpiry } from "./support/dana.ts"
 
@@ -85,7 +86,7 @@ layer(lookupOver(BetterAuthTest.signedOut))("nobody signed in", (it) => {
 layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
   it.effect(
     "acts as Dana, trusted for one minute from the verdict",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn, SessionLookup> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
       yield* TestClock.adjust(Duration.minutes(2))
       const verdict = yield* verdictOf(Headers.empty)
       expect(verdict.member).toEqual(dana)
@@ -95,7 +96,7 @@ layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
 
   it.effect(
     "acts as Dana when the page names Dana",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn, SessionLookup> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
       const verdict = yield* verdictOf(Headers.fromInput({ [pageMemberHeader]: "mem_dana/org_prairie" }))
       expect(verdict.member.id).toBe("mem_dana")
     })
@@ -183,7 +184,7 @@ layer(lookupOver(BetterAuthTest.signedIn(danaSession(DateTime.makeUnsafe("1970-0
   (it) => {
     it.effect(
       "is trusted until the session ends, not for the whole minute",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn, SessionLookup> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
         yield* TestClock.adjust(Duration.seconds(5))
         const verdict = yield* verdictOf(Headers.empty)
         expect(verdict.member).toEqual(dana)

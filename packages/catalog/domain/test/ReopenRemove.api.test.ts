@@ -48,6 +48,7 @@ import type { NotImported } from "@inventory/catalog-domain/Import/commands/Take
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { DraftRows } from "../src/Draft/DraftRows.projection.ts"
 import { columnsByHeading, skuInA } from "./columnTexts.ts"
@@ -141,7 +142,8 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | NotOpen
       | ConfirmedSince
       | MatchedSince
-      | RpcClientError.RpcClientError,
+      | RpcClientError.RpcClientError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const { member, server, applied, activity, commitCount } = yield* staged
@@ -191,7 +193,8 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | CountsDoNotAddUp
       | NotClosed
       | ItemsStillBeingWritten
-      | RpcClientError.RpcClientError,
+      | RpcClientError.RpcClientError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const { member, server, applied, commitCount } = yield* staged
@@ -226,7 +229,8 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           readonly version: number
           readonly commits: readonly { readonly stream: string; readonly version: number }[]
         }
-      | RpcClientError.RpcClientError,
+      | RpcClientError.RpcClientError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const { member, activity, commitCount } = yield* staged
@@ -260,7 +264,8 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | MoreKeptThanInForce
       | NotClosed
       | HasItemsInForce
-      | RpcClientError.RpcClientError,
+      | RpcClientError.RpcClientError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const { member, server, applied, activity } = yield* staged
@@ -333,7 +338,8 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | CountsDoNotAddUp
       | NotClosed
       | ItemsStillBeingWritten
-      | RpcClientError.RpcClientError,
+      | RpcClientError.RpcClientError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const { member, server, applied, activity } = yield* staged
@@ -372,7 +378,8 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | NotOpen
       | ReviewMovedOn
       | HasItemsInForce
-      | RpcClientError.RpcClientError,
+      | RpcClientError.RpcClientError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const { server, applied, draftStore, activity } = yield* staged

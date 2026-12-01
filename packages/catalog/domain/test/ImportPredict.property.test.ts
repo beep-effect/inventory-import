@@ -52,6 +52,7 @@ import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeB
 import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ImportCommand } from "../src/Import/commands/ImportCommand.union.ts"
 import { ImportEvent } from "../src/Import/events/ImportEvent.union.ts"
@@ -431,7 +432,13 @@ describe("Import.predict, against the memory host", () => {
     "an import staged, matched, confirmed, taken back, opened again and removed: each as predicted",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      ConsistencyTimeout | ImportNotFound | Cause.NoSuchElementError | NotPermitted | NotSignedIn | RpcClientError,
+      | ConsistencyTimeout
+      | ImportNotFound
+      | Cause.NoSuchElementError
+      | NotPermitted
+      | NotSignedIn
+      | RpcClientError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const accepted = yield* sameAsTheHost([
@@ -470,7 +477,13 @@ describe("Import.predict, against the memory host", () => {
       rows
     }): Effect.fn.Return<
       void,
-      ConsistencyTimeout | ImportNotFound | Cause.NoSuchElementError | NotPermitted | NotSignedIn | RpcClientError,
+      | ConsistencyTimeout
+      | ImportNotFound
+      | Cause.NoSuchElementError
+      | NotPermitted
+      | NotSignedIn
+      | RpcClientError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const accepted = yield* sameAsTheHost([Step.cases.Stage.make({ who: 0, rows }), ...rest])

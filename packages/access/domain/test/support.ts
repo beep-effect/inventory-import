@@ -19,6 +19,7 @@ import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 const joined = DateTime.makeUnsafe("2026-01-01T00:00:00.000Z")
 
@@ -118,7 +119,7 @@ export const as =
   (who: MemoryMembership) =>
   <A, E, R>(
     effect: Effect.Effect<A, E, R>
-  ): Effect.Effect<A, E | Cause.NoSuchElementError, Exclude<R, CurrentActor> | MemberDirectory> =>
+  ): Effect.Effect<A, E | Cause.NoSuchElementError | StorageUnavailable, Exclude<R, CurrentActor> | MemberDirectory> =>
     Effect.flatMap(MemberDirectory, (directory) =>
       Effect.provideServiceEffect(
         effect,

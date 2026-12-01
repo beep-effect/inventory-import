@@ -333,8 +333,20 @@ Emptied so far:
 - `access/web`, 1 place: the slug's words read from an organization's name. Every name reads as a stem
   ("organization" when it has no letter or digit), so the decode is named with the kernel's `Invariant` rather than
   removed, which keeps the schema the slug is read through.
+- `access/host`, 18 of its 19 places. Typed: every read and write of `MemberDirectory`, `PeopleStore` and
+  `AuditTrailStore`, and Better Auth's session read in the session lookup and the session answer, fail with the
+  kernel's `StorageUnavailable` (503, `packages/kernel/src/Storage.errors.ts`), a read as "read" and a `PeopleStore`
+  batch as "write" ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-a-storage-failure-is-one-kernel-refusal.md)).
+  The ports, the handlers, the access contract's endpoints, the system status, the `/api/v1` `Identity` middleware and
+  both models' `Session` middlewares declare it, and `sayError` says it: "The records could not be reached", then
+  "Nothing could be loaded just now." or "Nothing was saved."
+  ([decision](../../decisions/2026-12-01-when-the-records-cannot-be-reached-the-person-is-told-what-was-not-done.md)).
+  Named at the place: a request or stored rows a Schema refuses, and the cross-site 403's encode, each `Invariant`; a
+  sign-in request whose method or origin cannot be read is refused as from another site. The one left is
+  `SessionLookup.memberNow` (the kernel port answers no failure; catalog's guarded reads call it), for the catalog
+  lane, as is the test header lookup's twin of it. Checked by tests, not on screen.
 
-What is left, 125 places in 39 files, for the session that takes each package as it frees up (the orchestrator's
+What is left, 107 places in 34 files, for the session that takes each package as it frees up (the orchestrator's
 plan, night of 2026-12-01: one fresh session, one pull request a package, its dev stack on ports 1347 and 1348). The
 kinds are the census's rows for the package ([defects-census.md](defects-census.md)), its `Effect.die` among them;
 the places are the `orDie` its `ledgers/or-die.json` holds. An open pull request that holds the
@@ -343,7 +355,6 @@ package's source on 2026-12-01 goes first; the lane starts once it merges.
 | Package | Files | `orDie` places | Kinds in the census | A person sees it | Held by |
 | --- | ---: | ---: | --- | --- | --- |
 | `catalog/host` | 19 | 67 | storage 58, invariant 11, stored-decode 3, encode 3, own-decode 2, input-decode 1 | yes, mostly a bare 500 | Alchemy move 3 |
-| `access/host` | 6 | 19 | storage 15, external 2, invariant, encode, input-decode | yes | schema-and-unions, lane g |
 | `catalog/domain` | 8 | 18 | invariant 9, stored-decode 7 (memory stores), encode 5, rejection 4, timeout 2 | in the background, and the dev host | #496, Alchemy move 3 |
 | `apps/inventory` | 1 | 1 | the allowance's take (external), and the six `Effect.die` of the model's Worker on the catalog's Apis | yes | the catalog lane (decisions of 2026-12-01) |
 | `infra` | 3 | 7 | config 7, encode, rejection (`Deployment.config.ts:66`) | no | #511 |

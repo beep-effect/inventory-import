@@ -1,0 +1,239 @@
+/**
+ * The records not reached (decision of 2026-12-01, "a storage failure is one kernel refusal"): with a database that
+ * fails every statement, each store method of the access context refuses `StorageUnavailable`, a read as "read" and
+ * each batch as "write"; a session Better Auth cannot read refuses the same, and the `/api/v1` identity answers it as
+ * a 503 whose body holds the step and nothing of the database's error.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
+import * as HttpApi from "effect/http-api/HttpApi"
+import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
+import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
+import * as HttpApiTest from "effect/http-api/HttpApiTest"
+import * as Headers from "effect/http/Headers"
+import type { HttpClientError } from "effect/http/HttpClientError"
+import * as HttpServer from "effect/http/HttpServer"
+import * as Reactivity from "effect/reactivity/Reactivity"
+import * as SqlClient from "effect/sql/SqlClient"
+import * as SqlError from "effect/sql/SqlError"
+import * as Statement from "effect/sql/Statement"
+
+import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import type { D1Shape } from "@beep/d1/D1"
+import { D1 } from "@beep/d1/D1"
+import { D1Error } from "@beep/d1/D1Error"
+
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
+import {
+  AddPersonWrite,
+  PeopleStore,
+  RemovePersonWrite,
+  SetRoleWrite
+} from "@inventory/access-domain/People/PeopleStore.port"
+import { Account } from "@inventory/access-domain/People/values/Account.value"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
+import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
+import { AuditTrailStoreD1 } from "@inventory/access-host/AuditTrailStoreD1"
+import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
+import { PeopleStoreD1 } from "@inventory/access-host/PeopleStoreD1"
+import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
+import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
+import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import { Activity } from "@inventory/kernel/Activity"
+import { CurrentActor } from "@inventory/kernel/Actor"
+import { Identity } from "@inventory/kernel/Identity"
+import { ActivityId, MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
+import { DisplayName } from "@inventory/kernel/Text"
+
+import { danaAccount, danaMembership } from "./support/dana.ts"
+
+/** What the database says when it is down: never on the wire, only in the log. */
+const down = new Error("D1_ERROR: the database is unavailable")
+
+/** Every statement's answer when the database is down. */
+const sqlDown = () => Effect.fail(SqlError.SqlError.make({ reason: SqlError.UnknownError.make({ cause: down }) }))
+
+/** A `SqlClient` whose every statement fails, as D1 does when it cannot be reached. */
+const failingSql = Layer.effect(
+  SqlClient.SqlClient,
+  SqlClient.make({
+    acquirer: Effect.succeed({
+      execute: sqlDown,
+      executeRaw: sqlDown,
+      executeStream: () => Stream.empty,
+      executeValues: sqlDown,
+      executeValuesUnprepared: sqlDown,
+      executeUnprepared: sqlDown
+    }),
+    compiler: Statement.makeCompilerSqlite(),
+    driver: "test",
+    spanAttributes: []
+  })
+).pipe(Layer.provide(Reactivity.layer))
+
+/** A `D1` whose every statement and batch fails in SQL: nothing of a batch is stored. */
+const failingD1 = Layer.sync(D1, () => {
+  const run: D1Shape["run"] = () => Effect.fail(D1Error.atExecution(down))
+  const batch: D1Shape["batch"] = () => Effect.fail(D1Error.atExecution(down))
+  return D1.of({ run, batch })
+})
+
+const stores = Layer.mergeAll(PeopleStoreD1, MemberDirectoryD1, AuditTrailStoreD1).pipe(
+  Layer.provide(Layer.merge(failingSql, failingD1))
+)
+
+const prairie = OrganizationId.make("org_prairie")
+const dana = MemberId.make("mem_dana")
+/** The refusal an effect fails with: what it would have answered is of no interest here. */
+const refusal = <A, E, R>(effect: Effect.Effect<A, E, R>) => effect.pipe(Effect.asVoid, Effect.flip)
+
+const read = StorageUnavailable.make({ during: "read" })
+const write = StorageUnavailable.make({ during: "write" })
+
+const audit = Activity.make({
+  id: ActivityId.make("00000000-0000-4000-8000-000000000001"),
+  organizationId: prairie,
+  actorId: dana,
+  actorName: "Dana Whitfield",
+  action: "Changed people",
+  detail: "Storage refusal test",
+  agent: O.none(),
+  createdAt: DateTime.makeUnsafe("2026-12-01T00:00:00.000Z")
+})
+
+layer(stores)("the access stores when the database cannot be reached", (it) => {
+  it.effect(
+    "every read refuses as a read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, PeopleStore | MemberDirectory | AuditTrailStore> {
+      const people = yield* PeopleStore
+      const directory = yield* MemberDirectory
+      const activity = yield* AuditTrailStore
+      const user = SignedInUser.make({
+        userId: UserId.make("usr_dana"),
+        email: AccountEmail.make("dana@example-works.test"),
+        active: OrganizationId.makeOption(prairie)
+      })
+      const refusals = yield* Effect.all(
+        [
+          refusal(people.list(prairie)),
+          refusal(people.find({ organization: prairie, member: dana })),
+          refusal(people.accountByEmail(AccountEmail.make("dana@example-works.test"))),
+          refusal(directory.byId(dana)),
+          refusal(directory.stillIn({ id: dana, organizationId: prairie })),
+          refusal(directory.actorFor(user)),
+          refusal(directory.inOrganization(prairie)),
+          refusal(directory.organizationsOf(UserId.make("usr_dana"))),
+          refusal(directory.testAccounts([UserId.make("usr_dana")])),
+          refusal(activity.recent(prairie)),
+          refusal(activity.count(prairie))
+        ],
+        { concurrency: 1 }
+      )
+      expect(refusals).toEqual(A.makeBy(11, () => read))
+    })
+  )
+
+  it.effect(
+    "every batch refuses as a write, so the person reads that nothing was saved",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, PeopleStore> {
+      const people = yield* PeopleStore
+      const refusals = yield* Effect.all(
+        [
+          refusal(
+            people.add(
+              AddPersonWrite.make({
+                member: MemberId.make("mem_new"),
+                account: Account.make({ userId: UserId.make("usr_new"), name: DisplayName.make("New Person") }),
+                role: "viewer",
+                audit
+              })
+            )
+          ),
+          refusal(people.setRole(SetRoleWrite.make({ member: dana, before: "admin", role: "editor", audit }))),
+          refusal(people.remove(RemovePersonWrite.make({ member: dana, audit })))
+        ],
+        { concurrency: 1 }
+      )
+      expect(refusals).toEqual([write, write, write])
+    })
+  )
+})
+
+/** A Better Auth that cannot read the session's row. */
+const unreadSessions = Layer.sync(BetterAuth, () => {
+  const fails = BetterAuthError.make({ operation: "session", cause: down })
+  const handle: BetterAuthShape["handle"] = () => Effect.fail(fails)
+  const session: BetterAuthShape["session"] = () => Effect.fail(fails)
+  const publicOrigin: BetterAuthShape["publicOrigin"] = O.none()
+  return BetterAuth.of({ handle, session, publicOrigin })
+})
+
+/** One endpoint behind `Identity`, as every `/api/v1` endpoint is. */
+class ProbeApi extends HttpApi.make("probe").add(
+  HttpApiGroup.make("probe")
+    .add(HttpApiEndpoint.get("who", "/who", { success: S.String }))
+    .middleware(Identity)
+) {}
+
+const ProbeLive = HttpApiBuilder.group(ProbeApi, "probe", (handlers) =>
+  handlers.handle(
+    "who",
+    Effect.fnUntraced(function* (): Effect.fn.Return<MemberId, never, CurrentActor> {
+      const actor = yield* CurrentActor
+      return actor.id
+    })
+  )
+)
+
+const twins = accessMemory({ accounts: [danaAccount], memberships: [danaMembership] })
+
+layer(
+  Layer.mergeAll(
+    ProbeLive.pipe(Layer.provideMerge(SessionIdentityLive)),
+    SessionLookupLive,
+    HttpServer.layerServices
+  ).pipe(Layer.provide(Layer.merge(twins, unreadSessions)))
+)("a session Better Auth cannot read", (it) => {
+  it.effect(
+    "the lookup refuses as a read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, SessionLookup> {
+      const sessions = yield* SessionLookup
+      const refused = yield* refusal(sessions.verdictOf(Headers.empty))
+      expect(refused).toEqual(read)
+    })
+  )
+
+  it.effect(
+    "a request behind the identity answers 503 with the step, and nothing of the database's error",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      HttpClientError | NotSignedIn | StorageUnavailable | S.SchemaError,
+      Effect.Services<
+        ReturnType<typeof HttpApiTest.groups<"probe", (typeof ProbeApi.groups)["probe"], readonly ["probe"]>>
+      >
+    > {
+      const client = yield* HttpApiTest.groups(ProbeApi, ["probe"])
+      const answer = yield* client.probe.who({ responseMode: "response-only" })
+      const body = yield* answer.text
+      const said = yield* S.decodeEffect(S.fromJsonString(StorageUnavailable))(body)
+      expect([answer.status, said]).toEqual([503, read])
+      expect(body).not.toContain("D1_ERROR")
+    })
+  )
+})

@@ -15,6 +15,7 @@ import { Forbidden } from "@inventory/kernel/AccessError"
 import { Identity } from "@inventory/kernel/Identity"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { AuditTrail } from "./Activity/AuditTrail.read.ts"
 import { AddPerson, AddPersonOutcome, ChangeRole } from "./People/People.payload.ts"
@@ -38,7 +39,7 @@ export const pageMemberHeader = "x-page-member"
 /** Who the caller is, and the people in their organization. */
 export class IdentityApi extends HttpApiGroup.make("identity")
   .add(
-    HttpApiEndpoint.get("session", "/session", { success: SessionState })
+    HttpApiEndpoint.get("session", "/session", { success: SessionState, error: StorageUnavailable })
       .annotate(OpenApi.Summary, "Who is signed in, as which member, and what the sign-in page offers")
       .annotate(
         OpenApi.Description,
@@ -47,12 +48,13 @@ export class IdentityApi extends HttpApiGroup.make("identity")
     HttpApiEndpoint.get("members", "/members", {
       success: S.Array(
         S.suspend(() => Member).annotateKey({ description: "One member of the caller's organization" })
-      ).annotate({ description: "Every member of the caller's organization" })
+      ).annotate({ description: "Every member of the caller's organization" }),
+      error: StorageUnavailable
     })
       .middleware(Identity)
       .annotate(OpenApi.Summary, "The people in the actor's organization")
       .annotate(OpenApi.Description, "Every member of the caller's organization. Any member may read it."),
-    HttpApiEndpoint.get("me", "/me", { success: Member })
+    HttpApiEndpoint.get("me", "/me", { success: Member, error: StorageUnavailable })
       .middleware(Identity)
       .annotate(OpenApi.Summary, "The member this request acts as")
       .annotate(
@@ -82,7 +84,8 @@ export class PeopleApi extends HttpApiGroup.make("people")
     HttpApiEndpoint.get("list", "/", {
       success: S.Array(
         S.suspend(() => Person).annotateKey({ description: "One person on the organization's People page" })
-      ).annotate({ description: "Every member of the caller's organization" })
+      ).annotate({ description: "Every member of the caller's organization" }),
+      error: StorageUnavailable
     })
       .annotate(OpenApi.Summary, "List the people of the caller's organization")
       .annotate(
@@ -92,7 +95,7 @@ export class PeopleApi extends HttpApiGroup.make("people")
     HttpApiEndpoint.post("add", "/", {
       payload: AddPerson,
       success: AddPersonOutcome,
-      error: Forbidden
+      error: [Forbidden, StorageUnavailable]
     })
       .annotate(OpenApi.Summary, "Add a person who has signed up, with a role")
       .annotate(
@@ -103,7 +106,7 @@ export class PeopleApi extends HttpApiGroup.make("people")
       params: memberId,
       payload: ChangeRole,
       success: Person,
-      error: [Forbidden, PersonNotFound, LastAdmin]
+      error: [Forbidden, PersonNotFound, LastAdmin, StorageUnavailable]
     })
       .annotate(OpenApi.Summary, "Change a person's role")
       .annotate(
@@ -113,7 +116,7 @@ export class PeopleApi extends HttpApiGroup.make("people")
     HttpApiEndpoint.delete("remove", "/:memberId", {
       params: memberId,
       success: HttpApiSchema.NoContent,
-      error: [Forbidden, PersonNotFound, LastAdmin]
+      error: [Forbidden, PersonNotFound, LastAdmin, StorageUnavailable]
     })
       .annotate(OpenApi.Summary, "Remove a person from the organization")
       .annotate(
@@ -137,7 +140,8 @@ export class PeopleApi extends HttpApiGroup.make("people")
 export class ActivityApi extends HttpApiGroup.make("activity")
   .add(
     HttpApiEndpoint.get("recent", "/", {
-      success: AuditTrail
+      success: AuditTrail,
+      error: StorageUnavailable
     })
       .annotate(OpenApi.Summary, "The organization's audit trail, newest first")
       .annotate(

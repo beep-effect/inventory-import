@@ -61,6 +61,7 @@ import { PlanBehind } from "@inventory/catalog-domain/Import/commands/ConfirmImp
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -195,6 +196,7 @@ type PressErrors =
   | FileProblem
   | Forbidden
   | NotSignedIn
+  | StorageUnavailable
   | UploadNotFound
   | ImportNotFound
   | AlreadyImported

@@ -46,6 +46,7 @@ import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCount
 import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ImportResultStoreD1 } from "@inventory/catalog-host/ImportResultStoreD1"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -140,6 +141,7 @@ layer(TypedApp)("ImportBatches hosted on D1, beside today's confirm", (it) => {
       | AcceptsTakenBack
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ViewNotFound
       | ImportNotFound

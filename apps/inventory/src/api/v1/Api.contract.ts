@@ -22,6 +22,7 @@ import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Identity } from "@inventory/kernel/Identity"
 import { SameOrigin } from "@inventory/kernel/SameOrigin"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 
 import { describeDocument } from "./Document.rules.ts"
@@ -140,7 +141,7 @@ export declare namespace AiCheck {
 /** Liveness and configuration. Both endpoints name the actor: the count is tenant data and the check spends the key. */
 export class SystemApi extends HttpApiGroup.make("system")
   .add(
-    HttpApiEndpoint.get("status", "/status", { success: SystemStatus })
+    HttpApiEndpoint.get("status", "/status", { success: SystemStatus, error: StorageUnavailable })
       .annotate(OpenApi.Summary, "Database health and what will answer a model call")
       .annotate(
         OpenApi.Description,

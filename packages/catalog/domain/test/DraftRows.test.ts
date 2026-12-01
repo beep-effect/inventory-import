@@ -81,6 +81,7 @@ import type { NoLongerThere } from "@inventory/catalog-domain/Review/commands/De
 import type { PutBackSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
 import { DraftRows, DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
@@ -829,7 +830,8 @@ describe("DraftRows on the memory host, from the review's own commands", () => {
       | NoLongerThere
       | UndoneSince
       | StepTaken
-      | RpcClientError.RpcClientError,
+      | RpcClientError.RpcClientError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const { client, sent } = yield* hosted

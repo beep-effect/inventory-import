@@ -26,6 +26,7 @@ import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/Row
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -43,6 +44,7 @@ layer(TypedApp)("suggestions for an import", (it) => {
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported

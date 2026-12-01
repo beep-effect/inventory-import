@@ -14,6 +14,7 @@ import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds } from "./support/app.ts"
@@ -35,7 +36,13 @@ layer(
     "are named for the service and method, and carry the tenant and actor ids, not the name",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SchemaError | NotSignedIn | BadRequestProblem | InternalServerErrorProblem | CrossSiteRequest | HttpClientError,
+      | SchemaError
+      | NotSignedIn
+      | StorageUnavailable
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
       TestApiNeeds<"system" | "activity" | "assistant">
     > {
       const client = yield* HttpApiTest.groups(Api, ["activity", "assistant", "system"])
