@@ -7,8 +7,9 @@
  * - `test-asserts:check`: a test narrows a `Result`, an `Exit` or an `Option` with an `effect/vitest` assert that
  *   names the expected value, never `assertTrue(Result.isSuccess(x))` and its kin, nor
  *   `expect(O.isSome(x)).toBe(true)`. Only test files are read.
- * - `option-identity:check`: an `Option` with a fallback is `O.getOrElse(x, () => y)`, never `O.match` whose `onSome`
- *   gives its value back.
+ * - `option-identity:check`: where the defaults law does not read (`defaultsReads`: packages/tooling, the kit's
+ *   vendored folders, apps/inventory/cli), an `Option` with a fallback is `O.getOrElse(x, () => y)`, never `O.match` whose `onSome` gives its value back. Everywhere else the defaults law
+ *   reads, and counts both as a fallback (decision of 2026-12-01, "an O.match identity is a fallback").
  * - `literal-aliases:check`: a named set of words is a `LiteralKit` of `@beep/schema` and its type, never a type alias
  *   that is a union of string literals. An alias inside a `declare namespace` (a schema's encoded side) is not read.
  * - `test-bodies:check`: a test body that runs a generator is `Effect.fnUntraced(function* () { … })`, never an arrow
@@ -23,6 +24,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
+import { defaultsReads } from "./Defaults.check.ts"
 import { shapesLeftOut } from "./Shapes.check.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import { ledgerShard } from "./internal/ledger.ts"
@@ -49,13 +51,15 @@ export const testAssertsSpec: ListedSpec = {
 /** What the identity-match law is. */
 export const optionIdentitySpec: ListedSpec = {
   check: "option-identity:check",
-  rule: "every Option with a fallback is read with O.getOrElse, never O.match with an identity onSome",
+  rule: "where the defaults law does not read (packages/tooling, the kit's vendored folders, apps/inventory/cli), every Option with a fallback is read with O.getOrElse, never O.match with an identity onSome",
   instead:
-    "O.match whose onSome gives its value back is O.getOrElse: write O.getOrElse(option, () => fallback), or pipe(option, O.getOrElse(() => fallback))",
+    "O.match whose onSome gives its value back is O.getOrElse: write O.getOrElse(option, () => fallback), or pipe(option, O.getOrElse(() => fallback)). Everywhere else the defaults law counts both as a fallback (SF-5)",
   ledger: O.some(ledgerShard("option-identity")),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => identityMatches(program)),
+  offsets: dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> =>
+    defaultsReads(read.file) ? [] : identityMatches(program)
+  ),
   exceptions: []
 }
 

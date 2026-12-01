@@ -99,8 +99,12 @@ describe("the package quality loop's four laws", () => {
     expect(lines(narrowings, testAssertsSpec, "packages/x/src/a.ts")).toEqual([])
   })
 
-  it("option-identity refuses O.match whose onSome gives its value back", () => {
-    expect(lines(matches, optionIdentitySpec, "packages/x/src/a.ts")).toEqual([1, 2, 3, 7])
+  it("option-identity refuses O.match whose onSome gives its value back, only where the defaults law does not read", () => {
+    expect(lines(matches, optionIdentitySpec, "packages/tooling/x/src/a.ts")).toEqual([1, 2, 3, 7])
+    expect(lines(matches, optionIdentitySpec, "packages/foundation/ui-system/ui/src/components/a.tsx")).toEqual([
+      1, 2, 3, 7
+    ])
+    expect(lines(matches, optionIdentitySpec, "packages/x/src/a.ts")).toEqual([])
   })
 
   it("literal-aliases refuses a type alias that is a union of string literals, outside a declared namespace", () => {
@@ -115,34 +119,34 @@ describe("the package quality loop's four laws", () => {
   it.effect(
     "refuses each place in a file no list names, and holds a listed file at its number of places",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const spec = { ...optionIdentitySpec, ledger: O.some("packages/x/ledgers/option-identity.json") }
+      const spec = { ...optionIdentitySpec, ledger: O.some("packages/tooling/x/ledgers/option-identity.json") }
       const law = listedLaw(spec)
-      const listed = "packages/x/src/listed.ts"
+      const listed = "packages/tooling/x/src/listed.ts"
       const matched = (count: number) =>
         A.join(
           A.makeBy(count, (i) => `export const a${i} = O.match(x, { onNone: () => 0, onSome: identity })\n`),
           ""
         )
-      const fresh = yield* inTree({ "packages/x/src/a.ts": matched(1) }, inRepository(law, spec))
-      expect(fresh).toContain(`err: packages/x/src/a.ts:1  ${optionIdentitySpec.instead}`)
+      const fresh = yield* inTree({ "packages/tooling/x/src/a.ts": matched(1) }, inRepository(law, spec))
+      expect(fresh).toContain(`err: packages/tooling/x/src/a.ts:1  ${optionIdentitySpec.instead}`)
       const held = yield* inTree(
-        { "packages/x/ledgers/option-identity.json": json({ [listed]: 2 }), [listed]: matched(2) },
+        { "packages/tooling/x/ledgers/option-identity.json": json({ [listed]: 2 }), [listed]: matched(2) },
         inRepository(law, spec)
       )
       expect(held).toEqual([expect.stringContaining("out: option-identity:check OK")])
       const grew = yield* inTree(
-        { "packages/x/ledgers/option-identity.json": json({ [listed]: 2 }), [listed]: matched(3) },
+        { "packages/tooling/x/ledgers/option-identity.json": json({ [listed]: 2 }), [listed]: matched(3) },
         inRepository(law, spec)
       )
       expect(grew).toContain(
-        `err: ${listed}  breaks the rule in 3 places, more than the 2 packages/x/ledgers/option-identity.json holds it to: a listed file may only lose places. Fix the new ones`
+        `err: ${listed}  breaks the rule in 3 places, more than the 2 packages/tooling/x/ledgers/option-identity.json holds it to: a listed file may only lose places. Fix the new ones`
       )
       const fell = yield* inTree(
-        { "packages/x/ledgers/option-identity.json": json({ [listed]: 2 }), [listed]: matched(1) },
+        { "packages/tooling/x/ledgers/option-identity.json": json({ [listed]: 2 }), [listed]: matched(1) },
         inRepository(law, spec)
       )
       expect(fell).toContain(
-        `err: ${listed}  breaks the rule in 1 places, fewer than the 2 packages/x/ledgers/option-identity.json holds it to: lower its number to 1`
+        `err: ${listed}  breaks the rule in 1 places, fewer than the 2 packages/tooling/x/ledgers/option-identity.json holds it to: lower its number to 1`
       )
     })
   )

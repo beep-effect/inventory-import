@@ -1,8 +1,0 @@
-{
-  "packages/access/web/src/AuditEvents.screen.tsx": 1,
-  "packages/access/web/src/People.screen.tsx": 3,
-  "packages/access/web/src/Session.atoms.ts": 3,
-  "packages/access/web/src/internal/People.atoms.ts": 1,
-  "packages/access/web/src/internal/authWords.ts": 1,
-  "packages/access/web/test/Session.storedKeys.test.ts": 2
-}

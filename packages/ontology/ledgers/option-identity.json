@@ -1,8 +1,0 @@
-{
-  "packages/ontology/src/Constructs.rules.ts": 1,
-  "packages/ontology/src/Pointers.rules.ts": 1,
-  "packages/ontology/src/ReasonMachine.service.ts": 1,
-  "packages/ontology/test/Pointers.test.ts": 3,
-  "packages/ontology/test/Reason.test.ts": 1,
-  "packages/ontology/test/support/coverage.ts": 2
-}

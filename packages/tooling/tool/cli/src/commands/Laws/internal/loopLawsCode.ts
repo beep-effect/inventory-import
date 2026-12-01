@@ -153,8 +153,22 @@ const onSomeOf = (handlers: Node): O.Option<Node> =>
     : O.none()
 
 /**
- * The places of `O.match(x, { onNone, onSome })`, or its data-last `O.match({ onNone, onSome })`, whose `onSome` gives
- * its value back: `identity`, `F.identity` or `(a) => a`. That is `O.getOrElse(x, onNone)`.
+ * Whether a node is `O.match(x, { onNone, onSome })`, or its data-last `O.match({ onNone, onSome })`, whose `onSome`
+ * gives its value back: `identity`, `F.identity` or `(a) => a`. That is `O.getOrElse(x, onNone)`, a fallback the
+ * defaults law counts as one (decision of 2026-12-01, "an O.match identity is a fallback").
+ *
+ * @example isIdentityMatch(parsedExpression("O.match(x, { onNone: () => 0, onSome: identity })")) // true
+ */
+export const isIdentityMatch = (node: Node): boolean =>
+  O.exists(
+    callOf(node),
+    ({ args, callee }) =>
+      O.exists(memberNames(callee), ({ name, owner }) => owner === "O" && name === "match") &&
+      O.exists(A.last(args), (handlers) => O.exists(onSomeOf(handlers), isIdentity))
+  )
+
+/**
+ * The places of an `O.match` whose `onSome` gives its value back (`isIdentityMatch`).
  *
  * @example identityMatches(parsed("O.match(x, { onNone: () => 0, onSome: identity })")) // [0]
  */
@@ -162,19 +176,7 @@ export const identityMatches = (program: Node): ReadonlyArray<number> =>
   A.map(
     nodesIn({
       program,
-      pick: (node): O.Option<true> =>
-        O.flatMap(callOf(node), ({ args, callee }) =>
-          O.match(memberNames(callee), {
-            onNone: () => false,
-            onSome: ({ name, owner }) => owner === "O" && name === "match"
-          }) &&
-          O.match(A.last(args), {
-            onNone: () => false,
-            onSome: (handlers) => O.match(onSomeOf(handlers), { onNone: () => false, onSome: isIdentity })
-          })
-            ? O.some(true)
-            : O.none()
-        )
+      pick: (node): O.Option<true> => (isIdentityMatch(node) ? O.some(true) : O.none())
     }),
     ({ at }) => at
   )

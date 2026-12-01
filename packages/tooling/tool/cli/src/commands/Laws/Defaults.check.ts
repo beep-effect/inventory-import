@@ -66,7 +66,7 @@ import { defaultsFindingFields, readDefaults, whatIsCounted } from "./internal/d
 import type { AtBase } from "./internal/ledger.ts"
 import { atBase, atBaseIs, noBase } from "./internal/ledger.ts"
 import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
-import { vendoredPathspecs } from "./internal/uiPackages.ts"
+import { isVendoredUi, vendoredPathspecs } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Defaults.rules")
 
@@ -336,6 +336,24 @@ const ownCode = A.appendAll(
 )
 
 /**
+ * Whether the law reads a file, from the root: `ownCode` asked of one path. A law that reads where this one does not
+ * asks it (`option-identity:check`, decision of 2026-12-01, "an O.match identity is a fallback"), and
+ * `test/Defaults.test.ts` holds it to a table of paths `ownCode` takes and leaves. Change the two together.
+ *
+ * @example defaultsReads("apps/inventory/src/web/a.tsx") // true
+ * @example defaultsReads("packages/tooling/tool/cli/src/a.ts") // false
+ */
+export const defaultsReads = (file: string): boolean =>
+  (Str.endsWith(".ts")(file) || Str.endsWith(".tsx")(file)) &&
+  !Str.startsWith("packages/tooling/")(file) &&
+  !Str.startsWith(".agents/")(file) &&
+  !Str.startsWith(`${scratchpadFolder}/`)(file) &&
+  !isVendoredUi(file) &&
+  /^(?:apps\/[^/]+\/(?:src|test)\/|packages\/(?:.+\/)?(?:src|test)\/|packages\/(?:client|review|foundation\/ui-system\/ui)\/)/.test(
+    file
+  )
+
+/**
  * What the law says: the tree holds to the baseline, the baseline was lowered, or each file that holds more than it
  * may with the places to change.
  */
@@ -478,7 +496,7 @@ export declare namespace DefaultsFinding {
 /** What to write instead, for each kind: the line an agent reads the moment it wrote the place. */
 const remedy: Readonly<Record<DefaultsKind, string>> = {
   fallback:
-    "a `??`, a `||` before a value, a getOrElse, a zero-argument synchronous onNone expression arrow returning a number, empty string/array/object, null or undefined in contract/domain/host, a Result.getOrThrow or Effect.runSync call in src outside tests, or a default on a parameter or a destructured name supplies a value the type should already hold. Put the starting value on the schema (S.withConstructorDefault, S.withDecodingDefaultTypeKey), or decode the absence to an Option where the value enters and O.match it where it is drawn, both cases said (SF-5)",
+    "a `??`, a `||` before a value, a getOrElse or an O.match whose onSome gives its value back, a zero-argument synchronous onNone expression arrow returning a number, empty string/array/object, null or undefined in contract/domain/host, a Result.getOrThrow or Effect.runSync call in src outside tests, or a default on a parameter or a destructured name supplies a value the type should already hold. Put the starting value on the schema (S.withConstructorDefault, S.withDecodingDefaultTypeKey), or decode the absence to an Option where the value enters and O.match it where it is drawn, both cases said (SF-5)",
   absence:
     "a comparison with null or undefined, or an unwrapped S.optionalKey in contract/domain/host. Give the optional key an OptionFrom*, a decoding default, absentAsNone or emptyWhenLeftOut wrapper. Decode the value where it enters (S.OptionFromOptionalKey, S.OptionFromNullOr, S.OptionFromNullishOr), then O.match, O.map or O.isSome; if it tells two cases apart, the type is a tagged union (SF-4, SF-6)",
   unwrap:
@@ -489,7 +507,7 @@ const remedy: Readonly<Record<DefaultsKind, string>> = {
 const testRemedy: Readonly<Record<DefaultsKind, string>> = {
   ...remedy,
   fallback:
-    "a `??` or a getOrElse in a test hides a value that is missing. Narrow with assertSome, assertDefined or assertSuccess from @effect/vitest/utils, which fail with the value",
+    "a `??`, a getOrElse or an O.match whose onSome gives its value back in a test hides a value that is missing. Narrow with assertSome, assertDefined or assertSuccess from @effect/vitest/utils, which fail with the value",
   absence:
     "a comparison with null or undefined, an unwrapped optionalKey, or an Option/Result/Exit guard in a test if or ternary. Narrow with assertSome, assertNone or assertDefined from @effect/vitest/utils; for Result use assertSuccess/assertFailure, and for Exit use assertExitSuccess/assertExitFailure"
 }

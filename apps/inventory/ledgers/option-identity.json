@@ -1,12 +1,4 @@
 {
   "apps/inventory/cli/src/commands/Build/BundleReport.rules.ts": 2,
-  "apps/inventory/cli/src/commands/Journey/GridKeys.rules.ts": 1,
-  "apps/inventory/src/api/v1/Document.rules.ts": 3,
-  "apps/inventory/src/web/Workspace.component.tsx": 1,
-  "apps/inventory/src/web/components/app/AppSidebar.component.tsx": 2,
-  "apps/inventory/src/web/pages/ActivityPage.screen.tsx": 1,
-  "apps/inventory/test/server/AddressLimit.test.ts": 1,
-  "apps/inventory/test/stack/Stack.slow.test.ts": 1,
-  "apps/inventory/test/web/session.test.ts": 1,
-  "apps/inventory/test/web/support/page.ts": 1
+  "apps/inventory/cli/src/commands/Journey/GridKeys.rules.ts": 1
 }

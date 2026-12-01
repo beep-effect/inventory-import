@@ -1,6 +1,0 @@
-{
-  "packages/catalog/host/src/DraftStore.adapter.ts": 1,
-  "packages/catalog/host/src/SuggestionStore.adapter.ts": 1,
-  "packages/catalog/host/src/internal/importColumns.ts": 1,
-  "packages/catalog/host/src/internal/importRows.ts": 1
-}

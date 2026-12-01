@@ -1,6 +1,0 @@
-{
-  "packages/catalog/contract/src/Import/Press.payload.ts": 1,
-  "packages/catalog/contract/src/Import/values/Change.value.ts": 1,
-  "packages/catalog/contract/src/Import/values/SavedDecisions.value.ts": 1,
-  "packages/catalog/contract/src/Staging/values/StagedCell.value.ts": 1
-}
