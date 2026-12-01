@@ -7,6 +7,7 @@
 
 import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -16,6 +17,10 @@ import * as Atom from "effect/reactivity/Atom"
 import { TriangleAlertIcon } from "lucide-react"
 import * as React from "react"
 import { toast } from "sonner"
+
+import { refCallback } from "@beep/browser/Dom.browser"
+import { focusReturned } from "@beep/browser/Focus.browser"
+import { perKey } from "@beep/browser/PerKey.runtime"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
@@ -27,7 +32,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { recheckRow, review, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
 import { readerWarnings } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { offersSuggestions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
-import { perKey, press, registryOf } from "@inventory/client/Api"
+import { press, registryOf } from "@inventory/client/Api"
 import { member } from "@inventory/client/MemberAtoms"
 import { toastCause } from "@inventory/client/SayError"
 import { hasRole } from "@inventory/kernel/Role"
@@ -95,7 +100,6 @@ import {
 import { acceptsWords } from "./ReviewDraft.atoms.ts"
 import { DimensionsForm, VendorsForm } from "./internal/CellForms.tsx"
 import { WhyFlagged } from "./internal/WhyFlagged.tsx"
-import { refCallback, restoreReviewFocus } from "./internal/browser.ts"
 import { heldBackSentence, notImportedColumn, reviewStepWords } from "./internal/format.tsx"
 import { totalText } from "./internal/itemText.ts"
 import type { LineGroup } from "./internal/leftOver.ts"
@@ -590,7 +594,7 @@ const goThere = (found: O.Option<HTMLElement>): void => {
   go()
   // Pressed in the import's own confirm step, which gives the Import button its focus back once it has closed (after
   // this is drawn): that one move is taken back, so the person lands on the line.
-  catalogRuntime().runFork(restoreReviewFocus(go))
+  catalogRuntime().runFork(focusReturned({ marked: "data-import-button", move: go, within: Duration.seconds(1) }))
 }
 
 const goToLine = refCallback(goThere)

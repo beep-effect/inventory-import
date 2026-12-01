@@ -18,6 +18,8 @@ import * as Atom from "effect/reactivity/Atom"
 
 import * as React from "react"
 
+import { data, droppedFiles, inputInPicker, query } from "@beep/browser/Dom.browser"
+
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { apiNow, registryOf } from "@inventory/client/Api"
@@ -61,7 +63,6 @@ import {
   isStoppable,
   progressOf
 } from "./Upload.state.ts"
-import { data, droppedFiles, inputInPicker, query } from "./internal/browser.ts"
 import { leftToDecide } from "./internal/format.tsx"
 import { resultOf } from "./internal/result.ts"
 import { importAddress } from "./internal/route.ts"

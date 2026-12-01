@@ -606,7 +606,7 @@ export const sourceDeclaresPerKey = (input: { readonly file: string; readonly so
  * Every build of a file that breaks the rule, or where and why it was not read. `home` is the folder (from the root,
  * with its closing slash) of the package that declares `perKey`.
  *
- * @example readAtomBuilds({ file: "a.screen.tsx", source: "import * as Atom from \"effect/reactivity/Atom\"\nconst a = Atom.make(1)", home: "packages/client/" }).found // [line 2, Atom.make, outside]
+ * @example readAtomBuilds({ file: "a.screen.tsx", source: "import * as Atom from \"effect/reactivity/Atom\"\nconst a = Atom.make(1)", home: "packages/foundation/browser/browser/" }).found // [line 2, Atom.make, outside]
  */
 export const readAtomBuilds = (input: {
   readonly file: string

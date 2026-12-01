@@ -27,6 +27,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
+import { localStore } from "@beep/browser/Storage.browser"
 import { throwInTest } from "@beep/test-throw"
 
 import { ReviewDecision } from "@inventory/review/ReviewDecision"
@@ -56,7 +57,7 @@ import {
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import { density } from "../src/Density.atoms.ts"
-import { localStore, storedJson } from "../src/internal/browser.ts"
+import { storedJson } from "../src/internal/keptStore.ts"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []

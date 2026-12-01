@@ -15,7 +15,6 @@
   "packages/review/src/internal/atomContext.adapter.ts": 1,
   "packages/review/src/internal/atoms/moves.ts": 1,
   "packages/review/src/internal/atoms/regionTable.ts": 1,
-  "packages/review/src/internal/browser.ts": 1,
   "packages/review/src/internal/draft/groups.ts": 1,
   "packages/review/src/internal/draft/heldCsv.ts": 1,
   "packages/review/src/internal/draft/lines.ts": 1,

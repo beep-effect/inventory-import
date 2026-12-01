@@ -47,7 +47,7 @@ describe("laws atom-builds, one file", () => {
   it("refuses a build in a screen, at module level and while a component draws, one place for each outermost build", () => {
     expect(
       inScreen(`${atom}import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
-import { perKey } from "@inventory/client/Api"
+import { perKey } from "@beep/browser/PerKey.runtime"
 const rows = Atom.make(1)
 const drawings = Atom.make(0).pipe(Atom.keepAlive)
 const keyed = perKey((id: string) => Atom.make(id))
@@ -420,7 +420,7 @@ describe("laws atom-builds, over a repository", () => {
       )
       expect(none).toEqual([
         unheld,
-        `err: no package's source exports perKey, so the law cannot tell where Atom.family may be called: export it from one package's src/ (packages/client/ on 2026-11-30, @beep/browser from step 7 of goals/ui-grammar); see docs/ui.md, "State is atoms"`
+        `err: no package's source exports perKey, so the law cannot tell where Atom.family may be called: export it from one package's src/ (@beep/browser, src/PerKey.runtime.ts); see docs/ui.md, "State is atoms"`
       ])
       const two = yield* inTree(
         { ...workspaces, "packages/catalog/web/src/Keys.atoms.ts": "export function perKey() {}\n" },

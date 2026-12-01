@@ -105,6 +105,16 @@ const cases: ReadonlyArray<Case> = [
     siblingKeys: {}
   },
   {
+    label: "foundation browser",
+    // The sibling was made by this command (step 7 of goals/ui-grammar), not by hand, so this case pins the shell
+    // against a later change to the command; it does not hold the command to an older practice.
+    request: { name: "clipboard", family: "foundation", kind: "browser" },
+    sibling: "packages/foundation/browser/browser",
+    siblingFiles: {},
+    shellFiles: {},
+    siblingKeys: {}
+  },
+  {
     label: "foundation modeling",
     request: { name: "money", family: "foundation", kind: "modeling" },
     sibling: "packages/foundation/modeling/csv",

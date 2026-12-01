@@ -39,7 +39,9 @@ const media = () => window.matchMedia("(prefers-color-scheme: dark)")
 const pageColour = { light: "#ffffff", dark: "#09090b" } as const
 
 // The browser's storage may refuse (a private window, blocked site data, a full disk): a refused read is light, and a
-// refused write lasts until reload. Not `@inventory/client/Storage`, which this package may not use.
+// refused write lasts until reload. `@beep/browser/Storage.browser` (`sharedStorage`) offers the same two calls; this
+// pair stays until the kit's house files move (step 8 of goals/ui-grammar), and either way the stored text stays the
+// bare word that `public/theme-init.js` reads before the page paints.
 const stored = O.liftThrowable((): string | null => window.localStorage.getItem(storageKey))
 const store = O.liftThrowable((next: Theme.Encoded): void => window.localStorage.setItem(storageKey, next))
 

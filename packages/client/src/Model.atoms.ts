@@ -44,12 +44,14 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type * as Reactivity from "effect/reactivity/Reactivity"
 import * as RpcClientError from "effect/rpc/RpcClientError"
 
+import { perKey } from "@beep/browser/PerKey.runtime"
+
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { RequestId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
 import type { ApiAtoms, Keeping, Query, QueryOptions } from "./Api.atoms.ts"
-import { apiRuntime, invalidate, keepUnwatched, later, makeApiAtoms, makeHolds, perKey } from "./Api.atoms.ts"
+import { apiRuntime, invalidate, keepUnwatched, later, makeApiAtoms, makeHolds } from "./Api.atoms.ts"
 import { newRequestId } from "./ApiRuntime.runtime.ts"
 import { askedAgainWhenBack } from "./Connection.atoms.ts"
 import type { NotSentElsewhere } from "./Member.atoms.ts"

@@ -36,7 +36,7 @@ const named = namedIn("packages/catalog/web/src/Rows.atoms.ts")
 
 const imports = `import * as Atom from "effect/reactivity/Atom"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
-import { perKey } from "@inventory/client/Api"
+import { perKey } from "@beep/browser/PerKey.runtime"
 `
 
 /** The workspaces of a small repository: a slice's web package, its domain, the kit and an app. */

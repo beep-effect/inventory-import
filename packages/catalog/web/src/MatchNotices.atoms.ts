@@ -11,12 +11,13 @@ import * as R from "effect/Record"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
+import { perKey } from "@beep/browser/PerKey.runtime"
+
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
 import type { ColumnsAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
 import type { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
-import { perKey } from "@inventory/client/Api"
 import { member } from "@inventory/client/MemberAtoms"
 import { hasRole } from "@inventory/kernel/Role"
 
