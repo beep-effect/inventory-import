@@ -236,8 +236,13 @@ const heldBy = (statement: Node): O.Option<Node> =>
     ? child(statement, "declaration")
     : O.some(statement)
 
-/** The names a binding pattern binds: an identifier's, or each of a destructuring's, defaults and rests included. */
-const boundBy = (pattern: Node): ReadonlyArray<Node> => {
+/**
+ * The names a binding pattern binds: an identifier's, or each of a destructuring's, defaults and rests included. Also
+ * read by block-files' rule `holds` (`uiHoldsCode.ts`), for the names a UI file exports.
+ *
+ * @example boundBy(pattern of "{ a, b: [c] }") // [a, c]
+ */
+export const boundBy = (pattern: Node): ReadonlyArray<Node> => {
   switch (pattern.type) {
     case "Identifier":
       return [pattern]

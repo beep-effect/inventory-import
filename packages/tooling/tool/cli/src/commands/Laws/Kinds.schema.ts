@@ -10,7 +10,9 @@
  * Every package of the workspace has a layer (goals/module-kinds-everywhere, step 5; decisions 14 and 26 to 31): the
  * four of a context, and one each for the kernel, a driver, the client, the review kit, the infrastructure, the
  * ontology, a tool, an app and a library. A library's file may be named for its module, with no ending (decision 15),
- * and one vendored from beep-effect is not asked (decision 29). The registry names no file by its path
+ * but a UI library's (the kit's and the form package's) since the UI layers' batch of kinds (2026-11-29), and one
+ * vendored from beep-effect is not asked (decision 29). The twelve kinds of the UI grammar each say what a UI file of
+ * theirs exports (`uiHolds`), which `laws block-files` reads. The registry names no file by its path
  * (goals/module-kinds-everywhere, step 15), but one: in a UI package `src/internal/` holds `identity.ts` and nothing
  * else (explorations/ideal-architecture, decisions of 2026-11-29: internal/ is no exemption in a UI package, and
  * identity.ts is the one file it holds), so `place` is told whether a file is UI.
@@ -128,6 +130,56 @@ export declare namespace Extension {
   export type Encoded = "ts" | "tsx"
 }
 
+/**
+ * What a UI file of a kind holds, as `laws block-files`' rule `holds` reads it from the file's syntax tree (goals/
+ * ui-grammar, "The grammar"; explorations/module-taxonomy, the UI layers' batch of kinds of 2026-11-29 and the rulings
+ * of 2026-11-30): `components` (a screen's and a component file's), `atoms`, `runtime`, `machine` (a web state file's,
+ * which rule `state` reads), `shape` (a UI value's), `functions` (a rules file's), `constants` (a data file's),
+ * `browser`, `hooks`, `form` and `entry` (a main file's, which exports nothing).
+ *
+ * @category schemas
+ */
+export const UiHolds = LiteralKit([
+  "components",
+  "atoms",
+  "runtime",
+  "machine",
+  "shape",
+  "functions",
+  "constants",
+  "browser",
+  "hooks",
+  "form",
+  "entry"
+]).pipe(
+  $I.annoteSchema("UiHolds", {
+    description: "What a UI file of a kind holds, as the rule holds of laws block-files reads it from its exports"
+  })
+)
+
+/**
+ * The decoded value of `UiHolds`.
+ *
+ * @category models
+ */
+export type UiHolds = typeof UiHolds.Type
+
+/** The encoded value of `UiHolds`, written out. */
+export declare namespace UiHolds {
+  export type Encoded =
+    | "components"
+    | "atoms"
+    | "runtime"
+    | "machine"
+    | "shape"
+    | "functions"
+    | "constants"
+    | "browser"
+    | "hooks"
+    | "form"
+    | "entry"
+}
+
 const blockKinds = (description: string) =>
   S.Array(S.String).pipe(
     S.annotateKey({ description }),
@@ -144,6 +196,9 @@ const blockKinds = (description: string) =>
  * of a model: such a kind leaves them at their starting values. `exportedBy` is read by `laws boundaries` for a model
  * and a contract and by `laws pattern-keys` for a UI package: each exports by one pattern key for each kind it opens
  * (`patternKey`, whose target takes the kind's `extension`), and a kind its layer is not listed for has none.
+ * `uiHolds` is set on the twelve kinds of the UI grammar alone and read by `laws block-files`' rule `holds` for a UI
+ * file (`internal/uiPackages.ts`) alone: a kind of the domain, the contract, the host or a package outside the UI leaves
+ * it at none, and no other law reads it.
  *
  * @category schemas
  */
@@ -194,7 +249,14 @@ export class Kind extends S.Opaque<Kind, { readonly brand: unique symbol }>()(
       S.withDecodingDefaultTypeKey(Effect.succeed({}))
     ),
     holds: blockKinds("The kinds of block a file with the ending may hold, whatever else it declares"),
-    beside: blockKinds("The kinds of block it may hold only when it declares the block its ending names")
+    beside: blockKinds("The kinds of block it may hold only when it declares the block its ending names"),
+    uiHolds: UiHolds.pipe(
+      S.annotateKey({
+        description: "What a UI file of the kind exports, which laws block-files' rule holds reads; none outside the UI"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   }).pipe($I.annoteSchema("Kind", { description: "One kind of file: what it declares, who holds it, who imports it" }))
 ) {}
 
@@ -212,6 +274,7 @@ export declare namespace Kind {
     readonly elsewhere?: { readonly [x: string]: string }
     readonly holds?: ReadonlyArray<string>
     readonly beside?: ReadonlyArray<string>
+    readonly uiHolds?: UiHolds.Encoded
   }
 }
 
@@ -317,7 +380,8 @@ export const kinds: Readonly<Record<string, Kind>> = {
     elsewhere: { web: aUiShape, review: aUiShape, app: aUiShape, library: aUiShape },
     importedBy: everyone,
     exportedBy: words,
-    folder: O.some("values")
+    folder: O.some("values"),
+    uiHolds: O.some("shape")
   }),
   schema: Kind.make({
     declares: "a schema that is no value object: a wire shape, a tool's input, a registry",
@@ -386,7 +450,8 @@ export const kinds: Readonly<Record<string, Kind>> = {
       web: "one machine: State, Message, Intent, initial and update, with the state's own cases, read whole as <Stem>State"
     },
     importedBy: everyone,
-    exportedBy: ["domain", ...opensToTheApp]
+    exportedBy: ["domain", ...opensToTheApp],
+    uiHolds: O.some("machine")
   }),
   transition: Kind.make({
     declares: "the rules of a step, each by its name",
@@ -403,7 +468,8 @@ export const kinds: Readonly<Record<string, Kind>> = {
     declares: "functions that ask for no service",
     heldBy: [...plain, "web"],
     importedBy: everyone,
-    exportedBy: [...words, ...opensToTheApp]
+    exportedBy: [...words, ...opensToTheApp],
+    uiHolds: O.some("functions")
   }),
   aggregate: Kind.make({
     declares: "one Domain.Aggregate",
@@ -535,14 +601,16 @@ export const kinds: Readonly<Record<string, Kind>> = {
     heldBy: ["web", "app"],
     importedBy: screens,
     exportedBy: opensToTheApp,
-    extension: "tsx"
+    extension: "tsx",
+    uiHolds: O.some("components")
   }),
   // No atom is built outside an atoms file or a runtime file (2026-11-29, the atoms rule refined after the dry run).
   atoms: Kind.make({
     declares: "atoms, write atoms and functions that answer an atom",
     heldBy: ["web", "client", "review", "app", "library"],
     importedBy: screens,
-    exportedBy: opensToTheApp
+    exportedBy: opensToTheApp,
+    uiHolds: O.some("atoms")
   }),
   runtime: Kind.make({
     declares:
@@ -558,14 +626,16 @@ export const kinds: Readonly<Record<string, Kind>> = {
         "the atom runtime, the factories that make a kit of atoms and the functions and Effects that work through the registry"
     },
     importedBy: screens,
-    exportedBy: opensToTheApp
+    exportedBy: opensToTheApp,
+    uiHolds: O.some("runtime")
   }),
   // One file is one form, made with `@inventory/form`, so a form is found by its name and its parity test stands
   // beside it (decision 37).
   form: Kind.make({
     declares: "one form: the schema of its fields, the rules across them, its submit",
     heldBy: ["web"],
-    importedBy: screens
+    importedBy: screens,
+    uiHolds: O.some("form")
   }),
   // The kinds of the packages outside a context (decisions 26 to 31). No package of a context holds one, so
   // `boundaries` asks no import of them.
@@ -589,14 +659,16 @@ export const kinds: Readonly<Record<string, Kind>> = {
     declares: "a process's entry: it wires the Layers and runs",
     heldBy: ["web", "ontology", "tool", "app"],
     elsewhere: { web: "an entry: the spreadsheet reader's worker" },
-    importedBy: everyone
+    importedBy: everyone,
+    uiHolds: O.some("entry")
   }),
   stack: Kind.make({ declares: "one Alchemy stack, or an entry of one", heldBy: ["infra"], importedBy: everyone }),
   data: Kind.make({
     declares: "a table of constants",
     heldBy: ["web", "review", "ontology", "tool", "app", "library"],
     importedBy: everyone,
-    exportedBy: opensToTheApp
+    exportedBy: opensToTheApp,
+    uiHolds: O.some("constants")
   }),
   vocab: Kind.make({
     declares: "a vocabulary, as one registry value",
@@ -617,19 +689,22 @@ export const kinds: Readonly<Record<string, Kind>> = {
     heldBy: ["web", "review", "app", "library"],
     importedBy: everyone,
     exportedBy: opensToTheApp,
-    extension: "tsx"
+    extension: "tsx",
+    uiHolds: O.some("components")
   }),
   // A driver's is a function Better Auth calls back; a UI layer's holds React hooks only.
   hook: Kind.make({
     declares: "a function a framework calls back: a React hook, a Better Auth hook",
     heldBy: ["web", "driver", "review", "app", "library"],
     elsewhere: { web: useFunctions, review: useFunctions, app: useFunctions, library: useFunctions },
-    importedBy: everyone
+    importedBy: everyone,
+    uiHolds: O.some("hooks")
   }),
   browser: Kind.make({
     declares: "a browser API, as calls that answer an Option or an Effect",
     heldBy: ["web", "client", "review", "app", "library"],
-    importedBy: everyone
+    importedBy: everyone,
+    uiHolds: O.some("browser")
   }),
   check: Kind.make({
     declares: "one check of the repository: its finding's schema, the Effect that reports and its sentence",
@@ -809,7 +884,9 @@ export const isUiIdentity = (file: string): boolean => /(^|\/)src\/internal\/ide
  * slice's web package, the client, the review kit, the kit and the form package, an app's `src/web/`. Outside UI a file
  * under `internal/` is its package's own and is not asked. In UI `internal/` is no exemption: `src/internal/identity.ts`
  * is held, and every other file under an `internal/` folder, a nested one included, is `Internal`. A library's file
- * with no ending is named for its module and is held.
+ * with no ending is named for its module and is held, but in UI (the kit and the form package): there it takes an
+ * ending like every other UI file (explorations/module-taxonomy, the UI layers' batch of kinds, 2026-11-29: "the kit's
+ * seven files named for their module take endings", which changes the second half of decision 29), so it is `NoEnding`.
  *
  * @example place({ file: "packages/review/src/internal/parts.tsx", layer: "review", ui: true }) // Placement.cases.Internal
  * @category rules
@@ -828,7 +905,7 @@ export const place = ({
       ? Placement.cases.Internal.make({})
       : Placement.cases.Held.make({})
     : O.match(endingOf(file), {
-        onNone: () => (layer === "library" ? Placement.cases.Held.make({}) : Placement.cases.NoEnding.make({})),
+        onNone: () => (layer === "library" && !ui ? Placement.cases.Held.make({}) : Placement.cases.NoEnding.make({})),
         onSome: (ending) =>
           O.match(R.get(renamed, ending), {
             onSome: (to) => Placement.cases.Renamed.make({ ending, to }),
