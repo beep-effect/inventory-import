@@ -1205,8 +1205,7 @@ describe("what changes between a judgement of the decisions and its write", () =
 describe("what a judgement read, and whether it is still so", () => {
   const item = { id: "00000000-0000-4000-8000-000000000401", sku: "AAA-0002", revision: 1 }
   const suggestion = "00000000-0000-4000-8000-000000000402"
-  const read = ItemsAsRead.make({
-    asked: true,
+  const read = ItemsAsRead.cases.performed.make({
     keys: ["AAA-0002"],
     items: [{ id: ItemId.make(item.id), revision: 1 }],
     created: [{ rowNumber: 3, part: 0 }],
