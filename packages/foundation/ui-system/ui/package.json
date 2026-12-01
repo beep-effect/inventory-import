@@ -130,7 +130,6 @@
     "./hooks/use-debounced-callback": "./src/hooks/use-debounced-callback.ts",
     "./hooks/use-mobile": "./src/hooks/use-mobile.ts",
     "./ProposalSource": "./src/ProposalSource.ts",
-    "./Route": "./src/Route.atoms.ts",
     "./Skeletons": "./src/Skeletons.component.tsx",
     "./Theme": "./src/Theme.tsx",
     "./theme.css": "./src/theme.css",

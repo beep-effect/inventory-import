@@ -31,7 +31,7 @@ import { useSavedProgress } from "@inventory/review/SavedProgressHook"
 import { when, whenShort } from "@inventory/ui/Dates.rules"
 import { ListTable } from "@inventory/ui/ListTable.component"
 import { PageHeader, PageHeaderContent, PageHeaderLine, PageHeaderTitle } from "@inventory/ui/PageHeader.component"
-import { navigate } from "@inventory/ui/Route"
+import { navigate } from "@inventory/ui/Route.browser"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {
   AlertDialog,

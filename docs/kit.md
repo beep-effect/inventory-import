@@ -200,7 +200,7 @@ const recordsTable = createDataTableConfig({
   columns: { name: { variant: "text" }, unit: { variant: "select" }, price: { variant: "number" }, date: {} },
   defaultSorting: [{ id: "code", desc: false }], enableGlobalFilter: true
 })
-// 2. The question for the server is an atom read from the address (`location` from `@inventory/ui/Route`), the same
+// 2. The question for the server is an atom read from the address (`location` from `@inventory/ui/Route.atoms`), the same
 //    address the table writes its state to; the page is a read whose question comes from it. Both at module level.
 const recordsQuestion = Atom.map(location, ({ params }) => recordsTable.parse(params.toString()))
 const recordsPage = catalogApi.query((api, get) => {

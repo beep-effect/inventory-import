@@ -57,7 +57,7 @@ import { ReviewState } from "@inventory/review/ReviewTypes"
 import type { ProgressScope, UntickedRows } from "@inventory/review/SavedProgress"
 import { restoredReview, storedReview } from "@inventory/review/SavedProgress"
 import { dropFile, progressOf, progressUnticked, progressWith } from "@inventory/review/SavedProgressHook"
-import { navigate } from "@inventory/ui/Route"
+import { navigate } from "@inventory/ui/Route.browser"
 
 import { call, callWrite, catalogRuntime } from "./Catalog.runtime.ts"
 import {

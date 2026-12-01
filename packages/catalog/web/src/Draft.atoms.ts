@@ -42,7 +42,7 @@ import type { OrganizationId } from "@inventory/kernel/Ids"
 import { kept } from "@inventory/review/Kept"
 import type { ProgressScope } from "@inventory/review/SavedProgress"
 import { progressKey } from "@inventory/review/SavedProgress"
-import { leavingApp } from "@inventory/ui/Route"
+import { leavingApp } from "@inventory/ui/Route.data"
 
 import { call, catalogRuntime } from "./Catalog.runtime.ts"
 import type { Draft, Named, Waiting } from "./Draft.state.ts"

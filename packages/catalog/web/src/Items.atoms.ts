@@ -19,7 +19,8 @@ import { itemPageSizes } from "@inventory/catalog-contract/Item/ItemQuery.payloa
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import { shown } from "@inventory/client/OptimisticAtoms"
-import { location, navigate } from "@inventory/ui/Route"
+import { location } from "@inventory/ui/Route.atoms"
+import { navigate } from "@inventory/ui/Route.browser"
 import { createDataTableConfig } from "@inventory/ui/components/data-table/data-table-config"
 
 import { catalogKeys } from "./Catalog.data.ts"

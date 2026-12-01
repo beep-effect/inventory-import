@@ -47,7 +47,7 @@ import {
   PageHeaderTitle
 } from "@inventory/ui/PageHeader.component"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
-import { navigate } from "@inventory/ui/Route"
+import { navigate } from "@inventory/ui/Route.browser"
 import { TableSkeleton } from "@inventory/ui/Skeletons"
 import { TableSearch } from "@inventory/ui/TableSearch.component"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"

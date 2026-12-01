@@ -40,7 +40,7 @@ import {
   PageHeaderLine,
   PageHeaderTitle
 } from "@inventory/ui/PageHeader.component"
-import { navigate } from "@inventory/ui/Route"
+import { navigate } from "@inventory/ui/Route.browser"
 import { Views } from "@inventory/ui/Views.component"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {

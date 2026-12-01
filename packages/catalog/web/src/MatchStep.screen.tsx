@@ -25,7 +25,7 @@ import {
   PageHeaderLine,
   PageHeaderTitle
 } from "@inventory/ui/PageHeader.component"
-import { navigate } from "@inventory/ui/Route"
+import { navigate } from "@inventory/ui/Route.browser"
 import { StatusPill } from "@inventory/ui/StatusPill.component"
 import { Button } from "@inventory/ui/components/button"
 import type { RecordColumn } from "@inventory/ui/components/data-table/data-table-records"
