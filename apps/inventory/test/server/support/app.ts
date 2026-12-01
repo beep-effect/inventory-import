@@ -69,6 +69,7 @@ import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import type { ImportBatchStoreShape } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
 import { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
+import type { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -420,11 +421,13 @@ export const testAppAround = (around: Layer.Layer<ImportStore, never, StoreNeeds
  * gate again, so the rows are behind the record for as long as the test says. `failWritten(n)` makes the next `n`
  * writes of those counts die before they are written, as a D1 that refuses a batch would. `failDraftAfter(n)` makes
  * the next `n` writes of `DraftRows` die once they are written, as a host that loses the answer of a batch D1 took
- * would, so the host hands the batch again; `draftWrites` counts every write `DraftRows` asked for. Everything else is
+ * would, so the host hands the batch again. `groupRows` holds only `DraftRows`' batches that carry an act on a group's
+ * rows (`GroupDecided`, in the group's stream); `draftWrites` counts every write `DraftRows` asked for. Everything else is
  * delivered as `ModelsInMemory` delivers it. Each call makes new gates, open.
  */
 export const heldStores = () => {
   const draftRows = Latch.makeUnsafe(true)
+  const groupRows = Latch.makeUnsafe(true)
   const batchesWritten = Latch.makeUnsafe(true)
   const failures = MutableRef.make(0)
   const lostAnswers = MutableRef.make(0)
@@ -439,13 +442,19 @@ export const heldStores = () => {
       const facts: DraftStoreShape["facts"] = real.facts
       const compared: DraftStoreShape["compared"] = real.compared
       const read: DraftStoreShape["read"] = real.read
+      // A batch that holds an act on a group's rows (a write whose place is in the group's stream) waits for
+      // `groupRows`, whole: the projection worked out each write's place from the batch as it was handed.
+      const inOrder = (writes: ReadonlyArray<DraftWrite>): Effect.Effect<void> =>
+        A.some(writes, (one) => Str.startsWith("Group/")(one.place.stream))
+          ? Effect.andThen(groupRows.await, real.write(writes))
+          : real.write(writes)
       const write: DraftStoreShape["write"] = (writes) =>
         Effect.andThen(
           draftRows.await,
           Effect.andThen(
             Effect.andThen(
               Effect.sync(() => MutableRef.set(asked, MutableRef.get(asked) + 1)),
-              real.write(writes)
+              inOrder(writes)
             ),
             Effect.suspend(() => {
               const left = MutableRef.get(lostAnswers)
@@ -486,6 +495,7 @@ export const heldStores = () => {
   return {
     models: Models.inMemoryOn({ platform: clockedPlatform, catalogStores: Layer.merge(CatalogStoresD1, gated) }),
     draftRows,
+    groupRows,
     batchesWritten,
     failWritten,
     failDraftAfter,
