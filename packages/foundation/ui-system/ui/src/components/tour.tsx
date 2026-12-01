@@ -1095,7 +1095,7 @@ function Tour(props: TourProps) {
     defaultFooter: false
   }))
 
-  const RootPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const RootPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <TourPartsContext.Provider value={parts}>
@@ -1314,7 +1314,7 @@ function TourStep(props: TourStepProps) {
     return null
   }
 
-  const StepPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const StepPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <TourPartsContext.Provider value={stepParts}>
@@ -1374,7 +1374,7 @@ function TourSpotlight(props: TourSpotlightProps) {
 
   if (!open && !forceMount) return null
 
-  const SpotlightPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const SpotlightPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <SpotlightPrimitive
@@ -1406,7 +1406,7 @@ function TourSpotlightRing(props: TourSpotlightRingProps) {
   if (!open && !forceMount) return null
   if (!spotlightRect) return null
 
-  const RingPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const RingPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <RingPrimitive
@@ -1489,7 +1489,7 @@ function TourArrow(props: TourArrowProps) {
         {...arrowProps}
         className={cn("block fill-popover stroke-border", className)}
       >
-        {asChild ? children : <polygon points="0,0 30,0 15,10" />}
+        {asChild === true ? children : <polygon points="0,0 30,0 15,10" />}
       </svg>
     </span>
   )
@@ -1500,7 +1500,7 @@ function TourHeader(props: DivProps) {
 
   const { dir } = useTourParts(HEADER_NAME)
 
-  const HeaderPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const HeaderPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <HeaderPrimitive
@@ -1517,7 +1517,7 @@ function TourTitle(props: DivProps) {
 
   const { dir, step } = useTourParts(TITLE_NAME)
 
-  const TitlePrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const TitlePrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <TitlePrimitive
@@ -1535,7 +1535,7 @@ function TourDescription(props: DivProps) {
 
   const { dir, step } = useTourParts(DESCRIPTION_NAME)
 
-  const DescriptionPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const DescriptionPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <DescriptionPrimitive
@@ -1564,7 +1564,7 @@ function TourClose(props: TourCloseProps) {
     closeTour(tour)
   }
 
-  const ClosePrimitive = asChild ? SlotPrimitive.Slot : "button"
+  const ClosePrimitive = asChild === true ? SlotPrimitive.Slot : "button"
 
   return (
     <ClosePrimitive
@@ -1688,7 +1688,7 @@ function TourStepCounter(props: TourStepCounterProps) {
   const { tour, value } = useTourParts(STEP_COUNTER_NAME)
   const steps = useAtomValue(tour.steps)
 
-  const StepCounterPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const StepCounterPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <StepCounterPrimitive
@@ -1712,7 +1712,7 @@ function TourFooter(props: DivProps) {
   const footerRef = useAtomValue(footerRefs(refKey([instance, ref, step, parts.defaultFooter])))
   footerRef.draw(footer.attach({ userRef: ref, step, isDefault: parts.defaultFooter }))
 
-  const FooterPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const FooterPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <FooterPrimitive

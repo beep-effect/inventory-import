@@ -17,6 +17,7 @@
 import * as A from "effect/Array"
 import type * as Duration from "effect/Duration"
 import { dual } from "effect/Function"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
 import type { RowData, Table } from "@tanstack/react-table"
@@ -37,7 +38,7 @@ export function keepOne<T>(): Keep<T> {
     if (
       last !== null &&
       last.deps.length === deps.length &&
-      last.deps.every((dep, index) => Object.is(dep, deps[index]))
+      A.every(last.deps, (dep, index) => Object.is(dep, deps[index]))
     ) {
       return last.value
     }
@@ -87,7 +88,7 @@ export const afterCommitOf: {
   ): (() => void) => {
     const values = table._reactivity.createReadonlyAtom(read, {
       debugName: "dataGridDependencies",
-      compare: (a, b) => a.length === b.length && a.every((item, index) => Object.is(item, b[index]))
+      compare: (a, b) => a.length === b.length && A.every(a, (item, index) => Object.is(item, b[index]))
     })
     const subscription = values.subscribe(() => listener())
     return () => subscription.unsubscribe()
@@ -179,6 +180,6 @@ export function refKey(deps: ReadonlyArray<unknown>): string {
 let firefox: boolean | null = null
 
 export function getIsFirefox(): boolean {
-  if (firefox === null) firefox = typeof navigator !== "undefined" && navigator.userAgent.includes("Firefox")
+  if (firefox === null) firefox = typeof navigator !== "undefined" && Str.includes("Firefox")(navigator.userAgent)
   return firefox
 }

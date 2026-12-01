@@ -826,7 +826,7 @@ function Stepper(props: StepperProps) {
     item: null
   }
 
-  const RootPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const RootPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <ScopeContext.Provider value={scope}>
@@ -904,7 +904,7 @@ function StepperList(props: DivProps) {
     list.clickFocus.press()
   }
 
-  const ListPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const ListPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <ScopeContext.Provider value={{ ...scope, list }}>
@@ -960,7 +960,7 @@ function StepperItem(props: StepperItemProps) {
   const stepState = stepOf(steps, itemValue)
   const dataState = getDataState(steps, value, itemValue, stepState, {})
 
-  const ItemPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const ItemPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <ScopeContext.Provider value={{ ...scope, item: itemValue }}>
@@ -1152,7 +1152,7 @@ function StepperTrigger(props: ButtonProps) {
     }
   }
 
-  const TriggerPrimitive = asChild ? SlotPrimitive.Slot : "button"
+  const TriggerPrimitive = asChild === true ? SlotPrimitive.Slot : "button"
 
   return (
     <TriggerPrimitive
@@ -1202,7 +1202,7 @@ function StepperIndicator(props: StepperIndicatorProps) {
 
   const dataState = getDataState(steps, value, itemValue, stepState, {})
 
-  const IndicatorPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const IndicatorPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   // Local patch: only the current step is filled; done steps are outlined ticks (a row of filled icon circles
   // read as decoration and failed the taste inspector in dark).
@@ -1253,7 +1253,7 @@ function StepperSeparator(props: StepperSeparatorProps) {
 
   const dataState = getDataState(steps, value, itemValue, stepOf(steps, itemValue), { variant: "separator" })
 
-  const SeparatorPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const SeparatorPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <SeparatorPrimitive
@@ -1290,7 +1290,7 @@ function StepperTitle(props: StepperTitleProps) {
 
   const titleId = getId(context.rootId, "title", itemValue)
 
-  const TitlePrimitive = asChild ? SlotPrimitive.Slot : "span"
+  const TitlePrimitive = asChild === true ? SlotPrimitive.Slot : "span"
 
   return (
     <TitlePrimitive
@@ -1317,7 +1317,7 @@ function StepperDescription(props: StepperDescriptionProps) {
 
   const descriptionId = getId(context.rootId, "description", itemValue)
 
-  const DescriptionPrimitive = asChild ? SlotPrimitive.Slot : "span"
+  const DescriptionPrimitive = asChild === true ? SlotPrimitive.Slot : "span"
 
   return (
     <DescriptionPrimitive
@@ -1347,7 +1347,7 @@ function StepperContent(props: StepperContentProps) {
 
   if (valueProp !== value && !forceMount) return null
 
-  const ContentPrimitive = asChild ? SlotPrimitive.Slot : "div"
+  const ContentPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
   return (
     <ContentPrimitive
@@ -1387,7 +1387,7 @@ function StepperPrev(props: ButtonProps) {
     }
   }
 
-  const PrevPrimitive = asChild ? SlotPrimitive.Slot : "button"
+  const PrevPrimitive = asChild === true ? SlotPrimitive.Slot : "button"
 
   return <PrevPrimitive type="button" data-slot="stepper-prev" disabled={isDisabled} {...prevProps} onClick={onClick} />
 }
@@ -1416,7 +1416,7 @@ function StepperNext(props: ButtonProps) {
     }
   }
 
-  const NextPrimitive = asChild ? SlotPrimitive.Slot : "button"
+  const NextPrimitive = asChild === true ? SlotPrimitive.Slot : "button"
 
   return <NextPrimitive type="button" data-slot="stepper-next" disabled={isDisabled} {...nextProps} onClick={onClick} />
 }

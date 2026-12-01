@@ -18,7 +18,11 @@
 
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -104,7 +108,7 @@ export function DataGrid<TData extends RowData>({
         stretchColumns={stretchColumns}
         onRowAdd={onRowAdd}
       />
-      {actionBar ? <DataGridActionBar table={table} actionBar={actionBar} /> : null}
+      {P.isTruthy(actionBar) ? <DataGridActionBar table={table} actionBar={actionBar} /> : null}
     </div>
   )
 }
@@ -219,7 +223,7 @@ function makeViewport<TData extends RowData>(registry: AtomRegistry.AtomRegistry
   function measure() {
     const draw = latest.current
     const dataGrid = draw?.dataGridRef.current
-    if (!draw || !dataGrid) return
+    if (draw === null || P.isNullish(dataGrid)) return
     const header = draw.headerRef.current
     const footer = draw.footerRef.current
     const gridRect = dataGrid.getBoundingClientRect()
@@ -251,15 +255,15 @@ function makeViewport<TData extends RowData>(registry: AtomRegistry.AtomRegistry
     // effects), and both virtualizers measure again a frame after this table's columns, order, pinning, sizes,
     // visibility or sorting change, and once at once. Its cleanup empties only the boxes that still hold what it put.
     gridRefFor: (owner) => (node) => {
-      if (!node) return undefined
+      if (node === null) return undefined
       const { dataGridRef, headerRef, rowVirtualizerRef, columnVirtualizerRef, atoms } = owner
       const header = headerRef.current
       dataGridRef.current = node
       observe(node)
-      if (header) observe(header)
+      if (header !== null) observe(header)
       measure()
       const attached = virtualizers.current
-      if (attached) {
+      if (attached !== null) {
         rowVirtualizerRef.current = attached.row
         columnVirtualizerRef.current = attached.column
       }
@@ -284,14 +288,14 @@ function makeViewport<TData extends RowData>(registry: AtomRegistry.AtomRegistry
         cancelAnimationFrame(frame)
         for (const subscription of subscriptions) subscription.unsubscribe()
         observer?.unobserve(node)
-        if (header) observer?.unobserve(header)
+        if (header !== null) observer?.unobserve(header)
         if (dataGridRef.current === node) dataGridRef.current = null
-        if (attached && rowVirtualizerRef.current === attached.row) rowVirtualizerRef.current = null
-        if (attached && columnVirtualizerRef.current === attached.column) columnVirtualizerRef.current = null
+        if (attached !== null && rowVirtualizerRef.current === attached.row) rowVirtualizerRef.current = null
+        if (attached !== null && columnVirtualizerRef.current === attached.column) columnVirtualizerRef.current = null
       }
     },
     footerRefFor: (footerRef) => (node) => {
-      if (!node) return undefined
+      if (node === null) return undefined
       footerRef.current = node
       observe(node)
       measure()
@@ -305,7 +309,7 @@ function makeViewport<TData extends RowData>(registry: AtomRegistry.AtomRegistry
     // out is what the next draw compares with, as upstream's layout effect recorded it after each commit.
     onRowVirtualizerChange: (virtualizer) => {
       const draw = latest.current
-      if (!draw) return
+      if (draw === null) return
       const offset = virtualizer.scrollOffset ?? 0
       scroll.current = {
         offset,
@@ -320,11 +324,11 @@ function makeViewport<TData extends RowData>(registry: AtomRegistry.AtomRegistry
     },
     onRowAdd: (event) => {
       const action = latest.current?.onRowAdd?.(event)
-      if (action) pageRuntime().runFork(action)
+      if (action !== undefined) pageRuntime().runFork(action)
     },
     onFooterCellKeyDown: (event) => {
       const onRowAdd = latest.current?.onRowAdd
-      if (!onRowAdd) return
+      if (onRowAdd === undefined) return
 
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault()
@@ -406,10 +410,12 @@ function DataGridViewport<TData extends RowData>({
 
   const isColumnVirtualizationEnabled = !stretchColumns && headerGroups.length === 1
   const enableCellEditing = table.options.enableCellEditing
-  const hasFooter = !readOnly && !!onRowAddProp
+  const hasFooter = !readOnly && onRowAddProp !== undefined
 
-  const rowRangeExtractor = viewport.keep.rowRangeExtractor([rowVirtualizerRef, rowSize], () => {
-    return ({ startIndex, endIndex, overscan: overscanProp, count }: Range) => {
+  const rowRangeExtractor = viewport.keep.rowRangeExtractor(
+    [rowVirtualizerRef, rowSize],
+    () =>
+      ({ startIndex, endIndex, overscan: overscanProp, count }: Range) => {
       const overscan = viewport.scroll.current.isJumping ? 0 : overscanProp
       const direction = rowVirtualizerRef.current?.scrollDirection ?? null
       const before =
@@ -428,7 +434,7 @@ function DataGridViewport<TData extends RowData>({
       }
       return indexes
     }
-  })
+  )
 
   const getRowKey = viewport.keep.getRowKey([rowSize], () => (index: number) => `${index}:${rowSize}`)
 
@@ -450,8 +456,11 @@ function DataGridViewport<TData extends RowData>({
     const activeColumnIds = [table.getFocusedCell()?.column.id, table.atoms.editingCell.get()?.columnId]
     const columnsNow = viewport.latest.current?.centerColumns ?? []
     for (const columnId of activeColumnIds) {
-      if (!columnId) continue
-      const index = columnsNow.findIndex((column) => column.id === columnId)
+      if (columnId === undefined || columnId === "") continue
+      const index = O.getOrElse(
+        A.findFirstIndex(columnsNow, (column) => column.id === columnId),
+        () => -1
+      )
       if (index !== -1 && !indexes.includes(index)) indexes.push(index)
     }
     return indexes.sort((a, b) => a - b)
@@ -508,7 +517,13 @@ function DataGridViewport<TData extends RowData>({
 
   // `getCanEdit` reads these table options, so they make the set anew.
   const readOnlyColumnIds = viewport.keep.readOnlyColumnIds([leafColumns, readOnly, enableCellEditing], () =>
-    HashSet.fromIterable(leafColumns.filter((column) => !column.getCanEdit()).map((column) => column.id))
+    HashSet.fromIterable(
+      pipe(
+        leafColumns,
+        A.filter((column) => !column.getCanEdit()),
+        A.map((column) => column.id)
+      )
+    )
   )
 
   const rowContext = viewport.keep.rowContext([stretchColumns, adjustLayout, readOnlyColumnIds, rowMapRef], () => ({
@@ -566,9 +581,10 @@ function DataGridViewport<TData extends RowData>({
           }
         >
           <DataGridRowContext value={rowContext}>
-            {rowVirtualizer.getVirtualItems().map((virtualItem, _, items) => {
+            {pipe(rowVirtualizer.getVirtualItems(), (items) =>
+              A.map(items, (virtualItem) => {
               const row = rows[virtualItem.index]
-              if (!row) return null
+              if (row === undefined) return null
 
               return (
                 <DataGridRow
@@ -580,7 +596,8 @@ function DataGridViewport<TData extends RowData>({
                   isScrolling={isScrolling || deferredIsScrolling}
                 />
               )
-            })}
+            })
+            )}
           </DataGridRowContext>
         </div>
       </div>
@@ -645,20 +662,21 @@ function getColumnWindowKey(params: {
 }
 
 function parseColumnWindowKey(key: string): ColumnWindow | null {
-  if (!key) return null
-  const [startCount, centerCount, centerStart, centerEnd, items = ""] = key.split("|")
+  if (key === "") return null
+  const [startCount, centerCount, centerStart, centerEnd, items = ""] = Str.split(key, "|")
   return {
     startCount: Number(startCount),
     centerCount: Number(centerCount),
     centerStart: Number(centerStart),
     centerEnd: Number(centerEnd),
-    items: items
-      .split(",")
-      .filter(Boolean)
-      .map((item) => {
-        const [index, start, end] = item.split(":").map(Number)
+    items: pipe(
+      Str.split(items, ","),
+      A.filter((item) => item !== ""),
+      A.map((item) => {
+        const [index, start, end] = A.map(Str.split(item, ":"), Number)
         return { index: index ?? 0, start: start ?? 0, end: end ?? 0 }
       })
+    )
   }
 }
 
@@ -706,7 +724,7 @@ function DataGridHeaderImpl<TData extends RowData>({
           ref={headerRef}
           className="sticky top-0 z-30 grid border-b bg-background"
         >
-          {headerGroups.map((headerGroup, rowIndex) => (
+          {A.map(headerGroups, (headerGroup, rowIndex) => (
             <div
               key={headerGroup.id}
               role="row"
@@ -715,7 +733,7 @@ function DataGridHeaderImpl<TData extends RowData>({
               tabIndex={-1}
               className="flex w-full overflow-x-clip"
             >
-              {getWindowedColumns(headerGroup.headers, columnWindow).map((entry) => {
+              {A.map(getWindowedColumns(headerGroup.headers, columnWindow), (entry) => {
                 if (entry.type === "spacer") {
                   return <div key={entry.key} aria-hidden="true" className="shrink-0" style={{ width: entry.size }} />
                 }
@@ -743,7 +761,7 @@ function DataGridHeaderImpl<TData extends RowData>({
                     key={header.id}
                     role="columnheader"
                     aria-colindex={columnIndex + 1}
-                    aria-sort={primarySort ? (primarySort.desc ? "descending" : "ascending") : undefined}
+                    aria-sort={primarySort !== null ? (primarySort.desc ? "descending" : "ascending") : undefined}
                     data-slot="data-grid-header-cell"
                     data-column-id={header.column.id}
                     tabIndex={-1}
@@ -798,7 +816,7 @@ function onDataGridContextMenu(event: React.MouseEvent<HTMLDivElement>) {
 }
 
 function onHeaderCellMouseDown(event: React.MouseEvent<HTMLDivElement>) {
-  if (!event.currentTarget.querySelector("button, input, a[href]")) {
+  if (event.currentTarget.querySelector("button, input, a[href]") === null) {
     event.preventDefault()
   }
 }

@@ -8,6 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Match from "effect/Match"
+import * as O from "effect/Option"
 
 import type { Cell, ColumnPinningPosition, RowData } from "@tanstack/react-table"
 import { cn } from "cn"
@@ -170,10 +171,16 @@ function getPreviewContent<TData extends RowData>({
     }),
     Match.when({ variant: "select" }, (meta): CellPreview => {
       const selectedValue = getOptionCellValue(value)
-      const label = meta.options.find((option) => option.value === selectedValue)?.label ?? selectedValue
+      const label = O.getOrElse(
+        O.map(
+          A.findFirst(meta.options, (option) => option.value === selectedValue),
+          (option) => option.label
+        ),
+        () => selectedValue
+      )
 
       return {
-        content: label ? (
+        content: label !== undefined && label !== "" ? (
           <span dir="auto" className={cn(BADGE_CLASS_NAME, "h-auto whitespace-pre-wrap", lineClampClassName)}>
             {label}
           </span>
@@ -184,7 +191,15 @@ function getPreviewContent<TData extends RowData>({
       const values = getOptionsCellValue(value)
       if (A.isReadonlyArrayEmpty(values)) return { content: null }
 
-      const labels = values.map((item) => meta.options.find((option) => option.value === item)?.label ?? item)
+      const labels = A.map(values, (item) =>
+        O.getOrElse(
+          O.map(
+            A.findFirst(meta.options, (option) => option.value === item),
+            (option) => option.label
+          ),
+          () => item
+        )
+      )
       const { visibleItems, hiddenCount } = getBadgeOverflow({
         items: labels,
         getLabel: (label) => label,
@@ -196,7 +211,7 @@ function getPreviewContent<TData extends RowData>({
         className: BADGE_LIST_CLASS_NAME,
         content: (
           <>
-            {visibleItems.map((label, index) => (
+            {A.map(visibleItems, (label, index) => (
               <span
                 key={values[index]}
                 className={cn(
@@ -237,7 +252,7 @@ function getPreviewContent<TData extends RowData>({
         className: BADGE_LIST_CLASS_NAME,
         content: (
           <>
-            {visibleItems.map((file) => {
+            {A.map(visibleItems, (file) => {
               const FileIcon = getFileIcon(file.type)
               return (
                 <span key={file.id} className={cn(BADGE_CLASS_NAME, "gap-1")}>
@@ -263,7 +278,7 @@ function getPreviewContent<TData extends RowData>({
         content: (
           <div
             dir="auto"
-            data-invalid={date && !parseLocalDate(date) ? "" : undefined}
+            data-invalid={date !== "" && parseLocalDate(date) === null ? "" : undefined}
             className={cn(lineClampClassName, "data-invalid:text-destructive")}
           >
             {formatDateForDisplay(date)}
@@ -273,13 +288,13 @@ function getPreviewContent<TData extends RowData>({
     }),
     Match.when({ variant: "url" }, (): CellPreview => {
       const url = getTextCellValue(value)
-      if (!url) return { content: null }
+      if (url === "") return { content: null }
 
       return {
         content: (
           <div dir="auto" className={cn("size-full overflow-hidden", lineClampClassName)}>
             <span
-              data-invalid={getUrlHref(url) ? undefined : ""}
+              data-invalid={getUrlHref(url) !== "" ? undefined : ""}
               className="truncate text-primary underline decoration-primary/30 underline-offset-2 data-invalid:text-destructive data-invalid:decoration-destructive/50"
             >
               {url}
@@ -298,14 +313,14 @@ function getPreviewContent<TData extends RowData>({
         )
       }
     }),
-    Match.orElse((): CellPreview => {
-      return {
+    Match.orElse(
+      (): CellPreview => ({
         content: (
           <div dir="auto" className={lineClampClassName}>
             {getTextCellValue(value)}
           </div>
         )
-      }
-    })
+      })
+    )
   )
 }

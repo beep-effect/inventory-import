@@ -63,7 +63,7 @@ const getIsValueSelected: {
   (multiple: boolean, itemValue: string): (value: string | string[] | undefined) => boolean
   (value: string | string[] | undefined, multiple: boolean, itemValue: string): boolean
 } = dual(3, (value: string | string[] | undefined, multiple: boolean, itemValue: string): boolean => {
-  if (multiple) return Array.isArray(value) && value.includes(itemValue)
+  if (multiple) return A.isArray(value) && value.includes(itemValue)
   return value === itemValue
 })
 
@@ -71,16 +71,16 @@ const labelsCache = new WeakMap<FacetedOption[], HashMap.HashMap<string, string>
 
 function getLabels(items: FacetedOption[]) {
   let labels = labelsCache.get(items)
-  if (!labels) {
-    labels = HashMap.fromIterable(items.map((item) => Tuple.make(item.value, item.label)))
+  if (labels === undefined) {
+    labels = HashMap.fromIterable(A.map(items, (item) => Tuple.make(item.value, item.label)))
     labelsCache.set(items, labels)
   }
   return labels
 }
 
 function getSelectedValues(value: string | string[] | undefined) {
-  if (Array.isArray(value)) return value
-  return value ? [value] : []
+  if (A.isArray(value)) return value
+  return value !== undefined && value !== "" ? [value] : []
 }
 
 const getSelectedItems: {
@@ -89,7 +89,7 @@ const getSelectedItems: {
 } = dual(2, (values: string[], items: FacetedOption[]): FacetedOption[] => {
   const labels = getLabels(items)
 
-  return values.map((value) => ({
+  return A.map(values, (value) => ({
     label: O.match(HashMap.get(labels, value), { onNone: () => value, onSome: (label) => label }),
     value
   }))
@@ -110,7 +110,7 @@ const getIsFacetedSelectedValue: {
     multiple: Multiple
   ): value is FacetedSelectedValue<Multiple> | undefined => {
     if (value === undefined) return true
-    return multiple ? Array.isArray(value) : typeof value === "string"
+    return multiple ? A.isArray(value) : typeof value === "string"
   }
 )
 
@@ -128,24 +128,23 @@ const composeEventHandlers: {
   <E extends { readonly defaultPrevented: boolean }>(
     theirs: ((event: E) => void) | undefined,
     ours: (event: E) => void
-  ): ((event: E) => void) => {
-    return (event: E) => {
-      theirs?.(event)
-      if (!event.defaultPrevented) ours(event)
-    }
+  ): ((event: E) => void) =>
+  (event: E) => {
+    theirs?.(event)
+    if (!event.defaultPrevented) ours(event)
   }
 )
 
 /** One ref callback that hands the node to each ref, and cleans up after each when the node goes. */
 function composeRefs<T>(...refs: ReadonlyArray<React.Ref<T> | undefined>): React.RefCallback<T> {
   return (node) => {
-    const cleanups = refs.map((ref) => {
+    const cleanups = A.map(refs, (ref) => {
       if (typeof ref === "function") return ref(node)
       if (ref !== null && ref !== undefined) ref.current = node
       return undefined
     })
     return () => {
-      cleanups.forEach((cleanup, index) => {
+      A.forEach(cleanups, (cleanup, index) => {
         const ref = refs[index]
         if (typeof cleanup === "function") cleanup()
         else if (typeof ref === "function") ref(null)
@@ -162,7 +161,7 @@ function useFacetedState(name: string) {
   // would need them written during the draw or after it, in an effect.
   // oxlint-disable-next-line no-restricted-properties
   const state = React.useContext(FacetedContext)
-  if (!state) {
+  if (state === null) {
     throw new Error(`\`${name}\` must be used within \`Faceted\`.`)
   }
   return state
@@ -212,10 +211,10 @@ function Faceted<Multiple extends boolean = false>({
     multiple,
     selectItem: (selectedValue) => {
       if (multiple) {
-        const selected = Array.isArray(value) ? value : []
+        const selected = A.isArray(value) ? value : []
         commitValue(
           selected.includes(selectedValue)
-            ? selected.filter((item) => item !== selectedValue)
+            ? A.filter(selected, (item) => item !== selectedValue)
             : [...selected, selectedValue]
         )
         return
@@ -281,7 +280,7 @@ function FacetedValue({ placeholder = "Select options...", children }: FacetedVa
               <bdi>{values.length} selected</bdi>
             </FacetedBadge>
           ) : (
-            selected.map((selectedItem) => (
+            A.map(selected, (selectedItem) => (
               <FacetedBadge key={selectedItem.value}>
                 <bdi className="truncate">{selectedItem.label}</bdi>
               </FacetedBadge>
@@ -289,7 +288,7 @@ function FacetedValue({ placeholder = "Select options...", children }: FacetedVa
           )}
         </FacetedBadgeList>
       ) : (
-        <bdi className="truncate">{item ? item.label : placeholder}</bdi>
+        <bdi className="truncate">{item !== undefined ? item.label : placeholder}</bdi>
       )}
       <ChevronDown className="ml-auto size-4 shrink-0 text-muted-foreground" />
     </span>
@@ -311,7 +310,7 @@ interface FacetedBadgeProps extends React.ComponentProps<"span"> {
 }
 
 function FacetedBadge({ className, asChild = false, ...props }: FacetedBadgeProps) {
-  const Comp = asChild ? Slot.Root : "span"
+  const Comp = asChild === true ? Slot.Root : "span"
 
   return (
     <Comp
@@ -360,11 +359,11 @@ interface FacetedInputProps extends React.ComponentProps<typeof CommandPrimitive
  */
 function followActiveItem(input: HTMLInputElement | null) {
   const root = input?.closest("[cmdk-root]")
-  if (!input || !root) return
+  if (input === null || root === null || root === undefined) return
 
   const onSync = () => {
     const id = root.querySelector("[cmdk-item][aria-selected='true']")?.id
-    if (!id) {
+    if (id === undefined || id === "") {
       input.removeAttribute("aria-activedescendant")
       return
     }
@@ -482,7 +481,7 @@ function FacetedItem({ value, onSelect, ...props }: FacetedItemProps) {
       data-checked={isSelected || undefined}
       aria-checked={isSelected}
       onSelect={() => {
-        if (onSelect) {
+        if (onSelect !== undefined) {
           onSelect(value)
           return
         }
