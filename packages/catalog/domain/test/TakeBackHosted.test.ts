@@ -6,7 +6,8 @@
  * what each valid act does, not a proof; the saga and the policy have no rule the prover reads.
  *
  * The one thing not to break: an item someone changed since the import wrote it is counted kept and named by its
- * row, and the reopen still goes through.
+ * row, and the reopen still goes through. Where D1 kept an item the model never saw changed (an edit on the Items
+ * page, until `EditItem` at move 4), D1's take-back stands and the walk logs the disagreement once.
  *
  * @packageDocumentation
  */
@@ -17,6 +18,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -79,15 +81,27 @@ type Ran = {
   readonly reopened: Exit.Exit<unknown, unknown>
   /** The import after the reopen. */
   readonly after: ImportState.State
+  /** Each warning logged while it ran, with what it named. */
+  readonly warned: ReadonlyArray<{ readonly message: unknown; readonly said: unknown }>
 }
+
+/**
+ * How the created item stands at the press: as written; changed in the model (an edit the model saw); or kept by D1
+ * alone, so the endpoint sends D1's count of one kept while the model holds it unchanged.
+ */
+type Edit = "none" | "inModel" | "inD1Only"
 
 /**
  * Confirms the plan on the hosted `Catalog` (the bolt stored first, as the replace expects), lets the items be written,
  * edits the created item when asked, presses Take back, lets the walk run, and reopens.
  */
-const takenBackThenReopened = Effect.fnUntraced(function* (
-  editCreated: boolean
-): Effect.fn.Return<Ran, never, Scope.Scope> {
+const takenBackThenReopened = Effect.fnUntraced(function* (edit: Edit): Effect.fn.Return<Ran, never, Scope.Scope> {
+  const warned: Array<{ readonly message: unknown; readonly said: unknown }> = []
+  const keepingWarnings = Logger.layer([
+    Logger.make(({ logLevel, message }) => {
+      if (logLevel === "Warn") warned.push({ message: A.isArray(message) ? message[0] : message, said: A.isArray(message) ? message[1] : undefined })
+    })
+  ])
   const memory = yield* Effect.clockWith((clock) =>
     Effect.succeed(InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() }))
   )
@@ -97,7 +111,8 @@ const takenBackThenReopened = Effect.fnUntraced(function* (
       Layer.provide(EveryoneStillIn),
       Layer.provideMerge(ConfirmPlanStoreMemory),
       Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
-      Layer.provide(draftRowsMemory)
+      Layer.provide(draftRowsMemory),
+      Layer.provide(keepingWarnings)
     )
   ).pipe(Effect.orDie)
   const imports = Context.get(model, Import)
@@ -174,7 +189,7 @@ const takenBackThenReopened = Effect.fnUntraced(function* (
     .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
   yield* Effect.repeat(tick, { times: 5 })
   // Dana edits the item the import created: it is on a version the import did not make.
-  if (editCreated) {
+  if (edit === "inModel") {
     const stored = yield* items.get(Item.ref(`${organizationId}/${ready.sku}`))
     const fields = yield* S.encodeEffect(itemText)(ItemFields.make({ ...ready.item, name: "Edited by Dana" })).pipe(
       Effect.orDie
@@ -194,7 +209,7 @@ const takenBackThenReopened = Effect.fnUntraced(function* (
       .pipe(Effect.provideService(CurrentActor, editor), Effect.orDie)
   }
   yield* imports
-    .send(TakeBackImport.Command.make({ importId, seen: 1, kept: editCreated ? 1 : 0, keptReplaced: 0 }))
+    .send(TakeBackImport.Command.make({ importId, seen: 1, kept: edit === "none" ? 0 : 1, keptReplaced: 0 }))
     .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
   yield* Effect.repeat(tick, { times: 8 })
   const walk = yield* Context.get(model, TakeBackItems).get(`takeback:${importId}:2`).status
@@ -203,14 +218,14 @@ const takenBackThenReopened = Effect.fnUntraced(function* (
     .send(ReopenImport.Command.make({ importId, seen: 2 }))
     .pipe(Effect.provideService(CurrentActor, owner), Effect.exit)
   const after = yield* imports.get(Import.ref(importId))
-  return { walk, walked, reopened, after }
+  return { walk, walked, reopened, after, warned }
 })
 
 describe("a take-back on the hosted Catalog", () => {
   it.effect(
     "walks the items, records ItemsTakenBack, and the import is then reopened",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const run = yield* takenBackThenReopened(false)
+      const run = yield* takenBackThenReopened("none")
       expect(Exit.isSuccess(run.reopened), String(run.reopened)).toBe(true)
       expect(run.walk).toMatchObject({
         result: { removed: 1, restored: 1, kept: 0, keptReplaced: 0, keptRows: [] }
@@ -218,13 +233,14 @@ describe("a take-back on the hosted Catalog", () => {
       expect(run.walked).toMatchObject({ status: "TakenBack", tookBackAt: 2, walkedAt: 2, removed: 1, kept: 0 })
       expect(ImportState.itemsBeingTakenBack(run.walked)).toBe(false)
       expect(run.after).toMatchObject({ status: "Open" })
+      expect(run.warned).toEqual([])
     })
   )
 
   it.effect(
     "an item edited since the confirm is counted kept and named by its row, and the reopen still goes through",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const run = yield* takenBackThenReopened(true)
+      const run = yield* takenBackThenReopened("inModel")
       expect(Exit.isSuccess(run.reopened), String(run.reopened)).toBe(true)
       expect(run.walk).toMatchObject({
         result: {
@@ -237,6 +253,27 @@ describe("a take-back on the hosted Catalog", () => {
       })
       expect(run.walked).toMatchObject({ status: "TakenBack", walkedAt: 2, removed: 0, kept: 1, inForce: 1 })
       expect(run.after).toMatchObject({ status: "Open" })
+      expect(run.warned).toEqual([])
+    })
+  )
+
+  it.effect(
+    "an item D1 kept and the model never saw changed is removed by the walk, and the disagreement is logged once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const run = yield* takenBackThenReopened("inD1Only")
+      expect(Exit.isSuccess(run.reopened), String(run.reopened)).toBe(true)
+      expect(run.walk).toMatchObject({ result: { removed: 1, restored: 1, kept: 0, keptRows: [] } })
+      expect(run.warned).toEqual([
+        {
+          message: "The catalog's model and D1 disagree: D1's write goes ahead",
+          said: {
+            importId,
+            takeBack: 2,
+            d1: { removed: 0, kept: 1 },
+            model: { removed: 1, kept: 0, keptRows: [] }
+          }
+        }
+      ])
     })
   )
 })

@@ -969,6 +969,40 @@ it.effect("an import whose take-back is still putting its items back is neither 
     Story.then(life, confirmed(4))
   )
 )
+// The guard `kept > rows` in `MarkItemsTakenBack`, at its edge. No walk reaches it today: `itemsOfRow` reads one item
+// per row, the walk keeps only creates the model holds in force, and in force never passes the rows (the import's
+// invariant, kept by ConfirmImport's `CountsDoNotAddUp`). A walk that did report more would leave the take-back
+// unwalked, and the import refused `StillBeingTakenBack`, until a walk within the rows is recorded.
+it.effect(
+  "a walk that reports more items kept than the file has rows is not recorded; one that keeps every row is",
+  () => {
+    const walk = {
+      importId: id,
+      takeBack: 2,
+      removed: 0,
+      restored: 0,
+      kept: 201,
+      keptReplaced: 0,
+      keptRows: []
+    }
+    return story(
+      Story.given(
+        life,
+        staged,
+        confirmed(1),
+        written({ change: 1, created: 155, updated: 0 }),
+        ImportTakenBack.Event.make({ change: 2, removed: 155, kept: 0, restored: 0, keptReplaced: 0, by: "ana" })
+      ),
+      Story.provide(CurrentActor, ana),
+      Story.when(MarkItemsTakenBack.Command.make(walk)),
+      Story.then(life),
+      Story.when(ReopenImport.Command.make({ importId: id, seen: 2 })),
+      Story.rejected(StillBeingTakenBack.make({})),
+      Story.when(MarkItemsTakenBack.Command.make({ ...walk, kept: 200 })),
+      Story.then(life, ItemsTakenBack.Event.make({ ...walk, kept: 200, by: "ana" }))
+    )
+  }
+)
 it.effect(
   "the walk of the last take-back is recorded once with what it did; a repeat and an unknown take-back record nothing",
   () => {
