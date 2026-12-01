@@ -48,7 +48,7 @@ import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcom
 import { BatchStaged } from "@inventory/catalog-domain/Draft/values/BatchStaged.value"
 import { BatchTookBack } from "@inventory/catalog-domain/Draft/values/BatchTookBack.value"
 import { BatchWalked } from "@inventory/catalog-domain/Draft/values/BatchWalked.value"
-import { BatchWritten } from "@inventory/catalog-domain/Draft/values/BatchWritten.value"
+import { BatchWritten, ConfirmedPlan } from "@inventory/catalog-domain/Draft/values/BatchWritten.value"
 import {
   BatchCounts,
   BatchTakeBack,
@@ -134,7 +134,15 @@ const writesOf = (of: Imported & { readonly fileName: string; readonly after: nu
   const written =
     (done: ItemWriteTotals): Write =>
     (store) =>
-      store.written(BatchWritten.make({ place: place(3), importId: of.importId, plan: of.plan, at: writtenAt, done }))
+      store.written(
+        BatchWritten.make({
+          place: place(3),
+          importId: of.importId,
+          plan: ConfirmedPlan.make({ id: of.plan }),
+          at: writtenAt,
+          done
+        })
+      )
   const tookBack: Write = (store) =>
     store.tookBack(
       BatchTookBack.make({

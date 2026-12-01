@@ -28,7 +28,6 @@ import { D1Instant } from "@beep/d1/D1Instant"
 
 import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import type { ImportBatchStoreShape } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
 import { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
@@ -47,6 +46,7 @@ import type { BatchStaged } from "@inventory/catalog-domain/Draft/values/BatchSt
 import type { BatchTookBack } from "@inventory/catalog-domain/Draft/values/BatchTookBack.value"
 import type { BatchWalked } from "@inventory/catalog-domain/Draft/values/BatchWalked.value"
 import type { BatchWritten } from "@inventory/catalog-domain/Draft/values/BatchWritten.value"
+import { BatchPlan } from "@inventory/catalog-domain/Draft/values/BatchWritten.value"
 import { BatchCounts, TakeBackCounts } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
 import type { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -146,8 +146,6 @@ class ChangeWire extends S.Opaque<ChangeWire, { readonly brand: unique symbol }>
 
 /** The most rows one statement carries: each piece is one bound value json_each reads. */
 const mostInPiece = 500
-
-const isConfirmId = S.decodeUnknownOption(ConfirmId)
 
 /**
  * ImportBatchStore over the D1 binding, reading the staged plans through `ConfirmPlanStore`.
@@ -395,21 +393,21 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
           // removed since, is not read again.
           const mark = yield* findMark(MarkAsked.make({ organizationId, stream: place.stream, seq: place.seq }))
           if (A.isReadonlyArrayNonEmpty(mark)) return yield* onlyMark
-          const confirmers = yield* findConfirmer(BatchAsked.make({ organizationId, importId, id: write.plan }))
+          const confirmers = yield* findConfirmer(BatchAsked.make({ organizationId, importId, id: write.plan.id }))
           const files = yield* findFile(Asked.make({ organizationId, importId }))
           const confirmer = A.head(confirmers)
           const file = A.head(files)
           // A plan id that is not a confirm's id was never staged (a story's own ids), and a confirm or a staging not
           // recorded has nothing to count against: only the mark, as the twin writes.
-          const planId = isConfirmId(write.plan)
-          if (O.isNone(confirmer) || O.isNone(file) || O.isNone(planId)) return yield* onlyMark
-          const staged = yield* plans.get({ organizationId, commandId: planId.value })
+          const plan = write.plan
+          if (O.isNone(confirmer) || O.isNone(file) || BatchPlan.guards.story(plan)) return yield* onlyMark
+          const staged = yield* plans.get({ organizationId, commandId: plan.id })
           if (O.isNone(staged)) {
             return yield* Effect.die(Invariant.make({ message: "a confirm's plan is not staged under its key" }))
           }
           const wrote = confirmWrote({
             importId,
-            batch: write.plan,
+            batch: plan.id,
             plan: staged.value.plan,
             done: write.done,
             at: write.at
@@ -430,7 +428,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
           const changes = yield* changeRows({
             organizationId,
             importId,
-            batch: write.plan,
+            batch: plan.id,
             at: write.at,
             fresh,
             changes: wrote.changes
@@ -449,7 +447,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
                   execute: (c) => sql`UPDATE importBatchRow SET created = ${c.created}, updated = ${c.updated},
                     already = ${c.already}, notImported = ${c.notImported}
                   WHERE organizationId = ${organizationId} AND id = ${c.plan} AND ${guard}`
-                })({ ...counts, plan: write.plan }),
+                })({ ...counts, plan: plan.id }),
                 ...lineRow({ fresh: guard, line })
               ]
             })

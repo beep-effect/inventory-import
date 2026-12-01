@@ -57,7 +57,7 @@ import { BatchConfirmed } from "@inventory/catalog-domain/Draft/values/BatchConf
 import { BatchLine } from "@inventory/catalog-domain/Draft/values/BatchLine.value"
 import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcome.value"
 import { BatchStaged } from "@inventory/catalog-domain/Draft/values/BatchStaged.value"
-import { BatchWritten } from "@inventory/catalog-domain/Draft/values/BatchWritten.value"
+import { BatchWritten, ConfirmedPlan, StoryPlan } from "@inventory/catalog-domain/Draft/values/BatchWritten.value"
 import {
   BatchCounts,
   BatchTakeBack,
@@ -418,7 +418,9 @@ const writtenWith = Effect.fnUntraced(function* (
       at: storeAt
     })
   )
-  yield* store.written(BatchWritten.make({ place: placeOf(3), importId, plan: planId, at: storeAt, done }))
+  yield* store.written(
+    BatchWritten.make({ place: placeOf(3), importId, plan: ConfirmedPlan.make({ id: planId }), at: storeAt, done })
+  )
   return yield* Ref.get(Context.get(built, ImportBatchesMemory).ref)
 })
 
@@ -471,6 +473,11 @@ describe("ImportBatchStore, from what the saga reports it did", () => {
   it("names a skipped row as the contract's row id, a part of 0 meaning none", () => {
     expect(skipKeyOf({ rowNumber: 7, part: 0 })).toBe("row-7")
     expect(skipKeyOf({ rowNumber: 8, part: 2 })).toBe("row-8.2")
+  })
+
+  it("reads an event's plan id as a confirm's when it is a confirm id, else as a story's own", () => {
+    expect(BatchWritten.planOf(planId)).toEqual(ConfirmedPlan.make({ id: planId }))
+    expect(BatchWritten.planOf("plan-of-a-story")).toEqual(StoryPlan.make({ id: "plan-of-a-story" }))
   })
 })
 
