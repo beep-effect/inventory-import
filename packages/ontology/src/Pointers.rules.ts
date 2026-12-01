@@ -31,8 +31,16 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import type { Concept, ConceptScheme, Vocabulary } from "@beep/vocabulary/Model"
 import { ParentLink, RangeTarget } from "@beep/vocabulary/Model"
-import type { FieldMark, LiftPathRead, MarkKey } from "@beep/vocabulary/Pointer"
-import { MarkReading, NoTermRead, fieldsOf, readKeyMark, readMarks, readSchemaMark } from "@beep/vocabulary/Pointer"
+import type { FieldMark, LiftRoute, MarkKey } from "@beep/vocabulary/Pointer"
+import {
+  Direction,
+  MarkReading,
+  NoTermRead,
+  fieldsOf,
+  readKeyMark,
+  readMarks,
+  readSchemaMark
+} from "@beep/vocabulary/Pointer"
 
 import { projectFields } from "./Project.rules.ts"
 import { $OntologyId } from "./internal/identity.ts"
@@ -347,6 +355,46 @@ const domainFits: {
   O.match(domain, { onNone: () => true, onSome: (named) => A.contains(lineage(vocabulary, key, []), named) })
 )
 
+export class ConceptName extends S.Opaque<ConceptName, { readonly brand: unique symbol }>()(
+  S.Struct({
+    scheme: S.String.check(S.isPattern(/^[A-Z][A-Za-z0-9]{0,57}Scheme$/)).pipe(
+      S.annotateKey({ description: "The key of the scheme the concept is in" })
+    ),
+    notation: S.String.check(S.isPattern(/^.+$/)).pipe(
+      S.annotateKey({ description: "The concept's notation within its scheme" })
+    )
+  }).pipe($I.annoteSchema("ConceptName", { description: "The two parts of a concept's local name" }))
+) {}
+
+/** `ConceptName` on the wire. */
+export declare namespace ConceptName {
+  export interface Encoded {
+    readonly scheme: string
+    readonly notation: string
+  }
+}
+
+/** A concept's local name, `<SchemeKey>-<notation>`, read as its scheme key and its notation. */
+export const ConceptLocal = S.String.check(
+  S.isPattern(/^[A-Z][A-Za-z0-9]{0,57}Scheme-.+$/, { expected: "a concept's local name, <SchemeKey>-<notation>" })
+).pipe(
+  S.annotateKey({ description: "A concept's local name, <SchemeKey>-<notation>" }),
+  S.decodeTo(
+    ConceptName,
+    SchemaTransformation.transform({
+      // A scheme key holds no `-`, so the first one ends it.
+      decode: (local) => ({ scheme: Str.replace(/-.*$/, "")(local), notation: Str.replace(/^[^-]*-/, "")(local) }),
+      encode: ({ scheme, notation }) => `${scheme}-${notation}`
+    })
+  )
+)
+/** Runtime type of {@link ConceptLocal}. */
+export type ConceptLocal = typeof ConceptLocal.Type
+/** `ConceptLocal` on the wire. */
+export declare namespace ConceptLocal {
+  export type Encoded = string
+}
+
 /** A concept and its scheme key from its local name, `<SchemeKey>-<notation>`, when the scheme has it. */
 type ResolvedConcept = { readonly scheme: string; readonly concept: Concept }
 
@@ -354,13 +402,9 @@ const conceptOf: {
   (local: string): (vocabulary: Vocabulary) => O.Option<ResolvedConcept>
   (vocabulary: Vocabulary, local: string): O.Option<ResolvedConcept>
 } = dual(2, (vocabulary: Vocabulary, local: string): O.Option<ResolvedConcept> =>
-  O.flatMap(Str.match(/^([A-Z][A-Za-z0-9]{0,57}Scheme)-(.+)$/)(local), (parts) =>
-    O.flatMap(O.fromUndefinedOr(parts[1]), (scheme) =>
-      O.flatMap(O.fromUndefinedOr(parts[2]), (notation) =>
-        O.flatMap(R.get(vocabulary.schemes, scheme), (term) =>
-          O.map(R.get(term.concepts, notation), (concept) => ({ scheme, concept }))
-        )
-      )
+  O.flatMap(S.decodeOption(ConceptLocal)(local), ({ scheme, notation }) =>
+    O.flatMap(R.get(vocabulary.schemes, scheme), (term) =>
+      O.map(R.get(term.concepts, notation), (concept) => ({ scheme, concept }))
     )
   )
 )
@@ -502,12 +546,12 @@ const pathFindings: {
     entry: string,
     record: string,
     field: FieldNode
-  ): (path: LiftPathRead) => ReadonlyArray<PointerFinding>
-  (path: LiftPathRead, context: Context, entry: string, record: string, field: FieldNode): ReadonlyArray<PointerFinding>
+  ): (path: LiftRoute) => ReadonlyArray<PointerFinding>
+  (path: LiftRoute, context: Context, entry: string, record: string, field: FieldNode): ReadonlyArray<PointerFinding>
 } = dual(
   5,
   (
-    path: LiftPathRead,
+    path: LiftRoute,
     context: Context,
     entry: string,
     record: string,
@@ -516,39 +560,45 @@ const pathFindings: {
     const { vocabulary } = context
     const at = O.some(field.name)
     const bad = (detail: string) => finding(entry, "P7", at, detail)
-    const nodeSteps = A.dropRight(path, 1)
-    const lengthFindings = nodeSteps.length > 1 ? [bad("a path takes one node step at most")] : []
+    const lengthFindings = path.nodes.length > 1 ? [bad("a path takes one node step at most")] : []
     const [parent, byStep] = A.mapAccum(
-      nodeSteps,
+      path.nodes,
       record,
       (parent, step): readonly [string, ReadonlyArray<PointerFinding>] => {
-        const stepNode = "node" in step ? step.node : ""
-        const reverse = "reverse" in step && O.isSome(step.reverse)
-        const fixed = "fixed" in step ? step.fixed : []
-        const node = O.flatMap(context.local(stepNode), (local) => classOf(vocabulary, local))
+        const node = O.flatMap(context.local(step.node), (local) => classOf(vocabulary, local))
         const property = O.flatMap(context.local(step.property), (local) => propertyOf(vocabulary, local))
         if (O.isNone(node)) {
-          return [parent, [bad(`${stepNode} is no class`)]]
+          return [parent, [bad(`${step.node} is no class`)]]
         }
         if (O.isNone(property) || !Property.guards.object(property.value)) {
           return [node.value, [bad(`${step.property} is no object property`)]]
         }
         // Section 4.3: the side of the triple that is the created node names its class exactly and is declared; only the
         // parent's side may name an ancestor. With `reverse` the node is the subject: the domain is the node's class and
-        // the range the parent's class or an ancestor. Without it the node is the object, the same rule turned round.
+        // the range the parent's class or an ancestor. Forward, the node is the object, the same rule turned round.
         const linking = property.value
         const rangeClass = RangeTarget.guards.class(linking.range) ? O.some(linking.range.key) : O.none<string>()
-        const nodeSide = reverse ? linking.domain : rangeClass
-        const parentSide = reverse ? rangeClass : linking.domain
-        const nodeSideName = reverse ? "domain" : "range"
-        const parentSideName = reverse ? "range" : "domain"
+        const { nodeSide, parentSide, nodeSideName, parentSideName } = Direction.match(step.direction, {
+          forward: () => ({
+            nodeSide: rangeClass,
+            parentSide: linking.domain,
+            nodeSideName: "range",
+            parentSideName: "domain"
+          }),
+          reverse: () => ({
+            nodeSide: linking.domain,
+            parentSide: rangeClass,
+            nodeSideName: "domain",
+            parentSideName: "range"
+          })
+        })
         const nodeFindings = O.contains(nodeSide, node.value)
           ? []
           : [bad(`${step.property}'s ${nodeSideName} is not ${node.value}, the class of the node it makes`)]
         const parentFindings = O.exists(parentSide, (side) => A.contains(lineage(vocabulary, parent, []), side))
           ? []
           : [bad(`${step.property}'s ${parentSideName} is neither ${parent} nor an ancestor of it`)]
-        const fixedFindings = A.flatMap(fixed, (fix) => {
+        const fixedFindings = A.flatMap(step.fixed, (fix) => {
           const fixProperty = O.flatMap(context.local(fix.property), (local) => propertyOf(vocabulary, local))
           const concept = O.flatMap(context.local(fix.concept), (local) => conceptOf(vocabulary, local))
           if (O.isNone(concept)) {
@@ -571,12 +621,7 @@ const pathFindings: {
       }
     )
     const found = [...lengthFindings, ...A.flatten(byStep)]
-    // The reader decodes only a path that ends in one value step, so the last step is that step.
-    const lastStep = A.last(path)
-    if (O.isNone(lastStep)) {
-      return [...found, bad("the path has no value step")]
-    }
-    const last = lastStep.value
+    const last = path.value
     const value = O.flatMap(context.local(last.property), (local) => propertyOf(vocabulary, local))
     if (O.isNone(value)) {
       return [...found, bad(`${last.property} is no property`)]
@@ -620,20 +665,22 @@ const pathFindings: {
 
 /** P14 on one path: no class, property or concept a step names is retired. */
 const retiredInPath: {
-  (context: Context, entry: string, field: string): (path: LiftPathRead) => ReadonlyArray<PointerFinding>
-  (path: LiftPathRead, context: Context, entry: string, field: string): ReadonlyArray<PointerFinding>
-} = dual(4, (path: LiftPathRead, context: Context, entry: string, field: string): ReadonlyArray<PointerFinding> => {
+  (context: Context, entry: string, field: string): (path: LiftRoute) => ReadonlyArray<PointerFinding>
+  (path: LiftRoute, context: Context, entry: string, field: string): ReadonlyArray<PointerFinding>
+} = dual(4, (path: LiftRoute, context: Context, entry: string, field: string): ReadonlyArray<PointerFinding> => {
   const { vocabulary } = context
-  const named = A.flatMap(path, (step) => [
-    ...("node" in step ? [{ curie: step.node, retired: (local: string) => retiredClass(vocabulary, local) }] : []),
-    { curie: step.property, retired: (local: string) => retiredProperty(vocabulary, local) },
-    ...("fixed" in step
-      ? A.flatMap(step.fixed, (fix) => [
-          { curie: fix.property, retired: (local: string) => retiredProperty(vocabulary, local) },
-          { curie: fix.concept, retired: (local: string) => retiredConcept(vocabulary, local) }
-        ])
-      : [])
-  ])
+  const property = (curie: string) => ({ curie, retired: (local: string) => retiredProperty(vocabulary, local) })
+  const named = [
+    ...A.flatMap(path.nodes, (step) => [
+      { curie: step.node, retired: (local: string) => retiredClass(vocabulary, local) },
+      property(step.property),
+      ...A.flatMap(step.fixed, (fix) => [
+        property(fix.property),
+        { curie: fix.concept, retired: (local: string) => retiredConcept(vocabulary, local) }
+      ])
+    ]),
+    property(path.value.property)
+  ]
   return A.map(
     A.filter(named, ({ curie, retired }) => O.exists(context.local(curie), retired)),
     ({ curie }) => finding(entry, "P14", O.some(field), `the path names ${curie}, a retired term`)
@@ -918,11 +965,10 @@ const marksNamed = (schema: S.Top): ReadonlyArray<string> =>
       malformed: () => [],
       noTerm: () => [],
       term: (term) => [term.term],
-      path: (path) =>
-        A.flatMap(path.path, (step) => [
-          ...("fixed" in step ? A.map(step.fixed, (fix) => fix.property) : []),
-          step.property
-        ])
+      path: ({ path }) => [
+        ...A.flatMap(path.nodes, (step) => [...A.map(step.fixed, (fix) => fix.property), step.property]),
+        path.value.property
+      ]
     })
   )
 

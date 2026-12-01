@@ -11,6 +11,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
@@ -84,11 +85,48 @@ export declare namespace Property {
       }
 }
 
+/** A CURIE's two parts: the prefix before its first colon and the local name after it. */
+export class CurieParts extends S.Opaque<CurieParts, { readonly brand: unique symbol }>()(
+  S.Struct({
+    prefix: S.String.check(S.isPattern(/^[^:]*$/)).pipe(S.annotateKey({ description: "The prefix, before the colon" })),
+    local: S.String.pipe(S.annotateKey({ description: "The local name, after the first colon" }))
+  }).pipe($I.annoteSchema("CurieParts", { description: "A CURIE's prefix and local name" }))
+) {}
+
+/** `CurieParts` on the wire. */
+export declare namespace CurieParts {
+  export interface Encoded {
+    readonly prefix: string
+    readonly local: string
+  }
+}
+
+/** A CURIE, `prefix:local`, read as its prefix and its local name. The local name may hold a colon of its own. */
+export const Curie = S.String.check(S.isPattern(/:/, { expected: "a CURIE, prefix:local" })).pipe(
+  S.annotateKey({ description: "A CURIE, prefix:local" }),
+  S.decodeTo(
+    CurieParts,
+    SchemaTransformation.transform({
+      decode: (curie) => ({ prefix: Str.replace(/:.*$/s, "")(curie), local: Str.replace(/^[^:]*:/, "")(curie) }),
+      encode: ({ prefix, local }) => `${prefix}:${local}`
+    })
+  )
+)
+/** Runtime type of {@link Curie}. */
+export type Curie = typeof Curie.Type
+/** `Curie` on the wire. */
+export declare namespace Curie {
+  export type Encoded = string
+}
+
 /** A CURIE's local name when it carries the vocabulary's prefix. */
 export const localOf =
   (prefix: string) =>
   (curie: string): O.Option<string> =>
-    Str.startsWith(`${prefix}:`)(curie) ? O.some(Str.slice(Str.length(prefix) + 1)(curie)) : O.none()
+    O.map(
+      O.filter(S.decodeOption(Curie)(curie), (parts) => parts.prefix === prefix),
+      (parts) => parts.local
+    )
 
 /** A local name when the vocabulary has a class of that name. */
 export const classOf: {

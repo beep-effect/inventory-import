@@ -103,7 +103,7 @@ Bottom-up by tier. A lane clears its package's `unions` ledger, and its `disable
 | f | catalog-contract, client | 35 | 33 | ui-grammar's `@beep/browser` split |
 | g | access-domain, access-host, access-web | 18 | 18 | alchemy-domain-uptake's people blocks |
 | h | catalog-domain | 164 | 128 | alchemy-domain-uptake's moves. The lock-held bodies |
-| i | ontology | 18 | 18 | |
+| i | ontology | 18 | 0 | Done in branch `schema-unions/lane-i-ontology`: 12 moved, 6 kept. It adds `Direction`, `LiftRoute` and `LiftRouteFromPath` to `@beep/vocabulary`'s `Pointer.ts` (lane a did not touch that file) |
 | j | catalog-host | 38 | 38 | alchemy-domain-uptake's write side |
 | k | catalog-web | 124 | 105 | ui-grammar. alchemy-domain-uptake |
 | l | `apps/model`, infra | 15 | 15 | |
