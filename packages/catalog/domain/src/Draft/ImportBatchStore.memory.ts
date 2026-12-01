@@ -23,6 +23,7 @@ import * as S from "effect/Schema"
 
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { ConfirmPlanStore } from "../Confirm/ConfirmPlanStore.port.ts"
 import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
@@ -378,7 +379,7 @@ export const ImportBatchStoreMemory: Layer.Layer<ImportBatchStore, never, Import
       })
       const written: ImportBatchStoreShape["written"] = Effect.fn("ImportBatchStore.written")(function* (
         write: BatchWritten
-      ): Effect.fn.Return<void> {
+      ): Effect.fn.Return<void, StorageUnavailable> {
         const state = yield* Ref.get(ref)
         const batch = HashMap.get(state.batches, write.plan)
         // Not recorded, or written before: only the mark, as on D1 the marker is all such a batch writes.

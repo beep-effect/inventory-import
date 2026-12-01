@@ -24,14 +24,13 @@ import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.val
 import { Patch as ModelPatch } from "@inventory/catalog-domain/Review/values/Patch.value"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import type { RequestId } from "@inventory/kernel/Ids"
-import type { Patch } from "@inventory/review/ReviewTypes"
-import { Act } from "@inventory/review/ReviewTypes"
+import { Act, Patch } from "@inventory/review/ReviewTypes"
 
 import { isStoredAnswer, storedChoice, toServerDecision } from "../ImportReview.rules.ts"
 import { QueuedReviewAct } from "./QueuedReviewAct.schema.ts"
 
 const modelPatch = (patch: Patch): ModelPatch =>
-  patch.kind === "edit" && patch.column === storedChoice && isStoredAnswer(patch.value)
+  Patch.guards.edit(patch) && patch.column === storedChoice && isStoredAnswer(patch.value)
     ? ModelPatch.cases.stored.make({ kind: "stored", choice: patch.value })
     : patch
 

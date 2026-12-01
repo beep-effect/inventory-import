@@ -26,6 +26,7 @@ import * as Domain from "@alchemy.run/domain"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
@@ -63,7 +64,7 @@ export class AllowanceToday extends Domain.View(
     from: [Allowance],
     key: Allowance,
     middleware: [Session],
-    rejects: [AllowanceNotFound],
+    rejects: [AllowanceNotFound, StorageUnavailable],
     state: AllowanceTodayState,
     initial: AllowanceTodayState.make({ day: 0, taken: 0 }),
     evolve: {
@@ -90,7 +91,7 @@ export const AllowanceTodayLive = AllowanceToday.toLayer(
     const sessions = yield* SessionLookup
     return Effect.fn("AllowanceToday.validate")(function* (request): Effect.fn.Return<
       void,
-      AllowanceNotFound,
+      AllowanceNotFound | StorageUnavailable,
       CurrentActor
     > {
       const actor = yield* CurrentActor

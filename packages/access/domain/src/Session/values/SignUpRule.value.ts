@@ -15,7 +15,7 @@ import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 
 import { $AccessDomainId } from "../../internal/identity.ts"
-import type { SignUpEmail } from "./SignUpEmail.value.ts"
+import { SignUpEmail } from "./SignUpEmail.value.ts"
 
 // The identifiers keep the subject they had in SignUp.rules.ts: the annotations read "Session/SignUp".
 const $I = $AccessDomainId.create("Session/SignUp")
@@ -35,9 +35,11 @@ export declare namespace SignUpOpen {
 export class SignUpInvited extends S.Opaque<SignUpInvited, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("invited"),
-    emails: S.Array(S.String.check(S.isMaxLength(254)).annotateKey({ description: "One email, in lower case" })).pipe(
-      S.annotateKey({ description: "The emails that may make an account, in lower case" })
-    )
+    // Each entry decodes as the key sign-up compares with (edges dropped, case folded), so an entry written in upper
+    // case or with spaces still admits the person it names.
+    emails: S.Array(
+      SignUpEmail.check(S.isMaxLength(254)).annotateKey({ description: "One email, trimmed and in lower case" })
+    ).pipe(S.annotateKey({ description: "The emails that may make an account, trimmed and in lower case" }))
   }).pipe($I.annoteSchema("SignUpInvited", { description: "Only the named emails may make an account" }))
 ) {}
 /** The encoded value of `SignUpInvited`, written out. */

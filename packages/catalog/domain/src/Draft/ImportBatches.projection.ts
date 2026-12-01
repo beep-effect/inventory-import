@@ -35,6 +35,7 @@ import type * as Projection from "@alchemy.run/domain/Projection"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Import } from "../Import/Import.aggregate.ts"
 import * as ImportState from "../Import/Import.state.ts"
@@ -46,6 +47,7 @@ import * as ItemsWritten from "../Import/events/ItemsWritten.event.ts"
 import { ItemWriteTotals } from "../Import/values/ItemWriteTotals.value.ts"
 import { TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
 import { memberNow } from "../internal/memberNow.ts"
+import { storageInBackground } from "../internal/storageInBackground.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import { ImportBatchStore } from "./ImportBatchStore.port.ts"
 import { formerMember } from "./ImportBatches.rules.ts"
@@ -86,10 +88,7 @@ export class ImportBatches extends Domain.Projection(
  */
 export type ImportBatchesInput = Projection.InputOf<typeof ImportBatches>
 
-const isStaged = S.is(ImportStaged.Event)
-const isConfirmed = S.is(ImportConfirmed.Event)
-const isWritten = S.is(ItemsWritten.Event)
-const isWalked = S.is(ItemsTakenBack.Event)
+const BatchesEvent = S.Union(ImportBatches.definition.on).pipe(S.toTaggedUnion("_tag"))
 
 /**
  * The name the member record holds for `member` of `organizationId` now, or "A former member" once it holds none
@@ -99,17 +98,17 @@ const nameOf: {
   (member: {
     readonly id: string
     readonly organizationId: string
-  }): (sessions: SessionLookupShape) => Effect.Effect<string>
+  }): (sessions: SessionLookupShape) => Effect.Effect<string, StorageUnavailable>
   (
     sessions: SessionLookupShape,
     member: { readonly id: string; readonly organizationId: string }
-  ): Effect.Effect<string>
+  ): Effect.Effect<string, StorageUnavailable>
 } = dual(
   2,
   (
     sessions: SessionLookupShape,
     member: { readonly id: string; readonly organizationId: string }
-  ): Effect.Effect<string> =>
+  ): Effect.Effect<string, StorageUnavailable> =>
     Effect.map(memberNow(sessions, member), O.match({ onNone: () => formerMember, onSome: (found) => found.name }))
 )
 
@@ -140,53 +139,92 @@ export const ImportBatchesLive = ImportBatches.toLayer(
       }
       return life.organizationId
     })
-    const writeOne = Effect.fn("ImportBatches.writeOne")(function* (input: ImportBatchesInput): Effect.fn.Return<void> {
+    const writeOne = Effect.fn("ImportBatches.writeOne")(function* (
+      input: ImportBatchesInput
+    ): Effect.fn.Return<void, StorageUnavailable> {
       const event = input.event
       const place = InputPlace.make({ stream: input.envelope.stream, seq: input.envelope.seq })
       const importId = input.key.id
       const at = input.envelope.at
-      if (isStaged(event)) {
-        return yield* store.staged(
-          BatchStaged.make({ place, importId, organizationId: event.organizationId, fileName: event.fileName })
-        )
-      }
-      if (isWritten(event)) {
-        const done = ItemWriteTotals.make({ created: event.created, updated: event.updated, skipped: event.skipped })
-        return yield* store.written(BatchWritten.make({ place, importId, plan: event.plan, at, done }))
-      }
-      const organizationId = yield* organizationOf(importId)
-      const byName = yield* nameOf(sessions, { id: event.by, organizationId })
-      if (isConfirmed(event)) {
-        return yield* store.confirmed(
-          BatchConfirmed.make({ place, importId, organizationId, plan: event.plan, by: event.by, byName, at })
-        )
-      }
-      if (isWalked(event)) {
+      // Who pressed it, by the name the member record holds in the import's organization now.
+      const pressedBy = Effect.fnUntraced(function* (
+        by: string
+      ): Effect.fn.Return<{ readonly organizationId: string; readonly byName: string }, StorageUnavailable> {
+        const organizationId = yield* organizationOf(importId)
+        const byName = yield* nameOf(sessions, { id: by, organizationId })
+        return { organizationId, byName }
+      })
+      return yield* BatchesEvent.match(event, {
+        ImportStaged: (staged) =>
+          store.staged(
+            BatchStaged.make({ place, importId, organizationId: staged.organizationId, fileName: staged.fileName })
+          ),
+        ItemsWritten: (written) =>
+          store.written(
+            BatchWritten.make({
+              place,
+              importId,
+              plan: written.plan,
+              at,
+              done: ItemWriteTotals.make({
+                created: written.created,
+                updated: written.updated,
+                skipped: written.skipped
+              })
+            })
+          ),
+        ImportConfirmed: (confirmed) =>
+          Effect.flatMap(pressedBy(confirmed.by), ({ byName, organizationId }) =>
+            store.confirmed(
+              BatchConfirmed.make({
+                place,
+                importId,
+                organizationId,
+                plan: confirmed.plan,
+                by: confirmed.by,
+                byName,
+                at
+              })
+            )
+          ),
         // Stamped when the walk was recorded, not when the take-back was pressed.
-        const walk = TakeBackWalk.make({
-          removed: event.removed,
-          restored: event.restored,
-          kept: event.kept,
-          keptReplaced: event.keptReplaced,
-          keptRows: event.keptRows
-        })
-        return yield* store.walked(
-          BatchWalked.make({ place, importId, change: event.takeBack, by: event.by, byName, at, walk })
-        )
-      }
-      // The one event left is the take-back, recorded under its command's id and its change.
-      return yield* store.tookBack(
-        BatchTookBack.make({
-          place,
-          importId,
-          takeBack: input.envelope.commandId,
-          change: event.change,
-          by: event.by,
-          byName,
-          at
-        })
-      )
-    })
+        ItemsTakenBack: (walked) =>
+          Effect.flatMap(pressedBy(walked.by), ({ byName }) =>
+            store.walked(
+              BatchWalked.make({
+                place,
+                importId,
+                change: walked.takeBack,
+                by: walked.by,
+                byName,
+                at,
+                walk: TakeBackWalk.make({
+                  removed: walked.removed,
+                  restored: walked.restored,
+                  kept: walked.kept,
+                  keptReplaced: walked.keptReplaced,
+                  keptRows: walked.keptRows
+                })
+              })
+            )
+          ),
+        // The take-back, recorded under its command's id and its change.
+        ImportTakenBack: (taken) =>
+          Effect.flatMap(pressedBy(taken.by), ({ byName }) =>
+            store.tookBack(
+              BatchTookBack.make({
+                place,
+                importId,
+                takeBack: input.envelope.commandId,
+                change: taken.change,
+                by: taken.by,
+                byName,
+                at
+              })
+            )
+          )
+      })
+    }, storageInBackground)
     return Effect.fn("ImportBatches.write")(function* (
       batch: ReadonlyArray<ImportBatchesInput>
     ): Effect.fn.Return<void> {

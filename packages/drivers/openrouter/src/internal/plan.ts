@@ -11,6 +11,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as ExecutionPlan from "effect/ExecutionPlan"
@@ -131,6 +132,19 @@ export const ask = Effect.fnUntraced(
         prompt.maxOutputTokens
       )
       .pipe(
+        // The client reads the reply's `created` seconds as a date and dies when no date can hold them: that reply is
+        // malformed, so it is the invalid output it is (a bad answer, logged like any other), not a crash.
+        Effect.catchDefect((defect) =>
+          Cause.isIllegalArgumentError(defect)
+            ? Effect.fail(
+                AiError.make({
+                  module: "OpenRouter",
+                  method: "generateObject",
+                  reason: AiError.InvalidOutputError.make({ description: defect.message })
+                })
+              )
+            : Effect.die(defect)
+        ),
         Effect.timeoutOrElse({ duration: policy.attemptTimeout, orElse: () => Effect.fail(AttemptTimedOut.make({})) }),
         Effect.tapError((error) => {
           // The attempt's failure by its name alone: the provider's reason, or the timeout.
@@ -186,7 +200,7 @@ export const ask = Effect.fnUntraced(
       value: response.value,
       answered: ModelAnswered.make({
         model,
-        fallback: isFallbackOf(model, options.fallbackModels),
+        fallback: isFallbackOf(model, { model: options.model, fallbackModels: options.fallbackModels }),
         usage: ModelUsage.make({ inputTokens, outputTokens, costMicroUsd })
       })
     }

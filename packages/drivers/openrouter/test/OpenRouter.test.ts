@@ -31,7 +31,6 @@ import * as LanguageModel from "effect/ai/LanguageModel"
 import * as Headers from "effect/http/Headers"
 import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
-import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as TestClock from "effect/testing/TestClock"
 import * as TestConsole from "effect/testing/TestConsole"
 
@@ -40,7 +39,7 @@ import type { ModelAnswer } from "@beep/openrouter/OpenRouter"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
 import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
-import { ModelId, ModelPrompt, OffReason } from "@beep/openrouter/OpenRouterModel"
+import { ModelId, ModelPrompt } from "@beep/openrouter/OpenRouterModel"
 import type { ScriptedReply } from "@beep/openrouter/OpenRouterTest"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
@@ -175,6 +174,29 @@ describe("a scripted model", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelUnavailable, OpenRouter> {
           const answer = yield* greet
           expect(answer.answered).toMatchObject({ model: expected, fallback })
+        })
+      )
+    })
+  }
+
+  // The model asked is named like its fallback with more after it: answered as itself it is no fallback.
+  const longer = ModelId.make("scripted/backup-pro")
+  for (const [reported, fallback] of [
+    ["scripted/backup-pro", false],
+    ["scripted/backup-pro-2026", false],
+    ["scripted/backup-2026", true]
+  ] as const) {
+    const run = OpenRouterTest.scripted([{ ...hi, modelId: O.some(reported) }], {
+      model: longer,
+      fallbackModels: [fallbackModel],
+      policy: fast
+    })
+    layer(run.layer)(`${reported}, asked for ${longer} with ${fallbackModel} behind it`, (it) => {
+      it.effect(
+        `is ${fallback ? "" : "not "}a fallback`,
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelUnavailable, OpenRouter> {
+          const answer = yield* greet
+          expect(answer.answered).toMatchObject({ model: reported, fallback })
         })
       )
     })
@@ -462,10 +484,13 @@ const counted = () => {
 }
 
 describe("AI off", () => {
-  for (const why of OffReason.literals) {
+  for (const [why, trouble] of [
+    ["noKey", "noKey"],
+    ["disabled", "off"]
+  ] as const) {
     layer(OpenRouterTest.off(why, model))(`scripted off: ${why}`, (it) => {
       it.effect(
-        "reports its status and fails with noKey in both call forms",
+        `reports its status and fails with ${trouble} in both call forms`,
         Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const openRouter = yield* OpenRouter
           const direct = yield* Effect.flip(openRouter.generateObject(prompt, Greeting))
@@ -473,8 +498,8 @@ describe("AI off", () => {
           expect(openRouter.status).toMatchObject({ kind: "off", why, model })
           expect(direct).toBeInstanceOf(ModelUnavailable)
           expect(piped).toBeInstanceOf(ModelUnavailable)
-          expect(direct).toMatchObject({ trouble: "noKey", retryable: false })
-          expect(piped).toMatchObject({ trouble: "noKey", retryable: false })
+          expect(direct).toMatchObject({ trouble, retryable: false })
+          expect(piped).toMatchObject({ trouble, retryable: false })
         })
       )
     })
@@ -502,16 +527,32 @@ describe("AI off", () => {
     )
   )("turned off with a key", (it) => {
     it.effect(
-      "says noKey, and makes no request",
+      "says off, and makes no request",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
         const openRouter = yield* OpenRouter
         const error = yield* failure
         expect(openRouter.status).toMatchObject({ kind: "off", why: "disabled" })
-        expect(error.trouble).toBe("noKey")
+        expect(error.trouble).toBe("off")
         expect(MutableRef.get(sent)).toBe(0)
       })
     )
   })
+  // Turning AI off wins over a missing key: the person is never asked for a key while AI is turned off.
+  layer(OpenRouterTest.overHttp(OpenRouterSettings.make({ model, enabled: false }), counted, ModelPolicy.default))(
+    "turned off with no key",
+    (it) => {
+      it.effect(
+        "says off, not noKey, and makes no request",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
+          const openRouter = yield* OpenRouter
+          const error = yield* failure
+          expect(openRouter.status).toMatchObject({ kind: "off", why: "disabled" })
+          expect(error.trouble).toBe("off")
+          expect(MutableRef.get(sent)).toBe(0)
+        })
+      )
+    }
+  )
 })
 
 /**
@@ -764,7 +805,24 @@ describe("over OpenRouter's real client", () => {
 
   for (const [name, respond] of [
     ["a malformed HTTP 200 completion", () => Response.json({ choices: [] }, json)],
-    ["an HTTP 200 completion without choices", () => completion({}, [])]
+    ["an HTTP 200 completion without choices", () => completion({}, [])],
+    // A time no date can hold: the provider's reply is read as a date, and this one is not one.
+    [
+      "an HTTP 200 completion whose created time is out of range",
+      () =>
+        Response.json(
+          {
+            id: "gen-test",
+            object: "chat.completion",
+            created: 10_000_000_000_000,
+            model: "scripted/primary",
+            system_fingerprint: null,
+            choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: hello.text } }],
+            usage: { prompt_tokens: 12, completion_tokens: 5, total_tokens: 17 }
+          },
+          json
+        )
+    ]
   ] as const) {
     const malformedRequests = MutableRef.make(0)
     layer(
@@ -823,30 +881,28 @@ describe("over OpenRouter's real client", () => {
   }
 
   const quotaRequests = MutableRef.make(0)
-  // The generated 429 codec drops error.type. Use the client's HTTP status-error path to preserve the raw body.
-  const quotaTransport = HttpClient.make((request) =>
-    Effect.sync(() => {
+  // The production transport: no status filter of the test's own, so the 429 reaches the client as OpenRouter sends it.
+  const quotaHttp = OpenRouterTest.overHttp(
+    settings,
+    () => {
       MutableRef.increment(quotaRequests)
-      const response = Response.json(
+      return Response.json(
         { error: { code: 429, type: "insufficient_quota", message: "Quota exhausted" } },
         { status: 429, headers: json.headers }
       )
-      return HttpClientResponse.fromWeb(request, response)
-    })
-  ).pipe(HttpClient.filterStatusOk)
-  layer(OpenRouter.layer(settings, fast).pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, quotaTransport))))(
-    "HTTP 429 with insufficient_quota",
-    (it) => {
-      it.effect(
-        "refuses without retrying quota exhaustion",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
-          const error = yield* failure
-          expect(error).toMatchObject({ trouble: "refused", retryable: false })
-          expect(MutableRef.get(quotaRequests)).toBe(1)
-        })
-      )
-    }
+    },
+    fast
   )
+  layer(quotaHttp)("HTTP 429 with insufficient_quota", (it) => {
+    it.effect(
+      "refuses without retrying quota exhaustion",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
+        const error = yield* failure
+        expect(error).toMatchObject({ trouble: "refused", retryable: false })
+        expect(MutableRef.get(quotaRequests)).toBe(1)
+      })
+    )
+  })
 
   const hungHttp = (policy: ModelPolicy) => {
     const started = Deferred.makeUnsafe<void>()

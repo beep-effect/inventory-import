@@ -18,6 +18,7 @@ import type { PressPicture } from "@inventory/catalog-contract/Import/Press.payl
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ConfirmStillSaving } from "../Confirm/ConfirmStillSaving.rejection.ts"
 import type { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn, StillBeingTakenBack } from "./Import.rejection.ts"
@@ -81,25 +82,25 @@ export interface ImportCommandsShape {
     readonly commandId: ConfirmId
     readonly seen: number
     readonly shown: string
-  }) => Effect.Effect<void, ConfirmRefused>
+  }) => Effect.Effect<void, ConfirmRefused | StorageUnavailable>
   /** Sends `TakeBackImport` with what D1 counts of the changed items, under the press's id. */
   readonly takeBack: (input: {
     readonly importId: ImportId
     readonly commandId: string
     readonly seen: number
     readonly counts: TakeBackCounts
-  }) => Effect.Effect<void, TakeBackRefused>
+  }) => Effect.Effect<void, TakeBackRefused | StorageUnavailable>
   /** Sends `ReopenImport` naming the import's last change as the model holds it, under `commandId`. */
   readonly reopen: (input: {
     readonly importId: ImportId
     readonly commandId: string
-  }) => Effect.Effect<void, ReopenRefused>
+  }) => Effect.Effect<void, ReopenRefused | StorageUnavailable>
   /** Sends `RemoveImport` under the press's id; `DraftRows` then removes the draft's rows and writes the audit line. */
   readonly remove: (input: {
     readonly importId: ImportId
     readonly commandId: string
     readonly seen: number
-  }) => Effect.Effect<void, RemoveRefused>
+  }) => Effect.Effect<void, RemoveRefused | StorageUnavailable>
 }
 
 /** The site's client of the import's commands in the catalog's model. */

@@ -5,6 +5,8 @@
  */
 
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as Tuple from "effect/Tuple"
 
 /**
  * Where an event is in its item's stream: the stream and the event's number in it. A write is made once for each.
@@ -31,4 +33,42 @@ export declare namespace WritePlace {
     readonly stream: string
     readonly seq: number
   }
+}
+
+/**
+ * The mark a write leaves, as the marker row is keyed: its event's stream, a `:` and the event's number. Read into the
+ * place it names, and written back as the same text; a stream may hold a `:` of its own (a SKU's key can).
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export const WriteMark = S.TemplateLiteralParser([
+  S.String.check(S.isMinLength(1)),
+  ":",
+  S.String.check(S.isPattern(/^[1-9][0-9]*$/, { expected: "an event's number, from 1" })).pipe(
+    S.decodeTo(S.FiniteFromString),
+    S.decodeTo(S.Int)
+  )
+]).pipe(
+  S.decodeTo(WritePlace, {
+    decode: SchemaGetter.transform(([stream, , seq]) => ({ stream, seq })),
+    encode: SchemaGetter.transform(({ stream, seq }: WritePlace.Encoded) => Tuple.make(stream, ":", seq))
+  }),
+  S.annotate({ identifier: "WriteMark", description: "The mark a write leaves: its event's stream and number" })
+)
+/**
+ * The decoded value of `WriteMark`: the place the mark names.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export type WriteMark = typeof WriteMark.Type
+/**
+ * `WriteMark` stored: the mark's text.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export declare namespace WriteMark {
+  export type Encoded = `${string}:${string}`
 }

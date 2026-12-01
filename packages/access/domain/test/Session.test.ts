@@ -59,7 +59,8 @@ const firstMembership = MemoryMembership.make({
   ...danaAtSupply,
   joinedAt: O.some(DateTime.makeUnsafe("2025-12-01T00:00:00.000Z"))
 })
-const orderedSeed = { ...seed, memberships: [firstMembership, dana, elena] }
+// Listed after the later membership, so only the join times can put it first, as D1 does.
+const orderedSeed = { ...seed, memberships: [dana, firstMembership, elena] }
 
 layer(accessMemory(seed))("the session", (it) => {
   it.effect(
@@ -101,10 +102,10 @@ layer(accessMemory(seed))("the session", (it) => {
   )
 
   it.effect(
-    "a member reads the people of their own organization only",
+    "a member reads the people of their own organization only, by name as D1 lists them",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NoSuchElementError | StorageUnavailable, MemberDirectory> {
       const members = yield* membersOfActor().pipe(as(elena))
-      expect(A.map(members, (member) => member.name)).toEqual(["Elena Sokolova", "Dana Whitfield"])
+      expect(A.map(members, (member) => member.name)).toEqual(["Dana Whitfield", "Elena Sokolova"])
     })
   )
 })
@@ -140,12 +141,14 @@ layer(accessMemory(orderedSeed))("memberships with different join times", (it) =
   )
 
   it.effect(
-    "offers known test accounts in request order with their memberships in join order",
+    "offers known test accounts that are in an organization, in request order, with their memberships in join order",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, MemberDirectory> {
       const directory = yield* MemberDirectory
       const accounts = yield* directory.testAccounts([
         elenaAccount.userId,
         UserId.make("usr_unknown"),
+        // Signed up, and in no organization: D1 offers no such account, so the twin does not either.
+        samAccount.userId,
         danaAccount.userId
       ])
       expect(accounts).toEqual([

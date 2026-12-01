@@ -13,6 +13,8 @@ import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 import type * as HashMap from "effect/HashMap"
 
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
+
 import type { Version } from "./ItemText.schema.ts"
 import type { ItemInstance } from "./values/ItemInstance.value.ts"
 import type { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
@@ -25,7 +27,7 @@ import type { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
  */
 export interface ItemRowStoreShape {
   /** Writes one item's writes, in order, each at most once by its place. */
-  readonly write: (writes: ReadonlyArray<ItemRowWrite>) => Effect.Effect<void>
+  readonly write: (writes: ReadonlyArray<ItemRowWrite>) => Effect.Effect<void, StorageUnavailable>
   /**
    * The version each of the items is on now in one organization, as the last write left its row. An item with no row
    * there (never created, removed, or another organization's) is not in the answer.
@@ -33,8 +35,11 @@ export interface ItemRowStoreShape {
   readonly versions: {
     (
       organizationId: string
-    ): (self: ReadonlyArray<ItemInstance>) => Effect.Effect<HashMap.HashMap<ItemInstance, Version>>
-    (self: ReadonlyArray<ItemInstance>, organizationId: string): Effect.Effect<HashMap.HashMap<ItemInstance, Version>>
+    ): (self: ReadonlyArray<ItemInstance>) => Effect.Effect<HashMap.HashMap<ItemInstance, Version>, StorageUnavailable>
+    (
+      self: ReadonlyArray<ItemInstance>,
+      organizationId: string
+    ): Effect.Effect<HashMap.HashMap<ItemInstance, Version>, StorageUnavailable>
   }
 }
 

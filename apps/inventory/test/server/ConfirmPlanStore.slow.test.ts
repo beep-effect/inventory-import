@@ -25,6 +25,7 @@ import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/Stag
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { ConfirmPlanStoreD1 } from "@inventory/catalog-host/ConfirmPlanStoreD1"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TestDatabase } from "./support/app.ts"
 
@@ -94,7 +95,7 @@ for (const [name, store] of stores) {
   layer(store)(name, (it) => {
     it.effect(
       "pages expired plans across organizations in tenant order",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ConfirmPlanStore> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ConfirmPlanStore> {
         const plans = yield* ConfirmPlanStore
         const commandId = ConfirmId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c67")
         const plan = planWith({ commandId, digest: "expiry-page" })
@@ -112,7 +113,7 @@ for (const [name, store] of stores) {
     )
     it.effect(
       "returns none before staging and reads back an empty plan",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ConfirmPlanStore> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ConfirmPlanStore> {
         const plans = yield* ConfirmPlanStore
         const empty = planWith({ commandId: emptyId, digest: "empty" })
         const key = { organizationId: prairie, commandId: emptyId }
@@ -126,7 +127,7 @@ for (const [name, store] of stores) {
     )
     it.effect(
       "keeps all rows and replacements in order across D1-sized pieces",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ConfirmPlanStore> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ConfirmPlanStore> {
         const plans = yield* ConfirmPlanStore
         const large = largePlan({ commandId: largeId, digest: "large" })
         const staged = yield* plans.stage({ organizationId: prairie, plan: large })
@@ -140,7 +141,7 @@ for (const [name, store] of stores) {
     )
     it.effect(
       "concurrent stages and a later retry return the same complete first plan",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ConfirmPlanStore> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ConfirmPlanStore> {
         const plans = yield* ConfirmPlanStore
         const first = planWith({ commandId: racingId, digest: "empty" })
         const second = largePlan({ commandId: racingId, digest: "with rows" })
@@ -166,7 +167,7 @@ for (const [name, store] of stores) {
     )
     it.effect(
       "the same command id in two organizations identifies two separate plans",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ConfirmPlanStore> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ConfirmPlanStore> {
         const plans = yield* ConfirmPlanStore
         const one = planWith({ commandId: sharedId, digest: "prairie" })
         const two = planWith({ commandId: sharedId, digest: "northline" })
@@ -181,7 +182,7 @@ for (const [name, store] of stores) {
     )
     it.effect(
       "sweep decisions apply only to the generation checked and a kept plan stays readable",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ConfirmPlanStore> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ConfirmPlanStore> {
         const plans = yield* ConfirmPlanStore
         const commandId = ConfirmId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c66")
         const key = { organizationId: prairie, commandId }

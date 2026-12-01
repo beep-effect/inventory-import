@@ -132,7 +132,7 @@ layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
 
   it.effect(
     "knows a member still in their organization, with their record as it is now",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionLookup> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, SessionLookup> {
       const sessions = yield* SessionLookup
       const found = yield* sessions.memberNow({ id: dana.id, organizationId: dana.organizationId })
       assertSome(found, dana)
@@ -141,7 +141,7 @@ layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
 
   it.effect(
     "finds nobody for a member asked about in another organization",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionLookup> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, SessionLookup> {
       const sessions = yield* SessionLookup
       const found = yield* sessions.memberNow({ id: elena.id, organizationId: dana.organizationId })
       assertNone(found)
@@ -150,7 +150,7 @@ layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
 
   it.effect(
     "finds nobody for a member removed from the organization",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionLookup> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, SessionLookup> {
       const sessions = yield* SessionLookup
       const found = yield* sessions.memberNow({ id: priya.id, organizationId: priya.organizationId })
       assertNone(found)

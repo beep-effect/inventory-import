@@ -31,16 +31,7 @@ import {
   twoDigitYear,
   wasRead
 } from "../CellReading.rules.ts"
-import {
-  cellValue,
-  discontinuedYetActive,
-  hasSpacesRound,
-  isBlank,
-  isBooleanField,
-  isCountField,
-  isDateField,
-  isSku
-} from "../CellRules.rules.ts"
+import { cellValue, discontinuedYetActive, hasSpacesRound, isBlank, isSku } from "../CellRules.rules.ts"
 import type { ProblemKindId } from "../values/ProblemKindId.value.ts"
 import type { Context } from "./context.ts"
 import { preferredOf } from "./context.ts"
@@ -78,7 +69,7 @@ export const fault: {
   if (empty && required)
     return O.some({ kind: "missing", message: `${label} is empty.`, ask: O.some(`Type the ${asked}`), choices: [] })
   // One problem for the row, filed on Active: the two cells contradict each other, and that is one question.
-  if (field === "isActive" && (empty || text === "true") && discontinuedYetActive(values)) {
+  if (Field.is.isActive(field) && (empty || text === "true") && discontinuedYetActive(values)) {
     return O.some({
       kind: "discontinued",
       message: `Discontinued on ${named(cellValue(values.discontinuedOn))}, yet Active is ${empty ? "empty, which means true" : "true"}. A discontinued item is not active.`,
@@ -87,7 +78,7 @@ export const fault: {
     })
   }
   if (empty) return O.none()
-  if (field === "sku") {
+  const skuFault = (): O.Option<Wrong> => {
     if (isSku(text)) return O.none()
     return hasSpacesRound(text) && isSku(cellValue(text))
       ? O.some({ kind: "spaces", message: `SKU ${said(text)} has spaces around it.`, ask: O.none(), choices: [] })
@@ -98,7 +89,7 @@ export const fault: {
           choices: []
         })
   }
-  if (field === "name") {
+  const nameFault = (): O.Option<Wrong> => {
     if (hasSpacesRound(text))
       return O.some({ kind: "spaces", message: `Name ${said(text)} has spaces around it.`, ask: O.none(), choices: [] })
     return !isName(text)
@@ -110,8 +101,8 @@ export const fault: {
         })
       : O.none()
   }
-  if (field === "category") {
-    return isCategory(text)
+  const categoryFault = (): O.Option<Wrong> =>
+    isCategory(text)
       ? O.none()
       : O.some({
           kind: "category",
@@ -119,9 +110,8 @@ export const fault: {
           ask: O.some("Pick a category"),
           choices: categories
         })
-  }
-  if (field === "uom") {
-    return isUom(text)
+  const uomFault = (): O.Option<Wrong> =>
+    isUom(text)
       ? O.none()
       : O.some({
           kind: "uom",
@@ -129,8 +119,7 @@ export const fault: {
           ask: O.some("Pick a unit"),
           choices: uoms
         })
-  }
-  if (field === "unitCost") {
+  const costFault = (): O.Option<Wrong> => {
     if (O.isSome(readDecimal(text))) return O.none()
     const shown = cellValue(text)
     return O.some({
@@ -144,7 +133,7 @@ export const fault: {
       choices: []
     })
   }
-  if (isCountField(field)) {
+  const countFault = (): O.Option<Wrong> => {
     if (O.isSome(readCount(text))) return O.none()
     const shown = cellValue(text)
     return O.some({
@@ -158,8 +147,8 @@ export const fault: {
       choices: []
     })
   }
-  if (isBooleanField(field)) {
-    return text === "true" || text === "false"
+  const booleanFault = (): O.Option<Wrong> =>
+    text === "true" || text === "false"
       ? O.none()
       : O.some({
           kind: "boolean",
@@ -167,10 +156,9 @@ export const fault: {
           ask: O.some("Choose true or false"),
           choices: ["true", "false"]
         })
-  }
-  if (field === "tags") {
-    // A cell of separators only ("|") holds no tag: it is empty, not badly written.
-    return canonicalTags(text) === text || Str.isEmpty(canonicalTags(text))
+  // A cell of separators only ("|") holds no tag: it is empty, not badly written.
+  const tagsFault = (): O.Option<Wrong> =>
+    canonicalTags(text) === text || Str.isEmpty(canonicalTags(text))
       ? O.none()
       : O.some({
           kind: "tags",
@@ -178,9 +166,8 @@ export const fault: {
           ask: O.some("Type the tags"),
           choices: []
         })
-  }
-  if (isDateField(field)) {
-    return O.isSome(readDate(text))
+  const dateFault = (): O.Option<Wrong> =>
+    O.isSome(readDate(text))
       ? O.none()
       : O.some({
           kind: "date",
@@ -192,8 +179,7 @@ export const fault: {
           ask: O.some("Type the date"),
           choices: []
         })
-  }
-  if (field === "dimensions") {
+  const dimensionsFault = (): O.Option<Wrong> => {
     const read = readDimensions(text)
     return wasRead(read)
       ? O.none()
@@ -204,7 +190,7 @@ export const fault: {
           choices: []
         })
   }
-  if (field === "vendors") {
+  const vendorsFault = (): O.Option<Wrong> => {
     const read = readVendors(text)
     if (!wasRead(read)) {
       return O.some({
@@ -227,5 +213,22 @@ export const fault: {
         })
       : O.none()
   }
-  return O.none()
+  const noFault = (): O.Option<Wrong> => O.none()
+  return Field.match(field, {
+    sku: skuFault,
+    name: nameFault,
+    description: noFault,
+    category: categoryFault,
+    uom: uomFault,
+    unitCost: costFault,
+    quantityOnHand: countFault,
+    reorderPoint: countFault,
+    isActive: booleanFault,
+    lotTracked: booleanFault,
+    tags: tagsFault,
+    firstReceivedOn: dateFault,
+    discontinuedOn: dateFault,
+    dimensions: dimensionsFault,
+    vendors: vendorsFault
+  })
 })

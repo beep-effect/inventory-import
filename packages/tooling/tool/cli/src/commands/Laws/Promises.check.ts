@@ -100,7 +100,9 @@ export const promiseEntryPoints: Readonly<Record<string, string>> = {
     "Web Locks' granted callback, which the browser calls and holds the lock until the Promise it returns settles",
   "packages/client/test/support/Fetch.fixture.ts":
     "the test's fetch stand-in, which the browser HTTP client calls and awaits",
-  "packages/drivers/better-auth/src/BetterAuth.hook.ts": "Better Auth's hooks, which it calls and awaits"
+  "packages/drivers/better-auth/src/BetterAuth.hook.ts": "Better Auth's hooks, which it calls and awaits",
+  "packages/drivers/better-auth/test/support/Fetch.fixture.ts":
+    "the test's fetch stand-in, which Better Auth's client calls and awaits"
 }
 
 /** The uses an entry point may make: an Effect run as a Promise, and the Promise type it hands the platform. */

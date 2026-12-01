@@ -50,8 +50,10 @@ import type { BatchWritten } from "@inventory/catalog-domain/Draft/values/BatchW
 import { BatchCounts, TakeBackCounts } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
 import type { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { jsonPieces, piece } from "./internal/pieces.ts"
+import { storageRefused } from "./internal/storage.ts"
 
 type LookupError = S.SchemaError | SqlError.SqlError
 
@@ -337,205 +339,210 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
           })(line)
         )
 
-      const staged: ImportBatchStoreShape["staged"] = Effect.fn("ImportBatchStore.staged")(function* (
-        write: BatchStaged
-      ): Effect.fn.Return<void, D1Error> {
-        const { organizationId, importId } = write
-        yield* batch(
-          marked({
-            organizationId,
-            importId,
-            place: write.place,
-            made: (fresh) => [
-              D1.statement({
-                Request: S.String,
-                Result: NoRows,
-                execute: (fileName) => sql`INSERT INTO importFileRow (organizationId, importId, fileName)
+      const staged: ImportBatchStoreShape["staged"] = Effect.fn("ImportBatchStore.staged")(
+        function* (write: BatchStaged): Effect.fn.Return<void, D1Error> {
+          const { organizationId, importId } = write
+          yield* batch(
+            marked({
+              organizationId,
+              importId,
+              place: write.place,
+              made: (fresh) => [
+                D1.statement({
+                  Request: S.String,
+                  Result: NoRows,
+                  execute: (fileName) => sql`INSERT INTO importFileRow (organizationId, importId, fileName)
                   SELECT ${organizationId}, ${importId}, ${fileName} WHERE ${fresh}
                   ON CONFLICT (organizationId, importId) DO UPDATE SET fileName = excluded.fileName`
-              })(write.fileName)
-            ]
-          })
-        )
-      }, Effect.orDie)
+                })(write.fileName)
+              ]
+            })
+          )
+        },
+        storageRefused({ step: "ImportBatchStore.staged", during: "write" })
+      )
 
-      const confirmed: ImportBatchStoreShape["confirmed"] = Effect.fn("ImportBatchStore.confirmed")(function* (
-        write: BatchConfirmed
-      ): Effect.fn.Return<void, D1Error> {
-        const { organizationId, importId } = write
-        yield* batch(
-          marked({
-            organizationId,
-            importId,
-            place: write.place,
-            made: (fresh) => [
-              D1.statement({
-                Request: S.Struct({ plan: S.String, by: S.String, byName: S.String, at: D1Instant }),
-                Result: NoRows,
-                execute: (r) => sql`INSERT INTO importBatchRow
+      const confirmed: ImportBatchStoreShape["confirmed"] = Effect.fn("ImportBatchStore.confirmed")(
+        function* (write: BatchConfirmed): Effect.fn.Return<void, D1Error> {
+          const { organizationId, importId } = write
+          yield* batch(
+            marked({
+              organizationId,
+              importId,
+              place: write.place,
+              made: (fresh) => [
+                D1.statement({
+                  Request: S.Struct({ plan: S.String, by: S.String, byName: S.String, at: D1Instant }),
+                  Result: NoRows,
+                  execute: (r) => sql`INSERT INTO importBatchRow
                     (organizationId, id, importId, confirmedById, confirmedByName, confirmedAt)
                   SELECT ${organizationId}, ${r.plan}, ${importId}, ${r.by}, ${r.byName}, ${r.at} WHERE ${fresh}
                   ON CONFLICT (organizationId, id) DO NOTHING`
-              })({ plan: write.plan, by: write.by, byName: write.byName, at: write.at })
-            ]
-          })
-        )
-      }, Effect.orDie)
+                })({ plan: write.plan, by: write.by, byName: write.byName, at: write.at })
+              ]
+            })
+          )
+        },
+        storageRefused({ step: "ImportBatchStore.confirmed", during: "write" })
+      )
 
-      const written: ImportBatchStoreShape["written"] = Effect.fn("ImportBatchStore.written")(function* (
-        write: BatchWritten
-      ): Effect.fn.Return<void, D1Error | LookupError> {
-        const { importId, place } = write
-        const organizationId = yield* organizationOf(importId)
-        const onlyMark = Effect.asVoid(batch(marked({ organizationId, importId, place, made: () => [] })))
-        // Written before: only the mark, as the marker is all such a batch writes, and the plan, which a sweep may have
-        // removed since, is not read again.
-        const mark = yield* findMark(MarkAsked.make({ organizationId, stream: place.stream, seq: place.seq }))
-        if (A.isReadonlyArrayNonEmpty(mark)) return yield* onlyMark
-        const confirmers = yield* findConfirmer(BatchAsked.make({ organizationId, importId, id: write.plan }))
-        const files = yield* findFile(Asked.make({ organizationId, importId }))
-        const confirmer = A.head(confirmers)
-        const file = A.head(files)
-        // A plan id that is not a confirm's id was never staged (a story's own ids), and a confirm or a staging not
-        // recorded has nothing to count against: only the mark, as the twin writes.
-        const planId = isConfirmId(write.plan)
-        if (O.isNone(confirmer) || O.isNone(file) || O.isNone(planId)) return yield* onlyMark
-        const staged = yield* plans.get({ organizationId, commandId: planId.value })
-        if (O.isNone(staged)) {
-          return yield* Effect.die(Invariant.make({ message: "a confirm's plan is not staged under its key" }))
-        }
-        const wrote = confirmWrote({
-          importId,
-          batch: write.plan,
-          plan: staged.value.plan,
-          done: write.done,
-          at: write.at
-        })
-        const { counts } = wrote
-        const line = O.map(batchLineId(place), (id) =>
-          BatchLine.make({
-            id,
-            organizationId,
-            by: confirmer.value.confirmedById,
-            byName: confirmer.value.confirmedByName,
-            ...importedLine({ created: counts.created, updated: counts.updated, fileName: file.value.fileName }),
+      const written: ImportBatchStoreShape["written"] = Effect.fn("ImportBatchStore.written")(
+        function* (write: BatchWritten): Effect.fn.Return<void, D1Error | LookupError | StorageUnavailable> {
+          const { importId, place } = write
+          const organizationId = yield* organizationOf(importId)
+          const onlyMark = Effect.asVoid(batch(marked({ organizationId, importId, place, made: () => [] })))
+          // Written before: only the mark, as the marker is all such a batch writes, and the plan, which a sweep may have
+          // removed since, is not read again.
+          const mark = yield* findMark(MarkAsked.make({ organizationId, stream: place.stream, seq: place.seq }))
+          if (A.isReadonlyArrayNonEmpty(mark)) return yield* onlyMark
+          const confirmers = yield* findConfirmer(BatchAsked.make({ organizationId, importId, id: write.plan }))
+          const files = yield* findFile(Asked.make({ organizationId, importId }))
+          const confirmer = A.head(confirmers)
+          const file = A.head(files)
+          // A plan id that is not a confirm's id was never staged (a story's own ids), and a confirm or a staging not
+          // recorded has nothing to count against: only the mark, as the twin writes.
+          const planId = isConfirmId(write.plan)
+          if (O.isNone(confirmer) || O.isNone(file) || O.isNone(planId)) return yield* onlyMark
+          const staged = yield* plans.get({ organizationId, commandId: planId.value })
+          if (O.isNone(staged)) {
+            return yield* Effect.die(Invariant.make({ message: "a confirm's plan is not staged under its key" }))
+          }
+          const wrote = confirmWrote({
+            importId,
+            batch: write.plan,
+            plan: staged.value.plan,
+            done: write.done,
             at: write.at
           })
-        )
-        const fresh = freshOf(organizationId, place)
-        const outcomes = yield* outcomeRows({ organizationId, importId, fresh, outcomes: wrote.outcomes })
-        const changes = yield* changeRows({
-          organizationId,
-          importId,
-          batch: write.plan,
-          at: write.at,
-          fresh,
-          changes: wrote.changes
-        })
-        yield* batch(
-          marked({
+          const { counts } = wrote
+          const line = O.map(batchLineId(place), (id) =>
+            BatchLine.make({
+              id,
+              organizationId,
+              by: confirmer.value.confirmedById,
+              byName: confirmer.value.confirmedByName,
+              ...importedLine({ created: counts.created, updated: counts.updated, fileName: file.value.fileName }),
+              at: write.at
+            })
+          )
+          const fresh = freshOf(organizationId, place)
+          const outcomes = yield* outcomeRows({ organizationId, importId, fresh, outcomes: wrote.outcomes })
+          const changes = yield* changeRows({
             organizationId,
             importId,
-            place,
-            made: (guard) => [
-              ...outcomes,
-              ...changes,
-              D1.statement({
-                Request: S.Struct({ ...BatchCounts.fields, plan: S.String }),
-                Result: NoRows,
-                execute: (c) => sql`UPDATE importBatchRow SET created = ${c.created}, updated = ${c.updated},
+            batch: write.plan,
+            at: write.at,
+            fresh,
+            changes: wrote.changes
+          })
+          yield* batch(
+            marked({
+              organizationId,
+              importId,
+              place,
+              made: (guard) => [
+                ...outcomes,
+                ...changes,
+                D1.statement({
+                  Request: S.Struct({ ...BatchCounts.fields, plan: S.String }),
+                  Result: NoRows,
+                  execute: (c) => sql`UPDATE importBatchRow SET created = ${c.created}, updated = ${c.updated},
                     already = ${c.already}, notImported = ${c.notImported}
                   WHERE organizationId = ${organizationId} AND id = ${c.plan} AND ${guard}`
-              })({ ...counts, plan: write.plan }),
-              ...lineRow({ fresh: guard, line })
-            ]
-          })
-        )
-      }, Effect.orDie)
+                })({ ...counts, plan: write.plan }),
+                ...lineRow({ fresh: guard, line })
+              ]
+            })
+          )
+        },
+        storageRefused({ step: "ImportBatchStore.written", during: "write" })
+      )
 
-      const tookBack: ImportBatchStoreShape["tookBack"] = Effect.fn("ImportBatchStore.tookBack")(function* (
-        write: BatchTookBack
-      ): Effect.fn.Return<void, D1Error | LookupError> {
-        const { importId } = write
-        const organizationId = yield* organizationOf(importId)
-        yield* batch(
-          marked({
-            organizationId,
-            importId,
-            place: write.place,
-            made: (fresh) => [
-              D1.statement({
-                Request: S.Struct({
-                  takeBack: S.String,
-                  change: S.Int,
-                  by: S.String,
-                  byName: S.String,
-                  at: D1Instant
-                }),
-                Result: NoRows,
-                execute: (r) => sql`UPDATE importBatchRow SET takeBackId = ${r.takeBack},
+      const tookBack: ImportBatchStoreShape["tookBack"] = Effect.fn("ImportBatchStore.tookBack")(
+        function* (write: BatchTookBack): Effect.fn.Return<void, D1Error | LookupError> {
+          const { importId } = write
+          const organizationId = yield* organizationOf(importId)
+          yield* batch(
+            marked({
+              organizationId,
+              importId,
+              place: write.place,
+              made: (fresh) => [
+                D1.statement({
+                  Request: S.Struct({
+                    takeBack: S.String,
+                    change: S.Int,
+                    by: S.String,
+                    byName: S.String,
+                    at: D1Instant
+                  }),
+                  Result: NoRows,
+                  execute: (r) => sql`UPDATE importBatchRow SET takeBackId = ${r.takeBack},
                     takeBackChange = ${r.change}, takenBackById = ${r.by}, takenBackByName = ${r.byName},
                     takenBackAt = ${r.at}
                   WHERE organizationId = ${organizationId} AND importId = ${importId} AND takeBackId IS NULL
                     AND ${fresh}`
-              })({ takeBack: write.takeBack, change: write.change, by: write.by, byName: write.byName, at: write.at })
-            ]
-          })
-        )
-      }, Effect.orDie)
+                })({ takeBack: write.takeBack, change: write.change, by: write.by, byName: write.byName, at: write.at })
+              ]
+            })
+          )
+        },
+        storageRefused({ step: "ImportBatchStore.tookBack", during: "write" })
+      )
 
-      const walked: ImportBatchStoreShape["walked"] = Effect.fn("ImportBatchStore.walked")(function* (
-        write: BatchWalked
-      ): Effect.fn.Return<void, D1Error | LookupError> {
-        const { importId, place, walk } = write
-        const organizationId = yield* organizationOf(importId)
-        const onlyMark = Effect.asVoid(batch(marked({ organizationId, importId, place, made: () => [] })))
-        // No read of the marker first: the walk reads nothing a sweep removes, so its marker condition alone keeps a
-        // walk handed again, after a later confirm, from taking that confirm's rows back.
-        const reversed = yield* findReversed(ReversedAsked.make({ organizationId, importId, change: write.change }))
-        const files = yield* findFile(Asked.make({ organizationId, importId }))
-        const file = A.head(files)
-        // No confirm this take-back reversed, or no staging: only the mark, as the twin writes.
-        if (A.isReadonlyArrayEmpty(reversed) || O.isNone(file)) return yield* onlyMark
-        const counts = TakeBackCounts.make({
-          removed: walk.removed,
-          restored: walk.restored,
-          kept: walk.kept + walk.keptReplaced
-        })
-        const stored = yield* findOutcomes(Asked.make({ organizationId, importId }))
-        const after = A.map(stored, (row) => afterWalk(BatchOutcome.make({ ...row }), walk))
-        const line = O.map(batchLineId(place), (id) =>
-          BatchLine.make({
-            id,
-            organizationId,
-            by: write.by,
-            byName: write.byName,
-            ...takenBackLine({ ...counts, fileName: file.value.fileName }),
-            at: write.at
+      const walked: ImportBatchStoreShape["walked"] = Effect.fn("ImportBatchStore.walked")(
+        function* (write: BatchWalked): Effect.fn.Return<void, D1Error | LookupError> {
+          const { importId, place, walk } = write
+          const organizationId = yield* organizationOf(importId)
+          const onlyMark = Effect.asVoid(batch(marked({ organizationId, importId, place, made: () => [] })))
+          // No read of the marker first: the walk reads nothing a sweep removes, so its marker condition alone keeps a
+          // walk handed again, after a later confirm, from taking that confirm's rows back.
+          const reversed = yield* findReversed(ReversedAsked.make({ organizationId, importId, change: write.change }))
+          const files = yield* findFile(Asked.make({ organizationId, importId }))
+          const file = A.head(files)
+          // No confirm this take-back reversed, or no staging: only the mark, as the twin writes.
+          if (A.isReadonlyArrayEmpty(reversed) || O.isNone(file)) return yield* onlyMark
+          const counts = TakeBackCounts.make({
+            removed: walk.removed,
+            restored: walk.restored,
+            kept: walk.kept + walk.keptReplaced
           })
-        )
-        const fresh = freshOf(organizationId, place)
-        const outcomes = yield* outcomeRows({ organizationId, importId, fresh, outcomes: after })
-        yield* batch(
-          marked({
-            organizationId,
-            importId,
-            place,
-            made: (guard) => [
-              D1.statement({
-                Request: S.Struct({ ...TakeBackCounts.fields, change: S.Int }),
-                Result: NoRows,
-                execute: (c) => sql`UPDATE importBatchRow SET removed = ${c.removed}, restored = ${c.restored},
+          const stored = yield* findOutcomes(Asked.make({ organizationId, importId }))
+          const after = A.map(stored, (row) => afterWalk(BatchOutcome.make({ ...row }), walk))
+          const line = O.map(batchLineId(place), (id) =>
+            BatchLine.make({
+              id,
+              organizationId,
+              by: write.by,
+              byName: write.byName,
+              ...takenBackLine({ ...counts, fileName: file.value.fileName }),
+              at: write.at
+            })
+          )
+          const fresh = freshOf(organizationId, place)
+          const outcomes = yield* outcomeRows({ organizationId, importId, fresh, outcomes: after })
+          yield* batch(
+            marked({
+              organizationId,
+              importId,
+              place,
+              made: (guard) => [
+                D1.statement({
+                  Request: S.Struct({ ...TakeBackCounts.fields, change: S.Int }),
+                  Result: NoRows,
+                  execute: (c) => sql`UPDATE importBatchRow SET removed = ${c.removed}, restored = ${c.restored},
                     kept = ${c.kept}
                   WHERE organizationId = ${organizationId} AND importId = ${importId}
                     AND takeBackChange = ${c.change} AND ${guard}`
-              })({ ...counts, change: write.change }),
-              ...outcomes,
-              ...lineRow({ fresh: guard, line })
-            ]
-          })
-        )
-      }, Effect.orDie)
+                })({ ...counts, change: write.change }),
+                ...outcomes,
+                ...lineRow({ fresh: guard, line })
+              ]
+            })
+          )
+        },
+        storageRefused({ step: "ImportBatchStore.walked", during: "write" })
+      )
 
       return ImportBatchStore.of({ staged, confirmed, written, tookBack, walked })
     })

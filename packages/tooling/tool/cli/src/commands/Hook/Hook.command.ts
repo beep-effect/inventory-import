@@ -6,8 +6,8 @@
  *
  * - `hook bash`, before Bash: a pull request body written past the provenance footer, or a push CLAUDE.md keeps for
  *   Benjamin (DECISIONS, 2026-11-29, "the push guard").
- * - `hook defaults`, `hook shapes`, `hook idioms`, after an edit: the defaults law, the dual and shape-rules laws, and
- *   the seven idiom and failure laws, on the file edited, in its own checkout (`EditHook.task.ts`).
+ * - `hook defaults`, `hook shapes`, `hook idioms`, after an edit: the defaults law, the dual and shape-rules laws with
+ *   `unions:check`, and the seven idiom and failure laws, on the file edited, in its own checkout (`EditHook.task.ts`).
  * - `hook schema-idiom`, after an edit: hints only, and always exits 0.
  *
  * The one thing not to break: `hook bash` runs before every Bash call, so a payload that names neither `gh` and `pr`
@@ -101,7 +101,7 @@ export const hookDefaultsCommand = Command.make("defaults", {}, () => lawHook("d
     CommandsRow.make({
       table: "root",
       command: "`bun run beep hook defaults`, `hook shapes`, `hook idioms`",
-      does: "Each reads a Claude Code PostToolUse payload for an edit on standard input and runs its laws on the one file edited (`defaults`: the defaults law; `shapes`: dual and the shape rules; `idioms`: the seven idiom and failure laws). A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program"
+      does: "Each reads a Claude Code PostToolUse payload for an edit on standard input and runs its laws on the one file edited (`defaults`: the defaults law; `shapes`: dual, the shape rules and a new break of `unions:check`; `idioms`: the seven idiom and failure laws). A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program"
     })
   ])
 )
@@ -109,7 +109,7 @@ export const hookDefaultsCommand = Command.make("defaults", {}, () => lawHook("d
 /** `hook shapes`. */
 export const hookShapesCommand = Command.make("shapes", {}, () => lawHook("shapes")()).pipe(
   Command.withDescription(
-    "After an edit: run the dual and shape-rules laws on the .ts or .tsx file Claude Code's payload names, in its own checkout, and refuse with exit 2 when one refuses"
+    "After an edit: run the dual and shape-rules laws, and unions:check for a new break, on the .ts or .tsx file Claude Code's payload names, in its own checkout, and refuse with exit 2 when one refuses"
   )
 )
 
