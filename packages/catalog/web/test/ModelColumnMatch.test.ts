@@ -217,7 +217,7 @@ describe("a model column match", () => {
       const expected = [
         {
           key: "matching:2:sku:accept",
-          text: "SKU was matched again: 1 accepted proposal was taken back, on row 2. Each row shows what it reads now, to decide again."
+          text: "Ana matched SKU again: 1 accepted proposal was taken back, on row 2. Each row shows what it reads now, to decide again."
         }
       ]
       const named = (page: AtomRegistry.AtomRegistry) =>

@@ -1,6 +1,7 @@
 /**
- * `create-package` derives a package's name, folder and identity from its flags, and refuses a request it cannot
- * make with a sentence that says what to write instead (goals/create-package, step 1).
+ * `create-package` derives a package's name, folder, identity and first module from its flags, and refuses a request
+ * it cannot make with a sentence that says what to write instead (goals/create-package, step 1; a package with module
+ * folders names its first module, explorations/ideal-architecture decision of 2026-11-30).
  *
  * @packageDocumentation
  */
@@ -11,22 +12,30 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as TestSchema from "effect/testing/TestSchema"
+
+import { parseSync } from "oxc-parser"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
+import { filesOf } from "../src/commands/CreatePackage/CreatePackage.data.ts"
 import {
+  beepOf,
   composerOf,
   createPackageSentence,
   folderOf,
   identifierRootOf,
+  moduleOf,
   packageNameOf,
   pascal,
   pathFrom,
+  takesModules,
   targetOf
 } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
-import { PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
+import { ModuleName, PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
 import type { Tools } from "../src/commands/CreatePackage/CreatePackage.task.ts"
 import { createPackage } from "../src/commands/CreatePackage/CreatePackage.task.ts"
 import { lines } from "./support/sync.ts"
@@ -39,6 +48,7 @@ const request = (encoded: PackageRequest.Encoded): PackageRequest =>
     family: encoded.family,
     layer: O.fromUndefinedOr(encoded.layer),
     kind: O.fromUndefinedOr(encoded.kind),
+    module: O.fromUndefinedOr(encoded.module),
     description: O.fromUndefinedOr(encoded.description)
   })
 
@@ -65,7 +75,7 @@ describe("create-package derives", () => {
         root: "@beep/inventory/pricing/domain"
       })
     )
-    expect(derived({ name: "stock-count", family: "context", layer: "web" })).toStrictEqual(
+    expect(derived({ name: "stock-count", family: "context", layer: "web", module: "Counts" })).toStrictEqual(
       Result.succeed({
         name: "@inventory/stock-count-web",
         folder: "packages/stock-count/web",
@@ -129,6 +139,243 @@ describe("create-package derives", () => {
   })
 })
 
+describe("create-package's first module", () => {
+  // Every family and layer or kind, with the module a package with module folders is given.
+  const every: ReadonlyArray<PackageRequest.Encoded> = [
+    { name: "pricing", family: "context", layer: "contract" },
+    { name: "pricing", family: "context", layer: "domain" },
+    { name: "pricing", family: "context", layer: "host" },
+    { name: "pricing", family: "context", layer: "web", module: "Prices" },
+    { name: "stripe", family: "drivers" },
+    { name: "money", family: "foundation", kind: "primitive" },
+    { name: "release-notes", family: "tooling" },
+    { name: "charts", family: "ui-system", layer: "review", module: "Charts" },
+    { name: "gauges", family: "ui-system", layer: "library" }
+  ]
+  const made = (encoded: PackageRequest.Encoded) => Result.getOrThrow(targetOf(request(encoded)))
+
+  it("is asked of a context's web layer and a ui-system review package, as laws module-folders reads them", () => {
+    expect(A.map(every, (encoded) => [encoded.family, encoded.layer, takesModules(made(encoded))])).toStrictEqual([
+      ["context", "contract", false],
+      ["context", "domain", false],
+      ["context", "host", false],
+      ["context", "web", true],
+      ["drivers", undefined, false],
+      ["foundation", undefined, false],
+      ["tooling", undefined, false],
+      ["ui-system", "review", true],
+      ["ui-system", "library", false]
+    ])
+  })
+
+  it("is not asked of a package whose folder holds an apps/, which the law reads as an app with no src/web/", () => {
+    const apps: ReadonlyArray<PackageRequest.Encoded> = [
+      { name: "apps", family: "drivers" },
+      { name: "apps", family: "context", layer: "domain" },
+      { name: "apps", family: "tooling" },
+      { name: "apps", family: "foundation", kind: "primitive" }
+    ]
+    for (const encoded of apps) {
+      const target = made(encoded)
+      expect(takesModules(target)).toBe(false)
+      expect(beepOf(target).modules).toStrictEqual(O.none())
+      expect(
+        A.filter(
+          A.map(filesOf(target), (file) => file.path),
+          Str.startsWith("test/")
+        )
+      ).toStrictEqual(["test/Identity.test.ts"])
+    }
+    expect(Result.isFailure(targetOf(request({ name: "apps", family: "drivers", module: "X" })))).toBe(true)
+  })
+
+  it("names a module by a name that generates only names the law accepts", () => {
+    new TestSchema.Asserts(ModuleName).arbitrary().verifyGeneration()
+    expect(S.is(ModuleName)("Notices")).toBe(true)
+    expect(S.is(ModuleName)("values")).toBe(false)
+  })
+
+  it("is listed in beep.modules, and the identity test sits in its test folder", () => {
+    const web = made({ name: "pricing", family: "context", layer: "web", module: "Prices" })
+    expect(moduleOf(web)).toStrictEqual(O.some("Prices"))
+    expect(beepOf(web).modules).toStrictEqual(O.some(["Prices"]))
+    const tests = A.filter(filesOf(web), (file) => Str.startsWith("test/")(file.path))
+    expect(A.map(tests, (file) => file.path)).toStrictEqual(["test/Prices/Identity.test.ts"])
+    expect(A.map(tests, (file) => file.text)[0]).toContain(
+      'import { $PricingWebId } from "../../src/internal/identity.ts"'
+    )
+    const review = made({ name: "charts", family: "ui-system", layer: "review", module: "Charts" })
+    expect(beepOf(review).modules).toStrictEqual(O.some(["Charts"]))
+    expect(
+      A.filter(
+        A.map(filesOf(review), (file) => file.path),
+        Str.startsWith("test/")
+      )
+    ).toStrictEqual(["test/Charts/Identity.test.ts"])
+  })
+
+  it("gets its data file, src/<Module>/<Module>.data.ts, exactly where the package takes a module", () => {
+    expect(
+      A.map(every, (encoded) => {
+        const target = made(encoded)
+        return [
+          takesModules(target),
+          A.filter(
+            A.map(filesOf(target), (file) => file.path),
+            Str.endsWith(".data.ts")
+          )
+        ]
+      })
+    ).toStrictEqual(
+      A.map(every, (encoded) =>
+        encoded.module === undefined ? [false, []] : [true, [`src/${encoded.module}/${encoded.module}.data.ts`]]
+      )
+    )
+  })
+
+  it("writes the module's name in its data file, under a header, as one constant", () => {
+    const data = (encoded: PackageRequest.Encoded) =>
+      A.findFirst(filesOf(made(encoded)), (file) => Str.endsWith(".data.ts")(file.path))
+    expect(data({ name: "pricing", family: "context", layer: "web", module: "Prices" })).toStrictEqual(
+      O.some({
+        path: "src/Prices/Prices.data.ts",
+        text: lines([
+          "/**",
+          " * The Prices module of the pricing context's web.",
+          " *",
+          " * What the person sees there is built in this folder: its first screen or component beside this file, and its",
+          " * tests in `test/Prices/`.",
+          " *",
+          " * @packageDocumentation",
+          " */",
+          "",
+          "/** The module's name, as the package's `beep.modules` lists it and its folder is named. */",
+          'export const moduleName = "Prices"'
+        ])
+      })
+    )
+    expect(
+      O.map(data({ name: "charts", family: "ui-system", layer: "review", module: "Charts" }), (file) => file.text)
+    ).toStrictEqual(
+      O.some(
+        lines([
+          "/**",
+          " * The Charts module of the charts package of the design system (review).",
+          " *",
+          " * What the person sees there is built in this folder: its first screen or component beside this file, and its",
+          " * tests in `test/Charts/`.",
+          " *",
+          " * @packageDocumentation",
+          " */",
+          "",
+          "/** The module's name, as the package's `beep.modules` lists it and its folder is named. */",
+          'export const moduleName = "Charts"'
+        ])
+      )
+    )
+  })
+
+  it("names its constant as an identifier and holds the name as written, whatever --module accepts", () => {
+    // The law reads no case rule, so a name may be lower case, start with a digit, or hold a quote, a backslash or a $.
+    for (const module of [
+      "prices",
+      "Prices-2",
+      "1st",
+      "Über",
+      'Pri"ces',
+      "Pri\\ces",
+      "Pri'ces",
+      "$Prices",
+      "Pri`ces"
+    ]) {
+      const file = A.findFirst(filesOf(made({ name: "pricing", family: "context", layer: "web", module })), (each) =>
+        Str.endsWith(".data.ts")(each.path)
+      )
+      expect(O.map(file, (each) => each.path)).toStrictEqual(O.some(`src/${module}/${module}.data.ts`))
+      const parsed = O.map(file, (each) => parseSync(each.path, each.text, { sourceType: "module", lang: "ts" }))
+      expect(O.map(parsed, (result) => result.errors)).toStrictEqual(O.some([]))
+      const declared = O.flatMap(parsed, (result) =>
+        A.findFirst(result.program.body, (statement) => statement.type === "ExportNamedDeclaration")
+      )
+      expect(
+        O.map(declared, (statement) =>
+          statement.type === "ExportNamedDeclaration" && statement.declaration?.type === "VariableDeclaration"
+            ? A.map(statement.declaration.declarations, (each) => [
+                each.id.type === "Identifier" ? each.id.name : each.id.type,
+                each.init?.type === "Literal" ? each.init.value : each.init?.type
+              ])
+            : []
+        )
+      ).toStrictEqual(O.some([["moduleName", module]]))
+      // The module's test imports the constant from the data file, so fallow's audit reaches the file from a test.
+      const test = A.findFirst(filesOf(made({ name: "pricing", family: "context", layer: "web", module })), (each) =>
+        Str.endsWith("Identity.test.ts")(each.path)
+      )
+      const parsedTest = O.map(test, (each) => parseSync(each.path, each.text, { sourceType: "module", lang: "ts" }))
+      expect(O.map(parsedTest, (result) => result.errors)).toStrictEqual(O.some([]))
+      expect(
+        O.map(parsedTest, (result) =>
+          A.flatMap(result.program.body, (statement) =>
+            statement.type === "ImportDeclaration" &&
+            A.some(statement.specifiers, (each) => each.local.name === "moduleName")
+              ? [statement.source.value]
+              : []
+          )
+        )
+      ).toStrictEqual(O.some([`../../src/${module}/${module}.data.ts`]))
+      expect(O.map(test, (each) => each.text)).toStrictEqual(
+        O.some(expect.stringContaining(`expect(moduleName).toBe("${Str.replace(/([\\"])/g, "\\$1")(module)}")`))
+      )
+    }
+  })
+
+  it("reads the module's name from its data file in the module's test, which fallow then reaches", () => {
+    const test = A.findFirst(
+      filesOf(made({ name: "pricing", family: "context", layer: "web", module: "Prices" })),
+      (each) => Str.endsWith("Identity.test.ts")(each.path)
+    )
+    expect(test).toStrictEqual(
+      O.some({
+        path: "test/Prices/Identity.test.ts",
+        text: lines([
+          "/**",
+          " * `@inventory/pricing-web` resolves, its identity composes and its first module's data file names the",
+          " * module: the package's first test.",
+          " *",
+          " * @packageDocumentation",
+          " */",
+          "",
+          'import { describe, expect, it } from "@effect/vitest"',
+          "",
+          'import { moduleName } from "../../src/Prices/Prices.data.ts"',
+          'import { $PricingWebId } from "../../src/internal/identity.ts"',
+          "",
+          'describe("@inventory/pricing-web", () => {',
+          '  it("composes its identifiers under its own path", () => {',
+          '    expect($PricingWebId.make("Smoke")).toBe("@beep/inventory/pricing/web/Smoke")',
+          "  })",
+          "",
+          '  it("names its first module as its folder is named", () => {',
+          '    expect(moduleName).toBe("Prices")',
+          "  })",
+          "})"
+        ])
+      })
+    )
+  })
+
+  it("is none for any other package, whose beep block lists no modules and whose test stays at test/", () => {
+    for (const encoded of A.filter(every, (each) => each.module === undefined)) {
+      const target = made(encoded)
+      expect(moduleOf(target)).toStrictEqual(O.none())
+      expect(beepOf(target).modules).toStrictEqual(O.none())
+      const tests = A.filter(filesOf(target), (file) => Str.startsWith("test/")(file.path))
+      expect(A.map(tests, (file) => file.path)).toStrictEqual(["test/Identity.test.ts"])
+      expect(A.map(tests, (file) => file.text)[0]).toContain('from "../src/internal/identity.ts"')
+    }
+  })
+})
+
 describe("create-package refuses", () => {
   it("a name that cannot name a package, saying what can", () => {
     for (const name of ["Pricing", "1pricing", "pricing_rules", "pricing--rules", "a-b-c-d-e", "-pricing", ""]) {
@@ -170,6 +417,50 @@ describe("create-package refuses", () => {
     )
     expect(refusal({ name: "charts", family: "ui-system", layer: "domain" })).toBe(
       "--layer domain is not a layer of ui-system: use review or library"
+    )
+  })
+
+  it("a package with module folders and no --module, saying what to write", () => {
+    expect(refusal({ name: "pricing", family: "context", layer: "web" })).toBe(
+      "--family context --layer web makes a package with module folders, so it needs --module: the folder name of its first module, named for what the person sees there (Notices, Items). Its package.json lists it in beep.modules and its first test sits in test/<Module>/"
+    )
+    expect(refusal({ name: "charts", family: "ui-system", layer: "review" })).toBe(
+      "--family ui-system --layer review makes a package with module folders, so it needs --module: the folder name of its first module, named for what the person sees there (Notices, Items). Its package.json lists it in beep.modules and its first test sits in test/<Module>/"
+    )
+  })
+
+  it("a module laws module-folders would refuse in beep.modules", () => {
+    for (const module of ["values", "internal", "Price/List", "Price.List", "Price List", ""]) {
+      expect(refusal({ name: "pricing", family: "context", layer: "web", module })).toBe(
+        `--module "${module}" cannot name a module's folder, and laws module-folders would refuse it in beep.modules: write one name with no slash, dot or space, never values or internal (Notices, Items)`
+      )
+    }
+  })
+
+  it("a module too long to name its data file, saying the most a file name holds", () => {
+    const long = Str.repeat(248)("A")
+    expect(refusal({ name: "pricing", family: "context", layer: "web", module: long })).toBe(
+      `--module "${long}" is too long for the module's first file: src/${long}/${long}.data.ts needs a file name of at most 255 bytes, so write a shorter name (Notices, Items)`
+    )
+    // A name whose data file's name is 255 bytes is the longest written.
+    expect(refusal({ name: "pricing", family: "context", layer: "web", module: Str.repeat(247)("A") })).toBe("made")
+    // Bytes, not characters: Ü is two, so 123 of them and ".data.ts" are 254 bytes and 124 are 256.
+    expect(refusal({ name: "pricing", family: "context", layer: "web", module: Str.repeat(123)("Ü") })).toBe("made")
+    expect(refusal({ name: "pricing", family: "context", layer: "web", module: Str.repeat(124)("Ü") })).not.toBe("made")
+  })
+
+  it("a module given to a package with no module folders", () => {
+    expect(refusal({ name: "pricing", family: "context", layer: "domain", module: "Prices" })).toBe(
+      "--family context --layer domain takes no --module (Prices): only a package with module folders does, a context's web layer and a ui-system review package. Take --module off"
+    )
+    expect(refusal({ name: "gauges", family: "ui-system", layer: "library", module: "Gauges" })).toBe(
+      "--family ui-system --layer library takes no --module (Gauges): only a package with module folders does, a context's web layer and a ui-system review package. Take --module off"
+    )
+    expect(refusal({ name: "stripe", family: "drivers", module: "Stripe" })).toBe(
+      "--family drivers takes no --module (Stripe): only a package with module folders does, a context's web layer and a ui-system review package. Take --module off"
+    )
+    expect(refusal({ name: "money", family: "foundation", kind: "primitive", module: "Money" })).toBe(
+      "--family foundation --kind primitive takes no --module (Money): only a package with module folders does, a context's web layer and a ui-system review package. Take --module off"
     )
   })
 
@@ -275,6 +566,7 @@ const made = (encoded: PackageRequest.Encoded) =>
       family: encoded.family,
       layer: O.fromUndefinedOr(encoded.layer),
       kind: O.fromUndefinedOr(encoded.kind),
+      module: O.fromUndefinedOr(encoded.module),
       description: O.fromUndefinedOr(encoded.description),
       dryRun: encoded.dryRun === true
     }),
@@ -328,7 +620,10 @@ describe("create-package refuses, writing nothing,", () => {
         said: "packages/ui is a package, not a context's folder, so a context named ui would sit inside it: choose another name for the context",
         untouched: true
       })
-      const refused4 = yield* refusedIn({ tree: root, request: { name: "drivers", family: "context", layer: "web" } })
+      const refused4 = yield* refusedIn({
+        tree: root,
+        request: { name: "drivers", family: "context", layer: "web", module: "Drivers" }
+      })
       expect(refused4).toStrictEqual({
         said: "packages/drivers holds packages that are not the drivers context's (packages/drivers/d1), so it is a family's folder, not a context's: choose another name for the context",
         untouched: true
@@ -347,7 +642,10 @@ describe("create-package refuses, writing nothing,", () => {
         { name: "x", family: "web-kit" },
         { name: "warehouse", family: "app" },
         { name: "pricing", family: "context" },
-        { name: "money", family: "foundation" }
+        { name: "money", family: "foundation" },
+        { name: "pricing", family: "context", layer: "web" },
+        { name: "pricing", family: "context", layer: "web", module: "values" },
+        { name: "stripe", family: "drivers", module: "Stripe" }
       ] as const) {
         const refused = yield* refusedIn({ tree: root, request: encoded })
         expect(refused.untouched).toBe(true)
@@ -360,7 +658,10 @@ describe("create-package refuses, writing nothing,", () => {
     "a web package when the app's screen list is not there",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const tree = { ...root, "apps/inventory/vite.config.ts": "export default {}\n" }
-      const refused5 = yield* refusedIn({ tree: tree, request: { name: "pricing", family: "context", layer: "web" } })
+      const refused5 = yield* refusedIn({
+        tree: tree,
+        request: { name: "pricing", family: "context", layer: "web", module: "Prices" }
+      })
       expect(refused5).toStrictEqual({
         said: "apps/inventory/vite.config.ts has no `const screenPackages = {` block to add @inventory/pricing-web to, or names it already: the production stylesheet must know its folder",
         untouched: true
@@ -401,6 +702,30 @@ describe("create-package writes", () => {
     )
   )
 
+  it.effect("nothing on a dry run of a web package, and says its module's data file and test", () =>
+    inTree(
+      root,
+      Effect.gen(function* () {
+        const before = yield* snapshot
+        const findings = yield* made({
+          name: "pricing",
+          family: "context",
+          layer: "web",
+          module: "Prices",
+          dryRun: true
+        })
+        const report = render(createPackageSentence)(findings)
+        const after = yield* snapshot
+        expect(A.join(after, "\0")).toBe(A.join(before, "\0"))
+        expect(A.filter(printed(report), Str.includes("would write  packages/pricing/web/s"))).toStrictEqual([
+          "out:   would write  packages/pricing/web/src/internal/identity.ts",
+          "out:   would write  packages/pricing/web/src/Prices/Prices.data.ts"
+        ])
+        expect(printed(report)).toContain("out:   would write  packages/pricing/web/test/Prices/Identity.test.ts")
+      })
+    )
+  )
+
   it.effect("a web package with its four registrations, then config-sync and the install", () =>
     inTree(
       root,
@@ -410,6 +735,7 @@ describe("create-package writes", () => {
           name: "pricing",
           family: "context",
           layer: "web",
+          module: "Prices",
           description: "Prices, on screen"
         })
         const report = render(createPackageSentence)(findings)
@@ -422,6 +748,8 @@ describe("create-package writes", () => {
         const formatted = yield* text("formatted")
         const installed = yield* text("installed")
         const packagesPricingWebPackageJson = yield* text("packages/pricing/web/package.json")
+        const identityTest = yield* text("packages/pricing/web/test/Prices/Identity.test.ts")
+        const moduleData = yield* text("packages/pricing/web/src/Prices/Prices.data.ts")
         expect(A.filter(printed(report), (line) => Str.startsWith("err")(line))).toStrictEqual([])
         expect(packageJson).toContain(
           '"workspaces":["apps/*", "packages/*", "packages/catalog/*", "packages/drivers/*", "packages/pricing/*"]'
@@ -467,6 +795,12 @@ describe("create-package writes", () => {
         const manifest = packagesPricingWebPackageJson
         expect(manifest).toContain('"name": "@inventory/pricing-web"')
         expect(manifest).toContain('"description": "Prices, on screen"')
+        expect(manifest).toContain('"modules": [\n      "Prices"\n    ]')
+        expect(identityTest).toContain('import { $PricingWebId } from "../../src/internal/identity.ts"')
+        expect(moduleData).toContain('export const moduleName = "Prices"')
+        expect(printed(report)).toContain(
+          "out:   next  write the Prices module's first screen or component in packages/pricing/web/src/Prices/, beside its data file Prices.data.ts, its tests in packages/pricing/web/test/Prices/, and each further module as a folder of its own listed in beep.modules"
+        )
         expect(packagesPricingWebSrcInternalIdentityTs).toContain(
           'export const $PricingWebId = Id.make("inventory").$InventoryId.compose("pricing").$PricingId.compose("web").$WebId'
         )
@@ -479,7 +813,8 @@ describe("create-package writes", () => {
           "packages/pricing/web/components.json",
           "packages/pricing/web/.oxlintrc.json",
           "packages/pricing/web/src/internal/identity.ts",
-          "packages/pricing/web/test/Identity.test.ts",
+          "packages/pricing/web/src/Prices/Prices.data.ts",
+          "packages/pricing/web/test/Prices/Identity.test.ts",
           "package.json",
           ".fallowrc.jsonc",
           "apps/inventory/vite.config.ts",

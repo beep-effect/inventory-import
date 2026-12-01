@@ -20,10 +20,10 @@ import { onTestFinished, vi } from "vitest"
 
 import { throwInTest } from "@beep/test-throw"
 
-import { emptyConversation, readConversation, writeConversation } from "@inventory/catalog-web/Conversation"
+import * as ConversationState from "@inventory/catalog-web/Conversation"
 
 import { askBeforeLeaving, takeUpGoneTabs } from "../src/Draft.atoms.ts"
-import { MemberRef } from "../src/Draft.state.ts"
+import * as DraftState from "../src/Draft.state.ts"
 import { notices } from "../src/Notices/Notices.atoms.ts"
 import { leaveTakenUp } from "../src/Notices/Notices.runtime.ts"
 import { importId, registryFor, registryStart } from "./support/catalog.ts"
@@ -99,8 +99,8 @@ const dana = memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" })
 describe.each(windows)("when %s", (_, { storage }) => {
   it("the table assistant's conversation starts empty, and a write is dropped", () => {
     inWindow(storage)
-    expect(readConversation("assistant")).toEqual(emptyConversation)
-    expect(() => writeConversation("assistant", emptyConversation)).not.toThrow()
+    expect(ConversationState.readConversation("assistant")).toEqual(ConversationState.emptyConversation)
+    expect(() => ConversationState.writeConversation("assistant", ConversationState.emptyConversation)).not.toThrow()
   })
 
   it.live(
@@ -137,7 +137,7 @@ describe.each(windows)("when %s", (_, { storage }) => {
       const of = expectedSome1.value
       leaveTakenUp({
         registry,
-        of: MemberRef.of(of),
+        of: DraftState.MemberRef.of(of),
         tab: "other-tab",
         from: { id: importId, fileName: O.none() },
         rows: ["r1"],

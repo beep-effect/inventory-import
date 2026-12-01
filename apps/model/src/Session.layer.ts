@@ -4,7 +4,7 @@
  * kernel's `SessionLookup`, implemented once in the access context's host: Benjamin, 2026-11-26, "A port in the
  * kernel"), whose Better Auth on this Worker is Alchemy's package (`SignIn.layer.ts`, `sessionsOver`; "Model's Worker only", the same
  * day). Nothing here names how the lookup reads a session, so the site's Worker, which runs the models in memory under
- * `bun run dev`, puts this same session in front of them over its own lookup (`apps/inventory/src/server/Models.service.ts`).
+ * plain Vite, puts this same session in front of them over its own lookup (`apps/inventory/src/server/Models.service.ts`).
  * A call is judged on its own headers: the session cookie names the member, and the page's member header, which the
  * site's Worker forwards with it, can only refuse. The verdict's end is set as the call's expiry, so a pushed read is
  * judged again within a minute at most, and never past the session's end ("One minute at most", the same day); a
@@ -141,7 +141,7 @@ export const asCatalogMember: {
         CatalogActor.Actor.make({
           organizationId: verdict.member.organizationId,
           memberId: verdict.member.id,
-          name: O.some(verdict.member.name),
+          name: verdict.member.name,
           role: verdict.member.role,
           agent: O.none()
         })

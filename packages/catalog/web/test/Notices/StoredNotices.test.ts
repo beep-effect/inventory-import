@@ -20,7 +20,7 @@ import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/Row
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
-import { MemberRef } from "../../src/Draft.state.ts"
+import * as DraftState from "../../src/Draft.state.ts"
 import { noticeWords, withNotice } from "../../src/Notices/Notices.rules.ts"
 import { leaveTakenUp } from "../../src/Notices/Notices.runtime.ts"
 import { Notice } from "../../src/Notices/values/Notice.value.ts"
@@ -153,7 +153,10 @@ describe("a notice left for another tab", () => {
       })
       leaveTakenUp({
         registry,
-        of: MemberRef.make({ organizationId: OrganizationId.make("org_prairie"), id: MemberId.make("mem_dana") }),
+        of: DraftState.MemberRef.make({
+          organizationId: OrganizationId.make("org_prairie"),
+          id: MemberId.make("mem_dana")
+        }),
         tab: "tab-gone",
         from: { id: importId, fileName: O.some("items_messy.csv") },
         rows: ["row-1"],

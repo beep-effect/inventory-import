@@ -1,6 +1,7 @@
 /**
  * What `create-package` is asked for and what it makes, as schemas (goals/create-package, step 1). The request is
- * the command's flags as closed lists: a name, a family, and for some families a layer or a kind. A request that
+ * the command's flags as closed lists: a name, a family, for some families a layer or a kind, and for a package with
+ * module folders the name of its first module. A request that
  * names a package of an offered family becomes one `PackageTarget`, a case for each family; the name and the folder
  * of the package follow from the case alone (`CreatePackage.rules.ts`). Its `package.json` is a value of
  * `PackageJson`, encoded through it, never written as text.
@@ -16,6 +17,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { SyncFinding } from "../../Sync.schema.ts"
+import { isModuleName, moduleNamePattern } from "../Laws/internal/moduleFoldersCode.ts"
 
 const $I = $RepoCliId.create("commands/CreatePackage/CreatePackage.schema")
 
@@ -158,6 +160,22 @@ export declare namespace PackageName {
 }
 
 /**
+ * The folder name of a module of a package with module folders (`Notices`), as `laws module-folders` reads a name in
+ * `beep.modules`: one name, no slash, dot or space, never `values` or `internal`. The law's own test, not a copy.
+ *
+ * @category schemas
+ */
+export const ModuleName = S.String.check(S.isPattern(moduleNamePattern), S.makeFilter(isModuleName)).pipe(
+  $I.annoteSchema("ModuleName", { description: "A module's folder name, as laws module-folders reads one: Notices" })
+)
+/** The decoded value of `ModuleName`. */
+export type ModuleName = typeof ModuleName.Type
+/** The encoded value of `ModuleName`, written out. */
+export declare namespace ModuleName {
+  export type Encoded = string
+}
+
+/**
  * What the command is asked: its flags, each from its closed list, before anything is checked against the family.
  *
  * @category schemas
@@ -173,6 +191,11 @@ export class PackageRequest extends S.Opaque<PackageRequest, { readonly brand: u
     ),
     kind: FoundationKind.pipe(
       S.annotateKey({ description: "The kind, for a foundation package" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    module: S.String.pipe(
+      S.annotateKey({ description: "The first module's folder name, for a package with module folders" }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
@@ -195,12 +218,19 @@ export declare namespace PackageRequest {
     readonly family: FamilyName.Encoded
     readonly layer?: LayerName.Encoded
     readonly kind?: FoundationKind.Encoded
+    readonly module?: string
     readonly description?: string
     readonly dryRun?: boolean
   }
 }
 
 const name = PackageName.pipe(S.annotateKey({ description: "The package's name" }))
+
+const firstModule = ModuleName.pipe(
+  S.annotateKey({ description: "Its first module, for a package with module folders: none for any other" }),
+  S.OptionFromOptionalKey,
+  S.withConstructorDefault(Effect.succeedNone)
+)
 
 /**
  * A layer of a context: `@inventory/<context>-<layer>` at `packages/<context>/<layer>`.
@@ -211,7 +241,8 @@ export class ContextPackage extends S.Opaque<ContextPackage, { readonly brand: u
   S.Struct({
     family: S.tag("context"),
     context: PackageName.pipe(S.annotateKey({ description: "The context's name" })),
-    layer: ContextLayer.pipe(S.annotateKey({ description: "Which of its four layers" }))
+    layer: ContextLayer.pipe(S.annotateKey({ description: "Which of its four layers" })),
+    module: firstModule
   }).pipe($I.annoteSchema("ContextPackage", { description: "One layer of a context" }))
 ) {}
 /** The encoded value of `ContextPackage`, written out. */
@@ -220,6 +251,7 @@ export declare namespace ContextPackage {
     readonly family: "context"
     readonly context: string
     readonly layer: ContextLayer.Encoded
+    readonly module?: string
   }
 }
 
@@ -289,7 +321,8 @@ export class UiSystemPackage extends S.Opaque<UiSystemPackage, { readonly brand:
   S.Struct({
     family: S.tag("ui-system"),
     name,
-    layer: UiSystemLayer.pipe(S.annotateKey({ description: "A review kit or a library" }))
+    layer: UiSystemLayer.pipe(S.annotateKey({ description: "A review kit or a library" })),
+    module: firstModule
   }).pipe($I.annoteSchema("UiSystemPackage", { description: "A package of the design system" }))
 ) {}
 /** The encoded value of `UiSystemPackage`, written out. */
@@ -298,6 +331,7 @@ export declare namespace UiSystemPackage {
     readonly family: "ui-system"
     readonly name: string
     readonly layer: UiSystemLayer.Encoded
+    readonly module?: string
   }
 }
 
@@ -327,8 +361,8 @@ export declare namespace PackageTarget {
 const names = S.Record(S.String, S.String)
 
 /**
- * The `beep` block of a new package's `package.json`: its family, and its context, layer or kind where the family
- * has one.
+ * The `beep` block of a new package's `package.json`: its family, its context, layer or kind where the family has
+ * one, and the modules of a package with module folders, its first one listed.
  *
  * @category schemas
  */
@@ -349,6 +383,11 @@ export class BeepMeta extends S.Opaque<BeepMeta, { readonly brand: unique symbol
       S.annotateKey({ description: "The kind of a foundation package, or `tool`" }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
+    ),
+    modules: S.Array(ModuleName).pipe(
+      S.annotateKey({ description: "The module folders of a package with them, as laws module-folders reads them" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annoteSchema("BeepMeta", { description: "What kind of package this is, for the laws" }))
 ) {}
@@ -359,6 +398,7 @@ export declare namespace BeepMeta {
     readonly context?: string
     readonly layer?: LayerName.Encoded
     readonly kind?: string
+    readonly modules?: ReadonlyArray<string>
   }
 }
 

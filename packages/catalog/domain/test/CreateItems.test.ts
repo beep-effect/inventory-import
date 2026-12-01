@@ -145,7 +145,7 @@ it.effect(
       .pipe(
         Effect.provideService(
           CurrentActor,
-          Actor.make({ organizationId, memberId: by, role: "editor", agent: O.none() })
+          Actor.make({ organizationId, memberId: by, name: "Ana", role: "editor", agent: O.none() })
         ),
         Effect.orDie
       )
@@ -190,7 +190,7 @@ it.effect(
     const sagas = Context.get(model, CreateItems)
     const organizationId = "org_prairie"
     const by = "ana"
-    const owner = Actor.make({ organizationId, memberId: by, role: "editor", agent: O.none() })
+    const owner = Actor.make({ organizationId, memberId: by, name: "Ana", role: "editor", agent: O.none() })
     const editor = Actor.make({ ...owner, memberId: "dana" })
     const importId = ImportId.make("00000000-0000-4000-8000-000000000018")
     const otherImport = ImportId.make("00000000-0000-4000-8000-000000000020")

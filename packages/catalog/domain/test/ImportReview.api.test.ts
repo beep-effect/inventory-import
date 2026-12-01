@@ -60,6 +60,7 @@ import { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageIm
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { MatchingColumns } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
 import { ColumnsText } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import type {
   DecidedBeforeTheConfirm,
@@ -92,13 +93,25 @@ const noFileStaged = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62")
 const ana: Actor = Actor.make({
   organizationId: "org_prairie",
   memberId: "ana",
-  name: O.some("Ana at save"),
+  name: "Ana at save",
   role: "editor",
   agent: O.none()
 })
-const priya: Actor = Actor.make({ organizationId: "org_prairie", memberId: "priya", role: "viewer", agent: O.none() })
+const priya: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "priya",
+  name: "Priya",
+  role: "viewer",
+  agent: O.none()
+})
 // An admin of the second organization: a role is no key to another organization's imports.
-const elena: Actor = Actor.make({ organizationId: "org_northline", memberId: "elena", role: "admin", agent: O.none() })
+const elena: Actor = Actor.make({
+  organizationId: "org_northline",
+  memberId: "elena",
+  name: "Elena",
+  role: "admin",
+  agent: O.none()
+})
 
 // The texts as the screen writes them: a decision's flags, a group's patch and the rows that got it.
 const typed = '{"edits":{"name":"Hex bolt M8"}}'
@@ -229,7 +242,7 @@ const hostedOn = Effect.fnUntraced(function* (
       Layer.provide(memory.layer),
       Layer.provide(recordOf(removed)),
       Layer.provide(ConfirmPlanStoreMemory),
-      Layer.provide(itemRowsMemory),
+      Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
       Layer.provide(Layer.succeedContext(store))
     )
   )

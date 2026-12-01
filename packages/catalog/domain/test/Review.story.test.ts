@@ -98,12 +98,38 @@ const row7 = Row.ref(`${id}/row-7`)
 const row12 = Row.ref(`${id}/row-12`)
 const g1 = Group.ref(`${id}/g1`)
 
-const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
-const dana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "dana", role: "editor", agent: O.none() })
-const admin: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ada", role: "admin", agent: O.none() })
+/** The name a member's press records: each test actor is named for its member id ("ana" is Ana). */
+const nameOf = (member: string): O.Option<string> => O.some(Str.capitalize(member))
+const ana: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "ana",
+  name: "Ana",
+  role: "editor",
+  agent: O.none()
+})
+const dana: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "dana",
+  name: "Dana",
+  role: "editor",
+  agent: O.none()
+})
+const admin: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "ada",
+  name: "Ada",
+  role: "admin",
+  agent: O.none()
+})
 const anaViewer: Actor = Actor.make({ ...ana, role: "viewer" })
 // An admin of another organization: a role is no key to an organization's imports.
-const oli: Actor = Actor.make({ organizationId: "org_other", memberId: "oli", role: "admin", agent: O.none() })
+const oli: Actor = Actor.make({
+  organizationId: "org_other",
+  memberId: "oli",
+  name: "Oli",
+  role: "admin",
+  agent: O.none()
+})
 const staged = ImportStaged.Event.make({
   organizationId: "org_prairie",
   fileName: "items.csv",
@@ -205,6 +231,7 @@ const counted = (
     holds: given.change,
     by: given.by,
     actor: given.by,
+    actorName: nameOf(given.by),
     flags: given.flags,
     madeOn: given.madeOn
   })
@@ -231,6 +258,7 @@ const undone = (
     holds: given.holds,
     by: given.by,
     actor: given.actor,
+    actorName: nameOf(given.actor),
     flags: given.flags,
     madeOn: given.madeOn
   })
@@ -270,6 +298,10 @@ const walk = (input: { readonly takeBack: number; readonly removed: number }) =>
 })
 const walked = (input: { readonly takeBack: number; readonly removed: number }) =>
   ItemsTakenBack.Event.make({ ...walk(input), by: "ana" })
+// What the registered walk (`TakeBackItems`, started by `TakeBackItemsOnTakenBack`) records in a story: its world holds
+// no item, so it takes out, puts back and keeps nothing, and the import keeps none in force. A story that needs the
+// walk's numbers, or the time before it is recorded, gives them as history.
+const walkedNothing = (takeBack: number) => walked({ takeBack, removed: 0 })
 const markWalked = (input: { readonly takeBack: number; readonly removed: number }) =>
   MarkItemsTakenBack.Command.make({ importId: id, ...walk(input) })
 const markWritten = (input: { readonly change: number; readonly created: number; readonly updated: number }) =>
@@ -368,6 +400,7 @@ const groupDecidedIn: {
     organizationId: given.organizationId,
     change,
     by: "ana",
+    byName: O.some("Ana"),
     step: given.step,
     patch,
     rows: rowsThreeAndTwelve,
@@ -403,7 +436,10 @@ it.effect("a suggestion is recorded as its asker's and changes no number; a view
     Story.then(life, SuggestionRecorded.Event.make({ by: "dana", agent: O.none() })),
     // The next change is still number 1.
     Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
-    Story.then(life, ColumnMatched.Event.make({ change: 1, matching: 1, columns: tagsNone, by: "dana" })),
+    Story.then(
+      life,
+      ColumnMatched.Event.make({ change: 1, matching: 1, columns: tagsNone, by: "dana", byName: O.some("Dana") })
+    ),
     Story.provide(CurrentActor, anaViewer),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
     Story.rejected(NotPermitted.make({ required: "editor" }))
@@ -673,7 +709,8 @@ it.effect("an import whose confirm stands is not removed, even when it created n
     Story.when(TakeBackImport.Command.make({ importId: id, seen: 2, kept: 0, keptReplaced: 0 })),
     Story.then(
       life,
-      ImportTakenBack.Event.make({ change: 3, removed: 0, kept: 0, restored: 0, keptReplaced: 0, by: "ana" })
+      ImportTakenBack.Event.make({ change: 3, removed: 0, kept: 0, restored: 0, keptReplaced: 0, by: "ana" }),
+      walkedNothing(3)
     ),
     Story.when(RemoveImport.Command.make({ importId: id, seen: 3 })),
     Story.then(life, ImportRemoved.Event.make({ change: 4, by: "ana" }))
@@ -691,10 +728,19 @@ it.effect("an import with items in force is not removed: a take-back that keeps 
     Story.provide(CurrentActor, ana),
     Story.when(RemoveImport.Command.make({ importId: id, seen: 2 })),
     Story.rejected(HasItemsInForce.make({})),
-    Story.when(TakeBackImport.Command.make({ importId: id, seen: 2, kept: 3, keptReplaced: 0 })),
-    Story.then(
+    // The walk keeps three items someone changed since, as history: a story's own walk finds no item.
+    Story.given(
       life,
-      ImportTakenBack.Event.make({ change: 3, removed: 152, kept: 3, restored: 0, keptReplaced: 0, by: "ana" })
+      ImportTakenBack.Event.make({ change: 3, removed: 152, kept: 3, restored: 0, keptReplaced: 0, by: "ana" }),
+      ItemsTakenBack.Event.make({
+        takeBack: 3,
+        removed: 152,
+        restored: 0,
+        kept: 3,
+        keptReplaced: 0,
+        keptRows: [],
+        by: "ana"
+      })
     ),
     Story.when(RemoveImport.Command.make({ importId: id, seen: 3 })),
     Story.rejected(HasItemsInForce.make({}))
@@ -860,13 +906,10 @@ it.effect(
           keptReplaced: 0,
           by: "ana",
           since: 2
-        })
+        }),
+        // The walk is recorded in the same step, and numbers no change.
+        walkedNothing(5)
       ),
-      // Its items are put back first: no reopen until the walk is recorded, and the walk numbers no change.
-      Story.when(ReopenImport.Command.make({ importId: id, seen: 5 })),
-      Story.rejected(StillBeingTakenBack.make({})),
-      Story.when(markWalked({ takeBack: 5, removed: 155 })),
-      Story.then(life, walked({ takeBack: 5, removed: 155 })),
       Story.when(ReopenImport.Command.make({ importId: id, seen: 5 })),
       Story.then(life, ImportReopened.Event.make({ change: 6, by: "ana" })),
       Story.when(RemoveImport.Command.make({ importId: id, seen: 5 })),
@@ -913,12 +956,11 @@ it.effect("a take-back takes back everything in force: the second round's items 
     Story.when(TakeBackImport.Command.make({ importId: id, seen: 3, kept: 0, keptReplaced: 0 })),
     Story.then(
       life,
-      ImportTakenBack.Event.make({ change: 4, removed: 165, kept: 0, restored: 0, keptReplaced: 0, by: "ana" })
+      ImportTakenBack.Event.make({ change: 4, removed: 165, kept: 0, restored: 0, keptReplaced: 0, by: "ana" }),
+      walkedNothing(4)
     ),
     Story.when(TakeBackImport.Command.make({ importId: id, seen: 4, kept: 0, keptReplaced: 0 })),
     Story.rejected(NotImported.make({})),
-    Story.when(markWalked({ takeBack: 4, removed: 165 })),
-    Story.then(life, walked({ takeBack: 4, removed: 165 })),
     Story.when(ReopenImport.Command.make({ importId: id, seen: 4 })),
     Story.then(life, ImportReopened.Event.make({ change: 5, by: "ana" })),
     Story.when(RemoveImport.Command.make({ importId: id, seen: 5 })),
@@ -934,7 +976,8 @@ it.effect("an import opened again is taken back without confirming it again", ()
     Story.when(TakeBackImport.Command.make({ importId: id, seen: 2, kept: 5, keptReplaced: 0 })),
     Story.then(
       life,
-      ImportTakenBack.Event.make({ change: 3, removed: 150, kept: 5, restored: 0, keptReplaced: 0, by: "ana" })
+      ImportTakenBack.Event.make({ change: 3, removed: 150, kept: 5, restored: 0, keptReplaced: 0, by: "ana" }),
+      walkedNothing(3)
     )
   )
 )
@@ -957,6 +1000,40 @@ it.effect("an import whose take-back is still putting its items back is neither 
     Story.when(confirm({ seen: 3, planAt: 3 })),
     Story.then(life, confirmed(4))
   )
+)
+// The guard `kept > rows` in `MarkItemsTakenBack`, at its edge. No walk reaches it today: `itemsOfRow` reads one item
+// per row, the walk keeps only creates the model holds in force, and in force never passes the rows (the import's
+// invariant, kept by ConfirmImport's `CountsDoNotAddUp`). A walk that did report more would leave the take-back
+// unwalked, and the import refused `StillBeingTakenBack`, until a walk within the rows is recorded.
+it.effect(
+  "a walk that reports more items kept than the file has rows is not recorded; one that keeps every row is",
+  () => {
+    const walk = {
+      importId: id,
+      takeBack: 2,
+      removed: 0,
+      restored: 0,
+      kept: 201,
+      keptReplaced: 0,
+      keptRows: []
+    }
+    return story(
+      Story.given(
+        life,
+        staged,
+        confirmed(1),
+        written({ change: 1, created: 155, updated: 0 }),
+        ImportTakenBack.Event.make({ change: 2, removed: 155, kept: 0, restored: 0, keptReplaced: 0, by: "ana" })
+      ),
+      Story.provide(CurrentActor, ana),
+      Story.when(MarkItemsTakenBack.Command.make(walk)),
+      Story.then(life),
+      Story.when(ReopenImport.Command.make({ importId: id, seen: 2 })),
+      Story.rejected(StillBeingTakenBack.make({})),
+      Story.when(MarkItemsTakenBack.Command.make({ ...walk, kept: 200 })),
+      Story.then(life, ItemsTakenBack.Event.make({ ...walk, kept: 200, by: "ana" }))
+    )
+  }
 )
 it.effect(
   "the walk of the last take-back is recorded once with what it did; a repeat and an unknown take-back record nothing",
@@ -1007,7 +1084,8 @@ it.effect(
       Story.when(TakeBackImport.Command.make({ importId: id, seen: 2, kept: 2, keptReplaced: 3 })),
       Story.then(
         life,
-        ImportTakenBack.Event.make({ change: 3, removed: 98, kept: 2, restored: 47, keptReplaced: 3, by: "ana" })
+        ImportTakenBack.Event.make({ change: 3, removed: 98, kept: 2, restored: 47, keptReplaced: 3, by: "ana" }),
+        walkedNothing(3)
       )
     )
 )
@@ -1024,7 +1102,10 @@ it.effect(
       Story.then(life),
       // None, on purpose, for a column its heading gave: that is a match.
       Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
-      Story.then(life, ColumnMatched.Event.make({ change: 1, matching: 1, columns: tagsNone, by: "ana" })),
+      Story.then(
+        life,
+        ColumnMatched.Event.make({ change: 1, matching: 1, columns: tagsNone, by: "ana", byName: O.some("Ana") })
+      ),
       Story.provide(CurrentActor, dana),
       Story.when(MatchColumn.Command.make({ importId: id, columns: uomUnit, saw: 0, opening: 0 })),
       Story.rejected(MatchedSince.make({ matching: 1 }))
@@ -1032,7 +1113,11 @@ it.effect(
 )
 it.effect("an act made on an older matching is refused, whatever it decides", () =>
   story(
-    Story.given(life, staged, ColumnMatched.Event.make({ change: 1, matching: 1, columns: skuInB, by: "dana" })),
+    Story.given(
+      life,
+      staged,
+      ColumnMatched.Event.make({ change: 1, matching: 1, columns: skuInB, by: "dana", byName: O.some("Dana") })
+    ),
     Story.provide(CurrentActor, ana),
     Story.when(act({ row: "row-12", step: "a1", saw: 0, flags: '{"stored":"replace"}', madeOn: 0 })),
     Story.rejected(MatchedSince.make({ matching: 1 })),
@@ -1050,7 +1135,10 @@ it.effect(
       Story.given(life, staged),
       Story.provide(CurrentActor, dana),
       Story.when(MatchColumn.Command.make({ importId: id, columns: uomUnit, saw: 0, opening: 0 })),
-      Story.then(life, ColumnMatched.Event.make({ change: 1, matching: 1, columns: uomUnit, by: "dana" })),
+      Story.then(
+        life,
+        ColumnMatched.Event.make({ change: 1, matching: 1, columns: uomUnit, by: "dana", byName: O.some("Dana") })
+      ),
       // Ana's screen has not received change 1: what she would confirm was read before the match took anything back.
       Story.provide(CurrentActor, ana),
       Story.when(confirm({ seen: 0, planAt: 0 })),
@@ -1072,7 +1160,10 @@ it.effect(
       ...recorded({ change: 1, by: "ana", step: "a1", flags: kept }, row12, "row-12"),
       Story.provide(CurrentActor, dana),
       Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
-      Story.then(life, ColumnMatched.Event.make({ change: 2, matching: 1, columns: tagsNone, by: "dana" })),
+      Story.then(
+        life,
+        ColumnMatched.Event.make({ change: 2, matching: 1, columns: tagsNone, by: "dana", byName: O.some("Dana") })
+      ),
       // A screen that has neither the match nor Ana's keep sends the same keep on the matching before: refused with
       // the matching now, not "no change". So is one that has the keep.
       Story.provide(CurrentActor, admin),
@@ -1128,7 +1219,16 @@ it.effect(
       Story.rejected(ConfirmedSince.make({})),
       // Made in this opening, the match is taken.
       Story.when(MatchColumn.Command.make({ importId: id, columns: unitCostListPrice, saw: 0, opening: 1 })),
-      Story.then(life, ColumnMatched.Event.make({ change: 5, matching: 1, columns: unitCostListPrice, by: "ana" }))
+      Story.then(
+        life,
+        ColumnMatched.Event.make({
+          change: 5,
+          matching: 1,
+          columns: unitCostListPrice,
+          by: "ana",
+          byName: O.some("Ana")
+        })
+      )
     )
 )
 it.effect(
@@ -1148,6 +1248,7 @@ it.effect(
           holds: 1,
           by: "ana",
           actor: "dana",
+          actorName: O.some("Dana"),
           flags: leftOut,
           madeOn: 0
         }),
@@ -1221,6 +1322,7 @@ it.effect(
           holds: 1,
           by: "ana",
           actor: "dana",
+          actorName: O.some("Dana"),
           flags: leftOut,
           madeOn: 0
         })
@@ -1397,6 +1499,7 @@ it.effect(
           holds: 1,
           by: "ana",
           actor: "dana",
+          actorName: O.some("Dana"),
           flags: leftOut,
           madeOn: 0
         })
@@ -1450,6 +1553,7 @@ it.effect(
           holds: 1,
           by: "ana",
           actor: "dana",
+          actorName: O.some("Dana"),
           flags: leftOut,
           madeOn: 0
         })
@@ -1480,7 +1584,10 @@ it.effect(
       ...recorded({ change: 1, by: "dana", step: "d1", flags: kept }, row12, "row-12"),
       Story.provide(CurrentActor, admin),
       Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
-      Story.then(life, ColumnMatched.Event.make({ change: 2, matching: 1, columns: tagsNone, by: "ada" })),
+      Story.then(
+        life,
+        ColumnMatched.Event.make({ change: 2, matching: 1, columns: tagsNone, by: "ada", byName: O.some("Ada") })
+      ),
       // The answer to Dana's keep was lost and her screen sends the very same press: the row holds it already, as
       // hers, under that step, with that text on the matching it was made on. Nothing more is recorded, and she is
       // not told it was made on an older matching, which would have her screen hold a press that is on the row.
@@ -1543,7 +1650,10 @@ it.effect(
       ...recorded({ change: 2, by: "dana", step: "d1", flags: kept }, row12, "row-12"),
       Story.provide(CurrentActor, admin),
       Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
-      Story.then(life, ColumnMatched.Event.make({ change: 3, matching: 1, columns: tagsNone, by: "ada" })),
+      Story.then(
+        life,
+        ColumnMatched.Event.make({ change: 3, matching: 1, columns: tagsNone, by: "ada", byName: O.some("Ada") })
+      ),
       // Dana's undo would put Ana's decision back on the row, made on the older matching, from a screen that does
       // not show the match. It is refused with the matching now, as her act on the row would be.
       Story.provide(CurrentActor, dana),
@@ -1563,6 +1673,7 @@ it.effect(
           holds: 1,
           by: "ana",
           actor: "dana",
+          actorName: O.some("Dana"),
           flags: leftOut,
           madeOn: 0
         })

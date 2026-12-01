@@ -11,6 +11,7 @@
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 import { Story } from "@alchemy.run/domain/Story"
 
@@ -77,9 +78,29 @@ const row3 = Row.ref(`${id}/row-3`)
 const row12 = Row.ref(`${id}/row-12`)
 const row14 = Row.ref(`${id}/row-14`)
 
-const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
-const dana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "dana", role: "editor", agent: O.none() })
-const carl: Actor = Actor.make({ organizationId: "org_prairie", memberId: "carl", role: "editor", agent: O.none() })
+/** The name a member's press records: each test actor is named for its member id ("ana" is Ana). */
+const nameOf = (member: string): O.Option<string> => O.some(Str.capitalize(member))
+const ana: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "ana",
+  name: "Ana",
+  role: "editor",
+  agent: O.none()
+})
+const dana: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "dana",
+  name: "Dana",
+  role: "editor",
+  agent: O.none()
+})
+const carl: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "carl",
+  name: "Carl",
+  role: "editor",
+  agent: O.none()
+})
 const staged = ImportStaged.Event.make({
   organizationId: "org_prairie",
   fileName: "items.csv",
@@ -130,6 +151,7 @@ const groupDecided = (input: { readonly change: number } & Partial<typeof groupD
     organizationId: "org_prairie",
     change: given.change,
     by: given.by,
+    byName: nameOf(given.by),
     step: given.step,
     patch: given.patch,
     rows: given.rows,
@@ -245,6 +267,7 @@ const counted = (
     holds: given.change,
     by: given.by,
     actor: given.by,
+    actorName: nameOf(given.by),
     flags: given.flags,
     madeOn: 0
   })
@@ -262,6 +285,7 @@ const undoneToNothing = (
     holds: 0,
     by: "",
     actor: given.actor,
+    actorName: nameOf(given.actor),
     flags: "",
     madeOn: -1
   })
@@ -351,6 +375,7 @@ it.effect("MySteps and MyStepUnder read a member's own steps, and refuse another
   const outsider: Actor = Actor.make({
     organizationId: "org_harbor",
     memberId: "olga",
+    name: "Olga",
     role: "editor",
     agent: O.none()
   })
@@ -642,7 +667,10 @@ it.effect(
       Story.then(life, groupCounted({ change: 1, rows: 2 })),
       Story.provide(CurrentActor, dana),
       Story.when(MatchColumn.Command.make({ importId: id, columns: uomUoM, saw: 0, opening: 0 })),
-      Story.then(life, ColumnMatched.Event.make({ change: 2, matching: 1, columns: uomUoM, by: "dana" })),
+      Story.then(
+        life,
+        ColumnMatched.Event.make({ change: 2, matching: 1, columns: uomUoM, by: "dana", byName: O.some("Dana") })
+      ),
       // Carl's screen has the group and not the match. His press leaves row 14 reading as it read to him, on the
       // matching before: it is refused with the matching now, not answered "no change", and nothing is recorded.
       Story.provide(CurrentActor, carl),
@@ -699,6 +727,7 @@ it.effect(
           holds: 1,
           by: "dana",
           actor: "dana",
+          actorName: O.some("Dana"),
           flags: accepted,
           madeOn: 0
         })
@@ -1017,13 +1046,22 @@ it.effect("a group made on an older matching is refused", () =>
     Story.given(
       life,
       staged,
-      ColumnMatched.Event.make({ change: 1, matching: 1, columns: uomUnitOfMeasure, by: "dana" })
+      ColumnMatched.Event.make({
+        change: 1,
+        matching: 1,
+        columns: uomUnitOfMeasure,
+        by: "dana",
+        byName: O.some("Dana")
+      })
     ),
     Story.provide(CurrentActor, ana),
     Story.when(group({ seen: 1, madeOn: 0 })),
     Story.rejected(MatchedSince.make({ matching: 1 })),
     Story.when(MatchColumn.Command.make({ importId: id, columns: uomUoM, saw: 1, opening: 0 })),
-    Story.then(life, ColumnMatched.Event.make({ change: 2, matching: 2, columns: uomUoM, by: "ana" }))
+    Story.then(
+      life,
+      ColumnMatched.Event.make({ change: 2, matching: 2, columns: uomUoM, by: "ana", byName: O.some("Ana") })
+    )
   )
 )
 it.effect(
@@ -1054,7 +1092,7 @@ it.effect("a group decided after another was taken back goes over the one still 
     Story.given(
       life,
       staged,
-      ColumnMatched.Event.make({ change: 1, matching: 1, columns: uomUoM, by: "dana" }),
+      ColumnMatched.Event.make({ change: 1, matching: 1, columns: uomUoM, by: "dana", byName: O.some("Dana") }),
       groupCounted({ change: 2 }),
       groupCounted({ change: 3, step: "g2", rows: 900, label: danasLabel, by: "dana" }),
       groupCounted({ change: 4, step: "g2", rows: 900, label: "undo", by: "dana", top: 2 })

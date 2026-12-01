@@ -41,9 +41,12 @@ exactly what `bun.lock` says and starts it:
 bun install --frozen-lockfile && bun run dev
 ```
 
-Open http://localhost:5173. In development the app opens already signed in, as the first test account, Dana
-Whitfield, admin of Example Works (test); the others are one click away in the menu under her name. The
-database is a local SQLite file created on first run. bun is the only package manager (`packageManager` in
+Open http://localhost:1337 once the log says `[Website] ready at` (about 16 seconds; the next free port when 1337 is
+taken). In development the app opens already signed in, as the first test account, Dana Whitfield, admin of Example
+Works (test); the others are one click away in the menu under her name. `bun run dev` starts the app's own stack on
+Alchemy's local providers: the site's Worker and the model's Worker beside it, as deployed, so two tabs see each
+other's changes live. The database is a local SQLite file created on first run, and it is kept across restarts
+under `.alchemy/` (git-ignored). bun is the only package manager (`packageManager` in
 `package.json`, one `bun.lock`).
 
 Both sample files are in [`apps/inventory/public/samples/`](apps/inventory/public/samples/). What to try first, on
@@ -64,17 +67,18 @@ nothing to decide.
 
 AI features are optional. To turn them on, copy `apps/inventory/.dev.vars.example` to `apps/inventory/.dev.vars` and add an OpenRouter key. Without a key the app says so and uses its non-AI path.
 
-The API reference (Scalar) is at http://localhost:5173/api/v1/docs while `bun run dev` runs; the OpenAPI document is
+The API reference (Scalar) is at http://localhost:1337/api/v1/docs while `bun run dev` runs; the OpenAPI document is
 at `/api/v1/openapi.json` in development and production. Logs: `LOG_LEVEL` and `LOG_FORMAT` in `.dev.vars` (valid
-values in `.dev.vars.example`). After pulling a change to `apps/inventory/migrations/0001_init.sql`, run `bun run db:reset` once.
+values in `.dev.vars.example`). After pulling a change to `apps/inventory/migrations/0001_init.sql`, stop `bun run dev`,
+delete `.alchemy/state` and `.alchemy/local` at the root, and start it again.
 
 | Command | What it does |
 | --- | --- |
-| `bun run dev` | App and API on http://localhost:5173, signed in as the first test account in development |
+| `bun run dev` | App and API on http://localhost:1337 (the model's Worker beside it on 1338), signed in as the first test account in development; data kept across restarts |
 | `bun run check` | Through turbo: type-check with Effect diagnostics, lint (including two design lints), the fast tests, the proofs of the review's model ([docs/verify.md](docs/verify.md)), format check, the docs check and the repository's own rules (no deprecated API is used, among them); a second run with nothing changed replays from the cache |
 | `bun run check:full` | `check` plus Verify's search of the whole model, the slow tests and the production build |
 | `bun run test` | Every test: fast, the proofs, the search and slow (Vitest, on Node) |
-| `bun run db:reset` | Start again with an empty database (restart `bun run dev` afterwards) |
+| `bun run db:reset` | Start plain Vite's database (`bun run --cwd apps/inventory dev`) again empty; `bun run dev`'s is under `.alchemy/`: stop it and delete `.alchemy/state` and `.alchemy/local` |
 | `bun run preview` | The production build on http://localhost:4173, with every security header, compressed as Cloudflare compresses it (`PREVIEW_COMPRESSION=off` sends it as it is) |
 | `bun run --cwd apps/inventory build:report` | The production build, and what each of its chunks is made of (`.scratch/bundle/client.html`, a treemap) |
 | `bun run auth:schema` | After a change to Better Auth's options, prints the migration it still needs (Node 22.18 or newer) |
@@ -162,8 +166,8 @@ What the starter held, now turned to the brief's inventory item:
 ## How it is put together
 
 A bun workspace driven by Turborepo, with one app, its own CSV package and a vendored subset of beep-effect's kit
-packages so far. `bun run dev` runs a Cloudflare Worker locally in workerd,
-next to the React app, both built by one Vite config in `apps/inventory`.
+packages so far. `bun run dev` runs the app's two Cloudflare Workers locally in workerd through Alchemy: the site's,
+next to the React app, both built by one Vite config in `apps/inventory`, and the model's (`apps/model`) beside it.
 
 ```
 packages/catalog/            The catalog context: contract (schemas, API groups), domain (pure rules, ports),

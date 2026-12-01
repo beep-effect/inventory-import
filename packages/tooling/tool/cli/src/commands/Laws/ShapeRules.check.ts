@@ -107,6 +107,11 @@ export const serviceShapeExceptions: ReadonlyArray<ListedException> = [
     places: 1,
     reason:
       "the service's value is the stage's plan, a tagged union of five plan classes, which no interface can extend"
+  },
+  {
+    file: "packages/infra/src/InventoryLocal.stack.ts",
+    places: 1,
+    reason: "the layer provides Alchemy's State, whose value is an Effect of the store, not a record of members"
   }
 ]
 
