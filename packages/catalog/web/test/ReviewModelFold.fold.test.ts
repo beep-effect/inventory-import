@@ -823,6 +823,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
             holds: change,
             by: actor.memberId,
             actor: actor.memberId,
+            actorName: O.some(actor.name),
             flags,
             madeOn: 0
           })
@@ -946,6 +947,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
           holds: level.change,
           by: level.by,
           actor: actor.memberId,
+          actorName: O.some(actor.name),
           flags: level.flags,
           madeOn: level.madeOn
         })
@@ -1009,7 +1011,8 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
             count,
             madeOn: 0,
             label: "group",
-            under: topGroup
+            under: topGroup,
+            byName: O.some(actor.name)
           })
         ),
         Story.then(
