@@ -318,25 +318,40 @@ export const linesTitle = (groups: ReadonlyArray<LineGroup>): string => {
   return `${rowsCounted(count)} ${count === 1 ? "waits" : "wait"} for you`
 }
 
-/** What a match did to the field whose decisions it took back: matched again, cleared, or moved off its column. */
+/**
+ * What a match did to the field whose decisions it took back: matched again, cleared, or moved off its column, led by
+ * whoever matched. A match whose event has no recorded name says the same words without it (Benjamin, 2026-11-30).
+ *
+ * @example matchWords({ by: O.none(), field: "sku", matched: O.none(), reads: O.some(false) })
+ * // "The column of SKU was cleared"
+ */
 export const matchWords = ({
   by,
   field,
   matched,
   reads
-}: Omit<Pick<MatchTakeBack, "by" | "field" | "matched" | "reads">, "by"> & { readonly by: string }): string => {
+}: Pick<MatchTakeBack, "field" | "matched" | "reads"> & { readonly by: O.Option<string> }): string => {
   // An entry stored before either was kept says the field was matched again.
   const lost = O.exists(reads, (readsOne) => !readsOne)
-  return O.match(
-    O.filter(matched, (other) => other !== field),
-    {
-      onNone: () => (lost ? `${by} cleared the column of ${label(field)}` : `${by} matched ${label(field)} again`),
-      onSome: (other) =>
-        lost
-          ? `${by} gave the column of ${label(field)} to ${label(other)}`
-          : `${by} gave the column of ${label(field)} to ${label(other)}, and ${label(field)} now reads another`
-    }
-  )
+  const moved = O.filter(matched, (other) => other !== field)
+  return O.match(by, {
+    onNone: () =>
+      O.match(moved, {
+        onNone: () => (lost ? `The column of ${label(field)} was cleared` : `${label(field)} was matched again`),
+        onSome: (other) =>
+          lost
+            ? `The column of ${label(field)} was given to ${label(other)}`
+            : `The column of ${label(field)} was given to ${label(other)}, and ${label(field)} now reads another`
+      }),
+    onSome: (by) =>
+      O.match(moved, {
+        onNone: () => (lost ? `${by} cleared the column of ${label(field)}` : `${by} matched ${label(field)} again`),
+        onSome: (other) =>
+          lost
+            ? `${by} gave the column of ${label(field)} to ${label(other)}`
+            : `${by} gave the column of ${label(field)} to ${label(other)}, and ${label(field)} now reads another`
+      })
+  })
 }
 
 /**
@@ -346,7 +361,8 @@ export const matchWords = ({
  * @example takeBackWords({ by: "Marcus", field: "sku", kind: "stored", count: 2, rows: ["row-4", "row-9"] })
  * // "Marcus matched SKU again: 2 keep-or-replace answers were taken back, on rows 4 and 9."
  */
-export const takeBackWords = (taken: MatchTakeBack): string => takenPartsSentence({ ...taken, lead: matchWords(taken) })
+export const takeBackWords = (taken: MatchTakeBack): string =>
+  takenPartsSentence({ ...taken, lead: matchWords({ ...taken, by: O.some(taken.by) }) })
 
 /** True when a row's stored decision has that part again: it was decided again since the match took it back. */
 export const decidedAgain: {
