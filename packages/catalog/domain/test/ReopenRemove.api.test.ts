@@ -149,17 +149,17 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       expect(refused).toEqual(ReviewMovedOn.make({ last: 1 }))
       expect(commitCount()).toBe(before)
       const lines = yield* activity
-      // The match's own line stands; the refused remove adds none. This session records no name, so the line says
-      // what happened to the SKU and names no one.
+      // The match's own line stands; the refused remove adds none. This session records no name, so the member record
+      // names the line.
       expect(lines).toEqual(
         O.some([
           uploaded,
           DraftMatchActivity.make({
             id: O.getOrThrow(matchedLineId({ importId, matching: 1 })),
             by: "ana",
-            byName: O.none(),
+            byName: "Member ana",
             action: "Matched a column",
-            detail: "SKU was matched again"
+            detail: 'SKU reads column A "Name" in items.csv'
           })
         ])
       )

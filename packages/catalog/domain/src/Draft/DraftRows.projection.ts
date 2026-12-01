@@ -37,6 +37,9 @@ import * as Tuple from "effect/Tuple"
 import * as Domain from "@alchemy.run/domain"
 import type * as Projection from "@alchemy.run/domain/Projection"
 
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
+
 import { Group } from "../Group/Group.aggregate.ts"
 import * as GroupDecided from "../Group/events/GroupDecided.event.ts"
 import { Import } from "../Import/Import.aggregate.ts"
@@ -68,6 +71,7 @@ import type { DraftCompared } from "./DraftStore.port.ts"
 import { DraftStore } from "./DraftStore.port.ts"
 import { matchedLine, matchedLineId, removedLine, reopenedLine } from "./ImportActivity.rules.ts"
 import { ImportActs } from "./ImportActs.stream.ts"
+import { formerMember } from "./ImportBatches.rules.ts"
 import { DecisionRow } from "./values/DecisionRow.value.ts"
 import { DraftActivity } from "./values/DraftActivity.value.ts"
 import { DraftFact, changeOf } from "./values/DraftFact.value.ts"
@@ -456,14 +460,16 @@ const namedAt = (input: {
   )
 
 /**
- * The "Matched a column" line of a match whose place has passed, with the name it recorded at the press and what it
- * took back. None for a match recorded before its fact kept who made it, or whose columns, or those before it, do not
- * read: no field can be named.
+ * The "Matched a column" line of a match whose place has passed, with what it took back and who made it: the name the
+ * match recorded at the press; for a match that recorded none, the member record's name when the line is written, or
+ * "A former member" (Benjamin, 2026-11-30). None for a match recorded before its fact kept who made it, or whose
+ * columns, or those before it, do not read: no field can be named.
  */
 const matchedLineOf = (input: {
   readonly importId: string
   readonly facts: ReadonlyArray<DraftFact>
   readonly compared: DraftCompared
+  readonly names: Readonly<Record<string, string>>
   readonly match: DraftFact.Matched
   readonly takenBack: ReadonlyArray<TakenBack>
 }): O.Option<DraftMatchActivity> => {
@@ -483,14 +489,19 @@ const matchedLineOf = (input: {
       after: readColumns(match.columns)
     }),
     ({ id, by, before, after }) => {
-      const byName = match.byName
+      const byName = O.match(
+        O.orElse(match.byName, () => R.get(input.names, by)),
+        {
+          onNone: () => formerMember,
+          onSome: (name) => name
+        }
+      )
       const line = matchedLine({
         fileName: input.compared.table.fileName,
         columns: input.compared.table.columns,
         before,
         after,
-        takenBack: input.takenBack,
-        named: O.isSome(byName)
+        takenBack: input.takenBack
       })
       return O.some(
         DraftMatchActivity.make({
@@ -513,6 +524,7 @@ const matchedLineOf = (input: {
  */
 export const writesOf = (input: {
   readonly organizationId: O.Option<string>
+  readonly names: Readonly<Record<string, string>>
   readonly stored: ReadonlyArray<DraftFact>
   readonly compared: DraftCompared
   readonly batch: ReadonlyArray<DraftRowsInput>
@@ -540,7 +552,7 @@ export const writesOf = (input: {
       const named = A.map(passed, (match) => namedAt({ facts, compared: input.compared, match }))
       const matched = A.getSomes(
         A.zipWith(passed, named, (match, takenBack) =>
-          matchedLineOf({ importId: one.key.id, facts, compared: input.compared, match, takenBack })
+          matchedLineOf({ importId: one.key.id, facts, compared: input.compared, names: input.names, match, takenBack })
         )
       )
       const event = one.event
@@ -640,6 +652,27 @@ export const DraftRowsLive = DraftRows.toLayer(
   Effect.gen(function* () {
     const store = yield* DraftStore
     const acts = yield* ImportActs
+    const sessions = yield* SessionLookup
+    // The member record's name now of each member who made a match that recorded no name: what its line is named by.
+    const namesNow = Effect.fn("DraftRows.namesNow")(function* (input: {
+      readonly organizationId: O.Option<string>
+      readonly facts: ReadonlyArray<DraftFact>
+    }): Effect.fn.Return<Readonly<Record<string, string>>> {
+      if (O.isNone(input.organizationId)) return R.empty<string, string>()
+      const organizationId = OrganizationId.make(input.organizationId.value)
+      const unnamed = A.dedupe(
+        A.getSomes(A.map(matchedOf(input.facts), (fact) => (O.isNone(fact.byName) ? fact.by : O.none())))
+      )
+      const found = yield* Effect.forEach(
+        unnamed,
+        (by) =>
+          Effect.map(sessions.memberNow({ id: MemberId.make(by), organizationId }), (member) =>
+            O.map(member, (one) => [by, one.name] as const)
+          ),
+        { concurrency: 1 }
+      )
+      return R.fromEntries(A.getSomes(found))
+    })
     return Effect.fn("DraftRows.write")(function* (batch: ReadonlyArray<DraftRowsInput>): Effect.fn.Return<void> {
       const first = A.head(batch)
       if (O.isNone(first)) return
@@ -651,7 +684,13 @@ export const DraftRowsLive = DraftRows.toLayer(
         staging: eventGuards.ImportStaged(event) ? O.some(event) : O.none()
       })
       const organizationId = yield* store.organizationOf(importId)
-      yield* store.write(writesOf({ stored, compared, batch, organizationId }))
+      const names = yield* namesNow({
+        organizationId: O.orElse(organizationId, () =>
+          eventGuards.ImportStaged(event) ? O.some(event.organizationId) : O.none()
+        ),
+        facts: [...stored, ...A.flatMap(batch, (input) => factsOf(input, stored))]
+      })
+      yield* store.write(writesOf({ stored, compared, batch, organizationId, names }))
       for (const input of batch) {
         if (!eventGuards.ImportStaged(input.event)) yield* acts.append(input, input.event)
       }

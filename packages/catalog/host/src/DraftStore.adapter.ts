@@ -32,7 +32,6 @@ import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/Stage
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import type { DraftCompared, DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
-import { formerMember } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
 import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
 import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
 import type { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
@@ -410,9 +409,8 @@ export const DraftStoreD1 = Layer.effect(
         })(at)
       })
       // A match's line is keyed by the match itself (`matchedLineId`) and kept by that key alone, not by this write's
-      // marker: a line handed again, in this write or another, is the same row and adds nothing. Its name is the one the
-      // match recorded at the press; a match recorded before names were reads the member record now, or "A former
-      // member" once it holds none (Benjamin, 2026-11-30).
+      // marker: a line handed again, in this write or another, is the same row and adds nothing. Its name comes named:
+      // the one the match recorded at the press, else the member record's when DraftRows wrote it, or "A former member".
       const matchedLine = (line: DraftMatchActivity) =>
         D1.statement({
           Request: D1Instant,
@@ -420,10 +418,7 @@ export const DraftStoreD1 = Layer.effect(
           execute: (at) => sql`INSERT INTO activity
           (organizationId, id, actorId, actorName, action, detail, createdAt)
           VALUES (${organizationId}, ${line.id}, ${line.by},
-            ${O.match(line.byName, {
-              onNone: () => sql`COALESCE(${memberName(line.by)}, ${formerMember})`,
-              onSome: (name) => sql`${name}`
-            })},
+            ${line.byName},
             ${line.action}, ${line.detail}, ${at})
           ON CONFLICT (organizationId, id) DO NOTHING`
         })(at)

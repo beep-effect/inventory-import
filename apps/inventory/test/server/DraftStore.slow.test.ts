@@ -531,17 +531,17 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       const recorded = DraftMatchActivity.make({
         id: O.getOrThrow(matchedLineId({ importId: id, matching: 1 })),
         by: dana,
-        byName: O.some("Dana at the press"),
+        byName: "Dana at the press",
         action: "Matched a column",
         detail
       })
-      // A match recorded before names were: the member record names him when the line is written.
+      // A match that recorded no name, by a member the record no longer held when DraftRows named it.
       const nameless = DraftMatchActivity.make({
         id: O.getOrThrow(matchedLineId({ importId: id, matching: 2 })),
         by: marcus,
-        byName: O.none(),
+        byName: "A former member",
         action: "Matched a column",
-        detail: `Unit cost was matched again (${id})`
+        detail: `Unit cost reads column E "Unit Cost" in ${id}-again.csv`
       })
       const withLine = DraftWrite.make({ ...match, matched: [recorded] })
       yield* d1.write([start])
@@ -564,7 +564,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         )
       ).toEqual([
         { id: recorded.id, actorId: dana, actorName: "Dana at the press", detail },
-        { id: nameless.id, actorId: marcus, actorName: "Marcus Oyelaran", detail: nameless.detail }
+        { id: nameless.id, actorId: marcus, actorName: "A former member", detail: nameless.detail }
       ])
     })
   )

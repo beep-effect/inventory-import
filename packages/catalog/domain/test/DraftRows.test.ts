@@ -78,6 +78,7 @@ import type { DecidedSince } from "@inventory/catalog-domain/Review/commands/Dec
 import type { NoLongerThere } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import type { PutBackSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
 import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
 import { DraftRows, DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
@@ -220,7 +221,8 @@ const ofGroup = (event: DraftRowsInput["event"]): DraftRowsInput => ({
  * gives it, and answers what the twin holds. The handler asks for the runtime it runs in and reads nothing of it, so
  * the library's empty one is given.
  */
-const handedOver =
+const handedOverOn =
+  (members: Layer.Layer<SessionLookup>) =>
   (seeded: (state: DraftRowsState) => DraftRowsState) =>
   (...batches: ReadonlyArray<ReadonlyArray<DraftRowsInput>>): Effect.Effect<DraftRowsState> =>
     Effect.scoped(
@@ -228,6 +230,7 @@ const handedOver =
         const built = yield* Layer.build(
           DraftRowsLive.pipe(
             Layer.provide(Layer.mock(ImportActs, { append: () => Effect.void })),
+            Layer.provide(members),
             Layer.provideMerge(draftRowsMemory)
           )
         )
@@ -242,6 +245,10 @@ const handedOver =
         return yield* Ref.get(ref)
       })
     )
+/** The member record where everyone is still in, each named "Member <id>". */
+const handedOver = handedOverOn(EveryoneStillIn)
+/** A member record that holds nobody: everyone who acted has left. */
+const NobodyStillIn = Layer.mock(SessionLookup, { memberNow: () => Effect.succeedNone })
 const handed = handedOver((state) => state)
 
 const oneRow = stagedTableOf({ fileName: "items.csv", headings: ["SKU"], lines: [{ SKU: "HBM-0008" }] })
@@ -617,7 +624,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
           expect(linesOf(state)).toEqual(
             O.some([
               line({
-                byName: O.some("Ana Lindqvist"),
+                byName: "Ana Lindqvist",
                 detail: 'Unit cost reads column F "List price" in items.csv; took back 3 accepted proposals'
               })
             ])
@@ -662,7 +669,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
           const once = yield* handedFile([...before, group], [recorded])
           const lines = [
             line({
-              byName: O.some("Ana Lindqvist"),
+              byName: "Ana Lindqvist",
               detail: 'Unit cost reads column F "List price" in items.csv; took back 3 accepted proposals'
             })
           ]
@@ -686,37 +693,42 @@ describe("DraftRows, through the handler its Layer builds", () => {
       )
 
       it.effect(
-        "a match with no recorded name says what happened to the field without naming anyone",
+        "a match with no recorded name says the same sentence, named by the member record, or A former member",
         Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+          const detail = 'Unit cost reads column F "List price" in items.csv; took back 3 accepted proposals'
           const nameless = yield* handedFile([...before, group], [match])
-          expect(linesOf(nameless)).toEqual(
-            O.some([line({ byName: O.none(), detail: "Unit cost was matched again; took back 3 accepted proposals" })])
+          expect(linesOf(nameless)).toEqual(O.some([line({ byName: "Member ana", detail })]))
+          const left = yield* handedOverOn(NobodyStillIn)((state) => ({
+            ...state,
+            compared: HashMap.set(state.compared, id, file)
+          }))([...before, group], [match])
+          expect(linesOf(left)).toEqual(O.some([line({ byName: "A former member", detail })]))
+          // A recorded name is the line's, whatever the member record says now, even beside one of hers it names.
+          const again = ofImport(
+            ColumnMatched.Event.make({
+              change: 5,
+              matching: 2,
+              columns: columnsByHeading,
+              by: "ana",
+              byName: O.some("Ana Lindqvist")
+            }),
+            6
           )
+          const both = yield* handedFile([...before, group], [match, again])
+          expect(
+            O.map(
+              linesOf(both),
+              A.map((one) => one.byName)
+            )
+          ).toEqual(O.some(["Member ana", "Ana Lindqvist"]))
           const clear = ofImport(ColumnMatched.Event.make({ change: 1, matching: 1, columns: tagsNone, by: "ana" }), 2)
           const cleared = yield* handedFile([ofImport(staged, 1), clear])
           expect(
             O.map(
               linesOf(cleared),
-              A.map((one) => one.detail)
+              A.map((one) => [one.byName, one.detail] as const)
             )
-          ).toEqual(O.some(["The column of Tags was cleared"]))
-          const named = ofImport(
-            ColumnMatched.Event.make({
-              change: 1,
-              matching: 1,
-              columns: tagsNone,
-              by: "ana",
-              byName: O.some("Ana Lindqvist")
-            }),
-            2
-          )
-          const said = yield* handedFile([ofImport(staged, 1), named])
-          expect(
-            O.map(
-              linesOf(said),
-              A.map((one) => one.detail)
-            )
-          ).toEqual(O.some(["Tags: no column, in items.csv"]))
+          ).toEqual(O.some([["Member ana", "Tags: no column, in items.csv"]]))
         })
       )
     })

@@ -89,18 +89,6 @@ export const matchedLineId = ({
     return `${part(0, 8)}-${part(8, 12)}-${part(12, 16)}-${part(16, 20)}-${part(20)}`
   })
 
-/**
- * The words of a match's line when the match recorded no name, so no person can be said to have made it (Benjamin's
- * wording, carried by lane 2b's fix: one place, so its merge changes them here only).
- *
- * @category behavior
- * @since 0.0.0
- */
-export const namelessMatchWords = {
-  cleared: (field: Field) => `The column of ${fieldLabels[field]} was cleared`,
-  matchedAgain: (field: Field) => `${fieldLabels[field]} was matched again`
-} as const
-
 const sameColumn: {
   (b: FieldColumn): (a: FieldColumn) => boolean
   (a: FieldColumn, b: FieldColumn): boolean
@@ -143,10 +131,11 @@ const countsOf = (
 
 /**
  * The words recorded when a column is matched to a field, as the legacy match batch writes them: the field and the
- * column it reads now, or that it reads none, in the file, then what the match took back counted by kind. A match
- * that recorded no name says what happened to the field without naming who (`namelessMatchWords`).
+ * column it reads now, or that it reads none, in the file, then what the match took back counted by kind. The same
+ * sentence whether or not the match recorded who made it: who did it is the line's name, apart from its words
+ * (Benjamin, 2026-11-30).
  *
- * @example matchedLine({ fileName: "items.csv", columns, before, after, takenBack, named: true })
+ * @example matchedLine({ fileName: "items.csv", columns, before, after, takenBack })
  * // { action: "Matched a column", detail: 'Unit cost reads column F "List price" in items.csv; took back 3 accepted proposals' }
  *
  * @category behavior
@@ -158,16 +147,12 @@ export const matchedLine = (input: {
   readonly before: FieldColumns
   readonly after: FieldColumns
   readonly takenBack: ReadonlyArray<TakenBack>
-  readonly named: boolean
 }) => {
   const said = A.map(pressedOf(input.before, input.after), (field) => {
     const now = input.after[field]
     const found = FieldColumn.guards.column(now)
       ? A.findFirst(input.columns, (column) => column.index === now.index)
       : O.none<StagedColumn>()
-    if (!input.named) {
-      return O.isSome(found) ? namelessMatchWords.matchedAgain(field) : namelessMatchWords.cleared(field)
-    }
     const label = fieldLabels[field]
     return O.match(found, {
       onNone: () => `${label}: no column, in ${input.fileName}`,
