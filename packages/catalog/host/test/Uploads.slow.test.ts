@@ -20,6 +20,7 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { editor, stores } from "./support/database.ts"
 import { head } from "./support/imports.ts"
@@ -45,7 +46,7 @@ layer(stores)("D1 staged uploads", (it) => {
     "keeps the first upload for a member's key and lets another member use it independently",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      S.SchemaError | SqlError.SqlError,
+      S.SchemaError | SqlError.SqlError | StorageUnavailable,
       ImportStore | SqlClient.SqlClient
     > {
       const store = yield* ImportStore
@@ -76,7 +77,7 @@ layer(stores)("D1 staged uploads", (it) => {
 
   it.effect(
     "keeps an owner's staged chunk when another member tries to discard its upload",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ImportStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ImportStore> {
       const store = yield* ImportStore
       const begun = yield* store.beginUpload(head, editor, UploadKey.make("10000000-0000-4000-8000-000000000006"), {
         rowCount: 1,
@@ -103,7 +104,7 @@ layer(stores)("D1 staged uploads", (it) => {
     "stores headings at the character limit and refuses one more without inserting the upload",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      S.SchemaError | SqlError.SqlError,
+      S.SchemaError | SqlError.SqlError | StorageUnavailable,
       ImportStore | SqlClient.SqlClient
     > {
       const store = yield* ImportStore
@@ -135,7 +136,7 @@ layer(stores)("D1 staged uploads", (it) => {
     "stores cells at the character limit and refuses one more without counting or persisting it",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      S.SchemaError | SqlError.SqlError,
+      S.SchemaError | SqlError.SqlError | StorageUnavailable,
       ImportStore | SqlClient.SqlClient
     > {
       const store = yield* ImportStore
@@ -166,7 +167,7 @@ layer(stores)("D1 staged uploads", (it) => {
     "keeps the first valid copy of a sequence and records one upload activity",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      S.SchemaError | SqlError.SqlError,
+      S.SchemaError | SqlError.SqlError | StorageUnavailable,
       ImportStore | SqlClient.SqlClient
     > {
       const store = yield* ImportStore

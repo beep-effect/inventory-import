@@ -7,7 +7,7 @@
   "packages/catalog/host/test/OutcomeRows.property.test.ts": 1,
   "packages/catalog/host/test/RowSchemas.property.test.ts": 1,
   "packages/catalog/host/test/Rows.test.ts": 2,
-  "packages/catalog/host/test/Suggestions.slow.test.ts": 2,
+  "packages/catalog/host/test/Suggestions.slow.test.ts": 1,
   "packages/catalog/host/test/TakeBack.slow.test.ts": 5,
   "packages/catalog/host/test/UploadTiming.slow.test.ts": 3,
   "packages/catalog/host/test/Uploads.slow.test.ts": 11,

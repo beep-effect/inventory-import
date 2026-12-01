@@ -16,6 +16,7 @@ import { AssistantLog } from "@inventory/catalog-domain/Assistant/AssistantLog.p
 import { Activity } from "@inventory/kernel/Activity"
 
 import { auditLine, lineOf } from "./internal/auditLine.ts"
+import { storageRefused } from "./internal/storage.ts"
 
 /** `AssistantLog` on D1: one insert into the audit trail. */
 export const AssistantLogD1 = Layer.effect(
@@ -24,11 +25,12 @@ export const AssistantLogD1 = Layer.effect(
     const sql = yield* SqlClient.SqlClient
     const { run } = yield* D1
     const line = auditLine(sql)
-    const record: AssistantLogShape["record"] = Effect.fn("TableAssistant.item")(function* (
-      activity: Activity
-    ): Effect.fn.Return<void, D1Error> {
-      yield* run(line(lineOf(activity)))
-    }, Effect.orDie)
+    const record: AssistantLogShape["record"] = Effect.fn("TableAssistant.item")(
+      function* (activity: Activity): Effect.fn.Return<void, D1Error> {
+        yield* run(line(lineOf(activity)))
+      },
+      storageRefused({ step: "AssistantLog.item", during: "write" })
+    )
     return AssistantLog.of({ record })
   })
 )

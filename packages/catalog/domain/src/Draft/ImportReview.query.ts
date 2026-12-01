@@ -40,6 +40,7 @@ import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedCo
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
@@ -250,7 +251,7 @@ export class ImportReview extends Domain.Query(
     success: ImportReviewRead,
     waitsFor: [DraftRows],
     middleware: [Session],
-    rejects: [ImportNotFound, NotPermitted]
+    rejects: [ImportNotFound, NotPermitted, StorageUnavailable]
   },
   {
     description:
@@ -274,7 +275,7 @@ export const ImportReviewLive = ImportReview.toLayer(
     const status = yield* ImportStatus
     return Effect.fn("ImportReview.read")(function* ({
       importId
-    }): Effect.fn.Return<ImportReviewRead, ImportNotFound, CurrentActor> {
+    }): Effect.fn.Return<ImportReviewRead, ImportNotFound | StorageUnavailable, CurrentActor> {
       const actor = yield* CurrentActor
       const life = yield* imports.get(Import.ref(importId))
       if (!(yield* mayRead({ organization: organizationOf(life), actor, sessions }))) return yield* notThere
@@ -283,7 +284,10 @@ export const ImportReviewLive = ImportReview.toLayer(
       // Before DraftRows writes the draft, read the upload named by the committed event.
       const staged = yield* O.match(written.start, {
         onSome: () => Effect.succeedNone,
-        onNone: Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<ImportStaged.Event>, ImportNotFound> {
+        onNone: Effect.fnUntraced(function* (): Effect.fn.Return<
+          O.Option<ImportStaged.Event>,
+          ImportNotFound | StorageUnavailable
+        > {
           const page = yield* status.list(Import.ref(importId), { take: 1 })
           const first = A.head(page.entries)
           if (O.isNone(first) || !S.is(ImportStaged.Event)(first.value.event)) return yield* notThere

@@ -49,6 +49,7 @@ import type { Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { step } from "../src/Draft.rules.ts"
 import type { Draft } from "../src/Draft.state.ts"
@@ -151,7 +152,7 @@ interface Opened {
 /** The file staged by Marcus, and the server's endpoints with Dana's draft driven against them. */
 const opened = Effect.fnUntraced(function* (): Effect.fn.Return<
   Opened,
-  FileProblem | Forbidden | UploadNotFound | ImportNotFound,
+  FileProblem | Forbidden | UploadNotFound | ImportNotFound | StorageUnavailable,
   Effect.Services<typeof importsEndpoints>
 > {
   const imports = yield* importsEndpoints
@@ -219,14 +220,14 @@ const opened = Effect.fnUntraced(function* (): Effect.fn.Return<
 
   /** Marcus decides a row on what the server holds now. */
   const elsewhere: {
-    (decision: SavedDecisions[string]): (row: string) => Effect.Effect<SaveAnswer, SaveRefusal>
-    (row: string, decision: SavedDecisions[string]): Effect.Effect<SaveAnswer, SaveRefusal>
+    (decision: SavedDecisions[string]): (row: string) => Effect.Effect<SaveAnswer, SaveRefusal | StorageUnavailable>
+    (row: string, decision: SavedDecisions[string]): Effect.Effect<SaveAnswer, SaveRefusal | StorageUnavailable>
   } = dual(
     2,
     Effect.fnUntraced(function* (
       row: string,
       decision: SavedDecisions[string]
-    ): Effect.fn.Return<SaveAnswer, SaveRefusal> {
+    ): Effect.fn.Return<SaveAnswer, SaveRefusal | StorageUnavailable> {
       const now = yield* read
       return yield* imports
         .decide({
@@ -288,7 +289,8 @@ describe("a save of hers partly written, its answer lost", () => {
         | AlreadyImported
         | ColumnNotFound
         | DraftBusy
-        | RevisionAhead,
+        | RevisionAhead
+        | StorageUnavailable,
         ImportStore | SuggestionStore | ModelAllowance | Answerer | SecureRandom.SecureRandom
       > {
         const t = yield* opened()
@@ -317,7 +319,8 @@ describe("a save of hers partly written, its answer lost", () => {
         | AlreadyImported
         | ColumnNotFound
         | DraftBusy
-        | RevisionAhead,
+        | RevisionAhead
+        | StorageUnavailable,
         ImportStore | SuggestionStore | ModelAllowance | Answerer | SecureRandom.SecureRandom
       > {
         const t = yield* opened()
@@ -345,7 +348,8 @@ describe("a save of hers partly written, its answer lost", () => {
         | AlreadyImported
         | ColumnNotFound
         | DraftBusy
-        | RevisionAhead,
+        | RevisionAhead
+        | StorageUnavailable,
         ImportStore | SuggestionStore | ModelAllowance | Answerer | SecureRandom.SecureRandom
       > {
         const t = yield* opened()
@@ -372,7 +376,8 @@ describe("a save of hers partly written, its answer lost", () => {
         | AlreadyImported
         | ColumnNotFound
         | DraftBusy
-        | RevisionAhead,
+        | RevisionAhead
+        | StorageUnavailable,
         ImportStore | SuggestionStore | ModelAllowance | Answerer | SecureRandom.SecureRandom
       > {
         const t = yield* opened()
@@ -404,7 +409,8 @@ describe("a save of hers partly written, its answer lost", () => {
         | AlreadyImported
         | ColumnNotFound
         | DraftBusy
-        | RevisionAhead,
+        | RevisionAhead
+        | StorageUnavailable,
         ImportStore | SuggestionStore | ModelAllowance | Answerer | SecureRandom.SecureRandom
       > {
         const t = yield* opened()

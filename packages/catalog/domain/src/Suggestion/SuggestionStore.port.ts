@@ -11,6 +11,7 @@ import type * as Effect from "effect/Effect"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { OrganizationId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { StoreSuggestions } from "./values/StoreSuggestions.value.ts"
 
@@ -18,14 +19,14 @@ import type { StoreSuggestions } from "./values/StoreSuggestions.value.ts"
 export interface SuggestionStoreShape {
   /** Every suggestion stored for the import, oldest first: what the review is given, on the server and the screen. */
   readonly list: {
-    (organizationId: OrganizationId): (self: ImportId) => Effect.Effect<ReadonlyArray<Suggestion>>
-    (self: ImportId, organizationId: OrganizationId): Effect.Effect<ReadonlyArray<Suggestion>>
+    (organizationId: OrganizationId): (self: ImportId) => Effect.Effect<ReadonlyArray<Suggestion>, StorageUnavailable>
+    (self: ImportId, organizationId: OrganizationId): Effect.Effect<ReadonlyArray<Suggestion>, StorageUnavailable>
   }
   /**
    * Stores the suggestions and the audit line in one batch, only while the import is open. A row and field that
    * already has a suggestion keeps it, so a second request stores nothing twice. Answers the ones this write stored.
    */
-  readonly store: (write: StoreSuggestions) => Effect.Effect<ReadonlyArray<Suggestion>>
+  readonly store: (write: StoreSuggestions) => Effect.Effect<ReadonlyArray<Suggestion>, StorageUnavailable>
 }
 
 /** The suggestions of an import, as stored. */

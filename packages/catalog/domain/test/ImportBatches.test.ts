@@ -86,6 +86,7 @@ import {
 } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ImportBatchesInput } from "../src/Draft/ImportBatches.projection.ts"
 import { ImportBatches, ImportBatchesLive } from "../src/Draft/ImportBatches.projection.ts"
@@ -207,7 +208,7 @@ type Hosted = {
 /** The isolated model on a memory host on the test clock, the batches and plans in twins, with the plan staged. */
 const hosted = Effect.fnUntraced(function* (
   sessions: Layer.Layer<SessionLookup>
-): Effect.fn.Return<Hosted, never, Scope.Scope> {
+): Effect.fn.Return<Hosted, StorageUnavailable, Scope.Scope> {
   const memory = yield* Effect.clockWith((clock) =>
     Effect.succeed(InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() }))
   )
@@ -274,7 +275,7 @@ const takenBackEvent = ImportTakenBack.Event.make({
 describe("ImportBatches on an isolated model, from the import's own events", () => {
   it.effect(
     "a confirm is writing with no count; once its items are written, the plan's numbers stand and the line carries the time they were written",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
       const host = yield* hosted(EveryoneStillIn)
       yield* host.record(stagedEvent)
       const writing = yield* host.record(confirmedEvent)
@@ -336,7 +337,7 @@ describe("ImportBatches on an isolated model, from the import's own events", () 
 
   it.effect(
     "the counts are the event's: one created, none replaced, the update row changed since the confirm",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
       const host = yield* hosted(EveryoneStillIn)
       yield* host.record(stagedEvent)
       yield* host.record(confirmedEvent)
@@ -357,7 +358,7 @@ describe("ImportBatches on an isolated model, from the import's own events", () 
 
   it.effect(
     "a member the record no longer holds reads A former member on the confirm, its line and the take-back",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
       const host = yield* hosted(NobodyStillIn)
       yield* host.record(stagedEvent)
       yield* host.record(confirmedEvent)
@@ -372,7 +373,7 @@ describe("ImportBatches on an isolated model, from the import's own events", () 
 
   it.effect(
     "a take-back writes who and when, and no count, no line and no outcome until its items are stored",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
       const host = yield* hosted(EveryoneStillIn)
       yield* host.record(stagedEvent)
       yield* host.record(confirmedEvent)
@@ -399,7 +400,7 @@ const placeOf = (seq: number) => InputPlace.make({ stream: `Import/${importId}`,
 /** The store's twin over the staged plan, the import staged and confirmed, then written with `done`. */
 const writtenWith = Effect.fnUntraced(function* (
   done: ItemWriteTotals
-): Effect.fn.Return<ImportBatchesState, never, Scope.Scope> {
+): Effect.fn.Return<ImportBatchesState, StorageUnavailable, Scope.Scope> {
   const built = yield* Layer.build(importBatchesMemory.pipe(Layer.provideMerge(ConfirmPlanStoreMemory)))
   yield* Context.get(built, ConfirmPlanStore).stage({ organizationId: org, plan: staged })
   const store = Context.get(built, ImportBatchStore)
@@ -424,7 +425,7 @@ const writtenWith = Effect.fnUntraced(function* (
 describe("ImportBatchStore, from what the saga reports it did", () => {
   it.effect(
     "a row skipped changedSince is not imported, naming its SKU; one skipped alreadyThere is already there; the counts are the saga's",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
       const written = yield* writtenWith(
         ItemWriteTotals.make({
           created: 0,
@@ -455,7 +456,7 @@ describe("ImportBatchStore, from what the saga reports it did", () => {
 
   it.effect(
     "a report of every row written: created and updated as reported, the values of both rows, nothing skipped",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
       const written = yield* writtenWith(ItemWriteTotals.make({ created: 1, updated: 1, skipped: [] }))
       expect(O.getOrThrow(batchOf(written)).counts).toEqual(
         O.some(BatchCounts.make({ created: 1, updated: 1, already: 1, notImported: 1 }))
@@ -485,7 +486,7 @@ class WritingModel extends Domain.Model("WritingModel", {
 describe("ImportBatches behind CreateItems", () => {
   it.effect(
     "the rows the saga skips are read by the keys it names them by: one already there, one changed since the confirm",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
       const memory = yield* Effect.clockWith((clock) =>
         Effect.succeed(InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() }))
       )
@@ -577,7 +578,7 @@ const ofImport: {
  */
 const handed = Effect.fnUntraced(function* (
   ...batches: ReadonlyArray<ReadonlyArray<ImportBatchesInput>>
-): Effect.fn.Return<ImportBatchesState, never, Scope.Scope> {
+): Effect.fn.Return<ImportBatchesState, StorageUnavailable, Scope.Scope> {
   const life = ImportState.Open.make({ organizationId: org, rows: fileRows, columns: columnsByHeading })
   const built = yield* Layer.build(
     ImportBatchesLive.pipe(
@@ -607,7 +608,7 @@ describe("ImportBatches, through the handler its Layer builds", () => {
 
   it.effect(
     "each event handed twice is written once: one batch, one set of outcomes and values, one line, four marks",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
       const once = yield* handed([stagedInput], [confirmedInput], [writtenInput], [tookBackInput])
       const twice = yield* handed(
         [stagedInput],
@@ -647,7 +648,7 @@ describe("ImportBatches, through the handler its Layer builds", () => {
   })
   it.effect(
     "the walk of a take-back handed twice is written once: one count, the kept row named, the rest taken back, one line",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
       const walkedInput = ofImport(walkedEvent, 5)
       const before = [[stagedInput], [confirmedInput], [writtenInput], [tookBackInput]] as const
       const once = yield* handed(...before, [walkedInput])

@@ -224,18 +224,21 @@ const scenario = (importId: ImportId) => {
 const snapshot = Effect.fn("DraftStoreTest.snapshot")(function* (input: {
   readonly store: DraftStoreShape
   readonly id: ImportId
-}): Effect.fn.Return<{
-  readonly organization: O.Option<string>
-  readonly facts: ReadonlyArray<DraftFact>
-  readonly compared: DraftCompared
-  readonly read: DraftRead
-  readonly steps: ReadonlyArray<DecisionStep>
-  readonly newestOnly: ReadonlyArray<DecisionStep>
-  readonly beforeUndo: ReadonlyArray<DecisionStep>
-  readonly colleagueSteps: ReadonlyArray<DecisionStep>
-  readonly undo: O.Option<UndoLevel>
-  readonly colleagueUndo: O.Option<UndoLevel>
-}> {
+}): Effect.fn.Return<
+  {
+    readonly organization: O.Option<string>
+    readonly facts: ReadonlyArray<DraftFact>
+    readonly compared: DraftCompared
+    readonly read: DraftRead
+    readonly steps: ReadonlyArray<DecisionStep>
+    readonly newestOnly: ReadonlyArray<DecisionStep>
+    readonly beforeUndo: ReadonlyArray<DecisionStep>
+    readonly colleagueSteps: ReadonlyArray<DecisionStep>
+    readonly undo: O.Option<UndoLevel>
+    readonly colleagueUndo: O.Option<UndoLevel>
+  },
+  StorageUnavailable
+> {
   const { store, id } = input
   const organization = yield* store.organizationOf(id)
   const facts = yield* store.facts(id)
@@ -260,7 +263,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
     "round-trips the same start, row act, group, undo, match, reopen and removal as the twin",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError | S.SchemaError,
+      SqlError.SqlError | S.SchemaError | StorageUnavailable,
       Layer.Success<typeof draftDatabase> | Scope.Scope
     > {
       const d1 = yield* DraftStore
@@ -371,7 +374,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
     "reads a staged file, stored items, created rows and suggestions from the same organization",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError | S.SchemaError,
+      SqlError.SqlError | S.SchemaError | StorageUnavailable,
       Layer.Success<typeof draftDatabase> | Scope.Scope
     > {
       const d1 = yield* DraftStore
@@ -431,7 +434,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
     "materializes one finished upload, keeps its pieces in order, and leaves redelivery inert",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError | S.SchemaError,
+      SqlError.SqlError | S.SchemaError | StorageUnavailable,
       Layer.Success<typeof draftDatabase>
     > {
       const d1 = yield* DraftStore
@@ -489,7 +492,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
     "snapshots each member's name when writing today's Activity and leaves removal redelivery inert",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError | S.SchemaError,
+      SqlError.SqlError | S.SchemaError | StorageUnavailable,
       Layer.Success<typeof draftDatabase> | Scope.Scope
     > {
       const d1 = yield* DraftStore

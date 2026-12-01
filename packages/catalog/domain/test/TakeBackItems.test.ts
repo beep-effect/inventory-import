@@ -59,6 +59,7 @@ import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.
 import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { ImportBatches, ImportBatchesLive } from "../src/Draft/ImportBatches.projection.ts"
 import { CreateItems, CreateItemsLive } from "../src/Item/CreateItems.saga.ts"
@@ -117,7 +118,7 @@ type Walked = {
  */
 const walkedAfter = Effect.fnUntraced(function* (
   edit: "created" | "replaced" | "none"
-): Effect.fn.Return<Walked, never, Scope.Scope> {
+): Effect.fn.Return<Walked, StorageUnavailable, Scope.Scope> {
   const memory = yield* Effect.clockWith((clock) =>
     Effect.succeed(InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() }))
   )
@@ -267,7 +268,7 @@ const walkedAfter = Effect.fnUntraced(function* (
 describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
   it.effect(
     "an edited replacement is kept and named by its row; the created item is removed; the numbers are the walk's",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
       const run = yield* walkedAfter("replaced")
       const walked = {
         removed: 1,
@@ -309,7 +310,7 @@ describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
 
   it.effect(
     "with nothing edited, the created item is removed and the replaced one put back as it was",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
       const run = yield* walkedAfter("none")
       expect(run.status).toMatchObject({
         result: { removed: 1, restored: 1, kept: 0, keptReplaced: 0, keptRows: [] }
@@ -325,7 +326,7 @@ describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
 
   it.effect(
     "an edited created item is kept, counted kept and named by its row, never counted removed",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
       const run = yield* walkedAfter("created")
       expect(run.status).toMatchObject({
         result: {
@@ -377,7 +378,7 @@ const manyPlan = confirmPlan({
 describe("TakeBackItems, a walk longer than one piece", () => {
   it.effect(
     "takes a piece's items back side by side and waits for their stored rows once a piece, not once an item",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
       const memory = InMemory.make({ manual: true })
       // From the press on, how many commits each write of `ItemRows` finds already made.
       const counting = yield* Ref.make(false)
@@ -387,7 +388,7 @@ describe("TakeBackItems, a walk longer than one piece", () => {
         Effect.map(Effect.service(ItemRowStore), (inner) =>
           ItemRowStore.of({
             ...inner,
-            write: Effect.fn("ItemRowStore.write")(function* (writes): Effect.fn.Return<void> {
+            write: Effect.fn("ItemRowStore.write")(function* (writes): Effect.fn.Return<void, StorageUnavailable> {
               const pressed = yield* Ref.get(counting)
               if (pressed) {
                 yield* Ref.update(commitsAtWrite, A.append(memory.control.commits.length))

@@ -16,6 +16,9 @@ import * as Effect from "effect/Effect"
 import * as Domain from "@alchemy.run/domain"
 import type * as Projection from "@alchemy.run/domain/Projection"
 
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
+
+import { storageInBackground } from "../internal/storageInBackground.ts"
 import { Item } from "./Item.aggregate.ts"
 import { ItemRowStore } from "./ItemRowStore.port.ts"
 import * as ItemCreated from "./events/ItemCreated.event.ts"
@@ -111,9 +114,11 @@ export const writeOf = (input: ItemRowsInput): ItemRowWrite => {
 export const ItemRowsLive = ItemRows.toLayer(
   Effect.gen(function* () {
     const store = yield* ItemRowStore
-    return Effect.fn("ItemRows.write")(function* (batch: ReadonlyArray<ItemRowsInput>): Effect.fn.Return<void> {
+    return Effect.fn("ItemRows.write")(function* (
+      batch: ReadonlyArray<ItemRowsInput>
+    ): Effect.fn.Return<void, StorageUnavailable> {
       yield* store.write(A.map(batch, writeOf))
-    })
+    }, storageInBackground)
   }),
   { version: 1 }
 )

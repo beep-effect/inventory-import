@@ -23,6 +23,8 @@ import { HeldByImport } from "@inventory/catalog-domain/Item/values/HeldByImport
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
 
+import { storageRefused } from "./internal/storage.ts"
+
 class ImportAsked extends S.Opaque<ImportAsked, { readonly brand: unique symbol }>()(
   S.Struct({ organizationId: ItemRow.fields.organizationId, importId: ItemRow.fields.importId }).annotate({
     description: "One organization and one of its imports, whose held items are read"
@@ -94,21 +96,24 @@ export const HeldItemsD1: Layer.Layer<HeldItems, never, SqlClient.SqlClient> = L
         ORDER BY rowid`
     })
 
-    const ofImport: HeldItemsShape["ofImport"] = Effect.fn("HeldItems.ofImport")(function* (
-      key: Parameters<HeldItemsShape["ofImport"]>[0]
-    ): Effect.fn.Return<HeldByImport, S.SchemaError | SqlError.SqlError> {
-      const asked = ImportAsked.make(key)
-      const created = yield* findCreated(asked)
-      const copies = yield* findCopies(asked)
-      return HeldByImport.make({
-        created: A.map(created, ({ sourceRow, sourcePart, ...row }) =>
-          ItemRow.make({ ...row, row: sourceRow, part: sourcePart })
-        ),
-        replaced: A.map(copies, ({ replacedById, ...copy }) =>
-          ReplacedCopy.make({ ...copy, by: replacedById, restored: false })
-        )
-      })
-    }, Effect.orDie)
+    const ofImport: HeldItemsShape["ofImport"] = Effect.fn("HeldItems.ofImport")(
+      function* (
+        key: Parameters<HeldItemsShape["ofImport"]>[0]
+      ): Effect.fn.Return<HeldByImport, S.SchemaError | SqlError.SqlError> {
+        const asked = ImportAsked.make(key)
+        const created = yield* findCreated(asked)
+        const copies = yield* findCopies(asked)
+        return HeldByImport.make({
+          created: A.map(created, ({ sourceRow, sourcePart, ...row }) =>
+            ItemRow.make({ ...row, row: sourceRow, part: sourcePart })
+          ),
+          replaced: A.map(copies, ({ replacedById, ...copy }) =>
+            ReplacedCopy.make({ ...copy, by: replacedById, restored: false })
+          )
+        })
+      },
+      storageRefused({ step: "HeldItems.ofImport", during: "read" })
+    )
 
     return HeldItems.of({ ofImport })
   })

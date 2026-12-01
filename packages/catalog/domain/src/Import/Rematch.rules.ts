@@ -46,6 +46,7 @@ import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/S
 import { Field } from "@inventory/catalog-contract/values/Field.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { matchColumns } from "../Review/Mapping.rules.ts"
 import type { ItemsOfRow } from "../Review/Review.rules.ts"
@@ -1120,7 +1121,7 @@ export type CompareAtMatch = (asked: {
   readonly choices: ReadonlyArray<MappingChoice>
   readonly moves: ReadonlyArray<ColumnMove>
   readonly questions: ReadonlyArray<ComparisonQuestion>
-}) => Effect.Effect<S.Struct.Type<typeof Compared.fields>>
+}) => Effect.Effect<S.Struct.Type<typeof Compared.fields>, StorageUnavailable>
 
 /** A match that does not have the file's review at hand: no Replace is taken back for a column other than the SKU. */
 export const noComparison: CompareAtMatch = () => Effect.succeed(Compared.make({ changed: [], read: noItemsRead }))
@@ -1278,7 +1279,7 @@ export const planMatch = Effect.fnUntraced(function* (input: {
   readonly choice: { readonly field: Field; readonly column: O.Option<number> }
   readonly revision: number
   readonly compare: CompareAtMatch
-}): Effect.fn.Return<MatchPlan> {
+}): Effect.fn.Return<MatchPlan, StorageUnavailable> {
   const { field, column } = input.choice
   const at = input.revision + 1
   const leaving = (stamp: number): ReadonlyArray<MappingChoice> => [

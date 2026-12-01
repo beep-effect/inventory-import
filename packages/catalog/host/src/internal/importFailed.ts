@@ -21,6 +21,7 @@ import { FailedWrite } from "@inventory/catalog-domain/Import/values/FailedWrite
 
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
 import { Line, lineOf } from "./auditLine.ts"
+import { storageRefused } from "./storage.ts"
 
 /** The member that writes a failed attempt's line. */
 export const failedOf = (deps: Pick<ImportStoreKit, "sql" | "run" | "Ids">) => {
@@ -66,14 +67,17 @@ export const failedOf = (deps: Pick<ImportStoreKit, "sql" | "run" | "Ids">) => {
       )
   })
 
-  const failed = Effect.fn("Imports.failed")(function* (write: FailedWrite): Effect.fn.Return<boolean, D1Error> {
-    const line = lineOf(write.line)
-    const written = yield* FailedWrite.match(write, {
-      confirm: (tried) => run(confirmLine({ line, draft: tried.draft, confirms: tried.confirms })),
-      takeBack: (tried) => run(takeBackLine({ line, draft: tried.draft, takeBack: tried.takeBack }))
-    })
-    return A.isReadonlyArrayNonEmpty(written)
-  }, Effect.orDie)
+  const failed = Effect.fn("Imports.failed")(
+    function* (write: FailedWrite): Effect.fn.Return<boolean, D1Error> {
+      const line = lineOf(write.line)
+      const written = yield* FailedWrite.match(write, {
+        confirm: (tried) => run(confirmLine({ line, draft: tried.draft, confirms: tried.confirms })),
+        takeBack: (tried) => run(takeBackLine({ line, draft: tried.draft, takeBack: tried.takeBack }))
+      })
+      return A.isReadonlyArrayNonEmpty(written)
+    },
+    storageRefused({ step: "Imports.failed", during: "write" })
+  )
 
   // A failed confirm's line carries the press's id as its own (`Imports.handler.ts`, `commit`).
   const failedConfirmLine = D1.statement({
@@ -83,13 +87,16 @@ export const failedOf = (deps: Pick<ImportStoreKit, "sql" | "run" | "Ids">) => {
         AND action = ${failedAction.confirm}`
   })
 
-  const confirmFailed = Effect.fn("Imports.confirmFailed")(function* (input: {
-    readonly confirm: string
-    readonly organizationId: string
-  }): Effect.fn.Return<boolean, D1Error> {
-    const found = yield* run(failedConfirmLine({ org: input.organizationId, confirm: input.confirm }))
-    return A.isReadonlyArrayNonEmpty(found)
-  }, Effect.orDie)
+  const confirmFailed = Effect.fn("Imports.confirmFailed")(
+    function* (input: {
+      readonly confirm: string
+      readonly organizationId: string
+    }): Effect.fn.Return<boolean, D1Error> {
+      const found = yield* run(failedConfirmLine({ org: input.organizationId, confirm: input.confirm }))
+      return A.isReadonlyArrayNonEmpty(found)
+    },
+    storageRefused({ step: "Imports.confirmFailed", during: "read" })
+  )
 
   return { failed, confirmFailed }
 }
