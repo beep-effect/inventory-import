@@ -78,6 +78,14 @@ only where it means something.
   `useContext` and every effect hook in our own code, with no exception for effects, and refuses a `ref` that is not
   a DOM ref or a callback that stays the same across draws (`refs:check`). `useRef` is for a DOM node only. The
   vendored kit (`packages/foundation/ui-system/ui/src/components`, `packages/foundation/ui-system/ui/src/hooks`) keeps its own.
+- **An atom is built in a `.atoms.ts` or a `.runtime.ts`**, never in a screen, a component or a hook, which read
+  atoms and build none, and a keyed atom is made with `perKey`, which keeps every entry while the page is open
+  (explorations/module-taxonomy, decisions of 2026-11-29 on where atoms are built, refined after the dry run, and on
+  `perKey`): a factory that makes a kit of atoms, and a function or an Effect that works through the registry, go to
+  the module's `.runtime.ts`; `Atom.family` is called only in the package that holds `perKey`. A test may build the
+  atoms its case is handed. Check: `bun run atom-builds:check` (`bun run beep laws atom-builds`) reads the source of
+  the UI packages and refuses a build outside those two files and `Atom.family` outside that package; review holds a
+  build it cannot see, made through a helper of another file (`perKey`, `ofMember`, a kit's `query` or `write`).
 - **An atom is named for what it is**, never for being one (explorations/module-taxonomy, decisions of 2026-11-29 on
   how an atom is named and on `perKey`): no `...Atom` suffix, since the file's ending says it; a read is a noun
   (`notices`), a write an imperative verb (`dismissNotice`); a keyed atom, made with `perKey`, ends in `Of`

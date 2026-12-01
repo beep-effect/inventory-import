@@ -14,6 +14,7 @@ import type { Line } from "../../Report.schema.ts"
 import { emit } from "../../Report.schema.ts"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
 import { assertions, assertionsLedger, assertionsSentence } from "./Assertions.check.ts"
+import { atomBuilds, atomBuildsSentence } from "./AtomBuilds.check.ts"
 import { atomNames, atomNamesSentence } from "./AtomNames.check.ts"
 import { blockFiles, blockFilesSentence } from "./BlockFiles.check.ts"
 import { boundaries, boundariesSentence } from "./Boundaries.check.ts"
@@ -112,6 +113,15 @@ const files = Argument.String("file").pipe(
 export const assertionsCommand = Command.make("assertions", {}, () =>
   Effect.flatMap(assertions(assertionsLedger), emit(assertionsSentence))
 ).pipe(Command.withDescription("The type-assertion ban's lists only shrink, and no comment turns its rule off"))
+
+/** `laws atom-builds`: every atom is built in an atoms or a runtime file and keyed with perKey, but where its ledger says. */
+export const atomBuildsCommand = Command.make("atom-builds", {}, () =>
+  Effect.flatMap(atomBuilds(), emit(atomBuildsSentence))
+).pipe(
+  Command.withDescription(
+    "No atom is built outside a .atoms.ts or a .runtime.ts, and Atom.family is called only in the package that holds perKey"
+  )
+)
 
 /** `laws atom-names`: every exported name of an atoms file is named for what it is, but in the files its ledger names. */
 export const atomNamesCommand = Command.make("atom-names", {}, () =>
@@ -563,6 +573,7 @@ export const lawsCommand = Command.make("laws").pipe(
   Command.withSubcommands([
     // In the order of their names: a new law goes where its name sorts, so laws built side by side never meet here.
     assertionsCommand,
+    atomBuildsCommand,
     atomNamesCommand,
     blockFilesCommand,
     boundariesCommand,
