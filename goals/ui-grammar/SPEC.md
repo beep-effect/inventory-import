@@ -192,7 +192,13 @@ In `explorations/module-taxonomy/decisions/`:
   [a skeleton is held by its name, not a slot](../../explorations/module-taxonomy/decisions/2026-11-30-a-skeleton-is-held-by-its-name-not-a-slot.md),
   [a flat package's tests stay flat](../../explorations/module-taxonomy/decisions/2026-11-30-a-flat-packages-tests-stay-flat.md),
   [every capitalised function at the top of a UI .tsx is a component](../../explorations/module-taxonomy/decisions/2026-11-30-every-capitalised-function-at-the-top-of-a-ui-tsx-is-a-component.md)
-  and [the client holds no word tables](../../explorations/module-taxonomy/decisions/2026-11-30-the-client-holds-no-word-tables.md)
+  [the client holds no word tables](../../explorations/module-taxonomy/decisions/2026-11-30-the-client-holds-no-word-tables.md),
+  [a screen's skeleton is a component file named for the screen](../../explorations/module-taxonomy/decisions/2026-11-30-a-screens-skeleton-is-a-component-file-named-for-the-screen.md),
+  [a component declared inside a screen's component is a second component](../../explorations/module-taxonomy/decisions/2026-11-30-a-component-declared-inside-a-screens-component-is-a-second-component.md),
+  [a hand-on of a web state file is a named pick](../../explorations/module-taxonomy/decisions/2026-11-30-a-hand-on-of-a-web-state-file-is-a-named-pick.md),
+  [an export its layer holds no kind for is refused](../../explorations/module-taxonomy/decisions/2026-11-30-an-export-its-layer-holds-no-kind-for-is-refused.md),
+  [a runtime file refuses a literal constant and a schema](../../explorations/module-taxonomy/decisions/2026-11-30-a-runtime-file-refuses-a-literal-constant-and-a-schema.md),
+  and [an export two UI laws count stays in both ledgers](../../explorations/module-taxonomy/decisions/2026-11-30-an-export-two-ui-laws-count-stays-in-both-ledgers.md)
 
 In `explorations/ideal-architecture/decisions/`, since each changes a rule of the whole repository:
 
@@ -209,4 +215,6 @@ In `explorations/ideal-architecture/decisions/`, since each changes a rule of th
 - [a ledger may rise once, in the pull request that adds a rule to its law](../../explorations/ideal-architecture/decisions/2026-11-30-a-ledger-may-rise-once-when-its-law-reads-a-new-rule.md)
 - [each UI package opens the kinds others read of it](../../explorations/ideal-architecture/decisions/2026-11-30-each-ui-package-opens-the-kinds-others-read-of-it.md)
   and [the client's TestWorld is a named exception](../../explorations/ideal-architecture/decisions/2026-11-30-the-clients-testworld-is-a-named-exception.md)
+- [create-package names a new module package's first module](../../explorations/ideal-architecture/decisions/2026-11-30-create-package-names-a-new-module-packages-first-module.md)
+  and [a new module's first file is its data file](../../explorations/ideal-architecture/decisions/2026-11-30-a-new-modules-first-file-is-its-data-file.md)
 - [the shared browser package is @beep/browser](../../explorations/ideal-architecture/decisions/2026-11-30-the-shared-browser-package-is-beep-browser.md)

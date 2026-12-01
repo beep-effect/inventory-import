@@ -6,6 +6,11 @@ on:
     # (deploy.yml).
     branches: [main, "release/**"]
   pull_request:
+  # The merge queue's own event: a group is the queue's merge of a pull request with the ones ahead of it, and the
+  # queue merges it only if this run passes. No step asks what a group changes, so every job runs in full. GitHub sends
+  # no such event while the repository has no queue (it has none until it moves to an organization: reference-grade,
+  # step 3), so until then this line changes nothing.
+  merge_group:
 
 permissions:
   contents: read
@@ -43,8 +48,9 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       # What the change is, for this job (goals/change-classification): `documents=true` when a pull request changes
-      # documents only, on the last line but one. A push is never asked, so main and a release branch run everything;
-      # so does a change that cannot be read. If the command itself fails, the job fails. The base is `HEAD^1`, in
+      # documents only, on the last line but one. A push or a merge queue's group is never asked, so main, a release
+      # branch and a group run everything; so does a change that cannot be read. If the command itself fails, the job
+      # fails. The base is `HEAD^1`, in
       # every job and workflow that asks: a pull request's run checks out GitHub's merge of the branch into main, and
       # that merge's first parent is the main it was made on. The event's `base.sha` can be a main one or two merges
       # older (#220: 263 of main's files counted as a documents-only pull request's own, so everything ran).
