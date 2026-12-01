@@ -21,7 +21,7 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import { loadChunk } from "@inventory/client/Chunk"
 
-import { OtlpStatus } from "../../api/Otlp.contract.ts"
+import { OtlpStatus, otlpStatusPath } from "../../api/Otlp.contract.ts"
 import { browserReporter, quietConsole } from "./Failures.layer.ts"
 import { sendTraceContext, traceContextGate } from "./TraceContext.layer.ts"
 
@@ -62,7 +62,7 @@ export const browserTelemetry = Layer.mergeAll(
 )
 
 /** Whether the server forwards the browser's telemetry. False when it cannot say: the page then sends nothing. */
-const telemetryIsOn = HttpClient.get("/api/otlp/status").pipe(
+const telemetryIsOn = HttpClient.get(otlpStatusPath).pipe(
   Effect.flatMap(HttpClientResponse.schemaBodyJson(OtlpStatus)),
   Effect.map((answer) => answer.on),
   Effect.catch((failure) =>

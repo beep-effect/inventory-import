@@ -534,9 +534,10 @@ export const send = Effect.fn("test.send")(function* (options: {
     onNone: () => Effect.succeed(O.none<string>()),
     onSome: (value) => toJson(value).pipe(Effect.orDie, Effect.asSome)
   })
-  const headers = new Headers(options.headers)
-  O.map(options.actingAs, (actor) => headers.set("x-acting-as", actor))
-  O.map(body, () => headers.set("content-type", "application/json"))
+  const headers = new Headers({
+    ...options.headers,
+    ...R.getSomes({ "x-acting-as": options.actingAs, "content-type": O.as(body, "application/json") })
+  })
   const response = yield* handle(
     new Request(`${testOrigin}${options.path}`, {
       method: options.method,
@@ -587,25 +588,34 @@ export const signInApp = (options: {
     ).pipe(Layer.provide(settingsLayer({ ...testSettings, PWNED_PASSWORD_CHECK: "false", ...options.settings })))
   )
 
-const decodeAny = S.decodeUnknownEffect(S.fromJsonString(S.Any))
-const encodeAny = S.encodeUnknownEffect(S.fromJsonString(S.Any))
-
 interface BrowserRequest {
   readonly method: "GET" | "POST" | "PUT" | "DELETE"
   readonly body: O.Option<unknown>
   readonly extra: Record<string, string>
 }
 
-interface BrowserAnswer {
+/**
+ * A browser answer's JSON read as `schema` writes it, so a test reads its fields typed and a field the server renamed
+ * fails here. The values stay as they were sent (the schema's encoded side): a date is still its text.
+ */
+export const answerAs: {
+  <Schema extends S.Top>(schema: Schema): (answer: BrowserAnswer) => Effect.Effect<Schema["Encoded"]>
+  <Schema extends S.Top>(answer: BrowserAnswer, schema: Schema): Effect.Effect<Schema["Encoded"]>
+} = dual(2, <Schema extends S.Top>(answer: BrowserAnswer, schema: Schema): Effect.Effect<Schema["Encoded"]> =>
+  Effect.orDie(S.decodeUnknownEffect(S.toEncoded(schema))(answer.json))
+)
+
+export interface BrowserAnswer {
   readonly status: number
-  readonly json: Effect.Success<ReturnType<typeof decodeAny>>
+  /** The answer's JSON, unread: a test decodes it with the schema of that answer. */
+  readonly json: unknown
   readonly setCookie: O.Option<string>
 }
 
 /**
  * One browser on the app's own page: keeps the session cookie between requests and sends the headers such a page
  * sends (`Origin`, `Sec-Fetch-Site`), from its own address (`cf-connecting-ip`, which rate limits count by). An empty
- * header in `extra` leaves that header out. Answers stay untyped: tests check them field by field.
+ * header in `extra` leaves that header out. Answers are unknown: a test decodes each with the schema of that answer.
  */
 export const browser = (address: string) => {
   let cookie = ""
@@ -629,7 +639,7 @@ export const browser = (address: string) => {
       }
       const payload = yield* O.match(body, {
         onNone: () => Effect.succeed(O.none<string>()),
-        onSome: (value) => encodeAny(value).pipe(Effect.orDie, Effect.asSome)
+        onSome: (value) => toJson(value).pipe(Effect.orDie, Effect.asSome)
       })
       const response = yield* handle(
         new Request(`${testOrigin}${path}`, {
@@ -641,11 +651,9 @@ export const browser = (address: string) => {
       const setCookie = A.findFirst(response.headers.getSetCookie(), (line) =>
         Str.includes("inventory.session_token=")(line)
       )
-      O.map(setCookie, (value) => {
-        cookie = A.headNonEmpty(Str.split(value, ";"))
-      })
+      cookie = O.match(setCookie, { onNone: () => cookie, onSome: (value) => A.headNonEmpty(Str.split(value, ";")) })
       const text = yield* textOf(response)
-      const json = Str.isEmpty(text) ? undefined : yield* decodeAny(text).pipe(Effect.orElseSucceed(() => text))
+      const json = Str.isEmpty(text) ? undefined : yield* fromJson(text).pipe(Effect.orElseSucceed(() => text))
       return { status: response.status, json, setCookie }
     })
   )

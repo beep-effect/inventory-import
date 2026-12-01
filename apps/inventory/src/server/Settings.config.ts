@@ -2,7 +2,6 @@ import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
@@ -12,6 +11,8 @@ import * as Str from "effect/String"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 
 import { traceSamplingRate } from "@inventory/model-app/TraceSampling"
+
+import { OptionalUrl } from "../api/Settings.schema.ts"
 
 // SETTINGS. Every setting and secret the server reads is declared here, as an `effect/Config`, and nowhere else reads
 // the environment. The Worker builds a ConfigProvider from its `env` (worker.main.ts); a test passes its own. Secrets are
@@ -24,11 +25,7 @@ import { traceSamplingRate } from "@inventory/model-app/TraceSampling"
 // Workers read.
 
 /** An address setting: unset or blank is none, anything else must be a URL. */
-export const optionalUrl = (name: string) =>
-  Config.schema(S.Union([S.Literal(""), S.URL]), name).pipe(
-    Config.withDefault(""),
-    Config.map((url) => (P.isString(url) ? O.none() : O.some(url)))
-  )
+export const optionalUrl = (name: string) => Config.schema(OptionalUrl, name).pipe(Config.withDefault(O.none<URL>()))
 
 /**
  * The Worker's Effect DevTools client (src/server/RequestTelemetry.service.ts): `EFFECT_DEVTOOLS_URL`, the DevTools server's

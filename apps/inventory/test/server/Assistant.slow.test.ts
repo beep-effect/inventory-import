@@ -37,7 +37,8 @@ import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp as TestApp, as, testAppWith } from "./support/app.ts"
 import { items } from "./support/columns.ts"
 
-// A request as a client sends it, words and all: what the server refuses is the server's to refuse.
+// A request as a client sends it, words and all: what the server refuses is the server's to refuse. Checks are off on
+// purpose: some tests send a prompt the schema refuses (no words) to see the server's 400.
 const request = (prompt: string) => ({
   payload: ViewRequest.make({ prompt, table: "Items", columns: items, searchable: false }, { disableChecks: true })
 })

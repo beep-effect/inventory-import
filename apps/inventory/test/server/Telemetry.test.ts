@@ -45,6 +45,7 @@ import {
   standInHttp,
   testOrigin,
   testSettings,
+  textOf,
   unreachable
 } from "./support/app.ts"
 
@@ -167,7 +168,7 @@ const page: {
 } = dual(2, (path: string, init: RequestInit): Request => new Request(`${testOrigin}${path}`, init))
 
 it.live(
-  "on: each request sends its traces, logs and metrics after it has answered",
+  "on: each request sends its traces and metrics after it has answered, and at most one log batch",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     collectorSeen.reset()
     const served = yield* serving({ ...testSettings, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
@@ -319,11 +320,7 @@ it.effect(
     // A token it does not accept: the page's exporter is told so, as it was before the relay.
     collectorSeen.answer = collectorSays(401, "bad token", { "content-type": "text/plain", "set-cookie": "c=1" })
     const badToken = yield* served.serve(ownBatch(spans))
-    const badTokenSaid = [
-      badToken.status,
-      yield* Effect.promise(() => badToken.text()),
-      badToken.headers.get("set-cookie")
-    ]
+    const badTokenSaid = [badToken.status, yield* textOf(badToken), badToken.headers.get("set-cookie")]
     // Too many at once: the status and when to try again, so the exporter's back-off works.
     collectorSeen.answer = collectorSays(429, "", { "retry-after": "7" })
     const throttled = yield* served.serve(ownBatch(spans))

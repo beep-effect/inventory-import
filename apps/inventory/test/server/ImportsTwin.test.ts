@@ -69,8 +69,6 @@ import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rule
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import type { CrossSiteRequest, Forbidden } from "@inventory/kernel/AccessError"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
@@ -80,16 +78,9 @@ import { digits } from "../support/cost.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { inMemoryHandlers } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import { marcus } from "./support/members.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
-
-const marcus = Member.make({
-  id: MemberId.make("mem_marcus"),
-  name: "Marcus Oyelaran",
-  role: "editor",
-  organizationId: OrganizationId.make("org_prairie"),
-  organizationName: "Example Works (test)"
-})
 
 layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId.make("test/model")) }))(
   "the messy sample, over the twins",
@@ -131,25 +122,19 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         const params = { id: staged.id }
         const saved = yield* client.imports.decide({
           params,
-          payload: SaveRequest.make(
-            {
-              over: {},
-              madeOn: { "row-55": staged.revision, "row-18": staged.revision },
-              set: {
-                "row-55": decisionFromFlags({ accepted: ["unitCost"] }),
-                "row-18": decisionFromFlags({ reverted: ["uom"] })
-              },
-              clear: []
+          payload: SaveRequest.make({
+            over: {},
+            madeOn: { "row-55": staged.revision, "row-18": staged.revision },
+            set: {
+              "row-55": decisionFromFlags({ accepted: ["unitCost"] }),
+              "row-18": decisionFromFlags({ reverted: ["uom"] })
             },
-            { disableChecks: true }
-          )
+            clear: []
+          })
         })
         const confirmed = yield* client.imports.commit({
           params,
-          payload: ConfirmRequest.make(
-            { ...pressed(staged), revision: saved.revision, madeOn: {}, set: {}, clear: [] },
-            { disableChecks: true }
-          )
+          payload: ConfirmRequest.make({ ...pressed(staged), revision: saved.revision, madeOn: {}, set: {}, clear: [] })
         })
         const resultOption = confirmed.result
         assertTrue(O.isSome(resultOption), "expected result to be present")
@@ -199,10 +184,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         expect(again.progress).toMatchObject({ ready: 1, needs: 44 })
         const second = yield* client.imports.commit({
           params: { id: again.id },
-          payload: ConfirmRequest.make(
-            { ...pressed(again), revision: again.revision, madeOn: {}, set: {}, clear: [] },
-            { disableChecks: true }
-          )
+          payload: ConfirmRequest.make({ ...pressed(again), revision: again.revision, madeOn: {}, set: {}, clear: [] })
         })
         const secondResultOption = second.result
         assertTrue(O.isSome(secondResultOption), "expected secondResult to be present")

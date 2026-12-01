@@ -141,10 +141,13 @@ it.live("a Confirm whose client leaves still writes every row and records its re
       const table = yield* stage(new File([messy], "items_messy.csv"))
       const staged = yield* upload({ client: api, table })
       const params = { id: staged.id }
-      const payload = ConfirmRequest.make(
-        { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
-        { disableChecks: true }
-      )
+      const payload = ConfirmRequest.make({
+        ...pressed(staged),
+        revision: staged.revision,
+        madeOn: {},
+        set: {},
+        clear: []
+      })
       // The client leaves as the store begins its write: after the review, before the batch.
       const before = spans.length
       MutableRef.set(leaveAt, O.some("Imports.commit"))

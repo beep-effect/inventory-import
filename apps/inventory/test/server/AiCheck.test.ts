@@ -21,20 +21,10 @@ import type { ModelPrompt } from "@beep/openrouter/OpenRouterModel"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
-
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { inMemoryHandlers } from "./support/app.ts"
-
-const editor = Member.make({
-  id: MemberId.make("mem_marcus"),
-  name: "Marcus Oyelaran",
-  role: "editor",
-  organizationId: OrganizationId.make("org_prairie"),
-  organizationName: "Example Works (test)"
-})
+import { marcus as editor } from "./support/members.ts"
 
 const scripted = OpenRouterTest.scripted([{ text: '{"greeting":"Hello from the test model"}', modelId: O.none() }], {
   model: ModelId.make("scripted/model"),

@@ -31,7 +31,7 @@ export const devToolsLayer: Layer.Layer<never> = Layer.unwrap(
   Effect.map(BrowserSettings, (settings) =>
     import.meta.env.DEV && settings.effectDevTools
       ? DevTools.layer(
-          O.match(settings.effectDevToolsUrl, { onNone: () => "ws://localhost:34437", onSome: (url) => url })
+          O.match(settings.effectDevToolsUrl, { onNone: () => "ws://localhost:34437", onSome: (url) => url.href })
         )
       : Layer.empty
   )

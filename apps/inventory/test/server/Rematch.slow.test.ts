@@ -166,10 +166,7 @@ const seeded = Effect.gen(function* () {
   yield* client.imports
     .commit({
       params: { id: first.id },
-      payload: ConfirmRequest.make(
-        { ...pressed(first), revision: first.revision, madeOn: {}, set: {}, clear: [] },
-        { disableChecks: true }
-      )
+      payload: ConfirmRequest.make({ ...pressed(first), revision: first.revision, madeOn: {}, set: {}, clear: [] })
     })
     .pipe(marcus)
   const saving = yield* upload({ client, table: reviewed }).pipe(marcus)
@@ -225,7 +222,7 @@ const scenario = Effect.fn("scenario")(function* (input: {
   const saved = yield* client.imports
     .decide({
       params: { id: saving.id },
-      payload: SaveRequest.make({ over: {}, madeOn, set, clear: [] }, { disableChecks: true })
+      payload: SaveRequest.make({ over: {}, madeOn, set, clear: [] })
     })
     .pipe(marcus)
   const afterSave = yield* client.imports.get({ params: { id: saving.id } }).pipe(marcus)
@@ -233,10 +230,7 @@ const scenario = Effect.fn("scenario")(function* (input: {
     client.imports
       .commit({
         params: { id: saving.id },
-        payload: ConfirmRequest.make(
-          { ...pressed(afterSave), revision: afterSave.revision, madeOn, set, clear: [] },
-          { disableChecks: true }
-        )
+        payload: ConfirmRequest.make({ ...pressed(afterSave), revision: afterSave.revision, madeOn, set, clear: [] })
       })
       .pipe(marcus)
   )
@@ -246,10 +240,7 @@ const scenario = Effect.fn("scenario")(function* (input: {
   yield* client.imports
     .decide({
       params: { id: matching.id },
-      payload: SaveRequest.make(
-        { over: {}, madeOn: R.map(set, () => matching.revision), set, clear: [] },
-        { disableChecks: true }
-      )
+      payload: SaveRequest.make({ over: {}, madeOn: R.map(set, () => matching.revision), set, clear: [] })
     })
     .pipe(marcus)
   yield* rematch(matching.id)
@@ -498,20 +489,14 @@ layer(TypedApp)("a Replace judged after several re-matches of its column", (it) 
       const before = yield* client.imports
         .decide({
           params,
-          payload: SaveRequest.make(
-            { over: {}, madeOn: { "row-3": saving.revision }, set: replace, clear: [] },
-            { disableChecks: true }
-          )
+          payload: SaveRequest.make({ over: {}, madeOn: { "row-3": saving.revision }, set: replace, clear: [] })
         })
         .pipe(marcus)
       // Made while it read "List cost" (3, the stored cost): the comparison changed, it is taken back.
       const between = yield* client.imports
         .decide({
           params,
-          payload: SaveRequest.make(
-            { over: {}, madeOn: { "row-3": once.revision }, set: replace, clear: [] },
-            { disableChecks: true }
-          )
+          payload: SaveRequest.make({ over: {}, madeOn: { "row-3": once.revision }, set: replace, clear: [] })
         })
         .pipe(marcus)
       expect([before.notApplied, between.notApplied]).toEqual([
@@ -643,10 +628,7 @@ layer(TypedApp)("what a match took back from the stored decisions", (it) => {
       const decided = yield* client.imports
         .decide({
           params,
-          payload: SaveRequest.make(
-            { over: {}, madeOn: R.map(set, () => matching.revision), set, clear: [] },
-            { disableChecks: true }
-          )
+          payload: SaveRequest.make({ over: {}, madeOn: R.map(set, () => matching.revision), set, clear: [] })
         })
         .pipe(marcus)
       const matched = yield* client.imports
@@ -678,10 +660,13 @@ layer(TypedApp)("what a match took back from the stored decisions", (it) => {
       const confirmed = yield* client.imports
         .commit({
           params,
-          payload: ConfirmRequest.make(
-            { ...pressed(matched), revision: matched.revision, madeOn: {}, set: {}, clear: [] },
-            { disableChecks: true }
-          )
+          payload: ConfirmRequest.make({
+            ...pressed(matched),
+            revision: matched.revision,
+            madeOn: {},
+            set: {},
+            clear: []
+          })
         })
         .pipe(marcus)
       expect(confirmed.takenBack).toEqual([])
@@ -725,15 +710,12 @@ layer(TypedApp)("a Replace whose row stops reading under the column its field is
       yield* client.imports
         .decide({
           params,
-          payload: SaveRequest.make(
-            {
-              over: {},
-              madeOn: { "row-2": view.revision },
-              set: flags({ "row-2": { stored: "replace" } }),
-              clear: []
-            },
-            { disableChecks: true }
-          )
+          payload: SaveRequest.make({
+            over: {},
+            madeOn: { "row-2": view.revision },
+            set: flags({ "row-2": { stored: "replace" } }),
+            clear: []
+          })
         })
         .pipe(marcus)
       const matched = yield* client.imports
@@ -781,10 +763,7 @@ layer(TypedApp)("a Replace whose row one match stops reading under two fields at
       const save = client.imports
         .decide({
           params,
-          payload: SaveRequest.make(
-            { over: {}, madeOn: { "row-2": view.revision }, set: replace, clear: [] },
-            { disableChecks: true }
-          )
+          payload: SaveRequest.make({ over: {}, madeOn: { "row-2": view.revision }, set: replace, clear: [] })
         })
         .pipe(marcus)
       yield* save
@@ -834,15 +813,12 @@ layer(TypedApp)("a take-back stored before what was matched and whether it reads
       yield* client.imports
         .decide({
           params,
-          payload: SaveRequest.make(
-            {
-              over: {},
-              madeOn: { "row-6": matching.revision },
-              set: flags({ "row-6": { reverted: ["uom"] } }),
-              clear: []
-            },
-            { disableChecks: true }
-          )
+          payload: SaveRequest.make({
+            over: {},
+            madeOn: { "row-6": matching.revision },
+            set: flags({ "row-6": { reverted: ["uom"] } }),
+            clear: []
+          })
         })
         .pipe(marcus)
       const cleared = yield* client.imports.match({ params, payload: { field: "uom", column: O.none() } }).pipe(dana)
@@ -904,10 +880,7 @@ layer(TypedApp)("a field matched by hand to the column it already reads", (it) =
       yield* client.imports
         .decide({
           params: { id: matching.id },
-          payload: SaveRequest.make(
-            { over: {}, madeOn: R.map(set, () => matching.revision), set, clear: [] },
-            { disableChecks: true }
-          )
+          payload: SaveRequest.make({ over: {}, madeOn: R.map(set, () => matching.revision), set, clear: [] })
         })
         .pipe(marcus)
       yield* picked(matching.id)
@@ -932,7 +905,7 @@ layer(TypedApp)("a field matched by hand to the column it already reads", (it) =
       const madeOn = R.map(set, () => saving.revision)
       yield* picked(saving.id)
       const saved = yield* client.imports
-        .decide({ params, payload: SaveRequest.make({ over: {}, madeOn, set, clear: [] }, { disableChecks: true }) })
+        .decide({ params, payload: SaveRequest.make({ over: {}, madeOn, set, clear: [] }) })
         .pipe(marcus)
       expect(saved.notApplied).toEqual([])
       const after = yield* client.imports.get({ params }).pipe(marcus)
@@ -940,10 +913,7 @@ layer(TypedApp)("a field matched by hand to the column it already reads", (it) =
       const confirmed = yield* client.imports
         .commit({
           params,
-          payload: ConfirmRequest.make(
-            { ...pressed(after), revision: after.revision, madeOn, set, clear: [] },
-            { disableChecks: true }
-          )
+          payload: ConfirmRequest.make({ ...pressed(after), revision: after.revision, madeOn, set, clear: [] })
         })
         .pipe(marcus)
       expect(confirmed.status).toBe("imported")
@@ -1056,17 +1026,14 @@ layer(TypedApp)("a Replace or Keep-stored on an import matched before moves were
         .match({ params, payload: { field: "unitCost", column: O.some(column("List cost")) } })
         .pipe(dana)
       const saved = yield* client.imports
-        .decide({ params, payload: SaveRequest.make({ over: {}, madeOn, set, clear: [] }, { disableChecks: true }) })
+        .decide({ params, payload: SaveRequest.make({ over: {}, madeOn, set, clear: [] }) })
         .pipe(marcus)
       expect(saved.notApplied).toEqual(named)
       const refused = yield* Effect.flip(
         client.imports
           .commit({
             params,
-            payload: ConfirmRequest.make(
-              { ...pressed(saving), revision: saved.revision, madeOn, set, clear: [] },
-              { disableChecks: true }
-            )
+            payload: ConfirmRequest.make({ ...pressed(saving), revision: saved.revision, madeOn, set, clear: [] })
           })
           .pipe(marcus)
       )
@@ -1076,10 +1043,7 @@ layer(TypedApp)("a Replace or Keep-stored on an import matched before moves were
       yield* client.imports
         .decide({
           params: other,
-          payload: SaveRequest.make(
-            { over: {}, madeOn: R.map(set, () => matching.revision), set, clear: [] },
-            { disableChecks: true }
-          )
+          payload: SaveRequest.make({ over: {}, madeOn: R.map(set, () => matching.revision), set, clear: [] })
         })
         .pipe(marcus)
       yield* matchedLongAgo(matching.id)
@@ -1098,15 +1062,12 @@ layer(TypedApp)("a Replace or Keep-stored on an import matched before moves were
       const kept = yield* client.imports
         .decide({
           params: { id: third.id },
-          payload: SaveRequest.make(
-            {
-              over: {},
-              madeOn: { "row-2": since.revision },
-              set: flags({ "row-2": { stored: "replace" } }),
-              clear: []
-            },
-            { disableChecks: true }
-          )
+          payload: SaveRequest.make({
+            over: {},
+            madeOn: { "row-2": since.revision },
+            set: flags({ "row-2": { stored: "replace" } }),
+            clear: []
+          })
         })
         .pipe(marcus)
       expect(kept.notApplied).toEqual([])
@@ -1121,10 +1082,7 @@ layer(TypedApp)("a Replace or Keep-stored on an import matched before moves were
       const late = yield* client.imports
         .decide({
           params: other,
-          payload: SaveRequest.make(
-            { over: {}, madeOn: R.map(set, () => matching.revision), set, clear: [] },
-            { disableChecks: true }
-          )
+          payload: SaveRequest.make({ over: {}, madeOn: R.map(set, () => matching.revision), set, clear: [] })
         })
         .pipe(marcus)
       expect(late.notApplied).toEqual(named)
@@ -1162,15 +1120,12 @@ layer(TypedApp)("a Replace made after a match before moves were kept, and stored
       yield* client.imports
         .decide({
           params,
-          payload: SaveRequest.make(
-            {
-              over: {},
-              madeOn: { "row-2": long.revision },
-              set: flags({ "row-2": { stored: "replace" } }),
-              clear: []
-            },
-            { disableChecks: true }
-          )
+          payload: SaveRequest.make({
+            over: {},
+            madeOn: { "row-2": long.revision },
+            set: flags({ "row-2": { stored: "replace" } }),
+            clear: []
+          })
         })
         .pipe(marcus)
       // Description moves to "Pack unit", empty on row 2 as its own column is: the cost was not matched again.
@@ -1185,10 +1140,7 @@ layer(TypedApp)("a Replace made after a match before moves were kept, and stored
       const confirmed = yield* client.imports
         .commit({
           params,
-          payload: ConfirmRequest.make(
-            { ...pressed(other), revision: other.revision, madeOn: {}, set: {}, clear: [] },
-            { disableChecks: true }
-          )
+          payload: ConfirmRequest.make({ ...pressed(other), revision: other.revision, madeOn: {}, set: {}, clear: [] })
         })
         .pipe(marcus)
       const resultOption = confirmed.result

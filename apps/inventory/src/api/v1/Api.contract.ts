@@ -36,15 +36,14 @@ export const openApiPath = `${apiPrefix}/openapi.json` as const
 export const docsPath = `${apiPrefix}/docs` as const
 
 /** One step of the model plan: a provider, the model asked first, and the models that provider falls back to. */
-export class AiRoute extends S.Class<AiRoute, { readonly brand: unique symbol }>("AiRoute")(
-  {
+export class AiRoute extends S.Opaque<AiRoute, { readonly brand: unique symbol }>()(
+  S.Struct({
     provider: AiProvider,
     model: S.String.annotateKey({ description: "The model asked first on this provider (a vendor/model id)." }),
     fallbackModels: S.Array(S.String).annotateKey({
       description: "Models this provider tries, in order, when the first one fails (OpenRouter's models list)."
     })
-  },
-  { description: "One provider in the order the server tries them." }
+  }).annotate({ identifier: "AiRoute", description: "One provider in the order the server tries them." })
 ) {}
 
 /** The encoded form of `AiRoute`. */
@@ -57,8 +56,8 @@ export declare namespace AiRoute {
 }
 
 /** Whether a language model can be used right now, and in which order the server will try them. */
-export class AiStatus extends S.Class<AiStatus, { readonly brand: unique symbol }>("AiStatus")(
-  {
+export class AiStatus extends S.Opaque<AiStatus, { readonly brand: unique symbol }>()(
+  S.Struct({
     available: S.Boolean.annotateKey({ description: "False with no key, or with AI_ENABLED=false." }),
     provider: S.Literals([...AiProvider.literals, "none"]).annotateKey({
       description: "The provider asked first, or none when AI is off."
@@ -70,8 +69,10 @@ export class AiStatus extends S.Class<AiStatus, { readonly brand: unique symbol 
     reason: S.String.annotateKey({
       description: "One sentence for the screen: why AI is off, or what will answer when it is on."
     })
-  },
-  { description: "What will answer a model call, so nobody waits on a missing key." }
+  }).annotate({
+    identifier: "AiStatus",
+    description: "What will answer a model call, so nobody waits on a missing key."
+  })
 ) {}
 
 /** The encoded form of `AiStatus`. */
@@ -86,8 +87,8 @@ export declare namespace AiStatus {
 }
 
 /** Health of the stack as the current member sees it. The activity count is their organization's only. */
-export class SystemStatus extends S.Class<SystemStatus, { readonly brand: unique symbol }>("SystemStatus")(
-  {
+export class SystemStatus extends S.Opaque<SystemStatus, { readonly brand: unique symbol }>()(
+  S.Struct({
     database: S.Struct({
       ok: S.Boolean.annotateKey({ description: "True when the database answered this request" }),
       activityCount: S.Int.check(S.isGreaterThanOrEqualTo(0)).annotateKey({
@@ -96,8 +97,10 @@ export class SystemStatus extends S.Class<SystemStatus, { readonly brand: unique
       })
     }).annotateKey({ description: "Whether the database answers, and one count read from it" }),
     ai: AiStatus
-  },
-  { description: "Whether the database answers and what will answer a model call." }
+  }).annotate({
+    identifier: "SystemStatus",
+    description: "Whether the database answers and what will answer a model call."
+  })
 ) {}
 
 /** The encoded form of `SystemStatus`. */
@@ -109,8 +112,8 @@ export declare namespace SystemStatus {
 }
 
 /** One round trip to the model, timed, so a person can see the key works before relying on it. */
-export class AiCheck extends S.Class<AiCheck, { readonly brand: unique symbol }>("AiCheck")(
-  {
+export class AiCheck extends S.Opaque<AiCheck, { readonly brand: unique symbol }>()(
+  S.Struct({
     model: S.String.annotateKey({ description: "The model that answered." }),
     reply: S.String.annotateKey({ description: "What the model said back to the test prompt" }),
     millis: S.Int.annotateKey({
@@ -118,8 +121,10 @@ export class AiCheck extends S.Class<AiCheck, { readonly brand: unique symbol }>
       examples: [840]
     }).pipe(S.decodeTo(S.Duration, SchemaTransformation.durationFromMillis)),
     answeredBy: AnsweredBy
-  },
-  { description: "The model's answer to a short test prompt, and how long it took." }
+  }).annotate({
+    identifier: "AiCheck",
+    description: "The model's answer to a short test prompt, and how long it took."
+  })
 ) {}
 
 /** The encoded form of `AiCheck`. */

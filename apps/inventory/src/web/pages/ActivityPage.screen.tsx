@@ -88,13 +88,23 @@ export function ActivityPage() {
         </PageHeaderContent>
       </PageHeader>
       <Views label="What to show">
-        <Button variant="ghost" size="sm" aria-pressed={view === "decisions"} onClick={() => setView("decisions")}>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-pressed={ActivityView.is.decisions(view)}
+          onClick={() => setView("decisions")}
+        >
           Decisions {O.match(changes.data, { onNone: () => "", onSome: (rows) => rows.length })}
         </Button>
-        <Button variant="ghost" size="sm" aria-pressed={view === "events"} onClick={() => setView("events")}>
+        <Button variant="ghost" size="sm" aria-pressed={ActivityView.is.events(view)} onClick={() => setView("events")}>
           Events {O.match(events.data, { onNone: () => "", onSome: (rows) => rows.length })}
         </Button>
-        <Button variant="ghost" size="sm" aria-pressed={view === "imports"} onClick={() => setView("imports")}>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-pressed={ActivityView.is.imports(view)}
+          onClick={() => setView("imports")}
+        >
           Imports {O.match(past.data, { onNone: () => "", onSome: (page) => page.imports.length + page.older })}
         </Button>
       </Views>
@@ -114,25 +124,27 @@ export function ActivityPage() {
           </div>
         ),
         onNone: () =>
-          loading ? (
-            view === "imports" ? (
-              <TableSkeleton caption={pastImportsCaption} columns={skeletonColumns(pastImportColumns)} />
-            ) : (
-              <TableSkeleton
-                caption={view === "decisions" ? importDecisionsCaption : auditEventsCaption}
-                columns={skeletonColumns(view === "decisions" ? importDecisionColumns : auditEventColumns)}
-              />
-            )
-          ) : view === "imports" ? (
-            O.match(past.data, {
-              onNone: () => <TableSkeleton caption={pastImportsCaption} columns={skeletonColumns(pastImportColumns)} />,
-              onSome: (page) => <PastImportsList older={page.older} />
-            })
-          ) : view === "decisions" ? (
-            <ImportDecisions />
-          ) : (
-            <AuditEvents updating={events.updating} />
-          )
+          ActivityView.match(view, {
+            imports: () =>
+              O.match(loading ? O.none() : past.data, {
+                onNone: () => (
+                  <TableSkeleton caption={pastImportsCaption} columns={skeletonColumns(pastImportColumns)} />
+                ),
+                onSome: (page) => <PastImportsList older={page.older} />
+              }),
+            decisions: () =>
+              loading ? (
+                <TableSkeleton caption={importDecisionsCaption} columns={skeletonColumns(importDecisionColumns)} />
+              ) : (
+                <ImportDecisions />
+              ),
+            events: () =>
+              loading ? (
+                <TableSkeleton caption={auditEventsCaption} columns={skeletonColumns(auditEventColumns)} />
+              ) : (
+                <AuditEvents updating={events.updating} />
+              )
+          })
       })}
     </div>
   )

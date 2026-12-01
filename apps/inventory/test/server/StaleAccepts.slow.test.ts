@@ -85,10 +85,7 @@ layer(TypedApp)("an accept made before its field's column was matched again", (i
       const saved = yield* client.imports
         .decide({
           params,
-          payload: SaveRequest.make(
-            { over: {}, madeOn: R.map(mine, () => staged.revision), set: mine, clear: [] },
-            { disableChecks: true }
-          )
+          payload: SaveRequest.make({ over: {}, madeOn: R.map(mine, () => staged.revision), set: mine, clear: [] })
         })
         .pipe(marcus)
       expect([saved.changed, saved.notApplied]).toEqual([
@@ -106,16 +103,13 @@ layer(TypedApp)("an accept made before its field's column was matched again", (i
         client.imports
           .commit({
             params,
-            payload: ConfirmRequest.make(
-              {
-                ...pressed(after),
-                revision: after.revision,
-                madeOn: { "row-55": staged.revision },
-                set: { "row-55": mine["row-55"] },
-                clear: []
-              },
-              { disableChecks: true }
-            )
+            payload: ConfirmRequest.make({
+              ...pressed(after),
+              revision: after.revision,
+              madeOn: { "row-55": staged.revision },
+              set: { "row-55": mine["row-55"] },
+              clear: []
+            })
           })
           .pipe(marcus)
       )
@@ -130,15 +124,12 @@ layer(TypedApp)("an accept made before its field's column was matched again", (i
       const again = yield* client.imports
         .decide({
           params,
-          payload: SaveRequest.make(
-            {
-              over: {},
-              madeOn: { "row-55": still.revision },
-              set: { "row-55": mine["row-55"] },
-              clear: []
-            },
-            { disableChecks: true }
-          )
+          payload: SaveRequest.make({
+            over: {},
+            madeOn: { "row-55": still.revision },
+            set: { "row-55": mine["row-55"] },
+            clear: []
+          })
         })
         .pipe(marcus)
       expect([again.changed, again.notApplied]).toEqual([true, []])

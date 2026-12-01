@@ -247,8 +247,11 @@ const make = Effect.gen(function* () {
       const text = yield* fs
         .readFileString(file)
         .pipe(Effect.mapError((cause) => unreachable(`${file} could not be read: ${cause.message}`)))
-      const named = A.map(A.fromIterable(Str.matchAll(specifiers)(text)), (match) =>
-        O.match(A.head(A.getSomes(A.map(A.drop(match, 1), O.fromUndefinedOr))), { onNone: () => "", onSome: String })
+      // A match with no capture names nothing, and is never followed.
+      const named = A.getSomes(
+        A.map(A.fromIterable(Str.matchAll(specifiers)(text)), (match) =>
+          A.head(A.getSomes(A.map(A.drop(match, 1), O.fromUndefinedOr)))
+        )
       )
       const next = yield* Effect.forEach(named, (specifier) => followed({ specifier, file, walk }), {
         concurrency: 1

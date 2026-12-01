@@ -26,11 +26,20 @@ const authorizationOf = (headers: string) =>
   )
 
 it.effect(
-  "reads the authorization entry, escaped or literal, its name in any case, and none when the list has none",
+  "reads the authorization entry, escaped or literal, its name in any case, and none when the list has none or it is blank",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
     const literal = yield* authorizationOf("x-team=a, Authorization=Bearer literal")
     const escaped = yield* authorizationOf("authorization=Bearer%20x")
+    // Not a valid escape: read as it is written, by the union's literal member.
+    const notEscaped = yield* authorizationOf("authorization=Bearer 100%")
     const absent = yield* authorizationOf("x-team=a")
-    expect([literal, escaped, absent]).toEqual([O.some("Bearer literal"), O.some("Bearer x"), O.none()])
+    const blank = yield* authorizationOf("authorization= ")
+    expect([literal, escaped, notEscaped, absent, blank]).toEqual([
+      O.some("Bearer literal"),
+      O.some("Bearer x"),
+      O.some("Bearer 100%"),
+      O.none(),
+      O.none()
+    ])
   })
 )

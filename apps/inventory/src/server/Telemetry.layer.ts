@@ -61,14 +61,12 @@ import * as Meter from "@beep/observability/Meter"
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
-import { OtlpStatus } from "../api/Otlp.contract.ts"
+import { OtlpSignal, OtlpStatus, otlpPrefix, otlpSignalPath, otlpStatusPath } from "../api/Otlp.contract.ts"
 import type { RequestExports } from "./RequestTelemetry.service.ts"
 import { Collector } from "./RequestTelemetry.service.ts"
+import { requestSourceOf } from "./SameOrigin.layer.ts"
 import { telemetrySettings } from "./Settings.config.ts"
 import { httpDuration, httpRequests } from "./Telemetry.metrics.ts"
-
-/** Where the browser posts its telemetry: `${otlpPrefix}/v1/traces`, `/v1/logs`, `/v1/metrics`. */
-export const otlpPrefix = "/api/otlp"
 
 /**
  * The part of a path that says which part of the API was asked, without ids: "/api/v1/activity/batches/42/take-back"
@@ -177,16 +175,14 @@ export const RequestMetrics = HttpRouter.middleware(
     httpEffect: Effect.Effect<HttpServerResponse.HttpServerResponse, Types.unhandled>
   ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, Types.unhandled, HttpServerRequest.HttpServerRequest> {
     const request = yield* HttpServerRequest.HttpServerRequest
-    const started = yield* Clock.currentTimeMillis
-    const response = yield* httpEffect
-    const finished = yield* Clock.currentTimeMillis
+    const [took, response] = yield* Effect.timed(httpEffect)
     const labels = {
       "http.request.method": request.method,
       "http.route": routeOf(request.url),
       "http.response.status_class": `${Math.floor(response.status / 100)}xx`
     }
     yield* Meter.put(httpRequests, labels, 1)
-    yield* Meter.put(httpDuration, labels, finished - started)
+    yield* Meter.put(httpDuration, labels, Duration.toMillis(took))
     return response
   }),
   { global: true }
@@ -238,16 +234,9 @@ const withRouter = HttpRouter.use
  * (`RequestSource`). A post that names neither is not taken.
  */
 const fromOurPage = Effect.map(HttpServerRequest.HttpServerRequest, (request) => {
-  const own = O.toArray(O.map(HttpServerRequest.toURL(request), (url) => url.origin))
-  const fetchSite = O.fromUndefinedOr(request.headers["sec-fetch-site"])
-  const origin = O.fromUndefinedOr(request.headers["origin"])
-  return O.isSome(fetchSite) || O.isSome(origin)
-    ? RequestSource.allows(RequestSource.make({ method: request.method, fetchSite, origin, own }))
-    : false
+  const source = requestSourceOf({ request, asWrite: true })
+  return (O.isSome(source.fetchSite) || O.isSome(source.origin)) && RequestSource.allows(source)
 })
-
-/** The signals the page posts, each at `${otlpPrefix}/v1/<signal>`. */
-const otlpSignals = ["traces", "logs", "metrics"] as const
 
 /** The largest batch the page may post. */
 const maxBatch = ByteSize.mebibytes(1)
@@ -262,7 +251,7 @@ const collectorWaits = Duration.seconds(10)
  * `OTEL_EXPORTER_OTLP_ENDPOINT` (each signal's `/v1/<signal>` added) and its header in `OTEL_EXPORTER_OTLP_HEADERS`, so
  * the page never holds an ingest token. It refuses another site's post (403) and one over 1 MiB (413).
  */
-const relayed = relay({ signals: otlpSignals, maxBytes: Number(maxBatch), authorize: fromOurPage })
+const relayed = relay({ signals: OtlpSignal.literals, maxBytes: Number(maxBatch), authorize: fromOurPage })
 
 /**
  * The collector's own answer to a batch it did not take, as the page is given it: its status, its body and only its
@@ -353,7 +342,7 @@ export const OtlpProxyRoute = withRouter(
     const settings = yield* telemetrySettings
     yield* router.add(
       "GET",
-      `${otlpPrefix}/status`,
+      otlpStatusPath,
       HttpServerResponse.schemaJson(OtlpStatus)(OtlpStatus.make({ on: O.isSome(settings.endpoint) })).pipe(Effect.orDie)
     )
     if (O.isNone(settings.endpoint)) return
@@ -362,11 +351,11 @@ export const OtlpProxyRoute = withRouter(
     const provider = yield* ConfigProvider.ConfigProvider
     const client = yield* HttpClient.HttpClient
     yield* Effect.forEach(
-      otlpSignals,
+      OtlpSignal.literals,
       (signal) =>
         router.add(
           "POST",
-          `${otlpPrefix}/v1/${signal}`,
+          otlpSignalPath(signal),
           forwardBatch(client, provider).pipe(HttpMiddleware.withLoggerDisabled, Effect.withTracerEnabled(false))
         ),
       { concurrency: 1, discard: true }

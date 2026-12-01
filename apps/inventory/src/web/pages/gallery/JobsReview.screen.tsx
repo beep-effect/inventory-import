@@ -157,7 +157,7 @@ export function JobsReview() {
             Questions <span className="text-muted-foreground tabular-nums">{whole.format(questions)}</span>
           </ToggleGroupItem>
         </ToggleGroup>
-        {view === "jobs" ? (
+        {View.is.jobs(view) ? (
           <ToggleGroup
             type="single"
             variant="outline"
@@ -177,90 +177,94 @@ export function JobsReview() {
         ) : null}
       </div>
 
-      {view === "jobs" && narrow ? (
-        // A phone gets a list, not the table scrolled sideways: each job with its status, its reason and its answer.
-        <div role="region" aria-label="Jobs in jobs.csv" className="min-h-0 flex-1 overflow-y-auto border-y">
-          <ItemGroup>
-            {A.map(shown, (review) => (
-              <Item key={review.job.code} size="sm" data-row-id={review.job.code}>
-                <ItemContent className="min-w-0">
-                  <ItemTitle>
-                    <span className="font-mono">{review.job.code}</span> {review.job.making}
-                  </ItemTitle>
-                  <ItemDescription>{review.reason}</ItemDescription>
-                </ItemContent>
-                <ItemActions className="flex-col items-end">
-                  <StatusPill tone={statusTone[review.status]}>{statusWords[review.status]}</StatusPill>
-                  {review.status === "waiting" ? (
-                    <Button variant="outline" size="touch" onClick={() => setView("questions")}>
-                      Answer {review.waiting}
-                      <span className="sr-only"> for {review.job.code}</span>
-                    </Button>
-                  ) : review.status === "out" ? (
-                    <Button
-                      variant="ghost"
-                      size="touch"
-                      onClick={() => setLeftOut((before) => A.filter(before, (code) => code !== review.job.code))}
-                    >
-                      Bring back<span className="sr-only"> {review.job.code}</span>
-                    </Button>
-                  ) : null}
-                </ItemActions>
-              </Item>
-            ))}
-          </ItemGroup>
-        </div>
-      ) : view === "jobs" ? (
-        <RecordsTable
-          key={filter}
-          caption={O.match(
-            A.findFirst(filters, (entry) => entry.id === filter),
-            {
-              onNone: () => "Jobs in jobs.csv: All",
-              onSome: (entry) => `Jobs in jobs.csv: ${entry.label}`
-            }
-          )}
-          columns={jobColumns({
-            onAnswer: () => setView("questions"),
-            onLeaveOut: (code) =>
-              setLeftOut((before) =>
-                A.append(
-                  A.filter(before, (at) => at !== code),
-                  code
-                )
-              ),
-            onBringBack: (code) => setLeftOut((before) => A.filter(before, (at) => at !== code))
-          })}
-          rows={shown}
-          rowKey={(review) => review.job.code}
-          empty={
-            <>
-              No job here.{" "}
-              <Button variant="link" size="sm" onClick={() => setFilter("all")}>
-                Show all {reviews.length}
-              </Button>
-            </>
-          }
-        />
-      ) : (
-        <div className="min-h-0 flex-1">
-          <ReviewRegion
-            embedded
-            title="Lines waiting on you"
-            noun={["line", "lines"]}
-            columns={lineColumnsAtom}
-            rows={jobQuestionRows}
-            decisions={jobState}
-            onState={jobState}
-            problemKinds={jobLineKinds}
-            summary={[]}
-            recheck={lineRecheck}
-            words={lineWords}
-            rowAction={leaveJobAction}
-            onImport={() => undefined}
-          />
-        </div>
-      )}
+      {View.match(view, {
+        jobs: () =>
+          narrow ? (
+            // A phone gets a list, not the table scrolled sideways: each job with its status, its reason and its answer.
+            <div role="region" aria-label="Jobs in jobs.csv" className="min-h-0 flex-1 overflow-y-auto border-y">
+              <ItemGroup>
+                {A.map(shown, (review) => (
+                  <Item key={review.job.code} size="sm" data-row-id={review.job.code}>
+                    <ItemContent className="min-w-0">
+                      <ItemTitle>
+                        <span className="font-mono">{review.job.code}</span> {review.job.making}
+                      </ItemTitle>
+                      <ItemDescription>{review.reason}</ItemDescription>
+                    </ItemContent>
+                    <ItemActions className="flex-col items-end">
+                      <StatusPill tone={statusTone[review.status]}>{statusWords[review.status]}</StatusPill>
+                      {review.status === "waiting" ? (
+                        <Button variant="outline" size="touch" onClick={() => setView("questions")}>
+                          Answer {review.waiting}
+                          <span className="sr-only"> for {review.job.code}</span>
+                        </Button>
+                      ) : review.status === "out" ? (
+                        <Button
+                          variant="ghost"
+                          size="touch"
+                          onClick={() => setLeftOut((before) => A.filter(before, (code) => code !== review.job.code))}
+                        >
+                          Bring back<span className="sr-only"> {review.job.code}</span>
+                        </Button>
+                      ) : null}
+                    </ItemActions>
+                  </Item>
+                ))}
+              </ItemGroup>
+            </div>
+          ) : (
+            <RecordsTable
+              key={filter}
+              caption={O.match(
+                A.findFirst(filters, (entry) => entry.id === filter),
+                {
+                  onNone: () => "Jobs in jobs.csv: All",
+                  onSome: (entry) => `Jobs in jobs.csv: ${entry.label}`
+                }
+              )}
+              columns={jobColumns({
+                onAnswer: () => setView("questions"),
+                onLeaveOut: (code) =>
+                  setLeftOut((before) =>
+                    A.append(
+                      A.filter(before, (at) => at !== code),
+                      code
+                    )
+                  ),
+                onBringBack: (code) => setLeftOut((before) => A.filter(before, (at) => at !== code))
+              })}
+              rows={shown}
+              rowKey={(review) => review.job.code}
+              empty={
+                <>
+                  No job here.{" "}
+                  <Button variant="link" size="sm" onClick={() => setFilter("all")}>
+                    Show all {reviews.length}
+                  </Button>
+                </>
+              }
+            />
+          ),
+        questions: () => (
+          <div className="min-h-0 flex-1">
+            <ReviewRegion
+              embedded
+              title="Lines waiting on you"
+              noun={["line", "lines"]}
+              columns={lineColumnsAtom}
+              rows={jobQuestionRows}
+              decisions={jobState}
+              onState={jobState}
+              problemKinds={jobLineKinds}
+              summary={[]}
+              recheck={lineRecheck}
+              words={lineWords}
+              rowAction={leaveJobAction}
+              onImport={() => undefined}
+            />
+          </div>
+        )
+      })}
 
       {/* The page counts, not the region: every number here comes from the page's own review of the jobs. */}
       <div className="flex h-16 flex-none items-center gap-2 border-t px-4 sm:px-9">

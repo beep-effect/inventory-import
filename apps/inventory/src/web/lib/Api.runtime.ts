@@ -92,11 +92,11 @@ export const appRuntime = ManagedRuntime.make(
 // One runtime under hot reload (development only; a production build has no `import.meta.hot`): when Vite runs this
 // module again after an edit, the runtime it replaces is disposed first, so its DevTools socket and its model
 // WebSocket close instead of living on beside the new ones.
-O.map(O.fromUndefinedOr(import.meta.hot), (hot) =>
-  hot.dispose(() => {
+const hot = O.fromUndefinedOr(import.meta.hot)
+if (O.isSome(hot))
+  hot.value.dispose(() => {
     Effect.runForkWith(Context.empty())(appRuntime.disposeEffect)
   })
-)
 
 /**
  * The same runtime's services as a layer, for the atom registry (`provideApi` from `@inventory/client/Api`): the atoms

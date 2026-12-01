@@ -1,5 +1,5 @@
 /**
- * The members the server tests act as, each built once: Dana, an admin, and Priya, a viewer, both of the seeded
+ * The members the server tests act as, each built once: Dana, an admin, Marcus, an editor, and Priya, a viewer, all of the seeded
  * organization (seeds/organizations.sql).
  *
  * @packageDocumentation
@@ -22,6 +22,15 @@ export const priya = Member.make({
   id: MemberId.make("mem_priya"),
   name: "Priya Nair",
   role: "viewer",
+  organizationId: OrganizationId.make("org_prairie"),
+  organizationName: "Example Works (test)"
+})
+
+/** Marcus Oyelaran, an editor of Example Works (test). */
+export const marcus = Member.make({
+  id: MemberId.make("mem_marcus"),
+  name: "Marcus Oyelaran",
+  role: "editor",
   organizationId: OrganizationId.make("org_prairie"),
   organizationName: "Example Works (test)"
 })

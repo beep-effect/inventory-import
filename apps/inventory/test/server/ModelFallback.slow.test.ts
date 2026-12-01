@@ -98,10 +98,13 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
       const confirmed = yield* client.imports
         .commit({
           params: { id: staged.id },
-          payload: ConfirmRequest.make(
-            { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
-            { disableChecks: true }
-          )
+          payload: ConfirmRequest.make({
+            ...pressed(staged),
+            revision: staged.revision,
+            madeOn: {},
+            set: {},
+            clear: []
+          })
         })
         .pipe(marcus)
       const stored = yield* client.items.list().pipe(marcus)

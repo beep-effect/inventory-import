@@ -200,22 +200,19 @@ const nameComponents = (spec: Json): void => {
  */
 const dropImpossibleResponses = (spec: Json): void => {
   for (const { method, operation, read } of operationsOf(spec)) {
-    O.map(read.responses, (responses) => {
-      const refused = O.flatMap(
-        O.flatMap(R.get(responses, "403"), S.decodeUnknownOption(ResponseReference)),
-        (response) =>
-          O.flatMap(response.content, (content) =>
-            O.flatMap(R.get(content, "application/json"), (media) => O.flatMap(media.schema, (schema) => schema.$ref))
-          )
-      )
-      if (method === "get" && O.contains(refused, `${refPrefix}CrossSiteRequest`))
-        delete objectAt(operation, "responses")["403"]
-      const noParameters = O.match(read.parameters, {
-        onNone: () => true,
-        onSome: A.isReadonlyArrayEmpty
-      })
-      if (noParameters && O.isNone(read.requestBody)) delete objectAt(operation, "responses")["400"]
-    })
+    if (O.isNone(read.responses)) continue
+    const responses = read.responses.value
+    const refused = O.flatMap(
+      O.flatMap(R.get(responses, "403"), S.decodeUnknownOption(ResponseReference)),
+      (response) =>
+        O.flatMap(response.content, (content) =>
+          O.flatMap(R.get(content, "application/json"), (media) => O.flatMap(media.schema, (schema) => schema.$ref))
+        )
+    )
+    if (method === "get" && O.contains(refused, `${refPrefix}CrossSiteRequest`))
+      delete objectAt(operation, "responses")["403"]
+    const noParameters = !O.exists(read.parameters, A.isReadonlyArrayNonEmpty)
+    if (noParameters && O.isNone(read.requestBody)) delete objectAt(operation, "responses")["400"]
   }
 }
 

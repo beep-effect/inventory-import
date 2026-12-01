@@ -15,14 +15,21 @@ import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as Str from "effect/String"
+import * as S from "effect/Schema"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import { vi } from "vitest"
 
+import { NoOrganization, Ready, SessionState, SignedOut } from "@inventory/access-contract/Session/SessionState.read"
+import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
+import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { LockAsked } from "@inventory/client/Locks"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+import { DisplayName } from "@inventory/kernel/Text"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import "./sonner.ts"
@@ -52,7 +59,7 @@ const storage = (of: Record<string, string>) => ({
   },
   key: (index: number) => O.match(A.get(R.keys(of), index), { onNone: () => null, onSome: (key) => key }),
   get length() {
-    return A.filter(R.keys(of), Str.isNonEmpty).length
+    return R.size(of)
   }
 })
 
@@ -201,8 +208,14 @@ export const openPage = (input: {
   return page
 }
 
-const features = `"features":{"testAccounts":null,"pwnedPasswordCheck":false,"signUp":"closed"}`
-const organizations = `"organizations":[{"id":"org_prairie","name":"Prairie"},{"id":"org_northline","name":"Northline"}]`
+const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false, signUp: "closed" })
+const organizations = [
+  OrganizationChoice.make({ id: OrganizationId.make("org_prairie"), name: DisplayName.make("Prairie") }),
+  OrganizationChoice.make({ id: OrganizationId.make("org_northline"), name: DisplayName.make("Northline") })
+]
+/** A session answer as the server writes it, through the contract's own schema. */
+const sessionJson = (state: SessionState): string =>
+  Effect.runSync(S.encodeEffect(S.fromJsonString(SessionState))(state))
 
 /** The session's answer for a member: their account (named in lower case), and the organization they act in. */
 export const signedInAs = ({
@@ -212,9 +225,23 @@ export const signedInAs = ({
   readonly who: "dana" | "marcus"
   readonly organization: "prairie" | "northline"
 }): string =>
-  `{"status":"ready","email":"${who}@example.com","actor":{"id":"mem_${who}","name":"${who}","role":"admin",` +
-  `"organizationId":"org_${organization}","organizationName":"${organization}"},${organizations},${features}}`
+  sessionJson(
+    Ready.make({
+      email: AccountEmail.make(`${who}@example.com`),
+      actor: Member.make({
+        id: MemberId.make(`mem_${who}`),
+        name: DisplayName.make(who),
+        role: "admin",
+        organizationId: OrganizationId.make(`org_${organization}`),
+        organizationName: DisplayName.make(organization)
+      }),
+      organizations,
+      features
+    })
+  )
 
 /** The session's answer when nobody is signed in, and when the account is in no organization. */
-export const nobody = `{"status":"signed-out",${features}}`
-export const inNoOrganization = `{"status":"no-organization","email":"dana@example.com","organizations":[],${features}}`
+export const nobody = sessionJson(SignedOut.make({ features }))
+export const inNoOrganization = sessionJson(
+  NoOrganization.make({ email: AccountEmail.make("dana@example.com"), organizations: [], features })
+)

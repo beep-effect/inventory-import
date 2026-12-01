@@ -252,7 +252,7 @@ const confirmOf: {
   (revision: number): (view: ImportView) => ConfirmRequest
   (view: ImportView, revision: number): ConfirmRequest
 } = dual(2, (view: ImportView, revision: number): ConfirmRequest =>
-  ConfirmRequest.make({ ...pressed(view), revision, madeOn: {}, set: {}, clear: [] }, { disableChecks: true })
+  ConfirmRequest.make({ ...pressed(view), revision, madeOn: {}, set: {}, clear: [] })
 )
 
 layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
@@ -429,10 +429,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       yield* client.imports
         .decide({
           params,
-          payload: SaveRequest.make(
-            { over: {}, madeOn: { "row-2": staged.revision }, set, clear: [] },
-            { disableChecks: true }
-          )
+          payload: SaveRequest.make({ over: {}, madeOn: { "row-2": staged.revision }, set, clear: [] })
         })
         .pipe(as("mem_dana"))
       const before = yield* client.activity.recent().pipe(marcus)

@@ -18,7 +18,6 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as Tracer from "effect/Tracer"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -31,25 +30,16 @@ import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { itemsWritten } from "./support/model.ts"
 import { pressed } from "./support/press.ts"
+import { recordingTracer } from "./support/spans.ts"
 import { beginUpload, finishUpload, sendChunk } from "./support/upload.ts"
 
-const ended: Array<Tracer.NativeSpan> = []
-const Recording = Layer.succeed(
-  Tracer.Tracer,
-  Tracer.make({
-    span: (options) => {
-      const span = new Tracer.NativeSpan(options)
-      ended.push(span)
-      return span
-    }
-  })
-)
+const recording = recordingTracer()
 
 /** The flow each span named `name` carries, oldest first; a span that carries none is left out. */
 const flowsOf = (name: string): ReadonlyArray<unknown> =>
   A.getSomes(
     A.map(
-      A.filter(ended, (span) => span.name === name),
+      A.filter(recording.spans(), (span) => span.name === name),
       (span) => R.get(R.fromEntries(span.attributes), "domain.correlation_id")
     )
   )
@@ -63,7 +53,7 @@ const asRequest =
 const finishRoute = "POST /api/v1/imports/uploads/{id}/finish"
 const confirmRoute = "POST /api/v1/imports/{id}/commit"
 
-layer(TypedApp.pipe(Layer.provideMerge(Recording)))("a command's flow", (it) => {
+layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))("a command's flow", (it) => {
   it.effect(
     "is named on the request that sent it and on what it led to in the model",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, TestApiNeeds<"imports"> | Models> {
@@ -82,20 +72,23 @@ layer(TypedApp.pipe(Layer.provideMerge(Recording)))("a command's flow", (it) => 
       expect(flowsOf("StageUpload.stage")).toEqual([staged.id])
       assertTrue(A.contains(flowsOf("Domain.projection DraftRows"), staged.id), "expected DraftRows to name the flow")
 
-      const payload = ConfirmRequest.make(
-        { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
-        { disableChecks: true }
-      )
+      const payload = ConfirmRequest.make({
+        ...pressed(staged),
+        revision: staged.revision,
+        madeOn: {},
+        set: {},
+        clear: []
+      })
       yield* client.imports.commit({ params: { id: staged.id }, payload }).pipe(marcus, asRequest(confirmRoute))
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
 
       // The Confirm's request and the saga that wrote its items, in its own trace, carry the press's id.
       expect(flowsOf(confirmRoute)).toEqual([payload.commandId])
       expect(flowsOf("ImportCommands.confirm")).toEqual([payload.commandId])
-      const saga = A.filter(ended, (span) => span.name === "Domain.saga CreateItems")
+      const saga = A.filter(recording.spans(), (span) => span.name === "Domain.saga CreateItems")
       assertTrue(A.isReadonlyArrayNonEmpty(saga), "expected a run of CreateItems")
       expect(A.dedupe(flowsOf("Domain.saga CreateItems"))).toEqual([payload.commandId])
-      const request = A.findLast(ended, (span) => span.name === confirmRoute)
+      const request = A.findLast(recording.spans(), (span) => span.name === confirmRoute)
       assertTrue(O.isSome(request), "expected the Confirm's request span")
       expect(A.some(saga, (run) => run.traceId === request.value.traceId)).toBe(false)
     })

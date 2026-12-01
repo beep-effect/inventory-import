@@ -8,6 +8,30 @@
 
 import * as S from "effect/Schema"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+/** Where the browser posts its telemetry: `${otlpPrefix}/v1/<signal>`, one route a signal. */
+export const otlpPrefix = "/api/otlp"
+
+/** Where the page asks whether its telemetry is forwarded (`OtlpStatus`). */
+export const otlpStatusPath = `${otlpPrefix}/status`
+
+/** The OTLP signals the page posts, each at `${otlpPrefix}/v1/<signal>`. */
+export const OtlpSignal = LiteralKit(["traces", "logs", "metrics"]).annotate({
+  description: "The OTLP signals the page posts"
+})
+
+/** The decoded value of `OtlpSignal`. */
+export type OtlpSignal = typeof OtlpSignal.Type
+
+/** The encoded value of `OtlpSignal`, written out. */
+export declare namespace OtlpSignal {
+  export type Encoded = "traces" | "logs" | "metrics"
+}
+
+/** Where the page posts one signal's batches. */
+export const otlpSignalPath = (signal: OtlpSignal) => `${otlpPrefix}/v1/${signal}` as const
+
 /** Whether the server forwards the browser's telemetry to a collector. */
 export class OtlpStatus extends S.Opaque<OtlpStatus, { readonly brand: unique symbol }>()(
   S.Struct({
