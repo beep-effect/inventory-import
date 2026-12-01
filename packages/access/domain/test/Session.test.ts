@@ -140,12 +140,14 @@ layer(accessMemory(orderedSeed))("memberships with different join times", (it) =
   )
 
   it.effect(
-    "offers known test accounts in request order with their memberships in join order",
+    "offers known test accounts that are in an organization, in request order, with their memberships in join order",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, MemberDirectory> {
       const directory = yield* MemberDirectory
       const accounts = yield* directory.testAccounts([
         elenaAccount.userId,
         UserId.make("usr_unknown"),
+        // Signed up, and in no organization: D1 offers no such account, so the twin does not either.
+        samAccount.userId,
         danaAccount.userId
       ])
       expect(accounts).toEqual([
