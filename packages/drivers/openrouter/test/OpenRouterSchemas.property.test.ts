@@ -89,9 +89,16 @@ describe("a trouble", () => {
 
 describe("a fallback", () => {
   it("is a model whose reported name starts with a fallback's id", () => {
-    const fallbacks = [ModelId.make("openai/gpt-4o-mini")]
-    expect(isFallbackOf(ModelName.make("openai/gpt-4o-mini-2024-07-18"), fallbacks)).toBe(true)
-    expect(isFallbackOf(ModelName.make("anthropic/claude"), fallbacks)).toBe(false)
+    const asked = { model: ModelId.make("anthropic/claude"), fallbackModels: [ModelId.make("openai/gpt-4o-mini")] }
+    expect(isFallbackOf(ModelName.make("openai/gpt-4o-mini-2024-07-18"), asked)).toBe(true)
+    expect(isFallbackOf(ModelName.make("anthropic/claude"), asked)).toBe(false)
+  })
+
+  it("is never the model asked, even when a fallback's id is the start of its name", () => {
+    const asked = { model: ModelId.make("openai/gpt-4o-mini"), fallbackModels: [ModelId.make("openai/gpt-4o")] }
+    expect(isFallbackOf(ModelName.make("openai/gpt-4o-mini"), asked)).toBe(false)
+    expect(isFallbackOf(ModelName.make("openai/gpt-4o-mini-2024-07-18"), asked)).toBe(false)
+    expect(isFallbackOf(ModelName.make("openai/gpt-4o-2024-08-06"), asked)).toBe(true)
   })
 })
 

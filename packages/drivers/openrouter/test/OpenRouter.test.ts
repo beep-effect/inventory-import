@@ -180,6 +180,29 @@ describe("a scripted model", () => {
     })
   }
 
+  // The model asked is named like its fallback with more after it: answered as itself it is no fallback.
+  const longer = ModelId.make("scripted/backup-pro")
+  for (const [reported, fallback] of [
+    ["scripted/backup-pro", false],
+    ["scripted/backup-pro-2026", false],
+    ["scripted/backup-2026", true]
+  ] as const) {
+    const run = OpenRouterTest.scripted([{ ...hi, modelId: O.some(reported) }], {
+      model: longer,
+      fallbackModels: [fallbackModel],
+      policy: fast
+    })
+    layer(run.layer)(`${reported}, asked for ${longer} with ${fallbackModel} behind it`, (it) => {
+      it.effect(
+        `is ${fallback ? "" : "not "}a fallback`,
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelUnavailable, OpenRouter> {
+          const answer = yield* greet
+          expect(answer.answered).toMatchObject({ model: reported, fallback })
+        })
+      )
+    })
+  }
+
   it.effect(
     "reports the primary when the provider omits model metadata",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelUnavailable> {

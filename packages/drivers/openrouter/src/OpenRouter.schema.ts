@@ -76,16 +76,29 @@ export declare namespace ModelName {
 }
 
 /**
- * Whether the model that answered is one of the fallbacks: its reported name starts with a fallback's id, since a
- * provider reports a dated variant of the model asked (`vendor/model-2026-01-01`).
+ * Whether the model that answered is one of the fallbacks. A provider reports a dated variant of the model asked
+ * (`vendor/model-2026-01-01`), so the longest id the reported name starts with says which one answered, and the model
+ * asked wins a tie: a name that is the model asked, or a dated variant of it, is never a fallback, even when a
+ * fallback's id is the start of it (`openai/gpt-4o-mini` asked, `openai/gpt-4o` its fallback).
  *
  * @category behaviour
  */
 export const isFallbackOf: {
-  (fallbackModels: ReadonlyArray<ModelId>): (model: ModelName) => boolean
-  (model: ModelName, fallbackModels: ReadonlyArray<ModelId>): boolean
-} = dual(2, (model: ModelName, fallbackModels: ReadonlyArray<ModelId>): boolean =>
-  A.some(fallbackModels, (fallback) => Str.startsWith(fallback)(model))
+  (asked: {
+    readonly model: ModelId
+    readonly fallbackModels: ReadonlyArray<ModelId>
+  }): (answered: ModelName) => boolean
+  (answered: ModelName, asked: { readonly model: ModelId; readonly fallbackModels: ReadonlyArray<ModelId> }): boolean
+} = dual(
+  2,
+  (
+    answered: ModelName,
+    { model, fallbackModels }: { readonly model: ModelId; readonly fallbackModels: ReadonlyArray<ModelId> }
+  ): boolean => {
+    const matched = (id: ModelId): number => (Str.startsWith(id)(answered) ? Str.length(id) : -1)
+    const asked = matched(model)
+    return A.some(fallbackModels, (fallback) => matched(fallback) > asked)
+  }
 )
 
 /**
