@@ -5,6 +5,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { StrictCeiling } from "../src/Repo.schema.ts"
@@ -111,6 +112,44 @@ describe("quality strict", () => {
       "packages/ui"
     )
   })
+
+  it.effect.each([
+    {
+      case: "naming what it said on standard error",
+      stderr: "No files to check. Please provide an existing .ts file or a project tsconfig.json",
+      said: ": No files to check. Please provide an existing .ts file or a project tsconfig.json"
+    },
+    { case: "cutting a long standard error short", stderr: Str.repeat(800)("x"), said: `: ${Str.repeat(500)("x")}...` }
+  ])(
+    "refuses a run of the diagnostics tool that printed no report, $case",
+    Effect.fnUntraced(function* ({ stderr, said }): Effect.fn.Return<void, ReadonlyArray<StrictFinding> | RepoError> {
+      const ceiling = S.encodeResult(S.fromJsonString(StrictCeiling))(
+        StrictCeiling.make({
+          project: "tsconfig.json",
+          own: ["src/"],
+          vendored: [],
+          rules: ["preferEffectString"],
+          ceiling: 0
+        })
+      ).pipe(Result.getOrThrow)
+      const refused = yield* inTree(
+        {
+          "tsconfig.base.json": plugin({ strict: true }),
+          "packages/ui/package.json": json({ name: "@x/ui" }),
+          "packages/ui/tsconfig.base.json": plugin({ strict: true }),
+          "packages/ui/strict-ceiling.json": ceiling,
+          // A setup error: nothing on standard output, the reason on standard error, exit 1.
+          "node_modules/@effect/tsgo/dist/effect-tsgo.cjs": `process.stderr.write(${json(stderr)}); process.exitCode = 1`
+        },
+        Effect.flip(strict(O.some("strict-ceiling.json"), false)),
+        "packages/ui"
+      )
+      expect(refused.path).toMatch(/node_modules\/@effect\/tsgo\/dist\/effect-tsgo\.cjs$/)
+      expect(refused.message).toBe(
+        `the diagnostics tool printed no report (exit 1)${said}, so the findings are not known: fix what it says and run it again`
+      )
+    })
+  )
 
   it.effect(
     "says so when no tsconfig up the chain has the plugin",
