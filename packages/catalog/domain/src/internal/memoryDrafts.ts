@@ -326,7 +326,7 @@ export const memoryDrafts = ({
                 ...removedLine({
                   fileName: draft.fileName,
                   rowCount: draft.rowCount,
-                  imported: O.isSome(draft.importedAt)
+                  imported: O.isSome(draft.confirmed)
                 }),
                 at
               })

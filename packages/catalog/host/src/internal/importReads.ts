@@ -26,8 +26,11 @@ export const readsOf = (kit: ImportStoreKit) => {
   // -- Reads ---------------------------------------------------------------------------------------------------
 
   // The JSON columns read under the names `Draft` gives their decoded values; `choicesJson` stays text, the guards' own.
-  const draftColumns = sql`id, fileName, headJson AS head, rowCount, status, actorName, createdAt, importedBy,
-      importedAt, revision, needsAtStart, choicesJson, movesJson AS moves, takenBackJson AS takenBack, takenBackFrom`
+  // Who confirmed and when are stamped in one statement, so they are read as one stamp: none for an import never
+  // confirmed (`DraftStampJson`).
+  const draftColumns = sql`id, fileName, headJson AS head, rowCount, status, actorName, createdAt,
+      CASE WHEN importedAt IS NULL THEN NULL ELSE json_object('by', importedBy, 'at', importedAt) END AS confirmed,
+      revision, needsAtStart, choicesJson, movesJson AS moves, takenBackJson AS takenBack, takenBackFrom`
   const findDraft = SqlSchema.findOneOption({
     Request: Scope,
     Result: Draft,

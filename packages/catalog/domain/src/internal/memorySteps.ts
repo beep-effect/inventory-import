@@ -24,6 +24,7 @@ import { stillAsRead } from "../Import/Rematch.rules.ts"
 import { takeBackCounts } from "../Import/TakeBackHistory.rules.ts"
 import type { ConfirmWrite } from "../Import/values/ConfirmWrite.value.ts"
 import { Confirmed } from "../Import/values/Confirmed.value.ts"
+import { DraftStamp } from "../Import/values/DraftStamp.value.ts"
 import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
 import { TookBack } from "../Import/values/TookBack.value.ts"
@@ -303,8 +304,7 @@ export const commitStep: {
           // What its matches took back is let go: there is nothing left to name, and from this revision on it is kept again.
           takenBack: [],
           takenBackFrom: entry.draft.revision + 1,
-          importedBy: O.some<string>(audit.actorName),
-          importedAt: O.some(at)
+          confirmed: O.some(DraftStamp.make({ by: audit.actorName, at }))
         }
       })
     )
