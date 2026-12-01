@@ -52,7 +52,8 @@
  * every part: the rules are the law's, not a package's, so a package that gains its first line on the branch needs no
  * marker of its own, and the parts keep their form byte for byte, which `writeLedger`, `laws lower` (it lowers the
  * swept ledgers through `writeLedger`, and never reads or writes this file) and every reader of a part never notice.
- * No file reads as the law's first rule alone, so a ledger written before its law had a second rule needs no change.
+ * No file reads as the law's first rule alone, so a ledger written before its law had a second rule needs no change,
+ * and a law whose ledger has no part in the tree needs none, since it lists nothing.
  * The file must say exactly the rules the law hands, in their order, or the ledger is refused with what to write: so a
  * rise always comes with a change to the law's own code, which review sees. The ledger may rise (a file the base does
  * not list may be added, a number may go up, and a carried line may hold more than its sources did) while the base it
@@ -1036,17 +1037,20 @@ const leftMain = Effect.fn("ledger.leftMain")(function* (): Effect.fn.Return<O.O
 /**
  * How the ledger `path` stands against the rules its law hands (`readsAgainst`): its marker in the tree, against the
  * marker at the commit it is compared with and where HEAD left main, so every push of the change that adds a rule may
- * rise, and so may the push that merges it into main. A base that could not be read has nothing to rise against.
+ * rise, and so may the push that merges it into main. A base that could not be read has nothing to rise against. A
+ * law whose ledger has no part in the tree and no marker holds: it lists nothing, so nothing can rise.
  */
 const readsStandingOf = Effect.fn("ledger.readsStandingOf")(function* (at: {
   readonly path: string
   readonly rules: A.NonEmptyReadonlyArray<string>
   readonly base: AtBase
+  readonly listing: boolean
 }): Effect.fn.Return<ReadsStanding, RepoError, Repo> {
   const repo = yield* Repo
   const file = ledgerReadsFile(at.path)
   const full = repo.join(repo.root, file)
   const there = yield* repo.exists(full)
+  if (!there && !at.listing) return ReadsStanding.cases.Holds.make({})
   const now = there ? yield* Effect.asSome(repo.text(full)) : O.none<string>()
   const left = yield* leftMain()
   const commits = atBaseIs.Found(at.base) ? left.pipe(O.toArray, A.prepend(at.base.commit), A.dedupe) : []
@@ -1098,7 +1102,16 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
   // A law that hands its rules is held to its marker, and may rise once for a rule a base was not written for.
   const reads = yield* O.match(O.fromUndefinedOr(input.rules), {
     onNone: () => Effect.succeed<ReadsStanding>(ReadsStanding.cases.Holds.make({})),
-    onSome: (rules) => readsStandingOf({ path: input.path, rules, base })
+    onSome: (rules) =>
+      readsStandingOf({
+        path: input.path,
+        rules,
+        base,
+        listing: Result.match(here, {
+          onFailure: () => true,
+          onSuccess: (parts) => A.isReadonlyArrayNonEmpty(parts.parts)
+        })
+      })
   })
   const readsSaid: ReadonlyArray<string> = ReadsStanding.guards.Refused(reads) ? reads.said : []
   const rises = ReadsStanding.guards.Rises(reads)

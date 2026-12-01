@@ -145,7 +145,7 @@ members<BlockFilesFinding>("laws block-files", BlockFilesFinding, blockFilesSent
   ],
   Refused: [
     BlockFilesFinding.cases.Refused.make({}),
-    "err: block-files:check FAIL  a file's ending is not a kind its layer holds, a file of a UI package sits in internal/, a block of a model is not in the file its ending names, an ending is taken by something else, or the ledger does not hold. Write what each line says:"
+    "err: block-files:check FAIL  a file's ending is not a kind its layer holds, a file of a UI package sits in internal/, a web state file is not one machine read whole, a block of a model is not in the file its ending names, an ending is taken by something else, or the ledger does not hold. Write what each line says:"
   ],
   Misplaced: [
     BlockFilesFinding.cases.Misplaced.make({
@@ -186,6 +186,14 @@ members<BlockFilesFinding>("laws block-files", BlockFilesFinding, blockFilesSent
       write: "move it to the folder of its module and give it the ending of its kind"
     }),
     "err:   packages/review/src/internal/parts.tsx sits in an internal/ folder, and in a UI package internal/ holds identity.ts and nothing else: move it to the folder of its module and give it the ending of its kind"
+  ],
+  Unexported: [
+    BlockFilesFinding.cases.Unexported.make({
+      file: "packages/shop/web/src/Cart.state.ts",
+      name: "update",
+      write: "a web state file is one machine, read whole as CartState"
+    }),
+    "err:   packages/shop/web/src/Cart.state.ts exports no update: a web state file is one machine, read whole as CartState"
   ],
   Standing: [
     BlockFilesFinding.cases.Standing.make({

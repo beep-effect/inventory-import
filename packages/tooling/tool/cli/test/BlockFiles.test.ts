@@ -1,8 +1,12 @@
-import { describe, expect, it } from "@effect/vitest"
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as Digest from "effect/crypto/Digest"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -11,9 +15,14 @@ import {
   BlockFilesFinding,
   blockFiles,
   blockFilesLedger,
+  blockFilesRules,
   blockFilesSentence,
-  heldToLedger
+  heldToLedger,
+  readWhole
 } from "../src/commands/Laws/BlockFiles.check.ts"
+import { ledgerReadsFile } from "../src/commands/Laws/internal/ledger.ts"
+import { readModuleImports, stateFileOf } from "../src/commands/Laws/internal/stateFilesCode.ts"
+import { noticesFolder, pageHeaderSource, viewsSource } from "./support/rootSources.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
@@ -22,6 +31,9 @@ import { inTree, json, onMain, printed } from "./support/tree.ts"
  * git repository first.
  */
 const judged = Effect.andThen(onMain(), Effect.map(blockFiles(), render(blockFilesSentence)))
+
+/** The repository this test runs in, for the pilot's real files. */
+const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
 const domain = 'import * as Domain from "@alchemy.run/domain"\n'
 
@@ -189,7 +201,7 @@ describe("laws block-files", () => {
       )
       expect(report.failed).toBe(true)
       expect(printed(report)).toEqual([
-        "err: block-files:check FAIL  a file's ending is not a kind its layer holds, a file of a UI package sits in internal/, a block of a model is not in the file its ending names, an ending is taken by something else, or the ledger does not hold. Write what each line says:",
+        "err: block-files:check FAIL  a file's ending is not a kind its layer holds, a file of a UI package sits in internal/, a web state file is not one machine read whole, a block of a model is not in the file its ending names, an ending is taken by something else, or the ledger does not hold. Write what each line says:",
         "err:   packages/shop/domain/src/Basket/Thing.view.ts:3 declares Thing with Domain.Policy: rename the file to Thing.policy.ts"
       ])
     })
@@ -207,7 +219,7 @@ describe("laws block-files", () => {
         judged
       )
       expect(printed(report)).toEqual([
-        "err: block-files:check FAIL  a file's ending is not a kind its layer holds, a file of a UI package sits in internal/, a block of a model is not in the file its ending names, an ending is taken by something else, or the ledger does not hold. Write what each line says:",
+        "err: block-files:check FAIL  a file's ending is not a kind its layer holds, a file of a UI package sits in internal/, a web state file is not one machine read whole, a block of a model is not in the file its ending names, an ending is taken by something else, or the ledger does not hold. Write what each line says:",
         "err:   packages/shop/contract/src/Basket/commands/Add.command.ts ends .command.ts, which is kept for Domain.Command, and declares none: rename it to Add.payload.ts (a payload schema), or Add.port.ts if it is a hand-written Context.Service port"
       ])
     })
@@ -766,7 +778,9 @@ describe("laws block-files", () => {
         "packages/shop/host/src/SignIn.route.ts": "export const route = 1\n",
         "packages/shop/host/src/Auth.config.ts": "export const settings = 1\n",
         "packages/shop/web/package.json": json({ name: "@x/shop-web", beep: { layer: "web" } }),
-        "packages/shop/web/src/Editor.state.ts": "export const EditorState = 1\n"
+        // A web state file is one machine (rule state): its five names.
+        "packages/shop/web/src/Editor.state.ts":
+          "export const State = 1\nexport const Message = 1\nexport const Intent = 1\nexport const initial = 1\nexport const update = 1\n"
       }
       const held = yield* inTree(kinds, judged)
       expect(held.failed).toBe(false)
@@ -972,10 +986,13 @@ describe("laws block-files: internal/ in a UI package", () => {
   // A slice's web package, the review kit, the client, the form package, the kit and an app, each with its identity,
   // and the packages that keep the exemption, each with a file under internal/.
   const ui = {
+    // The ledger says it was written for every rule the law reads, as main's does.
+    [ledgerReadsFile(blockFilesLedger)]: json({ reads: blockFilesRules }),
     "packages/shop/web/package.json": json({ name: "@x/shop-web", beep: { family: "context", layer: "web" } }),
     "packages/shop/web/src/internal/identity.ts": identity,
     "packages/shop/web/src/Items/Items.rules.ts": "export const rule = 1\n",
-    // Tests and declarations are not read, under internal/ or anywhere.
+    // Tests and declarations are not asked their place, under internal/ or anywhere: a web's test is read only for the
+    // state files it imports (rule state), so it counts among the files read.
     "packages/shop/web/src/internal/Items.test.ts": "export const tested = 1\n",
     "packages/shop/web/src/internal/env.d.ts": "export type Env = string\n",
     "packages/review/package.json": json({ name: "@x/review", beep: { family: "ui-system", layer: "review" } }),
@@ -1021,7 +1038,7 @@ describe("laws block-files: internal/ in a UI package", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(ui, judged)
       expect(printed(report)).toEqual([
-        "out: block-files:check OK  13 files in 10 packages, each ending a kind its layer holds and each block in the file its ending names"
+        "out: block-files:check OK  14 files in 10 packages, each ending a kind its layer holds and each block in the file its ending names"
       ])
     })
   )
@@ -1065,7 +1082,7 @@ describe("laws block-files: internal/ in a UI package", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const kept = yield* inTree(held, onBranch({}))
       expect(printed(kept)).toEqual([
-        `out: block-files:check OK  14 files in 10 packages, each ending a kind its layer holds and each block in the file its ending names, but the 1 file ${blockFilesLedger} lists, each at its number`
+        `out: block-files:check OK  15 files in 10 packages, each ending a kind its layer holds and each block in the file its ending names, but the 1 file ${blockFilesLedger} lists, each at its number`
       ])
       const added = yield* inTree(
         held,
@@ -1157,6 +1174,221 @@ describe("laws block-files: internal/ in a UI package", () => {
       expect(A.drop(printed(added), 1)).toEqual([
         `err:   ${sizing}  is in ${reviewLedger} but not on main: a ledger only loses files. Fix the file instead, or, if its places came from files main lists (a split, or a move git does not see), write its line as { "places": 1, "from": [those files] }`
       ])
+    })
+  )
+})
+
+describe("laws block-files: a web state file is one machine, read whole", () => {
+  /** The law's report once main holds the tree and the branch has written `after`. */
+  const onBranch = Effect.fn("onBranch")(function* (
+    after: Tree
+  ): Effect.fn.Return<ReturnType<ReturnType<typeof render>>, RepoError, Repo> {
+    const repo = yield* Repo
+    yield* onMain()
+    yield* Effect.forEach(R.toEntries(after), ([file, text]) => repo.write(repo.join(repo.root, file), text), {
+      concurrency: 1,
+      discard: true
+    })
+    const found = yield* blockFiles()
+    return render(blockFilesSentence)(found)
+  })
+
+  const machine =
+    'export type State = { readonly n: number }\nexport type Message = { readonly _tag: "Add" }\nexport type Intent = never\nexport const initial: State = { n: 0 }\nexport const update = (state: State): State => state\n'
+  const marker = ledgerReadsFile(blockFilesLedger)
+  const webLedger = `packages/shop/web/${blockFilesLedger}`
+
+  // A web package whose state file is one machine and whose every reader, a test through the package's name included,
+  // reads it whole; and what the rule does not read: a domain's state file and its picks, the review region's machine,
+  // the app, a dynamic import and the generated Encoded types' test.
+  const whole = {
+    [marker]: json({ reads: blockFilesRules }),
+    "packages/shop/web/package.json": json({
+      name: "@x/shop-web",
+      beep: { family: "context", layer: "web" },
+      exports: { "./CartMachine": "./src/Cart.state.ts", "./*.state": "./src/*.state.ts" }
+    }),
+    // Its own cases and guards beside the five names pass.
+    "packages/shop/web/src/Cart.state.ts": `${machine}export const isEmpty = (state: State): boolean => state.n === 0\n`,
+    "packages/shop/web/src/Cart.atoms.ts":
+      'import * as CartState from "./Cart.state.ts"\nexport const cart = CartState.update(CartState.initial)\n',
+    "packages/shop/web/src/Cart.screen.tsx":
+      'import type * as CartState from "./Cart.state.ts"\nexport const Cart = (_: { readonly state: CartState.State }) => null\n',
+    "packages/shop/web/src/Cart.rules.ts":
+      'export * as CartState from "./Cart.state.ts"\nexport * from "./Cart.atoms.ts"\n',
+    "packages/shop/web/test/Cart.test.ts":
+      'import * as CartState from "@x/shop-web/CartMachine"\nexport const t = CartState.initial\nexport const later = () => import("../src/Cart.state.ts")\n',
+    "packages/shop/web/test/Encoded.types.test.ts":
+      'import type * as M1 from "../src/Cart.state.ts"\nexport type T = M1.State\n',
+    "packages/shop/domain/package.json": json({ name: "@x/shop-model", beep: { layer: "domain" } }),
+    "packages/shop/domain/src/Basket/Basket.state.ts": "export const State = 1\n",
+    "packages/shop/domain/src/Basket/Basket.rules.ts":
+      'import { State } from "./Basket.state.ts"\nexport const opened = State\n',
+    "packages/shop/domain/test/Basket.test.ts":
+      'import { State } from "../src/Basket/Basket.state.ts"\nexport const t = State\n',
+    "packages/review/package.json": json({ name: "@x/review", beep: { family: "ui-system", layer: "review" } }),
+    "packages/review/src/ReviewDraft.rules.ts": "export type ReviewState = number\nexport const act = 1\n",
+    "packages/review/src/Review.atoms.ts": 'import { act } from "./ReviewDraft.rules.ts"\nexport const acted = act\n',
+    "apps/shop/package.json": json({ name: "@x/shop-app" }),
+    "apps/shop/src/web/Shell.component.tsx":
+      'import { initial } from "@x/shop-web/CartMachine"\nexport const Shell = () => initial\n'
+  }
+
+  it.effect(
+    "passes a machine read whole, and reads no domain, review region, app, dynamic import or generated test",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(whole, judged)
+      expect(printed(report)).toEqual([
+        "out: block-files:check OK  11 files in 4 packages, each ending a kind its layer holds and each block in the file its ending names"
+      ])
+    })
+  )
+
+  const bag = "packages/shop/web/src/Bag.state.ts"
+  const bagAtoms = "packages/shop/web/src/Bag.atoms.ts"
+  const shapeless = {
+    ...whole,
+    [bag]: "export type BagState = number\nexport type Message = never\nexport const initial = 0\n",
+    [bagAtoms]:
+      'import { initial } from "./Bag.state.ts"\nimport type { BagState } from "./Bag.state.ts"\nimport * as Bag from "./Bag.state.ts"\nexport type { Message } from "./Bag.state.ts"\nexport const bag = [initial, Bag]\n',
+    "packages/shop/web/src/Bag.test.ts": 'import { initial } from "./Bag.state.ts"\nexport const t = initial\n',
+    "packages/shop/web/test/Bag.test.ts": 'import { initial } from "@x/shop-web/Bag.state"\nexport const t = initial\n',
+    "packages/shop/web/test/Broken.test.ts": "import {\n"
+  }
+
+  it.effect(
+    "refuses each missing name, and a pick, a type's pick, a namespace of another name and a name handed on, in source and tests",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(shapeless, judged)
+      expect(report.failed).toBe(true)
+      const missing = (name: string) =>
+        `err:   ${bag} exports no ${name}: a web state file is one machine, read whole as BagState: export State, Message, Intent, initial and update, so its readers write BagState.${name}, with the state's own cases beside them`
+      expect(A.drop(printed(report), 1)).toEqual([
+        `err:   ${bagAtoms}:1 imports initial by name from ./Bag.state.ts: a web state file is read whole: \`import * as BagState from "./Bag.state.ts"\`, and write BagState.initial`,
+        `err:   ${bagAtoms}:2 imports BagState by name from ./Bag.state.ts: a web state file is read whole: \`import type * as BagState from "./Bag.state.ts"\`, and write BagState.BagState`,
+        `err:   ${bagAtoms}:3 reads ./Bag.state.ts whole as Bag: a web state file is read under its stem and State: \`import * as BagState from "./Bag.state.ts"\`, and write BagState.State`,
+        `err:   ${bagAtoms}:4 hands Message on by name from ./Bag.state.ts: a web state file is read whole: hand it on whole, \`export type * as BagState from "./Bag.state.ts"\`, or let its readers import it whole`,
+        missing("State"),
+        missing("Intent"),
+        missing("update"),
+        'err:   packages/shop/web/test/Bag.test.ts:1 imports initial by name from @x/shop-web/Bag.state: a web state file is read whole: `import * as BagState from "@x/shop-web/Bag.state"`, and write BagState.initial',
+        "err:   packages/shop/web/test/Broken.test.ts could not be read, so its blocks were not checked: the parser could not read its imports",
+        'err:   packages/shop/web/src/Bag.test.ts:1 imports initial by name from ./Bag.state.ts: a web state file is read whole: `import * as BagState from "./Bag.state.ts"`, and write BagState.initial'
+      ])
+    })
+  )
+
+  // The ledger, as main holds it with the marker: the bag's four picks and its three names, and its test's pick.
+  const lines = {
+    [bag]: 3,
+    [bagAtoms]: 4,
+    "packages/shop/web/src/Bag.test.ts": 1,
+    "packages/shop/web/test/Bag.test.ts": 1
+  }
+  const listed = {
+    ...shapeless,
+    "packages/shop/web/test/Broken.test.ts": "export const fixed = 1\n",
+    [webLedger]: json(lines)
+  }
+
+  it.effect(
+    "holds a listed file at its number, refuses a new one, and counts a file's internal/ line and its picks together",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const kept = yield* inTree(listed, onBranch({}))
+      expect(printed(kept)).toEqual([
+        `out: block-files:check OK  16 files in 4 packages, each ending a kind its layer holds and each block in the file its ending names, but the 4 files ${blockFilesLedger} lists, each at its number`
+      ])
+      const added = yield* inTree(
+        listed,
+        onBranch({
+          "packages/shop/web/src/Till.atoms.ts":
+            'import { update } from "./Cart.state.ts"\nexport const till = update\n'
+        })
+      )
+      expect(A.drop(printed(added), 1)).toEqual([
+        'err:   packages/shop/web/src/Till.atoms.ts:1 imports update by name from ./Cart.state.ts: a web state file is read whole: `import * as CartState from "./Cart.state.ts"`, and write CartState.update'
+      ])
+      const grew = yield* inTree(
+        listed,
+        onBranch({ [bagAtoms]: `${'import { initial as again } from "./Bag.state.ts"\n'}${listed[bagAtoms]}` })
+      )
+      expect(A.drop(printed(grew), 1)).toContainEqual(
+        `err:   ${bagAtoms}  breaks the rule in 5 places, more than the 4 ${blockFilesLedger} holds it to: a listed file may only lose places. Fix the new ones`
+      )
+      // A web file under internal/ that picks from a state file: its internal/ line and its pick are one number.
+      const draft = "packages/shop/web/src/internal/draft.ts"
+      const both = yield* inTree(
+        {
+          ...listed,
+          [draft]: 'import { initial } from "../Cart.state.ts"\nexport const draft = initial\n',
+          [webLedger]: json({ ...lines, [draft]: 2 })
+        },
+        onBranch({})
+      )
+      expect(printed(both)).toEqual([expect.stringContaining("block-files:check OK")])
+    })
+  )
+
+  it.effect(
+    "rises once, for the rule state, against a main whose ledger was written for internal alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      // Main lists the file under internal/ at 1 and has no marker; the branch adds the rule's lines and the marker.
+      const draft = "packages/shop/web/src/internal/draft.ts"
+      const before = {
+        ...whole,
+        [marker]: "",
+        [draft]: 'import { initial } from "../Cart.state.ts"\nexport const draft = initial\n',
+        [webLedger]: json({ [draft]: 1 })
+      }
+      const onMainOnly = R.filter(before, Str.isNonEmpty)
+      const risen = { [marker]: json({ reads: blockFilesRules }), [webLedger]: json({ [draft]: 2 }) }
+      const rose = yield* inTree(onMainOnly, onBranch(risen))
+      expect(printed(rose)).toEqual([expect.stringContaining("block-files:check OK")])
+      // The same ledger against a main that has the marker already: the rise is refused.
+      const again = yield* inTree({ ...onMainOnly, [marker]: json({ reads: blockFilesRules }) }, onBranch(risen))
+      expect(A.drop(printed(again), 1)).toEqual([
+        `err:   ${draft}  is held at 2 in ${webLedger}, above the 1 main holds it to: a number only falls`
+      ])
+    })
+  )
+})
+
+layer(here)("the pilot's real files against rule state", (it) => {
+  it.effect(
+    "the Notices module reads Draft.state.ts whole and nothing by name; the kit's PageHeader and Views read no state file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const repo = yield* Repo
+      const inWeb = yield* repo.files(repo.join(repo.root, "packages/catalog/web/src"))
+      const states = A.filter(
+        A.map(inWeb, (path) => repo.relative(path, repo.root)),
+        (file) => Str.endsWith(".state.ts")(file)
+      )
+      const inNotices = yield* repo.files(repo.join(repo.root, noticesFolder))
+      const files = A.appendAll(
+        A.filter(
+          A.map(inNotices, (path) => repo.relative(path, repo.root)),
+          (file) => /\.tsx?$/.test(file)
+        ),
+        [pageHeaderSource, viewsSource]
+      )
+      const read = yield* Effect.forEach(
+        files,
+        Effect.fnUntraced(function* (
+          file: string
+        ): Effect.fn.Return<{ readonly states: number; readonly said: ReadonlyArray<string> }, RepoError> {
+          const source = yield* repo.text(repo.join(repo.root, file))
+          const found = O.getOrElse(readModuleImports({ file, source }), A.empty)
+          const stateOf = (specifier: string) => stateFileOf({ importer: file, specifier, packages: [], states })
+          return {
+            states: A.filter(found, (one) => O.isSome(stateOf(one.from))).length,
+            said: A.map(readWhole(file, found, stateOf), (finding) => blockFilesSentence(finding).text)
+          }
+        }),
+        { concurrency: 1 }
+      )
+      // Not empty: the module reads a state file, whole.
+      expect(A.reduce(read, 0, (sum, one) => sum + one.states)).toBeGreaterThan(0)
+      expect(A.flatMap(read, (one) => one.said)).toEqual([])
     })
   )
 })

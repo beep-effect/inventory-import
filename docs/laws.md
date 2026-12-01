@@ -228,7 +228,7 @@ file (Benjamin, 2026-11-30: explorations/ideal-architecture, "a ledger may rise 
 places main's ledger does not hold. The law names its rules in its own code, in the order they joined it
 (`blockFilesRules` in `BlockFiles.check.ts`), and its ledger says which it was written for in one file at the root,
 `ledgers/<law>.reads.json`, `{ "reads": ["internal", "state"] }`, as `defaults-baseline.json` says in `reads`. With
-no such file it reads as written for the first rule alone, so a ledger from before its law's second rule needs none. The file must say the
+no such file it reads as written for the first rule alone, so a ledger from before its law's second rule needs none, nor does a law whose ledger has no part. The file must say the
 law's list exactly, in its order, or the ledger is refused with what to write: a rise always comes with a change to
 the law's code, seen in review. While the base the ledger is compared with, or where the branch left main, was written
 for fewer rules, the ledger may rise: a file main does not list may be added, a number may go up, a carried line may
@@ -313,9 +313,21 @@ reads or writes it, and a law that hands no rules is compared as before.
   nested `identity.ts` included, is refused and told to move to its module's folder, keeping its name where its
   ending is a kind its layer holds and taking the ending of its kind where it is not (explorations/ideal-architecture,
   decisions of 2026-11-29). The registry names no other file by its path, so nothing
-  else is let off. The files that break the law today are listed in `ledgers/block-files.json`, one part a package,
-  each with the number of the law's lines that name it, whatever rule said them; the number only falls, against the
-  files there are and against main. In a domain and a
+  else is let off. In a slice's web package (the registry's `web` layer) a `.state.ts` is one machine: it exports
+  `State`, `Message`, `Intent`, `initial` and `update`, its own cases and guards beside them, and each missing name is
+  one line; and every file of that package, its tests included (`test/`, and a test beside its source), reads a web
+  state file whole as `<Stem>State` (`import * as DraftState from "./Draft.state.ts"`, `import type * as` for types),
+  so an import that picks names out of it, one of another name, and an `export { … } from` that hands names on are
+  each one line, with the import to write (explorations/module-taxonomy, decisions of 2026-11-29 and 2026-11-30). A
+  specifier is resolved as node does, through the package's `exports` for its name
+  (`@inventory/catalog-web/UploadMachine` opens `Upload.state.ts`). The generated `test/Encoded.types.test.ts`, a
+  dynamic `import()`, `export * from` and every other package are not read for it: the app, the client, the review
+  region and the kit hold no `.state.ts`, and the review region's machine stays in `ReviewDraft.rules.ts`. A domain's
+  `.state.ts` is the domain's. The files that break the law today are listed in `ledgers/block-files.json`, one part a
+  package, each with the number of the law's lines that name it, whatever rule said them; the number only falls, against
+  the files there are and against main. The ledger was written for the rules `internal` and `state`
+  (`ledgers/block-files.reads.json`), and rose once when `state` joined (see "How a ledger rises once for a new
+  rule"). In a domain and a
   contract it holds each block of `@alchemy.run/domain` to the file its ending names: a command and an event each in
   a file of its own, never in an aggregate's or a decision's file, in the module's `commands/` and `events/` whatever
   their count; a value or an id in `values/`, the file exporting the name it is named for and an id's file one id. An

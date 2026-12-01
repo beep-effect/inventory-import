@@ -27,7 +27,7 @@ import { sharedStorage } from "@inventory/client/Storage"
 import { thisTab } from "@inventory/client/TabAtoms"
 import { progressKey } from "@inventory/review/SavedProgress"
 
-import type { Named } from "../Draft.state.ts"
+import type * as DraftState from "../Draft.state.ts"
 import { noticesOf } from "./Notices.atoms.ts"
 import { keptFor } from "./Notices.data.ts"
 import type { Member } from "./Notices.rules.ts"
@@ -129,7 +129,7 @@ export const leaveRemoved = (input: {
   readonly of: Member
   readonly tab: string
   readonly from: Of
-  readonly named: Named
+  readonly named: DraftState.Named
 }): void => {
   const { from, named, of, registry, tab } = input
   if (R.isEmptyReadonlyRecord(named.rows)) return
