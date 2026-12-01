@@ -24,6 +24,7 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
 import * as Domain from "@alchemy.run/domain"
@@ -53,8 +54,10 @@ import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import type { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
 import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
+import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 
 import { ImportBatches, ImportBatchesLive } from "../src/Draft/ImportBatches.projection.ts"
@@ -65,6 +68,7 @@ import { TakeBackItemsOnTakenBack, TakeBackItemsOnTakenBackLive } from "../src/I
 import { WriteOnConfirm, WriteOnConfirmLive } from "../src/Item/WriteOnConfirm.policy.ts"
 import { confirmStock, confirmTable, reviewForConfirm } from "./confirmFixture.ts"
 import { EveryoneStillIn } from "./session.ts"
+import { stagedTableOf } from "./support.ts"
 
 /** The model a take-back's walk is tested on until it is registered in `Catalog`. */
 class TakeBackModel extends Domain.Model("TakeBackModel", {
@@ -340,5 +344,138 @@ describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
         ["takenBack", ""]
       ])
     })
+  )
+})
+
+// Seventy new items: more than one piece of the walk's 64.
+const manyImport = ImportId.make("00000000-0000-4000-8000-000000000231")
+const manyConfirm = ConfirmId.make("00000000-0000-4000-8000-000000000232")
+const manyPlan = confirmPlan({
+  draft: manyImport,
+  review: review({
+    table: stagedTableOf({
+      fileName: "many.csv",
+      headings: ["SKU", "Name", "Category", "Unit", "Cost"],
+      lines: A.makeBy(70, (index) => ({
+        SKU: `CCC-${Str.padStart(4, "0")(`${index + 1}`)}`,
+        Name: `Part ${index + 1}`,
+        Category: "components",
+        Unit: "EA",
+        Cost: "1"
+      }))
+    }),
+    itemsOf: itemsOfRow,
+    choices: [],
+    createdIds: [],
+    suggestions: [],
+    decisions: {},
+    storedItems: []
+  }),
+  authors: {}
+})
+
+describe("TakeBackItems, a walk longer than one piece", () => {
+  it.effect(
+    "takes a piece's items back side by side and waits for their stored rows once a piece, not once an item",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const memory = InMemory.make({ manual: true })
+      // From the press on, how many commits each write of `ItemRows` finds already made.
+      const counting = yield* Ref.make(false)
+      const commitsAtWrite = yield* Ref.make<ReadonlyArray<number>>([])
+      const countedRows = Layer.effect(
+        ItemRowStore,
+        Effect.map(Effect.service(ItemRowStore), (inner) =>
+          ItemRowStore.of({
+            ...inner,
+            write: Effect.fn("ItemRowStore.write")(function* (writes): Effect.fn.Return<void> {
+              const pressed = yield* Ref.get(counting)
+              if (pressed) {
+                yield* Ref.update(commitsAtWrite, A.append(memory.control.commits.length))
+              }
+              yield* inner.write(writes)
+            })
+          })
+        )
+      ).pipe(Layer.provideMerge(itemRowsMemory))
+      const model = yield* Layer.build(
+        TakeBackModel.layer(
+          Layer.mergeAll(
+            CreateItemsLive,
+            TakeBackItemsLive,
+            ItemRowsLive,
+            ImportBatchesLive,
+            WriteOnConfirmLive,
+            TakeBackItemsOnTakenBackLive
+          )
+        ).pipe(
+          Layer.provide(memory.layer),
+          Layer.provide(EveryoneStillIn),
+          Layer.provideMerge(importBatchesMemory),
+          Layer.provideMerge(Layer.provideMerge(HeldItemsMemory, countedRows)),
+          Layer.provideMerge(ConfirmPlanStoreMemory)
+        )
+      ).pipe(Effect.orDie)
+      const imports = Context.get(model, Import)
+      const tick = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
+      expect(A.filter(manyPlan.rows, PlannedRow.guards.ready)).toHaveLength(70)
+      yield* Context.get(model, ConfirmPlanStore).stage({
+        organizationId,
+        plan: StagedConfirmPlan.make({
+          commandId: manyConfirm,
+          seen: 0,
+          planAt: 0,
+          shown: "the plan",
+          digest: "the plan",
+          plan: manyPlan,
+          replacements: []
+        })
+      })
+      yield* imports
+        .import(
+          Import.ref(manyImport),
+          [ImportStaged.Event.make({ organizationId, fileName: "many.csv", rows: 70, columns: "by heading", by })],
+          { commandId: "stage-many" }
+        )
+        .pipe(Effect.orDie)
+      yield* imports
+        .send(
+          ConfirmImport.Command.make({
+            importId: manyImport,
+            planId: manyConfirm,
+            seen: 0,
+            planAt: 0,
+            shown: "the plan",
+            plan: "the plan",
+            created: 70,
+            updated: 0,
+            already: 0,
+            notImported: 0
+          }),
+          { commandId: manyConfirm }
+        )
+        .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
+      yield* Effect.repeat(tick, { times: 6 })
+      const written = yield* Ref.get(Context.get(model, ItemRowsMemory).ref)
+      expect(HashMap.size(written.rows)).toBe(70)
+      yield* imports
+        .send(TakeBackImport.Command.make({ importId: manyImport, seen: 1, kept: 0, keptReplaced: 0 }))
+        .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
+      const press = memory.control.commits.length
+      yield* Ref.set(counting, true)
+      yield* Effect.repeat(tick, { times: 8 })
+      const status = yield* Context.get(model, TakeBackItems).get(`takeback:${manyImport}:2`).status
+      expect(status).toMatchObject({
+        result: { removed: 70, restored: 0, kept: 0, keptReplaced: 0, keptRows: [] }
+      })
+      const life = yield* imports.get(Import.ref(manyImport))
+      expect(life).toMatchObject({ walkedAt: 2, removed: 70, inForce: 0 })
+      const left = yield* Ref.get(Context.get(model, ItemRowsMemory).ref)
+      expect(HashMap.size(left.rows)).toBe(0)
+      // The first row taken out is written once the whole first piece is sent: an item does not wait for the one
+      // before it. One at a time, it would find one removal committed since the press.
+      const seen = yield* Ref.get(commitsAtWrite)
+      expect(seen).toHaveLength(70)
+      expect(O.map(A.head(seen), (commits) => commits - press)).toEqual(O.some(64))
+    }, Effect.scoped)
   )
 })

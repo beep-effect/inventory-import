@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect"
 import * as Command from "effect/cli/Command"
 
 import { emit } from "../../Report.schema.ts"
+import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { patchesBuild, patchesBuildSentence } from "./PatchesBuild.task.ts"
 import { patchesCarry, patchesCarrySentence } from "./PatchesCarry.task.ts"
 import { patchesCheck, patchesCheckSentence } from "./PatchesCheck.check.ts"
@@ -21,7 +22,14 @@ export const patchesCheckCommand = Command.make("check", {}, () =>
 ).pipe(
   Command.withDescription(
     "Every patch has its header and its test, is for what bun.lock holds, applies, and is what is installed"
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`patches:check`",
+      does: "Every patch to a dependency with its header and a test of its own, for what is installed (`docs/patches.md`)"
+    })
+  ])
 )
 
 /** `patches build`: writes the file bun reads for each package from the package's patches. */
@@ -32,7 +40,16 @@ export const patchesBuildCommand = Command.make("build", {}, () =>
 /** `patches installed`: what is installed holds what every registered patch writes. Every run of code waits for it. */
 export const patchesInstalledCommand = Command.make("installed", {}, () =>
   Effect.flatMap(patchesInstalled(), emit(patchesInstalledSentence))
-).pipe(Command.withDescription("What is in node_modules holds what every registered patch writes"))
+).pipe(
+  Command.withDescription("What is in node_modules holds what every registered patch writes"),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`patches:installed`",
+      does: "Every task that runs code waits until what is installed holds the patches (`docs/patches.md`)"
+    })
+  ])
+)
 
 /** `patches prove`: each patch's test fails when it is run with that one patch left out. */
 export const patchesProveCommand = Command.make("prove", {}, () =>
@@ -40,7 +57,14 @@ export const patchesProveCommand = Command.make("prove", {}, () =>
 ).pipe(
   Command.withDescription(
     "Each patch's test fails when it is run beside the package with that one patch left out and the others applied"
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`patches:prove`",
+      does: "Every patch needed: its test fails with that one patch left out (`docs/patches.md`)"
+    })
+  ])
 )
 
 /** `patches carry`: after a re-pin's new files, carries each kept package's patches to its new file, or stops. */

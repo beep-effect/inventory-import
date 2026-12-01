@@ -277,6 +277,26 @@ layer(
       })
     })
   )
+
+  it.effect(
+    "lets no one but GitHub Actions make, move, rewrite or delete the reference point, an admin neither",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, Effect.Services<typeof declarations>> {
+      const stack = yield* declarations
+      expect(resourceProps(stack, "ReferencePoint")).toEqual({
+        owner: "kriegcloud",
+        repository: "inventory-import",
+        name: "reference point",
+        target: "branch",
+        enforcement: "active",
+        conditions: { include: ["refs/heads/reference"] },
+        bypassActors: [{ actorType: "Integration", actorId: 15368, bypassMode: "always" }],
+        creation: true,
+        update: true,
+        deletion: true,
+        nonFastForward: true
+      })
+    })
+  )
 })
 
 layer(declarationLayer({ stage: "prod", env: { ...repoSettings, DEPLOY_WITHOUT_MODEL_KEY: "true" } }))(

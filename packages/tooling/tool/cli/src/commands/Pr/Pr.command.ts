@@ -12,6 +12,7 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
+import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { openPr, openRequest, outcomeLines, previewFooter, replaceBody } from "./Pr.task.ts"
 import { mergeThroughGate } from "./PrMerge.task.ts"
 
@@ -64,7 +65,14 @@ export const prOpenCommand = Command.make(
 ).pipe(
   Command.withDescription(
     "Open the branch's pull request with a provenance footer naming this session, or stamp the open one again. Never pushes"
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep pr open --title <title> --body-file <md>`",
+      does: "Opens the branch's pull request into `main` (`--base <branch>` for another, `--draft` for a draft, `--sweep` for a sweep, labelled `sweep` and refused while another sweep is open: `docs/standards/sweeps.md`); refused when the branch holds a file as it was before a change `main` already has, which merging it would undo, naming the file and the change (`--revert` for a pull request that undoes it on purpose) with the file's body, then ends the body with the provenance footer naming the session that owns it: its T3 thread's title, its Claude or Codex session, its model. It pushes nothing and refuses `main`, a `release/*` branch, and a branch whose head origin lacks, naming `git push -u origin <branch>`. On a branch whose pull request is open it changes neither the title nor the body's text and stamps the footer again, so it is run again after every push; with nothing new it writes nothing. Claude Code's Bash hook (`bun run beep hook bash`) refuses `gh pr create` and suggests this line (DECISIONS, \"pull request provenance\"); it also refuses a force push and a push to `main`, a `release/*` branch or a tag, a bare `git push` from a checkout of `main` included, and lets every other push run without asking (DECISIONS, \"the push guard\")"
+    })
+  ])
 )
 
 /** `pr body <n>`. */
@@ -79,7 +87,14 @@ export const prBodyCommand = Command.make(
       Effect.flatMap((outcome) => printed(outcomeLines(outcome)))
     )
 ).pipe(
-  Command.withDescription("Replace a pull request's body, keeping its provenance footer and stamping this session")
+  Command.withDescription("Replace a pull request's body, keeping its provenance footer and stamping this session"),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep pr body <n> --body-file <md>`",
+      does: "Replaces pull request `<n>`'s body with the file's, keeping its provenance footer, stamped for this session, and any text a bot added after it. The hook refuses `gh pr edit` with `--body`, `--body-file`, `-b` or `-F` and suggests this line; `gh pr edit` with no body flag (a title, a label) still runs"
+    })
+  ])
 )
 
 /** `pr footer`. */
@@ -93,7 +108,14 @@ export const prFooterCommand = Command.make(
 ).pipe(
   Command.withDescription(
     "Print the provenance footer this session would write for the branch checked out. Writes nothing, reaches no GitHub"
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep pr footer`",
+      does: "The footer this session would write for the branch checked out, printed, with a sentence for each lookup that failed; it reaches no GitHub. `--pr <n>` names the pull request in its JSON, `--base <branch>` is the diff its packets are read from. `git config beep.provenance.titles off` keeps every title out of a clone's footers"
+    })
+  ])
 )
 
 /** The `pr` group. */
@@ -119,7 +141,14 @@ export const prMergeCommand = Command.make(
 ).pipe(
   Command.withDescription(
     "Merge a pull request now, through the gate: refused while main or the pull request's own CI run is red, checked here merged with the current main when main has moved since that run, merged with --match-head-commit and never --auto"
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep pr merge <n>`",
+      does: "Merges pull request `<n>` into `main` through the gate, now or not at all (explorations/ideal-architecture/decisions/2026-11-30-pull-requests-merge-through-a-check-at-merge.md). It reads `main`'s last finished push run of CI (a cancelled one passed over) and refuses while a job of it is red, unless the pull request's body names that job on a line `Mends main: <job>`; reads the pull request's own run of CI on its head and refuses while any job is red, every job and not only the two the rule requires; stops while the run is still running, or with `--wait` waits for it (`gh run watch`, which can outlast a tool call's time limit: start it in the background). When that run tested the `main` there is now (named in its step \"The main this run tested, <sha>\", `bun run beep ci tested-main`), it merges at once; otherwise it merges the head into the current `main` in a scratch worktree, `.claude/worktrees/pr-merge-<n>`, installs, runs `bun run beep check changed --base <the main the run tested>` there at `--concurrency=2`, removes the worktree, refuses a conflict or a red task, and reads `main` again: moved, it checks again (three times at most); unmoved, `gh pr merge <n> --merge --match-head-commit <head>`, never `--auto`. A draft, a closed pull request and one into another branch are refused first, and with `--head <sha>` so is one whose head is no longer the commit that was checked. The Bash hook refuses `gh pr merge` (all but `--disable-auto`) and suggests this line"
+    })
+  ])
 )
 
 export const prCommand = Command.make("pr").pipe(
