@@ -446,10 +446,7 @@ test(
       written,
       (path) =>
         Effect.map(fs.readFile(path), (bytes) => Str.includes(text)(new TextDecoder("latin1").decode(bytes))).pipe(
-          Effect.catchIf(
-            (error) => error.reason._tag === "NotFound",
-            () => Effect.succeed(false)
-          )
+          Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(false))
         ),
       { concurrency: 1 }
     )

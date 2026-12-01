@@ -34,9 +34,9 @@ import type {
   AlreadyImported,
   DraftBusy,
   DraftMoved,
-  ImportNotFound as ViewNotFound,
   RevisionAhead,
-  UploadNotFound
+  UploadNotFound,
+  ImportNotFound as ViewNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
