@@ -17,8 +17,10 @@ import * as TestClock from "effect/testing/TestClock"
 import { vi } from "vitest"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
+import { MemberRef } from "../../src/Draft.state.ts"
 import { noticeWords, withNotice } from "../../src/Notices/Notices.rules.ts"
 import { leaveTakenUp } from "../../src/Notices/Notices.runtime.ts"
 import { Notice } from "../../src/Notices/values/Notice.value.ts"
@@ -37,7 +39,7 @@ const notices = (): ReadonlyArray<Notice> => [
     importId: "imp-1",
     fileName: O.some("items_messy.csv"),
     rows: ["row-1", "row-2"],
-    named: O.some(true),
+    named: true,
     at
   }),
   Notice.cases.TakenUp.make({ importId: "imp-1", fileName: O.none(), rows: ["row-1"], at }),
@@ -46,13 +48,22 @@ const notices = (): ReadonlyArray<Notice> => [
     fileName: O.some("items_messy.csv"),
     rows: { "row-1": O.some(out), "row-2": O.none() },
     beside: { "row-1": [O.some(kept), O.none()] },
-    theirs: O.some({ "row-2": O.some(kept) }),
+    theirs: { "row-2": O.some(kept) },
     at
   }),
   Notice.cases.Removed.make({ importId: "imp-2", fileName: O.none(), rows: {}, beside: {}, at })
 ]
 
 const noticesFixture =
+  `[{"_tag":"TakenUp","importId":"imp-1","fileName":"items_messy.csv","rows":["row-1","row-2"],"named":true,` +
+  `"at":1764400000000},{"_tag":"TakenUp","importId":"imp-1","fileName":null,"rows":["row-1"],"named":false,` +
+  `"at":1764400000000},` +
+  `{"_tag":"Removed","importId":"imp-2","fileName":"items_messy.csv","rows":{"row-1":{"out":true},"row-2":null},` +
+  `"beside":{"row-1":[{"kept":true},null]},"theirs":{"row-2":{"kept":true}},"at":1764400000000},` +
+  `{"_tag":"Removed","importId":"imp-2","fileName":null,"rows":{},"beside":{},"theirs":{},"at":1764400000000}]`
+
+// The same notices as a release before `named` and `theirs` were always written kept them: each key left out.
+const olderFixture =
   `[{"_tag":"TakenUp","importId":"imp-1","fileName":"items_messy.csv","rows":["row-1","row-2"],"named":true,` +
   `"at":1764400000000},{"_tag":"TakenUp","importId":"imp-1","fileName":null,"rows":["row-1"],"at":1764400000000},` +
   `{"_tag":"Removed","importId":"imp-2","fileName":"items_messy.csv","rows":{"row-1":{"out":true},"row-2":null},` +
@@ -67,6 +78,10 @@ describe("a tab's notices as this browser keeps them", () => {
   it("are written as this text, and read back to the same notices", () => {
     expect(noticesText(O.some(notices()))).toEqual(O.some(noticesFixture))
     expect(noticesFromText(O.some(noticesFixture))).toEqual(O.some(notices()))
+  })
+
+  it("kept by an older release without named or theirs, are read as the same notices", () => {
+    expect(noticesFromText(O.some(olderFixture))).toEqual(O.some(notices()))
   })
 
   it("none is null, and reads as none", () => {
@@ -138,7 +153,7 @@ describe("a notice left for another tab", () => {
       })
       leaveTakenUp({
         registry,
-        of: { organizationId: "org_prairie", id: "mem_dana" },
+        of: MemberRef.make({ organizationId: OrganizationId.make("org_prairie"), id: MemberId.make("mem_dana") }),
         tab: "tab-gone",
         from: { id: importId, fileName: O.some("items_messy.csv") },
         rows: ["row-1"],
@@ -147,7 +162,7 @@ describe("a notice left for another tab", () => {
       expect(kept).toEqual({
         "progress:v1:org_prairie:mem_dana:notices%3Atab-gone":
           `[{"_tag":"TakenUp","importId":"00000000-0000-4000-8000-000000000001","fileName":"items_messy.csv",` +
-          `"rows":["row-1"],"at":1764400000000}]`
+          `"rows":["row-1"],"named":false,"at":1764400000000}]`
       })
     })
   )
@@ -170,6 +185,6 @@ it("merges overlapping take-up notices in row order with the earlier filename, a
   const merged = Notice.cases.TakenUp.make({ ...later, fileName: first.fileName, rows: ["row-1", "row-2", "row-3"] })
   expect(saved).toEqual(O.some([merged]))
   expect(noticeWords(merged).text).toContain("items_messy.csv")
-  const named = Notice.cases.TakenUp.make({ ...later, named: O.some(true) })
+  const named = Notice.cases.TakenUp.make({ ...later, named: true })
   expect(withNotice(saved, named)).toEqual(O.some([merged, named]))
 })

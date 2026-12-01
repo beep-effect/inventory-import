@@ -111,7 +111,8 @@ describe("CSV", () => {
       })
       expect(table.format).toEqual(CsvFormat.make({ delimiter: ";", encoding: "utf-8" }))
       expect(texts(rowAt(table, 2))).toEqual(["BRK-040", "Steel bracket 40 mm", "Each", "120", "2,35"])
-      expect(O.isSome(noteOf(table, "delimiter"))).toBe(true)
+      const delimiter = noteOf(table, "delimiter")
+      assertTrue(O.isSome(delimiter))
     })
   )
 
@@ -451,7 +452,7 @@ describe("Failures a person can act on", () => {
     "wrong type: an old .xls says to save it as .xlsx or CSV",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
       const error = yield* failure(fixture("old-format.xls", "old-format.xls"))
-      expect(S.is(FileProblem)(error)).toBe(true)
+      assertTrue(S.is(FileProblem)(error))
       expect(error).toMatchObject({ kind: "wrongType", fileName: "old-format.xls" })
       expect(error.todo).toContain("save it as")
     })
@@ -580,7 +581,8 @@ describe("A file whose name lies about its content", () => {
         file: fixture("utf8-bom.csv", "items.xlsx")
       })
       expect(table.kind).toBe("csv")
-      expect(O.isSome(noteOf(table, "wrongExtension"))).toBe(true)
+      const wrongExtension = noteOf(table, "wrongExtension")
+      assertTrue(O.isSome(wrongExtension))
     })
   )
 })

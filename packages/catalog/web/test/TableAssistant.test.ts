@@ -8,6 +8,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -94,7 +95,7 @@ describe("an assistant's answer", () => {
     const t = world()
     t.draw()
     const asked = askingFrom(t.registry, table)
-    expect(O.isSome(asked.screen)).toBe(true)
+    assertTrue(O.isSome(asked.screen))
     expect(t.applies(asked)).toBe(true)
   })
 

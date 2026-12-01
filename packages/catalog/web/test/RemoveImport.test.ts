@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -94,7 +94,7 @@ describe("removing an open import", () => {
       )
       yield* settle
       const exit = yield* t.press(t.first)
-      expect(Exit.isSuccess(exit)).toBe(true)
+      assertTrue(Exit.isSuccess(exit))
     })
   )
 
@@ -106,7 +106,7 @@ describe("removing an open import", () => {
       expect(t.asked.open).toBe(1)
       const exit = yield* t.press(t.first)
       yield* settle
-      expect(Exit.isFailure(exit)).toBe(true)
+      expect(exit).toEqual(Exit.fail(AlreadyImported.make({ reason: "It has created items." })))
       assertSome(t.listed(), ["a.csv", "b.csv"])
       expect(t.asked.open).toBe(2)
     })

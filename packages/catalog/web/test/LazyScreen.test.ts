@@ -7,6 +7,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
@@ -97,7 +98,7 @@ it.live(
     const prerender = vi.mocked(ReactDOMStatic.prerender)
     prerender.mockRejectedValueOnce(reason)
     const renderError = yield* Effect.flip(drawn(MatchStand))
-    expect(S.is(RenderFailed)(renderError)).toBe(true)
+    assertTrue(S.is(RenderFailed)(renderError))
     expect(renderError.cause).toBe(reason)
 
     const read = vi.spyOn(Response.prototype, "text")
@@ -107,7 +108,7 @@ it.live(
     const body = failing(reason)
     read.mockImplementationOnce(body.text.bind(body))
     const bodyError = yield* Effect.flip(drawn(MatchStand))
-    expect(S.is(RenderBodyFailed)(bodyError)).toBe(true)
+    assertTrue(S.is(RenderBodyFailed)(bodyError))
     expect(bodyError.cause).toBe(reason)
   })
 )

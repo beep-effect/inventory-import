@@ -624,7 +624,8 @@ it.live(
     registry.set(draftEvents(confirmId), DraftEvent.cases.ConfirmPressed.make({}))
     yield* settle
     expect(registry.get(whoIsSignedInAsked)).toBe(true)
-    expect(O.isSome(registry.get(draftOf(saveId)).flight)).toBe(true)
+    const { flight } = registry.get(draftOf(saveId))
+    assertTrue(O.isSome(flight))
     expect(registry.get(draftOf(confirmId)).confirm).toBe("out")
     expect(requests).toEqual([])
     expect(session.listeners.size).toBe(listeners + 2)

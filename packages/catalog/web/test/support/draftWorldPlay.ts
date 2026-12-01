@@ -137,7 +137,7 @@ export const holds = (world: World): void => {
       // With nothing on its way and nothing waiting to be sent, the screen waits for nothing: it holds no saved row over
       // a picture that lacks it (nobody would bring the newer one), it is not behind a revision it has been told of,
       // and when that revision is the server's latest, what it shows is what the server holds, but for its lines.
-      expect(O.isNone(draft.landed), "a saved row still waits for a picture nobody asked for").toBe(true)
+      assertTrue(O.isNone(draft.landed), "a saved row still waits for a picture nobody asked for")
       // A pick of a decision of hers ends with it on the server, or asked about again on a line.
       if (world.current.server.open) {
         for (const [row, promise] of R.toEntries(world.current.promised)) {

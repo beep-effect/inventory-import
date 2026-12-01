@@ -11,6 +11,7 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
@@ -25,6 +26,8 @@ import type { RequestId } from "@inventory/kernel/Ids"
 import { HistoryStep, ReviewHistory } from "@inventory/review/ReviewTypes"
 
 import { QueuedReviewAct } from "./QueuedReviewAct.schema.ts"
+import type { ReviewRead } from "./reviewPressAct.ts"
+import { coveredAfter, matchingOf, undoneAt } from "./reviewPressAct.ts"
 
 type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
 
@@ -32,58 +35,71 @@ type Input = {
   readonly client: Client
   readonly importId: ImportId
   readonly commandId: RequestId
-  readonly read: Effect.Success<ReturnType<Client["ImportReview"]>>
+  readonly read: ReviewRead
   readonly selected: Pick<DecisionStep, "step" | "change">
   readonly direction: "undo" | "redo"
 }
+
+type ActsOptions = NonNullable<Parameters<Client["ImportActs"]["list"]>[1]>
+
+/** An import's recorded acts that match `where`, read page by page as the model pages them. */
+export const importActs = ({
+  client,
+  importId,
+  where
+}: {
+  readonly client: Client
+  readonly importId: Parameters<Client["ImportActs"]["list"]>[0]
+  readonly where: NonNullable<ActsOptions["where"]>
+}): Stream.Stream<ActEvent, Effect.Error<ReturnType<Client["ImportActs"]["list"]>>> =>
+  Stream.paginate(O.none<number>(), (after) =>
+    Effect.map(
+      client.ImportActs.list(importId, { where, ...R.getSomes({ after }) }),
+      (page) => [A.map(page.entries, ({ event }) => event), O.map(O.fromNullOr(page.cursor), O.some)] as const
+    )
+  )
+
+type ActEvent = Effect.Success<ReturnType<Client["ImportActs"]["list"]>>["entries"][number]["event"]
 
 type StepsError = Effect.Error<ReturnType<Client["MySteps"]>>
 type RowUnderError = Effect.Error<ReturnType<Client["MyStepUnder"]>>
 type GroupReadError = Effect.Error<ReturnType<Client["ImportActs"]["list"]>>
 
-const findStep = Effect.fnUntraced(function* ({
+/** The member's recorded steps on the import, one page of them at a time, as the model pages them. */
+const myStepPages = ({
   client,
-  importId,
-  selected
-}: Input): Effect.fn.Return<O.Option<DecisionStep>, StepsError> {
-  let after = O.none<string>()
-  do {
-    const page: Effect.Success<ReturnType<Client["MySteps"]>> = yield* client.MySteps(
-      { importId },
-      O.match(after, { onNone: () => ({}), onSome: (after) => ({ after }) })
+  importId
+}: Pick<Input, "client" | "importId">): Stream.Stream<ReadonlyArray<DecisionStep>, StepsError> =>
+  Stream.paginate(O.none<string>(), (after) =>
+    Effect.map(
+      client.MySteps({ importId }, R.getSomes({ after })),
+      (page) => [[page.entries], O.map(O.fromNullOr(page.cursor), O.some)] as const
     )
-    const found = A.findFirst(page.entries, (entry) => entry.step === selected.step && entry.change === selected.change)
-    if (O.isSome(found)) return found
-    after = O.fromNullOr(page.cursor)
-  } while (O.isSome(after))
-  return O.none()
-})
+  )
+
+const findStep = (input: Input): Effect.Effect<O.Option<DecisionStep>, StepsError> =>
+  myStepPages(input).pipe(
+    Stream.flattenIterable,
+    Stream.filter((entry) => entry.step === input.selected.step && entry.change === input.selected.change),
+    Stream.runHead
+  )
 
 const isGroupAct = S.is(GroupDecided.Event)
 
-const groupActs = Effect.fnUntraced(function* ({
+const groupActs = ({
   client,
   importId,
   changes
-}: Pick<Input, "client" | "importId"> & { readonly changes: ReadonlyArray<number> }): Effect.fn.Return<
+}: Pick<Input, "client" | "importId"> & { readonly changes: ReadonlyArray<number> }): Effect.Effect<
   ReadonlyArray<GroupDecided.Event>,
   GroupReadError
-> {
-  if (!A.isReadonlyArrayNonEmpty(changes)) return []
-  const acts: Array<GroupDecided.Event> = []
-  let after = O.none<number>()
-  do {
-    const page: Effect.Success<ReturnType<Client["ImportActs"]["list"]>> = yield* client.ImportActs.list(importId, {
-      where: { change: { in: changes } },
-      ...O.match(after, { onNone: () => ({}), onSome: (after) => ({ after }) })
-    })
-    for (const { event } of page.entries) {
-      if (isGroupAct(event)) acts.push(event)
-    }
-    after = O.fromNullOr(page.cursor)
-  } while (O.isSome(after))
-  return acts
-})
+> =>
+  A.isReadonlyArrayNonEmpty(changes)
+    ? importActs({ client, importId, where: { change: { in: changes } } }).pipe(
+        Stream.filter(isGroupAct),
+        Stream.runCollect
+      )
+    : Effect.succeed([])
 
 const undo = Effect.fnUntraced(function* ({
   client,
@@ -110,13 +126,10 @@ const undo = Effect.fnUntraced(function* ({
     next,
     below,
     step: commandId,
-    madeOn: O.match(A.last(read.columnsAt), { onNone: () => 0, onSome: ({ matching }) => matching }),
+    madeOn: matchingOf(read),
     sawGroup: read.lastGroup,
-    sawUndone: O.match(R.get(read.undone, row), { onNone: () => 0, onSome: (change) => change }),
-    covered: A.some(
-      read.groups,
-      ({ change, parts }) => change > selected.change && A.some(parts, ({ rows }) => A.contains(rows, row))
-    )
+    sawUndone: undoneAt(read, row),
+    covered: coveredAfter(read, row, selected.change)
   })
   return O.some(QueuedReviewAct.make({ commandId, command }))
 })
@@ -135,7 +148,7 @@ export const queueHistoryPress = Effect.fnUntraced(function* (
   const life = {
     importId,
     opening: read.opening,
-    madeOn: O.match(A.last(read.columnsAt), { onNone: () => 0, onSome: ({ matching }) => matching }),
+    madeOn: matchingOf(read),
     redoes: selected.change,
     step: commandId,
     label: selected.label
@@ -151,57 +164,60 @@ export const queueHistoryPress = Effect.fnUntraced(function* (
     )
   }
   const { row, flags } = selected
-  const own = R.get(read.own, row)
-  const change = O.match(own, { onNone: () => 0, onSome: ({ change }) => change })
-  const covered = A.some(
-    read.groups,
-    ({ change: group, parts }) => group > change && A.some(parts, ({ rows }) => A.contains(rows, row))
-  )
+  const change = O.match(R.get(read.own, row), { onNone: () => 0, onSome: ({ change }) => change })
   const command = DecideRow.Command.make({
     ...life,
     row,
     flags,
-    covered,
+    covered: coveredAfter(read, row, change),
     asItReads: false,
     saw: change,
     sawGroup: read.lastGroup,
-    sawUndone: O.match(R.get(read.undone, row), { onNone: () => 0, onSome: (change) => change })
+    sawUndone: undoneAt(read, row)
   })
   return O.some(QueuedReviewAct.make({ commandId, command }))
 })
 
 /** Read the member's recorded Undo and Redo offers in display order. */
-export const readReviewHistory = Effect.fnUntraced(function* (
+export const readReviewHistory = (
   input: Pick<Input, "client" | "importId">
-): Effect.fn.Return<ReviewHistory, StepsError | GroupReadError | S.SchemaError> {
-  const { client, importId } = input
-  const undo: Array<HistoryStep> = []
-  const redo: Array<HistoryStep> = []
-  let after = O.none<string>()
-  do {
-    const page: Effect.Success<ReturnType<Client["MySteps"]>> = yield* client.MySteps(
-      { importId },
-      O.match(after, { onNone: () => ({}), onSome: (after) => ({ after }) })
+): Effect.Effect<ReviewHistory, StepsError | GroupReadError | S.SchemaError> =>
+  myStepPages(input).pipe(
+    Stream.runFoldEffect(
+      () => ReviewHistory.make({ undo: [], redo: [] }),
+      Effect.fnUntraced(function* (stacks, entries): Effect.fn.Return<ReviewHistory, GroupReadError | S.SchemaError> {
+        const offered = A.filter(entries, (step) => step.inForce || step.redo)
+        const groups = yield* groupActs({
+          ...input,
+          changes: A.map(A.filter(offered, DecisionStep.guards.Group), (step) => step.change)
+        })
+        const groupsByChange = MutableHashMap.fromIterable(A.map(groups, (group) => [group.change, group] as const))
+        const shown = yield* Effect.forEach(
+          offered,
+          Effect.fnUntraced(function* (entry): Effect.fn.Return<O.Option<HistoryStep>, S.SchemaError> {
+            const { step, change, label } = entry
+            if (DecisionStep.guards.Row(entry)) {
+              return O.some(HistoryStep.make({ step, change, label, kind: "row", rows: [entry.row] }))
+            }
+            const group = MutableHashMap.get(groupsByChange, change)
+            if (O.isNone(group) || group.value.step !== step) return O.none()
+            const rows = yield* S.decodeEffect(GroupRows)(group.value.rows)
+            return O.some(HistoryStep.make({ step, change, label, kind: "group", rows: A.dedupe(A.flatten(rows)) }))
+          }),
+          { concurrency: 1 }
+        )
+        const kept = A.getSomes(
+          A.zipWith(offered, shown, (entry, step) => O.map(step, (step) => ({ inForce: entry.inForce, step })))
+        )
+        const stackOf = (inForce: boolean) =>
+          A.map(
+            A.filter(kept, (shown) => shown.inForce === inForce),
+            ({ step }) => step
+          )
+        return ReviewHistory.make({
+          undo: A.appendAll(stacks.undo, stackOf(true)),
+          redo: A.appendAll(stacks.redo, stackOf(false))
+        })
+      })
     )
-    const offered = A.filter(page.entries, (step) => step.inForce || step.redo)
-    const groups = yield* groupActs({
-      ...input,
-      changes: A.map(A.filter(offered, DecisionStep.guards.Group), (step) => step.change)
-    })
-    const groupsByChange = MutableHashMap.fromIterable(A.map(groups, (group) => [group.change, group] as const))
-    for (const entry of offered) {
-      const { step, change, label } = entry
-      const stack = entry.inForce ? undo : redo
-      if (DecisionStep.guards.Row(entry)) {
-        stack.push(HistoryStep.make({ step, change, label, kind: "row", rows: [entry.row] }))
-      } else {
-        const group = MutableHashMap.get(groupsByChange, change)
-        if (O.isNone(group) || group.value.step !== step) continue
-        const rows = yield* S.decodeEffect(GroupRows)(group.value.rows)
-        stack.push(HistoryStep.make({ step, change, label, kind: "group", rows: A.dedupe(A.flatten(rows)) }))
-      }
-    }
-    after = O.fromNullOr(page.cursor)
-  } while (O.isSome(after))
-  return ReviewHistory.make({ undo, redo })
-})
+  )

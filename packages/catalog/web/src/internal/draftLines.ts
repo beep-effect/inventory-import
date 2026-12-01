@@ -10,7 +10,7 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import { Draft, Side } from "../Draft.state.ts"
+import { Draft, Line, Side } from "../Draft.state.ts"
 import { eachDecision, sameDecision } from "../Draft.state.ts"
 import type { Book } from "./draftHolds.ts"
 import {
@@ -173,7 +173,7 @@ const linedRow: {
     A.filter(sides, (side) => !O.exists(first, (one) => O.isSome(goes) && alike(one)(side)))
   )
   O.map(R.get(book.lines, rowId), (line) => {
-    book.lines[rowId] = { ...line, theirs: said ? O.some(theirs) : O.none() }
+    book.lines[rowId] = Line.make({ ...line, theirs: said ? O.some(theirs) : O.none() })
   })
   if (asks) {
     putUnsent(

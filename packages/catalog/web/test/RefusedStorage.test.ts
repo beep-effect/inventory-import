@@ -22,6 +22,7 @@ import { throwInTest } from "@beep/test-throw"
 import { emptyConversation, readConversation, writeConversation } from "@inventory/catalog-web/Conversation"
 
 import { askBeforeLeaving, takeUpGoneTabs } from "../src/Draft.atoms.ts"
+import { MemberRef } from "../src/Draft.state.ts"
 import { notices } from "../src/Notices/Notices.atoms.ts"
 import { leaveTakenUp } from "../src/Notices/Notices.runtime.ts"
 import { importId, registryFor, registryStart } from "./support/catalog.ts"
@@ -111,7 +112,7 @@ describe.each(windows)("when %s", (_, { storage }) => {
       const of = expectedSome1.value
       leaveTakenUp({
         registry,
-        of,
+        of: MemberRef.of(of),
         tab: "other-tab",
         from: { id: importId, fileName: O.none() },
         rows: ["r1"],

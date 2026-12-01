@@ -670,7 +670,7 @@ describe("rows on hold and the values seen, through the browser's storage", () =
       yield* Deferred.fail(requiredEntry4.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
       yield* settle
       const refused = R.get(first.registry.get(reviewLines(id)), "row-3")
-      expect(O.isSome(refused)).toBe(true)
+      assertTrue(O.isSome(refused))
       // The page is loaded again; Lee has kept row 2 meanwhile (revision 5).
       const kept = decisionFromFlags({ kept: true })
       const later = viewAt({ id, revision: 5, decisions: { "row-2": kept } })

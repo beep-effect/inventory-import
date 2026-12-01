@@ -21,6 +21,7 @@ import { beforeEach, vi } from "vitest"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { thisTab } from "@inventory/client/TabAtoms"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import {
@@ -31,7 +32,7 @@ import {
   takeBackDismissals,
   takeUpGoneTabs
 } from "../src/Draft.atoms.ts"
-import { Side, Waiting } from "../src/Draft.state.ts"
+import { MemberRef, Side, Waiting } from "../src/Draft.state.ts"
 import { reviewUntickedAt } from "../src/ReviewDraft.atoms.ts"
 import { importId, registryFor, registryStart } from "./support/catalog.ts"
 import { memberOf, memberStart } from "./support/session.ts"
@@ -187,7 +188,10 @@ describe("the take-backs a member dismissed", () => {
   it.live(
     "are kept under import:<id>:takenBack, as a bare list",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const key = dismissalsKey({ actor: { organizationId: "org_prairie", id: "mem_dana" }, id: importId })
+      const key = dismissalsKey({
+        actor: MemberRef.make({ organizationId: OrganizationId.make("org_prairie"), id: MemberId.make("mem_dana") }),
+        id: importId
+      })
       expect(key).toBe("progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001%3AtakenBack")
       const registry = yield* page()
       registry.set(takeBackDismissals(key), O.some(["4:unitCost:accept"]))

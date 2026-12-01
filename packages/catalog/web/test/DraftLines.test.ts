@@ -23,7 +23,6 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/S
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
 import { step } from "../src/Draft.rules.ts"
-import type { Stepped } from "../src/Draft.state.ts"
 import {
   Draft,
   DraftEffect,
@@ -33,6 +32,7 @@ import {
   LinePick,
   Picture,
   Side,
+  Stepped,
   Waiting,
   emptyDraft
 } from "../src/Draft.state.ts"
@@ -58,9 +58,9 @@ const play: {
   (events: ReadonlyArray<DraftEvent>): (from: Draft) => Stepped
   (from: Draft, events: ReadonlyArray<DraftEvent>): Stepped
 } = dual(2, (from: Draft, events: ReadonlyArray<DraftEvent>): Stepped =>
-  A.reduce(events, { draft: from, effects: Array<Stepped["effects"][number]>() } satisfies Stepped, (before, event) => {
+  A.reduce(events, Stepped.make({ draft: from }, { disableChecks: true }), (before, event) => {
     const next = step(before.draft, event)
-    return { draft: next.draft, effects: [...before.effects, ...next.effects] }
+    return Stepped.make({ draft: next.draft, effects: [...before.effects, ...next.effects] }, { disableChecks: true })
   })
 )
 

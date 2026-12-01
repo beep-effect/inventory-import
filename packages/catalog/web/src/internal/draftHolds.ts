@@ -129,7 +129,7 @@ export const editing: {
 } = dual(2, (draft: Draft, edit: (book: Book) => void): Draft => {
   const book: Book = { unsent: { ...draft.unsent }, lines: { ...draft.lines }, sentBefore: { ...draft.sentBefore } }
   edit(book)
-  return { ...draft, ...book }
+  return Draft.make({ ...draft, ...book }, { disableChecks: true })
 })
 
 /** The sides of a row's line: none where it has no line. */

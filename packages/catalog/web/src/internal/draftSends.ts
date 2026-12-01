@@ -11,8 +11,8 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { RowDecision, Side, Sides, Stepped } from "../Draft.state.ts"
-import { Draft, DraftEffect, Flight, Waiting, deltaOf, eachDecision, only } from "../Draft.state.ts"
+import type { RowDecision, Sides } from "../Draft.state.ts"
+import { Draft, DraftEffect, Flight, Side, Stepped, Waiting, deltaOf, eachDecision, only } from "../Draft.state.ts"
 import { changeLatest, changesOf, editing, latest, noSides, noneLive, overBound } from "./draftHolds.ts"
 import { lined } from "./draftLines.ts"
 import { firstSent, matchWithin, oldestOf } from "./draftParts.ts"
@@ -35,31 +35,35 @@ export const sending = (input: Draft): Stepped => {
   if (O.isSome(draft.flight) || R.isEmptyReadonlyRecord(draft.unsent)) return only(draft)
   // With no picture held (the draft was let go, and the step has not read the import since) nothing says whether the
   // import can still be decided; nor while a picture is awaited after a confirm that was refused or lost.
-  if (O.isNone(draft.held) || draft.waitsForPicture) return { draft, effects: [DraftEffect.cases.Ask.make({})] }
+  if (O.isNone(draft.held) || draft.waitsForPicture)
+    return Stepped.make({ draft, effects: [DraftEffect.cases.Ask.make({})] }, { disableChecks: true })
   const rows = R.map(draft.unsent, (side) => firstSent(draft, side))
   const id = draft.lastId + 1
-  return {
-    draft: {
-      ...draft,
-      lastId: id,
-      flight: O.some(Flight.make({ id, rows }, { disableChecks: true })),
-      unsent: R.filter(draft.unsent, (side) => O.isSome(matchWithin(draft, side)))
+  return Stepped.make(
+    {
+      draft: {
+        ...draft,
+        lastId: id,
+        flight: O.some(Flight.make({ id, rows }, { disableChecks: true })),
+        unsent: R.filter(draft.unsent, (side) => O.isSome(matchWithin(draft, side)))
+      },
+      effects: [
+        DraftEffect.cases.Send.make(
+          {
+            id,
+            delta: deltaOf(changesOf(rows)),
+            madeOn: R.map(rows, oldestOf),
+            over: R.map(
+              R.filter(rows, (side) => !side.live),
+              overOf
+            )
+          },
+          { disableChecks: true }
+        )
+      ]
     },
-    effects: [
-      DraftEffect.cases.Send.make(
-        {
-          id,
-          delta: deltaOf(changesOf(rows)),
-          madeOn: R.map(rows, oldestOf),
-          over: R.map(
-            R.filter(rows, (side) => !side.live),
-            overOf
-          )
-        },
-        { disableChecks: true }
-      )
-    ]
-  }
+    { disableChecks: true }
+  )
 }
 
 /**
@@ -70,10 +74,12 @@ const backToUnsent: {
   (rows: Sides, mayHold: (sent: Side) => Side["seen"]): (draft: Draft) => Draft
   (draft: Draft, rows: Sides, mayHold: (sent: Side) => Side["seen"]): Draft
 } = dual(3, (draft: Draft, rows: Sides, mayHold: (sent: Side) => Side["seen"]): Draft =>
-  editing(noneLive({ ...draft, flight: O.none() }), (book) => {
+  editing(noneLive(Draft.make({ ...draft, flight: O.none() }, { disableChecks: true })), (book) => {
     for (const [rowId, sent] of R.toEntries(rows)) {
       if (O.isSome(latest(book, rowId))) {
-        changeLatest(book, rowId, (side) => O.some({ ...side, seen: eachDecision([...side.seen, ...mayHold(sent)]) }))
+        changeLatest(book, rowId, (side) =>
+          O.some(Side.make({ ...side, seen: eachDecision([...side.seen, ...mayHold(sent)]) }))
+        )
       } else {
         book.unsent[rowId] = { ...sent, live: false, seen: eachDecision([...sent.seen, ...mayHold(sent)]) }
       }
@@ -109,7 +115,9 @@ export const withoutStray: {
   (draft: Draft, id: number): Draft
   (id: number): (draft: Draft) => Draft
 } = dual(2, (draft: Draft, id: number): Draft =>
-  R.has(draft.strays, `${id}`) ? { ...draft, strays: R.remove(draft.strays, `${id}`) } : draft
+  R.has(draft.strays, `${id}`)
+    ? Draft.make({ ...draft, strays: R.remove(draft.strays, `${id}`) }, { disableChecks: true })
+    : draft
 )
 
 // -- What this browser keeps -----------------------------------------------------------------------------------------

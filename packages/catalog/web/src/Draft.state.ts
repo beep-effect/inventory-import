@@ -46,6 +46,8 @@ import {
 } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import type { Member } from "@inventory/kernel/Member"
 
 /** One row's decision, as the server keeps it. */
 export type RowDecision = SavedDecisions[string]
@@ -296,13 +298,35 @@ export declare namespace HeldBack {
 }
 
 /** One match's take-back as the draft reads it: the revision the match wrote, and the rows it names. */
-class MatchTakeBackAt extends S.Opaque<MatchTakeBackAt, { readonly brand: unique symbol }>()(
+export class TakenBackAt extends S.Opaque<TakenBackAt, { readonly brand: unique symbol }>()(
   S.Struct({ revision: S.Int, rows: S.Array(S.String) }).annotate({
     description: "The match revision and rows whose decisions it took back"
   })
 ) {}
-export type TakenBackAt = Omit<MatchTakeBackAt, "brand">
-type TakenBackAtEncoded = { readonly revision: number; readonly rows: ReadonlyArray<string> }
+export declare namespace TakenBackAt {
+  export interface Encoded {
+    readonly revision: number
+    readonly rows: ReadonlyArray<string>
+  }
+}
+
+/** A member of one organization, as this browser keeps records for them: a draft's owner, a tab's notices. */
+export class MemberRef extends S.Opaque<MemberRef, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: OrganizationId.annotateKey({ description: "The organization the member acts in" }),
+    id: MemberId.annotateKey({ description: "The member" })
+  }).annotate({ description: "A member of one organization, whom records in this browser are kept for" })
+) {
+  /** The member signed in, as the records of this browser are kept for them. */
+  static readonly of = (member: Member): MemberRef =>
+    MemberRef.make({ organizationId: member.organizationId, id: member.id })
+}
+export declare namespace MemberRef {
+  export interface Encoded {
+    readonly organizationId: OrganizationId.Encoded
+    readonly id: MemberId.Encoded
+  }
+}
 
 /** The phase of a confirm from the press through the server answer. */
 export const ConfirmPhase = LiteralKit(["idle", "waiting", "out"]).annotate({
@@ -346,7 +370,7 @@ export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
     /** The revisions at which the pictures seen say a column was matched. */
     matches: S.Array(S.Int).pipe(S.withConstructorDefault(Effect.succeed([]))),
     /** What each match took back, as the last picture says it: the revision it wrote, and the rows it names. */
-    takenBack: S.Array(S.Struct(MatchTakeBackAt.fields)).pipe(S.withConstructorDefault(Effect.succeed([]))),
+    takenBack: S.Array(TakenBackAt).pipe(S.withConstructorDefault(Effect.succeed([]))),
     /**
      * A confirm was refused or lost without the server saying the draft had moved: nothing is sent until a picture
      * says whether the import can still be decided (a closed one names the rows; an open one has them sent).
@@ -464,7 +488,7 @@ export declare namespace Draft {
     readonly unsent: Readonly<Record<string, Side.Encoded>>
     readonly lines: Readonly<Record<string, Line.Encoded>>
     readonly matches: ReadonlyArray<number>
-    readonly takenBack: ReadonlyArray<TakenBackAt>
+    readonly takenBack: ReadonlyArray<TakenBackAt.Encoded>
     readonly waitsForPicture: boolean
     readonly confirms: O.Option<number>
     readonly seenWhileWaiting: O.Option<number>
@@ -545,7 +569,7 @@ export const DraftEvent = S.TaggedUnion({
     confirms: S.Int,
     waiting: S.Boolean,
     matches: S.Array(S.Int),
-    takenBack: S.Array(S.Struct(MatchTakeBackAt.fields))
+    takenBack: S.Array(TakenBackAt)
   },
   MatchStarted: {},
   MatchEnded: {},
@@ -654,7 +678,7 @@ export declare namespace DraftEvent {
       readonly confirms: number
       readonly waiting: boolean
       readonly matches: ReadonlyArray<number>
-      readonly takenBack: ReadonlyArray<TakenBackAtEncoded>
+      readonly takenBack: ReadonlyArray<TakenBackAt.Encoded>
     }
   }
   export type MatchStarted = Extract<DraftEvent, { readonly _tag: "MatchStarted" }>
@@ -896,15 +920,26 @@ export declare namespace DraftEffect {
 }
 
 /** A transition's answer: the draft after it, and what to do. */
-export interface Stepped {
-  readonly draft: Draft
-  readonly effects: ReadonlyArray<DraftEffect>
+export class Stepped extends S.Opaque<Stepped, { readonly brand: unique symbol }>()(
+  S.Struct({
+    draft: Draft,
+    effects: S.Array(DraftEffect).pipe(
+      S.annotateKey({ description: "What is to be done about the draft, in order: none for most steps" }),
+      S.withConstructorDefault(Effect.succeed([]))
+    )
+  }).annotate({ description: "A draft after one step of the machine, and what is to be done about it" })
+) {}
+export declare namespace Stepped {
+  export interface Encoded {
+    readonly draft: Draft.Encoded
+    readonly effects: ReadonlyArray<DraftEffect.Encoded>
+  }
 }
 
 export const none: ReadonlyArray<DraftEffect> = []
 
 /** A draft with nothing to do about it. */
-export const only = (draft: Draft): Stepped => ({ draft, effects: none })
+export const only = (draft: Draft): Stepped => Stepped.make({ draft }, { disableChecks: true })
 
 /** Two answers in a row: what the first did, then what the second does to its draft. */
 const then: {
@@ -912,7 +947,7 @@ const then: {
   (next: (draft: Draft) => Stepped): (first: Stepped) => Stepped
 } = dual(2, (first: Stepped, next: (draft: Draft) => Stepped): Stepped => {
   const second = next(first.draft)
-  return { draft: second.draft, effects: [...first.effects, ...second.effects] }
+  return Stepped.make({ draft: second.draft, effects: [...first.effects, ...second.effects] }, { disableChecks: true })
 })
 
 // Under another name: a module that exports `then` is taken for a promise by whatever awaits its import.

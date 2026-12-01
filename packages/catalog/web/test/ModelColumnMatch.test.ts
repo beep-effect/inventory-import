@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -20,6 +21,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
+import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -34,7 +36,7 @@ import { followMatchReviewOf, importMatching, sendColumnMatchOf } from "@invento
 import { makeApi } from "@inventory/client/ApiRuntime"
 import { settle } from "@inventory/client/TestWorld"
 
-import { modelColumnPick } from "../src/ColumnMatch.rules.ts"
+import { modelColumnMapping, modelColumnPick } from "../src/ColumnMatch.rules.ts"
 import { followLiveReview, liveReview } from "../src/LiveReview.atoms.ts"
 import { dismissModelMatchNoticeOf, modelMatchNoticesOf } from "../src/MatchNotices.atoms.ts"
 import { catalogClientWith } from "./support/catalog.ts"
@@ -45,6 +47,34 @@ import { memberOf, memberStart } from "./support/session.ts"
 const importId = ImportId.make("00000000-0000-4000-8000-000000000024")
 
 describe("a model column match", () => {
+  it.effect(
+    "draws the model's columns with examples read from the file's rows, and nothing from columns it cannot read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const table = yield* stage(textFile("SKU,Name,Description\nA-1,Chair,Wooden"))
+      const head = StagedHead.make(table)
+      const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(matchColumns({ table, choices: [] })))
+      const state = Open.make({ organizationId: "org_prairie", rows: 1, columns, matching: 3, confirms: 2 })
+      const examples = O.map(modelColumnMapping({ state, head, table }), (matches) =>
+        A.map(matches, (match) => ({
+          field: match.field,
+          examples: O.match(matchedColumn(match), { onNone: () => [], onSome: (column) => column.examples })
+        }))
+      )
+      expect(
+        O.map(
+          examples,
+          A.filter(({ field }) => field === "sku" || field === "name")
+        )
+      ).toEqual(
+        O.some([
+          { field: "sku", examples: ["A-1"] },
+          { field: "name", examples: ["Chair"] }
+        ])
+      )
+      assertNone(modelColumnMapping({ state: Open.make({ ...state, columns: "{" }), head, table }))
+    })
+  )
+
   it.effect(
     "keeps the same heading as a no-op and recomputes the headings displaced by a real pick",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {

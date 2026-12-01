@@ -12,7 +12,9 @@ import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 
+import { AiProvider } from "@inventory/catalog-contract/Answer/values/AiProvider.value"
 import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { storageText } from "@inventory/client/Storage"
@@ -104,14 +106,16 @@ export declare namespace Conversation {
 
 // Version 1 kept who answered as a name: "Rules", or the model's id. Everything else is the same shape.
 class EntryV1 extends S.Opaque<EntryV1, { readonly brand: unique symbol }>()(
-  S.Struct({ ...Entry.fields, answeredBy: S.OptionFromNullOr(S.String) })
+  S.Struct({ ...Entry.fields, answeredBy: S.OptionFromNullOr(S.String) }).annotate({
+    description: "One request and its answer as version 1 kept it, who answered as a name"
+  })
 ) {}
 class ConversationV1 extends S.Opaque<ConversationV1, { readonly brand: unique symbol }>()(
   S.Struct({
     version: S.tag(1),
     entries: S.Array(EntryV1),
     visibility: S.Record(S.String, S.Boolean)
-  })
+  }).annotate({ description: "The saved conversation as version 1 kept it" })
 ) {}
 
 /** The full Rules attribution kept by a legacy entry, with its unchanged missing-note value on its field. */
@@ -133,7 +137,7 @@ const answeredByV1: {
 } = dual(2, (name: string, note: O.Option<string>): AnsweredBy =>
   name === "Rules"
     ? O.match(note, { onNone: () => LegacyRules.make({}), onSome: (reason) => AnsweredBy.cases.Rules.make({ reason }) })
-    : AnsweredBy.cases.Model.make({ provider: "openrouter", model: name, fallback: false })
+    : AnsweredBy.cases.Model.make({ provider: AiProvider.Enum.openrouter, model: name, fallback: false })
 )
 
 /** A version 1 conversation as version 2: each entry's answerer turned into its case, the rest kept as it was. */
@@ -167,7 +171,15 @@ export const lastAnsweredByRules = (entries: ReadonlyArray<Entry>): boolean =>
 /** A conversation before anything was asked. */
 export const emptyConversation: Conversation = Conversation.make({})
 
-const decode = S.decodeUnknownOption(S.fromJsonString(S.Union([Conversation, ConversationV1])))
+/** A version 1 conversation read as version 2. Only ever read: a conversation is written as version 2. */
+const ConversationFromV1 = ConversationV1.pipe(
+  S.decodeTo(S.toType(Conversation), {
+    decode: SchemaGetter.transform(fromV1),
+    encode: SchemaGetter.forbidden(() => "A conversation is written as version 2, never as version 1")
+  })
+)
+
+const decode = S.decodeUnknownOption(S.fromJsonString(S.Union([Conversation, ConversationFromV1])))
 const encode = S.encodeOption(S.fromJsonString(Conversation))
 
 /** The storage key of one table's conversation for one person. */
@@ -189,7 +201,7 @@ export const readConversation = (key: string): Conversation =>
       conversations.attempt((storage) => {
         const text = storageText(key)(storage)
         if (O.isNone(text)) return O.none()
-        const found = O.map(decode(text.value), (stored) => (stored.version === 1 ? fromV1(stored) : stored))
+        const found = decode(text.value)
         if (O.isNone(found)) storage.removeItem(key)
         return found
       })

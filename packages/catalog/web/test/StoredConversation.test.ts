@@ -29,6 +29,10 @@ import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 /** The global `localStorage` the conversation reads, over `kept`. */
 const keptIn = (kept: Record<string, string>): void => {
+  // Put back once the test ends, failed or not, so a stub never reaches the next test.
+  onTestFinished(() => {
+    vi.unstubAllGlobals()
+  })
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => StorageTwin.getItem(kept, key),
     setItem: (key: string, value: string) => {
@@ -109,7 +113,6 @@ describe("the assistant's conversation as this browser keeps it", () => {
     keptIn(kept)
     writeConversation(key, readConversation(key))
     expect(kept).toEqual({ [key]: conversationText })
-    vi.unstubAllGlobals()
   })
 
   it("is written as version 2 in this text, and read back to the same conversation", () => {
@@ -118,7 +121,6 @@ describe("the assistant's conversation as this browser keeps it", () => {
     writeConversation(key, conversation())
     expect(kept).toEqual({ [key]: conversationText })
     expect(readConversation(key)).toEqual(conversation())
-    vi.unstubAllGlobals()
   })
 
   it("before anything is asked, is this text", () => {
@@ -126,7 +128,6 @@ describe("the assistant's conversation as this browser keeps it", () => {
     keptIn(kept)
     writeConversation(key, emptyConversation)
     expect(kept).toEqual({ [key]: `{"version":2,"entries":[],"visibility":{}}` })
-    vi.unstubAllGlobals()
   })
 
   it("of a version it does not know, or not a conversation, starts empty and is erased", () => {
@@ -135,15 +136,11 @@ describe("the assistant's conversation as this browser keeps it", () => {
       keptIn(kept)
       expect(readConversation(key)).toEqual(emptyConversation)
       expect(kept).toEqual({})
-      vi.unstubAllGlobals()
     }
   })
 })
 
 it("undoes a request in reverse and keeps a later sort and the saved removal flags", () => {
-  onTestFinished(() => {
-    vi.unstubAllGlobals()
-  })
   keptIn({})
   const restore = Patch.to.schema.fields.filterRestore.schema.cases.Column
   const filter = (value: string) => ViewFilter.make({ id: "name", filterId: "name-0", operator: "iLike", value })

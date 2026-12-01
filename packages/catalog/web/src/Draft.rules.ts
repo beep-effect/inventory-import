@@ -14,8 +14,8 @@ import * as R from "effect/Record"
 
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
-import type { Draft, Stepped } from "./Draft.state.ts"
-import { DraftEffect, DraftEvent, Said, over, sameDecision } from "./Draft.state.ts"
+import type { Draft } from "./Draft.state.ts"
+import { DraftEffect, DraftEvent, Said, Stepped, over, sameDecision } from "./Draft.state.ts"
 import { reached } from "./internal/draftConfirm.ts"
 import { transition } from "./internal/draftEvents.ts"
 import { shown } from "./internal/draftHolds.ts"
@@ -45,7 +45,7 @@ export const step: {
     onNone: () => stepped.effects,
     onSome: (first) => A.filter(stepped.effects, (effect, at) => at === first || !DraftEffect.guards.Ask(effect))
   })
-  return told({ draft: reached(lined(stepped.draft)), effects }, draft, event)
+  return told(Stepped.make({ draft: reached(lined(stepped.draft)), effects }, { disableChecks: true }), draft, event)
 })
 
 /**
@@ -69,7 +69,10 @@ const told: {
   if (O.isNone(stepped.draft.held)) {
     return stepped.draft.onScreen
       ? stepped
-      : { draft: stepped.draft, effects: [...stepped.effects, DraftEffect.cases.Restart.make({ announce: false })] }
+      : Stepped.make(
+          { draft: stepped.draft, effects: [...stepped.effects, DraftEffect.cases.Restart.make({ announce: false })] },
+          { disableChecks: true }
+        )
   }
   if (Eq.equals(shown(before), shown(stepped.draft))) return stepped
   return redrawn(stepped, changedElsewhere(stepped, event))
@@ -79,10 +82,15 @@ const told: {
 const redrawn: {
   (announce: boolean): (stepped: Stepped) => Stepped
   (stepped: Stepped, announce: boolean): Stepped
-} = dual(2, (stepped: Stepped, announce: boolean): Stepped => ({
-  draft: { ...stepped.draft, epoch: stepped.draft.epoch + 1 },
-  effects: [...stepped.effects, DraftEffect.cases.Restart.make({ announce })]
-}))
+} = dual(2, (stepped: Stepped, announce: boolean): Stepped =>
+  Stepped.make(
+    {
+      draft: { ...stepped.draft, epoch: stepped.draft.epoch + 1 },
+      effects: [...stepped.effects, DraftEffect.cases.Restart.make({ announce })]
+    },
+    { disableChecks: true }
+  )
+)
 
 /**
  * Whether what the screen shows changed on another screen: not the person's own pick or press, a save refused, or

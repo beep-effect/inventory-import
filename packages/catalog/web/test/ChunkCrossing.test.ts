@@ -9,9 +9,8 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertSome, deepStrictEqual } from "@effect/vitest/utils"
+import { deepStrictEqual } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
@@ -38,11 +37,7 @@ describe("a chunk of rows crossing from the reader to the page", () => {
     "decodes to the same rows after the copy, when it crosses in the wire's form",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const wire = yield* S.encodeEffect(StagedRows)(rows)
-      const encoded = O.some(wire)
-      assertSome(
-        O.map(encoded, (wire) => wire.length),
-        2
-      )
+      expect(wire.length).toBe(2)
       const crossed = yield* S.decodeEffect(StagedRows)(structuredClone(wire))
       deepStrictEqual(crossed, rows)
     })
@@ -51,8 +46,8 @@ describe("a chunk of rows crossing from the reader to the page", () => {
   it.effect(
     "is refused by the wire when the decoded rows cross as they are",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const exit = yield* Effect.exit(S.encodeUnknownEffect(StagedRows)(structuredClone(rows)))
-      expect(Exit.isFailure(exit)).toBe(true)
+      const error = yield* Effect.flip(S.encodeUnknownEffect(StagedRows)(structuredClone(rows))).pipe(Effect.orDie)
+      expect(error).toBeInstanceOf(S.SchemaError)
     })
   )
 })

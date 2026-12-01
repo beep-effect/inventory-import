@@ -44,6 +44,7 @@ import {
   shownDecisions,
   takeBacksNamed
 } from "../src/ReviewDraft.atoms.ts"
+import { takenPartsSentence } from "../src/TakeBack.rules.ts"
 import { takeBackWords } from "../src/internal/leftOver.ts"
 import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
 
@@ -231,4 +232,37 @@ describe("a Replace and a Keep-stored taken back because another column than the
       ])
     })
   )
+})
+
+// The count and the rows one take-back names, in every kind and both numbers, past the ten rows named by number, and
+// with no rows to name.
+describe("the sentence a take-back ends with", () => {
+  const rows = (...numbers: ReadonlyArray<number>) => A.map(numbers, (n) => `row-${n}`)
+
+  it("names ten rows and counts the rest", () => {
+    expect(
+      takenPartsSentence({ lead: "L", kind: "accept", count: 12, rows: rows(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12) })
+    ).toBe("L: 12 accepted proposals were taken back, on rows 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 and 2 more.")
+  })
+
+  it("says one row kept over its twin, and two undone fixes", () => {
+    expect(takenPartsSentence({ lead: "L", kind: "twin", count: 1, rows: rows(4) })).toBe(
+      "L: 1 row kept over its twin was taken back, on row 4."
+    )
+    expect(takenPartsSentence({ lead: "L", kind: "twin", count: 2, rows: rows(4, 9) })).toBe(
+      "L: 2 rows kept over their twins were taken back, on rows 4 and 9."
+    )
+    expect(takenPartsSentence({ lead: "L", kind: "undo", count: 1, rows: rows(4) })).toBe(
+      "L: 1 undone fix was taken back, on row 4."
+    )
+    expect(takenPartsSentence({ lead: "L", kind: "undo", count: 2, rows: rows(4, 9) })).toBe(
+      "L: 2 undone fixes were taken back, on rows 4 and 9."
+    )
+  })
+
+  it("names no rows when it has none to name", () => {
+    expect(takenPartsSentence({ lead: "L", kind: "stored", count: 3, rows: [] })).toBe(
+      "L: 3 keep-or-replace answers were taken back."
+    )
+  })
 })

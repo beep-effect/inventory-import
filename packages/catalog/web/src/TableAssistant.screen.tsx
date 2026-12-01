@@ -31,6 +31,7 @@ import { rulesRead } from "@inventory/catalog-domain/Assistant/TableView.rules"
 import { apiNow, apiRuntime, perKey, press, registryOf } from "@inventory/client/Api"
 import { member, memberKey, ofMember } from "@inventory/client/MemberAtoms"
 import { sayCause } from "@inventory/client/SayError"
+import type { ProgressScope } from "@inventory/review/SavedProgress"
 import { stringify } from "@inventory/ui/Json"
 import { Button } from "@inventory/ui/components/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@inventory/ui/components/collapsible"
@@ -50,6 +51,10 @@ import {
 import { Applied, Conversation, Entry } from "./Conversation.state.ts"
 import { Sort, ViewState } from "./internal/view.ts"
 import { ViewFilter, applyAll, describe, overtaken, takeBack } from "./internal/view.ts"
+
+/** Two column visibilities that show and hide the same columns, whatever order they were written in. */
+const sameVisibility = S.toEquivalence(ViewState.fields.visibility)
+
 /** What a submitted table request says after its surrounding spaces are removed. */
 const TablePrompt = S.Trim.check(S.isMinLength(1)).annotate({
   description: "Words asking for a table view, with no surrounding spaces"
@@ -112,7 +117,7 @@ export const useTableView: {
     if (stringify(before.filters) !== stringify(next.filters)) {
       table.setColumnFilters(A.map(next.filters, (filter) => ({ ...filter })))
     }
-    if (stringify(before.visibility) !== stringify(next.visibility)) {
+    if (!sameVisibility(before.visibility, next.visibility)) {
       table.setColumnVisibility({ ...next.visibility })
     }
     if (searchable && before.search !== next.search) table.setGlobalFilter(next.search)
@@ -121,19 +126,11 @@ export const useTableView: {
 
 /** The columns the assistant has hidden or shown, kept from before a refresh, for the table's first state. */
 export const keptVisibility: {
-  (
-    scope: O.Option<{ readonly organizationId: string; readonly memberId: string }>
-  ): (table: string) => O.Option<Readonly<Record<string, boolean>>>
-  (
-    table: string,
-    scope: O.Option<{ readonly organizationId: string; readonly memberId: string }>
-  ): O.Option<Readonly<Record<string, boolean>>>
+  (scope: O.Option<Omit<ProgressScope, "screen">>): (table: string) => O.Option<Readonly<Record<string, boolean>>>
+  (table: string, scope: O.Option<Omit<ProgressScope, "screen">>): O.Option<Readonly<Record<string, boolean>>>
 } = dual(
   2,
-  (
-    table: string,
-    scope: O.Option<{ readonly organizationId: string; readonly memberId: string }>
-  ): O.Option<Readonly<Record<string, boolean>>> =>
+  (table: string, scope: O.Option<Omit<ProgressScope, "screen">>): O.Option<Readonly<Record<string, boolean>>> =>
     O.map(scope, (scope) => readConversation(conversationKey(scope, table)).visibility)
 )
 

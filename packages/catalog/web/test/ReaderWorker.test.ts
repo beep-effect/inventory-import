@@ -175,7 +175,7 @@ describe("the reader worker", () => {
       })
       const said = yield* readIn({ csv: "built", file: gone })
       const moved = yield* S.decodeEffect(FileMoved)(onlyOne({ said, tag: "Moved" }).error)
-      expect(S.is(FileMoved)(moved)).toBe(true)
+      assertTrue(S.is(FileMoved)(moved))
     })
   )
 
@@ -184,7 +184,7 @@ describe("the reader worker", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const said = yield* readIn({ csv: "missing", file: csvFile() })
       const outdated = yield* S.decodeEffect(ChunkNotLoaded)(onlyOne({ said, tag: "Outdated" }).error)
-      expect(S.is(ChunkNotLoaded)(outdated)).toBe(true)
+      assertTrue(S.is(ChunkNotLoaded)(outdated))
     })
   )
 

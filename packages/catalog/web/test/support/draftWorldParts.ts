@@ -387,7 +387,7 @@ const perform: {
     },
     Send: ({ delta, id, madeOn, over: names }) => {
       // One save at a time, never beside a confirm, under an id of its own, of the person's own rows.
-      expect(O.isNone(world.current.confirm), "a save beside a confirm").toBe(true)
+      assertTrue(O.isNone(world.current.confirm), "a save beside a confirm")
       expect(
         A.some(world.current.saves, (save) => save.id === id),
         "two saves under one id"

@@ -27,10 +27,9 @@ import { sharedStorage } from "@inventory/client/Storage"
 import { thisTab } from "@inventory/client/TabAtoms"
 import { progressKey } from "@inventory/review/SavedProgress"
 
-import type { Named } from "../Draft.state.ts"
+import type { MemberRef, Named } from "../Draft.state.ts"
 import { noticesOf } from "./Notices.atoms.ts"
 import { keptFor } from "./Notices.data.ts"
-import type { Member } from "./Notices.rules.ts"
 import { keyOf, newest, withNotice } from "./Notices.rules.ts"
 import { Notice } from "./values/Notice.value.ts"
 import { noticesFromText, noticesText } from "./values/NoticesKept.value.ts"
@@ -40,9 +39,9 @@ import { noticesFromText, noticesText } from "./values/NoticesKept.value.ts"
  * `now` is read where the notice is stamped, from the same clock.
  */
 const bounding: {
-  (bound: { readonly of: Member; readonly now: DateTime.Utc }): (storage: Storage) => void
-  (storage: Storage, bound: { readonly of: Member; readonly now: DateTime.Utc }): void
-} = dual(2, (storage: Storage, bound: { readonly of: Member; readonly now: DateTime.Utc }): void => {
+  (bound: { readonly of: MemberRef; readonly now: DateTime.Utc }): (storage: Storage) => void
+  (storage: Storage, bound: { readonly of: MemberRef; readonly now: DateTime.Utc }): void
+} = dual(2, (storage: Storage, bound: { readonly of: MemberRef; readonly now: DateTime.Utc }): void => {
   const { now, of } = bound
   const prefix = progressKey({ organizationId: of.organizationId, memberId: of.id, screen: "notices:" })
   const records: Array<{ readonly key: string; readonly at: number }> = []
@@ -68,7 +67,7 @@ const bounding: {
  */
 const leave = (input: {
   readonly registry: AtomRegistry.AtomRegistry
-  readonly of: Member
+  readonly of: MemberRef
   readonly tab: string
   readonly notice: Notice
   readonly now: DateTime.Utc
@@ -96,7 +95,7 @@ interface Of {
 /** For a tab another one took the rows of: said there, by import and row, when that tab loads again. */
 export const leaveTakenUp = (input: {
   readonly registry: AtomRegistry.AtomRegistry
-  readonly of: Member
+  readonly of: MemberRef
   readonly tab: string
   readonly from: Of
   readonly rows: ReadonlyArray<string>
@@ -117,7 +116,7 @@ export const leaveTakenUp = (input: {
       importId: from.id,
       fileName: from.fileName,
       rows,
-      named: O.liftPredicate((named: boolean) => named)(named),
+      named,
       at
     })
   })
@@ -126,7 +125,7 @@ export const leaveTakenUp = (input: {
 /** For this tab, whose rows of an import removed meanwhile were let go: named here, decision by decision. */
 export const leaveRemoved = (input: {
   readonly registry: AtomRegistry.AtomRegistry
-  readonly of: Member
+  readonly of: MemberRef
   readonly tab: string
   readonly from: Of
   readonly named: Named
@@ -144,7 +143,7 @@ export const leaveRemoved = (input: {
       importId: from.id,
       fileName: from.fileName,
       ...named,
-      theirs: O.some(named.theirs),
+      theirs: named.theirs,
       at
     })
   })

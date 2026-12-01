@@ -20,7 +20,9 @@ import type { FileMoved } from "@inventory/client/File"
 
 // What a generated file is drawn from: its name and its text. A browser file has no schema of its own to draw one.
 class DrawnFile extends S.Opaque<DrawnFile, { readonly brand: unique symbol }>()(
-  S.Struct({ name: S.NonEmptyString, text: S.String })
+  S.Struct({ name: S.NonEmptyString, text: S.String }).annotate({
+    description: "A file a test generates: its name and its text"
+  })
 ) {}
 
 // A browser file, passed as it is: the structured clone copies it, and the worker reads it. Only what is generated

@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -96,7 +97,30 @@ export const queueReviewPress = (input: {
     })
   })
 
-type ReviewRead = Effect.Success<ReturnType<Context.Service.Shape<typeof CatalogMemberApi.Client>["ImportReview"]>>
+/** The review as the model returned it to this member. */
+export type ReviewRead = Effect.Success<
+  ReturnType<Context.Service.Shape<typeof CatalogMemberApi.Client>["ImportReview"]>
+>
+
+/** The column matching the review was read on: its last one, or 0 before any was made. */
+export const matchingOf = (read: ReviewRead): number =>
+  O.match(A.last(read.columnsAt), { onNone: () => 0, onSome: ({ matching }) => matching })
+
+/** The change at which a row was last undone, or 0 when it never was. */
+export const undoneAt: {
+  (row: string): (read: ReviewRead) => number
+  (read: ReviewRead, row: string): number
+} = dual(2, (read: ReviewRead, row: string): number =>
+  O.match(R.get(read.undone, row), { onNone: () => 0, onSome: (change) => change })
+)
+
+/** Whether a group decided after a change holds the row in one of its parts. */
+export const coveredAfter: {
+  (row: string, change: number): (read: ReviewRead) => boolean
+  (read: ReviewRead, row: string, change: number): boolean
+} = dual(3, (read: ReviewRead, row: string, change: number): boolean =>
+  A.some(read.groups, (group) => group.change > change && A.some(group.parts, (part) => A.contains(part.rows, row)))
+)
 
 const sameDecision = S.toEquivalence(RowDecision)
 
@@ -111,7 +135,7 @@ export const queuePressOnReview = (input: {
   const at = {
     ...input,
     opening: read.opening,
-    madeOn: O.match(A.last(read.columnsAt), { onNone: () => 0, onSome: ({ matching }) => matching }),
+    madeOn: matchingOf(read),
     sawGroup: read.lastGroup,
     seen: read.place.change,
     saw: 0,
@@ -135,7 +159,7 @@ export const queuePressOnReview = (input: {
       return queueReviewPress({
         ...at,
         saw: O.match(own, { onNone: () => 0, onSome: ({ change }) => change }),
-        sawUndone: O.match(R.get(read.undone, row), { onNone: () => 0, onSome: (change) => change }),
+        sawUndone: undoneAt(read, row),
         covered,
         asItReads: covered && sameDecision(shown, toServerDecision(decision))
       })

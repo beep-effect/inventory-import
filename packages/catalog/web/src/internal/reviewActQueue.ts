@@ -11,7 +11,7 @@ import * as S from "effect/Schema"
 
 import type { RequestId } from "@inventory/kernel/Ids"
 
-import { QueuedReviewAct, ReviewActEntry, ReviewActState } from "./QueuedReviewAct.schema.ts"
+import { ActSent, ActWaiting, QueuedReviewAct, ReviewActEntry } from "./QueuedReviewAct.schema.ts"
 
 /** The act to send and the queue with that act marked sent. Persist the latter before sending the former. */
 export class ReviewActSend extends S.Opaque<ReviewActSend, { readonly brand: unique symbol }>()(
@@ -30,18 +30,12 @@ export declare namespace ReviewActSend {
 
 /** Claim the oldest waiting act only when this tab has no send in flight. */
 export const sendNextAct = (queue: ReadonlyArray<ReviewActEntry>): O.Option<ReviewActSend> => {
-  if (A.some(queue, (entry) => ReviewActState.is.sent(entry.state))) return O.none()
-  return O.map(
-    A.findFirst(queue, (entry) => ReviewActState.is.waiting(entry.state)),
-    ({ act }) =>
-      ReviewActSend.make({
-        act,
-        queue: A.map(queue, (entry) =>
-          entry.act.commandId === act.commandId
-            ? ReviewActEntry.make({ ...entry, state: ReviewActState.Enum.sent })
-            : entry
-        )
-      })
+  if (A.some(queue, ReviewActEntry.guards.sent)) return O.none()
+  return O.map(A.findFirst(queue, ReviewActEntry.guards.waiting), ({ act }) =>
+    ReviewActSend.make({
+      act,
+      queue: A.map(queue, (entry) => (entry.act.commandId === act.commandId ? ActSent.make({ act: entry.act }) : entry))
+    })
   )
 }
 
@@ -50,11 +44,9 @@ export const acknowledgeAct: {
   (commandId: RequestId): (queue: ReadonlyArray<ReviewActEntry>) => ReadonlyArray<ReviewActEntry>
   (queue: ReadonlyArray<ReviewActEntry>, commandId: RequestId): ReadonlyArray<ReviewActEntry>
 } = dual(2, (queue: ReadonlyArray<ReviewActEntry>, commandId: RequestId): ReadonlyArray<ReviewActEntry> =>
-  A.filter(queue, (entry) => !ReviewActState.is.sent(entry.state) || entry.act.commandId !== commandId)
+  A.filter(queue, (entry) => !ReviewActEntry.guards.sent(entry) || entry.act.commandId !== commandId)
 )
 
 /** On reload any send can have landed. Requeue it in place with its unchanged command id. */
 export const resumeActs = (queue: ReadonlyArray<ReviewActEntry>): ReadonlyArray<ReviewActEntry> =>
-  A.map(queue, (entry) =>
-    ReviewActState.is.sent(entry.state) ? ReviewActEntry.make({ ...entry, state: ReviewActState.Enum.waiting }) : entry
-  )
+  A.map(queue, (entry) => (ReviewActEntry.guards.sent(entry) ? ActWaiting.make({ act: entry.act }) : entry))

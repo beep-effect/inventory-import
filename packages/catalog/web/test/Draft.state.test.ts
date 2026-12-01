@@ -9,6 +9,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
@@ -238,12 +239,12 @@ describe("the orderings that lost or hid a decision", () => {
     run(world, Command.cases.ServerTakesSave.make({ which: "last" }))
     // The save's answer is two revisions on: the import is asked again.
     run(world, Command.cases.SaveAnswers.make({ which: "last" }))
-    expect(O.isSome(world.current.read)).toBe(true)
+    assertTrue(O.isSome(world.current.read))
     // The match's answer lands now, without the person's row in it.
     run(world, Command.cases.OtherAnswerArrives.make({}))
     expect(shown(world.current.draft)).toEqual({ a: out, b: kept })
     // The ask is still out, and its answer is the newer picture.
-    expect(O.isSome(world.current.read)).toBe(true)
+    assertTrue(O.isSome(world.current.read))
     quiet(world)
     expect(shown(world.current.draft)).toEqual({ a: out, b: kept })
   })
@@ -311,7 +312,7 @@ describe("the orderings that lost or hid a decision", () => {
     // and has asked for the import again, at once.
     holds(world)
     expect(O.map(world.current.draft.held, (held) => held.revision)).toEqual(O.some(1))
-    expect(O.isSome(world.current.read)).toBe(true)
+    assertTrue(O.isSome(world.current.read))
     run(world, Command.cases.ServerTakesRead.make({}))
     run(world, Command.cases.ReadArrives.make({}))
     expect(shown(world.current.draft)).toEqual({ b: kept })
@@ -356,7 +357,7 @@ describe("a confirm", () => {
       true
     ])
     run(world, Command.cases.PressConfirm.make({}))
-    expect(O.isNone(world.current.confirm)).toBe(true)
+    assertNone(world.current.confirm)
     run(world, Command.cases.ServerTakesRead.make({}))
     run(world, Command.cases.ReadArrives.make({}))
     // Their row is on screen now, counted, and the region was started again from it.
@@ -435,7 +436,7 @@ describe("a confirm", () => {
     ])
     run(world, Command.cases.ServerTakesSave.make({ which: "last" }))
     run(world, Command.cases.SaveAnswers.make({ which: "last" }))
-    expect(O.isNone(world.current.confirm)).toBe(true)
+    assertNone(world.current.confirm)
   })
 
   it("carries the clear of a decision the person took back and the server never heard of", () => {
@@ -768,7 +769,7 @@ describe("a confirm and the rows around it (his answers 4 and 5)", () => {
     run(world, Command.cases.ServerTakesConfirm.make({}))
     expect(closedAs(world)).toEqual(O.some({ a: out }))
     run(world, Command.cases.ConfirmFails.make({}))
-    expect(O.isNone(A.last(world.current.saves))).toBe(true)
+    assertNone(A.last(world.current.saves))
     run(world, Command.cases.ServerTakesRead.make({}))
     run(world, Command.cases.ReadArrives.make({}))
     expect([O.isNone(A.last(world.current.saves)), world.current.draft.ended, world.current.draft.leftOver]).toEqual([
@@ -874,7 +875,7 @@ describe("what a save and a confirm name", () => {
     expect(world.current.draft.unsent).toEqual({})
     run(world, Command.cases.ServerTakesSave.make({ which: "last" }))
     run(world, Command.cases.SaveAnswers.make({ which: "last" }))
-    expect(O.isNone(A.last(world.current.saves))).toBe(true)
+    assertNone(A.last(world.current.saves))
   })
 
   it("a row decided again behind a save whose accept was not applied loses that accept too", () => {

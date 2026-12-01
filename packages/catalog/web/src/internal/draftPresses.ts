@@ -11,8 +11,18 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { LinePick, RowDecision, Stepped, Waiting } from "../Draft.state.ts"
-import { Draft, DraftEffect, Keep, Said, eachDecision, hasDecision, only, sameDecision } from "../Draft.state.ts"
+import type { LinePick, RowDecision, Waiting } from "../Draft.state.ts"
+import {
+  Draft,
+  DraftEffect,
+  Keep,
+  Said,
+  Stepped,
+  eachDecision,
+  hasDecision,
+  only,
+  sameDecision
+} from "../Draft.state.ts"
 import { Line, Side } from "../Draft.state.ts"
 import type { Book } from "./draftHolds.ts"
 import {
@@ -180,7 +190,7 @@ const takingUp: {
     const own = latest(book, rowId)
     const out = R.get(Draft.flying(draft), rowId)
     const line = sidesOf(book, rowId)
-    const asHere = (side: Side): Side => ({ ...side, here: here && side.here && O.isNone(own), live: false })
+    const asHere = (side: Side): Side => Side.make({ ...side, here: here && side.here && O.isNone(own), live: false })
     const waits = A.map(A.fromOption(R.get(kept.rows, rowId)), asHere)
     const sides = A.map(sidesOf(kept, rowId), asHere)
     if (O.isNone(own) && O.isNone(out) && !A.isReadonlyArrayNonEmpty(line)) {
@@ -212,12 +222,15 @@ export const takingUpAll: {
   const outlived =
     O.isSome(kept.leftOver) || O.exists(kept.confirms, (before) => O.exists(draft.confirms, (now) => now > before))
   if (outlived) {
-    return {
-      draft,
-      effects: A.map(A.fromOption(againstImport(theirs, Draft.known(draft))), (what) =>
-        DraftEffect.cases.Say.make({ what: Said.cases.Outlived.make(what) })
-      )
-    }
+    return Stepped.make(
+      {
+        draft,
+        effects: A.map(A.fromOption(againstImport(theirs, Draft.known(draft))), (what) =>
+          DraftEffect.cases.Say.make({ what: Said.cases.Outlived.make(what) })
+        )
+      },
+      { disableChecks: true }
+    )
   }
   const taken = editing(draft, (book) => {
     for (const rowId of A.dedupe([...R.keys(kept.rows), ...R.keys(kept.lines)])) {

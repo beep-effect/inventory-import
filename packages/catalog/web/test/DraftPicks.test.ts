@@ -22,8 +22,18 @@ import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAcce
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 
 import { step } from "../src/Draft.rules.ts"
-import type { Stepped } from "../src/Draft.state.ts"
-import { Draft, DraftEffect, DraftEvent, Keep, Line, LinePick, Side, Waiting, emptyDraft } from "../src/Draft.state.ts"
+import {
+  Draft,
+  DraftEffect,
+  DraftEvent,
+  Keep,
+  Line,
+  LinePick,
+  Side,
+  Stepped,
+  Waiting,
+  emptyDraft
+} from "../src/Draft.state.ts"
 import { noticeWords } from "../src/Notices/Notices.rules.ts"
 import { Notice } from "../src/Notices/values/Notice.value.ts"
 import type { LineShown } from "../src/internal/draftHolds.ts"
@@ -43,9 +53,9 @@ const play: {
   (events: ReadonlyArray<DraftEvent>): (from: Draft) => Stepped
   (from: Draft, events: ReadonlyArray<DraftEvent>): Stepped
 } = dual(2, (from: Draft, events: ReadonlyArray<DraftEvent>): Stepped =>
-  A.reduce(events, { draft: from, effects: Array<Stepped["effects"][number]>() } satisfies Stepped, (before, event) => {
+  A.reduce(events, Stepped.make({ draft: from }, { disableChecks: true }), (before, event) => {
     const next = step(before.draft, event)
-    return { draft: next.draft, effects: [...before.effects, ...next.effects] }
+    return Stepped.make({ draft: next.draft, effects: [...before.effects, ...next.effects] }, { disableChecks: true })
   })
 )
 const view: {
@@ -319,7 +329,7 @@ describe("what a tab is told of its decisions taken up", () => {
     const at = 0
     const of = { importId: "imp_1", fileName: O.some("items_messy.csv"), rows: ["row-12"], at }
     expect([
-      noticeWords(Notice.cases.TakenUp.make({ ...of, named: O.some(true) })).text,
+      noticeWords(Notice.cases.TakenUp.make({ ...of, named: true })).text,
       noticeWords(Notice.cases.TakenUp.make(of)).text
     ]).toEqual([
       "Row 12 of items_messy.csv: your decision was not part of the import that was confirmed, and another tab of yours names it now.",

@@ -48,6 +48,7 @@ import { askWhoIsSignedIn, member, onceSignedInKnown } from "@inventory/client/M
 import { failureOf, isTransient, sayError, toastError } from "@inventory/client/SayError"
 import { thisTab } from "@inventory/client/TabAtoms"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
+import type { Member } from "@inventory/kernel/Member"
 import { hasRole } from "@inventory/kernel/Role"
 import { restored, saved } from "@inventory/review/ReviewDraft"
 import { ReviewState } from "@inventory/review/ReviewTypes"
@@ -57,7 +58,6 @@ import { dropFile, progressOf, progressUnticked, progressWith } from "@inventory
 import { navigate } from "@inventory/ui/Route"
 
 import { call, callWrite, catalogRuntime } from "./Catalog.runtime.ts"
-import type { Owner } from "./Draft.atoms.ts"
 import {
   anotherThan,
   claimDraft,
@@ -76,7 +76,17 @@ import {
 } from "./Draft.atoms.ts"
 import { step } from "./Draft.rules.ts"
 import type { RowChanges, StaleAccept } from "./Draft.state.ts"
-import { ConfirmPhase, DraftEffect, DraftEvent, Named, Said, changesBetween, notSaved } from "./Draft.state.ts"
+import {
+  ConfirmPhase,
+  DraftEffect,
+  DraftEvent,
+  MemberRef,
+  Named,
+  Said,
+  TakenBackAt,
+  changesBetween,
+  notSaved
+} from "./Draft.state.ts"
 import { toRegionDecisions, toServerDecisions } from "./ImportReview.rules.ts"
 import { changeView, importTable, importView, importViewShown, putConfirmed, viewWith } from "./Imports.atoms.ts"
 import { linesShown, shown } from "./internal/draftHolds.ts"
@@ -208,19 +218,12 @@ const onlyAccepts = (accepts: ReadonlyArray<StaleAccept>): boolean =>
 
 /** The scope this browser keeps one import's review under, for the person signed in; none while nobody is. */
 const scopeFor: {
-  (
-    id: ImportId
-  ): (signedIn: O.Option<{ readonly organizationId: string; readonly id: string }>) => O.Option<ProgressScope>
-  (signedIn: O.Option<{ readonly organizationId: string; readonly id: string }>, id: ImportId): O.Option<ProgressScope>
-} = dual(
-  2,
-  (
-    signedIn: O.Option<{ readonly organizationId: string; readonly id: string }>,
-    id: ImportId
-  ): O.Option<ProgressScope> =>
-    signedIn.pipe(
-      O.map((actor) => ({ organizationId: actor.organizationId, memberId: actor.id, screen: `import:${id}` }))
-    )
+  (id: ImportId): (signedIn: O.Option<Member>) => O.Option<ProgressScope>
+  (signedIn: O.Option<Member>, id: ImportId): O.Option<ProgressScope>
+} = dual(2, (signedIn: O.Option<Member>, id: ImportId): O.Option<ProgressScope> =>
+  signedIn.pipe(
+    O.map((actor) => ({ organizationId: actor.organizationId, memberId: actor.id, screen: `import:${id}` }))
+  )
 )
 
 /** A confirm ends the draft and its undo history: nothing of either comes back on the next visit. */
@@ -263,7 +266,7 @@ const perform = (input: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly id: ImportId
   readonly effect: DraftEffect
-  readonly owner: O.Option<Owner>
+  readonly owner: O.Option<MemberRef>
 }): void => {
   const { registry, id, owner } = input
   const happened = (event: DraftEvent) => registry.set(draftEvents(id), event)
@@ -514,7 +517,7 @@ const arrivedFrom: {
       confirms: A.filter(view.history, ImportEvent.guards.Confirmed).length,
       waiting,
       matches: A.map(view.choices, (choice) => choice.at),
-      takenBack: A.map(view.takenBack, (taken) => ({ revision: taken.revision, rows: taken.rows }))
+      takenBack: A.map(view.takenBack, (taken) => TakenBackAt.make({ revision: taken.revision, rows: taken.rows }))
     },
     { disableChecks: true }
   )
@@ -615,12 +618,10 @@ const takeBackKey = (taken: MatchTakeBack): string => `${taken.revision}:${taken
 
 /** Where the member signed in keeps what they dismissed of one import's take-backs; none while nobody is. */
 const dismissedKey: {
-  (id: ImportId): (signedIn: O.Option<{ readonly organizationId: string; readonly id: string }>) => O.Option<string>
-  (signedIn: O.Option<{ readonly organizationId: string; readonly id: string }>, id: ImportId): O.Option<string>
-} = dual(
-  2,
-  (signedIn: O.Option<{ readonly organizationId: string; readonly id: string }>, id: ImportId): O.Option<string> =>
-    O.map(signedIn, (actor) => dismissalsKey({ actor, id }))
+  (id: ImportId): (signedIn: O.Option<Member>) => O.Option<string>
+  (signedIn: O.Option<Member>, id: ImportId): O.Option<string>
+} = dual(2, (signedIn: O.Option<Member>, id: ImportId): O.Option<string> =>
+  O.map(signedIn, (actor) => dismissalsKey({ actor: MemberRef.of(actor), id }))
 )
 
 /**

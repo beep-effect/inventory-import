@@ -9,9 +9,10 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
-import { vi } from "vitest"
+import { onTestFinished, vi } from "vitest"
 
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+import { answeredByLine } from "@inventory/catalog-web/AnsweredByWords"
 import { Entry, answererName, lastAnsweredByRules, readConversation } from "@inventory/catalog-web/Conversation"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
@@ -53,6 +54,9 @@ describe("who answered the assistant", () => {
 describe("a conversation kept as version 1", () => {
   it("comes back with its entries, who answered as a case, and its columns", () => {
     const kept: Record<string, string> = {}
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
     vi.stubGlobal("localStorage", {
       getItem: (key: string) => StorageTwin.getItem(kept, key),
       setItem: (key: string, value: string) => {
@@ -82,6 +86,22 @@ describe("a conversation kept as version 1", () => {
     ])
     expect(A.map(found.entries, (each) => each.applied.length)).toEqual([1, 1, 1])
     expect(kept["v1"]).toBeDefined()
-    vi.unstubAllGlobals()
+  })
+})
+
+// The line under a result that says which path answered it, for each path.
+describe("who answered, in a line", () => {
+  it("says the rules with their reason, and a model, fallback or not, with its provider", () => {
+    expect(answeredByLine(AnsweredBy.cases.Rules.make({ reason: "No AI key is set up." }))).toBe(
+      "Answered by the rules: No AI key is set up."
+    )
+    expect(
+      answeredByLine(AnsweredBy.cases.Model.make({ provider: "openrouter", model: "anthropic/claude", fallback: true }))
+    ).toBe("Answered by a fallback model, anthropic/claude through OpenRouter")
+    expect(
+      answeredByLine(
+        AnsweredBy.cases.Model.make({ provider: "openrouter", model: "anthropic/claude", fallback: false })
+      )
+    ).toBe("Answered by anthropic/claude through OpenRouter")
   })
 })

@@ -170,7 +170,8 @@ const archiveKind: {
     word: () => refuse(fileName, "a Word document", O.none()),
     // An Office file cut short (a failed download, a full disk) loses the list of its parts at the end.
     otherZip: (): Sniffed =>
-      contains(bytes, "[Content_Types].xml") || /\.xls[xm]$/i.test(fileName)
+      contains(bytes, "[Content_Types].xml") ||
+      O.exists(extensionOf(fileName), (extension) => extension === "xlsx" || extension === "xlsm")
         ? Sniffed.cases.Refuse.make({
             error: fileProblem.unreadable({ fileName, why: ": it looks damaged or incomplete" })
           })

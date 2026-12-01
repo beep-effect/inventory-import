@@ -12,13 +12,14 @@ import * as R from "effect/Record"
 
 import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
-import type { Side, Stepped } from "../Draft.state.ts"
+import type { Side } from "../Draft.state.ts"
 import {
   ConfirmPhase,
   Draft,
   DraftEffect,
   Flight,
   HeldBack,
+  Stepped,
   changesBetween,
   deltaOf,
   hasDecision,
@@ -70,7 +71,10 @@ export const reached = (draft: Draft): Draft =>
       ).length
       return read === why.read && apart === why.apart
         ? draft
-        : { ...draft, heldBack: HeldBack.makeOption({ ...why, read, apart }, { disableChecks: true }) }
+        : Draft.make(
+            { ...draft, heldBack: HeldBack.makeOption({ ...why, read, apart }, { disableChecks: true }) },
+            { disableChecks: true }
+          )
     }
   })
 
@@ -100,37 +104,46 @@ const rides: {
 export const confirming = (input: Draft): Stepped => {
   const draft = lined(input)
   if (!R.isEmptyReadonlyRecord(draft.lines)) {
-    return only({ ...draft, confirm: ConfirmPhase.Enum.idle, seenWhileWaiting: O.none(), stopped: draft.stopped + 1 })
+    return only(
+      Draft.make(
+        { ...draft, confirm: ConfirmPhase.Enum.idle, seenWhileWaiting: O.none(), stopped: draft.stopped + 1 },
+        { disableChecks: true }
+      )
+    )
   }
-  if (O.isNone(draft.held)) return only({ ...draft, confirm: ConfirmPhase.Enum.idle })
+  if (O.isNone(draft.held))
+    return only(Draft.make({ ...draft, confirm: ConfirmPhase.Enum.idle }, { disableChecks: true }))
   if (!R.every(draft.unsent, (side, rowId) => rides(draft, side, rowId))) {
-    const saved = sending({ ...draft, confirm: ConfirmPhase.Enum.waiting })
+    const saved = sending(Draft.make({ ...draft, confirm: ConfirmPhase.Enum.waiting }, { disableChecks: true }))
     return O.isSome(saved.draft.flight)
       ? saved
       : { ...saved, draft: { ...saved.draft, confirm: ConfirmPhase.Enum.idle } }
   }
   const id = draft.lastId + 1
   const { revision } = draft.held.value
-  return {
-    draft: {
-      ...draft,
-      lastId: id,
-      flight: O.some(Flight.make({ id, rows: draft.unsent }, { disableChecks: true })),
-      unsent: {},
-      confirm: ConfirmPhase.Enum.out,
-      seenWhileWaiting: O.none(),
-      confirmOn: revision
+  return Stepped.make(
+    {
+      draft: {
+        ...draft,
+        lastId: id,
+        flight: O.some(Flight.make({ id, rows: draft.unsent }, { disableChecks: true })),
+        unsent: {},
+        confirm: ConfirmPhase.Enum.out,
+        seenWhileWaiting: O.none(),
+        confirmOn: revision
+      },
+      effects: [
+        DraftEffect.cases.Confirm.make(
+          {
+            id,
+            revision,
+            madeOn: R.map(draft.unsent, oldestOf),
+            delta: deltaOf(changesOf(draft.unsent))
+          },
+          { disableChecks: true }
+        )
+      ]
     },
-    effects: [
-      DraftEffect.cases.Confirm.make(
-        {
-          id,
-          revision,
-          madeOn: R.map(draft.unsent, oldestOf),
-          delta: deltaOf(changesOf(draft.unsent))
-        },
-        { disableChecks: true }
-      )
-    ]
-  }
+    { disableChecks: true }
+  )
 }

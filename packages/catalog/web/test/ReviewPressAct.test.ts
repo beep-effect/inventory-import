@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import { storedChoice } from "@inventory/catalog-web/ImportReview"
@@ -45,19 +46,22 @@ it.effect(
     })
     const queued = yield* queueReviewPress({ ...at, press })
     expect(queued.commandId).toBe(at.commandId)
-    expect(S.is(DecideRow.Command)(queued.command)).toBe(true)
-    expect(queued.command).toMatchObject({
-      step: "press-1",
-      row: "row-2",
-      opening: 2,
-      madeOn: 4,
-      sawGroup: 7,
-      saw: 6,
-      sawUndone: 2,
-      covered: true,
-      asItReads: false,
-      flags: '{"stored":"replace"}'
-    })
+    expect(queued.command).toEqual(
+      DecideRow.Command.make({
+        importId: at.importId,
+        step: "press-1",
+        row: RowId.make("row-2"),
+        label: "Replace the item",
+        opening: 2,
+        madeOn: 4,
+        sawGroup: 7,
+        saw: 6,
+        sawUndone: 2,
+        covered: true,
+        asItReads: false,
+        flags: '{"stored":"replace"}'
+      })
+    )
   })
 )
 
@@ -76,16 +80,19 @@ it.effect(
       ]
     })
     const queued = yield* queueReviewPress({ ...at, press })
-    expect(S.is(DecideGroup.Command)(queued.command)).toBe(true)
-    expect(queued.command).toMatchObject({
-      step: "press-2",
-      opening: 2,
-      madeOn: 4,
-      seen: 9,
-      count: 2,
-      patch: '[{"kind":"stored","choice":"keep"},{"kind":"leaveOut"}]',
-      rows: '[["row-2"],["row-3"]]'
-    })
+    expect(queued.command).toEqual(
+      DecideGroup.Command.make({
+        importId: at.importId,
+        step: "press-2",
+        label: "Review two rows",
+        opening: 2,
+        madeOn: 4,
+        seen: 9,
+        count: 2,
+        patch: '[{"kind":"stored","choice":"keep"},{"kind":"leaveOut"}]',
+        rows: '[["row-2"],["row-3"]]'
+      })
+    )
   })
 )
 

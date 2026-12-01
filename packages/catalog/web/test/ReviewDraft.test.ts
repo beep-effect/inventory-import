@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as Deferred from "effect/Deferred"
@@ -526,7 +526,7 @@ describe("leaving the Review step and coming back", () => {
       yield* settle
       leave()
       yield* settle
-      expect(O.isNone(t.draft().held)).toBe(true)
+      assertNone(t.draft().held)
       expect(R.isEmptyReadonlyRecord(t.draft().unsent)).toBe(true)
     })
   )
@@ -578,7 +578,7 @@ describe("the review's input", () => {
       t.registry.mount(reviewInput(id))
       yield* settle
       const first = t.registry.get(reviewInput(id))
-      expect(O.isSome(first)).toBe(true)
+      assertTrue(O.isSome(first))
       // The same import decoded anew, one revision on: every part a new object with the same values.
       t.give(t.atRevision({ revision: 11, decisions: { "row-1": out }, suggestions: [], choices: [] }))
       yield* settle

@@ -10,8 +10,8 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { DraftEvent, RowChanges, RowDecision, Sides, Stepped } from "../Draft.state.ts"
-import { ConfirmPhase, Draft, Line, Picture, Side } from "../Draft.state.ts"
+import type { DraftEvent, RowChanges, RowDecision, Sides } from "../Draft.state.ts"
+import { ConfirmPhase, Draft, Line, Picture, Side, Stepped } from "../Draft.state.ts"
 import {
   DraftEffect,
   Said,
@@ -52,10 +52,14 @@ export const failing: {
 } = dual(3, (draft: Draft, id: number, said: Said): Stepped =>
   O.match(outWith(draft, id), {
     onNone: () => only(withoutStray(draft, id)),
-    onSome: (rows) => ({
-      draft: { ...landingUnknown(draft, rows), confirm: ConfirmPhase.Enum.idle },
-      effects: [DraftEffect.cases.Say.make({ what: said })]
-    })
+    onSome: (rows) =>
+      Stepped.make(
+        {
+          draft: { ...landingUnknown(draft, rows), confirm: ConfirmPhase.Enum.idle },
+          effects: [DraftEffect.cases.Say.make({ what: said })]
+        },
+        { disableChecks: true }
+      )
   })
 )
 
@@ -131,7 +135,9 @@ export const answeringStray: {
         ...withoutStray(draft, event.id),
         flight: O.map(draft.flight, (flight) => ({ ...flight, rows: R.map(flight.rows, also) })),
         unsent: R.map(draft.unsent, also),
-        lines: R.map(draft.lines, (line, rowId) => ({ ...line, sides: A.map(line.sides, (side) => also(side, rowId)) }))
+        lines: R.map(draft.lines, (line, rowId) =>
+          Line.make({ ...line, sides: A.map(line.sides, (side) => also(side, rowId)) })
+        )
       }
       // A row it sent that somebody decided since was not written: hers is still with her, never dropped because the
       // draft it went out from is gone. Only a row nothing has accounted for (`Stray.owed`): the closed picture held it
@@ -201,7 +207,13 @@ export const answeringStray: {
       // and of those somebody decided since, so a line it draws still stands over what is known until then.
       return O.isNone(next.held) || event.revision <= Draft.heldAt(next)
         ? only(next)
-        : { draft: landing(next, { ...stored, ...decided }, event.revision), effects: [DraftEffect.cases.Ask.make({})] }
+        : Stepped.make(
+            {
+              draft: landing(next, { ...stored, ...decided }, event.revision),
+              effects: [DraftEffect.cases.Ask.make({})]
+            },
+            { disableChecks: true }
+          )
     }
   })
 )
@@ -224,7 +236,7 @@ export const answering: {
   )
   const proved: RowChanges = { ...storedOf(changesOf(sent), event), ...decided }
   // What the person decided of the same rows since they were sent stands over what the server now holds of each.
-  const answered = editing({ ...draft, flight: O.none() }, (book) => {
+  const answered = editing(Draft.make({ ...draft, flight: O.none() }, { disableChecks: true }), (book) => {
     for (const [rowId, side] of R.toEntries(sent)) {
       if (R.has(since, rowId)) {
         const asks: Side = {
@@ -271,7 +283,11 @@ export const answering: {
   })
   const moved = O.match(answered.held, {
     // No picture to move on: the rows wait over whatever is read next.
-    onNone: (): Stepped => ({ draft: landing(answered, proved, revision), effects: [DraftEffect.cases.Ask.make({})] }),
+    onNone: (): Stepped =>
+      Stepped.make(
+        { draft: landing(answered, proved, revision), effects: [DraftEffect.cases.Ask.make({})] },
+        { disableChecks: true }
+      ),
     onSome: (held): Stepped => {
       // A picture read after the save is already held: the rows are in it.
       if (revision <= held.revision) return only(answered)
@@ -286,14 +302,20 @@ export const answering: {
           (change, rowId) => !(R.has(decided, rowId) && sameDecision(change, R.get(held.decisions, rowId)))
         )
         const picture = Picture.make({ revision, decisions: over(held.decisions, moves) }, { disableChecks: true })
-        return {
-          draft: { ...answered, held: O.some(picture) },
-          effects: [DraftEffect.cases.Put.make(picture, { disableChecks: true })]
-        }
+        return Stepped.make(
+          {
+            draft: { ...answered, held: O.some(picture) },
+            effects: [DraftEffect.cases.Put.make(picture, { disableChecks: true })]
+          },
+          { disableChecks: true }
+        )
       }
       // Somebody else saved in between, or the save changed nothing and the draft is further on than the picture held:
       // that picture is behind. The rows stay on screen over it, and the import is asked again, at once.
-      return { draft: landing(answered, proved, revision), effects: [DraftEffect.cases.Ask.make({})] }
+      return Stepped.make(
+        { draft: landing(answered, proved, revision), effects: [DraftEffect.cases.Ask.make({})] },
+        { disableChecks: true }
+      )
     }
   })
   // A SKU the person typed may belong to an item that is already there: ask the server which are, once it has the
@@ -309,7 +331,9 @@ export const answering: {
   ]
   const next = lined({ ...moved.draft, typed })
   if (next.confirm !== ConfirmPhase.Enum.waiting)
-    return then(then({ draft: next, effects }, sending), (after) => only(letGo(after)))
+    return then(then(Stepped.make({ draft: next, effects }, { disableChecks: true }), sending), (after) =>
+      only(letGo(after))
+    )
   // The confirm that waited for this save goes now, on the picture the save left, when that picture is the person's
   // own doing: moved on by this save alone, or not moved at all, and no picture later than the save's own came while
   // it waited. Otherwise the import changed in between, and the confirm is held back: read already when the later
@@ -317,13 +341,19 @@ export const answering: {
   const later = O.exists(next.seenWhileWaiting, (seen) => seen > revision)
   const own = O.isNone(next.landed) && !A.isReadonlyArrayNonEmpty(notApplied) && !later
   if (own || !R.isEmptyReadonlyRecord(next.lines)) {
-    return then(then({ draft: next, effects }, confirming), (after) =>
+    return then(then(Stepped.make({ draft: next, effects }, { disableChecks: true }), confirming), (after) =>
       after.confirm === ConfirmPhase.Enum.idle ? sending(after) : only(after)
     )
   }
   const heldBack = holdingBack(next, { until: revision, accepts: notApplied })
   const read = O.exists(heldBack.heldBack, (why) => why.read)
-  return then({ draft: heldBack, effects: read ? effects : [...effects, DraftEffect.cases.Ask.make({})] }, sending)
+  return then(
+    Stepped.make(
+      { draft: heldBack, effects: read ? effects : [...effects, DraftEffect.cases.Ask.make({})] },
+      { disableChecks: true }
+    ),
+    sending
+  )
 })
 
 /** Rows not written because they were decided otherwise, said off the review by what their lines can say of them. */

@@ -17,7 +17,7 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/S
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
 import type { Draft } from "../../src/Draft.state.ts"
-import { DraftEvent, Line, Side, Waiting, emptyDraft, over, sameDecision } from "../../src/Draft.state.ts"
+import { DraftEvent, Line, Side, TakenBackAt, Waiting, emptyDraft, over, sameDecision } from "../../src/Draft.state.ts"
 import { decisionsIn } from "../../src/internal/draftNaming.ts"
 import { keptForm } from "../../src/internal/storedWaiting.ts"
 import type { Value, World } from "./draftWorld.ts"
@@ -266,7 +266,7 @@ export const runIn: {
         matchedAt: revision,
         takenBack: A.isReadonlyArrayEmpty(rows)
           ? world.current.server.takenBack
-          : [...world.current.server.takenBack, { revision, rows }]
+          : [...world.current.server.takenBack, TakenBackAt.make({ revision, rows })]
       })
     },
     // Somebody else confirms the import as the server holds it: it is closed, one revision on.

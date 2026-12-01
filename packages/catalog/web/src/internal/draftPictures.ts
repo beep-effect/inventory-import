@@ -11,13 +11,14 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { DraftEvent, Named, Side, Stepped, TakenBackAt } from "../Draft.state.ts"
+import type { DraftEvent, Named, Side, TakenBackAt } from "../Draft.state.ts"
 import {
   ConfirmPhase,
   Draft,
   DraftEffect,
   Picture,
   Said,
+  Stepped,
   Stray,
   Waiting,
   changesBetween,
@@ -50,10 +51,13 @@ export const letGo = (draft: Draft): Draft =>
 const restarting = (input: { readonly before: Draft; readonly after: Draft; readonly announce: boolean }): Stepped =>
   Eq.equals(shown(input.before), shown(input.after))
     ? only(input.after)
-    : {
-        draft: { ...input.after, epoch: input.after.epoch + 1 },
-        effects: [DraftEffect.cases.Restart.make({ announce: input.announce })]
-      }
+    : Stepped.make(
+        {
+          draft: { ...input.after, epoch: input.after.epoch + 1 },
+          effects: [DraftEffect.cases.Restart.make({ announce: input.announce })]
+        },
+        { disableChecks: true }
+      )
 
 /**
  * The import can no longer be decided (somebody confirmed it, or it was taken back): the draft ends, and nothing is
@@ -64,7 +68,7 @@ export const closing: {
   (draft: Draft, picture: Picture): Stepped
   (picture: Picture): (draft: Draft) => Stepped
 } = dual(2, (draft: Draft, picture: Picture): Stepped => {
-  const alive = O.map(waiting({ ...draft, ended: false }), decisionsIn)
+  const alive = O.map(waiting(Draft.make({ ...draft, ended: false }, { disableChecks: true })), decisionsIn)
   const ended = startAgain(draft)
   // The save that is out becomes a stray. Each of its rows is named here, or stands under a later decision of hers that
   // is, but one the picture holds as sent: that one is owed its answer.
@@ -89,21 +93,24 @@ export const closing: {
       )
     })
   })
-  return {
-    draft: {
-      ...ended,
-      strays,
-      onScreen: draft.onScreen,
-      leftOver: leaving(
-        draft,
-        O.flatMap(alive, (named) => againstImport(named, picture.decisions))
-      ),
-      saidByClose: joined([draft.saidByClose, O.flatMap(alive, (named) => saidByImport(named, picture.decisions))]),
-      ended: true,
-      endedOn: picture.decisions
+  return Stepped.make(
+    {
+      draft: {
+        ...ended,
+        strays,
+        onScreen: draft.onScreen,
+        leftOver: leaving(
+          draft,
+          O.flatMap(alive, (named) => againstImport(named, picture.decisions))
+        ),
+        saidByClose: joined([draft.saidByClose, O.flatMap(alive, (named) => saidByImport(named, picture.decisions))]),
+        ended: true,
+        endedOn: picture.decisions
+      },
+      effects: [DraftEffect.cases.Restart.make({ announce: false })]
     },
-    effects: [DraftEffect.cases.Restart.make({ announce: false })]
-  }
+    { disableChecks: true }
+  )
 })
 
 /** A picture of an import that can still be decided: the draft follows it. */
@@ -115,7 +122,7 @@ const following: {
     // The first picture seen is where the region starts.
     onNone: () => {
       const landed = O.filter(draft.landed, (rows) => rows.at > picture.revision)
-      const after = { ...draft, held: O.some(picture), landed }
+      const after = Draft.make({ ...draft, held: O.some(picture), landed }, { disableChecks: true })
       return only({ ...after, typed: typedSkus(Draft.known(after)) })
     },
     onSome: (held) => {
@@ -172,13 +179,16 @@ export const arriving: {
   // The confirm that is out is this screen's own: its answer says whether it is the one that closed the import.
   if (!event.open) {
     return draft.confirm === ConfirmPhase.Enum.out
-      ? only({ ...draft, closedSeen: O.some(picture), confirms: O.some(confirms) })
+      ? only(Draft.make({ ...draft, closedSeen: O.some(picture), confirms: O.some(confirms) }, { disableChecks: true }))
       : closing(draft, picture)
   }
   // Open again after it had ended (reopened to review again): what was left over is said now, unless the result has
   // named it already, and is not sent into the reopened import.
   const reopened: Draft = draft.ended
-    ? { ...draft, ended: false, endedOn: {}, leftOver: O.none(), saidByClose: O.none() }
+    ? Draft.make(
+        { ...draft, ended: false, endedOn: {}, leftOver: O.none(), saidByClose: O.none() },
+        { disableChecks: true }
+      )
     : draft
   // What the closed picture already said of hers, and the reopened import says otherwise, is named with it: had that
   // picture not come first, it would be named as outlived below. A closed picture that arrives late then decides
@@ -232,7 +242,9 @@ export const arriving: {
   const named: ReadonlyArray<DraftEffect> = A.map(A.getSomes([unnamed, outlived]), (what) =>
     DraftEffect.cases.Say.make({ what: Said.cases.Outlived.make(what) })
   )
-  const arrived = then({ draft: followed, effects: named }, (now) => following(now, picture, event.takenBack))
+  const arrived = then(Stepped.make({ draft: followed, effects: named }, { disableChecks: true }), (now) =>
+    following(now, picture, event.takenBack)
+  )
   // An answer of the server's: it can be reached, so what waits goes. The view the tab holds, given while it is asked
   // anew, is no answer: the one that is out brings it.
   return isAnswer ? then(arrived, sending) : arrived

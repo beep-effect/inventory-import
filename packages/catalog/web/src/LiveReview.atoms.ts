@@ -15,6 +15,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Semaphore from "effect/Semaphore"
+import * as Tuple from "effect/Tuple"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
@@ -22,13 +23,13 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { toast } from "sonner"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import * as Fold from "@inventory/catalog-domain/Review/ReviewFold.rules"
-import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
-import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatches.value"
 import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
@@ -41,20 +42,27 @@ import { browserLocks, lockOf, takingOf, thisTab } from "@inventory/client/TabAt
 import { RequestId } from "@inventory/kernel/Ids"
 import { restored } from "@inventory/review/ReviewDraft"
 import type { HistoryPress, Act as ReviewAct, ReviewState } from "@inventory/review/ReviewTypes"
-import { Act, ReviewHistory } from "@inventory/review/ReviewTypes"
+import { Act, HistoryStep, ReviewHistory } from "@inventory/review/ReviewTypes"
 
 import { catalogKeys } from "./Catalog.data.ts"
 import { catalogModel } from "./Catalog.runtime.ts"
 import { rememberReviewWaiting } from "./Draft.atoms.ts"
-import type { LinePick } from "./Draft.state.ts"
-import { Keep, Side } from "./Draft.state.ts"
+import { Keep, LinePick, Side } from "./Draft.state.ts"
 import { toRegionDecisions } from "./ImportReview.rules.ts"
 import { importView, importReviewOf as liveReview } from "./Imports.atoms.ts"
 import { staysAfterUndo } from "./UndoStays.rules.ts"
 import type { QueuedReviewAct } from "./internal/QueuedReviewAct.schema.ts"
-import { ReviewActEntry } from "./internal/QueuedReviewAct.schema.ts"
+import {
+  ActHeld,
+  ActNotSaved,
+  ActWaiting,
+  QueuedCommand,
+  ReviewActEntry,
+  ReviewActState
+} from "./internal/QueuedReviewAct.schema.ts"
 import type { LineShown } from "./internal/draftHolds.ts"
-import { retryQueuedReviewAct } from "./internal/retryQueuedReviewAct.ts"
+import { Retry, retryQueuedReviewAct } from "./internal/retryQueuedReviewAct.ts"
+import { Outcome } from "./internal/reviewActOutcome.ts"
 import { acknowledgeAct, resumeActs } from "./internal/reviewActQueue.ts"
 import {
   ReviewQueueNotKept,
@@ -89,6 +97,8 @@ const history = perKey((id: ImportId) =>
 const changes = catalogModel.watched((client, id: ImportId) => client.ImportActs.watch(id))
 
 type Queue = ReadonlyArray<ReviewActEntry>
+/** An entry the model refused: held for a choice, or not saved. */
+const isRefused = ReviewActEntry.isAnyOf([ReviewActState.Enum.held, ReviewActState.Enum.notSaved])
 const empty: Queue = []
 const tabQueue = perKey((_key: string) => Atom.make<O.Option<Queue>>(O.none()).pipe(Atom.keepAlive))
 const queueLock = perKey((_key: string) => Atom.make(Semaphore.makeUnsafe(1)).pipe(Atom.keepAlive))
@@ -122,9 +132,9 @@ const shownWith = ({ read, queue }: { readonly read: ReviewRead; readonly queue:
   A.reduce(
     queue,
     R.fromEntries(A.map(read.decisions, (row): readonly [string, RowDecision] => [row.row, row.decision])),
-    (decisions, { act, state }) => {
-      if (state === "held" || state === "notSaved") return decisions
-      return Match.value(act.command).pipe(
+    (decisions, entry) => {
+      if (isRefused(entry)) return decisions
+      return Match.value(entry.act.command).pipe(
         Match.tagsExhaustive({
           DecideRow: ({ row, flags }) =>
             O.match(S.decodeOption(FlagsText)(flags), {
@@ -163,7 +173,7 @@ export const liveReviewDecisions = perKey((id: ImportId) =>
   )
 )
 
-const isRow = S.is(DecideRow.Command)
+const isRow = QueuedCommand.guards.DecideRow
 
 /** A refused row stays visible with the saved decision and the tab's own side. */
 export const liveReviewLines = perKey((id: ImportId) =>
@@ -172,21 +182,21 @@ export const liveReviewLines = perKey((id: ImportId) =>
     if (O.isNone(read)) return {}
     return A.reduce(get(keptQueue(id)), R.empty<string, LineShown>(), (lines, entry) => {
       const { command } = entry.act
-      if ((entry.state !== "held" && entry.state !== "notSaved") || !isRow(command)) return lines
+      if (!isRefused(entry) || !isRow(command)) return lines
       const decision = S.decodeOption(FlagsText)(command.flags)
       const saved = O.map(
         A.findFirst(read.value.decisions, (row) => row.row === command.row),
         (row) => row.decision
       )
-      const refused =
-        entry.state === "notSaved"
-          ? O.map(entry.refusal, ({ rejection }) => sayError(rejection, { fields: {} }).sentence)
-          : O.none()
+      const refused = ReviewActEntry.guards.notSaved(entry)
+        ? O.map(entry.refusal, ({ rejection }) => sayError(rejection, { fields: {} }).sentence)
+        : O.none()
+      const held = ReviewActEntry.guards.held(entry)
       const side = Side.make({
         decision,
         madeOn: command.madeOn,
         here: true,
-        overtaken: entry.state === "held",
+        overtaken: held,
         refused
       })
       const earlier = O.match(R.get(lines, command.row), { onNone: () => [], onSome: (line) => line.sides })
@@ -196,7 +206,7 @@ export const liveReviewLines = perKey((id: ImportId) =>
           sides: A.append(earlier, side),
           theirs: O.some(saved),
           going: O.none(),
-          since: entry.state === "held"
+          since: held
         }
       }
     })
@@ -207,12 +217,12 @@ export const liveReviewLines = perKey((id: ImportId) =>
 export const liveReviewRefusals = perKey((id: ImportId) =>
   Atom.map(keptQueue(id), (queue) =>
     A.getSomes(
-      A.map(queue, ({ state, act, refusal }) => {
-        if ((state !== "held" && state !== "notSaved") || isRow(act.command)) return O.none()
-        return O.map(refusal, ({ rejection }) => ({
-          commandId: act.commandId,
+      A.map(queue, (entry) => {
+        if (!isRefused(entry) || isRow(entry.act.command)) return O.none()
+        return O.map(entry.refusal, ({ rejection }) => ({
+          commandId: entry.act.commandId,
           sentence: sayError(rejection, { fields: {} }).sentence,
-          dismiss: state === "notSaved"
+          dismiss: ReviewActEntry.guards.notSaved(entry)
         }))
       })
     )
@@ -233,16 +243,107 @@ const stateOnModel = perKey((id: ImportId) =>
 /** The model's review state is read-only. The region sends acts through its separate press atoms. */
 export const liveReviewState = stateOnModel
 
+/** What a run of the tab's queue was asked to do. */
+const RunKind = LiteralKit(["open", "press", "history", "retry", "settle", "dismiss"]).annotate({
+  description: "Open the queue, queue a press or a history press, retry, settle held rows, or dismiss a refusal"
+})
+declare namespace RunKind {
+  export type Encoded = "open" | "press" | "history" | "retry" | "settle" | "dismiss"
+}
+
+class RunOpen extends S.Opaque<RunOpen, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag(RunKind.Enum.open) }).annotate({ description: "Open the tab's queue and send what waits" })
+) {}
+declare namespace RunOpen {
+  export interface Encoded {
+    readonly kind: "open"
+  }
+}
+
+class RunPress extends S.Opaque<RunPress, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag(RunKind.Enum.press),
+    press: Act.annotateKey({ description: "The row or group press the region made" })
+  }).annotate({ description: "Queue a press of the region" })
+) {}
+declare namespace RunPress {
+  export interface Encoded {
+    readonly kind: "press"
+    readonly press: ReviewAct.Encoded
+  }
+}
+
+class RunHistory extends S.Opaque<RunHistory, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag(RunKind.Enum.history),
+    direction: LiteralKit(["undo", "redo"]).annotateKey({ description: "Whether the step is undone or redone" }),
+    step: HistoryStep
+  }).annotate({ description: "Queue an Undo or a Redo of the history" })
+) {}
+declare namespace RunHistory {
+  export interface Encoded {
+    readonly kind: "history"
+    readonly direction: "undo" | "redo"
+    readonly step: HistoryStep.Encoded
+  }
+}
+
+class RunRetry extends S.Opaque<RunRetry, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag(RunKind.Enum.retry) }).annotate({ description: "Try the tab's held acts again" })
+) {}
+declare namespace RunRetry {
+  export interface Encoded {
+    readonly kind: "retry"
+  }
+}
+
+class RunSettle extends S.Opaque<RunSettle, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag(RunKind.Enum.settle),
+    picks: S.Array(LinePick).annotateKey({ description: "The side the person kept for each held row" })
+  }).annotate({ description: "Settle held rows by the person's picks" })
+) {}
+declare namespace RunSettle {
+  export interface Encoded {
+    readonly kind: "settle"
+    readonly picks: ReadonlyArray<LinePick.Encoded>
+  }
+}
+
+class RunDismiss extends S.Opaque<RunDismiss, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag(RunKind.Enum.dismiss),
+    dismissed: RequestId.annotateKey({ description: "The refused act whose message the person dismissed" })
+  }).annotate({ description: "Forget a refused act the person dismissed" })
+) {}
+declare namespace RunDismiss {
+  export interface Encoded {
+    readonly kind: "dismiss"
+    readonly dismissed: RequestId.Encoded
+  }
+}
+
+/** One request to the tab's queue, each carrying only what it needs. */
+const RunRequest = RunKind.mapMembers(() =>
+  Tuple.make(RunOpen, RunPress, RunHistory, RunRetry, RunSettle, RunDismiss)
+).pipe(S.annotate({ description: "One request to the tab's review queue" }), S.toTaggedUnion("kind"))
+type RunRequest = typeof RunRequest.Type
+declare namespace RunRequest {
+  export type Encoded =
+    | RunOpen.Encoded
+    | RunPress.Encoded
+    | RunHistory.Encoded
+    | RunRetry.Encoded
+    | RunSettle.Encoded
+    | RunDismiss.Encoded
+}
+
 type Input = {
-  readonly kind: "open" | "press" | "history" | "retry" | "settle" | "dismiss"
+  readonly request: RunRequest
   readonly id: ImportId
   readonly key: string
   readonly tab: string
   readonly read: O.Option<ReviewRead>
-  readonly press: O.Option<ReviewAct>
-  readonly history: O.Option<HistoryPress>
-  readonly picks?: ReadonlyArray<LinePick>
-  readonly dismissed?: RequestId
 }
 
 const remember = ({
@@ -273,22 +374,8 @@ const keep = Effect.fnUntraced(function* ({
   remember({ registry, key, queue })
 })
 
-const setEntry = ({
-  queue,
-  act,
-  state,
-  refusal
-}: {
-  readonly queue: Queue
-  readonly act: QueuedReviewAct
-  readonly state: ReviewActEntry["state"]
-  readonly refusal?: QueuedActRefused
-}): Queue =>
-  A.map(queue, (entry) =>
-    entry.act.commandId === act.commandId
-      ? ReviewActEntry.make({ act, state, refusal: O.fromUndefinedOr(refusal) })
-      : entry
-  )
+const setEntry = ({ queue, entry }: { readonly queue: Queue; readonly entry: ReviewActEntry }): Queue =>
+  A.map(queue, (current) => (current.act.commandId === entry.act.commandId ? entry : current))
 
 const queueIn = ({ registry, key }: { readonly registry: Registry; readonly key: string }): Queue =>
   O.match(registry.get(tabQueue(key)), { onNone: () => empty, onSome: (queue) => queue })
@@ -336,7 +423,7 @@ const askAgain = ({ registry, id }: { readonly registry: Registry; readonly id: 
   importView(id).askAgain(registry, O.none())
 }
 
-const isGroupUndo = S.is(UndoGroup.Command)
+const isGroupUndo = QueuedCommand.guards.UndoGroup
 
 /**
  * Once a group's undo has landed, the rows of it another person changed since, which stay as they are, said once:
@@ -383,25 +470,23 @@ const runQueue = apiRuntime.fn<Input>()(
           yield* takeUp({ key, tab: input.tab, registry, stillHere })
         })
       )
+      const { request } = input
       if (O.isSome(input.read)) {
         const commandId = RequestId.make(SecureRandom.uuidV4Unsafe())
         const read = input.read.value
-        const act = yield* O.match(input.press, {
-          onSome: (press) => queuePressOnReview({ importId: id, read, commandId, press }).pipe(Effect.asSome),
-          onNone: () =>
-            O.match(input.history, {
-              onNone: () => Effect.succeedNone,
-              onSome: ({ step: selected, direction }) =>
-                queueHistoryPress({ client, importId: id, read, commandId, selected, direction })
-            })
+        const act = yield* RunRequest.match(request, {
+          press: ({ press }) => queuePressOnReview({ importId: id, read, commandId, press }).pipe(Effect.asSome),
+          history: ({ step: selected, direction }) =>
+            queueHistoryPress({ client, importId: id, read, commandId, selected, direction }),
+          open: () => Effect.succeedNone,
+          retry: () => Effect.succeedNone,
+          settle: () => Effect.succeedNone,
+          dismiss: () => Effect.succeedNone
         })
         if (O.isSome(act)) {
           yield* lock.withPermit(
             Effect.suspend(() => {
-              const queue = A.append(
-                queueIn({ registry, key }),
-                ReviewActEntry.make({ act: act.value, state: "waiting" })
-              )
+              const queue = A.append(queueIn({ registry, key }), ActWaiting.make({ act: act.value }))
               return keep({ key, registry, queue }).pipe(
                 Effect.tapError(() => Effect.sync(() => remember({ registry, key, queue })))
               )
@@ -409,7 +494,7 @@ const runQueue = apiRuntime.fn<Input>()(
           )
         }
       }
-      if (input.kind === "dismiss") {
+      if (RunRequest.guards.dismiss(request)) {
         yield* lock.withPermit(
           Effect.suspend(() =>
             keep({
@@ -417,22 +502,21 @@ const runQueue = apiRuntime.fn<Input>()(
               key,
               queue: A.filter(
                 queueIn({ registry, key }),
-                (entry) => entry.act.commandId !== input.dismissed || entry.state !== "notSaved"
+                (entry) => entry.act.commandId !== request.dismissed || !ReviewActEntry.guards.notSaved(entry)
               )
             })
           )
         )
       }
-      if (input.kind === "settle" && O.isSome(input.read)) {
+      if (RunRequest.guards.settle(request) && O.isSome(input.read)) {
         const read = input.read.value
-        for (const pick of O.match(O.fromUndefinedOr(input.picks), { onNone: () => [], onSome: (picks) => picks })) {
+        for (const pick of request.picks) {
           yield* lock.withPermit(
             Effect.gen(function* () {
               const queue = queueIn({ registry, key })
               const picked = A.filter(
                 queue,
-                ({ state, act }) =>
-                  (state === "held" || state === "notSaved") && isRow(act.command) && act.command.row === pick.rowId
+                (entry) => isRefused(entry) && isRow(entry.act.command) && entry.act.command.row === pick.rowId
               )
               const remaining = A.filter(queue, (entry) => !A.contains(picked, entry))
               if (Keep.guards.Theirs(pick.keep)) {
@@ -464,18 +548,20 @@ const runQueue = apiRuntime.fn<Input>()(
               yield* keep({
                 key,
                 registry,
-                queue: A.append(remaining, ReviewActEntry.make({ act: resent, state: "waiting" }))
+                queue: A.append(remaining, ActWaiting.make({ act: resent }))
               })
             })
           )
         }
       }
-      if (O.isSome(input.read) && (input.kind === "open" || input.kind === "retry")) {
+      if (O.isSome(input.read) && RunRequest.isAnyOf([RunKind.Enum.open, RunKind.Enum.retry])(request)) {
         const read = input.read.value
         for (const entry of queueIn({ registry, key })) {
-          if (entry.state !== "held" || O.isNone(entry.refusal)) continue
-          const retried = yield* retryQueuedReviewAct({ client, act: entry.act, refusal: entry.refusal.value, read })
-          if (retried.kind === "hold") continue
+          if (!ReviewActEntry.guards.held(entry)) continue
+          const { refusal } = entry
+          if (O.isNone(refusal)) continue
+          const retried = yield* retryQueuedReviewAct({ client, act: entry.act, refusal: refusal.value, read })
+          if (Retry.guards.hold(retried)) continue
           yield* lock.withPermit(
             Effect.gen(function* () {
               const queue = queueIn({ registry, key })
@@ -486,9 +572,11 @@ const runQueue = apiRuntime.fn<Input>()(
                 queue: A.flatMap(queue, (current) =>
                   current !== entry
                     ? [current]
-                    : retried.kind === "send"
-                      ? [ReviewActEntry.make({ act: retried.act, state: "waiting" })]
-                      : []
+                    : Retry.match(retried, {
+                        hold: () => [current],
+                        drop: () => [],
+                        send: ({ act }) => [ActWaiting.make({ act })]
+                      })
                 )
               })
             })
@@ -511,7 +599,7 @@ const runQueue = apiRuntime.fn<Input>()(
               keep({
                 key,
                 registry,
-                queue: setEntry({ queue: queueIn({ registry, key }), act, state: "waiting" })
+                queue: setEntry({ queue: queueIn({ registry, key }), entry: ActWaiting.make({ act }) })
               })
             )
           )
@@ -535,27 +623,28 @@ const runQueue = apiRuntime.fn<Input>()(
             const queue = queueIn({ registry, key })
             if (Result.isSuccess(sent)) return keep({ key, registry, queue: acknowledgeAct(queue, act.commandId) })
             if (!S.is(QueuedActRefused)(sent.failure))
-              return keep({ key, registry, queue: setEntry({ queue, act, state: "waiting" }) })
+              return keep({ key, registry, queue: setEntry({ queue, entry: ActWaiting.make({ act }) }) })
             const refused = sent.failure
             const said = sayError(refused.rejection, { fields: {} })
             if (stillHere()) void toast.error(said.title, { description: said.sentence })
-            if (refused.outcome === "NamedAndDropped" || refused.outcome === "PressAgain") {
+            if (Outcome.is.NamedAndDropped(refused.outcome) || Outcome.is.PressAgain(refused.outcome)) {
               return keep({ key, registry, queue: acknowledgeAct(queue, act.commandId) })
             }
+            const refusal = O.some(refused)
             return keep({
               key,
               registry,
               queue: setEntry({
                 queue,
-                act,
-                refusal: refused,
-                state: refused.outcome === "NotSaved" ? "notSaved" : "held"
+                entry: Outcome.is.NotSaved(refused.outcome)
+                  ? ActNotSaved.make({ act, refusal })
+                  : ActHeld.make({ act, refusal })
               })
             })
           }).pipe(
             Effect.tapError(() =>
               Effect.sync(() => {
-                const queue = setEntry({ queue: queueIn({ registry, key }), act, state: "waiting" })
+                const queue = setEntry({ queue: queueIn({ registry, key }), entry: ActWaiting.make({ act }) })
                 remember({ registry, key, queue })
               })
             )
@@ -581,19 +670,11 @@ const runQueue = apiRuntime.fn<Input>()(
 
 const dispatch = ({
   id,
-  kind,
-  press,
-  history,
-  picks,
-  dismissed,
+  request,
   registry
 }: {
   readonly id: ImportId
-  readonly kind: Input["kind"]
-  readonly press: O.Option<ReviewAct>
-  readonly history: O.Option<HistoryPress>
-  readonly picks?: ReadonlyArray<LinePick>
-  readonly dismissed?: RequestId
+  readonly request: RunRequest
   readonly registry: Registry
 }): void => {
   O.map(O.all({ key: registry.get(queueKey(id)), tab: registry.get(thisTab) }), ({ key, tab }) =>
@@ -601,14 +682,10 @@ const dispatch = ({
       registry,
       write: runQueue,
       value: {
-        kind,
+        request,
         id,
         key,
         tab,
-        press,
-        history,
-        ...O.match(O.fromUndefinedOr(picks), { onNone: () => ({}), onSome: (picks) => ({ picks }) }),
-        ...O.match(O.fromUndefinedOr(dismissed), { onNone: () => ({}), onSome: (dismissed) => ({ dismissed }) }),
         read: AsyncResult.value(registry.get(liveReview(id)))
       },
       ended: () => undefined
@@ -620,7 +697,7 @@ const dispatch = ({
 export const followLiveReview = perKey((id: ImportId) =>
   Atom.setIdleTTL(
     Atom.readable((get) => {
-      const open = () => dispatch({ id, kind: "open", press: O.none(), history: O.none(), registry: get.registry })
+      const open = () => dispatch({ id, request: RunOpen.make({}), registry: get.registry })
       get.subscribe(queueKey(id), open, { immediate: true })
       get.subscribe(changes(id), (change) => {
         if (AsyncResult.isSuccess(change)) askAgain({ registry: get.registry, id })
@@ -629,7 +706,7 @@ export const followLiveReview = perKey((id: ImportId) =>
         if (
           AsyncResult.isSuccess(read) &&
           !read.waiting &&
-          A.some(get.registry.get(keptQueue(id)), (entry) => entry.state === "held")
+          A.some(get.registry.get(keptQueue(id)), ReviewActEntry.guards.held)
         )
           open()
       })
@@ -644,8 +721,7 @@ export const followLiveReview = perKey((id: ImportId) =>
 export const liveReviewPress = perKey((id: ImportId) =>
   Atom.writable(
     () => undefined,
-    (ctx, press: ReviewAct) =>
-      dispatch({ id, kind: "press", press: O.some(press), history: O.none(), registry: ctx.get(registryOf) })
+    (ctx, press: ReviewAct) => dispatch({ id, request: RunPress.make({ press }), registry: ctx.get(registryOf) })
   )
 )
 
@@ -659,8 +735,7 @@ export const liveReviewHistory = perKey((id: ImportId) => ({
   ),
   onPress: Atom.writable(
     () => undefined,
-    (ctx, history: HistoryPress) =>
-      dispatch({ id, kind: "history", press: O.none(), history: O.some(history), registry: ctx.get(registryOf) })
+    (ctx, history: HistoryPress) => dispatch({ id, request: RunHistory.make(history), registry: ctx.get(registryOf) })
   )
 }))
 
@@ -668,8 +743,7 @@ export const liveReviewHistory = perKey((id: ImportId) => ({
 export const retryLiveReview = perKey((id: ImportId) =>
   Atom.writable(
     () => undefined,
-    (ctx, _request: void) =>
-      dispatch({ id, kind: "retry", press: O.none(), history: O.none(), registry: ctx.get(registryOf) })
+    (ctx, _request: void) => dispatch({ id, request: RunRetry.make({}), registry: ctx.get(registryOf) })
   )
 )
 
@@ -678,7 +752,7 @@ export const settleLiveReview = perKey((id: ImportId) =>
   Atom.writable(
     () => undefined,
     (ctx, picks: ReadonlyArray<LinePick>) =>
-      dispatch({ id, kind: "settle", press: O.none(), history: O.none(), picks, registry: ctx.get(registryOf) })
+      dispatch({ id, request: RunSettle.make({ picks }), registry: ctx.get(registryOf) })
   )
 )
 
@@ -687,6 +761,6 @@ export const dismissLiveReviewRefusal = perKey((id: ImportId) =>
   Atom.writable(
     () => undefined,
     (ctx, dismissed: RequestId) =>
-      dispatch({ id, kind: "dismiss", press: O.none(), history: O.none(), dismissed, registry: ctx.get(registryOf) })
+      dispatch({ id, request: RunDismiss.make({ dismissed }), registry: ctx.get(registryOf) })
   )
 )

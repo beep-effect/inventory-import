@@ -21,7 +21,7 @@ import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/De
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
-import type { Draft, MadeOn, Picture, RowChanges, Several, Waiting } from "../../src/Draft.state.ts"
+import type { Draft, MadeOn, Picture, RowChanges, Several, TakenBackAt, Waiting } from "../../src/Draft.state.ts"
 import { DraftEvent, emptyDraft, sameDecision } from "../../src/Draft.state.ts"
 import { shown } from "../../src/internal/draftHolds.ts"
 
@@ -339,7 +339,7 @@ export interface Snapshot extends Pick<Picture, "revision" | "decisions"> {
   readonly open: boolean
   readonly confirms: number
   readonly matchedAt: number
-  readonly takenBack: ReadonlyArray<{ readonly revision: number; readonly rows: ReadonlyArray<string> }>
+  readonly takenBack: ReadonlyArray<TakenBackAt>
 }
 
 /** A save that is out: what it carries, and what the server will answer once it has taken it. */
