@@ -1,7 +1,7 @@
 /**
  * `infra setup` and `infra export` as the owner runs them, through their commands: a run that stops prints why on
  * standard error and fails with `CheckFailed`, which only sets the exit code. Each case here stops before the first
- * tool, so the workstation is a stand-in that is never reached; what each step says is `InfraSetup.test.ts`'s and
+ * tool, so the workstation is a stand-in that is never reached (or, with no HOME, one that only prints a line); what each step says is `InfraSetup.test.ts`'s and
  * `DatabaseDump.test.ts`'s.
  *
  * @packageDocumentation
@@ -9,13 +9,15 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
-import { assertFailure } from "@effect/vitest/utils"
+import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import type * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
+import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import type * as Path from "effect/Path"
 import * as P from "effect/Predicate"
 import type * as Stdio from "effect/Stdio"
@@ -26,6 +28,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { CheckFailed } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { dumpDryRun } from "../src/commands/Infra/DatabaseDump.task.ts"
 import { infraExportCommand, infraSetupCommand } from "../src/commands/Infra/Infra.command.ts"
 import type { Choice, WorkstationShape } from "../src/commands/Infra/Workstation.service.ts"
 import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
@@ -107,6 +110,74 @@ layer(services)("infra, as it stops", (it) => {
       expect([logs, errors]).toEqual([
         [],
         ['"Prod!" is no stage\'s name: lower-case letters, digits, - and _. Nothing was started.']
+      ])
+    })
+  )
+})
+
+/**
+ * The same, with no HOME: a workstation whose only reachable step is saying a line, which it prints. A dry run needs no
+ * home folder; a run that would write one stops before its first question.
+ */
+const SaysOnly = Layer.mock(Workstation)({ say: (line) => Console.log(line) })
+
+const homeless = Layer.mergeAll(
+  SaysOnly,
+  Repo.layer(),
+  ConfigProvider.layer(ConfigProvider.fromUnknown({ USER: "ben" }))
+).pipe(Layer.provideMerge(NodeServices.layer), Layer.provide(Digest.layerWebCrypto))
+
+layer(homeless)("infra export, with no HOME", (it) => {
+  it.effect(
+    "prints a dry run's steps, which need no home folder",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      never,
+      | ChildProcessSpawner.ChildProcessSpawner
+      | FileSystem.FileSystem
+      | Path.Path
+      | Stdio.Stdio
+      | Terminal.Terminal
+      | Workstation
+    > {
+      const mark = yield* consoleMark
+      const result = yield* Effect.result(exportWith(["--stage", "prod", "--dry-run"]))
+      assertSuccess(result, undefined)
+      const [logs, errors] = yield* linesSince(mark)
+      expect([logs, errors]).toEqual([
+        dumpDryRun({
+          stage: "prod",
+          dryRun: true,
+          previewProfile: "inventory-preview",
+          productionProfile: "inventory-production",
+          home: O.none()
+        }),
+        []
+      ])
+    })
+  )
+
+  it.effect(
+    "says HOME is not set, on standard error, and fails with CheckFailed before it asks anything",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      never,
+      | ChildProcessSpawner.ChildProcessSpawner
+      | FileSystem.FileSystem
+      | Path.Path
+      | Stdio.Stdio
+      | Terminal.Terminal
+      | Workstation
+    > {
+      const mark = yield* consoleMark
+      const result = yield* Effect.result(exportWith(["--stage", "prod"]))
+      assertFailure(result, CheckFailed.make({}))
+      const [logs, errors] = yield* linesSince(mark)
+      expect([logs, errors]).toEqual([
+        [],
+        [
+          "HOME is not set, so there is no home folder to put the dump in. Set HOME to your home folder and run it again. Nothing was started."
+        ]
       ])
     })
   )
