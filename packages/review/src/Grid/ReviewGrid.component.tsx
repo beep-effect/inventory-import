@@ -36,20 +36,19 @@ import { choicesOf, rowsWord } from "../Draft/DraftWords.rules.ts"
 import { RowView } from "../Draft/values/RowView.value.ts"
 import { ColumnMatch } from "../Region/values/ColumnMatch.value.ts"
 import { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
-import { RegionScope, TableScope, density as keptDensity } from "../ReviewRegion.atoms.ts"
+import { RegionScope, TableScope } from "../ReviewRegion.atoms.ts"
 import type { ReviewRegionProps } from "../ReviewRegion.component.tsx"
-import { Detail, GroupRow, KindRow } from "./GridBands.tsx"
-import { Row } from "./GridRow.tsx"
-import { GridScope, lineMatch, reasonColumn } from "./ReviewGrid.atoms.ts"
-import { TanStackTable } from "./tanstackTable.adapter.ts"
-import { TanStackVirtual } from "./tanstackVirtual.adapter.ts"
+import { TanStackTable } from "../internal/tanstackTable.adapter.ts"
+import { density as keptDensity } from "./Density.atoms.ts"
+import { GridBandDetail, GridBandGroup, GridBandKind } from "./GridBand.component.tsx"
+import { GridRow } from "./GridRow.component.tsx"
+import { GridScope } from "./ReviewGrid.atoms.ts"
+import { reasonColumn } from "./ReviewGrid.data.ts"
+import { lineMatch } from "./ReviewGrid.rules.ts"
+import { TanStackVirtual } from "./TanStackVirtual.rules.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isColumnMatchUnmatched = ColumnMatch.guards.unmatched
-
-export { gridAtom, reasonColumn } from "./ReviewGrid.atoms.ts"
-export type { Grid } from "./ReviewGrid.atoms.ts"
-export type { Density, GroupActions, RowActions } from "../ReviewRegion.atoms.ts"
 
 /** A column that could not be found in the file: the choice sits in its own header, where the values will appear. */
 function MatchSelect(props: {
@@ -85,7 +84,8 @@ function MatchSelect(props: {
   })
 }
 
-type GridProps = {
+/** What `ReviewGrid` draws from: the one table instance, its states and the caller's cell form. */
+export type ReviewGridProps = {
   /** The one table instance: its column headers carry the sort and hide menu. */
   readonly table: TanstackTable<DataTableFeatures, RowView>
   readonly loading: boolean
@@ -104,7 +104,7 @@ type GridProps = {
  * and the row's actions on the right. Only the lines near the viewport are in the document. It reads the region it
  * is in (`RegionScope`, `TableScope`, `GridScope`): the lines, the rows, the actions.
  */
-export function ReviewGrid(props: GridProps) {
+export function ReviewGrid(props: ReviewGridProps) {
   const region = useAtomValue(RegionScope.use())
   const regionTable = useAtomValue(TableScope.use())
   const grid = useAtomValue(GridScope.use())
@@ -255,11 +255,11 @@ export function ReviewGrid(props: GridProps) {
                       data-index={item.index}
                       aria-rowindex={item.index + 2}
                     >
-                      <Detail view={view} columns={folded} />
+                      <GridBandDetail view={view} columns={folded} />
                     </StickyTableBand>
                   ),
                   Kind: (kind) => (
-                    <KindRow
+                    <GridBandKind
                       key={`kind:${kind.kind.id}`}
                       entry={kind}
                       span={span}
@@ -276,7 +276,7 @@ export function ReviewGrid(props: GridProps) {
                     </StickyTableBand>
                   ),
                   Group: ({ applied, group: heading }) => (
-                    <GroupRow
+                    <GridBandGroup
                       key={`group:${heading.id}`}
                       group={heading}
                       display={O.match(
@@ -308,7 +308,7 @@ export function ReviewGrid(props: GridProps) {
                       (group) => A.contains(group.rowIds, view.row.id)
                     )
                     return (
-                      <Row
+                      <GridRow
                         key={view.row.id}
                         view={view}
                         index={item.index}

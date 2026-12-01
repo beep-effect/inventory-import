@@ -50,6 +50,8 @@ import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.val
 import type { RowView } from "@inventory/review/Draft/values/RowView.value"
 import { openProblem, rivalOf } from "@inventory/review/Draft/values/RowView.value"
 import { Step } from "@inventory/review/Draft/values/Step.value"
+import { grid as gridAtom } from "@inventory/review/Grid/ReviewGrid.atoms"
+import { reasonColumn } from "@inventory/review/Grid/ReviewGrid.data"
 import { regionLayout } from "@inventory/review/Region/RegionLayout.atoms"
 import { Fix } from "@inventory/review/Region/values/Fix.value"
 import { Problem } from "@inventory/review/Region/values/Problem.value"
@@ -63,8 +65,6 @@ import type { UntickedRows } from "@inventory/review/SavedProgress/values/Untick
 import { columns, makeRows, problemKinds, recheck } from "@inventory/review/fixtures/fabrication"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
-
-import { gridAtom, reasonColumn } from "../src/internal/ReviewGrid.tsx"
 
 const preloadLogs: Array<{ readonly level: string; readonly message: unknown; readonly cause: Cause.Cause<unknown> }> =
   []

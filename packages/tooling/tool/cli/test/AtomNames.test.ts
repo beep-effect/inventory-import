@@ -248,8 +248,8 @@ layer(here)("laws atom-names, this repository's files", (it) => {
       expect(notices).toEqual([])
       const region = yield* read("packages/review/src/ReviewRegion.atoms.ts")
       expect(A.map(region, withoutLine)).toEqual(["regionAtom suffix region", "regionTableAtom suffix regionTable"])
-      const grid = yield* read("packages/review/src/internal/ReviewGrid.atoms.ts")
-      expect(A.map(grid, withoutLine)).toEqual(["gridAtom suffix grid"])
+      const grid = yield* read("packages/review/src/Grid/ReviewGrid.atoms.ts")
+      expect(grid).toEqual([])
       // The client's helper that ends in Of (`answerOf`) is a plain function, and Model.atoms.ts makes its atoms
       // inside one (`watchOne`). The client's perKey calls are in Model.runtime.ts, a runtime file the law never opens.
       const tab = yield* read("packages/client/src/Tab.atoms.ts")

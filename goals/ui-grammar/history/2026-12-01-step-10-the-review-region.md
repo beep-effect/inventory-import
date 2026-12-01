@@ -231,3 +231,45 @@ One commit for each part, in the plan's order (plan step 1 was the two questions
    Proven by breaking once: each of the two chunk specifiers pointed at a missing file, the type-check failed on each;
    the narrow layout read as medium in `RegionLayout.atoms.ts`, 1 review test failed. Not caught by any review test:
    `longValue` set to 80 (all 291 pass); unchanged code, moved as it was.
+
+9. **Grid/.** The grid's nine files moved into `Grid/`, each by git rename, and two of them split:
+   - `Density.atoms.ts` is `Grid/Density.atoms.ts` (`density`, key `review-density` as written), and its schema is
+     `Grid/values/Density.value.ts` (`Density`, identity `Density` as written). Root `ReviewRegion.atoms.ts` no longer
+     says `export { Density, density }`, nor `ReviewGrid` `export type { Density }`: their readers (the region's
+     component, `StoredKeys.test.ts`, `SavedProgress.test.ts`, the grid) import them from their own files.
+   - `internal/ReviewGrid.atoms.ts` split four ways: `Grid/ReviewGrid.atoms.ts` (`grid`, was `gridAtom`, and
+     `GridScope`); `Grid/ReviewGrid.runtime.ts` (`makeGrid`, the `Grid` interface, the private `Sign` schema, the row and
+     band heights, `nothingDrawn`, the `same*` helpers, `canLeadLine`); `Grid/ReviewGrid.data.ts` (`reasonColumn`);
+     `Grid/ReviewGrid.rules.ts` (`lineMatch`, and `Opened` and `Line` with it). The plan put `Opened` private in the
+     runtime, but `lineMatch` reads it and the runtime makes it, so it is exported from the rules file, as the decision
+     on in-memory unions says. Git sees the atoms file as no rename.
+   - `internal/ReviewGrid.tsx` is `Grid/ReviewGrid.component.tsx`: `GridProps` is `ReviewGridProps`, and its six
+     re-exports are gone (`GroupActions` and `RowActions`, which `ReviewQueue.tsx` read through it, from
+     `ReviewRegion.atoms.ts`).
+   - `internal/GridRow.tsx` is `Grid/GridRow.component.tsx` (`GridRow`, was `Row`, with `GridRowProps`);
+     `internal/GridBands.tsx` is `Grid/GridBand.component.tsx` (`GridBandDefault`, `GridBandDetail`, `GridBandKind`,
+     `GridBandGroup`, was `DefaultValue`, `Detail`, `KindRow`, `GroupRow`, each with its `<Component>Props` written out
+     of its inline type). `Detail`'s comment, which sat above `DefaultValue`, is back above its own function.
+   - `internal/GridWidths.rules.ts` is `Grid/GridWidths.rules.ts`; its three literal constants (`fillLeast`, `expander`,
+     `actionsChrome`) are `Grid/GridWidths.data.ts`.
+   - `internal/sizing.ts` is `Grid/ColumnPlan.rules.ts` (identity `sizing` as written);
+     `internal/tanstackVirtual.adapter.ts` is `Grid/TanStackVirtual.rules.ts`, and the defaults law's exception for it
+     names the new path, its reason unchanged. `test/ReviewLayout.test.ts` is `test/Grid/ReviewLayout.test.ts`.
+
+   `beep.modules` gains `Grid`. The atom-names test of the tooling reads `Grid/ReviewGrid.atoms.ts` and finds no
+   misnamed atom. `StoredKeys.test.ts` pins `Density`'s identity, which nothing pinned.
+
+   Lines fallen: block-files 8 (`Density.atoms.ts`, `GridBands.tsx`, `GridRow.tsx`, `GridWidths.rules.ts`,
+   `ReviewGrid.atoms.ts`, `ReviewGrid.tsx`, `sizing.ts`, `tanstackVirtual.adapter.ts`); props-types `GridBands.tsx` 4,
+   `GridRow.tsx` 1, `ReviewGrid.tsx` 1; atom-names `ReviewGrid.atoms.ts` 1; fast-refresh `ReviewGrid.tsx` 2 (the
+   ledger is empty and gone); module-folders `Density.atoms.ts` 1 and `test/ReviewLayout.test.ts` 1. Carried in the
+   defaults baseline with `held` and `from`: `ColumnPlan.rules.ts` `[1, 0, 0, 0]`, `GridRow.component.tsx` `[6, 0, 0, 0]`,
+   `GridWidths.rules.ts` `[2, 0, 0, 0]`, `ReviewGrid.runtime.ts` `[2, 0, 0, 0]` (from `ReviewGrid.atoms.ts`), and
+   `GridBand.component.tsx` `[2, 0, 0, 0]` (was 3; the law counts 2 in the same code). Moved with its rename:
+   test-asserts `Grid/ReviewLayout.test.ts` 2.
+
+   Proven by breaking once: the key `review-density` changed, 6 review tests failed; `Density`'s identity changed, the
+   new pin failed; `lineMatch` with the kind and rest cases swapped, 1 review test failed; `grid` named `gridAtom`
+   again, atom-names refused it; a literal constant added to `GridWidths.rules.ts`, block-files refused it. Not caught
+   by any review test: `reasonColumn`'s id `review:reason` (not stored), `fillLeast` at 60 and `expander` at 24
+   (all 291 pass); unchanged code, moved as it was.

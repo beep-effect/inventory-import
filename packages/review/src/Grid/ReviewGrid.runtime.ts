@@ -1,13 +1,11 @@
 /**
- * One grid's atoms and its virtual list: the lines it draws, the headings each row sits under, the widths for
- * the room it has and what is in view. Moved whole from `ReviewGrid.tsx`, which draws them.
+ * One grid's runtime: the lines it draws, the headings each row sits under, the widths for the room it has and
+ * what is in view, made in the atom that holds the grid. Moved from `ReviewGrid.atoms.ts`, which holds that atom.
  *
  * @packageDocumentation
  */
 
-import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as A from "effect/Array"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import { dual, identity } from "effect/Function"
@@ -16,7 +14,6 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import type * as Unify from "effect/Unify"
 import * as Atom from "effect/reactivity/Atom"
 
 import type { VirtualItem } from "@tanstack/react-virtual"
@@ -34,28 +31,20 @@ import { FilterId } from "../Region/values/FilterId.value.ts"
 import { Layout } from "../Region/values/Layout.value.ts"
 import { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
 import type { Region, RegionTable } from "../ReviewRegion.atoms.ts"
-import { density as keptDensity } from "../ReviewRegion.atoms.ts"
-import { actionsFit, expander, fillLeast, measureNeeds, statusFit } from "./GridWidths.rules.ts"
-import { AtomContext } from "./atomContext.adapter.ts"
-import { $ReviewId } from "./identity.ts"
-import { planColumns, priorityOf, sameColumnPlan } from "./sizing.ts"
-import { TanStackVirtual } from "./tanstackVirtual.adapter.ts"
+import { AtomContext } from "../internal/atomContext.adapter.ts"
+import { $ReviewId } from "../internal/identity.ts"
+import { planColumns, priorityOf, sameColumnPlan } from "./ColumnPlan.rules.ts"
+import { density as keptDensity } from "./Density.atoms.ts"
+import { expander, fillLeast } from "./GridWidths.data.ts"
+import { actionsFit, measureNeeds, statusFit } from "./GridWidths.rules.ts"
+import { reasonColumn } from "./ReviewGrid.data.ts"
+import type { Line } from "./ReviewGrid.rules.ts"
+import { Opened, lineMatch } from "./ReviewGrid.rules.ts"
+import { TanStackVirtual } from "./TanStackVirtual.rules.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isEntryGroup = Entry.guards.group
 const isEntryRow = Entry.guards.row
-
-/**
- * The region's own Reason column: the sentence behind each row that needs the person or cannot be fixed here, with or
- * without a fix. A `fill` column, cut to one line with the whole sentence one hover, focus or tap away.
- */
-export const reasonColumn: ReviewColumn = ReviewColumn.make({
-  display: identity,
-  id: "review:reason",
-  label: "Reason",
-  size: "fill",
-  width: O.some(240)
-})
 
 // The product's own tables run 36px rows. A row with a value under the name needs 44; a group heading has two lines.
 const rowHeight = 36
@@ -64,33 +53,6 @@ const tallRowHeight = 44
 const groupHeight = 56
 /** A band of one line: a kind's heading, the line after a kind's groups, a row's detail (measured once drawn). */
 const bandHeight = 36
-
-/** A line of the table: one of the region's entries, or the detail opened under a row. */
-/** A row's detail, drawn under it when the row is opened. */
-type Opened = Data.TaggedEnum<{ readonly Detail: { readonly view: RowView } }>
-const Opened = Data.taggedEnum<Opened>()
-const isOpenedDetail = Opened.$is("Detail")
-
-type Line = Entry | Opened
-
-/** What `lineMatch` does with each kind of line. */
-type LineCases<R> = {
-  readonly Row: (line: Extract<Entry, { readonly type: "row" }>) => R
-  readonly Group: (line: Extract<Entry, { readonly type: "group" }>) => R
-  readonly Kind: (line: Extract<Entry, { readonly type: "kind" }>) => R
-  readonly Rest: (line: Extract<Entry, { readonly type: "rest" }>) => R
-  readonly Detail: (line: Extract<Opened, { readonly _tag: "Detail" }>) => R
-}
-
-/** Every kind of line the grid draws, named: a new kind cannot be drawn without each pass saying what it does with it. */
-export const lineMatch: {
-  <R>(cases: LineCases<R>): (line: Line) => R | Unify.Unify<R>
-  <R>(line: Line, cases: LineCases<R>): R | Unify.Unify<R>
-} = dual(2, <R>(line: Line, cases: LineCases<R>): R | Unify.Unify<R> =>
-  isOpenedDetail(line)
-    ? Opened.$match(line, { Detail: cases.Detail })
-    : Entry.match(line, { row: cases.Row, group: cases.Group, kind: cases.Kind, rest: cases.Rest })
-)
 
 /** The headings a row sits under: the group whose heading is above it, and whether a kind's heading is. */
 type Heading = { readonly group: O.Option<FixGroup>; readonly sectioned: boolean }
@@ -250,7 +212,7 @@ const canLeadLine = (line: Line): line is Extract<Line, { readonly type: "group"
  * Makes one grid's atoms and its virtual list, in the atom that holds the grid (`ctx`): the list is given the number
  * of lines by a subscription that lives as long as that atom.
  */
-const makeGrid: {
+export const makeGrid: {
   (ctx: Atom.AtomContext): (input: { readonly region: Region; readonly table: RegionTable }) => Grid
   (input: { readonly region: Region; readonly table: RegionTable }, ctx: Atom.AtomContext): Grid
 } = dual(2, (input: { readonly region: Region; readonly table: RegionTable }, ctx: Atom.AtomContext): Grid => {
@@ -570,10 +532,3 @@ const makeGrid: {
     }
   }
 })
-
-/** One grid's atoms and its virtual list, as an atom made in the registry that first reads it. */
-export const gridAtom = (input: { readonly region: Region; readonly table: RegionTable }) =>
-  Atom.readable((get) => makeGrid(input, get))
-
-/** One grid's atoms, made once from the region it is in: its parts and the region's footer read them from here. */
-export const GridScope = ScopedAtom.make(gridAtom)

@@ -1,6 +1,6 @@
 /**
  * The grid's lines across the whole table: a row's detail, a problem kind's heading and a group's heading with
- * its answers. Moved whole from `ReviewGrid.tsx`.
+ * its answers. Moved whole from `ReviewGrid.tsx`, then from `GridBands.tsx`.
  *
  * @packageDocumentation
  */
@@ -36,15 +36,18 @@ import { EditForm } from "../Row/EditForm.component.tsx"
 import { GroupChange } from "../Row/GroupChange.component.tsx"
 import { Overlay } from "../Row/Overlay.component.tsx"
 import { Reason } from "../Row/Reason.component.tsx"
-import { actionsChrome, cellText, xsButton } from "./GridWidths.rules.ts"
+import { actionsChrome } from "./GridWidths.data.ts"
+import { cellText, xsButton } from "./GridWidths.rules.ts"
 
-/** The columns with no room in the table at this width, under their row: each label and its value, change and all. */
-/** An empty cell that takes a default when imported: the default, quieter, and said to be one ("0 EA, default"). */
-export function DefaultValue(props: {
+/** What `GridBandDefault` draws: the column and the default it takes. */
+export type GridBandDefaultProps = {
   readonly column: ReviewColumn
   readonly value: string
   readonly cells: TotalCells
-}) {
+}
+
+/** An empty cell that takes a default when imported: the default, quieter, and said to be one ("0 EA, default"). */
+export function GridBandDefault(props: GridBandDefaultProps) {
   return (
     <span className="text-muted-foreground">
       {shownWith(props.column, props.value, props.cells)}
@@ -53,7 +56,11 @@ export function DefaultValue(props: {
   )
 }
 
-export function Detail(props: { readonly view: RowView; readonly columns: ReadonlyArray<ReviewColumn> }) {
+/** What `GridBandDetail` draws: the row and the columns folded under it. */
+export type GridBandDetailProps = { readonly view: RowView; readonly columns: ReadonlyArray<ReviewColumn> }
+
+/** The columns with no room in the table at this width, under their row: each label and its value, change and all. */
+export function GridBandDetail(props: GridBandDetailProps) {
   const { view } = props
   return (
     // Lined up with the row's name: past the expand button and the row number.
@@ -72,7 +79,7 @@ export function Detail(props: { readonly view: RowView; readonly columns: Readon
               accepted={O.contains(decidedOf(view), "accepted")}
               empty={O.match(column.byDefault, {
                 onNone: () => <span className="text-muted-foreground">Not set</span>,
-                onSome: (present) => <DefaultValue column={column} value={present} cells={view.cells} />
+                onSome: (present) => <GridBandDefault column={column} value={present} cells={view.cells} />
               })}
             />
           </dd>
@@ -82,17 +89,20 @@ export function Detail(props: { readonly view: RowView; readonly columns: Readon
   )
 }
 
-/**
- * The heading of the problem kind on screen: its name, how many rows, what they need, and its answers for all of them.
- * The work list beside the table picks the kind, so the heading no longer folds.
- */
-export function KindRow(props: {
+/** What `GridBandKind` draws: a problem kind's heading. */
+export type GridBandKindProps = {
   readonly entry: Extract<Entry, { readonly type: "kind" }>
   readonly span: number
   readonly index: number
   readonly actions: GroupActions
   readonly readOnly: boolean
-}) {
+}
+
+/**
+ * The heading of the problem kind on screen: its name, how many rows, what they need, and its answers for all of them.
+ * The work list beside the table picks the kind, so the heading no longer folds.
+ */
+export function GridBandKind(props: GridBandKindProps) {
   const { kind, rowIds, safe } = props.entry
   return (
     <StickyTableBand span={props.span} data-kind-id={kind.id} aria-rowindex={props.index + 2}>
@@ -119,13 +129,8 @@ export function KindRow(props: {
   )
 }
 
-/**
- * A group of identical fixes as one decision, directly above the rows it would change, and the only place it is
- * offered. Two lines lined up with the columns below: the change (the file's spellings, an arrow, the proposed value,
- * how many rows) and under it the reason in full with who proposed it. Its answers sit under the actions column: the
- * accept, then the quieter ones, behind one "More" when the column has no room for them side by side.
- */
-export function GroupRow(props: {
+/** What `GridBandGroup` draws: a group's heading with its answers. */
+export type GridBandGroupProps = {
   readonly group: FixGroup
   readonly applied: boolean
   /** This group's accept is the screen's one filled button: the next thing to do. */
@@ -145,7 +150,15 @@ export function GroupRow(props: {
   readonly measure: (element: Element | null) => void
   /** How the group's column shows a value (`ReviewColumn.display`). */
   readonly display?: ((value: string) => string) | undefined
-}) {
+}
+
+/**
+ * A group of identical fixes as one decision, directly above the rows it would change, and the only place it is
+ * offered. Two lines lined up with the columns below: the change (the file's spellings, an arrow, the proposed value,
+ * how many rows) and under it the reason in full with who proposed it. Its answers sit under the actions column: the
+ * accept, then the quieter ones, behind one "More" when the column has no room for them side by side.
+ */
+export function GridBandGroup(props: GridBandGroupProps) {
   const { group } = props
   const rowIds = A.filter(group.rowIds, (rowId) => !HashSet.has(props.excluded, rowId))
   const n = rowIds.length

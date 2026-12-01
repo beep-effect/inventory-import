@@ -61,6 +61,7 @@
     "layer": "review",
     "modules": [
       "Draft",
+      "Grid",
       "Kept",
       "Region",
       "Row",

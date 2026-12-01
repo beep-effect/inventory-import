@@ -33,6 +33,7 @@ import { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
 import type { ReviewWords } from "../Region/values/ReviewWords.value.ts"
 import type { RowActionFor } from "../ReviewRegion.atoms.ts"
 import { longValue } from "../Row/CellValue.data.ts"
+import { actionsChrome, expander, fillLeast } from "./GridWidths.data.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkProposed = CellMark.guards.proposed
@@ -64,10 +65,6 @@ const sparkle = 4 + 12
 const whyButton = 6 + 44
 /** A `fit` column never grows past this for one value: past it the value is cut, and the row's detail shows it whole. */
 const fitMost = 480
-/** A `fill` column's least width when the caller gives none. */
-export const fillLeast = 160
-/** The expand button before the row number, with its gap. */
-export const expander = 24 + 4
 // The first cell's own space: its gutter (36 px on a desk), the row number and its gap, and the cell's end padding.
 const firstChrome = 36 + 28 + 10 + 8
 // A header's sort mark and its gap, the header's padding, and a pixel for its rule.
@@ -226,8 +223,6 @@ export const xsButton: {
   (words: string, outline: boolean): number =>
     Math.ceil((textWidth(words, { medium: true, mono: false }) * 12) / 13) + 16 + (outline ? 2 : 0)
 )
-// The actions cell's own padding (6 px before, 32 after), its rule, and a few pixels for a face not yet loaded.
-export const actionsChrome = 6 + 32 + 1 + 6
 
 /**
  * The actions column's width for the rows showing: what the widest row's answers take side by side (its own answer,

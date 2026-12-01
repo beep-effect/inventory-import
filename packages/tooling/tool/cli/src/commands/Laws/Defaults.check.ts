@@ -124,7 +124,7 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "TanStack leaf columns can be empty; the hook copy then retains the supplied table as its owner (Benjamin, 2026-11-26)"
   },
   {
-    file: "packages/review/src/internal/tanstackVirtual.adapter.ts",
+    file: "packages/review/src/Grid/TanStackVirtual.rules.ts",
     kinds: ["fallback", "unwrap"],
     why: "TanStack virtual items may be empty while counts catch up, and getScrollElement explicitly requires a nullable DOM element (Benjamin, 2026-11-26)"
   },

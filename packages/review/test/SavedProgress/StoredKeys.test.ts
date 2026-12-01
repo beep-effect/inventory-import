@@ -25,7 +25,6 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { vi } from "vitest"
 
-import { Density, density } from "@inventory/review/Density.atoms"
 import { Act, ActType } from "@inventory/review/Draft/values/Act.value"
 import { ActPart } from "@inventory/review/Draft/values/ActPart.value"
 import { AppliedHow, AppliedHowKind } from "@inventory/review/Draft/values/AppliedHow.value"
@@ -55,6 +54,8 @@ import { Step } from "@inventory/review/Draft/values/Step.value"
 import { TotalCells } from "@inventory/review/Draft/values/TotalCells.value"
 import { UndoStep } from "@inventory/review/Draft/values/UndoStep.value"
 import { Variant } from "@inventory/review/Draft/values/Variant.value"
+import { density } from "@inventory/review/Grid/Density.atoms"
+import { Density } from "@inventory/review/Grid/values/Density.value"
 import { kept } from "@inventory/review/Kept/Kept.atoms"
 import { Activity } from "@inventory/review/Region/values/Activity.value"
 import { ActivitySource, ActivityStep } from "@inventory/review/Region/values/ActivityStep.value"
@@ -307,6 +308,8 @@ describe("the names of the stored schemas", () => {
     )
     expect(S.resolveAnnotations(Layout)?.identifier).toBe("@beep/inventory/review/parts/Layout")
     expect(S.resolveAnnotations(ListMode)?.identifier).toBe("@beep/inventory/review/parts/ListMode")
+    // The row height's, as `Density.atoms.ts` gave it before it moved to `Grid/values/Density.value.ts`.
+    expect(S.resolveAnnotations(Density)?.identifier).toBe("@beep/inventory/review/Density/Density")
   })
 
   it("hold a phone's queue to a group or a row, the two cases of Entry it was first built from", () => {

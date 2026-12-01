@@ -53,7 +53,7 @@ import { sourceLead, sourceWordsFor } from "@inventory/ui/ProposalSource.rules"
 // built from this starter: a rule's suggestion called "a guess by the model", a row with no fix that said nothing
 // about why, rows nothing here can fix counted as decisions, an enabled import button that could do nothing, money
 // shown as "31.4", and the same status word kept in two places. A table wider than the screen is the review package's
-// own (`packages/review/test/ReviewLayout.test.ts`, "the table fits at 1440").
+// own (`packages/review/test/Grid/ReviewLayout.test.ts`, "the table fits at 1440").
 import { sample, stage } from "./support/files.ts"
 
 type SampleRows = {

@@ -220,7 +220,7 @@ choice suggested), a decimal comma under one labelled group, a SKU not in stock,
   "5 rows to settle one at a time" says where the last group ends.
 - "Why?" gives the reason in 25 words (`why.basis` + `why.detail`) and "here" or "all 9". It opens after a short
   pause on hover as well as on click, Enter and tap; it is a popover, so a screen reader meets it as a dialog.
-- Widths (`sizing.ts`, `planColumns`, tested): every `fit` column is as wide as its header and the widest value it
+- Widths (`Grid/ColumnPlan.rules.ts`, `planColumns`, tested): every `fit` column is as wide as its header and the widest value it
   shows in the rows in view, a proposed change included ("ea.", an arrow, the new value in a chip, its "Why?"),
   measured on a canvas by `@inventory/ui/TextWidth.browser`, never on an element; the `fill` columns share the rest. The Status
   column is as wide as its widest tag. Short of room the lowest-priority `fit` column moves into the row's detail,

@@ -30,13 +30,12 @@ import { fixableBy } from "@inventory/review/Draft/Standing.rules"
 import { viewRows } from "@inventory/review/Draft/Standing.rules"
 import { Action } from "@inventory/review/Draft/values/Action.value"
 import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
+import type { SizedColumnInput } from "@inventory/review/Grid/ColumnPlan.rules"
+import { planColumns, priorityOf, sameColumnPlan } from "@inventory/review/Grid/ColumnPlan.rules"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
 import { Problem } from "@inventory/review/Region/values/Problem.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { columns, makeRows, problemKinds, recheck } from "@inventory/review/fixtures/fabrication"
-
-import type { SizedColumnInput } from "../src/internal/sizing.ts"
-import { planColumns, priorityOf, sameColumnPlan } from "../src/internal/sizing.ts"
 
 const rows = makeRows({ size: 178 })
 const views = (state: ReviewState) =>

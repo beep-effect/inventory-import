@@ -6,23 +6,8 @@
 
 import * as Atom from "effect/reactivity/Atom"
 
-import { LiteralKit } from "@beep/schema/LiteralKit"
-
-import { keptRuntime } from "./Kept/Kept.runtime.ts"
-import { $ReviewId } from "./internal/identity.ts"
-
-const $I = $ReviewId.create("Density")
-
-/** 36 px rows, or 44 px with more air between them. */
-export const Density = LiteralKit(["compact", "comfortable"]).pipe(
-  $I.annoteSchema("Density", { description: "The table's row height: compact (36 px) or comfortable (44 px)" })
-)
-/** The decoded value of `Density`. */
-export type Density = typeof Density.Type
-/** `Density` as it is stored. */
-export declare namespace Density {
-  export type Encoded = "compact" | "comfortable"
-}
+import { keptRuntime } from "../Kept/Kept.runtime.ts"
+import { Density } from "./values/Density.value.ts"
 
 /**
  * Compact (36 px rows) or comfortable (44 px), remembered in this browser: a preference, not progress. The atom is

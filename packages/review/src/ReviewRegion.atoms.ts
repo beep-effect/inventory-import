@@ -34,7 +34,6 @@ import { contentWidth } from "@inventory/ui/ContentWidth.atoms"
 import { saveCsv } from "@inventory/ui/SaveFile.browser"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
-import { Density, density } from "./Density.atoms.ts"
 import { appliedGroups, count } from "./Draft/Counts.rules.ts"
 import { kindCount, visible, waitingGroups } from "./Draft/Groups.rules.ts"
 import { decisionsLeft, workList } from "./Draft/Lines.rules.ts"
@@ -739,5 +738,3 @@ export const regionTableAtom = (input: {
 
 /** What a region has once its table exists, made once from the table the region was first drawn with. */
 export const TableScope = ScopedAtom.make(regionTableAtom)
-
-export { Density, density }

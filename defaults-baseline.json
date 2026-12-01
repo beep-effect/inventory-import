@@ -178,6 +178,26 @@
       "from": ["packages/review/src/ReviewRegion.schema.ts"]
     },
     "packages/review/src/Draft/values/TotalCells.value.ts": [1, 0, 0, 0],
+    "packages/review/src/Grid/ColumnPlan.rules.ts": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/review/src/internal/sizing.ts"]
+    },
+    "packages/review/src/Grid/GridBand.component.tsx": {
+      "held": [2, 0, 0, 0],
+      "from": ["packages/review/src/internal/GridBands.tsx"]
+    },
+    "packages/review/src/Grid/GridRow.component.tsx": {
+      "held": [6, 0, 0, 0],
+      "from": ["packages/review/src/internal/GridRow.tsx"]
+    },
+    "packages/review/src/Grid/GridWidths.rules.ts": {
+      "held": [2, 0, 0, 0],
+      "from": ["packages/review/src/internal/GridWidths.rules.ts"]
+    },
+    "packages/review/src/Grid/ReviewGrid.runtime.ts": {
+      "held": [2, 0, 0, 0],
+      "from": ["packages/review/src/internal/ReviewGrid.atoms.ts"]
+    },
     "packages/review/src/Region/values/Problem.value.ts": {
       "held": [1, 0, 0, 0],
       "from": ["packages/review/src/ReviewRegion.schema.ts"]
@@ -192,14 +212,9 @@
       "held": [2, 0, 0, 0],
       "from": ["packages/review/src/internal/parts.tsx"]
     },
-    "packages/review/src/internal/GridBands.tsx": [3, 0, 0, 0],
-    "packages/review/src/internal/GridRow.tsx": [6, 0, 0, 0],
-    "packages/review/src/internal/GridWidths.rules.ts": [2, 0, 0, 0],
-    "packages/review/src/internal/ReviewGrid.atoms.ts": [2, 0, 0, 0],
     "packages/review/src/internal/ReviewQueue.tsx": [6, 0, 0, 0],
     "packages/review/src/internal/WorkList.tsx": [2, 0, 0, 0],
     "packages/review/src/internal/atoms/regionTable.ts": [1, 0, 0, 0],
-    "packages/review/src/internal/sizing.ts": [1, 0, 0, 0],
     "packages/review/test/fixtures/jobs.ts": [2, 0, 0, 0]
   }
 }

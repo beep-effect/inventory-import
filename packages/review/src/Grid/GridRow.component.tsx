@@ -56,9 +56,9 @@ import { EditForm } from "../Row/EditForm.component.tsx"
 import { Overlay } from "../Row/Overlay.component.tsx"
 import { ReasonTag } from "../Row/ReasonTag.component.tsx"
 import { WhyBody } from "../Row/WhyBody.component.tsx"
-import { DefaultValue } from "./GridBands.tsx"
+import { GridBandDefault } from "./GridBand.component.tsx"
 import { cellText } from "./GridWidths.rules.ts"
-import { reasonColumn } from "./ReviewGrid.atoms.ts"
+import { reasonColumn } from "./ReviewGrid.data.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.applied
@@ -114,7 +114,8 @@ function Compare(props: {
   )
 }
 
-export const Row = React.memo(function Row(props: {
+/** What `GridRow` draws: one row, its columns and its answers. */
+export type GridRowProps = {
   readonly view: RowView
   readonly index: number
   /** Measures the drawn row: a reason in full can take more than one line. */
@@ -147,7 +148,9 @@ export const Row = React.memo(function Row(props: {
   readonly rowAction: O.Option<RowActionFor>
   /** The caller's own form for a value the person has to give (`cellEditor` on the region). */
   readonly cellEditor: O.Option<NonNullable<ReviewRegionProps["cellEditor"]>>
-}) {
+}
+
+export const GridRow = React.memo(function GridRow(props: GridRowProps) {
   const { view, columns, actions } = props
   const first = A.head(columns)
   const name = nameOf(view, A.head(columns))
@@ -340,7 +343,7 @@ export const Row = React.memo(function Row(props: {
                 ) : (
                   O.match(column.byDefault, {
                     onNone: () => <span className="sr-only">Not set</span>,
-                    onSome: (present) => <DefaultValue column={column} value={present} cells={view.cells} />
+                    onSome: (present) => <GridBandDefault column={column} value={present} cells={view.cells} />
                   })
                 )
               }
