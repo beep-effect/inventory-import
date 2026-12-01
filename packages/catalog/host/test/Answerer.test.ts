@@ -19,6 +19,7 @@ import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
 import { AnswererOpenRouter, askModel } from "@inventory/catalog-host/Model"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 class Greeting extends S.Opaque<Greeting, { readonly brand: unique symbol }>()(
   S.Struct({ greeting: S.String }).annotate({ description: "A greeting from the test model" })
@@ -109,6 +110,33 @@ layer(AnswererOpenRouter.pipe(Layer.provideMerge(router)), { buildPerTest: true 
             span.attributes.get("app.outcome")
           ])
         ).toEqual(A.makeBy(4, () => ["Model.ask", "greeting", "Model", "ok"]))
+      })
+    )
+    it.effect(
+      "names a question the model's prompt refuses as a defect at both entry points, and sends nothing",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, AiUnavailable, OpenRouter | Answerer | RouterRecords> {
+        const { requests } = yield* RouterRecords
+        const driver = yield* OpenRouter
+        const answerer = yield* Answerer
+        // A question's own schema takes a name with a hyphen; the model's prompt takes letters, digits and "_" only.
+        const name = "not-a-name"
+        const died = (effect: Effect.Effect<unknown, AiUnavailable>) =>
+          effect.pipe(
+            Effect.as<unknown>("answered"),
+            Effect.catchDefect((defect) => Effect.succeed(defect))
+          )
+        const flat = yield* died(askModel(driver, { name, prompt: "Say hello.", schema: Greeting }))
+        const domain = yield* died(
+          answerer.ask(
+            ModelQuestion.make({ name, prompt: "Say hello.", system: O.none(), maxOutputTokens: O.none() }),
+            Greeting
+          )
+        )
+        expect([flat, domain]).toEqual([
+          Invariant.make({ message: `askModel: the question "${name}" did not read as the model's prompt` }),
+          Invariant.make({ message: `Answerer.ask: the question "${name}" did not read as the model's prompt` })
+        ])
+        expect(MutableRef.get(requests)).toEqual([])
       })
     )
     it.effect(
