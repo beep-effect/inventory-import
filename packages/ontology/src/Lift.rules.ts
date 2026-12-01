@@ -96,7 +96,13 @@ export declare namespace LiftContext {
   }
 }
 
-type Field = { readonly name: string; readonly ast: SchemaAST.AST; readonly mark: MarkReading }
+/** A field of the record: its key as the schema holds it, which every lookup uses, and its name for refusals. */
+type Field = {
+  readonly key: PropertyKey
+  readonly name: string
+  readonly ast: SchemaAST.AST
+  readonly mark: MarkReading
+}
 
 type Attribute = Extract<Property, { readonly kind: "datatype" }>
 
@@ -554,12 +560,22 @@ export const lift: {
       return yield* refused(none, `${own.value} stores no id, so the lift makes no node of it (decision 135)`)
     }
     const fields = A.map(signatures.value, (signature): Field => ({
+      key: signature.name,
       name: String(signature.name),
       ast: signature.type,
       mark: readKeyMark(signature.type)
     }))
+    // No property of the graph is named by a symbol, so a field keyed by one states nothing the lift can write. One
+    // marked as standing for no term states nothing anyway, and is left to lift.
+    const symbolKeyed = A.findFirst(fields, (field) => P.isSymbol(field.key) && !MarkReading.guards.noTerm(field.mark))
+    if (O.isSome(symbolKeyed)) {
+      return yield* refused(
+        O.some(symbolKeyed.value.name),
+        "the field's key is a symbol, which names no property of the graph: give it a string key"
+      )
+    }
     const valueOf = (field: Field): O.Option<unknown> =>
-      P.hasProperty(value, field.name) ? O.some(value[field.name]) : O.none()
+      P.hasProperty(value, field.key) ? O.some(value[field.key]) : O.none()
     const termOf = (field: Field): O.Option<string> =>
       MarkReading.guards.term(field.mark) ? local(field.mark.term) : O.none()
     const isId = (field: Field): boolean => O.contains(termOf(field), own.value)
@@ -583,7 +599,7 @@ export const lift: {
       LiftRefused.make({ field: none, reason: "the value does not encode through the record's schema" })
     )
     const encodedOf = (field: Field): O.Option<unknown> =>
-      P.hasProperty(encoded, field.name) ? O.some(encoded[field.name]) : O.none()
+      P.hasProperty(encoded, field.key) ? O.some(encoded[field.key]) : O.none()
     const subject = `${vocabulary.base}/data/${organization}/${own.value}/${identifier.value}`
     const typed = link(subject, typeIri, `${vocabulary.namespace}${own.value}`)
     const statements = yield* Effect.forEach(
