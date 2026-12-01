@@ -11,6 +11,7 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { emit } from "../../Report.schema.ts"
+import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import {
   bunFiles,
   bunInstall,
@@ -42,7 +43,16 @@ const question = Flag.String("question").pipe(
 /** `scratch new <name> [--template probe|service|screen|verify|served]`: an experiment whose test already passes. */
 export const scratchNewCommand = Command.make("new", { name, template, question }, (flags) =>
   Effect.flatMap(scratchNew(flags), emit(scratchSentence))
-).pipe(Command.withDescription("Start an experiment in its own folder of the scratchpad, from a template that runs"))
+).pipe(
+  Command.withDescription("Start an experiment in its own folder of the scratchpad, from a template that runs"),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run scratch:new <name> --template <probe|service|screen|verify|served>`",
+      does: 'Starts an experiment in `scratchpad/experiments/<name>` from a template whose test already passes. `scratch:test [name]` runs the experiments\' tests, or one experiment\'s folder only (Vitest, Node); `scratch:check` holds the scratchpad\'s own rules (no install inside an experiment, a note for each) and runs the type-checker with the Effect diagnostics; `scratch:list` shows what is open with its age; `scratch:serve experiments/<name>` serves a screen on the first free port from 5273; `scratch:graduate <name> --to <path> --learned "<line>"` or `scratch:drop <name> --learned "<line>"` ends one. `bun run check`, the build and CI never read the scratchpad (`docs/scratchpad.md`)'
+    })
+  ])
+)
 
 const testedName = Argument.String("name").pipe(
   Argument.withDescription("One experiment's name; every experiment's tests when none is given"),

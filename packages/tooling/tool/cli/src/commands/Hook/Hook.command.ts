@@ -30,6 +30,7 @@ import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { HookRefused } from "../../Cli.errors.ts"
+import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { bashMayRefuse } from "./Hook.rules.ts"
 import type { LawHook } from "./Hook.schema.ts"
 import { hereRepo, hookPayload, refuse, within } from "./Hook.task.ts"
@@ -81,14 +82,28 @@ const schemaIdiomHook = Effect.fn("Hook.schemaIdiom")(function* (): Effect.fn.Re
 export const hookBashCommand = Command.make("bash", {}, () => bashHook()).pipe(
   Command.withDescription(
     "Before Bash: read Claude Code's payload on standard input and refuse, with exit 2, a pull request body without the footer or a push kept for Benjamin. Says nothing otherwise"
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep hook bash`",
+      does: 'Reads a Claude Code PreToolUse payload for Bash on standard input and prints the refusal for its command, if it has one: `gh pr create`, `gh pr edit` with a body, a force push, a push of every branch or tag, a push to `main`, a `release/*` branch or a tag, and a push that names no destination when the branch it would send is `main` or cannot be named. It prints the refusal on standard error and exits 2, and prints nothing otherwise. `.claude/settings.json` calls it before every Bash call; it loads the guard only for a payload that names `gh` and `pr` or `git` and `push` (DECISIONS, "the push guard")'
+    })
+  ])
 )
 
 /** `hook defaults`. */
 export const hookDefaultsCommand = Command.make("defaults", {}, () => lawHook("defaults")()).pipe(
   Command.withDescription(
     "After an edit: run the defaults law on the .ts or .tsx file Claude Code's payload names, in its own checkout, and refuse with exit 2 when it refuses"
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep hook defaults`, `hook shapes`, `hook idioms`",
+      does: "Each reads a Claude Code PostToolUse payload for an edit on standard input and runs its laws on the one file edited (`defaults`: the defaults law; `shapes`: dual and the shape rules; `idioms`: the seven idiom and failure laws). A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program"
+    })
+  ])
 )
 
 /** `hook shapes`. */
@@ -109,7 +124,14 @@ export const hookIdiomsCommand = Command.make("idioms", {}, () => lawHook("idiom
 export const hookSchemaIdiomCommand = Command.make("schema-idiom", {}, () => schemaIdiomHook()).pipe(
   Command.withDescription(
     "After an edit: hint, once a session, a schema field whose name reads as a richer value than its schema decodes to. Always exits 0"
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep hook schema-idiom`",
+      does: "The advisory hook after an edit: names a schema field just written whose name reads as a richer value, once for a field in a session. It never refuses"
+    })
+  ])
 )
 
 /** The `hook` group. */

@@ -7,6 +7,7 @@
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
+import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { lintFix } from "./LintFix.task.ts"
 
 const full = Flag.Boolean("full").pipe(
@@ -18,7 +19,14 @@ const full = Flag.Boolean("full").pipe(
 export const lintFixCommand = Command.make("fix", { full }, ({ full }) => lintFix(full)).pipe(
   Command.withDescription(
     "oxlint --fix (each package's lint, type-imports, sort-imports), then oxfmt, over the files changed since HEAD and the untracked ones; --full for every file"
-  )
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run lint:fix`",
+      does: "Repairs what the lint and the import laws can repair, then formats, over the files changed since `HEAD` (staged or not) and the untracked ones: oxlint `--fix` with each package's own config, then the `type-imports` and `sort-imports` configs, then oxfmt. With nothing changed it says so and does nothing; `-- --full` takes every file git knows. Every step runs even when one fails; what it cannot fix is printed and it exits 1. It is beep-effect's `lint:fix` (`biome check --write` on the changed files) for oxlint and oxfmt"
+    })
+  ])
 )
 
 /** The lint's commands. */

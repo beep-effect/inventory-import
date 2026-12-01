@@ -30,11 +30,11 @@ change to what a law counts. Conflicts between two feature branches in the same 
 
 ## Acceptance
 
-- [ ] A new decision is written as `decisions/<date>-<slug>.md`; an edit to any of the eight old logs fails
+- [x] A new decision is written as `decisions/<date>-<slug>.md`; an edit to any of the eight old logs fails
       `bun run check` with the line to write (`beep laws` names the file).
-- [ ] `bun run beep decisions list explorations/merge-conflicts` prints this packet's twelve decisions with title,
+- [x] `bun run beep decisions list explorations/merge-conflicts` prints this packet's twelve decisions with title,
       date and state.
-- [ ] `bun run beep decisions move`, run on a branch that appended an entry to an old log, leaves the log as `main`
+- [x] `bun run beep decisions move`, run on a branch that appended an entry to an old log, leaves the log as `main`
       has it and the entry, word for word, in a file.
 - [x] A status cell of a `PLAN.md` that holds more than `todo`, `doing`, `done` or `dropped` and a link fails
       `bun run check`.

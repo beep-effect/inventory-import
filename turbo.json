@@ -323,6 +323,7 @@
         "explorations/**",
         "goals/**",
         "packages/tooling/tool/cli/src/**",
+        "turbo.json",
         ".agents/skills/okf-open-knowledge-format/**"
       ],
       "outputs": []
