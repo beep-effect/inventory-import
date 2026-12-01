@@ -16,8 +16,11 @@ import { AgentRun } from "@inventory/kernel/AgentRun"
 import { Role } from "@inventory/kernel/Role"
 import { absentAsNone } from "@inventory/kernel/Wire"
 
-/** The text of a kernel id: at most 64 characters, as the kernel bounds it. */
-const IdText = S.String.check(S.isMaxLength(64))
+/**
+ * The text of a kernel id, with the kernel's own pattern (`@inventory/kernel/Ids`): a projection reads it back as the
+ * kernel's id, so the model's search must not send a text the session never could.
+ */
+const IdText = S.String.check(S.isPattern(/^[A-Za-z0-9_-]{1,64}$/))
 
 /**
  * The person a command acts as. The ids are the texts of the kernel's `OrganizationId` and `MemberId`: the model
