@@ -549,6 +549,86 @@ layer(TestConsole.layer)("ci main-head and ci release-head", (it) => {
   )
 })
 
+layer(TestConsole.layer)("ci reference", (it) => {
+  it.effect(
+    "the reference point starts at a passing commit of main, moves only forward, and refuses one off main",
+    () =>
+      inTree(
+        {},
+        Effect.gen(function* () {
+          yield* git("init", "-q", "-b", "main")
+          const first = yield* commit("chore: the first commit")
+          const second = yield* commit("chore: the second commit")
+          yield* withOrigin()
+          yield* git("push", "-q", "origin", "main")
+          const asked = (checked: string) => step({ args: ["reference", checked] })
+          const at = Effect.fn("CiTest.referenceAt")(function* (): Effect.fn.Return<string, RepoError, Repo> {
+            return yield* git("ls-remote", "origin", "refs/heads/reference")
+          })
+          const started = yield* asked(first)
+          const startedAt = yield* at()
+          const forward = yield* asked(second)
+          const forwardAt = yield* at()
+          // The first commit's run, run again, passes after the second's: the point stays.
+          const older = yield* asked(first)
+          const again = yield* asked(second)
+          const keptAt = yield* at()
+          // A commit on a branch that main does not hold, made without a checkout.
+          const side = yield* git("commit-tree", "HEAD^{tree}", "-p", first, "-m", "chore: not on main")
+          yield* git("push", "-q", "origin", `${side}:refs/heads/side`)
+          const offMain = yield* asked(side)
+          const offMainAt = yield* at()
+          // The point moved off main's history by hand, as the ruleset refuses: the next run does not follow it.
+          yield* git("push", "-q", "--force", "origin", `${side}:refs/heads/reference`)
+          const third = yield* commit("chore: the third commit")
+          yield* git("push", "-q", "origin", "main")
+          const apart = yield* asked(third)
+          const apartAt = yield* at()
+          yield* git("push", "-q", "origin", "--delete", "main")
+          const noMain = yield* asked(third)
+          expect(started).toMatchObject({
+            out: [`The reference point starts at ${first}, the first commit whose push run of main passed.`],
+            err: [],
+            ended: "ok"
+          })
+          expect(started.summary).toBe(
+            `The reference point starts at ${first}, the first commit whose push run of main passed.\n`
+          )
+          expect(startedAt).toBe(`${first}\trefs/heads/reference`)
+          expect(forward).toMatchObject({
+            out: [`The reference point moves from ${first} to ${second}, whose push run of main passed.`],
+            ended: "ok"
+          })
+          expect(forwardAt).toBe(`${second}\trefs/heads/reference`)
+          expect(older).toMatchObject({
+            out: [`The reference point stays at ${second}: it holds ${first} already, so a later run moved it first.`],
+            ended: "ok"
+          })
+          expect(again).toMatchObject({ out: [`The reference point is at ${second} already.`], ended: "ok" })
+          expect(keptAt).toBe(`${second}\trefs/heads/reference`)
+          expect(offMain).toMatchObject({
+            out: [],
+            err: [`Not moving the reference point to ${side}: main's history (at ${second}) does not hold it.`],
+            ended: "stopped"
+          })
+          expect(offMainAt).toBe(`${second}\trefs/heads/reference`)
+          expect(apart).toMatchObject({
+            err: [
+              `Not moving the reference point to ${third}: it is at ${side}, and neither history holds the other: it was moved off main's history, which the branch's ruleset refuses.`
+            ],
+            ended: "stopped"
+          })
+          expect(apartAt).toBe(`${side}\trefs/heads/reference`)
+          expect(noMain).toMatchObject({
+            err: [`git could not say where main is, so the reference point stays where it is (asked for ${third}).`],
+            ended: "stopped"
+          })
+        })
+      ),
+    60_000
+  )
+})
+
 /** `bunx fallow security` answering this report, and exiting 1, which the step does not read. */
 const fallowSays = (report: unknown) =>
   repoRunLayer((command, args) =>
