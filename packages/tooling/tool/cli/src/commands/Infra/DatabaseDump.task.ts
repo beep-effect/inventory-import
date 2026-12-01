@@ -219,8 +219,8 @@ export interface DumpOptions {
   readonly dryRun: boolean
   readonly previewProfile: string
   readonly productionProfile: string
-  /** His home folder: dumps go under it and nowhere else. */
-  readonly home: string
+  /** His home folder: dumps go under it and nowhere else. A dry run needs none. */
+  readonly home: O.Option<string>
 }
 
 class DumpRequest extends S.Opaque<DumpRequest, { readonly brand: unique symbol }>()(
@@ -229,7 +229,9 @@ class DumpRequest extends S.Opaque<DumpRequest, { readonly brand: unique symbol 
     dryRun: S.Boolean.pipe(S.annotateKey({ description: "Print the steps without taking a dump" })),
     previewProfile: S.String.pipe(S.annotateKey({ description: "The profile for preview stages" })),
     productionProfile: S.String.pipe(S.annotateKey({ description: "The profile for production" })),
-    home: S.String.pipe(S.annotateKey({ description: "The home folder under which the dump is written" }))
+    home: S.Option(S.String).pipe(
+      S.annotateKey({ description: "The home folder under which the dump is written; a dry run needs none" })
+    )
   }).pipe($I.annoteSchema("DumpRequest", { description: "A validated request for a database dump" }))
 ) {}
 
@@ -298,6 +300,12 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
   if (options.dryRun) {
     return yield* Effect.forEach(dumpDryRun(options), workstation.say, { concurrency: 1, discard: true })
   }
+  if (O.isNone(options.home)) {
+    return yield* stop(
+      "HOME is not set, so there is no home folder to put the dump in. Set HOME to your home folder and run it again. Nothing was started."
+    )
+  }
+  const home = options.home.value
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
 
@@ -338,7 +346,7 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
 
   const now = yield* DateTime.now
   const time = pipe(DateTime.formatIso(now), Str.replace(/[:.]/g, ""), Str.slice(0, 17))
-  const folder = path.join(options.home, dumpFolder)
+  const folder = path.join(home, dumpFolder)
   const file = path.join(folder, `${options.stage}-${time}Z.sql`)
   yield* fs.makeDirectory(folder, { recursive: true }).pipe(
     Effect.andThen(fs.chmod(folder, 0o700)),
