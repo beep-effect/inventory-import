@@ -92,6 +92,21 @@ describe("vendor check", () => {
   )
 
   it.effect(
+    "says the exports differ when the package.json has no exports key, never a crash",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        tree({ "packages/kit/package.json": json({ name: "@x/kit" }) }),
+        Effect.map(vendorCheck(O.none()), render(vendorCheckSentence))
+      )
+      expect(report.failed).toBe(true)
+      expect(printed(report)).toEqual([
+        "err: packages/kit/package.json: exports differ from those recorded in vendor.json",
+        "err: vendor:check failed: 1 problem"
+      ])
+    })
+  )
+
+  it.effect(
     "names a missing file, and one whose first line is not its provenance line",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lost = yield* inTree(

@@ -103,7 +103,7 @@ export declare namespace VendorSource {
 export class VendorRecord extends S.Class<VendorRecord, { readonly brand: unique symbol }>($I`VendorRecord`)(
   {
     source: VendorSource.pipe(S.annotateKey({ description: "Where the files came from" })),
-    exports: S.Unknown.pipe(S.annotateKey({ description: "The export map the package must still have" })),
+    exports: S.Json.pipe(S.annotateKey({ description: "The export map the package must still have" })),
     files: S.Array(VendorFile).pipe(S.annotateKey({ description: "Every vendored file" })),
     local: S.Array(S.String).pipe(S.annotateKey({ description: "Files written here, not copied" }))
   },
@@ -113,7 +113,7 @@ export class VendorRecord extends S.Class<VendorRecord, { readonly brand: unique
 export declare namespace VendorRecord {
   export interface Encoded {
     readonly source: VendorSource.Encoded
-    readonly exports: unknown
+    readonly exports: S.Json
     readonly files: ReadonlyArray<VendorFile.Encoded>
     readonly local: ReadonlyArray<string>
   }
@@ -126,12 +126,14 @@ export declare namespace VendorRecord {
  */
 export class ExportsOnly extends S.Opaque<ExportsOnly, { readonly brand: unique symbol }>()(
   S.Struct({
-    exports: S.optionalKey(S.Unknown).pipe(S.annotateKey({ description: "The export map as written" }))
+    exports: S.OptionFromOptionalKey(S.Json).pipe(
+      S.annotateKey({ description: "The export map as written, or none when the package.json has no exports key" })
+    )
   }).pipe($I.annoteSchema("ExportsOnly", { description: "A package.json read for its export map alone" }))
 ) {}
 /** `ExportsOnly` on the wire. */
 export declare namespace ExportsOnly {
   export interface Encoded {
-    readonly exports?: unknown
+    readonly exports?: S.Json
   }
 }

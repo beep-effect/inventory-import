@@ -1,0 +1,8 @@
+{
+  "packages/access/host/src/AuditTrailStore.adapter.ts": 2,
+  "packages/access/host/src/MemberDirectory.adapter.ts": 6,
+  "packages/access/host/src/PeopleStore.adapter.ts": 7,
+  "packages/access/host/src/SessionIdentity.adapter.ts": 1,
+  "packages/access/host/src/SessionLookup.adapter.ts": 1,
+  "packages/access/host/src/SignIn.route.ts": 2
+}
