@@ -158,13 +158,16 @@ const usedSourcesOnly = (): Plugin => ({
   }
 })
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, isPreview, mode }) => {
   const settings = buildSettings(mode)
   const https =
     settings.httpsCertificate !== undefined && settings.httpsKey !== undefined
       ? { cert: settings.httpsCertificate, key: settings.httpsKey }
       : undefined
   return {
+    define: {
+      "import.meta.env.CATALOG_PLAIN_VITE": command === "serve" && isPreview !== true && !settings.servedByAlchemy
+    },
     plugins: [
       ...bundleReport(settings),
       usedSourcesOnly(),

@@ -242,6 +242,18 @@ const foldAt = (facts: ReadonlyArray<DraftFact>) => {
   return {
     own: R.map(known.own, ({ made, by }) => ({ ...made, by })),
     undone: ownUndone(facts),
+    namesByChange: R.fromEntries(
+      A.getSomes(
+        A.map(facts, (fact) => {
+          const name = DraftFact.guards.Own(fact)
+            ? fact.actorName
+            : DraftFact.guards.Group(fact) || DraftFact.guards.Matched(fact)
+              ? fact.byName
+              : undefined
+          return O.map(O.fromUndefinedOr(name), (name) => [String(changeOf(fact)), name] as const)
+        })
+      )
+    ),
     lastGroup: A.reduce([...groupOf(facts), ...undoneOf(facts)], 0, (last, fact) => Math.max(last, fact.change)),
     opening: HashSet.size(
       HashSet.fromIterable(
@@ -327,7 +339,12 @@ const factsOf: {
         stood(0, "open")
       ],
       ColumnMatched: (event) => [
-        DraftFact.cases.Matched.make({ matching: event.matching, change: event.change, columns: event.columns }),
+        DraftFact.cases.Matched.make({
+          matching: event.matching,
+          change: event.change,
+          columns: event.columns,
+          ...R.getSomes({ byName: O.fromUndefinedOr(event.byName) })
+        }),
         counted(event.change)
       ],
       ActCounted: (event) => [
@@ -337,6 +354,7 @@ const factsOf: {
           step: event.step,
           label: event.label,
           actor: event.actor,
+          ...R.getSomes({ actorName: O.fromUndefinedOr(event.actorName) }),
           redoes: O.fromUndefinedOr(event.redoes),
           holds: event.holds,
           by: event.by,
@@ -361,6 +379,7 @@ const factsOf: {
           step: event.step,
           change: event.change,
           by: event.by,
+          ...R.getSomes({ byName: O.fromUndefinedOr(event.byName) }),
           madeOn: event.madeOn,
           label: event.label,
           patch: event.patch,

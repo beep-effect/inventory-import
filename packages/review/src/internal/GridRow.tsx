@@ -618,6 +618,12 @@ export const Row = React.memo(function Row(props: {
                 ) : (
                   <span className="flex min-w-0">{value(first)}</span>
                 )}
+                {O.match(view.row.decidedBy, {
+                  onNone: () => null,
+                  onSome: (name) => (
+                    <span className="block text-xs font-normal text-muted-foreground">Changed by {name}</span>
+                  )
+                })}
                 {A.isReadonlyArrayEmpty(props.under) && O.isNone(hiddenSubject) ? null : (
                   <span
                     className={cn(

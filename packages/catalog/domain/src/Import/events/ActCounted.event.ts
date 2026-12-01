@@ -33,6 +33,7 @@ export class Event extends Domain.Event(
     holds: Change,
     by: S.String,
     actor: S.String,
+    actorName: S.optional(S.String).annotateKey({ description: "The actor’s display name at the press" }),
     flags: S.String,
     redoes: S.optional(Change).annotateKey({ description: "The undone change this act redoes" }),
     madeOn: S.Int
@@ -51,6 +52,7 @@ export declare namespace Event {
     readonly holds: number
     readonly by: string
     readonly actor: string
+    readonly actorName?: string | undefined
     readonly flags: string
     readonly madeOn: number
     readonly redoes?: number | undefined
