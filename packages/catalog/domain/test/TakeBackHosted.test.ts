@@ -99,7 +99,11 @@ const takenBackThenReopened = Effect.fnUntraced(function* (edit: Edit): Effect.f
   const warned: Array<{ readonly message: unknown; readonly said: unknown }> = []
   const keepingWarnings = Logger.layer([
     Logger.make(({ logLevel, message }) => {
-      if (logLevel === "Warn") warned.push({ message: A.isArray(message) ? message[0] : message, said: A.isArray(message) ? message[1] : undefined })
+      if (logLevel === "Warn")
+        warned.push({
+          message: A.isArray(message) ? message[0] : message,
+          said: A.isArray(message) ? message[1] : undefined
+        })
     })
   ])
   const memory = yield* Effect.clockWith((clock) =>
