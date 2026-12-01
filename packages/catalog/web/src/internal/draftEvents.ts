@@ -45,40 +45,30 @@ import { deciding, picking, takingUpAll } from "./draftPresses.ts"
 import { answering, answeringStray, failing, withoutSentParts } from "./draftSaves.ts"
 import { landingUnknown, notLanded, outWith, sending, withoutStray } from "./draftSends.ts"
 
+/** How a confirm that was not made ends: where its rows go back to, and the step from there. */
+type NotConfirmedBy = {
+  readonly back: {
+    (rows: Sides): (draft: Draft) => Draft
+    (draft: Draft, rows: Sides): Draft
+  }
+  readonly next: {
+    (rows: Sides): (back: Draft) => Stepped
+    (back: Draft, rows: Sides): Stepped
+  }
+}
+
 /** The confirm of this id was not made: its rows go back, and the draft ends where a picture said so meanwhile. */
 const notConfirmed: {
-  (
-    draft: Draft,
-    id: number,
-    by: {
-      readonly back: (draft: Draft, rows: Sides) => Draft
-      readonly next: (back: Draft, rows: Sides) => Stepped
+  (draft: Draft, id: number, by: NotConfirmedBy): Stepped
+  (id: number, by: NotConfirmedBy): (draft: Draft) => Stepped
+} = dual(3, (draft: Draft, id: number, by: NotConfirmedBy): Stepped =>
+  O.match(outWith(draft, id), {
+    onNone: () => only(withoutStray(draft, id)),
+    onSome: (rows) => {
+      const back: Draft = { ...by.back(draft, rows), confirm: ConfirmPhase.Enum.idle }
+      return O.match(draft.closedSeen, { onNone: () => by.next(back, rows), onSome: (seen) => closing(back, seen) })
     }
-  ): Stepped
-  (
-    id: number,
-    by: {
-      readonly back: (draft: Draft, rows: Sides) => Draft
-      readonly next: (back: Draft, rows: Sides) => Stepped
-    }
-  ): (draft: Draft) => Stepped
-} = dual(
-  3,
-  (
-    draft: Draft,
-    id: number,
-    by: {
-      readonly back: (draft: Draft, rows: Sides) => Draft
-      readonly next: (back: Draft, rows: Sides) => Stepped
-    }
-  ): Stepped =>
-    O.match(outWith(draft, id), {
-      onNone: () => only(withoutStray(draft, id)),
-      onSome: (rows) => {
-        const back: Draft = { ...by.back(draft, rows), confirm: ConfirmPhase.Enum.idle }
-        return O.match(draft.closedSeen, { onNone: () => by.next(back, rows), onSome: (seen) => closing(back, seen) })
-      }
-    })
+  })
 )
 
 export const transition: {
@@ -217,7 +207,7 @@ export const transition: {
       notConfirmed(draft, id, {
         back: notLanded,
         // The server is past the revision the confirm named: the newer picture is one after it, at least.
-        next: (back) =>
+        next: dual(2, (back: Draft, _rows: Sides): Stepped =>
           then(sending(holdingBack(back, { until: draft.confirmOn + 1, accepts: [] })), (after) =>
             Stepped.make(
               {
@@ -227,6 +217,7 @@ export const transition: {
               { disableChecks: true }
             )
           )
+        )
       }),
     // Refused for another reason than a moved draft (the import is closed), or the answer was lost on its way back:
     // what was written is not known. Nothing is sent and nothing offered as a save: the import is asked for, and a
@@ -234,11 +225,12 @@ export const transition: {
     ConfirmFailed: ({ id }) =>
       notConfirmed(draft, id, {
         back: landingUnknown,
-        next: (back) =>
+        next: dual(2, (back: Draft, _rows: Sides): Stepped =>
           Stepped.make(
             { draft: { ...back, waitsForPicture: true }, effects: [DraftEffect.cases.Ask.make({})] },
             { disableChecks: true }
           )
+        )
       }),
     // Nothing was written. The accepts are taken out of the rows the confirm carried, which are then saved as any
     // decision is (a row left with only what the server holds is not sent); the person is told which, and confirms
@@ -246,7 +238,7 @@ export const transition: {
     ConfirmStale: ({ accepts, id }) =>
       notConfirmed(draft, id, {
         back: notLanded,
-        next: (back, rows) => {
+        next: dual(2, (back: Draft, rows: Sides): Stepped => {
           const gone = partsNamed(accepts)
           const stripped = editing(back, (book) => {
             for (const [rowId, sent] of R.toEntries(rows)) {
@@ -271,7 +263,7 @@ export const transition: {
               { disableChecks: true }
             )
           )
-        }
+        })
       }),
     ViewArrived: (event) => arriving(draft, event)
   })
