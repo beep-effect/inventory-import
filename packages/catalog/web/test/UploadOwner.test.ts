@@ -18,6 +18,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import type * as Fiber from "effect/Fiber"
 import * as Formatter from "effect/Formatter"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as ManagedRuntime from "effect/ManagedRuntime"
@@ -152,12 +153,16 @@ const worldWith = (holdDelete: boolean) =>
     if (!holdDelete) Deferred.doneUnsafe(deleted, Exit.void)
     // Whether each request was handed the page's registry: without it the API's client names no member.
     const named: Array<boolean> = []
-    const step = <A>(name: string, answer: A) =>
+    const step: {
+      <A>(answer: A): (name: string) => Effect.Effect<Result.Result<A, never>>
+      <A>(name: string, answer: A): Effect.Effect<Result.Result<A, never>>
+    } = dual(2, <A>(name: string, answer: A): Effect.Effect<Result.Result<A, never>> =>
       Effect.map(Effect.serviceOption(AtomRegistry.AtomRegistry), (page) => {
         sent.push(name)
         named.push(O.isSome(page))
         return Result.succeed(answer)
       })
+    )
     // The stand-in holds only the endpoints an upload calls: the rest of the client is never reached.
     const client = catalogClientWith({
       imports: {

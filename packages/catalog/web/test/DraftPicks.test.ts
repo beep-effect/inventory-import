@@ -293,10 +293,14 @@ describe("the line that names what a match took back", () => {
 })
 
 describe("what an older page kept", () => {
-  const older = (held: object, rows: object): O.Option<Waiting> =>
+  const older: {
+    (rows: object): (held: object) => O.Option<Waiting>
+    (held: object, rows: object): O.Option<Waiting>
+  } = dual(2, (held: object, rows: object): O.Option<Waiting> =>
     waitingFromText(
       O.some(Formatter.formatJson({ madeOn: { "row-12": 4 }, leftOver: false, rows, held: { "row-12": held } }))
     )
+  )
   const read = (kept: O.Option<Waiting>) =>
     O.map(kept, (waits) =>
       R.map(waits.lines, (line) => ({

@@ -26,8 +26,9 @@ import { importNo, registryOnTime, registryStart, viewAt } from "./support/catal
 // The browser's address and history, as the app's navigation uses them.
 const browser = vi.hoisted(() => {
   const at = { pathname: "/", search: "" }
-  const go = (_state: unknown, _title: string, to: string) => {
-    const url = new URL(to, "http://localhost")
+  // The browser's History sets the order: state, title, then the address.
+  const go: History["pushState"] = (_state, _title, to) => {
+    const url = new URL(String(to), "http://localhost")
     at.pathname = url.pathname
     at.search = url.search
   }

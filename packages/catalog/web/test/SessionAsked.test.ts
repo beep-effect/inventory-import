@@ -51,17 +51,19 @@ import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
 const browser = vi.hoisted(() => {
   const kept: Record<string, string> = {}
   const tab: Record<string, string> = {}
-  const storage = (of: Record<string, string>) => ({
-    getItem: (key: string) => StorageTwin.getItem(of, key),
-    setItem: (key: string, value: string) => {
-      of[key] = value
-    },
-    removeItem: (key: string) => {
-      delete of[key]
-    },
-    key: () => null,
-    length: 0
-  })
+  // The browser's Storage sets the order of its members.
+  const storage = (of: Record<string, string>) =>
+    ({
+      getItem: (key: string) => StorageTwin.getItem(of, key),
+      setItem: (key: string, value: string) => {
+        of[key] = value
+      },
+      removeItem: (key: string) => {
+        delete of[key]
+      },
+      key: () => null,
+      length: 0
+    }) satisfies Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">
   Object.defineProperty(globalThis, "navigator", { configurable: true, value: {} })
   Object.assign(globalThis, {
     document: Object.assign(new EventTarget(), { visibilityState: "visible" }),
