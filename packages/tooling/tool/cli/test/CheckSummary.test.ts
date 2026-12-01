@@ -24,7 +24,7 @@ import {
 } from "../src/commands/Check/CheckSummary.schema.ts"
 import { checkSentence, checkSummary } from "../src/commands/Check/CheckSummary.task.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
-import { inTree } from "./support/tree.ts"
+import { inTree, json } from "./support/tree.ts"
 
 type TaskOptions = { readonly directory?: string; readonly logFile?: string }
 
@@ -38,7 +38,7 @@ const task: {
       taskId,
       directory,
       logFile: O.some(logFile),
-      execution: TurboExecution.makeOption({ exitCode })
+      execution: TurboExecution.makeOption({ exitCode: O.some(exitCode), error: O.none() })
     })
 )
 const companion = (lines: ReadonlyArray<TurboLogLine>) =>
@@ -58,6 +58,37 @@ const record: {
 )
 
 describe("check summary", () => {
+  it.effect("names a task turbo could not start, which it records with no exit code, and reads the record", () =>
+    inTree(
+      {
+        // As turbo writes it when a task's command is not found: `"exitCode": null` and its error beside.
+        ".turbo/runs/001.json": json({
+          execution: { command: "turbo run check", exitCode: 1, attempted: 2, failed: 1, cached: 0, success: 1 },
+          tasks: [
+            {
+              taskId: "//#dual:check",
+              directory: "",
+              execution: {
+                startTime: 1796124426651,
+                endTime: 1796124426651,
+                error: "No such file or directory (os error 2)",
+                exitCode: null
+              }
+            },
+            { taskId: "@x/pass#test", directory: "packages/pass", execution: { exitCode: 0 } }
+          ]
+        })
+      },
+      Effect.gen(function* () {
+        const findings = yield* checkSummary()
+        const failures = A.filter(findings, CheckFinding.guards.TaskFailed)
+        expect(A.map(failures, (failure) => A.head(Str.split("\n")(checkSentence(failure).text)))).toEqual([
+          O.some("//#dual:check (it did not start: No such file or directory (os error 2))")
+        ])
+      })
+    )
+  )
+
   it.effect(
     "keeps both laws' refusals, locates tsrs and oxlint errors, and ignores passing and never-started logs",
     () =>
@@ -75,7 +106,7 @@ describe("check summary", () => {
                 taskId: "@x/pass#test",
                 directory: "packages/pass",
                 logFile: O.none(),
-                execution: TurboExecution.makeOption({ exitCode: 0 })
+                execution: TurboExecution.makeOption({ exitCode: O.some(0), error: O.none() })
               }),
               TurboTask.make({
                 taskId: "@x/blocked#check",
@@ -254,7 +285,7 @@ describe("check summary", () => {
               taskId: "//#missing",
               directory: "",
               logFile: O.none(),
-              execution: TurboExecution.makeOption({ exitCode: 1 })
+              execution: TurboExecution.makeOption({ exitCode: O.some(1), error: O.none() })
             })
           ],
           1,
@@ -436,7 +467,7 @@ describe("check summary", () => {
               taskId: "//#defaults:check",
               directory: "",
               logFile: O.none(),
-              execution: TurboExecution.makeOption({ exitCode: 1 })
+              execution: TurboExecution.makeOption({ exitCode: O.some(1), error: O.none() })
             })
           ],
           1,

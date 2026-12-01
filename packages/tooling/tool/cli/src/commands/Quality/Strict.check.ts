@@ -36,6 +36,7 @@ import { StrictCeiling } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { dropTrailingCommas } from "../../Sync.rules.ts"
 
 const $I = $RepoCliId.create("commands/Quality/Strict.rules")
 
@@ -252,7 +253,7 @@ export const stripJsonc = (text: string): string => {
     }
     i += 1
   }
-  return Str.replace(/,(\s*[}\]])/g, "$1")(stripped)
+  return dropTrailingCommas(stripped)
 }
 
 /** At most this many characters of a tool's standard error go into a refusal. */

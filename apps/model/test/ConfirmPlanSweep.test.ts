@@ -3,13 +3,10 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
-import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 import * as TestConsole from "effect/testing/TestConsole"
@@ -127,6 +124,12 @@ const fixture = Effect.fnUntraced(function* (
   return { cache, tasks, expired, reads, remaining, run, replay }
 })
 
+/** The lines since `mark` that say the sweep stopped on a recorded result it could not read. */
+const stoppedLines = Effect.fnUntraced(function* (mark: number): Effect.fn.Return<ReadonlyArray<unknown>> {
+  const lines = yield* TestConsole.logLines
+  return A.filter(A.drop(lines, mark), (line) => Str.includes("a step's recorded result no longer reads")(String(line)))
+})
+
 layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) => {
   it.effect(
     "keeps the original cutoff and uses the last candidate of each page on fresh and replayed steps",
@@ -194,28 +197,33 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
   )
 
   it.effect(
-    "rejects a malformed replayed cutoff before looking up expired plans",
+    "stops at a malformed replayed cutoff with a Warn line, before looking up expired plans",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
       const sweep = yield* fixture([[first]])
+      const mark = (yield* TestConsole.logLines).length
       sweep.tasks.mockReturnValueOnce(Effect.succeed("10"))
-      const exit = yield* Effect.exit(sweep.run)
-      expect(Exit.findDefect(exit)).toMatchObject(Result.succeed(expect.any(S.SchemaError)))
+      yield* sweep.run
       expect(A.map(sweep.tasks.mock.calls, ([{ name }]) => name)).toEqual(["expiry cutoff"])
       expect(sweep.expired).not.toHaveBeenCalled()
+      const stopped = yield* stoppedLines(mark)
+      expect(stopped).toHaveLength(1)
     })
   )
 
   it.effect(
-    "rejects a malformed replayed page before authorizing even its valid candidates",
+    "stops at a malformed replayed page with a Warn line, before authorizing even its valid candidates",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
       const sweep = yield* fixture([[first, second]])
+      const mark = (yield* TestConsole.logLines).length
       sweep.tasks
         .mockReturnValueOnce(Effect.succeed(10))
         .mockReturnValueOnce(Effect.succeed([first, { ...second, generation: "" }]))
-      const exit = yield* Effect.exit(sweep.run)
-      expect(Exit.isFailure(exit)).toBe(true)
-      expect(Exit.findDefect(exit)).toMatchObject(Result.succeed(expect.any(S.SchemaError)))
+      yield* sweep.run
       expect(A.map(sweep.tasks.mock.calls, ([{ name }]) => name)).toEqual(["expiry cutoff", "expired page 0"])
+      const remaining = yield* Ref.get(sweep.remaining)
+      expect(remaining).toEqual([first, second])
+      const stopped = yield* stoppedLines(mark)
+      expect(stopped).toHaveLength(1)
     })
   )
 
