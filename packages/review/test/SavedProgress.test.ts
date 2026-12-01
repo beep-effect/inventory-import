@@ -32,6 +32,7 @@ import { localStore } from "@beep/browser/Storage.browser"
 import { throwInTest } from "@beep/test-throw"
 
 import { density } from "@inventory/review/Density.atoms"
+import { storedJson } from "@inventory/review/Kept/Kept.browser"
 import { ReviewDecision } from "@inventory/review/ReviewDecision"
 import { fixableBy } from "@inventory/review/ReviewDraft"
 import { Action, act, emptyState } from "@inventory/review/ReviewDraft"
@@ -57,8 +58,6 @@ import {
   saveFile
 } from "@inventory/review/SavedProgressHook"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
-
-import { storedJson } from "../src/internal/keptStore.ts"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []

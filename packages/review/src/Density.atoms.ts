@@ -8,8 +8,8 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { keptRuntime } from "./Kept/Kept.runtime.ts"
 import { $ReviewId } from "./internal/identity.ts"
-import { keptRuntime } from "./internal/keptStore.ts"
 
 const $I = $ReviewId.create("Density")
 

@@ -22,7 +22,6 @@
   "packages/review/src/internal/draft/state.ts": 1,
   "packages/review/src/internal/draft/words.ts": 1,
   "packages/review/src/internal/facetColumn.ts": 1,
-  "packages/review/src/internal/keptStore.ts": 1,
   "packages/review/src/internal/parts.tsx": 1,
   "packages/review/src/internal/region/ActivityPanel.tsx": 1,
   "packages/review/src/internal/region/ToolButton.tsx": 1,

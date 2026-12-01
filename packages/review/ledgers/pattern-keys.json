@@ -1,5 +1,4 @@
 {
-  "packages/review/src/Kept.atoms.ts": 1,
   "packages/review/src/ReviewDecision.schema.ts": 1,
   "packages/review/src/ReviewDraft.rules.ts": 1,
   "packages/review/src/ReviewRegion.component.tsx": 1,

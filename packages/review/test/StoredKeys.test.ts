@@ -25,7 +25,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { vi } from "vitest"
 
 import { Density, density } from "@inventory/review/Density.atoms"
-import { kept } from "@inventory/review/Kept"
+import { kept } from "@inventory/review/Kept/Kept.atoms"
 import { ReviewDecision, kept as keptPlace, leftOut } from "@inventory/review/ReviewDecision"
 import type { ProgressScope } from "@inventory/review/SavedProgress"
 import { SavedProgress, StoredFile, StoredReview, StoredStep, progressKey } from "@inventory/review/SavedProgress"

@@ -16,7 +16,7 @@ import { vi } from "vitest"
 
 import { throwInTest } from "@beep/test-throw"
 
-import { kept } from "@inventory/review/Kept"
+import { kept } from "@inventory/review/Kept/Kept.atoms"
 
 describe("a browser that refuses its storage", () => {
   it.effect("reads the default, and holds what is written for the visit", () =>

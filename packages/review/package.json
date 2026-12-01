@@ -15,7 +15,6 @@
     "./ReviewDraft": "./src/ReviewDraft.rules.ts",
     "./SavedProgress": "./src/SavedProgress.schema.ts",
     "./SavedProgressHook": "./src/SavedProgress.hook.ts",
-    "./Kept": "./src/Kept.atoms.ts",
     "./*.value": "./src/*.value.ts",
     "./*.rules": "./src/*.rules.ts",
     "./*.atoms": "./src/*.atoms.ts",
@@ -66,6 +65,8 @@
   "beep": {
     "family": "ui-system",
     "layer": "review",
-    "modules": []
+    "modules": [
+      "Kept"
+    ]
   }
 }

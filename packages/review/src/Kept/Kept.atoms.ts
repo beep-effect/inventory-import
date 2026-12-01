@@ -7,7 +7,7 @@
 import type * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
-import { keptRuntime } from "./internal/keptStore.ts"
+import { keptRuntime } from "./Kept.runtime.ts"
 
 /**
  * One value kept in this browser under `key`, as its own record: read from storage when first read, written there

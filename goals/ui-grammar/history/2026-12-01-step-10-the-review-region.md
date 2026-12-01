@@ -23,3 +23,15 @@ One commit for each part, in the plan's order (plan step 1 was the two questions
    and, until part 6 moves it, `@inventory/review/internal/ReviewText.rules`); `bun run imports:fix` wrote them. The
    pattern-keys law no longer tells a layer to wait for its step: the app, the one UI layer that opens nothing, is told
    so (`PatternKeys.check.ts`, `patternKeysCode.ts`). `docs/laws.md` and `docs/standards/imports.md` say the seven kinds.
+3. **Kept/.** `Kept.atoms.ts` moved whole to `Kept/Kept.atoms.ts` (`kept`, name unchanged). `internal/keptStore.ts`
+   split in two: `Kept/Kept.runtime.ts` (git sees the rename) keeps `keptRuntime` and the private store over
+   `localStorage` (`browserStore`, `lookup`, `nothing`); `Kept/Kept.browser.ts` takes `storedJson` and `refusal`, now
+   exported since the store calls it, with the private `StorageText` and its identity `$ReviewId.create("browser")`
+   byte for byte (identifier `@beep/inventory/review/browser/StorageText`). The `./Kept` key went; its four readers
+   (catalog-web's `Draft.atoms.ts` and `Notices/Notices.atoms.ts`, the review's `StoredKeys` and `KeptStore` tests) read
+   `@inventory/review/Kept/Kept.atoms`, and `SavedProgress.test.ts` reads `storedJson` from
+   `@inventory/review/Kept/Kept.browser`. `KeptStore.test.ts` is `test/Kept/KeptStore.test.ts`. `beep.modules` is
+   `["Kept"]`. Lines fallen: pattern-keys `Kept.atoms.ts` 1; module-folders `Kept.atoms.ts` 1 and
+   `test/KeptStore.test.ts` 1; block-files `internal/keptStore.ts` 1; atom-builds `internal/keptStore.ts` 1. Moved with
+   its rename: test-bodies `test/Kept/KeptStore.test.ts` 2. Proven by breaking once: the bare-word reading left out of
+   `storedJson`, 2 `SavedProgress` tests failed; the store writing a wrong value, 10 review tests failed.

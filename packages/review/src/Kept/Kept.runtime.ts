@@ -2,68 +2,23 @@
  * What this browser keeps for the review between visits (the row height, each import's saved progress), as the
  * store `Atom.kvs` reads and writes: the read and the write are the atom's own, and no handler touches storage.
  * The one thing a reader must not break: a browser that keeps nothing (a private window, storage turned off, a full
- * disk) is not an error on the screen. The value is then held for the visit, and nothing is said.
+ * disk) is not an error on the screen. The value is then held for the visit, and nothing is said. How a kept text is
+ * read, and the failure a refused read or write is, are in `Kept.browser.ts`.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
-import * as S from "effect/Schema"
-import * as SchemaGetter from "effect/SchemaGetter"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import * as Atom from "effect/reactivity/Atom"
 
-import { localStore, storageText } from "@beep/browser/Storage.browser"
+import { localStore } from "@beep/browser/Storage.browser"
 
-import { $ReviewId } from "./identity.ts"
-
-// The identity this reading had in `internal/browser.ts`, kept byte for byte: its schema's identifier is
-// `@beep/inventory/review/browser/StorageText`.
-const $I = $ReviewId.create("browser")
-const encodeJsonString = S.encodeResult(S.fromJsonString(S.String))
-const LegacyWord = S.String.check(S.isPattern(/^(?!null$|true$|false$)[a-z]+$/))
-const StorageText = S.String.pipe(
-  S.decodeTo(S.String, {
-    decode: SchemaGetter.transform((text) =>
-      S.is(LegacyWord)(text)
-        ? Result.match(encodeJsonString(text), { onFailure: () => text, onSuccess: identity })
-        : text
-    ),
-    encode: SchemaGetter.passthrough()
-  }),
-  $I.annoteSchema("StorageText", {
-    description: "Browser storage text with legacy bare words normalized to JSON strings"
-  })
-)
-const normalizeStorageText = S.decodeResult(StorageText)
-
-/** Storage failure retains the method, key, cause and existing words for the KVS consumer. */
-const refusal = (input: { readonly method: string; readonly key: string; readonly cause: unknown }) =>
-  new KeyValueStore.KeyValueStoreError({
-    key: input.key,
-    method: input.method,
-    message: `The browser would not ${input.method} ${input.key}`,
-    cause: input.cause
-  })
-
-/**
- * The text kept under `key` as `Atom.kvs` reads it: undefined for a missing key, as a KVS requires, and a legacy bare
- * word (`compact`) read as the JSON string it stands for (`"compact"`); anything else as it was kept.
- */
-export const storedJson = (key: string) => (storage: Storage) =>
-  Effect.try({
-    try: () =>
-      O.match(storageText(key)(storage), {
-        onNone: () => undefined,
-        onSome: (text) => Result.match(normalizeStorageText(text), { onFailure: () => text, onSuccess: identity })
-      }),
-    catch: (cause) => refusal({ method: "get", key, cause })
-  })
+import { refusal, storedJson } from "./Kept.browser.ts"
 
 /**
  * The browser's storage, or none where reading `localStorage` is itself refused (some private windows), looked up

@@ -19,9 +19,9 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { fileDatabase } from "@beep/browser/Storage.browser"
 
+import { keptRuntime } from "./Kept/Kept.runtime.ts"
 import type { ProgressScope, UntickedRows } from "./SavedProgress.schema.ts"
 import { SavedProgress, progressKey } from "./SavedProgress.schema.ts"
-import { keptRuntime } from "./internal/keptStore.ts"
 
 // The chosen file, kept as a Blob in IndexedDB: a whole spreadsheet does not fit localStorage, and a Blob is stored
 // without being copied through the page's thread.
@@ -111,7 +111,7 @@ export const dropFile = Effect.fn("savedProgress.dropFile")(function* (
   yield* inFiles("readwrite", (store) => store.delete(progressKey(scope)))
 })
 
-// None is kept as no entry at all (`keptStore.ts`), so Confirm leaves nothing behind.
+// None is kept as no entry at all (`Kept/Kept.runtime.ts`), so Confirm leaves nothing behind.
 const Kept = S.OptionFromNullOr(SavedProgress)
 
 /**

@@ -13,7 +13,7 @@ import { perKey } from "@beep/browser/PerKey.runtime"
 
 import { member } from "@inventory/client/Member.atoms"
 import { thisTab } from "@inventory/client/Tab.atoms"
-import { kept } from "@inventory/review/Kept"
+import { kept } from "@inventory/review/Kept/Kept.atoms"
 
 import * as DraftState from "../Draft.state.ts"
 import { keyOf, listOf, sameNotice } from "./Notices.rules.ts"
