@@ -321,7 +321,12 @@ export const linesTitle = (groups: ReadonlyArray<LineGroup>): string => {
 const rowsNamedInLine = 10
 
 /** What a match did to the field whose decisions it took back: matched again, cleared, or moved off its column. */
-const matchWords = ({ by, field, matched, reads }: MatchTakeBack): string => {
+export const matchWords = ({
+  by,
+  field,
+  matched,
+  reads
+}: Omit<Pick<MatchTakeBack, "by" | "field" | "matched" | "reads">, "by"> & { readonly by: string }): string => {
   // An entry stored before either was kept says the field was matched again.
   const lost = O.exists(reads, (readsOne) => !readsOne)
   return O.match(
@@ -343,7 +348,15 @@ const matchWords = ({ by, field, matched, reads }: MatchTakeBack): string => {
  * @example takeBackWords({ by: "Marcus", field: "sku", kind: "stored", count: 2, rows: ["row-4", "row-9"] })
  * // "Marcus matched SKU again: 2 keep-or-replace answers were taken back, on rows 4 and 9."
  */
-export const takeBackWords = (taken: MatchTakeBack): string => {
+export const takeBackWords = (taken: MatchTakeBack): string => takenPartsWords({ ...taken, lead: matchWords(taken) })
+
+/** Name a match's affected rows and count, using the available description of the match. */
+export const takenPartsWords = (taken: {
+  readonly lead: string
+  readonly kind: TakenBackKind
+  readonly count: number
+  readonly rows: ReadonlyArray<string>
+}): string => {
   const one = taken.count === 1
   const kinds: Record<TakenBackKind, string> = {
     accept: one ? "accepted proposal was" : "accepted proposals were",
@@ -363,14 +376,14 @@ export const takeBackWords = (taken: MatchTakeBack): string => {
           : `${A.join(A.take(numbers, numbers.length - 1), ", ")} and ${A.lastNonEmpty(numbers)}`
   })
   const where = A.isReadonlyArrayEmpty(numbers) ? "" : `, on ${one ? "row" : "rows"} ${listed}`
-  return `${matchWords(taken)}: ${taken.count} ${kinds[taken.kind]} taken back${where}.`
+  return `${taken.lead}: ${taken.count} ${kinds[taken.kind]} taken back${where}.`
 }
 
 /** True when a row's stored decision has that part again: it was decided again since the match took it back. */
-const decidedAgain: {
-  (taken: MatchTakeBack): (decision: RowDecision) => boolean
-  (decision: RowDecision, taken: MatchTakeBack): boolean
-} = dual(2, (decision: RowDecision, taken: MatchTakeBack): boolean => {
+export const decidedAgain: {
+  (taken: Pick<MatchTakeBack, "field" | "kind">): (decision: RowDecision) => boolean
+  (decision: RowDecision, taken: Pick<MatchTakeBack, "field" | "kind">): boolean
+} = dual(2, (decision: RowDecision, taken: Pick<MatchTakeBack, "field" | "kind">): boolean => {
   const again: Record<TakenBackKind, boolean> = {
     accept: A.contains(decision.accepted, taken.field),
     undo: A.contains(decision.reverted, taken.field),
