@@ -979,7 +979,7 @@ it.effect(
     const second = { email: "rosa@example.test", password: "second password" }
     inApi.setFieldValue("email", first.email)
     inApi.setFieldValue("password", first.password)
-    signInForm.put(inApi, "onSubmit", saidOfForm("Invalid email or password"))
+    signInForm.put(inApi, "onServer", saidOfForm("Invalid email or password"))
     expect(inApi.state.errors).toContainEqual(plainSentence("Invalid email or password"))
 
     switchButton()
@@ -991,8 +991,11 @@ it.effect(
     upApi.setFieldValue("organization", details.organization)
     upApi.setFieldValue("email", second.email)
     upApi.setFieldValue("password", second.password)
+    signUpForm.put(upApi, "onServer", Problems.make({ fields: { email: "User already exists. Use another email." } }))
+    expect(upApi.getFieldMeta("email")?.errors).toEqual(["User already exists. Use another email."])
 
     switchButton()
+    expect(upApi.getFieldMeta("email")?.errors).toEqual([])
     expect(draw()).toContain(">Sign in</h1>")
     expect(inApi.state.values).toMatchObject(second)
     expect(inApi.state.errors).toEqual([])

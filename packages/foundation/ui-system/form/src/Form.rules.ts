@@ -252,7 +252,10 @@ export interface ErrorsHolder {
   setErrorMap(errorMap: { readonly onSubmit?: Written | undefined; readonly onServer?: Written | undefined }): void
 }
 
-/** Where a problem is put: a submit just refused, or a form opened again on a refusal. TanStack clears both as the form is corrected. */
+/**
+ * Where a problem is put. `onServer` holds a refusal, from a submit just refused or a form opened again on one: kept
+ * when a box is left, cleared as the form is corrected. `onSubmit` is cleared by TanStack on any check, a blur's too.
+ */
 export type ProblemsKey = "onSubmit" | "onServer"
 
 /**
