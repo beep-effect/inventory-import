@@ -14,6 +14,7 @@ import type { Line } from "../../Report.schema.ts"
 import { emit } from "../../Report.schema.ts"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
 import { assertions, assertionsLedger, assertionsSentence } from "./Assertions.check.ts"
+import { atomNames, atomNamesSentence } from "./AtomNames.check.ts"
 import { blockFiles, blockFilesSentence } from "./BlockFiles.check.ts"
 import { boundaries, boundariesSentence } from "./Boundaries.check.ts"
 import { collections, collectionsSentence } from "./Collections.check.ts"
@@ -110,6 +111,15 @@ const files = Argument.String("file").pipe(
 export const assertionsCommand = Command.make("assertions", {}, () =>
   Effect.flatMap(assertions(assertionsLedger), emit(assertionsSentence))
 ).pipe(Command.withDescription("The type-assertion ban's lists only shrink, and no comment turns its rule off"))
+
+/** `laws atom-names`: every exported name of an atoms file is named for what it is, but in the files its ledger names. */
+export const atomNamesCommand = Command.make("atom-names", {}, () =>
+  Effect.flatMap(atomNames(), emit(atomNamesSentence))
+).pipe(
+  Command.withDescription(
+    "No exported name of a .atoms.ts file ends in Atom; a keyed atom ends in Of and a scoped one in Scope"
+  )
+)
 
 /**
  * `laws block-files`: every block of a model is in the file its ending names, the reserved endings are freed, and in a
@@ -547,6 +557,7 @@ export const lawsCommand = Command.make("laws").pipe(
   Command.withSubcommands([
     // In the order of their names: a new law goes where its name sorts, so laws built side by side never meet here.
     assertionsCommand,
+    atomNamesCommand,
     blockFilesCommand,
     boundariesCommand,
     causeStringCommand,
