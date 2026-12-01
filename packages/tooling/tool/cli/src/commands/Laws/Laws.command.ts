@@ -62,6 +62,7 @@ import {
 } from "./IdiomRules.check.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
 import { modelInputs, modelInputsSentence } from "./ModelInputs.check.ts"
+import { moduleFolders, moduleFoldersSentence } from "./ModuleFolders.check.ts"
 import { ontologyTerms, ontologyTermsSentence } from "./OntologyTerms.check.ts"
 import { patternKeys, patternKeysSentence } from "./PatternKeys.check.ts"
 import { privatePaths, privatePathsSentence } from "./PrivatePaths.check.ts"
@@ -339,6 +340,15 @@ export const modelInputsCommand = Command.make("model-inputs", {}, () =>
   Effect.flatMap(modelInputs(), emit(modelInputsSentence))
 ).pipe(Command.withDescription("Every file a model reaches through its relative imports is an input of verify"))
 
+/** `laws module-folders`: every file of a package with module folders sits in a listed module, but in the files its ledger names. */
+export const moduleFoldersCommand = Command.make("module-folders", {}, () =>
+  Effect.flatMap(moduleFolders(), emit(moduleFoldersSentence))
+).pipe(
+  Command.withDescription(
+    "Every file of a package with module folders sits in a listed module, every test in test/<Module>/"
+  )
+)
+
 /**
  * `laws module-headers [file...]`: every module opens with a JSDoc header, and every source module has one (I3).
  * Given files it reads only those, which is how an edit is answered at once.
@@ -606,6 +616,7 @@ export const lawsCommand = Command.make("laws").pipe(
     lowerCommand,
     metricsCommand,
     modelInputsCommand,
+    moduleFoldersCommand,
     moduleHeadersCommand,
     nativeArraysCommand,
     ontologyTermsCommand,

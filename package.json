@@ -64,6 +64,7 @@
     "loggers:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws loggers",
     "metrics:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws metrics",
     "model-inputs:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws model-inputs",
+    "module-folders:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws module-folders",
     "module-headers:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws module-headers",
     "native-arrays:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws native-arrays",
     "ontology-terms:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws ontology-terms",
