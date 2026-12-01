@@ -198,3 +198,36 @@ One commit for each part, in the plan's order (plan step 1 was the two questions
    the group case twice, `StoredKeys.test.ts` failed to load (no test ran); before the new pin, the review suite ran
    175 of its 291 tests (files that failed to load are not counted in that line, which is all I read) and catalog-web's
    608 passed, so only the pin names the fault.
+8. **Row/ and the drawer.** `internal/parts.tsx` split into 18 files; git sees none as its rename (no part kept half):
+   - `Row/`: `Overlay.component.tsx` (`Overlay`, `OverlayProps`, the private `OverlayBody`) with `Overlay.atoms.ts`
+     (`OverlayScope`); `CutText.component.tsx` (`CutText`, `CutTextProps`, the private `CutBody`) with
+     `CutText.atoms.ts` (`CutScope`); `EditForm.component.tsx` (`EditForm`, `EditFormProps`, the private `EditBody`)
+     with `EditForm.atoms.ts` (`EditScope`); `CellValue.component.tsx` (with the two `CellMark` guards),
+     `CellValue.rules.ts` (`codeFace`), `CellValue.data.ts` (`longValue`); `ColumnText`, `FixMark` (with the private
+     `markSource`), `ReasonTag`, `DecisionTag`, `GroupChange`, `Reason`, `WhyBody`, each `.component.tsx` with its
+     `<Component>Props`, written out of the inline type it had.
+   - `Region/RegionLayout.atoms.ts`: `regionLayout`, with the private `narrowUnder` and `mediumUnder`, a leaf.
+   - `Region/PhoneDrawerLazy.component.tsx`: `PhoneDrawerLazy` (was `PhoneDrawer`, the `React.lazy` constant), whose
+     import names `./PhoneDrawer.component.tsx`; its three readers (`Overlay`, `ActivityPanel`, the region) draw
+     `PhoneDrawerLazy`.
+   - `internal/PhoneDrawer.tsx` is `Region/PhoneDrawer.component.tsx` (git rename), with `PhoneDrawerProps` and its
+     default export; the region's preload in `ReviewRegion.atoms.ts` imports `./Region/PhoneDrawer.component.tsx`,
+     the same module, in this commit.
+   - `internal/schema/EditText.schema.ts` is `Row/values/EditText.value.ts` (git rename): the object `editText` is
+     `EditText` (`{ shape, decoded, codec }`, the private class renamed `EditTextShape`, its identity `EditText` as
+     written), and `readEdit` with its private `decodeEdit` joined it, since `EditScope` and `EditBody` both call it.
+     `test/EditText.test.ts` is `test/Row/EditText.test.ts`.
+
+   12 files rewritten (inside the review 10 source files, `ReviewRegion.atoms.test.ts` and the moved test).
+   `beep.modules` gains `Row`.
+
+   Lines fallen: block-files 3 (`internal/parts.tsx`, `internal/PhoneDrawer.tsx`, `internal/schema/EditText.schema.ts`);
+   atom-builds `parts.tsx` 4; props-types `parts.tsx` 8 and `PhoneDrawer.tsx` 1; fast-refresh `parts.tsx` 3;
+   module-folders `test/EditText.test.ts` 1. Carried: the defaults baseline's `parts.tsx` `[5, 0, 0, 0]` is
+   `Row/CutText.component.tsx` `{ "held": [2, 0, 0, 0], "from": [parts.tsx] }` (the two `O.match` of a cut text's
+   children and card); the other three places were no longer in `parts.tsx` on the base. Moved with its rename:
+   test-asserts `Row/EditText.test.ts` 1.
+
+   Proven by breaking once: each of the two chunk specifiers pointed at a missing file, the type-check failed on each;
+   the narrow layout read as medium in `RegionLayout.atoms.ts`, 1 review test failed. Not caught by any review test:
+   `longValue` set to 80 (all 291 pass); unchanged code, moved as it was.

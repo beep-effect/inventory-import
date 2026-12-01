@@ -48,10 +48,17 @@ import { ReviewRow } from "../Region/values/ReviewRow.value.ts"
 import type { ReviewWords } from "../Region/values/ReviewWords.value.ts"
 import type { GroupActions, RowActionFor, RowActions } from "../ReviewRegion.atoms.ts"
 import type { ReviewRegionProps } from "../ReviewRegion.component.tsx"
+import { CellValue } from "../Row/CellValue.component.tsx"
+import { codeFace } from "../Row/CellValue.rules.ts"
+import { CutText } from "../Row/CutText.component.tsx"
+import { DecisionTag } from "../Row/DecisionTag.component.tsx"
+import { EditForm } from "../Row/EditForm.component.tsx"
+import { Overlay } from "../Row/Overlay.component.tsx"
+import { ReasonTag } from "../Row/ReasonTag.component.tsx"
+import { WhyBody } from "../Row/WhyBody.component.tsx"
 import { DefaultValue } from "./GridBands.tsx"
 import { cellText } from "./GridWidths.rules.ts"
 import { reasonColumn } from "./ReviewGrid.atoms.ts"
-import { CellValue, CutText, DecisionTag, EditForm, Overlay, ReasonTag, WhyBody, codeFace } from "./parts.tsx"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.applied

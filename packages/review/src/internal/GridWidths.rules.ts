@@ -32,7 +32,7 @@ import type { ProblemKind } from "../Region/values/ProblemKind.value.ts"
 import { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
 import type { ReviewWords } from "../Region/values/ReviewWords.value.ts"
 import type { RowActionFor } from "../ReviewRegion.atoms.ts"
-import { longValue } from "./parts.tsx"
+import { longValue } from "../Row/CellValue.data.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkProposed = CellMark.guards.proposed

@@ -1,11 +1,9 @@
 {
   "packages/review/src/internal/GridBands.tsx": 4,
   "packages/review/src/internal/GridRow.tsx": 1,
-  "packages/review/src/internal/PhoneDrawer.tsx": 1,
   "packages/review/src/internal/ReviewGrid.tsx": 1,
   "packages/review/src/internal/ReviewQueue.tsx": 1,
   "packages/review/src/internal/WorkList.tsx": 1,
-  "packages/review/src/internal/parts.tsx": 8,
   "packages/review/src/internal/region/ActivityPanel.tsx": 1,
   "packages/review/src/internal/region/ToolButton.tsx": 1
 }

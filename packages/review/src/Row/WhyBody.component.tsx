@@ -1,0 +1,83 @@
+/**
+ * The answer to "Why?": the reason, then what accepting applies to.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+
+import { Button } from "@inventory/ui/components/button"
+
+import { choicesOf, valueText } from "../Draft/DraftWords.rules.ts"
+import { WhyActions } from "../Region/ReviewRegion.rules.ts"
+import type { Fix } from "../Region/values/Fix.value.ts"
+import { Reason } from "./Reason.component.tsx"
+
+/** What `WhyBody` is given. */
+export type WhyBodyProps = { readonly fix: Fix; readonly size: "sm" | "touch"; readonly actions: WhyActions }
+
+/** The answer to "Why?": the reason, then what accepting applies to: this row, or every row with the same fix. */
+export function WhyBody(props: WhyBodyProps) {
+  const { fix } = props
+  const choices = choicesOf(fix)
+  const to = valueText(fix, fix.to)
+  return (
+    <>
+      <p>
+        <Reason fix={fix} />
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {WhyActions.$match(props.actions, {
+          Applied: ({ onUndo }) => (
+            <Button variant="outline" size={props.size} onClick={onUndo}>
+              Undo this fix
+            </Button>
+          ),
+          Proposed: ({ onAccept, all, onPick, onReject }) => (
+            <>
+              {O.match(choices, {
+                // A fix with alternatives offers each value; one without is taken here or on every row it waits on.
+                onSome: (present) =>
+                  A.map(present, (value) => (
+                    <Button
+                      key={value}
+                      variant="secondary"
+                      size={props.size}
+                      className="h-auto min-h-8"
+                      onClick={() => onPick(value)}
+                    >
+                      <span className="py-1 whitespace-normal">Use {valueText(fix, value)}</span>
+                    </Button>
+                  )),
+                onNone: () => (
+                  <>
+                    <Button variant="secondary" size={props.size} onClick={onAccept}>
+                      Use {to} here
+                    </Button>
+                    {O.match(all, {
+                      onNone: () => null,
+                      onSome: (all) => (
+                        <Button variant="secondary" size={props.size} onClick={all.onAccept}>
+                          Use {to} for all {all.count}
+                        </Button>
+                      )
+                    })}
+                  </>
+                )
+              })}
+              {O.match(onReject, {
+                onNone: () => null,
+                onSome: (onReject) => (
+                  <Button variant="outline" size={props.size} onClick={onReject}>
+                    Reject this proposal
+                  </Button>
+                )
+              })}
+            </>
+          )
+        })}
+      </div>
+    </>
+  )
+}

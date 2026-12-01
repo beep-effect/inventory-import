@@ -1,0 +1,136 @@
+/**
+ * A value with its change, or the plain value.
+ *
+ * @packageDocumentation
+ */
+
+import { identity } from "effect/Function"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
+
+import { ArrowRightIcon, CheckIcon } from "lucide-react"
+import * as React from "react"
+
+import { ProposedValueChip } from "@inventory/ui/ProposedValue.component"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
+
+import { choicesOf } from "../Draft/DraftWords.rules.ts"
+import { spellingOf } from "../Draft/Groups.rules.ts"
+import { ReviewText } from "../Draft/ReviewText.rules.ts"
+import { CellMark, isTypedMark, markSourceOf } from "../Draft/values/CellMark.value.ts"
+import { longValue } from "./CellValue.data.ts"
+import { CutText } from "./CutText.component.tsx"
+import { FixMark } from "./FixMark.component.tsx"
+
+// Each enum's own guard, made once: these run for every row and every cell.
+const isCellMarkApplied = CellMark.guards.applied
+const isCellMarkProposed = CellMark.guards.proposed
+
+/** What `CellValue` is given. */
+export type CellValueProps = {
+  readonly value: string
+  readonly mark: O.Option<CellMark>
+  /** How the column shows a value (`ReviewColumn.display`): money as the app shows it. */
+  readonly display?: ((value: string) => string) | undefined
+  readonly accepted?: boolean
+  readonly empty?: React.ReactNode
+  /** The row sits under a group heading that already says what its empty cell becomes ("empty → Foot"). */
+  readonly stated?: boolean
+}
+
+/** A value with its change, or the plain value. A `low` reading is shown as a question, not as a change. */
+export function CellValue(props: CellValueProps) {
+  const { empty = null, display = identity } = props
+  const shown = (text: string): string => (Str.isEmpty(text) ? text : display(text))
+  return O.match(props.mark, {
+    onNone: () => (Str.isEmpty(props.value) ? empty : <>{shown(props.value)}</>),
+    onSome: (raw) => {
+      const mark = { ...raw, from: shown(raw.from), to: shown(raw.to) }
+      if (mark.from === mark.to) return <>{mark.to}</>
+      if (isCellMarkProposed(mark) && O.isSome(choicesOf(mark.fix))) {
+        // A question, marked with who asks it: a sparkle only when the caller says a model made it.
+        return (
+          <span className="inline-flex items-center gap-1.5">
+            {Str.isEmpty(mark.from) ? "empty" : mark.from}
+            <span className="inline-flex items-center gap-1 text-muted-foreground">
+              <FixMark by={mark.by} />
+              {mark.to}?
+            </span>
+          </span>
+        )
+      }
+      // A value typed into an empty cell has nothing to strike through: the value and a check say it changed.
+      if (Str.isEmpty(mark.from) && isCellMarkApplied(mark)) {
+        return (
+          <span className="inline-flex items-center gap-1">
+            {mark.to}
+            <CheckIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+            <span className="sr-only"> (was empty)</span>
+          </span>
+        )
+      }
+      // Nothing to strike through that a person could see: an empty cell under a heading that says "empty", or a value
+      // that only loses the spaces around it. The proposed value stands alone.
+      // A short value that loses its spaces is shown in quotation marks beside the new one (“Foot ” → Foot), so the
+      // change can be seen; a long one (a name) would not fit twice and stands alone.
+      const spacesOnly = Str.isNonEmpty(mark.from) && ReviewText.comparison(mark.from) === mark.to
+      const alone = spacesOnly && mark.to.length > longValue
+      if (isCellMarkProposed(mark) && ((Str.isEmpty(mark.from) && props.stated === true) || alone)) {
+        return (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <ins className="inline-flex max-w-full min-w-0 no-underline">
+                <span className="sr-only">{alone ? "spaces removed, proposed " : "was empty, proposed "}</span>
+                <ProposedValueChip>
+                  {mark.to}
+                  <FixMark by={mark.by} />
+                </ProposedValueChip>
+              </ins>
+            </TooltipTrigger>
+            <TooltipContent>
+              {alone ? `Was ${spellingOf(mark.from)}: the spaces around it are removed` : "Was empty"}
+            </TooltipContent>
+          </Tooltip>
+        )
+      }
+      const state = isCellMarkApplied(mark)
+        ? props.accepted === true && !isTypedMark(raw)
+          ? "accepted"
+          : "applied"
+        : "proposed"
+      const source = O.match(markSourceOf(raw), { onNone: () => null, onSome: (by) => <FixMark by={by} /> })
+      // The file's value struck through and the value that would be imported beside it, as real `<del>` and `<ins>` with
+      // hidden "was" and "now". Short of room the old value is the part that is cut; its whole spelling is then one hover
+      // or tap away in a hover card, never in a native title.
+      return (
+        <span className="inline-flex max-w-full min-w-0 flex-nowrap items-center gap-x-1.5">
+          <del className="min-w-0 text-muted-foreground decoration-muted-foreground/70">
+            <CutText text={spellingOf(mark.from)}>
+              <span className="sr-only">was </span>
+              {spellingOf(mark.from)}
+            </CutText>
+          </del>
+          {state === "applied" ? (
+            <ins className="inline-flex items-center gap-1 no-underline">
+              <span className="sr-only">now </span>
+              {mark.to}
+              <CheckIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+              {source}
+            </ins>
+          ) : (
+            <>
+              <ArrowRightIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+              <ins className="shrink-0 no-underline">
+                <span className="sr-only">{state === "accepted" ? "accepted " : "proposed "}</span>
+                <ProposedValueChip state={state}>
+                  {mark.to}
+                  {source}
+                </ProposedValueChip>
+              </ins>
+            </>
+          )}
+        </span>
+      )
+    }
+  })
+}

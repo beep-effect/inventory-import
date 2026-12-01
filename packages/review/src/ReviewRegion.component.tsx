@@ -72,6 +72,8 @@ import type { HistoryBinding } from "./Draft/values/ReviewHistory.value.ts"
 import { ReviewHistory } from "./Draft/values/ReviewHistory.value.ts"
 import type { ReviewState } from "./Draft/values/ReviewState.value.ts"
 import type { RowView } from "./Draft/values/RowView.value.ts"
+import { PhoneDrawerLazy } from "./Region/PhoneDrawerLazy.component.tsx"
+import { regionLayout } from "./Region/RegionLayout.atoms.ts"
 import type { CellEditor, RowAction } from "./Region/ReviewRegion.rules.ts"
 import { LoadState, RegionMode } from "./Region/ReviewRegion.rules.ts"
 import type { Activity } from "./Region/values/Activity.value.ts"
@@ -94,7 +96,6 @@ import { ReviewGrid } from "./internal/ReviewGrid.tsx"
 import { ReviewQueue } from "./internal/ReviewQueue.tsx"
 import { WorkList } from "./internal/WorkList.tsx"
 import { facetColumn } from "./internal/facetColumn.ts"
-import { PhoneDrawer, regionLayout } from "./internal/parts.tsx"
 import { ActivityPanel } from "./internal/region/ActivityPanel.tsx"
 import { ToolButton } from "./internal/region/ToolButton.tsx"
 
@@ -939,7 +940,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
 
   const confirmStep = narrow ? (
     <React.Suspense fallback={null}>
-      <PhoneDrawer
+      <PhoneDrawerLazy
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         onCloseAutoFocus={backToImport}
@@ -957,7 +958,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
         }
       >
         <div className="px-4">{summary}</div>
-      </PhoneDrawer>
+      </PhoneDrawerLazy>
     </React.Suspense>
   ) : (
     <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>

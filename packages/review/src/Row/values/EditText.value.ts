@@ -1,14 +1,17 @@
 /**
- * The edit box keeps exactly what the person typed and derives what can be submitted.
+ * The edit box keeps exactly what the person typed and derives what can be submitted. Identity `EditText`, as in
+ * `internal/schema/EditText.schema.ts`, where it was first written.
  *
  * @packageDocumentation
  */
 
 import * as Eq from "effect/Equal"
+import { identity } from "effect/Function"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
-import { $ReviewId } from "../identity.ts"
+import { $ReviewId } from "../../internal/identity.ts"
 
 const $I = $ReviewId.create("EditText")
 
@@ -23,7 +26,7 @@ const submissionOf = S.decodeOption(SubmittedText)
 const fromText = (text: string) => ({ text, submission: submissionOf(text) })
 
 /** The box's raw text and the checked value it can submit. */
-class EditText extends S.Opaque<EditText, { readonly brand: unique symbol }>()(
+class EditTextShape extends S.Opaque<EditTextShape, { readonly brand: unique symbol }>()(
   S.Struct({
     text: S.String.pipe(S.annotateKey({ description: "The person's exact text in the box" })),
     submission: SubmittedText.pipe(
@@ -40,12 +43,12 @@ class EditText extends S.Opaque<EditText, { readonly brand: unique symbol }>()(
     .pipe($I.annoteSchema("EditText", { description: "The edit form's raw input and checked submission" }))
 ) {}
 
-const CheckedEditText = EditText.pipe(
+const CheckedEditText = EditTextShape.pipe(
   S.decodeTo(
-    S.declare(S.is(EditText), {
+    S.declare(S.is(EditTextShape), {
       toCodecArbitrary: () =>
-        S.link<EditText>()(S.String, {
-          decode: SchemaGetter.transform((text) => EditText.make(fromText(text))),
+        S.link<EditTextShape>()(S.String, {
+          decode: SchemaGetter.transform((text) => EditTextShape.make(fromText(text))),
           encode: SchemaGetter.transform(({ text }) => text)
         })
     })
@@ -62,8 +65,13 @@ const EditTextFromRaw = S.String.pipe(
   })
 )
 /** The form's checked input and its raw-text codec. */
-export const editText = {
-  shape: EditText,
+export const EditText = {
+  shape: EditTextShape,
   decoded: CheckedEditText,
   codec: EditTextFromRaw
 }
+
+const decodeEdit = S.decodeResult(EditText.codec)
+
+/** The box's text as the form holds it: what was typed, and the value it can submit. */
+export const readEdit = (text: string) => Result.getOrThrowWith(decodeEdit(text), identity)

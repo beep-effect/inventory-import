@@ -16,11 +16,8 @@ import {
   DrawerTitle
 } from "@inventory/ui/components/drawer"
 
-/**
- * A panel that rises from the bottom of a phone's screen: the activity, or the confirm. A module of its own, so the
- * drawer's code (vaul) is fetched only on a phone, after the review is drawn, and never on a desk.
- */
-export function PhoneDrawer(props: {
+/** What `PhoneDrawer` is given. */
+export type PhoneDrawerProps = {
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
   readonly onCloseAutoFocus: (event: Event) => void
@@ -30,7 +27,13 @@ export function PhoneDrawer(props: {
   readonly quietDescription?: boolean
   readonly footer?: React.ReactNode
   readonly children: React.ReactNode
-}) {
+}
+
+/**
+ * A panel that rises from the bottom of a phone's screen: the activity, or the confirm. A module of its own, so the
+ * drawer's code (vaul) is fetched only on a phone, after the review is drawn, and never on a desk.
+ */
+export function PhoneDrawer(props: PhoneDrawerProps) {
   return (
     <Drawer open={props.open} onOpenChange={props.onOpenChange} autoFocus>
       <DrawerContent onCloseAutoFocus={props.onCloseAutoFocus}>
@@ -47,5 +50,5 @@ export function PhoneDrawer(props: {
   )
 }
 
-/** The drawer as its chunk's default export, the module `React.lazy` takes in `parts.tsx`. */
+/** The drawer as its chunk's default export, the module `React.lazy` takes in `PhoneDrawerLazy.component.tsx`. */
 export default PhoneDrawer

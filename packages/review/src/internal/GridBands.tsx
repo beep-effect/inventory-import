@@ -30,8 +30,13 @@ import { RowView, decidedOf } from "../Draft/values/RowView.value.ts"
 import { TotalCells } from "../Draft/values/TotalCells.value.ts"
 import { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
 import type { GroupActions } from "../ReviewRegion.atoms.ts"
+import { CellValue } from "../Row/CellValue.component.tsx"
+import { codeFace } from "../Row/CellValue.rules.ts"
+import { EditForm } from "../Row/EditForm.component.tsx"
+import { GroupChange } from "../Row/GroupChange.component.tsx"
+import { Overlay } from "../Row/Overlay.component.tsx"
+import { Reason } from "../Row/Reason.component.tsx"
 import { actionsChrome, cellText, xsButton } from "./GridWidths.rules.ts"
-import { CellValue, EditForm, GroupChange, Overlay, Reason, codeFace } from "./parts.tsx"
 
 /** The columns with no room in the table at this width, under their row: each label and its value, change and all. */
 /** An empty cell that takes a default when imported: the default, quieter, and said to be one ("0 EA, default"). */

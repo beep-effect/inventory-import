@@ -14,8 +14,8 @@ import * as React from "react"
 import { AgentRun } from "@inventory/ui/AgentRun.component"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@inventory/ui/components/sheet"
 
+import { PhoneDrawerLazy } from "../../Region/PhoneDrawerLazy.component.tsx"
 import type { Activity } from "../../Region/values/Activity.value.ts"
-import { PhoneDrawer } from "../parts.tsx"
 
 const stepTag = { read: "Read", rule: "Rule", model: "Model" } as const
 /** What the run did, behind one button: steps tagged Read, Rule or Model, what it was allowed to do, and what it cost. */
@@ -69,7 +69,7 @@ export function ActivityPanel(props: {
   if (props.narrow) {
     return (
       <React.Suspense fallback={null}>
-        <PhoneDrawer
+        <PhoneDrawerLazy
           open={props.open}
           onOpenChange={props.onOpenChange}
           onCloseAutoFocus={giveBack}
@@ -78,7 +78,7 @@ export function ActivityPanel(props: {
           quietDescription
         >
           {body}
-        </PhoneDrawer>
+        </PhoneDrawerLazy>
       </React.Suspense>
     )
   }

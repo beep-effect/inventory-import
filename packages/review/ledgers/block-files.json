@@ -3,7 +3,6 @@
   "packages/review/src/internal/GridBands.tsx": 1,
   "packages/review/src/internal/GridRow.tsx": 1,
   "packages/review/src/internal/GridWidths.rules.ts": 1,
-  "packages/review/src/internal/PhoneDrawer.tsx": 1,
   "packages/review/src/internal/ReviewGrid.atoms.ts": 1,
   "packages/review/src/internal/ReviewGrid.tsx": 1,
   "packages/review/src/internal/ReviewQueue.tsx": 1,
@@ -12,10 +11,8 @@
   "packages/review/src/internal/atoms/moves.ts": 1,
   "packages/review/src/internal/atoms/regionTable.ts": 1,
   "packages/review/src/internal/facetColumn.ts": 1,
-  "packages/review/src/internal/parts.tsx": 1,
   "packages/review/src/internal/region/ActivityPanel.tsx": 1,
   "packages/review/src/internal/region/ToolButton.tsx": 1,
-  "packages/review/src/internal/schema/EditText.schema.ts": 1,
   "packages/review/src/internal/sizing.ts": 1,
   "packages/review/src/internal/tanstackTable.adapter.ts": 1,
   "packages/review/src/internal/tanstackVirtual.adapter.ts": 1

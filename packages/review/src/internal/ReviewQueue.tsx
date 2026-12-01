@@ -69,9 +69,16 @@ import type { Region } from "../ReviewRegion.atoms.ts"
 import type { RowActionFor } from "../ReviewRegion.atoms.ts"
 import { RegionScope, TableScope } from "../ReviewRegion.atoms.ts"
 import type { ReviewRegionProps } from "../ReviewRegion.component.tsx"
+import { CellValue } from "../Row/CellValue.component.tsx"
+import { ColumnText } from "../Row/ColumnText.component.tsx"
+import { DecisionTag } from "../Row/DecisionTag.component.tsx"
+import { EditForm } from "../Row/EditForm.component.tsx"
+import { GroupChange } from "../Row/GroupChange.component.tsx"
+import { Overlay } from "../Row/Overlay.component.tsx"
+import { Reason } from "../Row/Reason.component.tsx"
+import { ReasonTag } from "../Row/ReasonTag.component.tsx"
 import type { GroupActions, RowActions } from "./ReviewGrid.tsx"
 import { $ReviewId } from "./identity.ts"
-import { CellValue, ColumnText, DecisionTag, EditForm, GroupChange, Overlay, Reason, ReasonTag } from "./parts.tsx"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 

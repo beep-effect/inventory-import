@@ -53,6 +53,7 @@ import type { ReviewState } from "./Draft/values/ReviewState.value.ts"
 import type { RowView } from "./Draft/values/RowView.value.ts"
 import { openProblem } from "./Draft/values/RowView.value.ts"
 import { TotalCells } from "./Draft/values/TotalCells.value.ts"
+import { regionLayout } from "./Region/RegionLayout.atoms.ts"
 import type { RowAction } from "./Region/ReviewRegion.rules.ts"
 import { FilterId } from "./Region/values/FilterId.value.ts"
 import { Layout } from "./Region/values/Layout.value.ts"
@@ -69,7 +70,6 @@ import { AtomContext } from "./internal/atomContext.adapter.ts"
 import type { Stop, Wanted } from "./internal/atoms/moves.ts"
 import { makeRegionTable } from "./internal/atoms/regionTable.ts"
 import { $ReviewId } from "./internal/identity.ts"
-import { regionLayout } from "./internal/parts.tsx"
 
 class PhoneDrawerChunkNotLoaded extends S.TaggedError<PhoneDrawerChunkNotLoaded, { readonly brand: unique symbol }>()(
   "PhoneDrawerChunkNotLoaded",
@@ -547,7 +547,7 @@ const makeRegion: {
     // first press opens them at once; never on a desk. Asked for again, the browser hands back the one it has.
     // One that does not load is logged at Debug: nothing is lost, the drawer's own React.lazy meets it when opened.
     if (Layout.is.narrow(layout)) {
-      pageRuntime().runFork(preloadPhoneDrawer(() => import("./internal/PhoneDrawer.tsx")))
+      pageRuntime().runFork(preloadPhoneDrawer(() => import("./Region/PhoneDrawer.component.tsx")))
     }
     const shown = (mode: ListMode): O.Option<ListMode> =>
       FilterId.is.needs(get(filter)) && A.isReadonlyArrayNonEmpty(get(work)) ? O.some(mode) : O.none()
