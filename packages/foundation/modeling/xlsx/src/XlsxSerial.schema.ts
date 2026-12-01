@@ -101,7 +101,10 @@ export class XlsxCalendar extends S.Opaque<XlsxCalendar, { readonly brand: uniqu
   }).pipe($I.annoteSchema("XlsxCalendar", { description: "The calendar fields a sheet shows for a serial" }))
 ) {
   /** The calendar fields of a serial in a date system. */
-  static readonly fromSerial = (serial: XlsxSerial, system: XlsxDateSystem): XlsxCalendar => {
+  static readonly fromSerial: {
+    (serial: XlsxSerial, system: XlsxDateSystem): XlsxCalendar
+    (system: XlsxDateSystem): (serial: XlsxSerial) => XlsxCalendar
+  } = dual(2, (serial: XlsxSerial, system: XlsxDateSystem): XlsxCalendar => {
     const parts = partsOf({ serial, date1904: system === "1904" })
     return XlsxCalendar.make({
       year: parts.year,
@@ -111,20 +114,34 @@ export class XlsxCalendar extends S.Opaque<XlsxCalendar, { readonly brand: uniqu
       minute: parts.minute,
       second: parts.second
     })
-  }
+  })
 
   /** The serial of calendar fields in a date system, when the sheet's calendar has that moment. */
-  static readonly toSerial = (
-    calendar: Pick<XlsxCalendar, "year" | "month" | "day" | "hour" | "minute" | "second">,
-    system: XlsxDateSystem
-  ): O.Option<XlsxSerial> =>
-    O.filter(serialOf({ parts: calendar, date1904: system === "1904" }), (serial) => serial <= MAX_SERIAL)
+  static readonly toSerial: {
+    (
+      calendar: Pick<XlsxCalendar, "year" | "month" | "day" | "hour" | "minute" | "second">,
+      system: XlsxDateSystem
+    ): O.Option<XlsxSerial>
+    (
+      system: XlsxDateSystem
+    ): (calendar: Pick<XlsxCalendar, "year" | "month" | "day" | "hour" | "minute" | "second">) => O.Option<XlsxSerial>
+  } = dual(
+    2,
+    (
+      calendar: Pick<XlsxCalendar, "year" | "month" | "day" | "hour" | "minute" | "second">,
+      system: XlsxDateSystem
+    ): O.Option<XlsxSerial> =>
+      O.filter(serialOf({ parts: calendar, date1904: system === "1904" }), (serial) => serial <= MAX_SERIAL)
+  )
 
   /**
    * The moment a serial names, read as UTC, when a real calendar has it: none for serial 60 and for serials below 1
    * in the 1900 system.
    */
-  static readonly toDateTime = (serial: XlsxSerial, system: XlsxDateSystem): O.Option<DateTime.Utc> => {
+  static readonly toDateTime: {
+    (serial: XlsxSerial, system: XlsxDateSystem): O.Option<DateTime.Utc>
+    (system: XlsxDateSystem): (serial: XlsxSerial) => O.Option<DateTime.Utc>
+  } = dual(2, (serial: XlsxSerial, system: XlsxDateSystem): O.Option<DateTime.Utc> => {
     const parts = partsOf({ serial, date1904: system === "1904" })
     if (parts.day === 0 || (parts.year === 1900 && parts.month === 2 && parts.day === 29)) return O.none()
     return DateTime.make({
@@ -135,7 +152,7 @@ export class XlsxCalendar extends S.Opaque<XlsxCalendar, { readonly brand: uniqu
       minutes: parts.minute,
       seconds: parts.second
     })
-  }
+  })
 }
 
 /** `XlsxCalendar` on the wire. */

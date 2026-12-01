@@ -98,7 +98,8 @@ profile, its copied tests included, with no override.
   same way, and an endpoint group names each endpoint as a `const` (`service-shape:check`); every `Effect.fn` and `Effect.fnUntraced` generator
   states `Effect.fn.Return<A, E, R>`, and no function returns `Effect.gen(…)` but is written `Effect.fn` or
   `Effect.fnUntraced` (`fn-return:check`); every named generator of two values or more is `dual`, its
-  subject first, and so is every plain function named at module scope but a React hook (`dual:check`, beside its
+  subject first, and so is every plain function named at module scope but a React hook, and every static function
+  of two values or more on a class declared there (`dual:check`, beside its
   older rule on helpers that name their subject; goals/dual-everywhere emptied and deleted the plain functions'
   ledger); every exported schema
   exports its type and a written-out `Encoded` under its own name, and no code writes `typeof X.Type` or

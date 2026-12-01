@@ -213,7 +213,7 @@ layer(services, { timeout: "120 seconds" })("the hooks after an edit, run as Cla
       assertFailure(ran.ended, HookRefused.make({}))
       expect(ran.out).toBe("")
       expect(ran.err).toEqual([
-        `${file}  dual:check: 1 places where 0 are allowed, at lines 7; write a named function of two values or more that is not dual: put the value it acts on first, write its two signatures on the const, and wrap it: const f: { (b: B): (self: A) => C; (self: A, b: B): C } = dual(2, (self: A, b: B): C => …); an optional or rest value becomes one options value\n1 new breaks in 1 files`
+        `${file}  dual:check: 1 places where 0 are allowed, at lines 7; write a named function of two values or more that is not dual: put the value it acts on first, write its two signatures on the const, and wrap it: const f: { (b: B): (self: A) => C; (self: A, b: B): C } = dual(2, (self: A, b: B): C => …); a class's static the same, as a typed field: static readonly f: { (self: A, b: B): C; (b: B): (self: A) => C } = dual(2, (self: A, b: B): C => …); an optional or rest value becomes one options value\n1 new breaks in 1 files`
       ])
     }, Effect.scoped)
   )

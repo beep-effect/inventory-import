@@ -6,7 +6,7 @@
  */
 
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -507,7 +507,10 @@ export class XlsxCell extends S.Opaque<XlsxCell, { readonly brand: unique symbol
    * The text Excel would display for the cell's number or date, when this package works it out: for the General
    * format, dates and times, zero-padding and plain number patterns. None for any other value or format.
    */
-  static readonly shown = (cell: Pick<XlsxCell, "value" | "format">, system: XlsxDateSystem): O.Option<string> => {
+  static readonly shown: {
+    (cell: Pick<XlsxCell, "value" | "format">, system: XlsxDateSystem): O.Option<string>
+    (system: XlsxDateSystem): (cell: Pick<XlsxCell, "value" | "format">) => O.Option<string>
+  } = dual(2, (cell: Pick<XlsxCell, "value" | "format">, system: XlsxDateSystem): O.Option<string> => {
     if (cell.value.kind === "Date") {
       return renderDate({ code: cell.format.code, serial: cell.value.serial, date1904: system === "1904" })
     }
@@ -518,7 +521,7 @@ export class XlsxCell extends S.Opaque<XlsxCell, { readonly brand: unique symbol
       return renderNumber({ kind, value: cell.value.value })
     }
     return O.none()
-  }
+  })
 }
 
 /** `XlsxCell` on the wire. */

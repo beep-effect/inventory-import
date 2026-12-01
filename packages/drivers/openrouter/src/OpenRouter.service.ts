@@ -80,73 +80,80 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
    * The service from the settings: on, it builds an `OpenRouterClient` with the key over the given `HttpClient`; off,
    * it builds nothing and every call fails with `noKey`.
    */
-  static readonly layer = (
-    settings: OpenRouterSettings,
-    policy: ModelPolicy
-  ): Layer.Layer<OpenRouter, never, HttpClient.HttpClient> =>
-    Layer.effect(
-      OpenRouter,
-      Effect.gen(function* () {
-        const access = modelAccessOf(settings)
-        if (ModelAccess.guards.off(access)) {
-          const off = offService(access)
-          const status: OpenRouterShape["status"] = off.status
-          const generateObject: OpenRouterShape["generateObject"] = off.generateObject
-          return OpenRouter.of({ status, generateObject })
-        }
-        const status: OpenRouterShape["status"] = modelStatusOf(access)
-        const key = Redacted.value(access.apiKey)
-        // The provider's text is logged in development only (Benjamin, 2026-11-29); there the key is cut out of it.
-        const providerText = settings.providerText ? O.some(Str.replaceAll(key, "[REDACTED]")) : O.none()
-        const models = yield* Layer.build(
-          OpenRouterLanguageModel.model(access.model, {
-            models: [access.model, ...access.fallbackModels],
-            // Without it the provider sends Anthropic models the schema with `strict: null`, OpenRouter does not enforce
-            // it, and Claude answers in a ```json fence the decoder refuses (seen live: every answer was badAnswer).
-            strictJsonSchema: true
-          }).pipe(Layer.provide(OpenRouterClient.layer({ apiKey: access.apiKey })))
-        )
-        // What the span says, in OpenTelemetry's names: the model asked, then the one that answered, whether it was a
-        // fallback, and what the whole call used (each attempt's own span beneath holds its own). Never the prompt
-        // or the provider's error text: both can quote a row.
-        const answerSpan = <A, E, R>(effect: Effect.Effect<ModelAnswer<A>, E, R>) =>
-          effect.pipe(
-            Span.before({ "gen_ai.request.model": access.model }),
-            Span.after(({ answered }) => ({
-              "gen_ai.response.model": answered.model,
-              "app.ai.fallback": answered.fallback,
-              "gen_ai.usage.input_tokens": answered.usage.inputTokens,
-              "gen_ai.usage.output_tokens": answered.usage.outputTokens,
-              ...O.match(answered.usage.costMicroUsd, {
-                onNone: () => ({}),
-                onSome: (cost) => ({ "app.ai.cost_micro_usd": cost })
-              })
-            })),
-            Span.outcome()
+  static readonly layer: {
+    (settings: OpenRouterSettings, policy: ModelPolicy): Layer.Layer<OpenRouter, never, HttpClient.HttpClient>
+    (policy: ModelPolicy): (settings: OpenRouterSettings) => Layer.Layer<OpenRouter, never, HttpClient.HttpClient>
+  } = dual(
+    2,
+    (settings: OpenRouterSettings, policy: ModelPolicy): Layer.Layer<OpenRouter, never, HttpClient.HttpClient> =>
+      Layer.effect(
+        OpenRouter,
+        Effect.gen(function* () {
+          const access = modelAccessOf(settings)
+          if (ModelAccess.guards.off(access)) {
+            const off = offService(access)
+            const status: OpenRouterShape["status"] = off.status
+            const generateObject: OpenRouterShape["generateObject"] = off.generateObject
+            return OpenRouter.of({ status, generateObject })
+          }
+          const status: OpenRouterShape["status"] = modelStatusOf(access)
+          const key = Redacted.value(access.apiKey)
+          // The provider's text is logged in development only (Benjamin, 2026-11-29); there the key is cut out of it.
+          const providerText = settings.providerText ? O.some(Str.replaceAll(key, "[REDACTED]")) : O.none()
+          const models = yield* Layer.build(
+            OpenRouterLanguageModel.model(access.model, {
+              models: [access.model, ...access.fallbackModels],
+              // Without it the provider sends Anthropic models the schema with `strict: null`, OpenRouter does not enforce
+              // it, and Claude answers in a ```json fence the decoder refuses (seen live: every answer was badAnswer).
+              strictJsonSchema: true
+            }).pipe(Layer.provide(OpenRouterClient.layer({ apiKey: access.apiKey })))
           )
-        const generateObject: OpenRouterShape["generateObject"] = dual(
-          2,
-          Effect.fn("OpenRouter.generateObject")(function* <Sc extends AnswerSchema>(
-            self: ModelPrompt,
-            schema: Sc
-          ): Effect.fn.Return<ModelAnswer<Sc["Type"]>, ModelUnavailable> {
-            return yield* ask({
-              models,
-              model: access.model,
-              fallbackModels: access.fallbackModels,
-              policy,
-              prompt: self,
-              schema,
-              withConfig: withMaxTokens,
-              providerText
-            })
-          }, answerSpan)
-        )
-        return OpenRouter.of({ status, generateObject })
-      })
-    )
+          // What the span says, in OpenTelemetry's names: the model asked, then the one that answered, whether it was a
+          // fallback, and what the whole call used (each attempt's own span beneath holds its own). Never the prompt
+          // or the provider's error text: both can quote a row.
+          const answerSpan = <A, E, R>(effect: Effect.Effect<ModelAnswer<A>, E, R>) =>
+            effect.pipe(
+              Span.before({ "gen_ai.request.model": access.model }),
+              Span.after(({ answered }) => ({
+                "gen_ai.response.model": answered.model,
+                "app.ai.fallback": answered.fallback,
+                "gen_ai.usage.input_tokens": answered.usage.inputTokens,
+                "gen_ai.usage.output_tokens": answered.usage.outputTokens,
+                ...O.match(answered.usage.costMicroUsd, {
+                  onNone: () => ({}),
+                  onSome: (cost) => ({ "app.ai.cost_micro_usd": cost })
+                })
+              })),
+              Span.outcome()
+            )
+          const generateObject: OpenRouterShape["generateObject"] = dual(
+            2,
+            Effect.fn("OpenRouter.generateObject")(function* <Sc extends AnswerSchema>(
+              self: ModelPrompt,
+              schema: Sc
+            ): Effect.fn.Return<ModelAnswer<Sc["Type"]>, ModelUnavailable> {
+              return yield* ask({
+                models,
+                model: access.model,
+                fallbackModels: access.fallbackModels,
+                policy,
+                prompt: self,
+                schema,
+                withConfig: withMaxTokens,
+                providerText
+              })
+            }, answerSpan)
+          )
+          return OpenRouter.of({ status, generateObject })
+        })
+      )
+  )
 
   /** `layer` over the platform's `fetch`: what a Worker uses. */
-  static readonly layerFetch = (settings: OpenRouterSettings, policy: ModelPolicy) =>
+  static readonly layerFetch: {
+    (settings: OpenRouterSettings, policy: ModelPolicy): Layer.Layer<OpenRouter>
+    (policy: ModelPolicy): (settings: OpenRouterSettings) => Layer.Layer<OpenRouter>
+  } = dual(2, (settings: OpenRouterSettings, policy: ModelPolicy): Layer.Layer<OpenRouter> =>
     OpenRouter.layer(settings, policy).pipe(Layer.provide(FetchHttpClient.layer))
+  )
 }

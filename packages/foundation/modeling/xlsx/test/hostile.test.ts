@@ -17,7 +17,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { Xlsx } from "@beep/xlsx/Xlsx"
+import * as Xlsx from "@beep/xlsx/Xlsx"
 import type { XlsxFatalFinding } from "@beep/xlsx/XlsxDiagnostic"
 import type { XlsxParseError } from "@beep/xlsx/XlsxError"
 import { XlsxLimits, XlsxReadOptions } from "@beep/xlsx/XlsxOptions"

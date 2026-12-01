@@ -324,13 +324,22 @@ const fromRecords: {
   })
 })
 
+/** The read options a reading operation takes: the schema's own, or a codec's read half. */
+type AnyReadOptions = XlsxReadOptions | ReadOptions
+
+/** The write options `stringify` takes: the schema's own, or a codec's write half. */
+type AnyWriteOptions = XlsxWriteOptions | WriteOptions
+
+/** Which sheet a records codec reads, under the headings of its first row. */
+type SheetInput = { readonly sheet: XlsxSheetName; readonly header: "first" }
+
 /**
- * An Excel workbook, read and written.
+ * What a file is, from its first bytes and the names inside. Pure, and reads no part.
  *
  * **Example** (Read a workbook and list its sheets)
  *
  * ```ts
- * import { Xlsx } from "@beep/xlsx/Xlsx"
+ * import * as Xlsx from "@beep/xlsx/Xlsx"
  * import { XlsxReadOptions } from "@beep/xlsx/XlsxOptions"
  * import * as Effect from "effect/Effect"
  *
@@ -343,34 +352,49 @@ const fromRecords: {
  *
  * @category codecs
  */
-export class Xlsx {
-  private constructor() {}
+export const container = (bytes: Uint8Array): XlsxContainer => sniffContainer(bytes)
 
-  /** What a file is, from its first bytes and the names inside. Pure, and reads no part. */
-  static container(bytes: Uint8Array): XlsxContainer {
-    return sniffContainer(bytes)
-  }
-
-  /** Reads a workbook: its sheets with their rows, and the oddities read past. */
-  static readonly parse = Effect.fn("Xlsx.parse")((bytes: Uint8Array, options: XlsxReadOptions | ReadOptions) =>
+/**
+ * Reads a workbook: its sheets with their rows, and the oddities read past.
+ *
+ * @category codecs
+ */
+export const parse: {
+  (bytes: Uint8Array, options: AnyReadOptions): Effect.Effect<XlsxRead, XlsxParseError>
+  (options: AnyReadOptions): (bytes: Uint8Array) => Effect.Effect<XlsxRead, XlsxParseError>
+} = dual(
+  2,
+  Effect.fn("Xlsx.parse")((bytes: Uint8Array, options: AnyReadOptions) =>
     readWorkbook(bytes, options).pipe(Effect.mapError(parseError))
   )
+)
 
-  /** `parse` as a `Result`: reading has no asynchronous step. */
-  static parseResult(
-    bytes: Uint8Array,
-    options: XlsxReadOptions | ReadOptions
-  ): Result.Result<XlsxRead, XlsxParseError> {
-    return Effect.runSync(readWorkbook(bytes, options).pipe(Effect.mapError(parseError), Effect.result))
-  }
+/**
+ * `parse` as a `Result`: reading has no asynchronous step.
+ *
+ * @category codecs
+ */
+export const parseResult: {
+  (bytes: Uint8Array, options: AnyReadOptions): Result.Result<XlsxRead, XlsxParseError>
+  (options: AnyReadOptions): (bytes: Uint8Array) => Result.Result<XlsxRead, XlsxParseError>
+} = dual(2, (bytes: Uint8Array, options: AnyReadOptions): Result.Result<XlsxRead, XlsxParseError> =>
+  Effect.runSync(readWorkbook(bytes, options).pipe(Effect.mapError(parseError), Effect.result))
+)
 
-  /**
-   * The workbook without its rows: its date system, and every sheet counted with its merged ranges and hidden
-   * columns. One pass over the sheets, none kept.
-   */
-  static readonly outline = Effect.fn("Xlsx.outline")(function* (
+/**
+ * The workbook without its rows: its date system, and every sheet counted with its merged ranges and hidden columns.
+ * One pass over the sheets, none kept.
+ *
+ * @category codecs
+ */
+export const outline: {
+  (bytes: Uint8Array, options: AnyReadOptions): Effect.Effect<XlsxOutline, XlsxParseError>
+  (options: AnyReadOptions): (bytes: Uint8Array) => Effect.Effect<XlsxOutline, XlsxParseError>
+} = dual(
+  2,
+  Effect.fn("Xlsx.outline")(function* (
     bytes: Uint8Array,
-    options: XlsxReadOptions | ReadOptions
+    options: AnyReadOptions
   ): Effect.fn.Return<XlsxOutline, XlsxFatal> {
     const opened = yield* open({ bytes, limits: options.limits })
     const reads = yield* readSheets({ opened, wanted: opened.sheets, keep: false })
@@ -396,52 +420,69 @@ export class Xlsx {
       })
     })
   }, Effect.mapError(parseError))
+)
 
-  /** Every sheet counted, none kept: what a sheet chooser shows and what "the sheet with the most data" is. */
-  static readonly sheets = Effect.fn("Xlsx.sheets")((bytes: Uint8Array, options: XlsxReadOptions | ReadOptions) =>
-    Effect.map(Xlsx.outline(bytes, options), (outline) => A.map(outline.sheets, (sheet) => sheet.count))
+/**
+ * Every sheet counted, none kept: what a sheet chooser shows and what "the sheet with the most data" is.
+ *
+ * @category codecs
+ */
+export const sheets: {
+  (bytes: Uint8Array, options: AnyReadOptions): Effect.Effect<ReadonlyArray<XlsxSheetCount>, XlsxParseError>
+  (options: AnyReadOptions): (bytes: Uint8Array) => Effect.Effect<ReadonlyArray<XlsxSheetCount>, XlsxParseError>
+} = dual(
+  2,
+  Effect.fn("Xlsx.sheets")((bytes: Uint8Array, options: AnyReadOptions) =>
+    Effect.map(outline(bytes, options), (found) => A.map(found.sheets, (sheet) => sheet.count))
   )
+)
 
-  /**
-   * One sheet's rows as they are read, in the order the file wrote them. A sheet the workbook lacks fails with
-   * `MissingPart`. The oddities read past are not reported here; `parse` reports them.
-   */
-  static rows(
+/**
+ * One sheet's rows as they are read, in the order the file wrote them. A sheet the workbook lacks fails with
+ * `MissingPart`. The oddities read past are not reported here; `parse` reports them.
+ *
+ * @category codecs
+ */
+export const rows: {
+  (bytes: Uint8Array, sheet: string, options: AnyReadOptions): Stream.Stream<XlsxRow, XlsxParseError>
+  (sheet: string, options: AnyReadOptions): (bytes: Uint8Array) => Stream.Stream<XlsxRow, XlsxParseError>
+} = dual(3, (bytes: Uint8Array, sheet: string, options: AnyReadOptions): Stream.Stream<XlsxRow, XlsxParseError> =>
+  Stream.unwrap(
+    Effect.map(open({ bytes, limits: options.limits }), (opened) => {
+      const entry = findSheetByName(opened.sheets, sheet, (found) => found.name)
+      if (O.isNone(entry)) {
+        return Stream.fail(stop(MissingPart.make({ path: Str.slice(0, 1024)(`the sheet ${sheet}`) })))
+      }
+      const reader = readerOf(entry.value, opened)
+      return bodiesOf({ bytes, wanted: (path) => path === entry.value.path }).pipe(
+        Stream.take(1),
+        Stream.flatMap((part) => eventsOf({ path: part.path, body: part.body, cellChars: opened.limits.maxCellChars })),
+        Stream.takeWhile(() => O.isNone(reader.failed)),
+        Stream.mapAccum(
+          () => reader,
+          (state, event) => [state, state.push(event)] as const
+        ),
+        Stream.map(toRow),
+        Stream.concat(Stream.suspend(() => O.match(reader.failed, { onNone: () => Stream.empty, onSome: Stream.fail })))
+      )
+    })
+  ).pipe(Stream.mapError(parseError), Stream.withSpan("Xlsx.rows"))
+)
+
+/**
+ * One sheet without its rows: its declared extent, merged ranges and hidden columns.
+ *
+ * @category codecs
+ */
+export const sheetLayout: {
+  (bytes: Uint8Array, sheet: string, options: AnyReadOptions): Effect.Effect<XlsxWorksheet, XlsxParseError>
+  (sheet: string, options: AnyReadOptions): (bytes: Uint8Array) => Effect.Effect<XlsxWorksheet, XlsxParseError>
+} = dual(
+  3,
+  Effect.fn("Xlsx.sheetLayout")(function* (
     bytes: Uint8Array,
     sheet: string,
-    options: XlsxReadOptions | ReadOptions
-  ): Stream.Stream<XlsxRow, XlsxParseError> {
-    return Stream.unwrap(
-      Effect.map(open({ bytes, limits: options.limits }), (opened) => {
-        const entry = findSheetByName(opened.sheets, sheet, (found) => found.name)
-        if (O.isNone(entry)) {
-          return Stream.fail(stop(MissingPart.make({ path: Str.slice(0, 1024)(`the sheet ${sheet}`) })))
-        }
-        const reader = readerOf(entry.value, opened)
-        return bodiesOf({ bytes, wanted: (path) => path === entry.value.path }).pipe(
-          Stream.take(1),
-          Stream.flatMap((part) =>
-            eventsOf({ path: part.path, body: part.body, cellChars: opened.limits.maxCellChars })
-          ),
-          Stream.takeWhile(() => O.isNone(reader.failed)),
-          Stream.mapAccum(
-            () => reader,
-            (state, event) => [state, state.push(event)] as const
-          ),
-          Stream.map(toRow),
-          Stream.concat(
-            Stream.suspend(() => O.match(reader.failed, { onNone: () => Stream.empty, onSome: Stream.fail }))
-          )
-        )
-      })
-    ).pipe(Stream.mapError(parseError), Stream.withSpan("Xlsx.rows"))
-  }
-
-  /** One sheet without its rows: its declared extent, merged ranges and hidden columns. */
-  static readonly sheetLayout = Effect.fn("Xlsx.sheetLayout")(function* (
-    bytes: Uint8Array,
-    sheet: string,
-    options: XlsxReadOptions | ReadOptions
+    options: AnyReadOptions
   ): Effect.fn.Return<XlsxWorksheet, XlsxFatal> {
     const opened = yield* open({ bytes, limits: options.limits })
     const entry = findSheetByName(opened.sheets, sheet, (found) => found.name)
@@ -456,90 +497,126 @@ export class Xlsx {
       hiddenColumns: O.match(layout, { onNone: A.empty, onSome: (found) => found.hiddenColumns })
     })
   }, Effect.mapError(parseError))
+)
 
-  /**
-   * Writes a workbook's values as .xlsx bytes, in its canonical form. An Effect, because deflating uses the
-   * runtime's `CompressionStream`.
-   */
-  static readonly stringify = Effect.fn("Xlsx.stringify")(
-    (workbook: Pick<XlsxWorkbook, "dateSystem" | "sheets">, options: XlsxWriteOptions | WriteOptions) =>
-      write(workbook, options)
+/**
+ * Writes a workbook's values as .xlsx bytes, in its canonical form. An Effect, because deflating uses the runtime's
+ * `CompressionStream`.
+ *
+ * @category codecs
+ */
+export const stringify: {
+  (
+    workbook: Pick<XlsxWorkbook, "dateSystem" | "sheets">,
+    options: AnyWriteOptions
+  ): Effect.Effect<Uint8Array, XlsxStringifyError>
+  (
+    options: AnyWriteOptions
+  ): (workbook: Pick<XlsxWorkbook, "dateSystem" | "sheets">) => Effect.Effect<Uint8Array, XlsxStringifyError>
+} = dual(
+  2,
+  Effect.fn("Xlsx.stringify")((workbook: Pick<XlsxWorkbook, "dateSystem" | "sheets">, options: AnyWriteOptions) =>
+    write(workbook, options)
+  )
+)
+
+/**
+ * The whole round trip as one codec: .xlsx bytes on the encoded side, a workbook on the decoded side. Use it with
+ * Effect's effectful decoders and encoders. It has nowhere to put warnings, so it drops them; `parse` keeps them.
+ *
+ * @category codecs
+ */
+export const fromBytes = (options: CodecOptions): S.Codec<XlsxWorkbook, Uint8Array> =>
+  S.Uint8Array.pipe(
+    S.decodeTo(
+      S.toType(XlsxWorkbook),
+      SchemaTransformation.transformEffect({
+        decode: (bytes: Uint8Array) =>
+          Effect.mapBoth(readWorkbook(bytes, options.read), {
+            onSuccess: (read) => read.workbook,
+            onFailure: (fatal) => issue(parseError(fatal), bytes)
+          }).pipe(Effect.withSpan("Xlsx.fromBytes.decode")),
+        encode: (workbook: XlsxWorkbook) =>
+          write(workbook, options.write).pipe(
+            Effect.mapError((error) => issue(error, workbook)),
+            Effect.withSpan("Xlsx.fromBytes.encode")
+          )
+      })
+    )
   )
 
-  /**
-   * The whole round trip as one codec: .xlsx bytes on the encoded side, a workbook on the decoded side. Use it with
-   * Effect's effectful decoders and encoders. It has nowhere to put warnings, so it drops them; `parse` keeps them.
-   */
-  static fromBytes(options: CodecOptions): S.Codec<XlsxWorkbook, Uint8Array> {
-    return S.Uint8Array.pipe(
-      S.decodeTo(
-        S.toType(XlsxWorkbook),
-        SchemaTransformation.transformEffect({
-          decode: (bytes: Uint8Array) =>
-            Effect.mapBoth(readWorkbook(bytes, options.read), {
-              onSuccess: (read) => read.workbook,
-              onFailure: (fatal) => issue(parseError(fatal), bytes)
-            }).pipe(Effect.withSpan("Xlsx.fromBytes.decode")),
-          encode: (workbook: XlsxWorkbook) =>
-            write(workbook, options.write).pipe(
-              Effect.mapError((error) => issue(error, workbook)),
-              Effect.withSpan("Xlsx.fromBytes.encode")
-            )
-        })
-      )
+/**
+ * `fromBytes` with the starting options.
+ *
+ * @category codecs
+ */
+export const XlsxFromBytes: S.Codec<XlsxWorkbook, Uint8Array> = fromBytes(XlsxCodecOptions.default)
+
+/**
+ * One sheet as records under the headings of its first row, each heading an own property and each value what the
+ * cell holds. Writing puts the records on one sheet of that name.
+ *
+ * @category codecs
+ */
+export const recordsFromBytes: {
+  (input: SheetInput, options: CodecOptions): S.Codec<ReadonlyArray<XlsxRecord>, Uint8Array>
+  (options: CodecOptions): (input: SheetInput) => S.Codec<ReadonlyArray<XlsxRecord>, Uint8Array>
+} = dual(2, (input: SheetInput, options: CodecOptions): S.Codec<ReadonlyArray<XlsxRecord>, Uint8Array> =>
+  S.Uint8Array.pipe(
+    S.decodeTo(
+      S.Record(S.String, XlsxValue).pipe(S.Array, S.toType),
+      SchemaTransformation.transformEffect({
+        decode: (bytes: Uint8Array) =>
+          Effect.flatMap(
+            Effect.mapError(readWorkbook(bytes, options.read), (fatal) => issue(parseError(fatal), bytes)),
+            (read) =>
+              O.match(XlsxWorkbook.sheet(read.workbook, input.sheet), {
+                onNone: () => Effect.fail(issue({ message: `the workbook has no sheet ${input.sheet}` }, bytes)),
+                onSome: (sheet) =>
+                  Effect.mapError(Effect.fromResult(toRecords(sheet)), (message) => issue({ message }, bytes))
+              })
+          ).pipe(Effect.withSpan("Xlsx.recordsFromBytes.decode")),
+        encode: (records: ReadonlyArray<XlsxRecord>) =>
+          Effect.suspend(() => write(fromRecords(records, input.sheet), options.write)).pipe(
+            Effect.mapError((error) => issue(error, records)),
+            Effect.withSpan("Xlsx.recordsFromBytes.encode")
+          )
+      })
     )
-  }
+  )
+)
 
-  /** `fromBytes` with the starting options. */
-  static readonly XlsxFromBytes: S.Codec<XlsxWorkbook, Uint8Array> = Xlsx.fromBytes(XlsxCodecOptions.default)
-
-  /**
-   * One sheet as records under the headings of its first row, each heading an own property and each value what the
-   * cell holds. Writing puts the records on one sheet of that name.
-   */
-  static recordsFromBytes(
-    input: { readonly sheet: XlsxSheetName; readonly header: "first" },
-    options: CodecOptions
-  ): S.Codec<ReadonlyArray<XlsxRecord>, Uint8Array> {
-    return S.Uint8Array.pipe(
-      S.decodeTo(
-        S.Record(S.String, XlsxValue).pipe(S.Array, S.toType),
-        SchemaTransformation.transformEffect({
-          decode: (bytes: Uint8Array) =>
-            Effect.flatMap(
-              Effect.mapError(readWorkbook(bytes, options.read), (fatal) => issue(parseError(fatal), bytes)),
-              (read) =>
-                O.match(XlsxWorkbook.sheet(read.workbook, input.sheet), {
-                  onNone: () => Effect.fail(issue({ message: `the workbook has no sheet ${input.sheet}` }, bytes)),
-                  onSome: (sheet) =>
-                    Effect.mapError(Effect.fromResult(toRecords(sheet)), (message) => issue({ message }, bytes))
-                })
-            ).pipe(Effect.withSpan("Xlsx.recordsFromBytes.decode")),
-          encode: (records: ReadonlyArray<XlsxRecord>) =>
-            Effect.suspend(() => write(fromRecords(records, input.sheet), options.write)).pipe(
-              Effect.mapError((error) => issue(error, records)),
-              Effect.withSpan("Xlsx.recordsFromBytes.encode")
-            )
-        })
-      )
-    )
-  }
-
-  /** One sheet's rows decoded through a row schema, under the headings of its first row. */
-  static sheetFromBytes<A, RD = never, RE = never>(
+/**
+ * One sheet's rows decoded through a row schema, under the headings of its first row.
+ *
+ * @category codecs
+ */
+export const sheetFromBytes: {
+  <A, RD = never, RE = never>(
     row: S.Codec<A, XlsxRecord, RD, RE>,
-    input: { readonly sheet: XlsxSheetName; readonly header: "first" },
+    choice: SheetInput,
     options: CodecOptions
-  ): S.Codec<ReadonlyArray<A>, Uint8Array, RD, RE> {
-    return Xlsx.recordsFromBytes(input, options).pipe(S.decodeTo(S.Array(row)))
-  }
+  ): S.Codec<ReadonlyArray<A>, Uint8Array, RD, RE>
+  (
+    choice: SheetInput,
+    options: CodecOptions
+  ): <A, RD = never, RE = never>(row: S.Codec<A, XlsxRecord, RD, RE>) => S.Codec<ReadonlyArray<A>, Uint8Array, RD, RE>
+} = dual(
+  3,
+  <A, RD = never, RE = never>(
+    row: S.Codec<A, XlsxRecord, RD, RE>,
+    choice: SheetInput,
+    options: CodecOptions
+  ): S.Codec<ReadonlyArray<A>, Uint8Array, RD, RE> => recordsFromBytes(choice, options).pipe(S.decodeTo(S.Array(row)))
+)
 
-  /** A codec to a target schema with its two directions as functions. */
-  static bind<T>(schema: S.Codec<T, Uint8Array>): XlsxBoundCodec<T> {
-    return {
-      schema,
-      decode: S.decodeEffect(schema),
-      encode: S.encodeEffect(schema)
-    }
-  }
-}
+/**
+ * A codec to a target schema with its two directions as functions.
+ *
+ * @category codecs
+ */
+export const bind = <T>(schema: S.Codec<T, Uint8Array>): XlsxBoundCodec<T> => ({
+  schema,
+  decode: S.decodeEffect(schema),
+  encode: S.encodeEffect(schema)
+})

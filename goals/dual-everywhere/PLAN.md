@@ -18,6 +18,7 @@ is `packages/tooling/tool/cli/ledgers/dual.json` shrinking; a package is done wh
 | 2 | The law widened with its ledger, its tests, SH-3 and `docs/laws.md`; `App.layer.ts` fixed | agent | done |
 | 3 | Lanes, a package each, largest first: `packages/tooling/tool` (335 places, 97 files), `packages/foundation/ui-system/ui` (186, 30), `packages/catalog/web` (127, 46), `packages/catalog/domain` (86, 37), `packages/foundation/modeling` (75, 22), `apps/inventory` (35, 19), `packages/ontology` (52, 9), `packages/review` (28, 15), `packages/client` (16, 7), and the rest together (43, 32) | volume pool, then agent | done |
 | 4 | Close: the ledger empty and deleted, `dualPlainSpec.ledger` set to `O.none()`, `bun run check:full`, the closing note | agent | done |
+| 5 | Reopened: the dual law reads a class's static functions ([decision](../../explorations/ideal-architecture/decisions/2026-11-30-dual-covers-class-statics.md)); `Csv` and `Xlsx` become module namespaces ([decision](../../explorations/ideal-architecture/decisions/2026-11-30-format-facades-are-module-namespaces.md)); the 44 places (18 in the two facades, 26 class statics) rewritten, one pull request, no ledger | agent | done |
 
 The counts are from 2026-11-29. A lane runs `bun run beep laws places <folder>`, rewrites each place in SH-3's form,
 runs `bun run beep laws lower`, and commits the ledger with the code. `apps/inventory/scripts/*.mjs` (6 places) wait
@@ -44,6 +45,14 @@ refuses every plain function named at module scope with two values or more that 
 excepted. Where a dual rewrite met another law (`promises:check`, `readonly:check`, `runs:check`), the lane named the
 type once with a readonly alias rather than loosen that law. The six `apps/inventory/scripts/*.mjs` places left with
 their port to commands (goals/commands-only).
+
+Reopened and closed again 2026-11-30 (step 5). `dual:check` now also reads a class's static members: a static method,
+or a static field holding a function (plain, or made by `Effect.fn`), of two values or more, on a class at module
+scope. It found 44 places. The 18 in `Csv` and `Xlsx` went with the facades themselves, which are now modules of
+dual functions imported as `import * as Csv` / `import * as Xlsx`. The other 26 became typed static fields written
+`dual(…)`. Two vendored kit statics (`IdentityRegistry.fromBinding`, `Term.of`) are among the kit's hashed files the
+law does not read, and are left to beep-effect. Passing a dual static as a callback needed its type arguments named
+once (`Optimistic.atoms.test.ts`), since TypeScript infers from the last signature, the data-last one.
 
 ## Current blocker
 

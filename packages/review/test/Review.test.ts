@@ -10,7 +10,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { Csv } from "@beep/csv/Csv"
+import * as Csv from "@beep/csv/Csv"
 import { CsvReadOptions } from "@beep/csv/CsvOptions"
 
 import { ReviewDecision, kept as keptPlace } from "@inventory/review/ReviewDecision"

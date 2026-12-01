@@ -14,7 +14,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { Csv } from "@beep/csv/Csv"
+import * as Csv from "@beep/csv/Csv"
 import { CsvFatal, InvalidUtf8, StrayQuote } from "@beep/csv/CsvDiagnostic"
 import {
   CsvCodecOptions,

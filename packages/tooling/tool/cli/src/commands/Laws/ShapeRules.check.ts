@@ -8,7 +8,8 @@
  * - `dual:check` (R3, beside the older reader in `Shapes.check.ts`): a generator given a name, of two values or more,
  *   is `dual`, whatever its values are called. Widened the same day ("dual, widened"): a plain function given a name
  *   at module scope, of two values or more, is `dual` too, but a React hook; goals/dual-everywhere emptied and
- *   deleted that reader's ledger, so it too refuses every place.
+ *   deleted that reader's ledger, so it too refuses every place. Widened again on 2026-11-30 ("dual covers class
+ *   statics"): a static method, or a static field holding a function, of a class at module scope.
  * - `schema-types:check` (R4, R5): an exported schema exports its types under its own name, and no code writes
  *   `typeof X.Type` or `typeof X.Encoded` but R4's own line.
  * - `opaque-structs:check` (R6): no named struct schema; each is an `S.Opaque` class.
@@ -31,7 +32,8 @@ import {
   namedStructs,
   plainHelpersNotDual,
   schemaTypesBroken,
-  servicesUnshaped
+  servicesUnshaped,
+  staticsNotDual
 } from "./internal/shapesCode.ts"
 
 /**
@@ -231,17 +233,19 @@ export const dualGeneratorsSpec: ListedSpec = {
 
 /**
  * What "dual, widened" adds to the dual law (Benjamin, 2026-11-29): a plain function given a name at module scope, of
- * two values or more, whatever its values are called, but a React hook. goals/dual-everywhere emptied and deleted its ledger.
+ * two values or more, whatever its values are called, but a React hook. goals/dual-everywhere emptied and deleted its
+ * ledger. "Dual covers class statics" (2026-11-30) adds a class's static method, or static field holding a function,
+ * of two values or more, on a class at module scope.
  */
 export const dualPlainSpec: ListedSpec = {
   check: "dual:check",
-  rule: "every plain function named at module scope with two values or more is dual, its subject first",
+  rule: "every plain function named at module scope, and every static function of a class there, with two values or more is dual, its subject first",
   instead:
-    "a named function of two values or more that is not dual: put the value it acts on first, write its two signatures on the const, and wrap it: const f: { (b: B): (self: A) => C; (self: A, b: B): C } = dual(2, (self: A, b: B): C => …); an optional or rest value becomes one options value",
+    "a named function of two values or more that is not dual: put the value it acts on first, write its two signatures on the const, and wrap it: const f: { (b: B): (self: A) => C; (self: A, b: B): C } = dual(2, (self: A, b: B): C => …); a class's static the same, as a typed field: static readonly f: { (self: A, b: B): C; (b: B): (self: A) => C } = dual(2, (self: A, b: B): C => …); an optional or rest value becomes one options value",
   ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: plainHelpersNotDual,
+  offsets: (program) => [...plainHelpersNotDual(program), ...staticsNotDual(program)],
   exceptions: []
 }
 
