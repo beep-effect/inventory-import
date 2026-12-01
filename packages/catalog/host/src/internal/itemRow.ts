@@ -80,6 +80,26 @@ export const storedItem = (row: ItemRow): StoredItem => {
   return StoredItem.make({ ...rest, stocking: stockingOf({ isActive, discontinuedOn }) }, { disableChecks: true })
 }
 
+/**
+ * An item row read as the item it holds, in one decode: every reader of items takes it as its result. Items are
+ * written by their own insert and edit schemas, so this codec does not encode.
+ */
+export const StoredItemFromRow = ItemRow.pipe(
+  S.decodeTo(S.toType(StoredItem), {
+    decode: SchemaGetter.transform(storedItem),
+    encode: SchemaGetter.forbidden(() => "An item is written by its insert or edit, never back into a read row")
+  }),
+  S.annotate({ identifier: "StoredItemFromRow", description: "An item row read as the item it holds" })
+)
+
+/** The decoded value of `StoredItemFromRow`. */
+export type StoredItemFromRow = typeof StoredItemFromRow.Type
+
+/** `StoredItemFromRow` as SQLite stores it. */
+export declare namespace StoredItemFromRow {
+  export type Encoded = ItemRow.Encoded
+}
+
 /** The columns of `item` that `ItemRow` reads, in one place for every query that answers items. */
 export const itemColumns = (sql: SqlClient.SqlClient) =>
   sql`id, sku, name, description, category, uom, unitCost, quantityOnHand, reorderPoint, isActive, lotTracked, tags,

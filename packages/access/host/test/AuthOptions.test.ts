@@ -5,7 +5,8 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertDefined, assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertSuccess, assertTrue } from "@effect/vitest/utils"
+import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -15,7 +16,7 @@ import * as S from "effect/Schema"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
 
-import { InvalidAuthBaseUrl, authOptions } from "@inventory/access-host/AuthOptions"
+import { AuthCallRejected, InvalidAuthBaseUrl, authOptions } from "@inventory/access-host/AuthOptions"
 
 import type { AuthCallFailed } from "./support/authOptions.ts"
 import { choices, rejectedAuthCall, secret } from "./support/authOptions.ts"
@@ -154,6 +155,27 @@ describe("Better Auth configuration boundary", () => {
         catch: rejectedAuthCall
       })
       expect(refused).toBe(false)
+    })
+  )
+
+  it.effect(
+    "a password check that rejects dies naming the call, with neither the password nor the rejection",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, boolean> {
+      const options = authOptions({
+        ...choices,
+        database: database(),
+        secret,
+        passwordToVerify: O.some(() => O.some("held-password"))
+      })
+      const password = options.emailAndPassword.password
+      assertDefined(password)
+      const verify = password.verify
+      assertDefined(verify)
+      const died = yield* Effect.promise(() => verify({ hash: "not-a-stored-hash", password: "typed-password" })).pipe(
+        Effect.sandbox,
+        Effect.flip
+      )
+      assertSuccess(Cause.findDefect(died), AuthCallRejected.make({ call: "BetterAuth.verifyPassword" }))
     })
   )
 

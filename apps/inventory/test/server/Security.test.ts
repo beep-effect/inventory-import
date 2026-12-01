@@ -183,6 +183,46 @@ layer(App)("the API over HTTP", (it) => {
     })
   )
 
+  // Origin and Sec-Fetch-Site are whatever the sender wrote: a script can send any text in them. A refused request's
+  // warning writes a header only when a browser could have sent it, and "unreadable" in its place otherwise, on the
+  // API and on sign-in alike.
+  it.effect(
+    "writes a forged Origin or Sec-Fetch-Site into the warning as unreadable, never as the sender wrote it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const forged = {
+        origin: "https://someone:hunter2@elsewhere.example/steal?next=1",
+        "sec-fetch-site": "cross-site x"
+      }
+      for (const path of ["/api/v1/assistant/view", "/api/auth/sign-in/email"]) {
+        const mark = yield* logMark
+        const refused = yield* send({
+          method: "POST",
+          actingAs: O.none(),
+          path,
+          body: O.some({ email: "ada@example.test", password: "not-checked" }),
+          headers: forged
+        })
+        expect(refused.status).toBe(403)
+        const logged = yield* loggedSince(mark)
+        expect(logged).toContain("unreadable")
+        for (const said of ["hunter2", "/steal", "next=1", "cross-site x"]) expect(logged).not.toContain(said)
+      }
+      // What a browser sends is written as it came: an opaque origin, and a Fetch Metadata value.
+      const mark = yield* logMark
+      const sandboxed = yield* send({
+        method: "POST",
+        actingAs: O.none(),
+        path: "/api/auth/sign-in/email",
+        body: O.some({ email: "ada@example.test", password: "not-checked" }),
+        headers: { origin: "null", "sec-fetch-site": "cross-site" }
+      })
+      expect(sandboxed.status).toBe(403)
+      const logged = yield* loggedSince(mark)
+      expect(logged).toContain("Refused a sign-in request from another site")
+      expect(logged).not.toContain("unreadable")
+    })
+  )
+
   it.effect(
     "lists every problem in a request at once, with the message written for a missing field",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {

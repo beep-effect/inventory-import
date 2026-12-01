@@ -6,15 +6,17 @@
  */
 
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
+import { SavedDecisionRow } from "@inventory/catalog-domain/Import/values/StoredDecisions.value"
 import { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
 import { OutcomeRead } from "./importRows.ts"
-import { ItemRow, itemColumns } from "./itemRow.ts"
+import { StoredItemFromRow, itemColumns } from "./itemRow.ts"
 import { piece } from "./pieces.ts"
 
 /** Every read the import store's parts and members share. */
@@ -45,16 +47,20 @@ export const readsOf = (kit: ImportStoreKit) => {
   const findDecisions = SqlSchema.findAll({
     Request: Scope,
     Result: S.Struct({
-      rowId: S.String,
-      decisionJson: DecisionJson,
-      decidedById: S.String,
-      decidedByName: S.String,
-      savedRevision: S.Int,
-      lastSavedById: S.OptionFromNullOr(S.String),
-      lastSavedRevision: S.Int
-    }),
+      ...SavedDecisionRow.fields,
+      decision: DecisionJson,
+      savedAt: S.Int,
+      lastSavedBy: S.OptionFromNullOr(S.String),
+      lastSavedOn: S.Int
+    }).pipe(
+      S.decodeTo(S.toType(SavedDecisionRow), {
+        decode: SchemaGetter.transform((row) => SavedDecisionRow.make(row)),
+        encode: SchemaGetter.forbidden(() => "A decision is written by a save, never back into a read row")
+      })
+    ),
     execute: ({ org, id }) =>
-      sql`SELECT rowId, decisionJson, decidedById, decidedByName, savedRevision, lastSavedById, lastSavedRevision
+      sql`SELECT rowId, decisionJson AS decision, decidedByName AS author, decidedById AS authorId,
+            savedRevision AS savedAt, lastSavedById AS lastSavedBy, lastSavedRevision AS lastSavedOn
           FROM importDecision WHERE organizationId = ${org} AND importId = ${id}`
   })
   // How many saves have named a row of the draft: read before its rows, so a save that lands in between is seen.
@@ -97,7 +103,7 @@ export const readsOf = (kit: ImportStoreKit) => {
   })
   const findItems = SqlSchema.findAll({
     Request: OrganizationId,
-    Result: ItemRow,
+    Result: StoredItemFromRow,
     execute: (org) => sql`SELECT ${itemColumns(sql)} FROM item WHERE organizationId = ${org} ORDER BY sku`
   })
   const findCreatedRows = SqlSchema.findAll({
@@ -109,7 +115,7 @@ export const readsOf = (kit: ImportStoreKit) => {
   })
   const findStored = SqlSchema.findAll({
     Request: S.Struct({ org: OrganizationId, keys: piece(S.String) }),
-    Result: ItemRow,
+    Result: StoredItemFromRow,
     execute: ({ org, keys }) =>
       sql`SELECT ${itemColumns(sql)} FROM item WHERE organizationId = ${org}
           AND skuKey IN (SELECT value FROM json_each(${keys}))`

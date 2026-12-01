@@ -133,6 +133,8 @@ interface FixtureShape {
   readonly vendorThere: Ref.Ref<boolean>
   /** Whether the profile check wrote its report. */
   readonly reportThere: Ref.Ref<boolean>
+  /** Whether the server answers the jar's request and then holds its body open. */
+  readonly stalled: Ref.Ref<boolean>
 }
 
 class Fixture extends Context.Service<Fixture, FixtureShape>()($I`Fixture`) {}
@@ -152,6 +154,7 @@ const fixture = Effect.gen(function* () {
   const unreadable: FixtureShape["unreadable"] = yield* Ref.make<ReadonlyArray<string>>([])
   const vendorThere: FixtureShape["vendorThere"] = yield* Ref.make(true)
   const reportThere: FixtureShape["reportThere"] = yield* Ref.make(true)
+  const stalled: FixtureShape["stalled"] = yield* Ref.make(false)
   return Fixture.of({
     operations,
     status,
@@ -166,13 +169,14 @@ const fixture = Effect.gen(function* () {
     process,
     unreadable,
     vendorThere,
-    reportThere
+    reportThere,
+    stalled
   })
 })
 
 const fakeHttp = Layer.effect(HttpClient.HttpClient)(
   Effect.gen(function* () {
-    const { status, signals } = yield* Fixture
+    const { status, signals, stalled } = yield* Fixture
     return HttpClient.make(
       Effect.fnUntraced(function* (
         request: HttpClientRequest.HttpClientRequest,
@@ -181,7 +185,8 @@ const fakeHttp = Layer.effect(HttpClient.HttpClient)(
       ): Effect.fn.Return<HttpClientResponse.HttpClientResponse> {
         yield* Ref.update(signals, A.append(signal))
         const code = yield* Ref.get(status)
-        const body = code === 200 ? bytes : new ReadableStream<Uint8Array>()
+        const held = yield* Ref.get(stalled)
+        const body = code === 200 && !held ? bytes : new ReadableStream<Uint8Array>()
         return HttpClientResponse.fromWeb(request, new Response(body, { status: code }))
       })
     )
@@ -571,6 +576,31 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       expect(operations).toEqual([])
       expect(failed.url).toBe(pin.url)
       expect(failed.reason).toContain("503")
+    })
+  )
+
+  it.effect(
+    "refuses a download whose body has not ended within five minutes, and stages nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | void, Machine | Fixture> {
+      const machine = yield* Machine
+      const state = yield* Fixture
+      const pin = yield* robotPin
+      yield* Ref.set(state.status, 200)
+      yield* Ref.set(state.stalled, true)
+      yield* Ref.set(state.signals, [])
+      yield* Ref.set(state.operations, [])
+      const fetching = yield* machine.fetch(pin.url).pipe(Effect.flip, Effect.forkChild)
+      yield* TestClock.adjust("299 seconds")
+      const open = yield* Ref.get(state.signals)
+      const early = A.map(open, (signal) => signal.aborted)
+      yield* TestClock.adjust("2 seconds")
+      const refused = yield* Fiber.join(fetching)
+      const signals = yield* Ref.get(state.signals)
+      const operations = yield* Ref.get(state.operations)
+      expect(early).toEqual([false])
+      expect(refused).toEqual(JarNotFetched.make({ url: pin.url, reason: "no whole jar arrived within 5m" }))
+      expect(A.map(signals, (signal) => signal.aborted)).toEqual([true])
+      expect(operations).toEqual([])
     })
   )
 

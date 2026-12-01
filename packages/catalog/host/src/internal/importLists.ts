@@ -57,7 +57,6 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
     run,
     random,
     now,
-    acting,
     Scope,
     DecisionEntry,
     ItemRead,
@@ -310,7 +309,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
   // moves it, whether or not the save changes it: a person who sends exactly what is stored decided the row too.
   // Before the revision is moved, so it reads the revision the save was made on.
   const touchDecisions = D1.statement({
-    Request: S.Struct({ ...SaveWrite.fields, ...Acting }),
+    Request: S.Struct({ ...SaveWrite.fields, ...Acting.fields }),
     Result: NoRows,
     execute: (r) => sql`UPDATE importDecision SET lastSavedById = ${r.actor},
           lastSavedRevision = (SELECT d.revision FROM importDraft d
@@ -330,7 +329,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
             OR EXISTS (SELECT 1 FROM ${inList(r.org, r.write, "clears")}))`
   })
   const upsertDecisions = D1.statement({
-    Request: S.Struct({ ...SaveWrite.fields, ...Acting, at: D1Instant }),
+    Request: S.Struct({ ...SaveWrite.fields, ...Acting.fields, at: D1Instant }),
     Result: NoRows,
     // The same decision sent again leaves the row (who made it, and the revision it was saved at) as it is. Saved at
     // the revision this save moved the draft to, the statement before; a row new or changed moved it by one, so the
@@ -423,10 +422,10 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
           ...A.map(cleared, (piece, seq) => putClears({ ...put, seq, piece })),
           ...reads,
           openChoices(save),
-          touchDecisions({ ...save, ...acting(actor) }),
+          touchDecisions({ ...save, ...Acting.ofMember(actor) }),
           bumpRevision(save),
           openChoices({ ...save, asked: false }),
-          upsertDecisions({ ...save, ...acting(actor), at }),
+          upsertDecisions({ ...save, ...Acting.ofMember(actor), at }),
           clearDecisions(save),
           countSave(save),
           dropLists({ org, write })
@@ -474,7 +473,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
           ? `${draft.fileName}: to review again after it was taken back`
           : `${draft.fileName}: to fix the rows that were not imported`
         const line = reopenedLine(
-          ReopenRequest.make({ ...acting(actor), id: draft.id, activity, detail, at }, { disableChecks: true })
+          ReopenRequest.make({ ...Acting.ofMember(actor), id: draft.id, activity, detail, at }, { disableChecks: true })
         )
         const open = reopenDraft(Scope.make({ org: actor.organizationId, id: draft.id }, { disableChecks: true }))
         yield* batch(options.audit ? [line, open] : [open])

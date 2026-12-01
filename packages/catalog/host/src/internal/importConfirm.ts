@@ -23,7 +23,6 @@ import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
-import { lineOf } from "./auditLine.ts"
 import type { ImportLists } from "./importLists.ts"
 import { ItemInsert, ItemsPiece, OutcomeInsert, outcomeInsertOf } from "./importRows.ts"
 import { piece } from "./pieces.ts"
@@ -234,7 +233,7 @@ export const confirmOf = (
           json_extract(value, '$.decidedByName'), json_extract(value, '$.how'), json_extract(value, '$.basis'),
           json_extract(value, '$.confidence'), ${r.at}
         FROM json_each(${r.changes})
-        WHERE ${thisConfirm(r.org, r.batch)} AND (json_extract(value, '$.update') = 1
+        WHERE ${thisConfirm(r.org, r.batch)} AND (json_extract(value, '$.status') = 'update'
           OR EXISTS (SELECT 1 FROM item WHERE item.organizationId = ${r.org}
             AND item.batchId = ${r.batch} AND item.sourceRow = json_extract(value, '$.rowNumber')
             AND item.sourcePart = json_extract(value, '$.part')))
@@ -312,15 +311,15 @@ export const confirmOf = (
 
   const commit = Effect.fn("Imports.commit")(
     function* (write: ConfirmWrite): Effect.fn.Return<Confirmed, S.SchemaError | D1Error> {
-      const audit = lineOf(write.audit)
+      const audit = write.audit
       const scope = CommitScope.make(
         {
-          org: audit.org,
-          actor: audit.actor,
-          name: audit.name,
+          org: audit.organizationId,
+          actor: audit.actorId,
+          name: audit.actorName,
           id: write.draft,
           batch: write.confirm,
-          at: audit.at
+          at: audit.createdAt
         },
         { disableChecks: true }
       )
@@ -345,24 +344,8 @@ export const confirmOf = (
       const items = yield* entries(A.zip(ready, write.itemIds))
       const replacements = yield* entries(A.map(replacing, (row) => [row, ""] as const))
       const outcomes = yield* outcomePieces(A.map(rows, outcomeInsertOf))
-      const changes = yield* changePieces(
-        A.flatMap(written, (row) =>
-          A.map(row.changes, (entry) =>
-            ChangeInsert.make(
-              {
-                change: entry.change,
-                decidedByName: entry.decidedByName,
-                rowNumber: row.rowNumber,
-                part: row.part,
-                sku: row.sku,
-                update: PlannedRow.guards.update(row)
-              },
-              { disableChecks: true }
-            )
-          )
-        )
-      )
-      const lists = { org: audit.org, id: write.draft, write: write.confirm }
+      const changes = yield* changePieces(A.flatMap(written, ChangeInsert.ofPlanned))
+      const lists = { org: audit.organizationId, id: write.draft, write: write.confirm }
       const reads = yield* putRead(lists, write.read)
       const unsaved = yield* decisionPieces(write.unsaved.set)
       const cleared = yield* textPieces(write.unsaved.clear)
@@ -385,7 +368,9 @@ export const confirmOf = (
       if (A.some(answers, A.isReadonlyArrayNonEmpty)) return Confirmed.cases.confirmed.make({})
       // Nothing was written. Still open at another revision: the draft moved on. Still open at the revision the confirm
       // was made on: a stored item its judgement read changed (revisions only go up, so the draft never came back).
-      const open = yield* run(openRevision(Scope.make({ org: audit.org, id: write.draft }, { disableChecks: true })))
+      const open = yield* run(
+        openRevision(Scope.make({ org: audit.organizationId, id: write.draft }, { disableChecks: true }))
+      )
       return O.match(A.head(open), {
         onNone: () => Confirmed.cases.closed.make({}),
         onSome: (row) =>

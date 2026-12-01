@@ -35,7 +35,7 @@ import { Open } from "@inventory/catalog-domain/Import/Import.state"
 import { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import type * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import type * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
-import { apiRuntime, invalidate } from "@inventory/client/Api.runtime"
+import { apiRuntime, invalidate, outlivesThePage } from "@inventory/client/Api.runtime"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import type { Prediction } from "@inventory/client/Model.runtime"
 import type { PredictAt } from "@inventory/client/Model.schema"
@@ -361,9 +361,11 @@ export const takeBackImport = apiRuntime.fn<ImportView>()(
     view: ImportView
   ): Effect.fn.Return<ImportView, ImportEndpointError<"takeBack">, AtomRegistry.AtomRegistry | CatalogClient> {
     // The press's own id, made once and sent again with any retry, and the import's last change as the Result step
-    // read it.
+    // read it. It reaches the server even when the person leaves the page right after pressing.
     const payload = TakeBackRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), seen: pressOf(view.press).seen })
-    const done = yield* catalogApi.ask((api) => api.imports.takeBack({ params: { id: view.id }, payload }))
+    const done = yield* outlivesThePage(
+      catalogApi.ask((api) => api.imports.takeBack({ params: { id: view.id }, payload }))
+    )
     const registry = yield* AtomRegistry.AtomRegistry
     registry.set(importView(view.id), done)
     invalidate([...afterImportChange, ...catalogKeys.items, ...catalogKeys.itemFacets, ...catalogKeys.changes])
