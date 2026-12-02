@@ -81,6 +81,20 @@ const ReleaseTag = S.Trim.pipe(
  */
 export const versionOf = (text: string): O.Option<Version> => S.decodeOption(ReleaseTag)(text)
 
+/** A release tag: its `v`, then the version. */
+const TagVersion = S.String.check(S.isPattern(/^v/, { expected: "a tag that starts with v" })).pipe(
+  S.decodeTo(ReleaseTag),
+  $I.annoteSchema("TagVersion", { description: "The version a release tag names, its v required" })
+)
+
+/**
+ * The version a release tag names: the tag starts with its `v`.
+ *
+ * @example tagVersionOf("v0.7.1") // O.some({ major: 0, minor: 7, patch: 1 })
+ * @example tagVersionOf("0.7.1") // O.none()
+ */
+export const tagVersionOf = (tag: string): O.Option<Version> => S.decodeOption(TagVersion)(tag)
+
 class ReleaseLine extends S.Opaque<ReleaseLine, { readonly brand: unique symbol }>()(
   S.Struct({
     major: Version.fields.major,
