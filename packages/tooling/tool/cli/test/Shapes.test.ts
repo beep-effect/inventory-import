@@ -23,6 +23,7 @@ import {
   readonlySentence,
   readonlySpec
 } from "../src/commands/Laws/Shapes.check.ts"
+import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import { listedLaw, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
 import { helpersNotDual, mutableProperties } from "../src/commands/Laws/internal/shapesCode.ts"
 import { inTree, json, ledgerOf, onMain, printed } from "./support/tree.ts"
@@ -30,10 +31,8 @@ import { inTree, json, ledgerOf, onMain, printed } from "./support/tree.ts"
 const lines: {
   (offsets: typeof helpersNotDual): (source: string) => ReadonlyArray<number>
   (source: string, offsets: typeof helpersNotDual): ReadonlyArray<number>
-} = dual(
-  2,
-  (source: string, offsets: typeof helpersNotDual): ReadonlyArray<number> =>
-    readListed({ file: "a.tsx", source }, offsets).found
+} = dual(2, (source: string, offsets: typeof helpersNotDual): ReadonlyArray<number> =>
+  foundIn(readListed({ file: "a.tsx", source }, offsets))
 )
 
 const helpers = `import { dual } from "effect/Function"

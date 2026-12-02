@@ -21,7 +21,7 @@ import {
   defaultsSentence,
   exemptions
 } from "../src/commands/Laws/Defaults.check.ts"
-import { readDefaults, whatIsCounted } from "../src/commands/Laws/internal/defaultsCode.ts"
+import { complaintOf, placesIn, readDefaults, whatIsCounted } from "../src/commands/Laws/internal/defaultsCode.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
@@ -31,7 +31,7 @@ const places: {
   (options: PlacesOptions): (source: string) => ReadonlyArray<string>
   (source: string, options: PlacesOptions): ReadonlyArray<string>
 } = dual(2, (source: string, { file = "a.tsx" }: PlacesOptions): ReadonlyArray<string> =>
-  A.map(readDefaults({ file, source }).found, (place) => `${place.line} ${place.kind} ${place.code}`)
+  A.map(placesIn(readDefaults({ file, source })), (place) => `${place.line} ${place.kind} ${place.code}`)
 )
 
 // git answers "every file git would commit", "what the file held when it was committed" and "what main's baseline
@@ -448,10 +448,10 @@ const q = S.optionalKey(S.String).pipe(S.check(() => S.withDecodingDefaultKey(Ef
   })
 
   it("says why a file was not read", () => {
-    assertNone(readDefaults({ file: "a.ts", source: "export const a = 1" }).unread)
+    assertNone(complaintOf(readDefaults({ file: "a.ts", source: "export const a = 1" })))
     const broken = readDefaults({ file: "a.ts", source: "export const = (x ?? 1" })
-    strictEqual(broken.found.length, 0)
-    strictEqual(O.isSome(broken.unread), true)
+    strictEqual(placesIn(broken).length, 0)
+    strictEqual(O.isSome(complaintOf(broken)), true)
   })
 })
 

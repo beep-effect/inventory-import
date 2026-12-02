@@ -88,6 +88,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Answerer } from "../Answer/Answerer.port.ts"
 import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { confirmPlan, plannedItems } from "../Confirm/Confirm.rules.ts"
+import { itemsChangedReason } from "../Confirm/ConfirmChanged.rules.ts"
 import { ItemsOfRow } from "../Review/ItemsOfRow.reference.ts"
 import type { Review } from "../Review/Review.rules.ts"
 import { carryDecisions, needsAtStart, noHistory, review, ruleFixes } from "../Review/Review.rules.ts"
@@ -956,8 +957,11 @@ export const importsEndpoints = Effect.gen(function* () {
     readonly id: ImportId
     readonly payload: ConfirmRequest
     readonly tried: Ref.Ref<ReadonlyArray<ConfirmId>>
-    /** Sent once every check of today's write has passed, right before it: the confirm's command to the model. */
-    readonly beforeWrite: Effect.Effect<void, ConfirmSendRefused>
+    /**
+     * Sent once every check of today's write has passed, right before it: the confirm's command to the model. It is
+     * given what a refusal says when a stored item the review compares with changed since the screen's (`itemsChanged`).
+     */
+    readonly beforeWrite: (itemsChanged: O.Option<string>) => Effect.Effect<void, ConfirmSendRefused>
   }): Effect.fn.Return<
     Draft,
     | AlreadyImported
@@ -1012,7 +1016,7 @@ export const importsEndpoints = Effect.gen(function* () {
           { disableChecks: true }
         )
         const table = yield* imports.table(draft, actor.organizationId)
-        const { current, authors } = yield* reviewOf(actor, draft, table, O.some(unsaved))
+        const { current, authors, storedItems } = yield* reviewOf(actor, draft, table, O.some(unsaved))
         yield* Span.note(rowCounts(current.counts))
         const plan = confirmPlan({ draft: draft.id, review: current, authors })
         // The confirm's id is the press's own, so a press sent again finds it stored; the ids of each item it creates are
@@ -1026,7 +1030,7 @@ export const importsEndpoints = Effect.gen(function* () {
         const audit = yield* auditLine(actor, "Imported items")
         // Recorded in the catalog's model first, once every check of today's write has passed: refused there, nothing
         // is written here. Sent again on a later try, it is answered with the first receipt.
-        yield* beforeWrite
+        yield* beforeWrite(itemsChangedReason({ rows: current.rows, storedItems }))
         // Kept before it is sent: a write that dies leaves its line only while no confirm this request sent is stored.
         yield* Ref.update(tried, A.append(confirmId))
         const done = yield* imports.commit(
@@ -1443,12 +1447,12 @@ export const importsEndpoints = Effect.gen(function* () {
     const press = { importId: params.id, actor, commandId: payload.commandId, seen: payload.seen, shown: payload.shown }
     return yield* Effect.gen(function* () {
       if (O.isNone(commands)) {
-        const draft = yield* confirmChecked({ actor, id: params.id, payload, tried, beforeWrite: Effect.void })
+        const draft = yield* confirmChecked({ actor, id: params.id, payload, tried, beforeWrite: () => Effect.void })
         const after = yield* find(actor, draft.id)
         return yield* viewOf(actor, after)
       }
       const model = commands.value
-      const sent = (draft: Draft) =>
+      const sent = (draft: Draft) => (itemsChanged: O.Option<string>) =>
         model.confirm(press).pipe(
           // A refusal of the confirm by the catalog's model, in today's words: a screen behind the import's last
           // change, or shown something else than the confirm would now do, reads the import again (`DraftMoved`); rows
@@ -1472,7 +1476,15 @@ export const importsEndpoints = Effect.gen(function* () {
             ConfirmStillSaving: () => Effect.fail(busy(Overtaken.draft())),
             StillBeingTakenBack: () => Effect.fail(DraftBusy.make({ reason: "Try again in a moment." })),
             ConfirmPlanExpired: () => Effect.fail(moved(draft.revision)),
-            NotWhatWasShown: () => Effect.fail(moved(draft.revision)),
+            // The import is at the revision the screen showed (checked before this is sent), so what changed is a
+            // stored item it compares with: the refusal names what the server knows of it.
+            NotWhatWasShown: () =>
+              Effect.fail(
+                O.match(itemsChanged, {
+                  onNone: () => moved(draft.revision),
+                  onSome: (reason) => DraftMoved.make({ reason, revision: draft.revision })
+                })
+              ),
             PlanBehind: () => Effect.fail(moved(draft.revision)),
             ReviewMovedOn: () => Effect.fail(moved(draft.revision))
           })

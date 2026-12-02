@@ -24,6 +24,7 @@ import {
   nativeArraysSentence,
   nativeArraysSpec
 } from "../src/commands/Laws/IdiomRules.check.ts"
+import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import {
   emptinessTests,
   headersBroken,
@@ -43,19 +44,20 @@ const sampleFiles = [
 
 const header = "/**\n * What the module is for.\n *\n * @packageDocumentation\n */\n\n"
 
-const empties = (source: string) => readListed({ file: "packages/x/src/a.ts", source }, emptinessTests).found
+const empties = (source: string) => foundIn(readListed({ file: "packages/x/src/a.ts", source }, emptinessTests))
 
 const headers: {
   (source: string): (file: string) => ReadonlyArray<number>
   (file: string, source: string): ReadonlyArray<number>
-} = dual(2, (file: string, source: string): ReadonlyArray<number> => readListed({ file, source }, headersBroken).found)
+} = dual(2, (file: string, source: string): ReadonlyArray<number> =>
+  foundIn(readListed({ file, source }, headersBroken))
+)
 
 const natives: {
   (source: string): (file: string) => ReadonlyArray<number>
   (file: string, source: string): ReadonlyArray<number>
-} = dual(
-  2,
-  (file: string, source: string): ReadonlyArray<number> => readListed({ file, source }, nativeArrayCalls).found
+} = dual(2, (file: string, source: string): ReadonlyArray<number> =>
+  foundIn(readListed({ file, source }, nativeArrayCalls))
 )
 
 describe("laws empty-checks (I2)", () => {

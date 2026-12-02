@@ -149,9 +149,10 @@ const notRead = `${A.join(promisesLeftOut, ", ")} are left out`
  */
 export const PromiseFinding = S.TaggedUnion({
   Clean: {},
-  Refused: {
-    broken: S.Boolean.pipe(S.annotateKey({ description: "Whether the law found a violation" }))
-  },
+  // A Promise is written.
+  Broken: {},
+  // No Promise was found, but the law could not finish its checks.
+  Unfinished: {},
   Unlisted: {
     why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
   },
@@ -204,11 +205,16 @@ export declare namespace PromiseFinding {
       readonly _tag: "Clean"
     }
   }
-  export type Refused = Extract<PromiseFinding, { readonly _tag: "Refused" }>
-  export namespace Refused {
+  export type Broken = Extract<PromiseFinding, { readonly _tag: "Broken" }>
+  export namespace Broken {
     export interface Encoded {
-      readonly _tag: "Refused"
-      readonly broken: boolean
+      readonly _tag: "Broken"
+    }
+  }
+  export type Unfinished = Extract<PromiseFinding, { readonly _tag: "Unfinished" }>
+  export namespace Unfinished {
+    export interface Encoded {
+      readonly _tag: "Unfinished"
     }
   }
   export type Unlisted = Extract<PromiseFinding, { readonly _tag: "Unlisted" }>
@@ -283,7 +289,8 @@ export declare namespace PromiseFinding {
   }
   export type Encoded =
     | Clean.Encoded
-    | Refused.Encoded
+    | Broken.Encoded
+    | Unfinished.Encoded
     | Unlisted.Encoded
     | At.Encoded
     | Typed.Encoded
@@ -315,10 +322,8 @@ const insteadOf: (use: PromiseUse) => string = PromiseUse.match({
  */
 export const promiseSentence: (finding: PromiseFinding) => Line = PromiseFinding.match({
   Clean: () => out(`promises:check OK  no Promise is written (${notRead})`),
-  Refused: ({ broken }) =>
-    broken
-      ? err(`promises:check FAIL  a Promise is written. Write what each line says instead (${notRead}):`)
-      : err(`promises:check FAIL  the law could not finish its checks (${notRead}):`),
+  Broken: () => err(`promises:check FAIL  a Promise is written. Write what each line says instead (${notRead}):`),
+  Unfinished: () => err(`promises:check FAIL  the law could not finish its checks (${notRead}):`),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
   At: ({ place, use }) => err(`${place}  ${insteadOf(use)}`),
   Unread: ({ place, why }) => err(`${place}  ${why}`),
@@ -419,10 +424,7 @@ export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.R
   const repo = yield* Repo
   const listed = yield* codeFiles((file) => !isLeftOut(file))
   if (Result.isFailure(listed)) {
-    return A.make(
-      PromiseFinding.cases.Refused.make({ broken: false }),
-      PromiseFinding.cases.Unlisted.make({ why: listed.failure })
-    )
+    return A.make(PromiseFinding.cases.Unfinished.make({}), PromiseFinding.cases.Unlisted.make({ why: listed.failure }))
   }
   const files = listed.success
   const typed = yield* typedUses(files)
@@ -489,16 +491,16 @@ export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.R
   return A.isArrayNonEmpty(problems)
     ? A.prepend<PromiseFinding, PromiseFinding>(
         problems,
-        PromiseFinding.cases.Refused.make({
-          broken: A.some(
-            problems,
-            (problem) =>
-              PromiseFinding.guards.At(problem) ||
-              PromiseFinding.guards.Typed(problem) ||
-              PromiseFinding.guards.Checked(problem) ||
-              PromiseFinding.guards.Silenced(problem)
-          )
-        })
+        A.some(
+          problems,
+          (problem) =>
+            PromiseFinding.guards.At(problem) ||
+            PromiseFinding.guards.Typed(problem) ||
+            PromiseFinding.guards.Checked(problem) ||
+            PromiseFinding.guards.Silenced(problem)
+        )
+          ? PromiseFinding.cases.Broken.make({})
+          : PromiseFinding.cases.Unfinished.make({})
       )
     : A.of<PromiseFinding>(PromiseFinding.cases.Clean.make({}))
 })

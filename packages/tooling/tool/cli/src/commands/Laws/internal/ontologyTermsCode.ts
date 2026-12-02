@@ -109,7 +109,7 @@ class Read extends S.Opaque<Read, { readonly brand: unique symbol }>()(
 class Stopped extends S.Opaque<Stopped, { readonly brand: unique symbol }>()(
   S.TaggedStruct("Stopped", {
     line: S.Int,
-    unread: Unread.schema
+    unread: Unread
   }).pipe($I.annoteSchema("Stopped", { description: "Where and why the ontology scanner stopped" }))
 ) {}
 

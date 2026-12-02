@@ -65,7 +65,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { endingOf } from "../Kinds.schema.ts"
 import type { Stopped } from "./budget.ts"
-import { Unread, unreadable } from "./budget.ts"
+import { LawRead, Unread, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { child, children, isNode, nameOf, nodes, parsedAs, sourceOf, specifierName } from "./tryCode.ts"
@@ -116,13 +116,8 @@ export declare namespace AtomBuildAt {
   }
 }
 
-/** What reading one file gives: the places, or where and why the law stopped. */
-export interface AtomBuildsRead {
-  /** The places, by line; none when the law stopped. */
-  readonly found: ReadonlyArray<AtomBuildAt>
-  /** Where the law stopped reading and why (`budget.ts`): then nothing else of the file is said. */
-  readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
-}
+/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+export type AtomBuildsRead = LawRead<AtomBuildAt>
 
 /**
  * Whether a file, by its name, may build atoms: its ending is `atoms` or `runtime`.
@@ -579,7 +574,7 @@ const treeOf = (input: { readonly file: string; readonly source: string }): Resu
   if (O.isSome(whole.failed)) return Result.fail(whole.failed.value)
   return Result.fromOption(whole.program, (): Stopped => ({
     at: 0,
-    unread: Unread.Unparsed({ message: "no program" })
+    unread: Unread.cases.Unparsed.make({ message: "no program" })
   }))
 }
 
@@ -605,18 +600,15 @@ export const readAtomBuilds = (input: {
   const { file, home, source } = input
   const lineAt = linesOf(source)
   return Result.match(treeOf({ file, source }), {
-    onFailure: (stopped): AtomBuildsRead => ({
-      found: [],
-      unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
-    }),
-    onSuccess: (program): AtomBuildsRead => ({
-      found: atomBuildsOf({
-        program,
-        source,
-        builds: isBuildFile(file),
-        family: Str.isNonEmpty(home) && Str.startsWith(home)(file)
-      }),
-      unread: O.none()
-    })
+    onFailure: (stopped): AtomBuildsRead => LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread }),
+    onSuccess: (program): AtomBuildsRead =>
+      LawRead.Read({
+        found: atomBuildsOf({
+          program,
+          source,
+          builds: isBuildFile(file),
+          family: Str.isNonEmpty(home) && Str.startsWith(home)(file)
+        })
+      })
   })
 }

@@ -71,7 +71,7 @@ import { err, out } from "../../Report.schema.ts"
 import { readEntries, readLine } from "../../Text.schema.ts"
 import type { DefaultsKind } from "./internal/defaultsCode.ts"
 import type { DefaultsPlace } from "./internal/defaultsCode.ts"
-import { defaultsFindingFields, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
+import { complaintOf, defaultsFindingFields, placesIn, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
 import type { AtBase } from "./internal/ledger.ts"
 import { atBase, atBaseIs, noBase } from "./internal/ledger.ts"
 import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
@@ -761,7 +761,9 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
     if (sameReader) return O.map(R.get(was.value.files, old), heldOf)
     if (!A.contains(scopeThere.success, old)) return O.none<Held>()
     const shown = yield* repo.run("git", ["show", `${base.commit}:${old}`], { cwd: repo.root })
-    return shown.code === 0 ? O.some(countOf(readDefaults({ file: old, source: shown.stdout }).found)) : O.none<Held>()
+    return shown.code === 0
+      ? O.some(countOf(placesIn(readDefaults({ file: old, source: shown.stdout }))))
+      : O.none<Held>()
   })
   const told = (counts: Held) => `[${A.join(A.map(counts, String), ", ")}]`
   const compared = yield* Effect.forEach(
@@ -940,7 +942,11 @@ export const defaults: {
       (file) =>
         Effect.map(repo.text(repo.join(repo.root, file)), (source) => {
           const one = readDefaults({ file, source })
-          return { file, unread: one.unread, found: A.filter(one.found, (place) => !isExempt(file, place.kind)) }
+          return {
+            file,
+            unread: complaintOf(one),
+            found: A.filter(placesIn(one), (place) => !isExempt(file, place.kind))
+          }
         }),
       { concurrency: 1 }
     )
@@ -972,7 +978,7 @@ export const defaults: {
       Effect.fnUntraced(function* (one): Effect.fn.Return<ReadonlyArray<DefaultsFinding>, RepoError> {
         // What the file held when it was last committed says which places are new; a file never committed has none.
         const committed = yield* repo.run("git", ["show", `HEAD:${one.file}`], { cwd: repo.root })
-        const before = committed.code === 0 ? readDefaults({ file: one.file, source: committed.stdout }).found : []
+        const before = committed.code === 0 ? placesIn(readDefaults({ file: one.file, source: committed.stdout })) : []
         const overs = A.flatMap(A.zip(kinds, A.zip(one.count, one.may)), ([kind, [now, may]]) => {
           if (now <= may) return []
           const ofKind = A.filter(one.found, (place) => place.kind === kind)
