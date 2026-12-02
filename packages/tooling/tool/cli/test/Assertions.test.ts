@@ -17,6 +17,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import {
+  UnsafeCall,
   assertions,
   assertionsConfig,
   assertionsSentence,
@@ -110,13 +111,13 @@ describe("laws assertions", () => {
         file: "a.ts",
         source: 'import { unsafeAssert as trust } from "@beep/unsafe-assert"; trust<number>(1, "library gap");'
       })
-    ).toEqual([{ reason: "library gap", literal: true }])
+    ).toEqual([UnsafeCall.Literal({ reason: "library gap" })])
     expect(
       unsafeCalls({
         file: "a.ts",
         source: 'import * as Unsafe from "@beep/unsafe-assert"; Unsafe.unsafeAssert(1, reason);'
       })
-    ).toEqual([{ reason: "", literal: false }])
+    ).toEqual([UnsafeCall.Indirect()])
   })
 
   it("tracks aliases imported directly from helper source, including compiled extension spellings", () => {
@@ -127,11 +128,11 @@ describe("laws assertions", () => {
     ]) {
       expect(
         unsafeCalls({ file: "a.ts", source: `import { unsafeAssert as trust } from "${path}"; trust(1, "gap")` })
-      ).toEqual([{ reason: "gap", literal: true }])
+      ).toEqual([UnsafeCall.Literal({ reason: "gap" })])
       expect(
         A.some(
           unsafeCalls({ file: "a.ts", source: `export { unsafeAssert as trust } from "${path}"` }),
-          (call) => !call.literal
+          UnsafeCall.$is("Indirect")
         )
       ).toBe(true)
     }
@@ -152,10 +153,10 @@ describe("laws assertions", () => {
       'export * from "@beep/unsafe-assert"',
       'export { unsafeAssert as trust } from "@beep/unsafe-assert"'
     ])
-      expect(A.some(unsafeCalls({ file: "a.ts", source }), (call) => !call.literal)).toBe(true)
+      expect(A.some(unsafeCalls({ file: "a.ts", source }), UnsafeCall.$is("Indirect"))).toBe(true)
     expect(unsafeCalls({ file: "a.ts", source: `${named}type Helper = typeof trust` })).toEqual([])
     expect(unsafeCalls({ file: "a.ts", source: `${namespace}Unsafe["unsafeAssert"](1, "gap")` })).toEqual([
-      { reason: "gap", literal: true }
+      UnsafeCall.Literal({ reason: "gap" })
     ])
   })
 

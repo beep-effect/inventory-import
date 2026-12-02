@@ -7,17 +7,13 @@
  */
 
 import * as A from "effect/Array"
-import * as Str from "effect/String"
 
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
-
-/** A value as the person reads it in a sentence: in quotes, or "empty". */
-const quoted = (value: string): string => (Str.isEmpty(value) ? "empty" : `“${value}”`)
+import { differenceLine } from "@inventory/catalog-domain/Review/Review.rules"
 
 /**
  * One stored item a confirm would replace, in words: its SKU, then each value that differs, as Items holds it and as
- * this file has it.
+ * this file has it (the review's own line for a difference, which the row's question also says).
  *
  * @example replacingSentence({ sku: "SHH-9574", stored: [{ field: "name", stored: "Oak Foam Insert, edited", file: "Oak Foam Insert XL" }] })
  * // "SHH-9574: Name is “Oak Foam Insert, edited” in Items, “Oak Foam Insert XL” in this file"
@@ -25,12 +21,4 @@ const quoted = (value: string): string => (Str.isEmpty(value) ? "empty" : `“${
 export const replacingSentence = (row: {
   readonly sku: string
   readonly stored: ReadonlyArray<{ readonly field: Field; readonly stored: string; readonly file: string }>
-}): string =>
-  `${row.sku}: ${A.join(
-    A.map(
-      row.stored,
-      (difference) =>
-        `${fieldLabels[difference.field]} is ${quoted(difference.stored)} in Items, ${quoted(difference.file)} in this file`
-    ),
-    "; "
-  )}`
+}): string => `${row.sku}: ${A.join(A.map(row.stored, differenceLine), "; ")}`

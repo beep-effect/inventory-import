@@ -54,6 +54,7 @@ import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { plural } from "../Words.rules.ts"
 import {
   canonicalTags,
+  compared,
   emptyText,
   itemText,
   named,
@@ -204,6 +205,19 @@ export declare namespace StoredDifference {
     readonly file: string
   }
 }
+
+/**
+ * One field where Items and the file differ, in words: the value Items holds beside the file's.
+ *
+ * @example differenceLine({ field: "name", stored: "Oak Foam Insert, edited", file: "Oak Foam Insert XL" })
+ * // "Name is “Oak Foam Insert, edited” in Items, “Oak Foam Insert XL” in this file"
+ */
+export const differenceLine = (difference: {
+  readonly field: Field
+  readonly stored: string
+  readonly file: string
+}): string =>
+  `${fieldLabels[difference.field]} is ${compared(difference.stored)} in Items, ${compared(difference.file)} in this file`
 
 /** One item of the file as the review reads it: a row of the file, or one of the items a row holds. */
 const reviewedFields = {
@@ -887,10 +901,12 @@ export const review = (input: {
             kind: "changed",
             tone: "decision",
             field: O.some("sku"),
-            message: `SKU ${named(sku)} is already there with other values (${A.join(
-              A.map(entry.stored, (difference) => fieldLabels[difference.field]),
-              ", "
-            )}). Keep the stored item, or replace it with this row.`,
+            // Every field that differs, as Items holds it beside the file's value, so the person sees what a replace
+            // writes over before choosing.
+            message: `SKU ${named(sku)} is already there with other values: ${A.join(
+              A.map(entry.stored, differenceLine),
+              "; "
+            )}. Keep the stored item, or replace it with this row.`,
             ask: O.none(),
             choices: ["keep", "replace"],
             note: O.some(`${plural(entry.stored.length, "value differs", "values differ")}`)

@@ -29,6 +29,7 @@ import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
@@ -47,6 +48,8 @@ import {
 } from "typescript/unstable/ast/is"
 import type { Checker, Project, Type } from "typescript/unstable/async"
 import { API, SignatureKind, TypeFlags } from "typescript/unstable/async"
+
+import { $RepoCliId } from "@beep/identity/packages"
 
 import { RepoError } from "../../../Cli.errors.ts"
 import { collapsedLine } from "../../../Text.schema.ts"
@@ -76,19 +79,47 @@ type Asked<A> = Parameters<typeof Effect.promise<A>>[0]
 /** The words of TypeScript 7.0's failure on a tuple type, which is no Promise. */
 const tupleFailure = "not *checker.TupleType"
 
+const $I = $RepoCliId.create("commands/Laws/internal/promiseTypes")
+
+/** TypeScript 7.0's failure on a tuple type: the type it was asked about is no Promise. */
+class TupleTypeUnsupported extends S.TaggedError<TupleTypeUnsupported, { readonly brand: unique symbol }>(
+  $I`TupleTypeUnsupported`
+)(
+  "TupleTypeUnsupported",
+  {},
+  $I.annote("TupleTypeUnsupported", { description: "TypeScript 7.0's checker failed on a tuple type, no Promise" })
+) {}
+
+/** The encoded value of `TupleTypeUnsupported`, written out. */
+declare namespace TupleTypeUnsupported {
+  export interface Encoded {
+    readonly _tag: "TupleTypeUnsupported"
+  }
+}
+
+/** A failure of the checker's API as a `RepoError` that names what was asked. */
+const failedTo = ({ what, cause }: { readonly what: string; readonly cause: unknown }): RepoError =>
+  RepoError.make({ path: "typescript", message: `TypeScript's checker could not ${what}: ${Formatter.format(cause)}` })
+
 /** One call of the checker's API, its failure a `RepoError` that names what was asked. */
 const ask = <A>(input: { readonly what: string; readonly call: Asked<A> }): Effect.Effect<A, RepoError> =>
+  Effect.tryPromise({ try: input.call, catch: (cause) => failedTo({ what: input.what, cause }) })
+
+/**
+ * One call of the checker's API about a type that may be a tuple: TypeScript 7.0's failure on one, told by its words,
+ * is `TupleTypeUnsupported`; any other a `RepoError` that names what was asked.
+ */
+const askTupled = <A>(input: {
+  readonly what: string
+  readonly call: Asked<A>
+}): Effect.Effect<A, RepoError | TupleTypeUnsupported> =>
   Effect.tryPromise({
     try: input.call,
     catch: (cause) =>
-      RepoError.make({
-        path: "typescript",
-        message: `TypeScript's checker could not ${input.what}: ${Formatter.format(cause)}`
-      })
+      Str.includes(tupleFailure)(Formatter.format(cause))
+        ? TupleTypeUnsupported.make({})
+        : failedTo({ what: input.what, cause })
   })
-
-/** Whether a failure is TypeScript 7.0's on a tuple type. */
-const onTuple = (error: RepoError): boolean => Str.includes(tupleFailure)(error.message)
 
 /** The types no Promise is, by their flags alone: asked nothing more. */
 const plain =
@@ -141,9 +172,9 @@ const promiseType = Effect.fnUntraced(function* (input: {
   const { type } = input
   if ((type.flags & plain) !== 0) return false
   if (type.isUnionType()) {
-    const members = yield* ask({ what: "list a union's members", call: () => type.getTypes() }).pipe(
+    const members = yield* askTupled({ what: "list a union's members", call: () => type.getTypes() }).pipe(
       Effect.asSome,
-      Effect.catchIf(onTuple, () => Effect.succeedNone)
+      Effect.catchTag("TupleTypeUnsupported", () => Effect.succeedNone)
     )
     if (O.isNone(members)) return false
     const kept = A.filter(members.value, (member) => (member.flags & nullish) === 0)
@@ -225,9 +256,12 @@ const typesOf = Effect.fnUntraced(function* (input: {
   readonly nodes: ReadonlyArray<Node>
 }): Effect.fn.Return<ReadonlyArray<O.Option<Type>>, RepoError> {
   const { checker, nodes } = input
-  const asked = yield* ask({ what: "type a file's expressions", call: () => checker.getTypeAtLocation(nodes) }).pipe(
+  const asked = yield* askTupled({
+    what: "type a file's expressions",
+    call: () => checker.getTypeAtLocation(nodes)
+  }).pipe(
     Effect.map((types) => O.some(A.map(types, O.fromUndefinedOr))),
-    Effect.catchIf(onTuple, () => Effect.succeedNone)
+    Effect.catchTag("TupleTypeUnsupported", () => Effect.succeedNone)
   )
   if (O.isSome(asked)) return asked.value
   if (A.length(nodes) === 1) return [O.none()]
