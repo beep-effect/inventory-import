@@ -25,7 +25,16 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/component
 
 import { OtherAnswer, RowAnswer } from "../Draft/Answers.rules.ts"
 import { answerOf, otherAnswers } from "../Draft/Answers.rules.ts"
-import { askFor, choicesOf, columnFor, reasonOf, rowName, shownWith, valueText } from "../Draft/DraftWords.rules.ts"
+import {
+  askFor,
+  choicesOf,
+  columnFor,
+  reasonOf,
+  rowName,
+  shownWith,
+  valueText,
+  whyShown
+} from "../Draft/DraftWords.rules.ts"
 import { leftOutByPerson } from "../Draft/Standing.data.ts"
 import { appliedFix } from "../Draft/values/AppliedHow.value.ts"
 import { CellMark } from "../Draft/values/CellMark.value.ts"
@@ -449,7 +458,7 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
                   onNone: () => null,
                   onSome: (present) => (
                     <span className="flex flex-col gap-1.5">
-                      <span className="text-xs text-muted-foreground">{present.why.basis}</span>
+                      <span className="text-xs text-muted-foreground">{whyShown(present.why).basis}</span>
                       <Button
                         variant="outline"
                         size="sm"

@@ -22,7 +22,7 @@ import { Button } from "@inventory/ui/components/button"
 import { ButtonGroup } from "@inventory/ui/components/button-group"
 import { StickyTableBand } from "@inventory/ui/components/sticky-table"
 
-import { choicesOf, groupUse, inSentence, rowsWord, shownWith, valueText } from "../Draft/DraftWords.rules.ts"
+import { choicesOf, groupUse, inSentence, rowsWord, shownWith, valueText, whyShown } from "../Draft/DraftWords.rules.ts"
 import { Entry } from "../Draft/values/Entry.value.ts"
 import type { FixGroup } from "../Draft/values/FixGroup.value.ts"
 import { GroupHeading } from "../Draft/values/GroupHeading.value.ts"
@@ -304,8 +304,8 @@ export function GridBandGroup(props: GridBandGroupProps) {
             {sourceWordsFor(group.by).tag}
           </Badge>
           <span className="min-w-0 text-muted-foreground">
-            {group.why.basis}
-            {O.match(group.why.detail, { onNone: () => null, onSome: (detail) => ` ${detail}` })}
+            {whyShown(group.why).basis}
+            {O.match(whyShown(group.why).detail, { onNone: () => null, onSome: (detail) => ` ${detail}` })}
             {
               <>
                 {" "}
