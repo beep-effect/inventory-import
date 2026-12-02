@@ -57,12 +57,15 @@ export const unsafeAssertFile = "packages/foundation/typing/unsafe-assert/src/un
 export const unsafeAssertionsLedger = ledgerShard("unsafe-asserts")
 const UnsafeLedger = S.fromJsonString(S.Record(S.String, S.Record(S.String, S.Int.check(S.isGreaterThanOrEqualTo(1)))))
 
-// Source imports (including TypeScript's .js spelling) must not bypass package-import accounting.
-const isUnsafeModule = (specifier: unknown): boolean =>
-  P.isString(specifier) &&
-  (specifier === "@beep/unsafe-assert" ||
-    /(?:^|\/)unsafe-assert(?:\/|$)/.test(specifier) ||
-    /\/unsafeAssert(?:\.[cm]?[jt]s)?$/.test(specifier))
+/**
+ * A specifier that names the unsafe-assert module: the package, a path through its folder, or its file, TypeScript's
+ * `.js` spelling included, so a source import cannot bypass the package's accounting.
+ */
+const UnsafeModuleSpecifier = S.String.check(
+  S.isPattern(/(?:^@beep\/unsafe-assert$|(?:^|\/)unsafe-assert(?:\/|$)|\/unsafeAssert(?:\.[cm]?[jt]s)?$)/)
+).pipe($I.annoteSchema("UnsafeModuleSpecifier", { description: "A specifier that names the unsafe-assert module" }))
+
+const isUnsafeModule = S.is(UnsafeModuleSpecifier)
 
 /** Every node under `root`, depth first, with the parent of each. */
 const walked = (root: Node): { readonly nodes: ReadonlyArray<Node>; readonly parents: WeakMap<Node, Node> } => {

@@ -36,7 +36,7 @@ import { ConfigFile, TestFile, TypeScriptFile } from "../../../Text.schema.ts"
 import type { ListedSource } from "./listed.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode } from "./tryCode.ts"
+import { isNode, stringValueOf } from "./tryCode.ts"
 import { isVendoredUi } from "./uiPackages.ts"
 
 /** What `.length` is compared with to test for emptiness: every comparison. */
@@ -102,7 +102,7 @@ const isNumber: {
 
 const isEmptyText = (value: unknown): boolean => {
   const node = bare(value)
-  return isNode(node) && node.type === "Literal" && P.isString(node["value"]) && Str.isEmpty(node["value"])
+  return isNode(node) && node.type === "Literal" && O.exists(stringValueOf(node), Str.isEmpty)
 }
 
 const operatorOf = (node: Node): string => (P.isString(node["operator"]) ? node["operator"] : "")

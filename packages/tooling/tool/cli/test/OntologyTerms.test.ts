@@ -26,7 +26,7 @@ it("builds scanner cases with only the evidence each case carries", () => {
   expect(read).toMatchObject({ uses: [], declarations: [], handKeys: [], imports: [] })
   expect(read).not.toHaveProperty("unread")
   const stopped = readOntologyTerms({ file: "a.ts", source: Str.repeat(1_000_001)(" ") })
-  expect(stopped).toMatchObject({ line: 1, unread: Unread.Large() })
+  expect(stopped).toMatchObject({ line: 1, unread: Unread.cases.Large.make({}) })
   for (const field of ["uses", "declarations", "handKeys", "imports"]) {
     expect(stopped).not.toHaveProperty(field)
   }

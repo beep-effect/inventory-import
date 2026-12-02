@@ -80,9 +80,7 @@ export const UnionsFinding = S.TaggedUnion({
   },
   Standing: {
     file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    grew: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether its number rose above the ledger's, which is a new place" })
-    ),
+    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
     ...standingFindingFields()
   },
   Unread: unreadFindingCase()
@@ -107,10 +105,11 @@ export type UnionsFinding = typeof UnionsFinding.Type
 export declare namespace UnionsFinding {
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Refused"; readonly broken: boolean }
+    | { readonly _tag: "Broken" }
+    | { readonly _tag: "Unheld" }
     | { readonly _tag: "Unlisted"; readonly why: string }
     | { readonly _tag: "At"; readonly place: string; readonly form: UnionsForm.Encoded }
-    | { readonly _tag: "Standing"; readonly file: string; readonly grew: boolean; readonly words: string }
+    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
     | { readonly _tag: "Ledger"; readonly said: string }
     | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
@@ -141,12 +140,11 @@ export const unionsSentence: (finding: UnionsFinding) => Line = UnionsFinding.ma
         ? `unions:check OK  no union is told apart by hand or left open (${notRead})`
         : `unions:check OK  no new union told apart by hand or left open: ${unionsLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
     ),
-  Refused: ({ broken }) =>
-    broken
-      ? err(
-          `unions:check FAIL  a union is told apart by hand or left open. Write what each line says instead (${notRead}):`
-        )
-      : err(`unions:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+  Broken: () =>
+    err(
+      `unions:check FAIL  a union is told apart by hand or left open. Write what each line says instead (${notRead}):`
+    ),
+  Unheld: () => err(`unions:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
   At: ({ place, form }) => err(`${place}  ${instead(form)}`),
   Standing: ({ file, words }) => err(`${file}  ${words}`),
@@ -162,12 +160,14 @@ const answered = (input: {
   A.isReadonlyArrayNonEmpty(input.problems)
     ? A.prepend(
         input.problems,
-        UnionsFinding.cases.Refused.make({
-          broken: A.some(
-            input.problems,
-            (problem) => UnionsFinding.guards.At(problem) || (UnionsFinding.guards.Standing(problem) && problem.grew)
-          )
-        })
+        A.some(
+          input.problems,
+          (problem) =>
+            UnionsFinding.guards.At(problem) ||
+            (UnionsFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
+        )
+          ? UnionsFinding.cases.Broken.make({})
+          : UnionsFinding.cases.Unheld.make({})
       )
     : A.of(UnionsFinding.cases.Clean.make({ listed: input.listed }))
 
@@ -181,9 +181,8 @@ const againstLedger =
           onNone: () => A.empty<UnionsFinding>(),
           // A file that gained a place shows them all, so the new one is found among them.
           onSome: (words) => {
-            const grew = Standing.$is("Grew")(standing)
-            const said = UnionsFinding.cases.Standing.make({ file: at.file, words, grew })
-            return grew ? A.prepend(at.found, said) : A.of<UnionsFinding>(said)
+            const said = UnionsFinding.cases.Standing.make({ file: at.file, words, standing })
+            return Standing.guards.Grew(standing) ? A.prepend(at.found, said) : A.of<UnionsFinding>(said)
           }
         })
     })
@@ -243,18 +242,12 @@ export const unions = Effect.fn("Unions.unions")(function* (): Effect.fn.Return<
 > {
   const ledger = yield* readLedger(unionsLedger)
   if (Result.isFailure(ledger)) {
-    return A.make(
-      UnionsFinding.cases.Refused.make({ broken: false }),
-      UnionsFinding.cases.Ledger.make({ said: ledger.failure })
-    )
+    return A.make(UnionsFinding.cases.Unheld.make({}), UnionsFinding.cases.Ledger.make({ said: ledger.failure }))
   }
   const hashed = yield* hashedKitFiles()
   const listed = yield* codeFiles(readByLaw(hashed))
   if (Result.isFailure(listed)) {
-    return A.make(
-      UnionsFinding.cases.Refused.make({ broken: false }),
-      UnionsFinding.cases.Unlisted.make({ why: listed.failure })
-    )
+    return A.make(UnionsFinding.cases.Unheld.make({}), UnionsFinding.cases.Unlisted.make({ why: listed.failure }))
   }
   const read = listed.success
   const files = yield* Effect.forEach(read, readIn, { concurrency: 16 })
@@ -296,7 +289,7 @@ const declaredWords = Effect.fn("Unions.declaredWords")(function* (
 const isNewBreak = (finding: UnionsFinding): boolean =>
   UnionsFinding.guards.At(finding) ||
   UnionsFinding.guards.Unread(finding) ||
-  (UnionsFinding.guards.Standing(finding) && finding.grew)
+  (UnionsFinding.guards.Standing(finding) && Standing.guards.Grew(finding.standing))
 
 /**
  * The law on the files named, as the edit hook asks it of the one file an edit wrote (`hook shapes`): only a new break

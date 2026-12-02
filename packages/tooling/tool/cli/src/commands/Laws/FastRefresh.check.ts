@@ -313,7 +313,7 @@ export const fastRefresh = Effect.fn("FastRefresh.fastRefresh")(function* (): Ef
         O.match(standingWords(standing, fastRefreshLedger), {
           onNone: () => [],
           onSome: (words) =>
-            A.of(FastRefreshFinding.cases.Standing.make({ file, words, grew: Standing.$is("Grew")(standing) }))
+            A.of(FastRefreshFinding.cases.Standing.make({ file, words, grew: Standing.guards.Grew(standing) }))
         })
     })
   })

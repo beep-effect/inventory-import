@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -16,8 +17,10 @@ import * as Str from "effect/String"
 import { parseSync } from "oxc-parser"
 
 import { ImportFault, RepairLeft } from "../EffectImports.schema.ts"
-import type { Hit, Installed, Specifier } from "./effectImportsJudge.ts"
+import type { Hit, Installed } from "./effectImportsJudge.ts"
 import {
+  BoundName,
+  ModuleShape,
   canonicalOf,
   importLine,
   isEffect,
@@ -52,16 +55,16 @@ export const sourceOf = (node: Node): O.Option<string> =>
 export const localOf = (specifier: Node): string => O.getOrElse(O.map(child(specifier, "local"), nameOf), () => "")
 
 /** What one import declaration binds. */
-export const specifiersOf = (declaration: Node): ReadonlyArray<Specifier> =>
-  A.map(nodes(declaration["specifiers"]), (specifier): Specifier => {
+export const specifiersOf = (declaration: Node): ReadonlyArray<BoundName> =>
+  A.map(nodes(declaration["specifiers"]), (specifier): BoundName => {
     const type = declaration["importKind"] === "type" || specifier["importKind"] === "type"
     const local = localOf(specifier)
-    if (specifier.type === "ImportNamespaceSpecifier") return { kind: "namespace", imported: "", local, type }
-    if (specifier.type === "ImportDefaultSpecifier") return { kind: "default", imported: "", local, type }
+    if (specifier.type === "ImportNamespaceSpecifier") return BoundName.cases.Namespace.make({ local, type })
+    if (specifier.type === "ImportDefaultSpecifier") return BoundName.cases.Default.make({ local, type })
     const imported = O.flatMap(child(specifier, "imported"), (node) =>
       O.orElse(text(node, "name"), () => text(node, "value"))
     )
-    return { kind: "named", imported: O.getOrElse(imported, () => ""), local, type }
+    return BoundName.cases.Named.make({ imported: O.getOrElse(imported, () => ""), local, type })
   })
 
 /** The names a file's top level binds, other than through its Effect imports. */
@@ -142,7 +145,7 @@ export const judgeCode =
           inComment: false
         }))
       }
-      return shape(from.value) !== "leaf"
+      return !ModuleShape.is.leaf(shape(from.value))
         ? [{ offset: node.start, fault: ImportFault.cases.ReExport.make({ source: from.value }), inComment: false }]
         : []
     })
@@ -154,7 +157,7 @@ export const judgeCode =
       if (
         O.isSome(from) &&
         isEffect(from.value) &&
-        shape(from.value) !== "leaf" &&
+        !ModuleShape.is.leaf(shape(from.value)) &&
         !A.contains(namedRoots, from.value)
       ) {
         dynamic = A.append(dynamic, {
@@ -234,10 +237,15 @@ const declares: {
     (parent.type === "AssignmentPattern" && is(parent, "left", node))
 )
 
-interface Use extends Specifier {
-  readonly path: string
-  readonly flat: boolean
-}
+/**
+ * What one name of a planned import becomes: a whole module under a name, or a flat function picked by its name from
+ * `effect/Function`.
+ */
+type Use = Data.TaggedEnum<{
+  readonly Module: { readonly path: string; readonly local: string; readonly type: boolean }
+  readonly Function: { readonly imported: string; readonly local: string }
+}>
+const Use = Data.taggedEnum<Use>()
 interface Plan {
   readonly declaration: Node
   readonly uses: ReadonlyArray<Use>
@@ -277,33 +285,36 @@ export const repairCode =
     const plans = A.flatMap(declarations, (declaration): ReadonlyArray<Plan> => {
       const from = O.getOrElse(sourceOf(declaration), () => "")
       const specifiers = specifiersOf(declaration)
-      const kind = shape(from)
-      if (kind === "leaf") {
-        const only = specifiers[0]
-        return specifiers.length === 1 && only !== undefined && only.kind === "namespace"
-          ? [{ declaration, uses: [{ ...only, path: from, flat: false }] }]
-          : []
-      }
-      if (kind === "barrel" && !A.contains(namedRoots, from) && A.isReadonlyArrayNonEmpty(specifiers)) {
-        const uses = A.map(specifiers, (specifier): O.Option<Use> => {
-          const leaf = `${from}/${specifier.imported}`
-          if (specifier.kind === "named" && shape(leaf) === "leaf")
-            return O.some({ ...specifier, path: leaf, flat: false })
-          if (specifier.kind === "named" && from === "effect" && isFunctionExport(installed)(specifier.imported)) {
-            return O.some({ ...specifier, path: "effect/Function", flat: true })
-          }
-          return O.none()
-        })
-        return A.every(uses, O.isSome) ? [{ declaration, uses: A.getSomes(uses) }] : []
-      }
-      return []
+      return ModuleShape.match(shape(from), {
+        leaf: (): ReadonlyArray<Plan> => {
+          const only = specifiers[0]
+          return specifiers.length === 1 && only !== undefined && BoundName.guards.Namespace(only)
+            ? [{ declaration, uses: [Use.Module({ path: from, local: only.local, type: only.type })] }]
+            : []
+        },
+        barrel: (): ReadonlyArray<Plan> => {
+          if (A.contains(namedRoots, from) || !A.isReadonlyArrayNonEmpty(specifiers)) return []
+          const uses = A.map(specifiers, (specifier): O.Option<Use> => {
+            if (!BoundName.guards.Named(specifier)) return O.none()
+            const leaf = `${from}/${specifier.imported}`
+            if (ModuleShape.is.leaf(shape(leaf)))
+              return O.some(Use.Module({ path: leaf, local: specifier.local, type: specifier.type }))
+            if (from === "effect" && isFunctionExport(installed)(specifier.imported)) {
+              return O.some(Use.Function({ imported: specifier.imported, local: specifier.local }))
+            }
+            return O.none()
+          })
+          return A.every(uses, O.isSome) ? [{ declaration, uses: A.getSomes(uses) }] : []
+        },
+        missing: (): ReadonlyArray<Plan> => []
+      })
     })
     // Every namespace this file ends up with, in the order first met.
     const modules = A.reduce(
       A.flatMap(plans, (plan) => A.map(plan.uses, (use) => ({ use, declaration: plan.declaration }))),
       A.empty<Module>(),
       (so, { use, declaration }) => {
-        if (use.flat) return so
+        if (!Use.$is("Module")(use)) return so
         return A.some(so, (entry) => entry.path === use.path)
           ? A.map(so, (entry) =>
               entry.path === use.path
@@ -340,14 +351,22 @@ export const repairCode =
     const importEdits = A.flatMap(plans, ({ declaration, uses }): ReadonlyArray<Edit> => {
       const original = Str.slice(declaration.start, declaration.end)(source)
       const semicolon = Str.endsWith(";")(Str.trimEnd(original)) ? ";" : ""
-      const namespaces = A.flatMap(uses, (use) => {
-        if (use.flat) return A.empty<string>()
-        const entry = moduleOf(use.path)
-        if (O.isNone(entry) || entry.value.first !== declaration || A.contains(written, use.path)) return []
-        written = A.append(written, use.path)
-        return [importLine({ local: entry.value.final, source: use.path, type: entry.value.type }) + semicolon]
-      })
-      const flat = A.filter(uses, (use) => use.flat)
+      const namespaces = A.flatMap(
+        uses,
+        Use.$match({
+          Module: (use): ReadonlyArray<string> => {
+            const entry = moduleOf(use.path)
+            if (O.isNone(entry) || entry.value.first !== declaration || A.contains(written, use.path)) return []
+            written = A.append(written, use.path)
+            return [importLine({ local: entry.value.final, source: use.path, type: entry.value.type }) + semicolon]
+          },
+          Function: (): ReadonlyArray<string> => []
+        })
+      )
+      const flat = A.flatMap(
+        uses,
+        Use.$match({ Module: () => A.empty<Data.TaggedEnum.Value<Use, "Function">>(), Function: (use) => [use] })
+      )
       const functions = A.isReadonlyArrayNonEmpty(flat)
         ? [
             `import { ${A.join(

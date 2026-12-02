@@ -74,7 +74,7 @@ export const readOrDie = (input: { readonly file: string; readonly source: strin
   if (O.isSome(refused)) return unreadAt(refused.value)
   const whole = parsedAs({ file, source })
   if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) })
+  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
   const found = A.filterMap(nodesOf(whole.program.value), (node) =>
     isOrDie(node) ? Result.succeed(lineAt(node.start)) : Result.failVoid
   )

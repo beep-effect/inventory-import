@@ -49,6 +49,7 @@ import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { ModuleSpecifierParts, readModuleSpecifier } from "../../Specifier.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { linesOf } from "./internal/lines.ts"
@@ -467,15 +468,11 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
     A.map(pathsOf(config.file, []), (found) => ({ folder: folderOf(config.file), ...found }))
   )
 
-  /** Every file a specifier written in `file` may lead to, from the root. */
-  const leadsTo: {
-    (written: string): (file: string) => ReadonlyArray<string>
-    (file: string, written: string): ReadonlyArray<string>
-  } = dual(2, (file: string, written: string): ReadonlyArray<string> => {
-    // A bundler's query (`?raw`, `?url`) or a fragment names the same file.
-    const specifier = Str.replace(/^(.[^?#]*)[?#].*$/s, "$1")(written)
-    const here = folderOf(file)
-    if (Str.startsWith(".")(specifier)) return candidates(fromRoot(here, specifier))
+  /** Every file a specifier that is no path may lead to from `file`: by `#imports`, by `paths` and by `exports`. */
+  const namedIn: {
+    (specifier: string): (file: string) => ReadonlyArray<string>
+    (file: string, specifier: string): ReadonlyArray<string>
+  } = dual(2, (file: string, specifier: string): ReadonlyArray<string> => {
     const byImports = Str.startsWith("#")(specifier)
       ? A.flatMap(manifests, (manifest) =>
           holds(manifest.folder, file)
@@ -497,6 +494,25 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
     })
     return A.flatMap([...byImports, ...byPaths, ...byExports], candidates)
   })
+
+  /** Every file a specifier written in `file` may lead to, from the root. */
+  const leadsTo: {
+    (written: string): (file: string) => ReadonlyArray<string>
+    (file: string, written: string): ReadonlyArray<string>
+  } = dual(2, (file: string, written: string): ReadonlyArray<string> =>
+    // A bundler's query (`?raw`, `?url`) or a fragment names the same file: the specifier's schema reads it off.
+    A.flatMap(
+      O.toArray(readModuleSpecifier(written)),
+      ModuleSpecifierParts.match({
+        relative: ({ path }) => candidates(fromRoot(folderOf(file), path)),
+        alias: ({ path }) => namedIn(file, path),
+        package: ({ name, subpath }) =>
+          namedIn(file, O.match(subpath, { onNone: () => name, onSome: (inside) => `${name}/${inside}` })),
+        builtin: ({ scheme, name }) => namedIn(file, `${scheme}:${name}`),
+        absolute: ({ path }) => namedIn(file, path)
+      })
+    )
+  )
 
   // A package the kit is copied into keeps beep-effect's code as it is, its own `term` annotation included: rule 6
   // does not read it.

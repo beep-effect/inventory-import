@@ -42,7 +42,6 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
@@ -56,7 +55,7 @@ import { err, out } from "../../Report.schema.ts"
 import { readLines } from "../../Text.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
-import { HowKind, readTags } from "./internal/tagsCode.ts"
+import { HowKind, TagsRead, readTags } from "./internal/tagsCode.ts"
 import { vendoredPathspecs } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Tags.rules")
@@ -224,12 +223,10 @@ export const tags = Effect.fn("Tags.tags")(function* (): Effect.fn.Return<Readon
       Effect.map(repo.text(repo.join(repo.root, file)), (source) => {
         const read = readTags({ file, source })
         // A file the law did not read is refused once, where it stopped, in words that say why.
-        return O.match(read.unread, {
-          onNone: () =>
-            A.map(read.found, (byHand) =>
-              TagsFinding.cases.At.make({ place: `${file}:${byHand.line}`, how: byHand.how })
-            ),
-          onSome: ({ line, unread }) =>
+        return TagsRead.match(read, {
+          Read: ({ found }) =>
+            A.map(found, (byHand) => TagsFinding.cases.At.make({ place: `${file}:${byHand.line}`, how: byHand.how })),
+          Stopped: ({ line, unread }) =>
             A.of(TagsFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) }))
         })
       }),

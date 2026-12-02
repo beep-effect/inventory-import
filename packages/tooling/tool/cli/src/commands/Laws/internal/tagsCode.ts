@@ -38,7 +38,8 @@ import {
   maxDepth,
   maxNesting,
   parseFailure,
-  scanEvidence,
+  scanSpent,
+  scanStopped,
   tagsStepsPerCharacter,
   unreadable
 } from "./budget.ts"
@@ -865,20 +866,50 @@ class ByHand extends S.Opaque<ByHand, { readonly brand: unique symbol }>()(
   }).pipe($I.annoteSchema("ByHand", { description: "One tag told apart or built by hand" }))
 ) {}
 
-/** What reading one file gives: the places, or where and why the law stopped; and what it spent. */
-class TagsRead extends S.Opaque<TagsRead, { readonly brand: unique symbol }>()(
-  S.Struct({
-    found: S.Array(ByHand).pipe(S.annotateKey({ description: "The places found, or none when the scan stopped" })),
-    ...scanEvidence
-  }).pipe($I.annoteSchema("TagsRead", { description: "A file’s tag findings and budget evidence" }))
-) {}
+/** What reading one file gives: the places, or where and why the law stopped; and what it spent, either way. */
+export const TagsRead = S.TaggedUnion({
+  Read: {
+    found: S.Array(ByHand).pipe(S.annotateKey({ description: "The places found" })),
+    ...scanSpent
+  },
+  Stopped: { ...scanStopped, ...scanSpent }
+}).pipe($I.annoteSchema("TagsRead", { description: "A file’s tag findings and budget evidence" }))
 
-export type { ByHand, TagsRead }
+/** The decoded value of `TagsRead`. */
+export type TagsRead = typeof TagsRead.Type
+
+/** The encoded value of `TagsRead`, written out, and each of its cases. */
+export declare namespace TagsRead {
+  export type Read = Extract<TagsRead, { readonly _tag: "Read" }>
+  export namespace Read {
+    export interface Encoded {
+      readonly _tag: "Read"
+      readonly found: ReadonlyArray<{ readonly line: number; readonly how: HowKind }>
+      readonly steps: number
+      readonly deepest: number
+      readonly nestedMost: number
+    }
+  }
+  export type Stopped = Extract<TagsRead, { readonly _tag: "Stopped" }>
+  export namespace Stopped {
+    export interface Encoded {
+      readonly _tag: "Stopped"
+      readonly line: number
+      readonly unread: Unread.Encoded
+      readonly steps: number
+      readonly deepest: number
+      readonly nestedMost: number
+    }
+  }
+  export type Encoded = Read.Encoded | Stopped.Encoded
+}
+
+export type { ByHand }
 
 /**
  * Every place `source` tells a `_tag` apart or builds one by hand, and the steps it took to say so.
  *
- * @example readTags({ file: "Step.tsx", source: 'if (state._tag === "Idle") stop()' }).found // [{ line: 1, how: "===" }]
+ * @example readTags({ file: "Step.tsx", source: 'if (state._tag === "Idle") stop()' }) // Read { found: [{ line: 1, how: "===" }], ... }
  */
 export const readTags = (input: { readonly file: string; readonly source: string }): TagsRead => {
   const lineAt = linesOf(input.source)
@@ -886,9 +917,9 @@ export const readTags = (input: { readonly file: string; readonly source: string
     (options: { readonly budget?: Budget }): (stopped: Stopped) => TagsRead
     (stopped: Stopped, options: { readonly budget?: Budget }): TagsRead
   } = dual(2, (stopped: Stopped, { budget }: { readonly budget?: Budget }): TagsRead =>
-    TagsRead.make({
-      found: [],
-      unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread }),
+    TagsRead.cases.Stopped.make({
+      line: lineAt(stopped.at),
+      unread: stopped.unread,
       steps: budget === undefined ? 0 : budget.steps(),
       deepest: budget === undefined ? 0 : budget.deepest(),
       nestedMost: budget === undefined ? 0 : budget.nestedMost()
@@ -900,7 +931,7 @@ export const readTags = (input: { readonly file: string; readonly source: string
   const failed = parseFailure(parsed.errors)
   if (O.isSome(failed)) return unreadAt(failed.value, {})
   const program: unknown = parsed.program
-  if (!isNode(program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) }, {})
+  if (!isNode(program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) }, {})
   const budget = budgetOf({ length: input.source.length, perCharacter: tagsStepsPerCharacter })
   reading.current = budget
   const readers = new WeakSet<Node>()
@@ -914,9 +945,8 @@ export const readTags = (input: { readonly file: string; readonly source: string
     const stopped = budget.stopped()
     if (stopped !== undefined) return unreadAt(stopped, { budget })
     if (!pass.again.current) {
-      return TagsRead.make({
+      return TagsRead.cases.Read.make({
         found,
-        unread: O.none(),
         steps: budget.steps(),
         deepest: budget.deepest(),
         nestedMost: budget.nestedMost()

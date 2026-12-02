@@ -109,8 +109,8 @@ import { err, out } from "../../Report.schema.ts"
 import { encodedTestFile } from "./Encoded.check.ts"
 import type { Kind, Layer, UiHolds } from "./Kinds.schema.ts"
 import { Placement, endingOf, isVendored, kinds, layerOf, layerWords, place } from "./Kinds.schema.ts"
-import type { BlockAt, BlocksRead } from "./internal/blocksCode.ts"
-import { readBlocks } from "./internal/blocksCode.ts"
+import type { BlockAt } from "./internal/blocksCode.ts"
+import { BlocksRead, readBlocks } from "./internal/blocksCode.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import { Standing, ledgerAgainst, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
@@ -204,9 +204,7 @@ export const BlockFilesFinding = S.TaggedUnion({
   },
   Standing: {
     file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of lines moved" })),
-    grew: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether its number rose above the ledger's, which is code that breaks the law" })
-    ),
+    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
     words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
   },
   Ledger: {
@@ -224,6 +222,9 @@ export const BlockFilesFinding = S.TaggedUnion({
  * @category models
  */
 export type BlockFilesFinding = typeof BlockFilesFinding.Type
+
+/** The ledger's standing, named apart from the `Standing` case inside the finding's namespace. */
+type LedgerStandingEncoded = Standing.Encoded
 
 /** The encoded value of `BlockFilesFinding`, written out, and each of its cases. */
 export declare namespace BlockFilesFinding {
@@ -316,7 +317,7 @@ export declare namespace BlockFilesFinding {
     export interface Encoded {
       readonly _tag: "Standing"
       readonly file: string
-      readonly grew: boolean
+      readonly standing: LedgerStandingEncoded
       readonly words: string
     }
   }
@@ -657,9 +658,9 @@ const unkind: {
  * beside it. A contract's command has no `decide`: what decides it is in the model.
  */
 const shaped: {
-  (read: BlocksRead, inModel: boolean): (file: string) => ReadonlyArray<BlockFilesFinding>
-  (file: string, read: BlocksRead, inModel: boolean): ReadonlyArray<BlockFilesFinding>
-} = dual(3, (file: string, read: BlocksRead, inModel: boolean): ReadonlyArray<BlockFilesFinding> => {
+  (read: BlocksRead.Read, inModel: boolean): (file: string) => ReadonlyArray<BlockFilesFinding>
+  (file: string, read: BlocksRead.Read, inModel: boolean): ReadonlyArray<BlockFilesFinding>
+} = dual(3, (file: string, read: BlocksRead.Read, inModel: boolean): ReadonlyArray<BlockFilesFinding> => {
   const stem = stemOf(file)
   const extension = extensionOf(file)
   return O.match(
@@ -720,11 +721,15 @@ const shaped: {
  * model's test `evolve` and `decide` are refused the same way (decision 25f): `tests` says the file is one.
  */
 const pickedByName: {
-  (read: BlocksRead, options: { readonly tests?: boolean }): (file: string) => ReadonlyArray<BlockFilesFinding>
-  (file: string, read: BlocksRead, options: { readonly tests?: boolean }): ReadonlyArray<BlockFilesFinding>
+  (read: BlocksRead.Read, options: { readonly tests?: boolean }): (file: string) => ReadonlyArray<BlockFilesFinding>
+  (file: string, read: BlocksRead.Read, options: { readonly tests?: boolean }): ReadonlyArray<BlockFilesFinding>
 } = dual(
   3,
-  (file: string, read: BlocksRead, { tests = false }: { readonly tests?: boolean }): ReadonlyArray<BlockFilesFinding> =>
+  (
+    file: string,
+    read: BlocksRead.Read,
+    { tests = false }: { readonly tests?: boolean }
+  ): ReadonlyArray<BlockFilesFinding> =>
     A.flatMap(read.picked, (pick) =>
       O.match(
         O.filter(endingOf(pick.from), (ending) =>
@@ -1385,14 +1390,14 @@ export const heldToLedger: {
         {
           onNone: () => A.empty<BlockFilesFinding>(),
           onSome: ({ standing, words }) =>
-            A.of<BlockFilesFinding>(
-              BlockFilesFinding.cases.Standing.make({ file, words, grew: Standing.$is("Grew")(standing) })
-            )
+            A.of<BlockFilesFinding>(BlockFilesFinding.cases.Standing.make({ file, words, standing }))
         }
       )
     )
     const grown = A.filterMap(standings, (finding) =>
-      BlockFilesFinding.guards.Standing(finding) && finding.grew ? Result.succeed(finding.file) : Result.failVoid
+      BlockFilesFinding.guards.Standing(finding) && Standing.guards.Grew(finding.standing)
+        ? Result.succeed(finding.file)
+        : Result.failVoid
     )
     const kept = A.filter(findings, (finding) =>
       O.match(counted(finding), {
@@ -1573,7 +1578,13 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
         { concurrency: 1 }
       )
       // The package's model, for a relation that moves: the one `.model.ts` that declares a model.
-      const models = A.filter(read, (one) => O.contains(endingOf(one.file), "model") && has(one.blocks.found, "model"))
+      const models = A.filter(
+        read,
+        (one) =>
+          O.contains(endingOf(one.file), "model") &&
+          BlocksRead.guards.Read(one.blocks) &&
+          has(one.blocks.found, "model")
+      )
       const pkg: Package = {
         model: O.map(
           O.filter(A.head(models), () => models.length === 1),
@@ -1586,32 +1597,39 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
         (other) => other.model && repo.dirname(other.dir) === repo.dirname(workspace.dir)
       )
       const findings = A.map(read, ({ path, file, blocks, imports, holds }) => {
-        const declared = O.match(blocks.unread, {
-          onSome: (why) => A.of<BlockFilesFinding>(BlockFilesFinding.cases.Unread.make({ file, why })),
-          onNone: () =>
-            workspace.model
-              ? inModel(file, blocks, pkg)
-              : inContract(
-                  file,
-                  blocks,
-                  O.map(twin, (other) =>
-                    repo.relative(repo.join(other.dir, "src", repo.relative(repo.dirname(path), src)), repo.root)
-                  )
-                )
+        const kind = O.toArray(unkind({ layer: workspace.layer, ui: isUi(file) }, file))
+        const states = web ? statesRead(file, imports) : []
+        return BlocksRead.match(blocks, {
+          // A file the parser cannot read is said once, and nothing it might export is asked of it.
+          Unread: ({ complaint }) => ({
+            others: A.appendAll(kind, declares ? [BlockFilesFinding.cases.Unread.make({ file, why: complaint })] : []),
+            state: states,
+            holds
+          }),
+          Read: (read) => ({
+            others: A.flatten([
+              kind,
+              declares
+                ? workspace.model
+                  ? inModel(file, read, pkg)
+                  : inContract(
+                      file,
+                      read,
+                      O.map(twin, (other) =>
+                        repo.relative(repo.join(other.dir, "src", repo.relative(repo.dirname(path), src)), repo.root)
+                      )
+                    )
+                : [],
+              declares ? shaped(file, read, workspace.model) : [],
+              declares ? named(file, read.exported) : [],
+              pickedByName(file, read, {})
+            ]),
+            // Rule `state`'s lines, kept apart so the ledger knows how many places that rule finds in each file.
+            state: web ? A.appendAll(machined(file, read.exported), states) : [],
+            // Rule `holds`' lines, kept apart the same way.
+            holds
+          })
         })
-        return {
-          others: A.flatten([
-            O.toArray(unkind({ layer: workspace.layer, ui: isUi(file) }, file)),
-            declares ? declared : [],
-            declares ? shaped(file, blocks, workspace.model) : [],
-            declares ? named(file, blocks.exported) : [],
-            pickedByName(file, blocks, {})
-          ]),
-          // Rule `state`'s lines, kept apart so the ledger knows how many places that rule finds in each file.
-          state: web ? A.appendAll(machined(file, blocks.exported), statesRead(file, imports)) : [],
-          // Rule `holds`' lines, kept apart the same way.
-          holds
-        }
       })
       // A model's tests read a block file as a namespace too (decision 25f): each is asked what it picks by name, and
       // nothing else, so a test's own name and what it declares stay free.
@@ -1630,7 +1648,11 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
           const source = yield* repo.text(path)
           return web
             ? statesRead(file, readModuleImports({ file, source }))
-            : pickedByName(file, readBlocks({ file, source }), { tests: true })
+            : BlocksRead.match(readBlocks({ file, source }), {
+                Read: (read) => pickedByName(file, read, { tests: true }),
+                // A test the parser cannot read picks nothing the law can see.
+                Unread: () => A.empty<BlockFilesFinding>()
+              })
         }),
         { concurrency: 1 }
       )

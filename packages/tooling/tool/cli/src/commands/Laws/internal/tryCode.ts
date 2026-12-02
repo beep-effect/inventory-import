@@ -26,7 +26,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Stopped } from "./budget.ts"
-import { Unread, parseFailure, unreadable } from "./budget.ts"
+import { LawRead, Unread, parseFailure, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 
 /** A node of the syntax tree. */
@@ -113,13 +113,8 @@ export interface StatementAt<Form> {
   readonly inExample: boolean
 }
 
-/** What reading one file gives: the statements, or where and why the law stopped. */
-export interface StatementsRead<Form> {
-  /** The statements, by line; none when the law stopped. */
-  readonly found: ReadonlyArray<StatementAt<Form>>
-  /** Where the law stopped reading and why (`budget.ts`): then nothing else of the file is said. */
-  readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
-}
+/** What reading one file gives: the statements, by line, or where and why the law stopped (`budget.ts`). */
+export type StatementsRead<Form> = LawRead<StatementAt<Form>>
 
 /** One statement found in a piece of code: its offset there, and its form. */
 export interface Statement<Form> {
@@ -584,16 +579,16 @@ export const readStatements = <Form>(input: {
   const unreadAt: {
     (options: { readonly line?: number }): (stopped: Stopped) => StatementsRead<Form>
     (stopped: Stopped, options: { readonly line?: number }): StatementsRead<Form>
-  } = dual(2, (stopped: Stopped, { line = lineAt(stopped.at) }: { readonly line?: number }): StatementsRead<Form> => ({
-    found: [],
-    unread: O.some({ line, unread: stopped.unread })
-  }))
+  } = dual(2, (stopped: Stopped, { line = lineAt(stopped.at) }: { readonly line?: number }): StatementsRead<Form> =>
+    LawRead.Stopped({ line, unread: stopped.unread })
+  )
   const refused = unreadable(source)
   if (refused !== undefined) return unreadAt(refused, {})
   const whole = parsedAs({ file, source })
   if (O.isSome(whole.failed)) return unreadAt(whole.failed.value, {})
   // The parser gives a program for any text; were it ever to give none, the file is refused, not passed.
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) }, {})
+  if (O.isNone(whole.program))
+    return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) }, {})
   const found: Array<StatementAt<Form>> = A.map(find.inTree(whole.program.value), ({ at, form }) => ({
     line: lineAt(at),
     form,
@@ -621,7 +616,7 @@ export const readStatements = <Form>(input: {
       for (const { at, form } of statements) found.push({ line: lineOf(at), form, inExample: true })
     }
   }
-  return { found: A.sort(found, byLine<Form>()), unread: O.none() }
+  return LawRead.Read({ found: A.sort(found, byLine<Form>()) })
 }
 
 /**

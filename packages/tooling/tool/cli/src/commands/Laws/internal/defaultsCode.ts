@@ -57,12 +57,50 @@ class DefaultsPlace extends S.Opaque<DefaultsPlace, { readonly brand: unique sym
 ) {}
 
 /** What one file holds, or why it was not read. */
-class DefaultsRead extends S.Opaque<DefaultsRead, { readonly brand: unique symbol }>()(
-  S.Struct({
-    found: S.Array(DefaultsPlace).pipe(S.annotateKey({ description: "The places sorted by line" })),
-    unread: S.Option(S.String).pipe(S.annotateKey({ description: "The first parser complaint when reading stopped" }))
-  }).pipe($I.annoteSchema("DefaultsRead", { description: "What a source file holds for the defaults law" }))
-) {}
+const DefaultsRead = S.TaggedUnion({
+  Read: { found: S.Array(DefaultsPlace).pipe(S.annotateKey({ description: "The places sorted by line" })) },
+  Unread: {
+    complaint: S.String.pipe(S.annotateKey({ description: "The first parser complaint when reading stopped" }))
+  }
+}).pipe($I.annoteSchema("DefaultsRead", { description: "What a source file holds for the defaults law" }))
+
+/** The decoded value of `DefaultsRead`. */
+type DefaultsRead = typeof DefaultsRead.Type
+
+/** The encoded value of `DefaultsRead`, written out, and each of its cases. */
+declare namespace DefaultsRead {
+  export type Read = Extract<DefaultsRead, { readonly _tag: "Read" }>
+  export namespace Read {
+    export interface Encoded {
+      readonly _tag: "Read"
+      readonly found: ReadonlyArray<{ readonly kind: DefaultsKind; readonly line: number; readonly code: string }>
+    }
+  }
+  export type Unread = Extract<DefaultsRead, { readonly _tag: "Unread" }>
+  export namespace Unread {
+    export interface Encoded {
+      readonly _tag: "Unread"
+      readonly complaint: string
+    }
+  }
+  export type Encoded = Read.Encoded | Unread.Encoded
+}
+
+/**
+ * The places a read found: none when the parser stopped, which the law says on its own.
+ *
+ * @example placesIn(readDefaults({ file: "a.ts", source: "const = ;" })) // []
+ */
+export const placesIn: (read: DefaultsRead) => ReadonlyArray<DefaultsPlace> = DefaultsRead.match({
+  Read: ({ found }) => found,
+  Unread: () => A.empty<DefaultsPlace>()
+})
+
+/** Where reading stopped: the parser's complaint, or none when the file was read. */
+export const complaintOf: (read: DefaultsRead) => O.Option<string> = DefaultsRead.match({
+  Read: () => O.none<string>(),
+  Unread: ({ complaint }) => O.some(complaint)
+})
 
 export type { DefaultsPlace, DefaultsRead }
 
@@ -499,13 +537,13 @@ const BusinessFile = S.String.check(
  *
  * @example
  * readDefaults({ file: "a.ts", source: "export const n = (x?: number) => x ?? 0" })
- * // { found: [{ kind: "fallback", line: 1, code: "x ?? 0" }], unread: none }
+ * // Read { found: [{ kind: "fallback", line: 1, code: "x ?? 0" }] }
  */
 export const readDefaults = (input: { readonly file: string; readonly source: string }): DefaultsRead => {
   const parsed = parseSync(input.file, input.source)
   const refused = A.head(parsed.errors)
-  if (O.isSome(refused)) return DefaultsRead.make({ found: [], unread: O.some(refused.value.message) })
-  if (!isNode(parsed.program)) return DefaultsRead.make({ found: [], unread: O.some("the parser gave no program") })
+  if (O.isSome(refused)) return DefaultsRead.cases.Unread.make({ complaint: refused.value.message })
+  if (!isNode(parsed.program)) return DefaultsRead.cases.Unread.make({ complaint: "the parser gave no program" })
   const lineOf = linesOf(input.source)
   const screen = S.is(ScreenFile)(input.file)
   const test = S.is(DefaultsTest)(input.file)
@@ -532,12 +570,11 @@ export const readDefaults = (input: { readonly file: string; readonly source: st
     }
     for (const next of A.reverse(children(node))) pending.push({ node: next, ancestors: [...ancestors, node] })
   }
-  return DefaultsRead.make({
+  return DefaultsRead.cases.Read.make({
     found: A.sortWith(
       found,
       (place) => place.line,
       (a, b) => (a < b ? -1 : a > b ? 1 : 0)
-    ),
-    unread: O.none()
+    )
   })
 }

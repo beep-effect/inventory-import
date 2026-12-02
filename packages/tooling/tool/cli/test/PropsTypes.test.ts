@@ -27,14 +27,16 @@ import {
   propsTypes,
   propsTypesSentence
 } from "../src/commands/Laws/PropsTypes.check.ts"
+import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import { readPropsTypes } from "../src/commands/Laws/internal/propsTypesCode.ts"
 import { keptNoticesSource, pageHeaderSource, viewsSource } from "./support/rootSources.ts"
+import { stoppedIn } from "./support/shapes.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
 /** Each place one source holds: its line, component and fault. */
 const placesOf = (input: { readonly file: string; readonly source: string }) =>
-  A.map(readPropsTypes(input).found, ({ component, fault, line }) => `${line} ${component} ${fault}`)
+  A.map(foundIn(readPropsTypes(input)), ({ component, fault, line }) => `${line} ${component} ${fault}`)
 
 /** Each place a web package's component file holds. */
 const at = (source: string) => placesOf({ file: "packages/stock/web/src/Panel.component.tsx", source })
@@ -418,7 +420,7 @@ layer(Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(Node
           (file) =>
             Effect.map(repo.text(repo.join(repo.root, file)), (source) => {
               const found = readPropsTypes({ file, source })
-              return [file, A.length(found.found), O.isSome(found.unread)] as const
+              return [file, A.length(foundIn(found)), O.isSome(stoppedIn(found))] as const
             }),
           { concurrency: 1 }
         )

@@ -64,9 +64,12 @@ import {
   refShapes,
   refsRead,
   screen,
+  screenRefsOf,
   sizes,
   sizesOf,
+  stoppedIn,
   tagShapes,
+  tagsFound,
   tagsRead,
   whyOf,
   within
@@ -131,14 +134,14 @@ describe("the shapes an ordinary file is made of are judged, not refused", () =>
   it("the refs law: a record a function writes into at ten thousand keys, read at another", () => {
     const writes = pieces(10_000, (index) => `big.k${index} = f; `)
     const read = readScreen({ file: "a.tsx", source: screen(`const big = {}\nfunction g() { ${writes} }`, "big.x") })
-    expect(A.map(read.refs, ({ verdict }) => verdict.kind)).toEqual(["steady"])
+    expect(A.map(screenRefsOf(read), ({ verdict }) => verdict.kind)).toEqual(["steady"])
   })
 
   it("the tags law: a tag handed on by a hundred and thirty functions, and by three hundred", () => {
     for (const [, count, depth, answer] of chainTagShapes) {
       for (const functions of [count, 300]) {
         const source = `${handedOn(functions, answer(depth))}if (g0(x) === "A") f()\n`
-        expect(readTags({ file: "a.ts", source }).found).toEqual([{ line: functions + 1, how: "===" }])
+        expect(tagsFound(readTags({ file: "a.ts", source }))).toEqual([{ line: functions + 1, how: "===" }])
       }
     }
   })
@@ -218,8 +221,10 @@ const longShapes: ReadonlyArray<readonly [string, number, Shape, ReadonlyArray<s
 describe("long shapes of ordinary code get the verdicts the laws gave before they had a budget", () => {
   it.each(longShapes)("%s, %d long", (_, n, shape, refs, compared) => {
     const source = shape(n)
-    expect(A.map(readScreen({ file: "a.tsx", source }).refs, ({ verdict }) => verdict.kind)).toEqual(refs)
-    expect(A.map(readTags({ file: "a.tsx", source }).found, ({ how }) => how)).toEqual(A.makeBy(compared, () => "==="))
+    expect(A.map(screenRefsOf(readScreen({ file: "a.tsx", source })), ({ verdict }) => verdict.kind)).toEqual(refs)
+    expect(A.map(tagsFound(readTags({ file: "a.tsx", source })), ({ how }) => how)).toEqual(
+      A.makeBy(compared, () => "===")
+    )
   })
 })
 
@@ -256,15 +261,19 @@ describe("the scan refuses, before parsing, what the parser dies on", () => {
     expect(whyOf(O.fromUndefinedOr(unreadable(shape(from - 1))))).toBe("read")
     expect(whyOf(O.fromUndefinedOr(unreadable(shape(from))))).toBe("Nested")
     // Every law that parses refuses it in words, and none hands it to the parser.
-    expect(whyOf(readTags({ file: "a.tsx", source: shape(dies) }).unread)).toBe("Nested")
-    expect(whyOf(readScreen({ file: "a.tsx", source: shape(dies) }).unread)).toBe("Nested")
-    expect(whyOf(readTry({ file: "a.tsx", source: shape(dies) }).unread)).toBe("Nested")
+    expect(whyOf(stoppedIn(readTags({ file: "a.tsx", source: shape(dies) })))).toBe("Nested")
+    expect(whyOf(stoppedIn(readScreen({ file: "a.tsx", source: shape(dies) })))).toBe("Nested")
+    expect(whyOf(stoppedIn(readTry({ file: "a.tsx", source: shape(dies) })))).toBe("Nested")
   })
 
   it("refuses at the line where the bound is passed", () => {
     const deep = `const a = 1\nconst v = ${nested(10 * maxBrackets, (inner) => `[${inner}]`, "x")}\n`
-    expect(readTags({ file: "a.ts", source: deep }).unread).toEqual(O.some({ line: 2, unread: Unread.Nested() }))
-    expect(readScreen({ file: "a.tsx", source: deep }).unread).toEqual(O.some({ line: 2, unread: Unread.Nested() }))
+    expect(stoppedIn(readTags({ file: "a.ts", source: deep }))).toEqual(
+      O.some({ line: 2, unread: Unread.cases.Nested.make({}) })
+    )
+    expect(stoppedIn(readScreen({ file: "a.tsx", source: deep }))).toEqual(
+      O.some({ line: 2, unread: Unread.cases.Nested.make({}) })
+    )
   })
 
   it("counts no bracket in a string, a comment, a template's text or a regular expression", () => {
@@ -309,8 +318,12 @@ describe("the scan refuses, before parsing, what the parser dies on", () => {
     const long = `const a = 1\n${Str.repeat(maxFileSize)("x")}`
     expect(whyOf(O.fromUndefinedOr(unreadable(long)))).toBe("Large")
     expect(unreadable(Str.repeat(maxFileSize)("x"))).toBeUndefined()
-    expect(readTags({ file: "a.ts", source: long }).unread).toEqual(O.some({ line: 1, unread: Unread.Large() }))
-    expect(readScreen({ file: "a.tsx", source: long }).unread).toEqual(O.some({ line: 1, unread: Unread.Large() }))
+    expect(stoppedIn(readTags({ file: "a.ts", source: long }))).toEqual(
+      O.some({ line: 1, unread: Unread.cases.Large.make({}) })
+    )
+    expect(stoppedIn(readScreen({ file: "a.tsx", source: long }))).toEqual(
+      O.some({ line: 1, unread: Unread.cases.Large.make({}) })
+    )
   })
 })
 
@@ -320,12 +333,12 @@ describe("a law refuses what it cannot read within its depths, and never throws"
       `import { useRef } from "react"\nfunction g(${nested(n, (inner) => `{ a: ${inner} }`, "t")}) {}\nconst L = () => <p ref={t} />\n`
     const choices = (n: number) => `const v = ${nested(n, (inner) => `(y ?? ${inner})`, "x._tag")}\nf(v)\n`
     // Deeper than node's stack holds without the bound, and well inside the scan's.
-    expect(whyOf(readScreen({ file: "a.tsx", source: pattern(990) }).unread)).toBe("Nested")
-    expect(whyOf(readTags({ file: "a.ts", source: choices(990) }).unread)).toBe("Nested")
-    expect(A.map(readScreen({ file: "a.tsx", source: pattern(300) }).refs, ({ verdict }) => verdict.kind)).toEqual([
-      "steady"
-    ])
-    expect(readTags({ file: "a.ts", source: choices(300) }).found).toEqual([{ line: 2, how: "argument" }])
+    expect(whyOf(stoppedIn(readScreen({ file: "a.tsx", source: pattern(990) })))).toBe("Nested")
+    expect(whyOf(stoppedIn(readTags({ file: "a.ts", source: choices(990) })))).toBe("Nested")
+    expect(
+      A.map(screenRefsOf(readScreen({ file: "a.tsx", source: pattern(300) })), ({ verdict }) => verdict.kind)
+    ).toEqual(["steady"])
+    expect(tagsFound(readTags({ file: "a.ts", source: choices(300) }))).toEqual([{ line: 2, how: "argument" }])
   })
 
   it("counts every read inside another, and a judgement that follows a name in both", () => {
@@ -341,24 +354,28 @@ describe("a law refuses what it cannot read within its depths, and never throws"
     expect(down(maxDepth, true)).toBe(maxDepth)
     expect(budget.deepest()).toBe(maxDepth)
     expect(down(maxNesting + 1, false)).toBe(maxNesting - 1)
-    expect(O.map(O.fromUndefinedOr(budget.stopped()), ({ unread }) => unread)).toEqual(O.some(Unread.Nested()))
+    expect(O.map(O.fromUndefinedOr(budget.stopped()), ({ unread }) => unread)).toEqual(
+      O.some(Unread.cases.Nested.make({}))
+    )
     const following = budgetOf({ length: 0, perCharacter: tagsStepsPerCharacter })
     const follow = (n: number): number => (n === 0 ? 0 : following.following(n, -1, () => follow(n - 1) + 1))
     expect(follow(maxDepth + 1)).toBe(maxDepth - 1)
-    expect(O.map(O.fromUndefinedOr(following.stopped()), ({ unread }) => unread)).toEqual(O.some(Unread.Names()))
+    expect(O.map(O.fromUndefinedOr(following.stopped()), ({ unread }) => unread)).toEqual(
+      O.some(Unread.cases.Names.make({}))
+    )
   })
 
   it("refuses, and never throws, judgements nested past the stack: the records and choices nine hundred deep", () => {
     const records = nested(900, (inner) => `{ a: ${inner} }`, "x")
     expect(
       A.map(
-        readScreen({ file: "a.tsx", source: screen(`const v = ${records}`, "v.a") }).refs,
+        screenRefsOf(readScreen({ file: "a.tsx", source: screen(`const v = ${records}`, "v.a") })),
         ({ verdict }) => verdict.kind
       )
     ).toEqual(["steady"])
     const choices = nested(900, (inner) => `(y ?? ${inner})`, "x._tag")
-    expect(readTags({ file: "a.ts", source: `const v = ${choices}\nf(v)` }).unread).toEqual(
-      O.some({ line: 1, unread: Unread.Nested() })
+    expect(stoppedIn(readTags({ file: "a.ts", source: `const v = ${choices}\nf(v)` }))).toEqual(
+      O.some({ line: 1, unread: Unread.cases.Nested.make({}) })
     )
   })
 })
@@ -369,14 +386,14 @@ describe("a file the parser reads with errors is refused, not passed", () => {
     `export const L = () => <div ref={(e) => e} />\nif (y._tag === "A") f()\nconst s = \`\${`
   ]
   it.each(broken)("both laws: %#", (source) => {
-    expect(whyOf(readTags({ file: "a.tsx", source }).unread)).toBe("Unparsed")
-    expect(whyOf(readScreen({ file: "a.tsx", source }).unread)).toBe("Unparsed")
+    expect(whyOf(stoppedIn(readTags({ file: "a.tsx", source })))).toBe("Unparsed")
+    expect(whyOf(stoppedIn(readScreen({ file: "a.tsx", source })))).toBe("Unparsed")
   })
 
   it("at the line of the parser's first error", () => {
     const source = `const a = 1\nconst x = 1)\n`
-    expect(O.map(readTags({ file: "a.ts", source }).unread, ({ line }) => line)).toEqual(O.some(2))
-    expect(O.map(readScreen({ file: "a.tsx", source }).unread, ({ line }) => line)).toEqual(O.some(2))
+    expect(O.map(stoppedIn(readTags({ file: "a.ts", source })), ({ line }) => line)).toEqual(O.some(2))
+    expect(O.map(stoppedIn(readScreen({ file: "a.tsx", source })), ({ line }) => line)).toEqual(O.some(2))
   })
 })
 
@@ -384,7 +401,12 @@ describe("the words for each refusal fit its cause", () => {
   it("names, nesting, size and the parser's error", () => {
     expect(
       A.map(
-        [Unread.Names(), Unread.Nested(), Unread.Large(), Unread.Unparsed({ message: "Unexpected token" })],
+        [
+          Unread.cases.Names.make({}),
+          Unread.cases.Nested.make({}),
+          Unread.cases.Large.make({}),
+          Unread.cases.Unparsed.make({ message: "Unexpected token" })
+        ],
         unreadSentence
       )
     ).toEqual([
@@ -397,7 +419,7 @@ describe("the words for each refusal fit its cause", () => {
 })
 
 describe("the tags law tells a tag through what holds it", () => {
-  const found = (source: string) => A.map(readTags({ file: "a.ts", source }).found, ({ how }) => how)
+  const found = (source: string) => A.map(tagsFound(readTags({ file: "a.ts", source })), ({ how }) => how)
 
   it("follows a chain of thousands of links, the tag at its end told apart", () => {
     const links = pieces(3000, (index) => `.m${index}`)
@@ -434,7 +456,7 @@ describe("the refs law gives the verdicts it gave before it had a budget", () =>
     (ref: string): (code: string) => ReadonlyArray<"steady" | "prop" | "refused">
     (code: string, ref: string): ReadonlyArray<"steady" | "prop" | "refused">
   } = dual(2, (code: string, ref: string) =>
-    A.map(readScreen({ file: "a.tsx", source: screen(code, ref) }).refs, ({ verdict }) => verdict.kind)
+    A.map(screenRefsOf(readScreen({ file: "a.tsx", source: screen(code, ref) })), ({ verdict }) => verdict.kind)
   )
   const eight: {
     (from: number): (name: string) => string
@@ -496,7 +518,7 @@ describe("a file a law does not read is one finding, at the line it stopped, in 
     "the tags law: %s",
     Effect.fnUntraced(function* ([, source, , cause]): Effect.fn.Return<void, RepoError> {
       const read = readTags({ file: "a.ts", source })
-      expect(whyOf(read.unread)).toBe(cause)
+      expect(whyOf(stoppedIn(read))).toBe(cause)
       const report = yield* inTree(
         { "packages/review/src/internal/Grid.ts": source },
         Effect.gen(function* () {
@@ -508,7 +530,7 @@ describe("a file a law does not read is one finding, at the line it stopped, in 
       )
       expect(A.drop(printed(report), 1)).toEqual(
         A.map(
-          O.toArray(read.unread),
+          O.toArray(stoppedIn(read)),
           ({ line, unread }) => `err: packages/review/src/internal/Grid.ts:${line}  ${unreadSentence(unread)}`
         )
       )
@@ -519,7 +541,7 @@ describe("a file a law does not read is one finding, at the line it stopped, in 
     "the refs law: %s",
     Effect.fnUntraced(function* ([, , source, cause]): Effect.fn.Return<void, RepoError> {
       const read = readScreen({ file: "a.tsx", source })
-      expect(whyOf(read.unread)).toBe(cause)
+      expect(whyOf(stoppedIn(read))).toBe(cause)
       const report = yield* inTree(
         { "packages/review/src/Grid.tsx": source },
         Effect.gen(function* () {
@@ -531,7 +553,7 @@ describe("a file a law does not read is one finding, at the line it stopped, in 
       )
       expect(A.drop(printed(report), 1)).toEqual(
         A.map(
-          O.toArray(read.unread),
+          O.toArray(stoppedIn(read)),
           ({ line, unread }) => `err: packages/review/src/Grid.tsx:${line}  ${unreadSentence(unread)}`
         )
       )

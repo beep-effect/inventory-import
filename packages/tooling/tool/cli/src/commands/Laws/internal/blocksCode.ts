@@ -92,22 +92,54 @@ class PickedAt extends S.Opaque<PickedAt, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
- * What reading one file gives: its blocks, whether they are all it holds, or the parser's first complaint when it
- * could not read the file.
+ * What reading one file gives: its blocks, whether they are all it holds, the names it exports and those it picks, or
+ * the parser's first complaint when it could not read the file.
  */
-class BlocksRead extends S.Opaque<BlocksRead, { readonly brand: unique symbol }>()(
-  S.Struct({
+export const BlocksRead = S.TaggedUnion({
+  Read: {
     found: S.Array(BlockAt).pipe(S.annotateKey({ description: "The declared blocks in order" })),
     alone: S.Boolean.pipe(
       S.annotateKey({ description: "Whether the file holds only blocks and supporting declarations" })
     ),
     exported: S.Array(S.String).pipe(S.annotateKey({ description: "Top-level exported names" })),
-    picked: S.Array(PickedAt).pipe(S.annotateKey({ description: "Imported names in order" })),
-    unread: S.Option(S.String).pipe(S.annotateKey({ description: "The parser complaint when reading stopped" }))
-  }).pipe($I.annoteSchema("BlocksRead", { description: "The block declarations and imports read in one file" }))
-) {}
+    picked: S.Array(PickedAt).pipe(S.annotateKey({ description: "Imported names in order" }))
+  },
+  Unread: {
+    complaint: S.String.pipe(S.annotateKey({ description: "The parser complaint when reading stopped" }))
+  }
+}).pipe($I.annoteSchema("BlocksRead", { description: "The block declarations and imports read in one file" }))
 
-export type { BlockAt, PickedAt, BlocksRead }
+/** The decoded value of `BlocksRead`. */
+export type BlocksRead = typeof BlocksRead.Type
+
+/** The encoded value of `BlocksRead`, written out, and each of its cases. */
+export declare namespace BlocksRead {
+  export type Read = Extract<BlocksRead, { readonly _tag: "Read" }>
+  export namespace Read {
+    export interface Encoded {
+      readonly _tag: "Read"
+      readonly found: ReadonlyArray<{
+        readonly kind: BlockKind
+        readonly name: O.Option<string>
+        readonly tag: O.Option<string>
+        readonly line: number
+      }>
+      readonly alone: boolean
+      readonly exported: ReadonlyArray<string>
+      readonly picked: ReadonlyArray<{ readonly imported: string; readonly from: string; readonly line: number }>
+    }
+  }
+  export type Unread = Extract<BlocksRead, { readonly _tag: "Unread" }>
+  export namespace Unread {
+    export interface Encoded {
+      readonly _tag: "Unread"
+      readonly complaint: string
+    }
+  }
+  export type Encoded = Read.Encoded | Unread.Encoded
+}
+
+export type { BlockAt, PickedAt }
 
 /** The library's makers by the name the package's index exports them under, which is also their module's name. */
 const makers: Readonly<Record<string, BlockKind>> = {
@@ -373,20 +405,13 @@ const exportedBy = (statement: Node): ReadonlyArray<string> =>
 /**
  * Every block `source` declares, in the order written, or why it could not be read.
  *
- * @example readBlocks({ file: "a.ts", source: 'import * as Domain from "@alchemy.run/domain"\nexport class V extends Domain.View("V", {}) {}' }).found // [{ kind: "view", name: Some("V"), line: 2 }]
+ * @example readBlocks({ file: "a.ts", source: 'import * as Domain from "@alchemy.run/domain"\nexport class V extends Domain.View("V", {}) {}' }) // Read { found: [{ kind: "view", name: Some("V"), line: 2 }], ... }
  */
 export const readBlocks = (input: { readonly file: string; readonly source: string }): BlocksRead => {
   const parsed = parseSync(input.file, input.source)
   const complaint = A.head(A.map(parsed.errors, (error) => error.message))
-  if (O.isSome(complaint) || !isNode(parsed.program)) {
-    return BlocksRead.make({
-      found: [],
-      alone: false,
-      exported: [],
-      picked: [],
-      unread: O.orElse(complaint, () => O.some("it is not a module"))
-    })
-  }
+  if (O.isSome(complaint)) return BlocksRead.cases.Unread.make({ complaint: complaint.value })
+  if (!isNode(parsed.program)) return BlocksRead.cases.Unread.make({ complaint: "it is not a module" })
   const program = parsed.program
   const body = A.filter(A.isArray(program["body"]) ? program["body"] : [], isNode)
   const declarations = A.filter(body, (statement) => statement.type === "ImportDeclaration")
@@ -460,5 +485,5 @@ export const readBlocks = (input: { readonly file: string; readonly source: stri
         )
     })
   )
-  return BlocksRead.make({ found, alone, exported: A.flatMap(body, exportedBy), picked, unread: O.none() })
+  return BlocksRead.cases.Read.make({ found, alone, exported: A.flatMap(body, exportedBy), picked })
 }

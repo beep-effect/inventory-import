@@ -20,13 +20,14 @@ import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { atomNames, atomNamesLedger, atomNamesSentence } from "../src/commands/Laws/AtomNames.check.ts"
 import { faultOf, isAtomsFile, readAtomNames } from "../src/commands/Laws/internal/atomNamesCode.ts"
+import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
 /** Each refused name of a source in `file`, as `line name fault instead`. */
 const namedIn = (file: string) => (source: string) =>
   A.map(
-    readAtomNames({ file, source }).found,
+    foundIn(readAtomNames({ file, source })),
     ({ fault, instead, line, name }) => `${line} ${name} ${fault} ${instead}`
   )
 

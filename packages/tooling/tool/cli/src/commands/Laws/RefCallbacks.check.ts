@@ -50,7 +50,6 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -66,7 +65,7 @@ import { err, out } from "../../Report.schema.ts"
 import { readLine, readLines } from "../../Text.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import type { Handed } from "./internal/refCallbacksCode.ts"
-import { Verdict, readScreen } from "./internal/refCallbacksCode.ts"
+import { ScreenRefs, Verdict, readScreen } from "./internal/refCallbacksCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/RefCallbacks.rules")
 
@@ -152,6 +151,18 @@ export const refCallbacksSentence: (finding: RefCallbacksFinding) => Line = RefC
 })
 
 /**
+ * A `package.json` export's target that is a hook module: a `.hook.ts(x)` file, or one under `src/hooks/`.
+ *
+ * @category schemas
+ */
+const HookTarget = S.String.check(S.isPattern(/\.hook\.tsx?$|^\.\/src\/hooks\//)).pipe(
+  $I.annoteSchema("HookTarget", { description: "A package export's target that is a hook module" })
+)
+
+/** Whether an export's target, of any shape, is a hook module. */
+const isHookTarget = S.is(HookTarget)
+
+/**
  * The modules of the repository whose `use…` exports are hooks, each by the specifier a screen imports it by:
  * an export of a package whose file is a `*.hook.ts` (an exact key, or a pattern key such as `@inventory/review/*.hook`,
  * which `isHookModule` matches by its start and end) or sits in the package's
@@ -164,9 +175,7 @@ export const refCallbacksSentence: (finding: RefCallbacksFinding) => Line = RefC
 export const hookModulesOf = (workspaces: ReadonlyArray<Pick<Workspace, "manifest">>): ReadonlyArray<string> =>
   A.flatMap(workspaces, ({ manifest }) =>
     A.flatMap(R.toEntries(manifest.exports), ([entry, target]) =>
-      P.isString(target) &&
-      O.isSome(manifest.name) &&
-      (/\.hook\.tsx?$/.test(target) || Str.startsWith("./src/hooks/")(target))
+      isHookTarget(target) && O.isSome(manifest.name)
         ? [entry === "." ? manifest.name.value : `${manifest.name.value}/${Str.slice(2)(entry)}`]
         : []
     )
@@ -196,12 +205,12 @@ export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* ():
   const files = yield* Effect.filter(lines, (file) => repo.exists(repo.join(repo.root, file)), { concurrency: 1 })
   const workspaces = yield* repo.workspaces
   const hookModules = hookModulesOf(workspaces)
-  const read = yield* Effect.forEach(
+  const scanned = yield* Effect.forEach(
     files,
     (file) =>
       Effect.map(repo.text(repo.join(repo.root, file)), (source) => ({
         file,
-        ...readScreen({ file, source, hookModules })
+        screen: readScreen({ file, source, hookModules })
       })),
     { concurrency: 1 }
   )
@@ -212,10 +221,14 @@ export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* ():
     RefCallbacksFinding.cases.At.make({ place: `${file}:${handed.line}`, why })
   )
   // A screen the law did not read is refused once, where it stopped, in words that say why.
-  const unread = A.flatMap(read, (screen) =>
-    A.map(O.toArray(screen.unread), ({ line, unread }) =>
-      RefCallbacksFinding.cases.At.make({ place: `${screen.file}:${line}`, why: unreadSentence(unread) })
-    )
+  const unread = A.flatMap(scanned, ({ file, screen }) =>
+    ScreenRefs.guards.Stopped(screen)
+      ? [RefCallbacksFinding.cases.At.make({ place: `${file}:${screen.line}`, why: unreadSentence(screen.unread) })]
+      : []
+  )
+  // The screens it read, each with its refs and its other attributes.
+  const read = A.flatMap(scanned, ({ file, screen }) =>
+    ScreenRefs.guards.Read(screen) ? [{ file, refs: screen.refs, attributes: screen.attributes }] : []
   )
   const direct = A.flatMap(read, (screen) =>
     A.flatMap(screen.refs, (handed) =>
