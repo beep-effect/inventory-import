@@ -8,6 +8,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -33,7 +34,7 @@ const run: {
   (conclusion: O.Option<string>, completed_at: O.Option<string>): (name: string) => CheckRun
   (name: string, conclusion: O.Option<string>, completed_at: O.Option<string>): CheckRun
 } = dual(3, (name: string, conclusion: O.Option<string>, completed_at: O.Option<string>): CheckRun =>
-  CheckRun.make({ name, conclusion, completed_at })
+  CheckRun.make({ name, conclusion, completed_at: O.map(completed_at, DateTime.makeUnsafe) })
 )
 const row: {
   (pull: number, skips: boolean, conclusion: O.Option<string>): (job: ProfileJob) => ReplayRow

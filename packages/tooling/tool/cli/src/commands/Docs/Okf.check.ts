@@ -23,6 +23,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -38,6 +39,19 @@ const withOwnStatuses: ReadonlyArray<string> = ["explorations", "goals"]
 const tools = ["find", "sort", "grep", "sed", "awk", "xargs", "date"] as const
 
 const $I = $RepoCliId.create("commands/Docs/Okf.rules")
+
+const scannedSays = "Files scanned: "
+
+/** A line of the validator's report that says how many files it scanned: `Files scanned: <count>`. */
+const ScannedLine = S.String.check(S.isPattern(/^Files scanned: [0-9]+$/)).pipe(
+  S.decodeTo(
+    S.Int,
+    SchemaTransformation.transform({
+      decode: (line: string) => Number(Str.slice(scannedSays.length)(line)),
+      encode: (count: number) => `${scannedSays}${count}`
+    })
+  )
+)
 const bundleKey = S.String.pipe(S.annotateKey({ description: "The bundle's folder" }))
 
 /**
@@ -56,8 +70,8 @@ export const OkfFinding = S.TaggedUnion({
   NotConformant: { bundle: bundleKey },
   ScannedWrong: {
     bundle: bundleKey,
-    scanned: S.String.pipe(
-      S.annotateKey({ description: "How many files the validator said it scanned; empty when it said none" })
+    scanned: S.Array(S.Int).pipe(
+      S.annotateKey({ description: "Each count of files the validator said it scanned; empty when it said none" })
     ),
     expected: S.Int.pipe(S.annotateKey({ description: "How many markdown files the bundle has" }))
   },
@@ -130,7 +144,7 @@ export declare namespace OkfFinding {
     export interface Encoded {
       readonly _tag: "ScannedWrong"
       readonly bundle: string
-      readonly scanned: string
+      readonly scanned: ReadonlyArray<number>
       readonly expected: number
     }
   }
@@ -195,7 +209,7 @@ export const okfSentence: (finding: OkfFinding) => Line = OkfFinding.match({
     ),
   ScannedWrong: ({ bundle, scanned, expected }) =>
     fail(
-      `the validator scanned ${Str.isEmpty(scanned) ? "no" : scanned} files of the ${expected} in ${bundle}/, so it did not run properly.`
+      `the validator scanned ${A.isReadonlyArrayEmpty(scanned) ? "no" : A.join(A.map(scanned, String), "\n")} files of the ${expected} in ${bundle}/, so it did not run properly.`
     ),
   StatusesUnnamed: ({ bundle }) =>
     fail(
@@ -264,20 +278,14 @@ export const okf = Effect.fn("Okf.okf")(function* (
     const answer = yield* repo.run("bash", ["-c", 'bash "$0" "$1" 2>&1', validator, bundle])
     const report = Str.replace(/\n+$/, "")(answer.stdout)
     const reportLines = Str.split("\n")(report)
-    const scanned = A.join(
-      A.flatMap(reportLines, (line) => {
-        const match = /^Files scanned: ([0-9][0-9]*)$/.exec(line)
-        return match === null ? A.empty<string>() : A.of(match[1] ?? "")
-      }),
-      "\n"
-    )
+    const scanned = A.filterMap(reportLines, (line) => Result.fromOption(S.decodeOption(ScannedLine)(line), () => line))
     if (answer.code !== 0 || !Str.includes("Bundle is OKF v0.2 conformant")(report)) {
       return {
         found: [OkfFinding.cases.Printed.make({ text: report }), OkfFinding.cases.NotConformant.make({ bundle })],
         stop: true
       }
     }
-    if (scanned !== String(expected)) {
+    if (!(scanned.length === 1 && A.contains(scanned, expected))) {
       return {
         found: [
           OkfFinding.cases.Printed.make({ text: report }),

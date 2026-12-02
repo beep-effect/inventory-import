@@ -38,8 +38,10 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
@@ -78,7 +80,17 @@ import {
 } from "./InfraSetup.rules.ts"
 import type { Call, Found, ReferenceState, SetupOptions, SetupStopped } from "./InfraSetup.schema.ts"
 import { initialFound, takenState, toolCall } from "./InfraSetup.schema.ts"
-import { Account, CloudflareId, OnePasswordId, Role, SetupSize, Step, TakenLine, Target } from "./InfraSetup.schema.ts"
+import {
+  Account,
+  CloudflareId,
+  OnePasswordId,
+  Role,
+  SetupSize,
+  StageName,
+  Step,
+  TakenLine,
+  Target
+} from "./InfraSetup.schema.ts"
 import { profile, stateStore } from "./InfraSetupProfile.task.ts"
 import {
   accountSaid,
@@ -122,19 +134,57 @@ export { dryRun, filesStop, runMap, stepsFor, stepTitle, subdomainCall } from ".
 
 const $I = $RepoCliId.create("commands/Infra/InfraSetup.rules")
 
-class WhoAmI extends S.Opaque<WhoAmI, { readonly brand: unique symbol }>()(
+/** Whether cf is logged in, and the accounts it then sees. */
+const CfLogin = S.TaggedUnion({ LoggedIn: { accounts: S.Array(Account) }, LoggedOut: {} })
+type CfLogin = typeof CfLogin.Type
+
+// cf says it is logged in when it is authenticated and its token is not known to be invalid (`tokenValid` is left out
+// when cf did not check it).
+class WhoAmIAnswer extends S.Opaque<WhoAmIAnswer, { readonly brand: unique symbol }>()(
   S.Struct({
     authenticated: S.Boolean,
     tokenValid: S.optionalKey(S.Boolean),
     accounts: S.Array(Account)
-  }).pipe($I.annoteSchema("WhoAmI", { description: "What `cf auth whoami` answers, as far as the setup reads it" }))
+  }).pipe($I.annoteSchema("WhoAmIAnswer", { description: "What `cf auth whoami` answers, as cf writes it" }))
 ) {}
+
+const WhoAmI = WhoAmIAnswer.pipe(
+  S.decodeTo(S.toType(CfLogin), {
+    decode: SchemaGetter.transform((answer) =>
+      answer.authenticated && answer.tokenValid !== false
+        ? CfLogin.cases.LoggedIn.make({ accounts: answer.accounts })
+        : CfLogin.cases.LoggedOut.make({})
+    ),
+    encode: SchemaGetter.transform(
+      CfLogin.match({
+        LoggedIn: ({ accounts }) => WhoAmIAnswer.make({ authenticated: true, accounts }),
+        LoggedOut: () => WhoAmIAnswer.make({ authenticated: false, accounts: [] })
+      })
+    )
+  }),
+  $I.annoteSchema("WhoAmI", { description: "What `cf auth whoami` answers, as far as the setup reads it" })
+)
 
 // Cloudflare's published schema of a zone gives its account an id and a name, both optional; one with no id names
 // no account and is not read, one with no name is called by its id.
+class ZoneAccountAnswer extends S.Opaque<ZoneAccountAnswer, { readonly brand: unique symbol }>()(
+  S.Struct({ id: CloudflareId, name: S.String.pipe(S.NullOr, S.optionalKey) }).pipe(
+    $I.annoteSchema("ZoneAccountAnswer", { description: "A zone's account as cf writes it: its id, maybe its name" })
+  )
+) {}
+
+const ZoneAccount = ZoneAccountAnswer.pipe(
+  S.decodeTo(S.toType(Account), {
+    decode: SchemaGetter.transform(({ id, name }: ZoneAccountAnswer) =>
+      Account.make({ id, name: P.isString(name) ? name : id })
+    ),
+    encode: SchemaGetter.transform(({ id, name }: Account) => ZoneAccountAnswer.make({ id, name }))
+  })
+)
+
 class Zone extends S.Opaque<Zone, { readonly brand: unique symbol }>()(
   S.Struct({
-    account: S.Struct({ id: CloudflareId, name: S.String.pipe(S.NullOr, S.optionalKey) })
+    account: ZoneAccount
   }).pipe(
     $I.annoteSchema("Zone", {
       description: "A zone as `cf zones list` names it: the account that holds it, nothing else"
@@ -266,8 +316,7 @@ const ownerOnly = Effect.gen(function* () {
   }
 })
 
-const loggedIn = (who: O.Option<WhoAmI>) =>
-  O.filter(who, (answer) => answer.authenticated && answer.tokenValid !== false)
+const loggedIn = (who: O.Option<CfLogin>) => O.filter(who, CfLogin.guards.LoggedIn)
 
 const named = (accounts: ReadonlyArray<Account>) =>
   A.join(
@@ -370,9 +419,7 @@ const cloudflare: {
       pipe(
         Result.getSuccess(asked),
         O.flatMap((zones) => (zones.length === 1 ? A.head(zones) : O.none())),
-        O.map(({ account }) =>
-          Account.make({ id: account.id, name: O.getOrElse(O.fromNullishOr(account.name), () => account.id) })
-        )
+        O.map(({ account }) => account)
       )
     const unheard = (asked: Result.Result<ReadonlyArray<Zone>, string>) =>
       O.match(Result.getFailure(asked), { onNone: () => "", onSome: (why) => ` (${why})` })
@@ -490,6 +537,12 @@ class Verified extends S.Opaque<Verified, { readonly brand: unique symbol }>()(
     $I.annoteSchema("Verified", { description: "What `cf accounts tokens verify` answers: the token's id and status" })
   )
 ) {}
+
+/**
+ * A token's status, as Cloudflare writes it. The answer is decoded as any string and asked with this kit, so a word
+ * Cloudflare adds later is said as it is, not as a refusal of the whole answer.
+ */
+const TokenStatus = LiteralKit(["active", "disabled", "expired"])
 
 /**
  * What a token's policy does with its permission groups, as Cloudflare writes it. The answer is decoded as any string
@@ -611,7 +664,7 @@ const tokenChecked = Effect.gen(function* () {
       `The token ${localEnvFile} names for the previews' account was not verified: ${verified.failure}. That decides nothing about the token: if cf's words are about it, check ${previewTokenName} and ${previewAccountIdName} there; if they are about the network or cf itself, run this again. Nothing was changed.`
     )
   }
-  if (verified.success.status !== "active") {
+  if (!TokenStatus.is.active(verified.success.status)) {
     return yield* stop(
       `cf says the token ${localEnvFile} names for the previews' account is "${verified.success.status}", not active (\`cf accounts tokens verify\`). Check ${previewTokenName} there, or the token in the dashboard. Nothing was changed.`
     )
@@ -942,18 +995,17 @@ export const setup = Effect.fn("InfraSetup.setup")(function* (
   const workstation = yield* Workstation
   // A dry run with no size prints the steps of all three, so the command the agents' rule names prints steps.
   const unsized = !A.isReadonlyArrayNonEmpty(given.sizes)
-  const stageName = /^[a-z0-9][-_a-z0-9]*$/
   // Nobody asked for a test stage, so a name this machine's user does not make is shown as the placeholder.
   const options: SetupOptions =
     unsized && given.dryRun
-      ? { ...given, sizes: SetupSize.literals, user: stageName.test(given.user) ? given.user : "<user>" }
+      ? { ...given, sizes: SetupSize.literals, user: S.is(StageName)(given.user) ? given.user : "<user>" }
       : given
   if (!A.isReadonlyArrayNonEmpty(options.sizes)) {
     return yield* stop(
       "Say how much to set up: `--test-stage` (a test stage and its address), `--staging` (the repository's stack) or `--production`. `--dry-run` prints the steps and starts nothing."
     )
   }
-  if (has(options.sizes, "test-stage") && !stageName.test(options.user) && !(unsized && options.dryRun)) {
+  if (has(options.sizes, "test-stage") && !S.is(StageName)(options.user) && !(unsized && options.dryRun)) {
     return yield* stop(
       `"test_${options.user}" is not a stage name (lower-case letters, digits, - and _). Pass \`--user <name>\`.`
     )

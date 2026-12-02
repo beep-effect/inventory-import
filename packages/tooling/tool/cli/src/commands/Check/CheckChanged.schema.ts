@@ -8,20 +8,20 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { ProfilePackage } from "./CheckProfile.schema.ts"
 
 const $I = $RepoCliId.create("commands/Check/CheckChanged.schema")
 
-/** The workspace facts the planner needs, read from the repository's manifests. */
+/** The workspace facts the planner needs: a workspace as the profile reads it, without its folder. */
 export class CheckPackage extends S.Opaque<CheckPackage, { readonly brand: unique symbol }>()(
-  S.Struct({
-    name: S.NonEmptyString.pipe(S.annotateKey({ description: "The workspace's package name" })),
-    scripts: S.Array(S.String).pipe(S.annotateKey({ description: "Script names supplied by this package" })),
-    dependencies: S.Array(S.String).pipe(
-      S.annotateKey({ description: "Runtime, development and peer dependency names" })
-    )
-  }).pipe($I.annoteSchema("CheckPackage", { description: "A workspace's check tasks and dependency edges" }))
+  ProfilePackage.mapFields(Struct.pick(["name", "scripts", "dependencies"])).pipe(
+    $I.annoteSchema("CheckPackage", { description: "A workspace's check tasks and dependency edges" })
+  )
 ) {}
 /** `CheckPackage` on the wire. */
 export declare namespace CheckPackage {
@@ -68,6 +68,10 @@ export declare namespace ChangedCheckPlan {
   }
 }
 
+/** What changed: shared root configuration (every package), no package, or some packages. */
+const ChangedScope = LiteralKit(["global", "none", "some"])
+type ChangedScope = typeof ChangedScope.Type
+
 /** Plans one invocation; root laws always run whole because most read the whole tree and take seconds. */
 export const changedCheckPlan = (input: ChangedCheckInput): ChangedCheckPlan => {
   const changed = A.filter(input.packages, (pkg) => input.globalChange || A.contains(input.changedPackages, pkg.name))
@@ -91,14 +95,17 @@ export const changedCheckPlan = (input: ChangedCheckInput): ChangedCheckPlan => 
     )
   )
   const shortBase = Str.slice(0, 8)(input.base)
-  const scope = input.globalChange
-    ? `shared root configuration changed since ${shortBase}; every package's own tests and proofs, type-check and lint (${changed.length} packages), and all root laws.`
-    : A.isReadonlyArrayEmpty(changed)
-      ? `no package changed since ${shortBase}; root laws only.`
-      : `${changed.length} package${changed.length === 1 ? "" : "s"} changed since ${shortBase} (${A.join(
-          A.map(changed, (pkg) => pkg.name),
-          ", "
-        )}); their own tests and proofs, type-check and lint of ${affected.length} package${affected.length === 1 ? "" : "s"} (changed packages and their dependents), and all root laws. Dependents' tests run in \`bun run check\`.`
+  const scope: ChangedScope = input.globalChange ? "global" : A.isReadonlyArrayEmpty(changed) ? "none" : "some"
+  const said = ChangedScope.match(scope, {
+    global: () =>
+      `shared root configuration changed since ${shortBase}; every package's own tests and proofs, type-check and lint (${changed.length} packages), and all root laws.`,
+    none: () => `no package changed since ${shortBase}; root laws only.`,
+    some: () =>
+      `${changed.length} package${changed.length === 1 ? "" : "s"} changed since ${shortBase} (${A.join(
+        A.map(changed, (pkg) => pkg.name),
+        ", "
+      )}); their own tests and proofs, type-check and lint of ${affected.length} package${affected.length === 1 ? "" : "s"} (changed packages and their dependents), and all root laws. Dependents' tests run in \`bun run check\`.`
+  })
   return ChangedCheckPlan.make({
     words: [
       "turbo",
@@ -106,9 +113,9 @@ export const changedCheckPlan = (input: ChangedCheckInput): ChangedCheckPlan => 
       ...(A.isReadonlyArrayEmpty(changed) ? [] : ["check", "lint"]),
       ...input.rootTasks,
       ...tests,
-      ...(input.globalChange || A.isReadonlyArrayEmpty(changed) ? [] : [`--filter=...[${input.base}]`])
+      ...(ChangedScope.is.some(scope) ? [`--filter=...[${input.base}]`] : [])
     ],
-    sentence: `check:changed: ${scope}`
+    sentence: `check:changed: ${said}`
   })
 }
 

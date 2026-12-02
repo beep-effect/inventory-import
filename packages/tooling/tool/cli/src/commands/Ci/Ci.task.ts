@@ -55,8 +55,16 @@ import {
   sharedCacheSentence,
   stickyComment
 } from "./Ci.rules.ts"
-import { BaseCandidate, CacheSettings, ReferenceFacts, RobotPin, RunnerLine, SecurityReport } from "./Ci.schema.ts"
-import { CiGitHub, commentEdit, issueRef, labelQuery, newComment, newIssue } from "./CiGitHub.service.ts"
+import {
+  BaseCandidate,
+  CacheSettings,
+  MainHeadSaid,
+  ReferenceFacts,
+  RobotPin,
+  RunnerLine,
+  SecurityReport
+} from "./Ci.schema.ts"
+import { CiGitHub, CommentEdit, IssueRef, LabelQuery, NewComment, NewIssue } from "./CiGitHub.service.ts"
 import { Runner } from "./Runner.service.ts"
 
 /**
@@ -141,8 +149,9 @@ const askedOf = Effect.fn("Ci.askedOf")(function* (input: {
 }): Effect.fn.Return<BaseCandidate, never, Repo> {
   const repo = yield* Repo
   const holds = yield* holdsAll(input)
-  if (!holds) return BaseCandidate.make({ commit: input.commit, holds, ancestor: false })
+  if (!holds) return BaseCandidate.cases.Missing.make({ commit: input.commit })
   const ancestor = yield* gitSays(["merge-base", "--is-ancestor", input.commit, "HEAD"])
+  if (ancestor) return BaseCandidate.cases.InHistory.make({ commit: input.commit })
   const met = yield* repo.run("git", ["merge-base", input.commit, "HEAD"]).pipe(
     Effect.flatMap((answer) =>
       answer.code === 0 ? Effect.asSome(readLine(answer.stdout)) : Effect.succeed(O.none<string>())
@@ -150,7 +159,7 @@ const askedOf = Effect.fn("Ci.askedOf")(function* (input: {
     Effect.orElseSucceed(() => O.none<string>())
   )
   const joined = O.isSome(met) && (yield* holdsAll({ commit: met.value, laws: input.laws })) ? met : O.none<string>()
-  return BaseCandidate.make({ commit: input.commit, holds, ancestor, joined })
+  return BaseCandidate.cases.Apart.make({ commit: input.commit, joined })
 })
 
 /**
@@ -290,8 +299,11 @@ export const mainHeadStep = Effect.fn("Ci.mainHead")(function* (
   const said = yield* lsRemote("refs/heads/main")
   const head = mainHead({ said, checked })
   const line = mainHeadSaid(head)
-  if (O.isSome(line)) yield* line.value.to === "out" ? Console.log(line.value.text) : Console.error(line.value.text)
-  if (O.isSome(line) && line.value.to === "err") return yield* CheckFailed.make({})
+  if (O.isSome(line))
+    yield* MainHeadSaid.match(line.value, {
+      Says: ({ text }) => Console.log(text),
+      Stops: ({ text }) => Effect.andThen(Console.error(text), Effect.fail(CheckFailed.make({})))
+    })
   yield* runner.output(mainHeadOutput(head))
 })
 
@@ -415,10 +427,10 @@ export const securityStep = Effect.fn("Ci.security")(function* (input: {
   if (O.isNone(input.pr)) return
   const pr = input.pr.value
   const repository = yield* runnerSetting("GITHUB_REPOSITORY")
-  const comments = yield* github.comments(issueRef({ repository, number: pr }))
+  const comments = yield* github.comments(IssueRef.make({ repository, number: pr }))
   yield* O.match(stickyComment(comments), {
-    onSome: (comment) => github.editComment(commentEdit({ repository, id: comment.id, body: markdown })),
-    onNone: () => github.addComment(newComment({ repository, number: pr, body: markdown }))
+    onSome: (comment) => github.editComment(CommentEdit.make({ repository, id: comment.id, body: markdown })),
+    onNone: () => github.addComment(NewComment.make({ repository, number: pr, body: markdown }))
   })
 })
 
@@ -441,10 +453,10 @@ export const nightlyFailedStep = Effect.fn("Ci.nightlyFailed")(function* (
     { concurrency: 1 }
   )
   const body = nightlyBody(sentence, runAddress(run))
-  const open = yield* github.openWithLabel(labelQuery({ repository: run.repository, label: nightlyLabel }))
+  const open = yield* github.openWithLabel(LabelQuery.make({ repository: run.repository, label: nightlyLabel }))
   yield* O.match(issueToComment(open), {
-    onSome: (issue) => github.addComment(newComment({ repository: run.repository, number: issue.number, body })),
+    onSome: (issue) => github.addComment(NewComment.make({ repository: run.repository, number: issue.number, body })),
     onNone: () =>
-      github.openIssue(newIssue({ repository: run.repository, title: nightlyTitle, body, label: nightlyLabel }))
+      github.openIssue(NewIssue.make({ repository: run.repository, title: nightlyTitle, body, label: nightlyLabel }))
   })
 })

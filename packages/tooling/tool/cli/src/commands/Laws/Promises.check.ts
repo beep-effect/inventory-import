@@ -135,7 +135,7 @@ const Profile = S.fromJsonString(
 /** Whether a directive turns one of the typed rules off: it names one, under either plugin's spelling, or none. */
 const silencesTyped = (rules: ReadonlyArray<string>) =>
   A.isReadonlyArrayEmpty(rules) ||
-  A.some(rules, (name) => A.some(typedRules, (rule) => Str.endsWith(Str.slice(11)(rule))(name)))
+  A.some(rules, (name) => A.some(typedRules, (rule) => Str.endsWith(Str.replace(/^typescript\//, "")(rule))(name)))
 
 const isLeftOut = (file: string): boolean => A.some(promisesLeftOut, (path) => Str.startsWith(path)(file))
 

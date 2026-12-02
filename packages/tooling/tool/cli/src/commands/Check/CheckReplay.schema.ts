@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
@@ -41,8 +42,8 @@ export class CheckRun extends S.Opaque<CheckRun, { readonly brand: unique symbol
       S.annotateKey({ description: "How it ended: success, failure, skipped, cancelled; none while it runs" }),
       S.OptionFromNullOr
     ),
-    completed_at: S.String.pipe(
-      S.annotateKey({ description: "When it ended, as GitHub writes a time; none while it runs" }),
+    completed_at: S.DateTimeUtcFromString.pipe(
+      S.annotateKey({ description: "When it ended, from the time GitHub writes; none while it runs" }),
       S.OptionFromNullOr
     )
   }).pipe($I.annoteSchema("CheckRun", { description: "A check on a commit and how it ended" }))
@@ -71,7 +72,7 @@ export declare namespace CheckRunsPage {
   }
 }
 
-const byEnd = Order.mapInput(Order.String, (run: CheckRun) => O.getOrElse(run.completed_at, () => ""))
+const byEnd = Order.mapInput(O.makeOrder(DateTime.Order), (run: CheckRun) => run.completed_at)
 
 /** How a job's check last ended on a commit: the run of that name that ended latest; none when it never ran. */
 export const lastConclusion = (options: {

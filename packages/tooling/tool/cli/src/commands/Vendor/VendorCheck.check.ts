@@ -252,9 +252,7 @@ const patchHashProblems = ({
   const cases = VendorCheckFinding.cases
   return [
     ...(entry.sha256 === entry.sourceSha256 ? [cases.PatchEqualsUpstream.make({ file: name })] : []),
-    ...(!A.every(patches, (patch) => O.exists(patch.reason, Str.isNonEmpty))
-      ? [cases.PatchWithoutReason.make({ file: name })]
-      : []),
+    ...(!A.every(patches, (patch) => O.isSome(patch.reason)) ? [cases.PatchWithoutReason.make({ file: name })] : []),
     ...(!Str.includes("Patched on purpose")(first) ? [cases.PatchUnsaid.make({ file: name })] : [])
   ]
 }
