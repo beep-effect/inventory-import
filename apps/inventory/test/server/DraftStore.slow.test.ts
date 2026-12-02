@@ -43,7 +43,13 @@ import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.va
 import type { DraftRead } from "@inventory/catalog-domain/Draft/values/DraftRead.value"
 import { DraftStart } from "@inventory/catalog-domain/Draft/values/DraftStart.value"
 import { DraftUploadActivity } from "@inventory/catalog-domain/Draft/values/DraftUploadActivity.value"
-import { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
+import {
+  ActedWrite,
+  DraftWrite,
+  RemovedWrite,
+  ReopenedWrite,
+  StagedWrite
+} from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
 import { HistoryRow } from "@inventory/catalog-domain/Draft/values/HistoryRow.value"
 import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
 import { UndoLevel } from "@inventory/catalog-domain/Draft/values/UndoLevel.value"
@@ -51,6 +57,7 @@ import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.val
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
 import { OrganizationId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TestDatabase } from "./support/app.ts"
 import { stage } from "./support/files.ts"
@@ -123,7 +130,7 @@ const scenario = (importId: ImportId) => {
       importId,
       place: InputPlace.make({ stream: `Import/${importId}`, seq }),
       at: DraftPlace.make({ change, standing: "open" }),
-      start: O.none(),
+      kind: ActedWrite.make({}),
       facts: [],
       decisions: [],
       cleared: [],
@@ -133,16 +140,16 @@ const scenario = (importId: ImportId) => {
       ...fields
     })
   )
+  const begun = DraftStart.make({
+    organizationId: org,
+    fileName,
+    needsAtStart: 1,
+    activity: DraftUploadActivity.make(upload)
+  })
   return {
+    begun,
     start: draft(1, 0, {
-      start: O.some(
-        DraftStart.make({
-          organizationId: org,
-          fileName,
-          needsAtStart: 1,
-          activity: DraftUploadActivity.make(upload)
-        })
-      ),
+      kind: StagedWrite.make({ start: begun, fromUpload: false }),
       facts: [DraftFact.cases.Matched.make({ matching: 0, change: 0, columns: "[]" })]
     }),
     act: draft(2, 1, {
@@ -211,10 +218,9 @@ const scenario = (importId: ImportId) => {
       facts: [DraftFact.cases.Stood.make({ change: 5, standing: "imported" })],
       at: DraftPlace.make({ change: 5, standing: "imported" })
     }),
-    reopen: draft(7, 6, { activity: O.some(DraftActivity.make(reopened)) }),
+    reopen: draft(7, 6, { kind: ReopenedWrite.make({ activity: DraftActivity.make(reopened) }) }),
     remove: draft(8, 7, {
-      activity: O.some(DraftActivity.make(removed)),
-      removes: true,
+      kind: RemovedWrite.make({ activity: DraftActivity.make(removed) }),
       at: DraftPlace.make({ change: 7, standing: "removed" })
     })
   }
@@ -223,18 +229,21 @@ const scenario = (importId: ImportId) => {
 const snapshot = Effect.fn("DraftStoreTest.snapshot")(function* (input: {
   readonly store: DraftStoreShape
   readonly id: ImportId
-}): Effect.fn.Return<{
-  readonly organization: O.Option<string>
-  readonly facts: ReadonlyArray<DraftFact>
-  readonly compared: DraftCompared
-  readonly read: DraftRead
-  readonly steps: ReadonlyArray<DecisionStep>
-  readonly newestOnly: ReadonlyArray<DecisionStep>
-  readonly beforeUndo: ReadonlyArray<DecisionStep>
-  readonly colleagueSteps: ReadonlyArray<DecisionStep>
-  readonly undo: O.Option<UndoLevel>
-  readonly colleagueUndo: O.Option<UndoLevel>
-}> {
+}): Effect.fn.Return<
+  {
+    readonly organization: O.Option<string>
+    readonly facts: ReadonlyArray<DraftFact>
+    readonly compared: DraftCompared
+    readonly read: DraftRead
+    readonly steps: ReadonlyArray<DecisionStep>
+    readonly newestOnly: ReadonlyArray<DecisionStep>
+    readonly beforeUndo: ReadonlyArray<DecisionStep>
+    readonly colleagueSteps: ReadonlyArray<DecisionStep>
+    readonly undo: O.Option<UndoLevel>
+    readonly colleagueUndo: O.Option<UndoLevel>
+  },
+  StorageUnavailable
+> {
   const { store, id } = input
   const organization = yield* store.organizationOf(id)
   const facts = yield* store.facts(id)
@@ -259,7 +268,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
     "round-trips the same start, row act, group, undo, match, reopen and removal as the twin",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError | S.SchemaError,
+      SqlError.SqlError | S.SchemaError | StorageUnavailable,
       Layer.Success<typeof draftDatabase> | Scope.Scope
     > {
       const d1 = yield* DraftStore
@@ -370,7 +379,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
     "reads a staged file, stored items, created rows and suggestions from the same organization",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError | S.SchemaError,
+      SqlError.SqlError | S.SchemaError | StorageUnavailable,
       Layer.Success<typeof draftDatabase> | Scope.Scope
     > {
       const d1 = yield* DraftStore
@@ -430,7 +439,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
     "materializes one finished upload, keeps its pieces in order, and leaves redelivery inert",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError | S.SchemaError,
+      SqlError.SqlError | S.SchemaError | StorageUnavailable,
       Layer.Success<typeof draftDatabase>
     > {
       const d1 = yield* DraftStore
@@ -455,14 +464,14 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       const staged = O.some({ organizationId: org, by: dana })
       const before = yield* d1.compared({ importId: id, staging: staged })
       expect(before.table).toEqual(table)
-      const { start } = scenario(id)
+      const { begun, start } = scenario(id)
       const detail = `Upload ${id}: 2 rows staged, nothing imported yet`
       const transfer = DraftWrite.make({
         ...start,
-        start: O.map(start.start, (one) =>
-          DraftStart.make({ ...one, activity: DraftUploadActivity.make({ ...one.activity, detail }) })
-        ),
-        fromUpload: true
+        kind: StagedWrite.make({
+          start: DraftStart.make({ ...begun, activity: DraftUploadActivity.make({ ...begun.activity, detail }) }),
+          fromUpload: true
+        })
       })
       yield* d1.write([transfer, transfer])
       const after = yield* d1.compared({ importId: id })
@@ -477,8 +486,13 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
 
       // A cancellation that already removed the upload leaves no empty draft or upload Activity.
       const cancelled = yield* Effect.sync(() => ImportId.make(SecureRandom.uuidV4Unsafe()))
-      const cancelledStart = scenario(cancelled).start
-      yield* d1.write([DraftWrite.make({ ...cancelledStart, fromUpload: true })])
+      const cancelledScenario = scenario(cancelled)
+      yield* d1.write([
+        DraftWrite.make({
+          ...cancelledScenario.start,
+          kind: StagedWrite.make({ start: cancelledScenario.begun, fromUpload: true })
+        })
+      ])
       const absent = yield* d1.read(cancelled)
       expect(absent.start).toEqual(O.none())
     })
@@ -488,7 +502,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
     "snapshots each member's name when writing today's Activity and leaves removal redelivery inert",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError | S.SchemaError,
+      SqlError.SqlError | S.SchemaError | StorageUnavailable,
       Layer.Success<typeof draftDatabase> | Scope.Scope
     > {
       const d1 = yield* DraftStore
@@ -523,7 +537,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
     "writes a match's Matched a column line once, handed twice, and Activity reads it with the name the match recorded",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError | S.SchemaError,
+      SqlError.SqlError | S.SchemaError | StorageUnavailable,
       Layer.Success<typeof draftDatabase>
     > {
       const d1 = yield* DraftStore

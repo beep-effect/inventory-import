@@ -19,12 +19,15 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServer from "effect/http/HttpServer"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { ImportsApi } from "@inventory/catalog-contract/Catalog.contract"
 import { StagingOutcome } from "@inventory/catalog-contract/Staging/FileProblem.read"
 import { UploadChunk, UploadStart } from "@inventory/catalog-contract/Staging/Upload.payload"
 import {
   FileProblem,
+  Incompleteness,
+  LongPart,
   fileProblem,
   fileProblemTitle
 } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -320,4 +323,21 @@ describe("a file problem", () => {
       expect(fileProblemTitle(problem.kind, "items")).toBe(title)
     }
   })
+})
+
+describe("the parts a file problem names", () => {
+  it.effect(
+    "reads the part too long to store and how an upload fell short, and nothing else",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const part = new TestSchema.Asserts(LongPart).decoding()
+      yield* part.succeedEffect("cells")
+      yield* part.succeedEffect("headings")
+      yield* part.failEffect("rows", "Expected LongPart")
+      const how = new TestSchema.Asserts(Incompleteness).decoding()
+      yield* how.succeedEffect("missing")
+      yield* how.succeedEffect("order")
+      yield* how.succeedEffect("unsent")
+      yield* how.failEffect("late", "Expected Incompleteness")
+    })
+  )
 })

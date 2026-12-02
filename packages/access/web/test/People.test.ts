@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -96,7 +97,11 @@ it.effect.each(cases)(
   }: (typeof cases)[number]): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
     toast.mockClear()
     const write = yield* Deferred.make<Response>()
-    const arrived = yield* Deferred.make<{ readonly route: string; readonly payload: O.Option<ChangeRole> }>()
+    const arrived = yield* Deferred.make<{
+      readonly route: string
+      readonly payload: O.Option<ChangeRole>
+      readonly keptAlive: boolean
+    }>()
     const refreshedActivity = yield* Deferred.make<void>()
     const activity = { count: 0 }
     const reads = { people: 0 }
@@ -120,7 +125,10 @@ it.effect.each(cases)(
           request.body instanceof HttpBody.Uint8Array
             ? readChange(new TextDecoder().decode(request.body.body))
             : O.none()
-        yield* Deferred.succeed(arrived, { route: `${request.method} ${url.pathname}`, payload })
+        // Whether it went as the browser keeps it when the page is left (`keepalive`).
+        const init = yield* Effect.serviceOption(FetchHttpClient.RequestInit)
+        const keptAlive = O.exists(init, (given) => given.keepalive === true)
+        yield* Deferred.succeed(arrived, { route: `${request.method} ${url.pathname}`, payload, keptAlive })
         const response = yield* Deferred.await(write)
         return HttpClientResponse.fromWeb(request, response)
       })
@@ -138,6 +146,8 @@ it.effect.each(cases)(
     if (operation === "role") changeRole(registry)(dana, "editor")
     else registry.set(remove, dana)
     const sent = yield* Deferred.await(arrived)
+    // A change pressed just before the page is left still reaches the server.
+    expect(sent.keptAlive).toBe(true)
     const shown = registry.get(peopleRows)
     if (operation === "role") {
       expect(sent.route).toBe("POST /api/v1/people/mem_dana/role")
@@ -285,13 +295,18 @@ it.effect.each([
 it.effect(
   "lets go of a pending add when the dialog closes and reopens with blank fields",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, Effect.Error<ReturnType<typeof submitForm>>, Scope.Scope> {
-    const arrived = yield* Deferred.make<void>()
+    // Whether the add went as the browser keeps it when the page is left (`keepalive`).
+    const arrived = yield* Deferred.make<boolean>()
     const network = HttpClient.make(
       Effect.fnUntraced(function* (
         request: HttpClientRequest.HttpClientRequest
       ): Effect.fn.Return<HttpClientResponse.HttpClientResponse> {
         if (request.method === "GET") return HttpClientResponse.fromWeb(request, Response.json([]))
-        yield* Deferred.succeed(arrived, undefined)
+        const init = yield* Effect.serviceOption(FetchHttpClient.RequestInit)
+        yield* Deferred.succeed(
+          arrived,
+          O.exists(init, (given) => given.keepalive === true)
+        )
         return yield* Effect.never
       })
     )
@@ -327,7 +342,8 @@ it.effect(
     first.setFieldValue("email", "sam@example.test")
     first.setFieldValue("role", "viewer")
     yield* submitForm(() => first.handleSubmit())
-    yield* Deferred.await(arrived)
+    const keptAlive = yield* Deferred.await(arrived)
+    expect(keptAlive).toBe(true)
     expect(registry.get(addPersonForm.submit).waiting).toBe(true)
 
     const close = dialog.mock.lastCall?.[0].onOpenChange

@@ -123,16 +123,15 @@ export declare namespace AtomNamesFinding {
 }
 
 /** What is wrong with one name, and what to write instead. */
-const insteadOf = (at: { readonly name: string; readonly fault: AtomNameFault; readonly instead: string }): string => {
-  switch (at.fault) {
-    case "keyed":
-      return `\`${at.name}\` is a keyed atom (made by perKey or Atom.family) and does not end in Of: name it \`${at.instead}\`, so a reader sees it takes a key; see ${standard}`
-    case "scoped":
-      return `\`${at.name}\` is a scoped atom (made by ScopedAtom.make) and does not end in Scope: name it \`${at.instead}\`; see ${standard}`
-    case "suffix":
-      return `\`${at.name}\` ends in Atom, which the file's ending already says: name it \`${at.instead}\`, a noun for what it reads or a verb for what it writes; see ${standard}`
-  }
-}
+const insteadOf = (at: { readonly name: string; readonly fault: AtomNameFault; readonly instead: string }): string =>
+  AtomNameFault.match(at.fault, {
+    keyed: () =>
+      `\`${at.name}\` is a keyed atom (made by perKey or Atom.family) and does not end in Of: name it \`${at.instead}\`, so a reader sees it takes a key; see ${standard}`,
+    scoped: () =>
+      `\`${at.name}\` is a scoped atom (made by ScopedAtom.make) and does not end in Scope: name it \`${at.instead}\`; see ${standard}`,
+    suffix: () =>
+      `\`${at.name}\` ends in Atom, which the file's ending already says: name it \`${at.instead}\`, a noun for what it reads or a verb for what it writes; see ${standard}`
+  })
 
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `the exported names of every .atoms.ts file of the UI packages are read, not their tests or the kit's vendored folders, and not noun against verb nor a name ending in Of or Scope made otherwise, which review holds; the files in ${atomNamesLedger} are listed`

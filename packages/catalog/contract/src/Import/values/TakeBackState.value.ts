@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
 import { ConfirmId } from "../../values/ConfirmId.id.ts"
@@ -12,6 +13,26 @@ import { ChangedItem } from "./ChangedItem.value.ts"
 
 /** How many changed items a view lists by name; the rest are counted. */
 export const changedItemsShown = 20
+
+/**
+ * Each named list is no longer than the total it names: the Result step shows a list by its total, so a list longer
+ * than its total would name an item the screen hides (decision 2026-12-01, import counts are natural numbers that add
+ * up). The store lists the first `changedItemsShown` of the items it counts.
+ */
+export const listsWithinTheirTotals = S.makeFilter(
+  (state: {
+    readonly changed: ReadonlyArray<unknown>
+    readonly changedCount: number
+    readonly kept: ReadonlyArray<unknown>
+    readonly keptCount: number
+  }) => A.length(state.changed) <= state.changedCount && A.length(state.kept) <= state.keptCount,
+  {
+    identifier: "ListsWithinTheirTotals",
+    title: "Lists within their totals",
+    description: "The changed and kept items named are no more than their counts.",
+    expected: "no more changed items named than changedCount, and no more kept items than keptCount"
+  }
+)
 
 /**
  * Whether the import can be taken back, and what that would do, worked out from what is stored. A take-back removes
@@ -24,20 +45,26 @@ export class TakeBackState extends S.Opaque<TakeBackState, { readonly brand: uni
     confirms: S.Array(ConfirmId).annotateKey({
       description: "The confirms still in force: what a take-back of the import would reverse"
     }),
-    removable: S.Int.annotateKey({ description: "Items of those confirms still as the import created them" }),
-    restorable: S.Int.annotateKey({
+    removable: S.Natural.annotateKey({ description: "Items of those confirms still as the import created them" }),
+    restorable: S.Natural.annotateKey({
       description:
         "Stored items those confirms replaced that are still as the replace left them: a take-back puts back their values from before"
     }),
-    changed: S.Array(ChangedItem).annotateKey({
-      description: `Items those confirms created or replaced that someone changed since, at most ${changedItemsShown}: a take-back keeps them`
-    }),
-    changedCount: S.Int.annotateKey({ description: "How many items of those confirms changed since, in all" }),
-    kept: S.Array(ChangedItem).annotateKey({
-      description: `Items an earlier take-back of this import kept because they had changed, at most ${changedItemsShown}`
-    }),
-    keptCount: S.Int.annotateKey({ description: "How many items earlier take-backs kept, in all" })
-  }).annotate({ identifier: "TakeBackState", description: "What taking the import back would do now" })
+    changed: S.Array(ChangedItem)
+      .check(S.isMaxLength(changedItemsShown))
+      .annotateKey({
+        description: `Items those confirms created or replaced that someone changed since, at most ${changedItemsShown}: a take-back keeps them`
+      }),
+    changedCount: S.Natural.annotateKey({ description: "How many items of those confirms changed since, in all" }),
+    kept: S.Array(ChangedItem)
+      .check(S.isMaxLength(changedItemsShown))
+      .annotateKey({
+        description: `Items an earlier take-back of this import kept because they had changed, at most ${changedItemsShown}`
+      }),
+    keptCount: S.Natural.annotateKey({ description: "How many items earlier take-backs kept, in all" })
+  })
+    .check(listsWithinTheirTotals)
+    .annotate({ identifier: "TakeBackState", description: "What taking the import back would do now" })
 ) {}
 /** `TakeBackState` on the wire. */
 export declare namespace TakeBackState {

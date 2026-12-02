@@ -10,9 +10,11 @@ import { dual, flow, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
 import type { SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
@@ -48,12 +50,16 @@ const SKIPPED_GETTER_CATEGORIES = HashSet.make("models", "guards")
 
 const SINGLE_MEMBER = /^\{ readonly ([A-Za-z_$][\w$]*): [^;]+;? \}$/
 
-const WIRE_SLICES: Readonly<Record<string, SchemaIndexSlice>> = {
-  string: "wire-string",
-  number: "wire-number",
-  bigint: "wire-bigint",
-  Date: "wire-date"
-}
+/** The checker's text of the encoded types that have a slice of their own. */
+const WireType = LiteralKit(["string", "number", "bigint", "Date"])
+
+/** The slice of each encoded type that has one. */
+const wireSliceOf = WireType.match({
+  string: () => SchemaIndexSlice.Enum["wire-string"],
+  number: () => SchemaIndexSlice.Enum["wire-number"],
+  bigint: () => SchemaIndexSlice.Enum["wire-bigint"],
+  Date: () => SchemaIndexSlice.Enum["wire-date"]
+})
 
 const SLICE_TITLES: Readonly<Record<SchemaIndexSlice, string>> = {
   "wire-string": "string on the wire",
@@ -77,10 +83,15 @@ const SLICE_HOLDS: Readonly<Record<SchemaIndexSlice, string>> = {
   getters: "Named `effect/SchemaGetter` and `effect/SchemaTransformation` values for `S.decodeTo` and friends."
 }
 
-const kindRank: Readonly<Record<SchemaIndexEntry["kind"], number>> = { codec: 0, check: 1, combinator: 2 }
+/** Where each kind of entry sorts: codecs, then checks, then combinators. */
+const kindRank: (entry: SchemaIndexEntry) => number = SchemaIndexEntry.match({
+  codec: () => 0,
+  check: () => 1,
+  combinator: () => 2
+})
 
 const byKindThenName: Order.Order<SchemaIndexEntry> = Order.combine(
-  Order.mapInput(Order.Number, (entry: SchemaIndexEntry) => kindRank[entry.kind]),
+  Order.mapInput(Order.Number, kindRank),
   Order.mapInput(Order.String, (entry: SchemaIndexEntry) => entry.name)
 )
 
@@ -101,7 +112,8 @@ export const shortTypeText = (text: string): string => {
   return Str.length(shown) > TYPE_TEXT_LIMIT ? `${Str.slice(0, TYPE_TEXT_LIMIT - 3)(shown)}…` : shown
 }
 
-const wireSlice = (encoded: string): O.Option<SchemaIndexSlice> => R.get(WIRE_SLICES, encoded)
+const wireSlice = (encoded: string): O.Option<SchemaIndexSlice> =>
+  O.map(O.filter(O.some(encoded), S.is(WireType)), wireSliceOf)
 
 /**
  * The slice an index entry renders into, or none for a combinator outside the
@@ -130,12 +142,12 @@ const entryLine: {
 } = dual(2, (entry: SchemaIndexEntry, slice: SchemaIndexSlice): string =>
   SchemaIndexEntry.match(entry, {
     codec: (codec) => {
-      const wire = slice === "wire-other" ? ` (wire ${shortTypeText(codec.encoded)})` : ""
+      const wire = SchemaIndexSlice.is["wire-other"](slice) ? ` (wire ${shortTypeText(codec.encoded)})` : ""
       const arrow = codec.decoded === codec.encoded ? "" : ` → ${shortTypeText(codec.decoded)}`
       return `- S.${codec.name}${wire}${arrow}${summarySuffix(codec.summary)}`
     },
     check: (check) => {
-      const input = slice === "checks-collections" ? ` on ${shortTypeText(check.input)}` : ""
+      const input = SchemaIndexSlice.is["checks-collections"](slice) ? ` on ${shortTypeText(check.input)}` : ""
       return `- S.${check.name} (check${input})${summarySuffix(check.summary)}`
     },
     combinator: (combinator) => `- S.${combinator.name}${summarySuffix(combinator.summary)}`
@@ -206,7 +218,7 @@ const readmeFile: {
 export const renderSchemaIndexFiles = (index: SchemaIndex): ReadonlyArray<IdiomIndexFile> => {
   const sorted = A.sort(index.entries, byKindThenName)
   const slices = A.map(SchemaIndexSlice.literals, (slice) =>
-    slice === "getters"
+    SchemaIndexSlice.is.getters(slice)
       ? sliceFile(index, slice, A.map(A.filter(index.getters, isRenderedGetter), getterLine))
       : sliceFile(
           index,

@@ -175,9 +175,9 @@ export class Finding extends S.Opaque<Finding, { readonly brand: unique symbol }
     key: S.String.check(S.isMinLength(1), S.isMaxLength(200)).pipe(
       S.annotateKey({ description: "The key of the term that breaks it" })
     ),
-    detail: S.String.check(S.isMinLength(1), S.isMaxLength(400)).pipe(
-      S.annotateKey({ description: "What is wrong, in one sentence" })
-    )
+    // No upper bound: a sentence quotes what the vocabulary wrote (two versions, with any build metadata), and a cap
+    // would make the gate throw on a vocabulary that decoded, losing every finding.
+    detail: S.String.check(S.isNonEmpty()).pipe(S.annotateKey({ description: "What is wrong, in one sentence" }))
   }).pipe($I.annoteSchema("Finding", { description: "One broken coherence rule, naming the term" }))
 ) {}
 
@@ -203,6 +203,7 @@ export type CoherenceInput = {
 // ---------------------------------------------------------------------------------------------------------------
 
 const headingPattern = /^### ([1-9][0-9]*)\. /
+const isDecisionNumber = S.is(Ratification.fields.decision)
 
 /**
  * The decision numbers a decision log answers: every line that begins `### <n>. `. A combined heading
@@ -215,6 +216,8 @@ export const decisionHeadings = (text: string): HashSet.HashSet<number> =>
     A.filterMap(Str.split(text, /\r?\n/), (line) =>
       Str.match(headingPattern)(line).pipe(
         O.flatMap((found) => O.flatMap(A.get(found, 1), Num.parse)),
+        // A number no ratification can name (past a safe integer, or Infinity) is no decision heading.
+        O.filter(isDecisionNumber),
         Result.fromOption(() => undefined)
       )
     )
@@ -250,14 +253,15 @@ const reached: {
   (next: (key: string) => ReadonlyArray<string>): (from: string) => HashSet.HashSet<string>
   (from: string, next: (key: string) => ReadonlyArray<string>): HashSet.HashSet<string>
 } = dual(2, (from: string, next: (key: string) => ReadonlyArray<string>): HashSet.HashSet<string> => {
-  const walk: {
-    (seen: HashSet.HashSet<string>): (frontier: ReadonlyArray<string>) => HashSet.HashSet<string>
-    (frontier: ReadonlyArray<string>, seen: HashSet.HashSet<string>): HashSet.HashSet<string>
-  } = dual(2, (frontier: ReadonlyArray<string>, seen: HashSet.HashSet<string>): HashSet.HashSet<string> => {
-    const fresh = A.dedupe(A.filter(A.flatMap(frontier, next), (key) => !HashSet.has(seen, key)))
-    return A.isReadonlyArrayNonEmpty(fresh) ? walk(fresh, HashSet.union(seen, HashSet.fromIterable(fresh))) : seen
-  })
-  return walk([from], HashSet.empty())
+  // A loop, not a recursion: a chain of 16,000 parents ran out of stack one frame a level.
+  const seen = MutableHashSet.empty<string>()
+  let frontier: ReadonlyArray<string> = [from]
+  while (A.isReadonlyArrayNonEmpty(frontier)) {
+    const fresh = A.dedupe(A.filter(A.flatMap(frontier, next), (key) => !MutableHashSet.has(seen, key)))
+    A.forEach(fresh, (key) => MutableHashSet.add(seen, key))
+    frontier = fresh
+  }
+  return HashSet.fromIterable(seen)
 })
 
 /** A class's parents in the vocabulary: its local identity-bearing parent, then its category parents (decision 12). */
@@ -381,30 +385,50 @@ const c4: {
   return A.appendAll(fromClasses, fromEntries)
 })
 
-/** True when following gist parents on the gist list from `start` comes back to it, a self-parent included. */
-const onGistCycle: {
-  (start: string): (vocabulary: Vocabulary) => boolean
-  (vocabulary: Vocabulary, start: string): boolean
-} = dual(2, (vocabulary: Vocabulary, start: string): boolean => {
-  const step: {
-    (left: number): (name: string) => boolean
-    (name: string, left: number): boolean
-  } = dual(2, (name: string, left: number): boolean => {
-    const next = O.flatMap(R.get(vocabulary.gist.classes, name), (gist) => gist.parent)
-    if (O.isNone(next)) return false
-    if (next.value === start) return true
-    return left > 0 && step(next.value, left - 1)
+/**
+ * The gist classes on a cycle of gist parents, a self-parent included, each walked once: a walk stops at a class on the
+ * list it has already classified, and a class that only leads into a cycle is not on it. A loop, not a recursion: a
+ * chain of 20,000 gist parents ran out of stack one frame a level.
+ */
+const gistCycleMembers = (vocabulary: Vocabulary): HashSet.HashSet<string> => {
+  const classified = MutableHashSet.empty<string>()
+  const onCycle = MutableHashSet.empty<string>()
+  const parentOf = (name: string): O.Option<string> =>
+    O.flatMap(R.get(vocabulary.gist.classes, name), (gist) => gist.parent)
+  A.forEach(R.keys(vocabulary.gist.classes), (start) => {
+    const path: Array<string> = []
+    const onPath = MutableHashMap.empty<string, number>()
+    let current: O.Option<string> = O.some(start)
+    while (
+      O.isSome(current) &&
+      R.has(vocabulary.gist.classes, current.value) &&
+      !MutableHashSet.has(classified, current.value) &&
+      !MutableHashMap.has(onPath, current.value)
+    ) {
+      MutableHashMap.set(onPath, current.value, path.length)
+      path.push(current.value)
+      current = parentOf(current.value)
+    }
+    // The walk came back to a class of its own path: that class and every class after it on the path form the cycle.
+    if (O.isSome(current)) {
+      O.match(MutableHashMap.get(onPath, current.value), {
+        onNone: () => undefined,
+        onSome: (from) => A.forEach(A.drop(path, from), (name) => MutableHashSet.add(onCycle, name))
+      })
+    }
+    A.forEach(path, (name) => MutableHashSet.add(classified, name))
   })
-  return step(start, R.size(vocabulary.gist.classes))
-})
+  return HashSet.fromIterable(onCycle)
+}
 
 /**
  * C5 (decision 14): the gist list is closed upward, each gist class's parent is on it, and no gist class is its own
  * ancestor. A cycle is refused here so that every later walk up the gist ancestors (a projection's named ancestors, a
  * range that is the parent's class or an ancestor of it) ends.
  */
-const c5 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
-  A.flatMap(R.toEntries(vocabulary.gist.classes), ([name, gist]) => [
+const c5 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
+  const cycle = gistCycleMembers(vocabulary)
+  return A.flatMap(R.toEntries(vocabulary.gist.classes), ([name, gist]) => [
     ...O.match(gist.parent, {
       onNone: () => [],
       onSome: (parent) =>
@@ -412,10 +436,9 @@ const c5 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
           ? []
           : [finding("C5", "gist", name, `Its gist parent ${parent} is not on the gist list.`)]
     }),
-    ...(onGistCycle(vocabulary, name)
-      ? [finding("C5", "gist", name, "Its chain of gist parents comes back to it.")]
-      : [])
+    ...(HashSet.has(cycle, name) ? [finding("C5", "gist", name, "Its chain of gist parents comes back to it.")] : [])
   ])
+}
 
 /**
  * C6 (decision 15): each disjoint pair names two different classes on the gist list, and no two pairs name the same

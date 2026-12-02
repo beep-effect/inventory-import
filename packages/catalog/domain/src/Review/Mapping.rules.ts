@@ -6,25 +6,21 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
-import {
-  ColumnMatch,
-  matchedByHeading,
-  matchedByPerson,
-  notMatched
-} from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
-import { MatchHow } from "@inventory/catalog-contract/Import/values/MatchHow.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 
+import { NoteKind } from "../Reading/values/NoteKind.value.ts"
 import { filledAt, isTotalCell } from "./CellRules.rules.ts"
 
 /** Maps and keeps the values that exist. Effect 4's `A.filterMap` takes a Result, not an Option. */
@@ -67,7 +63,7 @@ export const totalRowNumbers = (input: {
 }): ReadonlyArray<number> => {
   const { table, skuColumn } = input
   const noted = A.flatMap(table.notes, (note: StagedNote): ReadonlyArray<number> =>
-    note.kind === "totalRow" ? note.rows : []
+    NoteKind.is.totalRow(note.kind) ? note.rows : []
   )
   const noSku = (row: StagedRow): boolean => !O.exists(skuColumn, (index) => O.isSome(filledAt(row, index)))
   return A.map(
@@ -75,6 +71,20 @@ export const totalRowNumbers = (input: {
     (row) => row.rowNumber
   )
 }
+
+// The column picked for a field before the file's examples are read: a person's, a heading's, or none.
+type Picked = Data.TaggedEnum<{
+  readonly byPerson: { readonly field: Field; readonly column: StagedColumn }
+  readonly byHeading: { readonly field: Field; readonly column: StagedColumn }
+  readonly unmatched: { readonly field: Field }
+}>
+const Picked = Data.taggedEnum<Picked>()
+
+const pickedColumn = Picked.$match({
+  byPerson: ({ column }) => O.some(column),
+  byHeading: ({ column }) => O.some(column),
+  unmatched: () => O.none<StagedColumn>()
+})
 
 /**
  * Which file column fills which field. Headings are matched by name, ignoring case, spaces and punctuation; a
@@ -88,28 +98,33 @@ export const matchColumns = (input: {
   const { table } = input
   // A column a person gave to one field is not also matched to another by its heading.
   const taken = keepSome(input.choices, (choice) => choice.column)
-  const picked = A.map(fields, (field) => {
+  const picked = A.map(fields, (field): Picked => {
     const choice = A.findLast(input.choices, (candidate) => candidate.field === field)
     const byName = A.findFirst(
       table.columns,
       (column) => A.contains(headingWords[field], headingKey(column.label)) && !A.contains(taken, column.index)
     )
-    const column = O.isSome(choice)
-      ? O.flatMap(choice.value.column, (index) => A.findFirst(table.columns, (candidate) => candidate.index === index))
-      : byName
-    const how = O.isSome(choice)
-      ? O.isNone(column)
-        ? ("none" as const)
-        : choice.value.by
-      : O.isSome(byName)
-        ? ("heading" as const)
-        : ("none" as const)
-    return { field, column, how }
+    return O.match(choice, {
+      // A person's choice of no column, or of one the file no longer has, leaves the field unmatched.
+      onSome: ({ column }) =>
+        O.match(
+          O.flatMap(column, (index) => A.findFirst(table.columns, (candidate) => candidate.index === index)),
+          {
+            onNone: () => Picked.unmatched({ field }),
+            onSome: (found) => Picked.byPerson({ field, column: found })
+          }
+        ),
+      onNone: () =>
+        O.match(byName, {
+          onNone: () => Picked.unmatched({ field }),
+          onSome: (found) => Picked.byHeading({ field, column: found })
+        })
+    })
   })
   // Which rows are totals depends on the SKU's column, so the columns are picked before the examples are read.
   const skuColumn = O.flatMap(
     A.findFirst(picked, (match) => match.field === "sku"),
-    (match) => O.map(match.column, (found) => found.index)
+    (match) => O.map(pickedColumn(match), (found) => found.index)
   )
   const totals = totalRowNumbers({ table, skuColumn })
   const itemRows = A.filter(table.rows, (row) => !A.contains(totals, row.rowNumber))
@@ -119,14 +134,13 @@ export const matchColumns = (input: {
       header: column.label,
       examples: A.take(A.dedupe(A.getSomes(A.map(itemRows, (row) => filledAt(row, column.index)))), 3)
     })
-  return A.map(picked, ({ field, column, how }): ColumnMatch => {
-    const found = O.map(column, pick)
-    // A heading that named a column always has one; without it the field is simply not matched.
-    return MatchHow.is.person(how)
-      ? matchedByPerson({ field, column: found })
-      : O.match(found, {
-          onNone: (): ColumnMatch => notMatched({ field }),
-          onSome: (chosen): ColumnMatch => matchedByHeading({ field, column: chosen })
-        })
-  })
+  return A.map(
+    picked,
+    Picked.$match({
+      byPerson: ({ field, column }): ColumnMatch =>
+        ColumnMatch.cases.person.make({ field, column: O.some(pick(column)) }),
+      byHeading: ({ field, column }): ColumnMatch => ColumnMatch.cases.heading.make({ field, column: pick(column) }),
+      unmatched: ({ field }): ColumnMatch => ColumnMatch.cases.none.make({ field })
+    })
+  )
 }

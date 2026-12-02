@@ -8,8 +8,9 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { nullAsNone } from "@beep/schema/Wire"
+
 import { Instant } from "@inventory/kernel/Text"
-import { nullAsNone } from "@inventory/kernel/Wire"
 
 import { ItemFields } from "../Item/values/ItemFields.value.ts"
 import { Suggestion } from "../Suggestion/values/Suggestion.value.ts"
@@ -45,7 +46,7 @@ export class ImportView extends S.Class<ImportView, { readonly brand: unique sym
     }),
     startedBy: personName("Who uploaded the file"),
     createdAt: Instant.pipe(S.annotateKey({ description: "When the upload finished and the import began" })),
-    rowCount: S.Int.annotateKey({ description: "Data rows the file was uploaded with", examples: [200] }),
+    rowCount: S.Natural.annotateKey({ description: "Data rows the file was uploaded with", examples: [200] }),
     storedItems: S.Array(ItemFields).annotateKey({
       description:
         "The organization's items that share a SKU with a row of this file: the review skips a row that says the same, and asks about one that says something else"
@@ -66,19 +67,18 @@ export class ImportView extends S.Class<ImportView, { readonly brand: unique sym
     decisions: SavedDecisions.annotateKey({ description: "The saved draft: what has been decided about each row" }),
     suggestions: S.Array(Suggestion).annotateKey({
       description:
-        "The stored suggestions for this import (`suggest` makes them): pass them to the review as `suggestions`, as the server does at the confirm, so each shows as a proposal on its row. A column suggestion is offered for the person to match",
-      default: []
+        "The stored suggestions for this import (`suggest` makes them): pass them to the review as `suggestions`, as the server does at the confirm, so each shows as a proposal on its row. A column suggestion is offered for the person to match"
     }),
     revision: S.Int.annotateKey({ description: "Goes up with every saved decision, from any screen", examples: [3] }),
     progress: S.Struct({
-      needsAtStart: S.Int.annotateKey({ description: "Rows that needed the person when the file was staged" }),
-      needs: S.Int.annotateKey({ description: "Rows that still need the person: decision and cannot together" }),
-      decision: S.Int.annotateKey({ description: "Rows that wait for a proposal or a choice: Needs a decision" }),
-      cannot: S.Int.annotateKey({ description: "Rows that wait for a typed value: Cannot import" }),
-      ready: S.Int.annotateKey({ description: "Rows a confirm would write now" }),
-      fixedRows: S.Int.annotateKey({ description: "Rows with a value a form-only rule changed, still in force" }),
-      fixedCells: S.Int.annotateKey({ description: "Values a form-only rule changed, still in force" }),
-      rows: S.Int.annotateKey({ description: "Record rows in the file: every row but blank and total rows" })
+      needsAtStart: S.Natural.annotateKey({ description: "Rows that needed the person when the file was staged" }),
+      needs: S.Natural.annotateKey({ description: "Rows that still need the person: decision and cannot together" }),
+      decision: S.Natural.annotateKey({ description: "Rows that wait for a proposal or a choice: Needs a decision" }),
+      cannot: S.Natural.annotateKey({ description: "Rows that wait for a typed value: Cannot import" }),
+      ready: S.Natural.annotateKey({ description: "Rows a confirm would write now" }),
+      fixedRows: S.Natural.annotateKey({ description: "Rows with a value a form-only rule changed, still in force" }),
+      fixedCells: S.Natural.annotateKey({ description: "Values a form-only rule changed, still in force" }),
+      rows: S.Natural.annotateKey({ description: "Record rows in the file: every row but blank and total rows" })
     }).annotateKey({ description: "How far the review is: rows that needed the person at first, and now" }),
     result: ImportResult.pipe(
       nullAsNone({ description: "What the confirms did, once there has been one; null before the first" })
@@ -89,8 +89,7 @@ export class ImportView extends S.Class<ImportView, { readonly brand: unique sym
     takeBack: TakeBackState,
     takenBack: S.Array(MatchTakeBack).annotateKey({
       description:
-        "What each match of this open import took back from the stored decisions, oldest first: what a screen names as taken back. Empty once the import is confirmed",
-      default: []
+        "What each match of this open import took back from the stored decisions, oldest first: what a screen names as taken back. Empty once the import is confirmed"
     }),
     press: PressPicture.pipe(
       nullAsNone({
@@ -183,10 +182,12 @@ export const openImportsShown = 5
 /** The organization's imports nobody has confirmed yet, so the first screen can offer to continue or remove each. */
 export class OpenImports extends S.Opaque<OpenImports, { readonly brand: unique symbol }>()(
   S.Struct({
-    views: S.Array(ImportView).annotateKey({
-      description: `The open imports, newest first, at most ${openImportsShown}`
-    }),
-    older: S.Int.annotateKey({
+    views: S.Array(ImportView)
+      .check(S.isMaxLength(openImportsShown))
+      .annotateKey({
+        description: `The open imports, newest first, at most ${openImportsShown}`
+      }),
+    older: S.Natural.annotateKey({
       description: "How many more open imports there are, older than those in views. Zero when every one is shown"
     })
   }).annotate({
@@ -209,10 +210,12 @@ export const pastImportsShown = 50
 /** The organization's confirmed imports, newest first, and how many older ones were left out. */
 export class PastImports extends S.Opaque<PastImports, { readonly brand: unique symbol }>()(
   S.Struct({
-    imports: S.Array(PastImport).annotateKey({
-      description: `The confirmed imports, last confirmed first, at most ${pastImportsShown}`
-    }),
-    older: S.Int.annotateKey({ description: "How many more there are, older than those listed. Zero when all are" })
+    imports: S.Array(PastImport)
+      .check(S.isMaxLength(pastImportsShown))
+      .annotateKey({
+        description: `The confirmed imports, last confirmed first, at most ${pastImportsShown}`
+      }),
+    older: S.Natural.annotateKey({ description: "How many more there are, older than those listed. Zero when all are" })
   }).annotate({ identifier: "PastImports", description: "The organization's confirmed imports, newest first" })
 ) {}
 /** `PastImports` on the wire. */

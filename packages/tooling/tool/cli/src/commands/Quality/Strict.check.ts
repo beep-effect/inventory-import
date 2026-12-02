@@ -277,10 +277,7 @@ const byCountThenName = Order.combine(
  * @category rules
  */
 export const groupFindings = (findings: ReadonlyArray<Finding>) => {
-  const once = A.dedupeWith(
-    findings,
-    (a, b) => a.file === b.file && a.line === b.line && a.column === b.column && a.name === b.name
-  )
+  const once = A.dedupeWith(findings, S.toEquivalence(Finding))
   return { total: once.length, rules: A.sort(R.toEntries(A.groupBy(once, (finding) => finding.name)), byCountThenName) }
 }
 

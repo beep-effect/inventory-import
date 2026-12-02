@@ -17,8 +17,10 @@ import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Result from "effect/Result"
@@ -30,8 +32,10 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import { endingText } from "../src/Ending.rules.ts"
-import { GateFailed } from "../src/Reason.service.ts"
+import type { JarNotFetched, RobotRequest, RobotResult, WorkFileNotWritten } from "../src/Reason.service.ts"
+import { GateFailed, Machine } from "../src/Reason.service.ts"
 import { rootCommand } from "../src/Root.command.ts"
+import { runReason } from "../src/commands/Reason.command.ts"
 
 const ontology = Command.runWith(rootCommand, { version: "0.0.0" })
 
@@ -108,19 +112,44 @@ layer(BunServices.layer, { timeout: "60 seconds" })("the ontology's CLI", (it) =
   )
 
   it.effect(
-    "reason with neither HOME nor XDG_CACHE_HOME says the reasoner stopped, and fails with GateFailed: exit 1",
+    "reason with neither HOME nor XDG_CACHE_HOME refuses, naming the settings to set, and fails with GateFailed: exit 1",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Services> {
       const { ended, out, err } = yield* ran(
         ontology(["reason"]).pipe(Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({})))
       )
       assertFailure(ended, GateFailed.make({ gate: "reason" }))
       expect(out).toEqual([])
-      expect(A.length(err)).toBe(1)
-      const said = A.join(err, "\n")
-      expect(Str.startsWith("reason FAIL  gate 9, the reasoner stopped:\n")(said)).toBe(true)
-      expect(Str.includes("HOME")(said)).toBe(true)
+      expect(err).toEqual([
+        "reason FAIL  gate 9, the reasoner:\nThe reasoner's jar is kept under the cache folder, and neither XDG_CACHE_HOME nor HOME is set. Set one of them and run again."
+      ])
       // The CLI's ending adds nothing to a gate's own lines.
       assertNone(GateFailed.make({ gate: "reason" }).pipe(Cause.fail, endingText))
+    })
+  )
+
+  it.effect(
+    "reason lets a crash of the machine reach the CLI's ending whole: its defect, its message and its stack",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Services> {
+      const crash = new Error("synthetic reasoner crash")
+      const crashing = Machine.of({
+        javas: Effect.die(crash),
+        jar: Effect.die(crash),
+        fetch: Effect.fnUntraced(function* (_url: string): Effect.fn.Return<void, JarNotFetched> {
+          return yield* Effect.die(crash)
+        }),
+        robot: Effect.fnUntraced(function* (_input: RobotRequest): Effect.fn.Return<RobotResult, WorkFileNotWritten> {
+          return yield* Effect.die(crash)
+        })
+      })
+      const errBefore = yield* TestConsole.errorLines
+      const exit = yield* Effect.exit(runReason().pipe(Effect.provideService(Machine, crashing)))
+      const errAfter = yield* TestConsole.errorLines
+      // No line of the gate's own: the defect is not flattened into one, and not taken for a refusal.
+      expect(A.length(errAfter)).toBe(A.length(errBefore))
+      const ending = Exit.match(exit, { onSuccess: () => O.none<string>(), onFailure: endingText })
+      expect(O.map(ending, Str.includes("synthetic reasoner crash"))).toEqual(O.some(true))
+      // The stack is kept: the frame that made the error is in the text the CLI prints.
+      expect(O.map(ending, Str.includes("Commands.test.ts"))).toEqual(O.some(true))
     })
   )
 })

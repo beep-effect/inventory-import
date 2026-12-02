@@ -51,6 +51,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc, literally } from "../../Sync.rules.ts"
+import { CodeFile, RepoPath, TypeScriptFile } from "../../Text.schema.ts"
 import { MutantsFile, mutantsFile } from "../Mutants/Mutants.schema.ts"
 import { readImports } from "./internal/importsCode.ts"
 
@@ -330,11 +331,9 @@ export const globFits = (glob: string): ((path: string) => boolean) => {
   return (path) => A.some(expressions, (expression) => expression.test(path))
 }
 
-/** What a task's inputs make of one file: whether a glob reads it, and the `!` glob, as written, that takes it out. */
-interface Reading {
-  readonly kept: boolean
-  readonly takenBy: O.Option<string>
-}
+/** What a task's inputs make of one file: a glob reads it, a `!` glob (as written) takes it out, or no glob reads it. */
+const Reading = S.TaggedUnion({ Read: {}, TakenOut: { glob: S.String }, Missing: {} })
+type Reading = typeof Reading.Type
 
 /**
  * What the inputs make of a file, given it from the package and from the root. `$TURBO_DEFAULT$` is every file inside
@@ -350,17 +349,23 @@ const readingOf: {
       : Str.startsWith("$TURBO_ROOT$/")(glob)
         ? globFits(Str.slice("$TURBO_ROOT$/".length)(glob))(fromRoot)
         : globFits(glob)(fromPackage)
-  return {
-    kept: A.some(
-      A.filter(inputs, (glob) => !Str.startsWith("!")(glob)),
-      fits
-    ),
-    takenBy: A.findFirst(inputs, (glob) => Str.startsWith("!")(glob) && fits(Str.slice(1)(glob)))
-  }
+  return O.match(
+    A.findFirst(inputs, (glob) => Str.startsWith("!")(glob) && fits(Str.slice(1)(glob))),
+    {
+      onSome: (glob): Reading => Reading.cases.TakenOut.make({ glob }),
+      onNone: (): Reading =>
+        A.some(
+          A.filter(inputs, (glob) => !Str.startsWith("!")(glob)),
+          fits
+        )
+          ? Reading.cases.Read.make({})
+          : Reading.cases.Missing.make({})
+    }
+  )
 })
 
 /** Whether the inputs read a file: a glob reads it and no `!` glob takes it out. */
-const reads = (reading: Reading): boolean => reading.kept && O.isNone(reading.takenBy)
+const reads = Reading.guards.Read
 
 /** The input that reads a file and every file of its kind: its ending under its top folder, or the file itself. */
 const globFor: {
@@ -369,11 +374,14 @@ const globFor: {
 } = dual(2, (fromPackage: string, fromRoot: string): string => {
   if (Str.startsWith("../")(fromPackage)) return `$TURBO_ROOT$/${fromRoot}`
   const segments = Str.split("/")(fromPackage)
+  const kind = O.flatMap(S.decodeOption(RepoPath)(fromPackage), (parts) =>
+    O.all({ ending: parts.ending, extension: parts.extension })
+  )
   return O.match(
-    O.filter(Str.match(/\.([a-z-]+)\.((?:m|c)?tsx?)$/)(A.lastNonEmpty(segments)), () => segments.length > 1),
+    O.filter(kind, () => segments.length > 1),
     {
       onNone: () => fromPackage,
-      onSome: (found) => `${A.headNonEmpty(segments)}/**/*.${A.join(A.drop(found, 1), ".")}`
+      onSome: ({ ending, extension }) => `${A.headNonEmpty(segments)}/**/*.${ending}.${extension}`
     }
   )
 })
@@ -388,9 +396,9 @@ const startsOf: Readonly<Record<Side, (file: string) => boolean>> = {
 }
 
 const isRelative = (specifier: string): boolean => Str.startsWith("./")(specifier) || Str.startsWith("../")(specifier)
-const isCode = (file: string): boolean => O.isSome(Str.match(/\.[mc]?[jt]sx?$/)(file))
+const isCode = S.is(CodeFile)
 /** A TypeScript file of the package a task's inputs may name, so a walk starts from it: a test, a helper, a mutant. */
-const isOwnCode = (file: string): boolean => O.isSome(Str.match(/\.(m|c)?tsx?$/)(file))
+const isOwnCode = S.is(TypeScriptFile)
 
 /** The path a specifier names, its `?query` and `#hash` cut off: `./a.csv` of `./a.csv?raw`. */
 const pathOf = (specifier: string): string => A.headNonEmpty(Str.split(/[?#]/)(specifier))
@@ -660,20 +668,20 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
             turbo: repo.relative(turboFile, repo.root)
           }
           const toAdd = globFor(fromPackage, fromRoot)
-          return O.match(reading.takenBy, {
-            onSome: (glob) => A.of<ModelInputsFinding>(ModelInputsFinding.cases.TakenOut.make({ ...where, glob })),
-            onNone: () =>
-              reading.kept
-                ? A.empty<ModelInputsFinding>()
-                : A.of<ModelInputsFinding>(
-                    written
-                      ? ModelInputsFinding.cases.Unmatched.make({ ...where, glob: toAdd })
-                      : ModelInputsFinding.cases.Outside.make({
-                          ...where,
-                          dir: repo.relative(workspace.dir, repo.root),
-                          glob: toAdd
-                        })
-                  )
+          return Reading.match(reading, {
+            TakenOut: ({ glob }) =>
+              A.of<ModelInputsFinding>(ModelInputsFinding.cases.TakenOut.make({ ...where, glob })),
+            Read: () => A.empty<ModelInputsFinding>(),
+            Missing: () =>
+              A.of<ModelInputsFinding>(
+                written
+                  ? ModelInputsFinding.cases.Unmatched.make({ ...where, glob: toAdd })
+                  : ModelInputsFinding.cases.Outside.make({
+                      ...where,
+                      dir: repo.relative(workspace.dir, repo.root),
+                      glob: toAdd
+                    })
+              )
           })
         })
       )

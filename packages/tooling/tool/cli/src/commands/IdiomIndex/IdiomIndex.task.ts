@@ -21,7 +21,7 @@ import * as Str from "effect/String"
 import type { RepoError } from "../../Cli.errors.ts"
 import { mapFileError } from "./IdiomIndex.errors.ts"
 import type { IdiomIndexDirectory, IdiomIndexFile } from "./IdiomIndex.schema.ts"
-import { IdiomIndexDrift } from "./IdiomIndex.schema.ts"
+import { IdiomIndexDrift, IdiomIndexDriftChange } from "./IdiomIndex.schema.ts"
 
 const byFile: Order.Order<IdiomIndexDrift> = Order.mapInput(Order.String, (drift: IdiomIndexDrift) => drift.file)
 
@@ -137,10 +137,11 @@ export const writeIdiomIndexDirectory: {
     const { fs, path, absolute } = yield* openIndexFolder(self)
     const drift = yield* diffIdiomIndexDirectory(self, files)
     yield* fs.makeDirectory(absolute, { recursive: true }).pipe(mapFileError(`could not create ${self.directory}`))
-    const extra = A.filter(drift, (entry) => entry.change === "extra")
+    const isExtra = (entry: IdiomIndexDrift): boolean => IdiomIndexDriftChange.is.extra(entry.change)
+    const extra = A.filter(drift, isExtra)
     const staleNames = HashSet.fromIterable(
       A.map(
-        A.filter(drift, (entry) => entry.change !== "extra"),
+        A.filter(drift, (entry) => !isExtra(entry)),
         (entry) => entry.file
       )
     )

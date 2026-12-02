@@ -11,6 +11,8 @@
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
+
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import type { HeldByImport } from "./values/HeldByImport.value.ts"
 
@@ -25,7 +27,7 @@ export interface HeldItemsShape {
   readonly ofImport: (key: {
     readonly organizationId: string
     readonly importId: ImportKey
-  }) => Effect.Effect<HeldByImport>
+  }) => Effect.Effect<HeldByImport, StorageUnavailable>
 }
 
 /**

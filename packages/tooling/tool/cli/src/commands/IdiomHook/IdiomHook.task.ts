@@ -30,7 +30,6 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
-import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
 import type { IdiomScanner } from "./IdiomHook.rules.ts"
@@ -41,7 +40,7 @@ import {
   IdiomHookOutput,
   IdiomScanSource,
   IdiomSeenHints,
-  isSeenDigest
+  StatePath
 } from "./IdiomHook.schema.ts"
 
 const STATE_LIMIT = 2000
@@ -111,11 +110,7 @@ const readSeen = Effect.fn("IdiomHook.readSeenHints")(function* (
     onSome: (file) =>
       fs
         .readFileString(file)
-        .pipe(
-          Effect.flatMap(S.decodeUnknownEffect(SeenHintsJson)),
-          Effect.map(A.filter(isSeenDigest)),
-          Effect.orElseSucceed(A.empty<string>)
-        )
+        .pipe(Effect.flatMap(S.decodeUnknownEffect(SeenHintsJson)), Effect.orElseSucceed(A.empty<string>))
   })
 })
 
@@ -379,7 +374,7 @@ export const idiomHookMain: {
     > {
       const stdio = yield* Stdio.Stdio
       const stdin = yield* stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)
-      const statePath = yield* Config.option(Config.String(stateEnv)).pipe(Config.map(O.filter(Str.isNonEmpty)))
+      const statePath = yield* Config.option(Config.schema(StatePath, stateEnv)).pipe(Config.map(O.flatten))
       const output = yield* idiomHookOutput(self, stdin, statePath)
       yield* O.match(output, {
         onNone: () => Effect.void,

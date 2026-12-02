@@ -39,8 +39,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { silencedBy } from "./internal/directives.ts"
 import { notReadOf, statementFindings, statementLawOf } from "./internal/statementLaw.ts"
-import type { ThrowForm } from "./internal/throwCode.ts"
-import { readThrow, throwHelper } from "./internal/throwCode.ts"
+import { ThrowForm, readThrow, throwHelper } from "./internal/throwCode.ts"
 import { vendoredFolders } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Throw.rules")
@@ -163,11 +162,10 @@ export const throwStatements = statementLawOf<ThrowFinding, ThrowForm>({
   read: readThrow,
   // The helper is a test double's: a test names it, and any other file is refused.
   found: ({ file, statement: { form, inExample, line } }): ReadonlyArray<ThrowFinding> =>
-    form === "throw"
-      ? A.of(ThrowFinding.cases.At.make({ place: `${file}:${line}`, inExample }))
-      : isTestFile(file)
-        ? A.empty()
-        : A.of(ThrowFinding.cases.Helper.make({ place: `${file}:${line}` })),
+    ThrowForm.match(form, {
+      throw: () => A.of(ThrowFinding.cases.At.make({ place: `${file}:${line}`, inExample })),
+      helper: () => (isTestFile(file) ? A.empty() : A.of(ThrowFinding.cases.Helper.make({ place: `${file}:${line}` })))
+    }),
   make: {
     clean: () => ThrowFinding.cases.Clean.make({}),
     refused: () => ThrowFinding.cases.Refused.make({}),

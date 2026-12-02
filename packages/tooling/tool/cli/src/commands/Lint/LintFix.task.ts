@@ -11,12 +11,12 @@ import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import type * as PlatformError from "effect/PlatformError"
 import type * as Scope from "effect/Scope"
-import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { readEntries } from "../../Text.schema.ts"
 import type { LintFixStep } from "./LintFix.schema.ts"
 import { LintFixInput, lintFixPlan } from "./LintFix.schema.ts"
 
@@ -44,14 +44,11 @@ const filesToFix = Effect.fn("LintFix.files")(function* (
         ""
       )}`
     })
-  const listed = A.filter(
-    Str.split("\0")(
-      A.join(
-        A.map(answers, (answer) => answer.stdout),
-        ""
-      )
-    ),
-    Str.isNonEmpty
+  const listed = yield* readEntries(
+    A.join(
+      A.map(answers, (answer) => answer.stdout),
+      ""
+    )
   )
   return yield* Effect.filter(listed, (file) => repo.exists(repo.join(repo.root, file)))
 })

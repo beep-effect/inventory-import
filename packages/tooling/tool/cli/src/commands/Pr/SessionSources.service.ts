@@ -24,8 +24,10 @@ import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Repo } from "../../Repo.service.ts"
+import { readLine } from "../../Text.schema.ts"
 import { SessionKey } from "./Provenance.schema.ts"
 import type { T3Thread } from "./Sources.schema.ts"
 import {
@@ -110,12 +112,20 @@ export const codexRootQuery = (threadId: SessionKey): string =>
     "\n"
   )
 
+/**
+ * The kind of a transcript line, as Claude Code writes it. The line's word is read as any string and asked with this
+ * kit, so a kind Claude Code adds later is passed over instead of refusing the line.
+ */
+const TranscriptLineType = LiteralKit(["assistant", "user"])
+
 /** The last assistant message's model among a transcript's lines, read from the end. */
 const lastModel = (text: string): O.Option<string> =>
   A.findFirst(A.reverse(Str.split("\n")(text)), (line) =>
     Str.includes('"assistant"')(line)
       ? O.flatMap(S.decodeOption(S.fromJsonString(ClaudeTranscriptLine))(line), (record) =>
-          record.type === "assistant" ? O.flatMap(record.message, (message) => message.model) : O.none()
+          TranscriptLineType.is.assistant(record.type)
+            ? O.flatMap(record.message, (message) => message.model)
+            : O.none()
         )
       : O.none()
   )
@@ -265,7 +275,7 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
         const answer = yield* repo
           .run("git", ["config", "--get", "beep.provenance.titles"], { stdin: "" })
           .pipe(Effect.mapError(failed("git config beep.provenance.titles")))
-        if (answer.code === 0) return O.some(Str.trim(answer.stdout))
+        if (answer.code === 0) return yield* Effect.asSome(readLine(answer.stdout))
         if (answer.code === 1 && Str.isEmpty(Str.trim(answer.stderr))) return O.none()
         return yield* LookupFailed.make({
           lookup: "git config beep.provenance.titles",

@@ -20,7 +20,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { arrayOf, fits, renderArray, stringsIn } from "../../Sync.rules.ts"
 import { syncSentence } from "../../Sync.schema.ts"
-import { hasModuleFolders } from "../Laws/internal/moduleFoldersCode.ts"
+import { ModuleName, hasModuleFolders } from "../Laws/internal/moduleFoldersCode.ts"
 import { uiPackageOf } from "../Laws/internal/uiPackages.ts"
 import type { PackageRequest, PackageRuns } from "./CreatePackage.schema.ts"
 import {
@@ -33,7 +33,6 @@ import {
   FamilyName,
   FoundationKind,
   FoundationPackage,
-  ModuleName,
   PackageName,
   PackageTarget,
   ToolingPackage,

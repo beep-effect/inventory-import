@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import { decidedByNobody } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
@@ -20,38 +21,35 @@ import { Activity } from "@inventory/kernel/Activity"
 import type { CatalogState } from "../Catalog.memory.ts"
 import { plannedItems } from "../Confirm/Confirm.rules.ts"
 import { stillAsRead } from "../Import/Rematch.rules.ts"
+import { takeBackCounts } from "../Import/TakeBackHistory.rules.ts"
 import type { ConfirmWrite } from "../Import/values/ConfirmWrite.value.ts"
-import type { Confirmed } from "../Import/values/Confirmed.value.ts"
-import { confirmClosed, confirmItemsChanged, confirmMoved, confirmWritten } from "../Import/values/Confirmed.value.ts"
+import { Confirmed } from "../Import/values/Confirmed.value.ts"
+import { DraftStamp } from "../Import/values/DraftStamp.value.ts"
 import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
-import type { TookBack } from "../Import/values/TookBack.value.ts"
-import { nothingInForce, tookBack } from "../Import/values/TookBack.value.ts"
+import { TookBack } from "../Import/values/TookBack.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import type { MemSet } from "./memoryRows.ts"
-import { MemChange, MemConfirm, MemDecision, MemItem, MemOutcome, MemReplaced } from "./memoryRows.ts"
+import {
+  MemChange,
+  MemConfirm,
+  MemDecision,
+  MemItem,
+  MemOutcome,
+  MemReplaced,
+  MemTakeBack,
+  MemUpdate
+} from "./memoryRows.ts"
 import { inForce, mapDraft, readNow, sameDraft } from "./memoryState.ts"
 
-// The fields a replace writes over and a take-back puts back: every value but the SKU and the item's origin.
+// The fields a replace writes over and a take-back puts back: every value of `ItemFields` but the SKU, over the item's
+// origin.
 const withFields: {
   (fields: ItemFields): (item: StoredItem) => StoredItem
   (item: StoredItem, fields: ItemFields): StoredItem
-} = dual(2, (item: StoredItem, fields: ItemFields): StoredItem => ({
-  ...item,
-  name: fields.name,
-  description: fields.description,
-  category: fields.category,
-  uom: fields.uom,
-  unitCost: fields.unitCost,
-  quantityOnHand: fields.quantityOnHand,
-  reorderPoint: fields.reorderPoint,
-  stocking: fields.stocking,
-  lotTracked: fields.lotTracked,
-  tags: fields.tags,
-  firstReceivedOn: fields.firstReceivedOn,
-  dimensions: fields.dimensions,
-  vendors: fields.vendors
-}))
+} = dual(2, (item: StoredItem, fields: ItemFields): StoredItem =>
+  StoredItem.make({ ...item, ...Struct.omit(fields, ["sku"]) })
+)
 
 // -- The confirm, as one step -----------------------------------------------------------------------------------
 
@@ -74,12 +72,14 @@ export const commitStep: {
       state.drafts,
       (entry) => sameDraft(org, write.draft)(entry) && DraftStatus.is.open(entry.draft.status)
     )
-    if (O.isNone(open)) return [confirmClosed, state]
+    if (O.isNone(open)) return [Confirmed.cases.closed.make({}), state]
     // Made on another revision than the draft is at: nothing is written.
-    if (open.value.draft.revision !== write.expected) return [confirmMoved(open.value.draft.revision), state]
+    if (open.value.draft.revision !== write.expected)
+      return [Confirmed.cases.moved.make({ revision: open.value.draft.revision }), state]
     // A stored item, created row or suggestion the confirm's judgement read changed since: nothing is written, and the
     // confirm is judged again.
-    if (!stillAsRead(write.read)(readNow(state, org, write.draft))) return [confirmItemsChanged, state]
+    if (!stillAsRead(write.read)(readNow(state, org, write.draft)))
+      return [Confirmed.cases.itemsChanged.make({}), state]
     const at = audit.createdAt
     const written = plannedItems(write.plan)
     const ready = A.filter(written, PlannedRow.guards.ready)
@@ -103,8 +103,7 @@ export const commitStep: {
                 confirm: write.confirm,
                 rowNumber: row.rowNumber,
                 part: row.part,
-                updatedBy: O.none(),
-                updatedAt: O.none()
+                updated: O.none()
               },
               { disableChecks: true }
             )
@@ -148,8 +147,7 @@ export const commitStep: {
           ? {
               ...entry,
               item: { ...withFields(entry.item, row.item), revision: entry.item.revision + 1 },
-              updatedBy: O.some<string>(audit.actorName),
-              updatedAt: O.some(at)
+              updated: O.some(MemUpdate.make({ by: audit.actorName, at }))
             }
           : entry
       )
@@ -268,10 +266,7 @@ export const commitStep: {
       updated: count("updated"),
       already: count("already"),
       notImported: count("notImported"),
-      takeBack: O.none(),
-      removed: 0,
-      restored: 0,
-      kept: 0
+      takeBack: O.none()
     })
     const said = Activity.make({
       ...audit,
@@ -307,14 +302,13 @@ export const commitStep: {
           // One revision on: a confirmed import is never taken for the open one of the same revision.
           revision: entry.draft.revision + 1,
           // What its matches took back is let go: there is nothing left to name, and from this revision on it is kept again.
-          takenBackJson: "[]",
+          takenBack: [],
           takenBackFrom: entry.draft.revision + 1,
-          importedBy: O.some<string>(audit.actorName),
-          importedAt: O.some(at)
+          confirmed: O.some(DraftStamp.make({ by: audit.actorName, at }))
         }
       })
     )
-    return [confirmWritten, next]
+    return [Confirmed.cases.confirmed.make({}), next]
   }
 )
 
@@ -399,7 +393,7 @@ export const takeBackStep: {
     inForce(confirm) &&
     A.contains(write.confirms, confirm.id)
   const marked = A.map(A.filter(state.confirms, mine), (confirm) => confirm.id)
-  if (A.isReadonlyArrayEmpty(marked)) return [nothingInForce, state]
+  if (A.isReadonlyArrayEmpty(marked)) return [TookBack.cases.nothingInForce.make({}), state]
   const isMarked = (confirm: ConfirmId): boolean => A.contains(marked, confirm)
 
   // One pass marks the copies it will use, then writes them; a second pass reaches an item two confirms of this
@@ -439,8 +433,7 @@ export const takeBackStep: {
           onSome: (copy) => ({
             ...entry,
             item: { ...withFields(entry.item, fieldsOf(copy.before.item)), revision: copy.before.item.revision },
-            updatedBy: copy.before.updatedBy,
-            updatedAt: copy.before.updatedAt
+            updated: copy.before.updated
           })
         }
       )
@@ -459,24 +452,29 @@ export const takeBackStep: {
     isMarked(confirm.id) && confirm.organizationId === org
       ? {
           ...confirm,
-          takeBack: O.some({ id: write.takeBack, byName: takenBackBy, at }),
-          removed: A.countBy(put.items, (entry) => ofConfirm(confirm.id)(entry) && entry.item.revision === 1),
-          restored: A.countBy(put.replaced, (copy) => copiesOf(confirm.id)(copy) && copy.restored),
-          kept:
-            A.countBy(put.items, (entry) => ofConfirm(confirm.id)(entry) && entry.item.revision > 1) +
-            A.countBy(put.replaced, (copy) => copiesOf(confirm.id)(copy) && !copy.restored)
+          takeBack: O.some(
+            MemTakeBack.make({
+              id: write.takeBack,
+              byName: takenBackBy,
+              at,
+              removed: A.countBy(put.items, (entry) => ofConfirm(confirm.id)(entry) && entry.item.revision === 1),
+              restored: A.countBy(put.replaced, (copy) => copiesOf(confirm.id)(copy) && copy.restored),
+              kept:
+                A.countBy(put.items, (entry) => ofConfirm(confirm.id)(entry) && entry.item.revision > 1) +
+                A.countBy(put.replaced, (copy) => copiesOf(confirm.id)(copy) && !copy.restored)
+            })
+          )
         }
       : confirm
   )
-  const sum = (read: (confirm: MemConfirm) => number): number =>
-    A.reduce(
-      A.filter(confirms, (confirm) => isMarked(confirm.id) && confirm.organizationId === org),
-      0,
-      (total, confirm) => total + read(confirm)
+  const { removed, restored, kept } = takeBackCounts(
+    A.getSomes(
+      A.map(
+        A.filter(confirms, (confirm) => isMarked(confirm.id) && confirm.organizationId === org),
+        (confirm) => confirm.takeBack
+      )
     )
-  const removed = sum((confirm) => confirm.removed)
-  const restored = sum((confirm) => confirm.restored)
-  const kept = sum((confirm) => confirm.kept)
+  )
   const said = Activity.make({
     ...audit,
     action: "Took back an import",
@@ -538,5 +536,5 @@ export const takeBackStep: {
       }
     })
   )
-  return [tookBack, next]
+  return [TookBack.cases.tookBack.make({}), next]
 })

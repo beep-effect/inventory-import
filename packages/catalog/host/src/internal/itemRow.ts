@@ -19,7 +19,8 @@ import { stockingColumns, stockingToColumns } from "./stockingColumns.ts"
 const fields = {
   ...Struct.omit(StoredItem.fields, ["stocking"]),
   lotTracked: S.BooleanFromBit,
-  tags: S.String.pipe(S.Array, S.fromJsonString),
+  // Read through the item's own tags field: tags stored before they were checked read lower case, each once.
+  tags: StoredItem.fields.tags.pipe(S.fromJsonString),
   dimensions: Dimensions.pipe(S.fromJsonString, S.OptionFromNullOr),
   vendors: Vendor.pipe(S.Array, S.fromJsonString)
 }
@@ -78,6 +79,26 @@ export const storedItem = (row: ItemRow): StoredItem => {
   const { discontinuedOn, isActive, ...rest } = row
   // Decoded from the row: not checked again.
   return StoredItem.make({ ...rest, stocking: stockingOf({ isActive, discontinuedOn }) }, { disableChecks: true })
+}
+
+/**
+ * An item row read as the item it holds, in one decode: every reader of items takes it as its result. Items are
+ * written by their own insert and edit schemas, so this codec does not encode.
+ */
+export const StoredItemFromRow = ItemRow.pipe(
+  S.decodeTo(S.toType(StoredItem), {
+    decode: SchemaGetter.transform(storedItem),
+    encode: SchemaGetter.forbidden(() => "An item is written by its insert or edit, never back into a read row")
+  }),
+  S.annotate({ identifier: "StoredItemFromRow", description: "An item row read as the item it holds" })
+)
+
+/** The decoded value of `StoredItemFromRow`. */
+export type StoredItemFromRow = typeof StoredItemFromRow.Type
+
+/** `StoredItemFromRow` as SQLite stores it. */
+export declare namespace StoredItemFromRow {
+  export type Encoded = ItemRow.Encoded
 }
 
 /** The columns of `item` that `ItemRow` reads, in one place for every query that answers items. */

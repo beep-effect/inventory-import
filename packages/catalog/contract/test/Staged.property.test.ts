@@ -131,7 +131,9 @@ describe("a staged head's notes", () => {
   it.prop(
     "an upload sends at most the most a file may carry: that many is accepted, one more refused",
     [Arbitrary.schema(UploadHead), Arbitrary.schema(StagedNote)],
-    ([head, note]) => {
+    ([head, drawn]) => {
+      // As a reader writes it: the note names each row once.
+      const note = StagedNote.make({ ...drawn, rows: A.dedupe(drawn.rows) })
       const full = [...head.notes, ...copies(note, maxNotes - head.notes.length)]
       expect(full.length).toBe(1000)
       expect(copies(note, maxNotes - full.length)).toEqual([])

@@ -11,6 +11,7 @@ import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -40,7 +41,8 @@ import {
 import { IncompleteCacheSettings } from "@beep/infra/TurboCache"
 
 import ciWorkflow from "../../../.github/workflows/ci.yml?raw"
-import { assertDiesWith } from "./assertDiesWith.ts"
+import { refusalsAsConfig } from "../src/internal/Deployment.config.ts"
+import { assertRefusedAsConfig } from "./assertRefused.ts"
 
 const collections = {
   kind: "ProviderCollection",
@@ -73,7 +75,7 @@ const declarationLayer = ({ stage, env }: { readonly stage: string; readonly env
     Alchemy.inMemoryState()
   )
 
-const githubForStage = github.pipe(InfraStage.provided)
+const githubForStage = github.pipe(InfraStage.provided, refusalsAsConfig)
 const declarations = githubForStage.pipe(Effect.andThen(Alchemy.Stack))
 
 const previewEmailList = "  Ben@Example.test, qa@example.test "
@@ -81,8 +83,8 @@ const signUpList = "invite@example.test"
 const modelKeyValue = "synthetic-model-key"
 
 const repoSettings = {
-  PRODUCTION_CLOUDFLARE_ACCOUNT_ID: "production-account",
-  PREVIEW_CLOUDFLARE_ACCOUNT_ID: "preview-account",
+  PRODUCTION_CLOUDFLARE_ACCOUNT_ID: "0123456789abcdef0123456789abcdef",
+  PREVIEW_CLOUDFLARE_ACCOUNT_ID: "fedcba9876543210fedcba9876543210",
   PREVIEW_CLOUDFLARE_API_TOKEN: "synthetic-preview-token",
   PRODUCTION_APPROVER: "release-reviewer",
   SIGN_UP: signUpList,
@@ -203,22 +205,24 @@ layer(
       })
       // No email is ever written as a variable, and each environment holds its own account.
       expect(environmentsOfVariables(stack)).toEqual([
-        ["CLOUDFLARE_ACCOUNT_ID", "Production", "production-account"],
+        ["CLOUDFLARE_ACCOUNT_ID", "Production", "0123456789abcdef0123456789abcdef"],
         ["DEPLOY_WITHOUT_MODEL_KEY", "Production", "false"],
-        ["CLOUDFLARE_ACCOUNT_ID", "Preview", "preview-account"],
-        ["CLOUDFLARE_ACCOUNT_ID", "Staging", "preview-account"],
+        ["CLOUDFLARE_ACCOUNT_ID", "Preview", "fedcba9876543210fedcba9876543210"],
+        ["CLOUDFLARE_ACCOUNT_ID", "Staging", "fedcba9876543210fedcba9876543210"],
         ["TURBO_CACHE_API", undefined, cacheSettings.TURBO_CACHE_API],
         ["TURBO_CACHE_TEAM", undefined, "inventory"]
       ])
       const token = stack.resources.ProductionDeployToken
       assertDefined(token)
       expect(token.Props).toMatchObject({
-        accountId: "production-account",
+        accountId: "0123456789abcdef0123456789abcdef",
         policies: [
-          { resources: { "com.cloudflare.api.account.production-account": "*" } },
+          { resources: { "com.cloudflare.api.account.0123456789abcdef0123456789abcdef": "*" } },
           {
             resources: {
-              "com.cloudflare.api.account.production-account": { "com.cloudflare.api.account.zone.*": "*" }
+              "com.cloudflare.api.account.0123456789abcdef0123456789abcdef": {
+                "com.cloudflare.api.account.zone.*": "*"
+              }
             }
           }
         ]
@@ -389,6 +393,12 @@ for (const { name, env, defect } of [
     defect: MissingModelKey.make({ stage: "prod", variable: "OPENROUTER_API_KEY" })
   },
   {
+    // Read as the preview's own deploy reads it: a blank list is no list, in the same words.
+    name: "a blank list of who may open a preview",
+    env: { ...repoSettings, DEPLOY_WITHOUT_MODEL_KEY: "true", PREVIEW_ACCESS: " \t " },
+    defect: MissingPreviewAccess.make({ stage: anyPreviewStage, variable: "PREVIEW_ACCESS", reason: "unset" })
+  },
+  {
     name: "a list of who may open a preview that is no list of emails",
     env: { ...repoSettings, DEPLOY_WITHOUT_MODEL_KEY: "true", PREVIEW_ACCESS: "everyone" },
     defect: MissingPreviewAccess.make({ stage: anyPreviewStage, variable: "PREVIEW_ACCESS", reason: "unreadable" })
@@ -400,7 +410,48 @@ for (const { name, env, defect } of [
       Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof declarations>> {
         const exit = yield* Effect.exit(githubForStage)
         const stack = yield* Alchemy.Stack
-        assertDiesWith(exit, defect)
+        assertRefusedAsConfig(exit, defect)
+        expect(A.filter(R.keys(stack.resources), Str.startsWith("TurboCache"))).toEqual([])
+      })
+    )
+  })
+}
+
+// A setting that is there and cannot be what it names stops the stack where it is read, in words naming the variable,
+// before it goes into a token's policy, a reviewer list or a GitHub variable (settings are decoded at start-up).
+for (const { name, env, variable } of [
+  {
+    name: "a blank production account id",
+    env: { ...repoSettings, DEPLOY_WITHOUT_MODEL_KEY: "true", PRODUCTION_CLOUDFLARE_ACCOUNT_ID: " " },
+    variable: "PRODUCTION_CLOUDFLARE_ACCOUNT_ID"
+  },
+  {
+    name: "a preview account id that is no account id",
+    env: { ...repoSettings, DEPLOY_WITHOUT_MODEL_KEY: "true", PREVIEW_CLOUDFLARE_ACCOUNT_ID: "preview-account" },
+    variable: "PREVIEW_CLOUDFLARE_ACCOUNT_ID"
+  },
+  {
+    name: "a blank approver",
+    env: { ...repoSettings, DEPLOY_WITHOUT_MODEL_KEY: "true", PRODUCTION_APPROVER: "" },
+    variable: "PRODUCTION_APPROVER"
+  },
+  {
+    name: "a cache address with no scheme",
+    env: { ...repoSettings, ...cacheSettings, DEPLOY_WITHOUT_MODEL_KEY: "true", TURBO_CACHE_API: "cache.example" },
+    variable: "TURBO_CACHE_API"
+  }
+]) {
+  layer(declarationLayer({ stage: "prod", env }))(`GitHub declarations with ${name}`, (it) => {
+    it.effect(
+      "stop, naming the variable, and write no cache setting",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof declarations>> {
+        const exit = yield* Effect.exit(githubForStage)
+        const stack = yield* Alchemy.Stack
+        const words = Result.match(Exit.findError(exit), {
+          onFailure: () => "declared without a refusal",
+          onSuccess: (refusal) => String(refusal)
+        })
+        expect(words).toContain(variable)
         expect(A.filter(R.keys(stack.resources), Str.startsWith("TurboCache"))).toEqual([])
       })
     )
@@ -408,7 +459,7 @@ for (const { name, env, defect } of [
 }
 
 const sharedPassword = "synthetic-shared-password"
-const inventoryForStage = inventory.pipe(InfraStage.provided)
+const inventoryForStage = inventory.pipe(InfraStage.provided, refusalsAsConfig)
 
 layer(declarationLayer({ stage: "prod", env: { OPENROUTER_API_KEY: modelKeyValue, SIGN_UP: signUpList } }))(
   "production inventory",
@@ -637,7 +688,7 @@ for (const { stage, env, defect } of [
       > {
         const exit = yield* Effect.exit(inventoryForStage)
         const stack = yield* Alchemy.Stack
-        assertDiesWith(exit, defect)
+        assertRefusedAsConfig(exit, defect)
         expect(stack.resources.Website).toBeUndefined()
       })
     )

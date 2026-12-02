@@ -31,12 +31,14 @@ import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { Identity } from "@inventory/kernel/Identity"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { authSettings } from "./Auth.config.ts"
 import { SessionLookupLive } from "./SessionLookup.adapter.ts"
 import { decodedSeededAccounts, testAccountPassword } from "./internal/TestAccounts.ts"
 import { $AccessHostId } from "./internal/identity.ts"
 import { signedIn } from "./internal/signedIn.ts"
+import { sessionRefused } from "./internal/storage.ts"
 
 const $I = $AccessHostId.create("SessionIdentity")
 
@@ -52,7 +54,7 @@ export const SessionIdentityLive: Layer.Layer<Identity, never, BetterAuth | Memb
     return Identity.of(
       Effect.fn("Identity.provide")(function* (httpEffect): Effect.fn.Return<
         HttpServerResponse.HttpServerResponse,
-        NotSignedIn | Types.unhandled,
+        NotSignedIn | StorageUnavailable | Types.unhandled,
         HttpServerRequest.HttpServerRequest
       > {
         const request = yield* HttpServerRequest.HttpServerRequest
@@ -81,7 +83,7 @@ export const SessionIdentityLive: Layer.Layer<Identity, never, BetterAuth | Memb
  */
 export interface SessionsShape {
   /** The session answer for the request with these headers: who is signed in, where, and the sign-in features. */
-  readonly state: (headers: Headers) => Effect.Effect<SessionState>
+  readonly state: (headers: Headers) => Effect.Effect<SessionState, StorageUnavailable>
 }
 
 /**
@@ -103,7 +105,7 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I`Sess
         const userIds = A.map(decodedSeededAccounts, (account) => account.userId)
         const state: SessionsShape["state"] = Effect.fn("Sessions.state")(function* (
           headers: Headers
-        ): Effect.fn.Return<SessionState> {
+        ): Effect.fn.Return<SessionState, StorageUnavailable> {
           // A stage with its own password for the test accounts never offers them in one click: the page would
           // have to hand that password to whoever opens it.
           const accounts = yield* settings.testAccounts && O.isNone(settings.testAccountPassword)
@@ -116,7 +118,7 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I`Sess
             pwnedPasswordCheck: settings.pwnedPasswordCheck,
             signUp: signUpOfferOf(settings.signUp)
           })
-          const session = yield* auth.session(headers).pipe(Effect.orDie)
+          const session = yield* auth.session(headers).pipe(sessionRefused)
           const user = yield* signedIn(session)
           return yield* accessHandlers
             .sessionState({ user, features })

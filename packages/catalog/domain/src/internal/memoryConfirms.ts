@@ -44,10 +44,12 @@ import { TakeBackCounts } from "../Import/values/TakeBackCounts.value.ts"
 import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
 import type { TookBack } from "../Import/values/TookBack.value.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
+import { splitPartOf } from "../values/SplitPart.value.ts"
 import type { MemConfirm, MemItem, MemOutcome, MemReplaced } from "./memoryRows.ts"
 import type { TwinParts } from "./memoryState.ts"
 import { inForce, sameDraft } from "./memoryState.ts"
 import { commitStep, takeBackStep } from "./memorySteps.ts"
+import { ownValue } from "./ownValue.ts"
 
 const byMoment = Order.mapInput(DateTime.Order, (confirm: MemConfirm) => confirm.at)
 
@@ -134,7 +136,7 @@ export const memoryConfirms = ({
                     batchId: row.id,
                     by: taken.byName,
                     at: taken.at,
-                    ...sumTakeBackHistory(sameTakeBack(row))
+                    ...sumTakeBackHistory(A.getSomes(A.map(sameTakeBack(row), (same) => same.takeBack)))
                   })
                 ]
               : []
@@ -196,7 +198,8 @@ export const memoryConfirms = ({
         const replaced = changedReplaced(kept)
         const all = A.dedupeWith([...created, ...replaced], (a, b) => a.item.id === b.item.id)
         // An item with no recorded update sorts after every one that has one.
-        const when = (entry: MemItem): O.Option<number> => O.map(entry.updatedAt, DateTime.toEpochMillis)
+        const when = (entry: MemItem): O.Option<number> =>
+          O.map(entry.updated, (update) => DateTime.toEpochMillis(update.at))
         return A.sort(
           all,
           Order.combine(
@@ -210,8 +213,8 @@ export const memoryConfirms = ({
           ChangedItem.make({
             sku: entry.item.sku,
             name: entry.item.name,
-            changedBy: entry.updatedBy,
-            changedAt: entry.updatedAt
+            changedBy: O.map(entry.updated, (update) => update.by),
+            changedAt: O.map(entry.updated, (update) => update.at)
           })
         )
       const changed = changedOf(false)
@@ -328,7 +331,7 @@ export const memoryConfirms = ({
               importId: entry.importId,
               fileName: draft.draft.fileName,
               rowNumber: entry.rowNumber,
-              part: entry.part === 0 ? O.none() : O.some(entry.part),
+              part: splitPartOf(entry.part),
               sku: entry.sku,
               change: entry.change,
               decidedByName: entry.decidedByName,
@@ -429,7 +432,7 @@ export const memoryConfirms = ({
       { concurrency: 1 }
     )
     return yield* Ref.modify(ref, (state) => commitStep(state, write, unsaved))
-  }, Effect.orDie)
+  }, ownValue("ImportStore.commit: an unsaved decision did not encode"))
   const takeBack: ImportStoreShape["takeBack"] = Effect.fnUntraced(function* (
     write: TakeBackWrite
   ): Effect.fn.Return<TookBack> {
@@ -496,7 +499,7 @@ export const memoryConfirms = ({
         return A.map(rows, (row): RowOutcome =>
           outcomeOf({
             rowNumber: row.rowNumber,
-            part: row.part === 0 ? O.none() : O.some(row.part),
+            part: splitPartOf(row.part),
             sku: row.sku,
             name: row.name,
             outcome: row.outcome,

@@ -358,22 +358,18 @@ const reactFaults = (program: Node): ReadonlyArray<Hit> =>
               }
             ]
       }
-      return O.contains(
-        A.findFirst(specifiers, (one) => one.kind !== "namespace"),
-        specifier
-      )
+      const picked = A.filter(specifiers, (one) => one.kind !== "namespace")
+      return A.isReadonlyArrayNonEmpty(picked) && O.contains(A.head(picked), specifier)
         ? [
             {
               offset: node.start,
               inComment: false,
               fault: ImportFault.cases.ReactNamed.make({
-                imported: A.map(
-                  A.filter(specifiers, (one) => one.kind !== "namespace"),
-                  (one) =>
-                    Match.value(one.kind).pipe(
-                      Match.when("default", () => "default"),
-                      Match.orElse(() => one.imported)
-                    )
+                imported: A.map(picked, (one) =>
+                  Match.value(one.kind).pipe(
+                    Match.when("default", () => "default"),
+                    Match.orElse(() => one.imported)
+                  )
                 ),
                 source,
                 write,

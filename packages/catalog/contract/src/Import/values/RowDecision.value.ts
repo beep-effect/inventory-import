@@ -16,7 +16,7 @@ import * as SchemaParser from "effect/SchemaParser"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Tuple from "effect/Tuple"
 
-import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
+import { emptyWhenLeftOut } from "@beep/schema/Wire"
 
 import { fields } from "../../values/Field.value.ts"
 import { RowPlace, hasKeep, placeKept, placeLeftOut, placeOpen } from "./RowPlace.value.ts"
@@ -35,6 +35,8 @@ const fieldList = S.Array(fieldName).check(S.isUnique(), S.isMaxLength(fields.le
 // Values typed by field: at most one a field.
 const editsByField = S.Record(fieldName, bounded(32767)).check(S.isMaxProperties(fields.length))
 
+// Each key's description sits on the schema of what is stored, before the key is made optional, so the published
+// document, which shows the stored form, keeps it.
 // A flag says something only when true, and a list or a record only when it holds something: the stored form leaves
 // the key out otherwise, as it always has, so a draft saved by any build reads, and one saved now looks the same.
 const noFlag = { empty: false, isEmpty: (flag: boolean) => !flag }
@@ -45,7 +47,12 @@ export const noEdits = { empty: {}, isEmpty: R.isEmptyRecord }
 // What the stored `stored` flag can say. Left out, the person has not said (`undecided`).
 const StoredFlag = StoredChoiceKind.pick(["keep", "replace"])
 const isStoredFlag = S.is(StoredFlag)
-const storedFlag = S.optionalKey(StoredFlag).pipe(
+const storedFlag = S.optionalKey(
+  StoredFlag.annotateKey({
+    description:
+      "For a row whose SKU is stored with other values: keep the stored item (the row is skipped) or replace it with the file's row. Leave it out while the person has not said"
+  })
+).pipe(
   S.decodeTo(StoredChoiceKind.pick(StoredChoiceKind.literals), {
     decode: SchemaGetter.withDefault<StoredChoiceKind>(Effect.succeed("undecided")),
     encode: SchemaGetter.transformOptional(O.filter(isStoredFlag))
@@ -60,34 +67,46 @@ const storedFlag = S.optionalKey(StoredFlag).pipe(
  */
 export class RowDecisionFlags extends S.Opaque<RowDecisionFlags, { readonly brand: unique symbol }>()(
   S.Struct({
-    out: emptyWhenLeftOut(S.Boolean, noFlag).annotateKey({
-      description: "True: the person left the row out. Leave the key out for a row that stays in",
-      examples: [true]
-    }),
-    kept: emptyWhenLeftOut(S.Boolean, noFlag).annotateKey({
-      description:
-        "True: the person kept this row over another with the same SKU (rows 4 and 10 both say YDR-8742). Leave it out otherwise",
-      examples: [true]
-    }),
-    accepted: emptyWhenLeftOut(fieldList, noFields).annotateKey({
-      description:
-        "Fields whose proposal the person accepted: a rule's, or a stored suggestion's. Leave it out when none was accepted",
-      examples: [["unitCost"]]
-    }),
-    reverted: emptyWhenLeftOut(fieldList, noFields).annotateKey({
-      description:
-        "Fields whose fix or proposal the person undid: the file's value stands. Leave it out when nothing was undone. A field also in `accepted` is read as accepted: it was taken again after it was undone",
-      examples: [["uom"]]
-    }),
-    edits: emptyWhenLeftOut(editsByField, noEdits).annotateKey({
-      description:
-        "Values the person typed, by field. Leave it out when nothing was typed. A key that is no field is not read",
-      examples: [{ name: "Steel Tube 1in" }]
-    }),
-    stored: storedFlag.annotateKey({
-      description:
-        "For a row whose SKU is stored with other values: keep the stored item (the row is skipped) or replace it with the file's row. Leave it out while the person has not said"
-    })
+    out: emptyWhenLeftOut(
+      S.Boolean.annotateKey({
+        description: "True: the person left the row out. Leave the key out for a row that stays in",
+        examples: [true]
+      }),
+      noFlag
+    ),
+    kept: emptyWhenLeftOut(
+      S.Boolean.annotateKey({
+        description:
+          "True: the person kept this row over another with the same SKU (rows 4 and 10 both say YDR-8742). Leave it out otherwise",
+        examples: [true]
+      }),
+      noFlag
+    ),
+    accepted: emptyWhenLeftOut(
+      fieldList.annotateKey({
+        description:
+          "Fields whose proposal the person accepted: a rule's, or a stored suggestion's. Leave it out when none was accepted",
+        examples: [["unitCost"]]
+      }),
+      noFields
+    ),
+    reverted: emptyWhenLeftOut(
+      fieldList.annotateKey({
+        description:
+          "Fields whose fix or proposal the person undid: the file's value stands. Leave it out when nothing was undone. A field also in `accepted` is read as accepted: it was taken again after it was undone",
+        examples: [["uom"]]
+      }),
+      noFields
+    ),
+    edits: emptyWhenLeftOut(
+      editsByField.annotateKey({
+        description:
+          "Values the person typed, by field. Leave it out when nothing was typed. A key that is no field is not read",
+        examples: [{ name: "Steel Tube 1in" }]
+      }),
+      noEdits
+    ),
+    stored: storedFlag
   }).annotate({
     identifier: "RowDecision",
     description:

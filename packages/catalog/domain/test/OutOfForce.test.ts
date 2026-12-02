@@ -57,6 +57,7 @@ import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
 import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
 import type { CurrentActor } from "@inventory/kernel/Actor"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { as, confirmPress, marcus, stage, stagedTableOf } from "./support.ts"
 
@@ -911,7 +912,9 @@ describe("what a match took back, read from the columns at each matching", () =>
               read: noItemsRead
             })
           )
-        const property = Effect.fn("property")(function* (steps: ReadonlyArray<Step>): Effect.fn.Return<boolean> {
+        const property = Effect.fn("property")(function* (
+          steps: ReadonlyArray<Step>
+        ): Effect.fn.Return<boolean, StorageUnavailable> {
           const startChoices: ReadonlyArray<MappingChoice> = []
           const startMoves: ReadonlyArray<ColumnMove> = []
           const startDecisions: SavedDecisions = {}
@@ -936,7 +939,10 @@ describe("what a match took back, read from the columns at each matching", () =>
           const { today, model } = yield* Effect.reduce(
             steps,
             () => initial,
-            Effect.fnUntraced(function* (state: typeof initial, step: Step): Effect.fn.Return<typeof initial> {
+            Effect.fnUntraced(function* (
+              state: typeof initial,
+              step: Step
+            ): Effect.fn.Return<typeof initial, StorageUnavailable> {
               const { today, model } = state
               if (step.match) {
                 const planned = yield* planMatch({

@@ -25,7 +25,7 @@ import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Sugges
 import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 
-import { dateReadings } from "../CellReading.rules.ts"
+import { DateReadings, dateReadings } from "../CellReading.rules.ts"
 import { cellAt, cellValue, filledAt, reviewText } from "../CellRules.rules.ts"
 import { keepSome, matchColumns, totalRowNumbers } from "../Mapping.rules.ts"
 import type { ItemsOfRow } from "../Review.rules.ts"
@@ -147,8 +147,8 @@ export const makeContext = (input: {
       (row) => dateReadings(row.file[field])
     )
     return {
-      dayFirst: A.filter(readings, (r) => O.isSome(r.dayFirst) && O.isNone(r.monthFirst)).length,
-      monthFirst: A.filter(readings, (r) => O.isNone(r.dayFirst) && O.isSome(r.monthFirst)).length
+      dayFirst: A.countBy(readings, DateReadings.$is("dayFirst")),
+      monthFirst: A.countBy(readings, DateReadings.$is("monthFirst"))
     }
   }
   const used = keepSome(mapping, (match) => O.map(matchedColumn(match), (column) => column.index))

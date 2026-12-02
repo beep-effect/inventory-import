@@ -10,7 +10,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { absentAsNone } from "@inventory/kernel/Wire"
+import { absentAsNone } from "@beep/schema/Wire"
 
 import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"

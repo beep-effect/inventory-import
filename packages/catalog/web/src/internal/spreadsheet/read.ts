@@ -19,6 +19,7 @@ import { XlsxContainer } from "@beep/xlsx/XlsxDiagnostic"
 import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { maxFileBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
 import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
+import { NoteKind } from "@inventory/catalog-domain/Reading/values/NoteKind.value"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { FileKind } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
@@ -211,14 +212,15 @@ const extensionOf = (fileName: string): O.Option<string> =>
  *
  * @example looksLikeTable(readOf("Dear Sam, thanks for the order, see you soon\nBest, Pat")) // false
  */
+// The reader's notes that name rows short of the heading or past it.
+const isRaggedNote = S.is(NoteKind.pick(["shortRows", "extraCells"]))
+
 const looksLikeTable = (table: SpreadsheetTable): boolean => {
   const width = table.columns.length
   if (A.isReadonlyArrayEmpty(table.rows) || width < 2) return false
   if (A.some(table.columns, (column) => O.isNone(readPlainTextHeading(column.label)))) return false
   // Rows come padded to the heading's width; the reader's notes name the ones that were short or too long.
-  const ragged = A.dedupe(
-    A.flatMap(table.notes, (note) => (note.kind === "shortRows" || note.kind === "extraCells" ? note.rows : []))
-  )
+  const ragged = A.dedupe(A.flatMap(table.notes, (note) => (isRaggedNote(note.kind) ? note.rows : [])))
   return (table.rows.length - ragged.length) * 2 > table.rows.length
 }
 

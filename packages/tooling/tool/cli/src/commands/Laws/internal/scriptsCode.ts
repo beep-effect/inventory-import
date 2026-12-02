@@ -73,8 +73,23 @@ export declare namespace ScriptsKind {
     | "long-run"
 }
 
-/** The endings of a script file: a program for an interpreter, or a type file written for one. */
-const scriptEnding = /\.(mjs|cjs|js|sh|bash|zsh|py)$|\.d\.(mts|cts)$/
+/**
+ * A script file, by its ending: a program for an interpreter, or a type file written for one.
+ *
+ * @example S.is(ScriptFile)("tools/x.mjs") // true
+ * @category schemas
+ */
+export const ScriptFile = S.String.check(
+  S.isPattern(/\.(mjs|cjs|js|sh|bash|zsh|py)$|\.d\.(mts|cts)$/, { expected: "a script file, by its ending" })
+).pipe($I.annoteSchema("ScriptFile", { description: "A program for an interpreter, or a type file written for one" }))
+
+/** The decoded value of `ScriptFile`. */
+export type ScriptFile = typeof ScriptFile.Type
+
+/** The encoded value of `ScriptFile`, written out. */
+export declare namespace ScriptFile {
+  export type Encoded = string
+}
 
 /** The folder name that makes every file in it a script's. */
 export const scriptsFolderName = "scripts"
@@ -85,7 +100,7 @@ export const scriptsFolderName = "scripts"
  * @example scriptFileKind("packages/x/scripts/tsconfig.json") // O.some("scripts-folder")
  */
 export const scriptFileKind = (path: string): O.Option<ScriptsKind> => {
-  if (scriptEnding.test(path)) return O.some("script-file")
+  if (S.is(ScriptFile)(path)) return O.some("script-file")
   return A.contains(Str.split("/")(path), scriptsFolderName) ? O.some("scripts-folder") : O.none()
 }
 

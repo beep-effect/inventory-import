@@ -49,6 +49,7 @@ import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import { NotYourStep } from "@inventory/catalog-domain/Review/Review.rejection"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { columnsByHeading, skuInA } from "./columnTexts.ts"
 import { memoryOnTestClock } from "./memory.ts"
@@ -348,7 +349,13 @@ describe("CatalogApi, served in process through Session", () => {
     "an editor of Prairie is answered every case by the import's state, never as the sender",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError.RpcClientError
+      | NotSignedIn
+      | NotPermitted
+      | ImportNotFound
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | RpcClientError.RpcClientError
+      | StorageUnavailable
     > {
       const { answers, items } = yield* answersOf(sessionAs(ana))
       // Each of the item's four is taken, in turn: created, replaced, restored, removed.
@@ -376,7 +383,13 @@ describe("CatalogApi, served in process through Session", () => {
     "with no session every command is refused NotSignedIn, and nothing is committed",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError.RpcClientError
+      | NotSignedIn
+      | NotPermitted
+      | ImportNotFound
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | RpcClientError.RpcClientError
+      | StorageUnavailable
     > {
       const { answers, items, staged, after } = yield* answersOf(noSession)
       expect(answers).toEqual(R.map(cases, () => ({ refused: "NotSignedIn" })))
@@ -389,7 +402,13 @@ describe("CatalogApi, served in process through Session", () => {
     "a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError.RpcClientError
+      | NotSignedIn
+      | NotPermitted
+      | ImportNotFound
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | RpcClientError.RpcClientError
+      | StorageUnavailable
     > {
       const { answers, items, staged, after } = yield* answersOf(sessionAs(priya))
       expect(answers).toEqual(R.map(cases, () => ({ refused: "NotPermitted", required: "editor" })))
@@ -402,7 +421,13 @@ describe("CatalogApi, served in process through Session", () => {
     "a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError.RpcClientError
+      | NotSignedIn
+      | NotPermitted
+      | ImportNotFound
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | RpcClientError.RpcClientError
+      | StorageUnavailable
     > {
       const { answers, items, staged, after } = yield* answersOf(sessionAs(elena))
       expect(answers).toEqual(R.map(cases, () => ({ refused: "ImportNotFound", reason: NoImportThere })))

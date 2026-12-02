@@ -28,6 +28,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
@@ -514,6 +515,21 @@ export const toAsk = (asks: ReadonlyArray<Ask>): ReadonlyArray<string> =>
   )
 
 /**
+ * What one dependency came to: held by the held list, skipped (with why), or compared with the registry's newest
+ * version, with the uses that move to it.
+ */
+type Judgement = Data.TaggedEnum<{
+  readonly Held: { readonly name: string; readonly hold: Hold; readonly said: DepsFinding }
+  readonly Skipped: { readonly name: string; readonly said: DepsFinding }
+  readonly Compared: {
+    readonly name: string
+    readonly moves: ReadonlyArray<{ readonly ask: Ask; readonly to: string }>
+    readonly newest: string
+  }
+}>
+const Judgement = Data.taggedEnum<Judgement>()
+
+/**
  * What moves and what does not, from the files' text, the held list and the registry's answers.
  *
  * @category rules
@@ -525,78 +541,58 @@ export const depsPlan = (request: Parameters<typeof DepsInput.make>[0]): DepsPla
     R.toEntries(A.groupBy(asks, (ask) => ask.name)),
     Order.mapInput(Order.String, (entry: readonly [string, ReadonlyArray<Ask>]) => entry[0])
   )
-  const judged = A.map(byName, ([name, uses]) => {
+  const judged = A.map(byName, ([name, uses]): Judgement => {
     const specs = A.dedupe(A.map(uses, (use) => use.spec.value))
     const spec = A.join(specs, ", ")
     const hold = holdOf(input.holds)(name)
     if (O.isSome(hold)) {
-      return {
+      return Judgement.Held({
         name,
-        uses,
-        moves: A.empty<{ readonly ask: Ask; readonly to: string }>(),
-        newest: O.none<string>(),
-        held: O.some(hold.value),
-        said: A.of<DepsFinding>(DepsFinding.cases.Held.make({ name, spec, latest: R.get(input.latest, name) }))
-      }
+        hold: hold.value,
+        said: DepsFinding.cases.Held.make({ name, spec, latest: R.get(input.latest, name) })
+      })
     }
     const newest = O.flatMap(R.get(input.latest, name), (text) =>
       O.map(versionOf(text), (version) => ({ text, version }))
     )
     const comparable = A.getSomes(A.map(uses, (ask) => O.map(writtenAs(ask.spec.value), (now) => ({ ask, now }))))
     if (A.isReadonlyArrayEmpty(comparable)) {
-      return {
+      return Judgement.Skipped({
         name,
-        uses,
-        moves: A.empty<{ readonly ask: Ask; readonly to: string }>(),
-        newest: O.none<string>(),
-        held: O.none<Hold>(),
-        said: A.of<DepsFinding>(
-          DepsFinding.cases.Skipped.make({
-            name,
-            spec,
-            why: "not written as a version the registry can be asked about"
-          })
-        )
-      }
+        said: DepsFinding.cases.Skipped.make({
+          name,
+          spec,
+          why: "not written as a version the registry can be asked about"
+        })
+      })
     }
     if (O.isNone(newest)) {
-      return {
+      return Judgement.Skipped({
         name,
-        uses,
-        moves: A.empty<{ readonly ask: Ask; readonly to: string }>(),
-        newest: O.none<string>(),
-        held: O.none<Hold>(),
-        said: A.of<DepsFinding>(
-          DepsFinding.cases.Skipped.make({ name, spec, why: "the registry named no newest version for it" })
-        )
-      }
+        said: DepsFinding.cases.Skipped.make({ name, spec, why: "the registry named no newest version for it" })
+      })
     }
     const moves = A.flatMap(comparable, ({ ask, now }) =>
       newerThan(now.version)(newest.value.version) ? [{ ask, to: `${now.lead}${newest.value.text}` }] : []
     )
-    return {
-      name,
-      uses,
-      moves,
-      newest: O.some(newest.value.text),
-      held: O.none<Hold>(),
-      said: A.empty<DepsFinding>()
-    }
+    return Judgement.Compared({ name, moves, newest: newest.value.text })
   })
+  const compared = A.filter(judged, Judgement.$is("Compared"))
+  const heldOnes = A.filter(judged, Judgement.$is("Held"))
 
   // Effect and the packages released with it move to one version, or not at all.
-  const family = A.filter(judged, (one) => movesWithEffect(one.name) && O.isSome(one.newest))
-  const newestOfFamily = A.dedupe(A.flatMap(family, (one) => O.toArray(one.newest)))
+  const family = A.filter(compared, (one) => movesWithEffect(one.name))
+  const newestOfFamily = A.dedupe(A.map(family, (one) => one.newest))
   const split = newestOfFamily.length > 1
   const waiting: ReadonlyArray<DepsFinding> = split
     ? [
         DepsFinding.cases.Together.make({
           family: "effect and the @effect/* packages released with it",
-          versions: A.map(family, (one) => `${one.name} ${O.getOrElse(one.newest, () => "")}`)
+          versions: A.map(family, (one) => `${one.name} ${one.newest}`)
         })
       ]
     : []
-  const moving = A.flatMap(judged, (one) => (split && movesWithEffect(one.name) ? [] : one.moves))
+  const moving = A.flatMap(compared, (one) => (split && movesWithEffect(one.name) ? [] : one.moves))
   // A patch is made for one version: a patched dependency that would move stops every move, so the lockfile is
   // never made from a tree in which bun leaves a patch out.
   const stops = A.flatMap(input.patched, (patched) =>
@@ -637,27 +633,20 @@ export const depsPlan = (request: Parameters<typeof DepsInput.make>[0]): DepsPla
   )
   // A group's dependencies together, then once why they are held and what moves them.
   const heldGroups = A.sort(
-    R.toEntries(
-      A.groupBy(
-        A.flatMap(judged, (one) =>
-          O.match(one.held, { onNone: () => [], onSome: (hold) => [{ hold, said: one.said }] })
-        ),
-        (one) => String(one.hold.group)
-      )
-    ),
+    R.toEntries(A.groupBy(heldOnes, (one) => String(one.hold.group))),
     Order.mapInput(Order.Number, (entry: readonly [string, unknown]) => Number(entry[0]))
   )
   const heldSaid = A.flatMap(heldGroups, ([, members]) => {
     const first = A.headNonEmpty(members).hold
     return A.flatten<ReadonlyArray<ReadonlyArray<DepsFinding>>>([
-      A.flatMap(members, (member) => member.said),
+      A.map(members, (member) => member.said),
       [DepsFinding.cases.HeldBecause.make({ reason: first.reason })],
       O.match(first.move, { onNone: () => [], onSome: (how) => [DepsFinding.cases.HeldMoves.make({ how })] })
     ])
   })
   const said = A.appendAll(
     heldSaid,
-    A.flatMap(judged, (one) => (O.isSome(one.held) ? [] : one.said))
+    A.map(A.filter(judged, Judgement.$is("Skipped")), (one) => one.said)
   )
   const summary = DepsFinding.cases.Summary.make({
     packages: A.dedupe(A.map(input.asks, (ask) => ask.file)).length,

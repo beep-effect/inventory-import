@@ -1,0 +1,73 @@
+/**
+ * The access context's database failures as the person's refusal, `StorageUnavailable` (decision of 2026-12-01, "a
+ * storage failure is one kernel refusal"). Only the database failing is a refusal. A request the code encoded, or rows
+ * our own tables hold, that a Schema refuses is a defect: right code rules it out. The driver's error is logged at
+ * Warn beside the refusal's own line, for whoever reads the log; it never reaches the wire.
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import type * as S from "effect/Schema"
+import type * as SqlError from "effect/sql/SqlError"
+
+import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import type { D1Error } from "@beep/d1/D1Error"
+import { D1Stage } from "@beep/d1/D1Error"
+
+import { Invariant } from "@inventory/kernel/Invariant"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
+
+/** The refusal for a failed read, its driver error logged first. */
+const unreachable = ({
+  during,
+  failure
+}: {
+  readonly during: StorageUnavailable["during"]
+  readonly failure: unknown
+}) =>
+  Effect.logWarning("The records could not be reached", failure).pipe(
+    Effect.andThen(Effect.fail(StorageUnavailable.make({ during })))
+  )
+
+/**
+ * A read through `SqlSchema`: the database failing is "read"; a Schema refusing our own request or our own rows dies.
+ *
+ * @example findAll(organization).pipe(readRefused("People.list"))
+ */
+export const readRefused =
+  (query: string) =>
+  <A, R>(effect: Effect.Effect<A, SqlError.SqlError | S.SchemaError, R>): Effect.Effect<A, StorageUnavailable, R> =>
+    Effect.catchTags(effect, {
+      SchemaError: () =>
+        Effect.die(Invariant.make({ message: `${query}: its request or the stored rows failed their own Schema` })),
+      SqlError: (failure) => unreachable({ during: "read", failure })
+    })
+
+/**
+ * One D1 batch, run as one transaction: its SQL failing is "write", so nothing of it was saved; a statement it could
+ * not encode or rows it could not decode die.
+ *
+ * @example batch([insert, line]).pipe(writeRefused("People.add"))
+ */
+export const writeRefused =
+  (write: string) =>
+  <A, R>(effect: Effect.Effect<A, D1Error, R>): Effect.Effect<A, StorageUnavailable, R> =>
+    Effect.catchTag(effect, "D1Error", (failure) => {
+      const defect = () => Effect.die(Invariant.make({ message: `${write}: ${failure.message}` }))
+      return D1Stage.match(failure.stage, {
+        execute: () => unreachable({ during: "write", failure }),
+        encode: defect,
+        decode: defect
+      })
+    })
+
+/**
+ * Better Auth's session lookup, which reads the session's row: its failing is "read".
+ *
+ * @example auth.session(headers).pipe(sessionRefused)
+ */
+export const sessionRefused = <A, R>(
+  effect: Effect.Effect<A, BetterAuthError, R>
+): Effect.Effect<A, StorageUnavailable, R> =>
+  Effect.catchTag(effect, "BetterAuthError", (failure) => unreachable({ during: "read", failure }))

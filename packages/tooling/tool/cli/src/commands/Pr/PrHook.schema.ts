@@ -1,6 +1,8 @@
 /** What the `PreToolUse` hook on Bash reads of Claude Code's payload: the command and its folder. @packageDocumentation */
 
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
@@ -37,3 +39,70 @@ export declare namespace PrHookInput {
     readonly cwd?: string
   }
 }
+
+/**
+ * A ref CLAUDE.md keeps for Benjamin: `main`, a release branch, or a tag (`refs/tags/…`, or a name such as `v1.2.0`).
+ * Nothing is pushed to one, and no pull request comes from one.
+ *
+ * @category schemas
+ */
+export const KeptRef = S.TaggedUnion({
+  Main: {},
+  ReleaseBranch: { branch: S.String.pipe(S.annotateKey({ description: "The release branch, release/…" })) },
+  Tag: { name: S.String.pipe(S.annotateKey({ description: "The tag's name" })) }
+}).pipe($I.annoteSchema("KeptRef", { description: "A ref kept for Benjamin: main, a release branch or a tag" }))
+
+/** A ref kept for Benjamin. */
+export type KeptRef = typeof KeptRef.Type
+
+/** `KeptRef` as it is written. */
+export declare namespace KeptRef {
+  export type Main = Extract<KeptRef, { readonly _tag: "Main" }>
+  export namespace Main {
+    export interface Encoded {
+      readonly _tag: "Main"
+    }
+  }
+  export type ReleaseBranch = Extract<KeptRef, { readonly _tag: "ReleaseBranch" }>
+  export namespace ReleaseBranch {
+    export interface Encoded {
+      readonly _tag: "ReleaseBranch"
+      readonly branch: string
+    }
+  }
+  export type Tag = Extract<KeptRef, { readonly _tag: "Tag" }>
+  export namespace Tag {
+    export interface Encoded {
+      readonly _tag: "Tag"
+      readonly name: string
+    }
+  }
+  export type Encoded = Main.Encoded | ReleaseBranch.Encoded | Tag.Encoded
+}
+
+/**
+ * What a ref is, when it is one kept for Benjamin: a branch is read with or without `refs/heads/`.
+ *
+ * @example keptRef("release/1.2") // O.some(KeptRef.cases.ReleaseBranch.make({ branch: "release/1.2" }))
+ * @category rules
+ */
+export const keptRef = (name: string): O.Option<KeptRef> => {
+  const branch = Str.startsWith("refs/heads/")(name) ? Str.slice(Str.length("refs/heads/"))(name) : name
+  if (branch === "main") return O.some(KeptRef.cases.Main.make({}))
+  if (Str.startsWith("release/")(branch)) return O.some(KeptRef.cases.ReleaseBranch.make({ branch }))
+  if (Str.startsWith("refs/tags/")(name))
+    return O.some(KeptRef.cases.Tag.make({ name: Str.slice(Str.length("refs/tags/"))(name) }))
+  if (O.isSome(Str.match(/^v\d/)(name))) return O.some(KeptRef.cases.Tag.make({ name }))
+  return O.none()
+}
+
+/**
+ * A kept ref, said for a refusal.
+ *
+ * @category rendering
+ */
+export const keptRefWords: (ref: KeptRef) => string = KeptRef.match({
+  Main: () => "`main`",
+  ReleaseBranch: ({ branch }) => `the release branch \`${branch}\``,
+  Tag: ({ name }) => `the tag \`${name}\``
+})

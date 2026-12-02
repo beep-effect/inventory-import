@@ -68,6 +68,7 @@ import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { readEntries, readLine } from "../../Text.schema.ts"
 import type { DefaultsKind } from "./internal/defaultsCode.ts"
 import type { DefaultsPlace } from "./internal/defaultsCode.ts"
 import { defaultsFindingFields, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
@@ -645,11 +646,13 @@ const readScope = Effect.fn("Defaults.readScope")(function* (
   const repo = yield* Repo
   const empty = yield* repo.run("git", ["hash-object", "-t", "tree", "--stdin"], { cwd: repo.root, stdin: "" })
   if (empty.code !== 0) {
-    const unlisted: Result.Result<ReadonlyArray<string>, string> = Result.fail(Str.trim(empty.stderr))
+    const said = yield* readLine(empty.stderr)
+    const unlisted: Result.Result<ReadonlyArray<string>, string> = Result.fail(said)
     return unlisted
   }
+  const emptyTree = yield* readLine(empty.stdout)
   const listedAt = (pathspec: ReadonlyArray<string>) =>
-    Effect.map(
+    Effect.flatMap(
       repo.run(
         "git",
         [
@@ -659,15 +662,21 @@ const readScope = Effect.fn("Defaults.readScope")(function* (
           "--no-renames",
           "--no-color",
           "--no-relative",
-          Str.trim(empty.stdout),
+          emptyTree,
           commit,
           "--",
           ...pathspec
         ],
         { cwd: repo.root }
       ),
-      (answer): Result.Result<ReadonlyArray<string>, string> =>
-        answer.code === 0 ? Result.succeed(Str.split("\0")(answer.stdout)) : Result.fail(Str.trim(answer.stderr))
+      Effect.fnUntraced(function* (answer): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>> {
+        if (answer.code !== 0) {
+          const said = yield* readLine(answer.stderr)
+          return Result.fail(said)
+        }
+        const entries = yield* readEntries(answer.stdout)
+        return Result.succeed(entries)
+      })
     )
   const listed = yield* listedAt(ownCode)
   const vendored = yield* listedAt([":(glob)packages/**/vendor.json"])
@@ -876,7 +885,9 @@ export const defaults: {
       )
     }
     if (write && A.isReadonlyArrayNonEmpty(only)) return A.of<DefaultsFinding>(DefaultsFinding.cases.NoWrite.make({}))
-    const inScope = ownListedFiles(Str.split("\0")(listed.success.code), Str.split("\0")(listed.success.vendor))
+    const code = yield* readEntries(listed.success.code)
+    const vendor = yield* readEntries(listed.success.vendor)
+    const inScope = ownListedFiles(code, vendor)
     // A named file is read as the caller wrote it: from the root, from the folder the command runs in, or in full.
     const asked = A.map(only, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root))
     const present = yield* Effect.filter(inScope, (file) => repo.exists(repo.join(repo.root, file)), { concurrency: 1 })

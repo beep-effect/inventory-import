@@ -48,6 +48,33 @@ export const child: {
 } = dual(2, (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode))
 /** The `name` of a node (an identifier's), or "" when it has none. */
 export const nameOf = (node: Node): string => O.getOrElse(O.liftPredicate(node["name"], P.isString), () => "")
+/** A node that holds a text `value`: a string literal, an import's source. */
+class StringValued extends S.Opaque<StringValued, { readonly brand: unique symbol }>()(
+  S.Struct({ value: S.String }).pipe(
+    $RepoCliId
+      .create("commands/Laws/internal/tryCode")
+      .annoteSchema("StringValued", { description: "A node of the syntax tree whose value is a text" })
+  )
+) {}
+
+const decodeStringValued = S.decodeUnknownOption(StringValued)
+
+/**
+ * The text `value` of a node, read through its schema; none when the node holds no text there (goals/schema-and-unions,
+ * step 7: the one reader of a node's value, so no law writes its own typeof wall).
+ */
+export const stringValueOf = (node: Node): O.Option<string> => O.map(decodeStringValued(node), ({ value }) => value)
+
+/** A module specifier's text, or "" when the node holds none. */
+export const sourceOf = (statement: Node): string =>
+  O.getOrElse(O.flatMap(child(statement, "source"), stringValueOf), () => "")
+
+/** A name a specifier gives or reads: an identifier's, or a string literal's (`export { a as "b" }`). */
+export const specifierName = (node: O.Option<Node>): string =>
+  O.match(node, {
+    onNone: () => "",
+    onSome: (named) => (named.type === "Literal" ? O.getOrElse(stringValueOf(named), () => "") : nameOf(named))
+  })
 /** Whether a node is of one of these types. */
 export const typeIs: {
   (types: ReadonlyArray<string>): (node: Node) => boolean
@@ -60,13 +87,17 @@ export const children = (node: Node): ReadonlyArray<Node> =>
   )
 
 /** What a `try` statement has beside its block: a `catch`, a `finally`, or both. */
-const TryForm = LiteralKit(["catch", "finally", "both"]).pipe(
+export const TryForm = LiteralKit(["catch", "finally", "both"]).pipe(
   $RepoCliId
     .create("commands/Laws/internal/tryCode")
     .annoteSchema("TryForm", { description: "Which clauses appear beside the try block" })
 )
-type TryForm = typeof TryForm.Type
-export type { TryForm }
+/** The decoded value of `TryForm`. */
+export type TryForm = typeof TryForm.Type
+/** The encoded value of `TryForm`, written out. */
+export declare namespace TryForm {
+  export type Encoded = "catch" | "finally" | "both"
+}
 
 /** The scanner's form field carried into rule findings. */
 export const formField = {

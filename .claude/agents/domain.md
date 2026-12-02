@@ -58,6 +58,16 @@ them. The code around them follows Benjamin's shape rules (`docs/standards/shape
 (`docs/verify.md`) or a patch's test may hold an exception listed in `ShapeRules.check.ts`; adding one is
 Benjamin's decision.
 
+A set of cases follows SF-6 of `docs/standards/schema-first.md`: a domain's state, outcome or kind that is decoded,
+stored, sent or named in an event or the Api is a schema union (`LiteralKit` members closed by
+`S.toTaggedUnion("kind")`, or `S.TaggedUnion` for `_tag` cases), branched with its `.match`, `.guards` or
+`.isAnyOf`; one made and read only in memory may be a `Data.TaggedEnum`. A text with parts (a key, a mark, an id) is
+read by its schema (`S.TemplateLiteralParser` or a `S.decodeTo` codec), a trim or a change of case is the schema's
+(SF-3), and a pure function over a schema's values lives in that schema's file (SF-8). `unions:check` refuses a
+`switch`, a discriminator compared by hand with a word a schema declares, and an `S.Union` of structs left open; the
+edit hook (`hook shapes`) names a new one at once. A block's own union (a decision's rejections, an aggregate's
+events) keeps the form the library gives it.
+
 ## The whole library on one page
 
 **Where a file lives is the registry's word, not this page's and not the brief's** (his answer of 2026-11-28,

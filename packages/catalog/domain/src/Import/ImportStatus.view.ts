@@ -27,6 +27,7 @@ import * as O from "effect/Option"
 import * as Domain from "@alchemy.run/domain"
 
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
@@ -74,7 +75,7 @@ export class ImportStatus extends Domain.View(
     from: [Import],
     key: Import,
     middleware: [Session],
-    rejects: [ImportNotFound, NotPermitted],
+    rejects: [ImportNotFound, NotPermitted, StorageUnavailable],
     state: ImportState.State,
     initial: ImportState.Unstaged.make({}),
     evolve: {
@@ -123,7 +124,7 @@ export const ImportStatusLive = ImportStatus.toLayer(
     const sessions = yield* SessionLookup
     return Effect.fn("ImportStatus.validate")(function* (_request, state): Effect.fn.Return<
       void,
-      ImportNotFound,
+      ImportNotFound | StorageUnavailable,
       CurrentActor
     > {
       const actor = yield* CurrentActor

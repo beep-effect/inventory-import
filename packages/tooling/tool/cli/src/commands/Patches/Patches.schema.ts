@@ -13,10 +13,13 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { readerOf } from "../../Text.schema.ts"
 
 const $I = $RepoCliId.create("commands/Patches/Patches.schema")
 
@@ -177,17 +180,8 @@ export const patchInventory = {
 const field = /^([A-Z][A-Za-z-]*): ?(.*)$/
 const diffStart = /^diff --git a\/(\S+) b\//
 
-/**
- * Reads a patch file's text. A field is a line `Name: value`; a line that starts with a space continues the field
- * above it, so a reason can be more than one line.
- *
- * @example
- * readPatch("Package: effect\nApplies-to: 4.1.5\nUpstream: not yet reported\nWhy: a\n  b\nRemove-when: c\nTest: test/x.test.ts\n\ndiff --git a/lib/a.js b/lib/a.js\n")
- * // { _tag: "Complete", header: { package: "effect", ..., why: "a b" }, touched: ["lib/a.js"] }
- *
- * @category rules
- */
-export const readPatch = (text: string): PatchRead => {
+// A field is a line `Name: value`; a line that starts with a space continues the field above it.
+const patchReadOf = (text: string): PatchRead => {
   const lines = Str.split("\n")(text)
   const above = A.takeWhile(lines, (line) => !diffStart.test(line))
   const read = A.reduce(above, { fields: R.empty<string, string>(), last: O.none<string>() }, (state, line) => {
@@ -226,6 +220,39 @@ export const readPatch = (text: string): PatchRead => {
 }
 
 /**
+ * A patch file's text read as its header and the paths it touches. Only read: a patch is written by hand.
+ *
+ * @category schemas
+ */
+export const PatchText = S.String.pipe(
+  S.decodeTo(S.toType(PatchRead), {
+    decode: SchemaGetter.transform(patchReadOf),
+    encode: SchemaGetter.forbidden(() => "A patch is written by hand, never from what was read of it")
+  }),
+  $I.annoteSchema("PatchText", { description: "A patch file's text, read as its header and the paths it touches" })
+)
+
+/** The decoded value of `PatchText`. */
+export type PatchText = typeof PatchText.Type
+
+/** The encoded value of `PatchText`, written out. */
+export declare namespace PatchText {
+  export type Encoded = string
+}
+
+/**
+ * Reads a patch file's text. A field is a line `Name: value`; a line that starts with a space continues the field
+ * above it, so a reason can be more than one line.
+ *
+ * @example
+ * yield* readPatch("Package: effect\nApplies-to: 4.1.5\nUpstream: not yet reported\nWhy: a\n  b\nRemove-when: c\nTest: test/x.test.ts\n\ndiff --git a/lib/a.js b/lib/a.js\n")
+ * // { _tag: "Complete", header: { package: "effect", ..., why: "a b" }, touched: ["lib/a.js"] }
+ *
+ * @category rules
+ */
+export const readPatch = readerOf({ codec: PatchText, name: "PatchText" })
+
+/**
  * A patch's text with another `Applies-to`: the one line changed, every other byte as it was.
  *
  * @category rules
@@ -254,6 +281,28 @@ export class PatchedManifest extends S.Class<PatchedManifest, { readonly brand: 
   },
   $I.annote("PatchedManifest", { description: "The root package.json's patched and redirected dependencies" })
 ) {}
+
+/**
+ * An override that redirects a package to a kept file: `file:` and the file's path from the root, read for the path.
+ *
+ * @example S.decodeOption(FileSpec)("file:patches/kept/a-1.0.0.tgz") // Some("patches/kept/a-1.0.0.tgz")
+ * @category schemas
+ */
+export const FileSpec = S.String.check(S.isPattern(/^file:/, { expected: "a spec of the form file:<path>" })).pipe(
+  S.decodeTo(S.String, {
+    decode: SchemaGetter.transform(Str.slice("file:".length)),
+    encode: SchemaGetter.transform((path: string) => `file:${path}`)
+  }),
+  $I.annoteSchema("FileSpec", { description: "An override to a kept file, file:<path>, read for its path" })
+)
+
+/** The decoded value of `FileSpec`. */
+export type FileSpec = typeof FileSpec.Type
+
+/** The encoded value of `FileSpec`, written out. */
+export declare namespace FileSpec {
+  export type Encoded = string
+}
 
 /** `PatchedManifest` as it is written. */
 export declare namespace PatchedManifest {

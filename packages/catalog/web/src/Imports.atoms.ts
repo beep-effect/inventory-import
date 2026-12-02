@@ -35,7 +35,7 @@ import { Open } from "@inventory/catalog-domain/Import/Import.state"
 import { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import type * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import type * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
-import { apiRuntime, invalidate } from "@inventory/client/Api.runtime"
+import { apiRuntime, invalidate, outlivesThePage } from "@inventory/client/Api.runtime"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import type { Prediction } from "@inventory/client/Model.runtime"
 import type { PredictAt } from "@inventory/client/Model.schema"
@@ -202,7 +202,9 @@ export const removeImport = Atom.family((id: ImportId) =>
             RemoveRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), seen: pressOf(view.press).seen })
           )
         ),
-        Effect.flatMap((payload) => catalogApi.send((api) => api.imports.remove({ params: { id }, payload }))),
+        Effect.flatMap((payload) =>
+          catalogApi.send((api) => outlivesThePage(api.imports.remove({ params: { id }, payload })))
+        ),
         Effect.catchTag("ImportNotFound", () => Effect.void)
       ),
     changes: [
@@ -300,39 +302,42 @@ export const followMatchReviewOf = perKey((id: ImportId) =>
 
 /** Send the columns and matching captured when the person pressed, using one command id for every attempt. */
 export const sendColumnMatchOf = perKey((id: ImportId) =>
-  catalogModel.command<MatchColumn.Command>()((client, command, sent) => client.MatchColumn(command, sent), {
-    reactivityKeys: O.some([...catalogKeys.import(id), ...catalogKeys.activity]),
-    shows: O.some(
-      importMatching.predicted({
-        key: (command: MatchColumn.Command) => command.importId,
-        predict: dual(
-          3,
-          (state: StatusState, command: MatchColumn.Command, { member, ...at }: PredictAt): MatchPrediction =>
-            O.match(member, {
-              onNone: () => MatchPrediction.Unpredictable(),
-              onSome: (who) =>
-                Import.predict(
-                  O.match(O.fromNullOr(state), { onNone: () => Import.definition.initial, onSome: identity }),
-                  command,
-                  {
-                    ...at,
-                    context: Context.make(
-                      CurrentActor,
-                      Actor.make({
-                        organizationId: who.organizationId,
-                        memberId: who.id,
-                        name: who.name,
-                        role: who.role,
-                        agent: O.none()
-                      })
-                    )
-                  }
-                )
-            })
-        )
-      })
-    )
-  })
+  catalogModel.command<MatchColumn.Command>()(
+    (client, command, sent) => outlivesThePage(client.MatchColumn(command, sent)),
+    {
+      reactivityKeys: O.some([...catalogKeys.import(id), ...catalogKeys.activity]),
+      shows: O.some(
+        importMatching.predicted({
+          key: (command: MatchColumn.Command) => command.importId,
+          predict: dual(
+            3,
+            (state: StatusState, command: MatchColumn.Command, { member, ...at }: PredictAt): MatchPrediction =>
+              O.match(member, {
+                onNone: () => MatchPrediction.Unpredictable(),
+                onSome: (who) =>
+                  Import.predict(
+                    O.match(O.fromNullOr(state), { onNone: () => Import.definition.initial, onSome: identity }),
+                    command,
+                    {
+                      ...at,
+                      context: Context.make(
+                        CurrentActor,
+                        Actor.make({
+                          organizationId: who.organizationId,
+                          memberId: who.id,
+                          name: who.name,
+                          role: who.role,
+                          agent: O.none()
+                        })
+                      )
+                    }
+                  )
+              })
+          )
+        })
+      )
+    }
+  )
 )
 
 /** What a confirm, a reopen or a take-back changes besides the import itself: what lists it and what it wrote. */
@@ -346,7 +351,7 @@ export const reopenImport = apiRuntime.fn<ImportId>()(
   Effect.fnUntraced(function* (
     id: ImportId
   ): Effect.fn.Return<ImportView, ImportEndpointError<"reopen">, AtomRegistry.AtomRegistry | CatalogClient> {
-    const opened = yield* catalogApi.ask((api) => api.imports.reopen({ params: { id } }))
+    const opened = yield* catalogApi.ask((api) => outlivesThePage(api.imports.reopen({ params: { id } })))
     const registry = yield* AtomRegistry.AtomRegistry
     registry.set(importView(id), opened)
     invalidate(afterImportChange)
@@ -361,9 +366,11 @@ export const takeBackImport = apiRuntime.fn<ImportView>()(
     view: ImportView
   ): Effect.fn.Return<ImportView, ImportEndpointError<"takeBack">, AtomRegistry.AtomRegistry | CatalogClient> {
     // The press's own id, made once and sent again with any retry, and the import's last change as the Result step
-    // read it.
+    // read it. It reaches the server even when the person leaves the page right after pressing.
     const payload = TakeBackRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), seen: pressOf(view.press).seen })
-    const done = yield* catalogApi.ask((api) => api.imports.takeBack({ params: { id: view.id }, payload }))
+    const done = yield* outlivesThePage(
+      catalogApi.ask((api) => api.imports.takeBack({ params: { id: view.id }, payload }))
+    )
     const registry = yield* AtomRegistry.AtomRegistry
     registry.set(importView(view.id), done)
     invalidate([...afterImportChange, ...catalogKeys.items, ...catalogKeys.itemFacets, ...catalogKeys.changes])

@@ -7,12 +7,14 @@
  */
 
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ProfileJob } from "./CheckProfile.schema.ts"
 
@@ -40,8 +42,8 @@ export class CheckRun extends S.Opaque<CheckRun, { readonly brand: unique symbol
       S.annotateKey({ description: "How it ended: success, failure, skipped, cancelled; none while it runs" }),
       S.OptionFromNullOr
     ),
-    completed_at: S.String.pipe(
-      S.annotateKey({ description: "When it ended, as GitHub writes a time; none while it runs" }),
+    completed_at: S.DateTimeUtcFromString.pipe(
+      S.annotateKey({ description: "When it ended, from the time GitHub writes; none while it runs" }),
       S.OptionFromNullOr
     )
   }).pipe($I.annoteSchema("CheckRun", { description: "A check on a commit and how it ended" }))
@@ -70,7 +72,7 @@ export declare namespace CheckRunsPage {
   }
 }
 
-const byEnd = Order.mapInput(Order.String, (run: CheckRun) => O.getOrElse(run.completed_at, () => ""))
+const byEnd = Order.mapInput(O.makeOrder(DateTime.Order), (run: CheckRun) => run.completed_at)
 
 /** How a job's check last ended on a commit: the run of that name that ended latest; none when it never ran. */
 export const lastConclusion = (options: {
@@ -138,9 +140,15 @@ export declare namespace ReplayLine {
   }
 }
 
-const isRed = (row: ReplayRow): boolean =>
-  O.exists(row.conclusion, (said) => said === "failure" || said === "timed_out")
-const isGreen = (row: ReplayRow): boolean => O.exists(row.conclusion, (said) => said === "success")
+/**
+ * The ways a check ends that say something: it passed, or it failed (a time-out is a failure). A skipped, cancelled or
+ * neutral end, or one GitHub adds later, is none of them, so the decode of a page stays open to every word GitHub writes.
+ */
+const Ended = LiteralKit(["success", "failure", "timed_out"])
+const Red = Ended.pick(["failure", "timed_out"])
+
+const isRed = (row: ReplayRow): boolean => O.exists(row.conclusion, S.is(Red))
+const isGreen = (row: ReplayRow): boolean => O.exists(row.conclusion, Ended.is.success)
 
 /** One line for each job: only a run that passed or failed counts; a skipped or cancelled one says nothing. */
 export const replayLines = (rows: ReadonlyArray<ReplayRow>): ReadonlyArray<ReplayLine> =>

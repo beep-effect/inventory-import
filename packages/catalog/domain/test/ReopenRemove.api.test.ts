@@ -48,6 +48,7 @@ import type { NotImported } from "@inventory/catalog-domain/Import/commands/Take
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { DraftRows } from "../src/Draft/DraftRows.projection.ts"
 import { columnsByHeading, skuInA } from "./columnTexts.ts"
@@ -68,6 +69,7 @@ const table = stagedTableOf({
 
 const uploaded = {
   by: "ana",
+  kind: "upload",
   action: "Uploaded a file",
   detail: "items.csv: 2 rows staged, nothing imported yet"
 }
@@ -141,7 +143,8 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | NotOpen
       | ConfirmedSince
       | MatchedSince
-      | RpcClientError.RpcClientError,
+      | RpcClientError.RpcClientError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const { member, server, applied, activity, commitCount } = yield* staged
@@ -191,7 +194,8 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | CountsDoNotAddUp
       | NotClosed
       | ItemsStillBeingWritten
-      | RpcClientError.RpcClientError,
+      | RpcClientError.RpcClientError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const { member, server, applied, commitCount } = yield* staged
@@ -226,7 +230,8 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           readonly version: number
           readonly commits: readonly { readonly stream: string; readonly version: number }[]
         }
-      | RpcClientError.RpcClientError,
+      | RpcClientError.RpcClientError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const { member, activity, commitCount } = yield* staged
@@ -260,7 +265,8 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | MoreKeptThanInForce
       | NotClosed
       | HasItemsInForce
-      | RpcClientError.RpcClientError,
+      | RpcClientError.RpcClientError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const { member, server, applied, activity } = yield* staged
@@ -290,6 +296,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           uploaded,
           {
             by: "ana",
+            kind: "import",
             action: "Reopened an import",
             detail: "items.csv: to review again after it was taken back"
           }
@@ -302,11 +309,13 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           uploaded,
           {
             by: "ana",
+            kind: "import",
             action: "Reopened an import",
             detail: "items.csv: to review again after it was taken back"
           },
           {
             by: "ana",
+            kind: "import",
             action: "Removed an import",
             detail: "items.csv: 2 rows, every item it created had been taken back"
           }
@@ -333,7 +342,8 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | CountsDoNotAddUp
       | NotClosed
       | ItemsStillBeingWritten
-      | RpcClientError.RpcClientError,
+      | RpcClientError.RpcClientError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const { member, server, applied, activity } = yield* staged
@@ -352,6 +362,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           uploaded,
           {
             by: "ana",
+            kind: "import",
             action: "Reopened an import",
             detail: "items.csv: to fix the rows that were not imported"
           }
@@ -372,7 +383,8 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | NotOpen
       | ReviewMovedOn
       | HasItemsInForce
-      | RpcClientError.RpcClientError,
+      | RpcClientError.RpcClientError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const { server, applied, draftStore, activity } = yield* staged
@@ -392,6 +404,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           uploaded,
           {
             by: "ana",
+            kind: "import",
             action: "Removed an import",
             detail: "items.csv: 2 rows, nothing had been imported"
           }

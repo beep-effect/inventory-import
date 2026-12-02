@@ -55,7 +55,6 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -69,7 +68,7 @@ import type { Stopped } from "./budget.ts"
 import { Unread, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, nameOf, nodes, parsedAs } from "./tryCode.ts"
+import { child, children, isNode, nameOf, nodes, parsedAs, sourceOf, specifierName } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/atomBuildsCode")
 
@@ -204,20 +203,6 @@ interface Builders {
   /** Names bound to a runtime, whose `atom`, `fn`, `pull` and `subscriptionRef` build. */
   readonly runtimes: ReadonlyArray<string>
 }
-
-/** A module specifier's text, or "" when the node holds none. */
-const sourceOf = (statement: Node): string =>
-  O.match(child(statement, "source"), {
-    onNone: () => "",
-    onSome: (source) => (P.isString(source["value"]) ? source["value"] : "")
-  })
-
-/** A name a specifier gives or reads: an identifier's, or a string literal's. */
-const specifierName = (node: O.Option<Node>): string =>
-  O.match(node, {
-    onNone: () => "",
-    onSome: (named) => (named.type === "Literal" && P.isString(named["value"]) ? named["value"] : nameOf(named))
-  })
 
 /** What one import declaration binds to builders and runtimes; a type import binds nothing. */
 const importedBy = (statement: Node): Builders => {

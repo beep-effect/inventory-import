@@ -86,9 +86,9 @@ export interface AnswererShape {
 export class Answerer extends Context.Service<Answerer, AnswererShape>()(
   "@inventory/catalog-domain/Answer/Answerer.port/Answerer"
 ) {
-  /** A twin with no model: `status` is off, and asking it anyway is the trouble "no key". */
+  /** A twin with no model: `status` is no key, and asking it anyway is the trouble "no key". */
   static readonly off: Layer.Layer<Answerer> = Layer.sync(Answerer, () => {
-    const status: AnswererShape["status"] = "off"
+    const status: AnswererShape["status"] = "noKey"
     const ask: AnswererShape["ask"] = dual<
       AnswererShape["ask"],
       (self: ModelQuestion, schema: AnswerSchema) => Effect.Effect<never, AiUnavailable>

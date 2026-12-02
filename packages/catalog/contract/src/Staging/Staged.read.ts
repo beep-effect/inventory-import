@@ -7,7 +7,7 @@
 
 import * as S from "effect/Schema"
 
-import { nullAsNone } from "@inventory/kernel/Wire"
+import { nullAsNone } from "@beep/schema/Wire"
 
 import { RowNumber } from "../values/RowNumber.value.ts"
 import { StagedColumn } from "../values/StagedColumn.value.ts"

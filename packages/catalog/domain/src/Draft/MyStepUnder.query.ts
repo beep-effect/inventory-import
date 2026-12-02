@@ -10,6 +10,8 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { StorageUnavailable } from "@inventory/kernel/Storage"
+
 import type { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
 import { ImportNotFound, NotPermitted } from "../Import/Import.rejection.ts"
@@ -30,7 +32,7 @@ export class MyStepUnder extends Domain.Query(
     success: S.OptionFromNullOr(UndoLevel),
     waitsFor: [DraftRows],
     middleware: [Session],
-    rejects: [ImportNotFound, NotPermitted]
+    rejects: [ImportNotFound, NotPermitted, StorageUnavailable]
   },
   { description: "The sealed history to bring to an undo of the member's current row decision" }
 ) {}
@@ -41,7 +43,7 @@ export const MyStepUnderLive = MyStepUnder.toLayer(
     Effect.fn("MyStepUnder.read")(function* ({
       importId,
       change
-    }): Effect.fn.Return<O.Option<UndoLevel>, ImportNotFound, CurrentActor> {
+    }): Effect.fn.Return<O.Option<UndoLevel>, ImportNotFound | StorageUnavailable, CurrentActor> {
       const by = yield* memberOf(importId)
       return yield* store.undoLevel(importId, by, change)
     })

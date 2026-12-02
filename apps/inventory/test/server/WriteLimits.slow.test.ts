@@ -57,6 +57,7 @@ import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds } from "./support/app.ts"
@@ -210,8 +211,7 @@ const replace = decisionFromFlags({ stored: "replace" })
 const out = decisionFromFlags({ out: true })
 
 /** What a judgement of the whole file read: each row's SKU, one stored item, and three created items a row. */
-const everything = ItemsAsRead.make({
-  asked: true,
+const everything = ItemsAsRead.cases.performed.make({
   keys: counted(maxStagedRows, sku),
   items: [{ id: itemId(0), revision: 1 }],
   created: A.flatMap(
@@ -240,6 +240,7 @@ layer(App)("a save of every row of a file of 50,000", (it) => {
       | S.SchemaError
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
@@ -275,7 +276,7 @@ layer(App)("the most rows one save may name", (it) => {
     "50,000 set and 50,000 cleared, with nothing judged: every row set is saved, one revision on",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      S.SchemaError | SqlError.SqlError,
+      S.SchemaError | SqlError.SqlError | StorageUnavailable,
       ImportStore | SqlClient.SqlClient
     > {
       const id = ImportId.make("00000000-0000-4000-8000-0000000000d0")
@@ -301,7 +302,7 @@ layer(App)("a save of long typed values", (it) => {
     "2,000 rows with 1,500 characters typed on each: more than one value may hold, and all are saved",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      S.SchemaError | SqlError.SqlError,
+      S.SchemaError | SqlError.SqlError | StorageUnavailable,
       ImportStore | SqlClient.SqlClient
     > {
       const id = ImportId.make("00000000-0000-4000-8000-0000000000e0")
@@ -342,7 +343,7 @@ layer(App)("a save, a match and a confirm of long typed values whose bytes are m
       `2,000 rows with 1,500 ${name} typed on each: every piece fits, and all are saved, matched and confirmed`,
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        S.SchemaError | SqlError.SqlError,
+        S.SchemaError | SqlError.SqlError | StorageUnavailable,
         ImportStore | SqlClient.SqlClient
       > {
         const id = ImportId.make(`00000000-0000-4000-8000-0000000000${index + 1}1`)
@@ -414,6 +415,7 @@ layer(App)("a save of 50,000 rows that waited", (it) => {
       | S.SchemaError
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
@@ -468,6 +470,7 @@ layer(App)("a save of 50,000 Replaces that waited across a match of their cost",
       | S.SchemaError
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
@@ -513,6 +516,7 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
       | S.SchemaError
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
@@ -573,8 +577,10 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
       const held = yield* savedFor(id)
       expect(held).toEqual([[maxStagedRows, 0]])
     }),
-    // The whole file is reviewed and written, and the slow suite runs beside it.
-    120_000
+    // The whole file is reviewed and written, and the slow suite runs beside it. Measured on 2026-12-01: 56 to 59 s alone
+    // on 64 cores, and 59 to 119 s in 41 passing CI runs, the whole file slower or faster together with the runner;
+    // two runs timed out at the old 120 s, after 121.1 and 122.6 s. Twice the slowest pass (decision of that night).
+    240_000
   )
 })
 
@@ -583,7 +589,7 @@ layer(App)("a match and a confirm of a file of 50,000 rows", (it) => {
     "the match checks everything its review read, however much that is, and is written",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      S.SchemaError | SqlError.SqlError,
+      S.SchemaError | SqlError.SqlError | StorageUnavailable,
       ImportStore | SqlClient.SqlClient
     > {
       const id = ImportId.make("00000000-0000-4000-8000-0000000000b0")
@@ -621,7 +627,7 @@ layer(App)("a match and a confirm of a file of 50,000 rows", (it) => {
     "the confirm checks everything its judgement read, however much that is, and is written",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      S.SchemaError | SqlError.SqlError,
+      S.SchemaError | SqlError.SqlError | StorageUnavailable,
       ImportStore | SqlClient.SqlClient
     > {
       const id = ImportId.make("00000000-0000-4000-8000-0000000000b0")
@@ -657,7 +663,7 @@ layer(App)("a match and a confirm of a file of 50,000 rows", (it) => {
         })
       )
       // The last of the 150,000 created rows is not the one there: nothing is written.
-      const other = ItemsAsRead.make({
+      const other = ItemsAsRead.cases.performed.make({
         ...everything,
         created: A.append(A.dropRight(everything.created, 1), { rowNumber: 1, part: 1 })
       })

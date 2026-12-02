@@ -127,8 +127,11 @@ const atomTypes: ReadonlyArray<{ readonly module: string; readonly names: Readon
 /** How many aliases the law follows from one prop's type before it passes it unread. */
 const followSteps = 8
 
+/** An event prop's name: `on` and a capital letter. */
+const EventPropName = S.String.check(S.isPattern(/^on[A-Z]/))
+
 /** Whether a name is an event prop's: `on` and a capital letter. */
-export const isEventName = (name: string): boolean => /^on[A-Z]/.test(name)
+export const isEventName = S.is(EventPropName)
 
 /** Whether a name is a props type's: it ends `Props`. */
 const isPropsName = (name: string): boolean => Str.endsWith("Props")(name)

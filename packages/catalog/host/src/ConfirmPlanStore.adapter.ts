@@ -32,8 +32,10 @@ import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/Stag
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { jsonPieces, piece } from "./internal/pieces.ts"
+import { storageRefused } from "./internal/storage.ts"
 
 const PieceKind = LiteralKit(["rows", "replacements"])
 type PieceKind = typeof PieceKind.Type
@@ -162,65 +164,70 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
           AND importId = ${importId} AND stagedAt = ${stagedAt} AND generation = ${generation}`
     })
 
-    const get: ConfirmPlanStoreShape["get"] = Effect.fn("ConfirmPlanStore.get")(function* ({
-      organizationId,
-      commandId
-    }): Effect.fn.Return<O.Option<StagedConfirmPlan>, D1Error> {
-      const key = PlanKey.make({ organizationId, commandId })
-      const [headers, rows, replacements] = yield* batch([
-        readHeader(key),
-        rowPieces.read(key),
-        replacementPieces.read(key)
-      ])
-      return O.map(A.head(headers), ({ importId, seen, shown, planAt, digest }) =>
-        StagedConfirmPlan.make({
-          commandId,
-          seen,
-          shown,
-          planAt,
-          digest,
-          plan: ConfirmPlan.make({ draft: importId, rows: A.flatMap(rows, ({ payload }) => payload) }),
-          replacements: A.flatMap(replacements, ({ payload }) => payload)
+    const get: ConfirmPlanStoreShape["get"] = Effect.fn("ConfirmPlanStore.get")(
+      function* ({ organizationId, commandId }): Effect.fn.Return<O.Option<StagedConfirmPlan>, D1Error> {
+        const key = PlanKey.make({ organizationId, commandId })
+        const [headers, rows, replacements] = yield* batch([
+          readHeader(key),
+          rowPieces.read(key),
+          replacementPieces.read(key)
+        ])
+        return O.map(A.head(headers), ({ importId, seen, shown, planAt, digest }) =>
+          StagedConfirmPlan.make({
+            commandId,
+            seen,
+            shown,
+            planAt,
+            digest,
+            plan: ConfirmPlan.make({ draft: importId, rows: A.flatMap(rows, ({ payload }) => payload) }),
+            replacements: A.flatMap(replacements, ({ payload }) => payload)
+          })
+        )
+      },
+      storageRefused({ step: "ConfirmPlanStore.get", during: "read" })
+    )
+
+    const stage: ConfirmPlanStoreShape["stage"] = Effect.fn("ConfirmPlanStore.stage")(
+      function* ({
+        organizationId,
+        plan: { commandId, seen, shown, planAt, digest, plan, replacements }
+      }): Effect.fn.Return<StagedConfirmPlan, D1Error | S.SchemaError | StorageUnavailable> {
+        const key = PlanKey.make({ organizationId, commandId })
+        const rows = yield* rowPieces.cut(plan.rows)
+        const compared = yield* replacementPieces.cut(replacements)
+        const stagedAt = yield* DateTime.now
+        yield* batch([
+          ...rowPieces.write(key, rows),
+          ...replacementPieces.write(key, compared),
+          seal({ ...key, importId: plan.draft, stagedAt, seen, shown, planAt, digest })
+        ])
+        const saved = yield* get(key)
+        return yield* O.match(saved, {
+          onNone: () => Effect.die(Invariant.make({ message: "A staged confirm plan must have a header" })),
+          onSome: Effect.succeed
         })
-      )
-    }, Effect.orDie)
+      },
+      storageRefused({ step: "ConfirmPlanStore.stage", during: "write" })
+    )
 
-    const stage: ConfirmPlanStoreShape["stage"] = Effect.fn("ConfirmPlanStore.stage")(function* ({
-      organizationId,
-      plan: { commandId, seen, shown, planAt, digest, plan, replacements }
-    }): Effect.fn.Return<StagedConfirmPlan, D1Error | S.SchemaError> {
-      const key = PlanKey.make({ organizationId, commandId })
-      const rows = yield* rowPieces.cut(plan.rows)
-      const compared = yield* replacementPieces.cut(replacements)
-      const stagedAt = yield* DateTime.now
-      yield* batch([
-        ...rowPieces.write(key, rows),
-        ...replacementPieces.write(key, compared),
-        seal({ ...key, importId: plan.draft, stagedAt, seen, shown, planAt, digest })
-      ])
-      const saved = yield* get(key)
-      return yield* O.match(saved, {
-        onNone: () => Effect.die(Invariant.make({ message: "A staged confirm plan must have a header" })),
-        onSome: Effect.succeed
-      })
-    }, Effect.orDie)
-
-    const expired: ConfirmPlanStoreShape["expired"] = Effect.fn("ConfirmPlanStore.expired")(function* (
-      page
-    ): Effect.fn.Return<ReadonlyArray<ExpiringConfirmPlan>, D1Error> {
-      const [rows] = yield* batch([listOld(page)])
-      return rows
-    }, Effect.orDie)
-    const keepAccepted: ConfirmPlanStoreShape["keepAccepted"] = Effect.fn("ConfirmPlanStore.keepAccepted")(function* (
-      candidate
-    ): Effect.fn.Return<void, D1Error> {
-      yield* batch([keepGeneration(candidate)])
-    }, Effect.orDie)
+    const expired: ConfirmPlanStoreShape["expired"] = Effect.fn("ConfirmPlanStore.expired")(
+      function* (page): Effect.fn.Return<ReadonlyArray<ExpiringConfirmPlan>, D1Error> {
+        const [rows] = yield* batch([listOld(page)])
+        return rows
+      },
+      storageRefused({ step: "ConfirmPlanStore.expired", during: "read" })
+    )
+    const keepAccepted: ConfirmPlanStoreShape["keepAccepted"] = Effect.fn("ConfirmPlanStore.keepAccepted")(
+      function* (candidate): Effect.fn.Return<void, D1Error> {
+        yield* batch([keepGeneration(candidate)])
+      },
+      storageRefused({ step: "ConfirmPlanStore.keepAccepted", during: "write" })
+    )
     const removeExpired: ConfirmPlanStoreShape["removeExpired"] = Effect.fn("ConfirmPlanStore.removeExpired")(
       function* (candidate): Effect.fn.Return<void, D1Error> {
         yield* batch([removeGeneration(candidate)])
       },
-      Effect.orDie
+      storageRefused({ step: "ConfirmPlanStore.removeExpired", during: "write" })
     )
     return ConfirmPlanStore.of({ stage, get, expired, keepAccepted, removeExpired })
   })

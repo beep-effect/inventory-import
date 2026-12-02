@@ -29,8 +29,9 @@ import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.rea
 import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
 import { fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import { filledAt } from "@inventory/catalog-domain/Review/CellRules.rules"
-import type { Problem, Proposal, Review, ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
-import { problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
+import type { Problem, Proposal, Review } from "@inventory/catalog-domain/Review/Review.rules"
+import { ReviewedRow, problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
+import { ProblemKindId } from "@inventory/catalog-domain/Review/values/ProblemKindId.value"
 import { DecisionFlags, fromFlags, toFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
 import type { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 import type { SavedDecisions as RegionDecisions } from "@inventory/review/Draft/values/SavedDecisions.value"
@@ -73,8 +74,8 @@ const toFix: {
     by: O.some(proposal.by),
     confidence: O.some(proposal.confidence),
     kind: proposal.kind,
-    group: O.some(proposal.kind === "spaces" ? `${proposal.field}:trim` : proposal.group),
-    label: proposal.kind === "spaces" ? O.some(trimLabel) : O.none(),
+    group: O.some(ProblemKindId.is.spaces(proposal.kind) ? `${proposal.field}:trim` : proposal.group),
+    label: ProblemKindId.is.spaces(proposal.kind) ? O.some(trimLabel) : O.none(),
     why: {
       basis: proposal.basis,
       // What each value means, when the values do not speak for themselves ("2024-04-06 (month first)"): the words on
@@ -117,13 +118,12 @@ const storedWords: Readonly<Record<string, string>> = {
 const choicesFor = (problem: Problem): O.Option<{ readonly ask: string; readonly choices: ReadonlyArray<Choice> }> => {
   if (O.isSome(problem.proposal) || A.isReadonlyArrayEmpty(problem.choices)) return O.none()
   return O.map(problem.field, (field) => ({
-    ask:
-      problem.kind === "changed"
-        ? "Keep or replace"
-        : O.match(problem.ask, {
-            onNone: () => `Choose ${field === "sku" ? "sku" : fieldWords[field]}`,
-            onSome: (ask) => ask
-          }),
+    ask: ProblemKindId.is.changed(problem.kind)
+      ? "Keep or replace"
+      : O.match(problem.ask, {
+          onNone: () => `Choose ${field === "sku" ? "sku" : fieldWords[field]}`,
+          onSome: (ask) => ask
+        }),
     choices: A.map(problem.choices, (value) =>
       Choice.make({
         value,
@@ -142,7 +142,7 @@ export const toRegionProblem: {
   (problem: Problem, options: { readonly withoutRivals: boolean }): RegionProblem
 } = dual(2, (problem: Problem, options: { readonly withoutRivals: boolean }): RegionProblem => {
   const pick = choicesFor(problem)
-  const column = problem.kind === "changed" ? O.some(storedChoice) : problem.field
+  const column = ProblemKindId.is.changed(problem.kind) ? O.some(storedChoice) : problem.field
   // A pick between equal buttons, else the proposal, else a value to type into its column.
   const answer = O.match(O.all({ pick, column }), {
     onSome: ({ pick, column }): ProblemAnswer => ({ kind: "pick", column, choices: pick.choices }),
@@ -207,7 +207,8 @@ const toRegionRow: {
     label: O.map(row.part, (part) => rowPlace({ rowNumber: row.rowNumber, label: O.some(part.label) }))
   }
   // Already stored: nothing to decide and nothing written; the region counts it apart under All with its tag.
-  if (row.status === "already") return ReviewRow.make({ ...where, cells: row.file, standing: { kind: "stored" } })
+  if (ReviewedRow.guards.already(row))
+    return ReviewRow.make({ ...where, cells: row.file, standing: { kind: "stored" } })
   const decided = decisionOfRow(decisions, row.id)
   const accepted = decided.accepted
   // A lossless rule fix is always offered through `applied` (the region holds it back or puts it in force from
@@ -256,7 +257,9 @@ const toRegionRow: {
           onSome: (problem): RowStanding => ({
             kind: "problem",
             problem,
-            blocked: row.status === "needs" ? O.some(row.outcome === "cannot") : O.none()
+            blocked: ReviewedRow.isAnyOf(["decision", "cannot"])(row)
+              ? O.some(ReviewedRow.guards.cannot(row))
+              : O.none()
           })
         })
     }

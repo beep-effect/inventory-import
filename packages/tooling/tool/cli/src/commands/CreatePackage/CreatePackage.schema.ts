@@ -17,7 +17,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { SyncFinding } from "../../Sync.schema.ts"
-import { isModuleName, moduleNamePattern } from "../Laws/internal/moduleFoldersCode.ts"
+import { ModuleName } from "../Laws/internal/moduleFoldersCode.ts"
 
 const $I = $RepoCliId.create("commands/CreatePackage/CreatePackage.schema")
 
@@ -177,22 +177,6 @@ export const PackageName = S.String.check(S.isPattern(/^[a-z][a-z0-9]*(?:-[a-z0-
 export type PackageName = typeof PackageName.Type
 /** The encoded value of `PackageName`, written out. */
 export declare namespace PackageName {
-  export type Encoded = string
-}
-
-/**
- * The folder name of a module of a package with module folders (`Notices`), as `laws module-folders` reads a name in
- * `beep.modules`: one name, no slash, dot or space, never `values` or `internal`. The law's own test, not a copy.
- *
- * @category schemas
- */
-export const ModuleName = S.String.check(S.isPattern(moduleNamePattern), S.makeFilter(isModuleName)).pipe(
-  $I.annoteSchema("ModuleName", { description: "A module's folder name, as laws module-folders reads one: Notices" })
-)
-/** The decoded value of `ModuleName`. */
-export type ModuleName = typeof ModuleName.Type
-/** The encoded value of `ModuleName`, written out. */
-export declare namespace ModuleName {
   export type Encoded = string
 }
 
@@ -378,6 +362,20 @@ export declare namespace PackageTarget {
     | ToolingPackage.Encoded
     | UiSystemPackage.Encoded
 }
+
+/**
+ * Whether a package is a context's domain: it gets the multi-project vitest config and a `turbo.json`, and its proof
+ * scripts come with its first proof.
+ *
+ * @category models
+ */
+export const isDomain: (target: PackageTarget) => boolean = PackageTarget.match({
+  context: ({ layer }) => layer === "domain",
+  drivers: () => false,
+  foundation: () => false,
+  tooling: () => false,
+  "ui-system": () => false
+})
 
 const names = S.Record(S.String, S.String)
 

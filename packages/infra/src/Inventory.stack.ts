@@ -55,7 +55,14 @@ import {
   testPasswordOf,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
-import { exactTrueOf, redactedTextOf, refusedDies, secretOf, textOf } from "./internal/Deployment.config.ts"
+import {
+  exactTrueOf,
+  inWorkflow,
+  redactedTextOf,
+  refusalsAsConfig,
+  secretOf,
+  textOf
+} from "./internal/Deployment.config.ts"
 
 /**
  * The model the app asks, and the one it falls back to. The same two values as `apps/inventory/wrangler.jsonc`,
@@ -152,7 +159,7 @@ export const inventory = Effect.gen(function* () {
   // says it is meant. A stage whose plan names none never reads the variable.
   const given = yield* secretFrom(plan.modelKey)
   const withoutOnPurpose = yield* exactTrueOf(withoutModelKeyFlag)
-  const modelKey = yield* refusedDies(
+  const modelKey = yield* Effect.fromResult(
     modelKeyFor({ stage: plan.stage, source: plan.modelKey, key: given, withoutOnPurpose })
   )
   // Decision of 2026-11-30: the invited emails are a secret, so the Worker binds them as secret_text; only an empty
@@ -161,7 +168,7 @@ export const inventory = Effect.gen(function* () {
   // Decision of 2026-11-26: a preview answers only the emails its environment's secret names, behind Cloudflare
   // Access, and stops without them. Read as a secret, so no log shows an email; no other stage reads the variable.
   const namedToOpen = yield* secretFrom(plan.access)
-  const mayOpen = yield* refusedDies(
+  const mayOpen = yield* Effect.fromResult(
     accessEmailsFor({ stage: plan.stage, source: plan.access, given: O.map(namedToOpen, Redacted.value) })
   )
 
@@ -172,7 +179,7 @@ export const inventory = Effect.gen(function* () {
     nowhere: () => Config.succeed([O.none<string>(), O.none<Redacted.Redacted<string>>()] as const),
     collector: ({ address, authorization }) => Config.all([textOf(address), secretOf(authorization)] as const)
   })
-  const sendsTo = yield* refusedDies(
+  const sendsTo = yield* Effect.fromResult(
     telemetryFor({
       stage: plan.stage,
       source: plan.telemetry,
@@ -206,7 +213,7 @@ export const inventory = Effect.gen(function* () {
   // The test accounts of a deployed stage never take the password written in the repository. A test stage mints
   // its own, kept in state. A preview is given the one every preview shares and stops without it.
   // A workflow's log is public, so a minted password is shown only to a person deploying from their own machine.
-  const inWorkflow = yield* Config.Boolean("CI").pipe(Config.withDefault(false))
+  const workflow = yield* inWorkflow
   // The setup command hands its terminal to the deploy, and a terminal is not proof of a person: it asks for the
   // password to be left out, and its owner reads it with a deploy of his own (`goals/infra/PLAN.md`).
   const hidden = yield* exactTrueOf("HIDE_TEST_ACCOUNT_PASSWORD")
@@ -219,7 +226,7 @@ export const inventory = Effect.gen(function* () {
       Alchemy.Random("TestAccountPassword", { bytes: 12 }).pipe(
         Effect.map((minted) => ({
           secret: O.some(minted.text),
-          shown: inWorkflow
+          shown: workflow
             ? "minted for this stage; not shown in a workflow's log"
             : hidden
               ? "minted for this stage; not shown in this run. Deploy the stage again yourself to read it"
@@ -228,7 +235,7 @@ export const inventory = Effect.gen(function* () {
       ),
     given: () =>
       secretOf(previewPasswordVariable).pipe(
-        Effect.flatMap((given) => refusedDies(givenTestPassword({ stage: plan.stage, given }))),
+        Effect.flatMap((given) => Effect.fromResult(givenTestPassword({ stage: plan.stage, given }))),
         Effect.map((password) => ({ secret: O.some(password), shown: "the one every preview shares; never shown" }))
       )
   })
@@ -363,5 +370,5 @@ export default Alchemy.Stack(
     ]
   },
   // The stack is the entry point the CLI runs: this is where the plan of its stage is given.
-  inventory.pipe(InfraStage.provided)
+  inventory.pipe(InfraStage.provided, refusalsAsConfig)
 )

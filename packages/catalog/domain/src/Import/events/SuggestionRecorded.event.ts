@@ -8,7 +8,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { absentAsNone } from "@inventory/kernel/Wire"
+import { absentAsNone } from "@beep/schema/Wire"
 
 import * as ImportState from "../Import.state.ts"
 

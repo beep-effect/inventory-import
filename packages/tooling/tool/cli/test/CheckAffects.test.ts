@@ -29,7 +29,7 @@ import {
   affectsVerdict
 } from "../src/commands/Check/CheckAffects.schema.ts"
 import { workspacePackages } from "../src/commands/Check/CheckChange.task.ts"
-import { jobs } from "../src/commands/Check/CheckProfile.schema.ts"
+import { JobRule, jobs } from "../src/commands/Check/CheckProfile.schema.ts"
 import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
@@ -141,7 +141,11 @@ describe("check affects, on a small graph", () => {
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
 /** The subjects of the two-reviewer job, from the one table of jobs that `check profile` answers from. */
-const ciSubjects = jobs["two-reviewers"].subjects
+const ciSubjects = JobRule.match(jobs["two-reviewers"], {
+  RootLaws: () => [],
+  EveryCodeChange: () => [],
+  Reaches: (rule) => rule.subjects
+})
 
 /** This repository's workspaces, as the command reads them. */
 const workspaces = Effect.fn("workspaces")(function* (): Effect.fn.Return<

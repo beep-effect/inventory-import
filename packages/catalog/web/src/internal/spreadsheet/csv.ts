@@ -13,6 +13,7 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import * as Csv from "@beep/csv/Csv"
+import { CsvFatalFinding, CsvWarningFinding } from "@beep/csv/CsvDiagnostic"
 import { CsvReadOptions, delimiterName } from "@beep/csv/CsvOptions"
 import { CsvRead } from "@beep/csv/CsvRead"
 
@@ -54,10 +55,9 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
   })
   if (Result.isFailure(result)) {
     const first = A.headNonEmpty(result.failure.diagnostics).finding
-    const why =
-      first.kind === "UnterminatedQuote"
-        ? ` past row ${first.record + 1}: a quote (") there is never closed, so the rest of the file would run into one cell`
-        : `: ${result.failure.message}`
+    const why = CsvFatalFinding.guards.UnterminatedQuote(first)
+      ? ` past row ${first.record + 1}: a quote (") there is never closed, so the rest of the file would run into one cell`
+      : `: ${result.failure.message}`
     return yield* Effect.fail(
       fileProblem.unreadable({ fileName: input.fileName, why, todo: "Fix that row in the file and choose it again." })
     )
@@ -110,7 +110,9 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
   // papaparse reported a closing quote followed by text ("InvalidQuotes"); a quote inside an unquoted field it never
   // reported, so that finding gets no Note yet.
   const stray = A.filterMap(CsvRead.warnings(read), (warning) =>
-    warning.finding.kind === "TextAfterClosingQuote" ? Result.succeed(warning.finding.record + 1) : Result.failVoid
+    CsvWarningFinding.guards.TextAfterClosingQuote(warning.finding)
+      ? Result.succeed(warning.finding.record + 1)
+      : Result.failVoid
   )
   if (A.isReadonlyArrayNonEmpty(stray)) {
     notes.push(

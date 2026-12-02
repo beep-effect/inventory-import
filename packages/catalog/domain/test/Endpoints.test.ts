@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, layer } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import type * as Cause from "effect/Cause"
@@ -52,8 +52,9 @@ import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Sugges
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import type { AnswerSchema, AnswererShape, ModelAnswered } from "@inventory/catalog-domain/Answer/Answerer.port"
 import { Answerer, ScriptedAnswer } from "@inventory/catalog-domain/Answer/Answerer.port"
-import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
-import { memoryUsedUpWords } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
+import type { ModelAllowanceShape } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
+import { ModelAllowance, memoryUsedUpWords } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
+import { uncounted } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
 import type { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
 import { assistantEndpoints } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { tooLarge, usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
@@ -73,6 +74,7 @@ import { Forbidden } from "@inventory/kernel/AccessError"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { InstrumentedImports, instrumentedImports } from "./instrumentedImports.ts"
 import {
@@ -121,7 +123,7 @@ describe("an import, over the twins", () => {
       "a viewer may not stage a file; an editor's upload is an open import with its counts",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        FileProblem | Forbidden | UploadNotFound | ImportView | Cause.NoSuchElementError,
+        FileProblem | Forbidden | UploadNotFound | ImportView | Cause.NoSuchElementError | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
       > {
         yield* refusedAs(stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(priya)), Forbidden)
@@ -143,7 +145,8 @@ describe("an import, over the twins", () => {
         | ImportNotFound
         | RevisionAhead
         | AcceptsTakenBack
-        | DraftMoved,
+        | DraftMoved
+        | StorageUnavailable,
         | SecureRandom.SecureRandom
         | ImportStore
         | ItemStore
@@ -211,7 +214,7 @@ describe("an import, over the twins", () => {
       "an edit goes up a revision, the same edit again writes nothing, and a stale one is Changed",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Forbidden | StoredItem | ItemChanged | ItemNotFound,
+        Forbidden | StoredItem | ItemChanged | ItemNotFound | StorageUnavailable,
         ImportStore | ItemStore | CatalogMemoryRef
       > {
         const items = yield* itemsEndpoints
@@ -250,7 +253,7 @@ describe("an import, over the twins", () => {
       "a take-back removes the untouched items, keeps and names the edited one, and a second press writes nothing",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        DraftBusy | DraftMoved | Forbidden | ImportNotFound,
+        DraftBusy | DraftMoved | Forbidden | ImportNotFound | StorageUnavailable,
         | SecureRandom.SecureRandom
         | ImportStore
         | ItemStore
@@ -389,7 +392,8 @@ describe("an import, over the twins", () => {
         | ImportNotFound
         | RevisionAhead
         | ImportKept
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
@@ -449,7 +453,8 @@ describe("an import, over the twins", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         | SecureRandom.SecureRandom
         | ImportStore
         | ItemStore
@@ -546,7 +551,13 @@ layer(App, { buildPerTest: true })("matching a column", (it) => {
     "refuses a missing column without moving the draft or recording a match",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      FileProblem | Forbidden | UploadNotFound | ImportView | ImportNotFound | Cause.NoSuchElementError,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | ImportView
+      | ImportNotFound
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
       SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
     > {
       const imports = yield* importsEndpoints
@@ -591,7 +602,8 @@ describe("suggestions, over the twins", () => {
         | AlreadyImported
         | ImportNotFound
         | SuggestOutcome
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints.pipe(as(elena))
@@ -636,7 +648,8 @@ describe("suggestions, over the twins", () => {
         | AlreadyImported
         | ImportNotFound
         | SuggestOutcome
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
@@ -994,7 +1007,7 @@ describe("the table assistant, over the twins", () => {
       "spends its call on a typed refusal and records no assistant Activity for the rules",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        never,
+        StorageUnavailable,
         Effect.Services<typeof assistantEndpoints> | CatalogMemoryRef
       > {
         const assistant = yield* assistantEndpoints
@@ -1037,7 +1050,11 @@ describe("the table assistant, over the twins", () => {
   )("model refusals", (it) => {
     it.effect(
       "uses the model's refusal sentence or the default and preserves who answered",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof assistantEndpoints>> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        StorageUnavailable,
+        Effect.Services<typeof assistantEndpoints>
+      > {
         const assistant = yield* assistantEndpoints
         const answeredBy = AnsweredBy.cases.Model.make({ provider: "openrouter", model: "twin/model", fallback: false })
         for (const reason of [
@@ -1051,12 +1068,46 @@ describe("the table assistant, over the twins", () => {
     )
   })
 
+  // The day's calls could not be counted (decision of 2026-12-01): the model is not asked, and the rules answer with
+  // the sentence that says so. The script is empty, so a model asked would answer "down" instead.
+  layer(
+    withCrypto(
+      Layer.merge(
+        catalogMemoryWith({ answerer: Answerer.scripted({ model: "twin/model", answers: [] }), calls: 40 }),
+        Layer.sync(ModelAllowance, () => {
+          const take: ModelAllowanceShape["take"] = Effect.fn("ModelAllowance.take")(() =>
+            Effect.succeed(uncounted(uncountedWords))
+          )
+          return ModelAllowance.of({ take })
+        })
+      )
+    )
+  )("calls that could not be counted", (it) => {
+    it.effect(
+      "answers by the rules with the sentence that says the calls could not be counted",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        StorageUnavailable,
+        Effect.Services<typeof assistantEndpoints>
+      > {
+        const assistant = yield* assistantEndpoints
+        const result = yield* assistant.view(request("sort by name descending")).pipe(as(priya))
+        assertSuccess(
+          Result.map(result, ({ answeredBy }) => answeredBy),
+          AnsweredBy.cases.Rules.make({ reason: uncountedWords })
+        )
+        // The rules still do the work: the same sort, read from the words.
+        expect(Result.map(result, ({ changes }) => changes)).toEqual(Result.succeed(sortChanges))
+      })
+    )
+  })
+
   layer(withCrypto(catalogMemoryWith({ answerer: Counting, calls: 1 })))("one call left", (it) => {
     it.effect(
       "the model answers once and leaves one line; with the allowance used the rules answer and no model is asked",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        never,
+        StorageUnavailable,
         SecureRandom.SecureRandom | AssistantLog | ModelAllowance | Answerer | CatalogMemoryRef
       > {
         const assistant = yield* assistantEndpoints.pipe(as(elena))
@@ -1083,7 +1134,11 @@ describe("the table assistant, over the twins", () => {
   layer(withCrypto(catalogMemoryWith({ answerer: Counting, calls: 1 })))("a table too large for the model", (it) => {
     it.effect(
       "the rules answer at once and the day's one call is still there for the next request",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof assistantEndpoints>> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        StorageUnavailable,
+        Effect.Services<typeof assistantEndpoints>
+      > {
         const assistant = yield* assistantEndpoints
         const before = yield* Ref.get(asked)
         const wide = yield* assistant.view(wideRequest("sort by name descending")).pipe(as(priya))
@@ -1102,6 +1157,9 @@ describe("the table assistant, over the twins", () => {
   })
 })
 
+/** The sentence the gateway hands on when the calls could not be counted, as the usage contract words it. */
+const uncountedWords = "The AI calls could not be counted just now, so the model was not asked. Try again in a moment."
+
 // The handler checks the confirm's revision before it plans the write; another person's save can still land between
 // that check and the store's write. The store checks the revision again, in the same step as the write: this store
 // makes Dana's save at that moment, once, and then hands Marcus's confirm to the twin.
@@ -1111,7 +1169,13 @@ describe("a confirm another save overtakes after the handler checked its revisio
       "is DraftMoved at the revision the save left, and writes nothing",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        FileProblem | Forbidden | UploadNotFound | ImportView | ImportNotFound | Cause.NoSuchElementError,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | ImportView
+        | ImportNotFound
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         | SecureRandom.SecureRandom
         | ImportStore
         | ItemStore
@@ -1126,7 +1190,7 @@ describe("a confirm another save overtakes after the handler checked its revisio
         const raced = yield* Ref.make(false)
         const commit: ImportStoreShape["commit"] = Effect.fnUntraced(function* (
           write: ConfirmWrite
-        ): Effect.fn.Return<Confirmed> {
+        ): Effect.fn.Return<Confirmed, StorageUnavailable> {
           if (!(yield* Ref.getAndSet(raced, true))) {
             const found = yield* inner.find(write.draft, write.audit.organizationId)
             yield* inner.decide(
@@ -1191,7 +1255,8 @@ describe("a revision the draft has not reached", () => {
             readonly notApplied: ReadonlyArray<StaleAccept>
             readonly decidedSince: ReadonlyArray<DecidedSince>
           }
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const imports = yield* importsEndpoints
@@ -1243,7 +1308,8 @@ describe("an accept made before its column was matched again, over the twins", (
         | DraftBusy
         | ImportNotFound
         | RevisionAhead
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | ItemStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const imports = yield* importsEndpoints

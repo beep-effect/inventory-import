@@ -58,8 +58,6 @@ export const instrumentedImports = Layer.effect(
           MutableRef.get(importStore).decide(...args)
         )
         const choices: ImportStoreShape["choices"] = imports.choices
-        const moves: ImportStoreShape["moves"] = imports.moves
-        const takenBack: ImportStoreShape["takenBack"] = imports.takenBack
         const matchColumn: ImportStoreShape["matchColumn"] = dual(
           5,
           (...args: Parameters<ImportStoreShape["matchColumn"]>) => MutableRef.get(importStore).matchColumn(...args)
@@ -95,8 +93,6 @@ export const instrumentedImports = Layer.effect(
           decisions,
           decide,
           choices,
-          moves,
-          takenBack,
           matchColumn,
           createdRows,
           reopen,

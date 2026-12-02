@@ -19,7 +19,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
-import { nullAsNone } from "@inventory/kernel/Wire"
+import { nullAsNone } from "@beep/schema/Wire"
 
 import { Category, categories } from "../values/Category.value.ts"
 import { maxCount } from "./values/Count.value.ts"
@@ -51,8 +51,8 @@ export const itemPageSizes = [10, 20, 30, 40, 50] as const
 export class ItemPage extends S.Opaque<ItemPage, { readonly brand: unique symbol }>()(
   S.Struct({
     data: S.Array(StoredItem).annotateKey({ description: "The items on this page, in the order asked for" }),
-    pageCount: S.Int.annotateKey({ description: "How many pages the same filters give at this page size" }),
-    total: S.Int.annotateKey({ description: "Items that pass the filters, on every page together" })
+    pageCount: S.Natural.annotateKey({ description: "How many pages the same filters give at this page size" }),
+    total: S.Natural.annotateKey({ description: "Items that pass the filters, on every page together" })
   }).annotate({
     identifier: "ItemPage",
     description: "One page of items, and how many pages and items the same filters give in all"
@@ -157,13 +157,16 @@ const countsAll: {
     A.dedupe(A.map(listed, (entry) => entry.value)).length === listed.length
 )
 
-/** True when the range has both ends exactly when there are items, the lowest first. */
+/**
+ * True when the range has both ends exactly when there are items, the lowest first, and one end twice over one item: a
+ * single item cannot span two values.
+ */
 const spans: {
   (total: number): (ends: Range) => boolean
   (ends: Range, total: number): boolean
 } = dual(2, (ends: Range, total: number): boolean =>
   O.isSome(ends.min) && O.isSome(ends.max)
-    ? total > 0 && ends.min.value <= ends.max.value
+    ? total > 0 && ends.min.value <= ends.max.value && (total > 1 || ends.min.value === ends.max.value)
     : O.isNone(ends.min) && O.isNone(ends.max) && total === 0
 )
 

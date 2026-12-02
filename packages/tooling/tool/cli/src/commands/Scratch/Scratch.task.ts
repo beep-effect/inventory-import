@@ -26,6 +26,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
@@ -38,6 +39,7 @@ import { Repo, toolDisplay } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc, entriesOf, objectOf, renderObject } from "../../Sync.rules.ts"
+import { PathCover } from "../../Text.schema.ts"
 import {
   diagnosticLines,
   expectError,
@@ -49,7 +51,7 @@ import {
   uncheckedLines
 } from "./ScratchDirectives.rules.ts"
 import { scratchpadFiles } from "./ScratchFiles.data.ts"
-import { Template, filesOf, modelTemplates, templates } from "./ScratchTemplates.data.ts"
+import { Template, filesOf, needsProver, servesPage, templates } from "./ScratchTemplates.data.ts"
 import type { Install, Listing, RunTests } from "./ScratchTools.task.ts"
 
 // What the tests and the other commands import from this path, which keeps serving them.
@@ -73,6 +75,30 @@ const scratchpad = scratchpadFolder
 export const oldAfterDays = 30
 /** An experiment with more files than this is named when the experiments are listed. */
 export const largeAfterFiles = 200
+
+/**
+ * Where an experiment may graduate to, as a path from the root: outside the scratchpad, inside the repository, and
+ * with no space in it. Whether it is there is asked of the disk, not of the path.
+ *
+ * @example S.is(GraduationPath)("packages/x/src/Y.ts") // true
+ * @example S.is(GraduationPath)("scratchpad/y") // false
+ * @category schemas
+ */
+export const GraduationPath = S.String.check(
+  S.isPattern(/^\S*$/, { expected: "a path with no space in it" }),
+  S.makeFilter(
+    (path: string) => path !== scratchpad && !Str.startsWith(`${scratchpad}/`)(path) && !Str.startsWith("..")(path),
+    { expected: "a path inside the repository and outside the scratchpad" }
+  )
+).pipe($I.annoteSchema("GraduationPath", { description: "Where an experiment may graduate to, from the root" }))
+
+/** The decoded value of `GraduationPath`. */
+export type GraduationPath = typeof GraduationPath.Type
+
+/** The encoded value of `GraduationPath`, written out. */
+export declare namespace GraduationPath {
+  export type Encoded = string
+}
 
 /**
  * Where an experiment stands. Only `open` is ever in a note: an experiment that graduated or was dropped has no
@@ -500,7 +526,11 @@ const refuse: {
   (message: string): (path: string) => RepoError
   (path: string, message: string): RepoError
 } = dual(2, (path: string, message: string): RepoError => RepoError.make({ path, message }))
-const validName = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+/** An experiment's name: small letters, digits and single hyphens, starting with a letter, at most 40 characters. */
+const ExperimentName = S.String.check(S.isPattern(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/), S.isMaxLength(40))
+
+/** A library the root installs for every package: Effect's, and React's. */
+const RootOwnedName = S.String.check(S.isPattern(/^(?:effect$|@effect\/|react)/))
 const installs = ["package.json", "bun.lock", "bun.lockb", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"]
 const ownState = (path: string) =>
   A.some([".state", "node_modules", "dist"], (folder) => A.contains(Str.split("/")(path), folder))
@@ -559,6 +589,22 @@ class Included extends S.Opaque<Included, { readonly brand: unique symbol }>()(
   S.Struct({ include: S.String.pipe(S.Array, S.optionalKey) })
 ) {}
 
+/**
+ * A tsconfig `include` entry, read for what it names: a file whole (no `*`, and a code or JSON extension), or a
+ * folder, cut at its first `*`, with its closing slash (`src` and `src/**\/*.ts` both name `src/`). Read one way.
+ */
+const IncludeEntry = S.String.pipe(
+  S.decodeTo(PathCover, {
+    decode: SchemaGetter.transform((entry: string): PathCover =>
+      !Str.includes("*")(entry) && /\.(?:[cm]?[jt]sx?|json)$/.test(entry)
+        ? PathCover.cases.File.make({ path: entry })
+        : PathCover.cases.Folder.make({ prefix: `${Str.replace(/\/+$/, "")(Str.replace(/\*.*$/, "")(entry))}/` })
+    ),
+    encode: SchemaGetter.forbidden(() => "an include entry is not written back from what it names")
+  }),
+  $I.annoteSchema("IncludeEntry", { description: "A tsconfig include entry, read as the file or folder it names" })
+)
+
 // What the projects of one workspace read: the `include` of every tsconfig file in its folder, each entry absolute. A
 // folder ends in a slash and stands for everything under it (`src`, and `src/**/*.ts` cut at its first `*`); a file
 // is named whole.
@@ -575,11 +621,17 @@ const includedBy = Effect.fnUntraced(function* (dir: string): Effect.fn.Return<R
     }),
     { concurrency: 1 }
   )
-  return A.map(A.flatten(included), (entry) => {
-    const whole = !Str.includes("*")(entry) && /\.(?:[cm]?[jt]sx?|json)$/.test(entry)
-    const path = repo.normalize(repo.join(dir, Str.replace(/\*.*$/, "")(entry)))
-    return whole ? path : `${Str.replace(/\/+$/, "")(path)}/`
-  })
+  return A.getSomes(
+    A.map(A.flatten(included), (entry) =>
+      O.map(
+        S.decodeOption(IncludeEntry)(entry),
+        PathCover.match({
+          File: ({ path }) => repo.normalize(repo.join(dir, path)),
+          Folder: ({ prefix }) => `${Str.replace(/\/+$/, "")(repo.normalize(repo.join(dir, prefix)))}/`
+        })
+      )
+    )
+  )
 })
 
 /**
@@ -734,7 +786,7 @@ export const scratchNew = Effect.fn("Scratch.scratchNew")(function* (options: {
 }): Effect.fn.Return<ReadonlyArray<ScratchFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const slug = options.name
-  if (!validName.test(slug) || slug.length > 40) {
+  if (!S.is(ExperimentName)(slug)) {
     return yield* refuse(
       slug,
       `"${slug}" cannot name an experiment: use small letters, digits and single hyphens, starting with a letter, at most 40 characters (stock-count, xlsx-dates-2)`
@@ -749,13 +801,13 @@ export const scratchNew = Effect.fn("Scratch.scratchNew")(function* (options: {
 
   // The prover comes from the root's install, as every package of the repository does: it is there once a package
   // asks for it. A second copy in the scratchpad would be a second Effect beside the packages'.
-  if (A.contains(modelTemplates, options.template)) {
+  if (needsProver(options.template)) {
     const prover = repo.join(repo.root, "node_modules", "@alchemy.run", "domain", "package.json")
     if (!(yield* repo.exists(prover))) {
       return yield* refuse(
         prover,
         `the ${options.template} template needs @alchemy.run/domain, and the root's install does not have it (no package asks for it yet, or \`bun install\` has not run). Until it does, start from ${A.join(
-          A.filter(templates, (template) => !A.contains(modelTemplates, template)),
+          A.filter(templates, (template) => !needsProver(template)),
           ", "
         )}`
       )
@@ -788,7 +840,7 @@ export const scratchNew = Effect.fn("Scratch.scratchNew")(function* (options: {
   )
   const next: ReadonlyArray<string> = A.flatten([
     [`bun run scratch:test ${slug}    its test, which passes as written`],
-    options.template === "screen"
+    servesPage(options.template)
       ? [`bun run scratch:serve experiments/${slug}    its page, on http://localhost:5273`]
       : [],
     ["bun run scratch:check    the type-checker and the Effect diagnostics, over every experiment"],
@@ -1030,15 +1082,7 @@ export const scratchCheck: {
     const declared = R.toEntries({ ...state.manifest.dependencies, ...state.manifest.devDependencies })
     const shared = yield* Effect.filter(
       A.map(declared, ([dependency]) => dependency),
-      (dependency) =>
-        Effect.map(
-          fromRoot(dependency),
-          (installed) =>
-            installed ||
-            dependency === "effect" ||
-            Str.startsWith("@effect/")(dependency) ||
-            Str.startsWith("react")(dependency)
-        ),
+      (dependency) => Effect.map(fromRoot(dependency), (installed) => installed || S.is(RootOwnedName)(dependency)),
       { concurrency: 1 }
     )
     const sharedProblems = A.map(shared, (dependency) =>
@@ -1213,9 +1257,7 @@ export const scratchEnd: {
     const to = O.map(options.to, (path) => repo.relative(repo.resolve(path), repo.root))
     if (O.isSome(to)) {
       const target = repo.join(repo.root, to.value)
-      const inside =
-        to.value === scratchpad || Str.startsWith(`${scratchpad}/`)(to.value) || Str.startsWith("..")(to.value)
-      if (inside || /\s/.test(to.value) || !(yield* repo.exists(target))) {
+      if (!S.is(GraduationPath)(to.value) || !(yield* repo.exists(target))) {
         return yield* refuse(
           to.value,
           `an experiment graduates to where its code now is: a file or folder of this repository outside the scratchpad, with no space in its path. ${to.value} is not one. Move the code first, then graduate`

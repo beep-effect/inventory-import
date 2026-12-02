@@ -85,6 +85,18 @@ a lead on what it is for and the one thing a reader must not break, then `@packa
 may go without one, but a header it has is JSDoc, and its `"use client"` comes after it. `empty-checks:check`,
 `module-headers:check` and `native-arrays:check` refuse a new break, and the edit hook says so at once with the line.
 
+## Cases, unions and words a screen branches on
+
+A screen branches on the contract's own schemas (`docs/standards/schema-first.md`, SF-6 and SF-8): a row's outcome,
+a status, a kind or a step is told apart with the union's or the `LiteralKit`'s `.match`, `.matchOrElse`, `.guards`
+or `.is.<word>`, so a new case is a compile error at every screen that draws it. Never a `switch`, never
+`x.kind === "word"` or `x.status !== "word"`, never a lookup record keyed by the word or `Match.value` over the tag:
+`unions:check` refuses the first two, and the edit hook (`hook shapes`) says so at once with the line; the other two
+are the same hand branch and clear nothing. A screen's own state that carries data and lives only in memory may be a
+`Data.TaggedEnum`, branched with its `$match`; a flag with no data is a `LiteralKit` wherever it lives. A word the
+person reads comes from the schema's file (`defaultReviewWords`, `importWords`), never a second
+table in the screen.
+
 ## What the design lints fail
 
 - A raw element where a component exists.

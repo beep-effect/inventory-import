@@ -83,7 +83,7 @@ export const ImportFault = S.TaggedUnion({
     )
   },
   ReactNamed: {
-    imported: S.Array(S.String).pipe(S.annotateKey({ description: "The names picked out of it" })),
+    imported: S.NonEmptyArray(S.String).pipe(S.annotateKey({ description: "The names picked out of it" })),
     source,
     write,
     name: S.String.pipe(S.annotateKey({ description: "The module's name, to reach the values through" }))
@@ -206,7 +206,7 @@ export declare namespace ImportFault {
   export namespace ReactNamed {
     export interface Encoded {
       readonly _tag: "ReactNamed"
-      readonly imported: ReadonlyArray<string>
+      readonly imported: A.NonEmptyReadonlyArray<string>
       readonly source: string
       readonly write: string
       readonly name: string
@@ -267,9 +267,7 @@ export const faultSentence: (fault: ImportFault) => string = ImportFault.match({
       ? "Write the relative path to the file (imports.md, IM-5)"
       : `Write: "${fault.write}" (imports.md, IM-5)`),
   ReactNamed: (fault) =>
-    `react-named: ${A.join(fault.imported, ", ")} from "${fault.source}". Write: ${fault.write} and ${fault.name}.${
-      fault.imported[0] ?? ""
-    } (imports.md, IM-7)`,
+    `react-named: ${A.join(fault.imported, ", ")} from "${fault.source}". Write: ${fault.write} and ${fault.name}.${A.headNonEmpty(fault.imported)} (imports.md, IM-7)`,
   AppPath: (fault) =>
     `app-path: "${fault.source}". Write: "${fault.write}": from @/ without its extension when it leaves its folder, ./ with it beside (imports.md, IM-8)`
 })

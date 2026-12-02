@@ -160,21 +160,36 @@ const moduleLayers: ReadonlyArray<Layer> = ["web", "review", "app"]
 export const hasModuleFolders = (ui: UiPackage): boolean => A.contains(moduleLayers, ui.layer)
 
 /**
- * The form of a name in `beep.modules`: one name, no slash, dot or space. `isModuleName` asks it, and
- * `create-package`'s `ModuleName` checks with it so its values are generated in that form.
+ * The folder name of a module of a package with module folders (`Notices`), as the law reads a name in `beep.modules`:
+ * one name, no slash, dot or space, never `values` or `internal`. The law reads no case rule. `create-package` checks
+ * its module with it, so its values are generated in that form.
  *
- * @example moduleNamePattern.test("Notices") // true
+ * @example S.is(ModuleName)("Notices") // true
+ * @category schemas
  */
-export const moduleNamePattern = /^[^/.\s]+$/
+export const ModuleName = S.String.check(
+  S.isPattern(/^[^/.\s]+$/, { expected: "one name, with no slash, dot or space" }),
+  S.makeFilter((module: string) => module !== valuesFolder && module !== internalFolder, {
+    expected: "a name other than values or internal"
+  })
+).pipe(
+  $I.annoteSchema("ModuleName", { description: "A module's folder name, as laws module-folders reads one: Notices" })
+)
+
+/** The decoded value of `ModuleName`. */
+export type ModuleName = typeof ModuleName.Type
+
+/** The encoded value of `ModuleName`, written out. */
+export declare namespace ModuleName {
+  export type Encoded = string
+}
 
 /**
- * Whether a name in `beep.modules` is a folder name of its own: one name, no slash, dot or space, never `values` or
- * `internal`. The law reads no case rule.
+ * Whether a name in `beep.modules` is a folder name of its own (`ModuleName`).
  *
  * @example isModuleName("Notices") // true
  */
-export const isModuleName = (module: string): boolean =>
-  moduleNamePattern.test(module) && module !== valuesFolder && module !== internalFolder
+export const isModuleName = S.is(ModuleName)
 
 /**
  * A context's name as the stem of its own files: `catalog` is `Catalog`, `stock-count` is `StockCount`.

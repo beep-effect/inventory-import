@@ -53,7 +53,8 @@ copied tests included, with no override.
   you are changing is not yours to clean unless the task says so; a new one is refused.
   The dual and shape-rules laws are answered the same way (`bun run beep hook shapes`, `bun run beep laws shapes
   <file…>`): a file edited past its exceptions (and, for the readonly law, its number in the ledger) is named with the
-  law, its lines and what to write instead.
+  law, its lines and what to write instead. The same hook runs `unions:check` on the file edited and names only a new
+  break: a place in a file its ledger does not list, or a listed file past its number.
   A second hook only advises (`bun run beep hook schema-idiom`, from beep-effect): after an `Edit` or a `Write` it
   names a schema field just written whose name reads as an instant, a duration, a byte size, a URL, a host, a port
   or a version while its schema decodes to a primitive, with the schema to use, once for a field in a session.

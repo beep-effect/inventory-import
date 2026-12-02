@@ -37,9 +37,10 @@ import {
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
+import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
+import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -47,7 +48,7 @@ import type { review } from "@inventory/catalog-domain/Review/Review.rules"
 import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
 import { registryOf } from "@inventory/client/Api.atoms"
 import { nextMicrotask, onceEnded } from "@inventory/client/Api.rules"
-import { apiNow } from "@inventory/client/Api.runtime"
+import { apiNow, fitsPastThePage, outlivesThePage } from "@inventory/client/Api.runtime"
 import { member } from "@inventory/client/Member.atoms"
 import { askWhoIsSignedIn, onceSignedInKnown } from "@inventory/client/Member.runtime"
 import { failureOf, isTransient, sayError } from "@inventory/client/SayError.rules"
@@ -111,6 +112,9 @@ const HeldReviewState = ReviewState.pipe(
     })
   )
 )
+
+/** A confirm as the JSON text that goes on the wire, to weigh it before it is sent; none when it cannot be encoded. */
+const confirmOnTheWire = S.encodeOption(S.fromJsonString(S.toCodecJson(ConfirmRequest)))
 
 /**
  * What the Review step holds for one import besides its draft: the region's decisions with their undo history (none
@@ -223,7 +227,7 @@ export const acceptsWords = (accepts: ReadonlyArray<StaleAccept>): string =>
 
 /** True when every decision taken back was an accept: said in the words an accept always had. */
 const onlyAccepts = (accepts: ReadonlyArray<StaleAccept>): boolean =>
-  A.every(accepts, (taken) => taken.kind === "accept")
+  A.every(accepts, (taken) => TakenBackKind.is.accept(taken.kind))
 
 /** The scope this browser keeps one import's review under, for the person signed in; none while nobody is. */
 const scopeFor: {
@@ -469,7 +473,14 @@ const perform = (input: {
             { commandId, seen: named.seen, shown: named.shown, revision, madeOn, ...delta },
             { disableChecks: true }
           )
-          yield* call((api) => api.imports.commit({ params: { id }, payload })).pipe(
+          // Sent so that it reaches the server even when the page is left right after the press, while its body is
+          // small enough for the browser to keep (`fitsPastThePage`): a confirm carrying many decisions not saved yet
+          // is sent as before.
+          const kept = O.exists(confirmOnTheWire(payload), fitsPastThePage)
+          yield* call((api) => {
+            const commit = api.imports.commit({ params: { id }, payload })
+            return kept ? outlivesThePage(commit) : commit
+          }).pipe(
             onceEnded((exit) =>
               Exit.match(exit, {
                 onSuccess: (view) => {
@@ -521,7 +532,7 @@ const arrivedFrom: {
     {
       revision: view.revision,
       decisions: view.decisions,
-      open: view.status === "open",
+      open: ImportStatus.is.open(view.status),
       // How many times it was confirmed: one more than the person's waiting rows knew means they outlived one.
       confirms: A.filter(view.history, ImportEvent.guards.Confirmed).length,
       waiting,

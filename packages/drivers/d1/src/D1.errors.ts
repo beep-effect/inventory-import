@@ -103,3 +103,40 @@ export declare namespace D1Error {
     readonly cause: S.Json
   }
 }
+
+/**
+ * A batch whose binding answered a different number of statements than it was sent: one answer is owed per statement,
+ * so this is the adapter breaking its own rule, a defect, never a failure a caller handles. The batch may already
+ * have committed, so it is not retried; both counts are kept for the log.
+ *
+ * @category errors
+ */
+export class D1BatchMismatch extends S.TaggedError<D1BatchMismatch, { readonly brand: unique symbol }>(
+  $I`D1BatchMismatch`
+)(
+  "D1BatchMismatch",
+  {
+    statements: S.Natural.pipe(S.annotateKey({ description: "How many statements the batch sent" })),
+    answers: S.Natural.pipe(S.annotateKey({ description: "How many answers the binding returned" }))
+  },
+  $I.annoteError<D1BatchMismatch>("D1BatchMismatch", {
+    description: "A D1 batch answered a different number of statements than it sent"
+  })
+) {
+  override get message(): string {
+    return `D1 batch sent ${this.statements} statements and got ${this.answers} answers`
+  }
+}
+
+/**
+ * `D1BatchMismatch` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace D1BatchMismatch {
+  export interface Encoded {
+    readonly _tag: "D1BatchMismatch"
+    readonly statements: number
+    readonly answers: number
+  }
+}

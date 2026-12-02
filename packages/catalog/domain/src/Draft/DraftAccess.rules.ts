@@ -7,6 +7,7 @@
 import * as Effect from "effect/Effect"
 
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import { ImportNotFound, NoImportThere } from "../Import/Import.rejection.ts"
@@ -21,7 +22,7 @@ export const accessToDraft = Effect.gen(function* () {
   const notThere = ImportNotFound.make({ reason: NoImportThere })
   const memberOf = Effect.fn("MySteps.memberOf")(function* (
     importId: ImportKey
-  ): Effect.fn.Return<string, ImportNotFound, CurrentActor> {
+  ): Effect.fn.Return<string, ImportNotFound | StorageUnavailable, CurrentActor> {
     const actor = yield* CurrentActor
     const organization = yield* store.organizationOf(importId)
     if (!(yield* mayRead({ organization, actor, sessions }))) return yield* notThere

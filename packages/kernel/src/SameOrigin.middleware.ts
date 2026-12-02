@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
@@ -29,6 +30,30 @@ const ReadMethod = LiteralKit(["GET", "HEAD", "OPTIONS"]).pipe(
 const OwnFetchSite = LiteralKit(["same-origin", "none"]).pipe(
   $I.annoteSchema("OwnFetchSite", { description: "Sec-Fetch-Site values that allow a write" })
 )
+const FetchSite = LiteralKit(["same-origin", "same-site", "cross-site", "none"]).pipe(
+  $I.annoteSchema("FetchSite", { description: "The Sec-Fetch-Site values a browser sends (Fetch Metadata)" })
+)
+const OpaqueOrigin = LiteralKit(["null"]).pipe(
+  $I.annoteSchema("OpaqueOrigin", {
+    description: "The Origin a browser sends for an opaque origin: a sandboxed frame, or a redirect across sites"
+  })
+)
+/** An http or https origin exactly as a browser writes it: no credentials, path, query or fragment. */
+const isWebOrigin = (raw: string): boolean =>
+  O.exists(
+    S.decodeOption(S.URLFromString)(raw),
+    (url) => (url.protocol === "http:" || url.protocol === "https:") && url.origin === raw
+  )
+const WebOrigin = S.String.check(
+  // A scheme, a host of at most 253 characters and a port: anything longer is not a browser's Origin.
+  S.isMaxLength(300),
+  S.makeFilter(isWebOrigin, { description: "An http or https origin with no credentials, path, query or fragment" })
+).pipe($I.annoteSchema("WebOrigin", { description: "An Origin header as a browser writes it for a web page" }))
+const SaidOrigin = S.Union([OpaqueOrigin, WebOrigin]).pipe(
+  $I.annoteSchema("SaidOrigin", { description: "An Origin header a browser could have sent" })
+)
+/** What a log writes in place of a header no browser would send: the sender wrote it, so it is never copied. */
+const unreadable = "unreadable"
 const Method = S.String.pipe(
   S.decodeTo(S.String.check(S.isUppercased()), SchemaTransformation.toUpperCase()),
   $I.annoteSchema("Method", { description: "The request method compared without case" })
@@ -110,6 +135,18 @@ export class RequestSource extends S.Opaque<RequestSource, { readonly brand: uni
         O.orElse(() => O.map(compared.origin, (origin) => A.contains(compared.own, origin))),
         O.match({ onNone: () => true, onSome: identity })
       )
+    })
+
+  /**
+   * Where the browser said a refused request came from, as the annotations of its warning. A header a browser could
+   * have sent is written as it came (an http or https origin, `null`, a Fetch Metadata value); any other value is
+   * written as "unreadable", since whoever sent the request wrote it: a forged Origin with a path or credentials, or a
+   * Sec-Fetch-Site no browser sends, never reaches the log as written. A header the request did not carry is left out.
+   */
+  static readonly said = (source: Pick<RequestSource, "fetchSite" | "origin">) =>
+    R.getSomes({
+      "http.origin": O.map(source.origin, (raw) => (S.is(SaidOrigin)(raw) ? raw : unreadable)),
+      "http.sec_fetch_site": O.map(source.fetchSite, (raw) => (S.is(FetchSite)(raw) ? raw : unreadable))
     })
 }
 

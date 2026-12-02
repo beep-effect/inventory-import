@@ -15,6 +15,8 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -39,6 +41,18 @@ class NewPullRequest extends S.Opaque<NewPullRequest, { readonly brand: unique s
   }).pipe($I.annoteSchema("NewPullRequest", { description: "A pull request creation request" }))
 ) {}
 
+// The number of the pull request in the address `gh pr create` prints (`…/pull/612`).
+const PrNumberFromAddress = S.String.pipe(
+  S.decodeTo(S.String, {
+    decode: SchemaGetter.transformEffect((said: string) =>
+      Effect.fromOption(O.flatMap(Str.match(/\/pull\/(\d+)/)(said), (found) => A.get(found, 1))).pipe(
+        Effect.mapError(() => new SchemaIssue.InvalidValue({ message: "no pull request address" }, O.some(said)))
+      )
+    ),
+    encode: SchemaGetter.transform((digits: string) => `https://github.com/pull/${digits}`)
+  }),
+  S.decodeTo(S.FiniteFromString.pipe(S.decodeTo(PrNumber)))
+)
 export type { NewPullRequest }
 
 /** Builds a pull request creation request. */
@@ -163,12 +177,10 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
         ],
         stdin: request.body
       })
-      const number = O.flatMap(Str.match(/\/pull\/(\d+)/)(said), (found) => A.get(found, 1))
-      if (O.isNone(number)) {
-        return yield* RepoError.make({ path: "gh", message: `${step}: gh printed no pull request address: ${said}` })
-      }
-      return yield* S.decodeEffect(S.FiniteFromString.pipe(S.decodeTo(PrNumber)))(number.value).pipe(
-        Effect.mapError(ghUndecoded(step))
+      return yield* S.decodeEffect(PrNumberFromAddress)(said).pipe(
+        Effect.mapError(() =>
+          RepoError.make({ path: "gh", message: `${step}: gh printed no pull request address: ${said}` })
+        )
       )
     })
 

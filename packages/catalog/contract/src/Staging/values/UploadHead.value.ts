@@ -5,9 +5,13 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 
-import type { StagedColumn } from "../../values/StagedColumn.value.ts"
+import { columnLetters } from "@beep/xlsx/XlsxAddress"
+
+import { StagedColumn } from "../../values/StagedColumn.value.ts"
 import { StagedHead } from "./StagedHead.value.ts"
 import { StagedNote } from "./StagedNote.value.ts"
 
@@ -19,20 +23,71 @@ import { StagedNote } from "./StagedNote.value.ts"
  */
 export const maxNotes = 1000
 
+type HeadParts = { readonly notes: ReadonlyArray<StagedNote> }
+
+const isColumns = S.is(S.Array(StagedColumn))
+
 /**
- * A staged file without its rows as an upload sends it: a `StagedHead` with at most `maxNotes` notes. The bound is
- * where a head is written, not where one is read, so a file stored with more notes still opens.
+ * True when no two columns share a place and each column's letter is the one Excel gives its place: the Match step
+ * offers a column by its place, so a second column at the same place could never be picked.
+ */
+const onePerPlace = (columns: ReadonlyArray<StagedColumn>): boolean =>
+  A.dedupeWith(columns, (one, other) => one.index === other.index).length === columns.length &&
+  A.every(columns, (column) => columnLetters(column.index) === column.letter)
+
+// Columns each at their own place, with Excel's letter for it. Drawn columns are made so: one a place, its letter set.
+const ColumnsOnePerPlace = S.declare(
+  (input: unknown): input is ReadonlyArray<StagedColumn> => isColumns(input) && onePerPlace(input),
+  {
+    identifier: "ColumnsOnePerPlace",
+    title: "One column a place",
+    description: "No two columns share a place, and each column's letter is the one Excel gives its place",
+    expected: "columns each at their own place, with the letter Excel gives that place",
+    toCodecArbitrary: () =>
+      S.link<ReadonlyArray<StagedColumn>>()(StagedHead.fields.columns, {
+        decode: SchemaGetter.transform((columns: ReadonlyArray<StagedColumn>) =>
+          A.map(
+            A.dedupeWith(columns, (one, other) => one.index === other.index),
+            (column) => StagedColumn.make({ ...column, letter: columnLetters(column.index) })
+          )
+        ),
+        encode: SchemaGetter.forbiddenEncoding
+      })
+  }
+)
+
+/** True when each note names a row of the file once. */
+const eachNoteNamesARowOnce = S.makeFilter(
+  (head: HeadParts) => A.every(head.notes, (note) => A.dedupe(note.rows).length === note.rows.length),
+  {
+    identifier: "EachNoteNamesARowOnce",
+    title: "A row once a note",
+    description: "Each note names a row of the file once",
+    expected: "notes that each name a row once"
+  }
+)
+
+/**
+ * A staged file without its rows as an upload sends it: a `StagedHead` with at most `maxNotes` notes, each column at
+ * its own place with Excel's letter for it, and each note naming a row once. These are checked where a head is
+ * written, not where one is read, so a file stored before them still opens (Benjamin, 2026-12-01: "Check new, read old
+ * leniently").
  */
 export class UploadHead extends S.Opaque<UploadHead, { readonly brand: unique symbol }>()(
   S.Struct({
     ...StagedHead.fields,
+    columns: StagedHead.fields.columns.pipe(S.decodeTo(ColumnsOnePerPlace)).annotateKey({
+      description: "The file's columns, in order, one to 200: each at its own place, with Excel's letter for it"
+    }),
     notes: S.Array(StagedNote)
       .check(S.isMaxLength(maxNotes))
       .annotateKey({ description: `What the reader did, skipped or noticed: at most ${maxNotes} notes` })
-  }).annotate({
-    identifier: "UploadHead",
-    description: `A staged file without its rows as an upload sends it: at most ${maxNotes} notes`
   })
+    .check(eachNoteNamesARowOnce)
+    .annotate({
+      identifier: "UploadHead",
+      description: `A staged file without its rows as an upload sends it: at most ${maxNotes} notes, each column at its own place with its letter, each note naming a row once`
+    })
 ) {}
 /** `UploadHead` on the wire. */
 export declare namespace UploadHead {

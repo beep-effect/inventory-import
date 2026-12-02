@@ -16,6 +16,8 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { TarMember } from "./Alchemy.schema.ts"
@@ -58,6 +60,18 @@ const asciiAt =
   (field: Field): boolean =>
     A.every(bytesAt(header, field), (byte) => byte < 0x80)
 
+/** A number field's octal text, as `tarfile` writes it: digits 0 to 7 between spaces or nulls, none for zero. */
+const OctalNumber = S.String.pipe(
+  S.decodeTo(S.String.check(S.isPattern(/^[0-7]*$/)), SchemaTransformation.trim()),
+  S.decodeTo(
+    S.Int,
+    SchemaTransformation.transform({
+      decode: (digits: string) => (Str.isEmpty(digits) ? 0 : Number.parseInt(digits, 8)),
+      encode: (value: number) => value.toString(8)
+    })
+  )
+)
+
 /** A number field, as `tarfile`'s `nti` reads it: base 256 after a 0o200 or 0o377 byte, otherwise octal text. */
 const numberAt: {
   (field: Field): (header: Uint8Array) => O.Option<number>
@@ -68,9 +82,7 @@ const numberAt: {
     const value = A.reduce(A.drop(bytesAt(header, field), 1), 0, (n, byte) => n * 256 + byte)
     return O.some(first === 0o377 ? -(256 ** (field.length - 1) - value) : value)
   }
-  const digits = Str.trim(textAt(header, field))
-  if (Str.isEmpty(digits)) return O.some(0)
-  return /^[0-7]+$/.test(digits) ? O.some(Number.parseInt(digits, 8)) : O.none()
+  return S.decodeOption(OctalNumber)(textAt(header, field))
 })
 
 /** The two sums `tarfile` accepts for a header: its bytes unsigned and signed, the checksum field read as spaces. */

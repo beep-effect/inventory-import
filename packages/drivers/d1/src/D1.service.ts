@@ -24,7 +24,7 @@ import type { D1Database } from "@cloudflare/workers-types"
 
 import * as Span from "@beep/observability/Span"
 
-import { D1Error } from "./D1.errors.ts"
+import { D1BatchMismatch, D1Error } from "./D1.errors.ts"
 import { $D1Id } from "./internal/identity.ts"
 
 const $I = $D1Id.create("D1")
@@ -118,6 +118,11 @@ const runBatch = Effect.fn("D1.batch")(function* <E, R>({
     .batch(A.map(built, (query) => query.statement))
     .pipe(Effect.mapError(D1Error.atExecution))
   yield* Span.note({ "db.response.returned_rows": A.reduce(results, 0, (total, rows) => total + rows.length) })
+  // One answer is owed per statement; a pairing that drops the surplus would report success for a statement that was
+  // never answered. The batch may have committed by now, so it dies with both counts instead of being tried again.
+  if (results.length !== built.length) {
+    return yield* Effect.die(D1BatchMismatch.make({ statements: built.length, answers: results.length }))
+  }
   return yield* Effect.forEach(
     A.zip(built, results),
     ([query, rows], index) => query.decode(rows).pipe(Effect.mapError(D1Error.during("decode", index))),

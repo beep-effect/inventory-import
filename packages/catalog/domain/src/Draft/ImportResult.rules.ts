@@ -8,7 +8,6 @@
  */
 
 import * as A from "effect/Array"
-import type * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -16,55 +15,37 @@ import type * as Query from "@alchemy.run/domain/Query"
 
 import { RowOutcome, outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 
+import { splitPartOf } from "../values/SplitPart.value.ts"
 import type { BatchOutcome } from "./values/BatchOutcome.value.ts"
 import type { ResultCounts } from "./values/ResultCounts.value.ts"
 import { notConfirmed, writing, written } from "./values/ResultCounts.value.ts"
-
-/**
- * What a store holds of an import's latest confirm: who and when, and once its items are written, every row's
- * outcome and what the form-only rules changed in the rows it wrote.
- *
- * @category models
- * @since 0.0.0
- */
-export type StoredResult = {
-  readonly importedBy: string
-  readonly importedAt: DateTime.Utc
-  /** None while the confirm's items are being written. */
-  readonly stored: O.Option<{
-    readonly outcomes: ReadonlyArray<RowOutcome>
-    readonly fixed: { readonly rows: number; readonly cells: number }
-  }>
-}
+import { StoredResult } from "./values/StoredResult.value.ts"
 
 /**
  * The Result step's numbers from what is stored: no confirm, a confirm being written with no count, or each count the
  * rows of its outcome.
  *
- * @example resultCountsOf(O.none()) // notConfirmed
+ * @example resultCountsOf(NotConfirmedResult.make({})) // notConfirmed
  *
  * @category rules
  * @since 0.0.0
  */
-export const resultCountsOf = (latest: O.Option<StoredResult>): ResultCounts =>
-  O.match(latest, {
-    onNone: () => notConfirmed,
-    onSome: (confirm) =>
-      O.match(confirm.stored, {
-        onNone: () => writing({ importedBy: confirm.importedBy, importedAt: confirm.importedAt }),
-        onSome: ({ outcomes, fixed }) =>
-          written({
-            importedBy: confirm.importedBy,
-            importedAt: confirm.importedAt,
-            created: A.countBy(outcomes, RowOutcome.isAnyOf(["created"])),
-            updated: A.countBy(outcomes, RowOutcome.isAnyOf(["updated"])),
-            already: A.countBy(outcomes, RowOutcome.isAnyOf(["already"])),
-            notImported: A.countBy(outcomes, RowOutcome.isAnyOf(["notImported"])),
-            takenBack: A.countBy(outcomes, RowOutcome.isAnyOf(["takenBack"])),
-            rows: outcomes.length,
-            fixedRows: fixed.rows,
-            fixedCells: fixed.cells
-          })
+export const resultCountsOf = (latest: StoredResult): ResultCounts =>
+  StoredResult.match(latest, {
+    notConfirmed: () => notConfirmed,
+    writing: ({ importedBy, importedAt }) => writing({ importedBy, importedAt }),
+    written: ({ importedBy, importedAt, outcomes, fixed }) =>
+      written({
+        importedBy,
+        importedAt,
+        created: A.countBy(outcomes, RowOutcome.isAnyOf(["created"])),
+        updated: A.countBy(outcomes, RowOutcome.isAnyOf(["updated"])),
+        already: A.countBy(outcomes, RowOutcome.isAnyOf(["already"])),
+        notImported: A.countBy(outcomes, RowOutcome.isAnyOf(["notImported"])),
+        takenBack: A.countBy(outcomes, RowOutcome.isAnyOf(["takenBack"])),
+        rows: outcomes.length,
+        fixedRows: fixed.rows,
+        fixedCells: fixed.cells
       })
   })
 
@@ -110,7 +91,7 @@ export const outcomesPageOf = (asked: {
 export const rowOutcomeOf = (row: BatchOutcome): RowOutcome =>
   outcomeOf({
     rowNumber: row.rowNumber,
-    part: O.liftPredicate((part: number) => part > 0)(row.part),
+    part: splitPartOf(row.part),
     sku: row.sku,
     name: row.name,
     outcome: row.outcome,

@@ -13,7 +13,6 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
-import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
@@ -43,7 +42,7 @@ import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.va
 import { DraftRead } from "@inventory/catalog-domain/Draft/values/DraftRead.value"
 import { DraftStart } from "@inventory/catalog-domain/Draft/values/DraftStart.value"
 import type { DraftUploadActivity } from "@inventory/catalog-domain/Draft/values/DraftUploadActivity.value"
-import type { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
+import { DraftWrite, DraftWriteKind } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
 import type { UndoLevel } from "@inventory/catalog-domain/Draft/values/UndoLevel.value"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
@@ -52,10 +51,12 @@ import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/Suggestion
 import { Change } from "@inventory/catalog-domain/values/Change.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { ImportStoreD1 } from "./ImportStore.adapter.ts"
 import { SuggestionStoreD1 } from "./SuggestionStore.adapter.ts"
 import { JournalEntry, JournalKind } from "./internal/draftJournal.ts"
+import { storageRefused } from "./internal/storage.ts"
 
 type ImportKey = Parameters<DraftStoreShape["read"]>[0]
 type ScopeError = S.SchemaError | SqlError.SqlError
@@ -196,38 +197,41 @@ export const DraftStoreD1 = Layer.effect(
         WHERE organizationId = ${r.organizationId} AND importId = ${r.importId} AND kind = ${JournalKind.Enum.fact} ORDER BY rowid`
     })
 
-    const organizationOf: DraftStoreShape["organizationOf"] = Effect.fn("DraftStore.organizationOf")(function* (
-      importId: ImportKey
-    ): Effect.fn.Return<O.Option<string>, ScopeError | D1Error> {
-      const scope = yield* findScope(importId)
-      if (O.isNone(scope)) return O.none()
-      const [rows] = yield* batch([startRow(scope.value)])
-      return O.map(A.head(rows), (row) => row.organizationId)
-    }, Effect.orDie)
+    const organizationOf: DraftStoreShape["organizationOf"] = Effect.fn("DraftStore.organizationOf")(
+      function* (importId: ImportKey): Effect.fn.Return<O.Option<string>, ScopeError | D1Error> {
+        const scope = yield* findScope(importId)
+        if (O.isNone(scope)) return O.none()
+        const [rows] = yield* batch([startRow(scope.value)])
+        return O.map(A.head(rows), (row) => row.organizationId)
+      },
+      storageRefused({ step: "DraftStore.organizationOf", during: "read" })
+    )
 
-    const facts: DraftStoreShape["facts"] = Effect.fn("DraftStore.facts")(function* (
-      importId: ImportKey
-    ): Effect.fn.Return<ReadonlyArray<DraftFact>, ScopeError> {
-      const scope = yield* findScope(importId)
-      if (O.isNone(scope)) return []
-      const rows = yield* findFacts(scope.value)
-      return A.map(rows, (row) => row.payload)
-    }, Effect.orDie)
+    const facts: DraftStoreShape["facts"] = Effect.fn("DraftStore.facts")(
+      function* (importId: ImportKey): Effect.fn.Return<ReadonlyArray<DraftFact>, ScopeError> {
+        const scope = yield* findScope(importId)
+        if (O.isNone(scope)) return []
+        const rows = yield* findFacts(scope.value)
+        return A.map(rows, (row) => row.payload)
+      },
+      storageRefused({ step: "DraftStore.facts", during: "read" })
+    )
 
-    const read: DraftStoreShape["read"] = Effect.fn("DraftStore.read")(function* (
-      importId: ImportKey
-    ): Effect.fn.Return<DraftRead, ScopeError | D1Error> {
-      const scope = yield* findScope(importId)
-      if (O.isNone(scope)) return DraftRead.make({ start: O.none(), decisions: [], takenBack: [], place: asStaged })
-      const r = scope.value
-      const [starts, rows, takenBack, places] = yield* batch([startRow(r), decisions(r), parts(r), currentPlace(r)])
-      return DraftRead.make({
-        start: A.head(starts),
-        decisions: A.sort(rows, byRow),
-        takenBack: A.map(takenBack, (part) => part.payload),
-        place: O.match(A.head(places), { onNone: () => asStaged, onSome: (place) => place })
-      })
-    }, Effect.orDie)
+    const read: DraftStoreShape["read"] = Effect.fn("DraftStore.read")(
+      function* (importId: ImportKey): Effect.fn.Return<DraftRead, ScopeError | D1Error> {
+        const scope = yield* findScope(importId)
+        if (O.isNone(scope)) return DraftRead.make({ start: O.none(), decisions: [], takenBack: [], place: asStaged })
+        const r = scope.value
+        const [starts, rows, takenBack, places] = yield* batch([startRow(r), decisions(r), parts(r), currentPlace(r)])
+        return DraftRead.make({
+          start: A.head(starts),
+          decisions: A.sort(rows, byRow),
+          takenBack: A.map(takenBack, (part) => part.payload),
+          place: O.match(A.head(places), { onNone: () => asStaged, onSome: (place) => place })
+        })
+      },
+      storageRefused({ step: "DraftStore.read", during: "read" })
+    )
 
     const pendingTable = Effect.fn("DraftStore.pendingTable")(function* (input: {
       readonly scope: Scope
@@ -259,93 +263,102 @@ export const DraftStoreD1 = Layer.effect(
       )
     })
 
-    const compared: DraftStoreShape["compared"] = Effect.fn("DraftStore.compared")(function* ({
-      importId,
-      staging
-    }: Parameters<DraftStoreShape["compared"]>[0]): Effect.fn.Return<DraftCompared, ScopeError | D1Error> {
-      const staged = O.flatten(O.fromUndefinedOr(staging))
-      const scope = O.isNone(staged)
-        ? yield* findScope(importId)
-        : O.some(Scope.make({ organizationId: OrganizationId.make(staged.value.organizationId), importId }))
-      if (O.isNone(scope)) return noFile
-      const { organizationId } = scope.value
-      const draft = yield* imports.find(importId, organizationId)
-      const pending =
-        O.isNone(staged) || O.isSome(draft)
-          ? O.none()
-          : yield* pendingTable({ scope: scope.value, by: staged.value.by })
-      if (O.isNone(pending) && (O.isNone(draft) || Str.isEmpty(draft.value.headJson))) return noFile
-      const table = yield* O.match(pending, {
-        onSome: Effect.succeed,
-        onNone: () =>
-          O.match(draft, {
-            onSome: (one) => imports.table(one, organizationId),
-            onNone: () => Effect.succeed(noFile.table)
-          })
-      })
-      // An incoming match or SKU edit can introduce a key before its facts are written. Keep the organization's
-      // catalog available to the review so it can compare all matchings and the pending acts against the same items.
-      const storedItems = yield* imports.items(organizationId)
-      const created = yield* imports.createdRows(importId, organizationId)
-      const storedSuggestions = yield* suggestions.list(importId, organizationId)
-      return {
-        table,
-        storedItems: A.map(storedItems, fieldsOf),
-        createdIds: A.map(created, (row) => rowId({ rowNumber: row.rowNumber, part: O.some(row.part) })),
-        suggestions: storedSuggestions
-      }
-    }, Effect.orDie)
+    const compared: DraftStoreShape["compared"] = Effect.fn("DraftStore.compared")(
+      function* ({
+        importId,
+        staging
+      }: Parameters<DraftStoreShape["compared"]>[0]): Effect.fn.Return<
+        DraftCompared,
+        ScopeError | D1Error | StorageUnavailable
+      > {
+        const staged = O.flatten(O.fromUndefinedOr(staging))
+        const scope = O.isNone(staged)
+          ? yield* findScope(importId)
+          : O.some(Scope.make({ organizationId: OrganizationId.make(staged.value.organizationId), importId }))
+        if (O.isNone(scope)) return noFile
+        const { organizationId } = scope.value
+        const draft = yield* imports.find(importId, organizationId)
+        const pending =
+          O.isNone(staged) || O.isSome(draft)
+            ? O.none()
+            : yield* pendingTable({ scope: scope.value, by: staged.value.by })
+        if (O.isNone(pending) && (O.isNone(draft) || O.isNone(draft.value.head))) return noFile
+        const table = yield* O.match(pending, {
+          onSome: Effect.succeed,
+          onNone: () =>
+            O.match(draft, {
+              onSome: (one) => imports.table(one, organizationId),
+              onNone: () => Effect.succeed(noFile.table)
+            })
+        })
+        // An incoming match or SKU edit can introduce a key before its facts are written. Keep the organization's
+        // catalog available to the review so it can compare all matchings and the pending acts against the same items.
+        const storedItems = yield* imports.items(organizationId)
+        const created = yield* imports.createdRows(importId, organizationId)
+        const storedSuggestions = yield* suggestions.list(importId, organizationId)
+        return {
+          table,
+          storedItems: A.map(storedItems, fieldsOf),
+          createdIds: A.map(created, (row) => rowId({ rowNumber: row.rowNumber, part: O.some(row.part) })),
+          suggestions: storedSuggestions
+        }
+      },
+      storageRefused({ step: "DraftStore.compared", during: "read" })
+    )
 
     const mySteps: DraftStoreShape["mySteps"] = dual(
       4,
-      Effect.fn("DraftStore.mySteps")(function* (
-        self: ImportKey,
-        by: string,
-        before: number,
-        take: number
-      ): Effect.fn.Return<ReadonlyArray<DecisionStep>, ScopeError> {
-        if (!(take >= 1) || Number.isNaN(before) || before === -Infinity) return []
-        const scope = yield* findScope(self)
-        if (O.isNone(scope)) return []
-        const { organizationId } = scope.value
-        const cursor = before === Infinity ? sql`` : sql`AND latestChange < ${before}`
-        const limit = take === Infinity ? -1 : Math.min(Math.floor(take), Number.MAX_SAFE_INTEGER)
-        const rows = yield* SqlSchema.findAll({
-          Request: S.Void,
-          Result: StepRow,
-          execute: () => sql`SELECT payload FROM importDecisionHistory
+      Effect.fn("DraftStore.mySteps")(
+        function* (
+          self: ImportKey,
+          by: string,
+          before: number,
+          take: number
+        ): Effect.fn.Return<ReadonlyArray<DecisionStep>, ScopeError> {
+          if (!(take >= 1) || Number.isNaN(before) || before === -Infinity) return []
+          const scope = yield* findScope(self)
+          if (O.isNone(scope)) return []
+          const { organizationId } = scope.value
+          const cursor = before === Infinity ? sql`` : sql`AND latestChange < ${before}`
+          const limit = take === Infinity ? -1 : Math.min(Math.floor(take), Number.MAX_SAFE_INTEGER)
+          const rows = yield* SqlSchema.findAll({
+            Request: S.Void,
+            Result: StepRow,
+            execute: () => sql`SELECT payload FROM importDecisionHistory
             WHERE organizationId = ${organizationId} AND importId = ${self} AND memberId = ${by}
               ${cursor} ORDER BY latestChange DESC, position LIMIT ${limit}`
-        })(undefined)
-        return A.map(rows, (row) => row.payload.entry)
-      }, Effect.orDie)
+          })(undefined)
+          return A.map(rows, (row) => row.payload.entry)
+        },
+        storageRefused({ step: "DraftStore.mySteps", during: "read" })
+      )
     )
 
     const undoLevel: DraftStoreShape["undoLevel"] = dual(
       3,
-      Effect.fn("DraftStore.undoLevel")(function* (
-        self: ImportKey,
-        by: string,
-        change: Change
-      ): Effect.fn.Return<O.Option<UndoLevel>, ScopeError> {
-        const scope = yield* findScope(self)
-        if (O.isNone(scope)) return O.none<UndoLevel>()
-        const { organizationId } = scope.value
-        const found = yield* SqlSchema.findOneOption({
-          Request: S.Void,
-          Result: StepRow,
-          execute: () => sql`SELECT payload FROM importDecisionHistory
+      Effect.fn("DraftStore.undoLevel")(
+        function* (self: ImportKey, by: string, change: Change): Effect.fn.Return<O.Option<UndoLevel>, ScopeError> {
+          const scope = yield* findScope(self)
+          if (O.isNone(scope)) return O.none<UndoLevel>()
+          const { organizationId } = scope.value
+          const found = yield* SqlSchema.findOneOption({
+            Request: S.Void,
+            Result: StepRow,
+            execute: () => sql`SELECT payload FROM importDecisionHistory
             WHERE organizationId = ${organizationId} AND importId = ${self} AND memberId = ${by}
               AND changeNumber = ${change} ORDER BY position LIMIT 1`
-        })(undefined)
-        return O.flatMap(found, (row) => row.payload.under)
-      }, Effect.orDie)
+          })(undefined)
+          return O.flatMap(found, (row) => row.payload.under)
+        },
+        storageRefused({ step: "DraftStore.undoLevel", during: "read" })
+      )
     )
 
     const writeOne = Effect.fn("DraftStore.writeOne")(function* (
       input: DraftWrite
     ): Effect.fn.Return<void, D1Error | ScopeError> {
-      const { importId, place, start } = input
+      const { importId, place } = input
+      const start = DraftWrite.startOf(input)
       const scope = O.isSome(start)
         ? O.some(Scope.make({ organizationId: OrganizationId.make(start.value.organizationId), importId }))
         : yield* findScope(importId)
@@ -363,9 +376,12 @@ export const DraftStoreD1 = Layer.effect(
         sql`(SELECT name FROM member WHERE organizationId = ${organizationId} AND id = ${by})`
       const uploading = (by: string) => sql`SELECT 1 FROM importUpload
         WHERE organizationId = ${organizationId} AND id = ${importId} AND actorId = ${by}`
-      const stageGate = O.match(start, {
-        onNone: () => sql``,
-        onSome: (one) => (input.fromUpload ? sql`AND EXISTS (${uploading(one.activity.by)})` : sql``)
+      // A staging that must consume an unfinished upload is written only while the upload is there.
+      const stageGate = DraftWriteKind.match(input.kind, {
+        staged: ({ start: one, fromUpload }) => (fromUpload ? sql`AND EXISTS (${uploading(one.activity.by)})` : sql``),
+        acted: () => sql``,
+        reopened: () => sql``,
+        removed: () => sql``
       })
       const startDraft = (start: DraftStart) =>
         D1.statement({
@@ -452,7 +468,7 @@ export const DraftStoreD1 = Layer.effect(
       const erase = (table: string) =>
         pending(sql`DELETE FROM ${sql(table)}
         WHERE organizationId = ${organizationId} AND importId = ${importId} AND ${fresh}`)
-      const draftLines = A.getSomes([O.map(start, (r) => r.activity), input.activity])
+      const draftLines = DraftWrite.linesOf(input)
       yield* batch([
         ...A.map(A.fromOption(start), startDraft),
         ...A.map(draftLines, line),
@@ -479,7 +495,7 @@ export const DraftStoreD1 = Layer.effect(
         ),
         pending(sql`UPDATE importDraft SET draftChange = ${input.at.change}, draftStanding = ${input.at.standing}
           WHERE organizationId = ${organizationId} AND id = ${importId} AND ${fresh}`),
-        ...(input.removes
+        ...(DraftWriteKind.guards.removed(input.kind)
           ? [
               ...A.map(removedChildren, erase),
               pending(sql`DELETE FROM importDraft
@@ -493,11 +509,12 @@ export const DraftStoreD1 = Layer.effect(
       ])
     })
 
-    const write: DraftStoreShape["write"] = Effect.fn("DraftStore.write")(function* (
-      writes: ReadonlyArray<DraftWrite>
-    ): Effect.fn.Return<void, D1Error | ScopeError> {
-      yield* Effect.forEach(writes, writeOne, { concurrency: 1, discard: true })
-    }, Effect.orDie)
+    const write: DraftStoreShape["write"] = Effect.fn("DraftStore.write")(
+      function* (writes: ReadonlyArray<DraftWrite>): Effect.fn.Return<void, D1Error | ScopeError> {
+        yield* Effect.forEach(writes, writeOne, { concurrency: 1, discard: true })
+      },
+      storageRefused({ step: "DraftStore.write", during: "write" })
+    )
 
     return DraftStore.of({ organizationOf, facts, compared, read, write, mySteps, undoLevel })
   })

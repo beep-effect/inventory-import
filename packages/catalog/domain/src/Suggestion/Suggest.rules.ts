@@ -21,7 +21,7 @@ import * as Tuple from "effect/Tuple"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { NewSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import { NewSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import {
   Suggestion,
   suggestionField,
@@ -388,7 +388,7 @@ export const suggestLines = (input: {
   readonly asked: SuggestDigest
   readonly by: SuggestionByKind
 }): ReadonlyArray<string> => {
-  const count = (kind: SuggestionKind): number => A.filter(input.made, (s) => s.kind === kind).length
+  const count = (kind: SuggestionKind): number => A.countBy(input.made, NewSuggestion.isAnyOf([kind]))
   const made = [
     { n: count("name"), words: ["name", "names"] as const, from: " from the description" },
     { n: count("category"), words: ["category", "categories"] as const, from: "" },

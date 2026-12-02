@@ -80,14 +80,3 @@ export declare namespace Decided {
     | { readonly kind: "moved" }
     | { readonly kind: "itemsChanged" }
 }
-/** The save was written at `revision`; `changed` says whether it is what moved the draft there. */
-export const decisionsSaved = (saved: { readonly revision: number; readonly changed: boolean }): Decided =>
-  DecisionsSaved.make(saved)
-/** The import was no longer open: nothing was saved. */
-export const decisionsClosed: Decided = DecisionsClosed.make({})
-/** A column was matched again since the draft was read: nothing was saved. */
-export const decisionsRematched: Decided = DecisionsRematched.make({})
-/** The draft moved on from the revision the save's rows that waited were compared at: nothing was saved. */
-export const decisionsMoved: Decided = DecisionsMoved.make({})
-/** A stored item, created row or suggestion the save's judgement read changed since: nothing was saved. */
-export const decisionsItemsChanged: Decided = DecisionsItemsChanged.make({})

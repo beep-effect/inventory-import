@@ -331,7 +331,7 @@ const isHookCall: {
 )
 
 /** What a value handed to a ref (or to a subscription) is: steady, a prop the caller decides, or refused with why. */
-const Verdict = S.Union([
+export const Verdict = S.Union([
   S.Struct({ kind: S.tag("steady") }),
   S.Struct({ kind: S.tag("prop"), name: S.String }),
   S.Struct({ kind: S.tag("refused"), why: S.String })
@@ -339,7 +339,15 @@ const Verdict = S.Union([
   S.toTaggedUnion("kind"),
   $I.annoteSchema("Verdict", { description: "Whether a handed value is steady, a prop, or refused" })
 )
-type Verdict = typeof Verdict.Type
+/** The decoded value of `Verdict`. */
+export type Verdict = typeof Verdict.Type
+/** The encoded value of `Verdict`, written out. */
+export declare namespace Verdict {
+  export type Encoded =
+    | { readonly kind: "steady" }
+    | { readonly kind: "prop"; readonly name: string }
+    | { readonly kind: "refused"; readonly why: string }
+}
 
 const steady: Verdict = { kind: "steady" }
 const refused = (why: string): Verdict => ({ kind: "refused", why })
@@ -435,7 +443,7 @@ const judgeNow: {
         if (binding.kind === "element") {
           // One element of a list is as steady as the list: a list made in the draw makes what it holds in the draw.
           const from = judge(binding.list, binding.listScopes, { depth: depth + 1 })
-          return from.kind === "refused" ? refused(`${name} is an element of a list: ${from.why}`) : from
+          return Verdict.guards.refused(from) ? refused(`${name} is an element of a list: ${from.why}`) : from
         }
         if (O.isNone(binding.init)) return refused(`${name} is declared inside the component with no value`)
         const init = unwrapped(binding.init.value)
@@ -453,7 +461,7 @@ const judgeNow: {
         if (typeIs(init, ["Identifier", "MemberExpression"])) {
           const from = judge(init, where, { depth: depth + 1 })
           // Taken out of the props: the prop's own name is the one a caller writes.
-          return from.kind === "prop" && O.isSome(binding.prop) && init.type === "Identifier"
+          return Verdict.guards.prop(from) && O.isSome(binding.prop) && init.type === "Identifier"
             ? { kind: "prop", name: binding.prop.value }
             : from
         }
@@ -465,7 +473,7 @@ const judgeNow: {
         }
         if (init.type === "CallExpression" && isLocalHelperCall(init, where)) {
           const from = judgeCall(init, where, depth + 1)
-          return from.kind === "refused" ? refused(`${name} is given ${from.why}`) : from
+          return Verdict.guards.refused(from) ? refused(`${name} is given ${from.why}`) : from
         }
         return refused(`${name} is made inside the component from a call or an expression, again on every draw`)
       }
@@ -535,7 +543,7 @@ const judgeCallNow: {
       ),
     onSome: (fn) => {
       const from = depth > maxDepth ? tooDeep : judgeReturns(fn, scopes, depth + 1)
-      return from.kind === "refused" ? refused(`${name} is not a hook, and what it returns: ${from.why}`) : from
+      return Verdict.guards.refused(from) ? refused(`${name} is not a hook, and what it returns: ${from.why}`) : from
     }
   })
 })
@@ -564,10 +572,10 @@ const judgeReturnsNow: {
   })
   const verdicts = A.map(answers, (answer) => judge(answer, own, { depth: depth }))
   const first = O.getOrElse(
-    A.findFirst(verdicts, (verdict) => verdict.kind !== "steady"),
+    A.findFirst(verdicts, (verdict) => !Verdict.guards.steady(verdict)),
     () => steady
   )
-  return first.kind === "prop" ? refused("it hands back what it is given") : first
+  return Verdict.guards.prop(first) ? refused("it hands back what it is given") : first
 })
 
 /**

@@ -53,7 +53,6 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -71,9 +70,7 @@ import { unreadSentence } from "./internal/budget.ts"
 import { silencings } from "./internal/directives.ts"
 import { codeFiles, unreadFindingCase } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
-import type { PromiseUse } from "./internal/promiseCode.ts"
-import { promiseReadIs, readPromises } from "./internal/promiseCode.ts"
-import { useField } from "./internal/promiseCode.ts"
+import { PromiseUse, promiseReadIs, readPromises, useField } from "./internal/promiseCode.ts"
 import type { CheckedRead } from "./internal/promiseTypes.ts"
 import { checkedPromises } from "./internal/promiseTypes.ts"
 
@@ -100,7 +97,9 @@ export const promiseEntryPoints: Readonly<Record<string, string>> = {
     "Web Locks' granted callback, which the browser calls and holds the lock until the Promise it returns settles",
   "packages/client/test/support/Fetch.fixture.ts":
     "the test's fetch stand-in, which the browser HTTP client calls and awaits",
-  "packages/drivers/better-auth/src/BetterAuth.hook.ts": "Better Auth's hooks, which it calls and awaits"
+  "packages/drivers/better-auth/src/BetterAuth.hook.ts": "Better Auth's hooks, which it calls and awaits",
+  "packages/drivers/better-auth/test/support/Fetch.fixture.ts":
+    "the test's fetch stand-in, which Better Auth's client calls and awaits"
 }
 
 /** The uses an entry point may make: an Effect run as a Promise, and the Promise type it hands the platform. */
@@ -136,7 +135,7 @@ const Profile = S.fromJsonString(
 /** Whether a directive turns one of the typed rules off: it names one, under either plugin's spelling, or none. */
 const silencesTyped = (rules: ReadonlyArray<string>) =>
   A.isReadonlyArrayEmpty(rules) ||
-  A.some(rules, (name) => A.some(typedRules, (rule) => Str.endsWith(Str.slice(11)(rule))(name)))
+  A.some(rules, (name) => A.some(typedRules, (rule) => Str.endsWith(Str.replace(/^typescript\//, "")(rule))(name)))
 
 const isLeftOut = (file: string): boolean => A.some(promisesLeftOut, (path) => Str.startsWith(path)(file))
 
@@ -297,29 +296,17 @@ export declare namespace PromiseFinding {
 }
 
 /** What each use is, and what to write instead. */
-const insteadOf = Match.type<PromiseUse>().pipe(
-  Match.when(
-    "async",
-    () => "an async function: write an Effect.fn, with Effect.tryPromise at the edge where a platform hands a Promise"
-  ),
-  Match.when("await", () => "an await: yield* an Effect in an Effect.fn"),
-  Match.when("new", () => "a new Promise: write Effect.callback or a Deferred"),
-  Match.when("static", () => "a call of Promise.*: write Effect.all, Effect.forEach, Effect.race or Effect.succeed"),
-  Match.when(
-    "type",
-    () => "a Promise type: type the Effect, and let only an entry point hand a Promise to the platform"
-  ),
-  Match.when(
-    "chain",
-    () => "a .then, .catch or .finally on a promise: write Effect.map, Effect.catch or Effect.ensuring"
-  ),
-  Match.when("run", () => "an Effect run as a Promise: run it at an entry point (promiseEntryPoints), or yield* it"),
-  Match.when(
-    "value",
-    () => "Promise taken as a value, to be called or made under another name: write the Effect that does the work"
-  ),
-  Match.exhaustive
-)
+const insteadOf: (use: PromiseUse) => string = PromiseUse.match({
+  async: () =>
+    "an async function: write an Effect.fn, with Effect.tryPromise at the edge where a platform hands a Promise",
+  await: () => "an await: yield* an Effect in an Effect.fn",
+  new: () => "a new Promise: write Effect.callback or a Deferred",
+  static: () => "a call of Promise.*: write Effect.all, Effect.forEach, Effect.race or Effect.succeed",
+  type: () => "a Promise type: type the Effect, and let only an entry point hand a Promise to the platform",
+  chain: () => "a .then, .catch or .finally on a promise: write Effect.map, Effect.catch or Effect.ensuring",
+  run: () => "an Effect run as a Promise: run it at an entry point (promiseEntryPoints), or yield* it",
+  value: () => "Promise taken as a value, to be called or made under another name: write the Effect that does the work"
+})
 
 /**
  * The line each finding prints.
@@ -468,7 +455,7 @@ export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.R
         // At an entry point, the line that runs an Effect as a Promise leaves that Promise to the platform: only
         // no-floating-promises is passed over there, and every other typed finding on it still counts.
         const runLines = A.map(
-          A.filter(read.found, ({ use }) => entry && use === "run"),
+          A.filter(read.found, ({ use }) => entry && PromiseUse.is.run(use)),
           ({ line }) => line
         )
         const typedHere = A.filter(

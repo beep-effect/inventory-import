@@ -24,6 +24,7 @@ import { DecidedBy, decidedByNobody, decidedByPerson } from "@inventory/catalog-
 import { RowOutcome, maxReason, outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { maxSaid } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import { optionalPart } from "@inventory/catalog-domain/values/SplitPart.value"
 import {
   OutcomeInsert,
   OutcomeRead,
@@ -31,7 +32,6 @@ import {
   Part,
   RowNumber,
   StoredReason,
-  optionalPart,
   outcomeInsertOf
 } from "@inventory/catalog-host/ImportRows"
 import { DisplayName } from "@inventory/kernel/Text"

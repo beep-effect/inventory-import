@@ -11,7 +11,6 @@
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import { dual } from "effect/Function"
-import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -25,13 +24,15 @@ import * as HttpClientError from "effect/http/HttpClientError"
 import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as Socket from "effect/socket/Socket"
 
-import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import { Forbidden, NotSignedIn, NotSignedInCause } from "@inventory/kernel/AccessError"
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
+import { StorageUnavailable, storageSentence } from "@inventory/kernel/Storage"
 
 import { ChunkNotLoaded } from "./Chunk.browser.ts"
 import { ConsistencyTimeout } from "./ConsistencyTimeout.schema.ts"
 import { FileMoved } from "./File.browser.ts"
 import { installedRefusals, installedReporting, installedTroubles } from "./SayError.runtime.ts"
+import { HttpStatusKind, ServerStatus, TooManyStatus } from "./SayError.schema.ts"
 
 /** A failure as the person reads it: a short title, one or two sentences, and every problem when there are several. */
 export type Said = {
@@ -92,9 +93,32 @@ class FileNotKept extends S.Opaque<FileNotKept, { readonly brand: unique symbol 
   S.TaggedStruct("FileNotKept", {})
 ) {}
 
+/**
+ * The failures said first, each by its tag: the kernel's refusals and the page's own failures that have words of their
+ * own. The API's problem documents are said beside them, by class (`problemSaid`), and a model's refusal after both,
+ * in its web package's words.
+ */
+const KnownFailure = S.Union([
+  NotSignedIn,
+  Forbidden,
+  StorageUnavailable,
+  ModelTrouble,
+  DraftBusy,
+  ConsistencyTimeout,
+  ChunkNotLoaded,
+  FileMoved
+]).pipe(S.annotate({ description: "A failure said first, by its tag." }), S.toTaggedUnion("_tag"))
+
+/** The page's own failures said last, each by its tag: a defect met in the browser, and the reader's failures. */
+const PageFailure = S.Union([Unexpected, FileProblem, ReadFailed, FileNotKept]).pipe(
+  S.annotate({ description: "A failure of the page's own, said by its tag." }),
+  S.toTaggedUnion("_tag")
+)
+
 const NonblankReason = S.String.check(S.isPattern(/\S/)).annotate({
   description: "A failure's sentence for the person, preserving its original whitespace when nonblank."
 })
+// Read by `hasProperty`, not a struct: an array or a function can carry a reason too, and a struct refuses both.
 const reasonOf = (error: unknown): O.Option<string> =>
   P.hasProperty(error, "reason") ? O.liftPredicate(error.reason, S.is(NonblankReason)) : O.none()
 
@@ -136,6 +160,19 @@ export const sayRequestIssue: {
   })
 })
 
+/** A refused request's issues, as its problem document lists them. */
+class RequestIssues extends S.Opaque<RequestIssues, { readonly brand: unique symbol }>()(
+  S.Struct({ errors: S.Array(S.Unknown) }).annotate({
+    description: "The issues a refused request's problem document lists."
+  })
+) {}
+/** One issue of a refused request, by the path to the value refused. */
+class IssuePath extends S.Opaque<IssuePath, { readonly brand: unique symbol }>()(
+  S.Struct({ path: S.Array(S.Unknown) }).annotate({
+    description: "The path to the value one issue of a refused request names."
+  })
+) {}
+
 /**
  * Every problem of a refused request, one sentence each, all at once. `fields` names the screen's fields in its own
  * words (`{ action: "Action" }`); a field it does not name is said from its key.
@@ -143,26 +180,35 @@ export const sayRequestIssue: {
 const requestProblems: {
   (fields: Readonly<Record<string, string>>): (error: unknown) => ReadonlyArray<string>
   (error: unknown, fields: Readonly<Record<string, string>>): ReadonlyArray<string>
-} = dual(2, (error: unknown, fields: Readonly<Record<string, string>>): ReadonlyArray<string> => {
-  // The problem's class guard recognizes instances, including any whose fields have since changed.
-  if (!P.hasProperty(error, "errors") || !A.isArray(error.errors)) return []
-  return A.dedupe(
-    A.flatMap(error.errors, (issue) =>
-      P.hasProperty(issue, "path") && A.isArray(issue.path) ? [sayRequestIssue(issue.path, { fields })] : []
+} = dual(2, (error: unknown, fields: Readonly<Record<string, string>>): ReadonlyArray<string> =>
+  // The problem's class guard recognizes instances, including any whose fields have since changed: so its issues are
+  // read by their shape, and an issue with no path is passed over.
+  A.dedupe(
+    A.flatMap(A.fromOption(S.decodeUnknownOption(RequestIssues)(error)), (problem) =>
+      A.flatMap(problem.errors, (issue) =>
+        A.fromOption(O.map(S.decodeUnknownOption(IssuePath)(issue), (one) => sayRequestIssue(one.path, { fields })))
+      )
     )
   )
-})
+)
 
 // Weak, so a failure already reported is let go with it; Effect has no weak collection to use instead.
 const reported = new WeakMap<object, O.Option<TraceId>>()
 
+/** The reason of an HTTP client's error that holds an answer: its headers, read by their own guard. */
+class ReasonWithHeaders extends S.Opaque<ReasonWithHeaders, { readonly brand: unique symbol }>()(
+  S.Struct({
+    response: S.Struct({
+      headers: S.declare(Headers.isHeaders).annotate({ description: "An answer's headers" })
+    })
+  }).annotate({ description: "The reason of an HTTP client's error, holding the answer's headers." })
+) {}
+
 /** The reference a 5xx answer carries in `referenceHeader`, read from the reason of an HTTP client's error. */
 const referenceOfReason = (reason: unknown): O.Option<TraceId> =>
-  P.hasProperty(reason, "response") &&
-  P.hasProperty(reason.response, "headers") &&
-  Headers.isHeaders(reason.response.headers)
-    ? O.flatMap(Headers.get(reason.response.headers, referenceHeader), S.decodeOption(TraceId))
-    : O.none()
+  O.flatMap(S.decodeUnknownOption(ReasonWithHeaders)(reason), (answered) =>
+    O.flatMap(Headers.get(answered.response.headers, referenceHeader), S.decodeOption(TraceId))
+  )
 
 /** The original reason of an HTTP error, including a missing cause on an RPC wrapper. */
 const httpReason = (error: unknown): O.Option<unknown> => {
@@ -223,68 +269,84 @@ const said: {
   (title: string, sentence: string): Said
 } = dual(2, (title: string, sentence: string): Said => ({ title, sentence, problems: [], reference: O.none() }))
 
+/**
+ * The words of the API's own problem documents, Effect's classes told apart by class: a refused request says each of
+ * its problems, and a server error says it may not have gone through.
+ */
+const problemSaid: {
+  (fields: Readonly<Record<string, string>>): (error: unknown) => O.Option<Said>
+  (error: unknown, fields: Readonly<Record<string, string>>): O.Option<Said>
+} = dual(2, (error: unknown, fields: Readonly<Record<string, string>>): O.Option<Said> =>
+  S.is(HttpApiError.InternalServerErrorProblem)(error)
+    ? O.some(ourSide)
+    : O.map(O.liftPredicate(error, S.is(HttpApiError.BadRequestProblem)), (refused) =>
+        A.match(requestProblems(refused, fields), {
+          onEmpty: () =>
+            said("This was not accepted", "Something in it was not accepted. Reload the page and try again."),
+          onNonEmpty: (problems): Said => ({
+            title: "This was not accepted",
+            sentence:
+              problems.length === 1
+                ? A.headNonEmpty(problems)
+                : `${problems.length} things need a look before it can be saved.`,
+            problems: problems.length > 1 ? problems : [],
+            reference: O.none()
+          })
+        })
+      )
+)
+
 /** The words a failure has of its own, and none for one that would read "Something went wrong". */
 const worded: {
   (options: { readonly fields: Readonly<Record<string, string>> }): (error: unknown) => O.Option<Said>
   (error: unknown, options: { readonly fields: Readonly<Record<string, string>> }): O.Option<Said>
 } = dual(2, (error: unknown, options: { readonly fields: Readonly<Record<string, string>> }): O.Option<Said> => {
-  const known = Match.value(error).pipe(
-    // Its reason names what was sent; the person needs only what to do, by its cause (Benjamin, 2026-11-29,
-    // "NotSignedIn keeps its tag and gains a cause").
-    Match.when(S.is(NotSignedIn), (refused) =>
-      said(
-        "We could not tell who you are",
-        refused.cause === "another member"
-          ? "You are signed in as someone else in this browser. Reload to carry on as them."
-          : "Reload the page. If it happens again, sign in again."
-      )
-    ),
-    Match.when(S.is(Forbidden), () =>
-      O.match(reasonOf(error), {
-        onNone: () => said("Your role does not allow this", "Ask an admin in your organization for the editor role."),
-        onSome: (reason) => said("Your role does not allow this", reason)
-      })
-    ),
-    // Said by its kind, from the sentences the app installed (the contract's `modelSentences`), never by the error's
-    // own text: a provider's words never reach the screen.
-    Match.when(S.is(ModelTrouble), (trouble) => said("The model did not answer", troubleSentence(trouble.kind))),
-    Match.when(S.is(HttpApiError.BadRequestProblem), (problem) => {
-      const problems = requestProblems(problem, options.fields)
-      return A.match(problems, {
-        onEmpty: () =>
-          said("This was not accepted", "Something in it was not accepted. Reload the page and try again."),
-        onNonEmpty: (problems) => ({
-          title: "This was not accepted",
-          sentence:
-            problems.length === 1
-              ? A.headNonEmpty(problems)
-              : `${problems.length} things need a look before it can be saved.`,
-          problems: problems.length > 1 ? problems : [],
-          reference: O.none()
-        })
-      })
-    }),
-    // What a save, a confirm or a match was worked out against kept changing: the import, the items it would change, or
-    // both. Its reason says which, so the title says neither; nothing was written, and the reason says to try again.
-    Match.when(S.is(DraftBusy), () =>
-      O.match(reasonOf(error), {
-        onNone: () => said("Nothing was written", "Something kept changing meanwhile. Try again in a moment."),
-        onSome: (reason) => said("Nothing was written", reason)
-      })
-    ),
-    Match.when(S.is(HttpApiError.InternalServerErrorProblem), () => ourSide),
-    // A view had not caught up in time. From a command its events are stored and only the view is behind; from a read
-    // the read is behind. Either way it may have gone through, so it is said as a server error is, never "try again" (a
-    // second press is a new command) and never "nothing was changed". Words of its own are Benjamin's to give.
-    Match.when(S.is(ConsistencyTimeout), () => behind),
-    // The page is older than the server: a chunk of its code is no longer served. Reloading is the fix, and the person
-    // presses it (`reloadAction`); the page never reloads by itself.
-    Match.when(S.is(ChunkNotLoaded), () => newerVersion),
-    // The chosen file changed on disk after it was chosen: only choosing it again reads it.
-    Match.when(S.is(FileMoved), () => fileMoved),
-    Match.option
+  const known = O.map(
+    O.liftPredicate(error, S.is(KnownFailure)),
+    KnownFailure.match({
+      // Its reason names what was sent; the person needs only what to do, by its cause (Benjamin, 2026-11-29,
+      // "NotSignedIn keeps its tag and gains a cause").
+      NotSignedIn: (refused) =>
+        said(
+          "We could not tell who you are",
+          NotSignedInCause.match(refused.cause, {
+            "another member": () => "You are signed in as someone else in this browser. Reload to carry on as them.",
+            "no session": () => "Reload the page. If it happens again, sign in again."
+          })
+        ),
+      Forbidden: () =>
+        O.match(reasonOf(error), {
+          onNone: () => said("Your role does not allow this", "Ask an admin in your organization for the editor role."),
+          onSome: (reason) => said("Your role does not allow this", reason)
+        }),
+      // The records could not be reached: whether nothing was loaded or nothing was saved, by the step that failed.
+      StorageUnavailable: (unreached) => said("The records could not be reached", storageSentence(unreached.during)),
+      // Said by its kind, from the sentences the app installed (the contract's `modelSentences`), never by the error's
+      // own text: a provider's words never reach the screen.
+      AiUnavailable: (trouble) => said("The model did not answer", troubleSentence(trouble.kind)),
+      // What a save, a confirm or a match was worked out against kept changing: the import, the items it would change,
+      // or both. Its reason says which, so the title says neither; nothing was written, and the reason says to try
+      // again.
+      DraftBusy: () =>
+        O.match(reasonOf(error), {
+          onNone: () => said("Nothing was written", "Something kept changing meanwhile. Try again in a moment."),
+          onSome: (reason) => said("Nothing was written", reason)
+        }),
+      // A view had not caught up in time. From a command its events are stored and only the view is behind; from a
+      // read the read is behind. Either way it may have gone through, so it is said as a server error is, never "try
+      // again" (a second press is a new command) and never "nothing was changed". Words of its own are Benjamin's to
+      // give.
+      ConsistencyTimeout: () => behind,
+      // The page is older than the server: a chunk of its code is no longer served. Reloading is the fix, and the
+      // person presses it (`reloadAction`); the page never reloads by itself.
+      ChunkNotLoaded: () => newerVersion,
+      // The chosen file changed on disk after it was chosen: only choosing it again reads it.
+      FileMoved: () => fileMoved
+    })
   )
   if (O.isSome(known)) return known
+  const problem = problemSaid(error, options.fields)
+  if (O.isSome(problem)) return problem
   // A model's refusal, in the words its web package gave (`installRejectionSentences`).
   const refused = A.findFirst(installedRefusals(), (sayOne) => sayOne(error))
   if (O.isSome(refused)) return O.some({ ...refused.value, problems: A.empty<string>(), reference: O.none<TraceId>() })
@@ -294,13 +356,19 @@ const worded: {
   if (O.isSome(met)) return O.some(metDecision(met.value).words)
   // The model's server failed with an error its Api does not declare: the library sends one defect in its place.
   if (isUndeclared(error)) return O.some(ourSide)
-  // A defect met in the browser (`failureOf`): it may not have gone through, so it is said as a server error is.
-  if (S.is(Unexpected)(error)) return O.some(ourSide)
-  // A file's own problem (`FileProblem`, read by its tag) is written for the person: what is wrong, then what to do.
-  if (S.is(FileProblem)(error)) return O.some(said("The file was not read", `${error.problem} ${error.todo}`))
-  // The reader itself failed: its sentence says what to do.
-  if (S.is(ReadFailed)(error)) return O.some(said("The file was not read", error.message))
-  if (S.is(FileNotKept)(error)) return O.some(fileNotKept)
+  const ours = O.map(
+    O.liftPredicate(error, S.is(PageFailure)),
+    PageFailure.match({
+      // A defect met in the browser (`failureOf`): it may not have gone through, so it is said as a server error is.
+      Unexpected: () => ourSide,
+      // A file's own problem is written for the person: what is wrong, then what to do.
+      FileProblem: (problem) => said("The file was not read", `${problem.problem} ${problem.todo}`),
+      // The reader itself failed: its sentence says what to do.
+      ReadFailed: (failed) => said("The file was not read", failed.message),
+      FileNotKept: () => fileNotKept
+    })
+  )
+  if (O.isSome(ours)) return ours
   // Any other typed error of this app's API: its `reason` is written for the person, by the contract's rule.
   return O.map(reasonOf(error), (reason) => said("That did not work", reason))
 })
@@ -388,17 +456,32 @@ const Met = S.TaggedUnion({
 }).annotate({ description: "What a request met before any handler answered it." })
 type Met = typeof Met.Type
 
-/** Whether an HTTP response status can pass on a later attempt. */
-export const statusMayPass = (status: number): boolean => status === 429 || status >= 500
+/** What an HTTP status says: too many requests (429), a server's failure of its own (from 500), or any other. */
+export const httpStatusKind = (status: number): HttpStatusKind =>
+  S.is(TooManyStatus)(status)
+    ? HttpStatusKind.Enum.tooMany
+    : S.is(ServerStatus)(status)
+      ? HttpStatusKind.Enum.serverFailed
+      : HttpStatusKind.Enum.other
+
+/** Whether an HTTP response status can pass on a later attempt: too many requests, or a server's failure. */
+export const statusMayPass = (status: number): boolean =>
+  HttpStatusKind.match(httpStatusKind(status), {
+    tooMany: () => true,
+    serverFailed: () => true,
+    other: () => false
+  })
 
 /** What to say and whether to retry. A lost live read reconnects through its own atom. */
 const metDecision = Met.match({
   Unreached: () => ({ words: unreached, retry: true }),
   LiveReadLost: () => ({ words: unreached, retry: false }),
-  Answered: ({ status }) => {
-    const retry = statusMayPass(status)
-    return { words: status === 429 ? tooMany : retry ? ourSide : unreadable, retry }
-  },
+  Answered: ({ status }) =>
+    HttpStatusKind.match(httpStatusKind(status), {
+      tooMany: () => ({ words: tooMany, retry: true }),
+      serverFailed: () => ({ words: ourSide, retry: true }),
+      other: () => ({ words: unreadable, retry: false })
+    }),
   Unreadable: () => ({ words: unreadable, retry: false })
 })
 
@@ -407,17 +490,29 @@ const LostLiveRead = S.String.check(S.isPattern(/^Live read \S+ lost its connect
   description: "The message of the defect a live read fails with once it could not reconnect."
 })
 
+/** The reason of an HTTP client's error that holds an answer: its status. */
+class ReasonWithStatus extends S.Opaque<ReasonWithStatus, { readonly brand: unique symbol }>()(
+  S.Struct({ response: S.Struct({ status: S.Int }) }).annotate({
+    description: "The reason of an HTTP client's error, holding the answer's status."
+  })
+) {}
+
 /** What an HTTP client's reason met: no answer for a transport's failure, else the status of an answer it holds. */
-const metOfReason = (reason: unknown): Met => {
-  if (reason instanceof HttpClientError.TransportError) return Met.cases.Unreached.make({})
-  if (
-    P.hasProperty(reason, "response") &&
-    P.hasProperty(reason.response, "status") &&
-    P.isNumber(reason.response.status)
-  )
-    return Met.cases.Answered.make({ status: reason.response.status })
-  return Met.cases.Unreadable.make({})
-}
+const metOfReason = (reason: unknown): Met =>
+  reason instanceof HttpClientError.TransportError
+    ? Met.cases.Unreached.make({})
+    : O.match(S.decodeUnknownOption(ReasonWithStatus)(reason), {
+        onNone: () => Met.cases.Unreadable.make({}),
+        onSome: (answered) => Met.cases.Answered.make({ status: answered.response.status })
+      })
+
+/** A model call's failure that is not its HTTP request's: a socket's, or the protocol's own defect. */
+const RpcReason = S.Union([Socket.SocketErrorReason, RpcClientError.RpcClientDefect]).pipe(
+  S.annotate({
+    description: "A model call's failure that is not its HTTP request's: a socket's, or a protocol defect."
+  }),
+  S.toTaggedUnion("_tag")
+)
 
 /**
  * What a failure says its request met, when it is a request's: the app's own (`HttpClientError`), or a model's call
@@ -432,11 +527,16 @@ const metOf = (error: unknown): O.Option<Met> => {
   const http = httpReason(error)
   if (O.isSome(http)) return O.map(http, metOfReason)
   if (!S.is(RpcClientError.RpcClientError)(error)) return O.none()
-  const reason = error.reason
-  if (S.is(Socket.SocketErrorReason)(reason)) return O.some(Met.cases.Unreached.make({}))
-  if (S.is(RpcClientError.RpcClientDefect)(reason))
-    return O.some(S.is(LostLiveRead)(reason.message) ? Met.cases.LiveReadLost.make({}) : Met.cases.Unreadable.make({}))
-  return O.none()
+  return O.map(
+    O.liftPredicate(error.reason, S.is(RpcReason)),
+    RpcReason.matchOrElse(
+      {
+        RpcClientDefect: (defect): Met =>
+          S.is(LostLiveRead)(defect.message) ? Met.cases.LiveReadLost.make({}) : Met.cases.Unreadable.make({})
+      },
+      (): Met => Met.cases.Unreached.make({})
+    )
+  )
 }
 
 /**

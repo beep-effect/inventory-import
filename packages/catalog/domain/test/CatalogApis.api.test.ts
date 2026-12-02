@@ -44,6 +44,7 @@ import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWrit
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { columnsByHeading, skuInA } from "./columnTexts.ts"
 import { memoryOnTestClock } from "./memory.ts"
@@ -318,7 +319,13 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
     "a member's client has no call for a command only the server sends, and the server's has it",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError.RpcClientError,
+      | NotSignedIn
+      | NotPermitted
+      | ImportNotFound
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | RpcClientError.RpcClientError
+      | StorageUnavailable,
       Scope.Scope
     > {
       const { clientsAs, control } = yield* hosted
@@ -475,7 +482,13 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
     "with no session every command of either Api is refused NotSignedIn, and nothing is committed",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError.RpcClientError
+      | NotSignedIn
+      | NotPermitted
+      | ImportNotFound
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | RpcClientError.RpcClientError
+      | StorageUnavailable
     > {
       const { member, server, staged, after } = yield* answersOf(noSession)
       expect(member).toEqual(R.map(memberCases, () => ({ refused: "NotSignedIn" })))
@@ -488,7 +501,13 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
     "a viewer is refused every command of either Api NotPermitted, naming the editor role",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError.RpcClientError
+      | NotSignedIn
+      | NotPermitted
+      | ImportNotFound
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | RpcClientError.RpcClientError
+      | StorageUnavailable
     > {
       const { member, server, staged, after } = yield* answersOf(sessionAs(priya))
       expect(member).toEqual(R.map(memberCases, () => ({ refused: "NotPermitted", required: "editor" })))
@@ -501,7 +520,13 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
     "a member of another organization is answered every command of either Api as for an import that does not exist",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError.RpcClientError
+      | NotSignedIn
+      | NotPermitted
+      | ImportNotFound
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | RpcClientError.RpcClientError
+      | StorageUnavailable
     > {
       const { member, server, staged, after } = yield* answersOf(sessionAs(elena))
       expect(member).toEqual(R.map(memberCases, () => ({ refused: "ImportNotFound", reason: NoImportThere })))

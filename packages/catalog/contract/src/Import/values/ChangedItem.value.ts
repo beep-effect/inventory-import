@@ -7,8 +7,9 @@
 
 import * as S from "effect/Schema"
 
+import { nullAsNone } from "@beep/schema/Wire"
+
 import { Instant } from "@inventory/kernel/Text"
-import { nullAsNone } from "@inventory/kernel/Wire"
 
 /** An item an import created that someone changed afterwards: what it is, who changed it last and when. */
 export class ChangedItem extends S.Opaque<ChangedItem, { readonly brand: unique symbol }>()(

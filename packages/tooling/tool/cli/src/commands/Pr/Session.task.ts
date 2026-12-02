@@ -18,14 +18,15 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { Harness } from "./Provenance.schema.ts"
-import { SessionFacts, SessionKey, Slug, Title } from "./Provenance.schema.ts"
+import { readerOf } from "../../Text.schema.ts"
+import { Harness, SessionFacts, SessionKey, Slug, Title } from "./Provenance.schema.ts"
 import { SessionSources, t3Lookup } from "./SessionSources.service.ts"
 import type { LookupFailed, T3Thread } from "./Sources.schema.ts"
 
@@ -201,7 +202,18 @@ const claudePart = Effect.fn("Session.claudePart")(function* (
   }
 })
 
-const codexEntrypoints: Readonly<Record<string, string>> = { cli: "codex-tui", exec: "codex-exec", vscode: "codex-app" }
+/**
+ * How a Codex thread was started, as its row says. The row's word is read as any string and asked with this kit, so a
+ * word Codex adds later names no entrypoint instead of refusing the row.
+ */
+const CodexSource = LiteralKit(["cli", "exec", "vscode"])
+
+/** The entrypoint each way of starting Codex is named by in a footer. */
+const codexEntrypoint = CodexSource.match({
+  cli: () => "codex-tui",
+  exec: () => "codex-exec",
+  vscode: () => "codex-app"
+})
 
 /** Codex: the root thread of the spawn chain, its `name` (never its `title`), its model, how it was started. */
 const codexPart = Effect.fn("Session.codexPart")(function* (
@@ -225,9 +237,12 @@ const codexPart = Effect.fn("Session.codexPart")(function* (
         title
       ),
       entrypoint: O.flatMap(
-        O.flatMap(
-          O.flatMap(root.found, (row) => row.source),
-          (source) => R.get(codexEntrypoints, source)
+        O.map(
+          O.filter(
+            O.flatMap(root.found, (row) => row.source),
+            S.is(CodexSource)
+          ),
+          codexEntrypoint
         ),
         slug
       ),
@@ -266,28 +281,41 @@ const variables: Effect.Effect<Omit<Variables, "titles">> = Effect.all(
 
 /** Which harness runs the session: Codex when its thread is set (it wins inside Claude Code), else Claude Code. */
 const harnessOf = (found: Omit<Variables, "titles">): Harness =>
-  O.isSome(found.codexThreadId) ? "codex" : O.isSome(found.claudeSessionId) ? "claude-code" : "unknown"
+  O.isSome(found.codexThreadId)
+    ? Harness.Enum.codex
+    : O.isSome(found.claudeSessionId)
+      ? Harness.Enum["claude-code"]
+      : Harness.Enum.unknown
 
 /**
  * The session running the command, as the footer names it, with a sentence for each lookup that failed. Never fails.
  *
  * @category detection
  */
+// Whether the footer names the session's titles, as `beep.provenance.titles` says: anything but "off" is on.
+const TitlesOn = S.String.pipe(
+  S.decodeTo(S.Boolean, {
+    decode: SchemaGetter.transform((value: string) => Str.toLowerCase(value) !== "off"),
+    encode: SchemaGetter.transform((on: boolean) => (on ? "on" : "off"))
+  })
+)
+const readTitlesOn = readerOf({ codec: TitlesOn, name: "TitlesOn" })
+
 export const detectSession: Effect.Effect<Detected, never, SessionSources> = Effect.gen(function* () {
   const sources = yield* SessionSources
   const read = yield* variables
   const harness = harnessOf(read)
   const setting = yield* bounded(sources.titlesSetting, O.none(), "git config beep.provenance.titles was not read")
-  const titles = !O.exists(setting.found, (value) => Str.toLowerCase(value) === "off")
+  const titles = O.isNone(setting.found) || (yield* readTitlesOn(setting.found.value))
   const found: Variables = { ...read, titles }
   const [t3, own] = yield* Effect.all(
     [
       t3Part(found),
-      harness === "codex"
-        ? codexPart(found)
-        : harness === "claude-code"
-          ? claudePart(found)
-          : Effect.succeed<Part<HarnessFound>>({ found: nothing, notes: [] })
+      Harness.match(harness, {
+        codex: () => codexPart(found),
+        "claude-code": () => claudePart(found),
+        unknown: () => Effect.succeed<Part<HarnessFound>>({ found: nothing, notes: [] })
+      })
     ],
     { concurrency: "unbounded" }
   )
@@ -301,7 +329,7 @@ export const detectSession: Effect.Effect<Detected, never, SessionSources> = Eff
     harness,
     entrypoint: O.match(own.found.entrypoint, {
       onNone: () => (O.isSome(t3.found.threadId) ? "t3-code" : "unknown"),
-      onSome: (entrypoint) => (O.isSome(t3.found.threadId) && harness === "codex" ? "t3-code" : entrypoint)
+      onSome: (entrypoint) => (O.isSome(t3.found.threadId) && Harness.is.codex(harness) ? "t3-code" : entrypoint)
     }),
     model: O.match(
       O.orElse(own.found.model, () => t3.found.model),

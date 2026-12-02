@@ -16,6 +16,7 @@ import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import { dual, pipe } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
@@ -50,6 +51,19 @@ import { $OntologyId } from "./internal/identity.ts"
 
 const $I = $OntologyId.create("Reason")
 
+const decodeUrl = S.decodeUnknownOption(S.URLFromString)
+
+/**
+ * An address the fetch asks for as it is written: one that URL parsing reads back unchanged. A `.` or `..` step, or a
+ * raw backslash, is rewritten before the request, so the jar fetched would not be the one the pin names. The pin's
+ * pattern holds the asset's shape; this holds what the pattern cannot (decision of 2026-12-01, "the repo-cli and
+ * ontology gate findings are fixed one PR each").
+ */
+const parsesAsWritten = S.makeFilter(
+  (address: string) => O.exists(decodeUrl(address), (parsed) => parsed.href === address),
+  { expected: "an address URL parsing reads back as it is written" }
+)
+
 const Sha256 = S.String.check(S.isPattern(/^[0-9a-f]{64}$/)).pipe(
   $I.annoteSchema("Sha256", { description: "A SHA-256 digest in lower-case hexadecimal" })
 )
@@ -58,6 +72,20 @@ const ObservedJarBytes = S.ByteSizeFromNumber.check(S.isLessThanOrEqualToBigInt(
   $I.annoteSchema("ObservedJarBytes", { description: "The byte count of a jar on the machine" })
 )
 
+const decodeSemVer = S.decodeUnknownOption(S.SemVerFromString)
+
+/**
+ * A release as its tag is written: `v` and a semantic version in its one spelling, with no leading zero. The same text
+ * names the jar's cache folder and is printed in the report, so `v01.9.11` would look for the jar of `v1.9.11` in
+ * another folder and print a release that is not the tag (decision of 2026-12-01, "canonical pins only").
+ */
+const Release = S.String.check(
+  S.isPattern(/^v\d+\.\d+\.\d+$/),
+  S.makeFilter((tag: string) => O.isSome(decodeSemVer(Str.slice(1)(tag))), {
+    expected: "v and a semantic version with no leading zero, as v1.9.11"
+  })
+).pipe($I.annoteSchema("Release", { description: "A ROBOT release as its tag is written" }))
+
 /**
  * The pin Benjamin approved (decisions 112 and 113): one release of ROBOT by the address, size and sha256 of its
  * jar, and Java by its major version. `robot.lock.json` is its one copy.
@@ -65,15 +93,14 @@ const ObservedJarBytes = S.ByteSizeFromNumber.check(S.isLessThanOrEqualToBigInt(
 export class RobotLock extends S.Class<RobotLock, { readonly brand: unique symbol }>($I`RobotLock`)(
   {
     tool: S.tag("ROBOT").pipe(S.annotateKey({ description: "The tool the pin is of" })),
-    release: S.String.check(S.isPattern(/^v\d+\.\d+\.\d+$/)).pipe(
-      S.annotateKey({ description: "The release, as its tag is written" })
-    ),
+    release: Release.pipe(S.annotateKey({ description: "The release, as its tag is written" })),
     file: S.String.check(S.isPattern(/^[A-Za-z0-9._-]{1,64}$/)).pipe(
       S.annotateKey({ description: "The jar's file name" })
     ),
-    url: S.String.check(S.isPattern(/^https:\/\/github\.com\/ontodev\/robot\/releases\/download\/[^\s]+$/)).pipe(
-      S.annotateKey({ description: "Where the jar is fetched from: the release's own asset" })
-    ),
+    url: S.String.check(
+      S.isPattern(/^https:\/\/github\.com\/ontodev\/robot\/releases\/download\/v\d+\.\d+\.\d+\/[A-Za-z0-9._-]{1,64}$/),
+      parsesAsWritten
+    ).pipe(S.annotateKey({ description: "Where the jar is fetched from: the release's own asset" })),
     bytes: S.Int.check(S.isGreaterThan(0)).pipe(
       S.annotateKey({ description: "The jar's size in bytes" }),
       S.decodeTo(
@@ -200,19 +227,39 @@ export declare namespace JarFound {
   }
 }
 
-/** What a command of ROBOT came to: its exit code and everything it printed. */
-export class RobotResult extends S.Opaque<RobotResult, { readonly brand: unique symbol }>()(
-  S.Struct({
-    code: S.Int.pipe(S.annotateKey({ description: "The exit code; a command that never ran, or was stopped, has 1" })),
-    output: S.String.pipe(S.annotateKey({ description: "Everything the command printed, both streams" }))
-  }).pipe($I.annoteSchema("RobotResult", { description: "What one command of ROBOT came to" }))
+/** A command of ROBOT that ran to its end: its exit code and everything it printed. */
+class RobotExited extends S.Opaque<RobotExited, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("Exited", {
+    code: S.Int.pipe(S.annotateKey({ description: "The exit code ROBOT ended with" })),
+    output: S.String.pipe(S.annotateKey({ description: "Everything the command printed, both streams and the report" }))
+  }).pipe($I.annoteSchema("RobotExited", { description: "A command of ROBOT that ran to its exit" }))
 ) {}
+
+/**
+ * A command of ROBOT that never reached an exit: Java did not start, or the run was stopped at its limit. It has no
+ * exit code, so nothing it printed can stand for the reasoner's answer.
+ */
+class RobotStopped extends S.Opaque<RobotStopped, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("Stopped", {
+    output: S.String.pipe(S.annotateKey({ description: "What was written before the stop, and why it stopped" }))
+  }).pipe($I.annoteSchema("RobotStopped", { description: "A command of ROBOT that did not reach an exit" }))
+) {}
+
+/** What a command of ROBOT came to: an exit with its code and output, or a stop with no exit code. */
+export const RobotResult = S.Union([
+  RobotExited.annotateKey({ description: "ROBOT ran to its exit" }).pipe(S.Opaque<RobotExited>()),
+  RobotStopped.annotateKey({ description: "ROBOT did not reach an exit" }).pipe(S.Opaque<RobotStopped>())
+]).pipe(
+  S.toTaggedUnion("_tag"),
+  $I.annoteSchema("RobotResult", { description: "What one command of ROBOT came to: an exit, or a stop" })
+)
+/** Runtime type of {@link RobotResult}. */
+export type RobotResult = typeof RobotResult.Type
 /** `RobotResult` on the wire. */
 export declare namespace RobotResult {
-  export interface Encoded {
-    readonly code: number
-    readonly output: string
-  }
+  export type Encoded =
+    | { readonly _tag: "Exited"; readonly code: number; readonly output: string }
+    | { readonly _tag: "Stopped"; readonly output: string }
 }
 
 /**
@@ -328,6 +375,105 @@ export declare namespace RunRefused {
   }
 }
 
+/**
+ * Neither `XDG_CACHE_HOME` nor `HOME` is set, so the machine has no folder to keep the jar in. `cause` is the
+ * setting's own refusal.
+ *
+ * @category errors
+ */
+export class CacheFolderUnset extends S.TaggedError<CacheFolderUnset, { readonly brand: unique symbol }>(
+  $I`CacheFolderUnset`
+)(
+  "CacheFolderUnset",
+  { cause: S.Defect({ includeStack: false }).pipe(S.annotateKey({ description: "The setting's own refusal" })) },
+  $I.annoteError<CacheFolderUnset>("CacheFolderUnset", {
+    description: "No cache folder is set for the reasoner's jar."
+  })
+) {}
+/** `CacheFolderUnset` on the wire. */
+export declare namespace CacheFolderUnset {
+  export interface Encoded {
+    readonly _tag: "CacheFolderUnset"
+    readonly cause: S.Json
+  }
+}
+
+/** The step of a run that writes a file before ROBOT is started. */
+export const WorkStep = LiteralKit(["make the work folder", "write the document"]).pipe(
+  $I.annoteSchema("WorkStep", { description: "A step of a run that writes to the temporary folder" })
+)
+/** Runtime type of {@link WorkStep}. */
+export type WorkStep = typeof WorkStep.Type
+/** `WorkStep` on the wire. */
+export declare namespace WorkStep {
+  export type Encoded = "make the work folder" | "write the document"
+}
+
+/**
+ * A run's temporary folder, or the document in it, could not be written, so ROBOT was not started. `cause` is the
+ * file system's own failure.
+ *
+ * @category errors
+ */
+export class WorkFileNotWritten extends S.TaggedError<WorkFileNotWritten, { readonly brand: unique symbol }>(
+  $I`WorkFileNotWritten`
+)(
+  "WorkFileNotWritten",
+  {
+    step: WorkStep.pipe(S.annotateKey({ description: "The step that failed" })),
+    cause: S.Defect({ includeStack: false }).pipe(S.annotateKey({ description: "The file system's own failure" }))
+  },
+  $I.annoteError<WorkFileNotWritten>("WorkFileNotWritten", {
+    description: "A run's work folder or document could not be written."
+  })
+) {}
+/** `WorkFileNotWritten` on the wire. */
+export declare namespace WorkFileNotWritten {
+  export interface Encoded {
+    readonly _tag: "WorkFileNotWritten"
+    readonly step: WorkStep.Encoded
+    readonly cause: S.Json
+  }
+}
+
+/** A read of the machine's own files that gate 9 makes before ROBOT runs. */
+export const MachineRead = LiteralKit(["read the jar", "list the Java installations", "read the profile report"]).pipe(
+  $I.annoteSchema("MachineRead", { description: "A read of the machine's files the gate makes" })
+)
+/** Runtime type of {@link MachineRead}. */
+export type MachineRead = typeof MachineRead.Type
+/** `MachineRead` on the wire. */
+export declare namespace MachineRead {
+  export type Encoded = "read the jar" | "list the Java installations" | "read the profile report"
+}
+
+/**
+ * A file or folder of the machine is there and could not be read: a permission or an I/O error, never its absence,
+ * which is a miss (the jar is fetched, the folder holds no Java). `cause` is the file system's own failure.
+ *
+ * @category errors
+ */
+export class MachineNotRead extends S.TaggedError<MachineNotRead, { readonly brand: unique symbol }>(
+  $I`MachineNotRead`
+)(
+  "MachineNotRead",
+  {
+    step: MachineRead.pipe(S.annotateKey({ description: "The read that failed" })),
+    cause: S.Defect({ includeStack: false }).pipe(S.annotateKey({ description: "The file system's own failure" }))
+  },
+  $I.annoteError<MachineNotRead>("MachineNotRead", {
+    description: "A file or folder of the machine is there and could not be read."
+  })
+) {}
+/** `MachineNotRead` on the wire. */
+export declare namespace MachineNotRead {
+  export interface Encoded {
+    readonly _tag: "MachineNotRead"
+    readonly step: MachineRead.Encoded
+    readonly cause: S.Json
+  }
+}
+
 /** The two commands gate 9 runs in order. */
 export const RobotCommand = LiteralKit(["validate-profile", "reason"]).pipe(
   $I.annoteSchema("RobotCommand", { description: "The profile validation or reasoning command" })
@@ -362,14 +508,16 @@ export declare namespace RobotRequest {
  * @category services
  */
 export interface MachineShape {
-  /** Each place a Java may be, in the order they are tried, with the version that answers there. */
-  readonly javas: Effect.Effect<ReadonlyArray<JavaFound>>
-  /** The jar kept outside the repository, if it is there. */
-  readonly jar: Effect.Effect<O.Option<JarFound>>
+  /** Each place a Java may be, in the order they are tried, with the version that answers there. Fails when the
+   * folder of installed Javas is there and cannot be listed. */
+  readonly javas: Effect.Effect<ReadonlyArray<JavaFound>, MachineNotRead>
+  /** The jar kept outside the repository, if it is there. Fails when it is there and cannot be read. */
+  readonly jar: Effect.Effect<O.Option<JarFound>, MachineNotRead>
   /** Fetches the jar from `url` to where `jar` reads it. */
   readonly fetch: (url: string) => Effect.Effect<void, JarNotFetched>
-  /** Runs one command of ROBOT on one Turtle document, with the Java at `java`. */
-  readonly robot: (input: RobotRequest) => Effect.Effect<RobotResult>
+  /** Runs one command of ROBOT on one Turtle document, with the Java at `java`. Fails when the document could not be
+   * written for it, and ROBOT was not started, or when the profile check wrote its report and it cannot be read. */
+  readonly robot: (input: RobotRequest) => Effect.Effect<RobotResult, WorkFileNotWritten | MachineNotRead>
 }
 
 /**
@@ -403,16 +551,21 @@ export declare namespace ReasonOutcome {
 
 /**
  * A reasoner's result read as its outcome: an exit of 0 is consistent; another exit is an inconsistency when ROBOT
- * says so, and a stop for another reason when it does not. The outcome is not written back as a result.
+ * says so, and a stop for another reason when it does not. A run that never reached an exit is a stop, whatever it
+ * printed: only the reasoner's own exit can establish an inconsistency. The outcome is not written back as a result.
  */
 export const ReasonOutcomeFromResult = RobotResult.pipe(
   S.decodeTo(ReasonOutcome, {
-    decode: SchemaGetter.transform((result: RobotResult) =>
-      result.code === 0
-        ? ReasonOutcome.Enum.consistent
-        : Str.includes("The ontology is inconsistent")(result.output)
-          ? ReasonOutcome.Enum.inconsistent
-          : ReasonOutcome.Enum.stopped
+    decode: SchemaGetter.transform(
+      RobotResult.match({
+        Exited: ({ code, output }) =>
+          code === 0
+            ? ReasonOutcome.Enum.consistent
+            : Str.includes("The ontology is inconsistent")(output)
+              ? ReasonOutcome.Enum.inconsistent
+              : ReasonOutcome.Enum.stopped,
+        Stopped: () => ReasonOutcome.Enum.stopped
+      })
     ),
     encode: SchemaGetter.forbidden(() => "an outcome is not written back as the reasoner's output")
   }),
@@ -581,7 +734,7 @@ export const runs: ReadonlyArray<Run> = [
  * looked at. */
 const pinnedJava = Effect.fnUntraced(function* (
   pin: RobotLock
-): Effect.fn.Return<{ readonly where: string; readonly version: string }, JavaNotPinned, Machine> {
+): Effect.fn.Return<{ readonly where: string; readonly version: string }, JavaNotPinned | MachineNotRead, Machine> {
   const machine = yield* Machine
   const found = yield* machine.javas
   const pinned = A.findFirst(found, (java) =>
@@ -606,7 +759,7 @@ const pinnedJava = Effect.fnUntraced(function* (
 /** Holds the jar to the pin: fetched when the machine has none, and refused when its bytes are not the approved ones. */
 const pinnedJar = Effect.fnUntraced(function* (
   pin: RobotLock
-): Effect.fn.Return<boolean, JarNotFetched | JarNotPinned, Machine> {
+): Effect.fn.Return<boolean, JarNotFetched | JarNotPinned | MachineNotRead, Machine> {
   const machine = yield* Machine
   const kept = yield* machine.jar
   if (O.isNone(kept)) {
@@ -628,15 +781,19 @@ const pinnedJar = Effect.fnUntraced(function* (
 
 /** One run: the profile check, then the reasoner, held to what the run must come to. Answers its line of the report. */
 const reasonOne: {
-  (run: Run): (java: string) => Effect.Effect<string, RunRefused, Machine>
-  (java: string, run: Run): Effect.Effect<string, RunRefused, Machine>
+  (run: Run): (java: string) => Effect.Effect<string, RunRefused | WorkFileNotWritten | MachineNotRead, Machine>
+  (java: string, run: Run): Effect.Effect<string, RunRefused | WorkFileNotWritten | MachineNotRead, Machine>
 } = dual(
   2,
-  Effect.fnUntraced(function* (java: string, run: Run): Effect.fn.Return<string, RunRefused, Machine> {
+  Effect.fnUntraced(function* (
+    java: string,
+    run: Run
+  ): Effect.fn.Return<string, RunRefused | WorkFileNotWritten | MachineNotRead, Machine> {
     const machine = yield* Machine
     const document = Run.documentOf(run)
     const profile = yield* machine.robot(RobotRequest.make({ java, command: "validate-profile", document }))
-    if (profile.code !== 0) {
+    // Only a profile check that ran to an exit of 0 passes: one that never reached an exit did not check the files.
+    if (RobotResult.match(profile, { Exited: ({ code }) => code !== 0, Stopped: () => true })) {
       return yield* RunRefused.make({
         run: run.name,
         reason: "the joined files must be in the OWL 2 DL profile, and the profile check refused them",
@@ -671,21 +828,30 @@ const reasonOne: {
   })
 )
 
-type ReasonRefusal = S.SchemaError | JavaNotPinned | JarNotFetched | JarNotPinned | RunRefused
+/** What gate 9 refuses with: its own refusals, the machine's, and the pin's decoding error. */
+export type ReasonRefusal =
+  | S.SchemaError
+  | CacheFolderUnset
+  | JavaNotPinned
+  | JarNotFetched
+  | JarNotPinned
+  | MachineNotRead
+  | RunRefused
+  | WorkFileNotWritten
 
 /**
  * Gate 9: reads the pin, holds Java and the jar to it, and makes every run. Answers the lines of its report, one for
  * the tools, naming the version the Java that ran said it is, and one for each run, each naming the forbidden
  * conclusion or the fixture it stands for.
  *
- * It fails with `JavaNotPinned`, `JarNotFetched`, `JarNotPinned` or `RunRefused`, and with the pin's own decoding
- * error when `robot.lock.json` is not a pin.
+ * It fails with `JavaNotPinned`, `JarNotFetched`, `JarNotPinned`, `MachineNotRead`, `RunRefused` or
+ * `WorkFileNotWritten`, and with the pin's own decoding error when `robot.lock.json` is not a pin.
  *
  * @example reason() // seventeen lines when the machine has Java 17 and the approved jar
  */
 export const reason = Effect.fn("ontology.reason")(function* (): Effect.fn.Return<
   ReadonlyArray<string>,
-  ReasonRefusal,
+  Exclude<ReasonRefusal, CacheFolderUnset>,
   Machine
 > {
   const pin = yield* robotPin
@@ -711,6 +877,12 @@ export const refusalSentence = Match.typeTags<ReasonRefusal, string>()({
   JarNotPinned: (refusal) =>
     `The reasoner's jar is not the approved file (decision 112): its sha256 is ${refusal.found} over ${ByteSize.toNumberUnsafe(refusal.bytes)} bytes, and the pin names ${refusal.expected}. Delete it and run again to fetch the pinned one.`,
   RunRefused: (refusal) => `${refusal.run}: ${refusal.reason}.\n${refusal.output}`,
+  CacheFolderUnset: () =>
+    "The reasoner's jar is kept under the cache folder, and neither XDG_CACHE_HOME nor HOME is set. Set one of them and run again.",
+  MachineNotRead: (refusal) =>
+    `The reasoner did not start: the machine could not ${refusal.step}: ${Formatter.format(refusal.cause)}. Check that it may be read, then run again.`,
+  WorkFileNotWritten: (refusal) =>
+    `The reasoner was not started: its temporary files could not be written (${refusal.step}): ${Formatter.format(refusal.cause)}. Check that the temporary folder has room and may be written to, then run again.`,
   SchemaError: (refusal) =>
     `robot.lock.json is not a pin, or the gate stopped for a reason of its own: ${String(refusal)}`
 })

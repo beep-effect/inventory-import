@@ -9,7 +9,6 @@ import * as A from "effect/Array"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import { decisionOf } from "./RowDecision.value.ts"
 import { RowKey } from "./RowKey.value.ts"
 import { SavedDecisions } from "./SavedDecisions.value.ts"
 
@@ -34,15 +33,13 @@ export const clearsNoRowItSets = S.makeFilter(
  */
 export class DecisionDelta extends S.Opaque<DecisionDelta, { readonly brand: unique symbol }>()(
   S.Struct({
-    set: SavedDecisions.annotate({
-      description: "Decisions that are new or different, by row id (`row-7`)",
-      examples: [
-        {
-          "row-55": decisionOf({ accepted: ["unitCost"] }),
-          "row-142": decisionOf({ edits: { name: "Steel Tube 1in" } })
-        }
-      ]
-    }).annotateKey({
+    set: SavedDecisions.pipe(
+      // On the wire side: the example is what a caller sends, each row with only the flags that say something.
+      S.annotateEncoded({
+        description: "Decisions that are new or different, by row id (`row-7`)",
+        examples: [{ "row-55": { accepted: ["unitCost"] }, "row-142": { edits: { name: "Steel Tube 1in" } } }]
+      })
+    ).annotateKey({
       description: "The rows decided since the last save, each with its whole decision",
       messageMissingKey: "Send `set`: the decisions that are new, by row id, or {} for none."
     }),

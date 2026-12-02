@@ -24,6 +24,7 @@ import {
   AddPersonWrite,
   PeopleStore,
   RemovePersonWrite,
+  RoleLine,
   SetRoleWrite
 } from "@inventory/access-domain/People/PeopleStore.port"
 import { Account } from "@inventory/access-domain/People/values/Account.value"
@@ -36,11 +37,13 @@ import { HeaderSessions } from "@inventory/access-host/AccessTest"
 import { AuditTrailStoreD1 } from "@inventory/access-host/AuditTrailStoreD1"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { PeopleStoreD1 } from "@inventory/access-host/PeopleStoreD1"
-import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+import type { Role } from "@inventory/kernel/Role"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Instant } from "@inventory/kernel/Text"
 
 const app = new URL("../../../../apps/inventory/", import.meta.url)
@@ -96,10 +99,31 @@ const audit = (id: ActivityId) =>
     createdAt: DateTime.makeUnsafe("2026-11-14T00:00:00.000Z")
   })
 
+/** A role write with a line for each role the member may hold as it lands, each line its own id. */
+const everyLine = ({
+  member,
+  role,
+  ids
+}: {
+  readonly member: MemberId
+  readonly role: Role
+  readonly ids: { readonly [From in Role]: ActivityId }
+}) =>
+  SetRoleWrite.make({
+    member,
+    role,
+    lines: [
+      RoleLine.make({ from: "viewer", audit: audit(ids.viewer) }),
+      RoleLine.make({ from: "editor", audit: audit(ids.editor) }),
+      RoleLine.make({ from: "admin", audit: audit(ids.admin) })
+    ]
+  })
+const lineId = (n: number) => ActivityId.make(`00000000-0000-4000-8000-0000000001${n}0`)
+
 layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
   it.effect(
     "refuses a removed active organization and falls back to Prairie only without a selection",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PeopleStore | MemberDirectory> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | MemberDirectory> {
       const people = yield* PeopleStore
       const directory = yield* MemberDirectory
       const removed = yield* people.remove(
@@ -129,7 +153,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "chooses the earliest linked membership without an active organization even when its ID sorts later",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, MemberDirectory | SqlClient.SqlClient> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, MemberDirectory | SqlClient.SqlClient> {
       const directory = yield* MemberDirectory
       const sql = yield* SqlClient.SqlClient
       const earlier = MemberId.make("mem_dana_northline")
@@ -153,7 +177,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "uses the current account name for linked members and the stored name for unlinked members",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, MemberDirectory | SqlClient.SqlClient> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, MemberDirectory | SqlClient.SqlClient> {
       const directory = yield* MemberDirectory
       const sql = yield* SqlClient.SqlClient
       const unlinkedId = MemberId.make("mem_unlinked")
@@ -170,7 +194,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "keeps requested test-account order and repetitions, with earliest memberships first",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, MemberDirectory> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, MemberDirectory> {
       const directory = yield* MemberDirectory
       const empty = yield* directory.testAccounts([])
       const unknown = yield* directory.testAccounts([UserId.make("usr_unknown")])
@@ -189,18 +213,34 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "lets only one of two linked admins be demoted concurrently and audits only that change",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PeopleStore | AuditTrailStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
       const promoted = yield* people.setRole(
-        SetRoleWrite.make({ member: marcus, before: "editor", role: "admin", audit: audit(firstId) })
+        SetRoleWrite.make({
+          member: marcus,
+          role: "admin",
+          lines: [RoleLine.make({ from: "editor", audit: audit(firstId) })]
+        })
       )
       expect(RoleWrite.guards.changed(promoted)).toBe(true)
       const countBefore = yield* activity.count(prairie)
       const [danaResult, marcusResult] = yield* Effect.all(
         [
-          people.setRole(SetRoleWrite.make({ member: dana, before: "admin", role: "editor", audit: audit(secondId) })),
-          people.setRole(SetRoleWrite.make({ member: marcus, before: "admin", role: "editor", audit: audit(thirdId) }))
+          people.setRole(
+            SetRoleWrite.make({
+              member: dana,
+              role: "editor",
+              lines: [RoleLine.make({ from: "admin", audit: audit(secondId) })]
+            })
+          ),
+          people.setRole(
+            SetRoleWrite.make({
+              member: marcus,
+              role: "editor",
+              lines: [RoleLine.make({ from: "admin", audit: audit(thirdId) })]
+            })
+          )
         ],
         { concurrency: 2 }
       )
@@ -228,7 +268,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "keeps the person and audit count unchanged for a same-role write, including the sole linked admin",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PeopleStore | AuditTrailStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
       for (const [person, auditId] of [
@@ -241,7 +281,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
         assertSome(original, person)
         const countBefore = yield* activity.count(prairie)
         const answer = yield* people.setRole(
-          SetRoleWrite.make({ member: memberId, before: role, role, audit: audit(auditId) })
+          SetRoleWrite.make({ member: memberId, role, lines: [RoleLine.make({ from: role, audit: audit(auditId) })] })
         )
         expect(answer).toEqual(RoleWrite.cases.changed.make({ person }))
         const stored = yield* people.find(target)
@@ -254,12 +294,16 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "removes a linked admin when another linked admin remains and adds exactly one audit line",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PeopleStore | AuditTrailStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
       const marcusAdmin = Person.make({ ...seededMarcus, role: "admin" })
       const promoted = yield* people.setRole(
-        SetRoleWrite.make({ member: marcus, before: "editor", role: "admin", audit: audit(firstId) })
+        SetRoleWrite.make({
+          member: marcus,
+          role: "admin",
+          lines: [RoleLine.make({ from: "editor", audit: audit(firstId) })]
+        })
       )
       expect(promoted).toEqual(RoleWrite.cases.changed.make({ person: marcusAdmin }))
       const countBefore = yield* activity.count(prairie)
@@ -281,7 +325,11 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "an unlinked admin in the same organization cannot take the place of the last linked admin",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PeopleStore | AuditTrailStore | SqlClient.SqlClient> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable,
+      PeopleStore | AuditTrailStore | SqlClient.SqlClient
+    > {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
       const sql = yield* SqlClient.SqlClient
@@ -295,7 +343,11 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       assertSome(original.value.email, danaEmail)
       const countBefore = yield* activity.count(prairie)
       const demoted = yield* people.setRole(
-        SetRoleWrite.make({ member: dana, before: "admin", role: "editor", audit: audit(firstId) })
+        SetRoleWrite.make({
+          member: dana,
+          role: "editor",
+          lines: [RoleLine.make({ from: "admin", audit: audit(firstId) })]
+        })
       )
       expect(demoted).toEqual(RoleWrite.cases.lastAdmin.make({}))
       const removed = yield* people.remove(RemovePersonWrite.make({ member: dana, audit: audit(secondId) }))
@@ -309,7 +361,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "returns the existing person without adding an audit line when the account is already a member",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PeopleStore | AuditTrailStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
       const existing = yield* people.find({ organization: prairie, member: marcus })
@@ -333,7 +385,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "audits a successful removal once and leaves no line for repeated or last-admin removals",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PeopleStore | AuditTrailStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
       const removed = yield* people.remove(RemovePersonWrite.make({ member: marcus, audit: audit(firstId) }))
@@ -351,7 +403,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "returns the newest 500 entries for one tenant and counts all its activity",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, AuditTrailStore | SqlClient.SqlClient> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, AuditTrailStore | SqlClient.SqlClient> {
       const sql = yield* SqlClient.SqlClient
       const activity = yield* AuditTrailStore
       yield* sql`WITH RECURSIVE entries(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM entries WHERE n < 501)
@@ -380,6 +432,63 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       expect(emptyCount).toBe(0)
     })
   )
+
+  it.effect(
+    "a role change that lands after the member's removal changes nothing and records nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
+      const people = yield* PeopleStore
+      const activity = yield* AuditTrailStore
+      const removed = yield* people.remove(RemovePersonWrite.make({ member: marcus, audit: audit(firstId) }))
+      expect(removed).toEqual(RemoveWrite.cases.removed.make({}))
+      const countBefore = yield* activity.count(prairie)
+      const changed = yield* people.setRole(
+        everyLine({ member: marcus, role: "viewer", ids: { viewer: lineId(1), editor: lineId(2), admin: lineId(3) } })
+      )
+      expect(changed).toEqual(RoleWrite.cases.missing.make({}))
+      const countAfter = yield* activity.count(prairie)
+      expect(countAfter).toBe(countBefore)
+    })
+  )
+
+  it.effect(
+    "two requests for the same change record it once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
+      const people = yield* PeopleStore
+      const activity = yield* AuditTrailStore
+      const countBefore = yield* activity.count(prairie)
+      const first = yield* people.setRole(
+        everyLine({ member: marcus, role: "viewer", ids: { viewer: lineId(1), editor: lineId(2), admin: lineId(3) } })
+      )
+      const second = yield* people.setRole(
+        everyLine({ member: marcus, role: "viewer", ids: { viewer: lineId(4), editor: lineId(5), admin: lineId(6) } })
+      )
+      const viewer = RoleWrite.cases.changed.make({ person: Person.make({ ...seededMarcus, role: "viewer" }) })
+      expect([first, second]).toEqual([viewer, viewer])
+      const countAfter = yield* activity.count(prairie)
+      expect(countAfter).toBe(countBefore + 1)
+      const recorded = yield* activity.recent(prairie)
+      expect(A.map(recorded, (line) => line.id)).toContain(lineId(2))
+    })
+  )
+
+  it.effect(
+    "a change made in between is named by the role it really replaced",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
+      const people = yield* PeopleStore
+      const activity = yield* AuditTrailStore
+      // Marcus was read as an editor; another admin makes him an admin before this request to make him a viewer lands.
+      yield* people.setRole(
+        everyLine({ member: marcus, role: "admin", ids: { viewer: lineId(1), editor: lineId(2), admin: lineId(3) } })
+      )
+      yield* people.setRole(
+        everyLine({ member: marcus, role: "viewer", ids: { viewer: lineId(4), editor: lineId(5), admin: lineId(6) } })
+      )
+      const recent = yield* activity.recent(prairie)
+      const recorded = A.map(recent, (line) => line.id)
+      expect(recorded).toEqual(expect.arrayContaining([lineId(2), lineId(6)]))
+      expect(recorded).not.toContain(lineId(5))
+    })
+  )
 })
 
 layer(HeaderSessions.pipe(Layer.provide(MemberDirectoryD1), Layer.provide(database)))(
@@ -387,7 +496,7 @@ layer(HeaderSessions.pipe(Layer.provide(MemberDirectoryD1), Layer.provide(databa
   (it) => {
     it.effect(
       "defaults only an omitted header and refuses malformed and unknown members in the same words",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | void, SessionLookup> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable | void, SessionLookup> {
         const sessions = yield* SessionLookup
         const omitted = yield* sessions.verdictOf(Headers.empty)
         expect(omitted.member).toEqual(prairieDana)
@@ -399,7 +508,7 @@ layer(HeaderSessions.pipe(Layer.provide(MemberDirectoryD1), Layer.provide(databa
           const rejected = yield* sessions
             .verdictOf(Headers.set(Headers.empty, actingAsHeader, value))
             .pipe(Effect.asVoid, Effect.flip)
-          expect(rejected.reason).toBe("The test identity names no member of this app.")
+          expect(rejected).toEqual(NotSignedIn.make({ reason: "The test identity names no member of this app." }))
         }
       })
     )

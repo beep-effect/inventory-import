@@ -5,9 +5,12 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import { absentAsNone } from "@inventory/kernel/Wire"
+import { absentAsNone } from "@beep/schema/Wire"
 
 import { personName } from "../../internal/Described.ts"
 import { Field } from "../../values/Field.value.ts"
@@ -16,6 +19,32 @@ import { TakenBackKind } from "./TakenBackKind.value.ts"
 
 /** How many rows of one match's take-backs are named by row; the rest are counted. */
 export const takenBackRowsNamed = 200
+
+type TakeBackParts = {
+  readonly count: number
+  readonly rows: ReadonlyArray<string>
+  readonly saved: O.Option<Readonly<Record<string, number>>>
+}
+
+/**
+ * True when each row is named once, no more rows are named than were taken back, and `saved` speaks only of rows named:
+ * a row named twice, or a saved decision for a row not named, would let a match write across a decision nobody named.
+ */
+const namesItsRowsOnce = S.makeFilter(
+  (entry: TakeBackParts) =>
+    A.dedupe(entry.rows).length === entry.rows.length &&
+    entry.rows.length <= entry.count &&
+    O.match(entry.saved, {
+      onNone: () => true,
+      onSome: (saved) => A.every(R.keys(saved), (rowId) => A.contains(entry.rows, rowId))
+    }),
+  {
+    identifier: "NamesItsRowsOnce",
+    title: "Each row named once",
+    description: "Each row is named once, no more than `count`, and `saved` speaks only of rows named",
+    expected: "rows each named once, no more than the count, with saved decisions only for rows named"
+  }
+)
 
 /**
  * Decisions a match took back from what was stored, of one kind on one re-matched field (Benjamin, 2026-11-20, group
@@ -64,7 +93,14 @@ export class MatchTakeBack extends S.Opaque<MatchTakeBack, { readonly brand: uni
     identifier: "MatchTakeBack",
     description: "Decisions of one kind a match of one field took back from what was stored, with the rows"
   })
-) {}
+) {
+  /**
+   * An entry as a match writes it: each row named once, no more than `count`, and `saved` only for rows named. Checked
+   * where an entry is made, not where one is read, so a draft stored before still opens (Benjamin, 2026-12-01: "Check
+   * new, read old leniently").
+   */
+  static readonly toWrite = MatchTakeBack.check(namesItsRowsOnce)
+}
 /** `MatchTakeBack` on the wire. */
 export declare namespace MatchTakeBack {
   export interface Encoded {

@@ -32,6 +32,7 @@ import { uploadedLine } from "../Staging/UploadActivity.rules.ts"
 import { MemDraft, MemUpload } from "./memoryRows.ts"
 import type { TwinParts } from "./memoryState.ts"
 import { line } from "./memoryState.ts"
+import { ownValue } from "./ownValue.ts"
 
 export const memoryUploads = ({
   ref,
@@ -51,16 +52,13 @@ export const memoryUploads = ({
   )
 
   const asUpload = (upload: MemUpload): Upload =>
-    Upload.make(
-      {
-        id: upload.id,
-        fileName: upload.head.fileName,
-        headJson: upload.headJson,
-        rowCount: upload.rowCount,
-        chunkCount: upload.chunkCount
-      },
-      { disableChecks: true }
-    )
+    Upload.make({
+      id: upload.id,
+      fileName: upload.head.fileName,
+      headJson: upload.headJson,
+      rowCount: upload.rowCount,
+      chunkCount: upload.chunkCount
+    })
 
   const beginUploadBy: {
     (
@@ -99,27 +97,24 @@ export const memoryUploads = ({
             upload.organizationId === actor.organizationId && upload.actorId === actor.id && upload.key === key
         )
         if (O.isSome(same)) return [same.value.id, { ...state, uploads: kept }]
-        const upload = MemUpload.make(
-          {
-            organizationId: actor.organizationId,
-            actorId: actor.id,
-            actorName: actor.name,
-            key,
-            id: ImportId.make(made),
-            head,
-            headJson,
-            rowCount: counts.rowCount,
-            chunkCount: counts.chunkCount,
-            createdAt: now,
-            chunks: []
-          },
-          { disableChecks: true }
-        )
+        const upload = MemUpload.make({
+          organizationId: actor.organizationId,
+          actorId: actor.id,
+          actorName: actor.name,
+          key,
+          id: ImportId.make(made),
+          head,
+          headJson,
+          rowCount: counts.rowCount,
+          chunkCount: counts.chunkCount,
+          createdAt: now,
+          chunks: []
+        })
         return [upload.id, { ...state, uploads: A.append(kept, upload) }]
       })
       const answer: Result.Result<ImportId, FileProblem> = Result.succeed(id)
       return answer
-    }, Effect.orDie)
+    }, ownValue("ImportStore.beginUpload: the staged head did not encode"))
   )
 
   const putChunkBy: {
@@ -171,41 +166,34 @@ export const memoryUploads = ({
         const found = uploadOf(state, actor, upload.id)
         if (O.isNone(found)) return [false, state]
         const staged = found.value
-        const draft = MemDraft.make(
-          {
-            organizationId: actor.organizationId,
-            draft: Draft.make(
-              {
-                id: staged.id,
-                fileName: staged.head.fileName,
-                headJson: staged.headJson,
-                rowCount: staged.rowCount,
-                status: "open",
-                actorName: staged.actorName,
-                createdAt: at,
-                importedBy: O.none(),
-                importedAt: O.none(),
-                revision: 0,
-                needsAtStart,
-                choicesJson: "[]",
-                movesJson: "[]",
-                takenBackJson: "[]",
-                takenBackFrom: 0
-              },
-              { disableChecks: true }
+        const draft = MemDraft.make({
+          organizationId: actor.organizationId,
+          draft: Draft.make({
+            id: staged.id,
+            fileName: staged.head.fileName,
+            head: O.some(staged.head),
+            rowCount: staged.rowCount,
+            status: "open",
+            actorName: staged.actorName,
+            createdAt: at,
+            confirmed: O.none(),
+            revision: 0,
+            needsAtStart,
+            choicesJson: "[]",
+            moves: [],
+            takenBack: [],
+            takenBackFrom: 0
+          }),
+          rows: A.flatMap(
+            A.sort(
+              staged.chunks,
+              Order.mapInput(Order.Number, (chunk: { readonly seq: number }) => chunk.seq)
             ),
-            rows: A.flatMap(
-              A.sort(
-                staged.chunks,
-                Order.mapInput(Order.Number, (chunk: { readonly seq: number }) => chunk.seq)
-              ),
-              (chunk: { readonly rows: ReadonlyArray<StagedRow> }) => chunk.rows
-            ),
-            decisions: [],
-            saves: 0
-          },
-          { disableChecks: true }
-        )
+            (chunk: { readonly rows: ReadonlyArray<StagedRow> }) => chunk.rows
+          ),
+          decisions: [],
+          saves: 0
+        })
         return [
           true,
           {

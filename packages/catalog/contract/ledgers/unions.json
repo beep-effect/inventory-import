@@ -1,5 +1,4 @@
 {
   "packages/catalog/contract/src/Import/values/RowDecision.value.ts": 1,
-  "packages/catalog/contract/src/Import/values/RowPlace.value.ts": 2,
-  "packages/catalog/contract/src/Suggestion/values/Suggestion.value.ts": 5
+  "packages/catalog/contract/src/Import/values/RowPlace.value.ts": 2
 }

@@ -32,6 +32,7 @@ import { ImportListQuery } from "@inventory/catalog-domain/Import/values/ImportL
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TestDatabase } from "./support/app.ts"
 import { dana } from "./support/members.ts"
@@ -43,7 +44,7 @@ const Imports = ImportStoreD1.pipe(Layer.provideMerge(TestDatabase))
 
 const finishDraft = Effect.fnUntraced(function* (
   fileName: string
-): Effect.fn.Return<void, FileProblem | Cause.NoSuchElementError, ImportStore> {
+): Effect.fn.Return<void, FileProblem | Cause.NoSuchElementError | StorageUnavailable, ImportStore> {
   const store = yield* ImportStore
   const head = StagedHead.make({
     fileName,
@@ -102,7 +103,7 @@ layer(Imports, { timeout: "60 seconds" })("the import store on D1", (it) => {
     "lists the newer draft first with its own createdAt",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      FileProblem | Cause.NoSuchElementError,
+      FileProblem | Cause.NoSuchElementError | StorageUnavailable,
       ImportStore | SqlClient.SqlClient
     > {
       const earlier = Date.UTC(2026, 10, 29)

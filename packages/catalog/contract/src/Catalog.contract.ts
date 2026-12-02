@@ -9,29 +9,31 @@ import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
 import * as OpenApi from "effect/http-api/OpenApi"
 
+import { nullAsNone } from "@beep/schema/Wire"
+
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Identity } from "@inventory/kernel/Identity"
-import { nullAsNone } from "@inventory/kernel/Wire"
 
 import { ViewRequest } from "./Assistant/View.payload.ts"
 import { ViewOutcome } from "./Assistant/View.read.ts"
 import { ConfirmRequest, SaveRequest } from "./Import/Decision.payload.ts"
 import { ImportView, OpenImports, PastImports, SuggestOutcome } from "./Import/Import.read.ts"
 import {
-  AcceptsTakenBack,
-  AlreadyImported,
-  ColumnNotFound,
-  DraftBusy,
-  DraftMoved,
-  ImportKept,
+  CommitRejection,
+  DecideRejection,
   ImportNotFound,
-  RevisionAhead,
-  UploadNotFound
+  MatchRejection,
+  RemoveRejection,
+  ReopenRejection,
+  SuggestRejection,
+  TakeBackRejection,
+  UploadRejection
 } from "./Import/Import.rejection.ts"
 import { RemoveRequest, TakeBackRequest } from "./Import/Press.payload.ts"
 import { ChangeRecord } from "./Import/values/ChangeRecord.value.ts"
@@ -104,7 +106,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
           rows: S.Int.annotateKey({ description: "Rows in it" })
         })
       ),
-      error: [Forbidden, UploadNotFound]
+      error: UploadRejection.members
     })
       .annotate(OpenApi.Summary, "Send one piece of an upload's rows")
       .annotate(
@@ -114,7 +116,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
     HttpApiEndpoint.post("finishUpload", "/uploads/:id/finish", {
       params: importId,
       success: StagingOutcome(ImportView),
-      error: [Forbidden, UploadNotFound]
+      error: UploadRejection.members
     })
       .annotate(OpenApi.Summary, "Turn a complete upload into an import")
       .annotate(
@@ -163,7 +165,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
         )
       }),
       success: ImportView,
-      error: [Forbidden, ImportNotFound, AlreadyImported, ColumnNotFound, DraftBusy]
+      error: MatchRejection.members
     })
       .annotate(OpenApi.Summary, "Point a field at a file column, or at none")
       .annotate(
@@ -173,7 +175,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
     HttpApiEndpoint.post("suggest", "/:id/suggest", {
       params: importId,
       success: SuggestOutcome,
-      error: [Forbidden, ImportNotFound, AlreadyImported]
+      error: SuggestRejection.members
     })
       .annotate(OpenApi.Summary, "Suggest what the rules cannot")
       .annotate(
@@ -194,16 +196,16 @@ export class ImportsApi extends HttpApiGroup.make("imports")
             "The parts of this save's decisions that were not applied, each by row, field and kind: a part that rests on a column matched again after the revision its row names in `madeOn` (an accept or an undone fix of that field; a Replace, Keep-stored or keep-one-of-two after the SKU's column; a Replace or Keep-stored after another column, where that changed how the row compares with the stored item). The rest of each row's decision is saved. Nothing is named of a row in `decidedSince`, none of which was written. Empty when everything was applied"
         }),
         decidedSince: S.Array(DecidedSince)
-          .pipe(S.withDecodingDefaultKey(Effect.succeed([])))
           .annotateKey({
             description:
               "The rows named in `over` that were not written, because what is stored of them is none of the decisions named: decided otherwise since, each with what is stored of it. The other rows are saved"
           })
+          .pipe(S.withDecodingDefaultKey(Effect.succeed([])))
       }).annotate({
         description:
           "The decisions are saved: the draft's revision, whether this save is what moved it, the parts of decisions it did not apply, and the rows that waited and were decided otherwise since"
       }),
-      error: [Forbidden, ImportNotFound, AlreadyImported, RevisionAhead, DraftBusy]
+      error: DecideRejection.members
     })
       .annotate(OpenApi.Summary, "Save the decisions made since the last save")
       .annotate(
@@ -214,7 +216,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
       params: importId,
       payload: ConfirmRequest,
       success: ImportView,
-      error: [Forbidden, ImportNotFound, AlreadyImported, DraftMoved, AcceptsTakenBack, RevisionAhead, DraftBusy]
+      error: CommitRejection.members
     })
       .annotate(OpenApi.Summary, "Confirm: write the items the review says are ready")
       .annotate(
@@ -225,7 +227,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
       params: importId,
       payload: TakeBackRequest,
       success: ImportView,
-      error: [Forbidden, ImportNotFound, DraftMoved, DraftBusy]
+      error: TakeBackRejection.members
     })
       .annotate(OpenApi.Summary, "Take a confirmed import back while its items are unchanged")
       .annotate(
@@ -235,7 +237,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
     HttpApiEndpoint.post("reopen", "/:id/reopen", {
       params: importId,
       success: ImportView,
-      error: [Forbidden, ImportNotFound, DraftBusy]
+      error: ReopenRejection.members
     })
       .annotate(OpenApi.Summary, "Open a confirmed or taken-back import again")
       .annotate(
@@ -246,7 +248,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
       params: importId,
       payload: RemoveRequest,
       success: HttpApiSchema.NoContent,
-      error: [Forbidden, ImportNotFound, ImportKept, DraftMoved]
+      error: RemoveRejection.members
     })
       .annotate(OpenApi.Summary, "Remove an import nobody has confirmed")
       .annotate(
@@ -263,6 +265,15 @@ export class ImportsApi extends HttpApiGroup.make("imports")
   ) {}
 
 /**
+ * A number in the address as it is written: ASCII digits only, checked before the text is read as a number, so `0x10`,
+ * `1e2` or `2.0000000000000001` is refused (a 400) instead of opening another page than the one written. The app's
+ * own links always write digits (Benjamin, 2026-12-01: "page and perPage digits only, with a 400 otherwise").
+ */
+const DigitsNumber = S.String.check(
+  S.isPattern(/^[0-9]+$/, { expected: "digits only (0 to 9), such as 2", description: "ASCII digits only" })
+).pipe(S.decodeTo(S.Finite, SchemaTransformation.numberFromString))
+
+/**
  * `ItemQuery` as it travels in the address of a GET: the two numbers as digits, and the sorting and the filters as
  * JSON text, the way the data table kit writes them into a query string
  * (`?page=2&perPage=20&sort=[{"id":"name","desc":false}]&filters=[]&joinOperator=and`).
@@ -270,14 +281,18 @@ export class ImportsApi extends HttpApiGroup.make("imports")
 export class ItemQueryParams extends S.Opaque<ItemQueryParams, { readonly brand: unique symbol }>()(
   S.Struct({
     // Described on the wire side (`annotateEncoded`): the document shows what travels, and there these are text.
-    page: S.FiniteFromString.pipe(
+    page: DigitsNumber.pipe(
       S.decodeTo(ItemQuery.fields.page),
-      S.annotateEncoded({ description: "The page, as digits: a whole number from 1 to 100000", examples: ["1"] })
+      S.annotateEncoded({
+        description: "The page, as digits only (anything else is refused): a whole number from 1 to 100000",
+        examples: ["1"]
+      })
     ),
-    perPage: S.FiniteFromString.pipe(
+    perPage: DigitsNumber.pipe(
       S.decodeTo(ItemQuery.fields.perPage),
       S.annotateEncoded({
-        description: "Rows on a page, as digits: a whole number from 1 to 50. The table offers 10, 20, 30, 40 and 50",
+        description:
+          "Rows on a page, as digits only (anything else is refused): a whole number from 1 to 50. The table offers 10, 20, 30, 40 and 50",
         examples: ["20"]
       })
     ),
@@ -372,6 +387,18 @@ export declare namespace ItemChanged {
   }
 }
 
+/** Why an edit of an item is refused: each refusal `edit` answers with, closed once. */
+export const EditRejection = S.Union([Forbidden, ItemNotFound, ItemChanged]).pipe(
+  S.annotate({ identifier: "EditRejection", description: "Why an edit of an item is refused" }),
+  S.toTaggedUnion("_tag")
+)
+/** The decoded value of `EditRejection`. */
+export type EditRejection = typeof EditRejection.Type
+/** `EditRejection` on the wire. */
+export declare namespace EditRejection {
+  export type Encoded = Forbidden.Encoded | ItemNotFound.Encoded | ItemChanged.Encoded
+}
+
 /**
  * The items an organization has. Items are created by confirming an import; an editor can change one afterwards,
  * which also means the import that created it can no longer take it back.
@@ -406,7 +433,7 @@ export class ItemsApi extends HttpApiGroup.make("items")
       },
       payload: ItemEdit,
       success: StoredItem,
-      error: [Forbidden, ItemNotFound, ItemChanged]
+      error: EditRejection.members
     })
       .annotate(OpenApi.Summary, "Change one item")
       .annotate(

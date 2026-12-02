@@ -13,6 +13,7 @@ import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
@@ -21,7 +22,8 @@ import * as Str from "effect/String"
 
 import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { packageFolders } from "../Laws/internal/ledger.ts"
+import { readEntries, readLine } from "../../Text.schema.ts"
+import { LedgerPart, packageFolders } from "../Laws/internal/ledger.ts"
 import {
   baseCandidates,
   ghWarning,
@@ -53,38 +55,47 @@ import {
   sharedCacheSentence,
   stickyComment
 } from "./Ci.rules.ts"
-import { BaseCandidate, CacheSettings, ReferenceFacts, RobotPin, RunnerLine, SecurityReport } from "./Ci.schema.ts"
-import { CiGitHub, commentEdit, issueRef, labelQuery, newComment, newIssue } from "./CiGitHub.service.ts"
+import {
+  BaseCandidate,
+  CacheSettings,
+  MainHeadSaid,
+  ReferenceFacts,
+  RobotPin,
+  RunnerLine,
+  SecurityReport
+} from "./Ci.schema.ts"
+import { CiGitHub, CommentEdit, IssueRef, LabelQuery, NewComment, NewIssue } from "./CiGitHub.service.ts"
 import { Runner } from "./Runner.service.ts"
 
-/** A committed ledger part, either at the root or under a folder to check against the workspaces. */
-const ledgerPart = /^(?:(.+)\/)?ledgers\/([^/]+\.json)$/
-
 /**
- * The law names with at least one ledger part in a committed tree. A law's marker, `ledgers/<law>.reads.json` (which
- * rules its ledger was written for, `ledger.ts`), is no part and names no law: a base from before the marker holds the
- * ledgers as well as one after it, and the law itself judges the marker against that base.
+ * The law names with at least one ledger part in a committed tree, each part at the root or under a folder checked
+ * against the workspaces (`LedgerPart`). A law's marker, `ledgers/<law>.reads.json` (which rules its ledger was written
+ * for, `ledger.ts`), is no part and names no law: a base from before the marker holds the ledgers as well as one after
+ * it, and the law itself judges the marker against that base.
  */
 const ledgerNames = (files: ReadonlyArray<string>): ReadonlyArray<string> => {
   const packages = packageFolders(files)
   return A.dedupe(
-    A.flatMap(files, (file) => {
-      const match = ledgerPart.exec(file)
-      const folder = match?.[1]
-      const name = match?.[2]
-      return name !== undefined &&
-        !Str.endsWith(".reads.json")(name) &&
-        (folder === undefined || A.contains(packages, folder))
-        ? [name]
-        : []
-    })
+    A.getSomes(
+      A.map(files, (file) =>
+        pipe(
+          S.decodeOption(LedgerPart)(file),
+          O.filter(
+            ({ folder, name }) =>
+              !Str.endsWith(".reads.json")(name) &&
+              O.match(folder, { onNone: () => true, onSome: (head) => A.contains(packages, head) })
+          ),
+          O.map(({ name }) => name)
+        )
+      )
+    )
   )
 }
 
 /** The paths in a commit, with a failed git lookup treated as a missing tree. */
 const treeFiles = (commit: string) =>
   Repo.use((repo) => repo.run("git", ["ls-tree", "-r", "-z", "--name-only", commit])).pipe(
-    Effect.map((answer) => (answer.code === 0 ? A.filter(Str.split("\0")(answer.stdout), Str.isNonEmpty) : []))
+    Effect.flatMap((answer) => (answer.code === 0 ? readEntries(answer.stdout) : Effect.succeed(A.empty<string>())))
   )
 
 /** The defaults law's baseline, which a base must hold beside the ledgers. */
@@ -105,8 +116,10 @@ const runnerSetting = (name: string) =>
   )
 
 /** What a tool said on standard error, shown as the shell showed it. */
-const showStderr = (stderr: string) =>
-  Str.isNonEmpty(Str.trim(stderr)) ? Console.error(Str.trimEnd(stderr)) : Effect.void
+const showStderr = Effect.fn("Ci.showStderr")(function* (stderr: string): Effect.fn.Return<void> {
+  const said = yield* readLine(stderr)
+  if (Str.isNonEmpty(said)) yield* Console.error(Str.trimEnd(stderr))
+})
 
 /** Whether `git` with these arguments, run from the root, exits 0. */
 const gitSays = Effect.fn("Ci.gitSays")(function* (
@@ -136,14 +149,17 @@ const askedOf = Effect.fn("Ci.askedOf")(function* (input: {
 }): Effect.fn.Return<BaseCandidate, never, Repo> {
   const repo = yield* Repo
   const holds = yield* holdsAll(input)
-  if (!holds) return BaseCandidate.make({ commit: input.commit, holds, ancestor: false })
+  if (!holds) return BaseCandidate.cases.Missing.make({ commit: input.commit })
   const ancestor = yield* gitSays(["merge-base", "--is-ancestor", input.commit, "HEAD"])
+  if (ancestor) return BaseCandidate.cases.InHistory.make({ commit: input.commit })
   const met = yield* repo.run("git", ["merge-base", input.commit, "HEAD"]).pipe(
-    Effect.map((answer) => (answer.code === 0 ? O.some(Str.trim(answer.stdout)) : O.none<string>())),
+    Effect.flatMap((answer) =>
+      answer.code === 0 ? Effect.asSome(readLine(answer.stdout)) : Effect.succeed(O.none<string>())
+    ),
     Effect.orElseSucceed(() => O.none<string>())
   )
   const joined = O.isSome(met) && (yield* holdsAll({ commit: met.value, laws: input.laws })) ? met : O.none<string>()
-  return BaseCandidate.make({ commit: input.commit, holds, ancestor, joined })
+  return BaseCandidate.cases.Apart.make({ commit: input.commit, joined })
 })
 
 /**
@@ -283,8 +299,11 @@ export const mainHeadStep = Effect.fn("Ci.mainHead")(function* (
   const said = yield* lsRemote("refs/heads/main")
   const head = mainHead({ said, checked })
   const line = mainHeadSaid(head)
-  if (O.isSome(line)) yield* line.value.to === "out" ? Console.log(line.value.text) : Console.error(line.value.text)
-  if (O.isSome(line) && line.value.to === "err") return yield* CheckFailed.make({})
+  if (O.isSome(line))
+    yield* MainHeadSaid.match(line.value, {
+      Says: ({ text }) => Console.log(text),
+      Stops: ({ text }) => Effect.andThen(Console.error(text), Effect.fail(CheckFailed.make({})))
+    })
   yield* runner.output(mainHeadOutput(head))
 })
 
@@ -408,10 +427,10 @@ export const securityStep = Effect.fn("Ci.security")(function* (input: {
   if (O.isNone(input.pr)) return
   const pr = input.pr.value
   const repository = yield* runnerSetting("GITHUB_REPOSITORY")
-  const comments = yield* github.comments(issueRef({ repository, number: pr }))
+  const comments = yield* github.comments(IssueRef.make({ repository, number: pr }))
   yield* O.match(stickyComment(comments), {
-    onSome: (comment) => github.editComment(commentEdit({ repository, id: comment.id, body: markdown })),
-    onNone: () => github.addComment(newComment({ repository, number: pr, body: markdown }))
+    onSome: (comment) => github.editComment(CommentEdit.make({ repository, id: comment.id, body: markdown })),
+    onNone: () => github.addComment(NewComment.make({ repository, number: pr, body: markdown }))
   })
 })
 
@@ -434,10 +453,10 @@ export const nightlyFailedStep = Effect.fn("Ci.nightlyFailed")(function* (
     { concurrency: 1 }
   )
   const body = nightlyBody(sentence, runAddress(run))
-  const open = yield* github.openWithLabel(labelQuery({ repository: run.repository, label: nightlyLabel }))
+  const open = yield* github.openWithLabel(LabelQuery.make({ repository: run.repository, label: nightlyLabel }))
   yield* O.match(issueToComment(open), {
-    onSome: (issue) => github.addComment(newComment({ repository: run.repository, number: issue.number, body })),
+    onSome: (issue) => github.addComment(NewComment.make({ repository: run.repository, number: issue.number, body })),
     onNone: () =>
-      github.openIssue(newIssue({ repository: run.repository, title: nightlyTitle, body, label: nightlyLabel }))
+      github.openIssue(NewIssue.make({ repository: run.repository, title: nightlyTitle, body, label: nightlyLabel }))
   })
 })

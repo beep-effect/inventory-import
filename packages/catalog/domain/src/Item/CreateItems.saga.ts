@@ -28,15 +28,20 @@ import * as ImportState from "../Import/Import.state.ts"
 import * as MarkItemsWritten from "../Import/commands/MarkItemsWritten.command.ts"
 import * as ItemsWritten from "../Import/events/ItemsWritten.event.ts"
 import { ItemWriteSkip, ItemWriteTotals, skippedWrites } from "../Import/values/ItemWriteTotals.value.ts"
+import { stepDefect } from "../internal/stepDefect.ts"
+import { storageInBackground } from "../internal/storageInBackground.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import type { PlannedReady, PlannedUpdate } from "../values/PlannedRow.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
+import { splitPartOf } from "../values/SplitPart.value.ts"
 import { Item } from "./Item.aggregate.ts"
 import { ItemRows } from "./ItemRows.projection.ts"
 import * as CreateItem from "./commands/CreateItem.command.ts"
 import * as ReplaceItem from "./commands/ReplaceItem.command.ts"
+import { CreateVersion } from "./values/CreateVersion.value.ts"
 
-const itemText = S.fromJsonString(ItemFields)
+// Written through `toWrite`: an item with two preferred vendors is refused here, though one stored so still reads.
+const itemText = S.fromJsonString(ItemFields.toWrite)
 const pieceSize = 64
 // How many items of a piece are sent side by side. Each item is its own instance, so their sends and their rows'
 // writes do not wait on one another; a waited-for row costs one round of the projection, not one round an item.
@@ -89,7 +94,7 @@ export const CreateItemsLive = CreateItems.toLayer(
       WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
     > {
       const accepted = yield* imports.get(Import.ref(importId))
-      const staged = yield* plans.get({ organizationId, commandId: confirmId })
+      const staged = yield* plans.get({ organizationId, commandId: confirmId }).pipe(storageInBackground)
       if (
         (!ImportState.guards.Imported(accepted) && !ImportState.guards.Open(accepted)) ||
         accepted.organizationId !== organizationId ||
@@ -114,8 +119,13 @@ export const CreateItemsLive = CreateItems.toLayer(
           S.SchemaError | Effect.Error<ReturnType<typeof items.send<CreateItem.Command>>>,
           CurrentActor
         > {
-          const commandId = `${confirmId}/${row.rowNumber}/${row.part}`
-          const key = rowId({ rowNumber: row.rowNumber, part: O.liftPredicate((part: number) => part > 0)(row.part) })
+          // The version the create gives the item, and the command's id: the take-back names it to remove the item.
+          const commandId = yield* S.encodeUnknownEffect(CreateVersion)({
+            confirm: confirmId,
+            row: row.rowNumber,
+            part: row.part
+          })
+          const key = rowId({ rowNumber: row.rowNumber, part: splitPartOf(row.part) })
           const fields = yield* S.encodeEffect(itemText)(row.item)
           const input = {
             organizationId,
@@ -152,7 +162,10 @@ export const CreateItemsLive = CreateItems.toLayer(
           if (O.isNone(replaced)) return changed
           return { outcome: WriteOutcome.cases.Updated.make({}), receipt: replaced }
         },
-        Effect.orDie,
+        stepDefect({
+          step: "CreateItems.sendRow",
+          why: "the Item refused a row the accepted confirm planned, or the row's own fields failed their Schema"
+        }),
         Effect.provideService(CurrentActor, actor)
       )
       // A piece: its rows sent side by side, the rows of one SKU one after another in the file's order (the second
@@ -178,7 +191,7 @@ export const CreateItemsLive = CreateItems.toLayer(
           A.getSomes(A.map(sent, ([, one]) => one.receipt)),
           (receipt) => itemRows.caughtUp(receipt, { timeout: piecePatience }),
           { concurrency: sendsAtOnce, discard: true }
-        ).pipe(Effect.orDie)
+        ).pipe(stepDefect({ step: "CreateItems.writePiece", why: "ItemRows had not written the piece's rows in time" }))
         return A.map(A.sort(sent, byPlace), ([, one]) => one.outcome)
       })
       const pieces = yield* Effect.forEach(
@@ -205,7 +218,7 @@ export const CreateItemsLive = CreateItems.toLayer(
           })
           .pipe(
             Effect.provideService(CurrentActor, actor),
-            Effect.orDie,
+            stepDefect({ step: "CreateItems.finished", why: "the confirmed import refused being marked written" }),
             Effect.flatMap((receipt) =>
               A.some(receipt.events, S.is(ItemsWritten.Event))
                 ? Effect.void

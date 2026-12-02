@@ -25,13 +25,20 @@ import * as SqlSchema from "effect/sql/SqlSchema"
 import { D1Instant } from "@beep/d1/D1Instant"
 
 import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import type { StoredResult } from "@inventory/catalog-domain/Draft/ImportResult.rules"
 import { outcomesPageOf, rowOutcomeOf } from "@inventory/catalog-domain/Draft/ImportResult.rules"
 import type { ImportResultStoreShape } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
 import { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
 import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcome.value"
+import type { StoredResult } from "@inventory/catalog-domain/Draft/values/StoredResult.value"
+import {
+  FixedCounts,
+  NotConfirmedResult,
+  WritingResult,
+  WrittenResult
+} from "@inventory/catalog-domain/Draft/values/StoredResult.value"
 
 import { StoredOutcome } from "./ImportBatchStore.adapter.ts"
+import { storageRefused } from "./internal/storage.ts"
 
 class Asked extends S.Opaque<Asked, { readonly brand: unique symbol }>()(
   S.Struct({ organizationId: S.String, importId: S.String }).annotate({
@@ -39,18 +46,14 @@ class Asked extends S.Opaque<Asked, { readonly brand: unique symbol }>()(
   })
 ) {}
 
+// The columns are named as the result names them (`confirmedByName AS importedBy`), so the row is the result's own
+// who and when, with whether its counts are written.
 class NewestRow extends S.Opaque<NewestRow, { readonly brand: unique symbol }>()(
   S.Struct({
-    confirmedByName: S.String,
-    confirmedAt: D1Instant,
+    importedBy: WritingResult.fields.importedBy,
+    importedAt: D1Instant,
     created: S.OptionFromNullOr(S.Int)
   }).annotate({ description: "An import's newest confirm: who and when, and whether its counts are written" })
-) {}
-
-class FixedRow extends S.Opaque<FixedRow, { readonly brand: unique symbol }>()(
-  S.Struct({ rows: S.Int, cells: S.Int }).annotate({
-    description: "The rows and the cells the form-only rules changed in the rows the confirms wrote"
-  })
 ) {}
 
 /**
@@ -74,7 +77,11 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, SqlClien
     const findNewest = SqlSchema.findOneOption({
       Request: Asked,
       Result: NewestRow,
-      execute: ({ organizationId, importId }) => sql`SELECT confirmedByName, confirmedAt, created FROM importBatchRow
+      execute: ({
+        organizationId,
+        importId
+      }) => sql`SELECT confirmedByName AS importedBy, confirmedAt AS importedAt, created
+        FROM importBatchRow
         WHERE organizationId = ${organizationId} AND importId = ${importId}
         ORDER BY confirmedAt DESC, id DESC LIMIT 1`
     })
@@ -90,7 +97,7 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, SqlClien
     // always reads one row.
     const findFixed = SqlSchema.findOne({
       Request: Asked,
-      Result: FixedRow,
+      Result: FixedCounts,
       execute: ({ organizationId, importId }) => sql`SELECT COUNT(DISTINCT c.rowNumber || '.' || c.part) AS rows,
           COUNT(*) AS cells
         FROM importChangeRow c JOIN importOutcomeRow o
@@ -107,30 +114,31 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, SqlClien
       return A.map(rows, (row) => rowOutcomeOf(BatchOutcome.make({ ...row })))
     })
 
-    const latest: ImportResultStoreShape["latest"] = Effect.fn("ImportResultStore.latest")(function* (
-      asked
-    ): Effect.fn.Return<O.Option<StoredResult>, S.SchemaError | SqlError.SqlError | Cause.NoSuchElementError> {
-      const at = Asked.make({ organizationId: asked.organizationId, importId: asked.importId })
-      const newest = yield* findNewest(at)
-      if (O.isNone(newest)) return O.none()
-      const confirm = newest.value
-      const asStored = { importedBy: confirm.confirmedByName, importedAt: confirm.confirmedAt }
-      if (O.isNone(confirm.created)) return O.some({ ...asStored, stored: O.none() })
-      const outcomes = yield* rowsOf(at)
-      const fixed = yield* findFixed(at)
-      return O.some({ ...asStored, stored: O.some({ outcomes, fixed: { rows: fixed.rows, cells: fixed.cells } }) })
-    }, Effect.orDie)
+    const latest: ImportResultStoreShape["latest"] = Effect.fn("ImportResultStore.latest")(
+      function* (asked): Effect.fn.Return<StoredResult, S.SchemaError | SqlError.SqlError | Cause.NoSuchElementError> {
+        const at = Asked.make({ organizationId: asked.organizationId, importId: asked.importId })
+        const newest = yield* findNewest(at)
+        if (O.isNone(newest)) return NotConfirmedResult.make({})
+        const { created, ...stamp } = newest.value
+        if (O.isNone(created)) return WritingResult.make(stamp)
+        const outcomes = yield* rowsOf(at)
+        const fixed = yield* findFixed(at)
+        return WrittenResult.make({ ...stamp, outcomes, fixed })
+      },
+      storageRefused({ step: "ImportResultStore.latest", during: "read" })
+    )
 
-    const outcomes: ImportResultStoreShape["outcomes"] = Effect.fn("ImportResultStore.outcomes")(function* (
-      asked
-    ): Effect.fn.Return<ReturnType<typeof outcomesPageOf>, S.SchemaError | SqlError.SqlError> {
-      const at = Asked.make({ organizationId: asked.organizationId, importId: asked.importId })
-      // Until the newest confirm's items are written there are no rows of it to page.
-      const newest = yield* findNewest(at)
-      const written = O.exists(newest, (confirm) => O.isSome(confirm.created))
-      const rows = written ? yield* rowsOf(at) : A.empty<RowOutcome>()
-      return outcomesPageOf({ rows, after: asked.after, take: asked.take })
-    }, Effect.orDie)
+    const outcomes: ImportResultStoreShape["outcomes"] = Effect.fn("ImportResultStore.outcomes")(
+      function* (asked): Effect.fn.Return<ReturnType<typeof outcomesPageOf>, S.SchemaError | SqlError.SqlError> {
+        const at = Asked.make({ organizationId: asked.organizationId, importId: asked.importId })
+        // Until the newest confirm's items are written there are no rows of it to page.
+        const newest = yield* findNewest(at)
+        const written = O.exists(newest, (confirm) => O.isSome(confirm.created))
+        const rows = written ? yield* rowsOf(at) : A.empty<RowOutcome>()
+        return outcomesPageOf({ rows, after: asked.after, take: asked.take })
+      },
+      storageRefused({ step: "ImportResultStore.outcomes", during: "read" })
+    )
 
     return ImportResultStore.of({ latest, outcomes })
   })

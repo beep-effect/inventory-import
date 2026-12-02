@@ -21,18 +21,18 @@ export class PastImport extends S.Opaque<PastImport, { readonly brand: unique sy
   S.Struct({
     id: ImportId.annotateKey({ description: "The import's id: its result is at `/?import=<id>&step=result`" }),
     fileName: S.String.annotateKey({ description: "The file it came from", examples: ["items_messy.csv"] }),
-    rowCount: S.Int.annotateKey({ description: "The rows of the file", examples: [200] }),
+    rowCount: S.Natural.annotateKey({ description: "The rows of the file", examples: [200] }),
     status: ImportStatus.annotateKey({
       description:
         "imported: confirmed and in force; takenBack: its last confirm was taken back; open: confirmed once, then opened again to finish the rows it left out"
     }),
     confirmedByName: personName("Who confirmed it last"),
     confirmedAt: Instant.pipe(S.annotateKey({ description: "When it was confirmed last" })),
-    items: S.Int.annotateKey({
+    items: S.Natural.annotateKey({
       description: "How many items in the system came from this import now, counted from the stored items",
       examples: [155]
     }),
-    notImported: S.Int.annotateKey({ description: "Rows its last confirm did not import", examples: [45] })
+    notImported: S.Natural.annotateKey({ description: "Rows its last confirm did not import", examples: [45] })
   }).annotate({
     identifier: "PastImport",
     description: "One import that was confirmed at least once, so its result can be opened again"

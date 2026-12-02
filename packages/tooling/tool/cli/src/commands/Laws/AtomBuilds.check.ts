@@ -43,6 +43,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { readEntries, readLine } from "../../Text.schema.ts"
 import { AtomBuildFault, readAtomBuilds, sourceDeclaresPerKey } from "./internal/atomBuildsCode.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
@@ -58,7 +59,7 @@ import {
 } from "./internal/ledger.ts"
 import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
-import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
+import { isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/AtomBuilds.rules")
 
@@ -80,7 +81,7 @@ export const atomBuildsRead =
     isUiFile(file, packages) &&
     !isTest(file) &&
     !Str.endsWith(".d.ts")(file) &&
-    A.some(packages, (ui) => Str.startsWith(ui.layer === "app" ? ui.folder : `${ui.dir}src/`)(file))
+    A.some(packages, (ui) => Str.startsWith(sourceRootOf(ui))(file))
 
 /**
  * What `laws atom-builds` finds: nothing; a refusal and each build, with what is wrong; a listed file whose number
@@ -155,16 +156,15 @@ export declare namespace AtomBuildsFinding {
 }
 
 /** What is wrong with one build, and what to write instead. */
-const insteadOf = (at: { readonly built: string; readonly fault: AtomBuildFault; readonly home: string }): string => {
-  switch (at.fault) {
-    case "outside":
-      return `\`${at.built}\` builds an atom in a file that is not a .atoms.ts or a .runtime.ts, and a screen, a component or a hook reads atoms and builds none: move it to the module's .atoms.ts and import it here (a factory that makes a kit of atoms goes to the module's .runtime.ts); see ${standard}`
-    case "family":
-      return `\`${at.built}\` keys an atom outside ${at.home}, the package that declares perKey: key it with perKey, which keeps every entry while the page is open; see ${standard}`
-    case "family-outside":
-      return `\`${at.built}\` keys an atom outside ${at.home}, the package that declares perKey, in a file that is not a .atoms.ts or a .runtime.ts: key it with perKey in the module's .atoms.ts and import it here; see ${standard}`
-  }
-}
+const insteadOf = (at: { readonly built: string; readonly fault: AtomBuildFault; readonly home: string }): string =>
+  AtomBuildFault.match(at.fault, {
+    outside: () =>
+      `\`${at.built}\` builds an atom in a file that is not a .atoms.ts or a .runtime.ts, and a screen, a component or a hook reads atoms and builds none: move it to the module's .atoms.ts and import it here (a factory that makes a kit of atoms goes to the module's .runtime.ts); see ${standard}`,
+    family: () =>
+      `\`${at.built}\` keys an atom outside ${at.home}, the package that declares perKey: key it with perKey, which keeps every entry while the page is open; see ${standard}`,
+    "family-outside": () =>
+      `\`${at.built}\` keys an atom outside ${at.home}, the package that declares perKey, in a file that is not a .atoms.ts or a .runtime.ts: key it with perKey in the module's .atoms.ts and import it here; see ${standard}`
+  })
 
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `the source of every UI package is read (a package's src/, an app's src/web/), its tests and the kit's vendored folders left out; a builder reached through another file (a re-export, a helper such as perKey, a kit's query or write, a runtime known only by its type) is not seen; the files in ${atomBuildsLedger} are listed`
@@ -279,7 +279,10 @@ export const perKeyHome = Effect.fn("AtomBuilds.perKeyHome")(function* (): Effec
     "*.tsx"
   ])
   // git grep answers 1 when nothing matches, and more for a failure.
-  if (grep.code > 1) return Result.fail(AtomBuildsFinding.cases.Unlisted.make({ why: Str.trim(grep.stderr) }))
+  if (grep.code > 1) {
+    const why = yield* readLine(grep.stderr)
+    return Result.fail(AtomBuildsFinding.cases.Unlisted.make({ why }))
+  }
   const declared = yield* repo.workspaces
   const workspaces = A.sort(
     A.map(declared, (workspace) => `${repo.relative(workspace.dir, repo.root)}/`),
@@ -287,9 +290,10 @@ export const perKeyHome = Effect.fn("AtomBuilds.perKeyHome")(function* (): Effec
   )
   const homeOf = (file: string): O.Option<string> =>
     A.findFirst(workspaces, (dir) => Str.startsWith(`${dir}src/`)(file))
+  const grepped = yield* readEntries(grep.stdout)
   const candidates = A.filter(
-    Str.split("\0")(grep.stdout),
-    (file) => Str.isNonEmpty(file) && !isTest(file) && !Str.endsWith(".d.ts")(file) && O.isSome(homeOf(file))
+    grepped,
+    (file) => !isTest(file) && !Str.endsWith(".d.ts")(file) && O.isSome(homeOf(file))
   )
   const declaring = yield* Effect.filter(
     candidates,
