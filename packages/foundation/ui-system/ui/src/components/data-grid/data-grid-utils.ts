@@ -110,14 +110,48 @@ export function stringifyUnknown(value: unknown): string {
 }
 
 /**
- * Local change: grid callbacks may finish inline or return an Effect. Both a synchronous throw and a typed
- * failure reach the caller's existing notice. Callbacks start inside the event that asked for them.
+ * Local change: a step of the grid's that the browser or a callback the screen gave refused (a clipboard read or
+ * write, a row made, a file uploaded or deleted). Kept whole for the log; the person reads the grid's own sentence
+ * for the step, never the error's own text, which can hold a provider's message or a path.
+ */
+export class GridActionFailed extends S.TaggedError<GridActionFailed, { readonly brand: unique symbol }>()(
+  "GridActionFailed",
+  {
+    cause: S.Defect({ includeStack: true }).annotateKey({ description: "What the browser or the callback threw" })
+  },
+  { identifier: "GridActionFailed", description: "A step of the grid's that the browser or a screen callback refused" }
+) {}
+
+/** `GridActionFailed` as it is encoded. */
+export declare namespace GridActionFailed {
+  export interface Encoded {
+    readonly _tag: "GridActionFailed"
+    readonly cause: S.Json
+  }
+}
+
+/**
+ * Local change: what a refused step leaves: its cause logged at Warn, and the grid's `sentence` for the step as the
+ * failure the notice shows.
+ */
+export const saidInstead: {
+  (sentence: string): (failed: GridActionFailed) => Effect.Effect<never, string>
+  (failed: GridActionFailed, sentence: string): Effect.Effect<never, string>
+} = dual(2, (failed: GridActionFailed, sentence: string): Effect.Effect<never, string> =>
+  Effect.andThen(Effect.logWarning(sentence, failed), Effect.fail(sentence))
+)
+
+/**
+ * Local change: grid callbacks may finish inline or return an Effect. A synchronous throw is said with the grid's
+ * `sentence` for the step, its cause logged; a typed failure, the screen's own words, reaches the notice as it is.
+ * Callbacks start inside the event that asked for them.
  */
 export const settle: {
-  (fallback: string): <T>(run: () => T | Effect.Effect<T, string>) => Effect.Effect<T, string>
-  <T>(run: () => T | Effect.Effect<T, string>, fallback: string): Effect.Effect<T, string>
-} = dual(2, <T>(run: () => T | Effect.Effect<T, string>, fallback: string): Effect.Effect<T, string> =>
-  Effect.try({ try: run, catch: (error) => (P.isError(error) ? error.message : fallback) }).pipe(
+  (sentence: string): <T>(run: () => T | Effect.Effect<T, string>) => Effect.Effect<T, string>
+  <T>(run: () => T | Effect.Effect<T, string>, sentence: string): Effect.Effect<T, string>
+} = dual(2, <T>(run: () => T | Effect.Effect<T, string>, sentence: string): Effect.Effect<T, string> =>
+  Effect.try({ try: run, catch: (cause) => GridActionFailed.make({ cause }) }).pipe(
+    Effect.catchTag("GridActionFailed", saidInstead(sentence)),
     Effect.flatMap(toEffect)
   )
 )
