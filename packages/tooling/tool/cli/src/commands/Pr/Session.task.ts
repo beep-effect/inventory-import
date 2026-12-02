@@ -26,7 +26,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { readerOf } from "../../Text.schema.ts"
-import { Harness, SessionFacts, SessionKey, Slug, Title } from "./Provenance.schema.ts"
+import { Harness, NamedSlug, SessionFacts, SessionKey, Title } from "./Provenance.schema.ts"
 import { SessionSources, t3Lookup } from "./SessionSources.service.ts"
 import type { LookupFailed, T3Thread } from "./Sources.schema.ts"
 
@@ -65,7 +65,7 @@ const variable: {
 )
 
 const title = S.decodeOption(Title)
-const slug = S.decodeOption(Slug)
+const slug = S.decodeOption(NamedSlug)
 const key = S.decodeOption(SessionKey)
 
 /**
@@ -118,7 +118,7 @@ const rootThread = Effect.fn("Session.rootThread")(function* (lookup: {
 interface T3Found {
   readonly threadId: O.Option<SessionKey>
   readonly title: O.Option<Title>
-  readonly model: O.Option<Slug>
+  readonly model: O.Option<NamedSlug>
 }
 
 const noThread: T3Found = { threadId: O.none(), title: O.none(), model: O.none() }
@@ -153,8 +153,8 @@ const t3Part = Effect.fn("Session.t3Part")(function* (
 interface HarnessFound {
   readonly sessionId: O.Option<SessionKey>
   readonly name: O.Option<Title>
-  readonly entrypoint: O.Option<Slug>
-  readonly model: O.Option<Slug>
+  readonly entrypoint: O.Option<NamedSlug>
+  readonly model: O.Option<NamedSlug>
 }
 
 const nothing: HarnessFound = { sessionId: O.none(), name: O.none(), entrypoint: O.none(), model: O.none() }
@@ -301,6 +301,17 @@ const TitlesOn = S.String.pipe(
 )
 const readTitlesOn = readerOf({ codec: TitlesOn, name: "TitlesOn" })
 
+/**
+ * How the session was started: `t3-code` under a T3 thread when its harness said nothing or is Codex (T3 runs Codex
+ * in its own app server, which names itself), else what the harness said, or none.
+ */
+const entrypointOf = (found: {
+  readonly said: O.Option<NamedSlug>
+  readonly threadId: O.Option<SessionKey>
+  readonly harness: Harness
+}): O.Option<NamedSlug> =>
+  O.isSome(found.threadId) && (O.isNone(found.said) || Harness.is.codex(found.harness)) ? O.some("t3-code") : found.said
+
 export const detectSession: Effect.Effect<Detected, never, SessionSources> = Effect.gen(function* () {
   const sources = yield* SessionSources
   const read = yield* variables
@@ -327,14 +338,8 @@ export const detectSession: Effect.Effect<Detected, never, SessionSources> = Eff
     threadTitle,
     sessionName,
     harness,
-    entrypoint: O.match(own.found.entrypoint, {
-      onNone: () => (O.isSome(t3.found.threadId) ? "t3-code" : "unknown"),
-      onSome: (entrypoint) => (O.isSome(t3.found.threadId) && Harness.is.codex(harness) ? "t3-code" : entrypoint)
-    }),
-    model: O.match(
-      O.orElse(own.found.model, () => t3.found.model),
-      { onNone: () => "unknown", onSome: (model) => model }
-    )
+    entrypoint: entrypointOf({ said: own.found.entrypoint, threadId: t3.found.threadId, harness }),
+    model: O.orElse(own.found.model, () => t3.found.model)
   })
   const untitled =
     titles && O.isNone(threadTitle) && O.isNone(sessionName)
