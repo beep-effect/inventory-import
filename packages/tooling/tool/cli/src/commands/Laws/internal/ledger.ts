@@ -994,17 +994,22 @@ const baseCommit = Effect.fn("ledger.baseCommit")(function* (
   return O.exists(head, (commit) => commit === main) ? yield* commitOf("HEAD^1") : yield* mergeBase(main)
 })
 
+/** A commit CI names for a push: some text, and not git's all-zeros name for a push that made the branch. */
+const PushedCommit = S.String.check(
+  S.isNonEmpty(),
+  S.makeFilter((commit: string) => !/^0+$/.test(commit), { expected: "a commit, not all zeros" })
+)
+
 /**
  * The commit CI names for a push (`LEDGER_BASE`: the last passing push, else on main the push's `before`, or where
  * one of them and HEAD meet; see the head of this file); none in a pull request's run, locally, for a push that made
  * the branch (all zeros), or when it is "".
  */
 const pushBase = Effect.fn("ledger.pushBase")(function* (): Effect.fn.Return<O.Option<string>, never> {
-  const named = yield* Config.String("LEDGER_BASE")
+  return yield* Config.schema(PushedCommit, "LEDGER_BASE")
     .pipe(Config.option)
     .parse(ConfigProvider.fromEnv())
     .pipe(Effect.orElseSucceed(() => O.none<string>()))
-  return O.filter(named, (commit) => Str.isNonEmpty(commit) && !/^0+$/.test(commit))
 })
 
 /**

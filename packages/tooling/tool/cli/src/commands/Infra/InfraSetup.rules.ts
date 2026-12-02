@@ -13,7 +13,15 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { Call, ReferenceState, SetupSize } from "./InfraSetup.schema.ts"
-import { EnvLine, OnePasswordFailure, SetupStopped, TakenLine, envLinesOf, envTextOf } from "./InfraSetup.schema.ts"
+import {
+  EnvLine,
+  OnePasswordFailure,
+  SetupStopped,
+  TakenLine,
+  TestMode,
+  envLinesOf,
+  envTextOf
+} from "./InfraSetup.schema.ts"
 
 /** The file of `op://` references, from the repository's root. */
 export const opEnvFile = "packages/infra/env/op.env"
@@ -369,12 +377,13 @@ export const namesIn = (dotenv: string): ReadonlyArray<string> =>
  * except under test. Alchemy reads the root `.env` itself too. A variable set in the shell is kept over a file's.
  *
  * @example
- * envFilesFor(O.none()) // [".env", ".env.development", ".env.local"]
+ * envFilesFor("development") // [".env", ".env.development", ".env.local"]
  */
-export const envFilesFor = (nodeEnv: O.Option<string>): ReadonlyArray<string> => {
-  const mode = O.getOrElse(O.filter(nodeEnv, Str.isNonEmpty), () => "development")
-  return [".env", `.env.${mode}`, ...(mode === "test" ? [] : [".env.local"])]
-}
+export const envFilesFor = (mode: string): ReadonlyArray<string> => [
+  ".env",
+  `.env.${mode}`,
+  ...(S.is(TestMode)(mode) ? [] : [".env.local"])
+]
 
 /** The providers a profile line names, each as `<provider> (<how>)` with a comma between: their names. */
 const providersIn = (said: string): ReadonlyArray<string> =>

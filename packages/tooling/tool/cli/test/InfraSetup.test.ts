@@ -1400,9 +1400,9 @@ workstationTests("infra setup: what is set outside it", (it) => {
   )
 
   it("the root env files Bun loads: .env, the one for NODE_ENV, and .env.local except under test", () => {
-    expect(envFilesFor(O.none())).toEqual([".env", ".env.development", ".env.local"])
-    expect(envFilesFor(O.some("production"))).toEqual([".env", ".env.production", ".env.local"])
-    expect(envFilesFor(O.some("test"))).toEqual([".env", ".env.test"])
+    expect(envFilesFor("development")).toEqual([".env", ".env.development", ".env.local"])
+    expect(envFilesFor("production")).toEqual([".env", ".env.production", ".env.local"])
+    expect(envFilesFor("test")).toEqual([".env", ".env.test"])
   })
 
   it.effect(

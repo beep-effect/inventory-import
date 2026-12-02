@@ -15,7 +15,6 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
-import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -55,15 +54,7 @@ import {
   sharedCacheSentence,
   stickyComment
 } from "./Ci.rules.ts"
-import {
-  BaseCandidate,
-  CacheSettings,
-  MainHeadSaid,
-  ReferenceFacts,
-  RobotPin,
-  RunnerLine,
-  SecurityReport
-} from "./Ci.schema.ts"
+import { BaseCandidate, MainHeadSaid, ReferenceFacts, RobotPin, RunnerLine, SecurityReport } from "./Ci.schema.ts"
 import { CiGitHub, CommentEdit, IssueRef, LabelQuery, NewComment, NewIssue } from "./CiGitHub.service.ts"
 import { Runner } from "./Runner.service.ts"
 
@@ -104,8 +95,8 @@ const defaultsBaseline = "defaults-baseline.json"
 /** The ontology's pin, from the root. */
 const pinFile = "packages/ontology/robot.lock.json"
 
-/** A setting the step's `env:` may leave out, as the shell read an unset variable: "". */
-const setting = (name: string) => Config.String(name).pipe(Config.withDefault(""))
+/** A setting the step's `env:` may leave out or leave empty: none either way, as the shell read an unset variable. */
+const given = (name: string) => Config.String(name).pipe(Config.option, Config.map(O.filter(Str.isNonEmpty)))
 
 /** A setting only GitHub's runner gives; on a workstation the step says which is missing. */
 const runnerSetting = (name: string) =>
@@ -175,18 +166,20 @@ export const ledgerBaseStep = Effect.fn("Ci.ledgerBase")(function* (): Effect.fn
 > {
   const runner = yield* Runner
   const github = yield* CiGitHub
-  const branch = yield* setting("GITHUB_REF_NAME").pipe(Effect.orElseSucceed(() => ""))
-  const before = yield* setting("BEFORE").pipe(Effect.orElseSucceed(() => ""))
-  const passed = yield* github
-    .passingPushHead(branch)
-    .pipe(
-      Effect.catch((error) =>
-        Effect.andThen(
-          Effect.andThen(Console.error(error.message), Console.log(ghWarning)),
-          Effect.succeed(O.none<string>())
-        )
+  const branch = yield* given("GITHUB_REF_NAME").pipe(Effect.orElseSucceed(() => O.none<string>()))
+  const before = yield* given("BEFORE").pipe(Effect.orElseSucceed(() => O.none<string>()))
+  // With no branch named there is no branch's passing run to ask for.
+  const passed = yield* O.match(branch, {
+    onNone: (): Effect.Effect<O.Option<string>, RepoError> => Effect.succeedNone,
+    onSome: github.passingPushHead
+  }).pipe(
+    Effect.catch((error) =>
+      Effect.andThen(
+        Effect.andThen(Console.error(error.message), Console.log(ghWarning)),
+        Effect.succeed(O.none<string>())
       )
     )
+  )
   const files = yield* treeFiles("HEAD")
   const laws = ledgerNames(files)
   const candidates = yield* Effect.forEach(
@@ -208,10 +201,10 @@ export const sharedCacheStep = Effect.fn("Ci.sharedCache")(function* (): Effect.
   const runner = yield* Runner
   const settings = yield* Effect.all(
     {
-      api: setting("API"),
-      team: setting("TEAM"),
-      token: Config.Redacted("TOKEN").pipe(Config.withDefault(Redacted.make(""))),
-      mode: setting("MODE")
+      api: given("API"),
+      team: given("TEAM"),
+      token: given("TOKEN"),
+      mode: Config.String("MODE").pipe(Config.withDefault(""))
     },
     { concurrency: 1 }
   ).pipe(
@@ -219,7 +212,7 @@ export const sharedCacheStep = Effect.fn("Ci.sharedCache")(function* (): Effect.
       RepoError.make({ path: "TOKEN", message: `The shared cache's settings: ${cause.message}` })
     )
   )
-  const shared = sharedCache(CacheSettings.make(settings))
+  const shared = sharedCache(settings)
   if (O.isSome(shared)) {
     const lines = sharedCacheEnv(shared.value)
     yield* runner.env(lines)
@@ -240,7 +233,7 @@ export const robotPinStep = Effect.fn("Ci.robotPin")(function* (): Effect.fn.Ret
 > {
   const repo = yield* Repo
   const runner = yield* Runner
-  const temp = yield* setting("RUNNER_TEMP").pipe(Effect.orElseSucceed(() => ""))
+  const temp = yield* runnerSetting("RUNNER_TEMP")
   yield* runner.env(pinEnv(temp))
   const pin = yield* repo.json(RobotPin)(repo.join(repo.root, pinFile))
   const plain = plainPin(pin)
