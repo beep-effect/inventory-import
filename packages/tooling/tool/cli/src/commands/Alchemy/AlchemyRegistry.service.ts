@@ -15,6 +15,7 @@
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
@@ -70,6 +71,49 @@ interface Answer {
   readonly location: O.Option<string>
   readonly body: Uint8Array
 }
+
+/** The statuses that redirect: a commit's address answers one, naming its tarball. */
+const redirects = [301, 302, 307, 308]
+
+/**
+ * What one answer means, read once: no answer, or a status worth asking again (asked again); a redirect with its
+ * target, a 404, or an answer (handed back); anything else (stops the move).
+ */
+type RegistryAnswer = Data.TaggedEnum<{
+  readonly Unreachable: { readonly why: string }
+  readonly Busy: { readonly status: number }
+  readonly Redirect: { readonly status: number; readonly location: string }
+  readonly NotFound: {}
+  readonly Answered: { readonly status: number; readonly body: Uint8Array }
+  readonly Refused: { readonly status: number }
+}>
+const RegistryAnswer = Data.taggedEnum<RegistryAnswer>()
+
+/** What `asked` hands back: a redirect, a 404, or an answer. */
+type Handed = Data.TaggedEnum.Value<RegistryAnswer, "Redirect" | "NotFound" | "Answered">
+
+/** The status an answer handed back came with. */
+const statusOf = (answer: Handed): number => (RegistryAnswer.$is("NotFound")(answer) ? 404 : answer.status)
+
+/** Reads one request's outcome into what it means. */
+const answerOf: (outcome: Result.Result<Answer, string>) => RegistryAnswer = Result.match({
+  onFailure: (why) => RegistryAnswer.Unreachable({ why }),
+  onSuccess: ({ status, location, body }) =>
+    A.contains(passing, status)
+      ? RegistryAnswer.Busy({ status })
+      : status === 404
+        ? RegistryAnswer.NotFound()
+        : O.match(
+            O.filter(location, () => A.contains(redirects, status)),
+            {
+              onSome: (target) => RegistryAnswer.Redirect({ status, location: target }),
+              onNone: () =>
+                status >= 200 && status < 400
+                  ? RegistryAnswer.Answered({ status, body })
+                  : RegistryAnswer.Refused({ status })
+            }
+          )
+})
 
 /** What the registry does. */
 export interface AlchemyRegistryShape {
@@ -137,40 +181,38 @@ export class AlchemyRegistry extends Context.Service<AlchemyRegistry, AlchemyReg
         readonly follow: boolean
         readonly seconds: number
         readonly attempt: number
-      }): Effect.fn.Return<Answer, RepoError> {
+      }): Effect.fn.Return<Handed, RepoError> {
         const { what, address, attempt } = request
-        const answer = yield* once(request)
-        const failure = Result.match(answer, {
-          onFailure: (text) => O.some(text),
-          onSuccess: ({ status }) => (A.contains(passing, status) ? O.some(`HTTP ${status}`) : O.none())
+        const outcome = yield* once(request)
+        const again = ({ said, last }: { readonly said: string; readonly last: string }) =>
+          attempt === tries
+            ? stopped({ address, message: last })
+            : Console.error(`  ${what}: ${address} answered ${said}; asking again (${attempt + 1} of ${tries})`).pipe(
+                Effect.andThen(Effect.sleep(Duration.seconds(2 * attempt))),
+                Effect.andThen(asked({ ...request, attempt: attempt + 1 }))
+              )
+        return yield* RegistryAnswer.$match(answerOf(outcome), {
+          Unreachable: ({ why }): Effect.Effect<Handed, RepoError> =>
+            again({ said: why, last: `${what}: ${address} could not be reached, ${attempt} times: ${why}` }),
+          Busy: ({ status }): Effect.Effect<Handed, RepoError> =>
+            again({
+              said: `HTTP ${status}`,
+              last: `${what}: ${address} answered ${statusText(status)}, ${tries} times`
+            }),
+          Refused: ({ status }): Effect.Effect<Handed, RepoError> =>
+            stopped({ address, message: `${what}: ${address} answered ${statusText(status)}` }),
+          Redirect: (handed): Effect.Effect<Handed, RepoError> => Effect.succeed(handed),
+          NotFound: (handed): Effect.Effect<Handed, RepoError> => Effect.succeed(handed),
+          Answered: (handed): Effect.Effect<Handed, RepoError> => Effect.succeed(handed)
         })
-        if (Result.isSuccess(answer) && O.isNone(failure)) {
-          const { status } = answer.success
-          if ((status >= 200 && status < 400) || status === 404) return answer.success
-          return yield* stopped({ address, message: `${what}: ${address} answered ${statusText(status)}` })
-        }
-        if (attempt === tries)
-          return yield* stopped({
-            address,
-            message: Result.match(answer, {
-              onFailure: (text) => `${what}: ${address} could not be reached, ${attempt} times: ${text}`,
-              onSuccess: ({ status }) => `${what}: ${address} answered ${statusText(status)}, ${tries} times`
-            })
-          })
-        yield* Console.error(
-          `  ${what}: ${address} answered ${O.getOrElse(failure, () => "")}; asking again (${attempt + 1} of ${tries})`
-        )
-        yield* Effect.sleep(Duration.seconds(2 * attempt))
-        return yield* asked({ ...request, attempt: attempt + 1 })
       })
 
       const tarballAddress: AlchemyRegistryShape["tarballAddress"] = Effect.fn("AlchemyRegistry.tarballAddress")(
         function* ({ name, commit }): Effect.fn.Return<string, RepoError> {
           const address = `${registry}/${name}/${commit}`
           const answer = yield* asked({ what: name, address, follow: false, seconds: 60, attempt: 1 })
-          if (A.contains([301, 302, 307, 308], answer.status) && O.isSome(answer.location))
-            return `${registry}${answer.location.value}`
-          if (answer.status === 404)
+          if (RegistryAnswer.$is("Redirect")(answer)) return `${registry}${answer.location}`
+          if (RegistryAnswer.$is("NotFound")(answer))
             return yield* stopped({
               address,
               message: `${name}: the registry has no build of commit ${commit}. It builds commits of main only, and deletes a build a week after main has moved on.`
@@ -186,9 +228,8 @@ export class AlchemyRegistry extends Context.Service<AlchemyRegistry, AlchemyReg
         name
       }): Effect.fn.Return<Uint8Array, RepoError> {
         const answer = yield* asked({ what: name, address, follow: true, seconds: 300, attempt: 1 })
-        if (answer.status >= 300)
-          return yield* stopped({ address, message: `${name}: ${address} answered ${statusText(answer.status)}` })
-        return answer.body
+        if (RegistryAnswer.$is("Answered")(answer) && answer.status < 300) return answer.body
+        return yield* stopped({ address, message: `${name}: ${address} answered ${statusText(statusOf(answer))}` })
       })
 
       return AlchemyRegistry.of({ tarballAddress, download })

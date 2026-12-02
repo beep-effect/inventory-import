@@ -133,7 +133,7 @@ can do about it.
   code that is not a test; its ledger (`ledgers/or-die.json`, in each package) held 158 places in 56 files on
   2026-12-01 and only falls.
 - **A write not sent after a switch of organization is a refusal** (Benjamin, 2026-11-29): `NotSentElsewhere` is in
-  the write atoms' failures, said in its own words ("You opened another organization before it was sent…"), and is
+  the write atoms' failures, said in its own words ("You opened another organization before it was saved, so nothing was changed…"), and is
   never a defect, so the browser does not report it as a bug. Check: `packages/client/test/SignedIn.atoms.test.ts` and
   `apps/inventory/test/web/session.test.ts`, "a write she pressed for the organization she left".
 - **Who is not signed in says why** (Benjamin, 2026-11-29): `NotSignedIn` keeps its tag and gains a `cause`, "no

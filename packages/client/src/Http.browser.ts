@@ -14,7 +14,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
-import type * as HttpClientError from "effect/http/HttpClientError"
+import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
@@ -60,9 +60,42 @@ export const modelHttpClient: Layer.Layer<HttpClient.HttpClient> = Layer.effect(
 ).pipe(Layer.provide(FetchHttpClient.layer))
 
 /**
+ * What a request that could not be made is named by in its error: the address as given (a bare address is a GET, as
+ * fetch reads it), or the given `Request` itself. Its error carries no part of the browser's own message to the
+ * person: `sayError` says it as an answer it cannot read.
+ */
+const givenRequest = (input: RequestInfo | URL): HttpClientRequest.HttpClientRequest =>
+  P.isString(input)
+    ? HttpClientRequest.get(input)
+    : "href" in input
+      ? HttpClientRequest.get(input.href)
+      : HttpClientRequest.fromWeb(input)
+
+/** Fails as the transport's error once the caller aborts its own signal, as fetch would; never ends otherwise. */
+const abortedByCaller = (native: Request): Effect.Effect<never, HttpClientError.HttpClientError> =>
+  Effect.callback<never, HttpClientError.HttpClientError>((resume) => {
+    const abort = (): void =>
+      resume(
+        Effect.fail(
+          new HttpClientError.HttpClientError({
+            reason: new HttpClientError.TransportError({
+              request: HttpClientRequest.fromWeb(native),
+              cause: native.signal.reason,
+              description: "The caller aborted the request"
+            })
+          })
+        )
+      )
+    if (native.signal.aborted) return abort()
+    native.signal.addEventListener("abort", abort, { once: true })
+    return Effect.sync(() => native.signal.removeEventListener("abort", abort))
+  })
+
+/**
  * One request of the browser's own fetch, as an Effect: the answer keeps its native body, the fetch options are
- * passed on, and its status tells the connection's atoms the server answered. Nothing is sent until it runs, and
- * interrupting it aborts the request. A failure is the transport's error itself, as fetch's rejection was.
+ * passed on, and its status tells the connection's atoms the server answered. Nothing is sent until it runs;
+ * interrupting it, or aborting the caller's own signal, aborts the request. A failure is the transport's error itself,
+ * as fetch's rejection was, or a request the browser could not make from what it was given.
  */
 export const request: {
   (input: RequestInfo | URL, init?: RequestInit): Effect.Effect<Response, HttpClientError.HttpClientError>
@@ -71,24 +104,53 @@ export const request: {
   // Request and URL can come from another window, so distinguish them from RequestInit by their URL property.
   (args) => args.length > 1 || P.isString(args[0]) || P.hasProperty(args[0], "url") || P.hasProperty(args[0], "href"),
   (input: RequestInfo | URL, init?: RequestInit): Effect.Effect<Response, HttpClientError.HttpClientError> =>
-    Effect.suspend(() => {
-      const native = new Request(P.isString(input) ? new URL(input, globalThis.location.href) : input, init)
-      const sent = HttpClient.execute(HttpClientRequest.fromWeb(native)).pipe(
-        Effect.tap((response) => Effect.sync(() => serverAnswered(response.status))),
-        Effect.flatMap((response) =>
-          O.match(HttpClientResponse.toWeb(response), {
-            onNone: () =>
-              Effect.die(Invariant.make({ message: "The fetch client returned a response without its native body" })),
-            onSome: Effect.succeed
+    // An address the browser cannot read fails as an invalid URL, options it refuses (a GET with a body, an unknown
+    // mode) as a request that could not be encoded: neither is a defect.
+    Effect.try({
+      try: () => (P.isString(input) ? new URL(input, globalThis.location.href) : input),
+      catch: (cause) =>
+        new HttpClientError.HttpClientError({
+          reason: new HttpClientError.InvalidUrlError({
+            request: givenRequest(input),
+            cause,
+            description: "The browser could not read the request's address"
           })
-        ),
-        Effect.provideService(HttpClient.TracerDisabledWhen, () => true)
-      )
-      return O.match(O.fromUndefinedOr(init), {
-        onNone: () => sent,
-        onSome: (init) => sent.pipe(Effect.provideService(FetchHttpClient.RequestInit, init))
-      }).pipe((sending) =>
-        Effect.flatMap(fetchRuntime.contextEffect, (context) => Effect.provideContext(sending, context))
-      )
-    })
+        })
+    }).pipe(
+      Effect.flatMap((address) =>
+        Effect.try({
+          try: () => new Request(address, init),
+          catch: (cause) =>
+            new HttpClientError.HttpClientError({
+              reason: new HttpClientError.EncodeError({
+                request: givenRequest(input),
+                cause,
+                description: "The browser refused the request's options"
+              })
+            })
+        })
+      ),
+      Effect.flatMap((native) => {
+        const sent = HttpClient.execute(HttpClientRequest.fromWeb(native)).pipe(
+          Effect.tap((response) => Effect.sync(() => serverAnswered(response.status))),
+          Effect.flatMap((response) =>
+            O.match(HttpClientResponse.toWeb(response), {
+              onNone: () =>
+                Effect.die(Invariant.make({ message: "The fetch client returned a response without its native body" })),
+              onSome: Effect.succeed
+            })
+          ),
+          Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
+          // FetchHttpClient gives fetch its own signal over the caller's: the caller's aborting ends the race, which
+          // interrupts the send, which aborts fetch's.
+          (sending) => Effect.raceFirst(sending, abortedByCaller(native))
+        )
+        return O.match(O.fromUndefinedOr(init), {
+          onNone: () => sent,
+          onSome: (init) => sent.pipe(Effect.provideService(FetchHttpClient.RequestInit, init))
+        }).pipe((sending) =>
+          Effect.flatMap(fetchRuntime.contextEffect, (context) => Effect.provideContext(sending, context))
+        )
+      })
+    )
 )

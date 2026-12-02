@@ -12,7 +12,7 @@ import * as Effect from "effect/Effect"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readLine } from "../../Text.schema.ts"
-import { AffectsInput, AffectsPackage, affectsVerdict } from "./CheckAffects.schema.ts"
+import { AffectsInput, AffectsPackage, affectsRun, affectsSentence, affectsVerdict } from "./CheckAffects.schema.ts"
 import { changedSince, workspacePackages } from "./CheckChange.task.ts"
 
 /** Reads the files changed since the merge base of `base` and HEAD, the working tree's and untracked ones included. */
@@ -33,6 +33,6 @@ export const checkAffects = Effect.fn("Check.affects")(function* (options: {
   const workspaces = yield* workspacePackages()
   const packages = A.map(workspaces, ({ name, dir, dependencies }) => AffectsPackage.make({ name, dir, dependencies }))
   const verdict = affectsVerdict(AffectsInput.make({ base: from, subjects, packages, changedFiles }))
-  yield* Console.log(`check:affects: ${verdict.sentence}`)
-  yield* Console.log(`run=${verdict.run}`)
+  yield* Console.log(`check:affects: ${affectsSentence(verdict)}`)
+  yield* Console.log(`run=${affectsRun(verdict)}`)
 })

@@ -64,6 +64,11 @@ describe.each([
   })
 })
 
+/** Ids a tab made before: v4 UUIDs, as the tab writes them. */
+const copiedId = "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b"
+const reloadId = "0b1c2d3e-4f50-4617-a829-3a4b5c6d7e8f"
+const keptTabId = "9a8b7c6d-5e4f-4a3b-9c2d-1e0f2a3b4c5d"
+
 const storageWith = (id: string) => {
   let stored = id
   const setItem = vi.fn((_key: string, value: string) => {
@@ -72,6 +77,22 @@ const storageWith = (id: string) => {
   vi.stubGlobal("window", { sessionStorage: { getItem: () => stored, setItem } })
   return { setItem, current: () => stored }
 }
+
+describe.each([
+  ["empty", ""],
+  ["cut short", "6f1c2a3b-4d5e"],
+  ["no v4 UUID", "6f1c2a3b-4d5e-1f60-8a7b-9c0d1e2f3a4b"]
+] as const)("a kept id that is %s", (_, kept) => {
+  it("is no id: the tab takes a new one and keeps that", () => {
+    const storage = storageWith(kept)
+    vi.stubGlobal("navigator", {})
+    const registry = AtomRegistry.make()
+    onTestFinished(() => registry.dispose())
+    const id = assertedValue(registry.get(thisTab))
+    expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+    expect([id === kept, storage.current()]).toEqual([false, id])
+  })
+})
 
 interface LockAsked {
   readonly name: string
@@ -96,20 +117,20 @@ describe("owning a tab id with Web Locks", () => {
   it.effect(
     "replaces a copied id and holds ownership until disposal",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const storage = storageWith("copied")
+      const storage = storageWith(copiedId)
       const { next } = yield* lockRequests
       const registry = AtomRegistry.make()
       yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()))
       registry.mount(thisTab)
 
       const copied = yield* next
-      expect(copied.name).toBe(lockOf("copied"))
+      expect(copied.name).toBe(lockOf(copiedId))
       expect(copied.options.ifAvailable).toBe(true)
       yield* Effect.promise(() => copied.grant(null))
 
       const own = yield* next
       const id = storage.current()
-      expect(id).not.toBe("copied")
+      expect(id).not.toBe(copiedId)
       expect(own.name).toBe(lockOf(id))
       expect(own.options.ifAvailable).toBe(true)
       const released = yield* Deferred.make<void>()
@@ -135,24 +156,24 @@ describe("owning a tab id with Web Locks", () => {
   it.effect(
     "keeps the stored id unpublished until the take-up lock is released",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const storage = storageWith("reload")
+      const storage = storageWith(reloadId)
       const { next } = yield* lockRequests
       const registry = AtomRegistry.make()
       yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()))
       registry.mount(thisTab)
       const own = yield* next
-      expect(own.name).toBe(lockOf("reload"))
+      expect(own.name).toBe(lockOf(reloadId))
       const owning = yield* Effect.promise(() => own.grant({ name: own.name, mode: "exclusive" })).pipe(
         Effect.forkChild
       )
       const taking = yield* next
-      expect(taking.name).toBe(takingOf("reload"))
+      expect(taking.name).toBe(takingOf(reloadId))
       expect(taking.options.mode).toBe("exclusive")
       expect(taking.options.ifAvailable).toBeUndefined()
       expect(registry.get(thisTab)).toEqual(O.none())
       yield* Effect.promise(() => taking.grant({ name: taking.name, mode: "exclusive" }))
       yield* settle
-      expect(registry.get(thisTab)).toEqual(O.some("reload"))
+      expect(registry.get(thisTab)).toEqual(O.some(reloadId))
       expect(storage.setItem).not.toHaveBeenCalled()
       registry.dispose()
       yield* Fiber.join(owning)
@@ -162,7 +183,7 @@ describe("owning a tab id with Web Locks", () => {
   it.effect(
     "warns once for a refused lock and stays quiet when Web Locks are absent",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-      storageWith("kept")
+      storageWith(keptTabId)
       const messages: Array<unknown> = []
       const previous = pageRuntime()
       const runtime = ManagedRuntime.make(
@@ -188,7 +209,7 @@ describe("owning a tab id with Web Locks", () => {
       vi.stubGlobal("navigator", { locks: { request } })
       registry.mount(thisTab)
       yield* settle
-      expect(registry.get(thisTab)).toEqual(O.some("kept"))
+      expect(registry.get(thisTab)).toEqual(O.some(keptTabId))
       expect(messages).toEqual([
         {
           logLevel: "Warn",
@@ -197,7 +218,7 @@ describe("owning a tab id with Web Locks", () => {
         }
       ])
       vi.stubGlobal("navigator", {})
-      expect(withoutLocks.get(thisTab)).toEqual(O.some("kept"))
+      expect(withoutLocks.get(thisTab)).toEqual(O.some(keptTabId))
       expect(messages).toHaveLength(1)
     })
   )

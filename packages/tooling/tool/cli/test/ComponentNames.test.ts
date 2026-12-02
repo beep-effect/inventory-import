@@ -30,7 +30,7 @@ import {
 } from "../src/commands/Laws/ComponentNames.check.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import type { NameFault } from "../src/commands/Laws/internal/componentNamesCode.ts"
-import { namedFileOf, readComponentNames } from "../src/commands/Laws/internal/componentNamesCode.ts"
+import { ComponentNamesAt, namedFileOf, readComponentNames } from "../src/commands/Laws/internal/componentNamesCode.ts"
 import { UiPackage } from "../src/commands/Laws/internal/uiPackages.ts"
 import { keptNoticesSource, noticesFolder, pageHeaderSource, viewsSource } from "./support/rootSources.ts"
 import { stoppedIn } from "./support/shapes.ts"
@@ -39,7 +39,13 @@ import { inTree, json, onMain, printed } from "./support/tree.ts"
 
 /** Each place one source holds, for a file of that name: its line, the name at fault and the fault. */
 const placesOf = (file: string) => (source: string) =>
-  A.map(foundIn(readComponentNames({ file, source })), ({ component, fault, line }) => `${line} ${component} ${fault}`)
+  A.map(
+    foundIn(readComponentNames({ file, source })),
+    ComponentNamesAt.$match({
+      Missing: ({ line }) => `${line}  missing`,
+      Named: ({ component, fault, line }) => `${line} ${component} ${fault}`
+    })
+  )
 
 /** Each place a web package's screen holds. */
 const inScreen = placesOf("packages/stock/web/src/Items/ItemsPage.screen.tsx")

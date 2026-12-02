@@ -12,6 +12,7 @@
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Atom from "effect/reactivity/Atom"
@@ -23,12 +24,16 @@ import { browserLocks } from "@beep/browser/Window.browser"
 import type { LockRefused } from "./Locks.browser.ts"
 import { holdLock, waitForLock } from "./Locks.browser.ts"
 import { lockOf, takingOf } from "./Tab.rules.ts"
+import { TabId } from "./TabId.schema.ts"
 
 /** Where a tab keeps its id: in the tab's own storage, which a reload of the tab keeps and a new tab does not. */
 const tabSlot = "inventory:tab"
 
-/** The id this tab had before a reload, if its storage kept one (none where reading it is refused, or no window). */
-const keptId = (): O.Option<string> => tabStorage.read(tabSlot)
+/**
+ * The id this tab had before a reload, if its storage kept one that is an id the tab made (none where reading it is
+ * refused, or no window; a kept value that is no v4 UUID is no id, and the tab takes a new one).
+ */
+const keptId = (): O.Option<string> => O.filter(tabStorage.read(tabSlot), S.is(TabId))
 
 /** A new id for this tab, kept for a reload of it (where the tab's storage refuses, a reload is another tab). */
 const newId = (): string => {

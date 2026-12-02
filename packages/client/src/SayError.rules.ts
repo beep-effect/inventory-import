@@ -194,6 +194,9 @@ const requestProblems: {
 
 // Weak, so a failure already reported is let go with it; Effect has no weak collection to use instead.
 const reported = new WeakMap<object, O.Option<TraceId>>()
+// One `Unexpected` per cause, weak for the same reason: a cause read twice (a toast, then an alert) is one failure,
+// reported once, under one reference.
+const unexpectedOf = new WeakMap<Cause.Cause<unknown>, Unexpected>()
 
 /** The reason of an HTTP client's error that holds an answer: its headers, read by their own guard. */
 class ReasonWithHeaders extends S.Opaque<ReasonWithHeaders, { readonly brand: unique symbol }>()(
@@ -388,8 +391,16 @@ export const failureOf = <E>(cause: Cause.Cause<E>): O.Option<unknown> => {
   const defect = Cause.findDefect(cause)
   return Result.isSuccess(defect) && O.isSome(worded(defect.success, { fields: {} }))
     ? O.some(defect.success)
-    : O.some(Unexpected.make({ cause }))
+    : unexpectedFor(cause)
 }
+
+/** The one `Unexpected` a cause travels as, made the first time it is read and the same every time after. */
+const unexpectedFor = <E>(cause: Cause.Cause<E>): O.Option<Unexpected> =>
+  O.orElse(O.fromUndefinedOr(unexpectedOf.get(cause)), () => {
+    const made = Unexpected.make({ cause })
+    unexpectedOf.set(cause, made)
+    return O.some(made)
+  })
 
 /**
  * Says a cause: `sayError`'s words for what it holds, and nothing for an interrupt.

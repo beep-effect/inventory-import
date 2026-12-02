@@ -21,6 +21,7 @@ import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -211,6 +212,8 @@ interface PerMember<A, E> {
   readonly out: Atom.Writable<O.Option<Out>>
   readonly held: Atom.Atom<AsyncResult.AsyncResult<A, E>>
   readonly read: Atom.Atom<AsyncResult.AsyncResult<A, E>>
+  /** The registries that hold `held` now: the read is forgotten only once none does. */
+  readonly holders: MutableRef.MutableRef<number>
 }
 
 /** A hold on a read nobody looks at, and how to let it go before its time. */
@@ -579,9 +582,14 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
           )
         })
       })
-      // A stable parent of held. Its finalizer runs when held is evicted, after the registry's idle grace period.
+      // A stable parent of held, made once in each registry that holds it. Its finalizer runs when held is evicted
+      // there, after that registry's idle grace period; the read is forgotten only when no other registry holds it, so
+      // a registry that still shows it can look at it (`peek`) and ask it again (`askAgain`).
+      const holders = MutableRef.make(0)
       const eviction = Atom.readable((get): void => {
+        MutableRef.increment(holders)
         get.addFinalizer(() => {
+          if (MutableRef.decrementAndGet(holders) > 0) return
           if (O.exists(MutableHashMap.get(reads, member), (entry) => entry.held === held)) {
             MutableHashMap.remove(reads, member)
           }
@@ -617,6 +625,7 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
         beside,
         out,
         held,
+        holders,
         read: O.match(options.reactivityKeys, { onNone: () => fresh, onSome: (keys) => fresh.pipe(followKeys(keys)) })
       }
     }
@@ -629,14 +638,28 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
           return made
         }
       })
-    // The reads nobody looks at, each kept by a hold this module has on it for `keepUnwatched`.
-    const kept = MutableHashMap.empty<string, Keep>()
-    const stopKeeping = cancelHold(kept)
+    // The reads nobody looks at in each registry, by member, each kept by a hold this module has on it there for
+    // `keepUnwatched`: one registry's leave never lets go of another's hold. A sign-out lets go of every one.
+    const keptIn = Atom.readable((get): MutableHashMap.MutableHashMap<string, Keep> => {
+      const kept = MutableHashMap.empty<string, Keep>()
+      get.addFinalizer(
+        reactivity.registerUnsafe(everyRead, () => {
+          MutableHashMap.forEach(kept, (keep) => keep.letGo())
+          MutableHashMap.clear(kept)
+        })
+      )
+      return kept
+    }).pipe(Atom.keepAlive)
+    const stopKeeping: {
+      (member: string): (registry: AtomRegistry.AtomRegistry) => void
+      (registry: AtomRegistry.AtomRegistry, member: string): void
+    } = dual(2, (registry: AtomRegistry.AtomRegistry, member: string): void => cancelHold(registry.get(keptIn))(member))
     const startKeeping: {
       (member: string, entry: PerMember<A, E>): (registry: AtomRegistry.AtomRegistry) => void
       (registry: AtomRegistry.AtomRegistry, member: string, entry: PerMember<A, E>): void
     } = dual(3, (registry: AtomRegistry.AtomRegistry, member: string, entry: PerMember<A, E>): void => {
-      stopKeeping(member)
+      stopKeeping(registry, member)
+      const kept = registry.get(keptIn)
       MutableHashMap.set(
         kept,
         member,
@@ -651,11 +674,8 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
       )
     })
     heldByQueries.push({
-      forget: () => {
-        MutableHashMap.forEach(kept, (keep) => keep.letGo())
-        MutableHashMap.clear(kept)
-        MutableHashMap.clear(reads)
-      },
+      // Each registry's holds were let go by the sign-out's `everyRead` (`keptIn`), before this runs.
+      forget: () => MutableHashMap.clear(reads),
       members: () => reads.pipe(MutableHashMap.keys, A.fromIterable)
     })
     // The member it last read for, so a refresh of this atom (an optimistic write's, when the last one has answered)
@@ -672,11 +692,11 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
         const { read } = entry
         // Shown again: the screen holds it now. When it is let go (the screen left, or another member), it is kept,
         // unless the read itself was let go meanwhile (what it showed is gone on the server): then nothing is.
-        stopKeeping(member)
+        stopKeeping(get.registry, member)
         get.addFinalizer(() => {
           if (O.exists(MutableHashMap.get(reads, member), (now) => now === entry)) {
             if (get.registry.getNodes().has(entry.held)) startKeeping(get.registry, member, entry)
-            else MutableHashMap.remove(reads, member)
+            else if (MutableRef.get(entry.holders) === 0) MutableHashMap.remove(reads, member)
           }
         })
         get.subscribe(read, (value) => get.setSelf(value))
@@ -700,7 +720,7 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
     return Object.assign(atom, {
       letGo: (registry: AtomRegistry.AtomRegistry) => {
         const member = registry.get(memberKey)
-        stopKeeping(member)
+        stopKeeping(registry, member)
         letGiven(registry, member, O.none())
         MutableHashMap.remove(reads, member)
         // A screen that still shows it is not left on an answer nothing refreshes: it asks the server now.

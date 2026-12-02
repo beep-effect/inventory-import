@@ -955,7 +955,7 @@ describe("the person's own switch, pressed while who is signed in is already ask
       assertSome(O.map(failureOf(result.cause), sayError({ fields: {} })), {
         title: "That did not work",
         sentence:
-          "You opened another organization before it was sent, so it was not sent and nothing was changed. Switch back to do it there.",
+          "You opened another organization before it was saved, so nothing was changed. Switch back to do it there.",
         problems: [],
         reference: O.none()
       })
@@ -1318,7 +1318,7 @@ describe("Catalog commands use the pressing member's session", () => {
       answerAt(t.page, 1, signedInAs({ who: "dana", organization: "northline" }), 200)
       const refused = yield* Effect.flip(AtomRegistry.getResult(t.registry, t.edit, { suspendOnWaiting: true }))
       expect(sayError(refused, { fields: {} }).sentence).toBe(
-        "You opened another organization before it was sent, so it was not sent and nothing was changed. Switch back to do it there."
+        "You opened another organization before it was saved, so nothing was changed. Switch back to do it there."
       )
       t.server.cookie = "mem_dana/org_prairie"
       const history = yield* t.history
