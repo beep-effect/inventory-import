@@ -25,13 +25,14 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import {
   Footer,
+  NamedPlace,
   Packet,
   PacketFromPath,
-  Place,
   PrNumber,
   Role,
   Session,
   SessionFacts,
+  footerWord,
   harnessOwnName
 } from "./Provenance.schema.ts"
 
@@ -135,8 +136,8 @@ const sessionItem = (session: Session): ReadonlyArray<string> => {
       O.filter((name) => name !== title),
       O.map((name) => `${harnessOwnName(session.harness)} "${inlineText(name)}"`)
     ),
-    O.some(`${code(session.harness)} (${inlineText(entrypointText(session.entrypoint))})`),
-    O.some(code(session.model)),
+    O.some(`${code(session.harness)} (${session.entrypoint.pipe(footerWord, entrypointText, inlineText)})`),
+    O.some(session.model.pipe(footerWord, code)),
     O.some(session.role)
   ])
   // The backslash is a hard line break: GitHub shows the second line under the title, inside the same item.
@@ -152,8 +153,8 @@ export const visibleLines = (footer: Footer): ReadonlyArray<string> => {
   return [
     "## Provenance",
     "",
-    `- Workspace: ${code(footer.workspace)}`,
-    `- Branch: ${code(footer.branch)}`,
+    `- Workspace: ${footer.workspace.pipe(footerWord, code)}`,
+    `- Branch: ${footer.branch.pipe(footerWord, code)}`,
     ...(A.isReadonlyArrayNonEmpty(footer.packets)
       ? [
           `- Packets: ${A.join(
@@ -292,8 +293,10 @@ const keyOf = (facts: { readonly threadId: O.Option<string>; readonly sessionId:
 class StampContext extends S.Opaque<StampContext, { readonly brand: unique symbol }>()(
   S.Struct({
     pr: S.Option(PrNumber).pipe(S.annotateKey({ description: "The pull request number when known" })),
-    branch: Place.pipe(S.annotateKey({ description: "The working branch" })),
-    workspace: Place.pipe(S.annotateKey({ description: "The workspace being stamped" })),
+    branch: S.Option(NamedPlace).pipe(S.annotateKey({ description: "The working branch, when it has a name" })),
+    workspace: S.Option(NamedPlace).pipe(
+      S.annotateKey({ description: "The workspace being stamped, when it has a name" })
+    ),
     packets: Packet.pipe(
       S.Array,
       S.Option,
@@ -309,12 +312,6 @@ class StampContext extends S.Opaque<StampContext, { readonly brand: unique symbo
 /** A line with its titles taken out, for a clone that publishes none. */
 const untitled = (session: Session): Session =>
   Session.make({ ...session, threadTitle: O.none(), sessionName: O.none() })
-
-/** A slug that says something: `unknown` keeps what the line already had. */
-const known: {
-  (kept: string): (next: string) => string
-  (next: string, kept: string): string
-} = dual(2, (next: string, kept: string): string => (next === "unknown" ? kept : next))
 
 /**
  * The footer after a stamp: the existing one's sessions with the current session added newest first, or its line
@@ -343,8 +340,8 @@ export const merged: {
         threadTitle: O.orElse(context.facts.threadTitle, () => old.threadTitle),
         sessionName: O.orElse(context.facts.sessionName, () => old.sessionName),
         harness: context.facts.harness,
-        entrypoint: known(context.facts.entrypoint, old.entrypoint),
-        model: known(context.facts.model, old.model),
+        entrypoint: O.orElse(context.facts.entrypoint, () => old.entrypoint),
+        model: O.orElse(context.facts.model, () => old.model),
         role: old.role === "opened" ? "opened" : context.role,
         stampedAt: old.stampedAt
       })

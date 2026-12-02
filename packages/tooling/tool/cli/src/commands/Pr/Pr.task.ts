@@ -30,7 +30,7 @@ import { stampContext, twinState } from "./Provenance.rules.ts"
 import { merged, packetsOf, renderFooter, stamp } from "./Provenance.rules.ts"
 import type { Role } from "./Provenance.schema.ts"
 import type { Packet } from "./Provenance.schema.ts"
-import { Place, PrNumber } from "./Provenance.schema.ts"
+import { NamedPlace, PrNumber } from "./Provenance.schema.ts"
 import { revertedMessage } from "./Reverts.rules.ts"
 import { revertedOnto } from "./Reverts.task.ts"
 import type { Detected } from "./Session.task.ts"
@@ -38,7 +38,7 @@ import { detectSession } from "./Session.task.ts"
 import { SessionSources } from "./SessionSources.service.ts"
 import type { PullRequest } from "./Sources.schema.ts"
 
-const decodePlace = S.decodeOption(Place)
+const decodePlace = S.decodeOption(NamedPlace)
 
 /** git in the repository; its trimmed output, or a `RepoError` naming the step. */
 const git = Effect.fn("Pr.git")(function* (call: {
@@ -61,15 +61,15 @@ const currentBranch = git({ step: "Reading the branch", args: ["symbolic-ref", "
   )
 )
 
-/** The clone's name: the folder its git directory sits in, the same for every worktree of it. */
-const workspaceName: Effect.Effect<Place, RepoError, Repo> = Effect.gen(function* () {
+/** The clone's name: the folder its git directory sits in, the same for every worktree of it; none when it is not one. */
+const workspaceName: Effect.Effect<O.Option<NamedPlace>, RepoError, Repo> = Effect.gen(function* () {
   const repo = yield* Repo
   const common = yield* git({
     step: "Reading the clone",
     args: ["rev-parse", "--path-format=absolute", "--git-common-dir"]
   })
   const clone = yield* readRepoPath(repo.dirname(common))
-  return O.match(decodePlace(clone.name), { onNone: () => "unknown", onSome: (place) => place })
+  return decodePlace(clone.name)
 })
 
 /** The packets the branch's diff against `origin/<base>` touches; none, said, when the diff cannot be read. */
@@ -159,11 +159,10 @@ const contextFor = Effect.fn("Pr.contextFor")(function* (target: {
   const workspace = yield* workspaceName
   const diff = yield* packetsAgainst(target.base)
   const now = yield* DateTime.now
-  const branch = O.match(decodePlace(target.branch), { onNone: () => "unknown", onSome: (place) => place })
   return {
     context: stampContext({
       pr: target.pr,
-      branch,
+      branch: decodePlace(target.branch),
       workspace,
       packets: diff.packets,
       facts: detected.facts,
