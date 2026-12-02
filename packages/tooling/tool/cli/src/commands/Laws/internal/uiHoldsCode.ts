@@ -76,7 +76,6 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
-import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -84,8 +83,7 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { UiHolds } from "../Kinds.schema.ts"
-import { endingOf, kinds } from "../Kinds.schema.ts"
+import { SpecifierKind, UiHolds } from "../Kinds.schema.ts"
 import { boundBy } from "./atomNamesCode.ts"
 import type { Stopped } from "./budget.ts"
 import { unreadable } from "./budget.ts"
@@ -137,6 +135,15 @@ export declare namespace ExportForm {
     | "constant"
     | "value"
 }
+
+/** The forms a name cannot change: an error, a hand-on and a component the finder found are what they are. */
+const SettledForm = ExportForm.pick(["error", "handedOn", "component"])
+
+/** What a hook file exports: hooks, and the contexts they read. */
+const HookForm = ExportForm.pick(["hook", "context"])
+
+/** A value or JSX a screen or component file exports, which may be a component the syntax does not show. */
+const UnseenComponentForm = ExportForm.pick(["value", "jsx"])
 
 /**
  * One value a UI file exports: the name it leaves under (`default` for the default export, `*` for `export * from`),
@@ -467,7 +474,7 @@ export const uiExportsOf = ({
     (form: ExportForm): (local: string) => ExportForm
     (local: string, form: ExportForm): ExportForm
   } = dual(2, (local: string, form: ExportForm): ExportForm =>
-    form === "error" || form === "handedOn" || form === "component"
+    S.is(SettledForm)(form)
       ? form
       : A.contains(componentNames, local)
         ? "component"
@@ -568,24 +575,17 @@ export const uiExportsOf = ({
   }
 
   /** What an export is once its name is read: a component by the finder, a hook by its name. */
-  const named = (found: Found): ExportForm =>
-    found.form === "error" || found.form === "handedOn" || found.form === "component"
-      ? found.form
-      : A.contains(componentNames, found.name)
-        ? "component"
-        : /^use[A-Z]/.test(found.name)
-          ? "hook"
-          : found.form
+  const named = (found: Found): ExportForm => ownForm(found.name, found.form)
 
   const found = A.map(A.flatMap(body, exportsOf), (one) => ({ ...one, form: named(one) }))
   // A context is one only beside the hooks that read it: in a file that exports no hook it is a value.
-  const besideHooks = A.some(found, (one) => one.form === "hook")
+  const besideHooks = A.some(found, (one) => ExportForm.is.hook(one.form))
   return A.sort(
     A.map(found, (one) =>
       UiExport.make({
         name: one.name,
         line: lineAt(one.start),
-        form: one.form === "context" && !besideHooks ? unknownValue : one.form,
+        form: ExportForm.is.context(one.form) && !besideHooks ? unknownValue : one.form,
         from: one.from
       })
     ),
@@ -597,28 +597,22 @@ export const uiExportsOf = ({
  * The kind a specifier names by its ending, written with its extension, without one (`./Draft.atoms`) or with the
  * `.js` a compiled path takes (`./Draft.atoms.js`).
  */
-const kindOfSpecifier = (written: string): O.Option<string> => {
-  const specifier = Str.replace(/\.jsx?$/, "")(written)
-  return O.filter(
-    O.orElse(endingOf(specifier), () => O.flatMap(Str.match(/\.([a-z-]+)$/)(specifier), (found) => A.get(found, 1))),
-    (ending) => R.has(kinds, ending)
-  )
-}
+const kindOfSpecifier = (written: string): O.Option<string> => O.flatten(S.decodeOption(SpecifierKind)(written))
 
 /** What each row refuses by form, beside a hand-on from another kind, which every row refuses. */
-const refusedForms: Readonly<Record<UiHolds, ReadonlyArray<ExportForm>>> = {
-  components: ["function", "hook", "schema", "jsx", "constant"],
-  atoms: ["component", "hook", "schema", "jsx", "constant"],
-  runtime: ["component", "hook", "schema", "jsx", "constant"],
-  machine: [],
-  shape: ["component", "hook", "jsx"],
-  functions: ["component", "hook", "schema", "jsx", "constant"],
-  constants: ["component", "hook", "function", "schema", "jsx"],
-  browser: ["component", "hook", "schema", "jsx", "constant"],
-  hooks: [],
-  form: ["component", "hook", "jsx"],
-  entry: []
-}
+const refusedForms: (holds: UiHolds) => ReadonlyArray<ExportForm> = UiHolds.match({
+  components: (): ReadonlyArray<ExportForm> => ["function", "hook", "schema", "jsx", "constant"],
+  atoms: (): ReadonlyArray<ExportForm> => ["component", "hook", "schema", "jsx", "constant"],
+  runtime: (): ReadonlyArray<ExportForm> => ["component", "hook", "schema", "jsx", "constant"],
+  machine: (): ReadonlyArray<ExportForm> => [],
+  shape: (): ReadonlyArray<ExportForm> => ["component", "hook", "jsx"],
+  functions: (): ReadonlyArray<ExportForm> => ["component", "hook", "schema", "jsx", "constant"],
+  constants: (): ReadonlyArray<ExportForm> => ["component", "hook", "function", "schema", "jsx"],
+  browser: (): ReadonlyArray<ExportForm> => ["component", "hook", "schema", "jsx", "constant"],
+  hooks: (): ReadonlyArray<ExportForm> => [],
+  form: (): ReadonlyArray<ExportForm> => ["component", "hook", "jsx"],
+  entry: (): ReadonlyArray<ExportForm> => []
+})
 
 /**
  * Whether a file whose row says `holds`, and whose ending is `ending`, refuses one of its exports: see the header.
@@ -630,20 +624,20 @@ export const refusedIn: {
   (row: { readonly holds: UiHolds; readonly ending: string }): (exported: UiExport) => boolean
   (exported: UiExport, row: { readonly holds: UiHolds; readonly ending: string }): boolean
 } = dual(2, (exported: UiExport, { holds, ending }: { readonly holds: UiHolds; readonly ending: string }): boolean => {
-  if (holds === "machine" || exported.form === "error") return false
+  if (UiHolds.is.machine(holds) || ExportForm.is.error(exported.form)) return false
   // A name ending Words or Sentence is the words law's: where it sits and what it is.
   if (Str.endsWith("Words")(exported.name) || Str.endsWith("Sentence")(exported.name)) return false
-  if (holds === "entry") return true
-  if (exported.form === "handedOn")
+  if (UiHolds.is.entry(holds)) return true
+  if (ExportForm.is.handedOn(exported.form))
     return O.exists(O.flatMap(exported.from, kindOfSpecifier), (kind) => kind !== ending && kind !== "state")
-  if (holds === "hooks") return exported.form !== "hook" && exported.form !== "context"
+  if (UiHolds.is.hooks(holds)) return !S.is(HookForm)(exported.form)
   // Outside a hook file a context is the value the syntax cannot tell.
-  const form = exported.form === "context" ? unknownValue : exported.form
+  const form = ExportForm.is.context(exported.form) ? unknownValue : exported.form
   // A capitalised value a screen or a component file exports may be a component the syntax does not show: an opaque
   // call, or a value that draws JSX the finder does not name (a flat compound, `Object.assign(() => <tr />, { Cell })`).
-  if (holds === "components" && (form === "value" || form === "jsx"))
+  if (UiHolds.is.components(holds) && S.is(UnseenComponentForm)(form))
     return !/^[A-Z]/.test(exported.name) && exported.name !== "default"
-  return A.contains(refusedForms[holds], form)
+  return A.contains(refusedForms(holds), form)
 })
 
 /**

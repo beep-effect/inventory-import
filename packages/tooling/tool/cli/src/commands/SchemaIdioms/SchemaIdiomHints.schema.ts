@@ -10,6 +10,33 @@ import { SchemaWireType } from "./SchemaIdioms.schema.ts"
 
 const $I = $RepoCliId.create("commands/SchemaIdioms/SchemaIdiomHints.schema")
 
+/**
+ * A path the hint reads: a TypeScript source file (`.ts`, `.tsx`, `.mts` or `.cts`), and not a declaration,
+ * generated or test file. Repository-relative or absolute.
+ *
+ * @example S.is(HintablePath)("src/A.schema.ts") // true
+ * @example S.is(HintablePath)("test/A.test.ts") // false
+ * @category schemas
+ */
+export const HintablePath = S.String.check(
+  S.isPattern(/\.(?:ts|tsx|mts|cts)$/, { expected: "a TypeScript source file" }),
+  S.makeFilter(
+    (file: string) =>
+      !/(?:^|\/)(?:test|tests|__tests__|_generated)\/|\.(?:test|spec)\.[cm]?tsx?$|\.gen\.[cm]?tsx?$|\.d\.[cm]?ts$/.test(
+        file
+      ),
+    { expected: "no declaration, generated or test file" }
+  )
+).pipe($I.annoteSchema("HintablePath", { description: "A TypeScript source file the schema idiom hint reads" }))
+
+/** The decoded value of `HintablePath`. */
+export type HintablePath = typeof HintablePath.Type
+
+/** The encoded value of `HintablePath`, written out. */
+export declare namespace HintablePath {
+  export type Encoded = string
+}
+
 /** The richer values a name can suggest. */
 export const SchemaIdiomKind = LiteralKit([
   "instant",

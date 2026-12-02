@@ -13,6 +13,7 @@ import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
@@ -22,7 +23,7 @@ import * as Str from "effect/String"
 import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readEntries, readLine } from "../../Text.schema.ts"
-import { packageFolders } from "../Laws/internal/ledger.ts"
+import { LedgerPart, packageFolders } from "../Laws/internal/ledger.ts"
 import {
   baseCandidates,
   ghWarning,
@@ -58,27 +59,28 @@ import { BaseCandidate, CacheSettings, ReferenceFacts, RobotPin, RunnerLine, Sec
 import { CiGitHub, commentEdit, issueRef, labelQuery, newComment, newIssue } from "./CiGitHub.service.ts"
 import { Runner } from "./Runner.service.ts"
 
-/** A committed ledger part, either at the root or under a folder to check against the workspaces. */
-const ledgerPart = /^(?:(.+)\/)?ledgers\/([^/]+\.json)$/
-
 /**
- * The law names with at least one ledger part in a committed tree. A law's marker, `ledgers/<law>.reads.json` (which
- * rules its ledger was written for, `ledger.ts`), is no part and names no law: a base from before the marker holds the
- * ledgers as well as one after it, and the law itself judges the marker against that base.
+ * The law names with at least one ledger part in a committed tree, each part at the root or under a folder checked
+ * against the workspaces (`LedgerPart`). A law's marker, `ledgers/<law>.reads.json` (which rules its ledger was written
+ * for, `ledger.ts`), is no part and names no law: a base from before the marker holds the ledgers as well as one after
+ * it, and the law itself judges the marker against that base.
  */
 const ledgerNames = (files: ReadonlyArray<string>): ReadonlyArray<string> => {
   const packages = packageFolders(files)
   return A.dedupe(
-    A.flatMap(files, (file) => {
-      const match = ledgerPart.exec(file)
-      const folder = match?.[1]
-      const name = match?.[2]
-      return name !== undefined &&
-        !Str.endsWith(".reads.json")(name) &&
-        (folder === undefined || A.contains(packages, folder))
-        ? [name]
-        : []
-    })
+    A.getSomes(
+      A.map(files, (file) =>
+        pipe(
+          S.decodeOption(LedgerPart)(file),
+          O.filter(
+            ({ folder, name }) =>
+              !Str.endsWith(".reads.json")(name) &&
+              O.match(folder, { onNone: () => true, onSome: (head) => A.contains(packages, head) })
+          ),
+          O.map(({ name }) => name)
+        )
+      )
+    )
   )
 }
 

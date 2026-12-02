@@ -44,6 +44,8 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -107,10 +109,58 @@ export declare namespace NameFault {
   export type Encoded = "second" | "constant" | "nested" | "unnamed" | "missing" | "prefix"
 }
 
-/** A file the law reads: its ending's kind and its stem. */
-export interface NamedFile {
-  readonly kind: NamedFileKind
-  readonly stem: string
+/**
+ * A file the law reads: its ending's kind and its stem.
+ *
+ * @category schemas
+ */
+export class NamedFile extends S.Opaque<NamedFile, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: NamedFileKind.pipe(S.annotateKey({ description: "The file's ending: screen or component" })),
+    stem: S.String.pipe(
+      S.annotateKey({ description: "The file's name before its ending, the name its components hold" })
+    )
+  }).pipe($I.annoteSchema("NamedFile", { description: "A file the component-names law reads: its kind and stem" }))
+) {}
+
+/** The encoded value of `NamedFile`, written out. */
+export declare namespace NamedFile {
+  export interface Encoded {
+    readonly kind: NamedFileKind.Encoded
+    readonly stem: string
+  }
+}
+
+/** A path's base name taken apart, once its form is checked: a `.screen.tsx` or a `.component.tsx` file. */
+const namedPartsOf = (file: string): NamedFile.Encoded => {
+  const base = A.lastNonEmpty(Str.split("/")(file))
+  const kind: NamedFileKind = Str.endsWith(".screen.tsx")(base) ? "screen" : "component"
+  return { kind, stem: Str.slice(0, Str.length(base) - Str.length(`.${kind}.tsx`))(base) }
+}
+
+/**
+ * A path the component-names law reads, by its ending (`.screen.tsx` or `.component.tsx`, after a name of its own),
+ * decoded into its kind and stem. Read one way: a file is not written back from its stem.
+ *
+ * @example S.decodeOption(NamedFilePath)("packages/catalog/web/src/ItemsPage.screen.tsx") // Some({ kind: "screen", stem: "ItemsPage" })
+ * @category schemas
+ */
+export const NamedFilePath = S.String.check(
+  S.isPattern(/(?:^|\/)[^/]+\.(?:screen|component)\.tsx$/, { expected: "a .screen.tsx or .component.tsx file" })
+).pipe(
+  S.decodeTo(NamedFile, {
+    decode: SchemaGetter.transform(namedPartsOf),
+    encode: SchemaGetter.forbidden(() => "a file is not written back from its stem")
+  }),
+  $I.annoteSchema("NamedFilePath", { description: "A screen or component file, read for its kind and stem" })
+)
+
+/** The decoded value of `NamedFilePath`. */
+export type NamedFilePath = typeof NamedFilePath.Type
+
+/** The encoded value of `NamedFilePath`, written out. */
+export declare namespace NamedFilePath {
+  export type Encoded = string
 }
 
 /** One component whose name breaks the rule: its line, from 1, the name at fault ("" for none), and the fault. */
@@ -130,25 +180,12 @@ export interface ComponentNamesRead {
   readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
 }
 
-/** The endings the law reads, each with its kind. */
-const endings: ReadonlyArray<readonly [string, NamedFileKind]> = [
-  [".screen.tsx", "screen"],
-  [".component.tsx", "component"]
-]
-
 /**
  * The kind and stem of a file the law reads, from its path: none for any other file.
  *
  * @example namedFileOf("packages/catalog/web/src/Notices/KeptNotices.component.tsx") // O.some({ kind: "component", stem: "KeptNotices" })
  */
-export const namedFileOf = (file: string): O.Option<NamedFile> => {
-  const base = O.getOrElse(A.last(Str.split("/")(file)), () => file)
-  return A.findFirst(endings, ([ending, kind]) =>
-    Str.endsWith(ending)(base) && Str.length(base) > Str.length(ending)
-      ? O.some({ kind, stem: Str.slice(0, Str.length(base) - Str.length(ending))(base) })
-      : O.none()
-  )
-}
+export const namedFileOf = (file: string): O.Option<NamedFile> => S.decodeOption(NamedFilePath)(file)
 
 /** The names a component leaves its file under: the names it is exported as, its default export none. */
 const exportedNames = (component: UiComponent): ReadonlyArray<string> =>

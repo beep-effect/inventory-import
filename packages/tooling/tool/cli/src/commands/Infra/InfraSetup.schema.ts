@@ -88,6 +88,8 @@ export const Step = S.TaggedUnion({
 }).pipe($I.annoteSchema("Step", { description: "One step of infra setup: what it looks for and what it may start" }))
 export type Step = typeof Step.Type
 export declare namespace Step {
+  /** The Profile step: the account an Alchemy profile is for, and what else it must reach. */
+  export type Profile = Extract<Step, { readonly _tag: "Profile" }>
   export type Encoded =
     | { readonly _tag: "PreviewPassword" }
     | { readonly _tag: "Cloudflare"; readonly roles: ReadonlyArray<Role.Encoded> }
@@ -95,6 +97,19 @@ export declare namespace Step {
     | { readonly _tag: "StateStore"; readonly role: Role.Encoded }
     | { readonly _tag: "GitHubLogin" }
     | { readonly _tag: "Deploy"; readonly target: Target.Encoded }
+}
+
+/**
+ * A provider an Alchemy profile connects to, as `alchemy profile` names it.
+ *
+ * @category schemas
+ */
+export const Provider = LiteralKit(["Cloudflare", "GitHub", "1Password"]).pipe(
+  $I.annoteSchema("Provider", { description: "A provider an Alchemy profile connects to" })
+)
+export type Provider = typeof Provider.Type
+export declare namespace Provider {
+  export type Encoded = "Cloudflare" | "GitHub" | "1Password"
 }
 
 /** What the owner asked for on the command line. */
@@ -154,6 +169,63 @@ export type ReferenceState = typeof ReferenceState.Type
 export declare namespace ReferenceState {
   export type Encoded = "missing" | "reference" | "not-a-reference"
 }
+
+const takenFrom = S.String.pipe(S.annotateKey({ description: "The file the stack takes the line from" }))
+
+/**
+ * The line a stack takes for a variable of `op.env` and `op.env.local`, without what it holds: none, an `op://`
+ * reference, or a line that is something else, the last two with the file the line is in.
+ *
+ * @category schemas
+ */
+export const TakenLine = S.TaggedUnion({
+  Missing: {},
+  Reference: { file: takenFrom },
+  NotAReference: { file: takenFrom }
+}).pipe($I.annoteSchema("TakenLine", { description: "The line a stack takes for a variable, and its file" }))
+
+/**
+ * The decoded value of `TakenLine`.
+ *
+ * @category models
+ */
+export type TakenLine = typeof TakenLine.Type
+
+/** The cases of `TakenLine` and their encoded values, written out. */
+export declare namespace TakenLine {
+  export type Missing = Extract<TakenLine, { readonly _tag: "Missing" }>
+  export namespace Missing {
+    export interface Encoded {
+      readonly _tag: "Missing"
+    }
+  }
+  export type Reference = Extract<TakenLine, { readonly _tag: "Reference" }>
+  export namespace Reference {
+    export interface Encoded {
+      readonly _tag: "Reference"
+      readonly file: string
+    }
+  }
+  export type NotAReference = Extract<TakenLine, { readonly _tag: "NotAReference" }>
+  export namespace NotAReference {
+    export interface Encoded {
+      readonly _tag: "NotAReference"
+      readonly file: string
+    }
+  }
+  export type Encoded = Missing.Encoded | Reference.Encoded | NotAReference.Encoded
+}
+
+/**
+ * What a taken line says of its variable, as `ReferenceState` words it.
+ *
+ * @category models
+ */
+export const takenState: (line: TakenLine) => ReferenceState = TakenLine.match({
+  Missing: (): ReferenceState => "missing",
+  Reference: (): ReferenceState => "reference",
+  NotAReference: (): ReferenceState => "not-a-reference"
+})
 
 /**
  * An id Cloudflare gives an account or a token: 32 lower-case hexadecimal digits. Read from cf's answers and written

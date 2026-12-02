@@ -920,7 +920,9 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
       const result = yield* run({ sample: true, jobs: 1 }, { files: { ...tree, [`${other}/kept.txt`]: "its copy" } })
       expect(result.report.failed).toBe(false)
       expect(result.copies.length).toBe(3)
-      expect(A.every(result.copies, (copy) => !Str.startsWith(other)(copy))).toBe(true)
+      // A copy's own folder is mktemp's `sell-negative.XXXXXX`, whose random part may start with 0: it is the other
+      // run's folder only when it is that folder or inside it.
+      expect(A.every(result.copies, (copy) => copy !== other && !Str.startsWith(`${other}/`)(copy))).toBe(true)
       expect(A.sort(result.left, Order.String)).toEqual(["results.tsv", "sell-negative.0"])
     })
   )

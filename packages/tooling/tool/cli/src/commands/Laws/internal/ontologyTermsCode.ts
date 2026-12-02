@@ -20,6 +20,7 @@ import * as Str from "effect/String"
 import { parseSync } from "oxc-parser"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Unread, parseFailure, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
@@ -297,6 +298,17 @@ const isMarkShape: {
   )
 })
 
+/**
+ * How an object literal is taken for marks: as the argument of an `annotate…` call, as an argument of a class factory's
+ * second call, or neither.
+ */
+const AnnotationMode = LiteralKit(["annotateCall", "factorySecond", "none"])
+type AnnotationMode = typeof AnnotationMode.Type
+
+/** The two modes in which an argument is annotations. */
+const Annotating = AnnotationMode.pick(["annotateCall", "factorySecond"])
+type Annotating = typeof Annotating.Type
+
 /** Whether a member's value is the kind a mark has under that key: a string, a list, an object. A schema is none. */
 const isMarkLike: {
   (value: Node): (key: string) => boolean
@@ -316,16 +328,13 @@ const isMarkLike: {
  * else only a member with the shape a helper returns, so a record keyed by the three names is not taken for a mark.
  */
 const handKeysOf: {
-  (
-    annotation: "named" | "second" | "none",
-    options: { readonly lookup?: Lookup }
-  ): (object: Node) => ReadonlyArray<string>
-  (object: Node, annotation: "named" | "second" | "none", options: { readonly lookup?: Lookup }): ReadonlyArray<string>
+  (annotation: AnnotationMode, options: { readonly lookup?: Lookup }): (object: Node) => ReadonlyArray<string>
+  (object: Node, annotation: AnnotationMode, options: { readonly lookup?: Lookup }): ReadonlyArray<string>
 } = dual(
   3,
   (
     object: Node,
-    annotation: "named" | "second" | "none",
+    annotation: AnnotationMode,
     { lookup = noLookup }: { readonly lookup?: Lookup }
   ): ReadonlyArray<string> =>
     A.getSomes(
@@ -334,7 +343,9 @@ const handKeysOf: {
           O.all({ key: keyOf(property, { lookup: lookup }), value: nodeAt(property, "value") }),
           ({ key, value }) =>
             A.contains(markKeys, key) &&
-            (annotation === "named" || (annotation === "second" && isMarkLike(key, value)) || isMarkShape(key, value))
+            (AnnotationMode.is.annotateCall(annotation) ||
+              (AnnotationMode.is.factorySecond(annotation) && isMarkLike(key, value)) ||
+              isMarkShape(key, value))
               ? O.some(key)
               : O.none()
         )
@@ -343,14 +354,14 @@ const handKeysOf: {
 )
 
 /** Whether a call takes annotations by its name: `x.annotate(…)`, `S.annotateKey(…)`, `$I.annoteSchema(…)`. */
-const takesAnnotations = (callee: Node): "named" | "none" => {
+const takesAnnotations = (callee: Node): AnnotationMode => {
   const name =
     callee.type === "Identifier"
       ? textAt(callee, "name")
       : callee.type === "MemberExpression" && callee["computed"] !== true
         ? O.flatMap(nodeAt(callee, "property"), (property) => textAt(property, "name"))
         : O.none()
-  return O.exists(name, Str.startsWith("annot")) ? "named" : "none"
+  return O.exists(name, Str.startsWith("annot")) ? AnnotationMode.Enum.annotateCall : AnnotationMode.Enum.none
 }
 
 /** The names one statement at the top of the module declares, each with the node that is its text. */
@@ -468,9 +479,9 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
    * one spreads. Each is read as the annotation's own object would be, whatever its values are.
    */
   const keysBehind: {
-    (how: "named" | "second", seen: ReadonlyArray<string>): (given: Node) => ReadonlyArray<string>
-    (given: Node, how: "named" | "second", seen: ReadonlyArray<string>): ReadonlyArray<string>
-  } = dual(3, (given: Node, how: "named" | "second", seen: ReadonlyArray<string>): ReadonlyArray<string> => {
+    (how: Annotating, seen: ReadonlyArray<string>): (given: Node) => ReadonlyArray<string>
+    (given: Node, how: Annotating, seen: ReadonlyArray<string>): ReadonlyArray<string>
+  } = dual(3, (given: Node, how: Annotating, seen: ReadonlyArray<string>): ReadonlyArray<string> => {
     if (given.type !== "Identifier") return []
     const name = textAt(given, "name")
     if (O.isNone(name) || A.contains(seen, name.value)) return []
@@ -603,10 +614,10 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
       }
       // What takes annotations: a call named for it, and the second call of a class's factory, which takes the
       // fields and then the annotations (`class X extends Model.Class<X>("X")(fields, annotations)`).
-      const annotated: ReadonlyArray<readonly ["named" | "second", Node]> =
+      const annotated: ReadonlyArray<readonly [Annotating, Node]> =
         node.type === "CallExpression"
-          ? O.exists(nodeAt(node, "callee"), (callee) => takesAnnotations(callee) === "named")
-            ? A.map(nodesAt(node, "arguments"), (given) => ["named", given] as const)
+          ? O.exists(nodeAt(node, "callee"), (callee) => AnnotationMode.is.annotateCall(takesAnnotations(callee)))
+            ? A.map(nodesAt(node, "arguments"), (given) => ["annotateCall", given] as const)
             : []
           : node.type === "ClassDeclaration" || node.type === "ClassExpression"
             ? O.match(O.map(nodeAt(node, "superClass"), bare), {
@@ -614,29 +625,33 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
                 onSome: (parent) =>
                   parent.type === "CallExpression" &&
                   O.exists(nodeAt(parent, "callee"), (callee) => bare(callee).type === "CallExpression")
-                    ? A.map(nodesAt(parent, "arguments"), (given) => ["second", given] as const)
+                    ? A.map(nodesAt(parent, "arguments"), (given) => ["factorySecond", given] as const)
                     : []
               })
             : []
       for (const [how, written] of annotated) {
         const given = bare(written)
-        if (how === "named") named.push(given.start)
+        if (AnnotationMode.is.annotateCall(how)) named.push(given.start)
         else second.push(given.start)
         // An annotation given a constant by its name is given that constant's object.
         for (const key of keysBehind(given, how, [])) handKeys.push({ line: lineOf(given.start), key })
       }
       if (node.type === "ObjectExpression") {
-        const how = A.contains(named, node.start) ? "named" : A.contains(second, node.start) ? "second" : "none"
+        const how: AnnotationMode = A.contains(named, node.start)
+          ? "annotateCall"
+          : A.contains(second, node.start)
+            ? "factorySecond"
+            : "none"
         for (const key of handKeysOf(node, how, { lookup: lookup })) {
           handKeys.push({ line: lineOf(node.start), key })
         }
         // What an annotation object spreads is part of it: an object written in place, or a constant by its name.
-        if (how !== "none") {
+        if (!AnnotationMode.is.none(how)) {
           for (const spread of nodesAt(node, "properties")) {
             const spreading = spread.type === "SpreadElement" ? O.map(nodeAt(spread, "argument"), bare) : O.none()
             if (O.isNone(spreading)) continue
             if (spreading.value.type === "ObjectExpression") {
-              if (how === "named") named.push(spreading.value.start)
+              if (AnnotationMode.is.annotateCall(how)) named.push(spreading.value.start)
               else second.push(spreading.value.start)
             }
             for (const key of keysBehind(spreading.value, how, [])) {

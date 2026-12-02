@@ -331,9 +331,32 @@ export const fits = (pattern: string): ((candidate: string) => boolean) => {
 /** A relative path with the `./` and `../` it starts with taken off: what it names, whatever folder it was read from. */
 export const anchorless = (path: string): string => Str.replace(/^(?:\.{1,2}\/)+/, "")(path)
 
-/** Whether a value is a path on this disk, and not an address or a package's name. */
-export const isLocalPath = (value: string): boolean =>
-  !/^[a-z][a-z0-9+.-]*:/i.test(value) && (Str.startsWith(".")(value) || Str.startsWith("node_modules/")(value))
+/**
+ * A value that is a path on this disk, and not an address (no `scheme:` before it) or a package's name: one that
+ * starts `.` or `node_modules/`.
+ *
+ * @example S.is(LocalPath)("./src/a.ts") // true
+ * @example S.is(LocalPath)("file:./a.tgz") // false
+ * @category schemas
+ */
+export const LocalPath = S.String.check(
+  S.makeFilter(
+    (value: string) =>
+      !/^[a-z][a-z0-9+.-]*:/i.test(value) && (Str.startsWith(".")(value) || Str.startsWith("node_modules/")(value)),
+    { expected: "a path on this disk: starting . or node_modules/, with no scheme" }
+  )
+).pipe($I.annoteSchema("LocalPath", { description: "A value that is a path on this disk, not an address or a name" }))
+
+/** The decoded value of `LocalPath`. */
+export type LocalPath = typeof LocalPath.Type
+
+/** The encoded value of `LocalPath`, written out. */
+export declare namespace LocalPath {
+  export type Encoded = string
+}
+
+/** Whether a value is a path on this disk, and not an address or a package's name (`LocalPath`). */
+export const isLocalPath = (value: string): boolean => S.is(LocalPath)(value)
 
 /**
  * The names and values of an object of strings (a `dependencies` block, a `scripts` block), in the order written:

@@ -13,6 +13,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ProfileJob } from "./CheckProfile.schema.ts"
 
@@ -138,9 +139,15 @@ export declare namespace ReplayLine {
   }
 }
 
-const isRed = (row: ReplayRow): boolean =>
-  O.exists(row.conclusion, (said) => said === "failure" || said === "timed_out")
-const isGreen = (row: ReplayRow): boolean => O.exists(row.conclusion, (said) => said === "success")
+/**
+ * The ways a check ends that say something: it passed, or it failed (a time-out is a failure). A skipped, cancelled or
+ * neutral end, or one GitHub adds later, is none of them, so the decode of a page stays open to every word GitHub writes.
+ */
+const Ended = LiteralKit(["success", "failure", "timed_out"])
+const Red = Ended.pick(["failure", "timed_out"])
+
+const isRed = (row: ReplayRow): boolean => O.exists(row.conclusion, S.is(Red))
+const isGreen = (row: ReplayRow): boolean => O.exists(row.conclusion, Ended.is.success)
 
 /** One line for each job: only a run that passed or failed counts; a skipped or cancelled one says nothing. */
 export const replayLines = (rows: ReadonlyArray<ReplayRow>): ReadonlyArray<ReplayLine> =>

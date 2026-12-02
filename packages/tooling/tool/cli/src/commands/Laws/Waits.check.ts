@@ -36,6 +36,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { isCoveredBy } from "../../Text.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import type { Ledger } from "./internal/ledger.ts"
@@ -78,7 +79,7 @@ export const waitsExceptions: ReadonlyArray<WaitsException> = []
 const isExcepted =
   (exceptions: ReadonlyArray<WaitsException>) =>
   (file: string): boolean =>
-    A.some(exceptions, ({ path }) => (Str.endsWith("/")(path) ? Str.startsWith(path)(file) : file === path))
+    A.some(exceptions, ({ path }) => isCoveredBy(path)(file))
 
 /**
  * What `laws waits` finds: nothing; a refusal and each place, with its kind; a listed file whose number moved; what the

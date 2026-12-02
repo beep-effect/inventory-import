@@ -15,7 +15,7 @@ import { readPullMerges } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readEntries, readLine, readLines } from "../../Text.schema.ts"
 import { profileFacts } from "./CheckProfile.command.ts"
-import { ProfileInput, ProfileJob, changeProfile, documentsOnly } from "./CheckProfile.schema.ts"
+import { ProfileInput, ProfileJob, changeProfile, skipsWork } from "./CheckProfile.schema.ts"
 import { CheckRunsPage, ReplayRow, lastConclusion, replayLines, replaySentence } from "./CheckReplay.schema.ts"
 
 /** Classifies each merged pull request and prints one line a job, then the pull requests to look at. */
@@ -72,7 +72,7 @@ export const checkReplay = Effect.fn("Check.replay")(function* (): Effect.fn.Ret
           pull,
           commit,
           job,
-          skips: !profile.run || (job === "rest" && documentsOnly(profile)),
+          skips: skipsWork(profile),
           conclusion: lastConclusion({ runs, job })
         })
       })

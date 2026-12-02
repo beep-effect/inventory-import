@@ -30,7 +30,6 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
-import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
 import type { IdiomScanner } from "./IdiomHook.rules.ts"
@@ -41,6 +40,7 @@ import {
   IdiomHookOutput,
   IdiomScanSource,
   IdiomSeenHints,
+  StatePath,
   isSeenDigest
 } from "./IdiomHook.schema.ts"
 
@@ -379,7 +379,7 @@ export const idiomHookMain: {
     > {
       const stdio = yield* Stdio.Stdio
       const stdin = yield* stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)
-      const statePath = yield* Config.option(Config.String(stateEnv)).pipe(Config.map(O.filter(Str.isNonEmpty)))
+      const statePath = yield* Config.option(Config.schema(StatePath, stateEnv)).pipe(Config.map(O.flatten))
       const output = yield* idiomHookOutput(self, stdin, statePath)
       yield* O.match(output, {
         onNone: () => Effect.void,

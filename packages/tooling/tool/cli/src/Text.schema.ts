@@ -224,6 +224,10 @@ export declare namespace RepoPathParts {
   }
 }
 
+/** Whether a path is a test's: in a `test`, `tests` or `__tests__` folder, or a `.test` or `.spec` code file. */
+const inATest = (path: string): boolean =>
+  /(?:^|\/)(?:test|tests|__tests__)\//.test(path) || /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(path)
+
 /** A path's parts, read as the laws read them (`idiomsCode.isTest`, `Kinds.endingOf`). */
 const partsOf = (path: string): RepoPathParts.Encoded => {
   const segments = Str.split("/")(path)
@@ -248,7 +252,7 @@ const partsOf = (path: string): RepoPathParts.Encoded => {
     stem: Str.slice(0, name.length - cut)(name),
     ending,
     extension,
-    test: /(?:^|\/)(?:test|tests|__tests__)\//.test(path) || /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(path)
+    test: inATest(path)
   }
 }
 
@@ -279,6 +283,205 @@ export declare namespace RepoPath {
  * @category readers
  */
 export const readRepoPath = readerOf({ codec: RepoPath, name: "RepoPath" })
+
+/**
+ * A folder from the repository's root, written with its closing slash, so it is used as a prefix of the paths in it:
+ * `packages/review` reads as `packages/review/`, and `packages/review/` as itself.
+ *
+ * @category schemas
+ */
+export const FolderPath = S.String.pipe(
+  S.decodeTo(S.String, {
+    decode: SchemaGetter.transform((folder: string) => (Str.endsWith("/")(folder) ? folder : `${folder}/`)),
+    encode: SchemaGetter.passthrough()
+  }),
+  $I.annoteSchema("FolderPath", { description: "A folder from the repository's root, with its closing slash" })
+)
+
+/** The decoded value of `FolderPath`. */
+export type FolderPath = typeof FolderPath.Type
+
+/** The encoded value of `FolderPath`, written out. */
+export declare namespace FolderPath {
+  export type Encoded = string
+}
+
+/**
+ * Reads a folder through `FolderPath`, with its closing slash.
+ *
+ * @category readers
+ */
+export const readFolderPath = readerOf({ codec: FolderPath, name: "FolderPath" })
+
+/**
+ * A TypeScript or JavaScript file, by its name (`.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`), wherever
+ * it is: the files the laws that read code read. Asked with `S.is(CodeFile)`.
+ *
+ * @category schemas
+ */
+export const CodeFile = S.String.check(
+  S.isPattern(/\.[cm]?[jt]sx?$/, { expected: "a TypeScript or JavaScript file" })
+).pipe($I.annoteSchema("CodeFile", { description: "A TypeScript or JavaScript file, by its name" }))
+
+/** The decoded value of `CodeFile`. */
+export type CodeFile = typeof CodeFile.Type
+
+/** The encoded value of `CodeFile`, written out. */
+export declare namespace CodeFile {
+  export type Encoded = string
+}
+
+/**
+ * A TypeScript file, by its name (`.ts`, `.tsx`, `.mts`, `.cts`). Asked with `S.is(TypeScriptFile)`.
+ *
+ * @category schemas
+ */
+export const TypeScriptFile = S.String.check(S.isPattern(/\.[cm]?tsx?$/, { expected: "a TypeScript file" })).pipe(
+  $I.annoteSchema("TypeScriptFile", { description: "A TypeScript file, by its name" })
+)
+
+/** The decoded value of `TypeScriptFile`. */
+export type TypeScriptFile = typeof TypeScriptFile.Type
+
+/** The encoded value of `TypeScriptFile`, written out. */
+export declare namespace TypeScriptFile {
+  export type Encoded = string
+}
+
+/**
+ * A test's file, as `RepoPath` reads `test`: in a `test`, `tests` or `__tests__` folder at any depth, or a `.test` or
+ * `.spec` code file. Two laws read a test their own way and keep it
+ * (explorations/ideal-architecture/decisions/2026-12-01-each-cli-law-keeps-its-own-reading-of-a-test-file.md).
+ *
+ * @category schemas
+ */
+export const TestFile = S.String.check(S.makeFilter(inATest, { expected: "a test's file" })).pipe(
+  $I.annoteSchema("TestFile", { description: "A test's file: in a test folder, or a .test or .spec code file" })
+)
+
+/** The decoded value of `TestFile`. */
+export type TestFile = typeof TestFile.Type
+
+/** The encoded value of `TestFile`, written out. */
+export declare namespace TestFile {
+  export type Encoded = string
+}
+
+/**
+ * A tool's configuration file: `vite.config.ts`, `vitest.config.ts`, `oxlint.config.ts` and the like.
+ *
+ * @category schemas
+ */
+export const ConfigFile = S.String.check(
+  S.isPattern(/(?:^|\/)[^/]+\.config\.[cm]?[jt]s$/, { expected: "a tool's configuration file" })
+).pipe($I.annoteSchema("ConfigFile", { description: "A tool's configuration file, by its name" }))
+
+/** The decoded value of `ConfigFile`. */
+export type ConfigFile = typeof ConfigFile.Type
+
+/** The encoded value of `ConfigFile`, written out. */
+export declare namespace ConfigFile {
+  export type Encoded = string
+}
+
+/**
+ * A path relative to a checkout that stays inside it: one that neither climbs out (`..`) nor is absolute (`/`).
+ *
+ * @example S.is(InsideCheckout)("src/a.ts") // true
+ * @example S.is(InsideCheckout)("../other/a.ts") // false
+ * @category schemas
+ */
+export const InsideCheckout = S.String.check(
+  S.makeFilter((path: string) => !Str.startsWith("..")(path) && !Str.startsWith("/")(path), {
+    expected: "a path inside the checkout"
+  })
+).pipe($I.annoteSchema("InsideCheckout", { description: "A path relative to a checkout that stays inside it" }))
+
+/** The decoded value of `InsideCheckout`. */
+export type InsideCheckout = typeof InsideCheckout.Type
+
+/** The encoded value of `InsideCheckout`, written out. */
+export declare namespace InsideCheckout {
+  export type Encoded = string
+}
+
+/**
+ * What one written path of a list covers (the paths a law leaves out, the paths that keep a pattern on purpose): a
+ * folder, with every file under it, or one file.
+ *
+ * @category schemas
+ */
+export const PathCover = S.TaggedUnion({
+  Folder: {
+    prefix: S.String.pipe(S.annotateKey({ description: "The folder, from the root, with its closing slash" }))
+  },
+  File: {
+    path: S.String.pipe(S.annotateKey({ description: "The file's whole path, from the root" }))
+  }
+}).pipe($I.annoteSchema("PathCover", { description: "A folder with every file under it, or one file" }))
+
+/** The decoded value of `PathCover`. */
+export type PathCover = typeof PathCover.Type
+
+/** The encoded value of `PathCover` and of each member, written out. */
+export declare namespace PathCover {
+  export type Folder = Extract<PathCover, { readonly _tag: "Folder" }>
+  export namespace Folder {
+    export interface Encoded {
+      readonly _tag: "Folder"
+      readonly prefix: string
+    }
+  }
+  export type File = Extract<PathCover, { readonly _tag: "File" }>
+  export namespace File {
+    export interface Encoded {
+      readonly _tag: "File"
+      readonly path: string
+    }
+  }
+  export type Encoded = Folder.Encoded | File.Encoded
+}
+
+/**
+ * A path as a list writes it, read for what it covers: a folder by its closing slash, a file by its whole path.
+ *
+ * @example S.decodeOption(CoverPath)(".agents/") // Some(Folder { prefix: ".agents/" })
+ * @category schemas
+ */
+export const CoverPath = S.String.pipe(
+  S.decodeTo(PathCover, {
+    decode: SchemaGetter.transform((written: string): PathCover =>
+      Str.endsWith("/")(written)
+        ? PathCover.cases.Folder.make({ prefix: written })
+        : PathCover.cases.File.make({ path: written })
+    ),
+    encode: SchemaGetter.transform(PathCover.match({ Folder: ({ prefix }) => prefix, File: ({ path }) => path }))
+  }),
+  $I.annoteSchema("CoverPath", { description: "A written path, read for the folder or file it covers" })
+)
+
+/** The decoded value of `CoverPath`. */
+export type CoverPath = typeof CoverPath.Type
+
+/** The encoded value of `CoverPath`, written out. */
+export declare namespace CoverPath {
+  export type Encoded = string
+}
+
+/**
+ * Whether `file`, from the root, is covered by the path `written`: under it when it is a folder (its closing slash),
+ * the same path when it is a file.
+ *
+ * @example isCoveredBy(".agents/")(".agents/skills/a.md") // true
+ * @example isCoveredBy("a/b.ts")("a/b.ts.bak") // false
+ */
+export const isCoveredBy =
+  (written: string) =>
+  (file: string): boolean =>
+    O.exists(
+      S.decodeOption(CoverPath)(written),
+      PathCover.match({ Folder: ({ prefix }) => Str.startsWith(prefix)(file), File: ({ path }) => file === path })
+    )
 
 /**
  * JSON with comments and trailing commas (`tsconfig.json`, `.oxlintrc.*.jsonc`), read as JSON: each comment blanked
