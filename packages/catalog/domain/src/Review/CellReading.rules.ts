@@ -16,6 +16,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { Count, maxCount } from "@inventory/catalog-contract/Item/values/Count.value"
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { IsoDate, isoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -302,6 +303,13 @@ export const readVendors = (text: string): Read<ReadonlyArray<Vendor>> => {
     const wrongLead = O.filter(lead, (days) => !Number.isInteger(days) || days < 0)
     if (O.isSome(wrongLead)) {
       return Result.fail(`${place} (${named(name)}) has the lead time ${wrongLead.value}, not a whole number of days.`)
+    }
+    // The stored item's `Count` caps a lead time too: a row past it cannot be stored, so it is refused here, in review.
+    const overCap = O.filter(lead, (days) => !S.is(Count)(days))
+    if (O.isSome(overCap)) {
+      return Result.fail(
+        `Vendors: ${place} (${named(name)}) has the lead time ${overCap.value} days. A lead time is at most ${maxCount} days.`
+      )
     }
     return Result.succeed(
       Vendor.make(
