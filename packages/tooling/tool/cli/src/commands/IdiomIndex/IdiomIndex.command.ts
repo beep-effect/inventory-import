@@ -9,6 +9,7 @@
 
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Flag from "effect/cli/Flag"
 
@@ -75,6 +76,28 @@ export const idiomIndexFlags = (
 })
 
 /**
+ * What the `index` flags ask for, read once: the summary (no flag), a rewrite (`--write`), a check (`--check`), or
+ * both flags at once, which the handler refuses.
+ */
+type IndexMode = Data.TaggedEnum<{
+  readonly Summary: {}
+  readonly Write: {}
+  readonly Check: {}
+  readonly Clash: {}
+}>
+const IndexMode = Data.taggedEnum<IndexMode>()
+
+/** The two flags read into the one mode they ask for. */
+const indexModeOf = (flags: { readonly write: boolean; readonly check: boolean }): IndexMode =>
+  flags.write && flags.check
+    ? IndexMode.Clash()
+    : flags.write
+      ? IndexMode.Write()
+      : flags.check
+        ? IndexMode.Check()
+        : IndexMode.Summary()
+
+/**
  * The handler of one generated idiom index's `index [--write | --check]` subcommand.
  *
  * **Details**
@@ -99,23 +122,21 @@ export const idiomIndexHandler = <E, R>(options: IdiomIndexCommandOptions<E, R>)
       onEmpty: () => [`${options.command} index: already current.`],
       onNonEmpty: (drift) => [...A.map(drift, driftLine), `${options.command} index: wrote ${A.length(drift)} file(s).`]
     })
-  return Effect.fn("IdiomIndex.indexCommand")(function* ({
-    write,
-    check
-  }: {
+  return Effect.fn("IdiomIndex.indexCommand")(function* (flags: {
     readonly write: boolean
     readonly check: boolean
   }): Effect.fn.Return<void, E | CheckFailed, R | Repo> {
-    if (write && check) {
+    const mode = indexModeOf(flags)
+    if (IndexMode.$is("Clash")(mode)) {
       return yield* refuse(`beep ${options.command} index: pass --write or --check, not both.`)
     }
     const repoRoot = (yield* Repo).root
     const files = yield* options.generate(repoRoot)
-    if (write) {
+    if (IndexMode.$is("Write")(mode)) {
       const repaired = yield* options.write(repoRoot, files)
       return yield* printLines(writeLines(repaired))
     }
-    if (check) {
+    if (IndexMode.$is("Check")(mode)) {
       const drift = yield* options.diff(repoRoot, files)
       if (A.isReadonlyArrayNonEmpty(drift)) {
         yield* printLines(A.map(drift, driftLine))

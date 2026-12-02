@@ -12,6 +12,8 @@ import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -548,3 +550,35 @@ export const rulesOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
   NotApplied: () => [],
   NoResult: () => []
 })
+
+/**
+ * Mutant keys as a flag writes them, comma-separated, each part trimmed and an empty one dropped.
+ *
+ * @example keysIn(" a, b,,") // ["a", "b"]
+ * @category rules
+ */
+export const keysIn = (text: string): ReadonlyArray<string> =>
+  A.filter(A.map(Str.split(",")(text), Str.trim), Str.isNonEmpty)
+
+/**
+ * The keys a flag names (`--only`, `--except`), read once: comma-separated, trimmed, none empty. Written back
+ * comma-separated.
+ *
+ * @example S.decodeOption(MutantKeys)("a, b") // Some(["a", "b"])
+ * @category schemas
+ */
+export const MutantKeys = S.String.pipe(
+  S.decodeTo(S.Array(S.NonEmptyString), {
+    decode: SchemaGetter.transform(keysIn),
+    encode: SchemaGetter.transform((keys: ReadonlyArray<string>) => A.join(keys, ","))
+  }),
+  $I.annoteSchema("MutantKeys", { description: "Mutant keys as a flag writes them, comma-separated" })
+)
+
+/** The decoded value of `MutantKeys`. */
+export type MutantKeys = typeof MutantKeys.Type
+
+/** The encoded value of `MutantKeys`, written out. */
+export declare namespace MutantKeys {
+  export type Encoded = string
+}

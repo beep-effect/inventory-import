@@ -468,7 +468,7 @@ export const settle: {
     )
     const refusal = SyncFinding.cases.Refused.make({
       command: options.command,
-      places: options.mode === "check" ? drifts.length : 0,
+      places: Mode.is.check(options.mode) ? drifts.length : 0,
       problems: unrepaired.length,
       repair: options.repair
     })
@@ -480,43 +480,58 @@ export const settle: {
       expected: drift.expected
     })
 
-    if (options.mode === "check") {
-      if (A.isReadonlyArrayEmpty(drifts) && A.isReadonlyArrayEmpty(unrepaired)) {
-        return A.of<SyncFinding>(SyncFinding.cases.Agrees.make({ command: options.command, checked: plan.checked }))
-      }
-      return A.flatten<ReadonlyArray<ReadonlyArray<SyncFinding>>>([
-        [refusal],
-        A.map(drifts, (drift) => SyncFinding.cases.Differs.make(at(drift))),
+    const agrees = A.isReadonlyArrayEmpty(drifts) && A.isReadonlyArrayEmpty(unrepaired)
+    /** What a run that writes, or would write, says: the summary, each place, then what it could not repair. */
+    const outcome = (said: {
+      readonly summary: SyncFinding
+      readonly place: (drift: Drift) => SyncFinding
+    }): ReadonlyArray<SyncFinding> =>
+      A.flatten<ReadonlyArray<ReadonlyArray<SyncFinding>>>([
+        agrees
+          ? [SyncFinding.cases.Agrees.make({ command: options.command, checked: plan.checked })]
+          : A.isReadonlyArrayEmpty(drifts)
+            ? []
+            : [said.summary],
+        A.map(drifts, said.place),
+        A.isReadonlyArrayEmpty(unrepaired) ? [] : [refusal],
         unrepaired
       ])
-    }
+    const counted = { command: options.command, places: drifts.length, files: files.length }
 
-    if (options.mode === "write") {
-      yield* Effect.forEach(
-        files,
-        Effect.fnUntraced(function* ([file, own]): Effect.fn.Return<void, RepoError> {
-          const absolute = repo.join(repo.root, file)
-          const text = yield* repo.text(absolute)
-          yield* repo.write(absolute, repaired(own)(text))
-        }),
-        { concurrency: 1, discard: true }
-      )
-    }
-    const summary =
-      options.mode === "write"
-        ? SyncFinding.cases.Wrote.make({ command: options.command, places: drifts.length, files: files.length })
-        : SyncFinding.cases.WouldWrite.make({ command: options.command, places: drifts.length, files: files.length })
-    return A.flatten<ReadonlyArray<ReadonlyArray<SyncFinding>>>([
-      A.isReadonlyArrayEmpty(drifts) && A.isReadonlyArrayEmpty(unrepaired)
-        ? [SyncFinding.cases.Agrees.make({ command: options.command, checked: plan.checked })]
-        : A.isReadonlyArrayEmpty(drifts)
-          ? []
-          : [summary],
-      A.map(drifts, (drift) =>
-        options.mode === "write" ? SyncFinding.cases.Written.make(at(drift)) : SyncFinding.cases.Pending.make(at(drift))
-      ),
-      A.isReadonlyArrayEmpty(unrepaired) ? [] : [refusal],
-      unrepaired
-    ])
+    return yield* Mode.match(options.mode, {
+      check: () =>
+        Effect.succeed(
+          agrees
+            ? A.of<SyncFinding>(SyncFinding.cases.Agrees.make({ command: options.command, checked: plan.checked }))
+            : A.flatten<ReadonlyArray<ReadonlyArray<SyncFinding>>>([
+                [refusal],
+                A.map(drifts, (drift) => SyncFinding.cases.Differs.make(at(drift))),
+                unrepaired
+              ])
+        ),
+      write: () =>
+        Effect.as(
+          Effect.forEach(
+            files,
+            Effect.fnUntraced(function* ([file, own]): Effect.fn.Return<void, RepoError> {
+              const absolute = repo.join(repo.root, file)
+              const text = yield* repo.text(absolute)
+              yield* repo.write(absolute, repaired(own)(text))
+            }),
+            { concurrency: 1, discard: true }
+          ),
+          outcome({
+            summary: SyncFinding.cases.Wrote.make(counted),
+            place: (drift) => SyncFinding.cases.Written.make(at(drift))
+          })
+        ),
+      "dry-run": () =>
+        Effect.succeed(
+          outcome({
+            summary: SyncFinding.cases.WouldWrite.make(counted),
+            place: (drift) => SyncFinding.cases.Pending.make(at(drift))
+          })
+        )
+    })
   })
 )

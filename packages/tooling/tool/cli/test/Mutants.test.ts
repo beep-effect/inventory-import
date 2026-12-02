@@ -573,7 +573,7 @@ mutantTests("beep mutants <package>", (it) => {
         ...printed(limit.report)
       ]).toEqual([
         "err: choose one of --all, --sample, --only <keys> or --list",
-        "err: choose one of --all, --sample, --only <keys> or --list",
+        "err: --all and --sample each choose the mutants: choose one of --all, --sample, --only <keys> or --list",
         "err: unknown keys: sell-gone",
         "err: --proof-limit must be below --timeout: a run stopped from outside leaves no result"
       ])
