@@ -185,7 +185,7 @@ export const transition: {
       if (O.isSome(pressed.landed)) {
         return Stepped.make(
           {
-            draft: holdingBack(pressed, { until: pressed.landed.value.at, accepts: [] }),
+            draft: holdingBack(pressed, { until: pressed.landed.value.at, accepts: [], said: O.none() }),
             effects: [DraftEffect.cases.Ask.make({})]
           },
           { disableChecks: true }
@@ -203,19 +203,30 @@ export const transition: {
             Picture.make({ revision, decisions }, { disableChecks: true })
           ),
     // Nothing was written. The newer picture is asked for, and the person's rows are saved as any decision is.
-    ConfirmMoved: ({ id }) =>
+    ConfirmMoved: ({ id, revision, reason }) =>
       notConfirmed(draft, id, {
         back: notLanded,
-        // The server is past the revision the confirm named: the newer picture is one after it, at least.
+        // The server is past the revision the confirm named: the newer picture is one after it, at least. Still at
+        // that revision, the import did not change but a stored item the confirm compares with did: there is no newer
+        // picture to wait for, the server's words name the item, and the import asked again shows it as it is now.
         next: dual(2, (back: Draft, _rows: Sides): Stepped =>
-          then(sending(holdingBack(back, { until: draft.confirmOn + 1, accepts: [] })), (after) =>
-            Stepped.make(
-              {
-                draft: after,
-                effects: [DraftEffect.cases.Ask.make({})]
-              },
-              { disableChecks: true }
-            )
+          then(
+            sending(
+              holdingBack(
+                back,
+                revision > draft.confirmOn
+                  ? { until: draft.confirmOn + 1, accepts: [], said: O.none() }
+                  : { until: draft.confirmOn, accepts: [], said: O.some(reason) }
+              )
+            ),
+            (after) =>
+              Stepped.make(
+                {
+                  draft: after,
+                  effects: [DraftEffect.cases.Ask.make({})]
+                },
+                { disableChecks: true }
+              )
           )
         )
       }),
@@ -251,7 +262,7 @@ export const transition: {
               })
             }
           })
-          return then(sending(holdingBack(stripped, { until: draft.confirmOn, accepts })), (after) =>
+          return then(sending(holdingBack(stripped, { until: draft.confirmOn, accepts, said: O.none() })), (after) =>
             Stepped.make(
               {
                 draft: after,

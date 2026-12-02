@@ -107,10 +107,10 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { encodedTestFile } from "./Encoded.check.ts"
-import type { Kind, Layer, UiHolds } from "./Kinds.schema.ts"
-import { Placement, endingOf, isVendored, kinds, layerOf, layerWords, place } from "./Kinds.schema.ts"
+import type { Kind } from "./Kinds.schema.ts"
+import { Layer, Placement, UiHolds, endingOf, isVendored, kinds, layerOf, layerWords, place } from "./Kinds.schema.ts"
 import type { BlockAt } from "./internal/blocksCode.ts"
-import { BlocksRead, readBlocks } from "./internal/blocksCode.ts"
+import { BlockKind, BlocksRead, readBlocks } from "./internal/blocksCode.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import { Standing, ledgerAgainst, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
@@ -123,8 +123,8 @@ import {
   stateFileOf,
   wholeNameOf
 } from "./internal/stateFilesCode.ts"
-import type { ExportForm, UiExport } from "./internal/uiHoldsCode.ts"
-import { refusedIn, uiExportsIn } from "./internal/uiHoldsCode.ts"
+import type { UiExport } from "./internal/uiHoldsCode.ts"
+import { OwnForm, isHandedOn, refusedIn, uiExportsIn } from "./internal/uiHoldsCode.ts"
 import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/BlockFiles.rules")
@@ -432,7 +432,8 @@ const besideItsOwn: Readonly<Record<string, ReadonlyArray<string>>> = R.filter(
 const notTheLibrarys = R.keys(R.filter(blocks, (declarer) => !Str.startsWith("Domain.")(declarer)))
 
 /** What a contract's `.command.ts` holds beside its command, as a model's does. */
-const besideItsCommand = ["event", "rejection"]
+const BesideItsCommand = BlockKind.pick(["event", "rejection"])
+const isBesideItsCommand = S.is(BesideItsCommand)
 
 /**
  * A file of a package's code: TypeScript under `src` (`.ts`, `.tsx`, `.mts`, `.cts`), not a test (`*.test.ts`,
@@ -488,15 +489,15 @@ const homeOf = (kind: string): O.Option<string> => (R.has(blocks, kind) ? O.some
  * ending names when the file declares it, or a port under none.
  */
 const keptBy: {
-  (ending: O.Option<string>, kind: string): (blocks: ReadonlyArray<BlockAt>) => boolean
-  (blocks: ReadonlyArray<BlockAt>, ending: O.Option<string>, kind: string): boolean
-} = dual(3, (blocks: ReadonlyArray<BlockAt>, ending: O.Option<string>, kind: string): boolean => {
+  (ending: O.Option<string>, kind: BlockKind): (blocks: ReadonlyArray<BlockAt>) => boolean
+  (blocks: ReadonlyArray<BlockAt>, ending: O.Option<string>, kind: BlockKind): boolean
+} = dual(3, (blocks: ReadonlyArray<BlockAt>, ending: O.Option<string>, kind: BlockKind): boolean => {
   const kinds = O.flatMap(ending, (word) => R.get(holds, word))
   const besideOwn = O.exists(
     ending,
     (word) => has(blocks, word) && O.exists(R.get(besideItsOwn, word), (beside) => A.contains(beside, kind))
   )
-  return kind === "port" ? O.isNone(kinds) : besideOwn || O.exists(kinds, (held) => A.contains(held, kind))
+  return BlockKind.is.port(kind) ? O.isNone(kinds) : besideOwn || O.exists(kinds, (held) => A.contains(held, kind))
 })
 
 /** The block's own name, or the file's when it gave none. */
@@ -850,48 +851,43 @@ const declaresIn: {
 const isWords: {
   (holds: UiHolds): (exported: UiExport) => string
   (exported: UiExport, holds: UiHolds): string
-} = dual(2, (exported: UiExport, holds: UiHolds): string => {
-  switch (exported.form) {
-    case "function":
-      return "a function"
-    case "constant":
-      return "a literal constant"
-    case "schema":
-      return "a schema"
-    case "hook":
-      return "a hook"
-    case "context":
-      return "a React context"
-    case "jsx":
-      return "a value that draws JSX"
-    case "component":
-      return "a component"
-    case "handedOn":
-      return `handed on from ${O.getOrElse(exported.from, () => "another module")}`
-    case "error":
-      return "a tagged error"
-    case "value":
-      return holds === "hooks" ? "no use<X> function" : holds === "components" ? "no component" : "a value"
-  }
-})
+} = dual(2, (exported: UiExport, holds: UiHolds): string =>
+  isHandedOn(exported)
+    ? `handed on from ${exported.from}`
+    : OwnForm.match(exported.form, {
+        function: () => "a function",
+        constant: () => "a literal constant",
+        schema: () => "a schema",
+        hook: () => "a hook",
+        context: () => "a React context",
+        jsx: () => "a value that draws JSX",
+        component: () => "a component",
+        error: () => "a tagged error",
+        value: () =>
+          UiHolds.matchOrElse(
+            holds,
+            { hooks: () => "no use<X> function", components: () => "no component" },
+            () => "a value"
+          )
+      })
+)
 
 /**
  * The kinds an export of each form goes to, the first one the file's layer holds: a function to a rules file, a
  * constant to a data file, a schema to its own value file (or, in a layer that holds no value, a schema file), a hook and
  * a React context beside one to a hook file, JSX and a component to a component file.
  */
-const homesOf: Readonly<Record<ExportForm, ReadonlyArray<string>>> = {
-  function: ["rules"],
-  constant: ["data"],
-  schema: ["value", "schema"],
-  hook: ["hook"],
-  context: ["hook"],
-  jsx: ["component"],
-  component: ["component"],
-  handedOn: [],
-  error: [],
-  value: []
-}
+const homesOf: (form: OwnForm) => ReadonlyArray<string> = OwnForm.match({
+  function: () => ["rules"],
+  constant: () => ["data"],
+  schema: () => ["value", "schema"],
+  hook: () => ["hook"],
+  context: () => ["hook"],
+  jsx: () => ["component"],
+  component: () => ["component"],
+  error: () => [],
+  value: () => []
+})
 
 /** Whether a layer holds a kind, by the registry. */
 const isHeldBy: {
@@ -935,11 +931,11 @@ const goesTo: {
         : `${stem}.${kind}.${O.match(R.get(kinds, kind), { onNone: () => "ts", onSome: (known) => known.extension })}, beside this file`
     const to = (kind: string): string =>
       `move it to ${fileOf(kind)}, which holds ${O.match(R.get(kinds, kind), { onNone: () => kind, onSome: declaresIn(layer) })}`
-    if (exported.form === "handedOn")
+    if (isHandedOn(exported))
       return O.some(
-        `a .${ending} file hands on only what its own kind holds: let its readers import it from ${O.getOrElse(exported.from, () => "where it is declared")}`
+        `a .${ending} file hands on only what its own kind holds: let its readers import it from ${exported.from}`
       )
-    if (exported.form === "value") {
+    if (OwnForm.is.value(exported.form)) {
       const held = A.filter(maybes, ([kind]) => isHeldBy(kind, layer))
       return O.some(
         `move it to the file of the kind it is, beside this file: ${A.join(
@@ -948,11 +944,12 @@ const goesTo: {
         )}`
       )
     }
-    const home = A.findFirst(homesOf[exported.form], isHeldBy(layer))
+    const form = exported.form
+    const home = A.findFirst(homesOf(form), isHeldBy(layer))
     return O.map(home, (kind) =>
-      exported.form === "function" && isHeldBy("browser", layer) && isHeldBy("runtime", layer)
+      OwnForm.is.function(form) && isHeldBy("browser", layer) && isHeldBy("runtime", layer)
         ? `${to(kind)}, or to the .browser.ts or .runtime.ts beside it when it reaches the browser or works through the registry`
-        : exported.form === "jsx" && isHeldBy("data", layer)
+        : OwnForm.is.jsx(form) && isHeldBy("data", layer)
           ? `draw its JSX in named components of ${fileOf(kind)}, and let ${stem}.data.ts name them (a table's cells are named components a data file names)`
           : to(kind)
     )
@@ -1132,24 +1129,27 @@ const besideInModel: {
   (file: string, block: BlockAt, blocks: ReadonlyArray<BlockAt>, pkg: Package): O.Option<string>
 } = dual(4, (file: string, block: BlockAt, blocks: ReadonlyArray<BlockAt>, pkg: Package): O.Option<string> => {
   const extension = extensionOf(file)
-  const commands = A.filter(blocks, (other) => other.kind === "command")
+  const commands = A.filter(blocks, (other) => BlockKind.is.command(other.kind))
   const withItsCommand = O.map(
     commands.length === 1 ? A.head(commands) : O.none(),
     (command) =>
       `move it to ${placeFor(file, stemFor(file, command), "command", extension)}, with the command that records it`
   )
-  return block.kind === "event"
-    ? O.none()
-    : block.kind === "rejection"
-      ? withItsCommand
-      : block.kind === "relation"
-        ? O.some(
-            O.match(pkg.model, {
-              onNone: () => "move it into the relations of the package's .model.ts",
-              onSome: (model) => `move it into the relations of the model in ${model}`
-            })
-          )
-        : O.none()
+  return BlockKind.matchOrElse(
+    block.kind,
+    {
+      event: () => O.none<string>(),
+      rejection: () => withItsCommand,
+      relation: () =>
+        O.some(
+          O.match(pkg.model, {
+            onNone: () => "move it into the relations of the package's .model.ts",
+            onSome: (model) => `move it into the relations of the model in ${model}`
+          })
+        )
+    },
+    () => O.none<string>()
+  )
 })
 
 /** The findings of one model file. */
@@ -1227,14 +1227,14 @@ const ofTheContract = A.appendAll(R.keys(reserved), notTheLibrarys)
  * rejections, in `.external.ts` an external system, each alone; under any other ending a port or a middleware.
  */
 const keptByContract: {
-  (kind: string): (ending: O.Option<string>) => boolean
-  (ending: O.Option<string>, kind: string): boolean
-} = dual(2, (ending: O.Option<string>, kind: string): boolean =>
+  (kind: BlockKind): (ending: O.Option<string>) => boolean
+  (ending: O.Option<string>, kind: BlockKind): boolean
+} = dual(2, (ending: O.Option<string>, kind: BlockKind): boolean =>
   O.match(
     O.filter(ending, (word) => R.has(reserved, word)),
     {
       onNone: () => A.contains(notTheLibrarys, kind),
-      onSome: (word) => kind === word || (word === "command" && A.contains(besideItsCommand, kind))
+      onSome: (word) => kind === word || (word === "command" && isBesideItsCommand(kind))
     }
   )
 )
@@ -1268,7 +1268,7 @@ const inContract: {
     const renamedTo = O.filter(renameTo(misplaced, ending, blocks, read.alone), (word) =>
       A.contains(ofTheContract, word)
     )
-    const commands = A.filter(blocks, (other) => other.kind === "command")
+    const commands = A.filter(blocks, (other) => BlockKind.is.command(other.kind))
     const command = commands.length === 1 ? A.head(commands) : O.none()
     const moved = A.map(misplaced, (block) => {
       const name = nameOf(file, block)
@@ -1288,12 +1288,12 @@ const inContract: {
               onSome: (word) => `rename the file to ${stemOf(file)}.${word}.${extension}`,
               onNone: () => `move it to ${placeFor(file, stemFor(file, block), block.kind, extension)}`
             })
-          : A.contains(besideItsCommand, block.kind)
+          : isBesideItsCommand(block.kind)
             ? O.match(command, {
                 onSome: (one) =>
                   `move it to ${placeFor(file, stemFor(file, one), "command", extension)}, with the command that records it`,
                 onNone: () =>
-                  `a contract declares a ${declarer} only beside its command, in .command.${extension}: move it to the file of the command that ${block.kind === "event" ? "records" : "refuses with"} it`
+                  `a contract declares a ${declarer} only beside its command, in .command.${extension}: move it to the file of the command that ${BlockKind.is.event(block.kind) ? "records" : "refuses with"} it`
               })
             : O.match(homeOf(block.kind), {
                 onSome: (word) => inTheModel(`${stemFor(file, block)}.${word}.${extension}`),
@@ -1433,13 +1433,13 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
       {
         onNone: () => Result.failVoid,
         onSome: (layer) =>
-          Result.succeed({ dir: workspace.dir, layer, model: layer === "domain", manifest: workspace.manifest })
+          Result.succeed({ dir: workspace.dir, layer, model: Layer.is.domain(layer), manifest: workspace.manifest })
       }
     )
   )
   // The web packages (a slice's), each with its state files and what a specifier may name of it: rule `state`.
   const webs = yield* Effect.forEach(
-    A.filter(layered, (workspace) => workspace.layer === "web"),
+    A.filter(layered, (workspace) => Layer.is.web(workspace.layer)),
     Effect.fnUntraced(function* (workspace): Effect.fn.Return<
       { readonly named: O.Option<NamedPackage>; readonly states: ReadonlyArray<string> },
       RepoError
@@ -1488,7 +1488,7 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
       const root = O.map(
         O.filter(
           O.flatMap(workspace.manifest.beep, (block) => block.context),
-          () => workspace.layer === "web"
+          () => Layer.is.web(workspace.layer)
         ),
         (context): RootRuntime => ({
           file: repo.relative(repo.join(src, `${Str.capitalize(context)}.runtime.ts`), repo.root),
@@ -1528,13 +1528,13 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
           > {
             const file = repo.relative(path, repo.root)
             const ui = isUi(file)
-            const source = workspace.layer === "library" || ui ? yield* repo.text(path) : ""
+            const source = Layer.is.library(workspace.layer) || ui ? yield* repo.text(path) : ""
             if (isVendored(source)) return { file, findings: [], holds: [] }
             const ending = O.toArray(unkind({ layer: workspace.layer, ui }, file))
             // A UI library's file with no ending was held before rule `holds` (decision 29's second half, which the
             // UI layers' batch of kinds changed): its line is that rule's.
             const lifted =
-              workspace.layer === "library" &&
+              Layer.is.library(workspace.layer) &&
               ui &&
               Placement.guards.NoEnding(place({ file, layer: workspace.layer, ui }))
             const held = heldIn(file, source)
@@ -1550,9 +1550,9 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
         }
       }
       // A host's and a web's files declare no block of a model: their endings and their imports are asked.
-      const declares = workspace.layer === "domain" || workspace.layer === "contract"
+      const declares = Layer.is.domain(workspace.layer) || Layer.is.contract(workspace.layer)
       // A web package's state files are one machine, and every file of it reads one whole, its tests too.
-      const web = workspace.layer === "web"
+      const web = Layer.is.web(workspace.layer)
       const read = yield* Effect.forEach(
         files,
         Effect.fnUntraced(function* (path): Effect.fn.Return<

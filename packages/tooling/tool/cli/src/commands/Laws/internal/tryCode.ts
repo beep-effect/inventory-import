@@ -12,6 +12,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -266,6 +267,24 @@ const closesFence: {
   })
 )
 
+/** Where a line outside a fence is: in prose, or in an `@example`. */
+type Section = Data.TaggedEnum<{
+  readonly Prose: {}
+  readonly Example: {}
+}>
+const Section = Data.taggedEnum<Section>()
+
+/**
+ * Where the scan of a doc comment is: in prose, in an `@example`, or in a fence (its mark, whether it holds code, and
+ * the section it returns to when it closes).
+ */
+type ScanState = Data.TaggedEnum<{
+  readonly Prose: {}
+  readonly Example: {}
+  readonly Fence: { readonly mark: string; readonly code: boolean; readonly after: Section }
+}>
+const ScanState = Data.taggedEnum<ScanState>()
+
 /**
  * The code examples of one doc comment, whose text (what is between its opening and closing marks) starts on `line`:
  * each fenced block of code (three or more backticks or tildes, its language the first word after them, an attribute
@@ -279,9 +298,7 @@ const examplesOf: {
   const examples: Array<Example> = []
   let lines: Array<string> = []
   let first = 0
-  // Outside a fence: in prose, or in an `@example`. In a fence: its mark, whether it holds code, and where it returns.
-  let outside: "prose" | "example" = "prose"
-  let fence: O.Option<{ readonly mark: string; readonly code: boolean }> = O.none()
+  let state: ScanState = ScanState.Prose()
   const close = (): void => {
     if (A.some(lines, (text) => Str.isNonEmpty(Str.trim(text)))) {
       examples.push({ code: A.join(lines, "\n"), line: first })
@@ -291,35 +308,41 @@ const examplesOf: {
   A.forEach(Str.split("\n")(value), (raw, index) => {
     const text = Str.replace(/^\s*\*? ?/, "")(raw)
     const here = line + index
-    if (O.isSome(fence)) {
-      if (closesFence(text, fence.value.mark)) {
+    /** One line outside a fence, in `section`: a fence opens, a tag starts a section, or an example goes on. */
+    const outside = (section: Section): ScanState => {
+      const opening = fenceOpening(text)
+      if (O.isSome(opening)) {
         close()
-        fence = O.none()
-      } else if (fence.value.code) lines.push(text)
-      return
-    }
-    const opening = fenceOpening(text)
-    if (O.isSome(opening)) {
-      close()
-      fence = opening
-      first = here + 1
-      return
-    }
-    const tag = Str.match(/^\s*@(\w+)/)(text)
-    if (O.isSome(tag) && (outside === "prose" || A.contains(blockTags, `${tag.value[1]}`))) {
-      close()
-      outside = tag.value[1] === "example" ? "example" : "prose"
-      if (outside === "example") {
+        first = here + 1
+        return ScanState.Fence({ ...opening.value, after: section })
+      }
+      const tag = Str.match(/^\s*@(\w+)/)(text)
+      if (O.isSome(tag) && (Section.$is("Prose")(section) || A.contains(blockTags, `${tag.value[1]}`))) {
+        close()
+        if (tag.value[1] !== "example") return ScanState.Prose()
         lines.push(Str.replace(/^\s*@example\s?/, "")(text))
         first = here
+        return ScanState.Example()
       }
-      return
+      if (Section.$is("Example")(section)) {
+        // Code after a fence, under the same `@example`, is an example of its own, from its first line.
+        if (A.isArrayEmpty(lines)) first = here
+        lines.push(text)
+      }
+      return section
     }
-    if (outside === "example") {
-      // Code after a fence, under the same `@example`, is an example of its own, from its first line.
-      if (A.isArrayEmpty(lines)) first = here
-      lines.push(text)
-    }
+    state = ScanState.$match(state, {
+      Fence: (fence): ScanState => {
+        if (closesFence(text, fence.mark)) {
+          close()
+          return fence.after
+        }
+        if (fence.code) lines.push(text)
+        return fence
+      },
+      Prose: (): ScanState => outside(Section.Prose()),
+      Example: (): ScanState => outside(Section.Example())
+    })
   })
   close()
   return examples

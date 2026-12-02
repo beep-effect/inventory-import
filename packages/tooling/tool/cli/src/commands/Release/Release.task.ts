@@ -351,7 +351,7 @@ export const releaseSentence: (finding: ReleaseFinding) => Line = ReleaseFinding
     refused(["the tree has changes not committed, so nothing was made: commit them or set them aside first", ...files]),
   WrongBranch: ({ branch, kind }) =>
     refused([
-      kind === "patch"
+      ReleaseKind.is.patch(kind)
         ? `a patch is tagged on its release branch (release/<major>.<minor>), and this is ${branch}: switch to it`
         : `a ${kind} release is cut from main, and ${branch} is not where main is: run it on main, with no release branch of that version left behind`
     ]),
@@ -771,10 +771,9 @@ export const release = Effect.fn("Release.release")(function* (
     // A version only goes up: above every release for a major or minor one, above its own line's for a patch. A major
     // or minor version is worked out as the next above all of them, so only a patch can be refused here: when the
     // app's file on the branch already says a version at or above the next patch.
-    const compared =
-      kind === "patch"
-        ? A.filter(everything, (one) => one.major === planned.version.major && one.minor === planned.version.minor)
-        : everything
+    const compared = ReleaseKind.is.patch(kind)
+      ? A.filter(everything, (one) => one.major === planned.version.major && one.minor === planned.version.minor)
+      : everything
     const top = highest(compared)
     if (O.isSome(top) && !Order.isGreaterThan(byVersion)(planned.version, top.value)) {
       return yield* stop(

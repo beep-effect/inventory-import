@@ -31,15 +31,24 @@ import { lined } from "./draftLines.ts"
 import { matchWithin, oldestOf } from "./draftParts.ts"
 import { sending } from "./draftSends.ts"
 
+/** Why a confirm is held back: the revision its newer picture is at, the accepts taken back, and the server's words. */
+interface HoldWhy {
+  readonly until: number
+  readonly accepts: ReadonlyArray<StaleAccept>
+  /** The server's sentence when a stored item the confirm compares with changed and the import did not. */
+  readonly said: O.Option<string>
+}
+
 /**
- * The confirm is not made: the import changed since the picture it was pressed on. Said on the screen: nothing was
- * imported, and the newer picture is asked for (`read` false) or has been read, with the rows `counted` as decided
- * otherwise so far and any accepts taken back. The person's rows are saved as any decision is.
+ * The confirm is not made: the import changed since the picture it was pressed on, or a stored item it compares with
+ * did. Said on the screen: nothing was imported, and the newer picture is asked for (`read` false) or has been read,
+ * with the rows `counted` as decided otherwise so far and any accepts taken back, or the server's words naming the item.
+ * The person's rows are saved as any decision is.
  */
 export const holdingBack: {
-  (draft: Draft, why: { readonly until: number; readonly accepts: ReadonlyArray<StaleAccept> }): Draft
-  (why: { readonly until: number; readonly accepts: ReadonlyArray<StaleAccept> }): (draft: Draft) => Draft
-} = dual(2, (draft: Draft, why: { readonly until: number; readonly accepts: ReadonlyArray<StaleAccept> }): Draft => {
+  (draft: Draft, why: HoldWhy): Draft
+  (why: HoldWhy): (draft: Draft) => Draft
+} = dual(2, (draft: Draft, why: HoldWhy): Draft => {
   const before = O.match(draft.heldBack, { onNone: () => HeldBack.make({}), onSome: identity })
   return reached({
     ...draft,
@@ -47,7 +56,12 @@ export const holdingBack: {
     seenWhileWaiting: O.none(),
     heldUntil: O.isSome(draft.heldBack) ? Math.max(draft.heldUntil, why.until) : why.until,
     heldBack: HeldBack.makeOption(
-      { read: false, apart: before.apart, accepts: [...before.accepts, ...why.accepts] },
+      {
+        read: false,
+        apart: before.apart,
+        accepts: [...before.accepts, ...why.accepts],
+        said: O.orElse(why.said, () => before.said)
+      },
       { disableChecks: true }
     )
   })

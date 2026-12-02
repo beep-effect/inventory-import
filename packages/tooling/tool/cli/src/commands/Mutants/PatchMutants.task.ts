@@ -27,6 +27,7 @@ import * as Str from "effect/String"
 
 import { CheckFailed, CheckStopped, RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { keysIn } from "./Mutants.schema.ts"
 import {
   baselinePasses,
   patchCopiesFolder,
@@ -210,7 +211,7 @@ export const patchMutants: {
   ): Effect.fn.Return<void, RepoError | CheckFailed | CheckStopped, Repo | Vitest> {
     const repo = yield* Repo
     const every = yield* loaded()
-    const wanted = O.filter(flags.only, Str.isNonEmpty).pipe(O.map((only) => Str.split(only, ",")))
+    const wanted = O.filter(O.map(flags.only, keysIn), A.isReadonlyArrayNonEmpty)
     if (O.isSome(wanted)) {
       const keys = A.map(every, (m) => m.entry.key)
       const unknown = A.filter(wanted.value, (key) => !A.contains(keys, key))
