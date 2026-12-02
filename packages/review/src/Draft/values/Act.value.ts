@@ -6,6 +6,9 @@
  */
 
 import * as A from "effect/Array"
+import * as HashSet from "effect/HashSet"
+import * as MutableHashSet from "effect/MutableHashSet"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
@@ -46,6 +49,25 @@ const groupActFields = {
 const groupRowCount = (parts: ReadonlyArray<ActPart>): number =>
   A.reduce(parts, 0, (sum, part) => sum + part.rows.length)
 
+/** No row is named twice across a group act's parts: a press writes one patch per row. */
+const eachRowOnce = (parts: ReadonlyArray<ActPart>): boolean => {
+  const rows = A.flatMap(parts, (part) => part.rows)
+  return HashSet.size(HashSet.fromIterable(rows)) === rows.length
+}
+
+/** The parts with each row kept in the first part that names it, and a part left with no row dropped. */
+const firstPartEach = (parts: ReadonlyArray<ActPart>): ReadonlyArray<ActPart> => {
+  const seen = MutableHashSet.empty<RowKey>()
+  return A.filterMap(parts, (part) => {
+    const rows = A.filter(part.rows, (row) => {
+      if (MutableHashSet.has(seen, row)) return false
+      MutableHashSet.add(seen, row)
+      return true
+    })
+    return A.isReadonlyArrayNonEmpty(rows) ? Result.succeed(ActPart.make({ patch: part.patch, rows })) : Result.failVoid
+  })
+}
+
 const ActShape = ActType.toTaggedUnion("type")({
   row: {
     step: actStep,
@@ -63,6 +85,11 @@ const GroupActData = ActShape.cases.group.check(
     identifier: "GroupActCount",
     title: "Group act row count",
     description: "The count equals the number of rows in the patches"
+  }),
+  S.makeFilter(({ parts }) => eachRowOnce(parts), {
+    identifier: "GroupActRowsOnce",
+    title: "Group act rows once",
+    description: "No row is named in two parts, or twice in one: a press writes one patch per row"
   })
 )
 type GroupActData = typeof GroupActData.Type
@@ -73,7 +100,10 @@ const GroupAct = GroupActData.pipe(
       "~sentinels": [{ key: "type", literal: ActType.Enum.group }],
       toCodecArbitrary: () =>
         S.link<GroupActData>()(S.Struct({ type: S.tag(ActType.Enum.group), ...groupActFields }), {
-          decode: SchemaGetter.transform((group) => ({ ...group, count: groupRowCount(group.parts) })),
+          decode: SchemaGetter.transform((group) => {
+            const parts = firstPartEach(group.parts)
+            return { ...group, parts, count: groupRowCount(parts) }
+          }),
           encode: SchemaGetter.forbiddenEncoding
         })
     })
