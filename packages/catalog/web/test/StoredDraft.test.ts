@@ -38,7 +38,7 @@ import { reviewUntickedAt } from "../src/ReviewDraft.atoms.ts"
 import { importId, registryFor, registryStart } from "./support/catalog.ts"
 import { memberOf, memberStart } from "./support/session.ts"
 
-// The browser: the storage every tab shares, this tab's own (its id is "tab-here"), and its locks, which a test turns
+// The browser: the storage every tab shares, this tab's own (its id is "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"), and its locks, which a test turns
 // on. The locks give every lock asked for but a take-up's claim, which they refuse: what is claimed is only named.
 // No real wait: the fibers are given turns until what the test waits for has happened, and no more than a
 // thousand, so a wait that never ends fails on the line below it and not on the test's time.
@@ -46,7 +46,7 @@ const until = (done: () => boolean): Effect.Effect<void> => Effect.repeat(Effect
 
 const browser = vi.hoisted(() => {
   const kept: Record<string, string> = {}
-  const tab: Record<string, string> = { "inventory:tab": "tab-here" }
+  const tab: Record<string, string> = { "inventory:tab": "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f" }
   const asked: Array<string> = []
   const navigator: Record<string, unknown> = {}
   Object.defineProperty(globalThis, "navigator", { configurable: true, value: navigator })
@@ -121,7 +121,8 @@ const waitingText =
   `"refused":null}},"lines":{},"confirms":0,"leftOver":false,"rows":{},"madeOn":{},"fileName":"items_messy.csv"}`
 
 // The import of `importId`, 00000000-0000-4000-8000-000000000001, escaped in the last part of each key.
-const ownKey = "progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001%3Awaiting%3Atab-here"
+const ownKey =
+  "progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001%3Awaiting%3A0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
 const goneKey = "progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001%3Awaiting%3Atab-gone"
 const olderKey = "progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001%3Awaiting"
 
@@ -186,7 +187,7 @@ describe("rows another page kept", () => {
       expect(A.filter(browser.asked, Str.startsWith("inventory-kept:"))).toEqual([
         "inventory-kept:progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001%3Awaiting%3Atab-gone"
       ])
-      expect(registry.get(thisTab)).toEqual(O.some("tab-here"))
+      expect(registry.get(thisTab)).toEqual(O.some("0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"))
     })
   )
 })
