@@ -89,3 +89,22 @@ it("draws each kind of cell as it did, with its classes and its words on hover",
   expect(A.map(defs, (def) => def.enableHiding)).toEqual([false, true, true, true, false])
   registry.dispose()
 })
+
+it("offers every value a facet column has, a value such as __proto__ included, with its count", () => {
+  const registry = AtomRegistry.make()
+  const who = (role: string): Person => ({ ...ada, role })
+  const list = makeList({
+    columns: Atom.make([column({ id: "role", value: O.some((row: Person) => row.role), facet: true })]),
+    rows: Atom.make([who("admin"), who("__proto__"), who("constructor"), who("__proto__"), who("")]),
+    maxWidth: Number.POSITIVE_INFINITY,
+    draw
+  })
+  const meta = registry.get(list.tableColumns)[0]?.meta
+  expect(meta?.options).toStrictEqual([
+    { label: "Not set", value: "", count: 1 },
+    { label: "__proto__", value: "__proto__", count: 2 },
+    { label: "admin", value: "admin", count: 1 },
+    { label: "constructor", value: "constructor", count: 1 }
+  ])
+  registry.dispose()
+})

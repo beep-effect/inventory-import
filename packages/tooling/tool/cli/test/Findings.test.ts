@@ -528,6 +528,23 @@ members<KeysFinding>("laws keys", KeysFinding, keysSentence, {
 
 members<BoundariesFinding>("laws boundaries", BoundariesFinding, boundariesSentence, {
   Held: [BoundariesFinding.cases.Held.make({ workspaces: 23 }), "out: check-boundaries OK  23 workspaces"],
+  UnknownFamily: [
+    BoundariesFinding.cases.UnknownFamily.make({
+      name: "@inventory/schema",
+      word: O.some("fundation"),
+      accepted: ["foundation", "kernel"]
+    }),
+    'err:   @inventory/schema names the family "fundation", which the boundaries law does not know (beep.family in its package.json): name one of foundation, kernel'
+  ],
+  UnknownLayer: [
+    BoundariesFinding.cases.UnknownLayer.make({
+      name: "@inventory/catalog-db",
+      family: "context",
+      word: O.some("database"),
+      accepted: ["contract", "domain", "host", "web"]
+    }),
+    'err:   @inventory/catalog-db names the layer "database" (beep.layer in its package.json), and a context package names one of contract, domain, host, web'
+  ],
   Refused: [BoundariesFinding.cases.Refused.make({}), "err: check-boundaries FAIL"],
   DeclaredAgainstRow: [
     BoundariesFinding.cases.DeclaredAgainstRow.make({ name: "@inventory/kernel", dependency: "@inventory/ui" }),

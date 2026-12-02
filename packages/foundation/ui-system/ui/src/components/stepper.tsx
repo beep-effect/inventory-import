@@ -410,20 +410,29 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
     return made
   }
 
+  const apply = (value: string): void => {
+    if (state === null) return
+    const current = registry.get(state)
+    if (Object.is(current.value, value)) return
+    registry.set(state, { ...current, value })
+    callbacks().onValueChange?.(value)
+  }
+  // Local change: the latest step the person asked for wins. Each ask takes the next number, and a check that answers
+  // after a newer ask moves nothing: a slow check of an earlier click never undoes a later one.
+  const asked = MutableRef.make(0)
+
   const store: Store = {
     setValue: (value) => {
-      if (state === null) return
-      const current = registry.get(state)
-      if (Object.is(current.value, value)) return
-      registry.set(state, { ...current, value })
-      callbacks().onValueChange?.(value)
+      MutableRef.incrementAndGet(asked)
+      apply(value)
     },
     // Local change: a validation failure refuses the step and leaves a Debug record.
     setStateWithValidation: dual(2, (value: string, direction: NavigationDirection): Effect.Effect<boolean> =>
       Effect.suspend(() => {
+        const mine = MutableRef.incrementAndGet(asked)
         const { onValidate } = callbacks()
         if (onValidate === undefined) {
-          store.setValue(value)
+          apply(value)
           return Effect.succeed(true)
         }
 
@@ -435,10 +444,11 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
           const isValid = Effect.isEffect(validation) ? yield* validation : validation
           // A validator used to defer the step change even when its answer was immediate.
           yield* Effect.callback<void>((resume) => queueMicrotask(() => resume(Effect.void)))
-          if (isValid ?? true) {
-            yield* Effect.try({ try: () => store.setValue(value), catch: (cause) => new Cause.UnknownError(cause) })
+          const latest = MutableRef.get(asked) === mine
+          if ((isValid ?? true) && latest) {
+            yield* Effect.try({ try: () => apply(value), catch: (cause) => new Cause.UnknownError(cause) })
           }
-          return isValid ?? true
+          return (isValid ?? true) && latest
         })
         return checked.pipe(
           Effect.catch((failure) => Effect.as(Effect.logDebug("Stepper validation failed", failure), false))

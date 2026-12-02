@@ -40,6 +40,17 @@ it("follows push, replace, Back and Forward through the same location atom", () 
   registry.dispose()
 })
 
+it("reads the query from the first question mark, so a question mark in a search stays in it", () => {
+  vi.stubGlobal("window", new HistoryWindow("https://inventory.test/items?search=a?b"))
+  const registry = AtomRegistry.make()
+  registry.mount(location)
+  const { path, params } = registry.get(location)
+  expect([path, params.get("search")]).toEqual(["/items", "a?b"])
+  navigate("/items", { replace: true })
+  expect([registry.get(location).path, registry.get(location).params.toString()]).toEqual(["/items", ""])
+  registry.dispose()
+})
+
 // Pinned for goals/ui-grammar: the screens that ask before the page is left listen for this event by name.
 it("sends the event inventory:leaving-app before it leaves the page", () => {
   expect(leavingApp).toBe("inventory:leaving-app")
