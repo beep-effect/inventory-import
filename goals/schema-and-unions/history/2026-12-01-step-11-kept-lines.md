@@ -7,41 +7,42 @@ from: goals/schema-and-unions
 
 # Step 11, 2026-12-01
 
-The close cannot finish yet. The ledger is not empty: the CLI's lane (step 7) still has 343 open lines, and the
+The close cannot finish yet. The ledger is not empty: the CLI's lane (step 7) still has 189 open lines, and the
 lock-held bodies (step 9) are Benjamin's. This file is the list of kept lines the closing note will hold, as it
 stands at `main` after step 5. It is grouped from the reason cell of each census line by its words, so a line may
 sit under a near reason. The reason itself is in the census, which stays the authority.
 
-Not counted here: the CLI's 343 open lines (step 7), and the 20 lines of [beep-effect](../census/beep-effect.md),
+Not counted here: the CLI's 189 open lines (step 7), and the 20 lines of [beep-effect](../census/beep-effect.md),
 which are on [package-quality-loop's list](../../package-quality-loop/beep-effect.md) (step 10).
 
 **For Benjamin.** The kept lines are his to see before the goal closes (SPEC, "Each kept line has its reason").
-Three groups need a word from him, not a look: the model lock's lines wait for step 9; "Not a finding" lines say a
-census premise was wrong; and the "waits" lines are not final, since a lane may still move them.
+Two groups ask more than a look: the model lock's lines wait for his round of step 9, and the "Not a finding" lines
+say a census premise was wrong. The "waits" lines are not final: a lane may still move them.
 
-361 lines are kept outside the CLI's open lines and the kit's list. By reason:
+384 lines are kept in 22 census files, the CLI's 52 among them. By reason:
 
 | Reason | Lines |
 | --- | --- |
-| The model lock holds the field (step 9, Benjamin's) | 28 |
-| Waits for a lane, a shared schema or another step: not final | 96 |
+| The model lock holds the field (step 9, Benjamin's) | 29 |
+| Waits for a lane, a shared schema or another step: not final | 97 |
 | The model prover reads it only as written | 7 |
 | A synchronous place where a sync codec is refused (`schemaSync`, Vite's config) | 27 |
 | `unchecked:check` refuses the move | 1 |
 | A reader the defaults law exempts (decision 3) | 84 |
-| A stored shape or a storage port, kept as stored | 29 |
+| A stored shape or a storage port, kept as stored | 32 |
 | A shape kept in the browser | 3 |
 | An outside library's or tool's shape | 5 |
 | Nothing to refuse: a total derivation or a check already made | 6 |
 | Not a finding: the premise was wrong | 10 |
 | Written once, with no second reader | 3 |
-| Each its own reason | 62 |
+| Each its own reason | 80 |
 
-## The model lock holds the field (step 9, Benjamin's) (28)
+## The model lock holds the field (step 9, Benjamin's) (29)
 
 - [catalog-domain](../census/catalog-domain.md): 15, 16, 17, 18, 19, 21, 37, 38, 39, 41, 43, 61, 77, 101, 102, 115, 117, 118, 119, 121, 122, 123, 125, 126, 138, 160, 161, 162
+- [tooling-tool-cli](../census/tooling-tool-cli.md): 224
 
-## Waits for a lane, a shared schema or another step: not final (96)
+## Waits for a lane, a shared schema or another step: not final (97)
 
 - [access-host](../census/access-host.md): 2
 - [app-inventory](../census/app-inventory.md): 32, 36, 41, 42
@@ -52,6 +53,7 @@ census premise was wrong; and the "waits" lines are not final, since a lane may 
 - [client](../census/client.md): 2
 - [drivers-better-auth](../census/drivers-better-auth.md): 4
 - [foundation-ui-system-ui](../census/foundation-ui-system-ui.md): 3, 9, 10
+- [tooling-tool-cli](../census/tooling-tool-cli.md): 401
 
 ## The model prover reads it only as written (7)
 
@@ -79,13 +81,14 @@ census premise was wrong; and the "waits" lines are not final, since a lane may 
 - [foundation-modeling-xlsx](../census/foundation-modeling-xlsx.md): 11, 12, 13, 15, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35, 36, 37, 38, 39, 40
 - [review](../census/review.md): 14
 
-## A stored shape or a storage port, kept as stored (29)
+## A stored shape or a storage port, kept as stored (32)
 
 - [app-inventory](../census/app-inventory.md): 4, 11
 - [catalog-domain](../census/catalog-domain.md): 42, 62, 74, 81, 148, 150, 155
 - [catalog-host](../census/catalog-host.md): 13
 - [catalog-web](../census/catalog-web.md): 1, 4, 28, 36, 41, 47, 52, 53, 70, 73, 74, 78, 80, 100, 101, 118, 119, 120
 - [review](../census/review.md): 23
+- [tooling-tool-cli](../census/tooling-tool-cli.md): 117, 182, 340
 
 ## A shape kept in the browser (3)
 
@@ -119,7 +122,7 @@ census premise was wrong; and the "waits" lines are not final, since a lane may 
 - [catalog-web](../census/catalog-web.md): 18
 - [ontology](../census/ontology.md): 12
 
-## Each its own reason (62)
+## Each its own reason (80)
 
 - [app-inventory](../census/app-inventory.md): 39, 44, 46, 49
 - [catalog-domain](../census/catalog-domain.md): 12, 110, 142, 145, 146, 164
@@ -134,5 +137,5 @@ census premise was wrong; and the "waits" lines are not final, since a lane may 
 - [infra](../census/infra.md): 4, 5, 11, 12
 - [ontology](../census/ontology.md): 11, 15, 16
 - [review](../census/review.md): 39
-- [tooling-tool-cli](../census/tooling-tool-cli.md): 150, 186, 243, 246, 251, 253, 254, 263, 265, 269, 272, 274, 286, 290, 297, 302, 303, 305, 313, 318, 329
+- [tooling-tool-cli](../census/tooling-tool-cli.md): 4, 77, 108, 150, 173, 179, 186, 192, 217, 232, 243, 246, 251, 253, 254, 263, 265, 269, 271, 272, 274, 286, 289, 290, 297, 302, 303, 305, 306, 313, 318, 329, 338, 339, 363, 381, 388, 409, 414
 
