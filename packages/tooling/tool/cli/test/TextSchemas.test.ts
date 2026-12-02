@@ -9,6 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import {
@@ -21,6 +22,7 @@ import {
   RepoPathParts,
   ToolLine,
   ToolLines,
+  collapsedLine,
   readEntries,
   readLine,
   readLines
@@ -76,6 +78,17 @@ describe("a quoted line", () => {
       const asserts = new TestSchema.Asserts(CollapsedLine)
       yield* asserts.decoding().succeedEffect("  x.kind\n   === \t'open'  ", "x.kind === 'open'")
       yield* asserts.encoding().succeedEffect("x.kind === 'open'", "x.kind === 'open'")
+    })
+  )
+
+  it.effect(
+    "decodes exactly what collapsedLine returns, so the codec and the laws that call the rule cannot drift",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const texts = ["", " ", "a", "  a\n  b ", "\t(x:\r\n number)\u00a0=>\u2003y\n", "one  two\n\nthree", "\n\n"]
+      for (const text of texts) {
+        const decoded = yield* S.decodeEffect(CollapsedLine)(text)
+        expect(decoded).toBe(collapsedLine(text))
+      }
     })
   )
 })

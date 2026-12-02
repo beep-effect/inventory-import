@@ -55,6 +55,7 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { collapsedLine } from "../../../Text.schema.ts"
 import type { Stopped } from "./budget.ts"
 import { LawRead, Unread, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
@@ -444,7 +445,7 @@ const judgeIn = (input: { readonly declared: ReadonlyArray<Declared>; readonly a
 
 /** A type as written, on one line, cut at 120 characters. */
 const writtenOf = ({ source, type }: { readonly source: string; readonly type: Node }): string => {
-  const flat = Str.trim(Str.replace(/\s+/g, " ")(Str.slice(type.start, type.end)(source)))
+  const flat = collapsedLine(Str.slice(type.start, type.end)(source))
   return flat.length > 120 ? `${Str.slice(0, 119)(flat)}…` : flat
 }
 

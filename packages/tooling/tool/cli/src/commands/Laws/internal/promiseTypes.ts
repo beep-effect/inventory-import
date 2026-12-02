@@ -52,6 +52,7 @@ import { API, SignatureKind, TypeFlags } from "typescript/unstable/async"
 import { $RepoCliId } from "@beep/identity/packages"
 
 import { RepoError } from "../../../Cli.errors.ts"
+import { collapsedLine } from "../../../Text.schema.ts"
 
 /** One place the checker reads a Promise that no slot asks for: its file, from the root, its line, and the code. */
 export interface CheckedPlace {
@@ -348,7 +349,7 @@ const placesOf = Effect.fnUntraced(function* (input: {
         return O.none<CheckedPlace>()
       }
       const start = node.getStart(input.source)
-      const code = Str.replace(/\s+/g, " ")(Str.slice(start, node.end)(input.source.text))
+      const code = collapsedLine(Str.slice(start, node.end)(input.source.text))
       return O.some<CheckedPlace>({
         file: input.file,
         line: lineAt({ file: input.source, at: start }),
