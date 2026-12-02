@@ -26,7 +26,7 @@ import { beforeEach, vi } from "vitest"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { TakenLine, setupOptions } from "../src/commands/Infra/InfraSetup.schema.ts"
+import { EnvLine, TakenLine, envLinesOf, envTextOf, setupOptions } from "../src/commands/Infra/InfraSetup.schema.ts"
 import type { SetupOptions } from "../src/commands/Infra/InfraSetup.task.ts"
 import {
   Answered,
@@ -1838,6 +1838,19 @@ workstationTests("infra setup: what it reads", (it) => {
       ""
     ])
     expect(withReference({ text: "# other", name: "A", reference: "op://v/i/f" })).toBe("# other\nA=op://v/i/f\n")
+  })
+
+  it("an env file is read line by line and written back the same, and an empty one takes a reference as its line", () => {
+    for (const text of [untouched, "", "A=1", "A=1\n\n# B=op://<vault>/<item>/<field>\r\n  C = 2\n"]) {
+      expect(envTextOf(envLinesOf(text))).toBe(text)
+    }
+    expect(envLinesOf("A=op://v/i/f\n  # B=x\nnote")).toEqual([
+      EnvLine.cases.Assignment.make({ name: "A", value: "op://v/i/f" }),
+      EnvLine.cases.Commented.make({ name: "B", text: "  # B=x" }),
+      EnvLine.cases.Other.make({ text: "note" })
+    ])
+    expect(withReference({ text: "", name: "A", reference: "op://v/i/f" })).toBe("A=op://v/i/f\n")
+    expect(withReference({ text: "x\n", name: "A", reference: "op://v/i/f" })).toBe("x\nA=op://v/i/f\n")
   })
 
   it("the lines of the tracked file that are neither a comment nor a reference, by number", () => {

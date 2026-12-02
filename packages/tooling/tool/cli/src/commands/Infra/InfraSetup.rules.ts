@@ -13,7 +13,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { Call, ReferenceState, SetupSize } from "./InfraSetup.schema.ts"
-import { OnePasswordFailure, SetupStopped, TakenLine } from "./InfraSetup.schema.ts"
+import { EnvLine, OnePasswordFailure, SetupStopped, TakenLine, envLinesOf, envTextOf } from "./InfraSetup.schema.ts"
 
 /** The file of `op://` references, from the repository's root. */
 export const opEnvFile = "packages/infra/env/op.env"
@@ -203,19 +203,20 @@ export const withReference = (input: {
   readonly name: string
   readonly reference: string
 }): string => {
-  const { text, name } = input
-  const line = `${name}=${input.reference}`
-  const lines = Str.split("\n")(text)
-  const at = A.findFirstIndex(lines, (one) => new RegExp(`^#\\s*${name}=`).test(Str.trim(one)))
-  return O.match(at, {
-    onNone: () => `${Str.endsWith("\n")(text) || Str.isEmpty(text) ? text : `${text}\n`}${line}\n`,
-    onSome: (index) =>
-      A.join(
-        A.map(lines, (one, i) => (i === index ? line : one)),
-        "\n"
-      )
-  })
+  const lines = envLinesOf(input.text)
+  const given = EnvLine.cases.Assignment.make({ name: input.name, value: input.reference })
+  const at = A.findFirstIndex(lines, (one) => EnvLine.guards.Commented(one) && one.name === input.name)
+  return envTextOf(
+    O.match(at, {
+      // At the end, on a line of its own, the file ending with a line break: its last empty line stays last.
+      onNone: () => [...(O.exists(A.last(lines), isEmptyLine) ? A.dropRight(lines, 1) : lines), given, emptyLine],
+      onSome: (index) => A.map(lines, (one, i) => (i === index ? given : one))
+    })
+  )
 }
+
+const emptyLine = EnvLine.cases.Other.make({ text: "" })
+const isEmptyLine = (line: EnvLine): boolean => EnvLine.guards.Other(line) && Str.isEmpty(line.text)
 
 /**
  * Whether a failed call's error lines are 1Password's own: `op` writes `[ERROR] <date> <time> <what>`, and a client

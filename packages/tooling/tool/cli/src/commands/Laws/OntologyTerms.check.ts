@@ -173,12 +173,14 @@ export const OntologyTermsFinding = S.TaggedUnion({
     why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
   },
   At: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
+    file: S.String.pipe(S.annotateKey({ description: "The file, from the root" })),
+    line: S.Int.pipe(S.annotateKey({ description: "The line, from 1" })),
     rule: OntologyRule.pipe(S.annotateKey({ description: "The rule of report 14 section 6.7 that refuses it" })),
     what: S.String.pipe(S.annotateKey({ description: "What is refused and what to write, in one sentence" }))
   },
   Unread: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line the law stopped at, as file:line" })),
+    file: S.String.pipe(S.annotateKey({ description: "The file the law stopped in, from the root" })),
+    line: S.Int.pipe(S.annotateKey({ description: "The line it stopped at, from 1" })),
     why: S.String.pipe(S.annotateKey({ description: "Why the law did not read the file, in words" }))
   }
 }).pipe(
@@ -219,7 +221,8 @@ export declare namespace OntologyTermsFinding {
   export namespace At {
     export interface Encoded {
       readonly _tag: "At"
-      readonly place: string
+      readonly file: string
+      readonly line: number
       readonly rule: OntologyRule.Encoded
       readonly what: string
     }
@@ -228,7 +231,8 @@ export declare namespace OntologyTermsFinding {
   export namespace Unread {
     export interface Encoded {
       readonly _tag: "Unread"
-      readonly place: string
+      readonly file: string
+      readonly line: number
       readonly why: string
     }
   }
@@ -247,34 +251,26 @@ export const ontologyTermsSentence: (finding: OntologyTermsFinding) => Line = On
     ),
   Refused: () => err("ontology-terms:check FAIL  the vocabulary's marks or its module are used as the design forbids:"),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ place, rule, what }) => err(`${place}  rule ${rule}: ${what}`),
-  Unread: ({ place, why }) => err(`${place}  ${why}`)
+  At: ({ file, line, rule, what }) => err(`${file}:${line}  rule ${rule}: ${what}`),
+  Unread: ({ file, line, why }) => err(`${file}:${line}  ${why}`)
 })
 
-const lineIn = (place: string): number =>
-  Number(
-    O.getOrElse(
-      O.map(Str.match(/\d+$/)(place), (match) => match[0]),
-      () => "0"
-    )
-  )
-
-/** A refusal's line, read back from its place. */
-const lineOfPlace = (finding: OntologyTermsFinding): number =>
+/** A refusal's line; a finding with no place sorts first. */
+const lineOf = (finding: OntologyTermsFinding): number =>
   OntologyTermsFinding.match(finding, {
     Clean: () => 0,
     Refused: () => 0,
     Unlisted: () => 0,
-    At: ({ place }) => lineIn(place),
-    Unread: ({ place }) => lineIn(place)
+    At: ({ line }) => line,
+    Unread: ({ line }) => line
   })
-const byLine = Order.mapInput(Order.Number, lineOfPlace)
+const byLine = Order.mapInput(Order.Number, lineOf)
 
 const at: {
   (line: number, rule: OntologyRule, what: string): (file: string) => OntologyTermsFinding.At
   (file: string, line: number, rule: OntologyRule, what: string): OntologyTermsFinding.At
 } = dual(4, (file: string, line: number, rule: OntologyRule, what: string): OntologyTermsFinding.At =>
-  OntologyTermsFinding.cases.At.make({ place: `${file}:${line}`, rule, what })
+  OntologyTermsFinding.cases.At.make({ file, line, rule, what })
 )
 
 /** Every string a conditional `exports` or `imports` target leads to: a string, or the leaves of an object of conditions. */
@@ -534,7 +530,8 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
     return [
       OntologyTermsFinding.cases.Refused.make({}),
       OntologyTermsFinding.cases.Unread.make({
-        place: `${enrolmentList}:1`,
+        file: enrolmentList,
+        line: 1,
         why: "the enrolment list could not be read as a list of file, export and as: no mark was checked"
       })
     ]
@@ -595,7 +592,8 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
             ...texts,
             ...bases,
             OntologyTermsFinding.cases.Unread.make({
-              place: `${file}:${line}`,
+              file,
+              line,
               why: unreadSentence(unread)
             })
           ],
