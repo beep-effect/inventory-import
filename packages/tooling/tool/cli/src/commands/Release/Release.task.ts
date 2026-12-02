@@ -1127,6 +1127,12 @@ const notReleaseCommit =
   (why: string): TagFinding =>
     TagFinding.cases.NotAReleaseCommit.make({ tag, why })
 
+/** A change a release commit may make to a file: a plain file (mode 100644) edited, its status `M`. */
+const isPlainEdit = S.is(S.Struct({ mode: S.Literal("100644"), status: S.Literal("M") }))
+
+/** The other change a release commit may make: the notes file added as a plain file, its status `A`. */
+const isNotesAdded = S.is(S.Struct({ mode: S.Literal("100644"), status: S.Literal("A"), path: S.Literal(notesFile) }))
+
 const tagPathProblem = Effect.fnUntraced(function* ({
   tag,
   under,
@@ -1155,10 +1161,7 @@ const tagPathProblem = Effect.fnUntraced(function* ({
       )
     )
   }
-  const odd = A.filter(
-    changed,
-    (one) => one.mode !== "100644" || !(one.status === "M" || (one.status === "A" && one.path === notesFile))
-  )
+  const odd = A.filter(changed, (one) => !isPlainEdit(one) && !isNotesAdded(one))
   if (A.isReadonlyArrayNonEmpty(odd)) {
     return O.some(
       notReleaseCommit(tag)(

@@ -59,6 +59,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -309,16 +310,47 @@ declare namespace Carried {
     readonly from: A.NonEmptyReadonlyArray<string>
   }
 }
-const isCarried = S.is(S.toType(Carried))
 
-/** A file's line: its four counts alone, or carried from files main's baseline names. */
-const BaselineLine = S.Union([Held, Carried]).pipe(
+/** A file's line as the law reads it: its four counts alone, or carried from files main's baseline names. */
+const StoredLine = S.TaggedUnion({
+  Alone: { held: Held.pipe(S.annotateKey({ description: "How many of each kind the file may hold" })) },
+  Carried: {
+    held: Held.pipe(S.annotateKey({ description: "How many of each kind the file may hold" })),
+    from: FromPaths.pipe(S.annotateKey({ description: "The files main's baseline names that its places came from" }))
+  }
+})
+
+/** A line stored as its four counts alone, read as `Alone`; written back as the counts. */
+const AloneLine = Held.pipe(
+  S.decodeTo(
+    S.toType(StoredLine.cases.Alone),
+    SchemaTransformation.transform({
+      decode: (held: Held) => StoredLine.cases.Alone.make({ held }),
+      encode: (line): Held => line.held
+    })
+  )
+)
+
+/** A line stored carried, read as `Carried`; written back as it was stored. */
+const CarriedLine = Carried.pipe(
+  S.decodeTo(
+    S.toType(StoredLine.cases.Carried),
+    SchemaTransformation.transform({
+      decode: (carried: Carried) => StoredLine.cases.Carried.make({ held: carried.held, from: carried.from }),
+      encode: (line) => Carried.make({ held: line.held, from: line.from })
+    })
+  )
+)
+
+/** A file's line: its four counts alone, or carried from files main's baseline names; stored as it always was. */
+const BaselineLine = S.Union([AloneLine, CarriedLine]).pipe(
+  S.toTaggedUnion("_tag"),
   $I.annoteSchema("DefaultsLine", { description: "A file's four counts, alone or carried from files main names" })
 )
 type BaselineLine = typeof BaselineLine.Type
 
 /** What a line lets its file hold. */
-const heldOf = (line: BaselineLine): Held => (isCarried(line) ? line.held : line)
+const heldOf = (line: BaselineLine): Held => line.held
 
 /**
  * The baseline as it is stored. A file it does not name holds nothing, which is the state every file ends in.
@@ -905,7 +937,7 @@ export const defaults: {
     const lines = O.match(stored, { onNone: (): DefaultsBaseline["files"] => ({}), onSome: (one) => one.files })
     const baseline: Readonly<Record<string, Held>> = R.map(lines, heldOf)
     const carried: Readonly<Record<string, Carried["from"]>> = R.filterMap(lines, (line) =>
-      isCarried(line) ? Result.succeed(line.from) : Result.failVoid
+      BaselineLine.guards.Carried(line) ? Result.succeed(line.from) : Result.failVoid
     )
     // A baseline written before the reader counted more holds numbers of fewer things: every file would be over it for
     // code nobody touched. `--write` records the tree anew, as it does with no baseline, and until then the run says so.

@@ -342,7 +342,7 @@ export const namesFaultsOf = (input: {
   readonly nested: ReadonlyArray<UiComponent>
 }): ReadonlyArray<ComponentNamesAt> =>
   A.sort(
-    input.kind === "screen"
+    NamedFileKind.is.screen(input.kind)
       ? A.appendAll(
           screenFaults(input),
           A.map(input.nested, (component): ComponentNamesAt =>
