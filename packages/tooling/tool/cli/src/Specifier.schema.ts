@@ -69,7 +69,7 @@ export class RelativeSpecifier extends S.Opaque<RelativeSpecifier, { readonly br
   S.Struct({
     kind: S.tag("relative"),
     written,
-    path: S.String.pipe(S.annotateKey({ description: "The path, without a leading ! or a ?query" }))
+    path: S.String.pipe(S.annotateKey({ description: "The path, without a leading !, a ?query or a #fragment" }))
   }).pipe($I.annoteSchema("RelativeSpecifier", { description: "A path from the importing file" }))
 ) {}
 
@@ -115,7 +115,9 @@ export class AliasSpecifier extends S.Opaque<AliasSpecifier, { readonly brand: u
   S.Struct({
     kind: S.tag("alias"),
     written,
-    path: S.String.pipe(S.annotateKey({ description: "The aliased path, without a leading ! or a ?query" }))
+    path: S.String.pipe(
+      S.annotateKey({ description: "The aliased path, without a leading !, a ?query or a #fragment" })
+    )
   }).pipe($I.annoteSchema("AliasSpecifier", { description: "A name the build maps to a path" }))
 ) {}
 
@@ -160,7 +162,11 @@ export declare namespace PackageSpecifier {
  * @category schemas
  */
 export class AbsoluteSpecifier extends S.Opaque<AbsoluteSpecifier, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("absolute"), written }).pipe(
+  S.Struct({
+    kind: S.tag("absolute"),
+    written,
+    path: S.String.pipe(S.annotateKey({ description: "The text, without a leading !, a ?query or a #fragment" }))
+  }).pipe(
     $I.annoteSchema("AbsoluteSpecifier", { description: "A specifier that is no path, built-in, alias or package" })
   )
 ) {}
@@ -170,6 +176,7 @@ export declare namespace AbsoluteSpecifier {
   export interface Encoded {
     readonly kind: "absolute"
     readonly written: string
+    readonly path: string
   }
 }
 
@@ -201,9 +208,10 @@ export declare namespace ModuleSpecifierParts {
 /** A package's name as npm allows it, with or without a scope, and the path inside it (`Boundaries.check.ts`). */
 const packageName = /^((?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*)(?:\/([A-Za-z0-9._~@/-]*))?$/
 
-/** A specifier read into its parts, from the text without a leading `!` and a `?query`. */
+/** A specifier read into its parts, from the text without a leading `!`, a `?query` and a `#fragment`. */
 const specifierPartsOf = (text: string): ModuleSpecifierParts.Encoded => {
-  const bare = pipe(text, Str.replace(/^!/, ""), Str.replace(/\?.*$/, ""))
+  // A `#` that leads is an alias's mark; any later `?` or `#` begins a query or a fragment, which name no file.
+  const bare = pipe(text, Str.replace(/^!/, ""), Str.replace(/(?!^)[?#].*$/, ""))
   if (Str.startsWith(".")(bare)) return { kind: "relative", written: text, path: bare }
   if (Str.startsWith("#")(bare) || Str.startsWith("@/")(bare) || Str.startsWith("~/")(bare)) {
     return { kind: "alias", written: text, path: bare }
@@ -217,7 +225,7 @@ const specifierPartsOf = (text: string): ModuleSpecifierParts.Encoded => {
     return { kind: "builtin", written: text, scheme, name }
   }
   return O.match(Str.match(packageName)(bare), {
-    onNone: (): ModuleSpecifierParts.Encoded => ({ kind: "absolute", written: text }),
+    onNone: (): ModuleSpecifierParts.Encoded => ({ kind: "absolute", written: text, path: bare }),
     onSome: (found): ModuleSpecifierParts.Encoded => ({
       kind: "package",
       written: text,
@@ -249,6 +257,34 @@ export type ModuleSpecifier = typeof ModuleSpecifier.Type
 export declare namespace ModuleSpecifier {
   export type Encoded = string
 }
+
+/**
+ * A module specifier read into what it names. The decode never fails: anything that is no path, built-in, alias or
+ * package is read as `absolute`.
+ *
+ * @example readModuleSpecifier("@beep/schema/LiteralKit") // Some(PackageSpecifier { name: "@beep/schema", subpath: Some("LiteralKit") })
+ */
+export const readModuleSpecifier = (text: string): O.Option<ModuleSpecifier> => S.decodeOption(ModuleSpecifier)(text)
+
+/**
+ * The package a specifier names, by its name with its scope; none for a path, a built-in, an alias or anything else.
+ *
+ * @example packageNameOf("effect/Schema") // Some("effect")
+ */
+export const packageNameOf = (text: string): O.Option<string> =>
+  O.flatMap(readModuleSpecifier(text), (parts) =>
+    ModuleSpecifierParts.guards.package(parts) ? O.some(parts.name) : O.none()
+  )
+
+/**
+ * The path a relative specifier names, its `?query` and `#fragment` cut off; none for any other specifier.
+ *
+ * @example relativePathOf("./a.csv?raw") // Some("./a.csv")
+ */
+export const relativePathOf = (text: string): O.Option<string> =>
+  O.flatMap(readModuleSpecifier(text), (parts) =>
+    ModuleSpecifierParts.guards.relative(parts) ? O.some(parts.path) : O.none()
+  )
 
 /**
  * The kinds of dependency spec.

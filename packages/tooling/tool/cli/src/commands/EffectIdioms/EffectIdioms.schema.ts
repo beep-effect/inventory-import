@@ -352,3 +352,67 @@ export type ExportPattern = typeof ExportPattern.Type
 export declare namespace ExportPattern {
   export type Encoded = string
 }
+
+const tableSpecifier = S.String.pipe(S.annotateKey({ description: "The import specifier the problem names" }))
+
+/**
+ * One way the curated tables disagree with the installed modules: a module neither table places, a module both do, a
+ * needs or exclusion key that is not installed, or an overlay key the index does not list.
+ *
+ * @category models
+ */
+export const TableProblem = S.TaggedUnion({
+  Unplaced: { specifier: tableSpecifier },
+  Doubled: { specifier: tableSpecifier },
+  Stale: { specifier: tableSpecifier },
+  StaleOverlay: { specifier: tableSpecifier }
+}).pipe($I.annoteSchema("TableProblem", { description: "One way the curated tables disagree with what is installed" }))
+
+/** The decoded value of `TableProblem`. */
+export type TableProblem = typeof TableProblem.Type
+
+/** The encoded value of `TableProblem`, written out, and each of its cases. */
+export declare namespace TableProblem {
+  export type Unplaced = Extract<TableProblem, { readonly _tag: "Unplaced" }>
+  export namespace Unplaced {
+    export interface Encoded {
+      readonly _tag: "Unplaced"
+      readonly specifier: string
+    }
+  }
+  export type Doubled = Extract<TableProblem, { readonly _tag: "Doubled" }>
+  export namespace Doubled {
+    export interface Encoded {
+      readonly _tag: "Doubled"
+      readonly specifier: string
+    }
+  }
+  export type Stale = Extract<TableProblem, { readonly _tag: "Stale" }>
+  export namespace Stale {
+    export interface Encoded {
+      readonly _tag: "Stale"
+      readonly specifier: string
+    }
+  }
+  export type StaleOverlay = Extract<TableProblem, { readonly _tag: "StaleOverlay" }>
+  export namespace StaleOverlay {
+    export interface Encoded {
+      readonly _tag: "StaleOverlay"
+      readonly specifier: string
+    }
+  }
+  export type Encoded = Unplaced.Encoded | Doubled.Encoded | Stale.Encoded | StaleOverlay.Encoded
+}
+
+/**
+ * The line a table problem is said in.
+ *
+ * @example tableProblemSentence(TableProblem.cases.Stale.make({ specifier: "effect/Gone" })) // "stale: effect/Gone is not installed"
+ * @category formatting
+ */
+export const tableProblemSentence = TableProblem.match({
+  Unplaced: ({ specifier }) => `unplaced: ${specifier} is in neither the needs nor the exclusion table`,
+  Doubled: ({ specifier }) => `doubled: ${specifier} is in both the needs and the exclusion table`,
+  Stale: ({ specifier }) => `stale: ${specifier} is not installed`,
+  StaleOverlay: ({ specifier }) => `stale overlay: ${specifier} is not a listed module`
+})
