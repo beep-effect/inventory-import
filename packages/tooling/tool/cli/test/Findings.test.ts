@@ -445,7 +445,7 @@ members<StrictFinding>("quality strict", StrictFinding, strictSentence, {
   ],
   More: [StrictFinding.cases.More.make({ count: 213 }), "out:     and 213 more (--all lists them)"],
   Total: [
-    StrictFinding.cases.Total.make({ total: 283, ceiling: 283, seconds: "1.6" }),
+    StrictFinding.cases.Total.make({ total: 283, ceiling: 283, seconds: 1.6 }),
     "out: Total: 283, ceiling 283 (1.6 s)."
   ],
   Above: [

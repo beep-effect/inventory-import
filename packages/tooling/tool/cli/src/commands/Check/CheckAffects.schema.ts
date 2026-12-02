@@ -13,38 +13,16 @@ import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
-import { alwaysRunMatch, alwaysRunWhy, ownerOf, reachedFrom } from "./CheckProfile.schema.ts"
+import { ProfilePackage, alwaysRunMatch, alwaysRunWhy, ownerOf, reachedFrom } from "./CheckProfile.schema.ts"
 
 const $I = $RepoCliId.create("commands/Check/CheckAffects.schema")
-
-/** One workspace as the selection reads it. */
-export class AffectsPackage extends S.Opaque<AffectsPackage, { readonly brand: unique symbol }>()(
-  S.Struct({
-    name: S.NonEmptyString.pipe(S.annotateKey({ description: "The workspace's package name" })),
-    dir: S.NonEmptyString.pipe(
-      S.annotateKey({ description: "Its folder, from the repository's root, no slash at the end" })
-    ),
-    dependencies: S.Array(S.String).pipe(
-      S.annotateKey({ description: "Runtime, development and peer dependency names" })
-    )
-  }).pipe($I.annoteSchema("AffectsPackage", { description: "A workspace's folder and dependency edges" }))
-) {}
-
-/** The encoded value of `AffectsPackage`, written out. */
-export declare namespace AffectsPackage {
-  export interface Encoded {
-    readonly name: string
-    readonly dir: string
-    readonly dependencies: ReadonlyArray<string>
-  }
-}
 
 /** Everything the selection needs, read from git and the manifests. */
 export class AffectsInput extends S.Opaque<AffectsInput, { readonly brand: unique symbol }>()(
   S.Struct({
     base: S.NonEmptyString.pipe(S.annotateKey({ description: "The commit the change is compared with" })),
     subjects: S.Array(S.NonEmptyString).pipe(S.annotateKey({ description: "The workspaces the job exercises" })),
-    packages: S.Array(AffectsPackage).pipe(S.annotateKey({ description: "Every workspace" })),
+    packages: S.Array(ProfilePackage).pipe(S.annotateKey({ description: "Every workspace, as the profile reads it" })),
     changedFiles: S.Array(S.String).pipe(
       S.annotateKey({ description: "Paths changed since the base, from the repository's root" })
     )
@@ -56,7 +34,7 @@ export declare namespace AffectsInput {
   export interface Encoded {
     readonly base: string
     readonly subjects: ReadonlyArray<string>
-    readonly packages: ReadonlyArray<AffectsPackage.Encoded>
+    readonly packages: ReadonlyArray<ProfilePackage.Encoded>
     readonly changedFiles: ReadonlyArray<string>
   }
 }

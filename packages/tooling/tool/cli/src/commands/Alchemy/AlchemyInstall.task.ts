@@ -22,6 +22,7 @@ import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -31,7 +32,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readEntries, readLine } from "../../Text.schema.ts"
 import type { Pin } from "./Alchemy.schema.ts"
-import { InstalledManifest } from "./Alchemy.schema.ts"
+import { InstalledManifest, ProxyAsked } from "./Alchemy.schema.ts"
 import { lockEntry, registryHost } from "./AlchemyPin.rules.ts"
 import { RefusingProxy } from "./RefusingProxy.service.ts"
 
@@ -108,6 +109,15 @@ const copied = Effect.fn("AlchemyInstall.copied")(function* (
 })
 
 /** A value an installed manifest holds, as the script's f-string printed it. */
+/** Two requests the proxy was sent alike: the same verdict, for the same host. */
+const sameAsked = S.toEquivalence(ProxyAsked)
+
+/** The requests in the order the run lists them: by verdict, then by host. */
+const byVerdictThenHost: Order.Order<ProxyAsked> = Order.combine(
+  Order.mapInput(Order.String, (one: ProxyAsked) => one.verdict),
+  Order.mapInput(Order.String, (one: ProxyAsked) => one.host)
+)
+
 const said = (value: unknown): string => (P.isString(value) ? value : P.isUndefined(value) ? "None" : `${value}`)
 
 /**
@@ -148,13 +158,12 @@ export const installWithoutRegistry = Effect.fn("AlchemyInstall.installWithoutRe
     }
   })
   const asked = yield* proxy.asked
-  const counted = A.sort(A.dedupe(A.map(asked, ({ verdict, host }) => `${verdict}\u0000${host}`)), Order.String)
+  const counted = A.sort(A.dedupeWith(asked, sameAsked), byVerdictThenHost)
   yield* Effect.forEach(
     counted,
-    (key) => {
-      const [verdict = "", host = ""] = Str.split(key, "\u0000")
-      const count = A.length(A.filter(asked, (one) => one.verdict === verdict && one.host === host))
-      return Console.error(`  ${verdict}: ${host} (${count})`)
+    (one) => {
+      const count = A.length(A.filter(asked, (other) => sameAsked(one, other)))
+      return Console.error(`  ${one.verdict}: ${one.host} (${count})`)
     },
     { concurrency: 1, discard: true }
   )
