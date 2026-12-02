@@ -21,4 +21,10 @@ types those words and refuses unknown ones be built?
 3. If a real package in the repository turns out to use a word no table knows, the lane stops and tells the
    orchestrator before choosing what that word should be.
 
-Census lines 165, 166, 167 and 217 then move to moved. Line 167 had been kept in part 10.
+Census lines 165, 166 and 167 then move to moved. Line 167 had been kept in part 10.
+
+**A correction, the same night.** The question named line 217 as well. That line is the Promises law's mapping of an
+oxlint diagnostic (`Promises.check.ts:414`), kept with a reason of its own. Lines 165 and 166 only cite it as a
+precedent. The orchestrator confirmed that part 12 moves 165, 166 and 167, and that 217 stays kept. It also kept two
+refusals beyond the letter of condition 2: a package outside `apps/` with no family, and a context's package with no
+layer. They are the same gap, and no real package is either.
