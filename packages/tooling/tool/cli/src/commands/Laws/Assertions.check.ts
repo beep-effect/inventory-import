@@ -11,6 +11,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -84,11 +85,27 @@ const walked = (root: Node): { readonly nodes: ReadonlyArray<Node>; readonly par
   return { nodes, parents }
 }
 
+/**
+ * One use of the unsafe helper: a direct call with a nonempty string-literal reason, or an indirect use (an alias, a
+ * value handed on, a re-export, a reason that is not a literal) that names no reason the ledger can count.
+ *
+ * @category models
+ */
+export type UnsafeCall = Data.TaggedEnum<{
+  readonly Literal: { readonly reason: string }
+  readonly Indirect: {}
+}>
+
+/**
+ * The constructors and guards of `UnsafeCall`.
+ *
+ * @category models
+ */
+export const UnsafeCall = Data.taggedEnum<UnsafeCall>()
+const indirectCall: UnsafeCall = UnsafeCall.Indirect()
+
 /** Reads calls to the unsafe helper, following named import aliases and namespace imports. */
-export const unsafeCalls = (input: {
-  readonly file: string
-  readonly source: string
-}): ReadonlyArray<{ readonly reason: string; readonly literal: boolean }> => {
+export const unsafeCalls = (input: { readonly file: string; readonly source: string }): ReadonlyArray<UnsafeCall> => {
   const read = parsedAs(input)
   if (O.isNone(read.program)) return []
   const { nodes, parents } = walked(read.program.value)
@@ -186,13 +203,13 @@ export const unsafeCalls = (input: {
         reason.type === "Literal" &&
         P.isString(reason["value"]) &&
         Str.isNonEmpty(Str.trim(reason["value"]))
-        ? { reason: reason["value"], literal: true }
-        : { reason: "", literal: false }
+        ? UnsafeCall.Literal({ reason: reason["value"] })
+        : indirectCall
     )
   })
   return A.appendAll(
     calls,
-    A.map(indirect, () => ({ reason: "", literal: false }))
+    A.map(indirect, () => indirectCall)
   )
 }
 
@@ -670,17 +687,21 @@ const unsafeCallCounts = ({
   calls
 }: {
   readonly file: string
-  readonly calls: ReturnType<typeof unsafeCalls>
+  readonly calls: ReadonlyArray<UnsafeCall>
 }): { readonly counts: Record<string, number>; readonly invalid: ReadonlyArray<string> } => {
   const invalid: Array<string> = []
   let counts: Record<string, number> = {}
-  for (const call of calls) {
-    if (!call.literal)
-      invalid.push(
-        `${file} unsafeAssert requires a direct call with a nonempty string-literal reason; helper values cannot be aliased or re-exported`
-      )
-    else counts = { ...counts, [call.reason]: O.getOrElse(R.get(counts, call.reason), () => 0) + 1 }
-  }
+  for (const call of calls)
+    UnsafeCall.$match(call, {
+      Indirect: () => {
+        invalid.push(
+          `${file} unsafeAssert requires a direct call with a nonempty string-literal reason; helper values cannot be aliased or re-exported`
+        )
+      },
+      Literal: ({ reason }) => {
+        counts = { ...counts, [reason]: O.getOrElse(R.get(counts, reason), () => 0) + 1 }
+      }
+    })
   return { counts, invalid }
 }
 

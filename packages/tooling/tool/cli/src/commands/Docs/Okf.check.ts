@@ -19,6 +19,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -279,11 +280,13 @@ const ReportLineText = S.String.pipe(
   })
 )
 
-/** What one bundle found, and whether to stop there. */
-interface Step {
-  readonly found: ReadonlyArray<OkfFinding>
-  readonly stop: boolean
-}
+/** What one bundle found: stop there with it, or go on to the next bundle. */
+type Step = Data.TaggedEnum<{
+  readonly Stop: { readonly found: ReadonlyArray<OkfFinding> }
+  readonly Continue: { readonly found: ReadonlyArray<OkfFinding> }
+}>
+const Step = Data.taggedEnum<Step>()
+const stops = Step.$is("Stop")
 
 /**
  * Validates the three bundles in order and stops at the first that fails; `verbose` prints the validator's full
@@ -316,26 +319,24 @@ export const okf = Effect.fn("Okf.okf")(function* (
   const checkBundle = Effect.fn("Okf.checkBundle")(function* (bundle: Bundle): Effect.fn.Return<Step, RepoError> {
     const files = yield* repo.files(repo.join(repo.root, bundle))
     const expected = A.filter(files, Str.endsWith(".md")).length
-    if (expected === 0) return { found: [OkfFinding.cases.NoMarkdown.make({ bundle })], stop: true }
+    if (expected === 0) return Step.Stop({ found: [OkfFinding.cases.NoMarkdown.make({ bundle })] })
     // Both of the validator's streams as one, in the order it wrote them.
     const answer = yield* repo.run("bash", ["-c", 'bash "$0" "$1" 2>&1', validator, bundle])
     const report = Str.replace(/\n+$/, "")(answer.stdout)
     const reportLines = A.flatMap(Str.split("\n")(report), (line) => O.toArray(S.decodeOption(ReportLineText)(line)))
     const scanned = A.map(A.filter(reportLines, ReportLine.guards.Scanned), ({ count }) => count)
     if (answer.code !== 0 || !Str.includes("Bundle is OKF v0.2 conformant")(report)) {
-      return {
-        found: [OkfFinding.cases.Printed.make({ text: report }), OkfFinding.cases.NotConformant.make({ bundle })],
-        stop: true
-      }
+      return Step.Stop({
+        found: [OkfFinding.cases.Printed.make({ text: report }), OkfFinding.cases.NotConformant.make({ bundle })]
+      })
     }
     if (!(scanned.length === 1 && A.contains(scanned, expected))) {
-      return {
+      return Step.Stop({
         found: [
           OkfFinding.cases.Printed.make({ text: report }),
           OkfFinding.cases.ScannedWrong.make({ bundle, scanned, expected })
-        ],
-        stop: true
-      }
+        ]
+      })
     }
     // A status the bundle's README names is the bundle's own: its warning is dropped. One it does not name is refused.
     const statuses = A.filter(reportLines, ReportLine.guards.UnknownStatus)
@@ -346,15 +347,14 @@ export const okf = Effect.fn("Okf.okf")(function* (
     const named = statusesNamed(readme)
     if (asked) {
       if (A.isReadonlyArrayEmpty(named))
-        return { found: [OkfFinding.cases.StatusesUnnamed.make({ bundle })], stop: true }
+        return Step.Stop({ found: [OkfFinding.cases.StatusesUnnamed.make({ bundle })] })
       const refused = A.filter(statuses, ({ status }) => !A.contains(named, status))
       if (A.isReadonlyArrayNonEmpty(refused)) {
-        return {
+        return Step.Stop({
           found: A.map(refused, ({ file, status }) =>
             OkfFinding.cases.UnknownStatus.make({ bundle, file, status, named })
-          ),
-          stop: true
-        }
+          )
+        })
       }
     }
     // A decision file's title is its one line: the description the format recommends would say it twice. A status
@@ -369,13 +369,13 @@ export const okf = Effect.fn("Okf.okf")(function* (
     const shown: ReadonlyArray<OkfFinding> = verbose
       ? [OkfFinding.cases.Printed.make({ text: report })]
       : A.map(A.filter(reportLines, warns), ({ text }) => OkfFinding.cases.Printed.make({ text }))
-    return { found: A.append(shown, OkfFinding.cases.Conformant.make({ bundle, files: expected })), stop: false }
+    return Step.Continue({ found: A.append(shown, OkfFinding.cases.Conformant.make({ bundle, files: expected })) })
   })
 
   const first = yield* checkBundle("docs")
-  if (first.stop) return first.found
+  if (stops(first)) return first.found
   const second = yield* checkBundle("explorations")
-  if (second.stop) return A.appendAll(first.found, second.found)
+  if (stops(second)) return A.appendAll(first.found, second.found)
   const third = yield* checkBundle("goals")
   return A.flatten([first.found, second.found, third.found])
 })
