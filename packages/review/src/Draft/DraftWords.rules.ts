@@ -29,6 +29,7 @@ import { Why } from "../Region/values/Why.value.ts"
 import { ReviewText } from "./ReviewText.rules.ts"
 import { AppliedHow } from "./values/AppliedHow.value.ts"
 import { CellMark } from "./values/CellMark.value.ts"
+import { CellText } from "./values/CellText.value.ts"
 import type { FixGroup } from "./values/FixGroup.value.ts"
 import { GroupHeading } from "./values/GroupHeading.value.ts"
 import { RowView } from "./values/RowView.value.ts"
@@ -137,7 +138,8 @@ export const weakGuess = Fix.weakGuess
 /**
  * A `low` fix, and one whose source gave no confidence, is a question for the person, not something to accept: asked,
  * never applied in one press or for a group (Benjamin, 2026-11-26, as for a stored proposal with none). Its choices
- * are `to` and the alternatives.
+ * are `to` and the alternatives. An alternative longer than a spreadsheet cell holds is never offered: picking it
+ * would write a value no decision can hold (Benjamin, 2026-12-01).
  */
 export const choicesOf = (fix: {
   readonly to: string
@@ -146,7 +148,7 @@ export const choicesOf = (fix: {
 }): O.Option<ReadonlyArray<string>> =>
   O.map(
     O.liftPredicate(fix, (fix) => O.match(fix.confidence, { onNone: () => true, onSome: Confidence.is.low })),
-    Why.choiceValues
+    (fix) => [fix.to, ...A.filter(fix.why.alternatives, S.is(CellText))]
   )
 
 /** What a button that takes `value` says for it: the fix's own words for the value (`why.labels`), else the value. */
