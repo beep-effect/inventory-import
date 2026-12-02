@@ -9,7 +9,9 @@
 import type * as A from "effect/Array"
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import type * as SemVer from "effect/SemVer"
+import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -298,4 +300,55 @@ export declare namespace EffectPackageManifest {
     readonly os?: ReadonlyArray<string>
     readonly cpu?: ReadonlyArray<string>
   }
+}
+
+/**
+ * An exports-map key with one `*`, taken apart: what comes before the star and what after.
+ *
+ * @category schemas
+ */
+export class ExportPatternParts extends S.Opaque<ExportPatternParts, { readonly brand: unique symbol }>()(
+  S.Struct({
+    base: S.String.pipe(S.annotateKey({ description: "The key before its star" })),
+    trailer: S.String.pipe(S.annotateKey({ description: "The key after its star" }))
+  }).pipe($I.annoteSchema("ExportPatternParts", { description: "An exports-map pattern key, taken apart at its star" }))
+) {}
+
+/** The encoded value of `ExportPatternParts`, written out. */
+export declare namespace ExportPatternParts {
+  export interface Encoded {
+    readonly base: string
+    readonly trailer: string
+  }
+}
+
+/** A pattern key taken apart, once its one star is checked. */
+const patternPartsOf = (key: string): ExportPatternParts.Encoded => {
+  const [base = "", trailer = ""] = Str.split("*")(key)
+  return { base, trailer }
+}
+
+/**
+ * An exports-map key with exactly one `*` (`./*`, `./internal/*.js`), decoded into its base and trailer; encoded, the
+ * key as written. A key with no star, or two, is an exact key, not one of these.
+ *
+ * @example S.decodeOption(ExportPattern)("./*.js") // Some({ base: "./", trailer: ".js" })
+ * @category schemas
+ */
+export const ExportPattern = S.String.check(
+  S.isPattern(/^[^*]*\*[^*]*$/, { expected: "an exports key with exactly one star" })
+).pipe(
+  S.decodeTo(ExportPatternParts, {
+    decode: SchemaGetter.transform(patternPartsOf),
+    encode: SchemaGetter.transform(({ base, trailer }: ExportPatternParts.Encoded) => `${base}*${trailer}`)
+  }),
+  $I.annoteSchema("ExportPattern", { description: "An exports-map pattern key, read for its base and trailer" })
+)
+
+/** The decoded value of `ExportPattern`. */
+export type ExportPattern = typeof ExportPattern.Type
+
+/** The encoded value of `ExportPattern`, written out. */
+export declare namespace ExportPattern {
+  export type Encoded = string
 }

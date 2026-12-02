@@ -215,3 +215,40 @@ export type Frozen = typeof Frozen.Type
 export declare namespace Frozen {
   export type Encoded = { readonly [file: string]: string }
 }
+
+/**
+ * A file of a `decisions/` folder, from the root.
+ *
+ * @example S.is(DecisionFile)("goals/x/decisions/2026-12-01-a.md") // true
+ * @category schemas
+ */
+export const DecisionFile = S.String.check(
+  S.isPattern(/(^|\/)decisions\/[^/]+\.md$/, { expected: "a file of a decisions/ folder" })
+).pipe($I.annoteSchema("DecisionFile", { description: "A file of a `decisions/` folder, from the root" }))
+
+/** The decoded value of `DecisionFile`. */
+export type DecisionFile = typeof DecisionFile.Type
+
+/** The encoded value of `DecisionFile`, written out. */
+export declare namespace DecisionFile {
+  export type Encoded = string
+}
+
+/**
+ * A decision file's name: `<date>-<slug>.md`.
+ *
+ * @example S.is(DecisionFileName)("2026-12-01-a-choice.md") // true
+ * @example S.is(DecisionFileName)("choice.md") // false
+ * @category schemas
+ */
+export const DecisionFileName = S.String.check(
+  S.isPattern(/^\d{4}-\d{2}-\d{2}-[a-z0-9]+(-[a-z0-9]+)*\.md$/, { expected: "a name of the form <date>-<slug>.md" })
+).pipe($I.annoteSchema("DecisionFileName", { description: "A decision file's name: `<date>-<slug>.md`" }))
+
+/** The decoded value of `DecisionFileName`. */
+export type DecisionFileName = typeof DecisionFileName.Type
+
+/** The encoded value of `DecisionFileName`, written out. */
+export declare namespace DecisionFileName {
+  export type Encoded = string
+}

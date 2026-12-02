@@ -11,7 +11,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { LogName } from "./Decisions.schema.ts"
+import { DecisionFile, DecisionFileName, LogName } from "./Decisions.schema.ts"
 
 /** The file names of a log: a packet's decisions, and a goal's field verdicts. */
 export const logNames: ReadonlyArray<string> = LogName.literals
@@ -44,10 +44,10 @@ export const folderOf = (file: string): string => pipe(Str.split("/")(file), A.d
 export const isLog = (file: string): boolean => A.contains(logNames, baseName(file))
 
 /** Whether the path is a file of a `decisions/` folder. */
-export const isDecisionFile = (file: string): boolean => /(^|\/)decisions\/[^/]+\.md$/.test(file)
+export const isDecisionFile = (file: string): boolean => S.is(DecisionFile)(file)
 
 /** Whether a decision file is named `<date>-<slug>.md`. */
-export const isNamed = (file: string): boolean => /^\d{4}-\d{2}-\d{2}-[a-z0-9]+(-[a-z0-9]+)*\.md$/.test(baseName(file))
+export const isNamed = (file: string): boolean => S.is(DecisionFileName)(baseName(file))
 
 /** The folder a log's entries go to: `decisions` beside `DECISIONS.md`, `verdicts` beside `VERDICTS.md`. */
 export const folderFor = (log: string): string => {

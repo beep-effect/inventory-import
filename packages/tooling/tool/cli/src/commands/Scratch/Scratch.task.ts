@@ -26,6 +26,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
@@ -38,6 +39,7 @@ import { Repo, toolDisplay } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc, entriesOf, objectOf, renderObject } from "../../Sync.rules.ts"
+import { PathCover } from "../../Text.schema.ts"
 import {
   diagnosticLines,
   expectError,
@@ -583,6 +585,22 @@ class Included extends S.Opaque<Included, { readonly brand: unique symbol }>()(
   S.Struct({ include: S.String.pipe(S.Array, S.optionalKey) })
 ) {}
 
+/**
+ * A tsconfig `include` entry, read for what it names: a file whole (no `*`, and a code or JSON extension), or a
+ * folder, cut at its first `*`, with its closing slash (`src` and `src/**\/*.ts` both name `src/`). Read one way.
+ */
+const IncludeEntry = S.String.pipe(
+  S.decodeTo(PathCover, {
+    decode: SchemaGetter.transform((entry: string): PathCover =>
+      !Str.includes("*")(entry) && /\.(?:[cm]?[jt]sx?|json)$/.test(entry)
+        ? PathCover.cases.File.make({ path: entry })
+        : PathCover.cases.Folder.make({ prefix: `${Str.replace(/\/+$/, "")(Str.replace(/\*.*$/, "")(entry))}/` })
+    ),
+    encode: SchemaGetter.forbidden(() => "an include entry is not written back from what it names")
+  }),
+  $I.annoteSchema("IncludeEntry", { description: "A tsconfig include entry, read as the file or folder it names" })
+)
+
 // What the projects of one workspace read: the `include` of every tsconfig file in its folder, each entry absolute. A
 // folder ends in a slash and stands for everything under it (`src`, and `src/**/*.ts` cut at its first `*`); a file
 // is named whole.
@@ -599,11 +617,17 @@ const includedBy = Effect.fnUntraced(function* (dir: string): Effect.fn.Return<R
     }),
     { concurrency: 1 }
   )
-  return A.map(A.flatten(included), (entry) => {
-    const whole = !Str.includes("*")(entry) && /\.(?:[cm]?[jt]sx?|json)$/.test(entry)
-    const path = repo.normalize(repo.join(dir, Str.replace(/\*.*$/, "")(entry)))
-    return whole ? path : `${Str.replace(/\/+$/, "")(path)}/`
-  })
+  return A.getSomes(
+    A.map(A.flatten(included), (entry) =>
+      O.map(
+        S.decodeOption(IncludeEntry)(entry),
+        PathCover.match({
+          File: ({ path }) => repo.normalize(repo.join(dir, path)),
+          Folder: ({ prefix }) => `${Str.replace(/\/+$/, "")(repo.normalize(repo.join(dir, prefix)))}/`
+        })
+      )
+    )
+  )
 })
 
 /**
