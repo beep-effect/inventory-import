@@ -7,8 +7,13 @@
  * @packageDocumentation
  */
 
-import type * as O from "effect/Option"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaIssue from "effect/SchemaIssue"
+import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -220,4 +225,94 @@ export declare namespace InstalledManifest {
     readonly version?: unknown
     readonly "//"?: unknown
   }
+}
+
+/**
+ * A file the registry serves: the package, and the SHA-256 of its bytes, which its address names.
+ *
+ * @category schemas
+ */
+export class RegistryFile extends S.Opaque<RegistryFile, { readonly brand: unique symbol }>()(
+  S.Struct({
+    package: text("The package's name, its scope included"),
+    sha256: text("The SHA-256 of the file's bytes, as 64 lowercase hex digits")
+  }).pipe($I.annoteSchema("RegistryFile", { description: "A file the registry serves, by package and SHA-256" }))
+) {}
+
+/** The encoded value of `RegistryFile`, written out. */
+export declare namespace RegistryFile {
+  export interface Encoded {
+    readonly package: string
+    readonly sha256: string
+  }
+}
+
+/** An address of the registry: `https://pkg.alchemy.run/<package>/-/<64 hex>.tgz`. */
+const registryAddress = /^https:\/\/pkg\.alchemy\.run\/((?:@[^/]+\/)?[^/]+)\/-\/([0-9a-f]{64})\.tgz$/
+
+/**
+ * An address the registry serves a file from, read into its package and SHA-256; written back as the same address.
+ *
+ * @example S.decodeOption(RegistryAddress)("https://pkg.alchemy.run/alchemy/-/<64 hex>.tgz") // Some({ package: "alchemy", sha256: "<64 hex>" })
+ * @category schemas
+ */
+export const RegistryAddress = S.String.pipe(
+  S.decodeTo(S.toType(RegistryFile), {
+    decode: SchemaGetter.transformEffect((spec: string) =>
+      Effect.mapError(
+        Effect.fromOption(
+          O.flatMap(Str.match(registryAddress)(spec), (found) =>
+            O.map(O.all({ package: A.get(found, 1), sha256: A.get(found, 2) }), RegistryFile.make)
+          )
+        ),
+        () => new SchemaIssue.InvalidValue({ message: "no address of pkg.alchemy.run" }, O.some(spec))
+      )
+    ),
+    encode: SchemaGetter.transform(
+      (file: RegistryFile.Encoded) => `https://pkg.alchemy.run/${file.package}/-/${file.sha256}.tgz`
+    )
+  }),
+  $I.annoteSchema("RegistryAddress", { description: "An address of the registry, read into its package and SHA-256" })
+)
+
+/** The decoded value of `RegistryAddress`. */
+export type RegistryAddress = typeof RegistryAddress.Type
+
+/** The encoded value of `RegistryAddress`, written out. */
+export declare namespace RegistryAddress {
+  export type Encoded = string
+}
+
+/**
+ * A version asked for that is a pinned one: `<version>-<seven hex>`.
+ *
+ * @category schemas
+ */
+export const PinnedSpec = S.String.check(
+  S.isPattern(/^.+-[0-9a-f]{7}$/, { expected: "a version of the form <version>-<seven hex>" })
+).pipe($I.annoteSchema("PinnedSpec", { description: "A pinned version asked for, <version>-<seven hex>" }))
+
+/** The decoded value of `PinnedSpec`. */
+export type PinnedSpec = typeof PinnedSpec.Type
+
+/** The encoded value of `PinnedSpec`, written out. */
+export declare namespace PinnedSpec {
+  export type Encoded = string
+}
+
+/**
+ * A commit of the library as a move asks for it: seven to forty lowercase hex characters.
+ *
+ * @category schemas
+ */
+export const CommitSha = S.String.check(
+  S.isPattern(/^[0-9a-f]{7,40}$/, { expected: "seven to forty lowercase hex characters" })
+).pipe($I.annoteSchema("CommitSha", { description: "A commit of the library, seven to forty hex characters" }))
+
+/** The decoded value of `CommitSha`. */
+export type CommitSha = typeof CommitSha.Type
+
+/** The encoded value of `CommitSha`, written out. */
+export declare namespace CommitSha {
+  export type Encoded = string
 }

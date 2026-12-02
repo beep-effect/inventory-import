@@ -58,7 +58,7 @@ describe("a module specifier", () => {
         "!effect",
         PackageSpecifier.make({ written: "!effect", name: "effect", subpath: O.none() })
       )
-      yield* decoding.succeedEffect("/abs/x", AbsoluteSpecifier.make({ written: "/abs/x" }))
+      yield* decoding.succeedEffect("/abs/x", AbsoluteSpecifier.make({ written: "/abs/x", path: "/abs/x" }))
       yield* asserts
         .encoding()
         .succeedEffect(

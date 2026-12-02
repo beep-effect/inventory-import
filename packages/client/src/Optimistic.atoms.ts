@@ -44,7 +44,10 @@ export const shown = <S, E>(read: Atom.Atom<AsyncResult.AsyncResult<S, E>>): Sho
   const pending = Atom.make<ReadonlyArray<Pending<S>>>([]).pipe(Atom.keepAlive)
   const atom = Atom.readable(
     (get) => {
-      const changes = get(pending)
+      // Only the changes pressed by whoever is signed in now: one still on its way from the organization the person
+      // left is not drawn on the new one's screen.
+      const signedIn = get(memberKey)
+      const changes = A.filter(get(pending), (change) => change.member === signedIn)
       const value = get(read)
       if (A.isReadonlyArrayEmpty(changes)) return value
       return value.pipe(
@@ -166,7 +169,7 @@ export const optimisticWrite = <Input, A, E, R>(
     // Who the press is for: the request carries no name, the session does.
     const pressedAs = registry.get(memberKey)
     registry.update(inFlight, (n) => n + 1)
-    for (const change of spec.changes) change.put(registry, press, input)
+    for (const change of spec.changes) change.put(registry, { press, member: pressedAs }, input)
     const exit = yield* spec.send(input).pipe(Effect.interruptible, Effect.exit)
     if (!registry.getNodes().has(writes)) return yield* Effect.interrupt
     registry.update(inFlight, (n) => n - 1)

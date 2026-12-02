@@ -107,8 +107,8 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { encodedTestFile } from "./Encoded.check.ts"
-import type { Kind, Layer } from "./Kinds.schema.ts"
-import { Placement, UiHolds, endingOf, isVendored, kinds, layerOf, layerWords, place } from "./Kinds.schema.ts"
+import type { Kind } from "./Kinds.schema.ts"
+import { Layer, Placement, UiHolds, endingOf, isVendored, kinds, layerOf, layerWords, place } from "./Kinds.schema.ts"
 import type { BlockAt } from "./internal/blocksCode.ts"
 import { BlockKind, BlocksRead, readBlocks } from "./internal/blocksCode.ts"
 import { unreadSentence } from "./internal/budget.ts"
@@ -1433,13 +1433,13 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
       {
         onNone: () => Result.failVoid,
         onSome: (layer) =>
-          Result.succeed({ dir: workspace.dir, layer, model: layer === "domain", manifest: workspace.manifest })
+          Result.succeed({ dir: workspace.dir, layer, model: Layer.is.domain(layer), manifest: workspace.manifest })
       }
     )
   )
   // The web packages (a slice's), each with its state files and what a specifier may name of it: rule `state`.
   const webs = yield* Effect.forEach(
-    A.filter(layered, (workspace) => workspace.layer === "web"),
+    A.filter(layered, (workspace) => Layer.is.web(workspace.layer)),
     Effect.fnUntraced(function* (workspace): Effect.fn.Return<
       { readonly named: O.Option<NamedPackage>; readonly states: ReadonlyArray<string> },
       RepoError
@@ -1488,7 +1488,7 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
       const root = O.map(
         O.filter(
           O.flatMap(workspace.manifest.beep, (block) => block.context),
-          () => workspace.layer === "web"
+          () => Layer.is.web(workspace.layer)
         ),
         (context): RootRuntime => ({
           file: repo.relative(repo.join(src, `${Str.capitalize(context)}.runtime.ts`), repo.root),
@@ -1528,13 +1528,13 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
           > {
             const file = repo.relative(path, repo.root)
             const ui = isUi(file)
-            const source = workspace.layer === "library" || ui ? yield* repo.text(path) : ""
+            const source = Layer.is.library(workspace.layer) || ui ? yield* repo.text(path) : ""
             if (isVendored(source)) return { file, findings: [], holds: [] }
             const ending = O.toArray(unkind({ layer: workspace.layer, ui }, file))
             // A UI library's file with no ending was held before rule `holds` (decision 29's second half, which the
             // UI layers' batch of kinds changed): its line is that rule's.
             const lifted =
-              workspace.layer === "library" &&
+              Layer.is.library(workspace.layer) &&
               ui &&
               Placement.guards.NoEnding(place({ file, layer: workspace.layer, ui }))
             const held = heldIn(file, source)
@@ -1550,9 +1550,9 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
         }
       }
       // A host's and a web's files declare no block of a model: their endings and their imports are asked.
-      const declares = workspace.layer === "domain" || workspace.layer === "contract"
+      const declares = Layer.is.domain(workspace.layer) || Layer.is.contract(workspace.layer)
       // A web package's state files are one machine, and every file of it reads one whole, its tests too.
-      const web = workspace.layer === "web"
+      const web = Layer.is.web(workspace.layer)
       const read = yield* Effect.forEach(
         files,
         Effect.fnUntraced(function* (path): Effect.fn.Return<

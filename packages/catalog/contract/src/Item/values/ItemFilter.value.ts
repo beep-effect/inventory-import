@@ -11,7 +11,10 @@ import { FilterOperator } from "./FilterOperator.value.ts"
 import { FilterVariant } from "./FilterVariant.value.ts"
 import { ItemFilterColumn } from "./ItemFilterColumn.value.ts"
 
-const FilterText = S.String.check(S.isMaxLength(200))
+/** The longest text one filter compares with, in characters. The server refuses more. */
+export const maxFilterText = 200
+
+const FilterText = S.String.check(S.isMaxLength(maxFilterText))
 
 /**
  * One filter as the data table kit holds it. `value` is one text, or a list for "any of these" and for a range

@@ -140,7 +140,11 @@ export const runIn: {
           dispatchIn(
             world,
             received === "moved"
-              ? DraftEvent.cases.ConfirmMoved.make({ id })
+              ? DraftEvent.cases.ConfirmMoved.make({
+                  id,
+                  revision: world.current.server.revision,
+                  reason: "Someone else changed this import."
+                })
               : DraftEvent.cases.ConfirmStale.make({ id, accepts })
           )
         })

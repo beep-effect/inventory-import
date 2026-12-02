@@ -37,12 +37,14 @@ import type { RepoShape, ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
+import { ModuleSpecifierParts, packageNameOf, readModuleSpecifier } from "../../Specifier.schema.ts"
 import { entriesOf, objectOf } from "../../Sync.rules.ts"
 import { readLine } from "../../Text.schema.ts"
 import type { VendorFile } from "./Vendor.schema.ts"
 import { ExportsOnly, VendorRecord } from "./Vendor.schema.ts"
 import type { KitPackage } from "./VendorSubset.data.ts"
 import {
+  RewriteTarget,
   allowedOutside,
   entries,
   fcRuns,
@@ -370,10 +372,15 @@ export const vendorSync: {
 
     /** The file a `@beep/...` specifier names: none for a package that is not the kit's, a failure for a miss. */
     const resolveSpecifier = (specifier: string): Effect.Effect<O.Option<Chosen>, RepoError> => {
-      const match = /^(@beep\/[^/]+)(\/.*)?$/.exec(specifier)
-      const pkg = match?.[1]
-      if (pkg === undefined || !R.has(byName, pkg)) return Effect.succeedNone
-      return O.match(resolveSubpath(pkg, match?.[2] === undefined ? "." : `.${match[2]}`), {
+      // A kit package's specifier: its name, and the export subpath the path inside it names (`.` for none).
+      const kit = O.filter(
+        O.filter(readModuleSpecifier(specifier), ModuleSpecifierParts.guards.package),
+        ({ name }) => Str.startsWith("@beep/")(name) && R.has(byName, name)
+      )
+      if (O.isNone(kit)) return Effect.succeedNone
+      const pkg = kit.value.name
+      const subpath = O.match(kit.value.subpath, { onNone: () => ".", onSome: (inside) => `./${inside}` })
+      return O.match(resolveSubpath(pkg, subpath), {
         onNone: () => Effect.fail(stop(`${specifier} is not exported by ${pkg} at ${commit}`)),
         onSome: (file) => Effect.succeedSome({ pkg, file })
       })
@@ -408,10 +415,10 @@ export const vendorSync: {
           concurrency: 1
         })
         const found = A.flatMap(texts, (text) =>
-          A.flatMap(importsOf(text), (specifier) => {
-            const name = /^(@beep\/[^/]+|type-fest)/.exec(specifier)?.[1]
-            return name !== undefined && name !== pkg.name ? A.of(name) : A.empty<string>()
-          })
+          A.filter(
+            A.flatMap(importsOf(text), (specifier) => O.toArray(packageNameOf(specifier))),
+            (name) => (Str.startsWith("@beep/")(name) || name === "type-fest") && name !== pkg.name
+          )
         )
         return A.sort(A.dedupe(found), Order.String)
       })
@@ -705,7 +712,10 @@ ${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file i
             (so, rewrite) => {
               const escaped = Str.replace(/[/.]/g, "\\$&")(rewrite.specifier)
               if (!new RegExp(`(["'])${escaped}\\1`).test(so.body)) return so
-              const replacement = "file" in rewrite.to ? relativeTo(file, rewrite.to.file) : rewrite.to.specifier
+              const replacement = RewriteTarget.$match(rewrite.to, {
+                File: ({ file: target }) => relativeTo(file, target),
+                Specifier: ({ specifier }) => specifier
+              })
               return {
                 body: Str.replace(new RegExp(`(["'])${escaped}\\1`, "g"), `"${replacement}"`)(so.body),
                 rewrites: A.append(so.rewrites, `${rewrite.specifier} -> ${replacement}`)

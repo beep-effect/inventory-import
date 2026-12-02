@@ -23,6 +23,7 @@
 
 import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -44,7 +45,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { Mutant, VitestReport } from "./Mutants.schema.ts"
-import { classOf, noteOf, passThroughTrial, rulesOf, storiesOf, tookOf, whyOf } from "./Mutants.schema.ts"
+import { classOf, keysIn, noteOf, passThroughTrial, rulesOf, storiesOf, tookOf, whyOf } from "./Mutants.schema.ts"
 import {
   FailingVerdict,
   FileStatus,
@@ -766,7 +767,40 @@ export interface MutantsFlags {
 /** Says one line as the run goes, before its summary. */
 export type Say = (finding: MutantsFinding) => Effect.Effect<void>
 
-const keysOf = (text: string) => A.filter(A.map(Str.split(",")(text), Str.trim), Str.isNonEmpty)
+/**
+ * Which mutants a run takes, read once from its flags: every one (`--all`), the sample (`--sample`), the keys named
+ * (`--only <keys>`), or every one listed and none run (`--list`).
+ */
+type MutantSelection = Data.TaggedEnum<{
+  readonly All: {}
+  readonly Sample: {}
+  readonly Only: { readonly keys: ReadonlyArray<string> }
+  readonly List: {}
+}>
+const MutantSelection = Data.taggedEnum<MutantSelection>()
+
+/** The selection flags, each with the flag a person types for it. */
+const selectionFlags = (flags: MutantsFlags): ReadonlyArray<readonly [string, MutantSelection]> =>
+  A.flatten([
+    flags.all ? [["--all", MutantSelection.All()] as const] : [],
+    flags.sample ? [["--sample", MutantSelection.Sample()] as const] : [],
+    A.map(O.toArray(flags.only), (only) => ["--only", MutantSelection.Only({ keys: keysIn(only) })] as const),
+    flags.list ? [["--list", MutantSelection.List()] as const] : []
+  ])
+
+/** The one selection the flags make; none, or two at once, is a usage line that says so. */
+const selectionOf = (flags: MutantsFlags): Result.Result<MutantSelection, MutantsFinding> => {
+  const choose = "choose one of --all, --sample, --only <keys> or --list"
+  return A.match(selectionFlags(flags), {
+    onEmpty: () => Result.fail(cases.Usage.make({ said: choose })),
+    onNonEmpty: (given) => {
+      if (given.length === 1) return Result.succeed(A.headNonEmpty(given)[1])
+      const named = A.map(given, ([flag]) => flag)
+      const listed = `${A.join(A.initNonEmpty(named), ", ")} and ${A.lastNonEmpty(named)}`
+      return Result.fail(cases.Usage.make({ said: `${listed} each choose the mutants: ${choose}` }))
+    }
+  })
+}
 
 /** The load average, from Linux's own file; `unknown` where there is none. */
 const loadAverage = Effect.fnUntraced(function* (): Effect.fn.Return<string, never, Repo> {
@@ -853,10 +887,6 @@ const trialTable: {
 })
 
 const mutantUsageProblem = (flags: MutantsFlags): O.Option<MutantsFinding> => {
-  const picked = A.filter([flags.all, flags.sample, flags.list, O.isSome(flags.only)], (on) => on)
-  if (picked.length !== 1) {
-    return O.some(cases.Usage.make({ said: "choose one of --all, --sample, --only <keys> or --list" }))
-  }
   if (O.isSome(flags.proofLimit) && flags.proofLimit.value >= flags.timeout) {
     return O.some(
       cases.Usage.make({ said: "--proof-limit must be below --timeout: a run stopped from outside leaves no result" })
@@ -868,11 +898,13 @@ const mutantUsageProblem = (flags: MutantsFlags): O.Option<MutantsFinding> => {
 const pickMutants = ({
   file,
   fileName,
-  flags
+  flags,
+  selection
 }: {
   readonly file: MutantsFile
   readonly fileName: string
   readonly flags: MutantsFlags
+  readonly selection: MutantSelection
 }): Result.Result<
   { readonly chosen: ReadonlyArray<Mutant>; readonly leftOut: ReadonlyArray<string> },
   MutantsFinding
@@ -882,15 +914,15 @@ const pickMutants = ({
   if (A.isReadonlyArrayNonEmpty(twice)) return Result.fail(cases.Duplicated.make({ keys: twice, file: fileName }))
   const byKey = HashMap.fromIterable(A.map(file.mutants, (m): readonly [string, Mutant] => [m.key, m]))
 
-  const wanted =
-    flags.all || flags.list
-      ? allKeys
-      : flags.sample
-        ? A.map(file.sample, (s) => s.key)
-        : keysOf(O.getOrElse(flags.only, () => ""))
+  const wanted = MutantSelection.$match(selection, {
+    All: () => allKeys,
+    List: () => allKeys,
+    Sample: () => A.map(file.sample, (s) => s.key),
+    Only: ({ keys }) => keys
+  })
   const unknown = A.filter(wanted, (k) => !HashMap.has(byKey, k))
   if (A.isReadonlyArrayNonEmpty(unknown)) return Result.fail(cases.Unknown.make({ what: "keys", keys: unknown }))
-  const leftOut = keysOf(flags.except)
+  const leftOut = keysIn(flags.except)
   const unknownLeft = A.filter(leftOut, (k) => !HashMap.has(byKey, k))
   if (A.isReadonlyArrayNonEmpty(unknownLeft))
     return Result.fail(cases.Unknown.make({ what: "keys to leave out", keys: unknownLeft }))
@@ -923,14 +955,17 @@ export const mutants: {
     const fileName = repo.relative(repo.join(packageFolder, mutantsFile), repo.root)
     const file = yield* repo.json(MutantsFile)(repo.join(packageFolder, mutantsFile))
 
+    const selected = selectionOf(flags)
+    if (Result.isFailure(selected)) return alone(selected.failure)
+    const selection = selected.success
     const usage = mutantUsageProblem(flags)
     if (O.isSome(usage)) return alone(usage.value)
-    const picked = pickMutants({ file, fileName, flags })
+    const picked = pickMutants({ file, fileName, flags, selection })
     if (Result.isFailure(picked)) return alone(picked.failure)
     const { chosen, leftOut } = picked.success
     if (A.isReadonlyArrayNonEmpty(leftOut)) yield* say(cases.LeftOut.make({ keys: leftOut }))
     if (A.isReadonlyArrayEmpty(chosen)) return alone(cases.NothingLeft.make({}))
-    if (flags.list) {
+    if (MutantSelection.$is("List")(selection)) {
       return A.map(chosen, (m): MutantsFinding =>
         cases.Listed.make({ key: m.key, target: m.target, kind: m.kind, expect: m.expect, file: m.file })
       )

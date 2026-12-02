@@ -10,9 +10,10 @@ import * as HashSet from "effect/HashSet"
 import * as R from "effect/Record"
 
 import type { EffectInstalledModules, EffectModuleTables } from "./EffectIdioms.schema.ts"
+import { TableProblem } from "./EffectIdioms.schema.ts"
 
 /**
- * Every way the curated tables disagree with the installed modules, one line
+ * Every way the curated tables disagree with the installed modules, one case
  * each; empty when the tables place every installed module exactly once.
  *
  * **Details**
@@ -23,13 +24,13 @@ import type { EffectInstalledModules, EffectModuleTables } from "./EffectIdioms.
  *
  * @param installed - The extracted modules.
  * @param tables - The curated tables to check.
- * @returns One line per problem: unplaced, doubled, then stale entries.
+ * @returns One case per problem: unplaced, doubled, then stale entries.
  * @category validation
  */
 export const effectModuleTableProblems: {
-  (tables: EffectModuleTables): (installed: EffectInstalledModules) => ReadonlyArray<string>
-  (installed: EffectInstalledModules, tables: EffectModuleTables): ReadonlyArray<string>
-} = dual(2, (installed: EffectInstalledModules, tables: EffectModuleTables): ReadonlyArray<string> => {
+  (tables: EffectModuleTables): (installed: EffectInstalledModules) => ReadonlyArray<TableProblem>
+  (installed: EffectInstalledModules, tables: EffectModuleTables): ReadonlyArray<TableProblem>
+} = dual(2, (installed: EffectInstalledModules, tables: EffectModuleTables): ReadonlyArray<TableProblem> => {
   const specifiers = HashSet.fromIterable(A.map(installed.modules, (module) => module.specifier))
   const isInstalled = (specifier: string): boolean => HashSet.has(specifiers, specifier)
   const listed = (specifier: string): boolean => R.has(tables.needs, specifier) && isInstalled(specifier)
@@ -39,19 +40,19 @@ export const effectModuleTableProblems: {
         installed.modules,
         (module) => !R.has(tables.needs, module.specifier) && !R.has(tables.exclusions, module.specifier)
       ),
-      (module) => `unplaced: ${module.specifier} is in neither the needs nor the exclusion table`
+      (module) => TableProblem.cases.Unplaced.make({ specifier: module.specifier })
     ),
     ...A.map(
       A.filter(R.keys(tables.needs), (specifier) => R.has(tables.exclusions, specifier)),
-      (specifier) => `doubled: ${specifier} is in both the needs and the exclusion table`
+      (specifier) => TableProblem.cases.Doubled.make({ specifier })
     ),
     ...A.map(
       A.filter(A.appendAll(R.keys(tables.needs), R.keys(tables.exclusions)), (specifier) => !isInstalled(specifier)),
-      (specifier) => `stale: ${specifier} is not installed`
+      (specifier) => TableProblem.cases.Stale.make({ specifier })
     ),
     ...A.map(
       A.filter(R.keys(tables.overlay), (specifier) => !listed(specifier)),
-      (specifier) => `stale overlay: ${specifier} is not a listed module`
+      (specifier) => TableProblem.cases.StaleOverlay.make({ specifier })
     )
   ]
 })

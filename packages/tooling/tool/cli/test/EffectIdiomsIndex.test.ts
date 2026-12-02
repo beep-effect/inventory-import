@@ -33,7 +33,9 @@ import {
   EffectInstalledModule,
   EffectInstalledModules,
   EffectModuleTables,
-  EffectRootManifest
+  EffectRootManifest,
+  TableProblem,
+  tableProblemSentence
 } from "../src/commands/EffectIdioms/EffectIdioms.schema.ts"
 import {
   classifyEffectModules,
@@ -214,7 +216,9 @@ describe("effect module index helpers", () => {
       exclusions: { "effect/B": "Doubled.", "effect/Old": "Stale." },
       overlay: { "effect/A": "@beep/a", "effect/C": "@beep/c", "effect/Gone": "@beep/gone" }
     })
-    expect(effectModuleTableProblems(installedOf(["effect/A", "effect/B", "effect/C"]), tables)).toEqual([
+    expect(
+      A.map(effectModuleTableProblems(installedOf(["effect/A", "effect/B", "effect/C"]), tables), tableProblemSentence)
+    ).toEqual([
       "unplaced: effect/C is in neither the needs nor the exclusion table",
       "doubled: effect/B is in both the needs and the exclusion table",
       "stale: effect/Gone is not installed",
@@ -223,7 +227,7 @@ describe("effect module index helpers", () => {
       "stale overlay: effect/Gone is not a listed module"
     ])
     expect(effectModuleTableProblems(EFFECT_MODULE_TABLES)(installedOf(R.keys(EFFECT_MODULE_NEEDS)))).toEqual(
-      A.map(R.keys(EFFECT_MODULE_EXCLUSIONS), (specifier) => `stale: ${specifier} is not installed`)
+      A.map(R.keys(EFFECT_MODULE_EXCLUSIONS), (specifier) => TableProblem.cases.Stale.make({ specifier }))
     )
   })
 })
