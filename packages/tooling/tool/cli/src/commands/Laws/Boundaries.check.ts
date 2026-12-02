@@ -49,6 +49,7 @@ import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -473,12 +474,34 @@ const closedTo = ({
     )
   )
 
+/** A pattern key of `exports`: what comes before its one `*`, and after. */
+class KeyPattern extends S.Opaque<KeyPattern, { readonly brand: unique symbol }>()(
+  S.Struct({
+    prefix: S.String.pipe(S.annotateKey({ description: "What the key holds before its *" })),
+    suffix: S.String.pipe(S.annotateKey({ description: "What the key holds after its *" }))
+  }).pipe($I.annoteSchema("KeyPattern", { description: "A pattern key of exports, split at its one *" }))
+) {}
+/** `KeyPattern` as it is written. */
+declare namespace KeyPattern {
+  export interface Encoded {
+    readonly prefix: string
+    readonly suffix: string
+  }
+}
+
+/** A key of `exports` written as a pattern, read at its one `*`; a key with no `*`, or two, is no pattern. */
+const PatternKeyText = S.String.check(S.isPattern(/^[^*]*\*[^*]*$/, { expected: "a key with one *" })).pipe(
+  S.decodeTo(S.toType(KeyPattern), {
+    decode: SchemaGetter.transform((key: string) => {
+      const parts = Str.split("*")(key)
+      return KeyPattern.make({ prefix: A.headNonEmpty(parts), suffix: A.lastNonEmpty(parts) })
+    }),
+    encode: SchemaGetter.transform(({ prefix, suffix }: KeyPattern.Encoded) => `${prefix}*${suffix}`)
+  })
+)
+
 /** A key of `exports` written as a pattern, split at its one `*`. */
-const patternOf = (key: string): O.Option<{ readonly prefix: string; readonly suffix: string }> =>
-  O.flatMap(
-    O.liftPredicate(Str.split("*")(key), (parts) => A.length(parts) === 2),
-    (parts) => O.all({ prefix: A.get(parts, 0), suffix: A.get(parts, 1) })
-  )
+const patternOf = (key: string): O.Option<KeyPattern> => S.decodeOption(PatternKeyText)(key)
 
 /**
  * The target an entry of `exports` gives a subpath, as node resolves it: the key as written, else the pattern whose
@@ -574,7 +597,9 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
   const repo = yield* Repo
   const workspaces = yield* repo.workspaces
   const byName = R.fromEntries(
-    A.map(workspaces, (workspace) => [O.getOrElse(workspace.manifest.name, () => "undefined"), workspace] as const)
+    A.flatMap(workspaces, (workspace) =>
+      A.map(O.toArray(workspace.manifest.name), (name) => [name, workspace] as const)
+    )
   )
   // The workspace a path is in: the deepest whose folder holds it.
   const ownerOf = (path: string): O.Option<string> =>
@@ -697,7 +722,8 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
   const perWorkspace = yield* Effect.forEach(
     workspaces,
     Effect.fnUntraced(function* (workspace): Effect.fn.Return<ReadonlyArray<BoundariesFinding>, RepoError> {
-      const name = O.getOrElse(workspace.manifest.name, () => "undefined")
+      // A workspace with no name is named by its folder, never as "undefined".
+      const name = O.getOrElse(workspace.manifest.name, () => repo.relative(workspace.dir, repo.root))
       const kind = kindOf(workspace)
       const may = (other: string): boolean => R.get(byName, other).pipe(O.map(kindOf), O.exists(allowed(kind)))
       // What its code may import (dependencies and peerDependencies), and what its tests may import besides

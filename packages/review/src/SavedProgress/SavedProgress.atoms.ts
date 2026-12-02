@@ -1,0 +1,76 @@
+/**
+ * The saved progress as atoms: the progress kept under one key, as the browser's own record of it (`Atom.kvs` over
+ * `localStorage`), the fix groups' unticked rows in it, and whether the chosen file was not kept. Each keyed atom is
+ * made with `perKey`, so it is held for the life of the page.
+ *
+ * @packageDocumentation
+ */
+
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Atom from "effect/reactivity/Atom"
+
+import { perKey } from "@beep/browser/PerKey.runtime"
+
+import { keptRuntime } from "../Kept/Kept.runtime.ts"
+import type { NowIn, ProgressScope } from "./SavedProgress.rules.ts"
+import { progressKey, progressWith } from "./SavedProgress.rules.ts"
+import { SavedProgress } from "./values/SavedProgress.value.ts"
+import type { UntickedRows } from "./values/UntickedRows.value.ts"
+
+// None is kept as no entry at all (`Kept/Kept.runtime.ts`), so Confirm leaves nothing behind.
+const Kept = S.OptionFromNullOr(SavedProgress)
+
+/**
+ * The progress kept under one key, as the browser's own record of it (`Atom.kvs`): read from storage when first
+ * read, written there with every write, so an atom let go and read again finds the same. A stored text that no
+ * longer decodes (an older version) reads as none and is replaced by the next write.
+ */
+const progressAt = perKey((key: string) =>
+  Atom.kvs({ runtime: keptRuntime, key, schema: Kept, defaultValue: () => O.none<SavedProgress>() })
+)
+
+/** No scope yet (the actor still loading): nothing is read or written. */
+const noProgress: Atom.Writable<O.Option<SavedProgress>, O.Option<SavedProgress>> = Atom.writable(
+  () => O.none(),
+  () => undefined
+)
+
+/**
+ * The progress kept for one scope, as the atom a screen's own atoms read and write (the Review step keeps the undo
+ * history there with every decision). With no scope yet nothing is read or written.
+ */
+export const progressOf = (
+  scope: O.Option<ProgressScope>
+): Atom.Writable<O.Option<SavedProgress>, O.Option<SavedProgress>> =>
+  O.match(scope, { onNone: () => noProgress, onSome: (scope) => progressAt(progressKey(scope)) })
+
+/** The registry an atom is written in, for the time a write is saved at. */
+const registryOf = Atom.readable((get) => get.registry)
+
+/**
+ * Reads and writes fix-group ticks in the same scoped progress as the rest of the review, each write saved at the
+ * time `now` reads in the registry it is made in.
+ */
+export const progressUnticked: {
+  (now: NowIn): (scope: Atom.Atom<O.Option<ProgressScope>>) => Atom.Writable<UntickedRows>
+  (scope: Atom.Atom<O.Option<ProgressScope>>, now: NowIn): Atom.Writable<UntickedRows>
+} = dual(2, (scope: Atom.Atom<O.Option<ProgressScope>>, now: NowIn): Atom.Writable<UntickedRows> =>
+  Atom.writable(
+    (get) => O.match(get(progressOf(get(scope))), { onNone: () => ({}), onSome: (progress) => progress.unticked }),
+    (ctx, unticked) => {
+      const at = progressOf(ctx.get(scope))
+      ctx.set(
+        at,
+        progressWith({ before: ctx.get(at), change: { step: "review", unticked }, now: now(ctx.get(registryOf)) })
+      )
+    }
+  )
+)
+
+/**
+ * Whether the browser would not keep the file chosen under one key (`FileNotKept`): true from the save that failed
+ * until the file is let go or another is kept. Under the empty key for no scope, where nothing is kept or said.
+ */
+export const fileNotKeptOf = perKey((_key: string) => Atom.make(false))

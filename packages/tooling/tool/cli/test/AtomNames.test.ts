@@ -13,7 +13,6 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -233,23 +232,22 @@ export { Atom }
   })
 })
 
-/** A refused name as `name fault instead`, its line left out. */
-const withoutLine = (said: string): string => A.join(A.drop(Str.split(" ")(said), 1), " ")
-
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
 layer(here)("laws atom-names, this repository's files", (it) => {
   it.effect(
-    "passes the pilot's atoms, and finds in the review region its two Atom names but not its scopes",
+    "passes the pilot's atoms, and finds in the review region no Atom name and not its scopes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const read = (path: string) => Effect.map(repo.text(repo.join(repo.root, path)), namedIn(path))
       const notices = yield* read("packages/catalog/web/src/Notices/Notices.atoms.ts")
       expect(notices).toEqual([])
-      const region = yield* read("packages/review/src/ReviewRegion.atoms.ts")
-      expect(A.map(region, withoutLine)).toEqual(["regionAtom suffix region", "regionTableAtom suffix regionTable"])
-      const grid = yield* read("packages/review/src/internal/ReviewGrid.atoms.ts")
-      expect(A.map(grid, withoutLine)).toEqual(["gridAtom suffix grid"])
+      const region = yield* read("packages/review/src/Region/ReviewRegion.atoms.ts")
+      expect(region).toEqual([])
+      const table = yield* read("packages/review/src/Region/RegionTable.atoms.ts")
+      expect(table).toEqual([])
+      const grid = yield* read("packages/review/src/Grid/ReviewGrid.atoms.ts")
+      expect(grid).toEqual([])
       // The client's helper that ends in Of (`answerOf`) is a plain function, and Model.atoms.ts makes its atoms
       // inside one (`watchOne`). The client's perKey calls are in Model.runtime.ts, a runtime file the law never opens.
       const tab = yield* read("packages/client/src/Tab.atoms.ts")

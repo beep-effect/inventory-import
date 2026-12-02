@@ -23,12 +23,14 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -181,8 +183,17 @@ export const lineRuns = (line: string): O.Option<string> =>
 /** A `package.json` as far as the law reads it: its scripts, each a name and the line it runs. */
 const Manifest = S.fromJsonString(
   S.Struct({
-    scripts: S.optionalKey(S.Record(S.String, S.Unknown)).pipe(
-      S.annotateKey({ description: "The package's scripts, name to command" })
+    scripts: S.Record(S.String, S.Unknown).pipe(
+      S.decodeTo(S.Record(S.String, S.String), {
+        decode: SchemaGetter.transform((scripts: { readonly [name: string]: unknown }) =>
+          R.filter(scripts, P.isString)
+        ),
+        encode: SchemaGetter.transform((scripts: { readonly [name: string]: string }) => scripts)
+      }),
+      S.withDecodingDefaultKey(Effect.succeed({})),
+      S.annotateKey({
+        description: "The package's scripts, name to command; a value that is not a command is left out"
+      })
     )
   }).pipe($I.annoteSchema("ScriptsManifest", { description: "The scripts of a package.json" }))
 )
@@ -215,8 +226,8 @@ export const scriptLines = (text: string): O.Option<ReadonlyArray<ScriptLine>> =
         ),
         () => block + 1
       )
-    return A.filterMap(R.toEntries(manifest.scripts ?? {}), ([name, value]) =>
-      O.match(P.isString(value) ? lineRuns(value) : O.none(), {
+    return A.filterMap(R.toEntries(manifest.scripts), ([name, value]) =>
+      O.match(lineRuns(value), {
         onNone: () => Result.failVoid,
         onSome: (runs) => Result.succeed<ScriptLine>({ line: lineOf(name), name, runs })
       })

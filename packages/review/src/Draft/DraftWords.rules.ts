@@ -1,0 +1,306 @@
+/**
+ * The words the review says about a row, a fix and a choice: the reason a row is where it is, the lines of the file
+ * of rows left out, what a button says for a value, and the column a pick writes.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import type { CsvRecord } from "@beep/csv/CsvTable"
+
+import { Choice } from "../Region/values/Choice.value.ts"
+import { Confidence } from "../Region/values/Confidence.value.ts"
+import { Fix } from "../Region/values/Fix.value.ts"
+import { Problem } from "../Region/values/Problem.value.ts"
+import { ProblemAnswer } from "../Region/values/ProblemAnswer.value.ts"
+import type { ProblemKind } from "../Region/values/ProblemKind.value.ts"
+import type { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
+import { ReviewRow } from "../Region/values/ReviewRow.value.ts"
+import type { ReviewWords } from "../Region/values/ReviewWords.value.ts"
+import { Why } from "../Region/values/Why.value.ts"
+import { ReviewText } from "./ReviewText.rules.ts"
+import { AppliedHow } from "./values/AppliedHow.value.ts"
+import { CellMark } from "./values/CellMark.value.ts"
+import type { FixGroup } from "./values/FixGroup.value.ts"
+import { GroupHeading } from "./values/GroupHeading.value.ts"
+import { RowView } from "./values/RowView.value.ts"
+import { TotalCells } from "./values/TotalCells.value.ts"
+
+/** What the import will carry, by how each row got ready: the lines of the confirm step. */
+export function importSummary(
+  views: ReadonlyArray<RowView>
+): ReadonlyArray<{ readonly label: string; readonly count: number }> {
+  const tally = { accepted: 0, kept: 0, edited: 0, auto: 0, plain: 0 }
+  for (const view of views)
+    if (RowView.guards.ready(view))
+      O.match(view.decided, {
+        onNone: () => {
+          tally.plain += 1
+        },
+        onSome: (decided) => {
+          tally[decided] += 1
+        }
+      })
+  return A.filter(
+    [
+      { label: "With a fix you accepted", count: tally.accepted },
+      { label: "Kept over a row with the same key", count: tally.kept },
+      { label: "With a value you typed or chose", count: tally.edited },
+      { label: "Fixed by a rule", count: tally.auto },
+      { label: "Unchanged from the file", count: tally.plain }
+    ],
+    (line) => line.count > 0
+  )
+}
+
+/** The caller's kinds by id. */
+export const kindsOf = (kinds: ReadonlyArray<ProblemKind>): HashMap.HashMap<string, ProblemKind> =>
+  HashMap.fromIterable(A.map(kinds, (kind) => [kind.id, kind] as const))
+
+/**
+ * Why a row is where it is, in one sentence for the person: the caller's reason for a row with a problem (whatever
+ * its kind, with a fix or none), else its fix's evidence, else the kind's `help`, else its label; the status word for
+ * a row left out or already there; nothing for a ready row.
+ */
+export const reasonOf = (input: {
+  readonly view: RowView
+  readonly kinds: HashMap.HashMap<string, ProblemKind>
+  readonly words: ReviewWords
+}): string => {
+  const { words } = input
+  // Left out because another row was kept: the sentence that names the kept row. Left out by the person: the word.
+  const problemReason = (view: { readonly problem: Problem }): string => {
+    const { problem } = view
+    if (O.isSome(problem.reason) && Str.isNonEmpty(problem.reason.value)) return problem.reason.value
+    // A fix carries the evidence for itself: the next best sentence when the caller gave no reason.
+    const fix = Problem.fixOf(problem)
+    if (O.isSome(fix) && Str.isNonEmpty(fix.value.why.basis)) return fix.value.why.basis
+    return O.match(HashMap.get(input.kinds, problem.kind), {
+      onNone: () => problem.kind,
+      onSome: (kind) => O.match(kind.help, { onNone: () => kind.label, onSome: (help) => help })
+    })
+  }
+  return RowView.match(input.view, {
+    out: (view) => O.match(view.leftOut, { onNone: () => words.out, onSome: (why) => why }),
+    stored: () => words.stored,
+    ready: () => "",
+    needs: problemReason,
+    cannot: problemReason
+  })
+}
+
+/**
+ * The lines of the file of rows that will not be imported: a header, then each such row with its reason and the
+ * file's values. `heldCsv` (`./heldCsv.ts`) writes them out.
+ */
+export function heldLines(input: {
+  readonly views: ReadonlyArray<RowView>
+  readonly columns: ReadonlyArray<ReviewColumn>
+  readonly problemKinds: ReadonlyArray<ProblemKind>
+  readonly words: ReviewWords
+}): ReadonlyArray<CsvRecord> {
+  const kinds = kindsOf(input.problemKinds)
+  const header: CsvRecord = ["Row", "Reason", ...A.map(input.columns, (column) => column.label)]
+  return A.prepend(
+    A.flatMap(input.views, (view): ReadonlyArray<CsvRecord> =>
+      RowView.guards.ready(view)
+        ? []
+        : [
+            [
+              ReviewRow.nameOf(view.row),
+              reasonOf({ view, kinds, words: input.words }),
+              ...A.map(input.columns, (column) => TotalCells.textOrEmpty(view.original, column.id))
+            ]
+          ]
+    ),
+    header
+  )
+}
+
+/**
+ * A model's guess its guard rated low: never a row's one-press answer (`Fix.weakGuess`). The row asks the person to
+ * type the value, and the guess is offered beside the box with its evidence.
+ */
+export const weakGuess = Fix.weakGuess
+
+/**
+ * A `low` fix, and one whose source gave no confidence, is a question for the person, not something to accept: asked,
+ * never applied in one press or for a group (Benjamin, 2026-11-26, as for a stored proposal with none). Its choices
+ * are `to` and the alternatives.
+ */
+export const choicesOf = (fix: {
+  readonly to: string
+  readonly confidence: O.Option<string>
+  readonly why: { readonly alternatives: ReadonlyArray<string> }
+}): O.Option<ReadonlyArray<string>> =>
+  O.map(
+    O.liftPredicate(fix, (fix) => O.match(fix.confidence, { onNone: () => true, onSome: Confidence.is.low })),
+    Why.choiceValues
+  )
+
+/** What a button that takes `value` says for it: the fix's own words for the value (`why.labels`), else the value. */
+export const valueText = dual<
+  (
+    value: string
+  ) => (fix: {
+    readonly to: string
+    readonly why: { readonly alternatives: ReadonlyArray<string>; readonly labels: ReadonlyArray<string> }
+  }) => string,
+  (
+    fix: {
+      readonly to: string
+      readonly why: { readonly alternatives: ReadonlyArray<string>; readonly labels: ReadonlyArray<string> }
+    },
+    value: string
+  ) => string
+>(2, (fix, value) => {
+  const at = Why.choicePosition(fix, value)
+  return O.match(
+    O.flatMap(at, (at) => A.get(fix.why.labels, at)),
+    { onNone: () => value, onSome: (label) => label }
+  )
+})
+
+/**
+ * The column a pick of `value` writes: the fix's own column, or the one its `why.targets` names for that value.
+ *
+ * @example columnFor({ column: "isActive", to: "false", why: { alternatives: [""], targets: ["isActive", "discontinuedOn"] } }, "") // "discontinuedOn"
+ */
+export const columnFor = dual<
+  (
+    value: string
+  ) => (fix: {
+    readonly column: string
+    readonly to: string
+    readonly why: { readonly alternatives: ReadonlyArray<string>; readonly targets: ReadonlyArray<string> }
+  }) => string,
+  (
+    fix: {
+      readonly column: string
+      readonly to: string
+      readonly why: { readonly alternatives: ReadonlyArray<string>; readonly targets: ReadonlyArray<string> }
+    },
+    value: string
+  ) => string
+>(2, (fix, value) => {
+  const at = Why.choicePosition(fix, value)
+  return O.match(
+    O.flatMap(at, (at) => A.get(fix.why.targets, at)),
+    { onNone: () => fix.column, onSome: (column) => column }
+  )
+})
+
+/** A number as a cell writes it plainly: digits, thousands commas and a decimal part, with a minus before it. */
+const PlainNumber = S.String.check(
+  S.isPattern(/^-?\d[\d,]*(\.\d+)?$/, { expected: "a plain number, such as 1,200 or -3.5" })
+)
+const isPlainNumber = S.is(PlainNumber)
+
+/**
+ * A cell's text as its column draws it: through `display`, then with the row's unit after a plain number when the
+ * column takes its unit from another (`unitFrom`). Empty stays empty.
+ *
+ * @example shownWith({ id: "quantityOnHand", label: "On hand", unitFrom: "uom" }, "120", { uom: "EA" }) // "120 EA"
+ */
+export const shownWith = dual<
+  (
+    text: string,
+    cells: TotalCells
+  ) => (column: { readonly display: ReviewColumn["display"]; readonly unitFrom: ReviewColumn["unitFrom"] }) => string,
+  (
+    column: { readonly display: ReviewColumn["display"]; readonly unitFrom: ReviewColumn["unitFrom"] },
+    text: string,
+    cells: TotalCells
+  ) => string
+>(3, (column, text, cells) => {
+  if (Str.isEmpty(text)) return text
+  const shown = column.display(text)
+  return O.match(column.unitFrom, {
+    onNone: () => shown,
+    onSome: (id) =>
+      O.match(TotalCells.text(cells, id), {
+        onNone: () => shown,
+        onSome: (text) => {
+          const unit = ReviewText.comparison(text)
+          return Str.isNonEmpty(unit) && isPlainNumber(ReviewText.comparison(shown)) ? `${shown} ${unit}` : shown
+        }
+      })
+  })
+})
+
+/** Words in a "Why?" answer, heading excluded. The region's budget is 25. */
+export const whyWordCount = (why: { readonly basis: Why["basis"]; readonly detail: Why["detail"] }): number => {
+  const count = (text: string) => A.length(A.filter(Str.split(text, /\s+/), Str.isNonEmpty))
+  return count(why.basis) + O.match(why.detail, { onNone: () => 0, onSome: count })
+}
+
+/** "1 row", "5 rows". */
+export const rowsWord = (n: number): string => `${n} ${n === 1 ? "row" : "rows"}`
+
+/** A choice's words on its button: the label, its note after a comma, and "(suggested)" when the caller suggests it. */
+export const choiceText = Choice.buttonText
+
+/** The choice the person picked on a row with `problem.choices`, while the row's value is one of them. */
+export const pickedChoice = (view: RowView): O.Option<Choice> =>
+  O.flatMap(
+    O.filter(
+      O.map(ReviewRow.problemOf(view.row), (problem) => problem.answer),
+      ProblemAnswer.guards.pick
+    ),
+    ({ column, choices }) =>
+      O.exists(R.get(view.marks, column), (mark) => CellMark.guards.applied(mark) && AppliedHow.guards.typed(mark.how))
+        ? O.match(TotalCells.text(view.cells, column), {
+            onNone: () => A.findFirst(choices, (choice) => Str.isEmpty(choice.value)),
+            onSome: (text) => A.findFirst(choices, (choice) => choice.value === text)
+          })
+        : O.none()
+  )
+
+/**
+ * A group heading's button: the change by its `label` (rows that end in different values) or by its value, for the
+ * rows ticked under it or, where each row keeps its own answers (`rowAction`) and has no tick, for all of them.
+ */
+export const groupUse = (input: { readonly group: FixGroup; readonly n: number; readonly ticks: boolean }): string => {
+  const { group } = input
+  const change = GroupHeading.match(group.heading, {
+    value: () => `Use ${valueText(group, group.to)}`,
+    labelled: ({ label }) => `Use ${label}`,
+    mixed: () => "Accept"
+  })
+  return `${change} ${input.ticks ? `for the ${input.n} ticked` : `for all ${input.n}`}`
+}
+
+/** A column's name inside a sentence: lower case, except a name in capitals ("SKU") or one with a capital inside it. */
+export const inSentence = (label: string): string =>
+  label === ReviewText.capital(label) || /.[A-Z]/.test(label) ? label : ReviewText.word(label)
+
+/**
+ * The button that opens the one field for a value the person types, when the caller gave no `ask`: "Set" and the
+ * column's name, so no article has to be guessed ("a item #", "a why" were wrong, and "an SKU" or "a SKU" depends on
+ * how it is said). The outcome is named, as every button here names its outcome.
+ *
+ * @example askFor("Item #") // "Set item #"
+ * @example askFor("SKU") // "Set SKU"
+ */
+export const askFor = (label: string): string => `Set ${inSentence(ReviewText.comparison(label))}`
+
+/** How a sentence names a row after "row". */
+export const rowName = ReviewRow.nameOf
+
+/**
+ * A count and its noun, one or many: `plural(3, "row", "rows")` is "3 rows".
+ *
+ * @category words
+ * @since 0.0.0
+ */
+export const plural: {
+  (one: string, many: string): (n: number) => string
+  (n: number, one: string, many: string): string
+} = dual(3, (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`)

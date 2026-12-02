@@ -230,7 +230,7 @@ describe("laws pattern-keys", () => {
       )
       expect(repointed).toEqual([
         broken,
-        `err: packages/review/package.json:8  "./fixtures/*" opens no kind a review package opens: it opens none until its step of goals/ui-grammar counts what other packages read of it (Kinds.schema.ts, exportedBy). Take the key out`
+        `err: packages/review/package.json:8  "./fixtures/*" is not the pattern key of a kind a review package opens (value, rules, atoms, data, component, hook, browser; Kinds.schema.ts, exportedBy): write "./*.<kind>" for one of them, or take the key out`
       ])
     })
   )
@@ -478,8 +478,12 @@ describe("laws pattern-keys", () => {
       expect(exactAdvice({ target: "./src/Api.atoms.ts", dir: "packages/client", layer: "client" })).toBe(
         `write the kind's one key, "./*.atoms": "./src/*.atoms.ts", and import the file by its path under src`
       )
+      // The review region opens the seven kinds others read of it (step 10), but not its runtime files.
       expect(exactAdvice({ target: "./src/Rows.rules.ts", dir: "packages/review", layer: "review" })).toBe(
-        "a review package opens no kind yet: it opens the kinds other packages read of it, counted at its step of goals/ui-grammar (the review region's is step 10; Kinds.schema.ts, exportedBy). Until then add no key: import the file inside the package"
+        `write the kind's one key, "./*.rules": "./src/*.rules.ts", and import the file by its path under src`
+      )
+      expect(exactAdvice({ target: "./src/Region/Region.runtime.ts", dir: "packages/review", layer: "review" })).toBe(
+        "a review package does not open a .runtime file (Kinds.schema.ts, exportedBy): move what other packages read into a kind it opens (value, rules, atoms, data, component, hook, browser), or keep it inside the package"
       )
       // The app opens no kind, and never will: it is told so, with no step to wait for.
       expect(exactAdvice({ target: "./src/Main.rules.ts", dir: "apps/inventory", layer: "app" })).toBe(

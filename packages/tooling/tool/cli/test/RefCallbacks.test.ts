@@ -222,22 +222,26 @@ ${deeper}
 `
 
 // What still passes in those shapes: a module record nothing fills, a DOM ref from useRef, a hook of the vendored kit
-// imported by the exact path its package exports, and a file of hooks named \`*.hook.ts\` imported by its path.
+// imported by the exact path its package exports, a hook file a package opens by its pattern key, and a file of
+// hooks named \`*.hook.ts\` imported by its path.
 const exactHooks = `import { useRef } from "react"
 import { useDataTable } from "@x/ui/hooks/use-data-table"
 import { useKept } from "@x/review/KeptHook"
+import { useProgress } from "@x/review/Saved/Progress.hook"
 import { useSaved } from "./Saved.hook.ts"
 const refs: Record<string, (node: HTMLElement | null) => void> = { lead: (node) => node?.focus() }
 export function List() {
   const frame = useRef<HTMLDivElement>(null)
   const table = useDataTable()
   const kept = useKept()
+  const progress = useProgress()
   const saved = useSaved()
   return (
     <section ref={frame}>
       <p ref={refs.lead} />
       <p ref={table.measure} />
       <p ref={kept.attach} />
+      <p ref={progress.attach} />
       <p ref={saved.attach} />
     </section>
   )
@@ -325,13 +329,17 @@ export function List(props: { id: string }) {
 }
 `
 
-/** The workspaces whose exports name modules of hooks: the vendored kit's `src/hooks`, and a `*.hook.ts` file. */
+/** The workspaces whose exports name modules of hooks: the vendored kit's `src/hooks`, a `*.hook.ts` file, and the
+ * pattern key of a package's hook files. */
 const hookPackages = {
   "packages/foundation/ui-system/ui/package.json": json({
     name: "@x/ui",
     exports: { "./hooks/use-data-table": "./src/hooks/use-data-table.ts", "./Table": "./src/Table.tsx" }
   }),
-  "packages/review/package.json": json({ name: "@x/review", exports: { "./KeptHook": "./src/Kept.hook.ts" } })
+  "packages/review/package.json": json({
+    name: "@x/review",
+    exports: { "./KeptHook": "./src/Kept.hook.ts", "./*.hook": "./src/*.hook.ts" }
+  })
 }
 
 // A module variable filled lazily, read back in every function that fills it, by two names that follow each other:

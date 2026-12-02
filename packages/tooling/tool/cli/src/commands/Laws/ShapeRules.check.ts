@@ -139,12 +139,25 @@ export const opaqueStructsExceptions: ReadonlyArray<ListedException> = [
   patchTest("05-a-structs-defaults/Clocked.aggregate.ts", 1),
   patchTest("05-a-structs-defaults/Listed.aggregate.ts", 1),
   patchTest("05-a-structs-defaults/Meter.aggregate.ts", 3),
-  {
-    file: "packages/review/src/ReviewRegion.schema.ts",
-    places: 11,
-    reason:
-      "the per-press structs stay plain: make copies its input, and the grid redraws a row only when it is a new object"
-  }
+  // The per-press structs of the review region, carried from ReviewRegion.schema.ts (11 places) when it split into a
+  // file for each shape (goals/ui-grammar, step 10).
+  ...A.map(
+    [
+      ["Draft/values/CellMark.value.ts", 2],
+      ["Draft/values/Counts.value.ts", 1],
+      ["Draft/values/Entry.value.ts", 4],
+      ["Draft/values/FixGroup.value.ts", 1],
+      ["Draft/values/ReviewState.value.ts", 1],
+      ["Draft/values/UndoStep.value.ts", 1],
+      ["Draft/values/Variant.value.ts", 1]
+    ] as const,
+    ([path, places]): ListedException => ({
+      file: `packages/review/src/${path}`,
+      places,
+      reason:
+        "the per-press structs stay plain: make copies its input, and the grid redraws a row only when it is a new object"
+    })
+  )
 ]
 
 /**

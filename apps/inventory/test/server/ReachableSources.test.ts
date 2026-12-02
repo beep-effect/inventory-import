@@ -47,7 +47,8 @@ layer(Layer.provideMerge(ReachableSources.layer, NodeServices.layer))("the style
       entry: at("src/web/pages/gallery/JobsReview.screen.tsx"),
       root: web,
       alias: web,
-      packages: { "@inventory/review": at("../../packages/foundation/ui-system/ui") },
+      // A package of exact keys only: a pattern key such as `./*.rules` would take the specifier and miss the file.
+      packages: { "@inventory/review": at("../../packages/foundation/modeling/csv") },
       except: []
     }).pipe(
       Effect.flip,

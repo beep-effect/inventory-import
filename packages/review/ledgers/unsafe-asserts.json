@@ -1,5 +1,5 @@
 {
-  "packages/review/test/ReviewRegion.atoms.test.ts": {
+  "packages/review/test/Region/ReviewRegion.atoms.test.ts": {
     "This fixture implements the scroll, size and event operations used by the virtualizer; TypeScript requires unrelated HTMLDivElement members.": 1
   }
 }

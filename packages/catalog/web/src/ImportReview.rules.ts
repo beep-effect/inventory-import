@@ -32,18 +32,18 @@ import { filledAt } from "@inventory/catalog-domain/Review/CellRules.rules"
 import type { Problem, Proposal, Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { ReviewedRow, problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
 import { ProblemKindId } from "@inventory/catalog-domain/Review/values/ProblemKindId.value"
-import type { ReviewDecision } from "@inventory/review/ReviewDecision"
-import { DecisionFlags, fromFlags, toFlags } from "@inventory/review/ReviewDecision"
-import type { ProblemAnswer, SavedDecisions as RegionDecisions, RowStanding } from "@inventory/review/ReviewTypes"
-import {
-  Choice,
-  Fix,
-  ProblemKind,
-  ColumnMatch as RegionColumnMatch,
-  Problem as RegionProblem,
-  ReviewColumn,
-  ReviewRow
-} from "@inventory/review/ReviewTypes"
+import { DecisionFlags, fromFlags, toFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
+import type { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
+import type { SavedDecisions as RegionDecisions } from "@inventory/review/Draft/values/SavedDecisions.value"
+import { Choice } from "@inventory/review/Region/values/Choice.value"
+import { ColumnMatch as RegionColumnMatch } from "@inventory/review/Region/values/ColumnMatch.value"
+import { Fix } from "@inventory/review/Region/values/Fix.value"
+import { Problem as RegionProblem } from "@inventory/review/Region/values/Problem.value"
+import type { ProblemAnswer } from "@inventory/review/Region/values/ProblemAnswer.value"
+import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
+import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+import type { RowStanding } from "@inventory/review/Region/values/RowStanding.value"
 
 import { costText, countText, dimensionsCellText, tagsCellText, vendorsCellText } from "./internal/itemText.ts"
 

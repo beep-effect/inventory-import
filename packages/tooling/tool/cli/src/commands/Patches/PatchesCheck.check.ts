@@ -34,7 +34,7 @@ import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { rootTaskOf } from "../../Turbo.schema.ts"
 import { patchHeader, patchReadGuards } from "./Patches.schema.ts"
-import { PatchedManifest, notYetReported, patchesFolder } from "./Patches.schema.ts"
+import { PatchedManifest, notYetReported, patchKeyText, patchesFolder } from "./Patches.schema.ts"
 import type { PatchFile, PatchSet, Refused } from "./PatchesRead.task.ts"
 import {
   applyEach,
@@ -528,7 +528,7 @@ export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* ():
     const shared = headerOf(set)
     if (O.isNone(shared)) return one(cases.Mixed.make({ folder }))
     const header = shared.value
-    const key = `${header.package}@${header.appliesTo}`
+    const key = patchKeyText(header)
     const builtFile = repo.join(repo.root, set.built)
     const builtNow = (yield* repo.exists(builtFile)) ? yield* repo.text(builtFile) : ""
     const holds = resolutionsOf(header.package)(lock)
@@ -563,7 +563,7 @@ export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* ():
 
   const expected = A.map(sets, (set) => ({
     built: set.built,
-    key: O.map(headerOf(set), (header) => `${header.package}@${header.appliesTo}`)
+    key: O.map(headerOf(set), patchKeyText)
   }))
   const strays = A.map(
     A.filter(builtFiles, (built) => !A.some(sets, (set) => set.built === built)),

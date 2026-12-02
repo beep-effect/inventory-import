@@ -288,15 +288,22 @@ const hookLibraries = ["react", "react-dom", "@effect/atom-react"]
 
 /**
  * The modules whose `use…` exports are hooks: React's, the atoms' bindings, a module the repository names as one of
- * hooks (`hookModules`, each by its exact specifier: the vendored kit's hooks, a package's `*.hook.ts` export), and a
- * file of ours named `*.hook.ts` imported by its path. A `use…` name from anywhere else, a module that merely sits in
- * a `hooks` or `components` folder among them, is only a name: what it gives is judged as any other call's answer.
+ * hooks (`hookModules`, each by its exact specifier: the vendored kit's hooks, a package's `*.hook.ts` export; or by
+ * a package's pattern key of hooks, `@inventory/review/*.hook`, which every specifier with its start and its end
+ * matches), and a file of ours named `*.hook.ts` imported by its path. A `use…` name from anywhere else, a module that
+ * merely sits in a `hooks` or `components` folder among them, is only a name: what it gives is judged as any other
+ * call's answer.
  */
 const isHookModule =
   (hookModules: ReadonlyArray<string>) =>
   (source: string): boolean =>
     A.contains(hookLibraries, source) ||
-    A.contains(hookModules, source) ||
+    A.some(hookModules, (module) => {
+      const [start = "", end, ...more] = Str.split("*")(module)
+      return P.isUndefined(end) || A.isReadonlyArrayNonEmpty(more)
+        ? module === source
+        : source.length >= start.length + end.length && Str.startsWith(start)(source) && Str.endsWith(end)(source)
+    }) ||
     (Str.startsWith(".")(source) && /\.hook(\.tsx?)?$/.test(source))
 
 /**

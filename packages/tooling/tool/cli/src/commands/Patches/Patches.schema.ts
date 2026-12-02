@@ -14,6 +14,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -281,6 +282,66 @@ export class PatchedManifest extends S.Class<PatchedManifest, { readonly brand: 
   },
   $I.annote("PatchedManifest", { description: "The root package.json's patched and redirected dependencies" })
 ) {}
+
+/**
+ * A key of `patchedDependencies`, taken apart: the package, and the resolution its patches apply to.
+ *
+ * @category schemas
+ */
+export class PatchTarget extends S.Opaque<PatchTarget, { readonly brand: unique symbol }>()(
+  S.Struct({
+    package: S.String.pipe(S.annotateKey({ description: "The package, its scope included" })),
+    appliesTo: S.String.pipe(S.annotateKey({ description: "The resolution its patches apply to" }))
+  }).pipe($I.annoteSchema("PatchTarget", { description: "The package and resolution a patchedDependencies key names" }))
+) {}
+
+/** The encoded value of `PatchTarget`, written out. */
+export declare namespace PatchTarget {
+  export interface Encoded {
+    readonly package: string
+    readonly appliesTo: string
+  }
+}
+
+/**
+ * A key of `patchedDependencies` as bun reads it: the package, `@`, and the resolution.
+ *
+ * @example patchKeyText({ package: "effect", appliesTo: "4.1.5" }) // "effect@4.1.5"
+ * @category rules
+ */
+export const patchKeyText = (target: PatchTarget.Encoded): string => `${target.package}@${target.appliesTo}`
+
+/**
+ * A key of `patchedDependencies` read into its package and resolution: the package is what comes before the `@` that
+ * starts the resolution, a scope's own `@` aside.
+ *
+ * @example S.decodeOption(PatchKey)("@alchemy.run/domain@vendor/a.tgz") // Some({ package: "@alchemy.run/domain", appliesTo: "vendor/a.tgz" })
+ * @category schemas
+ */
+export const PatchKey = S.String.pipe(
+  S.decodeTo(S.toType(PatchTarget), {
+    decode: SchemaGetter.transformEffect((key: string) =>
+      Effect.mapError(
+        Effect.fromOption(
+          O.flatMap(Str.match(/^(@?[^@]+)@([\s\S]*)$/)(key), (found) =>
+            O.map(O.all({ package: A.get(found, 1), appliesTo: A.get(found, 2) }), PatchTarget.make)
+          )
+        ),
+        () => new SchemaIssue.InvalidValue({ message: "no package@resolution" }, O.some(key))
+      )
+    ),
+    encode: SchemaGetter.transform(patchKeyText)
+  }),
+  $I.annoteSchema("PatchKey", { description: "A patchedDependencies key, read into its package and resolution" })
+)
+
+/** The decoded value of `PatchKey`. */
+export type PatchKey = typeof PatchKey.Type
+
+/** The encoded value of `PatchKey`, written out. */
+export declare namespace PatchKey {
+  export type Encoded = string
+}
 
 /**
  * An override that redirects a package to a kept file: `file:` and the file's path from the root, read for the path.

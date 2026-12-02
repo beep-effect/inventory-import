@@ -77,6 +77,15 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { act, changedOf } from "@inventory/review/Draft/Act.rules"
+import { appliedGroups } from "@inventory/review/Draft/Counts.rules"
+import { saved } from "@inventory/review/Draft/DraftStart.rules"
+import { columnFor } from "@inventory/review/Draft/DraftWords.rules"
+import { waitingGroups } from "@inventory/review/Draft/Groups.rules"
+import { fixableBy } from "@inventory/review/Draft/Standing.rules"
+import { viewRows } from "@inventory/review/Draft/Standing.rules"
+import { Action } from "@inventory/review/Draft/values/Action.value"
+import { isTypedMark } from "@inventory/review/Draft/values/CellMark.value"
 // The review's model holds no "what a row's decision is now": a row's own instance holds only its own acts, and an act
 // on a group of rows is one instance of its own. What a row reads as is a fold, written here: the row's own decision,
 // then the patch of every group in force that names it and came after that decision, oldest first. A group's two
@@ -86,22 +95,19 @@ import { SessionLookup } from "@inventory/kernel/SessionLookup"
 // The screen's presses are sent as the model's commands (a group act is one DecideGroup.Command, an undo of it one UndoGroup.Command,
 // a redo a new act naming the undone unit's own rows and patches) to the real model in memory, under `Story`, whose
 // instances are read back and folded.
-import type { DecisionFlags } from "@inventory/review/ReviewDecision"
-import { ReviewDecision, isLeftOut, toFlags } from "@inventory/review/ReviewDecision"
-import { fixableBy } from "@inventory/review/ReviewDraft"
-import {
-  Action,
-  act,
-  appliedGroups,
-  changedOf,
-  columnFor,
-  saved,
-  viewRows,
-  waitingGroups
-} from "@inventory/review/ReviewDraft"
-import type { ReviewColumn } from "@inventory/review/ReviewTypes"
-import type { ReviewState, RowView, UndoStep } from "@inventory/review/ReviewTypes"
-import { Fix, Problem, ReviewRow, Why, isTypedMark, openProblem } from "@inventory/review/ReviewTypes"
+import type { DecisionFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
+import { toFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
+import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
+import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
+import { isLeftOut } from "@inventory/review/Draft/values/RowPlace.value"
+import type { RowView } from "@inventory/review/Draft/values/RowView.value"
+import { openProblem } from "@inventory/review/Draft/values/RowView.value"
+import type { UndoStep } from "@inventory/review/Draft/values/UndoStep.value"
+import { Fix } from "@inventory/review/Region/values/Fix.value"
+import { Problem } from "@inventory/review/Region/values/Problem.value"
+import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+import { Why } from "@inventory/review/Region/values/Why.value"
 
 import { sample, stage } from "./support/files.ts"
 import { modelWorld } from "./support/modelWorld.ts"

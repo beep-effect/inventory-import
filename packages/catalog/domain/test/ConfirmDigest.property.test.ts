@@ -18,14 +18,13 @@ import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.v
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ConfirmPictureRow, confirmPicture, digestOf } from "@inventory/catalog-domain/Confirm/ConfirmDigest.rules"
 import { Review, ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
-import type { Invariant } from "@inventory/kernel/Invariant"
 
 import { confirmStock, reviewForConfirm } from "./confirmFixture.ts"
 
 it.effect.prop(
   "hashes the same rows and stock in any order, and changes for an edited comparison or changed outcome",
   [S.Tuple([S.Int, S.Int, S.Int, S.Int]), S.Boolean, S.Int.check(S.isBetween({ minimum: 1, maximum: 10000 }))],
-  Effect.fnUntraced(function* ([rowOrder, itemOrder, revisionIncrease]): Effect.fn.Return<void, Invariant> {
+  Effect.fnUntraced(function* ([rowOrder, itemOrder, revisionIncrease]): Effect.fn.Return<void> {
     const current = reviewForConfirm({ storedItems: confirmStock, out: false })
     expect(current.counts.updates).toBe(1)
     expect(current.counts.already).toBe(1)
@@ -61,7 +60,7 @@ it.effect.prop(
 
 it.effect(
   "retains the existing digest and includes the quantity of an otherwise identical ready row",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, Invariant | S.SchemaError> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const current = reviewForConfirm({ storedItems: confirmStock, out: false })
     const ready = O.getOrThrow(A.findFirst(current.rows, ReviewedRow.guards.ready))
     expect(ready.item.value.quantityOnHand).toBe(0)

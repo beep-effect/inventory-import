@@ -10,7 +10,7 @@ import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 
-import { progressKey } from "@inventory/review/SavedProgress"
+import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
 import * as DraftState from "../Draft.state.ts"
 import { eachOnce } from "../internal/draftNaming.ts"
