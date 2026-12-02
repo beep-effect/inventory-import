@@ -14,6 +14,7 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/S
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { firstDecisions, itemsOfRow, noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
+import { costText, countText, totalText } from "@inventory/catalog-domain/Review/ValueText.rules"
 import { vendorsDraft } from "@inventory/catalog-web/CellDrafts"
 import {
   reasonShown,
@@ -23,14 +24,7 @@ import {
   toRegionRows
 } from "@inventory/catalog-web/ImportReview"
 import { leftToDecide } from "@inventory/catalog-web/ImportWords"
-import {
-  costText,
-  countText,
-  dimensionsCellText,
-  totalText,
-  vendorsCellText,
-  vendorsText
-} from "@inventory/catalog-web/ItemText"
+import { dimensionsCellText, vendorsCellText, vendorsText } from "@inventory/catalog-web/ItemText"
 import { act, labelOf } from "@inventory/review/Draft/Act.rules"
 import { Primary, confirmLine, heldLine, primary } from "@inventory/review/Draft/Confirm.rules"
 import { count } from "@inventory/review/Draft/Counts.rules"

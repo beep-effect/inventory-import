@@ -31,7 +31,8 @@ import { fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-cont
 import { compared } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { filledAt } from "@inventory/catalog-domain/Review/CellRules.rules"
 import type { Problem, Proposal, Review, StoredDifference } from "@inventory/catalog-domain/Review/Review.rules"
-import { ReviewedRow, problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
+import { ReviewedRow, problemKinds, rowPlace, shownDifferences } from "@inventory/catalog-domain/Review/Review.rules"
+import { costText, countText } from "@inventory/catalog-domain/Review/ValueText.rules"
 import { ProblemKindId } from "@inventory/catalog-domain/Review/values/ProblemKindId.value"
 import { DecisionFlags, fromFlags, toFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
 import type { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
@@ -46,7 +47,7 @@ import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import type { RowStanding } from "@inventory/review/Region/values/RowStanding.value"
 
-import { costText, countText, dimensionsCellText, tagsCellText, vendorsCellText } from "./internal/itemText.ts"
+import { dimensionsCellText, tagsCellText, vendorsCellText } from "./internal/itemText.ts"
 
 /** The problem kinds in the region's shape, in the order their headings show. */
 export const regionKinds: ReadonlyArray<ProblemKind> = A.map(problemKinds, (kind) =>
@@ -296,7 +297,7 @@ const toRegionRow: {
   const problem = O.orElse(
     O.map(open, (open) =>
       RegionProblem.make({
-        ...toRegionProblem(open, { withoutRivals: stricter, stored: row.stored }),
+        ...toRegionProblem(open, { withoutRivals: stricter, stored: shownDifferences(row.stored, row.values.uom) }),
         reason: O.some(reasonShown(open.message, row.reasons.length))
       })
     ),
