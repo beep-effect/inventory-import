@@ -16,7 +16,8 @@ import { useAtomSet } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -90,6 +91,51 @@ export declare namespace Unreadable {
 }
 
 /**
+ * Save itself failed: TanStack's submit rejected (a validator or the handler it was given threw), so what was typed
+ * may not have reached the submit. Kept whole as `cause`; the press dies with it, so it is said as a defect, in the
+ * app's words, and reported.
+ */
+export class SaveStopped extends S.TaggedError<SaveStopped, { readonly brand: unique symbol }>()(
+  "SaveStopped",
+  {
+    cause: S.Defect({ includeStack: true }).pipe(
+      $I.annoteKey("SaveStopped.cause", { description: "What TanStack's submit rejected with" })
+    )
+  },
+  $I.annote("SaveStopped", { description: "A Save whose own submit rejected before it finished" })
+) {}
+
+/** `SaveStopped` as it is encoded. */
+export declare namespace SaveStopped {
+  export interface Encoded {
+    readonly _tag: "SaveStopped"
+    readonly cause: S.Json
+  }
+}
+
+/**
+ * Whether a decode's issue is only checks that refused values of the right shape: every leaf under a check, none a
+ * value of the wrong type, a missing key or a key too many.
+ */
+const checksOnly = (issue: SchemaIssue.Issue): boolean =>
+  Match.valueTags(issue, {
+    Filter: () => true,
+    Pointer: (pointer) => checksOnly(pointer.issue),
+    Composite: (composite) => A.every(composite.issues, checksOnly),
+    AnyOf: () => false,
+    Encoding: () => false,
+    InvalidType: () => false,
+    InvalidValue: () => false,
+    MissingKey: () => false,
+    UnexpectedKey: () => false,
+    Forbidden: () => false,
+    OneOf: () => false
+  })
+
+/** Whether a cause is more than the person cancelling or leaving: only then is anything put on the form. */
+const failedOrBroke = <E>(cause: Cause.Cause<E>): boolean => !Cause.hasInterruptsOnly(cause)
+
+/**
  * One form, defined: everything about it that is not drawn. `words` is the app's; `spec` is the form's.
  *
  * @example define(words)({ schema: ItemEditForm, across: [activeRule], submit: dual(2, (edit, _context) => save(edit)) })
@@ -99,7 +145,13 @@ const define =
   (spec: FormSpec<Schema, A, E>) => {
     type Values = Schema["Encoded"]
     type Payload = Schema["Type"]
-    const isTyped = S.is(S.toEncoded(spec.schema))
+    const asDrafted = S.decodeUnknownResult(S.toEncoded(spec.schema), { errors: "all" })
+    /**
+     * Whether `values` are of the form's own shape, whatever their boxes' own checks say: a box that fails its own
+     * check still lets the rules over two boxes run, so Save says every problem at once (`evaluate` runs every check).
+     */
+    const ofShape = (values: unknown): values is Values =>
+      Result.match(asDrafted(values), { onSuccess: () => true, onFailure: (error) => checksOnly(error.issue) })
     const decode = S.decodeUnknownResult(spec.schema, { errors: "all" })
     const rules = O.match(O.fromNullishOr(spec.across), { onNone: A.empty<Across<Values>>, onSome: identity })
     const refused = O.match(O.fromNullishOr(spec.refused), { onNone: (): Refused<Values, E> => ({}), onSome: identity })
@@ -127,22 +179,24 @@ const define =
 
     /**
      * `read` as the Standard Schema TanStack Form validates with. A rule's path is a field's whole path, as TanStack
-     * names it, so it is one segment here. A rule is read only from values of the form's own shape.
+     * names it, so it is one segment here. A rule is read only from values of the form's own shape, whatever their
+     * boxes' own checks say.
      */
     const validator: StandardSchemaV1<Values, Payload> = {
       "~standard": {
         version: 1,
         vendor: "inventory-form",
         validate: (values) =>
-          Result.match(evaluate({ values, across: isTyped(values) ? brokenAcross(values) : A.empty() }), {
+          Result.match(evaluate({ values, across: ofShape(values) ? brokenAcross(values) : A.empty() }), {
             onFailure: (issues) => ({ issues }),
             onSuccess: (value) => ({ value })
           })
       }
     }
 
+    // A tag mapped to no field says nothing of a box: it is left to the app's sentence, as an unmapped tag is.
     const mapped = (error: unknown): O.Option<Problems> =>
-      O.map(mappedFields(error, refused), (fields) =>
+      O.map(O.filter(mappedFields(error, refused), A.isReadonlyArrayNonEmpty), (fields) =>
         Problems.make({
           fields: R.fromEntries(
             A.map(fields, (field) => {
@@ -157,7 +211,7 @@ const define =
      * The app's sentence for a cause, said of the form with its reference; nothing when the app has nothing to say of
      * it.
      */
-    const saidOfCause = (cause: Cause.Cause<E | Unreadable>): Problems =>
+    const saidOfCause = (cause: Cause.Cause<unknown>): Problems =>
       O.match(words.say(cause), {
         onNone: () => noProblems,
         onSome: (said) =>
@@ -168,9 +222,9 @@ const define =
 
     /**
      * A failed submit as `Problems`: what could not be read, else the server's own issues by path, else the fields
-     * the definition mapped the failure's tag to, else the app's sentence for its cause, said of the form. A defect
-     * is said in the app's words too, handed the cause it came in, and an interrupt says nothing: the person
-     * cancelled or left.
+     * the definition mapped the failure's tag to, else the app's sentence for its cause, said of the form. An empty
+     * list of issues and a tag mapped to no field are no answer, and fall to the app's sentence. A defect is said in
+     * the app's words too, handed the cause it came in, and an interrupt says nothing: the person cancelled or left.
      */
     const refusal = (cause: Cause.Cause<E | Unreadable>): Problems =>
       Cause.hasInterruptsOnly(cause)
@@ -181,34 +235,60 @@ const define =
               S.is(Unreadable)(error)
                 ? error.problems
                 : O.match(
-                    O.orElse(O.map(words.issues(error), problemsOf), () => mapped(error)),
+                    O.orElse(O.map(O.filter(words.issues(error), A.isReadonlyArrayNonEmpty), problemsOf), () =>
+                      mapped(error)
+                    ),
                     { onNone: () => saidOfCause(cause), onSome: identity }
                   )
           })
 
-    /** What a submit does with what was typed: reads it, once, and sends what was read. */
-    const run = (values: Values): Effect.Effect<A, E | Unreadable, Scope.Scope | AtomRegistry.AtomRegistry> =>
-      Result.match(read(values), {
-        onFailure: (problems): Effect.Effect<A, E | Unreadable, Scope.Scope | AtomRegistry.AtomRegistry> =>
-          Effect.fail(Unreadable.make({ problems })),
-        onSuccess: (payload) => spec.submit(payload, { values })
+    /**
+     * What a submit does with what was typed: reads it, once, and sends what was read. Both run inside the Effect, so a
+     * rule or a submit that throws is a defect of the submit, said and reported, never an exception out of the write.
+     */
+    const run = Effect.fnUntraced(function* (
+      values: Values
+    ): Effect.fn.Return<A, E | Unreadable, Scope.Scope | AtomRegistry.AtomRegistry> {
+      const payload = yield* Effect.mapError(Effect.fromResult(read(values)), (problems) =>
+        Unreadable.make({ problems })
+      )
+      return yield* spec.submit(payload, { values })
+    })
+
+    /**
+     * Hands a succeeded submit's result to `onDone`. The write is done whatever `onDone` does: one that throws is
+     * reported as a defect through the app's words (saying a defect reports it, once), and the submit stays a success.
+     */
+    const done: {
+      (result: A): (submission: Submission<Values, A>) => Effect.Effect<void>
+      (submission: Submission<Values, A>, result: A): Effect.Effect<void>
+    } = dual(2, (submission: Submission<Values, A>, result: A): Effect.Effect<void> =>
+      O.match(O.fromUndefinedOr(submission.onDone), {
+        onNone: () => Effect.void,
+        onSome: (onDone) =>
+          Effect.sync(() => onDone(result)).pipe(
+            Effect.catchCauseIf(failedOrBroke, (cause) => Effect.asVoid(Effect.sync(() => words.say(cause))))
+          )
       })
+    )
 
     /**
      * The submit as an atom: `waiting` while it runs, its typed failure kept, and the failure put on the form it was
      * typed in, each problem on its field. Written with what was typed and that form. The refusal goes where a form
      * opened on one puts it (`onServer`): leaving a box keeps it, and correcting the box clears it. TanStack clears
      * its `onSubmit` slot on any check but a submit's, a blur among them, so a box's reason went as the person left
-     * the box, and what stood below it moved under their pointer.
+     * the box, and what stood below it moved under their pointer. A cancelled submit writes nothing to the form.
+     *
+     * One atom for the definition: a second write lets go of the first's run, as `Atom.Reset` does, which a screen uses
+     * to let go of an attempt. Each form's own atom is row 37's (goals/quality-shortlist-build/decisions, "the shared
+     * form submit stays one run at a time").
      */
     const submit = Atom.fn<Submission<Values, A>>()((submission) =>
       run(submission.values).pipe(
-        Effect.tap((result) =>
-          Effect.sync(() =>
-            O.match(O.fromUndefinedOr(submission.onDone), { onNone: () => undefined, onSome: (done) => done(result) })
-          )
+        Effect.tapCauseIf(failedOrBroke, (cause) =>
+          Effect.sync(() => putProblems(submission.form, "onServer", refusal(cause)))
         ),
-        Effect.tapCause((cause) => Effect.sync(() => putProblems(submission.form, "onServer", refusal(cause))))
+        Effect.tap((result) => done(submission, result))
       )
     )
 
@@ -225,9 +305,17 @@ const define =
     /**
      * Save pressed on a mounted form: TanStack checks what was typed, marks every problem, and hands what reads to the
      * submit atom. An atom, so a screen presses it with `useAtomSet` (`useSave`) and leaves no promise of TanStack's
-     * unanswered; one for each form.
+     * unanswered. A Save that itself fails (TanStack's submit rejected) dies with `SaveStopped`, and the app's
+     * sentence for it is said of the form, so a failed Save never passes in silence.
      */
-    const press = Atom.fn<Pressable>()((form) => Effect.promise(() => form.handleSubmit()))
+    const press = Atom.fn<Pressable>()((form) =>
+      Effect.tryPromise({ try: () => form.handleSubmit(), catch: (cause) => SaveStopped.make({ cause }) }).pipe(
+        Effect.catchTag("SaveStopped", (stopped) => Effect.die(stopped)),
+        Effect.tapCauseIf(failedOrBroke, (cause) =>
+          Effect.sync(() => putProblems(form, "onServer", saidOfCause(cause)))
+        )
+      )
+    )
 
     /**
      * TanStack Form's options for this form: the values it opens with, and the house rule for when a field shows its
