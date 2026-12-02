@@ -353,7 +353,7 @@ export const answering: {
       (after) => (after.confirm === DraftState.ConfirmPhase.Enum.idle ? sending(after) : DraftState.only(after))
     )
   }
-  const heldBack = holdingBack(next, { until: revision, accepts: notApplied })
+  const heldBack = holdingBack(next, { until: revision, accepts: notApplied, said: O.none() })
   const read = O.exists(heldBack.heldBack, (why) => why.read)
   return DraftState.thenStep(
     DraftState.Stepped.make(

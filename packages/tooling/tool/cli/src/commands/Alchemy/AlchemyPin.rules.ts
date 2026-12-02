@@ -21,7 +21,9 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { PatchKey } from "../Patches/Patches.schema.ts"
 import type { Pin, PinnedPackage } from "./Alchemy.schema.ts"
+import { PinnedSpec, RegistryAddress } from "./Alchemy.schema.ts"
 
 /** The registry the library builds every commit of its `main` to. */
 export const registry = "https://pkg.alchemy.run"
@@ -81,19 +83,16 @@ const replacedEach = ({
   return `${end.text}${Str.slice(end.at)(text)}`
 }
 
-const address = /^https:\/\/pkg\.alchemy\.run\/((?:@[^/]+\/)?[^/]+)\/-\/([0-9a-f]{64})\.tgz$/
-const pinnedSpec = /^.+-[0-9a-f]{7}$/
-
 /**
  * The SHA-256 an address of the registry names, when the text is one.
  *
  * @example addressSha256("https://pkg.alchemy.run/alchemy/-/<64 hex>.tgz") // O.some("<64 hex>")
  */
 export const addressSha256 = (spec: unknown): O.Option<string> =>
-  P.isString(spec) ? O.fromNullishOr(address.exec(spec)?.[2]) : O.none()
+  O.map(S.decodeUnknownOption(RegistryAddress)(spec), (file) => file.sha256)
 
 /** Whether a version asked for is a pinned one, `<version>-<seven hex>`. */
-export const isPinnedSpec = (spec: unknown): boolean => P.isString(spec) && pinnedSpec.test(spec)
+export const isPinnedSpec = S.is(PinnedSpec)
 
 /** A manifest's map under one key, as its entries in order; nothing when it has none or it is not a map. */
 export const entriesOf: {
@@ -479,17 +478,16 @@ export const problems = (state: PinState): ReadonlyArray<string> => {
       ? [`package.json: overrides[${name}] names a file of a package that is not pinned`]
       : []
   )
-  const patched = A.flatMap(entriesOf(state.root, "patchedDependencies"), ([key]) => {
-    const at = O.getOrElse(Str.lastIndexOf("@")(key), () => -1)
-    const name = at === -1 ? "" : Str.slice(0, at)(key)
-    const resolution = at === -1 ? key : Str.slice(at + 1)(key)
-    return Str.startsWith(`${vendorFolder}/`)(resolution) &&
-      !A.contains(files, Str.slice(`${vendorFolder}/`.length)(resolution))
-      ? [
-          `package.json: patchedDependencies names ${key}, which is not the pinned build: bun installs ${name} unpatched. \`bun run beep patches check\` says what to do with its patches`
-        ]
-      : []
-  })
+  const patched = A.flatMap(entriesOf(state.root, "patchedDependencies"), ([key]) =>
+    A.flatMap(O.toArray(S.decodeOption(PatchKey)(key)), ({ package: name, appliesTo }) =>
+      Str.startsWith(`${vendorFolder}/`)(appliesTo) &&
+      !A.contains(files, Str.slice(`${vendorFolder}/`.length)(appliesTo))
+        ? [
+            `package.json: patchedDependencies names ${key}, which is not the pinned build: bun installs ${name} unpatched. \`bun run beep patches check\` says what to do with its patches`
+          ]
+        : []
+    )
+  )
   const wanted = expectedSpec(pin)
   const workspaces = A.flatMap(state.workspaces, ({ path, manifest }) =>
     A.flatMap(dependencyKeys, (key) =>
