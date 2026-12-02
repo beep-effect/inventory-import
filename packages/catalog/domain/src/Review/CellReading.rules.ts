@@ -239,6 +239,19 @@ export const said = (value: string): string => {
   return `"${parts.text}"${parts.length}`
 }
 
+/**
+ * A value as a comparison of Items and the file says it: in curly quotes, a long one cut with its length after the
+ * closing quote, or the word "empty" for an empty value.
+ *
+ * @example compared("Oak Foam Insert XL") // "“Oak Foam Insert XL”"
+ * @example compared("") // "empty"
+ */
+export const compared = (value: string): string => {
+  if (Str.isEmpty(value)) return "empty"
+  const parts = saidParts(value)
+  return `“${parts.text}”${parts.length}`
+}
+
 /** A value with no quotes around it, as a sentence names a SKU or a vendor: a long one cut, with its length. */
 export const named = (value: string): string => {
   const parts = saidParts(value)

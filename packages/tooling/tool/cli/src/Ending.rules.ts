@@ -22,13 +22,15 @@ import * as CliError from "effect/cli/CliError"
 import { CheckFailed, CheckStopped, HookRefused, RepoError } from "./Cli.errors.ts"
 import { CheckRunFailed } from "./commands/Check/CheckSummary.schema.ts"
 
-/** A failure whose words are already on the screen: the exit code is all that is left of it. */
+/**
+ * The repository's failures whose words are already on the screen: the exit code is all that is left of them. Turbo
+ * printed what failed for a `CheckRunFailed`, which only carries its exit code.
+ */
+const AlreadySaid = S.Union([CheckFailed, CheckStopped, HookRefused, CheckRunFailed]).pipe(S.toTaggedUnion("_tag"))
+
+/** A failure whose words are already on the screen: one of `AlreadySaid`, help, or a message the CLI printed. */
 const alreadySaid = (error: unknown): boolean =>
-  S.is(CheckFailed)(error) ||
-  S.is(CheckStopped)(error) ||
-  S.is(HookRefused)(error) ||
-  // Turbo printed what failed, and the failure only carries its exit code.
-  S.is(CheckRunFailed)(error) ||
+  S.is(AlreadySaid)(error) ||
   S.is(CliError.ShowHelp)(error) ||
   (P.isObject(error) && P.isNotUndefined(CliError.getUserMessage(error)))
 

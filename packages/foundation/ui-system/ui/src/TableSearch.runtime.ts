@@ -131,12 +131,21 @@ export const makeBox: {
     const heldNow = (): string => searchTextOf(table.atoms.globalFilter.get())
     // The search the table holds now (the page address, where the table keeps it there): the table's own state, which
     // the box listens to as an atom listens to anything outside. The assistant, Reset or a link changes what it says.
-    const held = Atom.readable((get) => {
-      const subscription = table.atoms.globalFilter.subscribe(() => get.setSelf(heldNow()))
-      get.addFinalizer(() => subscription.unsubscribe())
-      return heldNow()
-    })
     const box = Atom.make<Box>(Box.cases.Idle.make({}))
+    const held = Atom.readable((get) => {
+      let heard = heldNow()
+      const subscription = table.atoms.globalFilter.subscribe(() => {
+        const value = heldNow()
+        if (value === heard) return
+        heard = value
+        // Local change: a search changed from elsewhere (not the echo of this box's own last ask) discards the draft
+        // and its pause, so a later return to the search it was typed over never brings it back or sends it.
+        if (!O.contains(registry.get(box).asked, value)) registry.set(box, Box.cases.Idle.make({}))
+        get.setSelf(value)
+      })
+      get.addFinalizer(() => subscription.unsubscribe())
+      return heard
+    })
     // What was typed counts while the table's search is still the last one this box asked for (its own echo) or, before
     // it asked anything, the one it was typed over. A search changed from elsewhere (the assistant, Reset, a link) shows
     // instead, even one back to where the typing started, and a pause that was still running asks nothing.

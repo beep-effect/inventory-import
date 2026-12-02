@@ -7,7 +7,6 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
@@ -26,17 +25,15 @@ export const address: Atom.Atom<string> = Atom.readable((get) => {
   return addressNow()
 })
 
-/** The current path and query, read apart. */
+/**
+ * The current path and query, read apart at the first question mark only: a question mark after it is part of the
+ * query, so /items?search=a?b searches for "a?b".
+ */
 export const location: Atom.Atom<{ readonly path: string; readonly params: URLSearchParams }> = Atom.map(
   address,
-  (at) => {
-    const parts = Str.split(at, "?")
-    return {
-      path: A.headNonEmpty(parts),
-      params: O.match(A.get(parts, 1), {
-        onNone: () => new URLSearchParams(),
-        onSome: (query) => new URLSearchParams(query)
-      })
-    }
-  }
+  (at) =>
+    O.match(Str.indexOf("?")(at), {
+      onNone: () => ({ path: at, params: new URLSearchParams() }),
+      onSome: (mark) => ({ path: Str.slice(0, mark)(at), params: new URLSearchParams(Str.slice(mark + 1)(at)) })
+    })
 )

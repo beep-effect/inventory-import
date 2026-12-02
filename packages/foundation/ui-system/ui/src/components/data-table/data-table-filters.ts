@@ -38,6 +38,7 @@ import {
   OrderingOperators,
   asFilterItems,
   createPlainFilter,
+  filterVariantOfMeta,
   getActiveFiltersKey,
   getFilterVariant,
   getIsActiveFilter,
@@ -333,7 +334,9 @@ function asFilteringTable<TFeatures extends TableFeatures, TData extends RowData
 function getFilteringKey<TFeatures extends TableFeatures, TData extends RowData>(
   instance: FilteringInstance<TFeatures, TData>
 ) {
-  const filters = asFilterItems(instance.atoms.columnFilters?.get() ?? [])
+  const filters = asFilterItems(instance.atoms.columnFilters?.get() ?? [], (columnId) =>
+    filterVariantOfMeta(instance.getColumn(columnId)?.columnDef.meta)
+  )
 
   return stringify([
     getActiveFiltersKey(filters),
@@ -361,7 +364,9 @@ const getFilteredRowModel: {
     const joinOperator = instance.atoms.joinOperator?.get() ?? "and"
     const testsByColumn = MutableHashMap.empty<string, RowTest<TFeatures, TData>[]>()
 
-    for (const filter of asFilterItems(instance.atoms.columnFilters?.get() ?? [])) {
+    for (const filter of asFilterItems(instance.atoms.columnFilters?.get() ?? [], (columnId) =>
+      filterVariantOfMeta(instance.getColumn(columnId)?.columnDef.meta)
+    )) {
       const column = instance.getColumn(filter.id)
       const test = column === undefined ? null : getFilterTest(column, filter)
       if (test === null) continue
