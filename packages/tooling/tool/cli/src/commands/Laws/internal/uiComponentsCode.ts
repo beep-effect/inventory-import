@@ -226,10 +226,23 @@ export declare namespace UiComponent {
 }
 
 /** The functions that make a component of the function they are given. */
-const wrappers: ReadonlyArray<"memo" | "forwardRef"> = ["memo", "forwardRef"]
+const wrappers = ComponentDeclared.pick(["memo", "forwardRef"]).literals
+
+/**
+ * A name that starts with a capital letter: a component's, or a schema's member (`Struct`, `String`, `Class`).
+ *
+ * @category schemas
+ */
+export const CapitalName = S.String.check(S.isPattern(/^[A-Z]/)).pipe(
+  $I.annoteSchema("CapitalName", { description: "A name that starts with a capital letter" })
+)
+export type CapitalName = typeof CapitalName.Type
+export declare namespace CapitalName {
+  export type Encoded = string
+}
 
 /** Whether a name is a component's: it starts with a capital letter. */
-const isCapitalised = (name: string): boolean => /^[A-Z]/.test(name)
+const isCapitalised = S.is(CapitalName)
 
 /** Whether a node is a function: an arrow, a function expression or a declaration. */
 const isFunction = (node: Node): boolean =>

@@ -526,7 +526,11 @@ const refuse: {
   (message: string): (path: string) => RepoError
   (path: string, message: string): RepoError
 } = dual(2, (path: string, message: string): RepoError => RepoError.make({ path, message }))
-const validName = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+/** An experiment's name: small letters, digits and single hyphens, starting with a letter, at most 40 characters. */
+const ExperimentName = S.String.check(S.isPattern(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/), S.isMaxLength(40))
+
+/** A library the root installs for every package: Effect's, and React's. */
+const RootOwnedName = S.String.check(S.isPattern(/^(?:effect$|@effect\/|react)/))
 const installs = ["package.json", "bun.lock", "bun.lockb", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"]
 const ownState = (path: string) =>
   A.some([".state", "node_modules", "dist"], (folder) => A.contains(Str.split("/")(path), folder))
@@ -782,7 +786,7 @@ export const scratchNew = Effect.fn("Scratch.scratchNew")(function* (options: {
 }): Effect.fn.Return<ReadonlyArray<ScratchFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const slug = options.name
-  if (!validName.test(slug) || slug.length > 40) {
+  if (!S.is(ExperimentName)(slug)) {
     return yield* refuse(
       slug,
       `"${slug}" cannot name an experiment: use small letters, digits and single hyphens, starting with a letter, at most 40 characters (stock-count, xlsx-dates-2)`
@@ -1078,15 +1082,7 @@ export const scratchCheck: {
     const declared = R.toEntries({ ...state.manifest.dependencies, ...state.manifest.devDependencies })
     const shared = yield* Effect.filter(
       A.map(declared, ([dependency]) => dependency),
-      (dependency) =>
-        Effect.map(
-          fromRoot(dependency),
-          (installed) =>
-            installed ||
-            dependency === "effect" ||
-            Str.startsWith("@effect/")(dependency) ||
-            Str.startsWith("react")(dependency)
-        ),
+      (dependency) => Effect.map(fromRoot(dependency), (installed) => installed || S.is(RootOwnedName)(dependency)),
       { concurrency: 1 }
     )
     const sharedProblems = A.map(shared, (dependency) =>

@@ -16,6 +16,7 @@ import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -131,12 +132,19 @@ const cellsOf = (line: string): O.Option<ReadonlyArray<string>> => {
 /** The line under a table's heading: `| --- | :-: |`. */
 const isRule = (line: string): boolean => /^\|(\s*:?-+:?\s*\|)+$/.test(Str.trim(line))
 
-/** A status cell holds when it is one of the four words, alone or followed by one link. */
-export const holds = (cell: string): boolean =>
-  pipe(
-    O.fromNullishOr(/^(\S+)(?: \[[^\]]+\]\([^)\s]+\))?$/.exec(cell)),
-    O.exists((match) => S.is(PlanStatus)(match[1]))
+/** A status cell's shape: one word, alone or followed by one link, read as its word. */
+const StatusCell = S.String.check(S.isPattern(/^\S+(?: \[[^\]]+\]\([^)\s]+\))?$/)).pipe(
+  S.decodeTo(
+    S.String,
+    SchemaTransformation.transform({
+      decode: (cell: string) => A.headNonEmpty(Str.split(" ")(cell)),
+      encode: (status: string) => status
+    })
   )
+)
+
+/** A status cell holds when it is one of the four words, alone or followed by one link. */
+export const holds = (cell: string): boolean => O.exists(S.decodeOption(StatusCell)(cell), S.is(PlanStatus))
 
 /**
  * Every status cell of a plan's text with the line of its row: the cells under a heading named `Status`, whatever the

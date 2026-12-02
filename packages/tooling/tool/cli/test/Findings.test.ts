@@ -920,7 +920,7 @@ members<OkfFinding>("docs check", OkfFinding, okfSentence, {
       "    index.md files. The okf-open-knowledge-format skill has the rules; any file in docs/standards/ shows the fields."
   ],
   ScannedWrong: [
-    OkfFinding.cases.ScannedWrong.make({ bundle: "docs", scanned: "", expected: 68 }),
+    OkfFinding.cases.ScannedWrong.make({ bundle: "docs", scanned: [], expected: 68 }),
     "err: docs:check FAIL  the validator scanned no files of the 68 in docs/, so it did not run properly."
   ],
   Conformant: [

@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { Call, ReferenceState, SetupSize } from "./InfraSetup.schema.ts"
@@ -121,9 +122,16 @@ export const has: {
 
 export const linesOf = (text: string) => A.map(Str.split("\n")(text), Str.trim)
 
-// A vault's or an item's name may hold spaces; the line is then quoted.
-export const isReference = (value: string) =>
-  /^op:\/\/[^\s<>"/]+\/[^\s<>"/]+\/[^\s<>"]+$/.test(value) || /^"op:\/\/[^<>"/]+\/[^<>"/]+\/[^<>"]+"$/.test(value)
+/**
+ * A 1Password reference as `op.env` writes one: `op://<vault>/<item>/<field>`, quoted when a vault's or an item's name
+ * holds spaces.
+ */
+const OpReference = S.Union([
+  S.String.check(S.isPattern(/^op:\/\/[^\s<>"/]+\/[^\s<>"/]+\/[^\s<>"]+$/)),
+  S.String.check(S.isPattern(/^"op:\/\/[^<>"/]+\/[^<>"/]+\/[^<>"]+"$/))
+])
+
+export const isReference = S.is(OpReference)
 
 /**
  * What `op.env` holds for one variable. A line still holding the template's `<vault>` is not a reference.
@@ -367,19 +375,25 @@ export const envFilesFor = (nodeEnv: O.Option<string>): ReadonlyArray<string> =>
   return [".env", `.env.${mode}`, ...(mode === "test" ? [] : [".env.local"])]
 }
 
+/** The providers a profile line names, each as `<provider> (<how>)` with a comma between: their names. */
+const providersIn = (said: string): ReadonlyArray<string> =>
+  A.flatMap(Str.split(", ")(said), (part) => A.map(O.toArray(Str.match(/^(\S+) \(/)(part)), (found) => `${found[1]}`))
+
 /** Each profile `alchemy profile list` names, with the providers it is connected to. */
-export const profilesOf = (listing: string): ReadonlyArray<{ readonly name: string; readonly providers: string }> =>
+export const profilesOf = (
+  listing: string
+): ReadonlyArray<{ readonly name: string; readonly providers: ReadonlyArray<string> }> =>
   A.flatMap(linesOf(listing), (line) =>
-    O.match(Str.match(/^[*-] ([^\s:]+)(?:: (.*))?$/)(line), {
-      onNone: () => [],
-      onSome: (match) => [{ name: `${match[1]}`, providers: match[2] ?? "" }]
-    })
+    A.map(O.toArray(Str.match(/^[*-] ([^\s:]+)(?:: (.*))?$/)(line)), (match) => ({
+      name: `${match[1]}`,
+      providers: A.flatMap(O.toArray(O.fromUndefinedOr(match[2])), providersIn)
+    }))
   )
 
 export const connected: {
-  (provider: string): (providers: string) => boolean
-  (providers: string, provider: string): boolean
-} = dual(2, (providers: string, provider: string) => new RegExp(`(^|, )${provider} \\(`).test(providers))
+  (provider: string): (providers: ReadonlyArray<string>) => boolean
+  (providers: ReadonlyArray<string>, provider: string): boolean
+} = dual(2, (providers: ReadonlyArray<string>, provider: string) => A.contains(providers, provider))
 
 /**
  * The Cloudflare account id `alchemy profile show` gives for a profile. Only that one line is kept: the rest of what
@@ -393,7 +407,7 @@ export const accountIn = (shown: string): O.Option<string> => {
   return A.findFirstIndex(lines, (line) => /^ {2}Cloudflare \(/.test(line)).pipe(
     O.map((at) => A.takeWhile(A.drop(lines, at + 1), (line) => /^ {4}/.test(line))),
     O.flatMap(A.findFirst((line) => /^ {4}accountId: \S+\s*$/.test(line))),
-    O.map((line) => Str.trim(Str.slice(15)(line)))
+    O.map((line) => Str.trim(Str.replace(/^ {4}accountId: /, "")(line)))
   )
 }
 

@@ -331,11 +331,9 @@ export const globFits = (glob: string): ((path: string) => boolean) => {
   return (path) => A.some(expressions, (expression) => expression.test(path))
 }
 
-/** What a task's inputs make of one file: whether a glob reads it, and the `!` glob, as written, that takes it out. */
-interface Reading {
-  readonly kept: boolean
-  readonly takenBy: O.Option<string>
-}
+/** What a task's inputs make of one file: a glob reads it, a `!` glob (as written) takes it out, or no glob reads it. */
+const Reading = S.TaggedUnion({ Read: {}, TakenOut: { glob: S.String }, Missing: {} })
+type Reading = typeof Reading.Type
 
 /**
  * What the inputs make of a file, given it from the package and from the root. `$TURBO_DEFAULT$` is every file inside
@@ -351,17 +349,23 @@ const readingOf: {
       : Str.startsWith("$TURBO_ROOT$/")(glob)
         ? globFits(Str.slice("$TURBO_ROOT$/".length)(glob))(fromRoot)
         : globFits(glob)(fromPackage)
-  return {
-    kept: A.some(
-      A.filter(inputs, (glob) => !Str.startsWith("!")(glob)),
-      fits
-    ),
-    takenBy: A.findFirst(inputs, (glob) => Str.startsWith("!")(glob) && fits(Str.slice(1)(glob)))
-  }
+  return O.match(
+    A.findFirst(inputs, (glob) => Str.startsWith("!")(glob) && fits(Str.slice(1)(glob))),
+    {
+      onSome: (glob): Reading => Reading.cases.TakenOut.make({ glob }),
+      onNone: (): Reading =>
+        A.some(
+          A.filter(inputs, (glob) => !Str.startsWith("!")(glob)),
+          fits
+        )
+          ? Reading.cases.Read.make({})
+          : Reading.cases.Missing.make({})
+    }
+  )
 })
 
 /** Whether the inputs read a file: a glob reads it and no `!` glob takes it out. */
-const reads = (reading: Reading): boolean => reading.kept && O.isNone(reading.takenBy)
+const reads = Reading.guards.Read
 
 /** The input that reads a file and every file of its kind: its ending under its top folder, or the file itself. */
 const globFor: {
@@ -664,20 +668,20 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
             turbo: repo.relative(turboFile, repo.root)
           }
           const toAdd = globFor(fromPackage, fromRoot)
-          return O.match(reading.takenBy, {
-            onSome: (glob) => A.of<ModelInputsFinding>(ModelInputsFinding.cases.TakenOut.make({ ...where, glob })),
-            onNone: () =>
-              reading.kept
-                ? A.empty<ModelInputsFinding>()
-                : A.of<ModelInputsFinding>(
-                    written
-                      ? ModelInputsFinding.cases.Unmatched.make({ ...where, glob: toAdd })
-                      : ModelInputsFinding.cases.Outside.make({
-                          ...where,
-                          dir: repo.relative(workspace.dir, repo.root),
-                          glob: toAdd
-                        })
-                  )
+          return Reading.match(reading, {
+            TakenOut: ({ glob }) =>
+              A.of<ModelInputsFinding>(ModelInputsFinding.cases.TakenOut.make({ ...where, glob })),
+            Read: () => A.empty<ModelInputsFinding>(),
+            Missing: () =>
+              A.of<ModelInputsFinding>(
+                written
+                  ? ModelInputsFinding.cases.Unmatched.make({ ...where, glob: toAdd })
+                  : ModelInputsFinding.cases.Outside.make({
+                      ...where,
+                      dir: repo.relative(workspace.dir, repo.root),
+                      glob: toAdd
+                    })
+              )
           })
         })
       )

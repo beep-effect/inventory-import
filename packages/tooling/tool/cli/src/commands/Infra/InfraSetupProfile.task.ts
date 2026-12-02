@@ -78,7 +78,8 @@ const profileConnected: {
       }
       return A.findFirst(profilesOf(answer.stdout), (one) => one.name === name)
     })
-    const missing = (providers: string) => A.filter(wanted, (provider) => !connected(providers, provider))
+    const missing = (profile: O.Option<{ readonly providers: ReadonlyArray<string> }>) =>
+      A.filter(wanted, (provider) => !O.exists(profile, (one) => connected(one.providers, provider)))
     const before = yield* listed
     if (O.isNone(before)) {
       yield* workstation.say(
@@ -90,7 +91,7 @@ const profileConnected: {
         return yield* stop(`\`bunx alchemy profile create ${name}\` failed: ${said}.`)
       }
     }
-    const toConnect = missing(O.match(before, { onNone: () => "", onSome: (one) => one.providers }))
+    const toConnect = missing(before)
     if (!A.isReadonlyArrayNonEmpty(toConnect)) {
       yield* workstation.say(
         `Alchemy: profile "${name}" is there and connected to ${A.join(wanted, " and ")}. Left as it is.`
@@ -155,7 +156,7 @@ const profileConnected: {
     ])
     if (code !== 0) return yield* stop(`Connecting profile "${name}" did not finish. Run this again.`)
     const after = yield* listed
-    const still = missing(O.match(after, { onNone: () => "", onSome: (one) => one.providers }))
+    const still = missing(after)
     if (A.isReadonlyArrayNonEmpty(still)) {
       return yield* stop(`Profile "${name}" is still not connected to ${A.join(still, " and ")}. Run this again.`)
     }

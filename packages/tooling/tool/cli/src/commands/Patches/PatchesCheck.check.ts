@@ -362,7 +362,8 @@ export const patchesCheckSentence: (finding: PatchesCheckFinding) => Line = Patc
   Failed: ({ problems }) => err(`patches:check failed: ${plural(problems, "problem", "problems")}`)
 })
 
-const named = /^\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.patch$/
+/** A patch's file name: two digits and a few words, `01-what-it-fixes.patch`. */
+const PatchFileName = S.String.check(S.isPattern(/^\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.patch$/))
 // An address a person can open: a host, and a path on it. `https://` alone, or a host with nothing after it, names
 // no issue and no pull request.
 const address = /^https:\/\/[^\s/]+\.[^\s/]+\/\S+$/
@@ -381,7 +382,7 @@ const ofItself = Effect.fn("PatchesCheck.ofItself")(function* (
     onSome: (path) => repo.exists(repo.join(repo.root, path))
   })
   return A.flatten([
-    named.test(file.name) ? none : one(cases.BadName.make({ patch: file.file })),
+    S.is(PatchFileName)(file.name) ? none : one(cases.BadName.make({ patch: file.file })),
     patchReadGuards.Absent(file.read)
       ? one(cases.NoHeader.make({ patch: file.file }))
       : patchReadGuards.Incomplete(file.read)

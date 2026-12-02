@@ -243,6 +243,20 @@ export declare namespace CloudflareId {
 }
 
 /**
+ * A stage's name, as the stack takes it: lower-case letters, digits, `-` and `_`, starting with a letter or a digit.
+ * `infra setup`'s test stage and `infra dump` both take it.
+ *
+ * @category schemas
+ */
+export const StageName = S.String.check(S.isPattern(/^[a-z0-9][-_a-z0-9]*$/)).pipe(
+  $I.annoteSchema("StageName", { description: "A stage's name, as the stack takes it" })
+)
+export type StageName = typeof StageName.Type
+export declare namespace StageName {
+  export type Encoded = string
+}
+
+/**
  * An id 1Password gives a vault or an item: 26 lower-case letters and digits. A reference this command writes is
  * built from two of them (`op://<vault>/<item>/password`), so nothing else may pass.
  *

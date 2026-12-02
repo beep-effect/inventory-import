@@ -1861,9 +1861,9 @@ workstationTests("infra setup: what it reads", (it) => {
         "Profiles (3)\n* default\n- inventory-preview: Cloudflare (oauth)\n- p2: Cloudflare (stored), GitHub (gh-cli)"
       )
     ).toEqual([
-      { name: "default", providers: "" },
-      { name: "inventory-preview", providers: "Cloudflare (oauth)" },
-      { name: "p2", providers: "Cloudflare (stored), GitHub (gh-cli)" }
+      { name: "default", providers: [] },
+      { name: "inventory-preview", providers: ["Cloudflare"] },
+      { name: "p2", providers: ["Cloudflare", "GitHub"] }
     ])
   })
 })

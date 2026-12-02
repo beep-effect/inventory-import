@@ -27,9 +27,11 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { readLine } from "../../Text.schema.ts"
+import { StageName } from "./InfraSetup.schema.ts"
 import { CloudflareId } from "./InfraSetup.task.ts"
 import { Workstation } from "./Workstation.service.ts"
 
@@ -72,9 +74,6 @@ const utf8 = new TextEncoder()
 
 /** A line's length as D1 counts it: its UTF-8 bytes, not its characters. */
 const bytesOf = (line: string): number => utf8.encode(line).length
-
-/** A stage's name, as the stack takes it. */
-const StageName = S.String.check(S.isPattern(/^[a-z0-9][-_a-z0-9]*$/))
 
 /** A name SQLite and wrangler take without quoting: a database's or a table's. */
 const PlainName = S.String.check(S.isPattern(/^[A-Za-z_][-_A-Za-z0-9]*$/))
@@ -164,6 +163,13 @@ export declare namespace TableListing {
 /** The statement that lists a database's tables with the statement each was made by. */
 export const tablesQuery = "select name, sql from sqlite_master where type = 'table' order by name"
 
+/**
+ * What a listed table is: the app's rows; a full-text index or a table SQLite keeps for one; SQLite's or Cloudflare's
+ * own; or the migrations' ledger. Only the app's are dumped.
+ */
+const TableKind = LiteralKit(["app", "searchIndex", "system", "ledger"])
+type TableKind = typeof TableKind.Type
+
 const madeVirtual = (table: ListedTable) => O.exists(table.sql, (sql) => Str.startsWith("CREATE VIRTUAL TABLE")(sql))
 
 /**
@@ -184,15 +190,17 @@ const madeVirtual = (table: ListedTable) => O.exists(table.sql, (sql) => Str.sta
  */
 export const dumpTables = (listed: ReadonlyArray<ListedTable>): ReadonlyArray<string> => {
   const virtual = A.map(A.filter(listed, madeVirtual), (table) => table.name)
-  const kept = (name: string) =>
-    !A.contains(virtual, name) &&
-    !A.some(virtual, (index) => Str.startsWith(`${index}_`)(name)) &&
-    !Str.startsWith("sqlite_")(name) &&
-    !Str.startsWith("_cf_")(name) &&
-    name !== "d1_migrations"
+  const kindOf = (name: string): TableKind =>
+    A.contains(virtual, name) || A.some(virtual, (index) => Str.startsWith(`${index}_`)(name))
+      ? "searchIndex"
+      : Str.startsWith("sqlite_")(name) || Str.startsWith("_cf_")(name)
+        ? "system"
+        : name === "d1_migrations"
+          ? "ledger"
+          : "app"
   return A.filter(
     A.map(listed, (table) => table.name),
-    kept
+    (name) => TableKind.is.app(kindOf(name))
   )
 }
 

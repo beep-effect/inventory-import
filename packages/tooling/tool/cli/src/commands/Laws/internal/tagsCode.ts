@@ -16,6 +16,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
@@ -221,7 +222,11 @@ interface Pass {
 }
 
 /** What a name is bound to from one point of its function on: what it holds, or the function declared under it. */
-type Bound = { readonly from: number; readonly held: Held } | { readonly from: number; readonly declaration: Node }
+type Bound = Data.TaggedEnum<{
+  readonly Holds: { readonly from: number; readonly held: Held }
+  readonly Declares: { readonly from: number; readonly declaration: Node }
+}>
+const Bound = Data.taggedEnum<Bound>()
 
 /** The names one function (or the file) binds, read in one place: each with what it holds, in the order written. */
 interface Names {
@@ -339,8 +344,11 @@ const heldBy: {
       A.findLast(all, (each) => each.from <= at)
     )
     if (O.isSome(bound)) {
-      if ("held" in bound.value) return bound.value.held
-      return declaredReads(bound.value.declaration, here.start ?? here) ? "reader" : "neither"
+      const start = here.start ?? here
+      return Bound.$match(bound.value, {
+        Holds: ({ held }) => held,
+        Declares: ({ declaration }): Held => (declaredReads(declaration, start) ? "reader" : "neither")
+      })
     }
     here = here.names.outer
   }
@@ -781,7 +789,7 @@ const namesOf: {
     else MutableHashMap.set(names.bound, name, [...all, bound])
   })
   for (const param of nodes(holder["params"])) {
-    for (const [name, held] of namesIn(param, "neither")) bind(name, { from: 0, held })
+    for (const [name, held] of namesIn(param, "neither")) bind(name, Bound.Holds({ from: 0, held }))
   }
   const body = holder.type === "Program" ? O.some(holder) : child(holder, "body")
   const found = O.match(body, {
@@ -796,7 +804,7 @@ const namesOf: {
   const loopHeads = new WeakSet<Node>()
   for (const node of found) {
     if (node.type === "FunctionDeclaration") {
-      for (const id of O.toArray(child(node, "id"))) bind(nameOf(id), { from: 0, declaration: node })
+      for (const id of O.toArray(child(node, "id"))) bind(nameOf(id), Bound.Declares({ from: 0, declaration: node }))
     }
     if (node.type === "ForOfStatement") {
       for (const left of O.toArray(child(node, "left"))) loopHeads.add(left)
@@ -814,7 +822,7 @@ const namesOf: {
           : declared(node, env)
     if (!A.isReadonlyArrayNonEmpty(given)) continue
     const from = env.at + 1
-    for (const [name, held] of given) bind(name, { from, held })
+    for (const [name, held] of given) bind(name, Bound.Holds({ from, held }))
     env = envOf(names, pass, from, start)
   }
   return env

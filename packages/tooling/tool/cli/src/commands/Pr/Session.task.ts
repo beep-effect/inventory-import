@@ -18,12 +18,12 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { readerOf } from "../../Text.schema.ts"
 import { Harness, SessionFacts, SessionKey, Slug, Title } from "./Provenance.schema.ts"
@@ -202,7 +202,18 @@ const claudePart = Effect.fn("Session.claudePart")(function* (
   }
 })
 
-const codexEntrypoints: Readonly<Record<string, string>> = { cli: "codex-tui", exec: "codex-exec", vscode: "codex-app" }
+/**
+ * How a Codex thread was started, as its row says. The row's word is read as any string and asked with this kit, so a
+ * word Codex adds later names no entrypoint instead of refusing the row.
+ */
+const CodexSource = LiteralKit(["cli", "exec", "vscode"])
+
+/** The entrypoint each way of starting Codex is named by in a footer. */
+const codexEntrypoint = CodexSource.match({
+  cli: () => "codex-tui",
+  exec: () => "codex-exec",
+  vscode: () => "codex-app"
+})
 
 /** Codex: the root thread of the spawn chain, its `name` (never its `title`), its model, how it was started. */
 const codexPart = Effect.fn("Session.codexPart")(function* (
@@ -226,9 +237,12 @@ const codexPart = Effect.fn("Session.codexPart")(function* (
         title
       ),
       entrypoint: O.flatMap(
-        O.flatMap(
-          O.flatMap(root.found, (row) => row.source),
-          (source) => R.get(codexEntrypoints, source)
+        O.map(
+          O.filter(
+            O.flatMap(root.found, (row) => row.source),
+            S.is(CodexSource)
+          ),
+          codexEntrypoint
         ),
         slug
       ),

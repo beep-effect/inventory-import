@@ -433,33 +433,54 @@ export declare namespace TaskRead {
 }
 
 /**
- * What a job's own work is made of. `always` runs on every code change. Otherwise its subjects are the workspaces
- * it names and every workspace that has one of the scripts it runs, and it runs when a change reaches one.
+ * What a job's own work is made of. `RootLaws` is `rest`'s: every code change runs it, and a change of documents
+ * only runs its root laws. `EveryCodeChange` runs on every code change and skips documents. `Reaches` names its
+ * subjects: the workspaces it names and every workspace that has one of the scripts it runs, and it runs when a
+ * change reaches one.
  *
  * @category schemas
  */
-export class JobRule extends S.Opaque<JobRule, { readonly brand: unique symbol }>()(
-  S.Struct({
-    always: S.Boolean.pipe(S.annotateKey({ description: "True when every code change runs the job" })),
+export const JobRule = S.TaggedUnion({
+  RootLaws: {},
+  EveryCodeChange: {},
+  Reaches: {
     subjects: S.Array(S.NonEmptyString).pipe(S.annotateKey({ description: "The workspaces the job names" })),
     scripts: S.Array(S.NonEmptyString).pipe(
       S.annotateKey({ description: "The turbo tasks the job runs in every workspace that has them" })
     )
-  }).pipe($I.annoteSchema("JobRule", { description: "Which workspaces a job exercises" }))
-) {}
+  }
+}).pipe($I.annoteSchema("JobRule", { description: "Which workspaces a job exercises" }))
+
+/** A job's rule. */
+export type JobRule = typeof JobRule.Type
 
 /** The encoded value of `JobRule`, written out. */
 export declare namespace JobRule {
-  export interface Encoded {
-    readonly always: boolean
-    readonly subjects: ReadonlyArray<string>
-    readonly scripts: ReadonlyArray<string>
+  export type RootLaws = Extract<JobRule, { readonly _tag: "RootLaws" }>
+  export namespace RootLaws {
+    export interface Encoded {
+      readonly _tag: "RootLaws"
+    }
   }
+  export type EveryCodeChange = Extract<JobRule, { readonly _tag: "EveryCodeChange" }>
+  export namespace EveryCodeChange {
+    export interface Encoded {
+      readonly _tag: "EveryCodeChange"
+    }
+  }
+  export type Reaches = Extract<JobRule, { readonly _tag: "Reaches" }>
+  export namespace Reaches {
+    export interface Encoded {
+      readonly _tag: "Reaches"
+      readonly subjects: ReadonlyArray<string>
+      readonly scripts: ReadonlyArray<string>
+    }
+  }
+  export type Encoded = RootLaws.Encoded | EveryCodeChange.Encoded | Reaches.Encoded
 }
 
-const everyCodeChange = JobRule.make({ always: true, subjects: [], scripts: [] })
-const named = (...subjects: ReadonlyArray<string>) => JobRule.make({ always: false, subjects, scripts: [] })
-const running = (...scripts: ReadonlyArray<string>) => JobRule.make({ always: false, subjects: [], scripts })
+const named = (...subjects: ReadonlyArray<string>) => JobRule.cases.Reaches.make({ subjects, scripts: [] })
+const running = (...scripts: ReadonlyArray<string>) => JobRule.cases.Reaches.make({ subjects: [], scripts })
 
 /**
  * Each job's rule, the only table of them. `rest` and the fallow audit read every package. The others are what
@@ -467,8 +488,8 @@ const running = (...scripts: ReadonlyArray<string>) => JobRule.make({ always: fa
  * or a deploy goes through. A job added to a workflow is added here, or the type-check fails on the missing key.
  */
 export const jobs: Readonly<Record<ProfileJob, JobRule>> = {
-  rest: everyCodeChange,
-  fallow: everyCodeChange,
+  rest: JobRule.cases.RootLaws.make({}),
+  fallow: JobRule.cases.EveryCodeChange.make({}),
   web: named("@inventory/catalog-web"),
   slow: running("test:slow", "test:live"),
   prove: running("prove"),
@@ -551,13 +572,12 @@ export const reachedFrom =
   }
 
 /** What one changed path is: a document, an unknown path, or code with the workspaces a change to it changes. */
-interface Placed {
-  readonly path: string
-  readonly document: boolean
-  readonly unknown: boolean
-  readonly everyone: boolean
-  readonly touches: ReadonlyArray<string>
-}
+const Placed = S.TaggedUnion({
+  Document: { path: S.String },
+  Unknown: { path: S.String },
+  Code: { path: S.String, everyone: S.Boolean, touches: S.Array(S.String) }
+})
+type Placed = typeof Placed.Type
 
 const place =
   (input: ProfileInput) =>
@@ -567,9 +587,8 @@ const place =
     const everyone = A.some(reads, TaskRead.guards.Every)
     const owned = A.map(O.toArray(ownerOf(input.packages)(path)), (pkg) => pkg.name)
     const touches = A.dedupe([...owned, ...readers])
-    const read = everyone || A.isReadonlyArrayNonEmpty(touches)
-    const document = !read && isDocument(path)
-    return { path, document, unknown: !read && !document, everyone, touches }
+    if (everyone || A.isReadonlyArrayNonEmpty(touches)) return Placed.cases.Code.make({ path, everyone, touches })
+    return isDocument(path) ? Placed.cases.Document.make({ path }) : Placed.cases.Unknown.make({ path })
   }
 
 /** "1 changed file", "2 changed files". */
@@ -606,7 +625,7 @@ export const changeProfile = (input: ProfileInput): ChangeProfile => {
     )
   }
   const placed = A.map(input.changedFiles, place(input))
-  const unknown = A.findFirst(placed, (one) => one.unknown)
+  const unknown = A.findFirst(placed, Placed.guards.Unknown)
   if (O.isSome(unknown))
     return answer(
       ChangeKind.cases.Unknown.make({ file: unknown.value.path }),
@@ -616,13 +635,13 @@ export const changeProfile = (input: ProfileInput): ChangeProfile => {
   const count = placed.length
   const documentsSaid =
     count === 1 ? `the 1 changed file ${since} is a document` : `all ${changed(count)} ${since} are documents`
-  if (A.every(placed, (one) => one.document))
-    return input.job === "rest"
+  if (A.every(placed, Placed.guards.Document))
+    return JobRule.guards.RootLaws(jobs[input.job])
       ? answer(ChangeKind.cases.Documents.make({ files: count }), true, `runs the root laws only: ${documentsSaid}.`)
       : answer(ChangeKind.cases.Documents.make({ files: count }), false, `skips: ${documentsSaid}.`)
   const code = ChangeKind.cases.Code.make({ files: count })
   const rule = jobs[input.job]
-  if (rule.always)
+  if (!JobRule.guards.Reaches(rule))
     return answer(
       code,
       true,
@@ -644,7 +663,10 @@ export const changeProfile = (input: ProfileInput): ChangeProfile => {
     )
   ])
   const reached = reachedFrom(input.packages)(subjects)
-  const reaching = A.filter(placed, (one) => one.everyone || A.some(one.touches, (name) => A.contains(reached, name)))
+  const reaching = A.filter(
+    A.filter(placed, Placed.guards.Code),
+    (one) => one.everyone || A.some(one.touches, (name) => A.contains(reached, name))
+  )
   return O.match(A.head(reaching), {
     onNone: () =>
       answer(

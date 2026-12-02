@@ -26,6 +26,7 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { program, simpleCommands } from "./PrHook.rules.ts"
+import { keptRef, keptRefWords } from "./PrHook.schema.ts"
 
 /** A simple command's words, quotes taken off. */
 type Words = ReadonlyArray<string>
@@ -161,14 +162,7 @@ const wholesale = ["--mirror", "--all", "--branches", "--tags", "--follow-tags",
 const deletes = (word: string): boolean => word === "--delete" || holds(word, "d")
 
 /** What a destination is, said for the refusal, when it is one CLAUDE.md keeps for Benjamin. */
-const kept = (name: string): O.Option<string> => {
-  const branch = Str.startsWith("refs/heads/")(name) ? Str.slice(Str.length("refs/heads/"))(name) : name
-  if (branch === "main") return O.some("`main`")
-  if (Str.startsWith("release/")(branch)) return O.some(`the release branch \`${branch}\``)
-  if (Str.startsWith("refs/tags/")(name)) return O.some(`the tag \`${Str.slice(Str.length("refs/tags/"))(name)}\``)
-  if (O.isSome(Str.match(/^v\d/)(name))) return O.some(`the tag \`${name}\``)
-  return O.none()
-}
+const kept = (name: string): O.Option<string> => O.map(keptRef(name), keptRefWords)
 
 const isHead = (name: string) => name === "HEAD" || name === "@"
 

@@ -40,8 +40,7 @@ import {
   IdiomHookOutput,
   IdiomScanSource,
   IdiomSeenHints,
-  StatePath,
-  isSeenDigest
+  StatePath
 } from "./IdiomHook.schema.ts"
 
 const STATE_LIMIT = 2000
@@ -111,11 +110,7 @@ const readSeen = Effect.fn("IdiomHook.readSeenHints")(function* (
     onSome: (file) =>
       fs
         .readFileString(file)
-        .pipe(
-          Effect.flatMap(S.decodeUnknownEffect(SeenHintsJson)),
-          Effect.map(A.filter(isSeenDigest)),
-          Effect.orElseSucceed(A.empty<string>)
-        )
+        .pipe(Effect.flatMap(S.decodeUnknownEffect(SeenHintsJson)), Effect.orElseSucceed(A.empty<string>))
   })
 })
 

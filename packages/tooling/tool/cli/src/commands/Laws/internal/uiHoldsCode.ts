@@ -92,7 +92,7 @@ import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
 import { child, isNode, nameOf, nodes, parsedAs } from "./tryCode.ts"
-import { ComponentExport, uiComponentsOf } from "./uiComponentsCode.ts"
+import { CapitalName, ComponentExport, uiComponentsOf } from "./uiComponentsCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/uiHoldsCode")
 
@@ -231,7 +231,11 @@ const importsOf = (statement: Node): ReadonlyArray<Imported> => {
 }
 
 /** Whether a member's name is a schema's: a capital (`Struct`, `String`, `Class`), or `suspend`. */
-const isSchemaWord = (word: string): boolean => /^[A-Z]/.test(word) || word === "suspend"
+const isSchemaWord = (word: string): boolean => S.is(CapitalName)(word) || word === "suspend"
+
+/** A hook's name: `use` and a capital letter. */
+const HookName = S.String.check(S.isPattern(/^use[A-Z]/))
+const isHookName = S.is(HookName)
 
 /** The names a file reads schemas through: its namespaces of `effect/Schema`, and its named makers. */
 interface SchemaNames {
@@ -397,7 +401,7 @@ const localsOf: {
             id.type !== "Identifier" &&
             isNode(init) &&
             init.type === "CallExpression" &&
-            A.some(bound, (one) => /^use[A-Z]/.test(nameOf(one)))
+            A.some(bound, (one) => isHookName(nameOf(one)))
           return A.map(bound, (one) => ({
             name: nameOf(one),
             start: one.start,
@@ -474,13 +478,7 @@ export const uiExportsOf = ({
     (form: ExportForm): (local: string) => ExportForm
     (local: string, form: ExportForm): ExportForm
   } = dual(2, (local: string, form: ExportForm): ExportForm =>
-    S.is(SettledForm)(form)
-      ? form
-      : A.contains(componentNames, local)
-        ? "component"
-        : /^use[A-Z]/.test(local)
-          ? "hook"
-          : form
+    S.is(SettledForm)(form) ? form : A.contains(componentNames, local) ? "component" : isHookName(local) ? "hook" : form
   )
 
   /** What a name of this module is when it is exported: a hand-on of an import, a local, or a value it cannot tell. */
@@ -636,7 +634,7 @@ export const refusedIn: {
   // A capitalised value a screen or a component file exports may be a component the syntax does not show: an opaque
   // call, or a value that draws JSX the finder does not name (a flat compound, `Object.assign(() => <tr />, { Cell })`).
   if (UiHolds.is.components(holds) && S.is(UnseenComponentForm)(form))
-    return !/^[A-Z]/.test(exported.name) && exported.name !== "default"
+    return !S.is(CapitalName)(exported.name) && exported.name !== "default"
   return A.contains(refusedForms(holds), form)
 })
 

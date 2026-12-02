@@ -12,11 +12,12 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual, pipe } from "effect/Function"
+import { dual, identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -47,9 +48,20 @@ const RULE = "---\n\n"
 /** How many sessions the visible list shows; the rest are counted, and all stay in the twin. */
 export const VISIBLE_SESSIONS = 6
 
-const FooterJson = S.fromJsonString(Footer, { space: 2 })
-const encodeTwin = S.encodeEffect(FooterJson)
-const decodeTwin = S.decodeUnknownOption(FooterJson)
+/** The twin's JSON with `<`, `>` and `&` as unicode escapes, so no text inside it can close the comment. */
+const commentSafe = (json: string): string =>
+  pipe(json, Str.replace(/&/g, "\\u0026"), Str.replace(/</g, "\\u003c"), Str.replace(/>/g, "\\u003e"))
+
+/**
+ * The footer's JSON twin as it sits in the comment: JSON laid out two spaces deep, written with `<`, `>` and `&` as
+ * unicode escapes, which JSON reads back as the characters.
+ */
+const FooterTwin = S.String.pipe(
+  S.decodeTo(S.String, SchemaTransformation.transform({ decode: identity, encode: commentSafe })),
+  S.decodeTo(S.fromJsonString(Footer, { space: 2 }))
+)
+const encodeTwin = S.encodeEffect(FooterTwin)
+const decodeTwin = S.decodeUnknownOption(FooterTwin)
 const sameSession = S.toEquivalence(Session)
 
 /** A body as GitHub may hand it back after an edit in the browser: one kind of line ending. */
@@ -156,10 +168,6 @@ export const visibleLines = (footer: Footer): ReadonlyArray<string> => {
   ]
 }
 
-/** The twin's JSON with `<`, `>` and `&` as unicode escapes, so no text inside it can close the comment. */
-const commentSafe = (json: string): string =>
-  pipe(json, Str.replace(/&/g, "\\u0026"), Str.replace(/</g, "\\u003c"), Str.replace(/>/g, "\\u003e"))
-
 /**
  * The whole footer: a rule, the start marker, the visible list, the JSON twin in a comment and the end marker, ending
  * with a line break.
@@ -169,8 +177,7 @@ const commentSafe = (json: string): string =>
 export const renderFooter = Effect.fn("Provenance.renderFooter")(function* (
   footer: Footer
 ): Effect.fn.Return<string, S.SchemaError> {
-  const json = yield* encodeTwin(footer)
-  const twin = commentSafe(json)
+  const twin = yield* encodeTwin(footer)
   return `${RULE}${START_MARKER}\n${A.join(visibleLines(footer), "\n")}\n\n${TWIN_OPEN}${twin}${TWIN_CLOSE}\n${END_MARKER}\n`
 })
 

@@ -12,6 +12,7 @@ import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { RepoError } from "../../Cli.errors.ts"
@@ -33,7 +34,18 @@ import {
   rowEntry,
   slugOf
 } from "./Decisions.rules.ts"
-import { Frozen, MoveFinding } from "./Decisions.schema.ts"
+import { Decision, Frozen, MoveFinding } from "./Decisions.schema.ts"
+
+/** A decision file's frontmatter, decoded as a `Decision`; none when a field is missing or its state is no state. */
+const decisionOf = (input: { readonly file: string; readonly text: string }): O.Option<Decision> =>
+  O.flatMap(
+    O.all({
+      title: field("title")(input.text),
+      date: field("date")(input.text),
+      state: field("state")(input.text)
+    }),
+    (said) => S.decodeUnknownOption(Decision)({ file: input.file, ...said })
+  )
 
 /**
  * The decisions of the packets named (all of them when none is), a folder at a time: each with its date, its state
@@ -54,13 +66,15 @@ export const listDecisions = Effect.fn("Decisions.list")(function* (
   const rows = yield* Effect.forEach(
     files,
     (file) =>
-      Effect.map(repo.text(repo.join(repo.root, file)), (text) => {
-        const said = (name: string) => O.getOrElse(field(name)(text), () => "?")
-        return {
-          folder: folderOf(file),
-          line: `  ${said("date")}  ${Str.padEnd(10)(said("state"))}  ${said("title")}  (${baseName(file)})`
-        }
-      }),
+      Effect.map(repo.text(repo.join(repo.root, file)), (text) => ({
+        folder: folderOf(file),
+        line: O.match(decisionOf({ file, text }), {
+          onNone: () =>
+            `  ${baseName(file)}: its frontmatter does not give a date, a state (open, answered or superseded) and a title; \`bun run beep docs check\` names what is missing`,
+          onSome: (decision) =>
+            `  ${decision.date}  ${Str.padEnd(10)(decision.state)}  ${decision.title}  (${baseName(file)})`
+        })
+      })),
     { concurrency: 1 }
   )
   if (A.isReadonlyArrayEmpty(rows)) return A.of("No decision files.")
