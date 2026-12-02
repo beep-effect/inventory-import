@@ -416,6 +416,26 @@ export const importsEndpoints = Effect.gen(function* () {
   // the line never replaces it, and a line that cannot be written is logged at Warn and let go.
   const failedOnOurSide = <E>(cause: Cause.Cause<E>): boolean =>
     Cause.hasDies(cause) || O.exists(Cause.findErrorOption(cause), S.is(StorageUnavailable))
+  /** Writes a failed write's audit line on its own; a line that cannot be written is logged at Warn and let go. */
+  const sayFailed = (failure: {
+    readonly actor: Member
+    readonly kind: FailedKind
+    readonly write: (line: Activity) => Effect.Effect<FailedWrite>
+  }): Effect.Effect<void> =>
+    Effect.flatMap(currentReference, (reference) =>
+      auditLine(failure.actor, failedAction[failure.kind]).pipe(
+        Effect.map((line) => Activity.make({ ...line, reference })),
+        Effect.flatMap(failure.write),
+        Effect.flatMap(imports.failed),
+        Effect.flatMap((written) =>
+          written
+            ? // The line's reference on a log line too, so what a person quotes from Activity is found in the logs.
+              Effect.logInfo(failedAction[failure.kind]).pipe(Effect.annotateLogs(R.getSomes({ reference })))
+            : Effect.logDebug("A write died after it was stored, or its import is gone: no failure line")
+        ),
+        Effect.ignoreCause({ log: "Warn", message: "The audit line of a failed write could not be written" })
+      )
+    )
   const saidWhenDies: {
     (failure: {
       readonly actor: Member
@@ -439,23 +459,7 @@ export const importsEndpoints = Effect.gen(function* () {
         readonly kind: FailedKind
         readonly write: (line: Activity) => Effect.Effect<FailedWrite>
       }
-    ): Effect.Effect<A, E, R> =>
-      Effect.flatMap(currentReference, (reference) =>
-        Effect.onErrorIf(self, failedOnOurSide, () =>
-          auditLine(failure.actor, failedAction[failure.kind]).pipe(
-            Effect.map((line) => Activity.make({ ...line, reference })),
-            Effect.flatMap(failure.write),
-            Effect.flatMap(imports.failed),
-            Effect.flatMap((written) =>
-              written
-                ? // The line's reference on a log line too, so what a person quotes from Activity is found in the logs.
-                  Effect.logInfo(failedAction[failure.kind]).pipe(Effect.annotateLogs(R.getSomes({ reference })))
-                : Effect.logDebug("A write died after it was stored, or its import is gone: no failure line")
-            ),
-            Effect.ignoreCause({ log: "Warn", message: "The audit line of a failed write could not be written" })
-          )
-        )
-      )
+    ): Effect.Effect<A, E, R> => Effect.onErrorIf(self, failedOnOurSide, () => sayFailed(failure))
   )
 
   // Which codes of this import the organization already has: the file's own, and any the person typed. Asked
@@ -1444,6 +1448,16 @@ export const importsEndpoints = Effect.gen(function* () {
   > {
     const actor = yield* requireRole("editor")
     const tried = yield* Ref.make<ReadonlyArray<ConfirmId>>([])
+    // The line carries the press's id as its own, so a later press can know this one failed and nothing of it was
+    // written (Benjamin, 2026-11-30: a press after a known failure is written; one beside a press in flight is not).
+    const failedConfirm = (line: Activity): Effect.Effect<FailedWrite> =>
+      Effect.map(Ref.get(tried), (confirms) =>
+        FailedWrite.cases.confirm.make({
+          draft: params.id,
+          confirms,
+          line: Activity.make({ ...line, id: ActivityId.make(payload.commandId) })
+        })
+      )
     const press = { importId: params.id, actor, commandId: payload.commandId, seen: payload.seen, shown: payload.shown }
     return yield* Effect.gen(function* () {
       if (O.isNone(commands)) {
@@ -1497,25 +1511,24 @@ export const importsEndpoints = Effect.gen(function* () {
           .pipe(Effect.ignore({ log: "Debug", message: "A resent confirm's answer from the model was not needed" }))
         return yield* viewOf(actor, before)
       }
-      const draft = yield* confirmChecked({ actor, id: params.id, payload, tried, beforeWrite: sent(before) })
+      const draft = yield* confirmChecked({ actor, id: params.id, payload, tried, beforeWrite: sent(before) }).pipe(
+        // The model took this press, then D1 refused its write: the draft moved between the two (another person's
+        // save), or the items under the judgement kept changing. Nothing was written, and the model still holds the
+        // press as made, so the next press would be answered "already imported" for an import that holds nothing. Its
+        // failure line is written as for a write that died: the model then lets the next press through, and Activity
+        // says this one was tried and nothing changed. Refused before the model took it, nothing was sent (`tried` is
+        // empty) and nothing is said.
+        Effect.tapError((refused) =>
+          Effect.flatMap(Ref.get(tried), (confirms) =>
+            A.isReadonlyArrayNonEmpty(confirms) && (S.is(DraftMoved)(refused) || S.is(DraftBusy)(refused))
+              ? sayFailed({ actor, kind: "confirm", write: failedConfirm })
+              : Effect.void
+          )
+        )
+      )
       const after = yield* find(actor, draft.id)
       return yield* viewOf(actor, after)
-    }).pipe(
-      saidWhenDies({
-        actor,
-        kind: "confirm",
-        // The line carries the press's id as its own, so a later press can know this one failed and nothing of it was
-        // written (Benjamin, 2026-11-30: a press after a known failure is written; one beside a press in flight is not).
-        write: (line) =>
-          Effect.map(Ref.get(tried), (confirms) =>
-            FailedWrite.cases.confirm.make({
-              draft: params.id,
-              confirms,
-              line: Activity.make({ ...line, id: ActivityId.make(payload.commandId) })
-            })
-          )
-      })
-    )
+    }).pipe(saidWhenDies({ actor, kind: "confirm", write: failedConfirm }))
   })
 
   // Takes back everything the import has in force. Where the server runs the catalog's model, the take-back is
