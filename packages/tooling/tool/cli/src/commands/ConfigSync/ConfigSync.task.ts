@@ -46,7 +46,6 @@ import {
   anchorless,
   arrayOf,
   blankComments,
-  decodeJsonc,
   entriesOf,
   fits,
   isLocalPath,
@@ -62,6 +61,8 @@ import {
 import { syncSpan } from "../../Sync.rules.ts"
 import type { Mode } from "../../Sync.schema.ts"
 import { Drift, Plan, Problem, SyncFinding, mergePlans, settle } from "../../Sync.schema.ts"
+import { decodeJsonc } from "../../Text.schema.ts"
+import { rootTaskOf } from "../../Turbo.schema.ts"
 
 const $I = $RepoCliId.create("commands/ConfigSync/ConfigSync.rules")
 
@@ -113,7 +114,11 @@ export class TsconfigFile extends S.Class<TsconfigFile, { readonly brand: unique
     )
   },
   $I.annote("TsconfigFile", { description: "A tsconfig's file list and project references" })
-) {}
+) {
+  /** Whether the tsconfig is a solution file: it references projects and names no file of its own. */
+  static readonly isSolution = (config: TsconfigFile): boolean =>
+    O.isSome(config.references) && O.exists(config.files, A.isReadonlyArrayEmpty)
+}
 /** `TsconfigFile` on the wire. */
 export declare namespace TsconfigFile {
   export interface Encoded {
@@ -448,8 +453,6 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     const config = yield* decodeJsonc(TsconfigFile)(at.value.file, at.value.text)
     return O.some({ at: at.value, config })
   })
-  const isSolution = (config: TsconfigFile) =>
-    O.isSome(config.references) && O.exists(config.files, A.isReadonlyArrayEmpty)
   const projectsOf = Effect.fn("ConfigSync.projectsOf")(function* (
     dir: string
   ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
@@ -469,7 +472,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     dir: string
   ): Effect.fn.Return<O.Option<{ readonly at: SyncText; readonly config: TsconfigFile }>, RepoError> {
     const main = yield* tsconfigOf(repo.join(dir, "tsconfig.json"))
-    return O.filter(main, (found) => isSolution(found.config))
+    return O.filter(main, (found) => TsconfigFile.isSolution(found.config))
   })
   const referencesDrift: {
     (
@@ -649,9 +652,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     const turbo = yield* readIfThere(repo.join(repo.root, "turbo.json"))
     if (O.isNone(turbo)) return nothing
     const config = yield* decodeJsonc(TurboFile)(turbo.value.file, turbo.value.text)
-    const rootTasks = A.flatMap(R.keys(config.tasks), (name) =>
-      Str.startsWith("//#")(name) ? [Str.slice(3)(name)] : []
-    )
+    const rootTasks = A.flatMap(R.keys(config.tasks), (key) => O.toArray(rootTaskOf(key)))
     const own = rootManifest.scripts
     const unscripted = A.map(
       A.filter(rootTasks, (name) => !R.has(own, name)),

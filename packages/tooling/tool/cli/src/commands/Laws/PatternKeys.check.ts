@@ -13,9 +13,9 @@
  * the file, so a `git mv` of it with its key re-pointed carries the line. The kit and the form package each open the
  * kinds other packages read of it, counted at step 8 of goals/ui-grammar: their layer, `library`, opens the union, and
  * each one's own row (`libraryOpens`, `internal/uiPackages.ts`) narrows it to its own; the client opens atoms,
- * runtime, rules, browser and schema, counted at step 9, the one package of its layer; the review region opens its
- * kinds at step 10 (explorations/ideal-architecture, 2026-11-30), and until then it opens none, and every one of its
- * keys is a line.
+ * runtime, rules, browser and schema, counted at step 9, the one package of its layer; the review region opens value,
+ * rules, component, data, atoms, hook and browser, counted at step 10 (explorations/ideal-architecture, 2026-11-30),
+ * the one package of its layer.
  *
  * @packageDocumentation
  */
@@ -235,7 +235,7 @@ export const patternKeysSentence: (finding: PatternKeysFinding) => Line = Patter
   NotOpened: ({ key, layer, opened, place, source, who }) =>
     err(
       A.isReadonlyArrayEmpty(opened)
-        ? `${place}  "${key}" opens no kind a ${layer} package opens: it opens none until its step of goals/ui-grammar counts what other packages read of it (Kinds.schema.ts, exportedBy). Take the key out`
+        ? `${place}  "${key}" opens no kind: the ${layer} layer opens none (Kinds.schema.ts, exportedBy). Take the key out`
         : `${place}  "${key}" is not the pattern key of a kind ${who} opens (${A.join(opened, ", ")}; ${source}): write "./*.<kind>" for one of them, or take the key out`
     ),
   NotAPath: ({ key, place }) =>

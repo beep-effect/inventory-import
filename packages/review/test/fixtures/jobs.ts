@@ -17,8 +17,14 @@ import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { RowDecision, SavedDecisions } from "@inventory/review/ReviewTypes"
-import { Choice, Fix, Problem, ProblemKind, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
+import type { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
+import type { SavedDecisions } from "@inventory/review/Draft/values/SavedDecisions.value"
+import { Choice } from "@inventory/review/Region/values/Choice.value"
+import { Fix } from "@inventory/review/Region/values/Fix.value"
+import { Problem } from "@inventory/review/Region/values/Problem.value"
+import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
+import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 
 import { $ReviewId } from "../../src/internal/identity.ts"
 import { cycle } from "./cycle.ts"
@@ -370,9 +376,9 @@ export function recheckLine(input: { readonly cells: Readonly<Record<string, str
 
 /** Whether the person's decision settles a line's question, and how: the page counts from this, not the region. */
 const answerOf: {
-  (decision: O.Option<RowDecision>): (entry: Line) => "open" | "answered" | "out"
-  (entry: Line, decision: O.Option<RowDecision>): "open" | "answered" | "out"
-} = dual(2, (entry: Line, decision: O.Option<RowDecision>): "open" | "answered" | "out" =>
+  (decision: O.Option<ReviewDecision>): (entry: Line) => "open" | "answered" | "out"
+  (entry: Line, decision: O.Option<ReviewDecision>): "open" | "answered" | "out"
+} = dual(2, (entry: Line, decision: O.Option<ReviewDecision>): "open" | "answered" | "out" =>
   O.match(entry.problem, {
     onNone: () => "answered",
     onSome: (problem) =>

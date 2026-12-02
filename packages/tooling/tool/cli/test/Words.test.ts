@@ -486,7 +486,7 @@ layer(here)("laws words, on the pilot as it is", (it) => {
         Effect.map(repo.text(repo.join(repo.root, file)), (source) =>
           A.map(foundIn(readWords({ file, source })), ({ name }) => name)
         )
-      const review = yield* read("packages/review/src/ReviewWords.data.ts")
+      const review = yield* read("packages/review/src/Region/ReviewWords.data.ts")
       expect(review).not.toContain("defaultReviewWords")
       const format = yield* read("packages/catalog/web/src/internal/format.tsx")
       expect(format).toContain("importWords")

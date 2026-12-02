@@ -1,0 +1,194 @@
+/**
+ * One-click-away detail: a popover that points at its trigger on a wide screen, a sheet that rises from the bottom on a phone.
+ *
+ * @packageDocumentation
+ */
+
+import { useAtom, useAtomValue } from "@effect/atom-react"
+import { dual } from "effect/Function"
+import * as MutableRef from "effect/MutableRef"
+import * as P from "effect/Predicate"
+
+import { XIcon } from "lucide-react"
+import { Slot } from "radix-ui"
+import * as React from "react"
+
+import { Button } from "@inventory/ui/components/button"
+import {
+  Popover,
+  PopoverArrow,
+  PopoverClose,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger
+} from "@inventory/ui/components/popover"
+
+import { PhoneDrawerLazy } from "../Region/PhoneDrawerLazy.component.tsx"
+import { regionLayout } from "../Region/RegionLayout.atoms.ts"
+import { Layout } from "../Region/values/Layout.value.ts"
+import { OverlayScope } from "./Overlay.atoms.ts"
+
+export type OverlayProps = {
+  readonly trigger: React.ReactNode
+  readonly title: string
+  /** For the bottom sheet's hidden description. */
+  readonly about: string
+  /** Width only (`w-80`): the popover's look is the design system's. */
+  readonly children: React.ReactNode | ((close: () => void) => React.ReactNode)
+  readonly align?: "start" | "center" | "end"
+  readonly side?: "top" | "bottom" | "left" | "right"
+  readonly className?: string
+  readonly open?: boolean
+  readonly onOpenChange?: (open: boolean) => void
+  /**
+   * Also opens when a mouse rests on the trigger (after a short delay) and closes when it leaves both. It stays a
+   * popover: a click, Enter or a tap opens it as before and keeps it open, and a screen reader meets it as a dialog.
+   * Opened by hover it does not take the focus.
+   */
+  readonly hover?: boolean
+  /**
+   * Drawn as the hover card is: the bordered card alone, with no arrow and no close button (Escape, a click outside
+   * or the pointer leaving closes it). For a card that explains; a panel that holds a form keeps its close button.
+   */
+  readonly card?: boolean
+}
+
+/** One-click-away detail. The same content points at its trigger on a wide screen and rises from the bottom on a phone. */
+export function Overlay(props: OverlayProps) {
+  return (
+    <OverlayScope.Provider>
+      <OverlayBody {...props} />
+    </OverlayScope.Provider>
+  )
+}
+
+function OverlayBody(props: OverlayProps) {
+  const layout = useAtomValue(regionLayout)
+  const [held, setHeld] = useAtom(OverlayScope.use())
+  const { timer, stopTimer, hoverTrigger } = held
+  const { open = held.open, align = "start", side = "bottom" } = props
+  const setOpen = (next: boolean) => {
+    setHeld((before) => ({ ...before, open: next }))
+    props.onOpenChange?.(next)
+  }
+  const body = P.isFunction(props.children) ? props.children(() => setOpen(false)) : props.children
+  const opened = held.opened
+  const setOpened = (next: boolean) => setHeld((before) => ({ ...before, opened: next }))
+  const byHover = held.byHover
+  const setByHover = (next: boolean) =>
+    setHeld((before) => (before.byHover === next ? before : { ...before, byHover: next }))
+  const trigger = React.useRef<HTMLElement>(null)
+  if (Layout.is.narrow(layout)) {
+    return (
+      <>
+        <Slot.Root
+          ref={trigger}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => {
+            setOpened(true)
+            setOpen(true)
+          }}
+        >
+          {props.trigger}
+        </Slot.Root>
+        {opened || open ? (
+          <React.Suspense fallback={null}>
+            <PhoneDrawerLazy
+              open={open}
+              onOpenChange={setOpen}
+              onCloseAutoFocus={(event) => {
+                event.preventDefault()
+                trigger.current?.focus()
+              }}
+              title={props.title}
+              description={props.about}
+              quietDescription
+            >
+              <div className="flex flex-col gap-3 overflow-y-auto px-4 pb-6 text-sm">{body}</div>
+            </PhoneDrawerLazy>
+          </React.Suspense>
+        ) : null}
+      </>
+    )
+  }
+  const later: {
+    (wait: number): (next: boolean) => void
+    (next: boolean, wait: number): void
+  } = dual(2, (next: boolean, wait: number): void => {
+    stopTimer()
+    MutableRef.set(
+      timer,
+      window.setTimeout(() => {
+        setByHover(next)
+        setOpen(next)
+      }, wait)
+    )
+  })
+  const mouse = (event: React.PointerEvent) => props.hover === true && event.pointerType === "mouse"
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        stopTimer()
+        setByHover(false)
+        setOpen(next)
+      }}
+    >
+      <PopoverTrigger
+        asChild
+        ref={hoverTrigger}
+        onPointerEnter={(event) => {
+          if (mouse(event) && !open) later(true, 450)
+        }}
+        onPointerLeave={(event) => {
+          if (!mouse(event)) return
+          if (open && byHover) later(false, 200)
+          else stopTimer()
+        }}
+        onClick={(event) => {
+          // Pressed while open from a hover: it stays open, now as if pressed, instead of closing under the click.
+          if (open && byHover) {
+            event.preventDefault()
+            stopTimer()
+            setByHover(false)
+          }
+        }}
+      >
+        {props.trigger}
+      </PopoverTrigger>
+      <PopoverContent
+        align={align}
+        side={side}
+        sideOffset={props.card === true ? 4 : 6}
+        onOpenAutoFocus={(event) => {
+          if (byHover) event.preventDefault()
+        }}
+        onPointerEnter={(event) => {
+          if (mouse(event) && byHover) stopTimer()
+        }}
+        onPointerLeave={(event) => {
+          if (mouse(event) && byHover) later(false, 200)
+        }}
+        {...(props.className === undefined ? {} : { className: props.className })}
+      >
+        <div className="flex flex-col gap-3 text-sm">
+          {props.card === true ? (
+            <PopoverTitle>{props.title}</PopoverTitle>
+          ) : (
+            <div className="flex items-start justify-between gap-3">
+              <PopoverTitle>{props.title}</PopoverTitle>
+              <PopoverClose asChild>
+                <Button variant="ghost" size="icon-xs" className="-mt-1 -mr-1.5" aria-label="Close">
+                  <XIcon aria-hidden />
+                </Button>
+              </PopoverClose>
+            </div>
+          )}
+          {body}
+        </div>
+        {props.card === true ? null : <PopoverArrow />}
+      </PopoverContent>
+    </Popover>
+  )
+}

@@ -14,8 +14,8 @@ import type { BrowserStorage } from "@beep/browser/Storage.browser"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RequestId } from "@inventory/kernel/Ids"
-import type { ProgressScope } from "@inventory/review/SavedProgress"
-import { progressKey } from "@inventory/review/SavedProgress"
+import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
+import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
 import { ReviewActEntry } from "./QueuedReviewAct.schema.ts"
 import type { ReviewActSend } from "./reviewActQueue.ts"

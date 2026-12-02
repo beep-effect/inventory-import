@@ -26,6 +26,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { MarkdownTableRow } from "../../Text.schema.ts"
 
 const $I = $RepoCliId.create("commands/Docs/PlanStatus.check")
 
@@ -121,16 +122,14 @@ export const planStatusSentence: (finding: PlanStatusFinding) => Line = PlanStat
     out(`docs:check OK  the ${rows} status cells of ${plans} plans are each one word of ${A.join(words, ", ")}`)
 })
 
-/** The cells of a table's row, trimmed; nothing when the line is not a row. A `\|` is part of its cell. */
-const cellsOf = (line: string): O.Option<ReadonlyArray<string>> => {
-  const row = Str.trim(line)
-  if (!Str.startsWith("|")(row)) return O.none()
-  const parts = A.drop(Str.split(/(?<!\\)\|/)(row), 1)
-  return O.some(A.map(Str.endsWith("|")(row) ? A.dropRight(parts, 1) : parts, Str.trim))
-}
+/** The cells of a table's row (`MarkdownTableRow`); nothing when the line is not a row. */
+const cellsOf = S.decodeOption(MarkdownTableRow)
 
 /** The line under a table's heading: `| --- | :-: |`. */
-const isRule = (line: string): boolean => /^\|(\s*:?-+:?\s*\|)+$/.test(Str.trim(line))
+const isRule = S.is(S.String.check(S.isPattern(/^\s*\|(\s*:?-+:?\s*\|)+\s*$/)))
+
+/** The heading of the status column, in any letter case. */
+const isStatusHeading = S.is(S.String.check(S.isPattern(/^status$/i)))
 
 /** A status cell's shape: one word, alone or followed by one link, read as its word. */
 const StatusCell = S.String.check(S.isPattern(/^\S+(?: \[[^\]]+\]\([^)\s]+\))?$/)).pipe(
@@ -158,7 +157,7 @@ export const statusCells = (text: string): ReadonlyArray<{ readonly line: number
     const heading = pipe(
       cellsOf(line),
       O.filter(() => pipe(A.get(lines, index + 1), O.exists(isRule))),
-      O.flatMap(A.findFirstIndex((cell) => Str.toLowerCase(cell) === "status"))
+      O.flatMap(A.findFirstIndex(isStatusHeading))
     )
     if (O.isNone(heading)) return []
     const rows = A.takeWhile(A.drop(lines, index + 2), (row) => O.isSome(cellsOf(row)))

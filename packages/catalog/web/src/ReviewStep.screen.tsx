@@ -40,11 +40,13 @@ import { press } from "@inventory/client/Api.runtime"
 import { member } from "@inventory/client/Member.atoms"
 import { toastCause } from "@inventory/client/Toast.browser"
 import { hasRole } from "@inventory/kernel/Role"
-import { rowName } from "@inventory/review/ReviewDraft"
-import { ReviewRegion } from "@inventory/review/ReviewRegion"
-import type { Problem, ReviewColumn } from "@inventory/review/ReviewTypes"
-import { RegionMode, ReviewRow } from "@inventory/review/ReviewTypes"
-import { Activity } from "@inventory/review/ReviewTypes"
+import { rowName } from "@inventory/review/Draft/DraftWords.rules"
+import { ReviewRegion } from "@inventory/review/Region/ReviewRegion.component"
+import { RegionMode } from "@inventory/review/Region/ReviewRegion.rules"
+import { Activity } from "@inventory/review/Region/values/Activity.value"
+import type { Problem } from "@inventory/review/Region/values/Problem.value"
+import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import { navigate } from "@inventory/ui/Route.browser"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
@@ -468,8 +470,8 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
         // The decisions with their undo are this import's own atom: the region hands it the state after every press,
         // and the write saves them.
         decisions={modeled ? liveReviewState(view.id) : given.decisions}
-        onState={modeled ? liveReviewState(view.id) : given.decisions}
-        {...(modeled ? { onAct: liveReviewPress(view.id), history: liveReviewHistory(view.id) } : {})}
+        keepState={modeled ? liveReviewState(view.id) : given.decisions}
+        {...(modeled ? { keepAct: liveReviewPress(view.id), history: liveReviewHistory(view.id) } : {})}
         unticked={given.unticked}
         problemKinds={kindsAtom}
         words={wordsAtom}

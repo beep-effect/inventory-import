@@ -25,7 +25,7 @@ import { sharedStorage, storageKey, storageText } from "@beep/browser/Storage.br
 
 import { apiNow } from "@inventory/client/Api.runtime"
 import { thisTab } from "@inventory/client/Tab.atoms"
-import { progressKey } from "@inventory/review/SavedProgress"
+import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
 import type * as DraftState from "../Draft.state.ts"
 import { noticesOf } from "./Notices.atoms.ts"

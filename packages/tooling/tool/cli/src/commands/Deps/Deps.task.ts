@@ -43,14 +43,16 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo, toolDisplay } from "../../Repo.service.ts"
 import { Line, err, out } from "../../Report.schema.ts"
 import { syncSpan } from "../../Sync.rules.ts"
-import { decodeJsonc, fits, lineAt, objectOf, stringsIn } from "../../Sync.rules.ts"
+import { fits, lineAt, objectOf, stringsIn } from "../../Sync.rules.ts"
 import type { Mode, SyncFinding } from "../../Sync.schema.ts"
 import { Drift, Plan, settle, syncSentence } from "../../Sync.schema.ts"
+import { decodeJsonc } from "../../Text.schema.ts"
 import { patchesFolder } from "../Patches/Patches.schema.ts"
 import { headerOf, isKeptFile, readPatches } from "../Patches/PatchesRead.task.ts"
 import { versionSyncPlan } from "../VersionSync/VersionSync.task.ts"
@@ -255,16 +257,20 @@ export const newerThan =
   (candidate: Version): boolean =>
     Order.isGreaterThan(byRelease)(candidate, current)
 
+/** What leads a dependency's version: `^`, `~`, or nothing for an exact one. */
+const Lead = LiteralKit(["^", "~", ""])
+type Lead = typeof Lead.Type
+
 /**
  * How a dependency is written: what leads its version (`^`, `~`, or nothing for an exact one) and the version.
  * A workspace or catalog reference, an address, a tag and a range of several parts are none.
  *
  * @category rules
  */
-export const writtenAs = (spec: string): O.Option<{ readonly lead: string; readonly version: Version }> =>
-  O.flatMap(O.fromNullishOr(/^(\^|~)?(.+)$/.exec(spec)), (match) =>
-    O.map(versionOf(match[2] ?? ""), (version) => ({ lead: match[1] ?? "", version }))
-  )
+export const writtenAs = (spec: string): O.Option<{ readonly lead: Lead; readonly version: Version }> => {
+  const lead: Lead = Str.startsWith("^")(spec) ? "^" : Str.startsWith("~")(spec) ? "~" : ""
+  return O.map(versionOf(Str.slice(lead.length)(spec)), (version) => ({ lead, version }))
+}
 
 const dependency = S.String.pipe(S.annotateKey({ description: "The dependency's name" }))
 const count = S.Int.pipe(S.annotateKey({ description: "In how many package.json files it is written" }))

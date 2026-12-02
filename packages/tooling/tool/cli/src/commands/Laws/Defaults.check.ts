@@ -115,17 +115,17 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "The workbook writer is the synchronous edge a download needs; its Effect.runSync is the codec's own run (Benjamin, 2026-11-26)"
   },
   {
-    file: "packages/review/src/internal/atomContext.adapter.ts",
+    file: "packages/review/src/Region/AtomContext.rules.ts",
     kinds: ["fallback"],
     why: "AtomContext.get.self has no prior value on its first read; each owner supplies the exact original initial value (Benjamin, 2026-11-26)"
   },
   {
-    file: "packages/review/src/internal/tanstackTable.adapter.ts",
+    file: "packages/review/src/Region/TanStackTable.rules.ts",
     kinds: ["fallback"],
     why: "TanStack leaf columns can be empty; the hook copy then retains the supplied table as its owner (Benjamin, 2026-11-26)"
   },
   {
-    file: "packages/review/src/internal/tanstackVirtual.adapter.ts",
+    file: "packages/review/src/Grid/TanStackVirtual.rules.ts",
     kinds: ["fallback", "unwrap"],
     why: "TanStack virtual items may be empty while counts catch up, and getScrollElement explicitly requires a nullable DOM element (Benjamin, 2026-11-26)"
   },

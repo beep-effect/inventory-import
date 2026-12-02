@@ -16,14 +16,15 @@ Not counted here: the CLI's 189 open lines (step 7), and the 20 lines of [beep-e
 which are on [package-quality-loop's list](../../package-quality-loop/beep-effect.md) (step 10).
 
 **For Benjamin.** The kept lines are his to see before the goal closes (SPEC, "Each kept line has its reason").
-Two groups ask more than a look: the model lock's lines wait for his round of step 9, and the "Not a finding" lines
+Two groups ask more than a look: the model lock's lines wait for his round of step 9 (its list is
+[drawn up](2026-12-01-step-9-lock-held-bodies.md)), and the "Not a finding" lines
 say a census premise was wrong. The "waits" lines are not final: a lane may still move them.
 
 384 lines are kept in 22 census files, the CLI's 52 among them. By reason:
 
 | Reason | Lines |
 | --- | --- |
-| The model lock holds the field (step 9, Benjamin's) | 29 |
+| The model lock holds the field (step 9, Benjamin's) | 28 |
 | Waits for a lane, a shared schema or another step: not final | 97 |
 | The model prover reads it only as written | 7 |
 | A synchronous place where a sync codec is refused (`schemaSync`, Vite's config) | 27 |
@@ -35,12 +36,11 @@ say a census premise was wrong. The "waits" lines are not final: a lane may stil
 | Nothing to refuse: a total derivation or a check already made | 6 |
 | Not a finding: the premise was wrong | 10 |
 | Written once, with no second reader | 3 |
-| Each its own reason | 80 |
+| Each its own reason | 81 |
 
-## The model lock holds the field (step 9, Benjamin's) (29)
+## The model lock holds the field (step 9, Benjamin's) (28)
 
 - [catalog-domain](../census/catalog-domain.md): 15, 16, 17, 18, 19, 21, 37, 38, 39, 41, 43, 61, 77, 101, 102, 115, 117, 118, 119, 121, 122, 123, 125, 126, 138, 160, 161, 162
-- [tooling-tool-cli](../census/tooling-tool-cli.md): 224
 
 ## Waits for a lane, a shared schema or another step: not final (97)
 
@@ -122,7 +122,7 @@ say a census premise was wrong. The "waits" lines are not final: a lane may stil
 - [catalog-web](../census/catalog-web.md): 18
 - [ontology](../census/ontology.md): 12
 
-## Each its own reason (80)
+## Each its own reason (81)
 
 - [app-inventory](../census/app-inventory.md): 39, 44, 46, 49
 - [catalog-domain](../census/catalog-domain.md): 12, 110, 142, 145, 146, 164
@@ -137,5 +137,5 @@ say a census premise was wrong. The "waits" lines are not final: a lane may stil
 - [infra](../census/infra.md): 4, 5, 11, 12
 - [ontology](../census/ontology.md): 11, 15, 16
 - [review](../census/review.md): 39
-- [tooling-tool-cli](../census/tooling-tool-cli.md): 4, 77, 108, 150, 173, 179, 186, 192, 217, 232, 243, 246, 251, 253, 254, 263, 265, 269, 271, 272, 274, 286, 289, 290, 297, 302, 303, 305, 306, 313, 318, 329, 338, 339, 363, 381, 388, 409, 414
+- [tooling-tool-cli](../census/tooling-tool-cli.md): 4, 77, 108, 150, 173, 179, 186, 192, 217, 224, 232, 243, 246, 251, 253, 254, 263, 265, 269, 271, 272, 274, 286, 289, 290, 297, 302, 303, 305, 306, 313, 318, 329, 338, 339, 363, 381, 388, 409, 414
 

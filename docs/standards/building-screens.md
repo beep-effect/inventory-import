@@ -60,4 +60,5 @@ status: draft
   that takes an atom is named for the atom, never `on<X>` (my rule, 2026-11-29, explorations/module-taxonomy, "four
   smaller conventions join the ui-grammar goal"). Check: `bun run event-props:check` (`bun run beep laws event-props`)
   refuses, in the UI packages' source, a prop named `on<X>` whose declared type is an atom or anything else that is not
-  a function; its ledger names the review region's `onState` and `onAct`, renamed in step 10 of goals/ui-grammar.
+  a function. No file is set aside: step 10 of goals/ui-grammar renamed the review region's `onState` and `onAct` to
+  `keepState` and `keepAct` (2026-12-01).

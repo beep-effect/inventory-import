@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as Match from "effect/Match"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -39,7 +40,23 @@ export class SpreadsheetTable extends S.Opaque<SpreadsheetTable, { readonly bran
     columns: S.Array(Column),
     rows: S.Array(Row),
     notes: S.Array(Note)
-  }).annotate({ description: "An uploaded file read into one table, whatever its format: columns, rows and notes." })
+  })
+    // A csv table read as a workbook, or the other way round, is never built: staging takes the kind from one field and
+    // the sheet from the other, so the two are made to agree (decisions/2026-12-01-schemas-admitting-impossible-states-
+    // tightened-stored-data-read-leniently.md in explorations/ideal-architecture). Nothing stores this table, so there
+    // is no older value to read leniently: staging stores the `StagedTable` made from it.
+    .check(
+      S.makeFilter(
+        ({ kind, format }) =>
+          Match.valueTags(format, { csv: () => FileKind.is.csv(kind), xlsx: () => FileKind.is.xlsx(kind) }),
+        {
+          identifier: "SpreadsheetKindMatchesFormat",
+          title: "A table's kind and its format agree",
+          description: "A csv table has a csv format and an xlsx table a workbook format"
+        }
+      )
+    )
+    .annotate({ description: "An uploaded file read into one table, whatever its format: columns, rows and notes." })
 ) {}
 /** `SpreadsheetTable` on the wire. */
 export declare namespace SpreadsheetTable {

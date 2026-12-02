@@ -1,0 +1,353 @@
+/**
+ * The review table draws the rows, groups, and column controls. The table's order drives the virtual rows
+ * and keeps them in the same order as navigation.
+ *
+ * @packageDocumentation
+ */
+
+import { useAtomSubscribe, useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
+
+import type { Table as TanstackTable } from "@tanstack/react-table"
+import { cn } from "cn"
+import * as React from "react"
+
+import { DataTableColumnHeader } from "@inventory/ui/components/data-table/data-table-column-header"
+import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
+import { Skeleton } from "@inventory/ui/components/skeleton"
+import {
+  StickyTable,
+  StickyTableBand,
+  StickyTableBody,
+  StickyTableCell,
+  StickyTableColumn,
+  StickyTableFill,
+  StickyTableFrame,
+  StickyTableHeader,
+  StickyTableRow
+} from "@inventory/ui/components/sticky-table"
+
+import { choicesOf, rowsWord } from "../Draft/DraftWords.rules.ts"
+import { RowView } from "../Draft/values/RowView.value.ts"
+import { TableScope } from "../Region/RegionTable.atoms.ts"
+import { RegionScope } from "../Region/ReviewRegion.atoms.ts"
+import type { ReviewRegionProps } from "../Region/ReviewRegion.component.tsx"
+import { TanStackTable } from "../Region/TanStackTable.rules.ts"
+import { ColumnMatch } from "../Region/values/ColumnMatch.value.ts"
+import { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
+import { density as keptDensity } from "./Density.atoms.ts"
+import { GridBandDetail, GridBandGroup, GridBandKind } from "./GridBand.component.tsx"
+import { GridRow } from "./GridRow.component.tsx"
+import { GridScope } from "./ReviewGrid.atoms.ts"
+import { reasonColumn } from "./ReviewGrid.data.ts"
+import { lineMatch } from "./ReviewGrid.rules.ts"
+import { TanStackVirtual } from "./TanStackVirtual.rules.ts"
+
+// Each enum's own guard, made once: these run for every row and every cell.
+const isColumnMatchUnmatched = ColumnMatch.guards.unmatched
+
+/** A column that could not be found in the file: the choice sits in its own header, where the values will appear. */
+function MatchSelect(props: {
+  readonly column: ReviewColumn
+  readonly onMatch: {
+    (source: string): (columnId: string) => void
+    (columnId: string, source: string): void
+  }
+}) {
+  return O.match(O.filter(props.column.match, isColumnMatchUnmatched), {
+    onNone: () => null,
+    onSome: (match) => (
+      <NativeSelect
+        size="sm"
+        id={`review-match-${props.column.id}`}
+        aria-label={`File column for ${props.column.label}`}
+        defaultValue=""
+        className="w-full"
+        onChange={(event) => {
+          if (Str.isNonEmpty(event.target.value)) props.onMatch(props.column.id, event.target.value)
+        }}
+      >
+        <NativeSelectOption value="" disabled>
+          Match {props.column.label}
+        </NativeSelectOption>
+        {A.map(match.candidates, (candidate) => (
+          <NativeSelectOption key={candidate.source} value={candidate.source}>
+            {candidate.source} ({A.join(candidate.samples, ", ")})
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+    )
+  })
+}
+
+/** What `ReviewGrid` draws from: the one table instance, its states and the caller's cell form. */
+export type ReviewGridProps = {
+  /** The one table instance: its column headers carry the sort and hide menu. */
+  readonly table: TanstackTable<DataTableFeatures, RowView>
+  readonly loading: boolean
+  readonly caption: string
+  /** One row across the table when the filter has nothing to show. */
+  readonly empty: React.ReactNode
+  readonly onMatch: NonNullable<ReviewRegionProps["onMatchColumn"]> | undefined
+  /** The caller's own form for a value the person has to give: read when a row is drawn. */
+  readonly cellEditor: O.Option<NonNullable<ReviewRegionProps["cellEditor"]>>
+  /** Inside a card: the card's edge is the gutter, and the frame draws no rules of its own above and below. */
+  readonly framed?: boolean
+}
+
+/**
+ * The rows as a native table that scrolls inside its own frame: sticky header, the name column frozen on the left
+ * and the row's actions on the right. Only the lines near the viewport are in the document. It reads the region it
+ * is in (`RegionScope`, `TableScope`, `GridScope`): the lines, the rows, the actions.
+ */
+export function ReviewGrid(props: ReviewGridProps) {
+  const region = useAtomValue(RegionScope.use())
+  const regionTable = useAtomValue(TableScope.use())
+  const grid = useAtomValue(GridScope.use())
+  const allColumns = useAtomValue(region.input.columns)
+  const excluded = useAtomValue(region.excluded)
+  const density = useAtomValue(keptDensity)
+  const readOnly = useAtomValue(region.input.readOnly)
+  const ownAnswer = useAtomValue(region.input.rowAction)
+  const rowAction = ownAnswer
+  const showStatus = useAtomValue(grid.showStatus)
+  const statusWidth = useAtomValue(grid.statusWidth)
+  const actionsWidth = useAtomValue(grid.actionsWidth)
+  const plan = useAtomValue(grid.plan)
+  const { columns, under, folded } = useAtomValue(grid.parts)
+  const expanded = useAtomValue(grid.expanded)
+  const entries = useAtomValue(grid.entries)
+  const headings = useAtomValue(grid.headings)
+  const labels = useAtomValue(grid.labels)
+  const banding = useAtomValue(grid.banding)
+  const height = useAtomValue(grid.rowSize)
+  const lead = useAtomValue(grid.lead)
+  const words = useAtomValue(region.words)
+  const kinds = useAtomValue(region.kinds)
+  const actions = useAtomValue(region.rejects) ? regionTable.actions : regionTable.plainActions
+  const groupActions = regionTable.groupActions
+
+  // The virtual list is the grid's, given its lines' number where the lines are worked out: the draw only reads it.
+  const { items, total } = useAtomValue(grid.drawn)
+  // When the lines change shape the sizes are measured again, and another list starts at its first line.
+  useAtomSubscribe(grid.measured, grid.remeasure)
+  useAtomSubscribe(grid.top, grid.toTop)
+  // The region asks for a row to be in view before it puts the focus there.
+  useAtomSubscribe(region.reveal, grid.bring)
+
+  const { top: padTop, bottom: padBottom } = TanStackVirtual.padding(items, total)
+  const span = columns.length + (showStatus ? 2 : 1)
+  // The flex column is drawn without a width and takes what the others leave, so rounding never opens a gap.
+  const widthOf = (id: string): number | undefined =>
+    O.contains(plan.flex, id)
+      ? undefined
+      : O.match(
+          A.findFirst(plan.shown, (shown) => shown.id === id),
+          {
+            onNone: () => undefined,
+            onSome: (shown) => shown.width
+          }
+        )
+  const widths = [
+    O.match(A.head(columns), { onNone: () => widthOf(""), onSome: (column) => widthOf(column.id) }),
+    ...(showStatus ? [statusWidth] : []),
+    ...A.map(A.drop(columns, 1), (column) => widthOf(column.id)),
+    actionsWidth
+  ]
+  return (
+    <StickyTableFrame ref={grid.frame} label={props.caption} framed={props.framed === true}>
+      <StickyTable
+        caption={props.caption}
+        widths={widths}
+        minWidth={plan.minWidth}
+        rowHeight={height}
+        rowCount={entries.length + 1}
+      >
+        <StickyTableHeader>
+          <StickyTableRow aria-rowindex={1}>
+            {A.map(columns, (column, index) => {
+              const sortable = column.id === reasonColumn.id ? O.none() : TanStackTable.column(props.table, column.id)
+              return (
+                <React.Fragment key={column.id}>
+                  <StickyTableColumn
+                    pin={index === 0 ? "start" : undefined}
+                    {...R.getSomes({ align: column.align })}
+                    // A sortable heading is one control as large as its cell, so the cell keeps no padding of its own.
+                    flush={
+                      O.isSome(sortable) &&
+                      !(O.exists(column.match, isColumnMatchUnmatched) && props.onMatch !== undefined)
+                    }
+                  >
+                    {O.exists(column.match, isColumnMatchUnmatched) && props.onMatch !== undefined ? (
+                      <MatchSelect column={column} onMatch={props.onMatch} />
+                    ) : (
+                      <span
+                        className={cn("flex min-w-0 items-center", O.contains(column.align, "right") && "justify-end")}
+                      >
+                        {index === 0 && A.isReadonlyArrayNonEmpty(folded) ? (
+                          <span aria-hidden className="w-6 flex-none" />
+                        ) : null}
+                        {index === 0 ? <span className="mr-0.5 w-7 flex-none text-right text-xs">Row</span> : null}
+                        {O.isNone(sortable) ? (
+                          column.label
+                        ) : (
+                          <DataTableColumnHeader
+                            column={sortable.value}
+                            label={column.label}
+                            {...R.getSomes({ unit: column.unit })}
+                            // The sort mark sits beside its own label, never at the cell's far edge, where it read
+                            // as the next column's.
+                            {...(O.contains(column.align, "right")
+                              ? { className: "justify-end", alignEnd: true }
+                              : { className: "justify-start" })}
+                          />
+                        )}
+                      </span>
+                    )}
+                  </StickyTableColumn>
+                  {index === 0 && showStatus ? <StickyTableColumn>Status</StickyTableColumn> : null}
+                </React.Fragment>
+              )
+            })}
+            <StickyTableColumn pin="end">Resolve</StickyTableColumn>
+          </StickyTableRow>
+        </StickyTableHeader>
+        <StickyTableBody>
+          {props.loading ? (
+            A.makeBy(14, (index) => (
+              <StickyTableRow key={index}>
+                {A.makeBy(span, (at) => (
+                  <StickyTableCell key={at}>
+                    {at === span - 1 ? null : (
+                      <Skeleton
+                        className={
+                          (index + at) % 3 === 0
+                            ? "h-3.5 w-2/3"
+                            : (index + at) % 3 === 1
+                              ? "h-3.5 w-1/2"
+                              : "h-3.5 w-4/5"
+                        }
+                      />
+                    )}
+                  </StickyTableCell>
+                ))}
+              </StickyTableRow>
+            ))
+          ) : A.isReadonlyArrayEmpty(entries) ? (
+            <StickyTableFill span={span}>{props.empty}</StickyTableFill>
+          ) : (
+            <>
+              {padTop > 0 ? <StickyTableFill span={span} height={padTop} /> : null}
+              {A.map(items, (item) => {
+                const entry = TanStackVirtual.entry(entries, item.index)
+                if (O.isNone(entry)) return null
+                return lineMatch<React.ReactNode>(entry.value, {
+                  Detail: ({ view }) => (
+                    <StickyTableBand
+                      key={`detail:${view.row.id}`}
+                      span={span}
+                      quiet
+                      ref={grid.measureLine}
+                      data-index={item.index}
+                      aria-rowindex={item.index + 2}
+                    >
+                      <GridBandDetail view={view} columns={folded} />
+                    </StickyTableBand>
+                  ),
+                  Kind: (kind) => (
+                    <GridBandKind
+                      key={`kind:${kind.kind.id}`}
+                      entry={kind}
+                      span={span}
+                      index={item.index}
+                      actions={groupActions}
+                      readOnly={readOnly}
+                    />
+                  ),
+                  Rest: ({ count }) => (
+                    <StickyTableBand key={`rest:${item.index}`} span={span} aria-rowindex={item.index + 2}>
+                      <span className="pl-6 text-sm text-muted-foreground">
+                        {rowsWord(count)} to settle one at a time
+                      </span>
+                    </StickyTableBand>
+                  ),
+                  Group: ({ applied, group: heading }) => (
+                    <GridBandGroup
+                      key={`group:${heading.id}`}
+                      group={heading}
+                      display={O.match(
+                        A.findFirst(allColumns, (column) => column.id === heading.column),
+                        {
+                          onNone: () => undefined,
+                          onSome: (column) => column.display
+                        }
+                      )}
+                      applied={applied}
+                      span={span}
+                      index={item.index}
+                      lead={O.contains(lead, heading.id)}
+                      excluded={excluded}
+                      ticks={banding}
+                      labels={labels}
+                      actions={groupActions}
+                      readOnly={readOnly}
+                      indent={A.isReadonlyArrayNonEmpty(folded)}
+                      actionsWidth={actionsWidth}
+                      measure={grid.measureLine}
+                    />
+                  ),
+                  Row: ({ view }) => {
+                    // The headings a row sits under: its kind's, and the nearest group above it when it lists the row.
+                    const above = O.flatten(A.get(headings, item.index))
+                    const group = O.filter(
+                      O.flatMap(above, (above) => above.group),
+                      (group) => A.contains(group.rowIds, view.row.id)
+                    )
+                    return (
+                      <GridRow
+                        key={view.row.id}
+                        view={view}
+                        index={item.index}
+                        measure={grid.measureLine}
+                        columns={columns}
+                        allColumns={allColumns}
+                        under={under}
+                        dense={density === "compact"}
+                        showStatus={showStatus}
+                        folded={folded}
+                        expanded={HashSet.has(expanded, view.row.id)}
+                        onExpand={grid.toggle}
+                        words={words}
+                        group={group}
+                        banded={
+                          banding &&
+                          O.exists(group, (group) => O.isNone(choicesOf(group))) &&
+                          RowView.guards.needs(view)
+                        }
+                        rowAction={rowAction}
+                        cellEditor={props.cellEditor}
+                        included={!HashSet.has(excluded, view.row.id)}
+                        sectioned={O.exists(above, (above) => above.sectioned)}
+                        labels={labels}
+                        kinds={kinds}
+                        actions={actions}
+                        groupActions={groupActions}
+                        readOnly={readOnly}
+                      />
+                    )
+                  }
+                })
+              })}
+              {padBottom > 0 ? <StickyTableFill span={span} height={padBottom} /> : null}
+            </>
+          )}
+        </StickyTableBody>
+      </StickyTable>
+    </StickyTableFrame>
+  )
+}

@@ -152,8 +152,9 @@ export const refCallbacksSentence: (finding: RefCallbacksFinding) => Line = RefC
 })
 
 /**
- * The modules of the repository whose `use…` exports are hooks, each by the exact specifier a screen imports it by:
- * an export of a package whose file is a `*.hook.ts` (`@inventory/review/SavedProgressHook`) or sits in the package's
+ * The modules of the repository whose `use…` exports are hooks, each by the specifier a screen imports it by:
+ * an export of a package whose file is a `*.hook.ts` (an exact key, or a pattern key such as `@inventory/review/*.hook`,
+ * which `isHookModule` matches by its start and end) or sits in the package's
  * `src/hooks` folder, where the vendored kit keeps its hooks (`@inventory/ui/hooks/use-data-table`). Nothing else is
  * taken for a hook because of where it lives or what it is named.
  *
