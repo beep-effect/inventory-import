@@ -27,7 +27,7 @@ branch from fresh `main` and its own pull request.
 | 6 | Lanes, one package each, in the order of "Lanes" below | lanes | todo |
 | 7 | The CLI's lane, last: its internal schemas first (C01 to C09), then its 430 places in parts | lanes | doing [history](history/2026-12-01-step-7-cli.md) |
 | 8 | Agents and hook: `backend.md`, `frontend.md` and `domain.md` name the rules. The edit hook names a new break | agent | done [history](history/2026-12-01-step-8.md) |
-| 9 | The lock-held bodies, one list with each body before and after, for one approval (decision 6). The list is drawn up; the approval is Benjamin's | Benjamin | doing [list](history/2026-12-01-step-9-lock-held-bodies.md) |
+| 9 | The lock-held bodies, one list with each body before and after, for one approval (decision 6). The list is drawn up and merged (#654); waiting on Benjamin's round, which the orchestrator puts to him | Benjamin | doing [list](history/2026-12-01-step-9-lock-held-bodies.md) |
 | 10 | The kit's 20 places go on package-quality-loop's list for beep-effect. An issue or a pull request there is on Benjamin's word | agent | done [list](../package-quality-loop/beep-effect.md) |
 | 11 | Close: the ledger empty and deleted, the kept lines shown to Benjamin, `bun run check:full`, the walk, the closing note | agent | doing [kept lines](history/2026-12-01-step-11-kept-lines.md) |
 
