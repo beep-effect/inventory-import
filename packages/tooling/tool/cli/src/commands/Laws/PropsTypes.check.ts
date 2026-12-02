@@ -32,6 +32,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { collapsedLine } from "../../Text.schema.ts"
 import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import type { Ledger } from "./internal/ledger.ts"
@@ -134,7 +135,7 @@ export declare namespace PropsTypesFinding {
 
 /** A type as written, on one line and cut at 60 characters, as a sentence quotes it. */
 const quoted = (written: string): string => {
-  const one = Str.trim(Str.replaceAll(/\s+/g, " ")(written))
+  const one = collapsedLine(written)
   return Str.length(one) > 60 ? `${Str.takeLeft(one, 57)}...` : one
 }
 

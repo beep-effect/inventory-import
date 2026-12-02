@@ -38,7 +38,7 @@ import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { CodeFile, readerOf } from "../../Text.schema.ts"
+import { CodeFile, collapsedLine, readerOf } from "../../Text.schema.ts"
 import { silencedBy, silencings } from "./internal/directives.ts"
 import { committedFiles } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
@@ -275,7 +275,7 @@ class OwnersRequest extends S.Opaque<OwnersRequest, { readonly brand: unique sym
 const asRequest = S.encodeEffect(S.fromJsonString(OwnersRequest))
 
 /** A note as one line: its own line breaks and double spaces are the source comment's. */
-const oneLine = (note: string) => Str.trim(Str.replace(/\s+/g, " ")(note))
+const oneLine = collapsedLine
 
 /**
  * Reads every code file git would commit, from the repository's root.

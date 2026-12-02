@@ -1,13 +1,13 @@
 ---
 type: History
 title: "Parts built on the night of 2026-12-01"
-description: The pull requests that built parts 9, 10, 12, 15, 18, 30 and 31, where a status's one link cannot hold them all, and what each showed.
+description: The pull requests that built parts 9, 10, 12, 15, 18, 23, 26, 30, 31, 35, 36 and 42, where a status's one link cannot hold them all, and what each showed.
 from: goals/quality-shortlist-build
 ---
 
 # Parts built on the night of 2026-12-01
 
-Each part below merged through the gate. Parts 21 and 29 are one pull request each, and their status links it. The
+Each part below merged through the gate. Parts 21, 24, 25, 29 and 34 are one pull request each, and their status links it. The
 word for parts 9, 10, 12, 15 and 18 is the orchestrator's, under Benjamin's delegation
 ([decision](../decisions/2026-12-01-the-orchestrator-gives-the-word-for-rows-9-10-12-15-18.md)).
 
@@ -51,6 +51,19 @@ word for parts 9, 10, 12, 15 and 18 is the orchestrator's, under Benjamin's dele
 - [#573](https://github.com/kriegcloud/inventory-import/pull/573): a served event gets the Worker's configured logging,
   beside its OTLP logger.
 
+## Part 23, `@inventory/catalog-domain`, `@inventory/catalog-web` and the app (answer 1)
+
+- [#659](https://github.com/kriegcloud/inventory-import/pull/659): Confirm is refused when an item it would replace was edited after the preview, and says which.
+- [#660](https://github.com/kriegcloud/inventory-import/pull/660): the review shows that refusal, naming each changed item, and does not wait for a newer import.
+- [#663](https://github.com/kriegcloud/inventory-import/pull/663): a confirm D1 refuses after the model took it lets the next press through.
+- [#666](https://github.com/kriegcloud/inventory-import/pull/666): the app's test of that case, with Activity reading one "Import failed, nothing was written" line.
+
+## Part 26, `@inventory/catalog-domain` (answers 19 and 9)
+
+- [#653](https://github.com/kriegcloud/inventory-import/pull/653) (answer 19): a spreadsheet table's kind and format must agree.
+- [#651](https://github.com/kriegcloud/inventory-import/pull/651) (answer 9): a search past 200 characters is refused with the length sentence, not a column named
+  "undefined".
+
 ## Part 30, `@inventory/access-host` and `@inventory/access-domain` (answer 16)
 
 - [#587](https://github.com/kriegcloud/inventory-import/pull/587): a role change records only a real change to a current
@@ -69,3 +82,25 @@ word for parts 9, 10, 12, 15 and 18 is the orchestrator's, under Benjamin's dele
   membership signs in with no organization.
 - [#597](https://github.com/kriegcloud/inventory-import/pull/597): a refused request's warning writes a forged `Origin`
   or `Sec-Fetch-Site` as unreadable.
+
+## Part 35, `@inventory/ui` (answers 9 and 13)
+
+- [#673](https://github.com/kriegcloud/inventory-import/pull/673) (answer 9): the upload, the grid's clipboard and the row toasts say the app's own sentence, never a
+  thrown text.
+- [#675](https://github.com/kriegcloud/inventory-import/pull/675) (answer 13): the screen kit's 17 fixes, so the latest thing the person did wins.
+
+## Part 36, `@inventory/client` (answers 6 and 16)
+
+- [#667](https://github.com/kriegcloud/inventory-import/pull/667) (answer 6): a pending edit stays with the organization it was made in. The rest of answer 6 is access-web's, part 37.
+- [#669](https://github.com/kriegcloud/inventory-import/pull/669) (answer 16): the 13 client findings: one crash report per failure, requests that cancel as asked, and
+  a lost save said truly.
+
+## Part 42, `@inventory/catalog-domain` and `@inventory/catalog-web` (keep or replace)
+
+- [#676](https://github.com/kriegcloud/inventory-import/pull/676): the keep-or-replace question names every value that differs, as stored and as in the file, and each
+  button names its own side's values, at most three and then "and N more"
+  ([decision](../decisions/2026-12-01-keep-or-replace-shows-the-stored-values.md)). Seen on screen with one field and
+  with five, and at 390 px.
+- [#678](https://github.com/kriegcloud/inventory-import/pull/678): those values read as Items shows them. Before, "Unit cost is “9.5” in Items, “8.03” in this file";
+  after, "Unit cost is “$9.50” in Items, “$8.03” in this file; Quantity on hand is “300 BX” in Items, “295 EA” in this
+  file".
