@@ -163,6 +163,7 @@
   "local": [
     "src/Wire.schema.ts",
     "test/Wire.openapi.test.ts",
+    "test/Wire.test.ts",
     "test/support/fcRuns.ts"
   ]
 }
