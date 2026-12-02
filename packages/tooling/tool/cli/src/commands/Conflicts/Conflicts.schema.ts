@@ -42,6 +42,19 @@ export declare namespace ConflictKind {
 }
 
 /**
+ * What each kind is called in the report.
+ *
+ * @category models
+ */
+export const kindWords: (kind: ConflictKind) => string = ConflictKind.match({
+  log: () => "Append-only logs",
+  status: () => "Status and standing documents",
+  generated: () => "Generated files",
+  registry: () => "Root registries",
+  source: () => "Source and tests"
+})
+
+/**
  * One merge commit, replayed: its commit, the day it was made, and the files it conflicted in (none when it merged
  * clean).
  *

@@ -40,6 +40,7 @@ import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type {
@@ -59,15 +60,10 @@ import { Visitor } from "oxc-parser"
 
 import { parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
 import type { SchemaIdiomHintInput, SchemaIdiomTell, SchemaPrimitiveHead } from "./SchemaIdiomHints.schema.ts"
-import { SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
+import { HintablePath, SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
 import { SCHEMA_IDIOM_TELLS, SCHEMA_PRIMITIVE_HEADS } from "./SchemaIdiomTells.data.ts"
 
 const SCHEMA_MODULE = "effect/Schema"
-
-const SOURCE_EXTENSION = /\.(?:ts|tsx|mts|cts)$/
-
-const EXCLUDED_PATH =
-  /(?:^|\/)(?:test|tests|__tests__|_generated)\/|\.(?:test|spec)\.[cm]?tsx?$|\.gen\.[cm]?tsx?$|\.d\.[cm]?ts$/
 
 const OPTIONAL_WRAPPERS = HashSet.make(
   "optional",
@@ -148,7 +144,7 @@ type BindingNode = BindingPattern | BindingRestElement | ParamPattern
  * @returns `true` when hints may be computed for the file.
  * @category predicates
  */
-export const isSchemaIdiomHintPath = (file: string): boolean => SOURCE_EXTENSION.test(file) && !EXCLUDED_PATH.test(file)
+export const isSchemaIdiomHintPath = (file: string): boolean => S.is(HintablePath)(file)
 
 const unwrap = (expression: Expression): Expression =>
   Match.type<Expression>().pipe(

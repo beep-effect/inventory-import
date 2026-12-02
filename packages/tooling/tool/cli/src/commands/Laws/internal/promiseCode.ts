@@ -31,13 +31,17 @@ import type { Node } from "./tryCode.ts"
 import { isNode, parsedAs } from "./tryCode.ts"
 
 /** What one use of a Promise is. */
-const PromiseUse = LiteralKit(["async", "await", "new", "static", "type", "chain", "run", "value"]).pipe(
+export const PromiseUse = LiteralKit(["async", "await", "new", "static", "type", "chain", "run", "value"]).pipe(
   $RepoCliId
     .create("commands/Laws/internal/promiseCode")
     .annoteSchema("PromiseUse", { description: "What use of a Promise appeared" })
 )
-type PromiseUse = typeof PromiseUse.Type
-export type { PromiseUse }
+/** The decoded value of `PromiseUse`. */
+export type PromiseUse = typeof PromiseUse.Type
+/** The encoded value of `PromiseUse`, written out. */
+export declare namespace PromiseUse {
+  export type Encoded = "async" | "await" | "new" | "static" | "type" | "chain" | "run" | "value"
+}
 
 /** The scanner's use field carried into rule findings. */
 export const useField = {

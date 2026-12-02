@@ -13,6 +13,7 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { emit } from "../../Report.schema.ts"
+import { PacketFolder } from "./Decisions.schema.ts"
 import { listDecisions, moveDecisions, moveSentence } from "./Decisions.task.ts"
 
 /** `decisions list`. */
@@ -20,6 +21,7 @@ export const decisionsListCommand = Command.make(
   "list",
   {
     packets: Argument.String("packet").pipe(
+      Argument.withSchema(PacketFolder),
       Argument.withDescription("A packet's folder, as explorations/merge-conflicts; every packet when none is named"),
       Argument.variadic()
     )

@@ -77,10 +77,15 @@ const SLICE_HOLDS: Readonly<Record<SchemaIndexSlice, string>> = {
   getters: "Named `effect/SchemaGetter` and `effect/SchemaTransformation` values for `S.decodeTo` and friends."
 }
 
-const kindRank: Readonly<Record<SchemaIndexEntry["kind"], number>> = { codec: 0, check: 1, combinator: 2 }
+/** Where each kind of entry sorts: codecs, then checks, then combinators. */
+const kindRank: (entry: SchemaIndexEntry) => number = SchemaIndexEntry.match({
+  codec: () => 0,
+  check: () => 1,
+  combinator: () => 2
+})
 
 const byKindThenName: Order.Order<SchemaIndexEntry> = Order.combine(
-  Order.mapInput(Order.Number, (entry: SchemaIndexEntry) => kindRank[entry.kind]),
+  Order.mapInput(Order.Number, kindRank),
   Order.mapInput(Order.String, (entry: SchemaIndexEntry) => entry.name)
 )
 
@@ -130,12 +135,12 @@ const entryLine: {
 } = dual(2, (entry: SchemaIndexEntry, slice: SchemaIndexSlice): string =>
   SchemaIndexEntry.match(entry, {
     codec: (codec) => {
-      const wire = slice === "wire-other" ? ` (wire ${shortTypeText(codec.encoded)})` : ""
+      const wire = SchemaIndexSlice.is["wire-other"](slice) ? ` (wire ${shortTypeText(codec.encoded)})` : ""
       const arrow = codec.decoded === codec.encoded ? "" : ` → ${shortTypeText(codec.decoded)}`
       return `- S.${codec.name}${wire}${arrow}${summarySuffix(codec.summary)}`
     },
     check: (check) => {
-      const input = slice === "checks-collections" ? ` on ${shortTypeText(check.input)}` : ""
+      const input = SchemaIndexSlice.is["checks-collections"](slice) ? ` on ${shortTypeText(check.input)}` : ""
       return `- S.${check.name} (check${input})${summarySuffix(check.summary)}`
     },
     combinator: (combinator) => `- S.${combinator.name}${summarySuffix(combinator.summary)}`
@@ -206,7 +211,7 @@ const readmeFile: {
 export const renderSchemaIndexFiles = (index: SchemaIndex): ReadonlyArray<IdiomIndexFile> => {
   const sorted = A.sort(index.entries, byKindThenName)
   const slices = A.map(SchemaIndexSlice.literals, (slice) =>
-    slice === "getters"
+    SchemaIndexSlice.is.getters(slice)
       ? sliceFile(index, slice, A.map(A.filter(index.getters, isRenderedGetter), getterLine))
       : sliceFile(
           index,

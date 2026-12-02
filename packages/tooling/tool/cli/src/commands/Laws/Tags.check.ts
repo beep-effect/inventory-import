@@ -43,7 +43,6 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
@@ -57,7 +56,7 @@ import { err, out } from "../../Report.schema.ts"
 import { readLines } from "../../Text.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
-import { readTags } from "./internal/tagsCode.ts"
+import { HowKind, readTags } from "./internal/tagsCode.ts"
 import { vendoredPathspecs } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Tags.rules")
@@ -105,7 +104,7 @@ export const TagsFinding = S.TaggedUnion({
   },
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
-    how: S.String.pipe(
+    how: HowKind.pipe(
       S.annotateKey({
         description:
           'How: "===" and its kin, "switch", "argument" (a tag handed to a call), "method" (a method of a tag), "key" (a record read by a tag), "literal" (an object built with a _tag key) or "isTagged" (P.isTagged with a tag as a string)'
@@ -155,7 +154,7 @@ export declare namespace TagsFinding {
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
-      readonly how: string
+      readonly how: HowKind.Encoded
     }
   }
   export type Unread = Extract<TagsFinding, { readonly _tag: "Unread" }>
@@ -170,17 +169,19 @@ export declare namespace TagsFinding {
 }
 
 /** The words for each way a tag is told apart by hand; a comparison is said with its operator. */
-const howWords: Readonly<Record<string, string>> = {
-  switch: "switch over a _tag",
-  argument: "a _tag handed to a call",
-  method: "a method called on a _tag",
-  key: "a record read by a _tag",
-  literal: "an object built with a _tag key: use the case's own constructor or .make",
-  isTagged:
+const sayHow: (how: HowKind) => string = HowKind.match({
+  "===": (how) => `_tag ${how}`,
+  "!==": (how) => `_tag ${how}`,
+  "==": (how) => `_tag ${how}`,
+  "!=": (how) => `_tag ${how}`,
+  switch: () => "switch over a _tag",
+  argument: () => "a _tag handed to a call",
+  method: () => "a method called on a _tag",
+  key: () => "a record read by a _tag",
+  literal: () => "an object built with a _tag key: use the case's own constructor or .make",
+  isTagged: () =>
     "P.isTagged with a tag as a string: it takes any value, so a misspelled tag compiles. Use the type's guards, match or Match.valueTags"
-}
-
-const sayHow = (how: string): string => O.getOrElse(R.get(howWords, how), () => `_tag ${how}`)
+})
 
 /**
  * The line each finding prints.

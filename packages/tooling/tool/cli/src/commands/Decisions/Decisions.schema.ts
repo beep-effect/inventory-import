@@ -6,6 +6,8 @@
  */
 
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -13,6 +15,45 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 const $I = $RepoCliId.create("commands/Decisions/Decisions.schema")
 
 const fileKey = S.String.pipe(S.annotateKey({ description: "The file, from the repository's root" }))
+
+/**
+ * The file name of a log: a packet's decisions, and a goal's field verdicts.
+ *
+ * @category schemas
+ */
+export const LogName = LiteralKit(["DECISIONS.md", "VERDICTS.md"]).pipe(
+  $I.annoteSchema("LogName", { description: "The file name of a frozen log: decisions or field verdicts" })
+)
+
+/** The decoded value of `LogName`. */
+export type LogName = typeof LogName.Type
+
+/** The encoded value of `LogName`, written out. */
+export declare namespace LogName {
+  export type Encoded = "DECISIONS.md" | "VERDICTS.md"
+}
+
+/**
+ * A packet's folder as a person names it on the command line, its closing slashes dropped:
+ * `explorations/merge-conflicts/` reads as `explorations/merge-conflicts`.
+ *
+ * @category schemas
+ */
+export const PacketFolder = S.String.pipe(
+  S.decodeTo(S.String, {
+    decode: SchemaGetter.transform(Str.replace(/\/+$/, "")),
+    encode: SchemaGetter.passthrough()
+  }),
+  $I.annoteSchema("PacketFolder", { description: "A packet's folder, without a closing slash" })
+)
+
+/** The decoded value of `PacketFolder`. */
+export type PacketFolder = typeof PacketFolder.Type
+
+/** The encoded value of `PacketFolder`, written out. */
+export declare namespace PacketFolder {
+  export type Encoded = string
+}
 
 /**
  * Where a decision stands: asked and not answered, answered, or replaced by a later one.
@@ -173,4 +214,41 @@ export type Frozen = typeof Frozen.Type
  */
 export declare namespace Frozen {
   export type Encoded = { readonly [file: string]: string }
+}
+
+/**
+ * A file of a `decisions/` folder, from the root.
+ *
+ * @example S.is(DecisionFile)("goals/x/decisions/2026-12-01-a.md") // true
+ * @category schemas
+ */
+export const DecisionFile = S.String.check(
+  S.isPattern(/(^|\/)decisions\/[^/]+\.md$/, { expected: "a file of a decisions/ folder" })
+).pipe($I.annoteSchema("DecisionFile", { description: "A file of a `decisions/` folder, from the root" }))
+
+/** The decoded value of `DecisionFile`. */
+export type DecisionFile = typeof DecisionFile.Type
+
+/** The encoded value of `DecisionFile`, written out. */
+export declare namespace DecisionFile {
+  export type Encoded = string
+}
+
+/**
+ * A decision file's name: `<date>-<slug>.md`.
+ *
+ * @example S.is(DecisionFileName)("2026-12-01-a-choice.md") // true
+ * @example S.is(DecisionFileName)("choice.md") // false
+ * @category schemas
+ */
+export const DecisionFileName = S.String.check(
+  S.isPattern(/^\d{4}-\d{2}-\d{2}-[a-z0-9]+(-[a-z0-9]+)*\.md$/, { expected: "a name of the form <date>-<slug>.md" })
+).pipe($I.annoteSchema("DecisionFileName", { description: "A decision file's name: `<date>-<slug>.md`" }))
+
+/** The decoded value of `DecisionFileName`. */
+export type DecisionFileName = typeof DecisionFileName.Type
+
+/** The encoded value of `DecisionFileName`, written out. */
+export declare namespace DecisionFileName {
+  export type Encoded = string
 }

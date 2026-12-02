@@ -29,6 +29,7 @@ import {
   folderFor,
   folderOf,
   isDecisionFile,
+  logEntriesOf,
   rowEntry,
   slugOf
 } from "./Decisions.rules.ts"
@@ -44,7 +45,7 @@ export const listDecisions = Effect.fn("Decisions.list")(function* (
   packets: ReadonlyArray<string>
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
-  const wanted = A.map(packets, (packet) => `${Str.replace(/\/+$/, "")(packet)}/decisions`)
+  const wanted = A.map(packets, (packet) => `${packet}/decisions`)
   const found = yield* candidates
   const files = A.filter(
     found,
@@ -156,7 +157,7 @@ export const moveDecisions = Effect.fn("Decisions.move")(function* (
         MoveFinding.cases.Unmovable.make({ file: log, text: O.getOrElse(stray, () => "(no whole entry)") })
       )
     const folder = folderFor(log)
-    const type = baseName(log) === "VERDICTS.md" ? "Verdict" : "Decision"
+    const type = logEntriesOf(log).type
     const moved = yield* Effect.forEach(
       entries,
       Effect.fnUntraced(function* (entry: Entry): Effect.fn.Return<MoveFinding, RepoError, Repo> {

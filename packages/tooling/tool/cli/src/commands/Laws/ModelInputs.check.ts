@@ -51,6 +51,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc, literally } from "../../Sync.rules.ts"
+import { CodeFile, RepoPath, TypeScriptFile } from "../../Text.schema.ts"
 import { MutantsFile, mutantsFile } from "../Mutants/Mutants.schema.ts"
 import { readImports } from "./internal/importsCode.ts"
 
@@ -369,11 +370,14 @@ const globFor: {
 } = dual(2, (fromPackage: string, fromRoot: string): string => {
   if (Str.startsWith("../")(fromPackage)) return `$TURBO_ROOT$/${fromRoot}`
   const segments = Str.split("/")(fromPackage)
+  const kind = O.flatMap(S.decodeOption(RepoPath)(fromPackage), (parts) =>
+    O.all({ ending: parts.ending, extension: parts.extension })
+  )
   return O.match(
-    O.filter(Str.match(/\.([a-z-]+)\.((?:m|c)?tsx?)$/)(A.lastNonEmpty(segments)), () => segments.length > 1),
+    O.filter(kind, () => segments.length > 1),
     {
       onNone: () => fromPackage,
-      onSome: (found) => `${A.headNonEmpty(segments)}/**/*.${A.join(A.drop(found, 1), ".")}`
+      onSome: ({ ending, extension }) => `${A.headNonEmpty(segments)}/**/*.${ending}.${extension}`
     }
   )
 })
@@ -388,9 +392,9 @@ const startsOf: Readonly<Record<Side, (file: string) => boolean>> = {
 }
 
 const isRelative = (specifier: string): boolean => Str.startsWith("./")(specifier) || Str.startsWith("../")(specifier)
-const isCode = (file: string): boolean => O.isSome(Str.match(/\.[mc]?[jt]sx?$/)(file))
+const isCode = S.is(CodeFile)
 /** A TypeScript file of the package a task's inputs may name, so a walk starts from it: a test, a helper, a mutant. */
-const isOwnCode = (file: string): boolean => O.isSome(Str.match(/\.(m|c)?tsx?$/)(file))
+const isOwnCode = S.is(TypeScriptFile)
 
 /** The path a specifier names, its `?query` and `#hash` cut off: `./a.csv` of `./a.csv?raw`. */
 const pathOf = (specifier: string): string => A.headNonEmpty(Str.split(/[?#]/)(specifier))

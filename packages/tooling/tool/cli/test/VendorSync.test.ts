@@ -1,16 +1,131 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { Repo } from "../src/Repo.service.ts"
-import { entries, packages } from "../src/commands/Vendor/VendorSubset.data.ts"
+import { ExportsOnly, VendorRecord } from "../src/commands/Vendor/Vendor.schema.ts"
+import { entries, packages, sourcePatches, tests } from "../src/commands/Vendor/VendorSubset.data.ts"
 import { cataloguedIn, vendorSync, vendoredSpec } from "../src/commands/Vendor/VendorSync.task.ts"
 import { inTree, json, onMain } from "./support/tree.ts"
 
+/**
+ * An upstream that syncs: each package exports its entries from one plain `src/A.ts`, has a LICENSE, and has each test
+ * the subset names, holding the text each of that test's patches replaces.
+ */
+const upstreamTree = R.fromEntries(
+  A.flatMap(packages, ({ name, dir }) => [
+    [
+      `${dir}/package.json`,
+      json({
+        name,
+        version: "0.0.0",
+        description: name,
+        exports: R.fromEntries(
+          A.map(
+            A.filter(entries, Str.startsWith(`${name}/`)),
+            (entry) => [`.${Str.slice(name.length)(entry)}`, "./src/A.ts"] as const
+          )
+        )
+      })
+    ],
+    [`${dir}/src/A.ts`, "export const a = 1\n"],
+    [`${dir}/LICENSE`, "MIT\n"],
+    ...A.map(tests[name] ?? [], (test) => {
+      const patched = A.filter(sourcePatches, (patch) => patch.pkg === name && patch.file === `test/${test}`)
+      return [
+        `${dir}/test/${test}`,
+        A.join(
+          A.map(patched, (patch) => patch.from),
+          "\n"
+        ) + "\n"
+      ] as const
+    })
+  ])
+)
+
+/** The schema package, from the root, and a file of this checkout by its path from the root. */
+const schemaDir = "packages/foundation/modeling/schema"
+const checkout: {
+  (path: string): (repo: Repo["Service"]) => string
+  (repo: Repo["Service"], path: string): string
+} = dual(2, (repo: Repo["Service"], path: string): string => repo.resolve(import.meta.dirname, "../../../../..", path))
+
 describe("vendor sync", () => {
+  it.effect("keeps each file listed under local, its export and its local entry", () =>
+    inTree(
+      upstreamTree,
+      Effect.gen(function* () {
+        const upstream = yield* Repo
+        yield* onMain()
+        const record = yield* upstream.json(VendorRecord)(checkout(upstream, `${schemaDir}/vendor.json`))
+        // Every local file but the run-count helper, which the sync writes itself: a local test is kept as a source is.
+        const own = A.filter(record.local, (path) => path !== "test/support/fcRuns.ts")
+        expect(own).toContain("src/Wire.schema.ts")
+        const read = yield* Effect.forEach(
+          ["vendor.json", "package.json", ...own],
+          (file) =>
+            Effect.map(upstream.text(checkout(upstream, `${schemaDir}/${file}`)), (text) => [file, text] as const),
+          { concurrency: 1 }
+        )
+        const before = R.fromEntries(read)
+        yield* inTree(
+          R.fromEntries(A.map(R.toEntries(before), ([file, text]) => [`${schemaDir}/${file}`, text] as const)),
+          Effect.gen(function* () {
+            const repo = yield* Repo
+            yield* vendorSync(upstream.root, O.none())
+            const at = (file: string) => repo.join(repo.root, schemaDir, file)
+            for (const file of own) {
+              const text = yield* repo.text(at(file))
+              expect(text).toBe(before[file])
+            }
+            const written = yield* repo.json(VendorRecord)(at("vendor.json"))
+            expect(A.filter(written.local, (path) => path !== "test/support/fcRuns.ts")).toEqual(own)
+            const exported = yield* repo.json(ExportsOnly)(at("package.json"))
+            const wire = O.flatMap(exported.exports, (map) =>
+              P.hasProperty(map, "./Wire") ? O.some(map["./Wire"]) : O.none()
+            )
+            expect(wire).toEqual(O.some("./src/Wire.schema.ts"))
+          })
+        )
+      })
+    )
+  )
+
+  it.effect("refuses a local file the copy would also write, before removing any file", () =>
+    inTree(
+      upstreamTree,
+      Effect.gen(function* () {
+        const upstream = yield* Repo
+        yield* onMain()
+        const local = json({
+          source: { repository: "beep-effect", commit: "0", path: schemaDir, license: "MIT" },
+          exports: {},
+          files: [],
+          local: ["src/A.ts"]
+        })
+        yield* inTree(
+          {
+            [`${schemaDir}/vendor.json`]: local,
+            [`${schemaDir}/package.json`]: json({ name: "@beep/schema" }),
+            [`${schemaDir}/src/A.ts`]: "mine\n"
+          },
+          Effect.gen(function* () {
+            const repo = yield* Repo
+            const refusal = yield* vendorSync(upstream.root, O.none()).pipe(Effect.flip)
+            expect(refusal.message).toMatch(/^@beep\/schema src\/A\.ts is listed under local in vendor\.json/)
+            const kept = yield* repo.text(repo.join(repo.root, schemaDir, "src/A.ts"))
+            expect(kept).toBe("mine\n")
+          })
+        )
+      })
+    )
+  )
+
   it.effect("refuses a newly reached dependency before removing any target source or test", () =>
     inTree(
       R.fromEntries(
@@ -19,6 +134,8 @@ describe("vendor sync", () => {
             `${dir}/package.json`,
             json({
               name,
+              version: "0.0.0",
+              description: name,
               exports: R.fromEntries(
                 A.map(
                   A.filter(entries, Str.startsWith(`${name}/`)),

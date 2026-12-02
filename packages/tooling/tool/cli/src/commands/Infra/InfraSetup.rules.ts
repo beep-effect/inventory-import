@@ -12,7 +12,7 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { Call, ReferenceState, SetupSize } from "./InfraSetup.schema.ts"
-import { OnePasswordFailure, SetupStopped } from "./InfraSetup.schema.ts"
+import { OnePasswordFailure, SetupStopped, TakenLine } from "./InfraSetup.schema.ts"
 
 /** The file of `op://` references, from the repository's root. */
 export const opEnvFile = "packages/infra/env/op.env"
@@ -147,26 +147,42 @@ export const referenceState = (input: { readonly text: string; readonly name: st
  *
  * @example
  * referenceGiven({ committed: "A=op://v/i/f\n", own: "A=op://<vault>/<item>/<field>\nA=op://w/j/g\n", name: "A" })
- * // { state: "reference", file: localEnvFile }
+ * // TakenLine.cases.Reference.make({ file: localEnvFile })
  */
 export const referenceGiven = (input: {
   readonly committed: string
   readonly own: string
   readonly name: string
-}): { readonly state: ReferenceState; readonly file: string } => {
+}): TakenLine => {
   const lastOf = (text: string) => A.findLast(linesOf(text), Str.startsWith(`${input.name}=`))
   const taken = O.match(lastOf(input.own), {
     onSome: (line) => O.some({ line, file: localEnvFile }),
     onNone: () => O.map(lastOf(input.committed), (line) => ({ line, file: opEnvFile }))
   })
   return O.match(taken, {
-    onNone: () => ({ state: "missing", file: opEnvFile }),
-    onSome: ({ line, file }) => ({
-      state: isReference(Str.slice(input.name.length + 1)(line)) ? "reference" : "not-a-reference",
-      file
-    })
+    onNone: () => TakenLine.cases.Missing.make({}),
+    onSome: ({ line, file }) =>
+      isReference(Str.slice(input.name.length + 1)(line))
+        ? TakenLine.cases.Reference.make({ file })
+        : TakenLine.cases.NotAReference.make({ file })
   })
 }
+
+/**
+ * The file a sentence names for a taken line: its own, or `op.env` for a variable no file names, where its line goes.
+ *
+ * @example
+ * fileSaid(TakenLine.cases.Missing.make({})) // opEnvFile
+ */
+export const fileSaid: (line: TakenLine) => string = TakenLine.match({
+  Missing: () => opEnvFile,
+  Reference: ({ file }) => file,
+  NotAReference: ({ file }) => file
+})
+
+/** Whether a taken line is a reference in the owner's own `op.env.local`. */
+export const isOwnReference = (line: TakenLine): boolean =>
+  TakenLine.guards.Reference(line) && line.file === localEnvFile
 
 /**
  * `op.env` with one variable's reference written: in place of its commented line when there is one, else at the end.

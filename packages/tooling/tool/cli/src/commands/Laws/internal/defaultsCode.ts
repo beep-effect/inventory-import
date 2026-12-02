@@ -474,6 +474,26 @@ const kindOf: {
   }
 )
 
+/** A screen's file, as the defaults law reads it: a `.tsx`. */
+const ScreenFile = S.String.check(S.isPattern(/\.tsx$/, { expected: "a .tsx file" })).pipe(
+  $I.annoteSchema("ScreenFile", { description: "A .tsx file, which the defaults law reads as a screen's" })
+)
+
+/** A test file, as the defaults law reads it: under a `test/` or `tests/` folder, or named `.test.` or `.spec.`. */
+const DefaultsTest = S.String.check(
+  S.isPattern(/(?:^|\/)(?:test|tests)\/|\.(?:test|spec)\.[cm]?[jt]sx?$/, { expected: "a test file" })
+).pipe($I.annoteSchema("DefaultsTest", { description: "A test file, as the defaults law reads one" }))
+
+/** A file under a `src/` folder. */
+const SourceFile = S.String.check(S.isPattern(/(?:^|\/)src\//, { expected: "a file under src/" })).pipe(
+  $I.annoteSchema("SourceFile", { description: "A file under a src/ folder" })
+)
+
+/** A file of a context's business packages: its contract, domain or host. */
+const BusinessFile = S.String.check(
+  S.isPattern(/^packages\/[^/]+\/(?:contract|domain|host)\//, { expected: "a file of a contract, domain or host" })
+).pipe($I.annoteSchema("BusinessFile", { description: "A file of a context's contract, domain or host package" }))
+
 /**
  * The places of one file, in the order they are written.
  *
@@ -487,10 +507,10 @@ export const readDefaults = (input: { readonly file: string; readonly source: st
   if (O.isSome(refused)) return DefaultsRead.make({ found: [], unread: O.some(refused.value.message) })
   if (!isNode(parsed.program)) return DefaultsRead.make({ found: [], unread: O.some("the parser gave no program") })
   const lineOf = linesOf(input.source)
-  const screen = Str.endsWith(".tsx")(input.file)
-  const test = /(?:^|\/)(?:test|tests)\//.test(input.file) || /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(input.file)
-  const src = /(?:^|\/)src\//.test(input.file)
-  const business = /^packages\/[^/]+\/(?:contract|domain|host)\//.test(input.file)
+  const screen = S.is(ScreenFile)(input.file)
+  const test = S.is(DefaultsTest)(input.file)
+  const src = S.is(SourceFile)(input.file)
+  const business = S.is(BusinessFile)(input.file)
   const found: Array<DefaultsPlace> = []
   // The walk keeps its own list, so no file nests it past the stack.
   const pending: Array<{ readonly node: Node; readonly ancestors: ReadonlyArray<Node> }> = [

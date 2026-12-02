@@ -13,10 +13,10 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import type { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
+import { isCoveredBy } from "../../../Text.schema.ts"
 import { unreadSentence } from "./budget.ts"
 import { silencings } from "./directives.ts"
 import { codeFiles } from "./listed.ts"
@@ -30,7 +30,7 @@ import type { StatementAt, StatementsRead } from "./tryCode.ts"
 export const isLeftOutBy =
   (leftOut: ReadonlyArray<string>) =>
   (file: string): boolean =>
-    A.some(leftOut, (path) => (Str.endsWith("/")(path) ? Str.startsWith(path)(file) : file === path))
+    A.some(leftOut, (path) => isCoveredBy(path)(file))
 
 /**
  * The paths not read, as a law's output names them each time.
