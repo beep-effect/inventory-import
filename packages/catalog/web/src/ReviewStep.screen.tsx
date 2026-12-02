@@ -233,7 +233,8 @@ const recheckOf = perKey((id: ImportId) =>
         const answered = O.exists(R.get(asked.cells, storedChoice), isStoredAnswer)
         if (O.exists(problem, (open) => ProblemKindId.is.changed(open.kind)) && answered)
           return ReviewRow.problemOf(asked.row)
-        return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false }))
+        // The check never asks keep-or-replace (`recheckRow`), so no stored values are named here.
+        return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false, stored: [] }))
       }
     })
   )
