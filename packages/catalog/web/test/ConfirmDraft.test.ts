@@ -11,6 +11,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -253,7 +254,7 @@ describe("a confirm", () => {
       // waits while the newer picture is read.
       expect([t.confirming(), t.heldBack(), page.said, page.went]).toEqual([
         true,
-        O.some({ read: false, apart: 0, accepts: [] }),
+        O.some({ read: false, apart: 0, accepts: [], said: O.none() }),
         [],
         []
       ])
@@ -268,7 +269,7 @@ describe("a confirm", () => {
       yield* settle
       expect([t.shown(), t.heldBack(), t.confirming()]).toEqual([
         { "row-7": kept, "row-5": out },
-        O.some({ read: true, apart: 1, accepts: [] }),
+        O.some({ read: true, apart: 1, accepts: [], said: O.none() }),
         false
       ])
 
@@ -304,6 +305,37 @@ describe("a confirm", () => {
         {}
       ])
       expect(page.went).toEqual([`/?import=${id}&step=result`])
+    })
+  )
+
+  it.effect(
+    "refused at the revision it named, because a stored item changed, says the server's words and waits for nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      const id = importNo(38)
+      const t = yield* world(id)
+      yield* settle
+      t.press()
+      yield* settle
+      const asked = t.gets.length
+      const first = yield* Effect.fromOption(A.get(t.confirms, 0))
+      const reason =
+        "SHH-9574 (Oak Foam Insert, edited) changed since this review, so nothing was changed. Look at it again before you confirm."
+      yield* Deferred.fail(first.answer, DraftMoved.make({ reason, revision: 10 }))
+      yield* settle
+      // The import is still at revision 10: no newer picture is waited for, the button is free, and the import is asked
+      // again so the review shows the item as it is now.
+      expect([t.confirming(), t.heldBack(), t.gets.length]).toEqual([
+        false,
+        O.some({ read: true, apart: 0, accepts: [], said: O.some(reason) }),
+        asked + 1
+      ])
+      const again = yield* Effect.fromOption(A.last(t.gets))
+      yield* Deferred.succeed(again, t.atRevision({ revision: 10, decisions: { "row-7": kept } }))
+      yield* settle
+      // The person looks again and confirms: on the same revision, and the words are gone.
+      t.press()
+      yield* settle
+      expect([A.map(t.sent(), (sent) => sent.revision), t.heldBack()]).toEqual([[10, 10], O.none()])
     })
   )
 
@@ -399,7 +431,12 @@ describe("a confirm", () => {
       // the screen already holds the picture the confirm named and the button is free at once. The row goes without
       // the accept, and the import is asked for.
       expect([t.heldBack(), t.confirming(), t.gets.length]).toEqual([
-        O.some({ read: true, apart: 0, accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }] }),
+        O.some({
+          read: true,
+          apart: 0,
+          accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }],
+          said: O.none()
+        }),
         false,
         asked + 1
       ])
@@ -409,7 +446,12 @@ describe("a confirm", () => {
       yield* Deferred.succeed(expectedSome4.value, t.atRevision({ revision: 11, decisions: { "row-7": kept } }))
       yield* settle
       expect([t.heldBack(), t.confirming()]).toEqual([
-        O.some({ read: true, apart: 0, accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }] }),
+        O.some({
+          read: true,
+          apart: 0,
+          accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }],
+          said: O.none()
+        }),
         false
       ])
       // The row's only decision was the accept: without it, it is a decision the person never made, and nothing is
