@@ -31,33 +31,29 @@ import {
   vendorsCellText,
   vendorsText
 } from "@inventory/catalog-web/ItemText"
-import {
-  Primary,
-  act,
-  confirmLine,
-  count,
-  decisionsLeft,
-  emptyState,
-  fixableBy,
-  heldCsv,
-  heldLine,
-  kindsOf,
-  labelOf,
-  primary,
-  reasonOf,
-  restored,
-  viewRows,
-  visible
-} from "@inventory/review/ReviewDraft"
-import { Problem, ProblemKind, ReviewColumn, ReviewRow, openProblem } from "@inventory/review/ReviewTypes"
-import { defaultReviewWords, reviewWords } from "@inventory/review/ReviewWords"
+import { act, labelOf } from "@inventory/review/Draft/Act.rules"
+import { Primary, confirmLine, heldLine, primary } from "@inventory/review/Draft/Confirm.rules"
+import { count } from "@inventory/review/Draft/Counts.rules"
+import { emptyState, restored } from "@inventory/review/Draft/DraftStart.rules"
+import { kindsOf, reasonOf } from "@inventory/review/Draft/DraftWords.rules"
+import { visible } from "@inventory/review/Draft/Groups.rules"
+import { heldCsv } from "@inventory/review/Draft/HeldCsv.rules"
+import { decisionsLeft } from "@inventory/review/Draft/Lines.rules"
+import { fixableBy, viewRows } from "@inventory/review/Draft/Standing.rules"
+import { openProblem } from "@inventory/review/Draft/values/RowView.value"
+import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
+import { Problem } from "@inventory/review/Region/values/Problem.value"
+import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
+import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+import { ReviewWords } from "@inventory/review/Region/values/ReviewWords.value"
 import { sourceLead, sourceWordsFor } from "@inventory/ui/ProposalSource.rules"
 
 // What the review says must be true and must be enough to act on. Each test is a sentence that was wrong on a screen
 // built from this starter: a rule's suggestion called "a guess by the model", a row with no fix that said nothing
 // about why, rows nothing here can fix counted as decisions, an enabled import button that could do nothing, money
 // shown as "31.4", and the same status word kept in two places. A table wider than the screen is the review package's
-// own (`packages/review/test/ReviewLayout.test.ts`, "the table fits at 1440").
+// own (`packages/review/test/Grid/ReviewLayout.test.ts`, "the table fits at 1440").
 import { sample, stage } from "./support/files.ts"
 
 type SampleRows = {
@@ -149,7 +145,7 @@ describe("a second load after a confirm that took accepted proposals", () => {
       expect([counts.stored, counts.needs, counts.cannot, counts.ready, counts.out, counts.total]).toEqual([
         161, 18, 21, 0, 0, 200
       ])
-      const words = reviewWords({ stored: "Already there" })
+      const words = ReviewWords.make({ stored: "Already there" })
       expect(heldLine(counts, words)).toBe(
         "200 won't be imported: Needs a decision 18, Cannot import 21, Already there 161"
       )
@@ -337,7 +333,7 @@ describe("a button that could do nothing is never offered", () => {
 
 describe("status words", () => {
   it("are set once by the caller and said everywhere they show", () => {
-    const words = reviewWords({ out: "Skipped", stored: "In stock already", needs: "Waiting on you" })
+    const words = ReviewWords.make({ out: "Skipped", stored: "In stock already", needs: "Waiting on you" })
     const rows = [
       row(2, {
         standing: ReviewRow.standingOf(O.some(Problem.make({ kind: "unit", answer: { kind: "type", column: "name" } })))
@@ -365,7 +361,7 @@ describe("status words", () => {
   it("keep the current words as defaults, each said once", () => {
     const values = R.values(defaultReviewWords)
     expect(A.dedupe(values)).toHaveLength(values.length)
-    expect(reviewWords({})).toEqual(defaultReviewWords)
+    expect(ReviewWords.make({})).toEqual(defaultReviewWords)
   })
 })
 

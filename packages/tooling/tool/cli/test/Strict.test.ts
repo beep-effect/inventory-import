@@ -11,8 +11,9 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { StrictCeiling } from "../src/Repo.schema.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
+import { JsoncText } from "../src/Text.schema.ts"
 import type { StrictFinding } from "../src/commands/Quality/Strict.check.ts"
-import { Finding, groupFindings, strict, strictSentence, stripJsonc } from "../src/commands/Quality/Strict.check.ts"
+import { Finding, groupFindings, strict, strictSentence } from "../src/commands/Quality/Strict.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 const finding: {
@@ -25,13 +26,13 @@ const plugin = (extra: Record<string, unknown>) =>
 
 describe("quality strict", () => {
   it("reads a tsconfig with comments and trailing commas, and leaves strings alone", () => {
-    expect(stripJsonc('{\n  // a comment\n  "a": "// not one", /* gone */ "b": [1, 2,],\n}')).toBe(
-      '{\n  \n  "a": "// not one",  "b": [1, 2]\n}'
-    )
+    expect(
+      S.decodeOption(JsoncText)('{\n  // a comment\n  "a": "// not one", /* gone */ "b": [1, 2,],\n}')
+    ).toStrictEqual(O.some({ a: "// not one", b: [1, 2] }))
   })
 
   it("keeps a comma and a bracket inside a string, so two plugin settings that differ there are not read alike", () => {
-    expect(stripJsonc('{ "a": "x,}", "b": ["y,]",], }')).toBe('{ "a": "x,}", "b": ["y,]"] }')
+    expect(S.decodeOption(JsoncText)('{ "a": "x,}", "b": ["y,]",], }')).toStrictEqual(O.some({ a: "x,}", b: ["y,]"] }))
   })
 
   it("groups findings by rule, most first then by name, each finding once", () => {

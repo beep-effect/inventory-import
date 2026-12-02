@@ -11,7 +11,7 @@ import * as Str from "effect/String"
 
 import type { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
-import type { ReviewWords } from "@inventory/review/ReviewTypes"
+import type { ReviewWords } from "@inventory/review/Region/values/ReviewWords.value"
 import { NotSet } from "@inventory/ui/NotSet.component"
 import type { Tone } from "@inventory/ui/StatusPill.component"
 import { StatusPill } from "@inventory/ui/StatusPill.component"

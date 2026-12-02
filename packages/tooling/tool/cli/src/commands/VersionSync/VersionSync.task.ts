@@ -42,7 +42,6 @@ import { Repo } from "../../Repo.service.ts"
 import type { Found, FoundBlock, SyncText } from "../../Sync.rules.ts"
 import {
   blankComments,
-  decodeJsonc,
   entriesOf,
   lineAt,
   literally,
@@ -52,6 +51,7 @@ import {
 } from "../../Sync.rules.ts"
 import type { Mode, SyncFinding } from "../../Sync.schema.ts"
 import { Drift, Plan, Problem, mergePlans, settle } from "../../Sync.schema.ts"
+import { decodeJsonc } from "../../Text.schema.ts"
 
 const $I = $RepoCliId.create("commands/VersionSync/VersionSync.rules")
 

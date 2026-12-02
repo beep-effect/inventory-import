@@ -15,8 +15,10 @@ import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGr
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import { storedChoice } from "@inventory/catalog-web/ImportReview"
 import { RequestId } from "@inventory/kernel/Ids"
-import { ReviewDecision } from "@inventory/review/ReviewDecision"
-import { Act, ActPart, Patch } from "@inventory/review/ReviewTypes"
+import { Act } from "@inventory/review/Draft/values/Act.value"
+import { ActPart } from "@inventory/review/Draft/values/ActPart.value"
+import { Patch } from "@inventory/review/Draft/values/Patch.value"
+import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 
 import type { QueuedReviewAct } from "../src/internal/QueuedReviewAct.schema.ts"
 import { queueReviewPress } from "../src/internal/reviewPressAct.ts"

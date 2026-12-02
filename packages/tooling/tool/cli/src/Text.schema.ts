@@ -23,7 +23,7 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { Undecodable } from "./Cli.errors.ts"
+import { RepoError, Undecodable } from "./Cli.errors.ts"
 import { blankComments, dropTrailingCommas } from "./Sync.rules.ts"
 
 const $I = $RepoCliId.create("Text.schema")
@@ -484,20 +484,44 @@ export const isCoveredBy =
     )
 
 /**
- * JSON with comments and trailing commas (`tsconfig.json`, `.oxlintrc.*.jsonc`), read as JSON: each comment blanked
- * and each trailing comma dropped (`Sync.rules.ts`), then parsed. Plain JSON is JSON with comments, so encoding writes
- * JSON.
+ * A schema read from JSON with comments and trailing commas (`tsconfig.json`, `turbo.json`, `.oxlintrc.*.jsonc`):
+ * each comment blanked and each trailing comma dropped (`Sync.rules.ts`), then parsed and decoded through the
+ * schema. Plain JSON is JSON with comments, so encoding writes JSON.
  *
  * @category schemas
  */
-export const JsoncText = S.String.pipe(
-  S.decodeTo(S.String, {
-    decode: SchemaGetter.transform((text: string) => dropTrailingCommas(blankComments(text))),
-    encode: SchemaGetter.passthrough()
-  }),
-  S.decodeTo(S.fromJsonString(S.Unknown)),
+export const jsoncOf = <Sch extends S.Constraint>(schema: Sch) =>
+  S.String.pipe(
+    S.decodeTo(S.String, {
+      decode: SchemaGetter.transform((text: string) => dropTrailingCommas(blankComments(text))),
+      encode: SchemaGetter.passthrough()
+    }),
+    S.decodeTo(S.fromJsonString(schema))
+  )
+
+/**
+ * JSON with comments and trailing commas, read as JSON (`jsoncOf` of any value).
+ *
+ * @category schemas
+ */
+export const JsoncText = jsoncOf(S.Unknown).pipe(
   $I.annoteSchema("JsoncText", { description: "JSON that may hold comments and trailing commas" })
 )
+
+/**
+ * Decodes JSON, or JSON with comments and trailing commas, through a schema. What does not decode is a sentence
+ * naming the file.
+ *
+ * @category schemas
+ */
+export const decodeJsonc =
+  <Sch extends S.Constraint>(schema: Sch) =>
+  (file: string, text: string): Effect.Effect<Sch["Type"], RepoError, Sch["DecodingServices"]> =>
+    S.decodeEffect(jsoncOf(schema))(text).pipe(
+      Effect.mapError((cause) =>
+        RepoError.make({ path: file, message: `${file} is not what was expected: ${cause.message}` })
+      )
+    )
 
 /** The decoded value of `JsoncText`. */
 export type JsoncText = typeof JsoncText.Type

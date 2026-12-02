@@ -20,7 +20,7 @@ import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { decodeJsonc } from "../../Sync.rules.ts"
+import { decodeJsonc } from "../../Text.schema.ts"
 import { TurboFile } from "../ConfigSync/ConfigSync.task.ts"
 
 const $I = $RepoCliId.create("commands/Laws/RegistryOrder.check")

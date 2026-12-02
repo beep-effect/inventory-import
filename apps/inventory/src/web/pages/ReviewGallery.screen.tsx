@@ -20,10 +20,14 @@ import { toast } from "sonner"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { proposing } from "@inventory/review/ReviewDraft"
-import { ReviewRegion } from "@inventory/review/ReviewRegion"
-import type { ReviewState } from "@inventory/review/ReviewTypes"
-import { LoadState, Problem, ProblemKind, RegionMode, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
+import { proposing } from "@inventory/review/Draft/DraftStart.rules"
+import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
+import { ReviewRegion } from "@inventory/review/Region/ReviewRegion.component"
+import { LoadState, RegionMode } from "@inventory/review/Region/ReviewRegion.rules"
+import { Problem } from "@inventory/review/Region/values/Problem.value"
+import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
+import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import {
   activity,
   columns,
@@ -357,7 +361,7 @@ export default function ReviewGallery() {
               columns={monthColumnsAtom}
               rows={monthRowsAtom}
               decisions={monthDecisions}
-              onState={monthDecisions}
+              keepState={monthDecisions}
               problemKinds={monthKinds}
               summary={[`${monthItems.length} rows in the file, ${monthRows.length} records`]}
               recheck={monthRecheck}
@@ -377,7 +381,7 @@ export default function ReviewGallery() {
             columns={galleryColumns}
             rows={galleryRows}
             decisions={galleryDecisions}
-            onState={galleryDecisions}
+            keepState={galleryDecisions}
             problemKinds={galleryKinds}
             summary={[]}
             activity={activity(rows.length)}

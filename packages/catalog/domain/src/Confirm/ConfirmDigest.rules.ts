@@ -21,6 +21,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { Digest } from "../Import/values/Digest.value.ts"
 import { ReviewedRow, RowOutcome } from "../Review/Review.rules.ts"
+import { ownValue } from "../internal/ownValue.ts"
 import { ConfirmReplacement } from "./values/ConfirmReplacement.value.ts"
 
 const pictureStart = { row: RowId }
@@ -150,18 +151,18 @@ export const confirmPicture = (input: {
  * this import are identified by their row id and already-there outcome. Author names and storage timestamps
  * are outside the digest.
  */
-export const digestOf = Effect.fn("Confirm.digestOf")(function* (
-  plan: ConfirmPicture
-): Effect.fn.Return<Digest, Invariant> {
+export const digestOf = Effect.fn("Confirm.digestOf")(function* (plan: ConfirmPicture): Effect.fn.Return<Digest> {
+  // Each stage fails only when our own code is wrong: the picture is ours, and SHA-256 over bytes cannot refuse. No
+  // caller can recover, so each is a defect named at its place, never an error a caller is asked to handle.
   const json = yield* encodePicture(A.sort(plan, byRow)).pipe(
-    Effect.mapError(() => Invariant.make({ message: "The confirm picture could not be encoded" }))
+    ownValue("Confirm.digestOf: the confirm picture could not be encoded")
   )
   const bytes = yield* Effect.tryPromise({
     try: () => crypto.subtle.digest("SHA-256", new TextEncoder().encode(json)),
-    catch: () => Invariant.make({ message: "The confirm picture could not be hashed" })
-  })
+    catch: () => Invariant.make({ message: "Confirm.digestOf: the confirm picture could not be hashed" })
+  }).pipe(Effect.catchTag("Invariant", (invariant) => Effect.die(invariant)))
   const hex = yield* encodeHex(new Uint8Array(bytes)).pipe(
-    Effect.mapError(() => Invariant.make({ message: "The confirm hash could not be encoded as hex" }))
+    ownValue("Confirm.digestOf: the confirm hash could not be encoded as hex")
   )
   return Digest.make(hex)
 })

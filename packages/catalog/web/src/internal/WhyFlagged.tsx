@@ -15,7 +15,7 @@ import * as Str from "effect/String"
 
 import type { Proposal, Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
-import type { ReviewRow } from "@inventory/review/ReviewTypes"
+import type { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { Code } from "@inventory/ui/Code.component"
 
 /** How many rows the panel lists in full; past it, it says how many more and how to narrow the view. */

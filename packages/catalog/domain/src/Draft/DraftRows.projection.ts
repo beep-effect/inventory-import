@@ -315,7 +315,7 @@ const placeOf = (facts: ReadonlyArray<DraftFact>): number => {
     fact.group && !HashSet.has(brought, fact.change) ? Result.succeed(fact.change) : Result.failVoid
   )
   const last = A.reduce(counted, 0, (max, fact) => Math.max(max, fact.change))
-  return A.isReadonlyArrayNonEmpty(waiting) ? Math.min(...waiting) - 1 : last
+  return A.isReadonlyArrayNonEmpty(waiting) ? A.min(waiting, Order.Number) - 1 : last
 }
 
 // Where every import stands before anything is said of it.

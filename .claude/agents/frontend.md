@@ -53,7 +53,7 @@ writing anything similar.
 The upload's atoms (`startUpload`, `uploadState`, `cancelUpload` in `packages/catalog/web/src/Upload.atoms.ts`) read
 a chosen CSV or Excel file in a worker and send its rows to the server in pieces, with progress, Cancel and
 `SheetChooser` (`packages/catalog/web/src/internal/SheetChooser.tsx`) for the sheet: never write another reader.
-The rest of a screen's behaviour: `useSavedProgress` from `@inventory/review/SavedProgressHook` (a refresh loses
+The rest of a screen's behaviour: `useSavedProgress` from `@inventory/review/SavedProgress/SavedProgress.hook` (a refresh loses
 nothing), `sayError` from `@inventory/client/SayError.rules` (words for any failure) and `toastError` from
 `@inventory/client/Toast.browser` (the same words as a toast), `newRequestId` from `@inventory/client/Call.runtime`
 (one write per press), and the kit's skeletons

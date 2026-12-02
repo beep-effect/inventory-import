@@ -31,9 +31,10 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { decodeJsonc } from "../../Sync.rules.ts"
+import { decodeJsonc } from "../../Text.schema.ts"
+import { rootTaskOf } from "../../Turbo.schema.ts"
 import { patchHeader, patchReadGuards } from "./Patches.schema.ts"
-import { PatchedManifest, notYetReported, patchesFolder } from "./Patches.schema.ts"
+import { PatchedManifest, notYetReported, patchKeyText, patchesFolder } from "./Patches.schema.ts"
 import type { PatchFile, PatchSet, Refused } from "./PatchesRead.task.ts"
 import {
   applyEach,
@@ -367,6 +368,8 @@ const PatchFileName = S.String.check(S.isPattern(/^\d{2}-[a-z0-9]+(?:-[a-z0-9]+)
 // An address a person can open: a host, and a path on it. `https://` alone, or a host with nothing after it, names
 // no issue and no pull request.
 const address = /^https:\/\/[^\s/]+\.[^\s/]+\/\S+$/
+/** What `Upstream` may say: not reported yet, or the address of the issue or pull request. */
+const UpstreamSaid = S.Union([S.Literal(notYetReported), S.String.check(S.isPattern(address))])
 const one = (finding: PatchesCheckFinding) => A.of(finding)
 const none = A.empty<PatchesCheckFinding>()
 const { cases } = PatchesCheckFinding
@@ -392,7 +395,7 @@ const ofItself = Effect.fn("PatchesCheck.ofItself")(function* (
     O.match(patchHeader(file.read), {
       onNone: () => none,
       onSome: (header) =>
-        header.upstream === notYetReported || address.test(header.upstream)
+        S.is(UpstreamSaid)(header.upstream)
           ? none
           : one(cases.UpstreamUnclear.make({ patch: file.file, upstream: header.upstream }))
     }),
@@ -475,7 +478,7 @@ const notWaiting = Effect.fn("PatchesCheck.notWaiting")(function* (): Effect.fn.
   const root = yield* read(rootFile)
   const reaches = waits(root)
   const ofRoot = A.flatMap(R.toEntries(root), ([task, dependsOn]) =>
-    Str.startsWith("//#")(task) || reaches(dependsOn) ? none : one(cases.NotWaiting.make({ file: "turbo.json", task }))
+    O.isSome(rootTaskOf(task)) || reaches(dependsOn) ? none : one(cases.NotWaiting.make({ file: "turbo.json", task }))
   )
   const workspaces = yield* repo.workspaces
   const perPackage = yield* Effect.forEach(
@@ -525,7 +528,7 @@ export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* ():
     const shared = headerOf(set)
     if (O.isNone(shared)) return one(cases.Mixed.make({ folder }))
     const header = shared.value
-    const key = `${header.package}@${header.appliesTo}`
+    const key = patchKeyText(header)
     const builtFile = repo.join(repo.root, set.built)
     const builtNow = (yield* repo.exists(builtFile)) ? yield* repo.text(builtFile) : ""
     const holds = resolutionsOf(header.package)(lock)
@@ -560,7 +563,7 @@ export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* ():
 
   const expected = A.map(sets, (set) => ({
     built: set.built,
-    key: O.map(headerOf(set), (header) => `${header.package}@${header.appliesTo}`)
+    key: O.map(headerOf(set), patchKeyText)
   }))
   const strays = A.map(
     A.filter(builtFiles, (built) => !A.some(sets, (set) => set.built === built)),

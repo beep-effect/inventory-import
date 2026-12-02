@@ -443,6 +443,18 @@ describe("DraftRows, through the handler its Layer builds", () => {
     )
 
     it.effect(
+      "two group acts counted, neither's rows come: the place waits before the earlier, whichever was counted first",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+        const later = ofImport(groupCounted(3, 2), 4)
+        const waiting = O.some(DraftPlace.make({ change: 1, standing: "open" }))
+        const laterFirst = yield* handed(before, [later, counts])
+        const earlierFirst = yield* handed(before, [counts, later])
+        expect(placeOf(laterFirst)).toEqual(waiting)
+        expect(placeOf(earlierFirst)).toEqual(waiting)
+      })
+    )
+
+    it.effect(
       "the group's rows first: the rows are the group's, and the place waits for the import's count",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const early = yield* handed(before, [rows])

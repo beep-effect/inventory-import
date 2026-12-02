@@ -18,8 +18,8 @@ import * as Str from "effect/String"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { decodeJsonc } from "../../Sync.rules.ts"
-import { readLine } from "../../Text.schema.ts"
+import { decodeJsonc, readLine } from "../../Text.schema.ts"
+import { TurboGlob, TurboInput, TurboInputText, TurboTask, TurboTaskKey } from "../../Turbo.schema.ts"
 import { changedSince, workspacePackages } from "./CheckChange.task.ts"
 import type { ChangeProfile, ProfileJob } from "./CheckProfile.schema.ts"
 import {
@@ -31,15 +31,13 @@ import {
   unreadableProfile
 } from "./CheckProfile.schema.ts"
 
-const fromRoot = "$TURBO_ROOT$/"
-
 /** The tasks of a `turbo.json` and the inputs each names. */
 class TurboInputs extends S.Opaque<TurboInputs, { readonly brand: unique symbol }>()(
   S.Struct({
     tasks: S.Record(
       S.String,
       S.Struct({
-        inputs: S.Array(S.String).pipe(
+        inputs: S.Array(TurboInputText).pipe(
           S.annotateKey({ description: "The globs whose files the task's hash is taken from" }),
           S.withDecodingDefaultKey(Effect.succeed([]))
         )
@@ -51,10 +49,19 @@ class TurboInputs extends S.Opaque<TurboInputs, { readonly brand: unique symbol 
   }).annotate({ description: "The inputs each task of a turbo.json names" })
 ) {}
 
+/** An input a task reads from the repository's root, and the task. */
+type RootInput = { readonly task: TurboTask; readonly glob: string }
+
 /** The inputs a `turbo.json` names from the repository's root, each with the task that names it. */
-const rootInputs = (turbo: TurboInputs): ReadonlyArray<{ readonly task: string; readonly glob: string }> =>
-  A.flatMap(R.toEntries(turbo.tasks), ([task, { inputs }]) =>
-    A.map(A.filter(inputs, Str.startsWith(fromRoot)), (glob) => ({ task, glob: Str.slice(fromRoot.length)(glob) }))
+const rootInputs = (turbo: TurboInputs): ReadonlyArray<RootInput> =>
+  A.flatMap(R.toEntries(turbo.tasks), ([key, { inputs }]) =>
+    A.flatMap(O.toArray(S.decodeOption(TurboTaskKey)(key)), (task) =>
+      A.flatMap(inputs, (input) =>
+        TurboInput.guards.Reads(input) && TurboGlob.guards.FromRoot(input.files)
+          ? A.of<RootInput>({ task, glob: input.files.glob })
+          : A.empty<RootInput>()
+      )
+    )
   )
 
 /** Every input a package task reads from outside its workspace, from the root's `turbo.json` and each workspace's. */
@@ -64,10 +71,8 @@ const taskReadsOf = Effect.fn("Check.profile.taskReads")(function* (): Effect.fn
   Repo
 > {
   const repo = yield* Repo
-  const read = Effect.fnUntraced(function* (
-    file: string
-  ): Effect.fn.Return<ReadonlyArray<{ readonly task: string; readonly glob: string }>, RepoError> {
-    if (!(yield* repo.exists(file))) return A.empty<{ readonly task: string; readonly glob: string }>()
+  const read = Effect.fnUntraced(function* (file: string): Effect.fn.Return<ReadonlyArray<RootInput>, RepoError> {
+    if (!(yield* repo.exists(file))) return A.empty<RootInput>()
     const text = yield* repo.text(file)
     const turbo = yield* decodeJsonc(TurboInputs)(repo.relative(file, repo.root), text)
     return rootInputs(turbo)
@@ -75,12 +80,11 @@ const taskReadsOf = Effect.fn("Check.profile.taskReads")(function* (): Effect.fn
   const root = yield* read(repo.join(repo.root, "turbo.json"))
   // The root's laws (`//#name`) run on every change, so their inputs decide nothing; `name#task` is one workspace's.
   const shared = A.flatMap(root, ({ task, glob }) =>
-    Str.startsWith("//#")(task)
-      ? A.empty<TaskRead>()
-      : O.match(A.head(A.filter(Str.split("#")(task), () => Str.includes("#")(task))), {
-          onNone: () => A.of<TaskRead>(TaskRead.cases.Every.make({ glob })),
-          onSome: (reader) => A.of<TaskRead>(TaskRead.cases.One.make({ reader, glob }))
-        })
+    TurboTask.match(task, {
+      Root: () => A.empty<TaskRead>(),
+      InPackage: ({ package: reader }) => A.of<TaskRead>(TaskRead.cases.One.make({ reader, glob })),
+      Every: () => A.of<TaskRead>(TaskRead.cases.Every.make({ glob }))
+    })
   )
   const workspaces = yield* repo.workspaces
   const own = yield* Effect.forEach(

@@ -170,12 +170,7 @@ export const screens = Effect.fn("Screens.screens")(function* (): Effect.fn.Retu
   const appPackage = yield* repo.json(Manifest)(repo.join(app, "package.json"))
   const declared = R.keys({ ...appPackage.dependencies, ...appPackage.devDependencies })
   const withScreens = yield* Effect.filter(
-    A.filter(workspaces, (workspace) =>
-      A.contains(
-        declared,
-        O.getOrElse(workspace.manifest.name, () => "undefined")
-      )
-    ),
+    A.filter(workspaces, (workspace) => O.exists(workspace.manifest.name, (name) => A.contains(declared, name))),
     (workspace) =>
       repo.files(repo.join(workspace.dir, "src")).pipe(Effect.map(A.some((file) => Str.endsWith(".tsx")(file)))),
     { concurrency: 1 }

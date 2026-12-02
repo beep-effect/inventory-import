@@ -20,7 +20,7 @@ import * as React from "react"
 import * as ReactDOMStatic from "react-dom/static"
 import { vi } from "vitest"
 
-import { progressKey } from "@inventory/review/SavedProgress"
+import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
 import { answerAt, failAt, openPage, pageStart, signedInAs } from "./support/page.ts"
 import { openRoot, settle } from "./support/root.ts"

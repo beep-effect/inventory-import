@@ -105,6 +105,9 @@ const names = {
   prefix: { at: 345, length: 155 }
 } as const
 
+/** The type byte of a regular file: `0`, or the NUL an old archive writes. */
+const isRegularFile = S.is(S.Literals([0x30, 0]))
+
 /** The size of `size` bytes rounded up to whole blocks. */
 const blocksOf = (size: number): number => Math.ceil(size / blockSize) * blockSize
 
@@ -185,7 +188,7 @@ const headerRead = ({
   const textual = A.every([names.name, names.linkname, names.uname, names.gname, names.prefix], asciiAt(header))
   const full = Str.isEmpty(prefix) ? name : `${prefix}/${name}`
   if (!textual) return Result.fail(`${full}: a name in its header is not ASCII`)
-  if ((type !== 0x30 && type !== 0) || Str.endsWith("/")(name))
+  if (!isRegularFile(type) || Str.endsWith("/")(name))
     return Result.fail(`${full}: a member of type ${`'${String.fromCharCode(type)}'`}, not a regular file`)
   return Result.succeed({ numbers: read, full, type })
 }

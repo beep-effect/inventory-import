@@ -16,6 +16,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -24,7 +25,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { decodeJsonc } from "../../Sync.rules.ts"
+import { decodeJsonc } from "../../Text.schema.ts"
 import { committedFiles } from "./internal/listed.ts"
 
 const $I = $RepoCliId.create("commands/Laws/FallowProjects.rules")
@@ -84,7 +85,11 @@ export class ProjectFiles extends S.Class<ProjectFiles, { readonly brand: unique
     )
   },
   $I.annote("ProjectFiles", { description: "Which files a tsconfig compiles, as far as telling it compiles none" })
-) {}
+) {
+  /** Whether the project compiles nothing: an empty `files` and no `include` name only its references. */
+  static readonly onlyReferences = (project: ProjectFiles): boolean =>
+    O.exists(project.files, A.isReadonlyArrayEmpty) && O.isNone(project.include)
+}
 
 /** `ProjectFiles` as a tsconfig writes it. */
 export declare namespace ProjectFiles {
@@ -154,19 +159,17 @@ export const fallowProjectsSentence: (finding: FallowProjectsFinding) => Line = 
 const isProjectName = (file: string) => /(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/.test(file)
 const isProfile = (file: string) => /(?:^|\/)tsconfig\.base\.json$/.test(file)
 
+/** A `<folder>/**` pattern, read as the folder it leaves out with its closing slash. */
+const FolderGlob = S.String.check(S.isPattern(/^.+\/\*\*$/)).pipe(
+  S.decodeTo(S.String, {
+    decode: SchemaGetter.transform((pattern: string) => Str.slice(0, -2)(pattern)),
+    encode: SchemaGetter.transform((folder: string) => `${folder}**`)
+  })
+)
+
 // The folders `<folder>/**` patterns leave out, each with its closing slash.
 const ignoredFolders = (patterns: ReadonlyArray<string>) =>
-  A.getSomes(
-    A.map(patterns, (pattern) =>
-      O.fromNullishOr(/^(.+)\/\*\*$/.exec(pattern)).pipe(
-        O.flatMap((match) => O.fromNullishOr(match[1])),
-        O.map((folder) => `${folder}/`)
-      )
-    )
-  )
-
-const onlyReferences = (project: ProjectFiles) =>
-  O.exists(project.files, A.isReadonlyArrayEmpty) && O.isNone(project.include)
+  A.flatMap(patterns, (pattern) => O.toArray(S.decodeOption(FolderGlob)(pattern)))
 
 /**
  * Compares the projects git would commit that compile files with the list the type-aware pass reads.
@@ -198,7 +201,7 @@ export const fallowProjects = Effect.fn("FallowProjects.fallowProjects")(functio
     (file) =>
       repo.text(repo.join(repo.root, file)).pipe(
         Effect.flatMap((text) => decodeJsonc(ProjectFiles)(file, text)),
-        Effect.map((project) => !onlyReferences(project))
+        Effect.map((project) => !ProjectFiles.onlyReferences(project))
       ),
     { concurrency: 1 }
   )
