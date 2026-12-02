@@ -15,7 +15,13 @@ import { expect, it } from "vitest"
 
 import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
-import { differenceLine, itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
+import {
+  StoredDifference,
+  differenceLine,
+  itemsOfRow,
+  review,
+  shownDifferences
+} from "@inventory/catalog-domain/Review/Review.rules"
 
 import { stagedTableOf } from "./support.ts"
 
@@ -65,9 +71,11 @@ it("names every field that differs, however many, each with both values", () => 
   const differences = A.getUnsafe(current.rows, 0).stored
   expect(differences.length).toBeGreaterThanOrEqual(4)
   expect(questionOf(current)).toBe(
-    `SKU BBB-0001 is already there with other values: ${A.join(A.map(differences, differenceLine), "; ")}. Keep the stored item, or replace it with this row.`
+    `SKU BBB-0001 is already there with other values: ${A.join(A.map(shownDifferences(differences, "EA"), differenceLine), "; ")}. Keep the stored item, or replace it with this row.`
   )
   expect(questionOf(current)).toContain("Name is “Pine Crate” in Items, “Oak Crate” in this file")
+  // Money reads as Items shows it, not as the review compares it.
+  expect(questionOf(current)).toContain("Unit cost is “$3.00” in Items, “$2.00” in this file")
 })
 
 it("says an empty value as empty, and a long one by its start and its length", () => {
@@ -77,4 +85,26 @@ it("says an empty value as empty, and a long one by its start and its length", (
   expect(differenceLine({ field: "name", stored: Str.repeat(5000)("x"), file: "Oak Crate" })).toBe(
     `Name is “${Str.repeat(80)("x")}…” (5,000 characters) in Items, “Oak Crate” in this file`
   )
+})
+
+it("says each side as Items shows it: money in dollars and cents, a count with its own unit, Yes and No", () => {
+  const shown = shownDifferences(
+    [
+      StoredDifference.make({ field: "unitCost", stored: "9.5", file: "8.03" }),
+      StoredDifference.make({ field: "uom", stored: "BX", file: "EA" }),
+      StoredDifference.make({ field: "quantityOnHand", stored: "3845", file: "295" }),
+      StoredDifference.make({ field: "reorderPoint", stored: "", file: "10" }),
+      StoredDifference.make({ field: "lotTracked", stored: "true", file: "false" }),
+      StoredDifference.make({ field: "firstReceivedOn", stored: "2019-03-18", file: "2019-03-19" })
+    ],
+    "EA"
+  )
+  expect(A.map(shown, differenceLine)).toStrictEqual([
+    "Unit cost is “$9.50” in Items, “$8.03” in this file",
+    "Unit of measure is “BX” in Items, “EA” in this file",
+    "Quantity on hand is “3,845 BX” in Items, “295 EA” in this file",
+    "Reorder point is empty in Items, “10 EA” in this file",
+    "Lot tracked is “Yes” in Items, “No” in this file",
+    "First received is “2019-03-18” in Items, “2019-03-19” in this file"
+  ])
 })
