@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import * as Data from "effect/Data"
 import * as S from "effect/Schema"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -80,23 +81,32 @@ export const tests: Readonly<Record<string, ReadonlyArray<string>>> = {
 }
 
 /**
+ * What a test's import is rewritten to: a fixed specifier, or a file of the package the test reaches by relative path.
+ */
+export type RewriteTarget = Data.TaggedEnum<{
+  readonly Specifier: { readonly specifier: string }
+  readonly File: { readonly file: string }
+}>
+export const RewriteTarget = Data.taggedEnum<RewriteTarget>()
+
+/**
  * Import rewrites applied to copied tests only. beep-effect's instrumented runner (`@beep/test-runner`) and run-count
  * helper (`@beep/fc-runs`) are not vendored: the runner's `it` is a drop-in for `@effect/vitest`'s, and the run count
  * comes from `test/support/fcRuns.ts`. Internal modules are imported by relative path, never through an export.
  * Each entry: the specifier, and what replaces it: a fixed specifier, or a file of the package the test reaches by
  * relative path.
  */
-export const testRewrites: ReadonlyArray<{
-  readonly specifier: string
-  readonly to: { readonly specifier: string } | { readonly file: string }
-}> = [
-  { specifier: "@beep/test-runner", to: { specifier: "@effect/vitest" } },
-  { specifier: "@beep/fc-runs/FastCheckRuns", to: { file: "test/support/fcRuns.ts" } },
-  { specifier: "@beep/fc-runs", to: { file: "test/support/fcRuns.ts" } },
-  { specifier: "@beep/identity/internal/schemaStatics", to: { file: "src/internal/schemaStatics.ts" } },
+export const testRewrites: ReadonlyArray<{ readonly specifier: string; readonly to: RewriteTarget }> = [
+  { specifier: "@beep/test-runner", to: RewriteTarget.Specifier({ specifier: "@effect/vitest" }) },
+  { specifier: "@beep/fc-runs/FastCheckRuns", to: RewriteTarget.File({ file: "test/support/fcRuns.ts" }) },
+  { specifier: "@beep/fc-runs", to: RewriteTarget.File({ file: "test/support/fcRuns.ts" }) },
+  {
+    specifier: "@beep/identity/internal/schemaStatics",
+    to: RewriteTarget.File({ file: "src/internal/schemaStatics.ts" })
+  },
   {
     specifier: "@beep/schema/SchemaUtils/internal/staticDescriptors",
-    to: { file: "src/SchemaUtils/internal/staticDescriptors.ts" }
+    to: RewriteTarget.File({ file: "src/SchemaUtils/internal/staticDescriptors.ts" })
   }
 ]
 

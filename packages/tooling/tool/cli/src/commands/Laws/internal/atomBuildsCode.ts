@@ -188,7 +188,11 @@ export const runtimeBuilders: ReadonlyArray<string> = ["atom", "fn", "pull", "su
  *
  * @example isRuntimeSpecifier("@/lib/Api.runtime") // true
  */
-export const isRuntimeSpecifier = (specifier: string): boolean => /\.runtime(\.(m|c)?tsx?)?$/.test(specifier)
+export const isRuntimeSpecifier = S.is(
+  S.String.check(S.isPattern(/\.runtime(\.(m|c)?tsx?)?$/)).pipe(
+    $I.annoteSchema("RuntimeSpecifier", { description: "A module specifier that names a runtime file" })
+  )
+)
 
 /** The local names a file binds to builders. */
 interface Builders {

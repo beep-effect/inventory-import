@@ -50,7 +50,6 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -152,6 +151,18 @@ export const refCallbacksSentence: (finding: RefCallbacksFinding) => Line = RefC
 })
 
 /**
+ * A `package.json` export's target that is a hook module: a `.hook.ts(x)` file, or one under `src/hooks/`.
+ *
+ * @category schemas
+ */
+const HookTarget = S.String.check(S.isPattern(/\.hook\.tsx?$|^\.\/src\/hooks\//)).pipe(
+  $I.annoteSchema("HookTarget", { description: "A package export's target that is a hook module" })
+)
+
+/** Whether an export's target, of any shape, is a hook module. */
+const isHookTarget = S.is(HookTarget)
+
+/**
  * The modules of the repository whose `use…` exports are hooks, each by the exact specifier a screen imports it by:
  * an export of a package whose file is a `*.hook.ts` (`@inventory/review/SavedProgressHook`) or sits in the package's
  * `src/hooks` folder, where the vendored kit keeps its hooks (`@inventory/ui/hooks/use-data-table`). Nothing else is
@@ -163,9 +174,7 @@ export const refCallbacksSentence: (finding: RefCallbacksFinding) => Line = RefC
 export const hookModulesOf = (workspaces: ReadonlyArray<Pick<Workspace, "manifest">>): ReadonlyArray<string> =>
   A.flatMap(workspaces, ({ manifest }) =>
     A.flatMap(R.toEntries(manifest.exports), ([entry, target]) =>
-      P.isString(target) &&
-      O.isSome(manifest.name) &&
-      (/\.hook\.tsx?$/.test(target) || Str.startsWith("./src/hooks/")(target))
+      isHookTarget(target) && O.isSome(manifest.name)
         ? [entry === "." ? manifest.name.value : `${manifest.name.value}/${Str.slice(2)(entry)}`]
         : []
     )
