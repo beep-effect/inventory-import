@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $ReviewId } from "../../internal/identity.ts"
+import { CellText } from "./CellText.value.ts"
 
 const $I = $ReviewId.create("ReviewDraft")
 
@@ -72,11 +73,11 @@ const except = S.Array(S.String).pipe(
 export const Action = ActionType.toTaggedUnion("type")({
   accept: { rowIds },
   acceptGroup: { groupId: S.String, except },
-  chooseGroup: { groupId: S.String, value: S.String, except },
+  chooseGroup: { groupId: S.String, value: CellText, except },
   keep: { rowId: S.String },
   leaveOut: { rowIds },
   putBack: { rowId: S.String },
-  edit: { rowId: S.String, column: S.String, value: S.String },
+  edit: { rowId: S.String, column: S.String, value: CellText },
   revertGroup: { groupId: S.String },
   revert: { rowId: S.String, column: S.String, how: RevertHow },
   undo: {},
