@@ -16,14 +16,14 @@ import * as Tuple from "effect/Tuple"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { ContextLayer, Family, FamilyName, Singleton, UiSystemLayer } from "../../Repo.schema.ts"
+import { ContextLayer, Family, FamilyName, UiSystemLayer } from "../../Repo.schema.ts"
 import { SyncFinding } from "../../Sync.schema.ts"
 import { ModuleName } from "../Laws/internal/moduleFoldersCode.ts"
 
 const $I = $RepoCliId.create("commands/CreatePackage/CreatePackage.schema")
 
 /** The families and layers a workspace's `beep` block names, which the command offers and refuses by. */
-export { ContextLayer, Family, FamilyName, Singleton, UiSystemLayer }
+export { ContextLayer, Family, FamilyName, UiSystemLayer }
 
 /**
  * Every value `--layer` takes: a context's four and a ui-system package's two.
