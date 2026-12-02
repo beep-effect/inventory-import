@@ -63,7 +63,8 @@ describe("vendor sync", () => {
         const upstream = yield* Repo
         yield* onMain()
         const record = yield* upstream.json(VendorRecord)(checkout(upstream, `${schemaDir}/vendor.json`))
-        const own = A.filter(record.local, Str.startsWith("src/"))
+        // Every local file but the run-count helper, which the sync writes itself: a local test is kept as a source is.
+        const own = A.filter(record.local, (path) => path !== "test/support/fcRuns.ts")
         expect(own).toContain("src/Wire.schema.ts")
         const read = yield* Effect.forEach(
           ["vendor.json", "package.json", ...own],
@@ -83,7 +84,7 @@ describe("vendor sync", () => {
               expect(text).toBe(before[file])
             }
             const written = yield* repo.json(VendorRecord)(at("vendor.json"))
-            expect(A.filter(written.local, Str.startsWith("src/"))).toEqual(own)
+            expect(A.filter(written.local, (path) => path !== "test/support/fcRuns.ts")).toEqual(own)
             const exported = yield* repo.json(ExportsOnly)(at("package.json"))
             const wire = O.flatMap(exported.exports, (map) =>
               P.hasProperty(map, "./Wire") ? O.some(map["./Wire"]) : O.none()
