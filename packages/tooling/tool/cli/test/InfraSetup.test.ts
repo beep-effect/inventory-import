@@ -9,6 +9,7 @@
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
@@ -20,6 +21,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { beforeEach, vi } from "vitest"
@@ -1849,6 +1851,12 @@ workstationTests("infra setup: what it reads", (it) => {
       EnvLine.cases.Commented.make({ name: "B", text: "  # B=x" }),
       EnvLine.cases.Other.make({ text: "note" })
     ])
+    const written: ReadonlyArray<EnvLine.Encoded> = [
+      { _tag: "Assignment", name: "A", value: "op://v/i/f" },
+      { _tag: "Commented", name: "B", text: "  # B=x" },
+      { _tag: "Other", text: "note" }
+    ]
+    assertSome(S.encodeOption(S.Array(EnvLine))(envLinesOf("A=op://v/i/f\n  # B=x\nnote")), written)
     expect(withReference({ text: "", name: "A", reference: "op://v/i/f" })).toBe("A=op://v/i/f\n")
     expect(withReference({ text: "x\n", name: "A", reference: "op://v/i/f" })).toBe("x\nA=op://v/i/f\n")
   })
