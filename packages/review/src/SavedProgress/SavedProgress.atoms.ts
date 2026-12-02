@@ -15,7 +15,8 @@ import { perKey } from "@beep/browser/PerKey.runtime"
 
 import { keptRuntime } from "../Kept/Kept.runtime.ts"
 import type { NowIn, ProgressScope } from "./SavedProgress.rules.ts"
-import { progressKey, progressWith } from "./SavedProgress.rules.ts"
+import { notKeeping, progressKey, progressWith } from "./SavedProgress.rules.ts"
+import type { FileKeeping } from "./values/FileKeeping.value.ts"
 import { SavedProgress } from "./values/SavedProgress.value.ts"
 import type { UntickedRows } from "./values/UntickedRows.value.ts"
 
@@ -70,7 +71,14 @@ export const progressUnticked: {
 )
 
 /**
- * Whether the browser would not keep the file chosen under one key (`FileNotKept`): true from the save that failed
- * until the file is let go or another is kept. Under the empty key for no scope, where nothing is kept or said.
+ * The keeping of the file chosen under one key: the save that is current (a token each `keepFile` makes, none once the
+ * file is let go) and whether the browser would not keep it. Only the current save's failure sets `notKept`: a save
+ * replaced by another, or by Start again, fails without a word beside the file chosen since.
  */
-export const fileNotKeptOf = perKey((_key: string) => Atom.make(false))
+export const fileKeepingOf = perKey((_key: string) => Atom.make<FileKeeping>(notKeeping))
+
+/**
+ * Whether the browser would not keep the file chosen under one key (`FileNotKept`): true from the current save's
+ * failure until the file is let go or another is kept. Under the empty key for no scope, where nothing is kept or said.
+ */
+export const fileNotKeptOf = perKey((key: string) => Atom.map(fileKeepingOf(key), (keeping) => keeping.notKept))

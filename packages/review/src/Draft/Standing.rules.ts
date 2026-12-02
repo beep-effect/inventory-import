@@ -172,7 +172,10 @@ const build: {
     const original = totalCells(columns, row.cells)
     if (ReviewRow.isStored(row))
       return { row, status: "stored", cells: original, original, written: row.cells, marks: {} }
-    const marks: Record<string, CellMark> = {}
+    // Marks and written cells are gathered in hash maps, not plain objects: a column named `__proto__` is a key like any
+    // other, never the object's prototype.
+    const marked = MutableHashMap.empty<string, CellMark>()
+    const writes = MutableHashMap.empty<string, string>()
     const reverted = O.isSome(decision) ? decision.value.reverted : noColumns
     // Where a fix the person undid or rejected stays rejected (`rejects`), its problem is left without the proposal:
     // the file's value stands and the row waits for a typed value.
@@ -182,11 +185,6 @@ const build: {
     const open: Array<Problem> = A.map(O.toArray(ReviewRow.problemOf(row)), settled)
     const accepted = O.isSome(decision) ? decision.value.accepted : noColumns
     const edits = O.isSome(decision) ? decision.value.edits : noEdits
-    // Only a write needs its own sparse working copy; a plain row already has an immutable source record.
-    const cells: Record<string, string> =
-      A.isReadonlyArrayEmpty(row.applied) && A.isReadonlyArrayEmpty(accepted) && R.isEmptyRecord(edits)
-        ? row.cells
-        : { ...row.cells }
     let auto = false
     let took = false
 
@@ -205,8 +203,8 @@ const build: {
         const acceptedHere = A.contains(accepted, fix.column)
         if (acceptedHere) took = true
         else auto = true
-        marks[fix.column] = appliedMark(fix, originText(original, fix.column), acceptedHere)
-        cells[fix.column] = fix.to
+        MutableHashMap.set(marked, fix.column, appliedMark(fix, originText(original, fix.column), acceptedHere))
+        MutableHashMap.set(writes, fix.column, fix.to)
       }
     }
 
@@ -223,8 +221,8 @@ const build: {
       const candidateFix = Problem.fixOf(candidate)
       if (O.isSome(candidateFix) && A.contains(accepted, candidateFix.value.column)) {
         const fix = candidateFix.value
-        marks[fix.column] = appliedMark(fix, originText(original, fix.column), true)
-        cells[fix.column] = fix.to
+        MutableHashMap.set(marked, fix.column, appliedMark(fix, originText(original, fix.column), true))
+        MutableHashMap.set(writes, fix.column, fix.to)
         took = true
         continue
       }
@@ -267,10 +265,14 @@ const build: {
 
     let typed = false
     for (const [column, value] of R.toEntries(edits)) {
-      marks[column] = typedMark(originText(original, column), value)
-      cells[column] = value
+      MutableHashMap.set(marked, column, typedMark(originText(original, column), value))
+      MutableHashMap.set(writes, column, value)
       typed = true
     }
+    // Only a write needs its own sparse working copy; a plain row already has an immutable source record. Spread and
+    // `R.fromEntries` define own keys, so a written `__proto__` is kept as a cell.
+    const cells: Record<string, string> =
+      MutableHashMap.size(writes) === 0 ? row.cells : { ...row.cells, ...R.fromEntries(writes) }
     // The caller's rules never saw a typed value, so they look at the row again. Accepted fixes came from them.
     // What the rules say then stands, a row they find nothing wrong with included: a pick written to another column
     // (an empty Discontinued on) settles a question asked on this one. Only a copy's problem is kept when they find
@@ -283,14 +285,14 @@ const build: {
     const proposal = O.flatMap(problem, Problem.fixOf)
     if (O.isSome(proposal) && !leftOutRow(decision)) {
       const fix = proposal.value
-      marks[fix.column] = proposalMark(fix, originText(complete, fix.column))
+      MutableHashMap.set(marked, fix.column, proposalMark(fix, originText(complete, fix.column)))
     }
 
     // Left out by the caller's rule, or by this one: the sentence that says why, naming the kept row.
     const ruled: O.Option<string> = leftOutRow(decision)
       ? O.none()
       : O.orElse(ReviewRow.leftOutOf(row), () => O.map(keeper, (kept) => leftOutForKept(rivals.name(kept))))
-    const common = { row, cells: complete, original, written: cells, marks }
+    const common = { row, cells: complete, original, written: cells, marks: R.fromEntries(marked) }
     if (leftOutRow(decision) || O.isSome(ruled))
       // What a row left out by a keep still offers. It is not asked and not counted.
       return { ...common, status: "out", problem, leftOut: ruled, rival: O.flatMap(ruled, () => rival) }
