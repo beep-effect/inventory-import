@@ -49,6 +49,78 @@ describe("laws boundaries", () => {
   )
 
   it.effect(
+    "refuses a family it does not know, and does not refuse an import of that package a second time",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        {
+          ...base,
+          "packages/schema/package.json": pkg("@x/schema", { family: "fundation" }, {}),
+          "packages/kernel/package.json": pkg(
+            "@x/kernel",
+            { family: "kernel" },
+            { dependencies: { "@x/schema": "workspace:*" } }
+          ),
+          "packages/kernel/src/a.ts": 'import "@x/schema"\n'
+        },
+        Effect.map(boundaries(), render(boundariesSentence))
+      )
+      expect(printed(report)).toEqual([
+        "err: check-boundaries FAIL",
+        'err:   @x/schema names the family "fundation", which the boundaries law does not know (beep.family in its package.json): name one of context, drivers, foundation, tooling, ui-system, kernel, infra, ontology, web-kit, app'
+      ])
+    })
+  )
+
+  it.effect(
+    "tells an app by its folder: an app with no family passes, a package outside apps/ with none is refused",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        {
+          ...base,
+          // No beep block at all, as apps/model's package.json; and one with no family, as apps/inventory's.
+          "apps/model/package.json": json({ name: "@x/model", dependencies: { "@x/kernel": "workspace:*" } }),
+          "apps/shop/package.json": json({ name: "@x/shop", beep: { modules: ["Items"] } }),
+          "packages/loose/package.json": json({ name: "@x/loose" })
+        },
+        Effect.map(boundaries(), render(boundariesSentence))
+      )
+      expect(printed(report)).toEqual([
+        "err: check-boundaries FAIL",
+        "err:   @x/loose names no family (beep.family in its package.json): name one of context, drivers, foundation, tooling, ui-system, kernel, infra, ontology, web-kit, app"
+      ])
+    })
+  )
+
+  it.effect(
+    "refuses a layer its family does not take, a context's package with none, and a package with no family",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        {
+          ...base,
+          "packages/shop-db/package.json": pkg(
+            "@x/shop-db",
+            { family: "context", context: "shop", layer: "database" },
+            {}
+          ),
+          "packages/shop-x/package.json": pkg("@x/shop-x", { family: "context", context: "shop" }, {}),
+          "packages/review/package.json": pkg("@x/review", { family: "ui-system", layer: "screens" }, {}),
+          "packages/schema/package.json": pkg("@x/schema", { family: "foundation", layer: "domain" }, {}),
+          "packages/loose/package.json": pkg("@x/loose", {}, {})
+        },
+        Effect.map(boundaries(), render(boundariesSentence))
+      )
+      expect(printed(report)).toEqual([
+        "err: check-boundaries FAIL",
+        "err:   @x/loose names no family (beep.family in its package.json): name one of context, drivers, foundation, tooling, ui-system, kernel, infra, ontology, web-kit, app",
+        'err:   @x/review names the layer "screens" (beep.layer in its package.json), and a ui-system package names one of review, library',
+        'err:   @x/schema names the layer "domain" (beep.layer in its package.json), and a foundation package names none: take it out',
+        'err:   @x/shop-db names the layer "database" (beep.layer in its package.json), and a context package names one of contract, domain, host, web',
+        "err:   @x/shop-x names no layer (beep.layer in its package.json), and a context package names one of contract, domain, host, web"
+      ])
+    })
+  )
+
+  it.effect(
     "names an undeclared import, a refused one, and a path into apps",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(

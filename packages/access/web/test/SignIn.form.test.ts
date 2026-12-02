@@ -975,6 +975,8 @@ it.effect(
     upForm.mockReturnValue(upApi)
     yield* mount(inApi.mount)
     yield* mount(upApi.mount)
+    // A static render mounts no box; the email box is mounted as the browser mounts it, so a refusal is put on it.
+    yield* mount(() => new FieldApi({ form: upApi, name: "email" }).mount())
     const first = { email: "dana@example.test", password: "first password" }
     const second = { email: "rosa@example.test", password: "second password" }
     inApi.setFieldValue("email", first.email)
