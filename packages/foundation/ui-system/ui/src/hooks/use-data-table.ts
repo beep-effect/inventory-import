@@ -71,6 +71,7 @@ import {
   FilterOperators,
   FilterVariants,
   asFilterItems,
+  filterVariantNamed,
   getActiveFilters
 } from "@inventory/ui/components/data-table/data-table-utils"
 
@@ -98,7 +99,11 @@ const FiltersDraft = S.TaggedUnion({
   Settled: displayedFilters,
   Pending: {
     ...displayedFilters,
-    queued: QueuedFilters.annotateKey({ description: "The active filters to write once typing pauses" })
+    queued: QueuedFilters.annotateKey({ description: "The active filters to write once typing pauses" }),
+    over: S.String.annotateKey({
+      description:
+        "The address filters this draft was typed over, as their exact key; a change of address from elsewhere (Back, a link) makes it stale"
+    })
   }
 }).annotate({ description: "The visible filter draft before or after it settles in the address." })
 type FiltersDraft = typeof FiltersDraft.Type
@@ -331,7 +336,8 @@ function dataTableNow(input: {
   const columnFilters = draft.pipe(
     O.filter(
       FiltersDraft.match({
-        Pending: () => true,
+        // Local change: a draft typed over other address filters than these is stale, and the address wins.
+        Pending: (value) => value.over === addressFiltersKey(urlFilters),
         Settled: (value) => value.urlFiltersKey === urlFiltersKey
       })
     ),
@@ -392,11 +398,19 @@ export function dataTableStore(input: {
   }
 
   function writeFilters(activeFilters: AddressFilters) {
-    const params: Record<string, ColumnFilterItem[] | null> = {}
-    for (const filter of activeFilters) {
-      params[filter.id] = [...(params[filter.id] ?? []), filter]
-    }
-    for (const id of filterableIds) params[id] ??= null
+    // Local change: the filters grouped by column as own entries, so a column named `constructor` or `__proto__`
+    // reads only its own filters; the active columns keep their order, and each unset column follows as cleared.
+    const groups = A.groupBy(activeFilters, (filter) => filter.id)
+    const params: Record<string, ColumnFilterItem[] | null> = R.fromEntries([
+      ...A.map(A.dedupe(A.map(activeFilters, (filter) => filter.id)), (id): [string, ColumnFilterItem[] | null] => [
+        id,
+        O.getOrNull(O.map(R.get(groups, id), (group): ColumnFilterItem[] => A.copy(group)))
+      ]),
+      ...A.map(
+        A.filter(filterableIds, (id) => !R.has(groups, id)),
+        (id): [string, ColumnFilterItem[] | null] => [id, null]
+      )
+    ])
 
     setFilterParams(params)
     setQueryState({ page: null })
@@ -407,15 +421,17 @@ export function dataTableStore(input: {
   }
 
   // A typed filter still waiting is written first: written afterwards it would put the table back on page one and
-  // undo a change of page.
+  // undo a change of page. Local change: the timer and a change of page write it by one rule, only while the address
+  // still holds the filters it was typed over; after Back or a link it is dropped, and the address keeps its filters.
   function writeWaitingFilters() {
-    const queued = O.flatMap(
-      registry.get(atoms.draft),
-      FiltersDraft.match({ Pending: (draft) => O.some(draft.queued), Settled: () => O.none<AddressFilters>() })
-    )
-    if (O.isNone(queued)) return
+    const pending = O.filter(registry.get(atoms.draft), FiltersDraft.guards.Pending)
+    if (O.isNone(pending)) return
     registry.get(atoms.pause).cancel()
-    writeFilters(queued.value)
+    if (pending.value.over !== addressFiltersKey(now().urlFilters)) {
+      registry.set(atoms.draft, O.none())
+      return
+    }
+    writeFilters(pending.value.queued)
   }
 
   /**
@@ -480,8 +496,13 @@ export function dataTableStore(input: {
     onColumnFiltersChange(updater: Updater<ColumnFiltersState>) {
       const { columnFilters, urlFilters, urlFiltersKey } = now()
       const filters = functionalUpdate(updater, columnFilters)
-      const activeFilters = A.filter(getActiveFilters(asFilterItems(filters)), (filter) =>
-        R.has(filterVariants, filter.id)
+      const activeFilters = A.filter(
+        getActiveFilters(
+          asFilterItems(filters, (columnId) =>
+            filterVariantNamed(R.get(filterVariants, columnId).pipe(O.getOrUndefined))
+          )
+        ),
+        (filter) => R.has(filterVariants, filter.id)
       )
       const nextUrlFiltersKey = getColumnFiltersKey(activeFilters)
 
@@ -499,7 +520,12 @@ export function dataTableStore(input: {
       if (isTyping(urlFilters, activeFilters)) {
         registry.set(
           atoms.draft,
-          FiltersDraft.cases.Pending.makeOption({ filters, urlFiltersKey: nextUrlFiltersKey, queued: activeFilters })
+          FiltersDraft.cases.Pending.makeOption({
+            filters,
+            urlFiltersKey: nextUrlFiltersKey,
+            queued: activeFilters,
+            over: addressFiltersKey(urlFilters)
+          })
         )
         registry.get(atoms.pause).start(writeWaitingFilters, typingPause)
         return
@@ -581,6 +607,11 @@ function useDataTable<TData extends RowData>({
 
 function getFilterColumnOrder(filters: ColumnFilterItem[]) {
   return stringify(A.dedupe(A.map(filters, (filter) => filter.id)))
+}
+
+/** The address filters exactly: their values, whatever their order, and the order of their columns. */
+function addressFiltersKey(filters: ColumnFilterItem[]) {
+  return stringify([getColumnFiltersKey(filters), getFilterColumnOrder(filters)])
 }
 
 function getGlobalFilterValue(value: unknown) {

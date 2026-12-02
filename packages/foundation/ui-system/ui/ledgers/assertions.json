@@ -17,7 +17,7 @@
   "packages/foundation/ui-system/ui/src/components/data-table/data-table-records.tsx": 2,
   "packages/foundation/ui-system/ui/src/components/data-table/data-table-state.ts": 10,
   "packages/foundation/ui-system/ui/src/components/data-table/data-table-toolbar.tsx": 4,
-  "packages/foundation/ui-system/ui/src/components/data-table/data-table-utils.ts": 2,
+  "packages/foundation/ui-system/ui/src/components/data-table/data-table-utils.ts": 1,
   "packages/foundation/ui-system/ui/src/components/data-table/data-table.tsx": 2,
   "packages/foundation/ui-system/ui/src/components/faceted.tsx": 1,
   "packages/foundation/ui-system/ui/src/components/input-group.tsx": 1,
