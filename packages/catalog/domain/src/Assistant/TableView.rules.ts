@@ -45,6 +45,10 @@ const isNumber = (text: string) => O.isSome(Str.match(/^-?\d+(\.\d+)?$/)(Str.tri
 
 const isSearchText = S.is(SearchChange.fields.text)
 
+// A search by its `kind` alone: `ViewChange.guards.search` checks the whole value, so a search past the length bound
+// failed it and was refused as a column named “undefined” instead of with the length sentence.
+const isSearch = ViewChange.isAnyOf(["search"])
+
 /**
  * Checks a command against the catalog the request carried and returns the changes to apply, with each list value
  * spelled as the table spells it. One unknown column, operator or value refuses the whole command with a sentence:
@@ -63,7 +67,7 @@ export const checkCommand = (input: {
     if (ViewChange.guards.clear(change)) {
       return Result.succeed(change)
     }
-    if (ViewChange.guards.search(change)) {
+    if (isSearch(change)) {
       if (!input.searchable)
         return Result.fail(`This table has no search box; ask for a filter on a column instead, ${nothing}`)
       const text = Str.trim(change.text)
