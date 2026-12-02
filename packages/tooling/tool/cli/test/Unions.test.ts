@@ -118,7 +118,7 @@ describe("laws unions", () => {
       [8, "union"],
       [9, "compare"]
     ])
-    expect(A.map(read.found, ({ word }) => O.getOrNull(word))).toEqual(["open", "done", null, null, "Identifier"])
+    expect(A.map(read.found, ({ words }) => words)).toEqual([["open"], ["done"], ["open"], [], ["Identifier"]])
     expect(read.declared).toEqual(["a"])
     expect(readUnions({ file: "packages/x/src/s.ts", source: declaring }).declared).toEqual(["done", "moved", "open"])
     expect(readUnions({ file: "packages/x/src/b.ts", source: throughSchemas }).found).toEqual([])
@@ -287,6 +287,38 @@ describe("laws unions", () => {
         expect(printed(declared)).toEqual([
           `err: unions:check FAIL  a union is told apart by hand or left open. Write what each line says instead (${notRead}):`,
           `err: packages/x/src/declared.ts:1  ${compareWords}`
+        ])
+        expect(printed(passed)).toEqual([clean])
+      })
+    )
+
+    it.effect(
+      "keeps a switch only where a schema declares one of its case words, and any switch with a case that is no word",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const after: Tree = {
+          "packages/x/src/Status.schema.ts": declaring,
+          "packages/x/src/nodes.ts":
+            'export const v = (n: Node) => {\n  switch (n.type) {\n    case "Identifier":\n    case "Literal":\n      return 1\n    default:\n      return 0\n  }\n}\n',
+          "packages/x/src/kit.ts":
+            'export const v = (r: Row) => {\n  switch (r.status) {\n    case "open":\n      return 1\n    case "done":\n      return 2\n  }\n}\n',
+          "packages/x/src/mixed.ts":
+            'export const v = (n: Node) => {\n  switch (n.type) {\n    case "Identifier":\n      return 1\n    case "done":\n      return 2\n  }\n}\n',
+          "packages/x/src/number.ts":
+            'export const v = (n: number) => {\n  switch (n) {\n    case 1:\n      return 1\n    case "Identifier":\n      return 2\n  }\n}\n'
+        }
+        const counted = yield* inTree(
+          {},
+          onFilesAfter({
+            after,
+            files: ["packages/x/src/kit.ts", "packages/x/src/mixed.ts", "packages/x/src/number.ts"]
+          })
+        )
+        const passed = yield* inTree({}, onFilesAfter({ after, files: ["packages/x/src/nodes.ts"] }))
+        expect(printed(counted)).toEqual([
+          `err: unions:check FAIL  a union is told apart by hand or left open. Write what each line says instead (${notRead}):`,
+          `err: packages/x/src/kit.ts:2  ${switchWords}`,
+          `err: packages/x/src/mixed.ts:2  ${switchWords}`,
+          `err: packages/x/src/number.ts:2  ${switchWords}`
         ])
         expect(printed(passed)).toEqual([clean])
       })

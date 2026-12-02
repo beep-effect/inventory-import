@@ -2,8 +2,12 @@
  * What the law for unions (`Unions.check.ts`) reads in one file, from its syntax tree (SF-6; goals/schema-and-unions,
  * step 3). Three forms, each a place at its line:
  *
- * - `switch`: every `switch` statement, but one on a `_tag`, which `tags:check` refuses already. A union's `.match`,
- *   or a `LiteralKit`'s, says each case and is checked for all of them.
+ * - `switch`: a `switch` statement, but one on a `_tag`, which `tags:check` refuses already. A union's `.match`,
+ *   or a `LiteralKit`'s, says each case and is checked for all of them. Where every case but `default` tests a word, the
+ *   file hands back those words and the law keeps the switch only when a schema of some file it reads declares one of
+ *   them, as it keeps a compare: a switch over the parser's own node types (`case "Identifier":`) is none, since no
+ *   schema declares them (explorations/ideal-architecture/decisions/2026-12-02-a-switch-counts-only-declared-words.md;
+ *   the census's C03). A switch with any other case (a number, a name) is a place whatever its words.
  * - `compare`: a discriminator compared by hand with a word: `x.kind === "a"` or `!==` (`==` and `!=` too, and `x?.kind`),
  *   for a property named `kind`, `type`, `status`, `state`, `mode`, `variant`, `step` or `outcome`, against a string
  *   or a template with no `${}`, on either side. The file hands back each with its word, and the words its own schemas
@@ -82,8 +86,11 @@ export declare namespace UnionsForm {
 export interface UnionsPlace {
   readonly line: number
   readonly form: UnionsForm
-  /** The word compared, for a `compare`: it is a place only where a schema of the same package declares the word. */
-  readonly word: O.Option<string>
+  /**
+   * The words the place rests on: a `compare`'s word, or the words a `switch`'s cases test when every case tests one.
+   * Such a place is one only where a schema the law reads declares one of them; none, and it is a place as it stands.
+   */
+  readonly words: ReadonlyArray<string>
 }
 
 /** What reading one file gives: its places, or where and why the law stopped. */
@@ -198,6 +205,19 @@ const declaredBy = (call: Node): ReadonlyArray<string> => {
 const isDiscriminator = (node: unknown): boolean =>
   O.exists(memberOf(node), ({ name }) => A.contains(discriminators, name))
 
+/**
+ * The words a `switch`'s cases test, when every case but `default` tests one; none when any case tests something else.
+ *
+ * @example caseWords(switch with `case "a":` and `case "b":`) // ["a", "b"]
+ */
+const caseWords = (node: Node): ReadonlyArray<string> => {
+  const tests = A.filterMap(nodes(node["cases"]), (one) =>
+    isNode(one["test"]) ? Result.succeed(one["test"]) : Result.failVoid
+  )
+  const words = A.getSomes(A.map(tests, wordOf))
+  return A.length(words) === A.length(tests) ? words : A.empty<string>()
+}
+
 /** Whether a `switch` decides on a `_tag`, which `tags:check` holds. */
 const onTag = (node: Node): boolean => O.exists(memberOf(node["discriminant"]), ({ name }) => name === "_tag")
 
@@ -277,7 +297,7 @@ export const readUnions = (input: { readonly file: string; readonly source: stri
 
   const found = A.filterMap(all, (node): Result.Result<UnionsPlace, void> => {
     if (node.type === "SwitchStatement" && !onTag(node))
-      return Result.succeed({ line: lineAt(node.start), form: UnionsForm.Enum.switch, word: O.none() })
+      return Result.succeed({ line: lineAt(node.start), form: UnionsForm.Enum.switch, words: caseWords(node) })
     if (
       node.type === "BinaryExpression" &&
       A.contains(comparisons, node["operator"]) &&
@@ -287,7 +307,7 @@ export const readUnions = (input: { readonly file: string; readonly source: stri
       return Result.succeed({
         line: lineAt(node.start),
         form: UnionsForm.Enum.compare,
-        word: O.orElse(wordOf(node["right"]), () => wordOf(node["left"]))
+        words: A.fromOption(O.orElse(wordOf(node["right"]), () => wordOf(node["left"])))
       })
     if (
       node.type === "CallExpression" &&
@@ -299,7 +319,7 @@ export const readUnions = (input: { readonly file: string; readonly source: stri
         onSome: (first) => (first.type === "ArrayExpression" ? nodes(first["elements"]) : A.empty<Node>())
       })
       return A.some(members, isStructMember)
-        ? Result.succeed({ line: lineAt(node.start), form: UnionsForm.Enum.union, word: O.none() })
+        ? Result.succeed({ line: lineAt(node.start), form: UnionsForm.Enum.union, words: A.empty<string>() })
         : Result.failVoid
     }
     return Result.failVoid

@@ -329,10 +329,13 @@ const schemaAliases = (program: Program): ReadonlyArray<string> =>
 
 type ConstDefinition = readonly [name: string, init: Expression]
 
+/** A declaration's kind that is `const`, the one the hints read. */
+const isConstKind = S.is(S.Literal("const"))
+
 const declaredConsts = (statement: Statement): ReadonlyArray<ConstDefinition> => {
   const declaration = O.fromNullishOr(statement.type === "ExportNamedDeclaration" ? statement.declaration : statement)
   return A.flatMap(A.fromOption(declaration), (node): ReadonlyArray<ConstDefinition> => {
-    if (node.type !== "VariableDeclaration" || node.kind !== "const") return A.empty()
+    if (node.type !== "VariableDeclaration" || !isConstKind(node.kind)) return A.empty()
     return A.flatMap(node.declarations, ({ id, init }): ReadonlyArray<ConstDefinition> =>
       id.type === "Identifier" ? A.map(A.fromNullishOr(init), (value): ConstDefinition => [id.name, value]) : A.empty()
     )

@@ -135,16 +135,14 @@ export declare namespace WaitsFinding {
 }
 
 /** What each kind of place is, and what to write instead. */
-const insteadOf = (kind: WaitKind): string => {
-  switch (kind) {
-    case "sleep":
-      return `a real wait in a test (Effect.sleep): put the test on TestClock instead. Fork the work (Effect.forkChild), move the clock with TestClock.adjust, then Fiber.join it; see ${standard}`
-    case "timer":
-      return `a real timer in a test (setTimeout): let the code under test wait on Effect's clock and move it with TestClock.adjust (fork, adjust, join); where a library reads the real clock, scope vi.useFakeTimers to the test and say which library in a comment; see ${standard}`
-    case "wall-clock":
-      return `a read of the wall clock in source (DateTime.nowUnsafe), which TestClock cannot move: yield* DateTime.now or Clock.currentTimeMillis in an Effect, so a test can set the time; see ${standard}`
-  }
-}
+const insteadOf: (kind: WaitKind) => string = WaitKind.match({
+  sleep: () =>
+    `a real wait in a test (Effect.sleep): put the test on TestClock instead. Fork the work (Effect.forkChild), move the clock with TestClock.adjust, then Fiber.join it; see ${standard}`,
+  timer: () =>
+    `a real timer in a test (setTimeout): let the code under test wait on Effect's clock and move it with TestClock.adjust (fork, adjust, join); where a library reads the real clock, scope vi.useFakeTimers to the test and say which library in a comment; see ${standard}`,
+  "wall-clock": () =>
+    `a read of the wall clock in source (DateTime.nowUnsafe), which TestClock cannot move: yield* DateTime.now or Clock.currentTimeMillis in an Effect, so a test can set the time; see ${standard}`
+})
 
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = (exceptions: ReadonlyArray<WaitsException>) =>

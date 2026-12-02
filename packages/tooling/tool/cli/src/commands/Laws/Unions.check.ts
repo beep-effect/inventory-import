@@ -197,10 +197,11 @@ const readIn = Effect.fn("Unions.readIn")(function* (
 })
 
 /**
- * One file's places as findings, or why it was not read. A word compared by hand is a place only where a schema the law
- * reads declares it, in any package (goals/schema-and-unions, PLAN.md, step 3: any word refused the parser's own node
- * types, which no schema declares; the words of the same package only missed a web package's words declared in its
- * contract).
+ * One file's places as findings, or why it was not read. A word compared by hand, or a `switch` whose every case tests
+ * a word, is a place only where a schema the law reads declares the word, or one of them, in any package
+ * (goals/schema-and-unions, PLAN.md, step 3: any word refused the parser's own node types, which no schema declares; the
+ * words of the same package only missed a web package's words declared in its contract; the switch since
+ * explorations/ideal-architecture/decisions/2026-12-02-a-switch-counts-only-declared-words.md).
  */
 const placesIn = (input: {
   readonly file: string
@@ -209,8 +210,8 @@ const placesIn = (input: {
 }): ReadonlyArray<UnionsFinding> =>
   O.match(input.read.unread, {
     onNone: () =>
-      A.filterMap(input.read.found, ({ line, form, word }) =>
-        O.exists(word, (said) => !A.contains(input.declared, said))
+      A.filterMap(input.read.found, ({ line, form, words }) =>
+        A.isReadonlyArrayNonEmpty(words) && !A.some(words, (said) => A.contains(input.declared, said))
           ? Result.failVoid
           : Result.succeed(UnionsFinding.cases.At.make({ place: `${input.file}:${line}`, form }))
       ),
@@ -295,7 +296,7 @@ const isNewBreak = (finding: UnionsFinding): boolean =>
  * The law on the files named, as the edit hook asks it of the one file an edit wrote (`hook shapes`): only a new break
  * of each file, never a listed file that fell, which its commit takes off the ledger, and nothing when the ledger does
  * not hold, which `laws unions` says. The words every schema declares are read only when a named file compares a word
- * by hand, so an edit that compares none reads one file.
+ * by hand or switches on words, so an edit that does neither reads one file.
  *
  * @category rules
  */
@@ -311,7 +312,9 @@ export const unionsFiles = Effect.fn("Unions.files")(function* (
     readByLaw(hashed)
   )
   const read = yield* Effect.forEach(asked, readIn, { concurrency: 1 })
-  const comparesAWord = A.some(read, ({ read: one }) => A.some(one.found, ({ word }) => O.isSome(word)))
+  const comparesAWord = A.some(read, ({ read: one }) =>
+    A.some(one.found, ({ words }) => A.isReadonlyArrayNonEmpty(words))
+  )
   const declared = comparesAWord ? yield* declaredWords(hashed) : A.empty<string>()
   const held = A.flatMap(read, ({ file, read: one }) => {
     const places = placesIn({ file, read: one, declared })
