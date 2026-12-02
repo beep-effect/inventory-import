@@ -405,6 +405,8 @@ export const makeModelAtoms: {
               ([registry, now]) => {
                 // The id is made here, once per press, outside what `send` sends again.
                 const sent = Sent.make({ commandId: newRequestId() })
+                // Who pressed: an answer that comes back after a switch of organization is theirs, not the new one's.
+                const pressedAs = registry.get(memberKey)
                 // Shown at once: the screen changes the moment the person acts.
                 O.map(options.shows, (shows) => {
                   registry.get(commandRegistry)
@@ -417,10 +419,15 @@ export const makeModelAtoms: {
                     Effect.tap((answer) =>
                       Effect.flatMap(DateTime.now, (at) =>
                         Effect.sync(() =>
-                          O.map(options.reactivityKeys, (keys) => {
-                            keepReceipt(registry, { keys, answer, at })
-                            invalidate(keys)
-                          })
+                          // Answered for somebody who has left (another organization or account): its receipt is
+                          // not kept among the new member's, and the reads on screen, theirs now, are not asked again.
+                          O.map(
+                            O.filter(options.reactivityKeys, () => registry.get(memberKey) === pressedAs),
+                            (keys) => {
+                              keepReceipt(registry, { keys, answer, at })
+                              invalidate(keys)
+                            }
+                          )
                         )
                       )
                     ),
