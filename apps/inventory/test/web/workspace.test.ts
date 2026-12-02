@@ -35,7 +35,11 @@ vi.mock("@inventory/access-web/People", () => ({ PeoplePage: () => "THE PEOPLE P
 vi.mock("@/pages/ActivityPage.screen", () => ({ ActivityPage: () => "THE ACTIVITY PAGE" }))
 
 /** Where this tab's notices for Dana are kept, and one: an import of hers was removed while the tab was away. */
-const noticesKey = progressKey({ organizationId: "org_prairie", memberId: "mem_dana", screen: "notices:tab-1" })
+const noticesKey = progressKey({
+  organizationId: "org_prairie",
+  memberId: "mem_dana",
+  screen: "notices:1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
+})
 const removed =
   `[{"_tag":"Removed","importId":"00000000-0000-4000-8000-000000000001","fileName":"items_messy.csv",` +
   `"rows":{"row-12":null},"beside":{},"at":1764000000000}]`
@@ -58,7 +62,12 @@ const load: {
     at: string,
     kept: Record<string, string>
   ): Effect.fn.Return<LoadedWorkspace, never, Scope.Scope> {
-    const page = openPage({ ...pageStart(), at, kept, tab: { "inventory:tab": "tab-1" } })
+    const page = openPage({
+      ...pageStart(),
+      at,
+      kept,
+      tab: { "inventory:tab": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d" }
+    })
     vi.resetModules()
     const [root, atomReact, workspace, imports, member, session] = yield* Effect.all(
       [

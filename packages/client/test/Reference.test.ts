@@ -20,7 +20,7 @@ import { beforeEach, vi } from "vitest"
 
 import { referenceLine, sayCause, sayError } from "@inventory/client/SayError.rules"
 import { installFailureReporting } from "@inventory/client/SayError.runtime"
-import { toastError } from "@inventory/client/Toast.browser"
+import { toastCause, toastError } from "@inventory/client/Toast.browser"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -45,6 +45,8 @@ vi.mock("sonner", () => ({
 
 const served = TraceId.make("7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c")
 const opened = TraceId.make("0123456789abcdef0123456789abcdef")
+/** The trace the reporting hook opens for any defect after the first: a second report would show it. */
+const openedAgain = TraceId.make("fedcba9876543210fedcba9876543210")
 
 const request = HttpClientRequest.get("http://localhost:5173/api/v1/activity")
 /** The answer of a handler that died: an empty body with the status, and the headers given. */
@@ -67,8 +69,9 @@ beforeEach(() => {
       handed.push("failure")
     },
     defect: () => {
+      const before = A.filter(handed, (said) => said === "defect").length
       handed.push("defect")
-      return O.some(opened)
+      return O.some(before > 0 ? openedAgain : opened)
     }
   })
 })
@@ -127,6 +130,33 @@ describe("the reference of a failure on our side", () => {
     expect(O.map(first, (said) => said.title)).toEqual(O.some("Something went wrong on our side"))
     expect(O.flatMap(first, (said) => said.reference)).toEqual(O.some(opened))
     expect(handed).toEqual(["defect"])
+  })
+
+  it("is one report and one reference when a toast and then an alert say the same defect", () => {
+    const cause = Cause.die(Invariant.make({ message: "a row with no id" }))
+    toastCause(cause, { lead: O.none() })
+    const alert = sayCause(cause, { fields: {} })
+    expect(A.map(toasted.calls, (call) => call.description)).toEqual([
+      `It may not have gone through. Reload the page to see what is stored before trying again.\nReference ${opened}`
+    ])
+    expect(O.flatMap(alert, (said) => said.reference)).toEqual(O.some(opened))
+    expect(handed).toEqual(["defect"])
+  })
+
+  it("says an answer whose status is no whole number as unreadable, never failing to say it", () => {
+    const withStatus = (status: number) =>
+      new HttpClientError.HttpClientError({
+        reason: new HttpClientError.StatusCodeError({
+          request,
+          response: { ...HttpClientResponse.fromWeb(request, new Response(null, { status: 500 })), status }
+        })
+      })
+    const unreadable = sayError(answered({ status: 418, headers: {} }), { fields: {} }).title
+    expect([
+      sayError(withStatus(500), { fields: {} }).title,
+      sayError(withStatus(500.5), { fields: {} }).title,
+      sayError(withStatus(Number.NaN), { fields: {} }).title
+    ]).toEqual(["Something went wrong on our side", unreadable, unreadable])
   })
 
   it("reports nothing and says nothing for an interrupt", () => {

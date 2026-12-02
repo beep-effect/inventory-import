@@ -23,7 +23,7 @@ import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as HttpApiError from "effect/http-api/HttpApiError"
-import type { HttpClientError } from "effect/http/HttpClientError"
+import * as HttpClientError from "effect/http/HttpClientError"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -54,6 +54,12 @@ beforeEach(() => {
 })
 
 afterEach(() => vi.unstubAllGlobals())
+
+/**
+ * The abort controller of code outside Effect that calls `request` with its own signal (a component's, a browser
+ * API's): what the test aborts by hand, as that code would, apart from the interruption Effect gives the request.
+ */
+const callerController = (): AbortController => new AbortController()
 
 type Refusal = HttpApiError.InternalServerErrorProblem | Forbidden
 interface RowServerShape {
@@ -155,7 +161,11 @@ describe("a read that could not be made", () => {
 
   it.effect(
     "is made again when a request made outside the atoms has been answered (the session's, a sign-in's)",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, HttpClientError | Cause.UnknownError, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      HttpClientError.HttpClientError | Cause.UnknownError,
+      Scope.Scope
+    > {
       const t = yield* world
       yield* settle
       t.server.current = { ...t.server.current, answer: t.down }
@@ -229,6 +239,40 @@ describe("a read that could not be made", () => {
       expect(signal.aborted).toBe(false)
       yield* Fiber.interrupt(sending)
       expect(signal.aborted).toBe(true)
+    })
+  )
+
+  it.effect(
+    "aborts the fetch when the caller aborts its own signal, and fails as the transport's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const { started } = yield* heldFetch
+      const caller = callerController()
+      const sending = yield* request("/api/v1/held", { method: "POST", body: "held", signal: caller.signal }).pipe(
+        Effect.forkChild
+      )
+      const signal = yield* started
+      expect(signal.aborted).toBe(false)
+      caller.abort()
+      expect(signal.aborted).toBe(true)
+      const failed = yield* Fiber.join(sending).pipe(Effect.flip)
+      expect(failed.reason).toBeInstanceOf(HttpClientError.TransportError)
+    })
+  )
+
+  it.effect(
+    "fails as a request it could not make, never a defect, and sends nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const spy = vi.spyOn(globalThis, "fetch")
+      yield* Effect.addFinalizer(() => Effect.sync(() => spy.mockRestore()))
+      vi.stubGlobal("location", { href: "http://localhost/" })
+      const address = yield* request("http://[not an address").pipe(Effect.flip)
+      const options = yield* request("/api/v1/items", { method: "GET", body: "a GET has no body" }).pipe(Effect.flip)
+      expect([address.reason, options.reason]).toEqual([
+        expect.any(HttpClientError.InvalidUrlError),
+        expect.any(HttpClientError.EncodeError)
+      ])
+      expect([address.reason.request.url, options.reason.request.method]).toEqual(["http://[not an address", "GET"])
+      expect(spy).not.toHaveBeenCalled()
     })
   )
 

@@ -1,0 +1,19 @@
+/**
+ * A tab's id as the tab makes it, a v4 UUID, and as it is read back from the tab's storage: anything else kept there
+ * (empty, cut short, written by hand) is no id, and the tab takes a new one instead of naming its lock after it.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+/** A tab's id: the v4 UUID `SecureRandom.uuidV4Unsafe` makes. */
+export const TabId = S.String.check(S.isUUID(4)).annotate({
+  description: "A tab's id, a v4 UUID, the suffix of the browser locks another tab checks"
+})
+/** The decoded value of `TabId`. */
+export type TabId = typeof TabId.Type
+/** `TabId` as it is stored. */
+export declare namespace TabId {
+  export type Encoded = string
+}
