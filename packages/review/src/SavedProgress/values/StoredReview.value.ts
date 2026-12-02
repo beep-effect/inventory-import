@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 
 import { ReviewDecisionFromFlags } from "../../Draft/values/ReviewDecisionFromFlags.value.ts"
 import { RowKey } from "../../Draft/values/RowKey.value.ts"
+import { undoStepsKept } from "../../Draft/values/UndoStep.value.ts"
 import { $ReviewId } from "../../internal/identity.ts"
 import { StoredStep } from "./StoredStep.value.ts"
 
@@ -25,10 +26,10 @@ export class StoredReview extends S.Opaque<StoredReview, { readonly brand: uniqu
       S.annotateKey({ description: "Each row's decision, by row id" })
     ),
     undo: S.Array(StoredStep)
-      .check(S.isMaxLength(200))
+      .check(S.isMaxLength(undoStepsKept))
       .pipe(S.annotateKey({ description: "The steps an undo takes back, the latest last" })),
     redo: S.Array(StoredStep)
-      .check(S.isMaxLength(200))
+      .check(S.isMaxLength(undoStepsKept))
       .pipe(
         S.annotateKey({ description: "The steps a redo puts back, the latest last" }),
         S.withDecodingDefaultTypeKey(Effect.succeed([])),

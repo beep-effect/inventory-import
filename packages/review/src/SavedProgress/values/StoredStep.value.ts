@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 
 import { ReviewDecisionFromFlags } from "../../Draft/values/ReviewDecisionFromFlags.value.ts"
 import { RowKey } from "../../Draft/values/RowKey.value.ts"
+import { undoLabelMax } from "../../Draft/values/UndoStep.value.ts"
 import { $ReviewId } from "../../internal/identity.ts"
 
 const $I = $ReviewId.create("SavedProgress")
@@ -16,7 +17,7 @@ const $I = $ReviewId.create("SavedProgress")
 /** One step of the undo or redo history as stored: the rows' decisions before it, and where focus returns. */
 export class StoredStep extends S.Opaque<StoredStep, { readonly brand: unique symbol }>()(
   S.Struct({
-    label: S.String.check(S.isMinLength(1), S.isMaxLength(200)).pipe(
+    label: S.String.check(S.isMinLength(1), S.isMaxLength(undoLabelMax)).pipe(
       S.annotateKey({ description: "What the step did, in the words its undo button says" })
     ),
     before: S.Array(S.Tuple([RowKey, S.OptionFromNullOr(ReviewDecisionFromFlags)])).pipe(

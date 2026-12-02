@@ -294,6 +294,18 @@ export const askFor = (label: string): string => `Set ${inSentence(ReviewText.co
 /** How a sentence names a row after "row". */
 export const rowName = ReviewRow.nameOf
 
+/** The most of a value a step's label shows, so the label stays within `undoLabelMax` (200) with its words. */
+const labelValueMax = 120
+
+/**
+ * A value as a step's label names it: whole when short, else its first 119 characters and an ellipsis, so a group
+ * choice of a long value never makes a label saved progress cannot keep (Benjamin, 2026-12-01).
+ *
+ * @example labelValue("40 L") // "40 L"
+ */
+export const labelValue = (value: string): string =>
+  Str.length(value) > labelValueMax ? `${Str.takeLeft(value, labelValueMax - 1)}…` : value
+
 /**
  * A count and its noun, one or many: `plural(3, "row", "rows")` is "3 rows".
  *
