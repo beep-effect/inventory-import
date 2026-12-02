@@ -95,7 +95,15 @@ import {
   notSaved
 } from "./Draft.state.ts"
 import { toRegionDecisions, toServerDecisions } from "./ImportReview.rules.ts"
-import { changeView, importTable, importView, importViewShown, putConfirmed, viewWith } from "./Imports.atoms.ts"
+import {
+  changeView,
+  importReviewOf,
+  importTable,
+  importView,
+  importViewShown,
+  putConfirmed,
+  viewWith
+} from "./Imports.atoms.ts"
 import { linesShown, shown } from "./internal/draftHolds.ts"
 import { waiting } from "./internal/draftSends.ts"
 import { leftOverLines, namedWords, rowsWords, takeBackLine } from "./internal/leftOver.ts"
@@ -501,7 +509,14 @@ const perform = (input: {
                   O.match(failureOf(cause), {
                     onNone: () => happened(DraftEvent.cases.ConfirmFailed.make({ id: sent })),
                     onSome: (error) => {
-                      if (S.is(DraftMoved)(error))
+                      if (S.is(DraftMoved)(error)) {
+                        // Refused because the import or a stored item it compares with changed since this screen read
+                        // it: the import, and the catalog's review of it where the screen reads that, are read anew,
+                        // whatever reads this screen holds. A stored item edited on Items changes no answer this screen
+                        // waited on, so a read bounded by the last write it was answered would ask nothing, and the
+                        // review would keep the item as it was.
+                        importView(id).askAgain(registry, O.none())
+                        if (registry.getNodes().has(importReviewOf(id))) registry.refresh(importReviewOf(id))
                         return happened(
                           DraftEvent.cases.ConfirmMoved.make({
                             id: sent,
@@ -509,6 +524,7 @@ const perform = (input: {
                             reason: error.reason
                           })
                         )
+                      }
                       if (S.is(AcceptsTakenBack)(error)) {
                         return happened(DraftEvent.cases.ConfirmStale.make({ id: sent, accepts: error.accepts }))
                       }

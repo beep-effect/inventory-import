@@ -80,6 +80,7 @@ import {
   settleLiveReview
 } from "./LiveReview.atoms.ts"
 import { dismissModelMatchNoticeOf, modelMatchNoticesOf } from "./MatchNotices.atoms.ts"
+import { replacingSentence } from "./Review/ReplacedItems.rules.ts"
 import { ReviewStepSkeleton } from "./Review/ReviewStepSkeleton.component.tsx"
 import {
   ReviewLocal,
@@ -347,6 +348,13 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
   if (O.isNone(worked) || O.isNone(recheckRead)) return <ReviewStepSkeleton title={`Review ${view.fileName}`} />
   const { current } = worked.value
   const { sums, counts, fixed } = current
+  // What a confirm would write over stored items, as Items holds them now: said beside a refusal for a changed item.
+  const replacing = A.getSomes(
+    A.map(
+      A.filter(current.rows, (row) => row.update && A.isReadonlyArrayNonEmpty(row.stored)),
+      (row) => O.map(row.item, (item) => replacingSentence({ sku: item.sku, stored: row.stored }))
+    )
+  )
   // How many are already there is the region's to say (its tag and its count, in `importWords`), once.
   // Rows are what the person finds in the file, items what they decide on: two counts when a row holds several.
   const read =
@@ -449,7 +457,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
             onSettle={(picks) => (modeled ? settleModel(picks) : happened(DraftEvent.cases.Settled.make({ picks })))}
           />
           {modeled ? <ReviewRefusals id={view.id} /> : null}
-          <NotImportedYet why={heldBack} />
+          <NotImportedYet why={heldBack} replacing={replacing} />
           <NotSavedYet
             rows={notSaved}
             onSaveAgain={() => (modeled ? retryModel() : happened(DraftEvent.cases.SaveAgain.make({})))}
@@ -758,15 +766,27 @@ function MatchTakeBacks(props: {
  * Said above the review when a confirm was not made because the import had changed on another screen: nothing was
  * imported, the review below already shows the import as it is now, and the person confirms again.
  */
-function NotImportedYet(props: { readonly why: O.Option<HeldBack> }) {
+function NotImportedYet(props: { readonly why: O.Option<HeldBack>; readonly replacing: ReadonlyArray<string> }) {
   const narrow = useAtomValue(isNarrow)
   if (O.isNone(props.why)) return null
+  // Refused for a changed item: what the confirm would replace, as Items holds it now beside the file's value.
+  const replacing = O.isSome(props.why.value.said) ? props.replacing : []
   return (
     <Alert role="alert" className={narrow ? "mx-4 mt-3 w-auto" : "mx-6 mt-4 w-auto"}>
       <TriangleAlertIcon aria-hidden />
       <AlertTitle>Nothing was imported</AlertTitle>
       <AlertDescription>
         <p>{heldBackSentence({ why: props.why.value, accepts: acceptsWords(props.why.value.accepts) })}</p>
+        {A.isReadonlyArrayNonEmpty(replacing) ? (
+          <>
+            <p>Importing would replace:</p>
+            <ul className="list-disc pl-5">
+              {A.map(replacing, (line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </>
+        ) : null}
       </AlertDescription>
     </Alert>
   )
