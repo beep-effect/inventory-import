@@ -12,7 +12,7 @@ import * as R from "effect/Record"
 
 import { ColumnMatch } from "../Region/values/ColumnMatch.value.ts"
 import { HeldRow } from "../Region/values/HeldRow.value.ts"
-import { ImportChange } from "../Region/values/ImportChange.value.ts"
+import { changeFromMark } from "../Region/values/ImportChange.value.ts"
 import { ImportResult } from "../Region/values/ImportResult.value.ts"
 import type { ProblemKind } from "../Region/values/ProblemKind.value.ts"
 import { ReadyRow } from "../Region/values/ReadyRow.value.ts"
@@ -127,9 +127,7 @@ export function result(input: {
   const held: Array<HeldRow> = []
   for (const view of input.views) {
     if (RowView.guards.ready(view)) {
-      const changes = A.getSomes(
-        A.map(R.toEntries(view.marks), ([column, mark]) => ImportChange.fromMark(column, mark))
-      )
+      const changes = A.getSomes(A.map(R.toEntries(view.marks), ([column, mark]) => changeFromMark(column, mark)))
       ready.push(
         ReadyRow.make({
           id: view.row.id,
