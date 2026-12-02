@@ -221,21 +221,36 @@ const DependencyVersion = VersionText.pipe(
 /** Dependency version codecs for comparable parts and the text accepted in manifests. */
 export const dependencyVersion = { parts: Version, fromString: DependencyVersion }
 
-const numeric = /^\d+$/
-const byIdentifier = Order.make<string>((a, b) => {
-  if (a === b) return 0
-  if (numeric.test(a) && numeric.test(b)) return Order.Number(Number(a), Number(b))
-  return numeric.test(a) ? -1 : numeric.test(b) ? 1 : Order.String(a, b)
-})
+/** An identifier of a pre-release that is all digits. */
+const NumericIdentifier = S.String.check(S.isPattern(/^\d+$/)).pipe(
+  $I.annoteSchema("NumericIdentifier", { description: "A pre-release identifier that is all digits" })
+)
+
+/** One identifier of a pre-release, read once: a number when it is all digits, its text otherwise. */
+type Identifier = Data.TaggedEnum<{
+  readonly Numeric: { readonly value: number }
+  readonly Text: { readonly text: string }
+}>
+const Identifier = Data.taggedEnum<Identifier>()
+
+/** A pre-release's identifiers, in order: `beta.4` is the text `beta`, then the number 4. */
+const identifiersOf = (pre: string): ReadonlyArray<Identifier> =>
+  A.map(Str.split(".")(pre), (part) =>
+    S.is(NumericIdentifier)(part) ? Identifier.Numeric({ value: Number(part) }) : Identifier.Text({ text: part })
+  )
+
+/** Numbers by their value, before any text; texts by their characters. */
+const byIdentifier = Order.make<Identifier>((a, b) =>
+  Identifier.$match(a, {
+    Numeric: ({ value }) =>
+      Identifier.$match(b, { Numeric: (other) => Order.Number(value, other.value), Text: () => -1 as const }),
+    Text: ({ text }) =>
+      Identifier.$match(b, { Numeric: () => 1 as const, Text: (other) => Order.String(text, other.text) })
+  })
+)
 const byIdentifiers = A.makeOrder(byIdentifier)
 const byPre = Order.make<O.Option<string>>((a, b) =>
-  O.isNone(a)
-    ? O.isNone(b)
-      ? 0
-      : 1
-    : O.isNone(b)
-      ? -1
-      : byIdentifiers(Str.split(".")(a.value), Str.split(".")(b.value))
+  O.isNone(a) ? (O.isNone(b) ? 0 : 1) : O.isNone(b) ? -1 : byIdentifiers(identifiersOf(a.value), identifiersOf(b.value))
 )
 
 /** Versions in the order they are released: by their numbers, and a pre-release before the version it leads to. */
@@ -271,6 +286,34 @@ export const writtenAs = (spec: string): O.Option<{ readonly lead: Lead; readonl
   const lead: Lead = Str.startsWith("^")(spec) ? "^" : Str.startsWith("~")(spec) ? "~" : ""
   return O.map(versionOf(Str.slice(lead.length)(spec)), (version) => ({ lead, version }))
 }
+
+/**
+ * What a dependency's spec is, read once: a workspace or catalog reference, which the registry is never asked about;
+ * a version with what leads it; or anything else (an address, a file, a tag, a range of several parts).
+ */
+type DependencySpec = Data.TaggedEnum<{
+  readonly Reference: {}
+  readonly Versioned: { readonly lead: Lead; readonly version: Version }
+  readonly Uncomparable: {}
+}>
+const DependencySpec = Data.taggedEnum<DependencySpec>()
+
+/** A dependency's spec read into what it is. */
+const specOf = (spec: string): DependencySpec =>
+  Str.startsWith("workspace:")(spec) || Str.startsWith("catalog:")(spec)
+    ? DependencySpec.Reference()
+    : O.match(writtenAs(spec), {
+        onNone: () => DependencySpec.Uncomparable(),
+        onSome: ({ lead, version }) => DependencySpec.Versioned({ lead, version })
+      })
+
+/** A spec's lead and version, when it is written as a version. */
+const versionedOf = (spec: string): O.Option<{ readonly lead: Lead; readonly version: Version }> =>
+  DependencySpec.$match(specOf(spec), {
+    Reference: () => O.none(),
+    Versioned: ({ lead, version }) => O.some({ lead, version }),
+    Uncomparable: () => O.none()
+  })
 
 const dependency = S.String.pipe(S.annotateKey({ description: "The dependency's name" }))
 const count = S.Int.pipe(S.annotateKey({ description: "In how many package.json files it is written" }))
@@ -495,7 +538,6 @@ class DepsPlan extends S.Opaque<DepsPlan, { readonly brand: unique symbol }>()(
 
 export type { Hold, Ask, Version, PatchedDependency, DepsInput, DepsPlan }
 
-const isReference = (spec: string) => Str.startsWith("workspace:")(spec) || Str.startsWith("catalog:")(spec)
 const holdOf = (holds: ReadonlyArray<Hold>) => (name: string) => A.findFirst(holds, (hold) => fits(hold.pattern)(name))
 const apart = ["@effect/tsgo", "@effect/language-service"]
 
@@ -513,7 +555,7 @@ export const toAsk = (asks: ReadonlyArray<Ask>): ReadonlyArray<string> =>
   A.sort(
     A.dedupe(
       A.map(
-        A.filter(asks, (ask) => O.isSome(writtenAs(ask.spec.value))),
+        A.filter(asks, (ask) => DependencySpec.$is("Versioned")(specOf(ask.spec.value))),
         (ask) => ask.name
       )
     ),
@@ -542,7 +584,7 @@ const Judgement = Data.taggedEnum<Judgement>()
  */
 export const depsPlan = (request: Parameters<typeof DepsInput.make>[0]): DepsPlan => {
   const input = DepsInput.make(request)
-  const asks = A.filter(input.asks, (ask) => !isReference(ask.spec.value))
+  const asks = A.filter(input.asks, (ask) => !DependencySpec.$is("Reference")(specOf(ask.spec.value)))
   const byName = A.sort(
     R.toEntries(A.groupBy(asks, (ask) => ask.name)),
     Order.mapInput(Order.String, (entry: readonly [string, ReadonlyArray<Ask>]) => entry[0])
@@ -561,7 +603,7 @@ export const depsPlan = (request: Parameters<typeof DepsInput.make>[0]): DepsPla
     const newest = O.flatMap(R.get(input.latest, name), (text) =>
       O.map(versionOf(text), (version) => ({ text, version }))
     )
-    const comparable = A.getSomes(A.map(uses, (ask) => O.map(writtenAs(ask.spec.value), (now) => ({ ask, now }))))
+    const comparable = A.getSomes(A.map(uses, (ask) => O.map(versionedOf(ask.spec.value), (now) => ({ ask, now }))))
     if (A.isReadonlyArrayEmpty(comparable)) {
       return Judgement.Skipped({
         name,
