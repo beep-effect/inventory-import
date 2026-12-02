@@ -30,7 +30,6 @@ import { refCallback } from "@beep/browser/Dom.browser"
 import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
 import { contentWidth } from "@inventory/ui/ContentWidth.atoms"
-import { saveCsv } from "@inventory/ui/SaveFile.browser"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
 import { appliedGroups, count } from "../Draft/Counts.rules.ts"
@@ -52,6 +51,7 @@ import { TotalCells } from "../Draft/values/TotalCells.value.ts"
 import type { UntickedRows } from "../SavedProgress/values/UntickedRows.value.ts"
 import { $ReviewId } from "../internal/identity.ts"
 import { AtomContext } from "./AtomContext.rules.ts"
+import { loadHeldWriter, saveHeldRows } from "./HeldDownload.browser.ts"
 import type { Wanted } from "./Moves.rules.ts"
 import { preloadPhoneDrawer } from "./PhoneDrawer.browser.ts"
 import { regionLayout } from "./RegionLayout.atoms.ts"
@@ -604,16 +604,7 @@ export const makeRegion: {
       }
       // The writer brings the CSV reader with it: its own chunk, fetched at the press, as the reader is at the upload.
       pageRuntime().runFork(
-        Effect.promise(() => import("../Draft/HeldCsv.rules.ts")).pipe(
-          Effect.flatMap((writer) => Effect.sync(() => saveCsv(fileName, writer.heldCsv(held)))),
-          Effect.catchCause(() =>
-            Effect.sync(() => {
-              toast.error("The file was not saved", {
-                description: "Try again. If it fails again, reload the page."
-              })
-            })
-          )
-        )
+        saveHeldRows({ fileName, held, writer: loadHeldWriter(() => import("../Draft/HeldCsv.rules.ts")) })
       )
     }
   }
