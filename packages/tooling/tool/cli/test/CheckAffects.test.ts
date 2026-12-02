@@ -24,14 +24,13 @@ import { RefusingProxy } from "../src/commands/Alchemy/RefusingProxy.service.ts"
 import {
   AffectsInput,
   AffectsMatch,
-  AffectsPackage,
   AffectsVerdict,
   affectsRun,
   affectsSentence,
   affectsVerdict
 } from "../src/commands/Check/CheckAffects.schema.ts"
 import { workspacePackages } from "../src/commands/Check/CheckChange.task.ts"
-import { JobRule, jobs } from "../src/commands/Check/CheckProfile.schema.ts"
+import { JobRule, ProfilePackage, jobs } from "../src/commands/Check/CheckProfile.schema.ts"
 import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
@@ -53,10 +52,10 @@ import { inTree, json, onMain } from "./support/tree.ts"
 type PackageOptions = { readonly dependencies?: ReadonlyArray<string> }
 
 const pkg: {
-  (dir: string, options: PackageOptions): (name: string) => AffectsPackage
-  (name: string, dir: string, options: PackageOptions): AffectsPackage
-} = dual(3, (name: string, dir: string, { dependencies = [] }: PackageOptions): AffectsPackage =>
-  AffectsPackage.make({ name, dir, dependencies })
+  (dir: string, options: PackageOptions): (name: string) => ProfilePackage
+  (name: string, dir: string, options: PackageOptions): ProfilePackage
+} = dual(3, (name: string, dir: string, { dependencies = [] }: PackageOptions): ProfilePackage =>
+  ProfilePackage.make({ name, dir, dependencies, scripts: [] })
 )
 const leaf = pkg("@x/leaf", "packages/leaf", {})
 const middle = pkg("@x/middle", "packages/middle", { dependencies: ["@x/leaf", "effect"] })
@@ -90,8 +89,8 @@ const reachedOf: (answer: AffectsVerdict) => ReadonlyArray<string> = AffectsVerd
 })
 
 describe("check affects, on a small graph", () => {
-  it.prop("AffectsPackage generates valid values", [Arbitrary.schema(AffectsPackage)], ([value]) => {
-    expect(S.is(AffectsPackage)(value)).toBe(true)
+  it.prop("ProfilePackage generates valid values", [Arbitrary.schema(ProfilePackage)], ([value]) => {
+    expect(S.is(ProfilePackage)(value)).toBe(true)
   })
   it.prop("AffectsInput generates valid values", [Arbitrary.schema(AffectsInput)], ([value]) => {
     expect(S.is(AffectsInput)(value)).toBe(true)
@@ -163,14 +162,7 @@ const ciSubjects = JobRule.match(jobs["two-reviewers"], {
 })
 
 /** This repository's workspaces, as the command reads them. */
-const workspaces = Effect.fn("workspaces")(function* (): Effect.fn.Return<
-  ReadonlyArray<AffectsPackage>,
-  RepoError,
-  Repo
-> {
-  const found = yield* workspacePackages()
-  return A.map(found, ({ name, dir, dependencies }) => AffectsPackage.make({ name, dir, dependencies }))
-})
+const workspaces = workspacePackages
 
 layer(here)("check affects, on this repository with the CI job's subjects", (it) => {
   const decide = Effect.fn("decide")(function* (
@@ -213,7 +205,7 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
       // Transitive: no subject names it among its own dependencies.
       const direct = A.flatMap(
         A.filter(packages, (each) => A.contains(ciSubjects, each.name)),
-        (each: AffectsPackage): ReadonlyArray<string> => each.dependencies
+        (each: ProfilePackage): ReadonlyArray<string> => each.dependencies
       )
       expect(A.contains(direct, "@beep/types")).toBe(false)
     })
