@@ -27,7 +27,7 @@ import {
   strayLines
 } from "./InfraSetup.rules.ts"
 import type { Account, Call, Found, SetupOptions, SetupSize } from "./InfraSetup.schema.ts"
-import { toolCall } from "./InfraSetup.schema.ts"
+import { previewChosen, previewSubdomain, toolCall } from "./InfraSetup.schema.ts"
 import { ReferenceState, Role, Step, TakenLine, Target } from "./InfraSetup.schema.ts"
 import type { Given } from "./Workstation.service.ts"
 
@@ -177,7 +177,7 @@ export const accountOf: {
   (role: Role): (found: Found) => O.Option<Account>
   (found: Found, role: Role): O.Option<Account>
 } = dual(2, (found: Found, role: Role) =>
-  Role.match(role, { preview: () => found.preview, production: () => found.production })
+  Role.match(role, { preview: () => previewChosen(found.preview), production: () => found.production })
 )
 
 /**
@@ -194,7 +194,7 @@ export const accountSaid: {
 } = dual(2, (found: Found, role: Role): string => {
   const id = Role.match(role, { preview: () => found.held.preview, production: () => found.held.production })
   const named = O.map(accountOf(found, role), (account) => `"${account.name}"`)
-  const name = Role.is.preview(role) ? O.orElse(named, () => found.previewSubdomain) : named
+  const name = Role.is.preview(role) ? O.orElse(named, () => previewSubdomain(found.preview)) : named
   const which = Role.is.preview(role) ? "the previews' account" : "production's account"
   const marks = A.getSomes([name, id])
   return A.isReadonlyArrayNonEmpty(marks) ? `${which} (${A.join(marks, ", ")})` : which
@@ -216,7 +216,7 @@ export const givenFor = (input: {
         onNone: () => ({}),
         onSome: (account) => ({ PRODUCTION_CLOUDFLARE_ACCOUNT_ID: account.id })
       }),
-      ...O.match(input.found.preview, {
+      ...O.match(previewChosen(input.found.preview), {
         onNone: () => ({}),
         onSome: (account) => ({ PREVIEW_CLOUDFLARE_ACCOUNT_ID: account.id })
       }),

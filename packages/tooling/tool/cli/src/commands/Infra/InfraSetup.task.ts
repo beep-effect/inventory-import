@@ -79,7 +79,7 @@ import {
   withReference
 } from "./InfraSetup.rules.ts"
 import type { Call, Found, ReferenceState, SetupOptions, SetupStopped } from "./InfraSetup.schema.ts"
-import { initialFound, takenState, toolCall } from "./InfraSetup.schema.ts"
+import { PreviewAccount, initialFound, previewChosen, takenState, toolCall } from "./InfraSetup.schema.ts"
 import {
   Account,
   CloudflareId,
@@ -402,12 +402,13 @@ const cloudflare: {
     found: Found
   ): Effect.fn.Return<Found, RepoError | SetupStopped, Workstation> {
     const workstation = yield* Workstation
-    if (found.previewByToken) {
+    const byToken = PreviewAccount.guards.ByToken(found.preview)
+    if (byToken) {
       yield* workstation.say(
         `Cloudflare: the previews' account is the one ${localEnvFile} names a token and an id for. No login to it is needed: cf is asked only, if it is logged in, which account holds the zone ${productionZone}.`
       )
     }
-    const roles = found.previewByToken ? A.filter(wantedRoles, (role) => !Role.is.preview(role)) : wantedRoles
+    const roles = byToken ? A.filter(wantedRoles, (role) => !Role.is.preview(role)) : wantedRoles
     // cf logged out answers with an error, so any failure here is read as not logged in, and a login is started.
     const whoAmI = heard(WhoAmI, {
       call: toolCall({ command: "cf", args: ["auth", "whoami"] }),
@@ -505,11 +506,16 @@ const cloudflare: {
           "Stopped: the accounts were not confirmed. Name them with `--production-account` and `--preview-account`."
         )
       }
-      return { ...found, preview: O.some(previews), production: holder, zoneHolder: holder }
+      return {
+        ...found,
+        preview: PreviewAccount.cases.Chosen.make({ account: previews }),
+        production: holder,
+        zoneHolder: holder
+      }
     }
     const preview = A.contains(roles, "preview")
       ? yield* pick({ role: "preview", wanted: options.previewAccount, accounts, holder }).pipe(Effect.asSome)
-      : found.preview
+      : previewChosen(found.preview)
     const production = A.contains(roles, "production")
       ? yield* pick({ role: "production", wanted: options.productionAccount, accounts, holder }).pipe(Effect.asSome)
       : found.production
@@ -528,7 +534,15 @@ const cloudflare: {
       )
       if (!yes) return yield* stop("Stopped: the accounts were not confirmed.")
     }
-    return { ...found, preview, production, zoneHolder: holder }
+    return {
+      ...found,
+      preview: O.match(preview, {
+        onNone: () => found.preview,
+        onSome: (account) => PreviewAccount.cases.Chosen.make({ account })
+      }),
+      production,
+      zoneHolder: holder
+    }
   })
 )
 
@@ -1033,11 +1047,13 @@ export const setup = Effect.fn("InfraSetup.setup")(function* (
   if (O.isSome(stopsBefore)) return yield* stop(stopsBefore.value)
   yield* Effect.forEach(runMap(options.sizes), workstation.say, { concurrency: 1, discard: true })
   // Before the first step, so a token that will not do is said before anything is made with it or beside it.
-  const previewSubdomain = previewByToken ? yield* tokenChecked : O.none<string>()
+  const preview = previewByToken
+    ? PreviewAccount.cases.ByToken.make({ subdomain: yield* tokenChecked })
+    : PreviewAccount.cases.Unchosen.make({})
   const steps = stepsFor(options.sizes)
   yield* Effect.reduce(
     steps,
-    () => initialFound({ previewByToken, previewSubdomain }),
+    () => initialFound({ preview }),
     (found, step, index) =>
       workstation.say(`\nStep ${index + 1} of ${steps.length}: ${stepTitle(step)}.`).pipe(
         Effect.andThen(perform(found, options)(step)),

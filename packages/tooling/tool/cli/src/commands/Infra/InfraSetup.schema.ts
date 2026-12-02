@@ -7,6 +7,7 @@
 
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -318,11 +319,69 @@ class HeldAccounts extends S.Opaque<HeldAccounts, { readonly brand: unique symbo
   }).pipe($I.annoteSchema("HeldAccounts", { description: "Account ids found in existing profiles" }))
 ) {}
 
+/**
+ * The previews' account, as the steps know it: named by a token and an id in the person's own file (no login to it is
+ * needed, and cf may have said its workers.dev subdomain), chosen among cf's accounts, or not chosen yet.
+ *
+ * @category schemas
+ */
+export const PreviewAccount = S.TaggedUnion({
+  ByToken: {
+    subdomain: S.Option(S.String).pipe(S.annotateKey({ description: "The previews' workers.dev subdomain when known" }))
+  },
+  Chosen: {
+    account: Account.pipe(S.annotateKey({ description: "The chosen preview account" }))
+  },
+  Unchosen: {}
+}).pipe($I.annoteSchema("PreviewAccount", { description: "How the previews' account is known, if it is" }))
+
+/** The decoded value of `PreviewAccount`. */
+export type PreviewAccount = typeof PreviewAccount.Type
+
+/** The encoded value of `PreviewAccount` and of each member, written out. */
+export declare namespace PreviewAccount {
+  export type ByToken = Extract<PreviewAccount, { readonly _tag: "ByToken" }>
+  export namespace ByToken {
+    export interface Encoded {
+      readonly _tag: "ByToken"
+      readonly subdomain: O.Option<string>
+    }
+  }
+  export type Chosen = Extract<PreviewAccount, { readonly _tag: "Chosen" }>
+  export namespace Chosen {
+    export interface Encoded {
+      readonly _tag: "Chosen"
+      readonly account: Account.Encoded
+    }
+  }
+  export type Unchosen = Extract<PreviewAccount, { readonly _tag: "Unchosen" }>
+  export namespace Unchosen {
+    export interface Encoded {
+      readonly _tag: "Unchosen"
+    }
+  }
+  export type Encoded = ByToken.Encoded | Chosen.Encoded | Unchosen.Encoded
+}
+
+/** The previews' account when one was chosen; one named by a token is not among cf's, so it is none here. */
+export const previewChosen: (preview: PreviewAccount) => O.Option<Account> = PreviewAccount.match({
+  ByToken: () => O.none(),
+  Chosen: ({ account }) => O.some(account),
+  Unchosen: () => O.none()
+})
+
+/** The previews' workers.dev subdomain, when cf said it for an account named by a token. */
+export const previewSubdomain: (preview: PreviewAccount) => O.Option<string> = PreviewAccount.match({
+  ByToken: ({ subdomain }) => subdomain,
+  Chosen: () => O.none(),
+  Unchosen: () => O.none()
+})
+
 class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
   S.Struct({
-    preview: S.Option(Account).pipe(
-      S.annotateKey({ description: "The chosen preview account" }),
-      S.withConstructorDefault(Effect.succeedNone)
+    preview: PreviewAccount.pipe(
+      S.annotateKey({ description: "How the previews' account is known, if it is" }),
+      S.withConstructorDefault(Effect.sync(() => PreviewAccount.cases.Unchosen.make({})))
     ),
     production: S.Option(Account).pipe(
       S.annotateKey({ description: "The chosen production account" }),
@@ -332,16 +391,8 @@ class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
       S.annotateKey({ description: "The login who approves production" }),
       S.withConstructorDefault(Effect.succeedNone)
     ),
-    previewByToken: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether credentials for previews are already named" }),
-      S.withConstructorDefault(Effect.succeed(false))
-    ),
     zoneHolder: S.Option(Account).pipe(
       S.annotateKey({ description: "The account holding the production zone" }),
-      S.withConstructorDefault(Effect.succeedNone)
-    ),
-    previewSubdomain: S.Option(S.String).pipe(
-      S.annotateKey({ description: "The previews’ workers.dev subdomain when known" }),
       S.withConstructorDefault(Effect.succeedNone)
     ),
     held: HeldAccounts.pipe(
@@ -361,7 +412,7 @@ export const setupOptions = (input: Pick<SetupOptions, Exclude<keyof SetupOption
 export const toolCall = (input: Pick<Call, "command" | "args">) => Call.make(input)
 
 /** The state before the first step, including any account already read using a token. */
-export const initialFound = (input: Pick<Found, "previewByToken" | "previewSubdomain">) => Found.make(input)
+export const initialFound = (input: Pick<Found, "preview">) => Found.make(input)
 
 /** Reconstructs the discovered state after one setup step. */
 export const updateFound: {

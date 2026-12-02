@@ -41,6 +41,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
@@ -163,12 +164,21 @@ export declare namespace NamedFilePath {
   export type Encoded = string
 }
 
-/** One component whose name breaks the rule: its line, from 1, the name at fault ("" for none), and the fault. */
-export interface ComponentNamesAt {
-  readonly line: number
-  readonly component: string
-  readonly fault: NameFault
-}
+/**
+ * One place that breaks the rule, its line from 1: a screen that declares no component at all, or a component whose
+ * name is at fault, with that name ("" for a default export with none) and the fault.
+ */
+export type ComponentNamesAt = Data.TaggedEnum<{
+  readonly Missing: { readonly line: number }
+  readonly Named: { readonly line: number; readonly component: string; readonly fault: Exclude<NameFault, "missing"> }
+}>
+
+/**
+ * The constructors, guards and match of `ComponentNamesAt`.
+ *
+ * @category models
+ */
+export const ComponentNamesAt = Data.taggedEnum<ComponentNamesAt>()
 
 /** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
 export type ComponentNamesRead = LawRead<ComponentNamesAt>
@@ -195,11 +205,12 @@ const startsWithStem =
 const byLine: Order.Order<ComponentNamesAt> = Order.mapInput(Order.Number, (at: ComponentNamesAt) => at.line)
 
 /** A second component in a screen: a constant the file draws is `constant`, any other `second`. */
-const secondOf = (component: UiComponent): ComponentNamesAt => ({
-  line: component.line,
-  component: component.name,
-  fault: component.declared === "value" ? "constant" : "second"
-})
+const secondOf = (component: UiComponent): ComponentNamesAt =>
+  ComponentNamesAt.Named({
+    line: component.line,
+    component: component.name,
+    fault: component.declared === "value" ? "constant" : "second"
+  })
 
 /** What a screen's components break: one named for the stem and nothing else. */
 const screenFaults = ({
@@ -209,7 +220,7 @@ const screenFaults = ({
   readonly stem: string
   readonly components: ReadonlyArray<UiComponent>
 }): ReadonlyArray<ComponentNamesAt> => {
-  if (A.isReadonlyArrayEmpty(components)) return [{ line: 1, component: "", fault: "missing" }]
+  if (A.isReadonlyArrayEmpty(components)) return [ComponentNamesAt.Missing({ line: 1 })]
   // The screen's one component is the one named for the stem; failing that the first it exports, failing that its first.
   const one = O.orElse(
     O.orElse(
@@ -220,13 +231,15 @@ const screenFaults = ({
   )
   return A.flatMap(components, (component): ReadonlyArray<ComponentNamesAt> => {
     if (!O.exists(one, (chosen) => chosen === component)) return [secondOf(component)]
-    if (component.name !== stem) return [{ line: component.line, component: component.name, fault: "unnamed" }]
+    if (component.name !== stem) {
+      return [ComponentNamesAt.Named({ line: component.line, component: component.name, fault: "unnamed" })]
+    }
     // Named for the stem, it still leaves the file under that name alone.
     return O.match(
       A.findFirst(exportedNames(component), (as) => as !== stem),
       {
         onNone: () => [],
-        onSome: (as) => [{ line: component.line, component: as, fault: "unnamed" }]
+        onSome: (as) => [ComponentNamesAt.Named({ line: component.line, component: as, fault: "unnamed" })]
       }
     )
   })
@@ -246,7 +259,7 @@ const componentFaults = ({
       (component) =>
         O.map(
           A.findFirst(A.prepend(exportedNames(component), component.name), (name) => !startsWithStem(stem)(name)),
-          (name): ComponentNamesAt => ({ line: component.line, component: name, fault: "prefix" })
+          (name): ComponentNamesAt => ComponentNamesAt.Named({ line: component.line, component: name, fault: "prefix" })
         )
     )
   )
@@ -332,11 +345,9 @@ export const namesFaultsOf = (input: {
     input.kind === "screen"
       ? A.appendAll(
           screenFaults(input),
-          A.map(input.nested, (component): ComponentNamesAt => ({
-            line: component.line,
-            component: component.name,
-            fault: "nested"
-          }))
+          A.map(input.nested, (component): ComponentNamesAt =>
+            ComponentNamesAt.Named({ line: component.line, component: component.name, fault: "nested" })
+          )
         )
       : componentFaults(input),
     byLine
