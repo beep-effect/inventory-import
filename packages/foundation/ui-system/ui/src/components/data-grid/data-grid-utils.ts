@@ -125,8 +125,38 @@ export const settle: {
 const toEffect = <T>(running: T | Effect.Effect<T, string>): Effect.Effect<T, string> =>
   Effect.isEffect(running) ? running : Effect.succeed(running)
 
+/**
+ * Local change: one file of a file cell, as the grid reads it wherever an entry comes in (a paste, a stored cell, a
+ * filter's options): text id, name and type, a size that is a count of bytes, and a URL that is text when there is
+ * one. An entry that does not read is left out where it enters; the entries that read are kept.
+ */
+class FileCellEntry extends S.Opaque<FileCellEntry, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String.annotateKey({ description: "The file's id in its cell" }),
+    name: S.String.annotateKey({ description: "The file's name" }),
+    size: S.Finite.check(S.isGreaterThanOrEqualTo(0)).annotateKey({ description: "The file's size, in bytes" }),
+    type: S.String.annotateKey({ description: "The file's media type" }),
+    url: S.String.pipe(S.UndefinedOr, S.optionalKey).annotateKey({
+      description: "Where the file is, when it has a URL"
+    })
+  }).annotate({ identifier: "FileCellEntry", description: "One file of a file cell, as the grid reads it" })
+) {}
+
+/** `FileCellEntry` as it is encoded. */
+declare namespace FileCellEntry {
+  export interface Encoded {
+    readonly id: string
+    readonly name: string
+    readonly size: number
+    readonly type: string
+    readonly url?: string | undefined
+  }
+}
+
+const isFileCellEntry = S.is(FileCellEntry)
+
 export function getIsFileCellData(item: unknown): item is FileCellData {
-  return typeof item === "object" && item !== null && "id" in item && "name" in item && "size" in item && "type" in item
+  return isFileCellEntry(item)
 }
 
 export function getTextCellValue(value: unknown): string {

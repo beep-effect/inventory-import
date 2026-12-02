@@ -28,6 +28,7 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 // Local change: `dual`, so `setInputFiles` can be piped (the shape rules' R3).
 import { dual, pipe } from "effect/Function"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -113,13 +114,6 @@ function getFileIcon(file: File) {
 
 type Direction = "ltr" | "rtl"
 
-interface FileState {
-  readonly file: File
-  readonly progress: number
-  readonly error?: string
-  readonly status: "idle" | "uploading" | "error" | "success"
-}
-
 /**
  * What a selector of `useFileUpload` reads. The files are a new list at each change, never changed in place, in the
  * order they were added, each `File` held once and found by reference.
@@ -147,9 +141,23 @@ const nothingStored: Stored = { files: [], dragOver: false, invalid: false, sync
 // Local change: the store's actions as a tagged union, so the reducer branches with `StoreAction.match` (every action
 // named, checked by the compiler), not a `switch`. An action is still written as a plain object.
 const AnyFile = S.instanceOf(File)
+
+/**
+ * Local change: one file's state as tagged cases, each made by its case: only a failed file holds a message, so an
+ * upload that starts again or succeeds carries no earlier failure.
+ */
+const FileState = LiteralKit(["idle", "uploading", "success", "error"]).toTaggedUnion("status")({
+  idle: { file: AnyFile, progress: S.Finite },
+  uploading: { file: AnyFile, progress: S.Finite },
+  success: { file: AnyFile, progress: S.Finite },
+  error: { file: AnyFile, progress: S.Finite, error: S.String }
+})
+type FileState = typeof FileState.Type
+
 const StoreAction = LiteralKit([
   "ADD_FILES",
   "SET_FILES",
+  "START_UPLOAD",
   "SET_PROGRESS",
   "SET_SUCCESS",
   "SET_ERROR",
@@ -160,6 +168,7 @@ const StoreAction = LiteralKit([
 ]).toTaggedUnion("type")({
   ADD_FILES: { files: S.Array(AnyFile) },
   SET_FILES: { files: S.Array(AnyFile) },
+  START_UPLOAD: { file: AnyFile },
   SET_PROGRESS: { file: AnyFile, progress: S.Finite },
   SET_SUCCESS: { file: AnyFile },
   SET_ERROR: { file: AnyFile, error: S.String },
@@ -206,7 +215,7 @@ const withFilesSetTo: {
 } = dual(2, (files: ReadonlyArray<FileState>, list: ReadonlyArray<File>): ReadonlyArray<FileState> => {
   const next = A.filter(files, (fileState) => A.some(list, (file) => file === fileState.file))
   for (const file of list) {
-    if (stateOf(next, file) === undefined) next.push({ file, progress: 0, status: "idle" })
+    if (stateOf(next, file) === undefined) next.push(FileState.cases.idle.make({ file, progress: 0 }))
   }
   return next
 })
@@ -354,6 +363,9 @@ const makeInstance: {
   const madeUrls = MutableHashSet.empty<string>()
   const invalidResets = MutableHashSet.empty<Fiber.Fiber<void>>()
   let frame = 0
+  // Local change: the latest progress each file reported, drawn in the next frame; one file's report never drops
+  // another's.
+  const reported = MutableHashMap.empty<File, number>()
   // The frames that start an accepted batch's upload, cancelled when the instance is let go.
   const uploadFrames = MutableHashSet.empty<number>()
   // Set by `release`: a progress report after it schedules nothing.
@@ -384,7 +396,7 @@ const makeInstance: {
         // One copy for the batch, so a picker given many files copies its list once, not once a file.
         const files = [...state.files]
         for (const file of action.files) {
-          const fresh: FileState = { file, progress: 0, status: "idle" }
+          const fresh = FileState.cases.idle.make({ file, progress: 0 })
           const at = A.findFirstIndex(files, (fileState) => fileState.file === file)
           if (O.isSome(at)) files[at.value] = fresh
           else files.push(fresh)
@@ -398,42 +410,45 @@ const makeInstance: {
 
       SET_FILES: (action) => ({ ...state, files: withFilesSetTo(state.files, action.files) }),
 
+      // Local change: an upload starts afresh, with no earlier failure; progress counts only while it is on its way,
+      // so a progress report that lands after the file succeeded or failed changes nothing.
+      START_UPLOAD: (action) =>
+        stateOf(state.files, action.file) === undefined
+          ? state
+          : {
+              ...state,
+              files: withFileState(state.files, FileState.cases.uploading.make({ file: action.file, progress: 0 }))
+            },
+
       SET_PROGRESS: (action) => {
         const fileState = stateOf(state.files, action.file)
-        if (fileState === undefined) return state
+        if (fileState === undefined || !FileState.guards.uploading(fileState)) return state
         return {
           ...state,
-          files: withFileState(state.files, {
-            ...fileState,
-            progress: action.progress,
-            status: "uploading"
-          })
+          files: withFileState(
+            state.files,
+            FileState.cases.uploading.make({ file: action.file, progress: action.progress })
+          )
         }
       },
 
-      SET_SUCCESS: (action) => {
-        const fileState = stateOf(state.files, action.file)
-        if (fileState === undefined) return state
-        return {
-          ...state,
-          files: withFileState(state.files, {
-            ...fileState,
-            progress: 100,
-            status: "success"
-          })
-        }
-      },
+      SET_SUCCESS: (action) =>
+        stateOf(state.files, action.file) === undefined
+          ? state
+          : {
+              ...state,
+              files: withFileState(state.files, FileState.cases.success.make({ file: action.file, progress: 100 }))
+            },
 
       SET_ERROR: (action) => {
         const fileState = stateOf(state.files, action.file)
         if (fileState === undefined) return state
         return {
           ...state,
-          files: withFileState(state.files, {
-            ...fileState,
-            error: action.error,
-            status: "error"
-          })
+          files: withFileState(
+            state.files,
+            FileState.cases.error.make({ file: action.file, progress: fileState.progress, error: action.error })
+          )
         }
       },
 
@@ -476,14 +491,17 @@ const makeInstance: {
     (progress: number): (file: File) => void
     (file: File, progress: number): void
   } = dual(2, (file: File, progress: number): void => {
-    if (released || frame !== 0) return
+    // A report that is not a number of percent (NaN, Infinity) says nothing of how far the file is, and is not drawn.
+    if (released || !Number.isFinite(progress)) return
+    MutableHashMap.set(reported, file, Math.min(Math.max(0, progress), 100))
+    if (frame !== 0) return
     frame = requestAnimationFrame(() => {
       frame = 0
-      dispatch({
-        type: "SET_PROGRESS",
-        file,
-        progress: Math.min(Math.max(0, progress), 100)
-      })
+      const drawnNow = A.fromIterable(reported)
+      MutableHashMap.clear(reported)
+      for (const [reportedFile, percent] of drawnNow) {
+        dispatch(StoreAction.cases.SET_PROGRESS.make({ file: reportedFile, progress: percent }))
+      }
     })
   })
 
@@ -491,7 +509,8 @@ const makeInstance: {
   const onFilesUpload = Effect.fnUntraced(
     function* (files: File[]): Effect.fn.Return<void, string> {
       for (const file of files) {
-        dispatch({ type: "SET_PROGRESS", file, progress: 0 })
+        MutableHashMap.remove(reported, file)
+        dispatch(StoreAction.cases.START_UPLOAD.make({ file }))
       }
 
       const onUpload = drawn.current.onUpload
@@ -501,14 +520,10 @@ const makeInstance: {
             onUpload(files, {
               onProgress,
               onSuccess: (file) => {
-                dispatch({ type: "SET_SUCCESS", file })
+                dispatch(StoreAction.cases.SET_SUCCESS.make({ file }))
               },
               onError: dual(2, (file: File, error: { readonly message: string }): void => {
-                dispatch({
-                  type: "SET_ERROR",
-                  file,
-                  error: error.message
-                })
+                dispatch(StoreAction.cases.SET_ERROR.make({ file, error: error.message }))
               })
             }),
           catch: (error) => (P.isError(error) ? error.message : "Upload failed")
@@ -516,7 +531,7 @@ const makeInstance: {
         if (upload !== undefined) yield* upload
       } else {
         for (const file of files) {
-          dispatch({ type: "SET_SUCCESS", file })
+          dispatch(StoreAction.cases.SET_SUCCESS.make({ file }))
         }
       }
     },
@@ -525,7 +540,7 @@ const makeInstance: {
         Effect.catch((message) =>
           Effect.sync(() => {
             for (const file of files) {
-              dispatch({ type: "SET_ERROR", file, error: message })
+              dispatch(StoreAction.cases.SET_ERROR.make({ file, error: message }))
             }
           })
         )
@@ -621,7 +636,7 @@ const makeInstance: {
     }
 
     if (invalid) {
-      dispatch({ type: "SET_INVALID", invalid })
+      dispatch(StoreAction.cases.SET_INVALID.make({ invalid }))
       // Each refusal clears the flag two seconds after it, as upstream's timers did; a timer still waiting when the
       // component leaves is cleared with it.
       const reset: Fiber.Fiber<void> = pageRuntime().runFork(
@@ -630,7 +645,7 @@ const makeInstance: {
           Effect.andThen(
             Effect.sync(() => {
               MutableHashSet.remove(invalidResets, reset)
-              dispatch({ type: "SET_INVALID", invalid: false })
+              dispatch(StoreAction.cases.SET_INVALID.make({ invalid: false }))
             })
           )
         )
@@ -639,7 +654,7 @@ const makeInstance: {
     }
 
     if (A.isReadonlyArrayNonEmpty(acceptedFiles)) {
-      dispatch({ type: "ADD_FILES", files: acceptedFiles })
+      dispatch(StoreAction.cases.ADD_FILES.make({ files: acceptedFiles }))
 
       if (isControlled && props.onValueChange != null) {
         const currentFiles = fileListOf(current().files)
@@ -919,7 +934,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     if (event.defaultPrevented) return
 
     event.preventDefault()
-    instance.dispatch({ type: "SET_DRAG_OVER", dragOver: true })
+    instance.dispatch(StoreAction.cases.SET_DRAG_OVER.make({ dragOver: true }))
   }
 
   const onDragEnter = (event: React.DragEvent<HTMLDivElement>) => {
@@ -928,7 +943,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     if (event.defaultPrevented) return
 
     event.preventDefault()
-    instance.dispatch({ type: "SET_DRAG_OVER", dragOver: true })
+    instance.dispatch(StoreAction.cases.SET_DRAG_OVER.make({ dragOver: true }))
   }
 
   const onDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
@@ -942,7 +957,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     }
 
     event.preventDefault()
-    instance.dispatch({ type: "SET_DRAG_OVER", dragOver: false })
+    instance.dispatch(StoreAction.cases.SET_DRAG_OVER.make({ dragOver: false }))
   }
 
   const onDrop = (event: React.DragEvent<HTMLDivElement>) => {
@@ -951,7 +966,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     if (event.defaultPrevented) return
 
     event.preventDefault()
-    instance.dispatch({ type: "SET_DRAG_OVER", dragOver: false })
+    instance.dispatch(StoreAction.cases.SET_DRAG_OVER.make({ dragOver: false }))
 
     const files = A.fromIterable(event.dataTransfer.files)
     const inputElement = instance.inputRef.current
@@ -966,7 +981,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     if (event.defaultPrevented) return
 
     event.preventDefault()
-    instance.dispatch({ type: "SET_DRAG_OVER", dragOver: false })
+    instance.dispatch(StoreAction.cases.SET_DRAG_OVER.make({ dragOver: false }))
 
     const items = event.clipboardData?.items
     if (items == null) return
@@ -1135,14 +1150,12 @@ function FileUploadItem(props: FileUploadItemProps) {
     messageId
   }
 
-  const statusText =
-    fileState.error !== undefined && Str.isNonEmpty(fileState.error)
-      ? `Error: ${fileState.error}`
-      : fileState.status === "uploading"
-        ? `Uploading: ${fileState.progress}% complete`
-        : fileState.status === "success"
-          ? "Upload complete"
-          : "Ready to upload"
+  const statusText = FileState.match(fileState, {
+    error: (failed) => `Error: ${failed.error}`,
+    uploading: (uploading) => `Uploading: ${uploading.progress}% complete`,
+    success: () => "Upload complete",
+    idle: () => "Ready to upload"
+  })
 
   const ItemPrimitive = asChild === true ? SlotPrimitive.Slot : "div"
 
@@ -1153,7 +1166,7 @@ function FileUploadItem(props: FileUploadItemProps) {
         id={id}
         aria-setsize={fileCount}
         aria-posinset={fileIndex}
-        aria-describedby={`${nameId} ${sizeId} ${statusId} ${fileState.error !== undefined && Str.isNonEmpty(fileState.error) ? messageId : ""}`}
+        aria-describedby={`${nameId} ${sizeId} ${statusId} ${FileState.guards.error(fileState) ? messageId : ""}`}
         aria-labelledby={nameId}
         data-slot="file-upload-item"
         dir={context.drawn.dir}
@@ -1257,7 +1270,7 @@ function FileUploadItemMetadata(props: FileUploadItemMetadataProps) {
           >
             {formatBytes(itemContext.fileState.file.size)}
           </span>
-          {itemContext.fileState.error && (
+          {FileState.guards.error(itemContext.fileState) && (
             <span id={itemContext.messageId} className="text-xs text-destructive">
               {itemContext.fileState.error}
             </span>
@@ -1391,10 +1404,7 @@ function FileUploadItemDelete(props: FileUploadItemDeleteProps) {
 
     if (itemContext.fileState === undefined || event.defaultPrevented) return
 
-    context.instance.dispatch({
-      type: "REMOVE_FILE",
-      file: itemContext.fileState.file
-    })
+    context.instance.dispatch(StoreAction.cases.REMOVE_FILE.make({ file: itemContext.fileState.file }))
   }
 
   if (itemContext.fileState === undefined) return null
@@ -1431,7 +1441,7 @@ function FileUploadClear(props: FileUploadClearProps) {
 
     if (event.defaultPrevented) return
 
-    context.instance.dispatch({ type: "CLEAR" })
+    context.instance.dispatch(StoreAction.cases.CLEAR.make({}))
   }
 
   const shouldRender = forceMount || fileCount > 0

@@ -267,6 +267,11 @@ interface TourInstance {
   readonly portal: React.RefObject<HTMLElement | null>
   /** The element focused before the tour opened, given the focus back when it closes. */
   readonly opener: React.RefObject<HTMLElement | null>
+  /**
+   * Local change: this opening of the tour, a new token each time it opens. Focus work a close deferred belongs to the
+   * opening that closed, and does nothing once a newer opening has started.
+   */
+  readonly opening: React.RefObject<object>
   /** Whether this open ended by the tour's own close (and its `onSkip` was already called). */
   readonly closedByTour: React.RefObject<boolean>
   readonly registration: (stepId: string) => Atom.Atom<StepInstance>
@@ -429,6 +434,7 @@ const whileOpen: {
   if (typeof document === "undefined") return
   const { registry } = tour
   tour.opener.current = activeElementOf(document)
+  tour.opening.current = {}
   tour.closedByTour.current = false
 
   // A microtask after the draw that opened it, before the browser paints.
@@ -467,7 +473,11 @@ function afterClose(tour: TourInstance): void {
     draw.onSkip?.()
   }
 
+  const closing = tour.opening.current
+  const opener = tour.opener.current
   afterThisTask(() => {
+    // Reopened meanwhile: the focus and the opener are the newer opening's.
+    if (tour.opening.current !== closing || openNow(tour)) return
     const container = tour.portal.current ?? document.body
     const closeAutoFocusEvent = new CustomEvent(CLOSE_AUTO_FOCUS, EVENT_OPTIONS)
     const onCloseAutoFocus = asListener(tour.drawn.current?.onCloseAutoFocus)
@@ -477,31 +487,38 @@ function afterClose(tour: TourInstance): void {
     }
     container.dispatchEvent(closeAutoFocusEvent)
 
-    if (!closeAutoFocusEvent.defaultPrevented) {
-      const elementToFocus = tour.opener.current
-      if (elementToFocus !== null && document.body.contains(elementToFocus)) {
-        elementToFocus.focus({ preventScroll: true })
-      }
+    if (!closeAutoFocusEvent.defaultPrevented && opener !== null && document.body.contains(opener)) {
+      opener.focus({ preventScroll: true })
     }
 
     tour.opener.current = null
   })
 }
 
-/** Upstream's `useScrollLock`, while a modal tour is open. */
+/**
+ * Upstream's `useScrollLock`, while a modal tour is open. Local change: the body's own inline declarations (value and
+ * priority) are kept before the lock and put back exactly after it; a property the body did not have is removed, so
+ * neither its stylesheet nor its own padding is overridden once the tour closes.
+ */
 function lockScroll(get: Atom.AtomContext): void {
   if (typeof document === "undefined") return
-  const originalStyle = window.getComputedStyle(document.body).overflow
+  const { style } = document.body
   const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth
+  const kept = A.map(
+    ["overflow", "padding-right"],
+    (name) => [name, style.getPropertyValue(name), style.getPropertyPriority(name)] as const
+  )
 
-  document.body.style.overflow = "hidden"
+  style.setProperty("overflow", "hidden")
   if (scrollbarWidth > 0) {
-    document.body.style.paddingRight = `${scrollbarWidth}px`
+    style.setProperty("padding-right", `${scrollbarWidth}px`)
   }
 
   get.addFinalizer(() => {
-    document.body.style.overflow = originalStyle
-    document.body.style.paddingRight = ""
+    for (const [name, value, priority] of kept) {
+      if (Str.isEmpty(value)) style.removeProperty(name)
+      else style.setProperty(name, value, priority)
+    }
   })
 }
 
@@ -515,6 +532,7 @@ function makeTour(registry: AtomRegistry.AtomRegistry): TourInstance {
     drawn: { current: null },
     portal: { current: null },
     opener: { current: null },
+    opening: { current: {} },
     closedByTour: { current: false },
     // A step is listed while it is mounted, in the order the steps mounted, as upstream's `addStep` and `removeStep`.
     registration: Atom.family((stepId: string) =>
@@ -801,7 +819,10 @@ const startFocusTrap: {
 
     if (openNow(tour)) return
 
+    const closing = tour.opening.current
     afterThisTask(() => {
+      // Local change: a tour reopened meanwhile keeps its focus; this close's work belongs to the opening that closed.
+      if (tour.opening.current !== closing || openNow(tour)) return
       const onCloseAutoFocus = asListener(tour.drawn.current?.onCloseAutoFocus)
       const closeAutoFocusEvent = new CustomEvent(CLOSE_AUTO_FOCUS, EVENT_OPTIONS)
       if (onCloseAutoFocus !== undefined) {
