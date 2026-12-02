@@ -98,6 +98,7 @@ import type {
   UpdateCellsOptions
 } from "@inventory/ui/components/data-grid/data-grid-types"
 import {
+  GridActionFailed,
   NavigationDirections,
   getCellKey,
   getColumnValueReader,
@@ -112,6 +113,7 @@ import {
   getTabTargetCell,
   parsePastedCellValue,
   parseTsv,
+  saidInstead,
   serializeCellValue,
   // Local change: adapt row callbacks to Effect at the grid boundary.
   settle,
@@ -1911,8 +1913,17 @@ const writeSelectedCells: {
 
       yield* Effect.tryPromise({
         try: () => navigator.clipboard.writeText(serialized.text),
-        catch: (error) => (P.isError(error) ? error.message : `Failed to ${isCut ? "cut" : "copy"} to clipboard`)
-      })
+        catch: (cause) => GridActionFailed.make({ cause })
+      }).pipe(
+        Effect.catchTag(
+          "GridActionFailed",
+          saidInstead(
+            isCut
+              ? "The cells were not cut. Allow this page to use the clipboard, then cut again."
+              : "The cells were not copied. Allow this page to use the clipboard, then copy again."
+          )
+        )
+      )
       if (isCut) table.setCutCellGrid(serialized.cellGrid)
       else if (A.isReadonlyArrayNonEmpty(table.atoms.cutCellGrid.get())) table.resetCutCellGrid(true)
       notify?.({
@@ -2090,7 +2101,6 @@ const pasteCells: {
   Effect.fnUntraced(
     function* (table: DataGridInstance, { expandRows = false }: PasteCellsOptions): Effect.fn.Return<void, string> {
       const { readOnly, createRow, onClipboardNotice: notify } = table.options
-      const fallback = "Failed to paste. Please try again."
       if (readOnly === true) return
 
       const focusedCell = table.getFocusedCell()
@@ -2102,8 +2112,13 @@ const pasteCells: {
         ? pasteDialog.clipboardText
         : yield* Effect.tryPromise({
             try: () => navigator.clipboard.readText(),
-            catch: (error) => (P.isError(error) ? error.message : fallback)
-          })
+            catch: (cause) => GridActionFailed.make({ cause })
+          }).pipe(
+            Effect.catchTag(
+              "GridActionFailed",
+              saidInstead("Nothing was pasted. Allow this page to use the clipboard, then paste again.")
+            )
+          )
       if (Str.isEmpty(clipboardText)) return
 
       const target = getPasteTarget(
@@ -2125,7 +2140,10 @@ const pasteCells: {
         if (expandRows) {
           const newRows: RowData[] = []
           for (let i = 0; i < rowsNeeded; i++) {
-            const row = yield* settle(() => createRow({ reason: "paste" }), fallback)
+            const row = yield* settle(
+              () => createRow({ reason: "paste" }),
+              "Nothing was pasted: the rows it needs were not added. Try the paste again."
+            )
             if (row != null) newRows.push(row)
           }
           runWithReason(table, "paste", () => table.addRows(newRows, {}))
