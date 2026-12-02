@@ -46,8 +46,8 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import type { Layer } from "./Kinds.schema.ts"
-import { layerOf } from "./Kinds.schema.ts"
+import { readFolderPath } from "../../Text.schema.ts"
+import { Layer, layerOf } from "./Kinds.schema.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import {
   Standing,
@@ -72,7 +72,7 @@ import {
   readsTest
 } from "./internal/moduleFoldersCode.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
-import { isVendoredUi, uiPackages } from "./internal/uiPackages.ts"
+import { isVendoredUi, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/ModuleFolders.rules")
 
@@ -261,14 +261,14 @@ const modulePackageOf = ({
   readonly declared: Declared
   readonly modules: ReadonlyArray<string>
 }): ModulePackage => {
-  const sourceRoot = ui.layer === "app" ? ui.folder : `${ui.dir}src/`
+  const sourceRoot = sourceRootOf(ui)
   return ModulePackage.make({
     dir: ui.dir,
     sourceRoot,
     testRoot: `${ui.dir}test/${Str.slice(`${ui.dir}src/`.length)(sourceRoot)}`,
     modules,
     rootStems: O.toArray(O.map(declared.context, contextStem)),
-    entry: ui.layer === "app" ? appEntry : []
+    entry: Layer.is.app(ui.layer) ? appEntry : []
   })
 }
 
@@ -292,19 +292,23 @@ export const moduleFolders = Effect.fn("ModuleFolders.moduleFolders")(function* 
   }
   const repo = yield* Repo
   const workspaces = yield* repo.workspaces
-  const declared: ReadonlyArray<Declared> = A.map(workspaces, (workspace): Declared => {
-    const rel = repo.relative(workspace.dir, repo.root)
-    const dir = Str.endsWith("/")(rel) ? rel : `${rel}/`
-    const family = O.flatMap(workspace.manifest.beep, (block) => block.family)
-    const layer = O.flatMap(workspace.manifest.beep, (block) => block.layer)
-    return {
-      dir,
-      manifest: `${dir}package.json`,
-      layer: layerOf({ dir: rel, family, layer }),
-      context: O.flatMap(workspace.manifest.beep, (block) => block.context),
-      modules: O.flatMap(workspace.manifest.beep, (block) => block.modules)
-    }
-  })
+  const declared: ReadonlyArray<Declared> = yield* Effect.forEach(
+    workspaces,
+    Effect.fnUntraced(function* (workspace): Effect.fn.Return<Declared> {
+      const rel = repo.relative(workspace.dir, repo.root)
+      const dir = yield* readFolderPath(rel)
+      const family = O.flatMap(workspace.manifest.beep, (block) => block.family)
+      const layer = O.flatMap(workspace.manifest.beep, (block) => block.layer)
+      return {
+        dir,
+        manifest: `${dir}package.json`,
+        layer: layerOf({ dir: rel, family, layer }),
+        context: O.flatMap(workspace.manifest.beep, (block) => block.context),
+        modules: O.flatMap(workspace.manifest.beep, (block) => block.modules)
+      }
+    }),
+    { concurrency: 1 }
+  )
   const byDir = R.fromEntries(A.map(declared, (one) => [one.dir, one] as const))
   const ui = yield* uiPackages()
   const modular = A.filter(ui, hasModuleFolders)

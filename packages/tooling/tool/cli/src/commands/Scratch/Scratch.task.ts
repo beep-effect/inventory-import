@@ -75,6 +75,30 @@ export const oldAfterDays = 30
 export const largeAfterFiles = 200
 
 /**
+ * Where an experiment may graduate to, as a path from the root: outside the scratchpad, inside the repository, and
+ * with no space in it. Whether it is there is asked of the disk, not of the path.
+ *
+ * @example S.is(GraduationPath)("packages/x/src/Y.ts") // true
+ * @example S.is(GraduationPath)("scratchpad/y") // false
+ * @category schemas
+ */
+export const GraduationPath = S.String.check(
+  S.isPattern(/^\S*$/, { expected: "a path with no space in it" }),
+  S.makeFilter(
+    (path: string) => path !== scratchpad && !Str.startsWith(`${scratchpad}/`)(path) && !Str.startsWith("..")(path),
+    { expected: "a path inside the repository and outside the scratchpad" }
+  )
+).pipe($I.annoteSchema("GraduationPath", { description: "Where an experiment may graduate to, from the root" }))
+
+/** The decoded value of `GraduationPath`. */
+export type GraduationPath = typeof GraduationPath.Type
+
+/** The encoded value of `GraduationPath`, written out. */
+export declare namespace GraduationPath {
+  export type Encoded = string
+}
+
+/**
  * Where an experiment stands. Only `open` is ever in a note: an experiment that graduated or was dropped has no
  * folder, and its line in the log says which.
  *
@@ -1213,9 +1237,7 @@ export const scratchEnd: {
     const to = O.map(options.to, (path) => repo.relative(repo.resolve(path), repo.root))
     if (O.isSome(to)) {
       const target = repo.join(repo.root, to.value)
-      const inside =
-        to.value === scratchpad || Str.startsWith(`${scratchpad}/`)(to.value) || Str.startsWith("..")(to.value)
-      if (inside || /\s/.test(to.value) || !(yield* repo.exists(target))) {
+      if (!S.is(GraduationPath)(to.value) || !(yield* repo.exists(target))) {
         return yield* refuse(
           to.value,
           `an experiment graduates to where its code now is: a file or folder of this repository outside the scratchpad, with no space in its path. ${to.value} is not one. Move the code first, then graduate`

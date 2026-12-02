@@ -8,10 +8,26 @@
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { LogName } from "./Decisions.schema.ts"
+
 /** The file names of a log: a packet's decisions, and a goal's field verdicts. */
-export const logNames: ReadonlyArray<string> = ["DECISIONS.md", "VERDICTS.md"]
+export const logNames: ReadonlyArray<string> = LogName.literals
+
+/** What a log's entries become: the folder beside it they go to, and the type each file is given. */
+const logEntries: (name: LogName) => { readonly folder: string; readonly type: string } = LogName.match({
+  "DECISIONS.md": () => ({ folder: "decisions", type: "Decision" }),
+  "VERDICTS.md": () => ({ folder: "verdicts", type: "Verdict" })
+})
+
+/** What the entries of a log become, a decisions log's for a file of any other name. */
+export const logEntriesOf = (log: string): { readonly folder: string; readonly type: string } =>
+  O.match(S.decodeUnknownOption(LogName)(baseName(log)), {
+    onNone: () => logEntries("DECISIONS.md"),
+    onSome: logEntries
+  })
 
 /** The last segment of a path. */
 export const baseName = (file: string): string =>
@@ -36,7 +52,7 @@ export const isNamed = (file: string): boolean => /^\d{4}-\d{2}-\d{2}-[a-z0-9]+(
 /** The folder a log's entries go to: `decisions` beside `DECISIONS.md`, `verdicts` beside `VERDICTS.md`. */
 export const folderFor = (log: string): string => {
   const folder = folderOf(log)
-  const name = baseName(log) === "VERDICTS.md" ? "verdicts" : "decisions"
+  const name = logEntriesOf(log).folder
   return Str.isEmpty(folder) ? name : `${folder}/${name}`
 }
 

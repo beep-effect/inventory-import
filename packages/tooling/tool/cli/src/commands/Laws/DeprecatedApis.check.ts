@@ -38,7 +38,7 @@ import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { readerOf } from "../../Text.schema.ts"
+import { CodeFile, readerOf } from "../../Text.schema.ts"
 import { silencedBy, silencings } from "./internal/directives.ts"
 import { committedFiles } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
@@ -49,7 +49,7 @@ const $I = $RepoCliId.create("commands/Laws/DeprecatedApis.rules")
 const profile = ".oxlintrc.deprecated-apis.jsonc"
 
 /** A code file, by its name: TypeScript or JavaScript, wherever it is. */
-const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
+const isCode = S.is(CodeFile)
 
 /**
  * The folders that are not read, each from the root with its closing slash. `.agents/` holds the agent skills, copied

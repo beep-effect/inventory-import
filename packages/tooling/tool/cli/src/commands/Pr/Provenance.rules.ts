@@ -23,7 +23,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Harness } from "./Provenance.schema.ts"
-import { Footer, Packet, Place, PrNumber, Role, Session, SessionFacts } from "./Provenance.schema.ts"
+import { Footer, Packet, PacketFromPath, Place, PrNumber, Role, Session, SessionFacts } from "./Provenance.schema.ts"
 
 const $I = $RepoCliId.create("commands/Pr/Provenance.rules")
 
@@ -41,7 +41,6 @@ export const VISIBLE_SESSIONS = 6
 const FooterJson = S.fromJsonString(Footer, { space: 2 })
 const encodeTwin = S.encodeEffect(FooterJson)
 const decodeTwin = S.decodeUnknownOption(FooterJson)
-const decodePacket = S.decodeUnknownOption(Packet)
 const sameSession = S.toEquivalence(Session)
 
 /** A body as GitHub may hand it back after an edit in the browser: one kind of line ending. */
@@ -264,11 +263,7 @@ export const spliceFooter: {
  */
 export const packetsOf = (paths: ReadonlyArray<string>): ReadonlyArray<Packet> =>
   pipe(
-    A.getSomes(
-      A.map(paths, (path) =>
-        O.flatMap(Str.match(/^([^/]+)\/([^/]+)\/./)(path), (found) => decodePacket({ root: found[1], slug: found[2] }))
-      )
-    ),
+    A.getSomes(A.map(paths, (path) => S.decodeOption(PacketFromPath)(path))),
     A.dedupeWith(S.toEquivalence(Packet)),
     A.sort(Order.mapInput(Order.String, packetText))
   )

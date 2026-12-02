@@ -86,6 +86,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
@@ -313,11 +314,7 @@ const listed = (names: ReadonlyArray<string>): string =>
   })
 
 /** The law a ledger is kept for, by its shard's name: `block-files` of `ledgers/block-files.json`. */
-const lawOf = (shard: string): string =>
-  O.getOrElse(
-    O.flatMap(Str.match(/^ledgers\/(.+)\.json$/)(shard), (found) => A.get(found, 1)),
-    () => shard
-  )
+const lawOf = (shard: string): string => O.getOrElse(S.decodeOption(LedgerShard)(shard), () => shard)
 
 /**
  * What the marker of the ledger `path` says against the rules its law hands (`rules`, in the law's order): `now` is
@@ -528,6 +525,90 @@ export const standingWords: {
  * @example ledgerShard("waits") // "ledgers/waits.json"
  */
 export const ledgerShard = (law: string): string => `ledgers/${law}.json`
+
+/**
+ * A root ledger's path, read for its law: `block-files` of `ledgers/block-files.json`; encoded, `ledgerShard` of the law.
+ *
+ * @example S.decodeOption(LedgerShard)("ledgers/block-files.json") // Some("block-files")
+ * @category schemas
+ */
+export const LedgerShard = S.String.check(
+  S.isPattern(/^ledgers\/.+\.json$/, { expected: "a path of the form ledgers/<law>.json" })
+).pipe(
+  S.decodeTo(S.String, {
+    decode: SchemaGetter.transform((shard: string) =>
+      Str.slice("ledgers/".length, shard.length - ".json".length)(shard)
+    ),
+    encode: SchemaGetter.transform(ledgerShard)
+  }),
+  $I.annoteSchema("LedgerShard", { description: "A root ledger's path, ledgers/<law>.json, read for its law" })
+)
+
+/** The decoded value of `LedgerShard`. */
+export type LedgerShard = typeof LedgerShard.Type
+
+/** The encoded value of `LedgerShard`, written out. */
+export declare namespace LedgerShard {
+  export type Encoded = string
+}
+
+/**
+ * One committed ledger part, taken apart: the package folder it is kept under (none at the root) and its file's name.
+ *
+ * @category schemas
+ */
+export class LedgerPartParts extends S.Opaque<LedgerPartParts, { readonly brand: unique symbol }>()(
+  S.Struct({
+    folder: S.Option(S.String).pipe(
+      S.annotateKey({ description: "The folder the ledgers folder is in, from the root; none for the root's" })
+    ),
+    name: S.String.pipe(S.annotateKey({ description: "The part's file name, such as block-files.json" }))
+  }).pipe($I.annoteSchema("LedgerPartParts", { description: "A committed ledger part, taken apart" }))
+) {}
+
+/** The encoded value of `LedgerPartParts`, written out. */
+export declare namespace LedgerPartParts {
+  export interface Encoded {
+    readonly folder: O.Option<string>
+    readonly name: string
+  }
+}
+
+/** A ledger part's path taken apart, once its form is checked: the name last, the `ledgers` folder before it. */
+const ledgerPartOf = (path: string): LedgerPartParts.Encoded => {
+  const segments = Str.split("/")(path)
+  return {
+    folder: O.liftPredicate(A.join(A.dropRight(segments, 2), "/"), Str.isNonEmpty),
+    name: A.lastNonEmpty(segments)
+  }
+}
+
+/**
+ * A path in a committed tree that is a ledger part, at the root (`ledgers/<name>.json`) or under a folder
+ * (`<folder>/ledgers/<name>.json`), decoded into that folder and name; encoded, the path as written.
+ *
+ * @example S.decodeOption(LedgerPart)("packages/review/ledgers/words.json") // Some({ folder: Some("packages/review"), name: "words.json" })
+ * @category schemas
+ */
+export const LedgerPart = S.String.check(
+  S.isPattern(/^(?:.+\/)?ledgers\/[^/]+\.json$/, { expected: "a path of the form [<folder>/]ledgers/<name>.json" })
+).pipe(
+  S.decodeTo(LedgerPartParts, {
+    decode: SchemaGetter.transform(ledgerPartOf),
+    encode: SchemaGetter.transform(({ folder, name }: LedgerPartParts.Encoded) =>
+      O.match(folder, { onNone: () => `ledgers/${name}`, onSome: (head) => `${head}/ledgers/${name}` })
+    )
+  }),
+  $I.annoteSchema("LedgerPart", { description: "A committed ledger part's path, taken apart" })
+)
+
+/** The decoded value of `LedgerPart`. */
+export type LedgerPart = typeof LedgerPart.Type
+
+/** The encoded value of `LedgerPart`, written out. */
+export declare namespace LedgerPart {
+  export type Encoded = string
+}
 
 /**
  * The folders of the packages a ledger is kept in, from the files git lists: each folder under `apps/` or `packages/`
