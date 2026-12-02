@@ -1,0 +1,33 @@
+/**
+ * What a form-level validator said of no box, as TanStack groups it.
+ *
+ * @packageDocumentation
+ */
+
+import type * as A from "effect/Array"
+import * as S from "effect/Schema"
+
+import { $FormId } from "../internal/identity.ts"
+import { ErrorMessage } from "./ErrorMessage.value.ts"
+
+const $I = $FormId.create("Form")
+
+/**
+ * A form-level validator's issues as TanStack groups them: a record of issues by path, those of no box under the empty
+ * path. Only that path is read: the first issue there is what the validator said of the whole form, and the issues of
+ * a box stay on the box.
+ */
+export class NoBoxIssues extends S.Opaque<NoBoxIssues, { readonly brand: unique symbol }>()(
+  S.Struct({
+    "": S.NonEmptyArray(ErrorMessage).pipe(
+      $I.annoteKey("NoBoxIssues.noBox", { description: "The issues a form-level validator said of no box" })
+    )
+  }).pipe($I.annoteSchema("NoBoxIssues", { description: "A form-level validator's issues, grouped by path" }))
+) {}
+
+/** `NoBoxIssues` as it is encoded. */
+export declare namespace NoBoxIssues {
+  export interface Encoded {
+    readonly "": A.NonEmptyReadonlyArray<ErrorMessage.Encoded>
+  }
+}
