@@ -42,7 +42,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { readRemoteRefs, readStatusEntries } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import { Pin, PinnedPackage, TarMember } from "./Alchemy.schema.ts"
+import { CommitSha, Pin, PinnedPackage, TarMember } from "./Alchemy.schema.ts"
 import { alchemyCheck, integrityOf, readPin, workspaceManifests } from "./AlchemyCheck.check.ts"
 import { inTerminal, installWithoutRegistry } from "./AlchemyInstall.task.ts"
 import {
@@ -569,7 +569,7 @@ export const alchemyRepin = Effect.fn("AlchemyRepin.alchemyRepin")(function* ({
   const sourcesFile = repo.join(repo.root, vendorFolder, "sources.json")
   const pinned = (yield* repo.exists(sourcesFile)) ? O.some((yield* readPin).commit) : O.none()
   const named = asked === "main" ? yield* headOfMain : asked
-  if (!/^[0-9a-f]{7,40}$/.test(named))
+  if (!S.is(CommitSha)(named))
     return yield* stop(`${pythonRepr(named)} is not a commit: give at least its first seven characters, or "main"`)
   const commit = Str.slice(0, 7)(named)
   if (O.isSome(pinned) && pinned.value !== commit)

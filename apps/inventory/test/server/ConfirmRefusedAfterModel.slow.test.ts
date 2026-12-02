@@ -9,6 +9,7 @@
 
 import { afterEach, beforeEach, expect, layer } from "@effect/vitest"
 import { assertNone, assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -19,11 +20,12 @@ import * as HttpApiTest from "effect/http-api/HttpApiTest"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
+import { DraftBusy, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -41,7 +43,12 @@ import { upload } from "./support/upload.ts"
 const beforeCommit = MutableRef.make(
   O.none<(store: ImportStore["Service"]) => Effect.Effect<unknown, StorageUnavailable>>()
 )
-const nothingWaiting = () => MutableRef.set(beforeCommit, O.none())
+/** While true, every confirm write answers that an item its judgement read changed, and writes nothing. */
+const itemsKeepChanging = MutableRef.make(false)
+const nothingWaiting = () => {
+  MutableRef.set(beforeCommit, O.none())
+  MutableRef.set(itemsKeepChanging, false)
+}
 beforeEach(nothingWaiting)
 afterEach(nothingWaiting)
 
@@ -52,13 +59,15 @@ const Around = Layer.effect(
     const inner = yield* ImportStore
     const commit: ImportStoreShape["commit"] = (write) =>
       Effect.suspend(() =>
-        O.match(MutableRef.get(beforeCommit), {
-          onNone: () => inner.commit(write),
-          onSome: (run) => {
-            MutableRef.set(beforeCommit, O.none())
-            return Effect.andThen(run(inner), inner.commit(write))
-          }
-        })
+        MutableRef.get(itemsKeepChanging)
+          ? Effect.succeed(Confirmed.cases.itemsChanged.make({}))
+          : O.match(MutableRef.get(beforeCommit), {
+              onNone: () => inner.commit(write),
+              onSome: (run) => {
+                MutableRef.set(beforeCommit, O.none())
+                return Effect.andThen(run(inner), inner.commit(write))
+              }
+            })
       )
     const beginUpload: ImportStoreShape["beginUpload"] = inner.beginUpload
     const findUpload: ImportStoreShape["findUpload"] = inner.findUpload
@@ -139,11 +148,12 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
       | Effect.Error<ReturnType<typeof upload>>
       | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
       | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
+      | Effect.Error<ReturnType<TestClient["activity"]["recent"]>>
       | ImportView
       | Cause.NoSuchElementError,
-      TestApiNeeds<"imports">
+      TestApiNeeds<"imports" | "activity">
     > {
-      const client = yield* HttpApiTest.groups(Api, ["imports"])
+      const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const marcus = as("mem_marcus")
       const view = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
       // Dana leaves row 3 out on another screen, between the model's answer and the store's write.
@@ -183,7 +193,65 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
           payload: ConfirmRequest.make({ ...pressed(after), revision: after.revision, madeOn: {}, set: {}, clear: [] })
         })
         .pipe(marcus)
-      expect([confirmed.status, O.map(confirmed.result, (result) => result.created)]).toEqual(["imported", O.some(24)])
+      expect(confirmed.status).toBe("imported")
+      // The outcomes add up to the file's 25 rows: 24 imported, Dana's row 3 not imported.
+      const result = yield* Effect.fromOption(confirmed.result)
+      expect([
+        result.created,
+        result.notImported,
+        result.created + result.updated + result.already + result.notImported + result.takenBack
+      ]).toEqual([24, 1, 25])
+      // Activity says the refused press was tried and changed nothing, once.
+      const trail = yield* client.activity.recent().pipe(marcus)
+      const failed = A.filter(trail, (line) => line.action === "Import failed, nothing was written")
+      expect(A.map(failed, (line) => [line.detail, line.actorName])).toEqual([["items_clean.csv", "Marcus Oyelaran"]])
+    })
+  )
+
+  it.effect(
+    "refused as busy after the items kept changing is said so, writes nothing, and the next press is written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<ReturnType<typeof stage>>
+      | Effect.Error<ReturnType<typeof upload>>
+      | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
+      | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
+      | Effect.Error<ReturnType<TestClient["activity"]["recent"]>>
+      | ImportView
+      | Cause.NoSuchElementError,
+      TestApiNeeds<"imports" | "activity">
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
+      const marcus = as("mem_marcus")
+      const view = yield* upload({ client, table: yield* stage(new File([clean], "items_busy.csv")) }).pipe(marcus)
+      // Every try the model takes is answered by D1 with an item changed under the judgement, until the tries run out.
+      MutableRef.set(itemsKeepChanging, true)
+      const payload = ConfirmRequest.make({ ...pressed(view), revision: view.revision, madeOn: {}, set: {}, clear: [] })
+      const refused = yield* client.imports.commit({ params: { id: view.id }, payload }).pipe(marcus, Effect.flip)
+      assertTrue(S.is(DraftBusy)(refused), "expected the confirm refused as DraftBusy")
+      MutableRef.set(itemsKeepChanging, false)
+      const after = yield* client.imports.get({ params: { id: view.id } }).pipe(marcus)
+      expect([after.status, after.revision]).toEqual(["open", view.revision])
+      // Pressed again once the items are still: it is written, and the outcomes add up to the file's
+      // rows (the test before stored most of them already).
+      const confirmed = yield* client.imports
+        .commit({
+          params: { id: after.id },
+          payload: ConfirmRequest.make({ ...pressed(after), revision: after.revision, madeOn: {}, set: {}, clear: [] })
+        })
+        .pipe(marcus)
+      const result = yield* Effect.fromOption(confirmed.result)
+      expect([
+        confirmed.status,
+        result.created + result.already,
+        result.created + result.updated + result.already + result.notImported + result.takenBack
+      ]).toEqual(["imported", 25, 25])
+      const trail = yield* client.activity.recent().pipe(marcus)
+      const failed = A.filter(
+        trail,
+        (line) => line.action === "Import failed, nothing was written" && line.detail === "items_busy.csv"
+      )
+      expect(failed.length).toBe(1)
     })
   )
 })

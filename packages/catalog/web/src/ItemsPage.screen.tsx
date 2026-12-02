@@ -68,6 +68,7 @@ import { catalogKeys } from "./Catalog.data.ts"
 import { catalogApi } from "./Catalog.runtime.ts"
 import { ItemEditor } from "./ItemEditor.screen.tsx"
 import { itemsPage, itemsQuestion, itemsTable } from "./Items.atoms.ts"
+import { filterTooLongSentence, searchTooLongSentence } from "./Items/ItemsAsked.rules.ts"
 import { lazyScreen } from "./LazyScreen.atoms.ts"
 import { TableAssistant, keptVisibility } from "./TableAssistant.screen.tsx"
 import { VendoredTable } from "./internal/dataTable.adapter.ts"
@@ -710,11 +711,16 @@ export function ItemsPage() {
   const all = O.map(found, (data) => data.total)
   const searched = query.globalFilter
   const leftOut = wordsLeftOut(searched)
+  // A question the server would refuse is not asked: the page names the limit and the way back.
+  const tooLong = O.orElse(
+    O.map(searchTooLongSentence(searched), (sentence) => ({ sentence, clear: "search" as const })),
+    () => O.map(filterTooLongSentence(query.filters), (sentence) => ({ sentence, clear: "filters" as const }))
+  )
   // While searching with no order chosen, the line says how the rows are ordered: no heading shows it.
   const order = searching && A.isReadonlyArrayEmpty(query.sorting) ? ", best matches first" : ""
   // The header's line: a bar of its own height while the count is on its way, nothing once the page failed.
   const line = O.match(total, {
-    onNone: () => (O.isNone(page.error) ? <PageHeaderLine loading /> : null),
+    onNone: () => (O.isNone(page.error) && O.isNone(tooLong) ? <PageHeaderLine loading /> : null),
     onSome: (total) => {
       const counted = O.match(all, {
         onNone: () => `${whole.format(total)} ${total === 1 ? "item" : "items"}`,
@@ -812,7 +818,25 @@ export function ItemsPage() {
           </PageHeaderActions>
         ) : null}
       </PageHeader>
-      {O.isSome(page.error) ? (
+      {O.isSome(tooLong) ? (
+        <div className="px-4 sm:px-9">
+          <Alert>
+            <AlertTitle>The items were not read</AlertTitle>
+            <AlertDescription>
+              {tooLong.value.sentence}
+              {tooLong.value.clear === "search" ? (
+                <Button variant="outline" size="sm" onClick={clearSearch}>
+                  Clear the search
+                </Button>
+              ) : (
+                <Button variant="outline" size="sm" onClick={() => table.resetColumnFilters()}>
+                  Clear the filters
+                </Button>
+              )}
+            </AlertDescription>
+          </Alert>
+        </div>
+      ) : O.isSome(page.error) ? (
         <div className="px-4 sm:px-9">
           <Alert variant="destructive">
             <AlertTitle>The items could not be loaded</AlertTitle>
