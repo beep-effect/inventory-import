@@ -83,6 +83,7 @@ Benjamin.
 | 39 | The import page placeholder shows the page's own step (`Workspace.component.tsx:116`) | 16 | `@inventory/app` (web) | ui-grammar step 13 | Seen on screen: a reload on Review shows the Review placeholder | todo |
 | 40 | `AiStatus` and `AiCheck` change shape together (`Api.contract.ts:61`, `:117`) | 18 | `@inventory/app` (API) | version 2 of the API document, which no goal opens yet | Nothing is built now | todo |
 | 41 | The vocabulary's coherence rules stay in the gate | 21 | `@beep/vocabulary` | nothing | Nothing changes, as the answer says | done |
+| 42 | Keep or replace shows each changed field as Items holds it beside the file's value: the row's question names every field in #660's line shape; Keep and Replace each name their side, at most three fields, then "and N more" ([decision](decisions/2026-12-01-keep-or-replace-shows-the-stored-values.md)) | the orchestrator, under Benjamin's delegation | `@inventory/catalog-domain`, `@inventory/catalog-web` | nothing | Seen on screen: a fresh import of the changed sample, with one field and with four or more, and the dialog at about 390 px | doing |
 
 ## For beep-effect
 
