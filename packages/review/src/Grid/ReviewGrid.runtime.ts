@@ -26,6 +26,7 @@ import { Entry } from "../Draft/values/Entry.value.ts"
 import type { FixGroup } from "../Draft/values/FixGroup.value.ts"
 import { RowView } from "../Draft/values/RowView.value.ts"
 import { AtomContext } from "../Region/AtomContext.rules.ts"
+import { ownedFrames } from "../Region/Frames.browser.ts"
 import { regionLayout } from "../Region/RegionLayout.atoms.ts"
 import type { RegionTable } from "../Region/RegionTable.runtime.ts"
 import type { Region } from "../Region/ReviewRegion.runtime.ts"
@@ -219,6 +220,8 @@ export const makeGrid: {
 } = dual(2, (input: { readonly region: Region; readonly table: RegionTable }, ctx: Atom.AtomContext): Grid => {
   const { region, table } = input
   const registry = ctx.registry
+  // The redraws queued after the list moves are cancelled with the grid: none runs on a registry already let go.
+  const frame = ownedFrames(ctx)
   const readOnly = region.input.readOnly
   const rowAction = region.input.rowAction
   const banding = Atom.map(rowAction, O.isNone)
@@ -421,7 +424,7 @@ export const makeGrid: {
   const afterDraw = () => list._willUpdate()
   const told = () => {
     registry.update(heard, (n) => n + 1)
-    requestAnimationFrame(afterDraw)
+    frame(afterDraw)
   }
   const list: Lines = new Virtualizer<HTMLDivElement, Element>({
     count: registry.get(entries).length,
@@ -444,7 +447,7 @@ export const makeGrid: {
     if (list.options.count === lines.length) return
     list.setOptions({ ...list.options, count: lines.length })
     registry.update(given, (n) => n + 1)
-    requestAnimationFrame(afterDraw)
+    frame(afterDraw)
   })
   // The lines' number and the list's agree, but for the moment between the lines being worked out and the list being
   // given their number (the same change): a read then keeps what it had, and `given` reads it again a moment later.

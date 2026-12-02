@@ -40,7 +40,6 @@ import { ReviewText } from "../Draft/ReviewText.rules.ts"
 import { fixableBy, viewRows } from "../Draft/Standing.rules.ts"
 import type { Act } from "../Draft/values/Act.value.ts"
 import { CellMark } from "../Draft/values/CellMark.value.ts"
-import { CountStart } from "../Draft/values/CountStart.value.ts"
 import type { Counts } from "../Draft/values/Counts.value.ts"
 import { FacetStart } from "../Draft/values/FacetStart.value.ts"
 import type { FixGroup } from "../Draft/values/FixGroup.value.ts"
@@ -55,7 +54,8 @@ import { AtomContext } from "./AtomContext.rules.ts"
 import type { Wanted } from "./Moves.rules.ts"
 import { preloadPhoneDrawer } from "./PhoneDrawer.browser.ts"
 import { regionLayout } from "./RegionLayout.atoms.ts"
-import type { RowAction } from "./ReviewRegion.rules.ts"
+import type { RowAction, SpellingTally } from "./ReviewRegion.rules.ts"
+import { mostSpelled, tallySpelling } from "./ReviewRegion.rules.ts"
 import { FilterId } from "./values/FilterId.value.ts"
 import { Layout } from "./values/Layout.value.ts"
 import { ListMode } from "./values/ListMode.value.ts"
@@ -275,7 +275,7 @@ const facetsOf: {
         {
           readonly values: MutableHashSet.MutableHashSet<string>
           readonly n: number
-          readonly spellings: Record<string, number>
+          readonly spellings: SpellingTally
         }
       >()
       const keyOf = (value: string): string => ReviewText.facet(value)
@@ -286,15 +286,16 @@ const facetsOf: {
         const key = keyOf(value)
         if (Str.isEmpty(key)) continue
         const entry = O.match(MutableHashMap.get(found, key), {
-          onNone: () => ({ ...FacetStart.make({}), values: MutableHashSet.empty<string>() }),
+          onNone: () => ({
+            n: FacetStart.make({}).n,
+            values: MutableHashSet.empty<string>(),
+            // A fresh tally for each choice.
+            spellings: MutableHashMap.empty<string, number>()
+          }),
           onSome: identity
         })
         MutableHashSet.add(entry.values, value)
-        const spelling = ReviewText.comparison(value)
-        entry.spellings[spelling] = O.match(O.fromUndefinedOr(entry.spellings[spelling]), {
-          onNone: () => CountStart.make({}).value + 1,
-          onSome: (count) => count + 1
-        })
+        tallySpelling(entry.spellings)(ReviewText.comparison(value))
         MutableHashMap.set(found, key, entry)
       }
       for (const view of list) {
@@ -310,14 +311,7 @@ const facetsOf: {
         A.map(([key, entry]) =>
           FacetOption.make({
             key,
-            label: A.reduce(
-              A.sort(
-                R.toEntries(entry.spellings),
-                Order.mapInput(Order.flip(Order.Number), ([, count]) => count)
-              ),
-              key,
-              (label, [spelling], at) => (at === 0 ? spelling : label)
-            ),
+            label: mostSpelled(entry.spellings)(key),
             values: [...entry.values],
             n: entry.n
           })

@@ -11,6 +11,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 
 import { fileDatabase } from "@beep/browser/Storage.browser"
 
@@ -31,33 +32,86 @@ export declare namespace FileNotKept {
   }
 }
 
-const openFiles = Effect.callback<IDBDatabase, FileNotKept>((resume) => {
-  const available = fileDatabase()
-  if (O.isNone(available)) return resume(Effect.fail(FileNotKept.make()))
-  const request = available.value.open(database, 1)
-  request.onupgradeneeded = () => request.result.createObjectStore(files)
-  request.onsuccess = () => resume(Effect.succeed(request.result))
-  request.onerror = () => resume(Effect.fail(FileNotKept.make()))
-})
+/**
+ * The files database, open for as long as the scope that opened it. Every call the browser may throw from is made
+ * where its events are listened to, in the same turn (a later turn could miss them), and a throw is `FileNotKept`:
+ * an open the browser refuses at once (a private window), an upgrade whose store cannot be made (that upgrade is
+ * aborted), and an open blocked by another tab that holds an older version. The open can be interrupted while it
+ * waits; a database the browser hands over after that, or after a refusal, is closed at once.
+ */
+const openFiles: Effect.Effect<IDBDatabase, FileNotKept, Scope.Scope> = Effect.acquireRelease(
+  Effect.callback<IDBDatabase, FileNotKept>((resume) => {
+    let waiting = true
+    const answer = (effect: Effect.Effect<IDBDatabase, FileNotKept>): void => {
+      if (!waiting) return
+      waiting = false
+      resume(effect)
+    }
+    const refuse = (): void => answer(FileNotKept.make().pipe(Effect.fail))
+    const request = O.flatMap(fileDatabase(), (factory) => O.liftThrowable(() => factory.open(database, 1))())
+    if (O.isNone(request)) return refuse()
+    const opening = request.value
+    opening.onupgradeneeded = () => {
+      if (O.isSome(O.liftThrowable(() => opening.result.createObjectStore(files))())) return
+      O.map(O.fromNullOr(opening.transaction), (upgrade) => O.liftThrowable(() => upgrade.abort())())
+      refuse()
+    }
+    opening.onblocked = refuse
+    opening.onerror = refuse
+    opening.onsuccess = () => {
+      if (waiting) answer(Effect.succeed(opening.result))
+      else opening.result.close()
+    }
+    // Interrupted while it waits: nothing more is answered, and a database handed over later is closed.
+    return Effect.sync(() => {
+      waiting = false
+    })
+  }),
+  (db) => Effect.sync(() => db.close()),
+  { interruptible: true }
+)
 
-/** One request in its own transaction, answered once the transaction is complete (written, not only queued). */
+/**
+ * One request in its own transaction, answered once the transaction is complete (written, not only queued). A
+ * transaction or request the browser will not start is `FileNotKept`. Interrupted before it completes (a Cancel), the
+ * transaction is aborted, so a write given up is never committed; one already complete has been written.
+ */
 const inFiles: {
   <A>(use: (store: IDBObjectStore) => IDBRequest<A>): (mode: IDBTransactionMode) => Effect.Effect<A, FileNotKept>
   <A>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => IDBRequest<A>): Effect.Effect<A, FileNotKept>
 } = dual(
   2,
   <A>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => IDBRequest<A>): Effect.Effect<A, FileNotKept> =>
-    Effect.acquireUseRelease(
-      openFiles,
-      (db) =>
+    Effect.scoped(
+      Effect.flatMap(openFiles, (db) =>
         Effect.callback<A, FileNotKept>((resume) => {
-          const transaction = db.transaction(files, mode)
-          const request = use(transaction.objectStore(files))
-          transaction.oncomplete = () => resume(Effect.succeed(request.result))
-          transaction.onerror = () => resume(Effect.fail(FileNotKept.make()))
-          transaction.onabort = () => resume(Effect.fail(FileNotKept.make()))
-        }),
-      (db) => Effect.sync(() => db.close())
+          const started = O.liftThrowable(() => {
+            const transaction = db.transaction(files, mode)
+            return { transaction, request: use(transaction.objectStore(files)) }
+          })()
+          if (O.isNone(started)) return resume(Effect.fail(FileNotKept.make()))
+          const { request, transaction } = started.value
+          let finished = false
+          transaction.oncomplete = () => {
+            finished = true
+            resume(Effect.succeed(request.result))
+          }
+          transaction.onerror = () => {
+            finished = true
+            resume(Effect.fail(FileNotKept.make()))
+          }
+          transaction.onabort = () => {
+            finished = true
+            resume(Effect.fail(FileNotKept.make()))
+          }
+          return Effect.sync(() => {
+            transaction.oncomplete = null
+            transaction.onerror = null
+            transaction.onabort = null
+            if (!finished) O.liftThrowable(() => transaction.abort())()
+          })
+        })
+      )
     )
 )
 

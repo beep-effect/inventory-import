@@ -14,14 +14,14 @@ import type * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
 
 import { dropFile, loadFileForResume, saveFile } from "./SavedFile.browser.ts"
-import { fileNotKeptOf, progressOf } from "./SavedProgress.atoms.ts"
+import { fileKeepingOf, progressOf } from "./SavedProgress.atoms.ts"
 import type { ProgressScope } from "./SavedProgress.rules.ts"
-import { progressKey, progressWith } from "./SavedProgress.rules.ts"
+import { keepFailed, keeping, notKeeping, progressKey, progressWith } from "./SavedProgress.rules.ts"
 import type { SavedProgress } from "./values/SavedProgress.value.ts"
 
 function useProgress(scope: O.Option<ProgressScope>, browserRuntime: ManagedRuntime.ManagedRuntime<never, never>) {
   const at = progressOf(scope)
-  const [notKept, setNotKept] = useAtom(fileNotKeptOf(O.match(scope, { onNone: () => "", onSome: progressKey })))
+  const [fileKeeping, setKeeping] = useAtom(fileKeepingOf(O.match(scope, { onNone: () => "", onSome: progressKey })))
   const kept = useAtomValue(at)
   const saved = kept
   // Given a function, the setter works the change out from the progress as it stands when written, so two changes in
@@ -36,12 +36,15 @@ function useProgress(scope: O.Option<ProgressScope>, browserRuntime: ManagedRunt
 
   const keepFile = (file: File) => {
     if (O.isNone(scope)) return
-    setNotKept(false)
-    // Said where the person is (the Upload step, beside the file's name) and logged: a refresh would lose the file.
+    // This save is the current one until another file is kept or this one is let go.
+    const ticket = Symbol("save")
+    setKeeping(keeping(ticket))
+    // Said where the person is (the Upload step, beside the file's name) and logged: a refresh would lose the file. A
+    // save replaced since says nothing beside the file chosen after it.
     browserRuntime.runFork(
       saveFile(scope.value, file).pipe(
         Effect.tapError((refused) => Effect.logWarning("The browser would not keep the chosen file", refused)),
-        Effect.catch(() => Effect.sync(() => setNotKept(true)))
+        Effect.catch(() => Effect.sync(() => setKeeping(keepFailed(ticket))))
       )
     )
   }
@@ -56,13 +59,13 @@ function useProgress(scope: O.Option<ProgressScope>, browserRuntime: ManagedRunt
   const clear = () => {
     if (O.isNone(scope)) return
     update(() => O.none())
-    setNotKept(false)
+    setKeeping(notKeeping)
     browserRuntime.runFork(
       dropFile(scope.value).pipe(Effect.ignore({ log: "Debug", message: "The kept file could not be removed" }))
     )
   }
 
-  return { saved, save, keepFile, file, clear, notKept }
+  return { saved, save, keepFile, file, clear, notKept: fileKeeping.notKept }
 }
 
 /**

@@ -17,6 +17,7 @@ import { fromDraft, toDraft } from "../Draft/DraftStart.rules.ts"
 import { DraftStep } from "../Draft/values/DraftStep.value.ts"
 import { ReviewDraft } from "../Draft/values/ReviewDraft.value.ts"
 import type { ReviewState } from "../Draft/values/ReviewState.value.ts"
+import { FileKeeping } from "./values/FileKeeping.value.ts"
 import { SavedProgress } from "./values/SavedProgress.value.ts"
 import { StoredReview } from "./values/StoredReview.value.ts"
 import { StoredStep } from "./values/StoredStep.value.ts"
@@ -97,3 +98,15 @@ export const restoredReview = (review: StoredReview): ReviewState =>
       redo: A.map(review.redo, fromStoredStep)
     })
   )
+
+/** No save of a chosen file current, and nothing to say: at first, and once the file is let go. */
+export const notKeeping: FileKeeping = FileKeeping.make({ save: O.none(), notKept: false })
+
+/** A save of a chosen file begun under `ticket`: it is the current one, and nothing is said until it fails. */
+export const keeping = (ticket: symbol): FileKeeping => FileKeeping.make({ save: O.some(ticket), notKept: false })
+
+/** The save begun under `ticket` failed: said only while it is still the current save. */
+export const keepFailed =
+  (ticket: symbol) =>
+  (now: FileKeeping): FileKeeping =>
+    O.contains(now.save, ticket) ? FileKeeping.make({ save: now.save, notKept: true }) : now

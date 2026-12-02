@@ -1,5 +1,5 @@
 import { describe, it } from "@effect/vitest"
-import { deepStrictEqual, strictEqual } from "@effect/vitest/utils"
+import { strictEqual } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as S from "effect/Schema"
 
@@ -24,12 +24,8 @@ describe("new facet groups and comparison text", () => {
       strictEqual(ReviewText.comparison(`${space}${text}${space}`), text)
     }
   )
-  it("keeps each facet group's mutable spelling dictionary independent", () => {
-    const a = FacetStart.make({})
-    const b = FacetStart.make({})
-    a.spellings["Packaging"] = 2
-    deepStrictEqual(b.spellings, {})
-    strictEqual(a.n, 0)
+  it("a new facet group and a count start from zero", () => {
+    strictEqual(FacetStart.make({}).n, 0)
     strictEqual(CountStart.make({}).value, 0)
   })
   it("normalizes Unicode whitespace and case", () => {

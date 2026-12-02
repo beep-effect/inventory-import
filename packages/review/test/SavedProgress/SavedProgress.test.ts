@@ -49,9 +49,15 @@ import {
   loadFileForResume,
   saveFile
 } from "@inventory/review/SavedProgress/SavedFile.browser"
-import { fileNotKeptOf, progressOf } from "@inventory/review/SavedProgress/SavedProgress.atoms"
+import { fileKeepingOf, fileNotKeptOf, progressOf } from "@inventory/review/SavedProgress/SavedProgress.atoms"
 import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
-import { progressKey, restoredReview, storedReview } from "@inventory/review/SavedProgress/SavedProgress.rules"
+import {
+  keepFailed,
+  keeping,
+  progressKey,
+  restoredReview,
+  storedReview
+} from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { progressWith } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { SavedProgress } from "@inventory/review/SavedProgress/values/SavedProgress.value"
 import { StoredFile } from "@inventory/review/SavedProgress/values/StoredFile.value"
@@ -727,7 +733,8 @@ describe("whether the chosen file was not kept", () => {
     const key = progressKey({ organizationId: "org_prairie", memberId: "mem_dana", screen: "import" })
     expect(fileNotKeptOf(key)).toBe(fileNotKeptOf(key))
     expect(registry.get(fileNotKeptOf(key))).toBe(false)
-    registry.set(fileNotKeptOf(key), true)
+    const save = Symbol("save")
+    registry.set(fileKeepingOf(key), keepFailed(save)(keeping(save)))
     expect(registry.get(fileNotKeptOf(key))).toBe(true)
     expect(registry.get(fileNotKeptOf(""))).toBe(false)
     registry.dispose()

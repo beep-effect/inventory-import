@@ -33,6 +33,7 @@ import { Entry } from "../Draft/values/Entry.value.ts"
 import { RowView } from "../Draft/values/RowView.value.ts"
 import { Step } from "../Draft/values/Step.value.ts"
 import { AtomContext } from "./AtomContext.rules.ts"
+import { ownedFrames } from "./Frames.browser.ts"
 import { Stop, Wanted, isStopRow } from "./Moves.rules.ts"
 import { regionLayout } from "./RegionLayout.atoms.ts"
 import type { Region } from "./ReviewRegion.runtime.ts"
@@ -153,6 +154,8 @@ export const makeRegionTable: {
   ): RegionTable => {
     const { region, table } = input
     const registry = ctx.registry
+    // A focus move or a settle queued before the region unmounts is cancelled with it.
+    const frame = ownedFrames(ctx)
     const folded = Atom.map(region.ui, (now) => now.folded)
 
     // The table's sort and search are its own store's. This is what they say, as one text: the store tells its
@@ -273,7 +276,7 @@ export const makeRegionTable: {
       registry.update(region.reveal, (before) =>
         O.some({ rowId, n: O.match(before, { onNone: () => 1, onSome: (asked) => asked.n + 1 }) })
       )
-      requestAnimationFrame(() => {
+      frame(() => {
         const root = section()
         const row = O.flatMap(root, (root) => query({ selector: `[data-row-id="${CSS.escape(rowId)}"]`, root }))
         // A row under a group's heading is decided by the heading: its accept takes the focus, not the row's tick.
@@ -498,7 +501,7 @@ export const makeRegionTable: {
     }
     // The atoms change before the rows are drawn: the move is settled a frame later, when they are on screen.
     const settleSoon = () => {
-      if (O.isSome(registry.get(region.nav).wanted)) requestAnimationFrame(settle)
+      if (O.isSome(registry.get(region.nav).wanted)) frame(settle)
     }
 
     const excluded = (groupId: string) =>
