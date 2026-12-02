@@ -8,15 +8,16 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
-import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { decodeJsonc } from "../../Sync.rules.ts"
+import { decodeJsonc } from "../../Text.schema.ts"
+import { rootTaskOf } from "../../Turbo.schema.ts"
 import { TurboFile } from "../ConfigSync/ConfigSync.task.ts"
 import { checkRun } from "./CheckRunner.task.ts"
 import type { CheckRunFailed } from "./CheckSummary.schema.ts"
@@ -36,7 +37,7 @@ export const rootLaws = Effect.fn("Check.rootLaws")(function* (): Effect.fn.Retu
   const file = repo.join(repo.root, "turbo.json")
   const text = yield* repo.text(file)
   const turbo = yield* decodeJsonc(TurboFile)("turbo.json", text)
-  return A.filter(R.keys(turbo.tasks), Str.startsWith("//#"))
+  return A.filter(R.keys(turbo.tasks), (key) => O.isSome(rootTaskOf(key)))
 })
 
 /** Runs the root laws alone; the words after `--` go to turbo. */

@@ -13,7 +13,6 @@ import {
   anchorless,
   arrayOf,
   blankComments,
-  decodeJsonc,
   dropTrailingCommas,
   fits,
   isLocalPath,
@@ -24,6 +23,7 @@ import {
   stringsIn
 } from "../src/Sync.rules.ts"
 import { Drift, Plan, modeOf, repaired } from "../src/Sync.schema.ts"
+import { decodeJsonc } from "../src/Text.schema.ts"
 
 /** Where a path from the repository's root ends up: its segments, `..` and `.` resolved; none when it leaves the root. */
 const resolved = (file: string): O.Option<ReadonlyArray<string>> =>

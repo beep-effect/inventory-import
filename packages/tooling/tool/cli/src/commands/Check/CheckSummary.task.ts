@@ -12,6 +12,8 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import type { Entry } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -43,16 +45,43 @@ const verdict = (text: string) =>
 // A logger's warning, Vitest's `stdout |` and `stderr |` headings and a passing test's `✓` name a file and line but
 // report no failure.
 const quiet = (text: string) => /\bWARN\b|\bwarn(?:ing)?:|^(?:stdout|stderr) \| |^[✓√]/i.test(text)
-const rank = Order.mapInput(Num.Order, (text: string) => (verdict(text) ? 0 : quiet(text) ? 2 : 1))
-const diagnostic = (text: string) =>
-  !noise(text) &&
-  (verdict(text) ||
-    /error|FAIL|AssertionError|❯|\bholds\b|\bWrite:|\bPut\b|\bUse\b|\bexpected\b|\brefus|\bhelp:|\bhint:|\bConsider\b|\bFormat issues\b|\bRun without\b/i.test(
-      text
-    ) ||
-    /\.(?:tsx?|jsx?|mjs|cjs|py|jsonc?|mdx?|css|s[ac]ss|ya?ml|toml|sql|sh|html|graphql|ttl)(?::\d+|\(\d+|\s|$)/.test(
-      text
-    ))
+const says = (text: string) =>
+  /error|FAIL|AssertionError|❯|\bholds\b|\bWrite:|\bPut\b|\bUse\b|\bexpected\b|\brefus|\bhelp:|\bhint:|\bConsider\b|\bFormat issues\b|\bRun without\b/i.test(
+    text
+  ) ||
+  /\.(?:tsx?|jsx?|mjs|cjs|py|jsonc?|mdx?|css|s[ac]ss|ya?ml|toml|sql|sh|html|graphql|ttl)(?::\d+|\(\d+|\s|$)/.test(text)
+
+/**
+ * What a log line is: noise, a runner's verdict, a diagnostic, a diagnostic that only names a place (a warning, a
+ * passing test), or anything else. A verdict leads, a quiet diagnostic comes last.
+ */
+const LineKind = LiteralKit(["noise", "verdict", "diagnostic", "quiet", "other"])
+type LineKind = typeof LineKind.Type
+
+/** The kind of a cleaned log line. */
+const kindOf = (text: string): LineKind =>
+  noise(text) ? "noise" : verdict(text) ? "verdict" : says(text) ? (quiet(text) ? "quiet" : "diagnostic") : "other"
+
+/** Whether a line is one a person fixes from. */
+const diagnostic = (text: string): boolean =>
+  LineKind.match(kindOf(text), {
+    noise: () => false,
+    verdict: () => true,
+    diagnostic: () => true,
+    quiet: () => true,
+    other: () => false
+  })
+
+/** A verdict first, a quiet diagnostic last. */
+const rank = Order.mapInput(Num.Order, (text: string): number =>
+  LineKind.match(kindOf(text), {
+    noise: () => 1,
+    verdict: () => 0,
+    diagnostic: () => 1,
+    quiet: () => 2,
+    other: () => 1
+  })
+)
 
 /** Reads the newest record, or an explicitly selected fresh record, and gathers failures without reading passing logs. */
 export const checkSummary = Effect.fn("Check.summary")(function* (

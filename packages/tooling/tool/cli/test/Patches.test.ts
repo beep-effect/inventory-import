@@ -187,7 +187,8 @@ describe("a patch's header", () => {
   })
 
   it("is compared with every resolution bun.lock holds for the package, and no other package's", () => {
-    const lock = '"left": ["left@1.0.0", "", {}], "x/left": ["left@1.2.0", "", {}], "left-pad": ["left-pad@3.0.0"]'
+    const lock =
+      '{ "packages": { "left": ["left@1.0.0", "", {}], "x/left": ["left@1.2.0", "", {}], "left-pad": ["left-pad@3.0.0"], } }'
     expect(resolutionsOf("left")(lock)).toEqual(["1.0.0", "1.2.0"])
   })
 })

@@ -21,24 +21,35 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 
-const bundles = ["docs", "explorations", "goals"] as const
-/** The bundles whose README names the statuses a file in them may have. */
-const withOwnStatuses: ReadonlyArray<string> = ["explorations", "goals"]
 const tools = ["find", "sort", "grep", "sed", "awk", "xargs", "date"] as const
 
 const $I = $RepoCliId.create("commands/Docs/Okf.rules")
+
+/** The three bundles, in the order they are checked. */
+const Bundle = LiteralKit(["docs", "explorations", "goals"]).pipe(
+  $I.annoteSchema("Bundle", { description: "A folder the validator checks as one OKF bundle" })
+)
+type Bundle = typeof Bundle.Type
+
+/** Whether a bundle's README names the statuses a file in it may have: the format's own statuses are the docs'. */
+const ownStatuses: (bundle: Bundle) => boolean = Bundle.match({
+  docs: () => false,
+  explorations: () => true,
+  goals: () => true
+})
 
 const scannedSays = "Files scanned: "
 
@@ -229,12 +240,44 @@ const statusesNamed = (readme: string): ReadonlyArray<string> =>
     A.map(A.fromIterable(Str.matchAll(/`([^`]+)`/g)(words)), (match) => match[1] ?? "")
   )
 
-/** The file and the status of a line in which the validator warns of a status it does not know; none for another line. */
-const unknownStatus = (line: string): O.Option<{ readonly file: string; readonly status: string }> =>
-  O.map(O.fromNullishOr(/W: (.+?) — unknown status value '([^']*)'/.exec(line)), (match) => ({
-    file: match[1] ?? "",
-    status: match[2] ?? ""
-  }))
+/**
+ * What one line of the validator's report says: how many files it scanned, a status it does not know (and in which
+ * file), a decision file without the description the format recommends, another warning, or anything else. Each
+ * keeps its text, so the line can be printed as it was.
+ */
+const ReportLine = S.TaggedUnion({
+  Scanned: { text: S.String, count: S.Int },
+  UnknownStatus: { text: S.String, file: S.String, status: S.String },
+  UndescribedDecision: { text: S.String },
+  Warning: { text: S.String },
+  Other: { text: S.String }
+})
+type ReportLine = typeof ReportLine.Type
+
+/** The kind of one line of the report: a status warning before a decision's, either before another warning. */
+const reportLineOf = (text: string): ReportLine => {
+  const readings: ReadonlyArray<O.Option<ReportLine>> = [
+    O.map(S.decodeOption(ScannedLine)(text), (count) => ReportLine.cases.Scanned.make({ text, count })),
+    O.flatMap(Str.match(/W: (.+?) — unknown status value '([^']*)'/)(text), (match) =>
+      O.map(O.all([A.get(match, 1), A.get(match, 2)]), ([file, status]) =>
+        ReportLine.cases.UnknownStatus.make({ text, file, status })
+      )
+    ),
+    O.map(Str.match(/W\d*: \S*(^|\/)decisions\/\S+ — missing recommended 'description' field/)(text), () =>
+      ReportLine.cases.UndescribedDecision.make({ text })
+    ),
+    O.map(Str.match(/W[0-9]*: /)(text), () => ReportLine.cases.Warning.make({ text }))
+  ]
+  return A.headNonEmpty(A.append(A.flatMap(readings, O.toArray), ReportLine.cases.Other.make({ text })))
+}
+
+/** A line of the validator's report, read into what it says. */
+const ReportLineText = S.String.pipe(
+  S.decodeTo(S.toType(ReportLine), {
+    decode: SchemaGetter.transform(reportLineOf),
+    encode: SchemaGetter.transform(({ text }: ReportLine) => text)
+  })
+)
 
 /** What one bundle found, and whether to stop there. */
 interface Step {
@@ -270,15 +313,15 @@ export const okf = Effect.fn("Okf.okf")(function* (
     return A.of<OkfFinding>(OkfFinding.cases.SortWithoutZ.make({}))
   }
 
-  const checkBundle = Effect.fn("Okf.checkBundle")(function* (bundle: string): Effect.fn.Return<Step, RepoError> {
+  const checkBundle = Effect.fn("Okf.checkBundle")(function* (bundle: Bundle): Effect.fn.Return<Step, RepoError> {
     const files = yield* repo.files(repo.join(repo.root, bundle))
     const expected = A.filter(files, Str.endsWith(".md")).length
     if (expected === 0) return { found: [OkfFinding.cases.NoMarkdown.make({ bundle })], stop: true }
     // Both of the validator's streams as one, in the order it wrote them.
     const answer = yield* repo.run("bash", ["-c", 'bash "$0" "$1" 2>&1', validator, bundle])
     const report = Str.replace(/\n+$/, "")(answer.stdout)
-    const reportLines = Str.split("\n")(report)
-    const scanned = A.filterMap(reportLines, (line) => Result.fromOption(S.decodeOption(ScannedLine)(line), () => line))
+    const reportLines = A.flatMap(Str.split("\n")(report), (line) => O.toArray(S.decodeOption(ReportLineText)(line)))
+    const scanned = A.map(A.filter(reportLines, ReportLine.guards.Scanned), ({ count }) => count)
     if (answer.code !== 0 || !Str.includes("Bundle is OKF v0.2 conformant")(report)) {
       return {
         found: [OkfFinding.cases.Printed.make({ text: report }), OkfFinding.cases.NotConformant.make({ bundle })],
@@ -295,8 +338,8 @@ export const okf = Effect.fn("Okf.okf")(function* (
       }
     }
     // A status the bundle's README names is the bundle's own: its warning is dropped. One it does not name is refused.
-    const statuses = A.filterMap(reportLines, (line) => Result.fromOption(unknownStatus(line), () => line))
-    const asked = A.contains(withOwnStatuses, bundle) && A.isReadonlyArrayNonEmpty(statuses)
+    const statuses = A.filter(reportLines, ReportLine.guards.UnknownStatus)
+    const asked = ownStatuses(bundle) && A.isReadonlyArrayNonEmpty(statuses)
     const readme = asked
       ? yield* repo.text(repo.join(repo.root, bundle, "README.md")).pipe(Effect.orElseSucceed(() => ""))
       : ""
@@ -314,23 +357,25 @@ export const okf = Effect.fn("Okf.okf")(function* (
         }
       }
     }
-    // A decision file's title is its one line: the description the format recommends would say it twice.
-    const titled = (line: string) =>
-      /W\d*: \S*(^|\/)decisions\/\S+ — missing recommended 'description' field/.test(line)
-    const own = (line: string) => (A.contains(withOwnStatuses, bundle) && O.isSome(unknownStatus(line))) || titled(line)
+    // A decision file's title is its one line: the description the format recommends would say it twice. A status
+    // warning is the bundle's own when its README names its statuses.
+    const warns: (line: ReportLine) => boolean = ReportLine.match({
+      Scanned: () => false,
+      UnknownStatus: () => !ownStatuses(bundle),
+      UndescribedDecision: () => false,
+      Warning: () => true,
+      Other: () => false
+    })
     const shown: ReadonlyArray<OkfFinding> = verbose
       ? [OkfFinding.cases.Printed.make({ text: report })]
-      : A.map(
-          A.filter(reportLines, (line) => /W[0-9]*: /.test(line) && !own(line)),
-          (text) => OkfFinding.cases.Printed.make({ text })
-        )
+      : A.map(A.filter(reportLines, warns), ({ text }) => OkfFinding.cases.Printed.make({ text }))
     return { found: A.append(shown, OkfFinding.cases.Conformant.make({ bundle, files: expected })), stop: false }
   })
 
-  const first = yield* checkBundle(bundles[0])
+  const first = yield* checkBundle("docs")
   if (first.stop) return first.found
-  const second = yield* checkBundle(bundles[1])
+  const second = yield* checkBundle("explorations")
   if (second.stop) return A.appendAll(first.found, second.found)
-  const third = yield* checkBundle(bundles[2])
+  const third = yield* checkBundle("goals")
   return A.flatten([first.found, second.found, third.found])
 })
