@@ -328,11 +328,20 @@ export const faultOf = (input: {
   // The bare name `Atom` (a namespace handed on) has no stem to keep, and is no misnamed atom.
   const suffixed = Str.endsWith("Atom")(name) && name !== "Atom"
   const stem = suffixed ? Str.slice(0, name.length - "Atom".length)(name) : name
-  if (maker === "keyed" && !Str.endsWith("Of")(name))
-    return O.some({ fault: "keyed", instead: Str.endsWith("Of")(stem) ? stem : `${stem}Of` })
-  if (maker === "scoped" && !Str.endsWith("Scope")(name))
-    return O.some({ fault: "scoped", instead: Str.endsWith("Scope")(stem) ? stem : `${stem}Scope` })
-  return suffixed ? O.some({ fault: "suffix", instead: stem }) : O.none()
+  const bySuffix: O.Option<{ readonly fault: AtomNameFault; readonly instead: string }> = suffixed
+    ? O.some({ fault: "suffix", instead: stem })
+    : O.none()
+  return Maker.match(maker, {
+    keyed: (): O.Option<{ readonly fault: AtomNameFault; readonly instead: string }> =>
+      Str.endsWith("Of")(name)
+        ? bySuffix
+        : O.some({ fault: "keyed", instead: Str.endsWith("Of")(stem) ? stem : `${stem}Of` }),
+    scoped: (): O.Option<{ readonly fault: AtomNameFault; readonly instead: string }> =>
+      Str.endsWith("Scope")(name)
+        ? bySuffix
+        : O.some({ fault: "scoped", instead: Str.endsWith("Scope")(stem) ? stem : `${stem}Scope` }),
+    other: () => bySuffix
+  })
 }
 
 const byLine: Order.Order<AtomNameAt> = Order.mapInput(Order.Number, (found: AtomNameAt) => found.line)

@@ -13,26 +13,11 @@ import * as Str from "effect/String"
 
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import type { ConflictKind, ReplayedMerge } from "./Conflicts.schema.ts"
+import type { ReplayedMerge } from "./Conflicts.schema.ts"
+import { ConflictKind, kindWords } from "./Conflicts.schema.ts"
 
-/** The kinds in the order the report gives them. */
-export const kindsInOrder: ReadonlyArray<ConflictKind> = ["log", "status", "generated", "registry", "source"]
-
-/** What each kind is called in the report. */
-const kindWords = (kind: ConflictKind): string => {
-  switch (kind) {
-    case "log":
-      return "Append-only logs"
-    case "status":
-      return "Status and standing documents"
-    case "generated":
-      return "Generated files"
-    case "registry":
-      return "Root registries"
-    case "source":
-      return "Source and tests"
-  }
-}
+/** The kinds in the order the report gives them: the order `ConflictKind` lists them in. */
+export const kindsInOrder: ReadonlyArray<ConflictKind> = ConflictKind.literals
 
 const baseOf = (file: string): string => O.getOrElse(A.last(Str.split("/")(file)), () => file)
 

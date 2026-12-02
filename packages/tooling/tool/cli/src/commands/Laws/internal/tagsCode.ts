@@ -28,6 +28,7 @@ import * as Str from "effect/String"
 import { parseSync } from "oxc-parser"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Budget, Stopped } from "./budget.ts"
 import {
@@ -59,8 +60,43 @@ const tick = (options: { readonly count?: number; readonly at?: number }): boole
 const functions = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"] as const
 const isFunction = (node: Node): boolean => typeIs(node, [...functions])
 
+/**
+ * How a `_tag` is told apart or built by hand: a comparison by its operator, a switch, a tag handed to a call, a method
+ * of a tag, a record read by a tag, an object built with a `_tag` key, or `P.isTagged` with a tag as a string.
+ *
+ * @category schemas
+ */
+export const HowKind = LiteralKit([
+  "===",
+  "!==",
+  "==",
+  "!=",
+  "switch",
+  "argument",
+  "method",
+  "key",
+  "literal",
+  "isTagged"
+]).pipe(
+  $RepoCliId
+    .create("commands/Laws/internal/tagsCode")
+    .annoteSchema("HowKind", { description: "How a _tag is told apart or built by hand" })
+)
+
+/**
+ * The decoded value of `HowKind`.
+ *
+ * @category models
+ */
+export type HowKind = typeof HowKind.Type
+
+/** The encoded value of `HowKind`, written out. */
+export declare namespace HowKind {
+  export type Encoded = "===" | "!==" | "==" | "!=" | "switch" | "argument" | "method" | "key" | "literal" | "isTagged"
+}
+
 /** The comparisons that tell one case from another. */
-const comparisons = ["===", "!==", "==", "!="]
+const Comparison = HowKind.pick(["===", "!==", "==", "!="])
 
 /** The string a literal holds, if it holds one. */
 const stringOf = (node: Node): O.Option<string> =>
@@ -817,7 +853,7 @@ const expectations = (): ((callee: Node) => boolean) => {
 class ByHand extends S.Opaque<ByHand, { readonly brand: unique symbol }>()(
   S.Struct({
     line: S.Int.pipe(S.annotateKey({ description: "The line from one" })),
-    how: S.String.pipe(S.annotateKey({ description: "The syntax used to construct or distinguish a tag" }))
+    how: HowKind.pipe(S.annotateKey({ description: "The syntax used to construct or distinguish a tag" }))
   }).pipe($I.annoteSchema("ByHand", { description: "One tag told apart or built by hand" }))
 ) {}
 
@@ -904,9 +940,10 @@ const placesIn: {
     const carries = (inner: Node): boolean => holdsTagIn(inner, here)
     // A side that names a tag compares by it, words or none (`${x._tag}:${n}` === "Idle:1").
     const tells = (inner: Node): boolean => carries(inner) || namesTag(inner, here)
-    if (node.type === "BinaryExpression" && A.contains(comparisons, node["operator"])) {
+    const operator = node["operator"]
+    if (node.type === "BinaryExpression" && S.is(Comparison)(operator)) {
       if (A.some(A.getSomes([child(node, "left"), child(node, "right")]), tells)) {
-        found.push(ByHand.make({ line: lineAt(node.start), how: String(node["operator"]) }))
+        found.push(ByHand.make({ line: lineAt(node.start), how: operator }))
       }
     }
     if (node.type === "SwitchStatement" && O.exists(child(node, "discriminant"), tells)) {

@@ -236,6 +236,17 @@ export declare namespace Harness {
 }
 
 /**
+ * What a harness calls its own session, in a footer line.
+ *
+ * @category models
+ */
+export const harnessOwnName: (harness: Harness) => string = Harness.match({
+  "claude-code": () => "Claude session",
+  codex: () => "Codex thread",
+  unknown: () => "Session"
+})
+
+/**
  * A session's part in the pull request: it opened it, or it pushed to it (or replaced its body) after.
  *
  * @category schemas

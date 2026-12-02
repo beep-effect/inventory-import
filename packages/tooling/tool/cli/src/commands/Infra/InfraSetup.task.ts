@@ -44,6 +44,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -51,8 +52,10 @@ import { readLine } from "../../Text.schema.ts"
 import {
   envFilesFor,
   failedInOnePassword,
+  fileSaid,
   gitHubRepository,
   has,
+  isOwnReference,
   localEnvFile,
   modelKeyName,
   namesIn,
@@ -73,9 +76,9 @@ import {
   stop,
   withReference
 } from "./InfraSetup.rules.ts"
-import type { Call, Found, Role, SetupOptions, SetupStopped } from "./InfraSetup.schema.ts"
-import { initialFound, toolCall } from "./InfraSetup.schema.ts"
-import { Account, CloudflareId, OnePasswordId, SetupSize, Step, Target } from "./InfraSetup.schema.ts"
+import type { Call, Found, ReferenceState, SetupOptions, SetupStopped } from "./InfraSetup.schema.ts"
+import { initialFound, takenState, toolCall } from "./InfraSetup.schema.ts"
+import { Account, CloudflareId, OnePasswordId, Role, SetupSize, Step, TakenLine, Target } from "./InfraSetup.schema.ts"
 import { profile, stateStore } from "./InfraSetupProfile.task.ts"
 import {
   accountSaid,
@@ -286,7 +289,7 @@ const pick = Effect.fn("InfraSetup.pick")(function* (input: {
   const workstation = yield* Workstation
   const { role, wanted, accounts } = input
   const holds = (account: Account) => O.exists(input.holder, (holder) => holder.id === account.id)
-  const shared = (account: Account) => role === "preview" && holds(account)
+  const shared = (account: Account) => Role.is.preview(role) && holds(account)
   const note = ` It holds the zone ${productionZone}, so it is production's account: a test stage here shares it.`
   const [only, ...others] = accounts
   if (O.isNone(wanted) && !A.isReadonlyArrayNonEmpty(others)) {
@@ -355,7 +358,7 @@ const cloudflare: {
         `Cloudflare: the previews' account is the one ${localEnvFile} names a token and an id for. No login to it is needed: cf is asked only, if it is logged in, which account holds the zone ${productionZone}.`
       )
     }
-    const roles = found.previewByToken ? A.filter(wantedRoles, (role) => role !== "preview") : wantedRoles
+    const roles = found.previewByToken ? A.filter(wantedRoles, (role) => !Role.is.preview(role)) : wantedRoles
     // cf logged out answers with an error, so any failure here is read as not logged in, and a login is started.
     const whoAmI = heard(WhoAmI, {
       call: toolCall({ command: "cf", args: ["auth", "whoami"] }),
@@ -488,6 +491,12 @@ class Verified extends S.Opaque<Verified, { readonly brand: unique symbol }>()(
   )
 ) {}
 
+/**
+ * What a token's policy does with its permission groups, as Cloudflare writes it. The answer is decoded as any string
+ * and asked with this kit, so a word Cloudflare adds later allows nothing instead of refusing the whole answer.
+ */
+const PolicyEffect = LiteralKit(["allow", "deny"])
+
 class Permitted extends S.Opaque<Permitted, { readonly brand: unique symbol }>()(
   S.Struct({
     policies: S.Array(S.Struct({ effect: S.String, permission_groups: S.Array(S.Struct({ name: S.String })) }))
@@ -613,7 +622,7 @@ const tokenChecked = Effect.gen(function* () {
   const permitted = yield* heard(Permitted, { call: asPreviews(getCall), what: `\`${getCall}\`` })
   const lacking = Result.map(permitted, (token) => {
     const allowed = A.flatMap(token.policies, (policy) =>
-      policy.effect === "allow" ? A.map(policy.permission_groups, (group) => group.name) : []
+      PolicyEffect.is.allow(policy.effect) ? A.map(policy.permission_groups, (group) => group.name) : []
     )
     return A.filter(previewTokenNeeds, (need) => !A.contains(allowed, need))
   })
@@ -677,13 +686,13 @@ const previewPassword: {
     const text = yield* repo.text(file)
     const mine = yield* ownText
     const given = referenceGiven({ committed: text, own: mine, name: previewPasswordName })
-    if (given.state === "reference") {
+    if (TakenLine.guards.Reference(given)) {
       yield* workstation.say(
         `1Password: ${given.file} already names a reference for ${previewPasswordName}, and previews and staging take their password from it. Left as it is.`
       )
       return found
     }
-    if (given.state === "not-a-reference") {
+    if (TakenLine.guards.NotAReference(given)) {
       return yield* stop(
         `${given.file} has a line for ${previewPasswordName} that is not an op:// reference. That file holds references only: put the line right, or remove it, and run this again. The line was not printed.`
       )
@@ -821,25 +830,25 @@ const gitHubLogin: {
 
 const deployModelKey = Effect.fnUntraced(function* (
   target: Target
-): Effect.fn.Return<ReturnType<typeof referenceGiven>["state"], RepoError | SetupStopped, Workstation | Repo> {
+): Effect.fn.Return<ReferenceState, RepoError | SetupStopped, Workstation | Repo> {
   const workstation = yield* Workstation
   const repo = yield* Repo
-  const committed = target === "test-stage" ? "" : yield* repo.text(repo.join(repo.root, opEnvFile))
-  const own = target === "test-stage" ? "" : yield* ownText
+  const onStage = Target.is["test-stage"](target)
+  const committed = onStage ? "" : yield* repo.text(repo.join(repo.root, opEnvFile))
+  const own = onStage ? "" : yield* ownText
   const key = referenceGiven({ committed, own, name: modelKeyName })
-  const modelKey = key.state
-  if (target !== "test-stage") {
+  if (!onStage) {
     yield* workstation.say(
-      modelKey === "reference"
+      TakenLine.guards.Reference(key)
         ? `Model key: ${key.file} names a reference for ${modelKeyName}. The stack asks 1Password for it at the deploy, and the app asks you to authorize; this command never reads it.`
-        : `Model key: ${key.file} names none, so this deploys with DEPLOY_WITHOUT_MODEL_KEY=true: production runs without a model and its rules answer. To use a model, write a reference for ${modelKeyName} there and run this again.`
+        : `Model key: ${fileSaid(key)} names none, so this deploys with DEPLOY_WITHOUT_MODEL_KEY=true: production runs without a model and its rules answer. To use a model, write a reference for ${modelKeyName} there and run this again.`
     )
     const password = referenceGiven({ committed, own, name: previewPasswordName })
-    if (target === "repository" && password.state !== "reference") {
-      return yield* stop(`${password.file} names no reference for ${previewPasswordName}.`)
+    if (Target.is.repository(target) && !TakenLine.guards.Reference(password)) {
+      return yield* stop(`${fileSaid(password)} names no reference for ${previewPasswordName}.`)
     }
   }
-  return modelKey
+  return takenState(key)
 })
 
 const deploy: {
@@ -956,11 +965,7 @@ export const setup = Effect.fn("InfraSetup.setup")(function* (
   // Read as the repository's stack reads them: the last line of a name across op.env and then op.env.local.
   const token = referenceGiven({ committed, own, name: previewTokenName })
   const accountId = referenceGiven({ committed, own, name: previewAccountIdName })
-  const previewByToken =
-    token.state === "reference" &&
-    accountId.state === "reference" &&
-    token.file === localEnvFile &&
-    accountId.file === localEnvFile
+  const previewByToken = isOwnReference(token) && isOwnReference(accountId)
   const access = referenceGiven({ committed, own, name: previewAccessName })
   const signUp = referenceGiven({ committed, own, name: signUpName })
   const stopsBefore = filesStop({ committed, token, accountId, access, signUp, previewByToken, sizes: options.sizes })

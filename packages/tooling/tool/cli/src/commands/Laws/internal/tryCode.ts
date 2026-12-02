@@ -87,13 +87,17 @@ export const children = (node: Node): ReadonlyArray<Node> =>
   )
 
 /** What a `try` statement has beside its block: a `catch`, a `finally`, or both. */
-const TryForm = LiteralKit(["catch", "finally", "both"]).pipe(
+export const TryForm = LiteralKit(["catch", "finally", "both"]).pipe(
   $RepoCliId
     .create("commands/Laws/internal/tryCode")
     .annoteSchema("TryForm", { description: "Which clauses appear beside the try block" })
 )
-type TryForm = typeof TryForm.Type
-export type { TryForm }
+/** The decoded value of `TryForm`. */
+export type TryForm = typeof TryForm.Type
+/** The encoded value of `TryForm`, written out. */
+export declare namespace TryForm {
+  export type Encoded = "catch" | "finally" | "both"
+}
 
 /** The scanner's form field carried into rule findings. */
 export const formField = {

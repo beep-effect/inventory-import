@@ -156,16 +156,15 @@ export declare namespace AtomBuildsFinding {
 }
 
 /** What is wrong with one build, and what to write instead. */
-const insteadOf = (at: { readonly built: string; readonly fault: AtomBuildFault; readonly home: string }): string => {
-  switch (at.fault) {
-    case "outside":
-      return `\`${at.built}\` builds an atom in a file that is not a .atoms.ts or a .runtime.ts, and a screen, a component or a hook reads atoms and builds none: move it to the module's .atoms.ts and import it here (a factory that makes a kit of atoms goes to the module's .runtime.ts); see ${standard}`
-    case "family":
-      return `\`${at.built}\` keys an atom outside ${at.home}, the package that declares perKey: key it with perKey, which keeps every entry while the page is open; see ${standard}`
-    case "family-outside":
-      return `\`${at.built}\` keys an atom outside ${at.home}, the package that declares perKey, in a file that is not a .atoms.ts or a .runtime.ts: key it with perKey in the module's .atoms.ts and import it here; see ${standard}`
-  }
-}
+const insteadOf = (at: { readonly built: string; readonly fault: AtomBuildFault; readonly home: string }): string =>
+  AtomBuildFault.match(at.fault, {
+    outside: () =>
+      `\`${at.built}\` builds an atom in a file that is not a .atoms.ts or a .runtime.ts, and a screen, a component or a hook reads atoms and builds none: move it to the module's .atoms.ts and import it here (a factory that makes a kit of atoms goes to the module's .runtime.ts); see ${standard}`,
+    family: () =>
+      `\`${at.built}\` keys an atom outside ${at.home}, the package that declares perKey: key it with perKey, which keeps every entry while the page is open; see ${standard}`,
+    "family-outside": () =>
+      `\`${at.built}\` keys an atom outside ${at.home}, the package that declares perKey, in a file that is not a .atoms.ts or a .runtime.ts: key it with perKey in the module's .atoms.ts and import it here; see ${standard}`
+  })
 
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `the source of every UI package is read (a package's src/, an app's src/web/), its tests and the kit's vendored folders left out; a builder reached through another file (a re-export, a helper such as perKey, a kit's query or write, a runtime known only by its type) is not seen; the files in ${atomBuildsLedger} are listed`

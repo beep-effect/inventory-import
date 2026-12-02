@@ -21,6 +21,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -56,6 +57,35 @@ const formattedAs = Effect.fn("Encoded.formattedAs")(function* (drift: {
 })
 
 /**
+ * What is wrong with a drift test: it is missing, it is not what the written-out Encoded types give, or no schema of
+ * its package writes its Encoded out, so it is not needed.
+ *
+ * @category schemas
+ */
+export const StaleReason = LiteralKit(["missing", "stale", "unneeded"]).pipe(
+  $I.annoteSchema("StaleReason", { description: "What is wrong with a drift test: missing, stale or not needed" })
+)
+
+/**
+ * The decoded value of `StaleReason`.
+ *
+ * @category models
+ */
+export type StaleReason = typeof StaleReason.Type
+
+/** The encoded value of `StaleReason`, written out. */
+export declare namespace StaleReason {
+  export type Encoded = "missing" | "stale" | "unneeded"
+}
+
+/** What each reason says of the drift test it is about. */
+const staleWords: (reason: StaleReason) => string = StaleReason.match({
+  missing: () => "is missing",
+  stale: () => "is not what the package's written-out Encoded types give",
+  unneeded: () => "no schema of the package writes its Encoded out"
+})
+
+/**
  * What `laws encoded` finds: every package's drift test is current, or what is wrong with one.
  *
  * @category schemas
@@ -70,7 +100,7 @@ export const EncodedFinding = S.TaggedUnion({
   },
   Stale: {
     file: S.String.pipe(S.annotateKey({ description: "A drift test that is missing, stale or not needed" })),
-    why: S.String.pipe(S.annotateKey({ description: "What is wrong with it, in words" }))
+    reason: StaleReason.pipe(S.annotateKey({ description: "What is wrong with it" }))
   },
   Unlisted: {
     why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
@@ -93,7 +123,7 @@ export declare namespace EncodedFinding {
   export type Encoded =
     | { readonly _tag: "Clean"; readonly packages: number; readonly schemas: number }
     | { readonly _tag: "Wrote"; readonly file: string }
-    | { readonly _tag: "Stale"; readonly file: string; readonly why: string }
+    | { readonly _tag: "Stale"; readonly file: string; readonly reason: StaleReason.Encoded }
     | { readonly _tag: "Unlisted"; readonly why: string }
 }
 
@@ -108,7 +138,8 @@ export const encodedSentence: (finding: EncodedFinding) => Line = EncodedFinding
       `encoded:write OK  each written-out Encoded has its drift test: ${schemas} in ${packages} packages (${A.join(shapesLeftOut, ", ")} and the kit's hashed files are not read)`
     ),
   Wrote: ({ file }) => out(`encoded:write wrote ${file}`),
-  Stale: ({ file, why }) => err(`encoded FAIL  ${file}  ${why}; run bun run beep laws encoded --write`),
+  Stale: ({ file, reason }) =>
+    err(`encoded FAIL  ${file}  ${staleWords(reason)}; run bun run beep laws encoded --write`),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`)
 })
 
@@ -239,9 +270,7 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
           yield* repo.remove(path)
           return [EncodedFinding.cases.Wrote.make({ file: target })]
         }
-        return [
-          EncodedFinding.cases.Stale.make({ file: target, why: "no schema of the package writes its Encoded out" })
-        ]
+        return [EncodedFinding.cases.Stale.make({ file: target, reason: "unneeded" })]
       }
       if (O.contains(now, wanted.value)) return []
       if (write) {
@@ -251,7 +280,7 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
       return [
         EncodedFinding.cases.Stale.make({
           file: target,
-          why: there ? "is not what the package's written-out Encoded types give" : "is missing"
+          reason: there ? "stale" : "missing"
         })
       ]
     }),

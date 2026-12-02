@@ -53,6 +53,8 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import type { Node } from "./tryCode.ts"
 import { children, isNode, typeIs } from "./tryCode.ts"
 
@@ -890,10 +892,14 @@ export const generatorsWrapped = (program: Node): ReadonlyArray<number> =>
   )
 
 /** The service a layer builds and the values it is built from: `Layer.effect(X, …)`, `Layer.succeed`, `Layer.sync`. */
+/** How a layer is made, by the `Layer` constructor it calls. */
+const LayerKind = LiteralKit(["effect", "succeed", "sync"])
+type LayerKind = typeof LayerKind.Type
+
 const layerParts = (
   call: Node
-): O.Option<{ readonly service: string; readonly supplied: Node; readonly kind: string }> => {
-  const kind = A.findFirst(["effect", "succeed", "sync"], (name) => moduleMember(call, "Layer", name))
+): O.Option<{ readonly service: string; readonly supplied: Node; readonly kind: LayerKind }> => {
+  const kind = A.findFirst(LayerKind.literals, (name) => moduleMember(call, "Layer", name))
   const args = nodesIn(call["arguments"])
   return O.flatMap(kind, (kind) =>
     O.flatMap(A.head(args), (service) =>
@@ -926,16 +932,18 @@ const ownReturns = (fn: Node): ReadonlyArray<Node> => {
 }
 
 /** The values a layer's service is made of: what `X.of(…)` is given, or the object written in its place. */
-const suppliedValues = (parts: { readonly supplied: Node; readonly kind: string }): ReadonlyArray<Node> => {
-  if (parts.kind === "succeed") return [parts.supplied]
-  if (parts.kind === "sync") {
-    const fn = parts.supplied
-    return fn.type === "ArrowFunctionExpression" || fn.type === "FunctionExpression" ? ownReturns(fn) : []
-  }
-  return A.flatMap(layerReturns(parts.supplied), (returned) =>
-    isNode(returned["argument"]) ? [returned["argument"]] : []
-  )
-}
+const suppliedValues = (parts: { readonly supplied: Node; readonly kind: LayerKind }): ReadonlyArray<Node> =>
+  LayerKind.match(parts.kind, {
+    succeed: (): ReadonlyArray<Node> => [parts.supplied],
+    sync: (): ReadonlyArray<Node> => {
+      const fn = parts.supplied
+      return fn.type === "ArrowFunctionExpression" || fn.type === "FunctionExpression" ? ownReturns(fn) : []
+    },
+    effect: (): ReadonlyArray<Node> =>
+      A.flatMap(layerReturns(parts.supplied), (returned) =>
+        isNode(returned["argument"]) ? [returned["argument"]] : []
+      )
+  })
 
 /** Whether a declarator is typed `XShape["member"]`. */
 const typedAsMember: {

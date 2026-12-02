@@ -157,22 +157,22 @@ const insteadOf = ({
   const write = `and write ${name} on its first parameter; see ${standard}`
   // A type built on <Component>Props cannot be aliased as <Component>Props: the alias would refer to itself.
   const folded = `${component} takes ${quoted(written)}, a type built on ${name}: write what it adds in the declaration of ${name} in this file (or give the base type another name), so its first parameter is ${name} alone; see ${standard}`
-  switch (fault) {
-    case "inline":
-      return `${component} takes its props as an inline type: declare type ${name} = { ... } (or interface ${name}) in this file, exported or not, ${write}`
-    case "written":
-      return mentions({ name, written })
+  return PropsFault.match(fault, {
+    inline: () =>
+      `${component} takes its props as an inline type: declare type ${name} = { ... } (or interface ${name}) in this file, exported or not, ${write}`,
+    written: () =>
+      mentions({ name, written })
         ? folded
-        : `${component} takes its props as ${quoted(written)}: declare type ${name} = ${quoted(written)} in this file, exported or not, ${write}`
-    case "misnamed":
-      return mentions({ name, written })
+        : `${component} takes its props as ${quoted(written)}: declare type ${name} = ${quoted(written)} in this file, exported or not, ${write}`,
+    misnamed: () =>
+      mentions({ name, written })
         ? folded
-        : `${component} takes ${quoted(written)}, a type of another name: its props type is named for it, ${name}, declared in this file (type ${name} = ${quoted(written)} where a type is shared), ${write}`
-    case "elsewhere":
-      return `${component} takes ${name}, which another file declares: declare ${name} in this file, exported or not, and import nothing for it; see ${standard}`
-    case "anonymous":
-      return `the default export is a component with no name, so its props type ${quoted(written)} has none to take: name it and its props (export default function Panel(props: PanelProps), with type PanelProps declared in this file); see ${standard}`
-  }
+        : `${component} takes ${quoted(written)}, a type of another name: its props type is named for it, ${name}, declared in this file (type ${name} = ${quoted(written)} where a type is shared), ${write}`,
+    elsewhere: () =>
+      `${component} takes ${name}, which another file declares: declare ${name} in this file, exported or not, and import nothing for it; see ${standard}`,
+    anonymous: () =>
+      `the default export is a component with no name, so its props type ${quoted(written)} has none to take: name it and its props (export default function Panel(props: PanelProps), with type PanelProps declared in this file); see ${standard}`
+  })
 }
 
 const notRead = `every .tsx of a UI package's src/ and an app's src/web/ is read but tests and the kit's vendored folders; the files in ${propsTypesLedger} are listed`

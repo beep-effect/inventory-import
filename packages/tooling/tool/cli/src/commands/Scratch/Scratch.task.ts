@@ -49,7 +49,7 @@ import {
   uncheckedLines
 } from "./ScratchDirectives.rules.ts"
 import { scratchpadFiles } from "./ScratchFiles.data.ts"
-import { Template, filesOf, modelTemplates, templates } from "./ScratchTemplates.data.ts"
+import { Template, filesOf, needsProver, servesPage, templates } from "./ScratchTemplates.data.ts"
 import type { Install, Listing, RunTests } from "./ScratchTools.task.ts"
 
 // What the tests and the other commands import from this path, which keeps serving them.
@@ -773,13 +773,13 @@ export const scratchNew = Effect.fn("Scratch.scratchNew")(function* (options: {
 
   // The prover comes from the root's install, as every package of the repository does: it is there once a package
   // asks for it. A second copy in the scratchpad would be a second Effect beside the packages'.
-  if (A.contains(modelTemplates, options.template)) {
+  if (needsProver(options.template)) {
     const prover = repo.join(repo.root, "node_modules", "@alchemy.run", "domain", "package.json")
     if (!(yield* repo.exists(prover))) {
       return yield* refuse(
         prover,
         `the ${options.template} template needs @alchemy.run/domain, and the root's install does not have it (no package asks for it yet, or \`bun install\` has not run). Until it does, start from ${A.join(
-          A.filter(templates, (template) => !A.contains(modelTemplates, template)),
+          A.filter(templates, (template) => !needsProver(template)),
           ", "
         )}`
       )
@@ -812,7 +812,7 @@ export const scratchNew = Effect.fn("Scratch.scratchNew")(function* (options: {
   )
   const next: ReadonlyArray<string> = A.flatten([
     [`bun run scratch:test ${slug}    its test, which passes as written`],
-    options.template === "screen"
+    servesPage(options.template)
       ? [`bun run scratch:serve experiments/${slug}    its page, on http://localhost:5273`]
       : [],
     ["bun run scratch:check    the type-checker and the Effect diagnostics, over every experiment"],

@@ -15,7 +15,6 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
-import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import type * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
@@ -24,6 +23,7 @@ import type { SourceFile, Type } from "ts-morph"
 import { Node, Project, ts } from "ts-morph"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { mapFileError } from "../IdiomIndex/IdiomIndex.errors.ts"
@@ -245,14 +245,18 @@ const propertyType: {
 
 const typeText = (type: Type): string => normalizeTypeText(type.getText(undefined, TYPE_TEXT_FLAGS))
 
+/** What the probe says a value is: a schema with its two sides, a function with its result, or anything else. */
+const ProbeKind = LiteralKit(["schema", "fn", "other"])
+type ProbeKind = typeof ProbeKind.Type
+
 const probeKind: {
-  (at: Node): (type: Type) => O.Option<string>
-  (type: Type, at: Node): O.Option<string>
-} = dual(2, (type: Type, at: Node): O.Option<string> =>
+  (at: Node): (type: Type) => O.Option<ProbeKind>
+  (type: Type, at: Node): O.Option<ProbeKind>
+} = dual(2, (type: Type, at: Node): O.Option<ProbeKind> =>
   pipe(
     propertyType(type, "kind", at),
     O.map((kind) => kind.getLiteralValue()),
-    O.filter(P.isString)
+    O.filter(S.is(ProbeKind))
   )
 )
 
@@ -267,25 +271,28 @@ const entryOf: {
       const type = declaration.getType()
       return pipe(
         probeKind(type, declaration),
-        O.flatMap((kind): O.Option<SchemaIndexEntry> => {
-          if (kind === "schema") {
-            return O.map(
-              O.all([propertyType(type, "t", declaration), propertyType(type, "e", declaration)]),
-              ([decoded, encoded]) =>
-                SchemaIndexCodec.make({
-                  name,
-                  decoded: typeText(decoded),
-                  encoded: typeText(encoded),
-                  ...doc
-                })
-            )
-          }
-          return pipe(
-            propertyType(type, "r", declaration),
-            O.flatMap((result) => propertyType(result, "check", declaration)),
-            O.map((input) => SchemaIndexCheck.make({ name, input: typeText(input), ...doc }))
-          )
-        })
+        O.flatMap((kind) =>
+          ProbeKind.match(kind, {
+            schema: (): O.Option<SchemaIndexEntry> =>
+              O.map(
+                O.all([propertyType(type, "t", declaration), propertyType(type, "e", declaration)]),
+                ([decoded, encoded]) =>
+                  SchemaIndexCodec.make({
+                    name,
+                    decoded: typeText(decoded),
+                    encoded: typeText(encoded),
+                    ...doc
+                  })
+              ),
+            fn: (): O.Option<SchemaIndexEntry> =>
+              pipe(
+                propertyType(type, "r", declaration),
+                O.flatMap((result) => propertyType(result, "check", declaration)),
+                O.map((input) => SchemaIndexCheck.make({ name, input: typeText(input), ...doc }))
+              ),
+            other: (): O.Option<SchemaIndexEntry> => O.none()
+          })
+        )
       )
     }),
     O.match({ onNone: (): SchemaIndexEntry => combinator, onSome: (entry) => entry })

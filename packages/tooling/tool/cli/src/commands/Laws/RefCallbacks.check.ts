@@ -66,7 +66,7 @@ import { err, out } from "../../Report.schema.ts"
 import { readLine, readLines } from "../../Text.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import type { Handed } from "./internal/refCallbacksCode.ts"
-import { readScreen } from "./internal/refCallbacksCode.ts"
+import { Verdict, readScreen } from "./internal/refCallbacksCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/RefCallbacks.rules")
 
@@ -218,7 +218,7 @@ export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* ():
   )
   const direct = A.flatMap(read, (screen) =>
     A.flatMap(screen.refs, (handed) =>
-      handed.verdict.kind === "refused" ? [at(screen.file, handed, `${handed.as}: ${handed.verdict.why}`)] : []
+      Verdict.guards.refused(handed.verdict) ? [at(screen.file, handed, `${handed.as}: ${handed.verdict.why}`)] : []
     )
   )
   // A prop handed to a ref is steady only if every caller hands it something steady: the names of such props, those
@@ -226,7 +226,7 @@ export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* ():
   const handedDown = (names: HashSet.HashSet<string>): HashSet.HashSet<string> => {
     const more = A.flatMap(read, (screen) =>
       A.flatMap(screen.attributes, (handed) =>
-        handed.verdict.kind === "prop" && HashSet.has(names, handed.as) && !HashSet.has(names, handed.verdict.name)
+        Verdict.guards.prop(handed.verdict) && HashSet.has(names, handed.as) && !HashSet.has(names, handed.verdict.name)
           ? [handed.verdict.name]
           : []
       )
@@ -236,13 +236,13 @@ export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* ():
   const carried = handedDown(
     HashSet.fromIterable(
       A.flatMap(read, (screen) =>
-        A.flatMap(screen.refs, (handed) => (handed.verdict.kind === "prop" ? [handed.verdict.name] : []))
+        A.flatMap(screen.refs, (handed) => (Verdict.guards.prop(handed.verdict) ? [handed.verdict.name] : []))
       )
     )
   )
   const through = A.flatMap(read, (screen) =>
     A.flatMap(screen.attributes, (handed) =>
-      handed.verdict.kind === "refused" && HashSet.has(carried, handed.as)
+      Verdict.guards.refused(handed.verdict) && HashSet.has(carried, handed.as)
         ? [at(screen.file, handed, `${handed.as} is handed down to a ref: ${handed.verdict.why}`)]
         : []
     )

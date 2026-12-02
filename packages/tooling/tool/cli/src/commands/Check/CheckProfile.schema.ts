@@ -674,3 +674,10 @@ export const unreadableProfile = (options: { readonly job: ProfileJob; readonly 
 
 /** True when the change is documents only: `rest` then runs the root laws and no package task. */
 export const documentsOnly = (profile: ChangeProfile): boolean => ChangeKind.guards.Documents(profile.change)
+
+/**
+ * True when the profile skips its job's work: the job does not run, or it is `rest` on documents only, which then runs
+ * the root laws and no package task.
+ */
+export const skipsWork = (profile: ChangeProfile): boolean =>
+  !profile.run || (ProfileJob.is.rest(profile.job) && documentsOnly(profile))
