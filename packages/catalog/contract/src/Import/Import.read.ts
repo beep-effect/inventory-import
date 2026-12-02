@@ -8,8 +8,9 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { nullAsNone } from "@beep/schema/Wire"
+
 import { Instant } from "@inventory/kernel/Text"
-import { nullAsNone } from "@inventory/kernel/Wire"
 
 import { ItemFields } from "../Item/values/ItemFields.value.ts"
 import { Suggestion } from "../Suggestion/values/Suggestion.value.ts"

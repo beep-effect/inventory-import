@@ -9,7 +9,7 @@ import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { absentAsNone, nullAsNone } from "@inventory/kernel/Wire"
+import { absentAsNone, nullAsNone } from "@beep/schema/Wire"
 
 import { Field } from "../../values/Field.value.ts"
 

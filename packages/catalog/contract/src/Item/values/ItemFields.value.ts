@@ -11,7 +11,7 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import { nullAsNone } from "@inventory/kernel/Wire"
+import { nullAsNone } from "@beep/schema/Wire"
 
 import { Category } from "../../values/Category.value.ts"
 import { Count } from "./Count.value.ts"

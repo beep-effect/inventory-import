@@ -8,7 +8,7 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { nullAsNone } from "@inventory/kernel/Wire"
+import { nullAsNone } from "@beep/schema/Wire"
 
 import { Field } from "../../values/Field.value.ts"
 

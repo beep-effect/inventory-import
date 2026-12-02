@@ -480,15 +480,18 @@ A technique that reads the same in another product fails the test. It goes to a 
 The files that say who acts pass the test: `Identity.middleware.ts`, `Actor.context.ts`, `Agent.context.ts` and
 `SessionLookup.port.ts`. They are not an exception ([who acts is kernel language](../explorations/ideal-architecture/decisions/2026-12-01-who-acts-is-kernel-language.md)).
 
-Five things in the kernel fail the test today. Each has a decision that says where it goes. No file has moved yet:
+Four things in the kernel fail the test today. Each has a decision that says where it goes:
 
 | In the kernel today | Goes to | Decision |
 | --- | --- | --- |
-| `Wire.schema.ts` | `@beep/schema`, as a local file | [Wire](../explorations/ideal-architecture/decisions/2026-12-01-wire-moves-to-beep-schema-as-a-local-file.md) |
 | `Text.schema.ts` (`DisplayName`, `Sentence`, `Instant`) | `@beep/schema`, one file each | [Text](../explorations/ideal-architecture/decisions/2026-12-01-displayname-sentence-and-instant-move-to-beep-schema.md) |
 | `Invariant.errors.ts` | `@beep/schema`, as a local file | [Invariant](../explorations/ideal-architecture/decisions/2026-12-01-invariant-moves-to-beep-schema.md) |
 | `SameOrigin.middleware.ts`, with `CrossSiteRequest` | `@beep/same-origin`, the first capability package | [SameOrigin](../explorations/ideal-architecture/decisions/2026-12-01-sameorigin-moves-whole-to-a-foundation-capability-package.md), [its name](../explorations/ideal-architecture/decisions/2026-12-01-the-first-capability-package-is-beep-same-origin.md) |
 | `RequestId`, `TraceId` and `referenceHeader` of `Ids.id.ts` | `@beep/observability` | [request ids](../explorations/ideal-architecture/decisions/2026-12-01-requestid-and-traceid-move-to-beep-observability.md) |
+
+`Wire.schema.ts` (`nullAsNone`, `absentAsNone`, `emptyWhenLeftOut`) was the fifth. It moved to `@beep/schema` as a
+local file, imported from `@beep/schema/Wire` and listed under `local` in that package's `vendor.json`
+([Wire](../explorations/ideal-architecture/decisions/2026-12-01-wire-moves-to-beep-schema-as-a-local-file.md)).
 
 No law checks this test. A review holds it until a law does.
 

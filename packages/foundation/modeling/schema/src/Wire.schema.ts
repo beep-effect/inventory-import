@@ -28,7 +28,7 @@ type DescribedKey = S.Annotations.Key<never> & { readonly description: string }
  * **Example** (A person's email, absent for a member with no account)
  *
  * ```ts
- * import { nullAsNone } from "@inventory/kernel/Wire"
+ * import { nullAsNone } from "@beep/schema/Wire"
  * import * as S from "effect/Schema"
  * const Person = S.Struct({
  *   email: S.String.pipe(nullAsNone({ description: "The email of the person's account; null for none" }))
@@ -52,7 +52,7 @@ export const nullAsNone: {
  * **Example** (Which of a row's items this is, left out for a row that is one item)
  *
  * ```ts
- * import { absentAsNone } from "@inventory/kernel/Wire"
+ * import { absentAsNone } from "@beep/schema/Wire"
  * import * as S from "effect/Schema"
  * const Row = S.Struct({ part: S.Int.pipe(absentAsNone({ description: "Which of its row's items this is" })) })
  * ```
@@ -92,7 +92,7 @@ type Emptiness<Decoded> = { readonly empty: Decoded; readonly isEmpty: (value: D
  * **Example** (The fields a person accepted, left out of a stored decision while there are none)
  *
  * ```ts
- * import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
+ * import { emptyWhenLeftOut } from "@beep/schema/Wire"
  * import * as A from "effect/Array"
  * import * as S from "effect/Schema"
  * const Flags = S.Struct({

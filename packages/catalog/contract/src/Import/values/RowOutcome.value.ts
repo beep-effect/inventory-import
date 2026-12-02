@@ -10,8 +10,7 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
-
-import { absentAsNone } from "@inventory/kernel/Wire"
+import { absentAsNone } from "@beep/schema/Wire"
 
 import { maxPart } from "../../Staging/Staged.read.ts"
 import { RowNumber } from "../../values/RowNumber.value.ts"

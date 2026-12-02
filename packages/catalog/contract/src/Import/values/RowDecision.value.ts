@@ -16,7 +16,7 @@ import * as SchemaParser from "effect/SchemaParser"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Tuple from "effect/Tuple"
 
-import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
+import { emptyWhenLeftOut } from "@beep/schema/Wire"
 
 import { fields } from "../../values/Field.value.ts"
 import { RowPlace, hasKeep, placeKept, placeLeftOut, placeOpen } from "./RowPlace.value.ts"

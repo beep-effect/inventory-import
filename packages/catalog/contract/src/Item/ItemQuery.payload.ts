@@ -19,7 +19,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
-import { nullAsNone } from "@inventory/kernel/Wire"
+import { nullAsNone } from "@beep/schema/Wire"
 
 import { Category, categories } from "../values/Category.value.ts"
 import { maxCount } from "./values/Count.value.ts"

@@ -11,7 +11,7 @@
 import type * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
-import { nullAsNone } from "@inventory/kernel/Wire"
+import { nullAsNone } from "@beep/schema/Wire"
 
 import { AnsweredBy } from "../values/AnsweredBy.value.ts"
 import { ViewChange } from "./values/ViewChange.value.ts"
