@@ -45,7 +45,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { readEntries, readLine } from "../../Text.schema.ts"
 import { AtomBuildFault, readAtomBuilds, sourceDeclaresPerKey } from "./internal/atomBuildsCode.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import {
@@ -238,12 +238,12 @@ const buildsIn = Effect.fn("AtomBuilds.buildsIn")(function* (input: {
   const repo = yield* Repo
   const { file, home } = input
   const read = readAtomBuilds({ file, source: yield* repo.text(repo.join(repo.root, file)), home })
-  return O.match(read.unread, {
-    onNone: () =>
-      A.map(read.found, ({ built, fault, line }) =>
+  return LawRead.$match(read, {
+    Read: ({ found }) =>
+      A.map(found, ({ built, fault, line }) =>
         AtomBuildsFinding.cases.At.make({ place: `${file}:${line}`, built, fault, home })
       ),
-    onSome: ({ line, unread }) =>
+    Stopped: ({ line, unread }) =>
       A.of<AtomBuildsFinding>(
         AtomBuildsFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) })
       )

@@ -37,7 +37,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { AtomNameFault, isAtomsFile, readAtomNames } from "./internal/atomNamesCode.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import {
@@ -199,12 +199,12 @@ const namesIn = Effect.fn("AtomNames.namesIn")(function* (
 ): Effect.fn.Return<ReadonlyArray<AtomNamesFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const read = readAtomNames({ file, source: yield* repo.text(repo.join(repo.root, file)) })
-  return O.match(read.unread, {
-    onNone: () =>
-      A.map(read.found, ({ fault, instead, line, name }) =>
+  return LawRead.$match(read, {
+    Read: ({ found }) =>
+      A.map(found, ({ fault, instead, line, name }) =>
         AtomNamesFinding.cases.At.make({ place: `${file}:${line}`, name, fault, instead })
       ),
-    onSome: ({ line, unread }) =>
+    Stopped: ({ line, unread }) =>
       A.of<AtomNamesFinding>(
         AtomNamesFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) })
       )

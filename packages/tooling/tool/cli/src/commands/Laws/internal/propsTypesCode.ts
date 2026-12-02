@@ -36,7 +36,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Stopped } from "./budget.ts"
-import { Unread, unreadable } from "./budget.ts"
+import { LawRead, Unread, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { child, nameOf, nodes, parsedAs } from "./tryCode.ts"
@@ -79,13 +79,8 @@ export interface PropsTypesAt {
   readonly written: string
 }
 
-/** What reading one file gives: the places, or where and why the law stopped. */
-export interface PropsTypesRead {
-  /** The places, by line; none when the law stopped. */
-  readonly found: ReadonlyArray<PropsTypesAt>
-  /** Where the law stopped reading and why (`budget.ts`): then nothing else of the file is said. */
-  readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
-}
+/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+export type PropsTypesRead = LawRead<PropsTypesAt>
 
 /**
  * The name a component's props type must have.
@@ -165,10 +160,8 @@ export const faultOf = ({
 export const readPropsTypes = (input: { readonly file: string; readonly source: string }): PropsTypesRead => {
   const { file, source } = input
   const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): PropsTypesRead => ({
-    found: [],
-    unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
-  })
+  const unreadAt = (stopped: Stopped): PropsTypesRead =>
+    LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
   // The scan before parsing answers at its own edge: a place it stopped, or nothing.
   const refused = O.fromUndefinedOr(unreadable(source))
   if (O.isSome(refused)) return unreadAt(refused.value)
@@ -184,5 +177,5 @@ export const readPropsTypes = (input: { readonly file: string; readonly source: 
         Result.succeed({ line: component.line, component: component.name, fault, written })
     })
   )
-  return { found, unread: O.none() }
+  return LawRead.Read({ found })
 }

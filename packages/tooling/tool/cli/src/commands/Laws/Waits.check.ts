@@ -37,7 +37,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { isCoveredBy } from "../../Text.schema.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import {
@@ -224,9 +224,10 @@ const placesIn = Effect.fn("Waits.placesIn")(function* (
 ): Effect.fn.Return<ReadonlyArray<WaitsFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const read = readWaits({ file, source: yield* repo.text(repo.join(repo.root, file)) })
-  return O.match(read.unread, {
-    onNone: () => A.map(read.found, ({ kind, line }) => WaitsFinding.cases.At.make({ place: `${file}:${line}`, kind })),
-    onSome: ({ line, unread }) =>
+  return LawRead.$match(read, {
+    Read: ({ found }) =>
+      A.map(found, ({ kind, line }) => WaitsFinding.cases.At.make({ place: `${file}:${line}`, kind })),
+    Stopped: ({ line, unread }) =>
       A.of<WaitsFinding>(WaitsFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) }))
   })
 })

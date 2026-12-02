@@ -25,6 +25,7 @@ import {
   serviceShapeSpec
 } from "../src/commands/Laws/ShapeRules.check.ts"
 import { sweepFiles, sweepLower, sweepPlaces, sweepSentence, sweptSpecs } from "../src/commands/Laws/Sweep.check.ts"
+import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import { listedLaw, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
 import {
   generatorsNotDual,
@@ -43,10 +44,8 @@ import { inTree, onMain, printed } from "./support/tree.ts"
 const lines: {
   (offsets: typeof servicesUnshaped): (source: string) => ReadonlyArray<number>
   (source: string, offsets: typeof servicesUnshaped): ReadonlyArray<number>
-} = dual(
-  2,
-  (source: string, offsets: typeof servicesUnshaped): ReadonlyArray<number> =>
-    readListed({ file: "a.ts", source }, offsets).found
+} = dual(2, (source: string, offsets: typeof servicesUnshaped): ReadonlyArray<number> =>
+  foundIn(readListed({ file: "a.ts", source }, offsets))
 )
 
 describe("laws service-shape (R1)", () => {

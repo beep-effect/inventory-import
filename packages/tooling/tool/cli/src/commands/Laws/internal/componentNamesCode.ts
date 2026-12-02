@@ -52,7 +52,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Stopped } from "./budget.ts"
-import { Unread, unreadable } from "./budget.ts"
+import { LawRead, Unread, unreadable } from "./budget.ts"
 import { bare, isNamed } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
@@ -170,15 +170,8 @@ export interface ComponentNamesAt {
   readonly fault: NameFault
 }
 
-/** What reading one file gives: its stem, the places, or where and why the law stopped. */
-export interface ComponentNamesRead {
-  /** The file's stem, the name its components are held to. */
-  readonly stem: string
-  /** The places, by line; none when the law stopped. */
-  readonly found: ReadonlyArray<ComponentNamesAt>
-  /** Where the law stopped reading and why (`budget.ts`): then nothing else of the file is said. */
-  readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
-}
+/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+export type ComponentNamesRead = LawRead<ComponentNamesAt>
 
 /**
  * The kind and stem of a file the law reads, from its path: none for any other file.
@@ -358,14 +351,11 @@ export const namesFaultsOf = (input: {
 export const readComponentNames = (input: { readonly file: string; readonly source: string }): ComponentNamesRead => {
   const { file, source } = input
   const named = namedFileOf(file)
-  if (O.isNone(named)) return { stem: "", found: [], unread: O.none() }
+  if (O.isNone(named)) return LawRead.Read({ found: [] })
   const { kind, stem } = named.value
   const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): ComponentNamesRead => ({
-    stem,
-    found: [],
-    unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
-  })
+  const unreadAt = (stopped: Stopped): ComponentNamesRead =>
+    LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
   // The scan before parsing answers at its own edge: a place it stopped, or nothing.
   const refused = O.fromUndefinedOr(unreadable(source))
   if (O.isSome(refused)) return unreadAt(refused.value)
@@ -382,5 +372,5 @@ export const readComponentNames = (input: { readonly file: string; readonly sour
           wrapped: wrappedIn({ program: whole.program.value, source })
         })
       : A.empty<UiComponent>()
-  return { stem, found: namesFaultsOf({ kind, stem, components, nested }), unread: O.none() }
+  return LawRead.Read({ found: namesFaultsOf({ kind, stem, components, nested }) })
 }

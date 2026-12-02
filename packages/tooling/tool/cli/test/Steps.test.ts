@@ -66,6 +66,7 @@ import {
   screen,
   sizes,
   sizesOf,
+  stoppedIn,
   tagShapes,
   tagsRead,
   whyOf,
@@ -258,7 +259,7 @@ describe("the scan refuses, before parsing, what the parser dies on", () => {
     // Every law that parses refuses it in words, and none hands it to the parser.
     expect(whyOf(readTags({ file: "a.tsx", source: shape(dies) }).unread)).toBe("Nested")
     expect(whyOf(readScreen({ file: "a.tsx", source: shape(dies) }).unread)).toBe("Nested")
-    expect(whyOf(readTry({ file: "a.tsx", source: shape(dies) }).unread)).toBe("Nested")
+    expect(whyOf(stoppedIn(readTry({ file: "a.tsx", source: shape(dies) })))).toBe("Nested")
   })
 
   it("refuses at the line where the bound is passed", () => {

@@ -40,7 +40,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Stopped } from "./budget.ts"
-import { Unread, unreadable } from "./budget.ts"
+import { LawRead, Unread, unreadable } from "./budget.ts"
 import { bare, isTest } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
@@ -81,13 +81,8 @@ export interface WaitAt {
   readonly kind: WaitKind
 }
 
-/** What reading one file gives: the places, or where and why the law stopped. */
-export interface WaitsRead {
-  /** The places, by line; none when the law stopped. */
-  readonly found: ReadonlyArray<WaitAt>
-  /** Where the law stopped reading and why (`budget.ts`): then nothing else of the file is said. */
-  readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
-}
+/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+export type WaitsRead = LawRead<WaitAt>
 
 /** The names the global object goes by, through which `setTimeout` is reached too. */
 const globalObjects: ReadonlyArray<string> = ["globalThis", "window", "self"]
@@ -149,10 +144,8 @@ const byLine: Order.Order<WaitAt> = Order.mapInput(Order.Number, (found: WaitAt)
 export const readWaits = (input: { readonly file: string; readonly source: string }): WaitsRead => {
   const { file, source } = input
   const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): WaitsRead => ({
-    found: [],
-    unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
-  })
+  const unreadAt = (stopped: Stopped): WaitsRead =>
+    LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
   // The scan before parsing answers at its own edge: a place it stopped, or nothing.
   const refused = O.fromUndefinedOr(unreadable(source))
   if (O.isSome(refused)) return unreadAt(refused.value)
@@ -166,5 +159,5 @@ export const readWaits = (input: { readonly file: string; readonly source: strin
       onSome: (kind) => [{ line: lineAt(node.start), kind }]
     })
   )
-  return { found: A.sort(found, byLine), unread: O.none() }
+  return LawRead.Read({ found: A.sort(found, byLine) })
 }

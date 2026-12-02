@@ -35,7 +35,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { kinds } from "./Kinds.schema.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import {
@@ -245,12 +245,12 @@ const placesIn = Effect.fn("Words.placesIn")(function* (at: {
   const { file, tables } = at
   const repo = yield* Repo
   const read = readWords({ file, source: yield* repo.text(repo.join(repo.root, file)) })
-  return O.match(read.unread, {
-    onNone: () =>
-      A.map(read.found, ({ kind, line, name }) =>
+  return LawRead.$match(read, {
+    Read: ({ found }) =>
+      A.map(found, ({ kind, line, name }) =>
         WordsFinding.cases.At.make({ place: `${file}:${line}`, name, kind, tables })
       ),
-    onSome: ({ line, unread }) =>
+    Stopped: ({ line, unread }) =>
       A.of<WordsFinding>(WordsFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) }))
   })
 })

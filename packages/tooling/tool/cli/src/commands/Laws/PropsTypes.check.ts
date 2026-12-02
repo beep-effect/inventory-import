@@ -32,7 +32,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import {
@@ -243,12 +243,12 @@ const placesIn = Effect.fn("PropsTypes.placesIn")(function* (
   const repo = yield* Repo
   const source = yield* repo.text(repo.join(repo.root, file))
   const read = readPropsTypes({ file, source })
-  return O.match(read.unread, {
-    onNone: () =>
-      A.map(read.found, ({ component, fault, line, written }) =>
+  return LawRead.$match(read, {
+    Read: ({ found }) =>
+      A.map(found, ({ component, fault, line, written }) =>
         PropsTypesFinding.cases.At.make({ place: `${file}:${line}`, component, fault, written })
       ),
-    onSome: ({ line, unread }) =>
+    Stopped: ({ line, unread }) =>
       A.of<PropsTypesFinding>(
         PropsTypesFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) })
       )

@@ -54,7 +54,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { endingOf } from "../Kinds.schema.ts"
 import type { Stopped } from "./budget.ts"
-import { Unread, unreadable } from "./budget.ts"
+import { LawRead, Unread, unreadable } from "./budget.ts"
 import { bare } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
@@ -108,13 +108,8 @@ export declare namespace AtomNameAt {
   }
 }
 
-/** What reading one file gives: the places, or where and why the law stopped. */
-export interface AtomNamesRead {
-  /** The places, by line; none when the law stopped. */
-  readonly found: ReadonlyArray<AtomNameAt>
-  /** Where the law stopped reading and why (`budget.ts`): then nothing else of the file is said. */
-  readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
-}
+/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+export type AtomNamesRead = LawRead<AtomNameAt>
 
 /**
  * Whether a file, by its name, is an atoms file: its ending is `atoms` (`X.atoms.ts`, `X.atoms.tsx`).
@@ -474,15 +469,13 @@ const idOf = (node: Node): string => O.match(child(node, "id"), { onNone: () => 
 export const readAtomNames = (input: { readonly file: string; readonly source: string }): AtomNamesRead => {
   const { file, source } = input
   const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): AtomNamesRead => ({
-    found: [],
-    unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
-  })
+  const unreadAt = (stopped: Stopped): AtomNamesRead =>
+    LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
   // The scan before parsing answers at its own edge: a place it stopped, or nothing.
   const refused = O.fromUndefinedOr(unreadable(source))
   if (O.isSome(refused)) return unreadAt(refused.value)
   const whole = parsedAs({ file, source })
   if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
   if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
-  return { found: atomNamesOf({ program: whole.program.value, source }), unread: O.none() }
+  return LawRead.Read({ found: atomNamesOf({ program: whole.program.value, source }) })
 }

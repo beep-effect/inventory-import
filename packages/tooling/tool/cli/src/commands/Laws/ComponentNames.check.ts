@@ -37,7 +37,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { NameFault, namedFileOf, readComponentNames } from "./internal/componentNamesCode.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import type { Ledger } from "./internal/ledger.ts"
@@ -256,12 +256,15 @@ const placesIn = Effect.fn("ComponentNames.placesIn")(function* (
   const repo = yield* Repo
   const source = yield* repo.text(repo.join(repo.root, file))
   const read = readComponentNames({ file, source })
-  return O.match(read.unread, {
-    onNone: () =>
-      A.map(read.found, ({ component, fault, line }) =>
-        ComponentNamesFinding.cases.At.make({ place: `${file}:${line}`, stem: read.stem, component, fault })
+  return LawRead.$match(read, {
+    // Only a screen or a component file is read, so its stem is there.
+    Read: ({ found }) =>
+      A.flatMap(O.toArray(namedFileOf(file)), ({ stem }) =>
+        A.map(found, ({ component, fault, line }) =>
+          ComponentNamesFinding.cases.At.make({ place: `${file}:${line}`, stem, component, fault })
+        )
       ),
-    onSome: ({ line, unread }) =>
+    Stopped: ({ line, unread }) =>
       A.of<ComponentNamesFinding>(
         ComponentNamesFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) })
       )

@@ -31,7 +31,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { EventPropKind, readEventProps } from "./internal/eventPropsCode.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import type { Ledger } from "./internal/ledger.ts"
@@ -209,12 +209,12 @@ const placesIn = Effect.fn("EventProps.placesIn")(function* (
 ): Effect.fn.Return<ReadonlyArray<EventPropsFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const read = readEventProps({ file, source: yield* repo.text(repo.join(repo.root, file)) })
-  return O.match(read.unread, {
-    onNone: () =>
-      A.map(read.found, ({ kind, line, prop, written }) =>
+  return LawRead.$match(read, {
+    Read: ({ found }) =>
+      A.map(found, ({ kind, line, prop, written }) =>
         EventPropsFinding.cases.At.make({ place: `${file}:${line}`, prop, kind, written })
       ),
-    onSome: ({ line, unread }) =>
+    Stopped: ({ line, unread }) =>
       A.of<EventPropsFinding>(
         EventPropsFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) })
       )

@@ -24,7 +24,7 @@ import type { Line } from "../../../Report.schema.ts"
 import { err, out } from "../../../Report.schema.ts"
 import { readEntries, readLine } from "../../../Text.schema.ts"
 import type { Stopped } from "./budget.ts"
-import { Unread, unreadSentence, unreadable } from "./budget.ts"
+import { LawRead, Unread, unreadSentence, unreadable } from "./budget.ts"
 import { hashedKitFiles } from "./kit.ts"
 import type { Ledger } from "./ledger.ts"
 import { Standing, ledgerAgainst, readLedger, standingOf, standingWords } from "./ledger.ts"
@@ -34,12 +34,11 @@ import { parsedAs } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/listed")
 
-/** What one file gives a law: the line of each place that breaks its rule, or where and why it was not read. */
-export interface ListedRead {
-  /** One line for each place, so a line with two places is said twice: the ledger counts places, not lines. */
-  readonly found: ReadonlyArray<number>
-  readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
-}
+/**
+ * What one file gives a law: the line of each place that breaks its rule, or where and why it was not read. A line
+ * with two places is said twice: the ledger counts places, not lines.
+ */
+export type ListedRead = LawRead<number>
 
 /**
  * A file that may hold a number of places that break a law's rule for good, with the reason: code that cannot follow
@@ -233,7 +232,7 @@ const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSom
 /**
  * The lines of one file that break the rule `offsets` reads, or where and why it was not read.
  *
- * @example readListed({ file: "a.ts", source: "export const a = 1" }, () => []).found // []
+ * @example foundIn(readListed({ file: "a.ts", source: "export const a = 1" }, () => [])) // []
  */
 export const readListed: {
   (
@@ -250,10 +249,8 @@ export const readListed: {
     offsets: (program: Node, read: ListedSource) => ReadonlyArray<number>
   ) => {
     const lineAt = linesOf(input.source)
-    const unreadAt = (stopped: Stopped): ListedRead => ({
-      found: [],
-      unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
-    })
+    const unreadAt = (stopped: Stopped): ListedRead =>
+      LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
     // The scan before parsing answers at its own edge: a place it stopped, or nothing.
     const refused = O.fromUndefinedOr(unreadable(input.source))
     if (O.isSome(refused)) return unreadAt(refused.value)
@@ -261,13 +258,13 @@ export const readListed: {
     if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
     return O.match(whole.program, {
       onNone: () => unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) }),
-      onSome: (program): ListedRead => ({
-        found: A.sort(
-          A.map(offsets(program, { file: input.file, source: input.source, comments: whole.comments }), lineAt),
-          Order.Number
-        ),
-        unread: O.none()
-      })
+      onSome: (program): ListedRead =>
+        LawRead.Read({
+          found: A.sort(
+            A.map(offsets(program, { file: input.file, source: input.source, comments: whole.comments }), lineAt),
+            Order.Number
+          )
+        })
     })
   }
 )
@@ -450,40 +447,38 @@ export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
     (file) =>
       Effect.map(repo.text(repo.join(repo.root, file)), (source): ReadonlyArray<ListedFinding> => {
         const read = readListed({ file, source }, spec.offsets)
-        if (O.isSome(read.unread)) {
-          return A.of(
-            ListedFinding.cases.Unread.make({
-              place: `${file}:${read.unread.value.line}`,
-              why: unreadSentence(read.unread.value.unread)
+        return LawRead.$match(read, {
+          Stopped: ({ line, unread }) =>
+            A.of(ListedFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) })),
+          Read: ({ found }) => {
+            const excepted = exceptedIn(spec)(file)
+            if (A.length(found) < excepted) {
+              return A.of(
+                ListedFinding.cases.Ledger.make({
+                  said: `${file}  holds ${A.length(found)} places, and its exception in ${spec.check}'s source allows ${excepted}: lower the exception to what it holds`
+                })
+              )
+            }
+            return O.match(standingOf(ledger.success, { file, now: A.length(found) - excepted }), {
+              onNone: () =>
+                A.length(found) === excepted
+                  ? []
+                  : A.map(A.dedupe(found), (line) => ListedFinding.cases.At.make({ place: `${file}:${line}` })),
+              onSome: (standing) =>
+                named && !Standing.guards.Grew(standing)
+                  ? []
+                  : O.match(
+                      standingWords(
+                        standing,
+                        O.getOrElse(spec.ledger, () => spec.check)
+                      ),
+                      {
+                        onNone: () => [],
+                        onSome: (words) => A.of(ListedFinding.cases.Standing.make({ file, words, standing }))
+                      }
+                    )
             })
-          )
-        }
-        const excepted = exceptedIn(spec)(file)
-        if (A.length(read.found) < excepted) {
-          return A.of(
-            ListedFinding.cases.Ledger.make({
-              said: `${file}  holds ${A.length(read.found)} places, and its exception in ${spec.check}'s source allows ${excepted}: lower the exception to what it holds`
-            })
-          )
-        }
-        return O.match(standingOf(ledger.success, { file, now: A.length(read.found) - excepted }), {
-          onNone: () =>
-            A.length(read.found) === excepted
-              ? []
-              : A.map(A.dedupe(read.found), (line) => ListedFinding.cases.At.make({ place: `${file}:${line}` })),
-          onSome: (standing) =>
-            named && !Standing.guards.Grew(standing)
-              ? []
-              : O.match(
-                  standingWords(
-                    standing,
-                    O.getOrElse(spec.ledger, () => spec.check)
-                  ),
-                  {
-                    onNone: () => [],
-                    onSome: (words) => A.of(ListedFinding.cases.Standing.make({ file, words, standing }))
-                  }
-                )
+          }
         })
       }),
     { concurrency: 1 }

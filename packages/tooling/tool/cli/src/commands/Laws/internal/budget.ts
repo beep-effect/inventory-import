@@ -10,6 +10,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -122,6 +123,31 @@ export interface Stopped {
   readonly at: number
   readonly unread: Unread
 }
+
+/**
+ * What reading one file gives a law: the places it found, by line, or the line where it stopped and why (then nothing
+ * else of the file is said).
+ */
+export type LawRead<A> = Data.TaggedEnum<{
+  readonly Read: { readonly found: ReadonlyArray<A> }
+  readonly Stopped: { readonly line: number; readonly unread: Unread }
+}>
+
+/** The generic definition behind `LawRead`, one type parameter: the place a law finds. */
+interface LawReadDefinition extends Data.TaggedEnum.WithGenerics<1> {
+  readonly taggedEnum: LawRead<this["A"]>
+}
+
+/** The cases of `LawRead`, and its `$is` and `$match`. */
+export const LawRead = Data.taggedEnum<LawReadDefinition>()
+
+/**
+ * The places a read found: none when the law stopped, which says so on its own.
+ *
+ * @example foundIn(LawRead.Read({ found: [3] })) // [3]
+ */
+export const foundIn = <A>(read: LawRead<A>): ReadonlyArray<A> =>
+  LawRead.$match(read, { Read: ({ found }) => found, Stopped: () => A.empty<A>() })
 
 /** What a law has spent on one file, where it was reading, and the steps and depths it may still take. */
 export interface Budget {

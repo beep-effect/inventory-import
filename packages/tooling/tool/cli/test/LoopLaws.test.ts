@@ -21,6 +21,7 @@ import {
   testAssertsSpec,
   testBodiesSpec
 } from "../src/commands/Laws/LoopLaws.check.ts"
+import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import type { ListedSpec } from "../src/commands/Laws/internal/listed.ts"
 import { listedLaw, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
 import { inTree, json, ledgerOf, onMain, printed } from "./support/tree.ts"
@@ -29,10 +30,8 @@ import { inTree, json, ledgerOf, onMain, printed } from "./support/tree.ts"
 const lines: {
   (spec: ListedSpec, file: string): (source: string) => ReadonlyArray<number>
   (source: string, spec: ListedSpec, file: string): ReadonlyArray<number>
-} = dual(
-  3,
-  (source: string, spec: ListedSpec, file: string): ReadonlyArray<number> =>
-    readListed({ file, source }, spec.offsets).found
+} = dual(3, (source: string, spec: ListedSpec, file: string): ReadonlyArray<number> =>
+  foundIn(readListed({ file, source }, spec.offsets))
 )
 
 const narrowings = `assertTrue(Result.isSuccess(x))

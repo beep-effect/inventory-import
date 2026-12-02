@@ -56,7 +56,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Stopped } from "./budget.ts"
-import { Unread, unreadable } from "./budget.ts"
+import { LawRead, Unread, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { child, nameOf, nodes, parsedAs } from "./tryCode.ts"
@@ -109,13 +109,8 @@ export declare namespace EventPropAt {
   }
 }
 
-/** What reading one file gives: the props it refuses, or where and why the law stopped. */
-export interface EventPropsRead {
-  /** The refused props, by line; none when the law stopped. */
-  readonly found: ReadonlyArray<EventPropAt>
-  /** Where the law stopped reading and why (`budget.ts`): then nothing else of the file is said. */
-  readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
-}
+/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+export type EventPropsRead = LawRead<EventPropAt>
 
 /** The atom types of each module, by the name the module exports them under. */
 const atomTypes: ReadonlyArray<{ readonly module: string; readonly names: ReadonlyArray<string> }> = [
@@ -463,10 +458,8 @@ const byLine: Order.Order<EventPropAt> = Order.mapInput(Order.Number, (found: Ev
 export const readEventProps = (input: { readonly file: string; readonly source: string }): EventPropsRead => {
   const { file, source } = input
   const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): EventPropsRead => ({
-    found: [],
-    unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
-  })
+  const unreadAt = (stopped: Stopped): EventPropsRead =>
+    LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
   // The scan before parsing answers at its own edge: a place it stopped, or nothing.
   const refused = O.fromUndefinedOr(unreadable(source))
   if (O.isSome(refused)) return unreadAt(refused.value)
@@ -503,5 +496,5 @@ export const readEventProps = (input: { readonly file: string; readonly source: 
         ]
       : []
   })
-  return { found: A.sort(found, byLine), unread: O.none() }
+  return LawRead.Read({ found: A.sort(found, byLine) })
 }

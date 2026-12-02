@@ -28,16 +28,18 @@ import {
   componentNamesRead,
   componentNamesSentence
 } from "../src/commands/Laws/ComponentNames.check.ts"
+import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import type { NameFault } from "../src/commands/Laws/internal/componentNamesCode.ts"
 import { namedFileOf, readComponentNames } from "../src/commands/Laws/internal/componentNamesCode.ts"
 import { UiPackage } from "../src/commands/Laws/internal/uiPackages.ts"
 import { keptNoticesSource, noticesFolder, pageHeaderSource, viewsSource } from "./support/rootSources.ts"
+import { stoppedIn } from "./support/shapes.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
 /** Each place one source holds, for a file of that name: its line, the name at fault and the fault. */
 const placesOf = (file: string) => (source: string) =>
-  A.map(readComponentNames({ file, source }).found, ({ component, fault, line }) => `${line} ${component} ${fault}`)
+  A.map(foundIn(readComponentNames({ file, source })), ({ component, fault, line }) => `${line} ${component} ${fault}`)
 
 /** Each place a web package's screen holds. */
 const inScreen = placesOf("packages/stock/web/src/Items/ItemsPage.screen.tsx")
@@ -525,7 +527,7 @@ layer(Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(Node
           (file) =>
             Effect.map(repo.text(repo.join(repo.root, file)), (source) => {
               const found = readComponentNames({ file, source })
-              return [file, A.length(found.found), O.isSome(found.unread)] as const
+              return [file, A.length(foundIn(found)), O.isSome(stoppedIn(found))] as const
             }),
           { concurrency: 1 }
         )

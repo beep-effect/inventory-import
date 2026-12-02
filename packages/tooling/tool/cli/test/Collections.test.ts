@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
 import { collections, collectionsSentence, collectionsSpec } from "../src/commands/Laws/Collections.check.ts"
+import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import { collectionPlaces } from "../src/commands/Laws/internal/collectionsCode.ts"
 import type { ListedSpec } from "../src/commands/Laws/internal/listed.ts"
 import { listedLawOf, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
@@ -20,7 +21,7 @@ import { inTree, onMain, printed } from "./support/tree.ts"
 
 const header = "/**\n * What the module is for.\n *\n * @packageDocumentation\n */\n"
 
-const places = (source: string) => readListed({ file: "packages/x/src/a.ts", source }, collectionPlaces).found
+const places = (source: string) => foundIn(readListed({ file: "packages/x/src/a.ts", source }, collectionPlaces))
 
 describe("laws collections", () => {
   it("refuses the native collections built, called, read as members and tested with instanceof", () => {

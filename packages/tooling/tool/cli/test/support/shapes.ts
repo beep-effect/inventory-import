@@ -12,6 +12,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 
 import {
+  LawRead,
   Unread,
   budgetOf,
   refsStepsPerCharacter,
@@ -223,6 +224,10 @@ export const chainTagShapes: ReadonlyArray<readonly [string, number, number, (de
 ]
 
 /** Why a law did not read a file, by its case's name, or "read". */
+/** Where and why a law's read of a file stopped, or none when it read the whole file. */
+export const stoppedIn = <A>(read: LawRead<A>): O.Option<{ readonly line: number; readonly unread: Unread }> =>
+  LawRead.$match(read, { Read: () => O.none(), Stopped: ({ line, unread }) => O.some({ line, unread }) })
+
 export const whyOf = (unread: O.Option<{ readonly unread: Unread }>): string =>
   O.match(unread, {
     onNone: () => "read",
