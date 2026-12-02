@@ -55,6 +55,7 @@ import {
   pickedTitle,
   releaseLineOf,
   short,
+  tagVersionOf,
   versionFile,
   versionInFile,
   versionOf,
@@ -1220,8 +1221,8 @@ const judgedTag = Effect.fn("Release.judgedTag")(function* (
   Repo
 > {
   const only = (finding: TagFinding) => ({ findings: A.of(finding), before: O.none<string>() })
-  const version = versionOf(tag)
-  if (O.isNone(version) || !Str.startsWith("v")(tag)) return only(TagFinding.cases.NotAVersion.make({ tag }))
+  const version = tagVersionOf(tag)
+  if (O.isNone(version)) return only(TagFinding.cases.NotAVersion.make({ tag }))
   const cannotTell: {
     (
       said: string

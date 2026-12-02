@@ -244,6 +244,10 @@ export class ScratchPackage extends S.Class<ScratchPackage, { readonly brand: un
     devDependencies: S.Record(S.String, S.String).pipe(
       S.optionalKey,
       S.annotateKey({ description: "What experiments are checked and tested with" })
+    ),
+    scripts: S.Record(S.String, S.String).pipe(
+      S.withDecodingDefaultKey(Effect.succeed({})),
+      S.annotateKey({ description: "The scratchpad's checks, run as the CLI writes them; none when absent" })
     )
   },
   $I.annote("ScratchPackage", { description: "The scratchpad's name and what it depends on" })
@@ -254,6 +258,7 @@ export declare namespace ScratchPackage {
     readonly name: string
     readonly dependencies?: { readonly [key: string]: string }
     readonly devDependencies?: { readonly [key: string]: string }
+    readonly scripts?: { readonly [key: string]: string }
   }
 }
 
@@ -1136,37 +1141,28 @@ export const scratchCheck: {
     )
     // Its scripts are the CLI's too: the type-check and the list of the files it reads are both `bun run types` there,
     // so a `types` script that says something else is another check, and its list another program's.
-    const scriptsIn = (text: string): ReadonlyArray<readonly [string, string]> =>
-      O.match(objectOf("scripts")(text), {
-        onNone: () => [],
-        onSome: (block) => A.map(entriesOf(block)(text), ([script, command]) => [script.value, command.value] as const)
-      })
-    const written = scriptsIn(state.manifestText)
-    const scripts = A.flatMap(
-      scriptsIn(
-        O.match(
-          A.findFirst(scratchpadFiles, (file) => file.name === "package.json"),
-          {
-            onNone: () => "",
-            onSome: (file) => file.text
-          }
+    const written = R.toEntries(state.manifest.scripts)
+    const cliScripts = A.flatMap(
+      O.toArray(A.findFirst(scratchpadFiles, (file) => file.name === "package.json")),
+      (file) =>
+        A.flatMap(O.toArray(S.decodeOption(S.fromJsonString(ScratchPackage))(file.text)), ({ scripts }) =>
+          R.toEntries(scripts)
         )
-      ),
-      ([script, command]) => {
-        const found = A.findFirst(written, ([name]) => name === script)
-        return O.exists(found, ([, theirs]) => theirs === command)
-          ? []
-          : [
-              problem(
-                `${scratchpad}/package.json`,
-                `its \`${script}\` script is ${O.match(found, {
-                  onNone: () => "missing",
-                  onSome: ([, theirs]) => `\`${theirs}\``
-                })}, not \`${command}\` as the CLI writes it (packages/tooling/tool/cli/src/commands/Scratch/ScratchFiles.data.ts): the scratchpad's checks run through its scripts, so change both together`
-              )
-            ]
-      }
     )
+    const scripts = A.flatMap(cliScripts, ([script, command]) => {
+      const found = A.findFirst(written, ([name]) => name === script)
+      return O.exists(found, ([, theirs]) => theirs === command)
+        ? []
+        : [
+            problem(
+              `${scratchpad}/package.json`,
+              `its \`${script}\` script is ${O.match(found, {
+                onNone: () => "missing",
+                onSome: ([, theirs]) => `\`${theirs}\``
+              })}, not \`${command}\` as the CLI writes it (packages/tooling/tool/cli/src/commands/Scratch/ScratchFiles.data.ts): the scratchpad's checks run through its scripts, so change both together`
+            )
+          ]
+    })
     const undeclared = A.map(
       A.filter(named, (one) => !A.some(declared, ([dependency]) => dependency === one.library)),
       (one) =>

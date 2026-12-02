@@ -23,7 +23,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { PatchedManifest } from "./Patches.schema.ts"
+import { PatchKey, PatchedManifest } from "./Patches.schema.ts"
 import { holdsPatches } from "./PatchesRead.task.ts"
 
 const $I = $RepoCliId.create("commands/Patches/PatchesInstalled.rules")
@@ -117,7 +117,8 @@ export const patchesInstalledSentence: (finding: PatchesInstalledFinding) => Lin
  *
  * @category rules
  */
-export const packageOf = (key: string): string => O.getOrElse(O.fromNullishOr(/^(@?[^@]+)@/.exec(key)?.[1]), () => key)
+export const packageOf = (key: string): string =>
+  O.match(S.decodeOption(PatchKey)(key), { onNone: () => key, onSome: (target) => target.package })
 
 /**
  * Reads every package the root's `patchedDependencies` names as it is installed.

@@ -113,7 +113,11 @@ export class TsconfigFile extends S.Class<TsconfigFile, { readonly brand: unique
     )
   },
   $I.annote("TsconfigFile", { description: "A tsconfig's file list and project references" })
-) {}
+) {
+  /** Whether the tsconfig is a solution file: it references projects and names no file of its own. */
+  static readonly isSolution = (config: TsconfigFile): boolean =>
+    O.isSome(config.references) && O.exists(config.files, A.isReadonlyArrayEmpty)
+}
 /** `TsconfigFile` on the wire. */
 export declare namespace TsconfigFile {
   export interface Encoded {
@@ -448,8 +452,6 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     const config = yield* decodeJsonc(TsconfigFile)(at.value.file, at.value.text)
     return O.some({ at: at.value, config })
   })
-  const isSolution = (config: TsconfigFile) =>
-    O.isSome(config.references) && O.exists(config.files, A.isReadonlyArrayEmpty)
   const projectsOf = Effect.fn("ConfigSync.projectsOf")(function* (
     dir: string
   ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
@@ -469,7 +471,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     dir: string
   ): Effect.fn.Return<O.Option<{ readonly at: SyncText; readonly config: TsconfigFile }>, RepoError> {
     const main = yield* tsconfigOf(repo.join(dir, "tsconfig.json"))
-    return O.filter(main, (found) => isSolution(found.config))
+    return O.filter(main, (found) => TsconfigFile.isSolution(found.config))
   })
   const referencesDrift: {
     (

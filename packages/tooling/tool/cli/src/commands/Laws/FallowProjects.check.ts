@@ -84,7 +84,11 @@ export class ProjectFiles extends S.Class<ProjectFiles, { readonly brand: unique
     )
   },
   $I.annote("ProjectFiles", { description: "Which files a tsconfig compiles, as far as telling it compiles none" })
-) {}
+) {
+  /** Whether the project compiles nothing: an empty `files` and no `include` name only its references. */
+  static readonly onlyReferences = (project: ProjectFiles): boolean =>
+    O.exists(project.files, A.isReadonlyArrayEmpty) && O.isNone(project.include)
+}
 
 /** `ProjectFiles` as a tsconfig writes it. */
 export declare namespace ProjectFiles {
@@ -165,9 +169,6 @@ const ignoredFolders = (patterns: ReadonlyArray<string>) =>
     )
   )
 
-const onlyReferences = (project: ProjectFiles) =>
-  O.exists(project.files, A.isReadonlyArrayEmpty) && O.isNone(project.include)
-
 /**
  * Compares the projects git would commit that compile files with the list the type-aware pass reads.
  *
@@ -198,7 +199,7 @@ export const fallowProjects = Effect.fn("FallowProjects.fallowProjects")(functio
     (file) =>
       repo.text(repo.join(repo.root, file)).pipe(
         Effect.flatMap((text) => decodeJsonc(ProjectFiles)(file, text)),
-        Effect.map((project) => !onlyReferences(project))
+        Effect.map((project) => !ProjectFiles.onlyReferences(project))
       ),
     { concurrency: 1 }
   )
