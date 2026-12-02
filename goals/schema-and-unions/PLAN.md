@@ -24,8 +24,8 @@ branch from fresh `main` and its own pull request.
 | 3 | The law `unions:check` with today's ledger and its test. It waits for reference-grade's step 5 (decision 7). Same pull request as the half of step 2 that names the law. Branch `schema-unions/step-3-law`: 229 places in 88 files (see "What the law reads") | agent | done |
 | 4 | Worked example by hand: `packages/review` (56 places, clusters C13 and its share of C12), then seen on screen. 48 lines moved, 8 kept with their reasons (see "Step 4: what the worked example found"); branch `schema-unions/step-4-review`, seen on screen | agent | done |
 | 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below. All seven orders landed (6 in parts, see "Order 6 in parts"; 1 as `emptyAsNone` once `Wire.schema.ts` moved into `@beep/schema`) | agent | done [history](history/2026-12-01-step-5.md) |
-| 6 | Lanes, one package each, in the order of "Lanes" below | lanes | todo |
-| 7 | The CLI's lane, last: its internal schemas first (C01 to C09), then its 430 places in parts | lanes | doing [history](history/2026-12-01-step-7-cli.md) |
+| 6 | Lanes, one package each, in the order of "Lanes" below. Every lane is done: a #503, b #499, c #549, d #505, e #492, f #554 and #555, g #520, h #579 and #584, i #507, j #604, k #588 and #596, l #511, m #548. The last unions ledgers went with #692 and #693 (2026-12-02) | lanes | done |
+| 7 | The CLI's lane, last: its internal schemas first (C01 to C09), then its 430 places in parts. Parts 1 to 18 merged (13 to 18: #677, #679, #680, #683, #686, #689); its ledger went with #692 | lanes | done [history](history/2026-12-01-step-7-cli.md) |
 | 8 | Agents and hook: `backend.md`, `frontend.md` and `domain.md` name the rules. The edit hook names a new break | agent | done [history](history/2026-12-01-step-8.md) |
 | 9 | The lock-held bodies, one list with each body before and after, for one approval (decision 6). The list is drawn up and merged (#654); waiting on Benjamin's round, which the orchestrator puts to him | Benjamin | doing [list](history/2026-12-01-step-9-lock-held-bodies.md) |
 | 10 | The kit's 20 places go on package-quality-loop's list for beep-effect. An issue or a pull request there is on Benjamin's word | agent | done [list](../package-quality-loop/beep-effect.md) |
@@ -318,13 +318,17 @@ signed in as Dana Whitfield:
   "Try again"), and `?state=parent` (the region inside a job: no Import of its own; "Pick a unit" offered "m, as 13
   of 13 lines with this SKU say (suggested)", not preselected; picked, the parent read "17 jobs ready").
 
-## Current blocker
+## Current state
 
-None for step 3 since 2026-12-01: reference-grade's `disableChecks` law (decision 7) is on `main` (#489), and step 3
-landed `unions:check` with its ledger. A lane takes its package's lines off that ledger.
+Steps 0 to 8 and 10 are done. Since #692 and #693 (2026-12-02) no package has a `ledgers/unions.json`: the law
+`unions:check` reads the whole repository with no ledger.
 
-Step 5 is done: order 6 finished in parts 6a to 6i, and order 1 landed as `emptyAsNone` once `Wire.schema.ts`
-moved into `@beep/schema` (#640). The C22 lines are the lanes' to move with it.
+What is left:
+
+1. Step 9: Benjamin's approval round on the lock-held bodies, from the list merged in #654. The orchestrator puts it
+   to him.
+2. Step 11's close, after it: the kept lines shown to Benjamin, `bun run check:full`, the walk and the closing note.
+   Its first part, the ledger empty and deleted, is done.
 
 ## What was checked for this packet
 
