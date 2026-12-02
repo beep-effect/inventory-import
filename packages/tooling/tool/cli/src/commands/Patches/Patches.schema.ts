@@ -194,7 +194,7 @@ const patchReadOf = (text: string): PatchRead => {
     if (/^\s+\S/.test(line) && O.isSome(state.last)) {
       const name = state.last.value
       const before = O.getOrElse(R.get(state.fields, name), () => "")
-      return { ...state, fields: R.set(state.fields, name, Str.trim(`${before} ${Str.trim(line)}`)) }
+      return { ...state, fields: R.set(state.fields, name, `${before} ${Str.trim(line)}`) }
     }
     return state
   })

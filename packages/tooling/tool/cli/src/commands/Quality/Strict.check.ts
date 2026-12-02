@@ -36,7 +36,7 @@ import { StrictCeiling } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { dropTrailingCommas } from "../../Sync.rules.ts"
+import { jsoncOf } from "../../Text.schema.ts"
 
 const $I = $RepoCliId.create("commands/Quality/Strict.rules")
 
@@ -226,36 +226,6 @@ class Diagnostics extends S.Opaque<Diagnostics, { readonly brand: unique symbol 
   }).pipe($I.annoteSchema("Diagnostics", { description: "The type-checker's diagnostics report" }))
 ) {}
 
-/**
- * JSON with comments and trailing commas (a tsconfig) as plain JSON text. Strings are kept as they are.
- *
- * @category rules
- */
-export const stripJsonc = (text: string): string => {
-  let stripped = ""
-  let i = 0
-  while (i < text.length) {
-    const c = text[i]
-    if (c === '"') {
-      let j = i + 1
-      while (j < text.length && text[j] !== '"') j += text[j] === "\\" ? 2 : 1
-      stripped += Str.slice(i, j + 1)(text)
-      i = j
-    } else if (c === "/" && text[i + 1] === "/") {
-      while (i < text.length && text[i] !== "\n") i += 1
-      stripped += "\n"
-    } else if (c === "/" && text[i + 1] === "*") {
-      i += 2
-      while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) i += 1
-      i += 1
-    } else {
-      stripped += c
-    }
-    i += 1
-  }
-  return dropTrailingCommas(stripped)
-}
-
 /** At most this many characters of a tool's standard error go into a refusal. */
 const stderrShown = 500
 
@@ -297,21 +267,22 @@ class StrictProject extends S.Opaque<StrictProject, { readonly brand: unique sym
   }).pipe($I.annoteSchema("StrictProject", { description: "The plugin and inheritance read from a tsconfig" }))
 ) {}
 
-const StrictProjectJson = S.Unknown.pipe(
-  S.decodeTo(
-    StrictProject,
-    SchemaTransformation.transform({
-      decode: (config) => ({
-        plugin: A.findFirst(
-          A.filter(list(field(field(config, "compilerOptions"), "plugins")), P.isObject),
-          (plugin) => plugin["name"] === "@effect/language-service"
-        ),
-        parent: O.liftPredicate(field(config, "extends"), P.isString)
-      }),
-      encode: identity
-    })
-  ),
-  S.fromJsonString
+const StrictProjectJson = jsoncOf(
+  S.Unknown.pipe(
+    S.decodeTo(
+      StrictProject,
+      SchemaTransformation.transform({
+        decode: (config) => ({
+          plugin: A.findFirst(
+            A.filter(list(field(field(config, "compilerOptions"), "plugins")), P.isObject),
+            (plugin) => plugin["name"] === "@effect/language-service"
+          ),
+          parent: O.liftPredicate(field(config, "extends"), P.isString)
+        }),
+        encode: identity
+      })
+    )
+  )
 )
 
 type PluginWithoutLedger = { readonly overrides: ReadonlyArray<unknown> }
@@ -367,7 +338,7 @@ export const strict: {
         })
       }
       const text = yield* repo.text(tsconfig)
-      const config = yield* S.decodeEffect(StrictProjectJson)(stripJsonc(text)).pipe(
+      const config = yield* S.decodeEffect(StrictProjectJson)(text).pipe(
         Effect.mapError((cause) =>
           RepoError.make({ path: tsconfig, message: `${tsconfig} is not what was expected: ${cause.message}` })
         )

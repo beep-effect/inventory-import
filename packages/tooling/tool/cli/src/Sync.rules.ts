@@ -90,21 +90,6 @@ export const dropTrailingCommas = (text: string): string => {
   return kept
 }
 
-/**
- * Decodes JSON, or JSON with comments and trailing commas, through a schema. What does not decode is a sentence
- * naming the file.
- *
- * @category rules
- */
-export const decodeJsonc =
-  <Sch extends S.Constraint>(schema: Sch) =>
-  (file: string, text: string): Effect.Effect<Sch["Type"], RepoError, Sch["DecodingServices"]> =>
-    S.decodeEffect(S.fromJsonString(schema))(dropTrailingCommas(blankComments(text))).pipe(
-      Effect.mapError((cause) =>
-        RepoError.make({ path: file, message: `${file} is not what was expected: ${cause.message}` })
-      )
-    )
-
 /** A string found in a file: what it says and where its characters are, the quotes left out. */
 class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
   S.Struct({

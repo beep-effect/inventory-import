@@ -27,8 +27,7 @@ import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { blankComments } from "../../Sync.rules.ts"
-import { readEntries, readLine } from "../../Text.schema.ts"
+import { jsoncOf, readEntries, readLine } from "../../Text.schema.ts"
 import { silencings } from "./internal/directives.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import type { AtBase } from "./internal/ledger.ts"
@@ -293,7 +292,7 @@ class KitOverride extends S.Opaque<KitOverride, { readonly brand: unique symbol 
  * folders not read as written here, and three lists. A path added to `ignorePatterns`, a rule changed or a fourth list
  * would let a file go unread, so any of them refuses the whole.
  */
-const Profile = S.fromJsonString(
+const Profile = jsoncOf(
   S.Struct({
     $schema: S.optionalKey(S.String).pipe(S.annotateKey({ description: "oxlint's own schema, for an editor" })),
     plugins: S.Tuple([S.Literal("typescript")]).pipe(S.annotateKey({ description: "The one plugin the rule is in" })),
@@ -535,7 +534,7 @@ export const assertions = Effect.fn("Assertions.assertions")(function* (
   const refused = (problems: ReadonlyArray<AssertionsFinding>) =>
     A.prepend<AssertionsFinding, AssertionsFinding>(problems, AssertionsFinding.cases.Refused.make({}))
   const text = yield* repo.text(repo.join(repo.root, assertionsConfig))
-  const config = S.decodeOption(Profile, { onExcessProperty: "error" })(blankComments(text))
+  const config = S.decodeOption(Profile, { onExcessProperty: "error" })(text)
   if (O.isNone(config)) {
     return refused([
       AssertionsFinding.cases.Unreadable.make({
