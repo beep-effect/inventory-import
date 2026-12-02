@@ -40,7 +40,7 @@ import { Repo, toolDisplay } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { entriesOf, objectOf, renderObject } from "../../Sync.rules.ts"
-import { PathCover, decodeJsonc } from "../../Text.schema.ts"
+import { PathCover, collapsedLine, decodeJsonc } from "../../Text.schema.ts"
 import {
   diagnosticLines,
   expectError,
@@ -1273,7 +1273,7 @@ export const scratchEnd: {
         }`
       )
     }
-    const learned = Str.trim(Str.replace(/\s+/g, " ")(options.learned))
+    const learned = collapsedLine(options.learned)
     if (Str.isEmpty(learned)) {
       return yield* refuse(
         where,
