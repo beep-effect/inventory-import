@@ -26,7 +26,7 @@ import type { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
 import { ReviewRow } from "../Region/values/ReviewRow.value.ts"
 import { $ReviewId } from "../internal/identity.ts"
 import { appliedGroups } from "./Counts.rules.ts"
-import { columnFor, plural } from "./DraftWords.rules.ts"
+import { columnFor, labelValue, plural } from "./DraftWords.rules.ts"
 import { waitingGroups } from "./Groups.rules.ts"
 import type { Fixable, Recheck } from "./Standing.rules.ts"
 import { leaveOut, viewRows } from "./Standing.rules.ts"
@@ -41,6 +41,7 @@ import { isLeftOut, kept, putBack } from "./values/RowPlace.value.ts"
 import { RowView, openProblem } from "./values/RowView.value.ts"
 import type { Step } from "./values/Step.value.ts"
 import type { UndoStep } from "./values/UndoStep.value.ts"
+import { undoStepsKept } from "./values/UndoStep.value.ts"
 
 const $I = $ReviewId.create("ReviewDraft")
 
@@ -278,9 +279,10 @@ const decide: {
   )
   const before = HashMap.fromIterable(A.map(changes, ({ row }) => [row, decisionOf(row)] as const))
   const step: UndoStep = { label, before, focus: O.orElse(focus, () => O.map(A.head(changes), (change) => change.row)) }
-  // A new decision starts a new future: what was taken back can no longer be redone.
+  // A new decision starts a new future: what was taken back can no longer be redone. History keeps the newest 200
+  // steps, as saved progress does, so saving never stops (Benjamin, 2026-12-01).
   return Outcome.Acted({
-    state: { decisions, undo: [...state.undo, step], redo: [] },
+    state: { decisions, undo: A.takeRight([...state.undo, step], undoStepsKept), redo: [] },
     label,
     changed: A.map(changes, (change) => change.row),
     written: changes
@@ -381,7 +383,7 @@ export function act(input: ActInput): Outcome {
             )
           }
         }
-        return `${plural(d.written(), "row", "rows")} set to ${value}`
+        return `${plural(d.written(), "row", "rows")} set to ${labelValue(value)}`
       }),
     leaveOut: ({ rowIds }) =>
       decide(input, O.none(), (d) => {
