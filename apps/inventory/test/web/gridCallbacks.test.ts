@@ -29,11 +29,11 @@ it.effect(
 )
 
 it.effect(
-  "fails the same way for a callback that throws at once and one whose Effect fails",
+  "says a callback that throws at once with the grid's sentence, and one whose Effect fails with its own words",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const thrown = yield* Effect.result(settle((): number => throwInTest(new TypeError("no clipboard")), "refused"))
     const failed = yield* Effect.result(settle(() => Effect.fail("no clipboard"), "refused"))
-    expect(thrown).toEqual(Result.fail("no clipboard"))
+    expect(thrown).toEqual(Result.fail("refused"))
     expect(failed).toEqual(Result.fail("no clipboard"))
   })
 )

@@ -605,6 +605,7 @@
         "vaul": "catalog:",
       },
       "devDependencies": {
+        "@beep/test-throw": "workspace:*",
         "@effect/vitest": "catalog:",
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",

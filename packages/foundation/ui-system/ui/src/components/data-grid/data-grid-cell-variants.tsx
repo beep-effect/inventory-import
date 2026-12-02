@@ -911,7 +911,9 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
               rowId,
               columnId
             }),
-          `Failed to upload ${accepted.length} file${accepted.length !== 1 ? "s" : ""}`
+          accepted.length === 1
+            ? "The file was not uploaded. Try again."
+            : `The ${accepted.length} files were not uploaded. Try again.`
         )
       )
       if (Result.isFailure(uploaded)) {
@@ -957,7 +959,13 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
               rowId,
               columnId
             }),
-          filesToDelete.length === 1 ? `Failed to delete ${filesToDelete[0]?.name}` : "Failed to delete files"
+          A.match(filesToDelete, {
+            onEmpty: () => "The files were not deleted. Try again.",
+            onNonEmpty: ([first, ...others]) =>
+              A.isReadonlyArrayEmpty(others)
+                ? `${first.name} was not deleted. Try again.`
+                : "The files were not deleted. Try again."
+          })
         )
       )
       if (Result.isFailure(deleted)) {
