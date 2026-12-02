@@ -26,6 +26,8 @@ import {
   AffectsMatch,
   AffectsPackage,
   AffectsVerdict,
+  affectsRun,
+  affectsSentence,
   affectsVerdict
 } from "../src/commands/Check/CheckAffects.schema.ts"
 import { workspacePackages } from "../src/commands/Check/CheckChange.task.ts"
@@ -71,8 +73,21 @@ const verdict: {
   affectsVerdict(AffectsInput.make({ base: "1234567890abcdef", subjects, packages: graph, changedFiles }))
 )
 
-const matchesOf = (answer: AffectsVerdict) => answer.matches
-const unknownOf = (answer: AffectsVerdict) => answer.unknownSubjects
+const matchesOf: (answer: AffectsVerdict) => ReadonlyArray<AffectsMatch> = AffectsVerdict.match({
+  UnknownSubjects: ({ matches }) => matches,
+  Reached: ({ matches }) => matches,
+  Skips: () => []
+})
+const unknownOf: (answer: AffectsVerdict) => ReadonlyArray<string> = AffectsVerdict.match({
+  UnknownSubjects: ({ subjects }) => subjects,
+  Reached: () => [],
+  Skips: () => []
+})
+const reachedOf: (answer: AffectsVerdict) => ReadonlyArray<string> = AffectsVerdict.match({
+  UnknownSubjects: () => [],
+  Reached: ({ reached }) => reached,
+  Skips: ({ reached }) => reached
+})
 
 describe("check affects, on a small graph", () => {
   it.prop("AffectsPackage generates valid values", [Arbitrary.schema(AffectsPackage)], ([value]) => {
@@ -90,31 +105,31 @@ describe("check affects, on a small graph", () => {
 
   it("selects a subject's own file", () => {
     const answer = verdict(["packages/web/src/Screen.tsx"], {})
-    expect(answer.run).toBe(true)
+    expect(affectsRun(answer)).toBe(true)
     expect(matchesOf(answer)[0]?.why).toBe("@x/web, a subject")
   })
   it("selects a file of a workspace the subject depends on two steps down, and says so", () => {
     const answer = verdict(["packages/leaf/src/Rule.ts"], {})
-    expect(answer.run).toBe(true)
+    expect(affectsRun(answer)).toBe(true)
     expect(matchesOf(answer)[0]?.why).toBe("@x/leaf, which a subject depends on")
-    expect(answer.reached).toEqual(["@x/web", "@x/middle", "@x/leaf"])
+    expect(reachedOf(answer)).toEqual(["@x/web", "@x/middle", "@x/leaf"])
   })
   it("skips a workspace that depends on a subject's dependency but is not one, and a file outside every workspace", () => {
     const answer = verdict(["packages/other/src/Other.ts", "docs/guide.md"], {})
-    expect(answer.run).toBe(false)
-    expect(answer.sentence).toBe(
+    expect(affectsRun(answer)).toBe(false)
+    expect(affectsSentence(answer)).toBe(
       "skips: none of 2 changed files since 12345678 is in the 3 workspaces it reaches or on the always-run list."
     )
   })
   it("reads a file as the innermost workspace's: a nested workspace is not its parent folder's", () => {
-    expect(verdict(["packages/web/nested/src/Deep.ts"], {}).run).toBe(false)
-    expect(verdict(["packages/web/nested/src/Deep.ts"], { subjects: ["@x/nested"] }).run).toBe(true)
+    expect(affectsRun(verdict(["packages/web/nested/src/Deep.ts"], {}))).toBe(false)
+    expect(affectsRun(verdict(["packages/web/nested/src/Deep.ts"], { subjects: ["@x/nested"] }))).toBe(true)
   })
   it("selects what every install reads: the lockfile, a kept package, a patch and bun's settings", () => {
     for (const file of ["bun.lock", "vendor/alchemy/a.tgz", "packages/patches/a.patch", "bunfig.toml"]) {
-      expect(verdict([file], {}).matches[0]?.why).toMatch(/^every install reads /)
+      expect(matchesOf(verdict([file], {}))[0]?.why).toMatch(/^every install reads /)
     }
-    expect(verdict(["vendorish/file"], {}).run).toBe(false)
+    expect(affectsRun(verdict(["vendorish/file"], {}))).toBe(false)
   })
   it("selects what decides a skip: a workspace's manifest, a workflow and the commands that answer", () => {
     for (const file of [
@@ -123,18 +138,18 @@ describe("check affects, on a small graph", () => {
       ".github/workflows/deploy.yml",
       "packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts"
     ]) {
-      expect(verdict([file], {}).matches[0]?.why, file).toMatch(/^a skip is decided by /)
+      expect(matchesOf(verdict([file], {}))[0]?.why, file).toMatch(/^a skip is decided by /)
     }
   })
   it("runs and says why when a subject names no workspace, so a rename never turns the job off", () => {
     const answer = verdict(["packages/leaf/src/Rule.ts"], { subjects: ["@x/web", "@x/renamed"] })
-    expect(answer.run).toBe(true)
+    expect(affectsRun(answer)).toBe(true)
     expect(unknownOf(answer)).toEqual(["@x/renamed"])
     expect(matchesOf(answer)[0]?.file).toBe("packages/leaf/src/Rule.ts")
-    expect(answer.sentence).toContain("no workspace is named @x/renamed")
+    expect(affectsSentence(answer)).toContain("no workspace is named @x/renamed")
   })
   it("skips an empty change", () => {
-    expect(verdict([], {}).run).toBe(false)
+    expect(affectsRun(verdict([], {}))).toBe(false)
   })
 })
 
@@ -169,7 +184,8 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
     "names ten subjects, each a workspace here",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       expect(ciSubjects).toHaveLength(10)
-      expect((yield* decide([])).unknownSubjects).toEqual([])
+      const answer = yield* decide([])
+      expect(unknownOf(answer)).toEqual([])
     })
   )
   it.effect(
@@ -182,7 +198,7 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
         "packages/access/host/src/Auth.config.ts"
       ]) {
         const answer = yield* decide([file])
-        expect(answer.run, file).toBe(true)
+        expect(affectsRun(answer), file).toBe(true)
         expect(matchesOf(answer)[0]?.why, file).toMatch(/, a subject$/)
       }
     })
@@ -191,7 +207,7 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
     "selects a change to a package the subjects reach only through another",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const answer = yield* decide(["packages/foundation/primitive/types/src/index.ts"])
-      expect(answer.run).toBe(true)
+      expect(affectsRun(answer)).toBe(true)
       expect(matchesOf(answer)[0]?.why).toBe("@beep/types, which a subject depends on")
       const packages = yield* workspaces()
       // Transitive: no subject names it among its own dependencies.
@@ -210,7 +226,7 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
         "docs/verify.md",
         "goals/repository-acceptance/PLAN.md"
       ])
-      expect(answer.run, answer.sentence).toBe(false)
+      expect(affectsRun(answer), affectsSentence(answer)).toBe(false)
     })
   )
 })

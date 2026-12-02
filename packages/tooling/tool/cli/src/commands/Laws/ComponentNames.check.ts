@@ -38,7 +38,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { LawRead, unreadSentence } from "./internal/budget.ts"
-import { NameFault, namedFileOf, readComponentNames } from "./internal/componentNamesCode.ts"
+import { ComponentNamesAt, NameFault, namedFileOf, readComponentNames } from "./internal/componentNamesCode.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import {
@@ -260,8 +260,15 @@ const placesIn = Effect.fn("ComponentNames.placesIn")(function* (
     // Only a screen or a component file is read, so its stem is there.
     Read: ({ found }) =>
       A.flatMap(O.toArray(namedFileOf(file)), ({ stem }) =>
-        A.map(found, ({ component, fault, line }) =>
-          ComponentNamesFinding.cases.At.make({ place: `${file}:${line}`, stem, component, fault })
+        A.map(
+          found,
+          ComponentNamesAt.$match({
+            // A screen with no component names none: the sentence says the stem it should declare.
+            Missing: ({ line }) =>
+              ComponentNamesFinding.cases.At.make({ place: `${file}:${line}`, stem, component: "", fault: "missing" }),
+            Named: ({ component, fault, line }) =>
+              ComponentNamesFinding.cases.At.make({ place: `${file}:${line}`, stem, component, fault })
+          })
         )
       ),
     Stopped: ({ line, unread }) =>
