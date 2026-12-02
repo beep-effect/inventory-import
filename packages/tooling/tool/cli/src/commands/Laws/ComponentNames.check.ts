@@ -163,30 +163,29 @@ const insteadOf = ({
 }): string => {
   const see = `see ${standard}`
   const isSkeleton = Str.endsWith("Skeleton")(component)
-  switch (fault) {
-    case "second":
-      return isSkeleton
+  return NameFault.match(fault, {
+    second: () =>
+      isSkeleton
         ? `${component} is a skeleton, a second component in the screen: a .screen.tsx declares one component, ${stem}. ${skeletonHome({ component, screen: O.some(stem) })}; ${see}`
-        : `${component} is a second component in the screen: a .screen.tsx declares one component, ${stem}, so move ${component} to a .component.tsx of its module and name it for that file's stem (a helper that is no component is named in lower case); ${see}`
-    case "nested":
-      return isSkeleton
+        : `${component} is a second component in the screen: a .screen.tsx declares one component, ${stem}, so move ${component} to a .component.tsx of its module and name it for that file's stem (a helper that is no component is named in lower case); ${see}`,
+    nested: () =>
+      isSkeleton
         ? `${component} is a skeleton declared inside a function of the screen, so it is a second component, made anew on every draw: a .screen.tsx declares one component, ${stem}. ${skeletonHome({ component, screen: O.some(stem) })}; ${see}`
-        : `${component} is a component declared inside a function of the screen, so it is a second component, made anew on every draw, which loses its state: a .screen.tsx declares one component, ${stem}, so move ${component} to the top of ${component}.component.tsx in the screen's module and import it from there (a helper that is no component is named in lower case); ${see}`
-    case "constant":
-      return `${component} is a constant the screen draws as JSX, so it is a second component: a .screen.tsx declares ${stem} alone, so draw a component by the name it is imported under, and one loaded lazily through a component that takes it as a prop (LazyScreen, goals/ui-grammar step 12), never through a constant of the screen's; ${see}`
-    case "unnamed":
-      return Str.isEmpty(component)
+        : `${component} is a component declared inside a function of the screen, so it is a second component, made anew on every draw, which loses its state: a .screen.tsx declares one component, ${stem}, so move ${component} to the top of ${component}.component.tsx in the screen's module and import it from there (a helper that is no component is named in lower case); ${see}`,
+    constant: () =>
+      `${component} is a constant the screen draws as JSX, so it is a second component: a .screen.tsx declares ${stem} alone, so draw a component by the name it is imported under, and one loaded lazily through a component that takes it as a prop (LazyScreen, goals/ui-grammar step 12), never through a constant of the screen's; ${see}`,
+    unnamed: () =>
+      Str.isEmpty(component)
         ? `the screen's component is a default export with no name: name it ${stem}, for its file; ${see}`
-        : `${component} is the screen's one component, but a screen's component is named for its file: name it ${stem}, and export it under that name alone, or name the file ${component}.screen.tsx; ${see}`
-    case "missing":
-      return `the screen declares no component: a .screen.tsx declares one, named for its file, ${stem}; ${see}`
-    case "prefix":
-      return Str.isEmpty(component)
+        : `${component} is the screen's one component, but a screen's component is named for its file: name it ${stem}, and export it under that name alone, or name the file ${component}.screen.tsx; ${see}`,
+    missing: () => `the screen declares no component: a .screen.tsx declares one, named for its file, ${stem}; ${see}`,
+    prefix: () =>
+      Str.isEmpty(component)
         ? `the default export is a component with no name: name it ${stem}, or a name that starts with ${stem}; ${see}`
         : isSkeleton
           ? `${component} is a skeleton exported from ${stem}.component.tsx, whose exported components each start with ${stem}: ${skeletonHome({ component, screen: O.none() })}; ${see}`
           : `${component} is exported from ${stem}.component.tsx, whose exported components are a compound spelled flat, each ${stem} or starting with it: name it ${stem}<Part>, or move it to a .component.tsx named for it; ${see}`
-  }
+  })
 }
 
 const notRead = `every .screen.tsx and .component.tsx of a UI package's src/ and an app's src/web/ is read but tests and the kit's vendored folders; the files in ${componentNamesLedger} are listed`

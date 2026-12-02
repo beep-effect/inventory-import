@@ -29,8 +29,23 @@ export const Template = TemplateKit.pipe($I.annoteSchema("Template", { descripti
 /** The templates' names, for a sentence that lists them. */
 export const templates = TemplateKit.literals
 
-/** The templates that start from a domain model: they need the prover's package installed at the root. */
-export const modelTemplates: ReadonlyArray<Template> = [TemplateKit.Enum.verify, TemplateKit.Enum.served]
+/** Whether a template starts from a domain model: it needs the prover's package installed at the root. */
+export const needsProver: (template: Template) => boolean = TemplateKit.match({
+  probe: () => false,
+  service: () => false,
+  screen: () => false,
+  verify: () => true,
+  served: () => true
+})
+
+/** Whether a template's experiment has a page of its own to serve. */
+export const servesPage: (template: Template) => boolean = TemplateKit.match({
+  probe: () => false,
+  service: () => false,
+  screen: () => true,
+  verify: () => false,
+  served: () => false
+})
 
 /**
  * The decoded value of `Template`.

@@ -26,7 +26,7 @@ import { beforeEach, vi } from "vitest"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { setupOptions } from "../src/commands/Infra/InfraSetup.schema.ts"
+import { TakenLine, setupOptions } from "../src/commands/Infra/InfraSetup.schema.ts"
 import type { SetupOptions } from "../src/commands/Infra/InfraSetup.task.ts"
 import {
   Answered,
@@ -1800,34 +1800,28 @@ workstationTests("infra setup: what it reads", (it) => {
 
   it("a variable's reference is his own file's when that file has a line for it, as the stacks read them", () => {
     const committed = "A=op://v/i/f\nB=op://v/i/g\n"
-    expect(referenceGiven({ committed, own: "A=op://w/j/k\n", name: "A" })).toEqual({
-      state: "reference",
-      file: localEnvFile
-    })
-    expect(referenceGiven({ committed, own: "A=\n", name: "A" })).toEqual({
-      state: "not-a-reference",
-      file: localEnvFile
-    })
-    expect(referenceGiven({ committed, own: "A=op://w/j/k\n", name: "B" })).toEqual({
-      state: "reference",
-      file: opEnvFile
-    })
-    expect(referenceGiven({ committed: "", own: "", name: "B" })).toEqual({ state: "missing", file: opEnvFile })
+    expect(referenceGiven({ committed, own: "A=op://w/j/k\n", name: "A" })).toEqual(
+      TakenLine.cases.Reference.make({ file: localEnvFile })
+    )
+    expect(referenceGiven({ committed, own: "A=\n", name: "A" })).toEqual(
+      TakenLine.cases.NotAReference.make({ file: localEnvFile })
+    )
+    expect(referenceGiven({ committed, own: "A=op://w/j/k\n", name: "B" })).toEqual(
+      TakenLine.cases.Reference.make({ file: opEnvFile })
+    )
+    expect(referenceGiven({ committed: "", own: "", name: "B" })).toEqual(TakenLine.cases.Missing.make({}))
     // Within a file the last line is the one taken, as the stack takes it: a template left above his line does not
     // hide it, and one left below it does.
     const template = "A=op://<vault>/<item>/<field>"
-    expect(referenceGiven({ committed, own: `${template}\nA=op://w/j/k\n`, name: "A" })).toEqual({
-      state: "reference",
-      file: localEnvFile
-    })
-    expect(referenceGiven({ committed, own: `A=op://w/j/k\n${template}\n`, name: "A" })).toEqual({
-      state: "not-a-reference",
-      file: localEnvFile
-    })
-    expect(referenceGiven({ committed: `${template}\nA=op://v/i/f\n`, own: "", name: "A" })).toEqual({
-      state: "reference",
-      file: opEnvFile
-    })
+    expect(referenceGiven({ committed, own: `${template}\nA=op://w/j/k\n`, name: "A" })).toEqual(
+      TakenLine.cases.Reference.make({ file: localEnvFile })
+    )
+    expect(referenceGiven({ committed, own: `A=op://w/j/k\n${template}\n`, name: "A" })).toEqual(
+      TakenLine.cases.NotAReference.make({ file: localEnvFile })
+    )
+    expect(referenceGiven({ committed: `${template}\nA=op://v/i/f\n`, own: "", name: "A" })).toEqual(
+      TakenLine.cases.Reference.make({ file: opEnvFile })
+    )
   })
 
   it("a reference takes its commented line's place, or the end of the file, and no other line changes", () => {
@@ -2329,10 +2323,9 @@ describe("ids read from cf's and op's answers, generated from their schemas", ()
       const reference = `op://${vault}/${item}/password`
       const text = withReference({ text: "", name: "PREVIEW_TEST_ACCOUNT_PASSWORD", reference })
       expect(text).toBe(`PREVIEW_TEST_ACCOUNT_PASSWORD=${reference}\n`)
-      expect(referenceGiven({ committed: text, own: "", name: "PREVIEW_TEST_ACCOUNT_PASSWORD" })).toEqual({
-        state: "reference",
-        file: opEnvFile
-      })
+      expect(referenceGiven({ committed: text, own: "", name: "PREVIEW_TEST_ACCOUNT_PASSWORD" })).toEqual(
+        TakenLine.cases.Reference.make({ file: opEnvFile })
+      )
       expect(Str.split("/")(Str.slice(5)(reference))).toEqual([vault, item, "password"])
     }
   )

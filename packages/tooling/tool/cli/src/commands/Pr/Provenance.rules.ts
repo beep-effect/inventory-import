@@ -22,8 +22,17 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { Harness } from "./Provenance.schema.ts"
-import { Footer, Packet, PacketFromPath, Place, PrNumber, Role, Session, SessionFacts } from "./Provenance.schema.ts"
+import {
+  Footer,
+  Packet,
+  PacketFromPath,
+  Place,
+  PrNumber,
+  Role,
+  Session,
+  SessionFacts,
+  harnessOwnName
+} from "./Provenance.schema.ts"
 
 const $I = $RepoCliId.create("commands/Pr/Provenance.rules")
 
@@ -97,9 +106,6 @@ const entrypoints: Readonly<Record<string, string>> = {
 
 const entrypointText = (entrypoint: string): string => O.getOrElse(R.get(entrypoints, entrypoint), () => entrypoint)
 
-const ownName = (harness: Harness): string =>
-  harness === "claude-code" ? "Claude session" : harness === "codex" ? "Codex thread" : "Session"
-
 /** The bold title of a line: the T3 thread's, else the harness's own name, else "untitled". */
 export const headline = (session: Session): string =>
   O.getOrElse(
@@ -115,7 +121,7 @@ const sessionItem = (session: Session): ReadonlyArray<string> => {
     pipe(
       session.sessionName,
       O.filter((name) => name !== title),
-      O.map((name) => `${ownName(session.harness)} "${inlineText(name)}"`)
+      O.map((name) => `${harnessOwnName(session.harness)} "${inlineText(name)}"`)
     ),
     O.some(`${code(session.harness)} (${inlineText(entrypointText(session.entrypoint))})`),
     O.some(code(session.model)),

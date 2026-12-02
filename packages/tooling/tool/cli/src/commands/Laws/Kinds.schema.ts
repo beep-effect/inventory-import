@@ -89,6 +89,27 @@ export declare namespace Layer {
 }
 
 /**
+ * A layer as a refusal names it: "a domain", "an app", "the kernel".
+ *
+ * @category models
+ */
+export const layerWords: (layer: Layer) => string = Layer.match({
+  contract: () => "a contract",
+  domain: () => "a domain",
+  host: () => "a host",
+  web: () => "a web",
+  kernel: () => "the kernel",
+  driver: () => "a driver",
+  client: () => "the client",
+  review: () => "the review kit",
+  infra: () => "the infrastructure",
+  ontology: () => "the ontology",
+  tool: () => "a tool",
+  app: () => "an app",
+  library: () => "a library"
+})
+
+/**
  * Who imports a file from another package: a layer of a context, or the app that composes the contexts.
  *
  * @category schemas

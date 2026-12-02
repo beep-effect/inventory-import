@@ -42,6 +42,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
@@ -104,6 +105,12 @@ const isLeftOut = (file: string): boolean => A.some(leftOut, (path) => Str.start
 /** A file under a workspace's `src`: where the marks on records live. */
 const isWorkspaceSource = (file: string): boolean => O.isSome(Str.match(/^(?:apps|packages)\/(?:[^/]+\/)*src\//)(file))
 
+/**
+ * What an entry of the enrolment list enrols, as `@beep/ontology`'s pointers name it. `as` is read as any string and
+ * asked with this kit: a malformed one is the ontology's own law's finding, not a decode failure of this one.
+ */
+const EntryKind = LiteralKit(["record", "scheme", "collection", "noTerm"])
+
 /** One entry of the enrolment list, as far as this law reads it. */
 class Enrolled extends S.Opaque<Enrolled, { readonly brand: unique symbol }>()(
   S.Struct({ file: S.String, export: S.String, as: S.String })
@@ -133,6 +140,27 @@ class TsConfig extends S.Opaque<TsConfig, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
+ * A rule of report 14 section 6.7 that refuses a place.
+ *
+ * @category schemas
+ */
+export const OntologyRule = LiteralKit(["1", "1b", "3", "4", "5", "6", "7"]).pipe(
+  $I.annoteSchema("OntologyRule", { description: "A rule of report 14 section 6.7" })
+)
+
+/**
+ * The decoded value of `OntologyRule`.
+ *
+ * @category models
+ */
+export type OntologyRule = typeof OntologyRule.Type
+
+/** The encoded value of `OntologyRule`, written out. */
+export declare namespace OntologyRule {
+  export type Encoded = "1" | "1b" | "3" | "4" | "5" | "6" | "7"
+}
+
+/**
  * What `laws ontology-terms` finds: nothing, or a refusal and each place a rule refuses.
  *
  * @category schemas
@@ -145,9 +173,7 @@ export const OntologyTermsFinding = S.TaggedUnion({
   },
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
-    rule: S.Literals(["1", "1b", "3", "4", "5", "6", "7"]).pipe(
-      S.annotateKey({ description: "The rule of report 14 section 6.7 that refuses it" })
-    ),
+    rule: OntologyRule.pipe(S.annotateKey({ description: "The rule of report 14 section 6.7 that refuses it" })),
     what: S.String.pipe(S.annotateKey({ description: "What is refused and what to write, in one sentence" }))
   },
   Unread: {
@@ -193,7 +219,7 @@ export declare namespace OntologyTermsFinding {
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
-      readonly rule: "1" | "1b" | "3" | "4" | "5" | "6" | "7"
+      readonly rule: OntologyRule.Encoded
       readonly what: string
     }
   }
@@ -244,16 +270,10 @@ const lineOfPlace = (finding: OntologyTermsFinding): number =>
 const byLine = Order.mapInput(Order.Number, lineOfPlace)
 
 const at: {
-  (
-    line: number,
-    rule: "1" | "1b" | "3" | "4" | "5" | "6" | "7",
-    what: string
-  ): (file: string) => OntologyTermsFinding.At
-  (file: string, line: number, rule: "1" | "1b" | "3" | "4" | "5" | "6" | "7", what: string): OntologyTermsFinding.At
-} = dual(
-  4,
-  (file: string, line: number, rule: "1" | "1b" | "3" | "4" | "5" | "6" | "7", what: string): OntologyTermsFinding.At =>
-    OntologyTermsFinding.cases.At.make({ place: `${file}:${line}`, rule, what })
+  (line: number, rule: OntologyRule, what: string): (file: string) => OntologyTermsFinding.At
+  (file: string, line: number, rule: OntologyRule, what: string): OntologyTermsFinding.At
+} = dual(4, (file: string, line: number, rule: OntologyRule, what: string): OntologyTermsFinding.At =>
+  OntologyTermsFinding.cases.At.make({ place: `${file}:${line}`, rule, what })
 )
 
 /** Every string a conditional `exports` or `imports` target leads to: a string, or the leaves of an object of conditions. */
@@ -593,7 +613,7 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
                   )
                 : []
             const here = A.filter(enrolled, (entry) => entry.file === file)
-            const marked = A.filter(here, (entry) => entry.as !== "collection")
+            const marked = A.filter(here, (entry) => !EntryKind.is.collection(entry.as))
             const declarationOf = (name: string) =>
               A.findFirst(read.declarations, (declaration) => declaration.name === name)
             // What an enrolled declaration's marks may be written in: itself, and each constant of the file it reads.
@@ -693,7 +713,7 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
   )
   // An enrolled export whose file git does not list is rule 1's too: a mark cannot be on a file that is not there.
   const missing = A.map(
-    A.filter(enrolled, (entry) => entry.as !== "collection" && !A.contains(files, entry.file)),
+    A.filter(enrolled, (entry) => !EntryKind.is.collection(entry.as) && !A.contains(files, entry.file)),
     (entry) => at(entry.file, 1, "1", `${entry.export} is on the enrolment list and its file is not in the repository`)
   )
   const problems = [...missing, ...A.flatten(found)]

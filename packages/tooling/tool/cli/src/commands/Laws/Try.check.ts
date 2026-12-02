@@ -41,9 +41,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { silencedBy } from "./internal/directives.ts"
 import { notReadOf, statementFindings, statementLawOf } from "./internal/statementLaw.ts"
-import type { TryForm } from "./internal/tryCode.ts"
-import { formField } from "./internal/tryCode.ts"
-import { readTry } from "./internal/tryCode.ts"
+import { TryForm, formField, readTry } from "./internal/tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Try.rules")
 
@@ -154,11 +152,17 @@ const forCatch =
 const forFinally = "Effect.ensuring or Effect.acquireUseRelease for the finally"
 
 /** What to write instead of a `try` statement of each form. */
-const insteadOf = (form: TryForm): string =>
-  form === "catch" ? forCatch : form === "finally" ? forFinally : `${forCatch}; ${forFinally}`
+const insteadOf: (form: TryForm) => string = TryForm.match({
+  catch: () => forCatch,
+  finally: () => forFinally,
+  both: () => `${forCatch}; ${forFinally}`
+})
 
-const formWords = (form: TryForm): string =>
-  form === "catch" ? "with a catch" : form === "finally" ? "with a finally" : "with a catch and a finally"
+const formWords: (form: TryForm) => string = TryForm.match({
+  catch: () => "with a catch",
+  finally: () => "with a finally",
+  both: () => "with a catch and a finally"
+})
 
 /**
  * The line each finding prints.

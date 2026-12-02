@@ -111,7 +111,6 @@ export const vendorSyncSentence: (finding: VendorSyncFinding) => Line = VendorSy
 const decoder = new TextDecoder()
 const encoder = new TextEncoder()
 const pretty = S.encodeEffect(S.fromJsonString(S.Unknown, { space: 2 }))
-const fromJson = S.decodeEffect(S.fromJsonString(S.Unknown))
 
 /**
  * The names of the root's `catalog`, read from its package.json's text: the dependencies whose version is written
@@ -162,11 +161,24 @@ interface KeptLocal {
 
 const byKey = Order.mapInput(Order.String, (entry: readonly [string, string]) => entry[0])
 
-const field: {
-  (key: string): (value: unknown) => unknown
-  (value: unknown, key: string): unknown
-} = dual(2, (value: unknown, key: string): unknown => (P.hasProperty(value, key) ? value[key] : undefined))
-const record = (value: unknown): Record<string, unknown> => (P.isObject(value) ? { ...value } : {})
+/**
+ * What a vendored package's own `package.json` at beep-effect's commit gives the copy: its version and description,
+ * its `beep` block as it is, and its exports map. An export's target is read one entry at a time: a target that is no
+ * string (null, or an object of conditions) names no file, and stays a miss of the specifier asked, never a decode
+ * failure of the whole manifest.
+ */
+class UpstreamManifest extends S.Opaque<UpstreamManifest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    version: S.String.pipe(S.annotateKey({ description: "The package's version at the commit" })),
+    description: S.String.pipe(S.annotateKey({ description: "What the package says it is" })),
+    beep: S.Unknown.pipe(S.annotateKey({ description: "The package's beep block, copied as it is" }), S.optionalKey),
+    exports: S.Record(S.String, S.Unknown).pipe(
+      S.annotateKey({ description: "The exports map; a target that is no string names no file" }),
+      S.withDecodingDefaultKey(Effect.succeed({}))
+    )
+  }).pipe($I.annoteSchema("UpstreamManifest", { description: "What a vendored package's package.json gives the copy" }))
+) {}
+const fromManifestJson = S.decodeEffect(S.fromJsonString(UpstreamManifest))
 
 const importsOf = (text: string): ReadonlyArray<string> =>
   A.map(
@@ -182,16 +194,16 @@ const upstreamManifests = Effect.fnUntraced(function* ({
 }: {
   readonly show: (file: string) => Effect.Effect<Uint8Array, RepoError>
   readonly commit: string
-}): Effect.fn.Return<Record<string, unknown>, RepoError> {
+}): Effect.fn.Return<Record<string, UpstreamManifest>, RepoError> {
   const manifestEntries = yield* Effect.forEach(
     packages,
     (pkg) =>
       show(`${pkg.dir}/package.json`).pipe(
-        Effect.flatMap((bytes) => fromJson(decoder.decode(bytes))),
+        Effect.flatMap((bytes) => fromManifestJson(decoder.decode(bytes))),
         Effect.mapBoth({
           onFailure: (cause) =>
             stop(`${pkg.dir}/package.json at ${commit} could not be read: ${Formatter.format(cause)}`),
-          onSuccess: (manifest): readonly [string, unknown] => [pkg.name, manifest]
+          onSuccess: (manifest): readonly [string, UpstreamManifest] => [pkg.name, manifest]
         })
       ),
     { concurrency: 1 }
@@ -316,7 +328,8 @@ export const vendorSync: {
     // ── Resolution against the upstream export maps ───────────────────────────────────────────────────────────────
     const manifests = yield* upstreamManifests({ show, commit })
     const byName = R.fromEntries(A.map(packages, (pkg) => [pkg.name, pkg] as const))
-    const exportsOf = (pkgName: string): Record<string, unknown> => record(field(manifests[pkgName], "exports"))
+    const exportsOf = (pkgName: string): Readonly<Record<string, unknown>> =>
+      O.match(R.get(manifests, pkgName), { onNone: () => R.empty(), onSome: (manifest) => manifest.exports })
 
     /** The package-relative file an export subpath names, or none (null entries and misses). */
     const resolveSubpath: {
@@ -438,7 +451,10 @@ export const vendorSync: {
         sources: ReadonlyArray<string>,
         kept: ReadonlyArray<string>
       ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
-        const upstream = manifests[pkg.name]
+        // Every kit package's manifest was read above, so a package without one is a slip of this command's own.
+        const upstream = yield* Effect.fromOption(R.get(manifests, pkg.name)).pipe(
+          Effect.mapError(() => stop(`${pkg.dir}/package.json at ${commit} was not read`))
+        )
         const testFiles = A.appendAll(
           A.map(tests[pkg.name] ?? [], (name) => `test/${name}`),
           A.filter(kept, Str.startsWith("test/"))
@@ -468,13 +484,13 @@ export const vendorSync: {
         )
         const packageJson = yield* pretty({
           name: pkg.name,
-          version: field(upstream, "version"),
-          description: `${String(field(upstream, "description"))}: the subset inventory-import uses, vendored from beep-effect (see vendor.json)`,
+          version: upstream.version,
+          description: `${upstream.description}: the subset inventory-import uses, vendored from beep-effect (see vendor.json)`,
           license: "MIT",
           private: true,
           type: "module",
           sideEffects: [],
-          beep: field(upstream, "beep"),
+          beep: upstream.beep,
           exports: exportsMap,
           scripts: {
             check: "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
@@ -564,7 +580,12 @@ ${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file i
       const manifest = yield* repo.json(ExportsOnly)(repo.join(target, "package.json"))
       const targets = A.map(paths, (path) => `./${path}`)
       const exports = A.filter(
-        R.toEntries(O.match(manifest.exports, { onNone: () => ({}), onSome: record })),
+        R.toEntries(
+          O.match(manifest.exports, {
+            onNone: () => R.empty<string, unknown>(),
+            onSome: (map): Readonly<Record<string, unknown>> => (P.isObject(map) && !A.isArray(map) ? map : R.empty())
+          })
+        ),
         (entry): entry is [string, string] => P.isString(entry[1]) && A.contains(targets, entry[1])
       )
       return { files, exports }

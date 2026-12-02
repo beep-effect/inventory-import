@@ -209,20 +209,24 @@ const boundIn = (pattern: unknown): ReadonlyArray<{ readonly name: string; reado
   }
 }
 
-/** What one name breaks, given its value (none for a function declaration's), or none when it passes. */
+/** What a declared name holds, as the law reads it: a function, a table of constants, or any other value. */
+const DeclaredValue = LiteralKit(["function", "table", "other"])
+type DeclaredValue = typeof DeclaredValue.Type
+
+/** What one name breaks, given what it holds, or none when it passes. */
 const kindOf = (input: {
   readonly file: string
   readonly name: string
-  readonly isFunction: boolean
-  readonly table: boolean
+  readonly value: DeclaredValue
 }): O.Option<WordsKind> => {
-  const { file, isFunction, name, table } = input
-  if (Str.endsWith("Words")(name)) {
-    if (isFunction) return O.some("function-words")
-    if (!table) return O.some("value-words")
-    return isDataFile(file) ? O.none() : O.some("table-outside-data")
-  }
-  return Str.endsWith("Sentence")(name) && isFunction && !isRulesFile(file)
+  const { file, name, value } = input
+  if (Str.endsWith("Words")(name))
+    return DeclaredValue.match(value, {
+      function: (): O.Option<WordsKind> => O.some("function-words"),
+      other: (): O.Option<WordsKind> => O.some("value-words"),
+      table: (): O.Option<WordsKind> => (isDataFile(file) ? O.none() : O.some("table-outside-data"))
+    })
+  return Str.endsWith("Sentence")(name) && DeclaredValue.is.function(value) && !isRulesFile(file)
     ? O.some("sentence-outside-rules")
     : O.none()
 }
@@ -247,17 +251,16 @@ const placesOf =
     const placed = (named: {
       readonly name: string
       readonly start: number
-      readonly isFunction: boolean
-      readonly table: boolean
+      readonly value: DeclaredValue
     }): ReadonlyArray<Placed> =>
-      O.match(kindOf({ file: at.file, name: named.name, isFunction: named.isFunction, table: named.table }), {
+      O.match(kindOf({ file: at.file, name: named.name, value: named.value }), {
         onNone: (): ReadonlyArray<Placed> => [],
         onSome: (kind) => [{ start: named.start, name: named.name, kind }]
       })
     if (declaration.type === "FunctionDeclaration")
       return O.match(child(declaration, "id"), {
         onNone: () => [],
-        onSome: (id) => placed({ name: nameOf(id), start: id.start, isFunction: true, table: false })
+        onSome: (id) => placed({ name: nameOf(id), start: id.start, value: "function" })
       })
     if (declaration.type !== "VariableDeclaration" || declaration["declare"] === true) return []
     return A.flatMap(nodes(declaration["declarations"]), (declarator) => {
@@ -268,11 +271,14 @@ const placesOf =
         return placed({
           name: nameOf(id.value),
           start: id.value.start,
-          isFunction: isFunctionValue(init),
-          table: isTable({ value: init, namespaces: at.namespaces })
+          value: isFunctionValue(init)
+            ? "function"
+            : isTable({ value: init, namespaces: at.namespaces })
+              ? "table"
+              : "other"
         })
       // A name taken out of a destructured value: the law cannot see what it holds.
-      return A.flatMap(boundIn(id.value), ({ name, start }) => placed({ name, start, isFunction: false, table: false }))
+      return A.flatMap(boundIn(id.value), ({ name, start }) => placed({ name, start, value: "other" }))
     })
   }
 

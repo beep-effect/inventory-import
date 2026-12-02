@@ -108,7 +108,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { encodedTestFile } from "./Encoded.check.ts"
 import type { Kind, Layer, UiHolds } from "./Kinds.schema.ts"
-import { Placement, endingOf, isVendored, kinds, layerOf, place } from "./Kinds.schema.ts"
+import { Placement, endingOf, isVendored, kinds, layerOf, layerWords, place } from "./Kinds.schema.ts"
 import type { BlockAt, BlocksRead } from "./internal/blocksCode.ts"
 import { readBlocks } from "./internal/blocksCode.ts"
 import { unreadSentence } from "./internal/budget.ts"
@@ -596,18 +596,6 @@ const holders = (heldBy: ReadonlyArray<Layer>): string =>
 /** The four layers of a context, whose refusal names the package of the context a file moves to. */
 const inContext: ReadonlyArray<Layer> = ["contract", "domain", "host", "web"]
 
-/** A layer as a refusal names it: "a domain", "an app", "the kernel". */
-const a = (layer: Layer): string =>
-  layer === "kernel" || layer === "client" || layer === "ontology"
-    ? `the ${layer}`
-    : layer === "review"
-      ? "the review kit"
-      : layer === "infra"
-        ? "the infrastructure"
-        : layer === "app"
-          ? "an app"
-          : `a ${layer}`
-
 /**
  * What the registry refuses of a file's ending in its layer, when it refuses anything; `ui` says the file is UI
  * (`isUiFile`), where `internal/` holds `identity.ts` and nothing else.
@@ -633,17 +621,17 @@ const unkind: {
           "sits in an internal/ folder, and in a UI package internal/ holds identity.ts and nothing else",
           Placement.guards.Held(place({ file: Str.replaceAll("/internal/", "/")(file), layer, ui }))
             ? `move it to the folder of its module, keeping its name ${baseOf(file)}; private means left out of the package's exports`
-            : `move it to the folder of its module and give it the ending of its kind, ${stemOf(file)}.<kind>.${extension} with a kind the registry holds for ${a(layer)} (Kinds.schema.ts); private means left out of the package's exports`
+            : `move it to the folder of its module and give it the ending of its kind, ${stemOf(file)}.<kind>.${extension} with a kind the registry holds for ${layerWords(layer)} (Kinds.schema.ts); private means left out of the package's exports`
         ),
       NoEnding: () =>
         refused(
           "has no ending, so nothing says what kind of file it is",
-          `name it ${stemOf(file)}.<kind>.${extension}, with a kind the registry holds for ${a(layer)} (Kinds.schema.ts)`
+          `name it ${stemOf(file)}.<kind>.${extension}, with a kind the registry holds for ${layerWords(layer)} (Kinds.schema.ts)`
         ),
       Unknown: ({ ending }) =>
         refused(
           `ends .${ending}.${extension}, which is no kind in the registry`,
-          `give it the ending of a kind ${a(layer)} holds, or add the kind to the registry (Kinds.schema.ts)`
+          `give it the ending of a kind ${layerWords(layer)} holds, or add the kind to the registry (Kinds.schema.ts)`
         ),
       Renamed: ({ ending, to }) =>
         refused(
@@ -653,10 +641,10 @@ const unkind: {
       WrongLayer: ({ ending, heldBy }) => {
         const ofContext = A.filter(heldBy, (holder) => A.contains(inContext, holder))
         return refused(
-          `ends .${ending}.${extension}, a kind ${a(layer)} does not hold`,
+          `ends .${ending}.${extension}, a kind ${layerWords(layer)} does not hold`,
           A.contains(inContext, layer) && A.isArrayNonEmpty(ofContext)
             ? `move it to ${holders(ofContext)} package of its context, or give it the ending of what it is`
-            : `give it the ending of what it is: the registry holds .${ending}.${extension} for ${A.join(A.map(heldBy, a), ", ")} (Kinds.schema.ts)`
+            : `give it the ending of what it is: the registry holds .${ending}.${extension} for ${A.join(A.map(heldBy, layerWords), ", ")} (Kinds.schema.ts)`
         )
       }
     })
@@ -1017,7 +1005,7 @@ export const holdsIn = ({
                 holds: declaresIn(kind, layer),
                 write: O.getOrElse(
                   goesTo(one, { file, layer, ending }),
-                  () => `${a(layer)} holds no kind for it: move it to the package that uses it`
+                  () => `${layerWords(layer)} holds no kind for it: move it to the package that uses it`
                 )
               })
             )

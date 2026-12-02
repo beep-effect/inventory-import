@@ -363,6 +363,20 @@ export declare namespace PackageTarget {
     | UiSystemPackage.Encoded
 }
 
+/**
+ * Whether a package is a context's domain: it gets the multi-project vitest config and a `turbo.json`, and its proof
+ * scripts come with its first proof.
+ *
+ * @category models
+ */
+export const isDomain: (target: PackageTarget) => boolean = PackageTarget.match({
+  context: ({ layer }) => layer === "domain",
+  drivers: () => false,
+  foundation: () => false,
+  tooling: () => false,
+  "ui-system": () => false
+})
+
 const names = S.Record(S.String, S.String)
 
 /**

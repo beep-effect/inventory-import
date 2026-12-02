@@ -32,8 +32,8 @@ import {
   withSource,
   withWorkspace
 } from "./CreatePackage.rules.ts"
-import type { PackageRequest, PackageTarget } from "./CreatePackage.schema.ts"
-import { CreatePackageFinding, PackageJsonText } from "./CreatePackage.schema.ts"
+import type { PackageRequest } from "./CreatePackage.schema.ts"
+import { CreatePackageFinding, PackageJsonText, PackageTarget, isDomain } from "./CreatePackage.schema.ts"
 
 /** The formatter, run on files by their paths from the root. */
 export type Format = (
@@ -101,7 +101,7 @@ const taken = Effect.fn("CreatePackage.taken")(function* (
       `${folder} is already there: choose another name, or remove that folder if nothing in it is wanted`
     )
   }
-  if (target.family !== "context") return
+  if (!PackageTarget.guards.context(target)) return
   const top = `packages/${target.context}`
   const topDir = repo.join(repo.root, top)
   if (yield* repo.exists(repo.join(topDir, "package.json"))) {
@@ -190,9 +190,6 @@ const rootEdits = Effect.fn("CreatePackage.rootEdits")(function* (
   ])
 })
 
-/** Whether a package is a context's domain, whose proof scripts come with its first proof. */
-const isDomainTarget = (target: PackageTarget): boolean => target.family === "context" && target.layer === "domain"
-
 /** What is left to a person, said and not edited: who depends on it, the app's wiring, CI and the layout docs. */
 const nextSteps = (input: {
   readonly target: PackageTarget
@@ -214,12 +211,12 @@ const nextSteps = (input: {
       [
         `add "${name}": "workspace:*" to the dependencies of each package that imports it (apps/inventory/package.json for the app), then bun install`
       ],
-      isDomainTarget(input.target)
+      isDomain(input.target)
         ? [
             `add the prove and verify scripts to ${folder}/package.json with the package's first proof: vitest fails a project that matches no file, so an empty domain has neither`
           ]
         : [],
-      input.target.family === "context"
+      PackageTarget.guards.context(input.target)
         ? [
             `a context the app serves is wired in apps/inventory/src/api/v1 and apps/inventory/src/server/App.handlers.ts, as the catalog is`
           ]

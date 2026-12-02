@@ -33,7 +33,7 @@ import {
   pathFrom,
   runsOf
 } from "./CreatePackage.rules.ts"
-import { PackageJson, PackageRuns, PackageTarget } from "./CreatePackage.schema.ts"
+import { PackageJson, PackageRuns, PackageTarget, isDomain } from "./CreatePackage.schema.ts"
 
 /** A file of a new package: its path inside the package's folder, and its text. */
 export interface PackageFile {
@@ -42,15 +42,6 @@ export interface PackageFile {
 }
 
 const lines = (all: ReadonlyArray<string>): string => `${A.join(all, "\n")}\n`
-
-/** Whether a package is a context's domain, which gets the multi-project vitest config and a `turbo.json`. */
-const isDomain: (target: PackageTarget) => boolean = PackageTarget.match({
-  context: ({ layer }) => layer === "domain",
-  drivers: () => false,
-  foundation: () => false,
-  tooling: () => false,
-  "ui-system": () => false
-})
 
 /** The path from a package's folder up to the root: `../../..` for `packages/pricing/domain`. */
 const upFrom = (folder: string): string => A.join(A.replicate("..", depthOf(folder)), "/")

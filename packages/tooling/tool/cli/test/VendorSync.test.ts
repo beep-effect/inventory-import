@@ -133,6 +133,8 @@ describe("vendor sync", () => {
             `${dir}/package.json`,
             json({
               name,
+              version: "0.0.0",
+              description: name,
               exports: R.fromEntries(
                 A.map(
                   A.filter(entries, Str.startsWith(`${name}/`)),
