@@ -16,99 +16,14 @@ import * as Tuple from "effect/Tuple"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { ContextLayer, Family, FamilyName, Singleton, UiSystemLayer } from "../../Repo.schema.ts"
 import { SyncFinding } from "../../Sync.schema.ts"
 import { ModuleName } from "../Laws/internal/moduleFoldersCode.ts"
 
 const $I = $RepoCliId.create("commands/CreatePackage/CreatePackage.schema")
 
-/**
- * The families `create-package` makes a package of: each repeats, so a second package of it is ordinary.
- *
- * @category schemas
- */
-export const Family = LiteralKit(["context", "drivers", "foundation", "tooling", "ui-system"]).pipe(
-  $I.annoteSchema("Family", {
-    description: "A family the command makes packages of: a context's layer, a driver, a foundation library, a tool"
-  })
-)
-/** The decoded value of `Family`. */
-export type Family = typeof Family.Type
-/** The encoded value of `Family`, written out. */
-export declare namespace Family {
-  export type Encoded = "context" | "drivers" | "foundation" | "tooling" | "ui-system"
-}
-
-/**
- * The families with one package each, which the command refuses: there is one kernel, one infrastructure, one
- * ontology and one client.
- *
- * @category schemas
- */
-export const Singleton = LiteralKit(["kernel", "infra", "ontology", "web-kit"]).pipe(
-  $I.annoteSchema("Singleton", { description: "A family with one package, which the command makes none of" })
-)
-/** The decoded value of `Singleton`. */
-export type Singleton = typeof Singleton.Type
-/** The encoded value of `Singleton`, written out. */
-export declare namespace Singleton {
-  export type Encoded = "kernel" | "infra" | "ontology" | "web-kit"
-}
-
-/**
- * Every name `--family` takes: the offered families, the singletons and `app`, so each refused one is refused with
- * its own sentence and a name that is none of them by the flag itself, with the allowed values.
- *
- * @category schemas
- */
-export const FamilyName = LiteralKit([
-  "context",
-  "drivers",
-  "foundation",
-  "tooling",
-  "ui-system",
-  "kernel",
-  "infra",
-  "ontology",
-  "web-kit",
-  "app"
-]).pipe($I.annoteSchema("FamilyName", { description: "A family the repository knows, offered or refused" }))
-/** The decoded value of `FamilyName`. */
-export type FamilyName = typeof FamilyName.Type
-/** The encoded value of `FamilyName`, written out. */
-export declare namespace FamilyName {
-  export type Encoded = Family.Encoded | Singleton.Encoded | "app"
-}
-
-/**
- * The four layers of a context, as a context package's `beep.layer` names them.
- *
- * @category schemas
- */
-export const ContextLayer = LiteralKit(["contract", "domain", "host", "web"]).pipe(
-  $I.annoteSchema("ContextLayer", { description: "A layer of a context: contract, domain, host or web" })
-)
-/** The decoded value of `ContextLayer`. */
-export type ContextLayer = typeof ContextLayer.Type
-/** The encoded value of `ContextLayer`, written out. */
-export declare namespace ContextLayer {
-  export type Encoded = "contract" | "domain" | "host" | "web"
-}
-
-/**
- * The layers of a ui-system package, as the two there are name them: the review kit takes endings, and `ui` is a
- * library (`layerOf` in `Laws/Kinds.schema.ts`).
- *
- * @category schemas
- */
-export const UiSystemLayer = LiteralKit(["review", "library"]).pipe(
-  $I.annoteSchema("UiSystemLayer", { description: "A layer of a ui-system package: review or library" })
-)
-/** The decoded value of `UiSystemLayer`. */
-export type UiSystemLayer = typeof UiSystemLayer.Type
-/** The encoded value of `UiSystemLayer`, written out. */
-export declare namespace UiSystemLayer {
-  export type Encoded = "review" | "library"
-}
+/** The families and layers a workspace's `beep` block names, which the command offers and refuses by. */
+export { ContextLayer, Family, FamilyName, Singleton, UiSystemLayer }
 
 /**
  * Every value `--layer` takes: a context's four and a ui-system package's two.
