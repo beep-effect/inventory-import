@@ -445,5 +445,33 @@ Two reviewers read the build. Fixed on the branch:
 - This file: part 6's sentence on the decision file, the "Not checked" list, part 9's widths, the two notes on the
   baseline lines put back, and the two entries of "What differs from the plan" on `perKey` and the region's rules file.
 
-Still not done: the screen check (desk and phone width, a decision, undo and redo, the phone drawer, the density kept
-after a refresh). It waits on a dev server the orchestrator assigns.
+## The screen check
+
+Seen in the headless browser on a dev server of this branch (port 5177, plain Vite, a fresh local database), from the
+sample file, never a row edited by hand.
+
+- At 1440 px: "Use items_messy.csv" on the first screen reached the review: Needs a decision 24, Cannot import 21,
+  Ready 155, All 200; the button read "Import 155, skip 45". "Leave out 2" on the SKU fix: 20, 21, 157, Left out 2,
+  All 200, "Import 157, skip 43". Undo: 24, 21, 155. Redo: 20, 21, 157, Left out 2.
+- A refresh after each of those three presses showed the same counts, and Undo still read "Undo: 2 rows left out".
+  The same after the browser's storage was emptied: the counts came back from what is stored.
+- "Accept for the 2 ticked" on the SKU fix: Undo read "Undo: 2 fixes accepted"; the counts stayed 24, 21, 155 and
+  "SKU clash" went from 7 to 9, since the two accepted codes meet two others. The stored import said the same.
+- The row height menu offers Compact and Comfortable; Comfortable was kept after a refresh (the button read "Row
+  height: comfortable"). The rows of this sample are 44 px under both, as on main: a row with a line under it is
+  tall whatever is chosen (`ReviewGrid.runtime.ts`, the line unchanged from main).
+- "Download the 45 rows not imported (CSV)" gave `not-imported.csv`: 45 rows, a reason in each.
+- At 390 px: cards, no table, nothing scrolls sideways; the phone drawer's files were fetched. "Use 1200 for 2" on
+  the Number card: 22, 21, 157, "Import 157, skip 43", and the stored import counted the same.
+- No page error in any of it. The console held only the failed WebSocket of the live read, which plain Vite has no
+  Worker for.
+
+Seen, and the same on main (compared on a checkout of main, same port, its own database):
+
+- Each press shows the toast "Updated with what changed on another screen" with one screen open.
+- An import made before the dev server was restarted stays on the review's loading skeleton for good, though its
+  three reads answer 200. An import made after the restart opens. Not seen on the Alchemy stack.
+
+Not seen on screen: the phone drawer opened ("Review 2 one by one" took the card apart instead, and where the focus
+went after a press at 390 px was not compared with main), the dark theme, a file of more than 200 rows, the gallery
+screens, a second person on the same import.
