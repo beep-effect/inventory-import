@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
@@ -68,20 +69,23 @@ export const leftToDecide = (progress: {
  * What the Review step says when a confirm was not made: nothing was imported, and why. Until the newer picture is
  * read it says only that it is being read (the totals below are not the import's yet); then how many rows it decides
  * otherwise (none where only a column was matched) and the accepts taken back, named with `accepts`. It never says
- * where the change was made: the person's own match on this screen can be the cause.
+ * where the change was made: the person's own match on this screen can be the cause. Where the import had not changed
+ * but a stored item the confirm compares with had, it says the server's sentence, which names the item (`said`).
  *
- * @example heldBackSentence({ why: { read: true, apart: 1, accepts: [] }, accepts: "" }) // "Nothing was imported: 1 row is decided otherwise since you pressed Import. …"
+ * @example heldBackSentence({ why: { read: true, apart: 1, accepts: [], said: O.none() }, accepts: "" }) // "Nothing was imported: 1 row is decided otherwise since you pressed Import. …"
  */
 export const heldBackSentence = (input: {
   readonly why: {
     readonly read: boolean
     readonly apart: number
     readonly accepts: ReadonlyArray<{ readonly kind: TakenBackKind }>
+    readonly said: O.Option<string>
   }
   /** The accepts taken back, in words. */
   readonly accepts: string
 }): string => {
   const { why, accepts } = input
+  if (O.isSome(why.said)) return why.said.value
   if (!why.read) {
     return "Nothing was imported: the import changed while you were reviewing. Its newer version is being read; import again once it is shown."
   }

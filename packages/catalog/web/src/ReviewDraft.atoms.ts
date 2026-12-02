@@ -501,7 +501,14 @@ const perform = (input: {
                   O.match(failureOf(cause), {
                     onNone: () => happened(DraftEvent.cases.ConfirmFailed.make({ id: sent })),
                     onSome: (error) => {
-                      if (S.is(DraftMoved)(error)) return happened(DraftEvent.cases.ConfirmMoved.make({ id: sent }))
+                      if (S.is(DraftMoved)(error))
+                        return happened(
+                          DraftEvent.cases.ConfirmMoved.make({
+                            id: sent,
+                            revision: error.revision,
+                            reason: error.reason
+                          })
+                        )
                       if (S.is(AcceptsTakenBack)(error)) {
                         return happened(DraftEvent.cases.ConfirmStale.make({ id: sent, accepts: error.accepts }))
                       }
