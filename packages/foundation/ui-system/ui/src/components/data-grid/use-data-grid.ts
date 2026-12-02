@@ -1523,24 +1523,35 @@ const listenOnScreen: {
         event.preventDefault()
       }
 
-      function onCleanup() {
-        document.removeEventListener("selectstart", onSelectStart)
-        document.removeEventListener("contextmenu", onContextMenu)
-        document.body.style.userSelect = ""
+      // Local change: the page's text selection is taken only when a drag begins, with the body's own inline
+      // `user-select` (value and priority) kept, and given back exactly, once, when the drag ends or the grid goes. A
+      // grid that never dragged leaves the page's selection alone.
+      let releaseDrag: (() => void) | undefined
+
+      function holdDrag() {
+        if (releaseDrag !== undefined) return
+        const { style } = document.body
+        const value = style.getPropertyValue("user-select")
+        const priority = style.getPropertyPriority("user-select")
+        document.addEventListener("selectstart", onSelectStart)
+        document.addEventListener("contextmenu", onContextMenu)
+        style.setProperty("user-select", "none")
+        releaseDrag = () => {
+          releaseDrag = undefined
+          document.removeEventListener("selectstart", onSelectStart)
+          document.removeEventListener("contextmenu", onContextMenu)
+          if (Str.isEmpty(value)) style.removeProperty("user-select")
+          else style.setProperty("user-select", value, priority)
+        }
       }
 
       const subscription = table.atoms.cellDragAnchor.subscribe(() => {
-        if (table.atoms.cellDragAnchor.get() != null) {
-          document.addEventListener("selectstart", onSelectStart)
-          document.addEventListener("contextmenu", onContextMenu)
-          document.body.style.userSelect = "none"
-        } else {
-          onCleanup()
-        }
+        if (table.atoms.cellDragAnchor.get() != null) holdDrag()
+        else releaseDrag?.()
       })
 
       addFinalizer(() => {
-        onCleanup()
+        releaseDrag?.()
         subscription.unsubscribe()
       })
     }

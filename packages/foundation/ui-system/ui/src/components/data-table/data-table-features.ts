@@ -47,6 +47,7 @@ import {
 import type {
   ColumnFilterItem,
   DataTableColumnMeta,
+  FilterVariant,
   JoinOperator
 } from "@inventory/ui/components/data-table/data-table-types"
 import {
@@ -120,7 +121,7 @@ const dataTableFilteringFeature: TableFeature = {
     assignPrototypeAPIs("dataTableFilteringFeature", prototype, table, {
       column_getFilterValue: {
         fn: (column: { id: string }) =>
-          getPlainFilter(asFilterItems(instance.atoms.columnFilters.get()), column.id).value,
+          getPlainFilter(asFilterItems(instance.atoms.columnFilters.get(), variantIn(instance)), column.id).value,
         memoDeps: () => [instance.atoms.columnFilters.get()]
       },
       column_setFilterValue: {
@@ -145,7 +146,7 @@ const dataTableFilteringFeature: TableFeature = {
           )
       },
       table_getColumnFilterItems: {
-        fn: () => asFilterItems(instance.atoms.columnFilters.get()),
+        fn: () => asFilterItems(instance.atoms.columnFilters.get(), variantIn(instance)),
         memoDeps: () => [instance.atoms.columnFilters.get()]
       },
       table_addColumnFilter: {
@@ -174,6 +175,12 @@ const dataTableFilteringFeature: TableFeature = {
   }
 }
 
+/** The filter variant of a column of this table, read from its meta. */
+const variantIn =
+  (instance: DataTableInstance) =>
+  (columnId: string): FilterVariant =>
+    getFilterVariant(instance.getColumn(columnId)?.columnDef.meta)
+
 // Feature hooks get a `Table` generic over any features. This feature is only
 // registered in `dataTableFeatures`, so its hooks can use that table's types.
 function asDataTable(table: object) {
@@ -201,7 +208,11 @@ const setPlainFilter: {
   (instance: DataTableInstance, columnId: string, updater: Updater<unknown>): void
 } = dual(3, (instance: DataTableInstance, columnId: string, updater: Updater<unknown>): void => {
   instance.setColumnFilters((old) => {
-    const { index, filter: previous, value: previousValue } = getPlainFilter(asFilterItems(old), columnId)
+    const {
+      index,
+      filter: previous,
+      value: previousValue
+    } = getPlainFilter(asFilterItems(old, variantIn(instance)), columnId)
     const value = functionalUpdate(updater, previousValue)
     const previousFilterId = previous?.filterId
     const next: ColumnFilter =

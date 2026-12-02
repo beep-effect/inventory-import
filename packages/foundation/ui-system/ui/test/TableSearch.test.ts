@@ -41,6 +41,19 @@ it("shows the raw spelling immediately and discards an ask superseded by the tab
   dispose()
 })
 
+it("drops a draft the table superseded, even when the table returns to the search it was typed over", () => {
+  const { box, publish, setGlobalFilter, shown, dispose } = searchBox()
+  box.type("brass")
+  vi.advanceTimersByTime(100)
+  publish("steel")
+  publish("")
+  expect(shown()).toMatchObject({ draft: "", asked: "", waiting: false })
+  vi.advanceTimersByTime(300)
+  expect(setGlobalFilter).toHaveBeenCalledTimes(0)
+  expect(shown()).toMatchObject({ draft: "", asked: "", waiting: false })
+  dispose()
+})
+
 it("asks once for the trimmed search after the pause", () => {
   const { box, setGlobalFilter, shown, dispose } = searchBox()
   box.type("  brass  ")
