@@ -83,6 +83,32 @@ word for parts 9, 10, 12, 15 and 18 is the orchestrator's, under Benjamin's dele
 - [#597](https://github.com/kriegcloud/inventory-import/pull/597): a refused request's warning writes a forged `Origin`
   or `Sec-Fetch-Site` as unreadable.
 
+## Part 33, `@inventory/review` (answers 3, 4, 8, 14, 19 and 9)
+
+Built on 2026-12-02, one pull request per answer.
+
+- [#682](https://github.com/kriegcloud/inventory-import/pull/682) (answer 3): an edit is CellText after trimming.
+  Seen on screen: a value of 32,768 characters keeps Save disabled under "A cell holds at most 32,767 characters.";
+  at 32,767 the sentence is gone and Save is enabled.
+- [#684](https://github.com/kriegcloud/inventory-import/pull/684) (answer 4): history keeps the newest 200 steps and
+  every decision, and a group choice's label shortens a long value. Seen on screen: past 210 steps and a reload the
+  review kept its state with no failure sentence. The cap itself was not seen, since the model-backed review keeps
+  its own history.
+- [#685](https://github.com/kriegcloud/inventory-import/pull/685) (answer 8): empty rivals and choices are refused, a
+  blank reason or help falls back to the status word or the kind's label, and a Why shows at most 25 words. No
+  sample produces these cases, so tests only.
+- [#687](https://github.com/kriegcloud/inventory-import/pull/687) (answer 14, nine fixes): IndexedDB refusals are
+  `FileNotKept` (open, upgrade, blocked, transaction), the open is interruptible, a cancelled save is aborted, only
+  the current save's failure is said, `__proto__` spellings and columns count, and frames are cancelled on unmount.
+  Seen on screen with `indexedDB.open` refusing: the review opened, a leave-out of 2 rows survived a reload ("Left
+  out 2", "Undo: 2 rows left out"), and no crash.
+- [#688](https://github.com/kriegcloud/inventory-import/pull/688) (answer 19, the review's part): a group act names
+  each row once, and an ImportChange's source and decider follow its `how`. Problem and ReviewRow were already
+  tagged by ui-grammar step 10; RowView waits. No screen.
+- [#690](https://github.com/kriegcloud/inventory-import/pull/690) (answer 9, the review's part): the held-row
+  download's missing chunk says "A newer version is out. Reload to carry on." with Reload, a defect is logged once
+  and said as one, and an interrupt says nothing. Seen on screen with the writer's chunk blocked.
+
 ## Part 35, `@inventory/ui` (answers 9 and 13)
 
 - [#673](https://github.com/kriegcloud/inventory-import/pull/673) (answer 9): the upload, the grid's clipboard and the row toasts say the app's own sentence, never a
