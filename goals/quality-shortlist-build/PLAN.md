@@ -64,10 +64,10 @@ Benjamin.
 
 | # | Part | Answer | Package | Waits for | Check | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| 23 | Confirm refuses and shows the refreshed review, naming each changed item. The plan's revisions go into the commit's atomic guard (`Imports.handler.ts:975`) | 1 | `@inventory/catalog-domain` | alchemy-domain-uptake (Confirm) | A slow test edits an item between the preview and Confirm. On `main`, Replace overwrites it. Seen on screen: two tabs, an edit on Items, then Confirm. The review names the item | todo |
-| 24 | A lead time over the cap is Cannot import, and the reason names the column, the value and the cap (`CellReading.rules.ts:307`) | 2 | `@inventory/catalog-domain` | alchemy-domain-uptake (the catalog model). schema-and-unions lane h | A review test with a lead time over the cap: Ready on `main`. Seen on screen: the row in Cannot import, and in the left-out download with its reason | todo |
-| 25 | Confirm's digest and the draft projection, as their held rows propose (`ConfirmDigest.rules.ts:150`, `DraftRows.projection.ts:315`) | 24 | `@inventory/catalog-domain` | alchemy-domain-uptake | A test for each finding. No screen | todo |
-| 26 | `SpreadsheetTable` cannot be kind csv with an xlsx format (`SpreadsheetTable.value.ts:36`). The search refusal names its column (`TableView.test.ts:179`) | 19, 9 | `@inventory/catalog-domain` | alchemy-domain-uptake. schema-and-unions lane h | A decode test, and the test's sentence with no "undefined". No screen | todo |
+| 23 | Confirm refuses and shows the refreshed review, naming each changed item. The plan's revisions go into the commit's atomic guard (`Imports.handler.ts:975`) | 1 | `@inventory/catalog-domain` | alchemy-domain-uptake (Confirm) | A slow test edits an item between the preview and Confirm. On `main`, Replace overwrites it. Seen on screen: two tabs, an edit on Items, then Confirm. The review names the item | done [history](history/2026-12-01-built-tonight.md#part-23-inventorycatalog-domain-inventorycatalog-web-and-the-app-answer-1) |
+| 24 | A lead time over the cap is Cannot import, and the reason names the column, the value and the cap (`CellReading.rules.ts:307`) | 2 | `@inventory/catalog-domain` | alchemy-domain-uptake (the catalog model). schema-and-unions lane h | A review test with a lead time over the cap: Ready on `main`. Seen on screen: the row in Cannot import, and in the left-out download with its reason | done [#649](https://github.com/kriegcloud/inventory-import/pull/649) |
+| 25 | Confirm's digest and the draft projection, as their held rows propose (`ConfirmDigest.rules.ts:150`, `DraftRows.projection.ts:315`) | 24 | `@inventory/catalog-domain` | alchemy-domain-uptake | A test for each finding. No screen | done [#656](https://github.com/kriegcloud/inventory-import/pull/656) |
+| 26 | `SpreadsheetTable` cannot be kind csv with an xlsx format (`SpreadsheetTable.value.ts:36`). The search refusal names its column (`TableView.test.ts:179`) | 19, 9 | `@inventory/catalog-domain` | alchemy-domain-uptake. schema-and-unions lane h | A decode test, and the test's sentence with no "undefined". No screen | done [history](history/2026-12-01-built-tonight.md#part-26-inventorycatalog-domain-answers-19-and-9) |
 | 27 | The import's stored records: new writes checked, stored ones read leniently, one bad suggestion dropped (7 findings) | 7 | `@inventory/catalog-contract` | schema-and-unions step 5 (order 4) and lane f | A test for each record: the write is refused, and the stored row still reads. Seen on screen: a stored suggestion broken by hand is left out (row 7 reads "Type the name for row 7") while the other still shows ("Use Copper Plate 1/4in for row 83"), and the import confirms | done [#632](https://github.com/kriegcloud/inventory-import/pull/632) |
 | 28 | Counts are natural numbers that add up, refused in responses (6 findings). An item's name trimmed, one preferred vendor, tags lower case and once each, on writes (3 findings). `AiUnavailable`'s description says a bad answer may be retried. Impossible states in the assistant's columns tightened (4 findings). The API document's catalog findings (7 findings) | 10, 11, 12, 19, 17 | `@inventory/catalog-contract` | schema-and-unions step 5 (order 4) and lane f | One pull request per answer, with a test for each finding. Seen on screen: an item saved with " Bolt " and the tags "Fragile, Fragile" reads "Bolt" and "fragile" on Items | done [history](history/2026-12-01-catalog-contract.md) |
 | 29 | Uploads larger than D1's byte limit say a sentence, not a 500 (`importUploads.ts:198`, `:230`) | 16 | `@inventory/catalog-host` | alchemy-domain-uptake (the host). schema-and-unions lane j | A host test with a large piece: 500 on `main`. Seen on screen: the sentence after such an upload | done [#612](https://github.com/kriegcloud/inventory-import/pull/612) |
@@ -136,15 +136,13 @@ Benjamin's to open, or to give to an agent in beep-effect.
 
 ## Current blocker
 
-What each part that is not done waits for. Parts 20 and 23 to 26 as said on the night of 2026-12-01; the ui-grammar
-steps as read on 2026-12-02, when none of steps 10 to 13 had a pull request open:
+What each part that is not done waits for, on 2026-12-02. Part 20 is as said on the night of 2026-12-01.
 
 - 20: its last pull requests, in the merge queue.
-- 23, 24, 25 and 26 (`@inventory/catalog-domain`): nothing. schema-and-unions lane h has merged, alchemy-domain-uptake is
-  paused, and the orchestrator released the catalog packages from it. They are being built.
-- 33 (`@inventory/review`): ui-grammar step 10, still `todo`.
+- 33 (`@inventory/review`): nothing. ui-grammar step 10 merged as #655 (its PLAN still says `todo`), and schema-and-unions
+  step 4 merged before it. It is being built.
 - 37 (`@inventory/access-web`): ui-grammar step 11. 38 (`@inventory/catalog-web`): ui-grammar step 12. 39 (the app's web
-  folder): ui-grammar step 13. All three are still `todo`.
+  folder): ui-grammar step 13. All three are still `todo`, with no pull request open.
 - 40: version 2 of the API document, which no goal opens.
 
 The morning list: the one-off audit of the stored `D1Instant` texts in the preview and production databases (part 15).

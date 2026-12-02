@@ -1,13 +1,13 @@
 ---
 type: History
 title: "Parts built on the night of 2026-12-01"
-description: The pull requests that built parts 9, 10, 12, 15, 18, 30, 31, 35, 36 and 42, where a status's one link cannot hold them all, and what each showed.
+description: The pull requests that built parts 9, 10, 12, 15, 18, 23, 26, 30, 31, 35, 36 and 42, where a status's one link cannot hold them all, and what each showed.
 from: goals/quality-shortlist-build
 ---
 
 # Parts built on the night of 2026-12-01
 
-Each part below merged through the gate. Parts 21, 29 and 34 are one pull request each, and their status links it. The
+Each part below merged through the gate. Parts 21, 24, 25, 29 and 34 are one pull request each, and their status links it. The
 word for parts 9, 10, 12, 15 and 18 is the orchestrator's, under Benjamin's delegation
 ([decision](../decisions/2026-12-01-the-orchestrator-gives-the-word-for-rows-9-10-12-15-18.md)).
 
@@ -50,6 +50,19 @@ word for parts 9, 10, 12, 15 and 18 is the orchestrator's, under Benjamin's dele
   SQL, and lets a real defect stop the run.
 - [#573](https://github.com/kriegcloud/inventory-import/pull/573): a served event gets the Worker's configured logging,
   beside its OTLP logger.
+
+## Part 23, `@inventory/catalog-domain`, `@inventory/catalog-web` and the app (answer 1)
+
+- [#659](https://github.com/kriegcloud/inventory-import/pull/659): Confirm is refused when an item it would replace was edited after the preview, and says which.
+- [#660](https://github.com/kriegcloud/inventory-import/pull/660): the review shows that refusal, naming each changed item, and does not wait for a newer import.
+- [#663](https://github.com/kriegcloud/inventory-import/pull/663): a confirm D1 refuses after the model took it lets the next press through.
+- [#666](https://github.com/kriegcloud/inventory-import/pull/666): the app's test of that case, with Activity reading one "Import failed, nothing was written" line.
+
+## Part 26, `@inventory/catalog-domain` (answers 19 and 9)
+
+- [#653](https://github.com/kriegcloud/inventory-import/pull/653) (answer 19): a spreadsheet table's kind and format must agree.
+- [#651](https://github.com/kriegcloud/inventory-import/pull/651) (answer 9): a search past 200 characters is refused with the length sentence, not a column named
+  "undefined".
 
 ## Part 30, `@inventory/access-host` and `@inventory/access-domain` (answer 16)
 
