@@ -10,11 +10,12 @@ import * as O from "effect/Option"
 import * as React from "react"
 
 import { Button } from "@inventory/ui/components/button"
-import { Field, FieldLabel } from "@inventory/ui/components/field"
+import { Field, FieldError, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
+import { cellTextMax } from "../Draft/values/CellText.value.ts"
 import { EditScope } from "./EditForm.atoms.ts"
-import { readEdit } from "./values/EditText.value.ts"
+import { readEdit, tooLong } from "./values/EditText.value.ts"
 
 export type EditFormProps = {
   readonly label: string
@@ -51,8 +52,12 @@ function EditBody(props: EditFormProps) {
           autoFocus
           autoComplete="off"
           className="max-md:h-11"
+          aria-invalid={tooLong(value) || undefined}
           onChange={(event) => setValue(readEdit(event.target.value))}
         />
+        {tooLong(value) ? (
+          <FieldError>A cell holds at most {cellTextMax.toLocaleString("en-US")} characters.</FieldError>
+        ) : null}
       </Field>
       <Button type="submit" variant="secondary" size={props.size} disabled={O.isNone(value.submission)}>
         Save

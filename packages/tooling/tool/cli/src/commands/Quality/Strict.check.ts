@@ -93,7 +93,7 @@ export const StrictFinding = S.TaggedUnion({
   Total: {
     total: S.Int.pipe(S.annotateKey({ description: "Every counted finding" })),
     ceiling: S.Int.pipe(S.annotateKey({ description: "The recorded ceiling" })),
-    seconds: S.String.pipe(S.annotateKey({ description: "How long the count took, to one decimal" }))
+    seconds: S.Finite.pipe(S.annotateKey({ description: "How long the count took, in seconds" }))
   },
   Above: { by: S.Int.pipe(S.annotateKey({ description: "How many findings are above the ceiling" })) },
   Below: {
@@ -168,7 +168,7 @@ export declare namespace StrictFinding {
       readonly _tag: "Total"
       readonly total: number
       readonly ceiling: number
-      readonly seconds: string
+      readonly seconds: number
     }
   }
   export type Above = Extract<StrictFinding, { readonly _tag: "Above" }>
@@ -215,7 +215,8 @@ export const strictSentence: (finding: StrictFinding) => Line = StrictFinding.ma
   RuleCount: ({ rule, count }) => out(`  ${rule}: ${count}`),
   At: ({ file, line, column }) => out(`    ${file}:${line}:${column}`),
   More: ({ count }) => out(`    and ${count} more (--all lists them)`),
-  Total: ({ total, ceiling, seconds }) => out(`Total: ${total}, ceiling ${ceiling} (${seconds} s).`),
+  Total: ({ total, ceiling, seconds }) =>
+    out(`Total: ${total}, ceiling ${ceiling} (${Num.round(seconds, 1).toFixed(1)} s).`),
   Above: ({ by }) => fail(`${by} new finding(s) above the ceiling: write them the Effect way`),
   Below: ({ total, ceilingFile }) => fail(`the count fell to ${total}: set "ceiling" to ${total} in ${ceilingFile}`)
 })
@@ -433,7 +434,7 @@ export const strict: {
       ])
     })
     const finished = yield* Clock.currentTimeMillis
-    const seconds = Num.round((finished - started) / 1000, 1).toFixed(1)
+    const seconds = (finished - started) / 1000
     return A.flatten<ReadonlyArray<ReadonlyArray<StrictFinding>>>([
       drift,
       [StrictFinding.cases.Ledger.make({ rules: ledger.rules, own: ledger.own })],

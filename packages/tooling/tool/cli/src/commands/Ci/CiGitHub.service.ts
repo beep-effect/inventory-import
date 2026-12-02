@@ -16,6 +16,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
@@ -162,6 +163,18 @@ class IssueOnWire extends S.Opaque<IssueOnWire, { readonly brand: unique symbol 
   }).pipe($I.annoteSchema("IssueOnWire", { description: "An issue as GitHub lists it" }))
 ) {}
 
+/** An open item read from GitHub's list: a pull request is one that carries `pull_request`. */
+const OpenIssueFromWire = IssueOnWire.pipe(
+  S.decodeTo(
+    S.toType(OpenIssue),
+    SchemaTransformation.transform({
+      decode: (item: IssueOnWire) => OpenIssue.make({ number: item.number, pullRequest: O.isSome(item.pull_request) }),
+      encode: (open: OpenIssue) =>
+        IssueOnWire.make({ number: open.number, pull_request: open.pullRequest ? O.some({}) : O.none() })
+    })
+  )
+)
+
 /** The document that sets a comment's body. */
 class CommentDocument extends S.Opaque<CommentDocument, { readonly brand: unique symbol }>()(
   S.Struct({ body }).pipe($I.annoteSchema("CommentDocument", { description: "The JSON a comment is written with" }))
@@ -293,10 +306,9 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
         ],
         stdin: ""
       })
-      const listed = yield* S.decodeEffect(IssueOnWire.pipe(S.Array, S.fromJsonString))(said).pipe(
+      return yield* S.decodeEffect(OpenIssueFromWire.pipe(S.Array, S.fromJsonString))(said).pipe(
         Effect.mapError(ghUndecoded(step))
       )
-      return A.map(listed, (item) => OpenIssue.make({ number: item.number, pullRequest: O.isSome(item.pull_request) }))
     })
 
     const openIssue: CiGitHubShape["openIssue"] = Effect.fn("CiGitHub.openIssue")(function* (

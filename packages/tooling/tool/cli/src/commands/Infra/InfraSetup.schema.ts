@@ -5,10 +5,13 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -215,6 +218,159 @@ export declare namespace TakenLine {
     }
   }
   export type Encoded = Missing.Encoded | Reference.Encoded | NotAReference.Encoded
+}
+
+const development = "development"
+
+/**
+ * The environment's say in which files Bun loads: `NODE_ENV`, development when it is unset or empty, as Bun reads it.
+ *
+ * @category schemas
+ */
+export class BunEnv extends S.Opaque<BunEnv, { readonly brand: unique symbol }>()(
+  S.Struct({
+    NODE_ENV: S.String.pipe(
+      S.decodeTo(S.NonEmptyString, {
+        decode: SchemaGetter.transform((mode: string) => (Str.isEmpty(mode) ? development : mode)),
+        encode: SchemaGetter.passthrough()
+      }),
+      S.withDecodingDefaultKey(Effect.succeed(development)),
+      S.annotateKey({ description: "The mode Bun loads its files for" })
+    )
+  }).pipe($I.annoteSchema("BunEnv", { description: "NODE_ENV as Bun reads it" }))
+) {}
+
+/** The encoded value of `BunEnv`, written out. */
+export declare namespace BunEnv {
+  export interface Encoded {
+    readonly NODE_ENV?: string
+  }
+}
+
+/**
+ * The one mode Bun loads no `.env.local` for.
+ *
+ * @category schemas
+ */
+export const TestMode = S.Literal("test").pipe($I.annoteSchema("TestMode", { description: "NODE_ENV=test" }))
+
+/** The decoded value of `TestMode`. */
+export type TestMode = typeof TestMode.Type
+
+/** The encoded value of `TestMode`, written out. */
+export declare namespace TestMode {
+  export type Encoded = "test"
+}
+
+/**
+ * One line of an env file (`op.env`, `op.env.local`): a variable given (`NAME=value`), a variable commented out
+ * (`# NAME=…`, the template's line for a reference not filled), or any other line, kept as written.
+ *
+ * @category models
+ */
+export const EnvLine = S.TaggedUnion({
+  Assignment: {
+    name: S.String.pipe(S.annotateKey({ description: "The variable's name" })),
+    value: S.String.pipe(S.annotateKey({ description: "What it is given, as written" }))
+  },
+  Commented: {
+    name: S.String.pipe(S.annotateKey({ description: "The variable's name" })),
+    text: S.String.pipe(S.annotateKey({ description: "The line as written" }))
+  },
+  Other: { text: S.String.pipe(S.annotateKey({ description: "The line as written" })) }
+}).pipe($I.annoteSchema("EnvLine", { description: "One line of an env file" }))
+
+/**
+ * The decoded value of `EnvLine`.
+ *
+ * @category models
+ */
+export type EnvLine = typeof EnvLine.Type
+
+/** The cases of `EnvLine` and their encoded values, written out. */
+export declare namespace EnvLine {
+  export type Assignment = Extract<EnvLine, { readonly _tag: "Assignment" }>
+  export namespace Assignment {
+    export interface Encoded {
+      readonly _tag: "Assignment"
+      readonly name: string
+      readonly value: string
+    }
+  }
+  export type Commented = Extract<EnvLine, { readonly _tag: "Commented" }>
+  export namespace Commented {
+    export interface Encoded {
+      readonly _tag: "Commented"
+      readonly name: string
+      readonly text: string
+    }
+  }
+  export type Other = Extract<EnvLine, { readonly _tag: "Other" }>
+  export namespace Other {
+    export interface Encoded {
+      readonly _tag: "Other"
+      readonly text: string
+    }
+  }
+  export type Encoded = Assignment.Encoded | Commented.Encoded | Other.Encoded
+}
+
+/** One line read: a variable given, one commented out (`#`, spaces allowed around), or another line. */
+const envLineOf = (text: string): EnvLine => {
+  const given = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s.exec(text)
+  if (given !== null) return EnvLine.cases.Assignment.make({ name: given[1] ?? "", value: given[2] ?? "" })
+  const commented = /^#\s*([A-Za-z_][A-Za-z0-9_]*)=/.exec(Str.trim(text))
+  if (commented !== null) return EnvLine.cases.Commented.make({ name: commented[1] ?? "", text })
+  return EnvLine.cases.Other.make({ text })
+}
+
+/**
+ * An env file's text as its lines, each read; the inverse of `envTextOf`, so a file read and written back is the same
+ * text. `EnvFile` decodes through it.
+ *
+ * @example envLinesOf("A=1\n") // [Assignment { name: "A", value: "1" }, Other { text: "" }]
+ * @category readers
+ */
+export const envLinesOf = (text: string): ReadonlyArray<EnvLine> => A.map(Str.split("\n")(text), envLineOf)
+
+/**
+ * Env file lines as the file's text: each as written, one a line. `EnvFile` encodes through it.
+ *
+ * @example envTextOf([EnvLine.cases.Assignment.make({ name: "A", value: "1" })]) // "A=1"
+ * @category readers
+ */
+export const envTextOf = (lines: ReadonlyArray<EnvLine>): string =>
+  A.join(
+    A.map(
+      lines,
+      EnvLine.match({
+        Assignment: ({ name, value }) => `${name}=${value}`,
+        Commented: ({ text }) => text,
+        Other: ({ text }) => text
+      })
+    ),
+    "\n"
+  )
+
+/**
+ * An env file read as its lines and written back the same: read with `envLinesOf`, written with `envTextOf`.
+ *
+ * @category schemas
+ */
+export const EnvFile = S.String.pipe(
+  S.decodeTo(EnvLine.pipe(S.toType, S.Array), {
+    decode: SchemaGetter.transform(envLinesOf),
+    encode: SchemaGetter.transform(envTextOf)
+  }),
+  $I.annoteSchema("EnvFile", { description: "An env file, line by line" })
+)
+
+/** The decoded value of `EnvFile`. */
+export type EnvFile = typeof EnvFile.Type
+
+/** The encoded value of `EnvFile`, written out. */
+export declare namespace EnvFile {
+  export type Encoded = string
 }
 
 /**

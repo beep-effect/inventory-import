@@ -227,20 +227,11 @@ export const tooLongToRestore = (dump: string): ReadonlyArray<{ readonly table: 
   )
 
 /**
- * What a dump is asked for.
+ * A request for a dump, its stage's name checked.
  *
- * @category models
+ * @category schemas
  */
-export interface DumpOptions {
-  readonly stage: string
-  readonly dryRun: boolean
-  readonly previewProfile: string
-  readonly productionProfile: string
-  /** His home folder: dumps go under it and nowhere else. A dry run needs none. */
-  readonly home: O.Option<string>
-}
-
-class DumpRequest extends S.Opaque<DumpRequest, { readonly brand: unique symbol }>()(
+export class DumpRequest extends S.Opaque<DumpRequest, { readonly brand: unique symbol }>()(
   S.Struct({
     stage: StageName.pipe(S.annotateKey({ description: "The stage whose database is exported" })),
     dryRun: S.Boolean.pipe(S.annotateKey({ description: "Print the steps without taking a dump" })),
@@ -251,6 +242,25 @@ class DumpRequest extends S.Opaque<DumpRequest, { readonly brand: unique symbol 
     )
   }).pipe($I.annoteSchema("DumpRequest", { description: "A validated request for a database dump" }))
 ) {}
+
+/** `DumpRequest` as a command hands it in: the stage's name not yet checked. */
+export declare namespace DumpRequest {
+  export interface Encoded {
+    readonly stage: string
+    readonly dryRun: boolean
+    readonly previewProfile: string
+    readonly productionProfile: string
+    /** His home folder: dumps go under it and nowhere else. A dry run needs none. */
+    readonly home: O.Option<string>
+  }
+}
+
+/**
+ * What a dump is asked for: `DumpRequest` as it is handed in, before its stage's name is checked.
+ *
+ * @category models
+ */
+export type DumpOptions = DumpRequest.Encoded
 
 /** Production's own account has its own profile; every other stage is in the previews' account. */
 const profileFor = (options: Pick<DumpOptions, "stage" | "previewProfile" | "productionProfile">) =>

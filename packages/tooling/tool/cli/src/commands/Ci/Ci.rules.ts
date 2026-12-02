@@ -20,7 +20,8 @@ import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
-import type { CacheSettings, IssueComment, OpenIssue, ReferenceFacts, RobotPin, SecurityReport } from "./Ci.schema.ts"
+import type { IssueComment, OpenIssue, ReferenceFacts, RobotPin, SecurityReport } from "./Ci.schema.ts"
+import { CacheSettings } from "./Ci.schema.ts"
 import {
   BaseCandidate,
   LedgerBase,
@@ -40,16 +41,21 @@ const plain = (line: { readonly name: string; readonly value: string }): RunnerL
  * The candidates for the ledgers' base, in the order they are tried: on main the last passing push and then the
  * push's `before`; on any other branch the last passing push alone. A value left empty is no candidate.
  *
- * @example baseCandidates({ branch: "main", passed: O.some("a1"), before: "b2" }) // ["a1", "b2"]
+ * @example baseCandidates({ branch: O.some("main"), passed: O.some("a1"), before: O.some("b2") }) // ["a1", "b2"]
  * @category rules
  */
 export const baseCandidates = (input: {
-  readonly branch: string
+  readonly branch: O.Option<string>
   readonly passed: O.Option<string>
-  readonly before: string
+  readonly before: O.Option<string>
 }): ReadonlyArray<string> =>
   A.filter(
-    A.map(input.branch === "main" ? [...O.toArray(input.passed), input.before] : O.toArray(input.passed), Str.trim),
+    A.map(
+      O.contains(input.branch, "main")
+        ? [...O.toArray(input.passed), ...O.toArray(input.before)]
+        : O.toArray(input.passed),
+      Str.trim
+    ),
     Str.isNonEmpty
   )
 
@@ -112,8 +118,15 @@ export const ghWarning =
  *
  * @category rules
  */
-export const sharedCache = (settings: CacheSettings): O.Option<CacheSettings> =>
-  A.every([settings.api, settings.team, Redacted.value(settings.token)], Str.isNonEmpty) ? O.some(settings) : O.none()
+export const sharedCache = (settings: {
+  readonly api: O.Option<string>
+  readonly team: O.Option<string>
+  readonly token: O.Option<string>
+  readonly mode: string
+}): O.Option<CacheSettings> =>
+  O.map(O.all({ api: settings.api, team: settings.team, token: settings.token }), ({ api, team, token }) =>
+    CacheSettings.make({ api, team, token: Redacted.make(token), mode: settings.mode })
+  )
 
 /**
  * The four variables turbo reads, for GITHUB_ENV; the token is a secret, never printed.
