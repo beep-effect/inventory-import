@@ -32,7 +32,8 @@ import {
   EffectInstalledModule,
   EffectInstalledModules,
   EffectPackageManifest,
-  EffectRootManifest
+  EffectRootManifest,
+  ExportPattern
 } from "./EffectIdioms.schema.ts"
 
 const EFFECT_PACKAGE = "effect"
@@ -100,24 +101,19 @@ export const moduleDocSummary = (text: string): O.Option<string> =>
 
 const patternMatchOf =
   (subpath: string) =>
-  (key: string): O.Option<PatternMatch> => {
-    const parts = Str.split(key, "*")
-    return pipe(
-      O.all([A.get(parts, 0), A.get(parts, 1)]),
+  (key: string): O.Option<PatternMatch> =>
+    pipe(
+      S.decodeOption(ExportPattern)(key),
       O.filter(
-        ([base, trailer]) =>
-          A.length(parts) === 2 &&
-          Str.length(subpath) >= Str.length(key) &&
-          Str.startsWith(base)(subpath) &&
-          Str.endsWith(trailer)(subpath)
+        ({ base, trailer }) =>
+          Str.length(subpath) >= Str.length(key) && Str.startsWith(base)(subpath) && Str.endsWith(trailer)(subpath)
       ),
-      O.map(([base, trailer]) => ({
+      O.map(({ base, trailer }) => ({
         key,
         base,
         middle: Str.slice(Str.length(base), Str.length(subpath) - Str.length(trailer))(subpath)
       }))
     )
-  }
 
 const patternTarget: {
   (subpath: string): (exportsMap: ExportsMap) => O.Option<O.Option<string>>

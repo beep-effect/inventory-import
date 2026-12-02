@@ -437,14 +437,22 @@ const besideItsCommand = ["event", "rejection"]
  * A file of a package's code: TypeScript under `src` (`.ts`, `.tsx`, `.mts`, `.cts`), not a test (`*.test.ts`,
  * `*.spec.ts`) and not a declaration (`*.d.ts`, `*.d.mts`, `*.d.cts`).
  */
-const isCode = (file: string): boolean =>
-  O.isSome(Str.match(/\.(m|c)?tsx?$/)(file)) &&
-  O.isNone(Str.match(/\.d\.(m|c)?ts$/)(file)) &&
-  O.isNone(Str.match(/\.(test|spec)\.(m|c)?tsx?$/)(file))
+const BlockCode = S.String.check(
+  S.isPattern(/\.(m|c)?tsx?$/, { expected: "a TypeScript file" }),
+  S.makeFilter((file: string) => !/\.d\.(m|c)?ts$/.test(file) && !/\.(test|spec)\.(m|c)?tsx?$/.test(file), {
+    expected: "neither a declaration nor a test"
+  })
+).pipe($I.annoteSchema("BlockCode", { description: "A file of a package's code, as the block-files law reads it" }))
+
+const isCode = (file: string): boolean => S.is(BlockCode)(file)
 
 /** A file under a domain's `test`: any TypeScript there but a declaration, its support files included. */
-const isTest = (file: string): boolean =>
-  O.isSome(Str.match(/\.(m|c)?tsx?$/)(file)) && O.isNone(Str.match(/\.d\.(m|c)?ts$/)(file))
+const BlockTest = S.String.check(
+  S.isPattern(/\.(m|c)?tsx?$/, { expected: "a TypeScript file" }),
+  S.makeFilter((file: string) => !/\.d\.(m|c)?ts$/.test(file), { expected: "not a declaration" })
+).pipe($I.annoteSchema("BlockTest", { description: "A file under a domain's test, as the block-files law reads it" }))
+
+const isTest = (file: string): boolean => S.is(BlockTest)(file)
 
 /** The file's name, its folder left out. */
 const baseOf = (file: string): string => A.lastNonEmpty(Str.split("/")(file))
