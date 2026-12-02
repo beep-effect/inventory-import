@@ -334,6 +334,7 @@ schema. `Match.tag` reads `_tag` only; `kind` needs `Match.discriminator("kind")
 3. `packages/review/src/ReviewDecision.schema.ts:295` `withDefault` / `transformOptional` on optional keys.
 4. `packages/infra/src/Stage.schema.ts:597` `AccessEmail` (`Trim` into a checked string via `toLowerCase()`) and :616 split into `NonEmptyArray`.
 5. `packages/catalog/contract/src/Item/values/UnitCost.value.ts:51` digits to an exact decimal; one-way `forbiddenEncoding` in its arbitrary (:41).
+6. `packages/foundation/modeling/schema/src/Wire.schema.ts:77` `emptyAsNone` (C22): `""` as `None`, any other text through the field's schema, written back as `""`. Import it from `@beep/schema/Wire` for a header, a setting or a stored column that has no `null`; `nullAsNone` where it has one.
 
 ## 7. Traps met while compiling
 

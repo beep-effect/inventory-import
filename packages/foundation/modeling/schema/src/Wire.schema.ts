@@ -1,6 +1,6 @@
 /**
- * A value that may be absent, as the contract writes it: `null` on the wire and in a stored row, an `Option` in code,
- * with the key's sentence on both sides.
+ * A value that may be absent, as the contract writes it: `null` on the wire and in a stored row (or an empty text where
+ * a format has no `null`), an `Option` in code, with the key's sentence on both sides.
  *
  * @packageDocumentation
  */
@@ -11,6 +11,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Str from "effect/String"
 
 /** Key annotations with a description for the encoded side. */
 type DescribedKey = S.Annotations.Key<never> & { readonly description: string }
@@ -42,6 +43,54 @@ export const nullAsNone: {
   <Value extends S.Top>(schema: Value, key: DescribedKey): S.OptionFromNullOr<Value>
 } = dual(2, <Value extends S.Top>(schema: Value, key: DescribedKey): S.OptionFromNullOr<Value> =>
   S.OptionFromNullOr(schema).pipe(S.flip, S.annotateKey({ description: key.description }), S.flip, S.annotateKey(key))
+)
+
+/** A schema whose encoded side is text, with no service to decode or encode it: what `emptyAsNone` reads. */
+type TextField = S.Top & {
+  readonly Encoded: string
+  readonly DecodingServices: never
+  readonly EncodingServices: never
+}
+
+/** The schema `emptyAsNone` makes of a text field's schema. */
+type EmptyAsNone<Value extends TextField> = S.decodeTo<S.OptionFromNullOr<Value>, S.String>
+
+/**
+ * An empty text as `None`, for a struct field, with the field's description, last in the field's pipe: `""` on the
+ * wire, in a stored column or in a header is `None` in code, and any other text is `Some` of what the field's schema
+ * reads. Encoding writes `None` back as `""`. Use it where a format has no `null` and writes absence as an empty text;
+ * where it has `null`, use `nullAsNone`. As with `nullAsNone`, the sentence is put on both sides.
+ *
+ * **Example** (The member a page acts for, empty for none)
+ *
+ * ```ts
+ * import { emptyAsNone } from "@beep/schema/Wire"
+ * import * as S from "effect/Schema"
+ * const Page = S.Struct({
+ *   member: S.NonEmptyString.pipe(emptyAsNone({ description: "The member the page acts for; empty for none" }))
+ * })
+ * // decoding { member: "" } gives { member: None }; encoding { member: Some("m-1") } gives { member: "m-1" }
+ * ```
+ *
+ * @category combinators
+ */
+export const emptyAsNone: {
+  (key: DescribedKey): <Value extends TextField>(schema: Value) => EmptyAsNone<Value>
+  <Value extends TextField>(schema: Value, key: DescribedKey): EmptyAsNone<Value>
+} = dual(2, <Value extends TextField>(schema: Value, key: DescribedKey): EmptyAsNone<Value> =>
+  S.String.pipe(
+    S.decodeTo(
+      S.OptionFromNullOr(schema),
+      SchemaTransformation.transform({
+        decode: (text: string): string | null => (Str.isEmpty(text) ? null : text),
+        encode: (text: string | null): string => text ?? ""
+      })
+    ),
+    S.flip,
+    S.annotateKey({ description: key.description }),
+    S.flip,
+    S.annotateKey(key)
+  )
 )
 
 /**
