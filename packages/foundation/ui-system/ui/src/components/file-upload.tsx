@@ -30,7 +30,6 @@ import * as Fiber from "effect/Fiber"
 import { dual, pipe } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
@@ -242,6 +241,20 @@ const settle: {
     synced: O.some({ value: drawn.value, defaultValue: drawn.defaultValue, invalid: drawn.invalid })
   }
 })
+
+/**
+ * Local change: the screen's `onUpload` threw. Kept whole for the log; each file reads the kit's sentence, never the
+ * error's own text, which can hold a provider's message or a path. A message the screen hands `onError` is its own
+ * words and is shown as it is.
+ */
+class UploadThrew extends S.TaggedError<UploadThrew, { readonly brand: unique symbol }>()(
+  "UploadThrew",
+  { cause: S.Defect({ includeStack: true }).annotateKey({ description: "What the screen's upload threw" }) },
+  { identifier: "UploadThrew", description: "The upload the screen gave threw before it reported each file" }
+) {}
+
+/** What each file reads when the screen's upload threw. */
+const notUploaded = "This file was not uploaded. Try again."
 
 /** What an upload is handed to report each file's progress and outcome. */
 interface UploadReports {
@@ -511,8 +524,12 @@ const makeInstance: {
                 })
               })
             }),
-          catch: (error) => (P.isError(error) ? error.message : "Upload failed")
-        })
+          catch: (cause) => UploadThrew.make({ cause })
+        }).pipe(
+          Effect.catchTag("UploadThrew", (threw) =>
+            Effect.andThen(Effect.logWarning(notUploaded, threw), Effect.fail(notUploaded))
+          )
+        )
         if (upload !== undefined) yield* upload
       } else {
         for (const file of files) {

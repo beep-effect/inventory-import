@@ -270,7 +270,7 @@ const addRowOf: {
   (focusCell: FocusCell): <TData extends RowData>(grid: Omit<Grid<TData>, "handlers" | "keep">) => AddRow
   <TData extends RowData>(grid: Omit<Grid<TData>, "handlers" | "keep">, focusCell: FocusCell): AddRow
 } = dual(2, <TData extends RowData>(grid: Omit<Grid<TData>, "handlers" | "keep">, focusCell: FocusCell): AddRow =>
-  // Local change: wait for row creation as an Effect and keep the existing refusal toast.
+  // Local change: wait for row creation as an Effect; a refusal's toast says the grid's sentence, never a thrown text.
   dual(
     2,
     Effect.fnUntraced(
@@ -278,7 +278,7 @@ const addRowOf: {
         const { readOnly, createRow } = grid.committed.current?.props ?? {}
         if (readOnly === true || createRow == null) return
 
-        const row = yield* settle(() => createRow(trigger), "Failed to add row")
+        const row = yield* settle(() => createRow(trigger), "The row was not added. Try again.")
         const currentTable = grid.tableRef.current
         if (row == null || currentTable == null) return
 
