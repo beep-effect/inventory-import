@@ -24,7 +24,7 @@ import { parseSync } from "oxc-parser"
 import { $RepoCliId } from "@beep/identity/packages"
 
 import type { Stopped } from "./budget.ts"
-import { Unread, budgetOf, parseFailure, refsStepsPerCharacter, scanEvidence, unreadable } from "./budget.ts"
+import { Unread, budgetOf, parseFailure, refsStepsPerCharacter, scanSpent, scanStopped, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { child, children, isNode, nameOf, nodes, typeIs } from "./tryCode.ts"
@@ -957,25 +957,63 @@ class Handed extends S.Opaque<Handed, { readonly brand: unique symbol }>()(
   }).pipe($I.annoteSchema("Handed", { description: "A value handed to a ref, another attribute or a subscription" }))
 ) {}
 
-/** What one screen's tree says: every ref and subscription judged, and every other attribute, for a second look. */
-class ScreenRefs extends S.Opaque<ScreenRefs, { readonly brand: unique symbol }>()(
-  S.Struct({
+/**
+ * What one screen's tree says: every ref and subscription judged, and every other attribute, for a second look; or
+ * where and why the law stopped. What it spent either way.
+ */
+export const ScreenRefs = S.TaggedUnion({
+  Read: {
     refs: S.Array(Handed).pipe(S.annotateKey({ description: "The refs and subscriptions in the screen" })),
     attributes: S.Array(Handed).pipe(
       S.annotateKey({ description: "Other JSX attributes for inspection by their consumers" })
     ),
-    ...scanEvidence
-  }).pipe($I.annoteSchema("ScreenRefs", { description: "A screen’s ref decisions and budget evidence" }))
-) {}
+    ...scanSpent
+  },
+  Stopped: { ...scanStopped, ...scanSpent }
+}).pipe($I.annoteSchema("ScreenRefs", { description: "A screen’s ref decisions and budget evidence" }))
 
-export type { Handed, ScreenRefs }
+/** The decoded value of `ScreenRefs`. */
+export type ScreenRefs = typeof ScreenRefs.Type
+
+/** The encoded value of `ScreenRefs`, written out, and each of its cases. */
+export declare namespace ScreenRefs {
+  export type Read = Extract<ScreenRefs, { readonly _tag: "Read" }>
+  export namespace Read {
+    export interface Encoded {
+      readonly _tag: "Read"
+      readonly refs: ReadonlyArray<{ readonly line: number; readonly as: string; readonly verdict: Verdict.Encoded }>
+      readonly attributes: ReadonlyArray<{
+        readonly line: number
+        readonly as: string
+        readonly verdict: Verdict.Encoded
+      }>
+      readonly steps: number
+      readonly deepest: number
+      readonly nestedMost: number
+    }
+  }
+  export type Stopped = Extract<ScreenRefs, { readonly _tag: "Stopped" }>
+  export namespace Stopped {
+    export interface Encoded {
+      readonly _tag: "Stopped"
+      readonly line: number
+      readonly unread: Unread.Encoded
+      readonly steps: number
+      readonly deepest: number
+      readonly nestedMost: number
+    }
+  }
+  export type Encoded = Read.Encoded | Stopped.Encoded
+}
+
+export type { Handed }
 
 /**
  * Reads one screen. A file too large or too deep for the parser, or one it reads with errors, gives nothing but why.
  * `hookModules` names, each by its exact specifier, the modules of the repository whose `use…` exports are hooks
  * besides React's and the atoms' (`@inventory/ui/hooks/use-data-table`).
  *
- * @example readScreen({ file: "List.tsx", source: "const List = () => <p ref={(node) => node?.focus()} />" }).refs[0]?.verdict.kind // "refused"
+ * @example readScreen({ file: "List.tsx", source: "const List = () => <p ref={(node) => node?.focus()} />" }) // Read { refs: [{ as: "ref", verdict: { kind: "refused", ... } }], ... }
  */
 export const readScreen = (input: {
   readonly file: string
@@ -1005,10 +1043,9 @@ export const readScreen = (input: {
         steps = 0
       }: { readonly steps?: number; readonly deepest?: number; readonly nestedMost?: number }
     ): ScreenRefs =>
-      ScreenRefs.make({
-        refs: [],
-        attributes: [],
-        unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread }),
+      ScreenRefs.cases.Stopped.make({
+        line: lineAt(stopped.at),
+        unread: stopped.unread,
         steps,
         deepest,
         nestedMost
@@ -1020,7 +1057,7 @@ export const readScreen = (input: {
   const failed = parseFailure(parsed.errors)
   if (O.isSome(failed)) return unreadAt(failed.value, {})
   const program: unknown = parsed.program
-  if (!isNode(program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) }, {})
+  if (!isNode(program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) }, {})
   const budget = budgetOf({ length: source.length, perCharacter: refsStepsPerCharacter })
   reading.current = budget
   const top = topLevel(
@@ -1074,6 +1111,6 @@ export const readScreen = (input: {
   const deepest = budget.deepest()
   const nestedMost = budget.nestedMost()
   return stopped === undefined
-    ? ScreenRefs.make({ refs, attributes, unread: O.none(), steps, deepest, nestedMost })
+    ? ScreenRefs.cases.Read.make({ refs, attributes, steps, deepest, nestedMost })
     : unreadAt(stopped, { steps, deepest, nestedMost })
 }

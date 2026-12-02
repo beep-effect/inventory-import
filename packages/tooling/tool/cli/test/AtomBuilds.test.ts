@@ -28,6 +28,8 @@ import {
   readAtomBuilds,
   sourceDeclaresPerKey
 } from "../src/commands/Laws/internal/atomBuildsCode.ts"
+import { foundIn } from "../src/commands/Laws/internal/budget.ts"
+import { stoppedIn } from "./support/shapes.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
@@ -36,7 +38,7 @@ const home = "packages/client/"
 
 /** Each refused build of a source in `file`, as `line builder fault`. */
 const builtIn = (file: string) => (source: string) =>
-  A.map(readAtomBuilds({ file, source, home }).found, ({ built, fault, line }) => `${line} ${built} ${fault}`)
+  A.map(foundIn(readAtomBuilds({ file, source, home })), ({ built, fault, line }) => `${line} ${built} ${fault}`)
 
 const atom = `import * as Atom from "effect/reactivity/Atom"\n`
 
@@ -281,8 +283,8 @@ export const runtime = Atom.runtime(layer)
 
   it("says where it could not read a file", () => {
     const read = readAtomBuilds({ file: "a.screen.tsx", source: "export const = 1\n", home })
-    expect(read.found).toEqual([])
-    expect(O.isSome(read.unread)).toBe(true)
+    expect(foundIn(read)).toEqual([])
+    expect(O.isSome(stoppedIn(read))).toBe(true)
   })
 })
 
@@ -314,8 +316,8 @@ layer(here)("laws atom-builds, this repository's files", (it) => {
         "packages/foundation/ui-system/ui/src/Views.component.tsx"
       ]) {
         const said = yield* read(path)
-        expect(said.found).toEqual([])
-        expect(O.isNone(said.unread)).toBe(true)
+        expect(foundIn(said)).toEqual([])
+        expect(O.isNone(stoppedIn(said))).toBe(true)
       }
     })
   )

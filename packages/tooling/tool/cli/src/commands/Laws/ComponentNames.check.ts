@@ -37,7 +37,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { NameFault, namedFileOf, readComponentNames } from "./internal/componentNamesCode.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import type { Ledger } from "./internal/ledger.ts"
@@ -99,9 +99,7 @@ export const ComponentNamesFinding = S.TaggedUnion({
   },
   Standing: {
     file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    grew: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether its number rose above the ledger's, which is a new place" })
-    ),
+    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
     ...standingFindingFields()
   },
   Unread: unreadFindingCase()
@@ -127,7 +125,8 @@ export type ComponentNamesFinding = typeof ComponentNamesFinding.Type
 export declare namespace ComponentNamesFinding {
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Refused"; readonly broken: boolean }
+    | { readonly _tag: "Broken" }
+    | { readonly _tag: "Unheld" }
     | { readonly _tag: "Unlisted"; readonly why: string }
     | {
         readonly _tag: "At"
@@ -136,7 +135,7 @@ export declare namespace ComponentNamesFinding {
         readonly component: string
         readonly fault: NameFault.Encoded
       }
-    | { readonly _tag: "Standing"; readonly file: string; readonly grew: boolean; readonly words: string }
+    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
     | { readonly _tag: "Ledger"; readonly said: string }
     | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
@@ -203,12 +202,11 @@ export const componentNamesSentence: (finding: ComponentNamesFinding) => Line = 
         ? `component-names:check OK  every screen declares one component, named for its file, and every component a component file exports starts with its stem (${notRead})`
         : `component-names:check OK  no new component is named against its file: ${componentNamesLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
     ),
-  Refused: ({ broken }) =>
-    broken
-      ? err(
-          `component-names:check FAIL  a screen declares a second component or one not named for its file, or a component file exports a component that does not start with its stem. Write what each line says (${notRead}):`
-        )
-      : err(`component-names:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+  Broken: () =>
+    err(
+      `component-names:check FAIL  a screen declares a second component or one not named for its file, or a component file exports a component that does not start with its stem. Write what each line says (${notRead}):`
+    ),
+  Unheld: () => err(`component-names:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
   At: (at) => err(`${at.place}  ${insteadOf(at)}`),
   Standing: ({ file, words }) => err(`${file}  ${words}`),
@@ -224,14 +222,14 @@ const answered = (input: {
   A.isReadonlyArrayNonEmpty(input.problems)
     ? A.prepend(
         input.problems,
-        ComponentNamesFinding.cases.Refused.make({
-          broken: A.some(
-            input.problems,
-            (problem) =>
-              ComponentNamesFinding.guards.At(problem) ||
-              (ComponentNamesFinding.guards.Standing(problem) && problem.grew)
-          )
-        })
+        A.some(
+          input.problems,
+          (problem) =>
+            ComponentNamesFinding.guards.At(problem) ||
+            (ComponentNamesFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
+        )
+          ? ComponentNamesFinding.cases.Broken.make({})
+          : ComponentNamesFinding.cases.Unheld.make({})
       )
     : A.of(ComponentNamesFinding.cases.Clean.make({ listed: input.listed }))
 
@@ -245,9 +243,8 @@ const againstLedger =
           onNone: () => A.empty<ComponentNamesFinding>(),
           // A file that gained a place shows them all, so the new one is found among them.
           onSome: (words) => {
-            const grew = Standing.$is("Grew")(standing)
-            const said = ComponentNamesFinding.cases.Standing.make({ file: at.file, words, grew })
-            return grew ? A.prepend(at.found, said) : A.of<ComponentNamesFinding>(said)
+            const said = ComponentNamesFinding.cases.Standing.make({ file: at.file, words, standing })
+            return Standing.guards.Grew(standing) ? A.prepend(at.found, said) : A.of<ComponentNamesFinding>(said)
           }
         })
     })
@@ -259,12 +256,15 @@ const placesIn = Effect.fn("ComponentNames.placesIn")(function* (
   const repo = yield* Repo
   const source = yield* repo.text(repo.join(repo.root, file))
   const read = readComponentNames({ file, source })
-  return O.match(read.unread, {
-    onNone: () =>
-      A.map(read.found, ({ component, fault, line }) =>
-        ComponentNamesFinding.cases.At.make({ place: `${file}:${line}`, stem: read.stem, component, fault })
+  return LawRead.$match(read, {
+    // Only a screen or a component file is read, so its stem is there.
+    Read: ({ found }) =>
+      A.flatMap(O.toArray(namedFileOf(file)), ({ stem }) =>
+        A.map(found, ({ component, fault, line }) =>
+          ComponentNamesFinding.cases.At.make({ place: `${file}:${line}`, stem, component, fault })
+        )
       ),
-    onSome: ({ line, unread }) =>
+    Stopped: ({ line, unread }) =>
       A.of<ComponentNamesFinding>(
         ComponentNamesFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) })
       )
@@ -285,7 +285,7 @@ export const componentNames = Effect.fn("ComponentNames.componentNames")(functio
   const ledger = yield* readLedger(componentNamesLedger)
   if (Result.isFailure(ledger)) {
     return A.make(
-      ComponentNamesFinding.cases.Refused.make({ broken: false }),
+      ComponentNamesFinding.cases.Unheld.make({}),
       ComponentNamesFinding.cases.Ledger.make({ said: ledger.failure })
     )
   }
@@ -293,7 +293,7 @@ export const componentNames = Effect.fn("ComponentNames.componentNames")(functio
   const listed = yield* codeFiles(componentNamesRead(ui))
   if (Result.isFailure(listed)) {
     return A.make(
-      ComponentNamesFinding.cases.Refused.make({ broken: false }),
+      ComponentNamesFinding.cases.Unheld.make({}),
       ComponentNamesFinding.cases.Unlisted.make({ why: listed.failure })
     )
   }

@@ -24,7 +24,7 @@ import {
   readWhole
 } from "../src/commands/Laws/BlockFiles.check.ts"
 import type { Layer as KindLayer } from "../src/commands/Laws/Kinds.schema.ts"
-import { ledgerReadsFile } from "../src/commands/Laws/internal/ledger.ts"
+import { Standing, ledgerReadsFile } from "../src/commands/Laws/internal/ledger.ts"
 import { readModuleImports, stateFileOf } from "../src/commands/Laws/internal/stateFilesCode.ts"
 import { noticesFolder, pageHeaderSource, viewsSource } from "./support/rootSources.ts"
 import type { Tree } from "./support/tree.ts"
@@ -1162,14 +1162,14 @@ describe("laws block-files: internal/ in a UI package", () => {
     expect(heldToLedger([], { ledger: { [file]: 1 }, read: [file] })).toEqual([
       BlockFilesFinding.cases.Standing.make({
         file,
-        grew: false,
+        standing: Standing.cases.Clean.make({}),
         words: `is listed in ${blockFilesLedger} but breaks the rule no more: take its line off`
       })
     ])
     expect(heldToLedger([line], { ledger: { [file]: 2 }, read: [file] })).toEqual([
       BlockFilesFinding.cases.Standing.make({
         file,
-        grew: false,
+        standing: Standing.cases.Fell.make({ now: 1, held: 2 }),
         words: `breaks the rule in 1 places, fewer than the 2 ${blockFilesLedger} holds it to: lower its number to 1`
       })
     ])

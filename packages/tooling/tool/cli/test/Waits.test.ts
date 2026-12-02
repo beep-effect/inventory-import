@@ -20,6 +20,7 @@ import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
 import type { WaitsException } from "../src/commands/Laws/Waits.check.ts"
 import { waits, waitsExceptions, waitsLedger, waitsSentence } from "../src/commands/Laws/Waits.check.ts"
+import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import { readWaits } from "../src/commands/Laws/internal/waitsCode.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
@@ -110,7 +111,7 @@ describe("laws waits", () => {
       (source: string): (file: string) => ReadonlyArray<string>
       (file: string, source: string): ReadonlyArray<string>
     } = dual(2, (file: string, source: string) =>
-      A.map(readWaits({ file, source }).found, ({ kind, line }) => `${line} ${kind}`)
+      A.map(foundIn(readWaits({ file, source })), ({ kind, line }) => `${line} ${kind}`)
     )
     expect(at("packages/x/test/a.test.ts", waitingTest)).toEqual(["2 sleep", "4 sleep", "6 timer"])
     expect(at("packages/x/test/a.test.ts", allowedTest)).toEqual([])
@@ -140,7 +141,7 @@ describe("laws waits", () => {
       "\n"
     )
     expect(
-      A.map(readWaits({ file: "apps/a/test/t.test.ts", source }).found, ({ kind, line }) => `${line} ${kind}`)
+      A.map(foundIn(readWaits({ file: "apps/a/test/t.test.ts", source })), ({ kind, line }) => `${line} ${kind}`)
     ).toEqual(["1 timer", "2 timer", "3 timer", "4 timer", "5 timer", "6 timer"])
   })
 

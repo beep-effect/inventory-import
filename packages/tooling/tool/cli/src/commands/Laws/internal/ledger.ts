@@ -78,7 +78,6 @@
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -462,31 +461,82 @@ const carriedAgainst = (input: {
   return A.appendAll(unknown, over)
 }
 
-/** How a listed file stands against its number: as it is, gained a place, lost one, or clean. */
-export type Standing = Data.TaggedEnum<{
-  readonly Holds: {}
-  readonly Grew: { readonly now: number; readonly held: number }
-  readonly Fell: { readonly now: number; readonly held: number }
-  readonly Clean: {}
-}>
+/**
+ * How a listed file stands against its number: as it is, gained a place, lost one, or clean.
+ *
+ * @category schemas
+ */
+export const Standing = S.TaggedUnion({
+  Holds: {},
+  Grew: {
+    now: S.Int.pipe(S.annotateKey({ description: "How many places the file breaks the rule in now" })),
+    held: S.Int.pipe(S.annotateKey({ description: "The number the ledger holds the file to" }))
+  },
+  Fell: {
+    now: S.Int.pipe(S.annotateKey({ description: "How many places the file breaks the rule in now" })),
+    held: S.Int.pipe(S.annotateKey({ description: "The number the ledger holds the file to" }))
+  },
+  Clean: {}
+}).pipe(
+  $I.annoteSchema("Standing", {
+    description: "How a listed file stands against its number: as it is, gained a place, lost one, or clean"
+  })
+)
 
-/** The cases of `Standing`. */
-export const Standing = Data.taggedEnum<Standing>()
+/**
+ * The decoded value of `Standing`.
+ *
+ * @category models
+ */
+export type Standing = typeof Standing.Type
+
+/** The encoded value of `Standing`, written out, and each of its cases. */
+export declare namespace Standing {
+  export type Holds = Extract<Standing, { readonly _tag: "Holds" }>
+  export namespace Holds {
+    export interface Encoded {
+      readonly _tag: "Holds"
+    }
+  }
+  export type Grew = Extract<Standing, { readonly _tag: "Grew" }>
+  export namespace Grew {
+    export interface Encoded {
+      readonly _tag: "Grew"
+      readonly now: number
+      readonly held: number
+    }
+  }
+  export type Fell = Extract<Standing, { readonly _tag: "Fell" }>
+  export namespace Fell {
+    export interface Encoded {
+      readonly _tag: "Fell"
+      readonly now: number
+      readonly held: number
+    }
+  }
+  export type Clean = Extract<Standing, { readonly _tag: "Clean" }>
+  export namespace Clean {
+    export interface Encoded {
+      readonly _tag: "Clean"
+    }
+  }
+  export type Encoded = Holds.Encoded | Grew.Encoded | Fell.Encoded | Clean.Encoded
+}
 
 /**
  * How a file with `now` places stands against `ledger`; none when the ledger does not name it.
  *
- * @example standingOf({ "a.ts": 3 }, { file: "a.ts", now: 4 }) // O.some(Standing.Grew({ now: 4, held: 3 }))
+ * @example standingOf({ "a.ts": 3 }, { file: "a.ts", now: 4 }) // O.some(Standing.cases.Grew.make({ now: 4, held: 3 }))
  */
 export const standingOf: {
   (at: { readonly file: string; readonly now: number }): (ledger: Ledger) => O.Option<Standing>
   (ledger: Ledger, at: { readonly file: string; readonly now: number }): O.Option<Standing>
 } = dual(2, (ledger: Ledger, at: { readonly file: string; readonly now: number }): O.Option<Standing> =>
   O.map(R.get(ledger, at.file), (held): Standing => {
-    if (at.now === 0) return Standing.Clean()
-    if (at.now > held) return Standing.Grew({ now: at.now, held })
-    if (at.now < held) return Standing.Fell({ now: at.now, held })
-    return Standing.Holds()
+    if (at.now === 0) return Standing.cases.Clean.make({})
+    if (at.now > held) return Standing.cases.Grew.make({ now: at.now, held })
+    if (at.now < held) return Standing.cases.Fell.make({ now: at.now, held })
+    return Standing.cases.Holds.make({})
   })
 )
 
@@ -496,13 +546,13 @@ export const ledgerFiles = (ledger: Ledger): ReadonlyArray<string> => A.sort(R.k
 /**
  * What a standing says, as the words after the file's name, for the list named `listName`; none when it holds.
  *
- * @example standingWords(Standing.Clean(), "dualListed") // O.some("is listed in dualListed but breaks the rule no more: take its line off")
+ * @example standingWords(Standing.cases.Clean.make({}), "dualListed") // O.some("is listed in dualListed but breaks the rule no more: take its line off")
  */
 export const standingWords: {
   (listName: string): (standing: Standing) => O.Option<string>
   (standing: Standing, listName: string): O.Option<string>
 } = dual(2, (standing: Standing, listName: string): O.Option<string> =>
-  Standing.$match(standing, {
+  Standing.match(standing, {
     Holds: () => O.none(),
     Clean: () => O.some(`is listed in ${listName} but breaks the rule no more: take its line off`),
     Grew: ({ held, now }) =>

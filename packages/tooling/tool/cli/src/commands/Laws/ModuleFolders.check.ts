@@ -108,9 +108,7 @@ export const ModuleFoldersFinding = S.TaggedUnion({
   },
   Standing: {
     file: S.String.pipe(S.annotateKey({ description: "A listed file whose standing moved" })),
-    grew: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether it gained a place, which a path cannot: always false" })
-    ),
+    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
     ...standingFindingFields()
   }
 }).pipe(
@@ -135,7 +133,8 @@ export type ModuleFoldersFinding = typeof ModuleFoldersFinding.Type
 export declare namespace ModuleFoldersFinding {
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Refused"; readonly broken: boolean }
+    | { readonly _tag: "Broken" }
+    | { readonly _tag: "Unheld" }
     | { readonly _tag: "Unlisted"; readonly why: string }
     | {
         readonly _tag: "At"
@@ -146,7 +145,7 @@ export declare namespace ModuleFoldersFinding {
         readonly listsNone: boolean
       }
     | { readonly _tag: "List"; readonly manifest: string; readonly says: string }
-    | { readonly _tag: "Standing"; readonly file: string; readonly grew: boolean; readonly words: string }
+    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
     | { readonly _tag: "Ledger"; readonly said: string }
 }
 
@@ -189,12 +188,11 @@ export const moduleFoldersSentence: (finding: ModuleFoldersFinding) => Line = Mo
         ? `module-folders:check OK  every file of a package with module folders sits in a listed module or among the context's own files, and every test in test/<Module>/ (${notRead})`
         : `module-folders:check OK  no new file out of its module: ${moduleFoldersLedger} still lists ${listed === 1 ? "1 file" : `${listed} files`} out of place (${notRead})`
     ),
-  Refused: ({ broken }) =>
-    broken
-      ? err(
-          `module-folders:check FAIL  a file of a package with module folders is out of its module, or a list of modules does not hold. Do what each line says (${notRead}):`
-        )
-      : err(`module-folders:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+  Broken: () =>
+    err(
+      `module-folders:check FAIL  a file of a package with module folders is out of its module, or a list of modules does not hold. Do what each line says (${notRead}):`
+    ),
+  Unheld: () => err(`module-folders:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
   At: ({ file, ...at }) => err(`${file}  ${atWords(at)}`),
   List: ({ manifest, says }) => err(`${manifest}  ${says}; see ${standard}`),
@@ -210,12 +208,12 @@ const answered = (input: {
   A.isReadonlyArrayNonEmpty(input.problems)
     ? A.prepend(
         input.problems,
-        ModuleFoldersFinding.cases.Refused.make({
-          broken: A.some(
-            input.problems,
-            (problem) => ModuleFoldersFinding.guards.At(problem) || ModuleFoldersFinding.guards.List(problem)
-          )
-        })
+        A.some(
+          input.problems,
+          (problem) => ModuleFoldersFinding.guards.At(problem) || ModuleFoldersFinding.guards.List(problem)
+        )
+          ? ModuleFoldersFinding.cases.Broken.make({})
+          : ModuleFoldersFinding.cases.Unheld.make({})
       )
     : A.of(ModuleFoldersFinding.cases.Clean.make({ listed: input.listed }))
 
@@ -232,9 +230,7 @@ const againstLedger =
         O.match(standingWords(standing, moduleFoldersLedger), {
           onNone: () => A.empty<ModuleFoldersFinding>(),
           onSome: (words) =>
-            A.of<ModuleFoldersFinding>(
-              ModuleFoldersFinding.cases.Standing.make({ file: at.file, words, grew: Standing.$is("Grew")(standing) })
-            )
+            A.of<ModuleFoldersFinding>(ModuleFoldersFinding.cases.Standing.make({ file: at.file, words, standing }))
         })
     })
 
@@ -282,7 +278,7 @@ export const moduleFolders = Effect.fn("ModuleFolders.moduleFolders")(function* 
   const ledger = yield* readLedger(moduleFoldersLedger)
   if (Result.isFailure(ledger)) {
     return A.make(
-      ModuleFoldersFinding.cases.Refused.make({ broken: false }),
+      ModuleFoldersFinding.cases.Unheld.make({}),
       ModuleFoldersFinding.cases.Ledger.make({ said: ledger.failure })
     )
   }
@@ -345,7 +341,7 @@ export const moduleFolders = Effect.fn("ModuleFolders.moduleFolders")(function* 
   )
   if (Result.isFailure(listed)) {
     return A.make(
-      ModuleFoldersFinding.cases.Refused.make({ broken: false }),
+      ModuleFoldersFinding.cases.Unheld.make({}),
       ModuleFoldersFinding.cases.Unlisted.make({ why: listed.failure })
     )
   }
