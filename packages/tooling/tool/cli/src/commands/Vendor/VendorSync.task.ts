@@ -12,6 +12,10 @@
  * The words written into the kit (the provenance line, each README, the comment in `vendor.json`) name this command
  * and `vendor check`. A run at the recorded commit changes no file.
  *
+ * A file listed under `local` in a package's `vendor.json` is inventory-import's own, written there and not copied:
+ * the sync keeps it, its export in `package.json` and its `local` entry, and refuses, before removing anything, a
+ * local file or export that the copy would also write.
+ *
  * @packageDocumentation
  */
 
@@ -36,6 +40,7 @@ import { out } from "../../Report.schema.ts"
 import { entriesOf, objectOf } from "../../Sync.rules.ts"
 import { readLine } from "../../Text.schema.ts"
 import type { VendorFile } from "./Vendor.schema.ts"
+import { ExportsOnly, VendorRecord } from "./Vendor.schema.ts"
 import type { KitPackage } from "./VendorSubset.data.ts"
 import {
   allowedOutside,
@@ -145,6 +150,17 @@ interface Chosen {
   readonly pkg: string
   readonly file: string
 }
+
+/** The local file the sync writes itself, when a copied test needs it: never kept from before, always written fresh. */
+const runsFile = "test/support/fcRuns.ts"
+
+/** A package's own files from before a sync: each local file's bytes, and the exports that name one. */
+interface KeptLocal {
+  readonly files: ReadonlyArray<{ readonly path: string; readonly bytes: Uint8Array }>
+  readonly exports: ReadonlyArray<readonly [string, string]>
+}
+
+const byKey = Order.mapInput(Order.String, (entry: readonly [string, string]) => entry[0])
 
 const field: {
   (key: string): (value: unknown) => unknown
@@ -395,30 +411,42 @@ export const vendorSync: {
     const versionOf = (name: string): string => (name === "type-fest" ? "^6.0.3" : "workspace:*")
     const versioned = (names: ReadonlyArray<string>) => A.map(names, (name) => [name, versionOf(name)] as const)
 
-    /** Writes package.json, the tsconfigs, the vitest config, the README and test support; returns the local files. */
+    /**
+     * Writes package.json, the tsconfigs, the vitest config, the README and test support; returns the local files it
+     * wrote. `kept` are the local files kept from before, whose imports count with the copied files'.
+     */
     const writePackageFiles: {
       (
         target: string,
         exportsMap: Record<string, string>,
-        sources: ReadonlyArray<string>
+        sources: ReadonlyArray<string>,
+        kept: ReadonlyArray<string>
       ): (pkg: KitPackage) => Effect.Effect<ReadonlyArray<string>, RepoError>
       (
         pkg: KitPackage,
         target: string,
         exportsMap: Record<string, string>,
-        sources: ReadonlyArray<string>
+        sources: ReadonlyArray<string>,
+        kept: ReadonlyArray<string>
       ): Effect.Effect<ReadonlyArray<string>, RepoError>
     } = dual(
-      4,
+      5,
       Effect.fn("VendorSync.writePackageFiles")(function* (
         pkg: KitPackage,
         target: string,
         exportsMap: Record<string, string>,
-        sources: ReadonlyArray<string>
+        sources: ReadonlyArray<string>,
+        kept: ReadonlyArray<string>
       ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
         const upstream = manifests[pkg.name]
-        const testFiles = A.map(tests[pkg.name] ?? [], (name) => `test/${name}`)
-        const sourceDependencies = yield* dependenciesOf(pkg, sources)
+        const testFiles = A.appendAll(
+          A.map(tests[pkg.name] ?? [], (name) => `test/${name}`),
+          A.filter(kept, Str.startsWith("test/"))
+        )
+        const sourceDependencies = yield* dependenciesOf(
+          pkg,
+          A.appendAll(sources, A.filter(kept, Str.startsWith("src/")))
+        )
         const dependencies = R.fromEntries(
           A.sort(A.append(versioned(sourceDependencies), ["effect", "4.1.7"] as const), byLocale)
         )
@@ -479,8 +507,19 @@ export const vendorSync: {
           repo.join(target, "vitest.config.ts"),
           `import { defineConfig } from "vitest/config"\nimport { limits } from "${shared}"\n\nexport default defineConfig({ test: { include: ["test/**/*.test.ts"], ...limits } })\n`
         )
+        // Each kept local file is named in the README, with the subpaths it is exported as.
+        const ownLines = A.map(kept, (file) => {
+          const named = A.map(
+            A.filter(R.toEntries(exportsMap), ([, exported]) => exported === `./${file}`),
+            ([subpath]) => `\`${pkg.name}${Str.slice(1)(subpath)}\``
+          )
+          const exportedAs = A.isReadonlyArrayEmpty(named) ? "" : `, exported as ${A.join(named, ", ")}`
+          return `- \`${file}\`${exportedAs}, is not copied: it is inventory-import's own file,
+  listed under \`local\` in \`vendor.json\`. \`bun run beep vendor sync\` keeps it, its export and its \`local\` entry.
+`
+        })
         const needsRuns = A.some(testTexts, Str.includes("support/fcRuns.ts"))
-        if (needsRuns) yield* repo.write(repo.join(target, "test/support/fcRuns.ts"), fcRuns)
+        if (needsRuns) yield* repo.write(repo.join(target, runsFile), fcRuns)
         yield* repo.write(
           repo.join(target, "README.md"),
           `# ${pkg.name} (vendored subset)
@@ -498,21 +537,109 @@ here under the same name and the same export subpaths, and is replaced by the pu
 - A source file, or a copied test beyond its rewrites, differs from upstream only by a patch
   \`bun run beep vendor sync\` applies (\`sourcePatches\`), recorded with its reason under \`patches\` in
   \`vendor.json\` and named in the file's first line.
-- Licensed under MIT, as the package's own LICENSE file in beep-effect says (\`LICENSE\`, copied unchanged).
+${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file in beep-effect says (\`LICENSE\`, copied unchanged).
 `
         )
-        return needsRuns ? A.of("test/support/fcRuns.ts") : A.empty<string>()
+        return needsRuns ? A.of(runsFile) : A.empty<string>()
       })
     )
+
+    /**
+     * What a package keeps from before: the files its `vendor.json` lists under `local` (but the run-count helper,
+     * which the sync writes itself) and the exports of its `package.json` that name one of them. A package with no
+     * `vendor.json` yet keeps nothing; a listed file that is not there fails, before anything is removed.
+     */
+    const keptLocal = Effect.fn("VendorSync.keptLocal")(function* (
+      target: string
+    ): Effect.fn.Return<KeptLocal, RepoError> {
+      const recordPath = repo.join(target, "vendor.json")
+      if (!(yield* repo.exists(recordPath))) return { files: [], exports: [] }
+      const vendored = yield* repo.json(VendorRecord)(recordPath)
+      const paths = A.filter(vendored.local, (path) => path !== runsFile)
+      const files = yield* Effect.forEach(
+        paths,
+        (path) => Effect.map(repo.bytes(repo.join(target, path)), (bytes) => ({ path, bytes })),
+        { concurrency: 1 }
+      )
+      const manifest = yield* repo.json(ExportsOnly)(repo.join(target, "package.json"))
+      const targets = A.map(paths, (path) => `./${path}`)
+      const exports = A.filter(
+        R.toEntries(O.match(manifest.exports, { onNone: () => ({}), onSome: record })),
+        (entry): entry is [string, string] => P.isString(entry[1]) && A.contains(targets, entry[1])
+      )
+      return { files, exports }
+    })
+
+    /** `./package.json`, which every vendored package exports first. */
+    const packageJsonExport = ["./package.json", "./package.json"] as const
+
+    /**
+     * The copied subpaths a package exports, in order: the upstream subpath of every vendored module that has one; a
+     * module without one is internal. `./package.json` is not among them.
+     */
+    const exportsMapOf: {
+      (sources: ReadonlyArray<string>): (pkg: KitPackage) => Record<string, string>
+      (pkg: KitPackage, sources: ReadonlyArray<string>): Record<string, string>
+    } = dual(2, (pkg: KitPackage, sources: ReadonlyArray<string>): Record<string, string> => {
+      const candidates = A.sort(
+        A.dedupe(
+          A.flatten([
+            A.of("."),
+            R.keys(exportsOf(pkg.name)),
+            A.flatMap(sources, (file) => {
+              const stem = Str.replace(/\.ts$/, "")(Str.replace(/^src\//, "")(file))
+              return Str.endsWith("/index")(stem)
+                ? [`./${stem}`, `./${Str.slice(0, stem.length - "/index".length)(stem)}`]
+                : [`./${stem}`]
+            })
+          ])
+        ),
+        Order.String
+      )
+      return R.fromEntries(
+        A.flatMap(candidates, (subpath) => {
+          if (subpath === "./package.json" || Str.includes("*")(subpath) || Str.includes("/internal")(subpath)) {
+            return A.empty<readonly [string, string]>()
+          }
+          return O.match(resolveSubpath(pkg.name, subpath), {
+            onNone: () => A.empty<readonly [string, string]>(),
+            onSome: (file) => (isChosen(pkg.name, file) ? A.of([subpath, `./${file}`] as const) : [])
+          })
+        })
+      )
+    })
 
     // ── Writing ───────────────────────────────────────────────────────────────────────────────────────────────────
     const vendorPackage = Effect.fn("VendorSync.vendorPackage")(function* (
       pkg: KitPackage
     ): Effect.fn.Return<VendorSyncFinding, RepoError> {
       const target = repo.join(repo.root, pkg.dir)
+      const sources = sourcesOf(pkg.name)
+      const exportsMap = exportsMapOf(pkg, sources)
+      const kept = yield* keptLocal(target)
+      const copied = A.appendAll(
+        sources,
+        A.map(tests[pkg.name] ?? [], (name) => `test/${name}`)
+      )
+      const overwritten = A.findFirst(kept.files, ({ path }) => A.contains(copied, path))
+      if (O.isSome(overwritten)) {
+        return yield* stop(
+          `${pkg.name} ${overwritten.value.path} is listed under local in vendor.json and is copied from beep-effect at ${short}: take it out of local, or out of the copy`
+        )
+      }
+      const shadowed = A.findFirst(kept.exports, ([subpath]) => R.has(exportsMap, subpath))
+      if (O.isSome(shadowed)) {
+        return yield* stop(
+          `${pkg.name} exports ${shadowed.value[0]} from its local ${shadowed.value[1]} and from beep-effect at ${short}: keep one`
+        )
+      }
       yield* repo.remove(repo.join(target, "src"))
       yield* repo.remove(repo.join(target, "test"))
-      const sources = sourcesOf(pkg.name)
+      yield* Effect.forEach(kept.files, ({ path, bytes }) => repo.writeBytes(repo.join(target, path), bytes), {
+        concurrency: 1,
+        discard: true
+      })
+      const keptPaths = A.map(kept.files, ({ path }) => path)
       const sourceEntries = yield* Effect.forEach(
         sources,
         Effect.fnUntraced(function* (file): Effect.fn.Return<VendorFile.Encoded, RepoError> {
@@ -605,42 +732,17 @@ here under the same name and the same export subpaths, and is replaced by the pu
       const license = yield* show(`${pkg.dir}/LICENSE`)
       yield* repo.writeBytes(repo.join(target, "LICENSE"), license)
 
-      // The upstream subpath of every vendored module that has one; a module without one is internal.
-      const candidates = A.sort(
-        A.dedupe(
-          A.flatten([
-            A.of("."),
-            R.keys(exportsOf(pkg.name)),
-            A.flatMap(sources, (file) => {
-              const stem = Str.replace(/\.ts$/, "")(Str.replace(/^src\//, "")(file))
-              return Str.endsWith("/index")(stem)
-                ? [`./${stem}`, `./${Str.slice(0, stem.length - "/index".length)(stem)}`]
-                : [`./${stem}`]
-            })
-          ])
-        ),
-        Order.String
+      // The kept exports go in among the copied ones, every key in its order, as the copied ones are.
+      const exportsWritten = R.fromEntries(
+        A.prepend(A.sort(A.appendAll(R.toEntries(exportsMap), kept.exports), byKey), packageJsonExport)
       )
-      const exportsMap = R.fromEntries(
-        A.prepend(
-          A.flatMap(candidates, (subpath) => {
-            if (subpath === "./package.json" || Str.includes("*")(subpath) || Str.includes("/internal")(subpath)) {
-              return A.empty<readonly [string, string]>()
-            }
-            return O.match(resolveSubpath(pkg.name, subpath), {
-              onNone: () => A.empty<readonly [string, string]>(),
-              onSome: (file) => (isChosen(pkg.name, file) ? A.of([subpath, `./${file}`] as const) : [])
-            })
-          }),
-          ["./package.json", "./package.json"] as const
-        )
-      )
-      const local = yield* writePackageFiles(pkg, target, exportsMap, sources)
+      const written = yield* writePackageFiles(pkg, target, exportsWritten, sources, keptPaths)
+      const local = A.sort(A.dedupe(A.appendAll(keptPaths, written)), Order.String)
       const manifest = yield* pretty({
         $comment:
           "Written by bun run beep vendor sync; checked by bun run beep vendor check. sha256 is of each file without its first (provenance) line; it equals sourceSha256 unless the file lists rewrites (tests) or patches (deliberate source patches, each with its reason, against source.commit). local files are written here, not copied.",
         source: { repository: "beep-effect", commit, path: pkg.dir, license: "MIT" },
-        exports: exportsMap,
+        exports: exportsWritten,
         files: A.appendAll<unknown, unknown>(sourceEntries, testEntries),
         local
       }).pipe(
