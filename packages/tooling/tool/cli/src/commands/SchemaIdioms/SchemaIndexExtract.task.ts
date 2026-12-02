@@ -26,6 +26,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepoError } from "../../Cli.errors.ts"
+import { collapsedLine } from "../../Text.schema.ts"
 import { mapFileError } from "../IdiomIndex/IdiomIndex.errors.ts"
 import { readPackageManifest } from "../IdiomIndex/IdiomIndex.task.ts"
 import type { SchemaIndexEntry } from "./SchemaIdioms.schema.ts"
@@ -148,8 +149,7 @@ const moduleFileOf: {
  */
 export const normalizeTypeText: (text: string) => string = flow(
   Str.replace(IMPORTED_TYPE_QUALIFIER, "$1."),
-  Str.replace(/\s+/g, " "),
-  Str.trim
+  collapsedLine
 )
 
 /**
@@ -168,7 +168,7 @@ export const normalizeTypeText: (text: string) => string = flow(
 export const jsDocSummary = (description: string): O.Option<string> =>
   pipe(
     Str.split(description, PARAGRAPH_BREAK),
-    A.map(flow(Str.replace(LINK_TAG, "$1"), Str.replace(/\s+/g, " "), Str.trim)),
+    A.map(flow(Str.replace(LINK_TAG, "$1"), collapsedLine)),
     A.findFirst((paragraph) => Str.isNonEmpty(paragraph) && !Str.startsWith("**")(paragraph)),
     O.map((paragraph) =>
       pipe(

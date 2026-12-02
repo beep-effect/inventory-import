@@ -40,7 +40,7 @@ import { Repo, toolDisplay } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { entriesOf, objectOf, renderObject } from "../../Sync.rules.ts"
-import { PathCover, decodeJsonc } from "../../Text.schema.ts"
+import { PathCover, collapsedLine, decodeJsonc } from "../../Text.schema.ts"
 import {
   diagnosticLines,
   expectError,
@@ -298,9 +298,17 @@ export const ScratchFinding = S.TaggedUnion({
     message: S.String.pipe(S.annotateKey({ description: "What is wrong and what to do" }))
   },
   Typed: { experiments: S.Int.pipe(S.annotateKey({ description: "How many experiments were type-checked" })) },
-  Tested: {
+  TestsPassed: {
     name: S.String.pipe(S.annotateKey({ description: "Which tests ran: every experiment's, or one's" })),
-    code: S.Int.pipe(S.annotateKey({ description: "The test runner's exit code" })),
+    output: S.String.pipe(S.annotateKey({ description: "What the test runner said" }))
+  },
+  TestsFailed: {
+    name: S.String.pipe(S.annotateKey({ description: "Which tests ran: every experiment's, or one's" })),
+    output: S.String.pipe(S.annotateKey({ description: "What the test runner said" }))
+  },
+  NoTests: {
+    name: S.String.pipe(S.annotateKey({ description: "The experiment whose tests were asked for" })),
+    folder: S.String.pipe(S.annotateKey({ description: "Its folder, under the scratchpad" })),
     output: S.String.pipe(S.annotateKey({ description: "What the test runner said" }))
   },
   TypeErrors: { output: S.String.pipe(S.annotateKey({ description: "What the type-checker said" })) },
@@ -404,12 +412,28 @@ export declare namespace ScratchFinding {
       readonly experiments: number
     }
   }
-  export type Tested = Extract<ScratchFinding, { readonly _tag: "Tested" }>
-  export namespace Tested {
+  export type TestsPassed = Extract<ScratchFinding, { readonly _tag: "TestsPassed" }>
+  export namespace TestsPassed {
     export interface Encoded {
-      readonly _tag: "Tested"
+      readonly _tag: "TestsPassed"
       readonly name: string
-      readonly code: number
+      readonly output: string
+    }
+  }
+  export type TestsFailed = Extract<ScratchFinding, { readonly _tag: "TestsFailed" }>
+  export namespace TestsFailed {
+    export interface Encoded {
+      readonly _tag: "TestsFailed"
+      readonly name: string
+      readonly output: string
+    }
+  }
+  export type NoTests = Extract<ScratchFinding, { readonly _tag: "NoTests" }>
+  export namespace NoTests {
+    export interface Encoded {
+      readonly _tag: "NoTests"
+      readonly name: string
+      readonly folder: string
       readonly output: string
     }
   }
@@ -441,7 +465,9 @@ export declare namespace ScratchFinding {
     | Refused.Encoded
     | Problem.Encoded
     | Typed.Encoded
-    | Tested.Encoded
+    | TestsPassed.Encoded
+    | TestsFailed.Encoded
+    | NoTests.Encoded
     | TypeErrors.Encoded
     | Over.Encoded
 }
@@ -543,8 +569,12 @@ export const scratchSentence: (finding: ScratchFinding) => Line = ScratchFinding
     out(
       `scratch:check OK  the scratchpad's configuration and ${plural(experiments, "experiment pass", "experiments pass")} the type-checker and the Effect diagnostics`
     ),
-  Tested: ({ name: which, code, output }) =>
-    code === 0 ? out(`scratch:test OK  ${which}\n${output}`) : err(`scratch:test FAIL  ${which}\n${output}`),
+  TestsPassed: ({ name: which, output }) => out(`scratch:test OK  ${which}\n${output}`),
+  TestsFailed: ({ name: which, output }) => err(`scratch:test FAIL  ${which}\n${output}`),
+  NoTests: ({ name: which, folder, output }) =>
+    err(
+      `scratch:test FAIL  ${which}\n${output}\n${folder} has no test file: an experiment starts with one (\`bun run scratch:new\`)`
+    ),
   TypeErrors: ({ output }) =>
     err(`scratch:check FAIL  the type-checker, with the Effect diagnostics, over the experiments:\n${output}`),
   Over: ({ ended, files, libraries }) =>
@@ -713,15 +743,14 @@ export const scratchTest: {
     const folder = O.match(name, { onNone: () => "experiments", onSome: (slug) => `experiments/${slug}` })
     const ran = yield* run(folder)
     // An experiment with no test ran nothing, which is no pass: the scratchpad passes when empty, an experiment does not.
-    const none = O.isSome(name) && /No test files found/.test(ran.output)
+    if (O.isSome(name) && /No test files found/.test(ran.output)) {
+      return A.of<ScratchFinding>(ScratchFinding.cases.NoTests.make({ name: name.value, folder, output: ran.output }))
+    }
+    const which = O.getOrElse(name, () => "every experiment")
     return A.of<ScratchFinding>(
-      ScratchFinding.cases.Tested.make({
-        name: O.getOrElse(name, () => "every experiment"),
-        code: none ? 1 : ran.code,
-        output: none
-          ? `${ran.output}\n${folder} has no test file: an experiment starts with one (\`bun run scratch:new\`)`
-          : ran.output
-      })
+      ran.code === 0
+        ? ScratchFinding.cases.TestsPassed.make({ name: which, output: ran.output })
+        : ScratchFinding.cases.TestsFailed.make({ name: which, output: ran.output })
     )
   })
 )
@@ -1273,7 +1302,7 @@ export const scratchEnd: {
         }`
       )
     }
-    const learned = Str.trim(Str.replace(/\s+/g, " ")(options.learned))
+    const learned = collapsedLine(options.learned)
     if (Str.isEmpty(learned)) {
       return yield* refuse(
         where,

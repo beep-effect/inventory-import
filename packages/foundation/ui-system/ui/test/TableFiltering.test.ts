@@ -92,3 +92,18 @@ it.each([{ variant: "unsupported" }, { operator: "unsupported" }])(
     ).toThrow()
   }
 )
+
+it("reads a plain filter given straight to the table as a filter of its column's kind", () => {
+  const table = makeTable({
+    features: dataTableFeatures,
+    data: [
+      FixtureRow.make({ id: "brass", name: "Brass hinge", category: "parts", hidden: "", notes: "" }),
+      FixtureRow.make({ id: "steel", name: "Steel hinge", category: "parts", hidden: "", notes: "" })
+    ],
+    columns,
+    getRowId: rowId,
+    initialState: { columnFilters: [{ id: "name", value: "brass" }] }
+  })
+  expect(table.getColumnFilterItems()).toMatchObject([{ id: "name", variant: "text", value: "brass" }])
+  expect(A.map(table.getFilteredRowModel().rows, (row) => row.id)).toEqual(["brass"])
+})

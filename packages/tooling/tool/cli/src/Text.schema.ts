@@ -150,14 +150,23 @@ export const readLine = Effect.fn("Text.readLine")(function* (text: string): Eff
 })
 
 /**
- * A text quoted on one line: every run of white space, line breaks too, one space, and none at either end. A law
- * quotes a place of source this way; a cut to a length is the sentence's, not the schema's.
+ * A text on one line: every run of white space, line breaks too, one space, and none at either end. The one home of
+ * the rule: `CollapsedLine` decodes through it, and a law that quotes a place of source in pure code calls it.
+ *
+ * @example collapsedLine("  a\n  b ") // "a b"
+ * @category readers
+ */
+export const collapsedLine = (text: string): string => Str.trim(Str.replace(/\s+/g, " ")(text))
+
+/**
+ * A text quoted on one line, through `collapsedLine`: every run of white space, line breaks too, one space, and none
+ * at either end. A law quotes a place of source this way; a cut to a length is the sentence's, not the schema's.
  *
  * @category schemas
  */
 export const CollapsedLine = S.String.pipe(
   S.decodeTo(S.Trimmed, {
-    decode: SchemaGetter.transform((text: string) => Str.trim(Str.replace(/\s+/g, " ")(text))),
+    decode: SchemaGetter.transform(collapsedLine),
     encode: SchemaGetter.passthrough()
   }),
   $I.annoteSchema("CollapsedLine", { description: "A text on one line, each run of white space one space" })

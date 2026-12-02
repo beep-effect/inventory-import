@@ -20,6 +20,7 @@ import { Repo } from "../../Repo.service.ts"
 import { SyncFinding } from "../../Sync.schema.ts"
 import { configSync } from "../ConfigSync/ConfigSync.task.ts"
 import type { Install } from "../Scratch/ScratchTools.task.ts"
+import { ToolOutcome, lastLines, outcomeOf } from "../Scratch/ScratchTools.task.ts"
 import { filesOf, manifestOf } from "./CreatePackage.data.ts"
 import {
   folderOf,
@@ -299,10 +300,10 @@ export const createPackage: {
       formatted
     )
     const format = yield* tools.format(toFormat)
-    const formattedFinding =
-      format.code === 0
-        ? CreatePackageFinding.cases.Formatted.make({ files: A.length(toFormat) })
-        : CreatePackageFinding.cases.FormatFailed.make({ output: format.output })
+    const formattedFinding = ToolOutcome.$match(outcomeOf(format), {
+      Succeeded: () => CreatePackageFinding.cases.Formatted.make({ files: A.length(toFormat) }),
+      Failed: ({ output }) => CreatePackageFinding.cases.FormatFailed.make({ output })
+    })
 
     const synced = yield* configSync("write", tools.install)
     const installedBySync = A.some(synced, SyncFinding.isAnyOf(["Installed", "InstallFailed"]))
@@ -312,11 +313,10 @@ export const createPackage: {
       [formattedFinding],
       A.map(synced, (finding) => CreatePackageFinding.cases.Synced.make({ finding })),
       A.map(installed, (answer) =>
-        answer.code === 0
-          ? CreatePackageFinding.cases.Installed.make({})
-          : CreatePackageFinding.cases.InstallFailed.make({
-              output: A.join(A.takeRight(Str.split("\n")(answer.output), 12), "\n")
-            })
+        ToolOutcome.$match(outcomeOf(answer), {
+          Succeeded: () => CreatePackageFinding.cases.Installed.make({}),
+          Failed: ({ output }) => CreatePackageFinding.cases.InstallFailed.make({ output: lastLines(output) })
+        })
       ),
       next
     ])

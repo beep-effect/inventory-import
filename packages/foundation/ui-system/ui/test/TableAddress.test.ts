@@ -7,6 +7,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { afterEach, expect, it, vi } from "vitest"
 
 import { location } from "@inventory/ui/Route.atoms"
+import { navigate } from "@inventory/ui/Route.browser"
 import { createDataTableConfig } from "@inventory/ui/components/data-table/data-table-config"
 import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { dataTableAtoms, dataTableStore } from "@inventory/ui/hooks/use-data-table"
@@ -167,6 +168,78 @@ it.each([
       expect(store.now().pagination.pageIndex).toBe(expectedPage)
       vi.advanceTimersByTime(300)
       expect(query()).toBe(expectedQuery)
+    }).pipe(Effect.ensuring(Effect.sync(dispose)))
+  )
+})
+
+it.each([
+  ["timer", "?page=3"],
+  ["pagination", "?page=4"]
+])("drops a filter typed before Back, and the %s flush keeps the filters Back restored", (trigger, expectedQuery) => {
+  // The vendored one-timer schedules the address write with setTimeout in components/data-table/data-table-state.ts:215.
+  vi.useFakeTimers()
+  const { store, query, dispose } = table(startAddress, config)
+  Effect.runSync(
+    Effect.sync(() => {
+      navigate("/items?page=5", { replace: false })
+      store.onColumnFiltersChange([
+        filterFixture({
+          id: "category",
+          value: ["Bolts"],
+          variant: "select",
+          operator: "inArray",
+          filterId: "category-0"
+        })
+      ])
+      const chosen = store.now().columnFilters
+      store.onColumnFiltersChange([
+        ...chosen,
+        filterFixture({ id: "name", value: "brass", variant: "text", operator: "iLike", filterId: "name-0" })
+      ])
+      expect(A.map(store.now().columnFilters, (filter) => filter.id)).toEqual(["category", "name"])
+      window.history.back()
+      expect(query()).toBe("?page=3")
+      expect(store.now().columnFilters).toEqual([])
+      if (trigger === "pagination") store.onPaginationChange((page) => ({ ...page, pageIndex: 3 }))
+      else vi.advanceTimersByTime(300)
+      expect(query()).toBe(expectedQuery)
+      expect(store.now().columnFilters).toEqual([])
+      vi.advanceTimersByTime(300)
+      expect(query()).toBe(expectedQuery)
+    }).pipe(Effect.ensuring(Effect.sync(dispose)))
+  )
+})
+
+it("writes one filter whose value holds the delimiter over two filters of the same column", () => {
+  vi.useFakeTimers()
+  const { store, dispose } = table("https://inventory.test/items?name=brass&name=steel", config)
+  Effect.runSync(
+    Effect.sync(() => {
+      expect(A.map(store.now().urlFilters, (filter) => filter.value)).toEqual(["brass", "steel"])
+      const literal = filterFixture({
+        id: "name",
+        value: "brass&name=steel",
+        variant: "text",
+        operator: "iLike",
+        filterId: "name-0"
+      })
+      store.onColumnFiltersChange([literal])
+      vi.advanceTimersByTime(300)
+      expect(A.map(store.now().urlFilters, (filter) => filter.value)).toEqual(["brass&name=steel"])
+      expect(store.now().columnFilters).toEqual(store.now().urlFilters)
+    }).pipe(Effect.ensuring(Effect.sync(dispose)))
+  )
+})
+
+it("filters a column named constructor like any other", () => {
+  const odd = createDataTableConfig({ columns: { constructor: { variant: "select" }, name: { variant: "text" } } })
+  const { store, dispose } = table(startAddress, odd)
+  Effect.runSync(
+    Effect.sync(() => {
+      store.onColumnFiltersChange([
+        filterFixture({ id: "constructor", value: ["Oak"], variant: "select", operator: "inArray", filterId: "c-0" })
+      ])
+      expect(store.now().urlFilters).toMatchObject([{ id: "constructor", value: ["Oak"] }])
     }).pipe(Effect.ensuring(Effect.sync(dispose)))
   )
 })

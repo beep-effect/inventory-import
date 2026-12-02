@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -20,6 +21,38 @@ const scratchpad = scratchpadFolder
 
 /** The install that follows a change to the scratchpad's dependencies. A test gives its own. */
 export type Install = Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>
+
+/**
+ * What a tool's run came to: it succeeded (exit 0), or it failed, with everything it said.
+ *
+ * @category models
+ */
+export type ToolOutcome = Data.TaggedEnum<{
+  readonly Succeeded: {}
+  readonly Failed: { readonly output: string }
+}>
+
+/**
+ * The constructors and matcher of `ToolOutcome`.
+ *
+ * @category models
+ */
+export const ToolOutcome = Data.taggedEnum<ToolOutcome>()
+
+/**
+ * A run's outcome, by its exit code.
+ *
+ * @example outcomeOf({ code: 1, output: "error: no lockfile" }) // ToolOutcome.Failed({ output: "error: no lockfile" })
+ */
+export const outcomeOf = ({ code, output }: { readonly code: number; readonly output: string }): ToolOutcome =>
+  code === 0 ? ToolOutcome.Succeeded() : ToolOutcome.Failed({ output })
+
+/**
+ * The last 12 lines of what a failed install said: the part that names why.
+ *
+ * @example lastLines("a\nb") // "a\nb"
+ */
+export const lastLines = (output: string): string => A.join(A.takeRight(Str.split("\n")(output), 12), "\n")
 
 /** The type-check of every experiment: `tsrs -p tsconfig.json` in the scratchpad, through its `types` script. */
 export const bunTypes: Install = Effect.gen(function* () {

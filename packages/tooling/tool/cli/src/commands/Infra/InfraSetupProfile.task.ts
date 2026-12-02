@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -32,6 +33,21 @@ import type { Account, Found, SetupOptions, SetupStopped, Step } from "./InfraSe
 import { PreviewAccount, Provider, Role, updateFound } from "./InfraSetup.schema.ts"
 import { accountOf, accountSaid, profileOf } from "./InfraSetupSteps.rules.ts"
 import { Workstation } from "./Workstation.service.ts"
+
+/**
+ * What the comparison of a profile's account with the id `op.env` names answered. Its script exits 0 for the same
+ * account or 3 for another, so any other code is 1Password's: op ran nothing, or could not fill the id.
+ */
+type Compared = Data.TaggedEnum<{
+  readonly Same: {}
+  readonly Differs: {}
+  readonly OpFailed: {}
+}>
+const Compared = Data.taggedEnum<Compared>()
+
+/** The comparison's answer, by the code its script exited with. */
+const comparedBy = (code: number): Compared =>
+  code === 0 ? Compared.Same() : code === 3 ? Compared.Differs() : Compared.OpFailed()
 
 /**
  * What the person picks when Alchemy's login asks for a provider; the account named for Cloudflare's.
@@ -215,15 +231,16 @@ const profileAccountChecked: {
         "sh",
         id
       ])
-      // The script exits 0 or 3 only, so any other code is 1Password's: op ran nothing, or could not fill the id.
-      if (same.code !== 0 && same.code !== 3) {
-        return yield* onePasswordFailed(
-          `the comparison of profile "${name}"'s account with the id ${localEnvFile} names`,
-          same.stderr,
-          referencesRefused
-        )
-      }
-      return same.code === 0
+      return yield* Compared.$match(comparedBy(same.code), {
+        Same: () => Effect.succeed(true),
+        Differs: () => Effect.succeed(false),
+        OpFailed: () =>
+          onePasswordFailed(
+            `the comparison of profile "${name}"'s account with the id ${localEnvFile} names`,
+            same.stderr,
+            referencesRefused
+          )
+      })
     })
     if (byToken && !(yield* tokenAccountIs(held.value))) {
       return yield* stop(

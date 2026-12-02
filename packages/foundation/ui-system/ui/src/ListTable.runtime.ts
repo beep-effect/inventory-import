@@ -79,19 +79,16 @@ const optionsOf: {
   <Row>(value: (row: Row) => string | number): (rows: ReadonlyArray<Row>) => ColumnSelectOption[]
   <Row>(rows: ReadonlyArray<Row>, value: (row: Row) => string | number): ColumnSelectOption[]
 } = dual(2, <Row>(rows: ReadonlyArray<Row>, value: (row: Row) => string | number): ColumnSelectOption[] => {
-  const counts: Record<string, number> = {}
-  for (const row of rows) {
-    const text = String(value(row))
-    counts[text] = O.match(R.get(counts, text), { onNone: () => 1, onSome: (count) => count + 1 })
-  }
+  // Local change: rows grouped by their text, each group an own entry, so a value such as "__proto__" is an option too.
+  const groups = A.groupBy(rows, (row) => String(value(row)))
   const byLabel = Order.mapInput(
     Order.make<string>((a, b) => Str.localeCompare(b)(a)),
-    ([text]: [string, number]) => text
+    ([text]: readonly [string, unknown]) => text
   )
-  return A.map(A.sort(R.toEntries(counts), byLabel), ([text, count]) => ({
+  return A.map(A.sort(R.toEntries(groups), byLabel), ([text, group]) => ({
     label: Str.isEmpty(text) ? "Not set" : text,
     value: text,
-    count
+    count: group.length
   }))
 })
 
