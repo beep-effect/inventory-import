@@ -71,6 +71,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -207,27 +208,36 @@ const specifierName = (node: O.Option<Node>): string =>
 const schemaModule = "effect/Schema"
 const literalKitModule = "@beep/schema/LiteralKit"
 
-/** The names a file's imports give: each local with the module it comes from, and whether it is a type's alone. */
-interface Imported {
-  readonly local: string
-  readonly from: string
-  readonly imported: O.Option<string>
-  readonly typeOnly: boolean
-}
+/**
+ * The names a file's imports give: each local with the module it comes from and whether it is a type's alone, as one
+ * export picked by its name, the module's default, or the whole module under a name.
+ */
+type Imported = Data.TaggedEnum<{
+  readonly Named: {
+    readonly local: string
+    readonly from: string
+    readonly typeOnly: boolean
+    readonly imported: string
+  }
+  readonly Default: { readonly local: string; readonly from: string; readonly typeOnly: boolean }
+  readonly Namespace: { readonly local: string; readonly from: string; readonly typeOnly: boolean }
+}>
+const Imported = Data.taggedEnum<Imported>()
 
 /** What one import declaration binds. */
 const importsOf = (statement: Node): ReadonlyArray<Imported> => {
   const from = sourceOf(statement)
-  const typeOnly = statement["importKind"] === "type"
-  return A.map(nodes(statement["specifiers"]), (specifier) => ({
-    local: specifierName(child(specifier, "local")),
-    from,
-    imported: O.map(
-      O.filter(O.some(specifier), (one) => one.type === "ImportSpecifier"),
-      (one) => specifierName(child(one, "imported"))
-    ),
-    typeOnly: typeOnly || specifier["importKind"] === "type"
-  }))
+  return A.map(nodes(statement["specifiers"]), (specifier): Imported => {
+    const bound = {
+      local: specifierName(child(specifier, "local")),
+      from,
+      typeOnly: statement["importKind"] === "type" || specifier["importKind"] === "type"
+    }
+    if (specifier.type === "ImportSpecifier") {
+      return Imported.Named({ ...bound, imported: specifierName(child(specifier, "imported")) })
+    }
+    return specifier.type === "ImportDefaultSpecifier" ? Imported.Default(bound) : Imported.Namespace(bound)
+  })
 }
 
 /** Whether a member's name is a schema's: a capital (`Struct`, `String`, `Class`), or `suspend`. */
@@ -247,15 +257,16 @@ const schemaNamesOf = (imported: ReadonlyArray<Imported>): SchemaNames => {
   const values = A.filter(imported, (one) => !one.typeOnly)
   return {
     namespaces: A.map(
-      A.filter(values, (one) => one.from === schemaModule && O.isNone(one.imported)),
+      A.filter(values, (one) => one.from === schemaModule && Imported.$is("Namespace")(one)),
       (one) => one.local
     ),
     makers: A.map(
       A.filter(
         values,
         (one) =>
-          (one.from === schemaModule && O.exists(one.imported, isSchemaWord)) ||
-          (one.from === literalKitModule && O.contains(one.imported, "LiteralKit"))
+          Imported.$is("Named")(one) &&
+          ((one.from === schemaModule && isSchemaWord(one.imported)) ||
+            (one.from === literalKitModule && one.imported === "LiteralKit"))
       ),
       (one) => one.local
     )

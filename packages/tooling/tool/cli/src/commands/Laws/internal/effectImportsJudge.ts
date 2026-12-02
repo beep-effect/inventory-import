@@ -10,9 +10,17 @@ import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { PackageSpecifier } from "../../../Specifier.schema.ts"
+import { ModuleSpecifierParts, readModuleSpecifier } from "../../../Specifier.schema.ts"
 import { ImportFault } from "../EffectImports.schema.ts"
+
+const $I = $RepoCliId.create("commands/Laws/internal/effectImportsJudge")
 
 /** The modules whose namespace name is not the module's own. beep-effect: effect-laws-v1 law 1, EF-4. */
 const aliases: Readonly<Record<string, ReadonlyArray<string>>> = {
@@ -35,14 +43,15 @@ export const namedRoots: ReadonlyArray<string> = ["@effect/vitest", "@effect/ato
 /** Modules a value may be picked from by name. */
 const namedLeaves: ReadonlyArray<string> = ["effect/Function", "@effect/vitest/utils"]
 
-/** Whether a specifier is an Effect package's. */
-export const isEffect = (source: string): boolean =>
-  source === "effect" || Str.startsWith("effect/")(source) || Str.startsWith("@effect/")(source)
+/** A specifier read into its package and the path inside it, when the package is Effect's: `effect` or `@effect/…`. */
+const effectPackageOf = (source: string): O.Option<PackageSpecifier> =>
+  O.filter(
+    O.filter(readModuleSpecifier(source), ModuleSpecifierParts.guards.package),
+    ({ name }) => name === "effect" || Str.startsWith("@effect/")(name)
+  )
 
-/** The package a specifier belongs to. */
-export const packageOf = (source: string): string =>
-  Str.startsWith("@")(source) ? A.join(A.take(Str.split("/")(source), 2), "/") : "effect"
-const subpathOf = (source: string): string => Str.slice(packageOf(source).length + 1)(source)
+/** Whether a specifier is an Effect package's. */
+export const isEffect = (source: string): boolean => O.isSome(effectPackageOf(source))
 
 /**
  * What the installed Effect packages hold: for each package found, the files under its `dist`; and the names of the
@@ -53,12 +62,51 @@ export interface Installed {
   readonly functionNames: ReadonlyArray<string>
 }
 
-/** One name an import statement binds. */
-export interface Specifier {
-  readonly kind: "namespace" | "named" | "default"
-  readonly imported: string
-  readonly local: string
-  readonly type: boolean
+const local = S.String.pipe(S.annotateKey({ description: "The name the import binds in the file" }))
+const type = S.Boolean.pipe(S.annotateKey({ description: "Whether the name is imported as a type only" }))
+
+/**
+ * One name an import statement binds: a whole module under a name, its default export, or one export by its name.
+ *
+ * @category models
+ */
+export const BoundName = S.TaggedUnion({
+  Namespace: { local, type },
+  Default: { local, type },
+  Named: { imported: S.String.pipe(S.annotateKey({ description: "The export's own name" })), local, type }
+}).pipe($I.annoteSchema("BoundName", { description: "One name an import statement binds" }))
+
+/** The decoded value of `BoundName`. */
+export type BoundName = typeof BoundName.Type
+
+/** The encoded value of `BoundName`, written out, and each of its cases. */
+export declare namespace BoundName {
+  export type Namespace = Extract<BoundName, { readonly _tag: "Namespace" }>
+  export namespace Namespace {
+    export interface Encoded {
+      readonly _tag: "Namespace"
+      readonly local: string
+      readonly type: boolean
+    }
+  }
+  export type Default = Extract<BoundName, { readonly _tag: "Default" }>
+  export namespace Default {
+    export interface Encoded {
+      readonly _tag: "Default"
+      readonly local: string
+      readonly type: boolean
+    }
+  }
+  export type Named = Extract<BoundName, { readonly _tag: "Named" }>
+  export namespace Named {
+    export interface Encoded {
+      readonly _tag: "Named"
+      readonly imported: string
+      readonly local: string
+      readonly type: boolean
+    }
+  }
+  export type Encoded = Namespace.Encoded | Default.Encoded | Named.Encoded
 }
 
 /** A wrong import: where it starts, what is wrong with it, and whether it is an example in a comment. */
@@ -68,24 +116,42 @@ export interface Hit {
   readonly inComment: boolean
 }
 
-/** "barrel" for a package root or a folder of modules, "leaf" for one module, "missing" for neither. */
+/**
+ * What a specifier names in its installed package: a barrel (the package's root or a folder of modules), a leaf (one
+ * module), or nothing that is there.
+ *
+ * @category models
+ */
+export const ModuleShape = LiteralKit(["barrel", "leaf", "missing"]).pipe(
+  $I.annoteSchema("ModuleShape", { description: "What a specifier names in its installed package" })
+)
+
+/** The decoded value of `ModuleShape`. */
+export type ModuleShape = typeof ModuleShape.Type
+
+/** The encoded value of `ModuleShape`, written out. */
+export declare namespace ModuleShape {
+  export type Encoded = "barrel" | "leaf" | "missing"
+}
+
+/** What a specifier names in its installed package; one this rule cannot see is a leaf, not its business. */
 export const shapeOf =
   (installed: Installed) =>
-  (source: string): "barrel" | "leaf" | "missing" => {
-    const files = R.get(installed.dist, packageOf(source))
-    if (O.isNone(files)) return "leaf" // not installed where this rule can see it: not this rule's business
-    const subpath = subpathOf(source)
-    if (Str.isEmpty(subpath)) return "barrel"
-    if (HashSet.has(files.value, `${subpath}/index.js`)) return "barrel"
-    return HashSet.has(files.value, `${subpath}.js`) ? "leaf" : "missing"
+  (source: string): ModuleShape => {
+    const found = effectPackageOf(source)
+    if (O.isNone(found)) return ModuleShape.Enum.leaf
+    const files = R.get(installed.dist, found.value.name)
+    if (O.isNone(files)) return ModuleShape.Enum.leaf // not installed where this rule can see it
+    if (O.isNone(found.value.subpath)) return ModuleShape.Enum.barrel
+    const subpath = found.value.subpath.value
+    if (HashSet.has(files.value, `${subpath}/index.js`)) return ModuleShape.Enum.barrel
+    return HashSet.has(files.value, `${subpath}.js`) ? ModuleShape.Enum.leaf : ModuleShape.Enum.missing
   }
 
 /** The names a module may take: its listed one, or the last part of its path. */
 export const canonicalOf = (source: string): readonly [string, ...Array<string>] => {
   const listed = aliases[source]
-  return listed !== undefined && A.isReadonlyArrayNonEmpty(listed)
-    ? listed
-    : [Str.slice(O.getOrElse(Str.lastIndexOf("/")(source), () => -1) + 1)(source)]
+  return listed !== undefined && A.isReadonlyArrayNonEmpty(listed) ? listed : [A.lastNonEmpty(Str.split("/")(source))]
 }
 
 /** The flat functions "effect" re-exports from "effect/Function": `pipe`, `flow`, `identity`, `dual`. */
@@ -105,52 +171,59 @@ export const judge =
   (installed: Installed) =>
   (
     source: string,
-    specifiers: ReadonlyArray<Specifier>,
+    specifiers: ReadonlyArray<BoundName>,
     taken: (name: string) => boolean
-  ): ReadonlyArray<ImportFault> => {
-    const shape = shapeOf(installed)(source)
-    if (shape === "missing") return [ImportFault.cases.UnknownPath.make({ source, package: packageOf(source) })]
-    if (shape === "barrel") {
-      if (A.contains(namedRoots, source)) return []
-      const kind = source === "effect" ? "root-barrel" : "nested-barrel"
-      if (A.isReadonlyArrayEmpty(specifiers)) return [ImportFault.cases.BarrelBare.make({ kind, source })]
-      return A.map(specifiers, (specifier): ImportFault => {
-        if (specifier.kind !== "named") return ImportFault.cases.BarrelWhole.make({ kind, source })
-        const imported = specifier.imported
-        const leaf = `${source}/${imported}`
-        if (shapeOf(installed)(leaf) === "leaf") {
-          const write = importLine({ local: canonicalOf(leaf)[0], source: leaf, type: specifier.type })
-          return ImportFault.cases.BarrelModule.make({ kind, imported, source, write })
-        }
-        if (source === "effect" && isFunctionExport(installed)(imported))
-          return ImportFault.cases.BarrelFunction.make({ kind, imported })
-        return ImportFault.cases.BarrelNoModule.make({ kind, imported, source, leaf })
-      })
-    }
-    return A.flatMap(specifiers, (specifier): ReadonlyArray<ImportFault> => {
-      const names = canonicalOf(source)
-      if (specifier.kind === "namespace") {
-        if (A.contains(names, specifier.local) || A.every(names, taken)) return []
-        return [
-          ImportFault.cases.Alias.make({
-            source,
-            local: specifier.local,
-            write: importLine({ local: names[0], source, type: specifier.type }),
-            others: A.drop(names, 1)
-          })
-        ]
-      }
-      if (specifier.type || A.contains(namedLeaves, source) || !Str.startsWith("effect/")(source)) return []
-      return [
-        ImportFault.cases.NamedImport.make({
-          imported: specifier.imported,
+  ): ReadonlyArray<ImportFault> =>
+    ModuleShape.match(shapeOf(installed)(source), {
+      missing: () => [
+        ImportFault.cases.UnknownPath.make({
           source,
-          write: importLine({ local: names[0], source, type: false }),
-          name: names[0]
+          package: O.match(effectPackageOf(source), { onNone: () => source, onSome: ({ name }) => name })
         })
-      ]
+      ],
+      barrel: (): ReadonlyArray<ImportFault> => {
+        if (A.contains(namedRoots, source)) return []
+        const kind = source === "effect" ? "root-barrel" : "nested-barrel"
+        if (A.isReadonlyArrayEmpty(specifiers)) return [ImportFault.cases.BarrelBare.make({ kind, source })]
+        return A.map(specifiers, (specifier): ImportFault => {
+          if (!BoundName.guards.Named(specifier)) return ImportFault.cases.BarrelWhole.make({ kind, source })
+          const imported = specifier.imported
+          const leaf = `${source}/${imported}`
+          if (ModuleShape.is.leaf(shapeOf(installed)(leaf))) {
+            const write = importLine({ local: canonicalOf(leaf)[0], source: leaf, type: specifier.type })
+            return ImportFault.cases.BarrelModule.make({ kind, imported, source, write })
+          }
+          if (source === "effect" && isFunctionExport(installed)(imported))
+            return ImportFault.cases.BarrelFunction.make({ kind, imported })
+          return ImportFault.cases.BarrelNoModule.make({ kind, imported, source, leaf })
+        })
+      },
+      leaf: () =>
+        A.flatMap(specifiers, (specifier): ReadonlyArray<ImportFault> => {
+          const names = canonicalOf(source)
+          if (BoundName.guards.Namespace(specifier)) {
+            if (A.contains(names, specifier.local) || A.every(names, taken)) return []
+            return [
+              ImportFault.cases.Alias.make({
+                source,
+                local: specifier.local,
+                write: importLine({ local: names[0], source, type: specifier.type }),
+                others: A.drop(names, 1)
+              })
+            ]
+          }
+          if (specifier.type || A.contains(namedLeaves, source) || !Str.startsWith("effect/")(source)) return []
+          return [
+            ImportFault.cases.NamedImport.make({
+              // A default import names no export: the sentence says the module, as it always has.
+              imported: BoundName.guards.Named(specifier) ? specifier.imported : "",
+              source,
+              write: importLine({ local: names[0], source, type: false }),
+              name: names[0]
+            })
+          ]
+        })
     })
-  }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Examples in comments and documents: import statements found by pattern
@@ -159,22 +232,23 @@ const statement =
   /import\s+(type\s+)?(\{[^}]*\}|\*\s+as\s+\w+)\s+from\s+(["'])((?:effect|@effect\/[\w-]+)(?:\/[\w-]+)*)\3/g
 
 const readClause: {
-  (declaredType: boolean): (clause: string) => ReadonlyArray<Specifier>
-  (clause: string, declaredType: boolean): ReadonlyArray<Specifier>
-} = dual(2, (clause: string, declaredType: boolean): ReadonlyArray<Specifier> =>
+  (declaredType: boolean): (clause: string) => ReadonlyArray<BoundName>
+  (clause: string, declaredType: boolean): ReadonlyArray<BoundName>
+} = dual(2, (clause: string, declaredType: boolean): ReadonlyArray<BoundName> =>
   Str.startsWith("*")(clause)
-    ? [{ kind: "namespace", imported: "", local: Str.replace(/^\*\s+as\s+/, "")(clause), type: declaredType }]
+    ? [BoundName.cases.Namespace.make({ local: Str.replace(/^\*\s+as\s+/, "")(clause), type: declaredType })]
     : A.flatMap(Str.split(",")(Str.slice(1, -1)(clause)), (raw) => {
         const part = Str.trim(Str.replace(/[\s*]+/g, " ")(raw))
         const match = /^(type )?(\w+)(?: as (\w+))?$/.exec(part)
         const imported = match?.[2]
-        if (Str.isEmpty(part) || match === null || imported === undefined) return A.empty<Specifier>()
-        return A.of<Specifier>({
-          kind: "named",
-          imported,
-          local: match[3] ?? imported,
-          type: declaredType || match[1] !== undefined
-        })
+        if (Str.isEmpty(part) || match === null || imported === undefined) return A.empty<BoundName>()
+        return A.of<BoundName>(
+          BoundName.cases.Named.make({
+            imported,
+            local: match[3] ?? imported,
+            type: declaredType || match[1] !== undefined
+          })
+        )
       })
 )
 
@@ -182,7 +256,7 @@ interface Found {
   readonly offset: number
   readonly whole: string
   readonly source: string
-  readonly specifiers: ReadonlyArray<Specifier>
+  readonly specifiers: ReadonlyArray<BoundName>
 }
 
 const statementsIn = (text: string): ReadonlyArray<Found> =>
@@ -221,21 +295,27 @@ export const repairText =
       if (A.isReadonlyArrayEmpty(judge(installed)(found.source, found.specifiers, () => false))) return keep
       const lineStart = O.getOrElse(Str.lastIndexOf("\n")(Str.slice(0, found.offset)(text)), () => -1) + 1
       const lead = Str.slice(lineStart, found.offset)(text)
-      const lines = A.map(found.specifiers, (specifier): O.Option<string> => {
-        if (specifier.kind === "namespace") {
-          return shape(found.source) === "leaf"
-            ? O.some(importLine({ local: canonicalOf(found.source)[0], source: found.source, type: specifier.type }))
-            : O.none()
-        }
-        const leaf = `${found.source}/${specifier.imported}`
-        if (shape(found.source) === "barrel" && shape(leaf) === "leaf") {
-          return O.some(importLine({ local: canonicalOf(leaf)[0], source: leaf, type: specifier.type }))
-        }
-        if (found.source === "effect" && isFunctionExport(installed)(specifier.imported)) {
-          return O.some(`import { ${specifier.imported} } from "effect/Function"`)
-        }
-        return O.none()
-      })
+      const lines = A.map(
+        found.specifiers,
+        BoundName.match({
+          Namespace: (specifier): O.Option<string> =>
+            ModuleShape.is.leaf(shape(found.source))
+              ? O.some(importLine({ local: canonicalOf(found.source)[0], source: found.source, type: specifier.type }))
+              : O.none(),
+          // A statement found in prose binds no default: its clause is braces or `* as`.
+          Default: (): O.Option<string> => O.none(),
+          Named: (specifier): O.Option<string> => {
+            const leaf = `${found.source}/${specifier.imported}`
+            if (ModuleShape.is.barrel(shape(found.source)) && ModuleShape.is.leaf(shape(leaf))) {
+              return O.some(importLine({ local: canonicalOf(leaf)[0], source: leaf, type: specifier.type }))
+            }
+            if (found.source === "effect" && isFunctionExport(installed)(specifier.imported)) {
+              return O.some(`import { ${specifier.imported} } from "effect/Function"`)
+            }
+            return O.none()
+          }
+        })
+      )
       if (A.some(lines, O.isNone)) return keep
       return {
         done: so.done + Str.slice(so.at, found.offset)(text) + A.join(A.getSomes(lines), `\n${lead}`),

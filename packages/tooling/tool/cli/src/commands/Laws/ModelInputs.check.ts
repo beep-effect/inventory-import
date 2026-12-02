@@ -50,6 +50,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { relativePathOf } from "../../Specifier.schema.ts"
 import { literally } from "../../Sync.rules.ts"
 import { CodeFile, RepoPath, TypeScriptFile, decodeJsonc } from "../../Text.schema.ts"
 import { TurboGlob, TurboInput, TurboInputText } from "../../Turbo.schema.ts"
@@ -395,13 +396,9 @@ const startsOf: Readonly<Record<Side, (file: string) => boolean>> = {
   proof: (file: string): boolean => O.isSome(Str.match(/\.(aggregate|decision)\.tsx?$/)(file))
 }
 
-const isRelative = (specifier: string): boolean => Str.startsWith("./")(specifier) || Str.startsWith("../")(specifier)
 const isCode = S.is(CodeFile)
 /** A TypeScript file of the package a task's inputs may name, so a walk starts from it: a test, a helper, a mutant. */
 const isOwnCode = S.is(TypeScriptFile)
-
-/** The path a specifier names, its `?query` and `#hash` cut off: `./a.csv` of `./a.csv?raw`. */
-const pathOf = (specifier: string): string => A.headNonEmpty(Str.split(/[?#]/)(specifier))
 
 /** The paths a relative import may mean, in the order the bundler tries them. */
 const candidatesOf = (base: string): ReadonlyArray<string> =>
@@ -470,14 +467,14 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
     const siblings = yield* repo.entries(repo.dirname(path))
     return A.some(siblings, (entry) => entry.path === path && !entry.directory)
   })
-  // The file a relative import names, or none.
+  // The file a relative import's path names, or none.
   const target: {
-    (specifier: string): (self: string) => Effect.Effect<O.Option<string>, RepoError>
-    (self: string, specifier: string): Effect.Effect<O.Option<string>, RepoError>
+    (path: string): (self: string) => Effect.Effect<O.Option<string>, RepoError>
+    (self: string, path: string): Effect.Effect<O.Option<string>, RepoError>
   } = dual(
     2,
-    Effect.fnUntraced(function* (from: string, specifier: string): Effect.fn.Return<O.Option<string>, RepoError> {
-      const base = repo.resolve(repo.dirname(from), pathOf(specifier))
+    Effect.fnUntraced(function* (from: string, path: string): Effect.fn.Return<O.Option<string>, RepoError> {
+      const base = repo.resolve(repo.dirname(from), path)
       for (const candidate of candidatesOf(base)) {
         if (yield* isFile(candidate)) return O.some(candidate)
       }
@@ -489,10 +486,13 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
     const nothing: Imported = { found: [], unresolved: [] }
     if (!isCode(file)) return nothing
     const source = yield* repo.text(file)
-    const specifiers = A.dedupe(A.filter(readImports({ file, source }), isRelative))
+    // Each relative import, as written and by the path it names, its `?query` and `#fragment` cut off.
+    const relatives = A.flatMap(A.dedupe(readImports({ file, source })), (specifier) =>
+      A.map(O.toArray(relativePathOf(specifier)), (path) => ({ specifier, path }))
+    )
     const resolved = yield* Effect.forEach(
-      specifiers,
-      (specifier) => Effect.map(target(file, specifier), (found) => ({ specifier, found })),
+      relatives,
+      ({ path, specifier }) => Effect.map(target(file, path), (found) => ({ specifier, found })),
       { concurrency: 1 }
     )
     const imported: Imported = {

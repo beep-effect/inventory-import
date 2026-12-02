@@ -60,6 +60,7 @@ import type { Workspace } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { ModuleSpecifierParts, packageNameOf, readModuleSpecifier, relativePathOf } from "../../Specifier.schema.ts"
 import { objectOf, stringsIn } from "../../Sync.rules.ts"
 import { Importer, Layer, endingOf, kinds, renamed } from "./Kinds.schema.ts"
 import { readImports, readWrittenImports } from "./internal/importsCode.ts"
@@ -583,22 +584,6 @@ class RootDeclared extends S.Opaque<RootDeclared, { readonly brand: unique symbo
   S.Struct({ dependencies: Declared, devDependencies: Declared })
 ) {}
 
-const packageOf = (specifier: string): string =>
-  Str.startsWith("@")(specifier)
-    ? A.join(A.take(Str.split("/")(specifier), 2), "/")
-    : A.head(Str.split("/")(specifier)).pipe(O.getOrElse(() => specifier))
-
-// A package's name as npm allows it, with or without a scope and a path inside it: the app's own `@/` alias and a
-// path are not one.
-const packageName = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*(?:\/[A-Za-z0-9._~@/-]*)?(?:\?[a-z]+)?$/
-
-/**
- * True for a specifier that names a package to install: not a path, not a built-in of the runtime, not one of the
- * build's own modules.
- */
-const isThirdParty = (specifier: string): boolean =>
-  packageName.test(specifier) && !/^(node|bun|virtual|cloudflare):/.test(specifier)
-
 /**
  * Checks every workspace under `apps` and `packages`.
  *
@@ -651,13 +636,20 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
     (specifier: string): (file: string) => boolean
     (file: string, specifier: string): boolean
   } = dual(2, (file: string, specifier: string): boolean => {
-    const path = Str.replace(/^!/, "")(specifier)
-    if (O.contains(scratchName, packageOf(path))) return true
-    if (Str.startsWith(".")(path)) {
-      return Str.startsWith(`${scratchDir}/`)(`${repo.resolve(repo.dirname(file), path)}/`)
+    const climbs = (path: string): boolean => {
+      const parts = Str.split("/")(path)
+      return A.contains(parts, "..") && A.contains(parts, scratchpadFolder)
     }
-    const parts = Str.split("/")(path)
-    return !packageName.test(path) && A.contains(parts, "..") && A.contains(parts, scratchpadFolder)
+    return O.exists(
+      readModuleSpecifier(specifier),
+      ModuleSpecifierParts.match({
+        package: ({ name }) => O.contains(scratchName, name),
+        relative: ({ path }) => Str.startsWith(`${scratchDir}/`)(`${repo.resolve(repo.dirname(file), path)}/`),
+        alias: ({ path }) => climbs(path),
+        absolute: ({ written }) => climbs(written),
+        builtin: () => false
+      })
+    )
   })
   // What a file names besides its imports: the paths of `import.meta.glob`, and in a stylesheet, `@import` and
   // `@source`. Either pulls files into a build.
@@ -869,7 +861,9 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
                 if (kind.family !== "app" && Str.includes("apps/")(specifier)) {
                   return O.some(BoundariesFinding.cases.IntoApps.make({ where, specifier }))
                 }
-                const reached = ownerOf(repo.resolve(repo.dirname(file), Str.replace(/\?.*$/, "")(specifier)))
+                const reached = O.flatMap(relativePathOf(specifier), (path) =>
+                  ownerOf(repo.resolve(repo.dirname(file), path))
+                )
                 return O.isSome(reached) && reached.value !== workspace.dir
                   ? O.some(BoundariesFinding.cases.OutOfPackage.make({ where, specifier }))
                   : O.none()
@@ -883,11 +877,13 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
                 A.flatMap(readWrittenImports({ file, source: text }), ({ specifier, typeOnly }) => {
                   const byPath = pathFinding(specifier)
                   if (O.isSome(byPath)) return A.of(byPath.value)
-                  const imported = packageOf(specifier)
+                  // A path, a built-in or an alias names no package: what a path breaks is asked above.
+                  const packageNamed = packageNameOf(specifier)
+                  if (O.isNone(packageNamed)) return A.empty<BoundariesFinding>()
+                  const imported = packageNamed.value
                   if (imported === name) return A.empty<BoundariesFinding>()
                   if (!R.has(byName, imported)) {
-                    if (!isThirdParty(specifier) || A.contains(thirdParty, imported))
-                      return A.empty<BoundariesFinding>()
+                    if (A.contains(thirdParty, imported)) return A.empty<BoundariesFinding>()
                     // Declared by the workspace for its tests only: said as that, with where to move it.
                     return A.contains(forTests, imported)
                       ? testOnlyFinding(imported)
