@@ -12,10 +12,20 @@ import type * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-/** One change on its way to the server, as it shows on a read: which press made it, and what it does to the value. */
+/**
+ * One change on its way to the server, as it shows on a read: which press made it, who was signed in when it was
+ * pressed (`memberKey`: member and organization), and what it does to the value. It shows only to that member.
+ */
 export interface Pending<S> {
   readonly press: number
+  readonly member: string
   readonly apply: (value: S) => S
+}
+
+/** Which press a change is for, and who was signed in when it was pressed. */
+export interface Pressed {
+  readonly press: number
+  readonly member: string
 }
 
 /**
@@ -31,10 +41,10 @@ export interface Shown<S, E> extends Atom.Atom<AsyncResult.AsyncResult<S, E>> {
 
 /** What one write does to one shown read before the server answers. */
 export interface OptimisticChange<Input> {
-  /** Puts this press's change on its read. */
+  /** Puts this press's change on its read, for the member who pressed. */
   readonly put: {
-    (press: number, input: Input): (registry: AtomRegistry.AtomRegistry) => void
-    (registry: AtomRegistry.AtomRegistry, press: number, input: Input): void
+    (pressed: Pressed, input: Input): (registry: AtomRegistry.AtomRegistry) => void
+    (registry: AtomRegistry.AtomRegistry, pressed: Pressed, input: Input): void
   }
   /** Takes the changes of these presses off its read. */
   readonly takeOff: {
@@ -50,8 +60,11 @@ export const optimisticChange: {
   <S, Input>(apply: (value: S, input: Input) => S): <E>(target: Shown<S, E>) => OptimisticChange<Input>
   <S, E, Input>(target: Shown<S, E>, apply: (value: S, input: Input) => S): OptimisticChange<Input>
 } = dual(2, <S, E, Input>(target: Shown<S, E>, apply: (value: S, input: Input) => S): OptimisticChange<Input> => ({
-  put: dual(3, (registry: AtomRegistry.AtomRegistry, press: number, input: Input): void =>
-    registry.update(target.pending, A.append({ press, apply: (value: S) => apply(value, input) }))
+  put: dual(3, (registry: AtomRegistry.AtomRegistry, pressed: Pressed, input: Input): void =>
+    registry.update(
+      target.pending,
+      A.append({ press: pressed.press, member: pressed.member, apply: (value: S) => apply(value, input) })
+    )
   ),
   takeOff: dual(2, (registry: AtomRegistry.AtomRegistry, presses: ReadonlyArray<number>): void =>
     registry.update(
