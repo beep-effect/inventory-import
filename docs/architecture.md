@@ -138,7 +138,7 @@ whole, and then becomes an `importDraft` with the same id.
 ## 2. One row through the import
 
 From `packages/catalog/domain/src/Review/Review.rules.ts` (`RowOutcome`, `Proposal.confidence`, `RowDecision`), `packages/catalog/host/src/ImportStore.adapter.ts` and the
-words in `packages/review/src/ReviewWords.data.ts` and `packages/catalog/web/src/internal/format.tsx`.
+words in `packages/review/src/Region/ReviewWords.data.ts` and `packages/catalog/web/src/internal/format.tsx`.
 
 ```mermaid
 stateDiagram-v2
@@ -342,7 +342,10 @@ packages/foundation/ui-system/form/  @inventory/form: the layer between TanStack
                         shapes in `values/`, the bound fields in `Form.component.tsx` (the one module that reads
                         TanStack's store, the atoms lint's named exception), and TanStack's contexts and form hook in
                         `Form.hook.ts` and `FormApp.hook.ts`.
-packages/review/         @inventory/review: the review region and its saved progress.
+packages/review/         @inventory/review: the review region and its saved progress, in module folders (`Draft/`,
+                        `Grid/`, `Kept/`, `Queue/`, `Region/`, `Row/`, `SavedProgress/`, each with its `values/`),
+                        read by pattern keys (`@inventory/review/Region/ReviewRegion.component`,
+                        `@inventory/review/Draft/Act.rules`); `src/internal/` holds `identity.ts` alone.
 packages/client/         @inventory/client: the browser's seam to the API with no contract in it (the API's atoms: reads,
                         writes and optimistic writes bound to a client; who is signed in, as an atom; `sayError`; the
                         early requests). Flat: each file one kind, read by pattern keys (`@inventory/client/Api.runtime`,
@@ -517,7 +520,7 @@ each package's `src`, tests, `internal/` and vendored files left out:
 | kernel | 1 | `schema` 6, `context` 2, `middleware` 2, `errors` 1, `id` 1, `port` 1, `rules` 1, `vocab` 1 | `service` |
 | driver | 3 | `schema` 4, `service` 4, `errors` 3, `test-layer` 3, `config` 2, `hook` 1, `metrics` 1 | `rules` |
 | client | 1 | `schema` 8, `browser` 7, `atoms` 6, `rules` 6, `runtime` 5 | none |
-| review kit | 1 | `atoms` 3, `schema` 3, `component` 1, `data` 1, `hook` 1, `rules` 1 | `browser`, `runtime`, `value` |
+| review kit | 1 | `value` 74, `rules` 22, `component` 21, `atoms` 12, `data` 6, `runtime` 5, `browser` 3, `hook` 1 | none (it holds no `schema` since step 10 of goals/ui-grammar) |
 | infrastructure | 1 | `stack` 4, `rules` 3, `schema` 1, `service` 1 | none |
 | ontology | 1 | `rules` 9, `command` 3, `data` 2, `service` 2, `main` 1, `schema` 1 | none |
 | tool | 2 | `check` 26, `task` 18, `command` 16, `schema` 13, `data` 4, `rules` 3, `service` 3, `errors` 2, `main` 2 | none |

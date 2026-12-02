@@ -8,14 +8,13 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
-    "./ReviewRegion": "./src/ReviewRegion.component.tsx",
-    "./ReviewTypes": "./src/ReviewRegion.schema.ts",
-    "./ReviewWords": "./src/ReviewWords.data.ts",
-    "./ReviewDecision": "./src/ReviewDecision.schema.ts",
-    "./ReviewDraft": "./src/ReviewDraft.rules.ts",
-    "./SavedProgress": "./src/SavedProgress.schema.ts",
-    "./SavedProgressHook": "./src/SavedProgress.hook.ts",
-    "./Kept": "./src/Kept.atoms.ts",
+    "./*.value": "./src/*.value.ts",
+    "./*.rules": "./src/*.rules.ts",
+    "./*.atoms": "./src/*.atoms.ts",
+    "./*.data": "./src/*.data.ts",
+    "./*.component": "./src/*.component.tsx",
+    "./*.hook": "./src/*.hook.ts",
+    "./*.browser": "./src/*.browser.ts",
     "./fixtures/*": "./test/fixtures/*.ts"
   },
   "scripts": {
@@ -59,6 +58,14 @@
   "beep": {
     "family": "ui-system",
     "layer": "review",
-    "modules": []
+    "modules": [
+      "Draft",
+      "Grid",
+      "Kept",
+      "Queue",
+      "Region",
+      "Row",
+      "SavedProgress"
+    ]
   }
 }

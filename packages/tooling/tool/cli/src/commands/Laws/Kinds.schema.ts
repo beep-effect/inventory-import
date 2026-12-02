@@ -321,12 +321,19 @@ const outside: ReadonlyArray<Layer> = [
 /** A kind every package may hold but a context's host and web: schemas and functions that ask for no service. */
 const plain: ReadonlyArray<Layer> = [...words, ...outside]
 /**
+ * `plain` but the review region, for `schema`: the UI layers stop holding `schema` once their files are values
+ * (explorations/module-taxonomy, 2026-11-29, a UI shape is a file for each exported shape), and the review region's
+ * are since step 10 of goals/ui-grammar.
+ */
+const plainButTheReview: ReadonlyArray<Layer> = A.filter(plain, (layer) => layer !== "review")
+/**
  * A slice's web package opens the kinds the app reads of it, and only those: screen, component, atoms, runtime, rules,
  * data and state (explorations/ideal-architecture, 2026-11-30, a slice's web package opens the kinds the app reads).
  * Its value, browser, hook, main and form files stay closed. The review region, the client, the kit and the form
  * package each open the kinds other packages read of them, counted at each one's step of goals/ui-grammar (8 to 10;
  * the same log, 2026-11-30, each UI package opens the kinds others read of it): the kit and the form package at step 8
- * (`opensToOthers`), the client at step 9 (`opensFromTheClient`); the app's web folder opens none.
+ * (`opensToOthers`), the client at step 9 (`opensFromTheClient`), the review region at step 10 (`opensFromTheReview`);
+ * the app's web folder opens none.
  */
 const opensToTheApp: ReadonlyArray<Layer> = ["web"]
 /**
@@ -335,6 +342,13 @@ const opensToTheApp: ReadonlyArray<Layer> = ["web"]
  * so the layer's row is its row.
  */
 const opensFromTheClient: ReadonlyArray<Layer> = ["client"]
+/**
+ * The review region opens the kinds other packages read of it, counted at step 10 of goals/ui-grammar: value, rules,
+ * component (`ReviewRegion`), data (`defaultReviewWords`, read by catalog-web's tests), atoms (`kept`, `progressOf`),
+ * hook (`useSavedProgress`) and browser (`dropFile`). Its runtime files stay closed. It is the one package of its layer,
+ * so the layer's row is its row.
+ */
+const opensFromTheReview: ReadonlyArray<Layer> = ["review"]
 /**
  * A library opens the kinds other packages read of the kit and the form package (goals/ui-grammar, step 8): the kit
  * opens component, atoms, rules, browser, data and hook (the vendored sonner reads `useTheme` through its key), the form
@@ -422,13 +436,13 @@ export const kinds: Readonly<Record<string, Kind>> = {
     heldBy: [...words, "web", "review", "app", "library"],
     elsewhere: { web: aUiShape, review: aUiShape, app: aUiShape, library: aUiShape },
     importedBy: everyone,
-    exportedBy: [...words, ...opensToOthers],
+    exportedBy: [...words, ...opensToOthers, ...opensFromTheReview],
     folder: O.some("values"),
     uiHolds: O.some("shape")
   }),
   schema: Kind.make({
     declares: "a schema that is no value object: a wire shape, a tool's input, a registry",
-    heldBy: plain,
+    heldBy: plainButTheReview,
     importedBy: everyone,
     exportedBy: opensFromTheClient
   }),
@@ -512,7 +526,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     declares: "functions that ask for no service",
     heldBy: [...plain, "web"],
     importedBy: everyone,
-    exportedBy: [...words, ...opensToTheApp, ...opensToOthers, ...opensFromTheClient],
+    exportedBy: [...words, ...opensToTheApp, ...opensToOthers, ...opensFromTheClient, ...opensFromTheReview],
     uiHolds: O.some("functions")
   }),
   aggregate: Kind.make({
@@ -653,7 +667,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     declares: "atoms, write atoms and functions that answer an atom",
     heldBy: ["web", "client", "review", "app", "library"],
     importedBy: screens,
-    exportedBy: [...opensToTheApp, ...opensToOthers, ...opensFromTheClient],
+    exportedBy: [...opensToTheApp, ...opensToOthers, ...opensFromTheClient, ...opensFromTheReview],
     uiHolds: O.some("atoms")
   }),
   runtime: Kind.make({
@@ -711,7 +725,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     declares: "a table of constants",
     heldBy: ["web", "review", "ontology", "tool", "app", "library"],
     importedBy: everyone,
-    exportedBy: [...opensToTheApp, ...opensToOthers],
+    exportedBy: [...opensToTheApp, ...opensToOthers, ...opensFromTheReview],
     uiHolds: O.some("constants")
   }),
   vocab: Kind.make({
@@ -732,7 +746,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
       "React components that are no screen, a flat compound: each named <Stem> or starting with it, its props <Component>Props",
     heldBy: ["web", "review", "app", "library"],
     importedBy: everyone,
-    exportedBy: [...opensToTheApp, ...opensToOthers],
+    exportedBy: [...opensToTheApp, ...opensToOthers, ...opensFromTheReview],
     extension: "tsx",
     uiHolds: O.some("components")
   }),
@@ -742,14 +756,14 @@ export const kinds: Readonly<Record<string, Kind>> = {
     heldBy: ["web", "driver", "review", "app", "library"],
     elsewhere: { web: useFunctions, review: useFunctions, app: useFunctions, library: useFunctions },
     importedBy: everyone,
-    exportedBy: opensToOthers,
+    exportedBy: [...opensToOthers, ...opensFromTheReview],
     uiHolds: O.some("hooks")
   }),
   browser: Kind.make({
     declares: "a browser API, as calls that answer an Option or an Effect",
     heldBy: ["web", "client", "review", "app", "library"],
     importedBy: everyone,
-    exportedBy: [...opensToOthers, ...opensFromTheClient],
+    exportedBy: [...opensToOthers, ...opensFromTheClient, ...opensFromTheReview],
     uiHolds: O.some("browser")
   }),
   check: Kind.make({
@@ -993,7 +1007,7 @@ export const isUiIdentity = (file: string): boolean => /(^|\/)src\/internal\/ide
  * ending like every other UI file (explorations/module-taxonomy, the UI layers' batch of kinds, 2026-11-29: "the kit's
  * seven files named for their module take endings", which changes the second half of decision 29), so it is `NoEnding`.
  *
- * @example place({ file: "packages/review/src/internal/parts.tsx", layer: "review", ui: true }) // Placement.cases.Internal
+ * @example place({ file: "packages/review/src/internal/helpers.ts", layer: "review", ui: true }) // Placement.cases.Internal
  * @category rules
  */
 export const place = ({

@@ -385,7 +385,8 @@ ledger part, so a base from before the marker is still a base.
   imported from another file such as `React.MouseEventHandler`, a type parameter, `typeof x`) passes, which let
   nothing through on 2026-11-30, when every one of the 32 such props was written in the file. A state's fields, an atom
   family's input and an object literal are no props. Its ledger (`ledgers/event-props.json`, in each package, a number
-  a file) held 2 props in 1 file on 2026-11-30, the review region's `onState` and `onAct`, and only falls. Its tests
+  a file) held 2 props in 1 file on 2026-11-30, the review region's `onState` and `onAct`, and only falls; step 10 of
+  goals/ui-grammar renamed them `keepState` and `keepAct` (2026-12-01), and no package holds one now. Its tests
   are `packages/tooling/tool/cli/test/EventProps.test.ts`.
 
 - **`laws module-folders`** (`module-folders:check`; docs/architecture.md, "Folders, and one to a file") reads the
@@ -457,7 +458,7 @@ ledger part, so a base from before the marker is still a base.
   specifier is resolved as node does, through the package's `exports` for its name
   (`@inventory/catalog-web/UploadMachine` opens `Upload.state.ts`). The generated `test/Encoded.types.test.ts`, a
   dynamic `import()` and every other package are not read for it: the app, the client, the review
-  region and the kit hold no `.state.ts`, and the review region's machine stays in `ReviewDraft.rules.ts`. A domain's
+  region and the kit hold no `.state.ts`, and the review region's machine stays in `Draft/Act.rules.ts`. A domain's
   `.state.ts` is the domain's. The files that break the law today are listed in `ledgers/block-files.json`, one part a
   package, each with the number of the law's lines that name it, whatever rule said them; the number only falls, against
   the files there are and against main. Its rule `holds` reads every file of a UI layer's kind outside `internal/`
@@ -501,8 +502,10 @@ ledger part, so a base from before the marker is still a base.
   form package `./*.rules`, `./*.value`, `./*.runtime`, `./*.atoms` and `./*.browser`, so its component and hook files
   are read by path in its own tests. A key of a kind only the other opens (the form package's `./*.component`) is
   refused. The client, the one package of its layer, opens atoms, runtime, rules, browser and
-  schema, the kinds other packages read of it, counted at step 9 (`exportedBy`). The review region opens no kind until
-  its step counts what other packages read of it (step 10), so every one of its keys is a line. No source file is read. Its tests are
+  schema, the kinds other packages read of it, counted at step 9 (`exportedBy`). The review region, the one package of
+  its layer, opens value, rules, component, data, atoms, hook and browser, counted at step 10, so its runtime files are
+  read by path in its own tests; since that step it names no file by an exact key but `./fixtures/*`, kept by name,
+  and holds no ledger of the law. No source file is read. Its tests are
   `packages/tooling/tool/cli/test/PatternKeys.test.ts`.
 
 **Not checked by the profile**, and still rules:

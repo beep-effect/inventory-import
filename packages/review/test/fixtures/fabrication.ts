@@ -13,18 +13,16 @@ import * as Str from "effect/String"
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import {
-  Activity,
-  ColumnCandidate,
-  ColumnMatch,
-  Fix,
-  Problem,
-  ProblemKind,
-  ReviewColumn,
-  ReviewRow
-} from "@inventory/review/ReviewTypes"
+import { ReviewText } from "@inventory/review/Draft/ReviewText.rules"
+import { Activity } from "@inventory/review/Region/values/Activity.value"
+import { ColumnCandidate } from "@inventory/review/Region/values/ColumnCandidate.value"
+import { ColumnMatch } from "@inventory/review/Region/values/ColumnMatch.value"
+import { Fix } from "@inventory/review/Region/values/Fix.value"
+import { Problem } from "@inventory/review/Region/values/Problem.value"
+import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
+import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 
-import { ReviewText } from "../../src/internal/ReviewText.rules.ts"
 import { $ReviewId } from "../../src/internal/identity.ts"
 import { cycle } from "./cycle.ts"
 

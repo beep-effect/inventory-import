@@ -15,9 +15,10 @@ import { toast } from "sonner"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { restored, saved } from "@inventory/review/ReviewDraft"
-import { ReviewRegion } from "@inventory/review/ReviewRegion"
-import { RegionMode, ReviewRow } from "@inventory/review/ReviewTypes"
+import { restored, saved } from "@inventory/review/Draft/DraftStart.rules"
+import { ReviewRegion } from "@inventory/review/Region/ReviewRegion.component"
+import { RegionMode } from "@inventory/review/Region/ReviewRegion.rules"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import {
   JobReview,
   lineColumns,
@@ -268,7 +269,7 @@ export function JobsReview() {
               columns={lineColumnsAtom}
               rows={jobQuestionRows}
               decisions={jobState}
-              onState={jobState}
+              keepState={jobState}
               problemKinds={jobLineKinds}
               summary={[]}
               recheck={lineRecheck}

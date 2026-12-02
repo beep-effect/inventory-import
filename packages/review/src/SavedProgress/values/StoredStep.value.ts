@@ -1,0 +1,35 @@
+/**
+ * One step of the undo or redo history as the saved progress stores it. Its identity is the one it had in
+ * `SavedProgress.schema.ts`, `@beep/inventory/review/SavedProgress/StoredStep`.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { ReviewDecisionFromFlags } from "../../Draft/values/ReviewDecisionFromFlags.value.ts"
+import { RowKey } from "../../Draft/values/RowKey.value.ts"
+import { $ReviewId } from "../../internal/identity.ts"
+
+const $I = $ReviewId.create("SavedProgress")
+
+/** One step of the undo or redo history as stored: the rows' decisions before it, and where focus returns. */
+export class StoredStep extends S.Opaque<StoredStep, { readonly brand: unique symbol }>()(
+  S.Struct({
+    label: S.String.check(S.isMinLength(1), S.isMaxLength(200)).pipe(
+      S.annotateKey({ description: "What the step did, in the words its undo button says" })
+    ),
+    before: S.Array(S.Tuple([RowKey, S.OptionFromNullOr(ReviewDecisionFromFlags)])).pipe(
+      S.annotateKey({ description: "The decisions the step's rows had before it; null for a row with none" })
+    ),
+    focus: S.OptionFromNullOr(RowKey).pipe(S.annotateKey({ description: "The row focus returns to; null for none" }))
+  }).pipe($I.annoteSchema("StoredStep", { description: "One step of the undo or redo history" }))
+) {}
+/** `StoredStep` as it is stored. */
+export declare namespace StoredStep {
+  export interface Encoded {
+    readonly label: string
+    readonly before: ReadonlyArray<readonly [RowKey.Encoded, ReviewDecisionFromFlags.Encoded | null]>
+    readonly focus: RowKey.Encoded | null
+  }
+}
