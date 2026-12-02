@@ -227,7 +227,7 @@ export const whyOf = (unread: O.Option<{ readonly unread: Unread }>): string =>
   O.match(unread, {
     onNone: () => "read",
     onSome: ({ unread: why }) =>
-      Unread.$match(why, {
+      Unread.match(why, {
         Names: () => "Names",
         Nested: () => "Nested",
         Large: () => "Large",

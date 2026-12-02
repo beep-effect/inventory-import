@@ -263,8 +263,12 @@ describe("the scan refuses, before parsing, what the parser dies on", () => {
 
   it("refuses at the line where the bound is passed", () => {
     const deep = `const a = 1\nconst v = ${nested(10 * maxBrackets, (inner) => `[${inner}]`, "x")}\n`
-    expect(readTags({ file: "a.ts", source: deep }).unread).toEqual(O.some({ line: 2, unread: Unread.Nested() }))
-    expect(readScreen({ file: "a.tsx", source: deep }).unread).toEqual(O.some({ line: 2, unread: Unread.Nested() }))
+    expect(readTags({ file: "a.ts", source: deep }).unread).toEqual(
+      O.some({ line: 2, unread: Unread.cases.Nested.make({}) })
+    )
+    expect(readScreen({ file: "a.tsx", source: deep }).unread).toEqual(
+      O.some({ line: 2, unread: Unread.cases.Nested.make({}) })
+    )
   })
 
   it("counts no bracket in a string, a comment, a template's text or a regular expression", () => {
@@ -309,8 +313,12 @@ describe("the scan refuses, before parsing, what the parser dies on", () => {
     const long = `const a = 1\n${Str.repeat(maxFileSize)("x")}`
     expect(whyOf(O.fromUndefinedOr(unreadable(long)))).toBe("Large")
     expect(unreadable(Str.repeat(maxFileSize)("x"))).toBeUndefined()
-    expect(readTags({ file: "a.ts", source: long }).unread).toEqual(O.some({ line: 1, unread: Unread.Large() }))
-    expect(readScreen({ file: "a.tsx", source: long }).unread).toEqual(O.some({ line: 1, unread: Unread.Large() }))
+    expect(readTags({ file: "a.ts", source: long }).unread).toEqual(
+      O.some({ line: 1, unread: Unread.cases.Large.make({}) })
+    )
+    expect(readScreen({ file: "a.tsx", source: long }).unread).toEqual(
+      O.some({ line: 1, unread: Unread.cases.Large.make({}) })
+    )
   })
 })
 
@@ -341,11 +349,15 @@ describe("a law refuses what it cannot read within its depths, and never throws"
     expect(down(maxDepth, true)).toBe(maxDepth)
     expect(budget.deepest()).toBe(maxDepth)
     expect(down(maxNesting + 1, false)).toBe(maxNesting - 1)
-    expect(O.map(O.fromUndefinedOr(budget.stopped()), ({ unread }) => unread)).toEqual(O.some(Unread.Nested()))
+    expect(O.map(O.fromUndefinedOr(budget.stopped()), ({ unread }) => unread)).toEqual(
+      O.some(Unread.cases.Nested.make({}))
+    )
     const following = budgetOf({ length: 0, perCharacter: tagsStepsPerCharacter })
     const follow = (n: number): number => (n === 0 ? 0 : following.following(n, -1, () => follow(n - 1) + 1))
     expect(follow(maxDepth + 1)).toBe(maxDepth - 1)
-    expect(O.map(O.fromUndefinedOr(following.stopped()), ({ unread }) => unread)).toEqual(O.some(Unread.Names()))
+    expect(O.map(O.fromUndefinedOr(following.stopped()), ({ unread }) => unread)).toEqual(
+      O.some(Unread.cases.Names.make({}))
+    )
   })
 
   it("refuses, and never throws, judgements nested past the stack: the records and choices nine hundred deep", () => {
@@ -358,7 +370,7 @@ describe("a law refuses what it cannot read within its depths, and never throws"
     ).toEqual(["steady"])
     const choices = nested(900, (inner) => `(y ?? ${inner})`, "x._tag")
     expect(readTags({ file: "a.ts", source: `const v = ${choices}\nf(v)` }).unread).toEqual(
-      O.some({ line: 1, unread: Unread.Nested() })
+      O.some({ line: 1, unread: Unread.cases.Nested.make({}) })
     )
   })
 })
@@ -384,7 +396,12 @@ describe("the words for each refusal fit its cause", () => {
   it("names, nesting, size and the parser's error", () => {
     expect(
       A.map(
-        [Unread.Names(), Unread.Nested(), Unread.Large(), Unread.Unparsed({ message: "Unexpected token" })],
+        [
+          Unread.cases.Names.make({}),
+          Unread.cases.Nested.make({}),
+          Unread.cases.Large.make({}),
+          Unread.cases.Unparsed.make({ message: "Unexpected token" })
+        ],
         unreadSentence
       )
     ).toEqual([

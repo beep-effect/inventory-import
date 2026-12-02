@@ -81,9 +81,7 @@ export const AtomNamesFinding = S.TaggedUnion({
   },
   Standing: {
     file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of names moved" })),
-    grew: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether its number rose above the ledger's, which is a new misnamed export" })
-    ),
+    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
     ...standingFindingFields()
   },
   Unread: unreadFindingCase()
@@ -108,7 +106,8 @@ export type AtomNamesFinding = typeof AtomNamesFinding.Type
 export declare namespace AtomNamesFinding {
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Refused"; readonly broken: boolean }
+    | { readonly _tag: "Broken" }
+    | { readonly _tag: "Unheld" }
     | { readonly _tag: "Unlisted"; readonly why: string }
     | {
         readonly _tag: "At"
@@ -117,7 +116,7 @@ export declare namespace AtomNamesFinding {
         readonly fault: AtomNameFault.Encoded
         readonly instead: string
       }
-    | { readonly _tag: "Standing"; readonly file: string; readonly grew: boolean; readonly words: string }
+    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
     | { readonly _tag: "Ledger"; readonly said: string }
     | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
@@ -149,10 +148,9 @@ export const atomNamesSentence: (finding: AtomNamesFinding) => Line = AtomNamesF
         ? `atom-names:check OK  every exported name of an atoms file is named for what it is (${notRead})`
         : `atom-names:check OK  no new misnamed export in an atoms file: ${atomNamesLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
     ),
-  Refused: ({ broken }) =>
-    broken
-      ? err(`atom-names:check FAIL  an atoms file exports a misnamed atom. Name each as its line says (${notRead}):`)
-      : err(`atom-names:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+  Broken: () =>
+    err(`atom-names:check FAIL  an atoms file exports a misnamed atom. Name each as its line says (${notRead}):`),
+  Unheld: () => err(`atom-names:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
   At: ({ place, ...at }) => err(`${place}  ${insteadOf(at)}`),
   Standing: ({ file, words }) => err(`${file}  ${words}`),
@@ -168,13 +166,14 @@ const answered = (input: {
   A.isReadonlyArrayNonEmpty(input.problems)
     ? A.prepend(
         input.problems,
-        AtomNamesFinding.cases.Refused.make({
-          broken: A.some(
-            input.problems,
-            (problem) =>
-              AtomNamesFinding.guards.At(problem) || (AtomNamesFinding.guards.Standing(problem) && problem.grew)
-          )
-        })
+        A.some(
+          input.problems,
+          (problem) =>
+            AtomNamesFinding.guards.At(problem) ||
+            (AtomNamesFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
+        )
+          ? AtomNamesFinding.cases.Broken.make({})
+          : AtomNamesFinding.cases.Unheld.make({})
       )
     : A.of(AtomNamesFinding.cases.Clean.make({ listed: input.listed }))
 
@@ -188,9 +187,8 @@ const againstLedger =
           onNone: () => A.empty<AtomNamesFinding>(),
           // A file that gained a name shows them all, so the new one is found among them.
           onSome: (words) => {
-            const grew = Standing.$is("Grew")(standing)
-            const said = AtomNamesFinding.cases.Standing.make({ file: at.file, words, grew })
-            return grew ? A.prepend(at.found, said) : A.of<AtomNamesFinding>(said)
+            const said = AtomNamesFinding.cases.Standing.make({ file: at.file, words, standing })
+            return Standing.guards.Grew(standing) ? A.prepend(at.found, said) : A.of<AtomNamesFinding>(said)
           }
         })
     })
@@ -226,18 +224,12 @@ export const atomNames = Effect.fn("AtomNames.atomNames")(function* (): Effect.f
 > {
   const ledger = yield* readLedger(atomNamesLedger)
   if (Result.isFailure(ledger)) {
-    return A.make(
-      AtomNamesFinding.cases.Refused.make({ broken: false }),
-      AtomNamesFinding.cases.Ledger.make({ said: ledger.failure })
-    )
+    return A.make(AtomNamesFinding.cases.Unheld.make({}), AtomNamesFinding.cases.Ledger.make({ said: ledger.failure }))
   }
   const packages = yield* uiPackages()
   const listed = yield* codeFiles((file) => isAtomsFile(file) && !isTest(file) && isUiFile(file, packages))
   if (Result.isFailure(listed)) {
-    return A.make(
-      AtomNamesFinding.cases.Refused.make({ broken: false }),
-      AtomNamesFinding.cases.Unlisted.make({ why: listed.failure })
-    )
+    return A.make(AtomNamesFinding.cases.Unheld.make({}), AtomNamesFinding.cases.Unlisted.make({ why: listed.failure }))
   }
   const files = listed.success
   const found = yield* Effect.forEach(files, (file) => Effect.map(namesIn(file), (names) => ({ file, found: names })), {

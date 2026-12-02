@@ -92,9 +92,7 @@ export const PropsTypesFinding = S.TaggedUnion({
   },
   Standing: {
     file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    grew: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether its number rose above the ledger's, which is a new place" })
-    ),
+    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
     ...standingFindingFields()
   },
   Unread: unreadFindingCase()
@@ -119,7 +117,8 @@ export type PropsTypesFinding = typeof PropsTypesFinding.Type
 export declare namespace PropsTypesFinding {
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Refused"; readonly broken: boolean }
+    | { readonly _tag: "Broken" }
+    | { readonly _tag: "Unheld" }
     | { readonly _tag: "Unlisted"; readonly why: string }
     | {
         readonly _tag: "At"
@@ -128,7 +127,7 @@ export declare namespace PropsTypesFinding {
         readonly fault: PropsFault.Encoded
         readonly written: string
       }
-    | { readonly _tag: "Standing"; readonly file: string; readonly grew: boolean; readonly words: string }
+    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
     | { readonly _tag: "Ledger"; readonly said: string }
     | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
@@ -190,12 +189,11 @@ export const propsTypesSentence: (finding: PropsTypesFinding) => Line = PropsTyp
         ? `props-types:check OK  every exported component takes <Component>Props, declared in its file (${notRead})`
         : `props-types:check OK  no new exported component takes props of another type: ${propsTypesLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
     ),
-  Refused: ({ broken }) =>
-    broken
-      ? err(
-          `props-types:check FAIL  an exported component takes props that are not <Component>Props declared in its file. Write what each line says (${notRead}):`
-        )
-      : err(`props-types:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+  Broken: () =>
+    err(
+      `props-types:check FAIL  an exported component takes props that are not <Component>Props declared in its file. Write what each line says (${notRead}):`
+    ),
+  Unheld: () => err(`props-types:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
   At: (at) => err(`${at.place}  ${insteadOf(at)}`),
   Standing: ({ file, words }) => err(`${file}  ${words}`),
@@ -211,13 +209,14 @@ const answered = (input: {
   A.isReadonlyArrayNonEmpty(input.problems)
     ? A.prepend(
         input.problems,
-        PropsTypesFinding.cases.Refused.make({
-          broken: A.some(
-            input.problems,
-            (problem) =>
-              PropsTypesFinding.guards.At(problem) || (PropsTypesFinding.guards.Standing(problem) && problem.grew)
-          )
-        })
+        A.some(
+          input.problems,
+          (problem) =>
+            PropsTypesFinding.guards.At(problem) ||
+            (PropsTypesFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
+        )
+          ? PropsTypesFinding.cases.Broken.make({})
+          : PropsTypesFinding.cases.Unheld.make({})
       )
     : A.of(PropsTypesFinding.cases.Clean.make({ listed: input.listed }))
 
@@ -231,9 +230,8 @@ const againstLedger =
           onNone: () => A.empty<PropsTypesFinding>(),
           // A file that gained a place shows them all, so the new one is found among them.
           onSome: (words) => {
-            const grew = Standing.$is("Grew")(standing)
-            const said = PropsTypesFinding.cases.Standing.make({ file: at.file, words, grew })
-            return grew ? A.prepend(at.found, said) : A.of<PropsTypesFinding>(said)
+            const said = PropsTypesFinding.cases.Standing.make({ file: at.file, words, standing })
+            return Standing.guards.Grew(standing) ? A.prepend(at.found, said) : A.of<PropsTypesFinding>(said)
           }
         })
     })
@@ -271,7 +269,7 @@ export const propsTypes = Effect.fn("PropsTypes.propsTypes")(function* (): Effec
   const ledger = yield* readLedger(propsTypesLedger)
   if (Result.isFailure(ledger)) {
     return A.make(
-      PropsTypesFinding.cases.Refused.make({ broken: false }),
+      PropsTypesFinding.cases.Unheld.make({}),
       PropsTypesFinding.cases.Ledger.make({ said: ledger.failure })
     )
   }
@@ -280,7 +278,7 @@ export const propsTypes = Effect.fn("PropsTypes.propsTypes")(function* (): Effec
   const listed = yield* codeFiles(isPropsTypesFile(sources))
   if (Result.isFailure(listed)) {
     return A.make(
-      PropsTypesFinding.cases.Refused.make({ broken: false }),
+      PropsTypesFinding.cases.Unheld.make({}),
       PropsTypesFinding.cases.Unlisted.make({ why: listed.failure })
     )
   }

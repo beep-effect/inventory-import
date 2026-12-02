@@ -106,7 +106,7 @@ export const readUnchecked = (input: { readonly file: string; readonly source: s
   if (O.isSome(refused)) return unreadAt(refused.value)
   const whole = parsedAs({ file, source })
   if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) })
+  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
   const all = nodesOf(whole.program.value)
   const decodes = A.flatMap(
     A.filter(all, (node) => node.type === "CallExpression" && isDecodeCall(node)),

@@ -593,7 +593,8 @@ export const readStatements = <Form>(input: {
   const whole = parsedAs({ file, source })
   if (O.isSome(whole.failed)) return unreadAt(whole.failed.value, {})
   // The parser gives a program for any text; were it ever to give none, the file is refused, not passed.
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) }, {})
+  if (O.isNone(whole.program))
+    return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) }, {})
   const found: Array<StatementAt<Form>> = A.map(find.inTree(whole.program.value), ({ at, form }) => ({
     line: lineAt(at),
     form,

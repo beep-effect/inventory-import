@@ -85,9 +85,7 @@ export const WordsFinding = S.TaggedUnion({
   },
   Standing: {
     file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    grew: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether its number rose above the ledger's, which is a new place" })
-    ),
+    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
     ...standingFindingFields()
   },
   Unread: unreadFindingCase()
@@ -113,7 +111,8 @@ export type WordsFinding = typeof WordsFinding.Type
 export declare namespace WordsFinding {
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Refused"; readonly broken: boolean }
+    | { readonly _tag: "Broken" }
+    | { readonly _tag: "Unheld" }
     | { readonly _tag: "Unlisted"; readonly why: string }
     | {
         readonly _tag: "At"
@@ -122,7 +121,7 @@ export declare namespace WordsFinding {
         readonly kind: WordsKind.Encoded
         readonly tables: boolean
       }
-    | { readonly _tag: "Standing"; readonly file: string; readonly grew: boolean; readonly words: string }
+    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
     | { readonly _tag: "Ledger"; readonly said: string }
     | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
@@ -163,12 +162,11 @@ export const wordsSentence: (finding: WordsFinding) => Line = WordsFinding.match
         ? `words:check OK  every ...Words value is a table in a .data.ts and every ...Sentence function is in a .rules.ts (${notRead})`
         : `words:check OK  no new ...Words value outside a table in a .data.ts and no new ...Sentence function outside a .rules.ts: ${wordsLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
     ),
-  Refused: ({ broken }) =>
-    broken
-      ? err(
-          `words:check FAIL  a ...Words value is not a table in a .data.ts, or a ...Sentence function is not in a .rules.ts. Write what each line says instead (${notRead}):`
-        )
-      : err(`words:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+  Broken: () =>
+    err(
+      `words:check FAIL  a ...Words value is not a table in a .data.ts, or a ...Sentence function is not in a .rules.ts. Write what each line says instead (${notRead}):`
+    ),
+  Unheld: () => err(`words:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
   At: ({ kind, name, place, tables }) => err(`${place}  ${insteadOf({ kind, name, tables })}`),
   Standing: ({ file, words }) => err(`${file}  ${words}`),
@@ -198,12 +196,14 @@ const answered = (input: {
   A.isReadonlyArrayNonEmpty(input.problems)
     ? A.prepend(
         input.problems,
-        WordsFinding.cases.Refused.make({
-          broken: A.some(
-            input.problems,
-            (problem) => WordsFinding.guards.At(problem) || (WordsFinding.guards.Standing(problem) && problem.grew)
-          )
-        })
+        A.some(
+          input.problems,
+          (problem) =>
+            WordsFinding.guards.At(problem) ||
+            (WordsFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
+        )
+          ? WordsFinding.cases.Broken.make({})
+          : WordsFinding.cases.Unheld.make({})
       )
     : A.of(WordsFinding.cases.Clean.make({ listed: input.listed }))
 
@@ -217,9 +217,8 @@ const againstLedger =
           onNone: () => A.empty<WordsFinding>(),
           // A file that gained a place shows them all, so the new one is found among them.
           onSome: (words) => {
-            const grew = Standing.$is("Grew")(standing)
-            const said = WordsFinding.cases.Standing.make({ file: at.file, words, grew })
-            return grew ? A.prepend(at.found, said) : A.of<WordsFinding>(said)
+            const said = WordsFinding.cases.Standing.make({ file: at.file, words, standing })
+            return Standing.guards.Grew(standing) ? A.prepend(at.found, said) : A.of<WordsFinding>(said)
           }
         })
     })
@@ -269,18 +268,12 @@ export const words = Effect.fn("Words.words")(function* (): Effect.fn.Return<
 > {
   const ledger = yield* readLedger(wordsLedger)
   if (Result.isFailure(ledger)) {
-    return A.make(
-      WordsFinding.cases.Refused.make({ broken: false }),
-      WordsFinding.cases.Ledger.make({ said: ledger.failure })
-    )
+    return A.make(WordsFinding.cases.Unheld.make({}), WordsFinding.cases.Ledger.make({ said: ledger.failure }))
   }
   const packages = yield* uiPackages()
   const listed = yield* codeFiles(isWordsRead(packages))
   if (Result.isFailure(listed)) {
-    return A.make(
-      WordsFinding.cases.Refused.make({ broken: false }),
-      WordsFinding.cases.Unlisted.make({ why: listed.failure })
-    )
+    return A.make(WordsFinding.cases.Unheld.make({}), WordsFinding.cases.Unlisted.make({ why: listed.failure }))
   }
   const files = listed.success
   const found = yield* Effect.forEach(

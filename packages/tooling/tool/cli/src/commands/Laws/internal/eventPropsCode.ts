@@ -472,7 +472,7 @@ export const readEventProps = (input: { readonly file: string; readonly source: 
   if (O.isSome(refused)) return unreadAt(refused.value)
   const whole = parsedAs({ file, source })
   if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) })
+  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
   const program = whole.program.value
   const body = nodes(program["body"])
   const declared = declaredTypesOf(body)

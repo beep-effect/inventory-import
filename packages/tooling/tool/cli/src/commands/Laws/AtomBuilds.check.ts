@@ -109,9 +109,7 @@ export const AtomBuildsFinding = S.TaggedUnion({
   },
   Standing: {
     file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    grew: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether its number rose above the ledger's, which is a new place" })
-    ),
+    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
     ...standingFindingFields()
   },
   Unread: unreadFindingCase(),
@@ -140,7 +138,8 @@ export type AtomBuildsFinding = typeof AtomBuildsFinding.Type
 export declare namespace AtomBuildsFinding {
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number; readonly home: string }
-    | { readonly _tag: "Refused"; readonly broken: boolean }
+    | { readonly _tag: "Broken" }
+    | { readonly _tag: "Unheld" }
     | { readonly _tag: "Unlisted"; readonly why: string }
     | {
         readonly _tag: "At"
@@ -149,7 +148,7 @@ export declare namespace AtomBuildsFinding {
         readonly fault: AtomBuildFault.Encoded
         readonly home: string
       }
-    | { readonly _tag: "Standing"; readonly file: string; readonly grew: boolean; readonly words: string }
+    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
     | { readonly _tag: "Ledger"; readonly said: string }
     | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
     | { readonly _tag: "Home"; readonly said: string }
@@ -182,12 +181,11 @@ export const atomBuildsSentence: (finding: AtomBuildsFinding) => Line = AtomBuil
         ? `atom-builds:check OK  every atom is built in a .atoms.ts or a .runtime.ts, and Atom.family is called only in ${home}, which declares perKey (${notRead})`
         : `atom-builds:check OK  no new atom built outside a .atoms.ts or a .runtime.ts, nor Atom.family outside ${home}, which declares perKey: ${atomBuildsLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
     ),
-  Refused: ({ broken }) =>
-    broken
-      ? err(
-          `atom-builds:check FAIL  an atom is built outside a .atoms.ts or a .runtime.ts, or keyed with Atom.family. Do what each line says (${notRead}):`
-        )
-      : err(`atom-builds:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+  Broken: () =>
+    err(
+      `atom-builds:check FAIL  an atom is built outside a .atoms.ts or a .runtime.ts, or keyed with Atom.family. Do what each line says (${notRead}):`
+    ),
+  Unheld: () => err(`atom-builds:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
   At: ({ place, ...at }) => err(`${place}  ${insteadOf(at)}`),
   Standing: ({ file, words }) => err(`${file}  ${words}`),
@@ -205,13 +203,14 @@ const answered = (input: {
   A.isReadonlyArrayNonEmpty(input.problems)
     ? A.prepend(
         input.problems,
-        AtomBuildsFinding.cases.Refused.make({
-          broken: A.some(
-            input.problems,
-            (problem) =>
-              AtomBuildsFinding.guards.At(problem) || (AtomBuildsFinding.guards.Standing(problem) && problem.grew)
-          )
-        })
+        A.some(
+          input.problems,
+          (problem) =>
+            AtomBuildsFinding.guards.At(problem) ||
+            (AtomBuildsFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
+        )
+          ? AtomBuildsFinding.cases.Broken.make({})
+          : AtomBuildsFinding.cases.Unheld.make({})
       )
     : A.of(AtomBuildsFinding.cases.Clean.make({ listed: input.listed, home: input.home }))
 
@@ -225,9 +224,8 @@ const againstLedger =
           onNone: () => A.empty<AtomBuildsFinding>(),
           // A file that gained a build shows them all, so the new one is found among them.
           onSome: (words) => {
-            const grew = Standing.$is("Grew")(standing)
-            const said = AtomBuildsFinding.cases.Standing.make({ file: at.file, words, grew })
-            return grew ? A.prepend(at.found, said) : A.of<AtomBuildsFinding>(said)
+            const said = AtomBuildsFinding.cases.Standing.make({ file: at.file, words, standing })
+            return Standing.guards.Grew(standing) ? A.prepend(at.found, said) : A.of<AtomBuildsFinding>(said)
           }
         })
     })
@@ -325,17 +323,17 @@ export const atomBuilds = Effect.fn("AtomBuilds.atomBuilds")(function* (): Effec
   const ledger = yield* readLedger(atomBuildsLedger)
   if (Result.isFailure(ledger)) {
     return A.make(
-      AtomBuildsFinding.cases.Refused.make({ broken: false }),
+      AtomBuildsFinding.cases.Unheld.make({}),
       AtomBuildsFinding.cases.Ledger.make({ said: ledger.failure })
     )
   }
   const home = yield* perKeyHome()
-  if (Result.isFailure(home)) return A.make(AtomBuildsFinding.cases.Refused.make({ broken: false }), home.failure)
+  if (Result.isFailure(home)) return A.make(AtomBuildsFinding.cases.Unheld.make({}), home.failure)
   const packages = yield* uiPackages()
   const listed = yield* codeFiles(atomBuildsRead(packages))
   if (Result.isFailure(listed)) {
     return A.make(
-      AtomBuildsFinding.cases.Refused.make({ broken: false }),
+      AtomBuildsFinding.cases.Unheld.make({}),
       AtomBuildsFinding.cases.Unlisted.make({ why: listed.failure })
     )
   }

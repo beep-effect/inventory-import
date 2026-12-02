@@ -204,9 +204,7 @@ export const BlockFilesFinding = S.TaggedUnion({
   },
   Standing: {
     file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of lines moved" })),
-    grew: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether its number rose above the ledger's, which is code that breaks the law" })
-    ),
+    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
     words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
   },
   Ledger: {
@@ -224,6 +222,9 @@ export const BlockFilesFinding = S.TaggedUnion({
  * @category models
  */
 export type BlockFilesFinding = typeof BlockFilesFinding.Type
+
+/** The ledger's standing, named apart from the `Standing` case inside the finding's namespace. */
+type LedgerStandingEncoded = Standing.Encoded
 
 /** The encoded value of `BlockFilesFinding`, written out, and each of its cases. */
 export declare namespace BlockFilesFinding {
@@ -316,7 +317,7 @@ export declare namespace BlockFilesFinding {
     export interface Encoded {
       readonly _tag: "Standing"
       readonly file: string
-      readonly grew: boolean
+      readonly standing: LedgerStandingEncoded
       readonly words: string
     }
   }
@@ -1385,14 +1386,14 @@ export const heldToLedger: {
         {
           onNone: () => A.empty<BlockFilesFinding>(),
           onSome: ({ standing, words }) =>
-            A.of<BlockFilesFinding>(
-              BlockFilesFinding.cases.Standing.make({ file, words, grew: Standing.$is("Grew")(standing) })
-            )
+            A.of<BlockFilesFinding>(BlockFilesFinding.cases.Standing.make({ file, words, standing }))
         }
       )
     )
     const grown = A.filterMap(standings, (finding) =>
-      BlockFilesFinding.guards.Standing(finding) && finding.grew ? Result.succeed(finding.file) : Result.failVoid
+      BlockFilesFinding.guards.Standing(finding) && Standing.guards.Grew(finding.standing)
+        ? Result.succeed(finding.file)
+        : Result.failVoid
     )
     const kept = A.filter(findings, (finding) =>
       O.match(counted(finding), {

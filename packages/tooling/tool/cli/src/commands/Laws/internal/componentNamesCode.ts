@@ -371,7 +371,7 @@ export const readComponentNames = (input: { readonly file: string; readonly sour
   if (O.isSome(refused)) return unreadAt(refused.value)
   const whole = parsedAs({ file, source })
   if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) })
+  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
   const components = uiComponentsOf({ program: whole.program.value, source, depth: "top" })
   // A screen is read at every depth; a component file's rule binds its exports, which are at the top.
   const nested =

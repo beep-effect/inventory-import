@@ -62,7 +62,12 @@ export const maxChain = 4000
 /** The largest file a law reads, in characters: ten times our largest source file (98,433). */
 export const maxFileSize = 1_000_000
 
-const UnreadCause = S.TaggedUnion({
+/**
+ * Why a law did not read a file.
+ *
+ * @category schemas
+ */
+export const Unread = S.TaggedUnion({
   Names: {},
   Nested: {},
   Large: {},
@@ -74,25 +79,23 @@ const UnreadCause = S.TaggedUnion({
 )
 
 /** Why a law did not read a file. */
-type UnreadCause = typeof UnreadCause.Type
-export type Unread = UnreadCause
+export type Unread = typeof Unread.Type
 
-/** Constructors and matcher derived from the scan evidence schema. */
-export const Unread = {
-  schema: UnreadCause,
-  Names: () => UnreadCause.cases.Names.make({}),
-  Nested: () => UnreadCause.cases.Nested.make({}),
-  Large: () => UnreadCause.cases.Large.make({}),
-  Unparsed: (input: { readonly message: string }) => UnreadCause.cases.Unparsed.make(input),
-  $match: UnreadCause.match
+/** The encoded value of `Unread`, written out. */
+export declare namespace Unread {
+  export type Encoded =
+    | { readonly _tag: "Names" }
+    | { readonly _tag: "Nested" }
+    | { readonly _tag: "Large" }
+    | { readonly _tag: "Unparsed"; readonly message: string }
 }
 
 /**
  * What a law says of a file it did not read, for each reason.
  *
- * @example unreadSentence(Unread.Large()) // "the file is longer than the 1000000 characters a law reads: split it"
+ * @example unreadSentence(Unread.cases.Large.make({})) // "the file is longer than the 1000000 characters a law reads: split it"
  */
-export const unreadSentence: (unread: UnreadCause) => string = Unread.$match({
+export const unreadSentence: (unread: Unread) => string = Unread.match({
   Names: () =>
     "the names here lead into each other too far for the law to read in the steps it allows a file this long: write it with fewer steps (one name for one value, given where it is used)",
   Nested: () =>
@@ -106,7 +109,7 @@ export const scanEvidence = {
   unread: S.Option(
     S.Struct({
       line: S.Int.pipe(S.annotateKey({ description: "The line where reading stopped, from one" })),
-      unread: UnreadCause.pipe(S.annotateKey({ description: "Why the scanner stopped" }))
+      unread: Unread.pipe(S.annotateKey({ description: "Why the scanner stopped" }))
     })
   ),
   steps: S.Int.pipe(S.annotateKey({ description: "The total reading steps across all passes" })),
@@ -117,7 +120,7 @@ export const scanEvidence = {
 /** Where a law stopped reading a file, and why. */
 export interface Stopped {
   readonly at: number
-  readonly unread: UnreadCause
+  readonly unread: Unread
 }
 
 /** What a law has spent on one file, where it was reading, and the steps and depths it may still take. */
@@ -170,14 +173,14 @@ export const budgetOf = (input: { readonly length: number; readonly perCharacter
   let nestedMost = 0
   let at = 0
   let stopped: Stopped | undefined
-  const stop = (unread: UnreadCause): false => {
+  const stop = (unread: Unread): false => {
     if (stopped === undefined) stopped = { at, unread }
     return false
   }
   const tick = ({ count = 1, at: offset }: { readonly count?: number; readonly at?: number }): boolean => {
     if (stopped !== undefined) return false
     if (offset !== undefined) at = offset
-    if (steps + count > limit) return stop(Unread.Names())
+    if (steps + count > limit) return stop(Unread.cases.Names.make({}))
     steps += count
     return true
   }
@@ -188,8 +191,8 @@ export const budgetOf = (input: { readonly length: number; readonly perCharacter
     if (stopped !== undefined) return false
     if (offset !== undefined) at = offset
     if (!tick({})) return false
-    if (follows && depth >= maxDepth) return stop(Unread.Names())
-    if (nesting >= maxNesting) return stop(Unread.Nested())
+    if (follows && depth >= maxDepth) return stop(Unread.cases.Names.make({}))
+    if (nesting >= maxNesting) return stop(Unread.cases.Nested.make({}))
     nesting += 1
     if (nesting > nestedMost) nestedMost = nesting
     if (follows) {
@@ -234,7 +237,7 @@ export const parseFailure = (
       O.map(A.head(first.labels), (label) => label.start),
       () => 0
     ),
-    unread: Unread.Unparsed({ message: first.message })
+    unread: Unread.cases.Unparsed.make({ message: first.message })
   }))
 
 // What the scan tells apart.
@@ -300,9 +303,9 @@ const beforeRegex = [
  */
 export const unreadable = (source: string): Stopped | undefined => {
   const length = source.length
-  if (length > maxFileSize) return { at: 0, unread: Unread.Large() }
+  if (length > maxFileSize) return { at: 0, unread: Unread.cases.Large.make({}) }
   const charAt = (offset: number): string => source[offset] ?? ""
-  const nested = (offset: number): Stopped => ({ at: offset, unread: Unread.Nested() })
+  const nested = (offset: number): Stopped => ({ at: offset, unread: Unread.cases.Nested.make({}) })
   // For each bracket open, whether it is a template's `${`, and whether it is a statement's head (`if (`); what each
   // has chained since it last ended; and for each element written in it and not yet closed (`<p`, or a type's `<T`,
   // which never is), what it had chained before.

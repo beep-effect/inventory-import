@@ -575,7 +575,7 @@ const treeOf = (input: { readonly file: string; readonly source: string }): Resu
   if (O.isSome(whole.failed)) return Result.fail(whole.failed.value)
   return Result.fromOption(whole.program, (): Stopped => ({
     at: 0,
-    unread: Unread.Unparsed({ message: "no program" })
+    unread: Unread.cases.Unparsed.make({ message: "no program" })
   }))
 }
 

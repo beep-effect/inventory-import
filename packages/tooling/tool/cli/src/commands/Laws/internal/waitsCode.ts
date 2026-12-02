@@ -158,7 +158,7 @@ export const readWaits = (input: { readonly file: string; readonly source: strin
   if (O.isSome(refused)) return unreadAt(refused.value)
   const whole = parsedAs({ file, source })
   if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) })
+  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
   const test = isTest(file)
   const found = A.flatMap(nodesOf(whole.program.value), (node): ReadonlyArray<WaitAt> =>
     O.match(kindOf({ node, test }), {
