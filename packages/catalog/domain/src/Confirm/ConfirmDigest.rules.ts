@@ -115,8 +115,11 @@ export const confirmPicture = (input: {
       row: row.id,
       sku: row.values.sku,
       name: row.values.name,
+      // A row still waiting for a decision is compared too: a Replace sent with the press replaces the item the screen
+      // showed, so an edit of it on the Items page since then must change what the press names (decisions/2026-12-01-
+      // confirm-asks-again-when-an-item-it-would-replace-changed-since-the-preview.md).
       compared:
-        row.update || ReviewedRow.guards.already(row)
+        row.update || ReviewedRow.guards.already(row) || ReviewedRow.guards.decision(row)
           ? O.map(
               O.flatMap(row.comparedSku, (key) => HashMap.get(stored, key)),
               (item) =>
@@ -142,8 +145,8 @@ export const confirmPicture = (input: {
 
 /**
  * SHA-256 hex of rows sorted by row id (including part), with the reviewed SKU and name, outcome, replacement flag, every field
- * of the item to be written, reasons and the row kept instead, if any. For a replacement or an already-there
- * comparison, it also covers the compared item's id, revision and every item field. Rows already imported by
+ * of the item to be written, reasons and the row kept instead, if any. For a replacement, an already-there
+ * comparison or a row still waiting for a decision, it also covers the compared item's id, revision and every item field. Rows already imported by
  * this import are identified by their row id and already-there outcome. Author names and storage timestamps
  * are outside the digest.
  */
