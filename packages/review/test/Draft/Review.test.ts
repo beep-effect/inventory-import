@@ -1644,7 +1644,8 @@ describe("records with a parent: label, choices, rowAction, and undo across view
   it("uses one direct choice and preserves the pick prompt for every choice count", () => {
     const first = Choice.make({ value: "1", label: "One" })
     const second = Choice.make({ value: "2", label: "Two" })
-    for (const choices of [O.none(), O.some([]), O.some([first]), O.some([first, second])]) {
+    // A pick with no choices is refused (answer 8, `EmptyValues.test.ts`).
+    for (const choices of [O.none(), O.some([first]), O.some([first, second])]) {
       for (const [ask, prompt] of [
         [O.none(), "Choose"],
         [O.some("Pick a number"), "Pick a number"],

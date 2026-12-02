@@ -44,7 +44,8 @@ import {
   rowName,
   rowsWord,
   shownWith,
-  valueText
+  valueText,
+  whyShown
 } from "../Draft/DraftWords.rules.ts"
 import { decided } from "../Draft/Lines.rules.ts"
 import { Entry } from "../Draft/values/Entry.value.ts"
@@ -340,7 +341,7 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
                   onNone: () => null,
                   onSome: (present) => (
                     <span className="flex flex-col gap-1.5">
-                      <span className="text-sm text-muted-foreground">{present.why.basis}</span>
+                      <span className="text-sm text-muted-foreground">{whyShown(present.why).basis}</span>
                       <Button
                         variant="outline"
                         size="touch"

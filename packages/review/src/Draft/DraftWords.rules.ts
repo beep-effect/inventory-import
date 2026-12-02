@@ -24,6 +24,7 @@ import type { ProblemKind } from "../Region/values/ProblemKind.value.ts"
 import type { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
 import { ReviewRow } from "../Region/values/ReviewRow.value.ts"
 import type { ReviewWords } from "../Region/values/ReviewWords.value.ts"
+import { isSaid } from "../Region/values/SaidText.value.ts"
 import { Why } from "../Region/values/Why.value.ts"
 import { ReviewText } from "./ReviewText.rules.ts"
 import { AppliedHow } from "./values/AppliedHow.value.ts"
@@ -84,11 +85,14 @@ export const reasonOf = (input: {
     if (O.isSome(fix) && Str.isNonEmpty(fix.value.why.basis)) return fix.value.why.basis
     return O.match(HashMap.get(input.kinds, problem.kind), {
       onNone: () => problem.kind,
-      onSome: (kind) => O.match(kind.help, { onNone: () => kind.label, onSome: (help) => help })
+      // A blank help is absent: the kind's label says it instead, so no Reason cell is empty (Benjamin, 2026-12-01).
+      onSome: (kind) => O.match(O.filter(kind.help, isSaid), { onNone: () => kind.label, onSome: (help) => help })
     })
   }
   return RowView.match(input.view, {
-    out: (view) => O.match(view.leftOut, { onNone: () => words.out, onSome: (why) => why }),
+    // A blank sentence from the caller's rule is absent: the status word says it, so no Reason cell is empty
+    // (Benjamin, 2026-12-01). The row stays left out either way.
+    out: (view) => O.match(O.filter(view.leftOut, isSaid), { onNone: () => words.out, onSome: (why) => why }),
     stored: () => words.stored,
     ready: () => "",
     needs: problemReason,
@@ -239,6 +243,36 @@ export const shownWith = dual<
 export const whyWordCount = (why: { readonly basis: Why["basis"]; readonly detail: Why["detail"] }): number => {
   const count = (text: string) => A.length(A.filter(Str.split(text, /\s+/), Str.isNonEmpty))
   return count(why.basis) + O.match(why.detail, { onNone: () => 0, onSome: count })
+}
+
+/** The most words a "Why?" answer shows, heading excluded. */
+const whyWordBudget = 25
+
+const wordsOf = (text: string): ReadonlyArray<string> => A.filter(Str.split(text, /\s+/), Str.isNonEmpty)
+
+/**
+ * A "Why?" answer as the screen shows it: whole within 25 words, else cut there with an ellipsis. The cap is for the
+ * eye only: a model's longer evidence never holds a row back (Benjamin, 2026-12-01).
+ *
+ * @example whyShown({ basis: "Seven rows use Washer.", detail: O.none() }) // { basis: "Seven rows use Washer.", detail: none }
+ */
+export const whyShown = (why: {
+  readonly basis: Why["basis"]
+  readonly detail: Why["detail"]
+}): { readonly basis: string; readonly detail: O.Option<string> } => {
+  const basis = wordsOf(why.basis)
+  if (A.length(basis) > whyWordBudget)
+    return { basis: `${A.join(A.take(basis, whyWordBudget), " ")}…`, detail: O.none() }
+  const left = whyWordBudget - A.length(basis)
+  return O.match(why.detail, {
+    onNone: () => ({ basis: why.basis, detail: O.none() }),
+    onSome: (detail) => {
+      const words = wordsOf(detail)
+      if (A.length(words) <= left) return { basis: why.basis, detail: O.some(detail) }
+      if (left === 0) return { basis: `${why.basis}…`, detail: O.none() }
+      return { basis: why.basis, detail: O.some(`${A.join(A.take(words, left), " ")}…`) }
+    }
+  })
 }
 
 /** "1 row", "5 rows". */

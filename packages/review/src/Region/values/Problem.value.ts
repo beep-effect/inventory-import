@@ -68,13 +68,17 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
-    rivals: S.Array(RowKey).pipe(
-      S.annotateKey({
-        description: "Rows that cannot all be imported (copies). Keeping this row leaves those out."
-      }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    )
+    rivals: S.Array(RowKey)
+      .check(S.isMinLength(1))
+      .pipe(
+        S.annotateKey({
+          description:
+            "Rows that cannot all be imported (copies). Keeping this row leaves those out. Never empty: a problem with " +
+            "no rival would make the row Ready without a word (Benjamin, 2026-12-01)."
+        }),
+        S.OptionFromOptionalKey,
+        S.withConstructorDefault(Effect.succeedNone)
+      )
   }).pipe($I.annoteSchema("Problem", { description: "Why a row needs the person, and what would settle it" }))
 ) {
   /** The cell the problem is in, when it is in one. */

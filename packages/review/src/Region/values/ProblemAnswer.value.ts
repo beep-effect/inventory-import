@@ -47,9 +47,15 @@ export const ProblemAnswer = AnswerKind.toTaggedUnion("kind")({
   },
   pick: {
     column: ColumnKey.pipe(S.annotateKey({ description: "The cell the picked value is written to" })),
-    choices: S.Array(Choice).pipe(
-      S.annotateKey({ description: "The values the person chooses between, as equal buttons, none proposed" })
-    )
+    choices: S.Array(Choice)
+      .check(S.isMinLength(1))
+      .pipe(
+        S.annotateKey({
+          description:
+            "The values the person chooses between, as equal buttons, none proposed. Never empty: a picker with no " +
+            "answers would leave the person nothing to press (Benjamin, 2026-12-01)."
+        })
+      )
   },
   type: {
     column: ColumnKey.pipe(S.annotateKey({ description: "The cell the person types a value into" }))
