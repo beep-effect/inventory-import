@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -15,6 +16,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 const $I = $RepoCliId.create("commands/Release/ReleaseVersion.rules")
 
@@ -135,15 +137,39 @@ export const releaseLineOf = (branch: string): O.Option<ReleaseLine> => S.decode
 export const pickedTitle = "Picked with changes"
 
 /** The commit kinds the notes name, in the order they are listed. */
-const sections: ReadonlyArray<readonly [string, string]> = [
-  ["feat", "Added"],
-  ["fix", "Fixed"],
-  ["perf", "Faster"],
-  ["refactor", "Changed underneath"],
-  ["docs", "Documents"],
-  ["test", "Tests"],
-  ["chore", "Upkeep"]
-]
+const CommitType = LiteralKit(["feat", "fix", "perf", "refactor", "docs", "test", "chore"]).pipe(
+  $I.annoteSchema("CommitType", { description: "A conventional commit kind the release notes name" })
+)
+type CommitType = typeof CommitType.Type
+
+/** The heading each commit kind is listed under. */
+const sectionTitle = CommitType.match({
+  feat: () => "Added",
+  fix: () => "Fixed",
+  perf: () => "Faster",
+  refactor: () => "Changed underneath",
+  docs: () => "Documents",
+  test: () => "Tests",
+  chore: () => "Upkeep"
+})
+
+/** A commit's subject as the notes read it: of a kind they name, or anything else, listed under "Other". */
+type Subject = Data.TaggedEnum<{
+  readonly Typed: { readonly type: CommitType; readonly text: string }
+  readonly Other: { readonly text: string }
+}>
+const Subject = Data.taggedEnum<Subject>()
+
+/** A subject read once: its conventional kind and text, when the kind is one the notes name. */
+const subjectOf = (subject: string): Subject =>
+  O.match(Str.match(/^([a-z]+)(?:\([^)]*\))?!?: (.+)$/)(subject), {
+    onNone: () => Subject.Other({ text: subject }),
+    onSome: (found) => {
+      const text = `${found[2]}`
+      const type = `${found[1]}`
+      return S.is(CommitType)(type) ? Subject.Typed({ type, text }) : Subject.Other({ text })
+    }
+  })
 
 class NotesRequest extends S.Opaque<NotesRequest, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -168,16 +194,13 @@ class NotesRequest extends S.Opaque<NotesRequest, { readonly brand: unique symbo
 export const notesOf = (request: (typeof NotesRequest)["~type.make.in"]): string => {
   const input = NotesRequest.make(request)
   const kept = A.filter(input.subjects, (subject) => !Str.startsWith("Merge ")(subject))
-  const typed = A.map(kept, (subject) =>
-    O.match(Str.match(/^([a-z]+)(?:\([^)]*\))?!?: (.+)$/)(subject), {
-      onNone: () => ({ type: "other", text: subject }),
-      onSome: (found) => ({ type: `${found[1]}`, text: `${found[2]}` })
-    })
-  )
-  const known = A.map(sections, ([type]) => type)
+  const typed = A.map(kept, subjectOf)
   const groups = A.append(
-    A.map(sections, ([type, title]) => [title, A.filter(typed, (one) => one.type === type)] as const),
-    ["Other", A.filter(typed, (one) => !A.contains(known, one.type))] as const
+    A.map(
+      CommitType.literals,
+      (type) => [sectionTitle(type), A.filter(typed, (one) => Subject.$is("Typed")(one) && one.type === type)] as const
+    ),
+    ["Other", A.filter(typed, Subject.$is("Other"))] as const
   )
   const listed = A.filter(groups, ([, commits]) => A.isReadonlyArrayNonEmpty(commits))
   const body = A.isReadonlyArrayNonEmpty(listed)
