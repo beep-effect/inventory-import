@@ -66,6 +66,21 @@ import { PatternReading, readPatternKey } from "./internal/patternKeysCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Boundaries.rules")
 
+/** A TypeScript module the boundaries law reads in a package's `src/` and `test/`: `.ts`, `.mts` or `.tsx`. */
+const ModuleFile = S.String.check(S.isPattern(/\.(m?ts|tsx)$/, { expected: "a .ts, .mts or .tsx file" })).pipe(
+  $I.annoteSchema("ModuleFile", { description: "A TypeScript module the boundaries law reads in src/ and test/" })
+)
+
+/** A code file at the repository's root: JavaScript or TypeScript, of any module kind. */
+const RootCodeFile = S.String.check(
+  S.isPattern(/\.(c?m?[jt]s|tsx)$/, { expected: "a JavaScript or TypeScript file" })
+).pipe($I.annoteSchema("RootCodeFile", { description: "A code file at the repository's root, of any module kind" }))
+
+/** A code file beside a package's `src/`, in its `scripts/` or at its root: `.js`, `.mjs`, `.ts`, `.mts` or `.tsx`. */
+const BesideCodeFile = S.String.check(
+  S.isPattern(/\.(m?[jt]s|tsx)$/, { expected: "a .js, .mjs, .ts, .mts or .tsx file" })
+).pipe($I.annoteSchema("BesideCodeFile", { description: "A code file in a package's scripts/ or at its root" }))
+
 /**
  * What `laws boundaries` finds: every workspace within its row, or a refusal and each import or declaration against
  * it.
@@ -596,7 +611,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
     dir: string
   ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
     const files = yield* repo.files(dir)
-    return A.filter(files, (file) => !Str.includes("/node_modules/")(file) && /\.(m?ts|tsx)$/.test(file))
+    return A.filter(files, (file) => !Str.includes("/node_modules/")(file) && S.is(ModuleFile)(file))
   })
   // The scratchpad: its folder, and its package's name when it is there.
   const scratchDir = repo.join(repo.root, scratchpadFolder)
@@ -668,7 +683,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
   // The repository's own files at its root (alchemy.run.ts is what a deploy runs) and its own package.json.
   const rootEntries = yield* repo.entries(repo.root)
   const rootFiles = A.map(
-    A.filter(rootEntries, (entry) => !entry.directory && /\.(c?m?[jt]s|tsx)$/.test(entry.name)),
+    A.filter(rootEntries, (entry) => !entry.directory && S.is(RootCodeFile)(entry.name)),
     (entry) => entry.path
   )
   const fromRootFiles = yield* Effect.forEach(
@@ -763,13 +778,13 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
       const underScripts = yield* repo.files(repo.join(workspace.dir, "scripts"))
       const inScripts = A.filter(
         underScripts,
-        (file) => !Str.includes("/node_modules/")(file) && /\.(m?[jt]s|tsx)$/.test(file)
+        (file) => !Str.includes("/node_modules/")(file) && S.is(BesideCodeFile)(file)
       )
       const atRoot = yield* repo.entries(workspace.dir)
       const beside = A.appendAll(
         inScripts,
         A.map(
-          A.filter(atRoot, (entry) => !entry.directory && /\.(m?[jt]s|tsx)$/.test(entry.name)),
+          A.filter(atRoot, (entry) => !entry.directory && S.is(BesideCodeFile)(entry.name)),
           (entry) => entry.path
         )
       )
