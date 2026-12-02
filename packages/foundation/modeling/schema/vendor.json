@@ -162,6 +162,7 @@
   ],
   "local": [
     "src/Wire.schema.ts",
+    "test/Wire.openapi.test.ts",
     "test/support/fcRuns.ts"
   ]
 }
