@@ -10,7 +10,6 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
-import * as SchemaTransformation from "effect/SchemaTransformation"
 
 /** Key annotations with a description for the encoded side. */
 type DescribedKey = S.Annotations.Key<never> & { readonly description: string }
@@ -47,7 +46,7 @@ export const nullAsNone: {
 /**
  * `S.OptionFromOptionalKey` for a struct field, with the field's description, last in the field's pipe: a key the
  * wire leaves out is `None` in code. As with `nullAsNone`, the sentence is put on both sides, so the OpenAPI document
- * says it.
+ * says it, also for a schema that transforms its input (a number read from text, an instant from ISO text).
  *
  * **Example** (Which of a row's items this is, left out for a row that is one item)
  *
@@ -64,12 +63,15 @@ export const absentAsNone: {
   <Value extends S.Top>(schema: Value, key: { readonly description: string }): S.OptionFromOptionalKey<Value>
 } = dual(
   2,
-  <Value extends S.Top>(schema: Value, key: { readonly description: string }): S.OptionFromOptionalKey<Value> => {
-    const decoded = schema.pipe(S.toType, S.Option)
-    return S.optionalKey(schema)
-      .annotateKey({ description: key.description })
-      .pipe(S.decodeTo(decoded, SchemaTransformation.optionFromOptionalKey()), S.annotateKey(key))
-  }
+  <Value extends S.Top>(schema: Value, key: { readonly description: string }): S.OptionFromOptionalKey<Value> =>
+    // The wire's key is the flipped schema's decoded key: annotating it there keeps the description on the encoded
+    // side even when `schema` itself transforms, where annotating the optional key before `decodeTo` loses it.
+    S.OptionFromOptionalKey(schema).pipe(
+      S.flip,
+      S.annotateKey({ description: key.description }),
+      S.flip,
+      S.annotateKey(key)
+    )
 )
 
 /** A schema a key that may be left out can carry: no default of its own, and no service to decode or encode it. */
