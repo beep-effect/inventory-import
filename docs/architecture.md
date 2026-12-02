@@ -492,7 +492,7 @@ Four things in the kernel fail the test today. Each has a decision that says whe
 | `SameOrigin.middleware.ts`, with `CrossSiteRequest` | `@beep/same-origin`, the first capability package | [SameOrigin](../explorations/ideal-architecture/decisions/2026-12-01-sameorigin-moves-whole-to-a-foundation-capability-package.md), [its name](../explorations/ideal-architecture/decisions/2026-12-01-the-first-capability-package-is-beep-same-origin.md) |
 | `RequestId`, `TraceId` and `referenceHeader` of `Ids.id.ts` | `@beep/observability` | [request ids](../explorations/ideal-architecture/decisions/2026-12-01-requestid-and-traceid-move-to-beep-observability.md) |
 
-`Wire.schema.ts` (`nullAsNone`, `absentAsNone`, `emptyWhenLeftOut`) was the fifth. It moved to `@beep/schema` as a
+`Wire.schema.ts` (`nullAsNone`, `absentAsNone`, `emptyWhenLeftOut`, and since then `emptyAsNone`) was the fifth. It moved to `@beep/schema` as a
 local file, imported from `@beep/schema/Wire` and listed under `local` in that package's `vendor.json`
 ([Wire](../explorations/ideal-architecture/decisions/2026-12-01-wire-moves-to-beep-schema-as-a-local-file.md)).
 

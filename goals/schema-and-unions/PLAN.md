@@ -23,13 +23,13 @@ branch from fresh `main` and its own pull request.
 | 2 | Standards: SF-6 gains the split of decision 2 and names its law. `docs/building.md` says a named literal domain is a `LiteralKit`. `docs/laws.md` and `docs/commands.md` name `unions:check`. The split and the `LiteralKit` sentence landed alone (see "Step 2 in two parts"); the law's name came with step 3 | agent | done |
 | 3 | The law `unions:check` with today's ledger and its test. It waits for reference-grade's step 5 (decision 7). Same pull request as the half of step 2 that names the law. Branch `schema-unions/step-3-law`: 229 places in 88 files (see "What the law reads") | agent | done |
 | 4 | Worked example by hand: `packages/review` (56 places, clusters C13 and its share of C12), then seen on screen. 48 lines moved, 8 kept with their reasons (see "Step 4: what the worked example found"); branch `schema-unions/step-4-review`, seen on screen | agent | done |
-| 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below. Orders 2, 3, 4, 5, 6 and 7 landed (6 in parts, see "Order 6 in parts"); order 1 waits for the move of `Wire.schema.ts` into `@beep/schema`, which has decisions and no goal yet | agent | doing [history](history/2026-12-01-step-5.md) |
+| 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below. All seven orders landed (6 in parts, see "Order 6 in parts"; 1 as `emptyAsNone` once `Wire.schema.ts` moved into `@beep/schema`) | agent | done [history](history/2026-12-01-step-5.md) |
 | 6 | Lanes, one package each, in the order of "Lanes" below | lanes | todo |
 | 7 | The CLI's lane, last: its internal schemas first (C01 to C09), then its 430 places in parts | lanes | doing [history](history/2026-12-01-step-7-cli.md) |
 | 8 | Agents and hook: `backend.md`, `frontend.md` and `domain.md` name the rules. The edit hook names a new break | agent | done [history](history/2026-12-01-step-8.md) |
 | 9 | The lock-held bodies, one list with each body before and after, for one approval (decision 6) | Benjamin | todo |
 | 10 | The kit's 20 places go on package-quality-loop's list for beep-effect. An issue or a pull request there is on Benjamin's word | agent | done [list](../package-quality-loop/beep-effect.md) |
-| 11 | Close: the ledger empty and deleted, the kept lines shown to Benjamin, `bun run check:full`, the walk, the closing note | agent | todo |
+| 11 | Close: the ledger empty and deleted, the kept lines shown to Benjamin, `bun run check:full`, the walk, the closing note | agent | doing [kept lines](history/2026-12-01-step-11-kept-lines.md) |
 
 Benjamin's throughout, and not steps: a change that a person would see, a new exception in the law, a stored shape
 that cannot keep its encoded side, and the merge of each pull request.
@@ -76,7 +76,7 @@ Each lands in its owner package before the lanes that use it. Tiers are the work
 
 | Order | Cluster | What lands | Owner package | Before the lanes of |
 | --- | --- | --- | --- | --- |
-| 1 | C22 | An `Option` from `""` getter beside `nullAsNone` in `Wire.schema.ts`. It waits for the move of that file into `@beep/schema` (decisions of 2026-12-01) | `@beep/schema` (local file) | access-web, client, the app, the CLI |
+| 1 | C22 | An `Option` from `""` beside `nullAsNone` in `Wire.schema.ts`: `emptyAsNone`, after the file moved into `@beep/schema` (#640) | `@beep/schema` (local file) | access-web, client, the app, the CLI |
 | 2 | C26 | `XlsxValue.match`, the OOXML attribute codecs, `CellReference` | `@beep/xlsx` | catalog-domain, catalog-web |
 | 3 | C13 | `FixGroup`, `CellMark`, `RowView` (step 4 does this one) | `@inventory/review` | catalog-web |
 | 4 | C12, C19, C21, C16 | The five outcomes as one `LiteralKit`. `RowId` as `S.TemplateLiteralParser`. The `Field` registry. Each command's refusals closed | `@inventory/catalog-contract` | catalog-domain, catalog-host, catalog-web, client, the app |
@@ -323,8 +323,8 @@ signed in as Dana Whitfield:
 None for step 3 since 2026-12-01: reference-grade's `disableChecks` law (decision 7) is on `main` (#489), and step 3
 landed `unions:check` with its ledger. A lane takes its package's lines off that ledger.
 
-Step 5 waits only for order 1, and order 1 waits for the move of `Wire.schema.ts` into `@beep/schema`. That move
-has decisions and no goal yet. Order 6 is finished (parts 6a to 6i).
+Step 5 is done: order 6 finished in parts 6a to 6i, and order 1 landed as `emptyAsNone` once `Wire.schema.ts`
+moved into `@beep/schema` (#640). The C22 lines are the lanes' to move with it.
 
 ## What was checked for this packet
 
