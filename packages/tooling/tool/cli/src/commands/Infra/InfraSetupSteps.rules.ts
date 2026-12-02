@@ -10,7 +10,6 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
-import type { referenceGiven } from "./InfraSetup.rules.ts"
 import {
   has,
   localEnvFile,
@@ -27,9 +26,9 @@ import {
   signUpName,
   strayLines
 } from "./InfraSetup.rules.ts"
-import type { Account, Call, Found, ReferenceState, SetupOptions, SetupSize } from "./InfraSetup.schema.ts"
+import type { Account, Call, Found, SetupOptions, SetupSize } from "./InfraSetup.schema.ts"
 import { toolCall } from "./InfraSetup.schema.ts"
-import { Role, Step, Target } from "./InfraSetup.schema.ts"
+import { ReferenceState, Role, Step, TakenLine, Target } from "./InfraSetup.schema.ts"
 import type { Given } from "./Workstation.service.ts"
 
 /**
@@ -71,6 +70,12 @@ export const stepsFor = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<Step> =
   ]
 }
 
+/** Whose an account is, in the words of a step's title. */
+const whoseAccount: (role: Role) => string = Role.match({
+  preview: () => "the previews'",
+  production: () => "production's"
+})
+
 /**
  * What a step is about, in a few words naming the account it works in: the heading a run prints above it and the
  * line the map at the start lists it by, so "Step 4 of 8" never stands alone.
@@ -84,9 +89,8 @@ export const stepTitle: (step: Step) => string = Step.match({
     step.roles.length === 2
       ? "which Cloudflare account is the previews' and which is production's"
       : `which Cloudflare account is ${A.contains(step.roles, "preview") ? "the previews'" : "production's"}`,
-  Profile: (step) => `the Alchemy profile for ${step.role === "preview" ? "the previews'" : "production's"} account`,
-  StateStore: (step) =>
-    `Alchemy's record of what is deployed, in ${step.role === "preview" ? "the previews'" : "production's"} account`,
+  Profile: (step) => `the Alchemy profile for ${whoseAccount(step.role)} account`,
+  StateStore: (step) => `Alchemy's record of what is deployed, in ${whoseAccount(step.role)} account`,
   GitHubLogin: () => "who approves a production deploy, on GitHub",
   Deploy: (step) =>
     Target.match(step.target, {
@@ -190,8 +194,8 @@ export const accountSaid: {
 } = dual(2, (found: Found, role: Role): string => {
   const id = Role.match(role, { preview: () => found.held.preview, production: () => found.held.production })
   const named = O.map(accountOf(found, role), (account) => `"${account.name}"`)
-  const name = role === "preview" ? O.orElse(named, () => found.previewSubdomain) : named
-  const which = role === "preview" ? "the previews' account" : "production's account"
+  const name = Role.is.preview(role) ? O.orElse(named, () => found.previewSubdomain) : named
+  const which = Role.is.preview(role) ? "the previews' account" : "production's account"
   const marks = A.getSomes([name, id])
   return A.isReadonlyArrayNonEmpty(marks) ? `${which} (${A.join(marks, ", ")})` : which
 })
@@ -203,7 +207,7 @@ export const givenFor = (input: {
   readonly options: SetupOptions
   readonly modelKey: ReferenceState
 }): Given => {
-  const withoutKey: Given = input.modelKey === "reference" ? {} : { DEPLOY_WITHOUT_MODEL_KEY: "true" }
+  const withoutKey: Given = ReferenceState.is.reference(input.modelKey) ? {} : { DEPLOY_WITHOUT_MODEL_KEY: "true" }
   return Target.match(input.target, {
     // A terminal is not proof of a person, so this command's deploy asks the stack to leave the minted password out.
     "test-stage": (): Given => ({ HIDE_TEST_ACCOUNT_PASSWORD: "true" }),
@@ -293,9 +297,6 @@ export const described = (options: SetupOptions): ((step: Step) => ReadonlyArray
     }
   })
 
-/** Which file a stack takes a variable's line from, and whether that line is a reference (`referenceGiven`). */
-type TakenLine = ReturnType<typeof referenceGiven>
-
 /**
  * The stop a run makes before step 1 on what op.env and op.env.local hold, if it makes one: a line of op.env that is
  * not a reference, his token's names taken from op.env, one of the two names without the other or not a reference,
@@ -326,7 +327,8 @@ export const filesStop = (input: {
       [previewTokenName, token],
       [previewAccountIdName, accountId]
     ] as const,
-    ([name, given]) => (given.file === opEnvFile && given.state !== "missing" ? Result.succeed(name) : Result.failVoid)
+    ([name, given]) =>
+      !TakenLine.guards.Missing(given) && given.file === opEnvFile ? Result.succeed(name) : Result.failVoid
   )
   if (A.isReadonlyArrayNonEmpty(misplaced)) {
     const one = misplaced.length === 1
@@ -335,9 +337,9 @@ export const filesStop = (input: {
     )
   }
   if (
-    (token.state === "missing") !== (accountId.state === "missing") ||
-    token.state === "not-a-reference" ||
-    accountId.state === "not-a-reference"
+    TakenLine.guards.Missing(token) !== TakenLine.guards.Missing(accountId) ||
+    TakenLine.guards.NotAReference(token) ||
+    TakenLine.guards.NotAReference(accountId)
   ) {
     return O.some(
       `${localEnvFile} must name both ${previewTokenName} and ${previewAccountIdName} as op:// references (a name with a space in quotes), or neither; the last line of each name is the one taken. Nothing was started; no line was printed.`
@@ -361,7 +363,7 @@ export const filesStop = (input: {
         "production's sign-up list (emails, or closed)"
       ]
     ] as const,
-    ([, line, needed]) => needed && line.state !== "reference"
+    ([, line, needed]) => needed && !TakenLine.guards.Reference(line)
   )
   if (A.isReadonlyArrayNonEmpty(lists)) {
     const lines = A.join(

@@ -29,8 +29,10 @@ import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { ConfigFile, TestFile, TypeScriptFile } from "../../../Text.schema.ts"
 import type { ListedSource } from "./listed.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
@@ -170,7 +172,7 @@ const nativeArrayMethods: ReadonlyArray<string> = [
 const nativeArrayStatics: ReadonlyArray<string> = ["from", "of"]
 
 /** A TypeScript file, the only kind ID-3 reads: the `.mjs` scripts are outside the type-check. */
-const isTypeScript = (file: string): boolean => /\.[cm]?tsx?$/.test(file)
+const isTypeScript = S.is(TypeScriptFile)
 
 /**
  * The offsets of every call of a native array method `@effect/tsgo` does not flag (ID-3): `xs.includes(x)`,
@@ -270,11 +272,10 @@ const isDirectiveStatement = (statement: Node): boolean => P.isString(statement[
  *
  * @example isTest("packages/client/test/SayError.test.ts") // true
  */
-export const isTest = (file: string): boolean =>
-  /(?:^|\/)(?:test|tests|__tests__)\//.test(file) || /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(file)
+export const isTest = S.is(TestFile)
 
 /** A tool's configuration file: `vite.config.ts`, `vitest.config.ts`, `oxlint.config.ts` and the like. */
-const isConfig = (file: string): boolean => /(?:^|\/)[^/]+\.config\.[cm]?[jt]s$/.test(file)
+const isConfig = S.is(ConfigFile)
 
 /**
  * Whether a file is one of our own source modules, which must open with a header (I3): not a test, a config file or

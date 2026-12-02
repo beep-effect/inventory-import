@@ -9,10 +9,11 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { Call, ReferenceState, SetupSize } from "./InfraSetup.schema.ts"
-import { OnePasswordFailure, SetupStopped } from "./InfraSetup.schema.ts"
+import { OnePasswordFailure, SetupStopped, TakenLine } from "./InfraSetup.schema.ts"
 
 /** The file of `op://` references, from the repository's root. */
 export const opEnvFile = "packages/infra/env/op.env"
@@ -121,9 +122,16 @@ export const has: {
 
 export const linesOf = (text: string) => A.map(Str.split("\n")(text), Str.trim)
 
-// A vault's or an item's name may hold spaces; the line is then quoted.
-export const isReference = (value: string) =>
-  /^op:\/\/[^\s<>"/]+\/[^\s<>"/]+\/[^\s<>"]+$/.test(value) || /^"op:\/\/[^<>"/]+\/[^<>"/]+\/[^<>"]+"$/.test(value)
+/**
+ * A 1Password reference as `op.env` writes one: `op://<vault>/<item>/<field>`, quoted when a vault's or an item's name
+ * holds spaces.
+ */
+const OpReference = S.Union([
+  S.String.check(S.isPattern(/^op:\/\/[^\s<>"/]+\/[^\s<>"/]+\/[^\s<>"]+$/)),
+  S.String.check(S.isPattern(/^"op:\/\/[^<>"/]+\/[^<>"/]+\/[^<>"]+"$/))
+])
+
+export const isReference = S.is(OpReference)
 
 /**
  * What `op.env` holds for one variable. A line still holding the template's `<vault>` is not a reference.
@@ -147,26 +155,42 @@ export const referenceState = (input: { readonly text: string; readonly name: st
  *
  * @example
  * referenceGiven({ committed: "A=op://v/i/f\n", own: "A=op://<vault>/<item>/<field>\nA=op://w/j/g\n", name: "A" })
- * // { state: "reference", file: localEnvFile }
+ * // TakenLine.cases.Reference.make({ file: localEnvFile })
  */
 export const referenceGiven = (input: {
   readonly committed: string
   readonly own: string
   readonly name: string
-}): { readonly state: ReferenceState; readonly file: string } => {
+}): TakenLine => {
   const lastOf = (text: string) => A.findLast(linesOf(text), Str.startsWith(`${input.name}=`))
   const taken = O.match(lastOf(input.own), {
     onSome: (line) => O.some({ line, file: localEnvFile }),
     onNone: () => O.map(lastOf(input.committed), (line) => ({ line, file: opEnvFile }))
   })
   return O.match(taken, {
-    onNone: () => ({ state: "missing", file: opEnvFile }),
-    onSome: ({ line, file }) => ({
-      state: isReference(Str.slice(input.name.length + 1)(line)) ? "reference" : "not-a-reference",
-      file
-    })
+    onNone: () => TakenLine.cases.Missing.make({}),
+    onSome: ({ line, file }) =>
+      isReference(Str.slice(input.name.length + 1)(line))
+        ? TakenLine.cases.Reference.make({ file })
+        : TakenLine.cases.NotAReference.make({ file })
   })
 }
+
+/**
+ * The file a sentence names for a taken line: its own, or `op.env` for a variable no file names, where its line goes.
+ *
+ * @example
+ * fileSaid(TakenLine.cases.Missing.make({})) // opEnvFile
+ */
+export const fileSaid: (line: TakenLine) => string = TakenLine.match({
+  Missing: () => opEnvFile,
+  Reference: ({ file }) => file,
+  NotAReference: ({ file }) => file
+})
+
+/** Whether a taken line is a reference in the owner's own `op.env.local`. */
+export const isOwnReference = (line: TakenLine): boolean =>
+  TakenLine.guards.Reference(line) && line.file === localEnvFile
 
 /**
  * `op.env` with one variable's reference written: in place of its commented line when there is one, else at the end.
@@ -351,19 +375,25 @@ export const envFilesFor = (nodeEnv: O.Option<string>): ReadonlyArray<string> =>
   return [".env", `.env.${mode}`, ...(mode === "test" ? [] : [".env.local"])]
 }
 
+/** The providers a profile line names, each as `<provider> (<how>)` with a comma between: their names. */
+const providersIn = (said: string): ReadonlyArray<string> =>
+  A.flatMap(Str.split(", ")(said), (part) => A.map(O.toArray(Str.match(/^(\S+) \(/)(part)), (found) => `${found[1]}`))
+
 /** Each profile `alchemy profile list` names, with the providers it is connected to. */
-export const profilesOf = (listing: string): ReadonlyArray<{ readonly name: string; readonly providers: string }> =>
+export const profilesOf = (
+  listing: string
+): ReadonlyArray<{ readonly name: string; readonly providers: ReadonlyArray<string> }> =>
   A.flatMap(linesOf(listing), (line) =>
-    O.match(Str.match(/^[*-] ([^\s:]+)(?:: (.*))?$/)(line), {
-      onNone: () => [],
-      onSome: (match) => [{ name: `${match[1]}`, providers: match[2] ?? "" }]
-    })
+    A.map(O.toArray(Str.match(/^[*-] ([^\s:]+)(?:: (.*))?$/)(line)), (match) => ({
+      name: `${match[1]}`,
+      providers: A.flatMap(O.toArray(O.fromUndefinedOr(match[2])), providersIn)
+    }))
   )
 
 export const connected: {
-  (provider: string): (providers: string) => boolean
-  (providers: string, provider: string): boolean
-} = dual(2, (providers: string, provider: string) => new RegExp(`(^|, )${provider} \\(`).test(providers))
+  (provider: string): (providers: ReadonlyArray<string>) => boolean
+  (providers: ReadonlyArray<string>, provider: string): boolean
+} = dual(2, (providers: ReadonlyArray<string>, provider: string) => A.contains(providers, provider))
 
 /**
  * The Cloudflare account id `alchemy profile show` gives for a profile. Only that one line is kept: the rest of what
@@ -377,7 +407,7 @@ export const accountIn = (shown: string): O.Option<string> => {
   return A.findFirstIndex(lines, (line) => /^ {2}Cloudflare \(/.test(line)).pipe(
     O.map((at) => A.takeWhile(A.drop(lines, at + 1), (line) => /^ {4}/.test(line))),
     O.flatMap(A.findFirst((line) => /^ {4}accountId: \S+\s*$/.test(line))),
-    O.map((line) => Str.trim(Str.slice(15)(line)))
+    O.map((line) => Str.trim(Str.replace(/^ {4}accountId: /, "")(line)))
   )
 }
 

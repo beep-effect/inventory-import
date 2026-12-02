@@ -282,6 +282,28 @@ export class PatchedManifest extends S.Class<PatchedManifest, { readonly brand: 
   $I.annote("PatchedManifest", { description: "The root package.json's patched and redirected dependencies" })
 ) {}
 
+/**
+ * An override that redirects a package to a kept file: `file:` and the file's path from the root, read for the path.
+ *
+ * @example S.decodeOption(FileSpec)("file:patches/kept/a-1.0.0.tgz") // Some("patches/kept/a-1.0.0.tgz")
+ * @category schemas
+ */
+export const FileSpec = S.String.check(S.isPattern(/^file:/, { expected: "a spec of the form file:<path>" })).pipe(
+  S.decodeTo(S.String, {
+    decode: SchemaGetter.transform(Str.slice("file:".length)),
+    encode: SchemaGetter.transform((path: string) => `file:${path}`)
+  }),
+  $I.annoteSchema("FileSpec", { description: "An override to a kept file, file:<path>, read for its path" })
+)
+
+/** The decoded value of `FileSpec`. */
+export type FileSpec = typeof FileSpec.Type
+
+/** The encoded value of `FileSpec`, written out. */
+export declare namespace FileSpec {
+  export type Encoded = string
+}
+
 /** `PatchedManifest` as it is written. */
 export declare namespace PatchedManifest {
   export interface Encoded {

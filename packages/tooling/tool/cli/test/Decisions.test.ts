@@ -4,6 +4,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -12,6 +13,7 @@ import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { decisions, decisionsSentence, frozenPath } from "../src/commands/Decisions/Decisions.check.ts"
 import { entriesOf, field, rowEntry, slugOf } from "../src/commands/Decisions/Decisions.rules.ts"
+import { PacketFolder } from "../src/commands/Decisions/Decisions.schema.ts"
 import { listDecisions, moveDecisions, moveSentence } from "../src/commands/Decisions/Decisions.task.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
@@ -189,13 +191,15 @@ describe("decisions list", () => {
 
   it.effect(
     "prints each folder's decisions with date, state and title, and only the packet named",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const tree = {
         "explorations/a/decisions/2026-11-29-one-thing.md": decision("answered"),
         "goals/b/decisions/2026-11-29-other.md": decision("open")
       }
       const all = yield* inTree(tree, listDecisions([]))
-      const one = yield* inTree(tree, listDecisions(["goals/b/"]))
+      // A packet named with a closing slash reads as the packet, as the command's argument decodes it.
+      const named = yield* S.decodeEffect(PacketFolder)("goals/b/")
+      const one = yield* inTree(tree, listDecisions([named]))
       const none = yield* inTree(tree, listDecisions(["goals/none"]))
       expect(all).toEqual([
         "explorations/a/decisions/",

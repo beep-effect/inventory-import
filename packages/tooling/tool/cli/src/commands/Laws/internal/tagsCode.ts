@@ -16,6 +16,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
@@ -28,6 +29,7 @@ import * as Str from "effect/String"
 import { parseSync } from "oxc-parser"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Budget, Stopped } from "./budget.ts"
 import {
@@ -59,8 +61,43 @@ const tick = (options: { readonly count?: number; readonly at?: number }): boole
 const functions = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"] as const
 const isFunction = (node: Node): boolean => typeIs(node, [...functions])
 
+/**
+ * How a `_tag` is told apart or built by hand: a comparison by its operator, a switch, a tag handed to a call, a method
+ * of a tag, a record read by a tag, an object built with a `_tag` key, or `P.isTagged` with a tag as a string.
+ *
+ * @category schemas
+ */
+export const HowKind = LiteralKit([
+  "===",
+  "!==",
+  "==",
+  "!=",
+  "switch",
+  "argument",
+  "method",
+  "key",
+  "literal",
+  "isTagged"
+]).pipe(
+  $RepoCliId
+    .create("commands/Laws/internal/tagsCode")
+    .annoteSchema("HowKind", { description: "How a _tag is told apart or built by hand" })
+)
+
+/**
+ * The decoded value of `HowKind`.
+ *
+ * @category models
+ */
+export type HowKind = typeof HowKind.Type
+
+/** The encoded value of `HowKind`, written out. */
+export declare namespace HowKind {
+  export type Encoded = "===" | "!==" | "==" | "!=" | "switch" | "argument" | "method" | "key" | "literal" | "isTagged"
+}
+
 /** The comparisons that tell one case from another. */
-const comparisons = ["===", "!==", "==", "!="]
+const Comparison = HowKind.pick(["===", "!==", "==", "!="])
 
 /** The string a literal holds, if it holds one. */
 const stringOf = (node: Node): O.Option<string> =>
@@ -185,7 +222,11 @@ interface Pass {
 }
 
 /** What a name is bound to from one point of its function on: what it holds, or the function declared under it. */
-type Bound = { readonly from: number; readonly held: Held } | { readonly from: number; readonly declaration: Node }
+type Bound = Data.TaggedEnum<{
+  readonly Holds: { readonly from: number; readonly held: Held }
+  readonly Declares: { readonly from: number; readonly declaration: Node }
+}>
+const Bound = Data.taggedEnum<Bound>()
 
 /** The names one function (or the file) binds, read in one place: each with what it holds, in the order written. */
 interface Names {
@@ -303,8 +344,11 @@ const heldBy: {
       A.findLast(all, (each) => each.from <= at)
     )
     if (O.isSome(bound)) {
-      if ("held" in bound.value) return bound.value.held
-      return declaredReads(bound.value.declaration, here.start ?? here) ? "reader" : "neither"
+      const start = here.start ?? here
+      return Bound.$match(bound.value, {
+        Holds: ({ held }) => held,
+        Declares: ({ declaration }): Held => (declaredReads(declaration, start) ? "reader" : "neither")
+      })
     }
     here = here.names.outer
   }
@@ -745,7 +789,7 @@ const namesOf: {
     else MutableHashMap.set(names.bound, name, [...all, bound])
   })
   for (const param of nodes(holder["params"])) {
-    for (const [name, held] of namesIn(param, "neither")) bind(name, { from: 0, held })
+    for (const [name, held] of namesIn(param, "neither")) bind(name, Bound.Holds({ from: 0, held }))
   }
   const body = holder.type === "Program" ? O.some(holder) : child(holder, "body")
   const found = O.match(body, {
@@ -760,7 +804,7 @@ const namesOf: {
   const loopHeads = new WeakSet<Node>()
   for (const node of found) {
     if (node.type === "FunctionDeclaration") {
-      for (const id of O.toArray(child(node, "id"))) bind(nameOf(id), { from: 0, declaration: node })
+      for (const id of O.toArray(child(node, "id"))) bind(nameOf(id), Bound.Declares({ from: 0, declaration: node }))
     }
     if (node.type === "ForOfStatement") {
       for (const left of O.toArray(child(node, "left"))) loopHeads.add(left)
@@ -778,7 +822,7 @@ const namesOf: {
           : declared(node, env)
     if (!A.isReadonlyArrayNonEmpty(given)) continue
     const from = env.at + 1
-    for (const [name, held] of given) bind(name, { from, held })
+    for (const [name, held] of given) bind(name, Bound.Holds({ from, held }))
     env = envOf(names, pass, from, start)
   }
   return env
@@ -817,7 +861,7 @@ const expectations = (): ((callee: Node) => boolean) => {
 class ByHand extends S.Opaque<ByHand, { readonly brand: unique symbol }>()(
   S.Struct({
     line: S.Int.pipe(S.annotateKey({ description: "The line from one" })),
-    how: S.String.pipe(S.annotateKey({ description: "The syntax used to construct or distinguish a tag" }))
+    how: HowKind.pipe(S.annotateKey({ description: "The syntax used to construct or distinguish a tag" }))
   }).pipe($I.annoteSchema("ByHand", { description: "One tag told apart or built by hand" }))
 ) {}
 
@@ -904,9 +948,10 @@ const placesIn: {
     const carries = (inner: Node): boolean => holdsTagIn(inner, here)
     // A side that names a tag compares by it, words or none (`${x._tag}:${n}` === "Idle:1").
     const tells = (inner: Node): boolean => carries(inner) || namesTag(inner, here)
-    if (node.type === "BinaryExpression" && A.contains(comparisons, node["operator"])) {
+    const operator = node["operator"]
+    if (node.type === "BinaryExpression" && S.is(Comparison)(operator)) {
       if (A.some(A.getSomes([child(node, "left"), child(node, "right")]), tells)) {
-        found.push(ByHand.make({ line: lineAt(node.start), how: String(node["operator"]) }))
+        found.push(ByHand.make({ line: lineAt(node.start), how: operator }))
       }
     }
     if (node.type === "SwitchStatement" && O.exists(child(node, "discriminant"), tells)) {

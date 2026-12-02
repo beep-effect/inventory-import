@@ -58,7 +58,9 @@ describe("requireRole", () => {
       const refused = yield* attempt("admin", O.some(run), "editor")
       expect(S.is(Forbidden)(refused)).toBe(true)
       expect(refused.required).toBe("editor")
-      expect(refused.reason).toBe("Proposer acts for you with at most the viewer role. This needs the editor role.")
+      expect(refused.reason).toBe(
+        "Proposer acts for you with at most the viewer role. This needs the editor role. Do this yourself to continue."
+      )
     })
   )
 

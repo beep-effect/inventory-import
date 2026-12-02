@@ -30,15 +30,23 @@ const repository = S.String.pipe(S.annotateKey({ description: "The repository, <
 const body = S.String.pipe(S.annotateKey({ description: "The Markdown sent to GitHub" }))
 
 /** An issue or a pull request of a repository. */
-class IssueRef extends S.Opaque<IssueRef, { readonly brand: unique symbol }>()(
+export class IssueRef extends S.Opaque<IssueRef, { readonly brand: unique symbol }>()(
   S.Struct({
     repository,
     number: S.Int.pipe(S.annotateKey({ description: "The issue's or pull request's number" }))
   }).pipe($I.annoteSchema("IssueRef", { description: "An issue or pull request of a repository" }))
 ) {}
 
+/** `IssueRef` on the wire. */
+export declare namespace IssueRef {
+  export interface Encoded {
+    readonly repository: string
+    readonly number: number
+  }
+}
+
 /** A comment's new body. */
-class CommentEdit extends S.Opaque<CommentEdit, { readonly brand: unique symbol }>()(
+export class CommentEdit extends S.Opaque<CommentEdit, { readonly brand: unique symbol }>()(
   S.Struct({
     repository,
     id: S.Int.pipe(S.annotateKey({ description: "The comment's id" })),
@@ -46,8 +54,17 @@ class CommentEdit extends S.Opaque<CommentEdit, { readonly brand: unique symbol 
   }).pipe($I.annoteSchema("CommentEdit", { description: "A comment's new body" }))
 ) {}
 
+/** `CommentEdit` on the wire. */
+export declare namespace CommentEdit {
+  export interface Encoded {
+    readonly repository: string
+    readonly id: number
+    readonly body: string
+  }
+}
+
 /** A comment to add to an issue or a pull request. */
-class NewComment extends S.Opaque<NewComment, { readonly brand: unique symbol }>()(
+export class NewComment extends S.Opaque<NewComment, { readonly brand: unique symbol }>()(
   S.Struct({
     repository,
     number: S.Int.pipe(S.annotateKey({ description: "The issue's or pull request's number" })),
@@ -55,16 +72,33 @@ class NewComment extends S.Opaque<NewComment, { readonly brand: unique symbol }>
   }).pipe($I.annoteSchema("NewComment", { description: "A comment to add" }))
 ) {}
 
+/** `NewComment` on the wire. */
+export declare namespace NewComment {
+  export interface Encoded {
+    readonly repository: string
+    readonly number: number
+    readonly body: string
+  }
+}
+
 /** The open issues of a repository with one label. */
-class LabelQuery extends S.Opaque<LabelQuery, { readonly brand: unique symbol }>()(
+export class LabelQuery extends S.Opaque<LabelQuery, { readonly brand: unique symbol }>()(
   S.Struct({
     repository,
     label: S.String.pipe(S.annotateKey({ description: "The label the issues carry" }))
   }).pipe($I.annoteSchema("LabelQuery", { description: "Open issues with a label" }))
 ) {}
 
+/** `LabelQuery` on the wire. */
+export declare namespace LabelQuery {
+  export interface Encoded {
+    readonly repository: string
+    readonly label: string
+  }
+}
+
 /** An issue to open. */
-class NewIssue extends S.Opaque<NewIssue, { readonly brand: unique symbol }>()(
+export class NewIssue extends S.Opaque<NewIssue, { readonly brand: unique symbol }>()(
   S.Struct({
     repository,
     title: S.String.pipe(S.annotateKey({ description: "The issue's title" })),
@@ -73,18 +107,15 @@ class NewIssue extends S.Opaque<NewIssue, { readonly brand: unique symbol }>()(
   }).pipe($I.annoteSchema("NewIssue", { description: "An issue to open" }))
 ) {}
 
-export type { CommentEdit, IssueRef, LabelQuery, NewComment, NewIssue }
-
-/** Builds a reference to an issue or a pull request. */
-export const issueRef = (input: (typeof IssueRef)["~type.make.in"]) => IssueRef.make(input)
-/** Builds a comment's new body. */
-export const commentEdit = (input: (typeof CommentEdit)["~type.make.in"]) => CommentEdit.make(input)
-/** Builds a comment to add. */
-export const newComment = (input: (typeof NewComment)["~type.make.in"]) => NewComment.make(input)
-/** Builds a query for the open issues with a label. */
-export const labelQuery = (input: (typeof LabelQuery)["~type.make.in"]) => LabelQuery.make(input)
-/** Builds an issue to open. */
-export const newIssue = (input: (typeof NewIssue)["~type.make.in"]) => NewIssue.make(input)
+/** `NewIssue` on the wire. */
+export declare namespace NewIssue {
+  export interface Encoded {
+    readonly repository: string
+    readonly title: string
+    readonly body: string
+    readonly label: string
+  }
+}
 
 /**
  * What the `ci` steps ask GitHub.

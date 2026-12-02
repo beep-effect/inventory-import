@@ -24,6 +24,7 @@ import { readRemoteRefs } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readLine, readLines, readRepoPath } from "../../Text.schema.ts"
 import { GitHub, SWEEP_LABEL, bodyUpdate, newPullRequest } from "./GitHub.service.ts"
+import { KeptRef, keptRef } from "./PrHook.schema.ts"
 import type { StampContext, TwinState } from "./Provenance.rules.ts"
 import { stampContext, twinState } from "./Provenance.rules.ts"
 import { merged, packetsOf, renderFooter, stamp } from "./Provenance.rules.ts"
@@ -204,7 +205,7 @@ const pushLine = (branch: string) => `git push -u origin ${branch}`
 
 /** The refusal when the branch is not one a pull request comes from, or its head is not on origin. */
 const pushed = Effect.fn("Pr.pushed")(function* (branch: string): Effect.fn.Return<void, RepoError, Repo> {
-  if (branch === "main" || Str.startsWith("release/")(branch)) {
+  if (O.exists(keptRef(branch), (ref) => !KeptRef.guards.Tag(ref))) {
     return yield* RepoError.make({
       path: branch,
       message: `pr open: a pull request comes from a work branch, never ${branch}. Make one (\`git switch -c <name>\`), then run \`git push -u origin <name>\`.`

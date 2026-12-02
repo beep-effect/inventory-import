@@ -46,7 +46,7 @@ import {
 } from "./internal/ledger.ts"
 import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
-import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
+import { isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/EventProps.rules")
 
@@ -68,7 +68,7 @@ export const eventPropsRead =
     isUiFile(file, packages) &&
     !isTest(file) &&
     !Str.endsWith(".d.ts")(file) &&
-    A.some(packages, (ui) => Str.startsWith(ui.layer === "app" ? ui.folder : `${ui.dir}src/`)(file))
+    A.some(packages, (ui) => Str.startsWith(sourceRootOf(ui))(file))
 
 /**
  * What `laws event-props` finds: nothing; a refusal and each prop, with what it is; a listed file whose number moved;
@@ -133,14 +133,13 @@ export declare namespace EventPropsFinding {
 }
 
 /** What each kind of prop is, and what to write instead. */
-const insteadOf = (at: { readonly prop: string; readonly kind: EventPropKind; readonly written: string }): string => {
-  switch (at.kind) {
-    case "atom":
-      return `the prop ${at.prop} takes an atom (${at.written}), and a prop named on<X> is a function the component calls when something happens: name the prop for the atom it takes, or give it a function type; see ${standard}`
-    case "not-function":
-      return `the prop ${at.prop} is not a function (${at.written}), and a prop named on<X> is a function the component calls when something happens: give it a function type ((…) => void), or name it for the value it holds; see ${standard}`
-  }
-}
+const insteadOf = (at: { readonly prop: string; readonly kind: EventPropKind; readonly written: string }): string =>
+  EventPropKind.match(at.kind, {
+    atom: () =>
+      `the prop ${at.prop} takes an atom (${at.written}), and a prop named on<X> is a function the component calls when something happens: name the prop for the atom it takes, or give it a function type; see ${standard}`,
+    "not-function": () =>
+      `the prop ${at.prop} is not a function (${at.written}), and a prop named on<X> is a function the component calls when something happens: give it a function type ((…) => void), or name it for the value it holds; see ${standard}`
+  })
 
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `the source of every UI package is read (a package's src/, an app's src/web/), its tests and the kit's vendored folders left out; the files in ${eventPropsLedger} are listed`

@@ -48,6 +48,7 @@ import { classOf, noteOf, passThroughTrial, rulesOf, storiesOf, tookOf, whyOf } 
 import {
   FailingVerdict,
   FileStatus,
+  Holder,
   MutantsFile,
   TestStatus,
   Trial,
@@ -723,17 +724,19 @@ export const verdictOf: {
   Trial.match(trial, {
     ...passThroughTrial,
     Rule: (): Verdict =>
-      mutant.expect === "rule"
-        ? A.isReadonlyArrayEmpty(weakerRules(mutant, trial))
-          ? "same"
-          : "weaker"
-        : "improvement",
+      Holder.match(mutant.expect, {
+        rule: (): Verdict => (A.isReadonlyArrayEmpty(weakerRules(mutant, trial)) ? "same" : "weaker"),
+        story: (): Verdict => "improvement"
+      }),
     // The first run had a story only: a story must still fail. The proof's own numbers moving is not the story
     // noticing.
     Proof: (r): Verdict =>
-      mutant.expect === "rule" ? "weaker" : A.isReadonlyArrayNonEmpty(r.stories) ? "same" : "weaker",
+      Holder.match(mutant.expect, {
+        rule: (): Verdict => "weaker",
+        story: (): Verdict => (A.isReadonlyArrayNonEmpty(r.stories) ? "same" : "weaker")
+      }),
     // A story trial has a story failing (its schema holds one at least), and that is what a story kept asks.
-    Story: (): Verdict => (mutant.expect === "rule" ? "weaker" : "same")
+    Story: (): Verdict => Holder.match(mutant.expect, { rule: (): Verdict => "weaker", story: (): Verdict => "same" })
   })
 )
 
@@ -949,7 +952,7 @@ export const mutants: {
           m.trialRules,
           (t) => standing.test(t) && !Str.startsWith("violated ")(Str.toLowerCase(t))
         )
-        return m.expect === "rule" && A.isReadonlyArrayNonEmpty(gaveUp)
+        return Holder.is.rule(m.expect) && A.isReadonlyArrayNonEmpty(gaveUp)
           ? O.some({
               mutant: m,
               reason: `kept as held by a rule on a standing that is not a rule violated: ${A.join(gaveUp, "; ")}`
@@ -1144,7 +1147,7 @@ export const mutants: {
       A.map(TrialClass.literals, (name) => Count.make({ name, count: countOf(chosen, name) })),
       (c) => c.count > 0
     )
-    const trialCounts = A.map(["rule", "story"] as const, (name) =>
+    const trialCounts = A.map(Holder.literals, (name) =>
       Count.make({ name, count: A.filter(chosen, (m) => m.expect === name).length })
     )
     const targets = A.sort(A.dedupe(A.map(chosen, (m) => m.target)), Order.String)
@@ -1176,12 +1179,11 @@ export const mutants: {
     })
     const failed = A.map(failing, ({ m, trial, verdict }) => {
       const gone = weakerRules(m, trial)
-      const weaker =
-        m.expect === "story"
-          ? "the trial saw a story fail, and none does now"
-          : classOf(trial) !== "rule"
-            ? `a rule got weaker: no rule is named now, where the trial saw ${dash(A.join(m.trialRules, "; "))}`
-            : `a rule got weaker: no longer named, ${A.join(gone, ", ")}`
+      const weaker = Holder.is.story(m.expect)
+        ? "the trial saw a story fail, and none does now"
+        : classOf(trial) !== "rule"
+          ? `a rule got weaker: no rule is named now, where the trial saw ${dash(A.join(m.trialRules, "; "))}`
+          : `a rule got weaker: no longer named, ${A.join(gone, ", ")}`
       const what = FailingVerdict.match(verdict, {
         neither: () => "held by neither",
         weaker: () => weaker,

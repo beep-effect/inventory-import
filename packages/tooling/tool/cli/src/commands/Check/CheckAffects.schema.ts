@@ -13,7 +13,7 @@ import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
-import { AlwaysRunKind, alwaysRunLabel, alwaysRunMatch, ownerOf, reachedFrom } from "./CheckProfile.schema.ts"
+import { alwaysRunMatch, alwaysRunWhy, ownerOf, reachedFrom } from "./CheckProfile.schema.ts"
 
 const $I = $RepoCliId.create("commands/Check/CheckAffects.schema")
 
@@ -116,9 +116,7 @@ export const affectsVerdict = (input: AffectsInput): AffectsVerdict => {
       onSome: (entry) => [
         AffectsMatch.make({
           file,
-          why: AlwaysRunKind.is.install(entry.kind)
-            ? `every install reads ${alwaysRunLabel(entry)}`
-            : `a skip is decided by ${alwaysRunLabel(entry)}`
+          why: alwaysRunWhy(entry)
         })
       ],
       onNone: () =>

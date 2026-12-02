@@ -44,7 +44,7 @@ import { HookRefused } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out, render } from "../../Report.schema.ts"
-import { readLine } from "../../Text.schema.ts"
+import { InsideCheckout, isCoveredBy, readLine } from "../../Text.schema.ts"
 import { committedFiles } from "./internal/listed.ts"
 import { ScriptsKind, runLinesAllowed, scriptFileKind, scriptLines, workflowPlaces } from "./internal/scriptsCode.ts"
 
@@ -75,13 +75,21 @@ export const scriptsExceptions: ReadonlyArray<ScriptsException> = [
 const isExcepted =
   (exceptions: ReadonlyArray<ScriptsException>) =>
   (file: string): boolean =>
-    A.some(exceptions, ({ path }) => (Str.endsWith("/")(path) ? Str.startsWith(path)(file) : file === path))
+    A.some(exceptions, ({ path }) => isCoveredBy(path)(file))
 
 /** A workflow, by its path from the root. */
-const isWorkflow = (file: string): boolean => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(file)
+const WorkflowFile = S.String.check(
+  S.isPattern(/^\.github\/workflows\/[^/]+\.ya?ml$/, { expected: "a workflow of .github/workflows" })
+).pipe($I.annoteSchema("WorkflowFile", { description: "A workflow, by its path from the root" }))
+
+const isWorkflow = (file: string): boolean => S.is(WorkflowFile)(file)
 
 /** A `package.json`, wherever it is. */
-const isManifest = (file: string): boolean => file === "package.json" || Str.endsWith("/package.json")(file)
+const ManifestFile = S.String.check(S.isPattern(/(?:^|\/)package\.json$/, { expected: "a package.json" })).pipe(
+  $I.annoteSchema("ManifestFile", { description: "A package.json, wherever it is" })
+)
+
+const isManifest = (file: string): boolean => S.is(ManifestFile)(file)
 
 /**
  * What `laws scripts` and its hook find: nothing; a refusal and each place, with its kind and what it runs; that git
@@ -344,7 +352,7 @@ export const scriptsHook = Effect.fn("Scripts.scriptsHook")(
     const root = yield* checkoutOf(folder)
     if (O.isNone(root)) return none
     const path = repo.relative(root.value)(file)
-    if (Str.startsWith("..")(path) || Str.startsWith("/")(path)) return none
+    if (!S.is(InsideCheckout)(path)) return none
     const kind = scriptFileKind(path)
     if (O.isNone(kind) || isExcepted(input.exceptions)(path)) return none
     const ignored = yield* repo.run("git", ["-C", root.value, "check-ignore", "-q", "--", path])

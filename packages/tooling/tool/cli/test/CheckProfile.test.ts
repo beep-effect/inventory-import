@@ -25,6 +25,7 @@ import {
   ChangeKind,
   ChangeProfile,
   DocumentsTable,
+  JobRule,
   ProfileInput,
   ProfileJob,
   ProfilePackage,
@@ -318,6 +319,7 @@ layer(here)("on this repository", (it) => {
       const names = A.map(packages, (each) => each.name)
       for (const job of every) {
         const rule = jobs[job]
+        if (!JobRule.guards.Reaches(rule)) continue
         for (const subject of rule.subjects) expect(A.contains(names, subject), `${job}: ${subject}`).toBe(true)
         for (const script of rule.scripts) {
           expect(

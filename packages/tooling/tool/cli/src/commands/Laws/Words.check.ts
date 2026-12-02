@@ -131,22 +131,21 @@ export declare namespace WordsFinding {
 const asSentence = (name: string): string => `${Str.slice(0, name.length - "Words".length)(name)}Sentence`
 
 /** What each kind of place is, and what to write instead. */
-const insteadOf = (at: { readonly kind: WordsKind; readonly name: string; readonly tables: boolean }): string => {
-  switch (at.kind) {
-    case "function-words":
-      return `${at.name} is a function, and a name ending Words is a table of constants: it builds a sentence, so call it ${asSentence(at.name)} and put it in a .rules.ts; see ${standard}`
-    case "value-words":
-      return at.tables
+const insteadOf = (at: { readonly kind: WordsKind; readonly name: string; readonly tables: boolean }): string =>
+  WordsKind.match(at.kind, {
+    "function-words": () =>
+      `${at.name} is a function, and a name ending Words is a table of constants: it builds a sentence, so call it ${asSentence(at.name)} and put it in a .rules.ts; see ${standard}`,
+    "value-words": () =>
+      at.tables
         ? `${at.name} is no table of constants (an atom, a schema, a decoder, a template or another value's name), and a name ending Words is one: name it for what it holds, or write the table as an object literal in a .data.ts; see ${standard}`
-        : `${at.name} is no table of constants (an atom, a schema, a decoder, a template or another value's name), and a name ending Words is one: name it for what it holds; see ${standard}`
-    case "table-outside-data":
-      return at.tables
+        : `${at.name} is no table of constants (an atom, a schema, a decoder, a template or another value's name), and a name ending Words is one: name it for what it holds; see ${standard}`,
+    "table-outside-data": () =>
+      at.tables
         ? `${at.name} is a table of words outside a .data.ts: move it to the .data.ts of its module, so every screen's words are set in one kind of file; see ${standard}`
-        : `${at.name} is a table of words in a package whose layer holds no .data.ts (Kinds.schema.ts, heldBy), so it holds no words for a screen: move the table to the web package that shows them, into the .data.ts of its module; see ${standard}`
-    case "sentence-outside-rules":
-      return `${at.name} builds a sentence outside a .rules.ts: move it to the .rules.ts of its module, beside the other functions of the screen; see ${standard}`
-  }
-}
+        : `${at.name} is a table of words in a package whose layer holds no .data.ts (Kinds.schema.ts, heldBy), so it holds no words for a screen: move the table to the web package that shows them, into the .data.ts of its module; see ${standard}`,
+    "sentence-outside-rules": () =>
+      `${at.name} builds a sentence outside a .rules.ts: move it to the .rules.ts of its module, beside the other functions of the screen; see ${standard}`
+  })
 
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `the UI packages' src/ and the app's src/web/ are read but tests and the kit's vendored folders; the files in ${wordsLedger} are listed`

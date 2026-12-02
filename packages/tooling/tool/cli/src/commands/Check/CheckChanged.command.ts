@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../../Cli.errors.ts"
@@ -55,8 +56,8 @@ export const checkChanged = Effect.fn("Check.changed")(function* (options: {
   const globalChange = installChanged(changedFiles)
   const rootTasks = yield* rootLaws()
   const workspaces = yield* workspacePackages()
-  const packages = A.map(workspaces, ({ name, scripts, dependencies }) =>
-    CheckPackage.make({ name, scripts, dependencies })
+  const packages = A.map(workspaces, (workspace) =>
+    CheckPackage.make(Struct.pick(workspace, ["name", "scripts", "dependencies"]))
   )
   const plan = changedCheckPlan(
     ChangedCheckInput.make({

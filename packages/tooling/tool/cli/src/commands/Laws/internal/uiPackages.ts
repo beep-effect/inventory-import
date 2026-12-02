@@ -29,6 +29,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 
 import type { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
+import { FolderPath } from "../../../Text.schema.ts"
 import { Layer, layerOf } from "../Kinds.schema.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/uiPackages")
@@ -163,16 +164,23 @@ export const uiPackageOf = (workspace: {
   readonly dir: string
   readonly family: O.Option<string>
   readonly layer: O.Option<string>
-}): O.Option<UiPackage> => {
-  const dir = Str.endsWith("/")(workspace.dir) ? workspace.dir : `${workspace.dir}/`
-  return O.flatMap(layerOf(workspace), (layer) =>
-    layer === "app"
-      ? O.some(UiPackage.make({ dir, layer, folder: `${dir}${appWeb}` }))
-      : A.contains(uiLayers, layer) || O.contains(workspace.family, uiFamily)
-        ? O.some(UiPackage.make({ dir, layer, folder: dir }))
-        : O.none()
+}): O.Option<UiPackage> =>
+  O.flatMap(S.decodeOption(FolderPath)(workspace.dir), (dir) =>
+    O.flatMap(layerOf(workspace), (layer) =>
+      layer === "app"
+        ? O.some(UiPackage.make({ dir, layer, folder: `${dir}${appWeb}` }))
+        : A.contains(uiLayers, layer) || O.contains(workspace.family, uiFamily)
+          ? O.some(UiPackage.make({ dir, layer, folder: dir }))
+          : O.none()
+    )
   )
-}
+
+/**
+ * Where a UI package's source is, from the root: an app's `src/web/` (its UI folder already), a package's `src/`.
+ *
+ * @example sourceRootOf(UiPackage.make({ dir: "packages/review/", layer: "review", folder: "packages/review/" })) // "packages/review/src/"
+ */
+export const sourceRootOf = (ui: UiPackage): string => (Layer.is.app(ui.layer) ? ui.folder : `${ui.dir}src/`)
 
 const byFolder: Order.Order<UiPackage> = Order.mapInput(Order.String, (ui: UiPackage) => ui.folder)
 
