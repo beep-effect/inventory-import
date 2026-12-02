@@ -66,7 +66,7 @@ import {
 } from "./Upload.state.ts"
 import { leftToDecide } from "./internal/format.tsx"
 import { resultOf } from "./internal/result.ts"
-import { importAddress } from "./internal/route.ts"
+import { ImportStep, importAddress } from "./internal/route.ts"
 
 /**
  * What the picker offers: the spreadsheets the reader takes, and the ones it recognises to say how to convert them
@@ -422,7 +422,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
   // A file whose upload stopped with the page. Not offered once an import of it exists: a reload while the server
   // was preparing it still finished it, and it is in the list above.
   const stopped = O.flatMap(progress.saved, (saved) =>
-    saved.step === "upload" ? O.map(saved.file, (file) => ({ file, savedAt: saved.savedAt })) : O.none()
+    ImportStep.is.upload(saved.step) ? O.map(saved.file, (file) => ({ file, savedAt: saved.savedAt })) : O.none()
   )
   const landed = O.exists(stopped, ({ file, savedAt }) =>
     A.some(views, (view) => view.fileName === file.name && DateTime.isGreaterThanOrEqualTo(view.createdAt, savedAt))

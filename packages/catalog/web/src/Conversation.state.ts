@@ -179,7 +179,10 @@ const ConversationFromV1 = ConversationV1.pipe(
   })
 )
 
-const decode = S.decodeUnknownOption(S.fromJsonString(S.Union([Conversation, ConversationFromV1])))
+const decodeV2 = S.decodeUnknownOption(S.fromJsonString(Conversation))
+const decodeV1 = S.decodeUnknownOption(S.fromJsonString(ConversationFromV1))
+// Version 2 first, then version 1 converted: both read as version 2, so no union of the two can tell them apart.
+const decode = (text: string): O.Option<Conversation> => O.orElse(decodeV2(text), () => decodeV1(text))
 const encode = S.encodeOption(S.fromJsonString(Conversation))
 
 /** The storage key of one table's conversation for one person. */
