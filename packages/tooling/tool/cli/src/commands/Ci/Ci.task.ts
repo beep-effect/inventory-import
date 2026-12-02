@@ -54,14 +54,7 @@ import {
   sharedCacheSentence,
   stickyComment
 } from "./Ci.rules.ts"
-import {
-  BaseCandidate,
-  MainHeadSaid,
-  ReferenceFacts,
-  RobotPin,
-  RunnerLine,
-  SecurityReport
-} from "./Ci.schema.ts"
+import { BaseCandidate, MainHeadSaid, ReferenceFacts, RobotPin, RunnerLine, SecurityReport } from "./Ci.schema.ts"
 import { CiGitHub, CommentEdit, IssueRef, LabelQuery, NewComment, NewIssue } from "./CiGitHub.service.ts"
 import { Runner } from "./Runner.service.ts"
 
@@ -180,13 +173,13 @@ export const ledgerBaseStep = Effect.fn("Ci.ledgerBase")(function* (): Effect.fn
     onNone: (): Effect.Effect<O.Option<string>, RepoError> => Effect.succeedNone,
     onSome: github.passingPushHead
   }).pipe(
-      Effect.catch((error) =>
-        Effect.andThen(
-          Effect.andThen(Console.error(error.message), Console.log(ghWarning)),
-          Effect.succeed(O.none<string>())
-        )
+    Effect.catch((error) =>
+      Effect.andThen(
+        Effect.andThen(Console.error(error.message), Console.log(ghWarning)),
+        Effect.succeed(O.none<string>())
       )
     )
+  )
   const files = yield* treeFiles("HEAD")
   const laws = ledgerNames(files)
   const candidates = yield* Effect.forEach(

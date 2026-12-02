@@ -79,7 +79,7 @@ import {
   withReference
 } from "./InfraSetup.rules.ts"
 import type { Call, Found, ReferenceState, SetupOptions, SetupStopped } from "./InfraSetup.schema.ts"
-import { PreviewAccount, initialFound, previewChosen, takenState, toolCall } from "./InfraSetup.schema.ts"
+import { BunEnv, PreviewAccount, initialFound, previewChosen, takenState, toolCall } from "./InfraSetup.schema.ts"
 import {
   Account,
   CloudflareId,
@@ -261,11 +261,14 @@ const outside = Effect.fn("InfraSetup.outside")(function* (
   const repo = yield* Repo
   const names = outranking(options.sizes)
   const shell = ConfigProvider.fromEnv({ preserveEmptyStrings: true })
-  const nodeEnv = yield* Config.String("NODE_ENV")
-    .pipe(Config.option)
+  const bunEnv = yield* Config.schema(BunEnv)
     .parse(shell)
-    .pipe(Effect.orElseSucceed(() => O.none<string>()))
-  const files = envFilesFor(nodeEnv)
+    .pipe(
+      Effect.mapError((cause) =>
+        RepoError.make({ path: "NODE_ENV", message: `NODE_ENV could not be read: ${cause.message}` })
+      )
+    )
+  const files = envFilesFor(bunEnv.NODE_ENV)
   const inFiles = yield* Effect.forEach(
     files,
     Effect.fnUntraced(function* (file): Effect.fn.Return<

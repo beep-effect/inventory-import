@@ -220,6 +220,48 @@ export declare namespace TakenLine {
   export type Encoded = Missing.Encoded | Reference.Encoded | NotAReference.Encoded
 }
 
+const development = "development"
+
+/**
+ * The environment's say in which files Bun loads: `NODE_ENV`, development when it is unset or empty, as Bun reads it.
+ *
+ * @category schemas
+ */
+export class BunEnv extends S.Opaque<BunEnv, { readonly brand: unique symbol }>()(
+  S.Struct({
+    NODE_ENV: S.String.pipe(
+      S.decodeTo(S.NonEmptyString, {
+        decode: SchemaGetter.transform((mode: string) => (Str.isEmpty(mode) ? development : mode)),
+        encode: SchemaGetter.passthrough()
+      }),
+      S.withDecodingDefaultKey(Effect.succeed(development)),
+      S.annotateKey({ description: "The mode Bun loads its files for" })
+    )
+  }).pipe($I.annoteSchema("BunEnv", { description: "NODE_ENV as Bun reads it" }))
+) {}
+
+/** The encoded value of `BunEnv`, written out. */
+export declare namespace BunEnv {
+  export interface Encoded {
+    readonly NODE_ENV?: string
+  }
+}
+
+/**
+ * The one mode Bun loads no `.env.local` for.
+ *
+ * @category schemas
+ */
+export const TestMode = S.Literal("test").pipe($I.annoteSchema("TestMode", { description: "NODE_ENV=test" }))
+
+/** The decoded value of `TestMode`. */
+export type TestMode = typeof TestMode.Type
+
+/** The encoded value of `TestMode`, written out. */
+export declare namespace TestMode {
+  export type Encoded = "test"
+}
+
 /**
  * One line of an env file (`op.env`, `op.env.local`): a variable given (`NAME=value`), a variable commented out
  * (`# NAME=…`, the template's line for a reference not filled), or any other line, kept as written.
