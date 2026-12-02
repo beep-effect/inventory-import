@@ -18,7 +18,6 @@ import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
-import type { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { reviewDraft } from "../Draft/DraftReview.rules.ts"
@@ -79,7 +78,7 @@ const readPicture = Effect.fn("Confirm.readPicture")(function* (input: {
     readonly picture: ReadonlyArray<ConfirmPictureRow>
     readonly digest: Digest
   },
-  Invariant | StorageUnavailable,
+  StorageUnavailable,
   DraftStore
 > {
   const drafts = yield* DraftStore
@@ -104,7 +103,7 @@ const readPicture = Effect.fn("Confirm.readPicture")(function* (input: {
 export const pressPicture = Effect.fn("Confirm.pressPicture")(function* (input: {
   readonly importId: ImportKey
   readonly readStoredItems: Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
-}): Effect.fn.Return<{ readonly seen: Change; readonly shown: Digest }, Invariant | StorageUnavailable, DraftStore> {
+}): Effect.fn.Return<{ readonly seen: Change; readonly shown: Digest }, StorageUnavailable, DraftStore> {
   const { written, digest } = yield* readPicture(input)
   return { seen: written.place.change, shown: digest }
 })
@@ -129,7 +128,7 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
   readonly timeout?: Duration.Input
 }): Effect.fn.Return<
   ConfirmImport.Command,
-  E | ConfirmStillSaving | ImportNotFound | Invariant | StorageUnavailable,
+  E | ConfirmStillSaving | ImportNotFound | StorageUnavailable,
   R | DraftStore | ConfirmPlanStore | ItemRowStore
 > {
   const drafts = yield* DraftStore
@@ -140,7 +139,7 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
     onSome: Effect.succeed,
     onNone: Effect.fn("Confirm.buildPlan")(function* (): Effect.fn.Return<
       StagedConfirmPlan,
-      E | ConfirmStillSaving | Invariant | StorageUnavailable,
+      E | ConfirmStillSaving | StorageUnavailable,
       R
     > {
       yield* waitForDraftRows({

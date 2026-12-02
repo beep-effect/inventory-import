@@ -750,8 +750,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
       }).pipe(
         Effect.provideService(DraftStore, drafts),
         Effect.provideService(ConfirmPlanStore, plans),
-        Effect.provideService(ItemRowStore, itemRows),
-        Effect.catchTag("Invariant", Effect.die)
+        Effect.provideService(ItemRowStore, itemRows)
       )
       yield* namesFlow(commandId)
       const receipt = yield* server.ConfirmImport(command, { commandId, headers }).pipe(
