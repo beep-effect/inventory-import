@@ -7,6 +7,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
@@ -16,6 +17,7 @@ import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
+import { maxSearch } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import { active, inactive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
@@ -124,6 +126,25 @@ layer(fixture)("the D1 Items endpoints", (it) => {
     })
   )
 
+  it.effect.each([47, 48, 199, maxSearch])(
+    "answers a search of one word of %s letters the items do not hold with no items, never a failure",
+    Effect.fnUntraced(function* (n): Effect.fn.Return<void, Forbidden | StorageUnavailable, ItemsNeeds> {
+      const items = yield* itemsEndpoints
+      const page = yield* items.page({ query: ItemQueryParams.make({ ...query, search: Str.repeat(n)("q") }) })
+      expect([skus(page), page.total]).toEqual([[], 0])
+    })
+  )
+
+  it.effect(
+    "answers a search of the longest length, a word the items hold beside a long one they do not, with no items",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Forbidden | StorageUnavailable, ItemsNeeds> {
+      const items = yield* itemsEndpoints
+      const search = `bracket ${Str.repeat(maxSearch - 8)("q")}`
+      const page = yield* items.page({ query: ItemQueryParams.make({ ...query, search }) })
+      expect([search.length, page.total]).toEqual([maxSearch, 0])
+    })
+  )
+
   it.effect.each(["bracket st", "st bracket"])(
     "requires both the indexed and short word in %s",
     Effect.fnUntraced(function* (search): Effect.fn.Return<void, Forbidden | StorageUnavailable, ItemsNeeds> {
@@ -202,6 +223,27 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       })
       expect(skus(contains)).toEqual(["ABC-0001"])
       expect(skus(excludes)).toEqual(["ABC-0002", "ABC-0003", "ABC-0004"])
+    })
+  )
+
+  it.effect(
+    "compares a filter text of 200 characters, longer than any LIKE pattern the database takes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ItemsNeeds> {
+      const items = yield* itemsEndpoints
+      const filter = { id: "description", variant: "text", value: Str.repeat(200)("q") } as const
+      const contains = yield* items.page({
+        query: ItemQueryParams.make({ ...query, filters: [ItemFilter.make({ ...filter, operator: "iLike" })] })
+      })
+      const excludes = yield* items.page({
+        query: ItemQueryParams.make({ ...query, filters: [ItemFilter.make({ ...filter, operator: "notILike" })] })
+      })
+      const upper = yield* items.page({
+        query: ItemQueryParams.make({
+          ...query,
+          filters: [ItemFilter.make({ id: "description", variant: "text", operator: "iLike", value: "BRACKET KITS" })]
+        })
+      })
+      expect([skus(contains), excludes.total, skus(upper)]).toEqual([[], 4, ["ABC-0001"]])
     })
   )
 

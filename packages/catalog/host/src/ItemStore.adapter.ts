@@ -183,11 +183,6 @@ const arrayOperand = FilterOperand.isAnyOf(["inArray", "notInArray"])
 const FlagOperand = S.Union([S.Literal("true").transform(1), S.Literal("false").transform(0)])
 const readFlag = S.decodeUnknownOption(FlagOperand)
 
-// "Contains" as a LIKE pattern: the value's own %, _ and \ are escaped, so "50%" finds the text "50%" and not "50"
-// followed by anything. SQLite's LIKE ignores case for ASCII letters only, so "bolt" finds "Bolt" but "é" does not
-// find "É".
-const containsPattern = (text: string): string => `%${Str.replace(/[\\%_]/g, "\\$&")(text)}%`
-
 const StringList = S.String.pipe(S.Array, S.fromJsonString).annotate({
   description: "A list of values bound as one JSON parameter and read with json_each"
 })
@@ -506,7 +501,9 @@ export const ItemStoreD1 = Layer.effect(
     )
 
     // Name, SKU and description. "Is not" and "does not contain" include an item with no description: it does not contain the
-    // text either.
+    // text either. "Contains" is `instr`, not LIKE: the value is plain text ("50%" finds "50%"), and D1 refuses a LIKE
+    // pattern over 50 bytes, which a filter of 200 characters can be. SQLite's `lower` folds ASCII letters only, as
+    // LIKE does, so "bolt" finds "Bolt" but "é" does not find "É".
     const textCondition: {
       (operand: FilterOperand): (column: Statement.Fragment) => O.Option<Statement.Fragment>
       (column: Statement.Fragment, operand: FilterOperand): O.Option<Statement.Fragment>
@@ -516,9 +513,8 @@ export const ItemStoreD1 = Layer.effect(
         {
           isEmpty: ({ operator }) => emptyCondition(column, operator),
           isNotEmpty: ({ operator }) => emptyCondition(column, operator),
-          iLike: ({ value }) => O.some(sql`(${column} LIKE ${containsPattern(value)} ESCAPE '\\')`),
-          notILike: ({ value }) =>
-            O.some(sql`(${column} IS NULL OR ${column} NOT LIKE ${containsPattern(value)} ESCAPE '\\')`),
+          iLike: ({ value }) => O.some(sql`(instr(lower(${column}), lower(${value})) > 0)`),
+          notILike: ({ value }) => O.some(sql`(${column} IS NULL OR instr(lower(${column}), lower(${value})) = 0)`),
           eq: ({ value }) => O.some(sql`(${column} = ${value})`),
           ne: ({ value }) => O.some(sql`(${column} IS NOT ${value})`)
         },

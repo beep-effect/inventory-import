@@ -15,7 +15,7 @@ import * as Str from "effect/String"
 
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
-import { maxSearch } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
+import { likeBytes, maxSearch } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
 import {
   WordMatch,
   closeMatches,
@@ -156,5 +156,27 @@ describe("a word with one letter different", () => {
     expect(finds("aluminim", "Aluminum flat bar")).toBe(true)
     expect(finds("washers", "Split lock washer M8")).toBe(true)
     expect(finds("gasket", "Flange seal 2 in")).toBe(false)
+  })
+})
+
+describe("a word too long to read one letter off", () => {
+  const bytes = (pattern: string) => new TextEncoder().encode(pattern).byteLength
+  it("is read one letter off while every near spelling fits the database's LIKE, and looked up as typed after", () => {
+    const fits = Str.repeat(47)("q")
+    expect(plan({ words: [fits], found: [] })).toEqual([
+      WordMatch.cases.Close.make({ word: fits, patterns: closeMatches(fits) })
+    ])
+    expect(A.every(closeMatches(fits), (pattern) => bytes(pattern) <= likeBytes)).toBe(true)
+    const long = Str.repeat(48)("q")
+    expect(plan({ words: [long], found: [] })).toEqual([
+      WordMatch.cases.Indexed.make({ word: long, phrase: phrase(long) })
+    ])
+  })
+
+  it("counts bytes, not letters: thirty letters of three bytes each are looked up as typed", () => {
+    const wide = Str.repeat(30)("語")
+    expect(plan({ words: [wide], found: [] })).toEqual([
+      WordMatch.cases.Indexed.make({ word: wide, phrase: phrase(wide) })
+    ])
   })
 })

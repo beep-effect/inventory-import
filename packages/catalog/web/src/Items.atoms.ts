@@ -28,6 +28,7 @@ import { createDataTableConfig } from "@inventory/ui/components/data-table/data-
 
 import { catalogKeys } from "./Catalog.data.ts"
 import { catalogApi } from "./Catalog.runtime.ts"
+import { filterTooLongSentence, searchTooLongSentence } from "./Items/ItemsAsked.rules.ts"
 
 /**
  * What the Items table can be sorted and filtered by, and how its state reads in the address
@@ -116,6 +117,9 @@ export const itemsPage = shown(
   catalogApi.query(
     (api, get) => {
       const asked = get(itemsQuestion).query
+      // A search or a filter longer than the server takes is never asked: the page says the limit instead.
+      if (O.isSome(O.orElse(searchTooLongSentence(asked.globalFilter), () => filterTooLongSentence(asked.filters))))
+        return Effect.never
       return Effect.sync(() => correctAddress(asked, O.none())).pipe(
         Effect.andThen(
           api.items.page({
