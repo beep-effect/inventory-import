@@ -11,6 +11,7 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { VitestReport } from "./Mutants.schema.ts"
+import { TestStatus } from "./Mutants.schema.ts"
 import { PatchMutantsFinding, PatchRunResult } from "./PatchMutants.schema.ts"
 
 /** The name of a patch's mutants file, beside its test, one folder under `test`. */
@@ -33,8 +34,8 @@ export const resultOf = (report: VitestReport): O.Option<PatchRunResult> => {
   const tests = A.flatMap(report.testResults, (file) => file.assertionResults)
   return O.some(
     PatchRunResult.make({
-      failed: A.length(A.filter(tests, (test) => test.status === "failed")),
-      passed: A.length(A.filter(tests, (test) => test.status === "passed"))
+      failed: A.length(A.filter(tests, (test) => TestStatus.is.failed(test.status))),
+      passed: A.length(A.filter(tests, (test) => TestStatus.is.passed(test.status)))
     })
   )
 }

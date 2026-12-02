@@ -27,6 +27,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
@@ -38,8 +39,8 @@ import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo, toolDisplay } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { decodeJsonc, entriesOf, objectOf, renderObject } from "../../Sync.rules.ts"
-import { PathCover } from "../../Text.schema.ts"
+import { entriesOf, objectOf, renderObject } from "../../Sync.rules.ts"
+import { PathCover, decodeJsonc } from "../../Text.schema.ts"
 import {
   diagnosticLines,
   expectError,
@@ -453,25 +454,54 @@ const endingWords: (ending: Ending) => string = Ending.match({
 export const logLine = (ended: Ended): string =>
   `- ${ended.day} ${ended.name}: ${endingWords(ended.ending)}. ${ended.learned}`
 
+/** A line of the log: `- <day> <name>: graduated to <where>. <learned>`, or `dropped.` for the ending. */
+const logLinePattern = /^- (\d{4}-\d{2}-\d{2}) ([a-z][a-z0-9-]*): (?:graduated to (\S+)|dropped)\. (.+)$/
+
+/**
+ * An ended experiment as its line of the log (`logLine`), read back: a line that is not one (the heading, the
+ * paragraph under it) does not decode.
+ *
+ * @category schemas
+ */
+export const EndedLogLine = S.String.pipe(
+  S.decodeTo(S.toType(Ended), {
+    decode: SchemaGetter.transformEffect((line: string) =>
+      Effect.mapError(
+        Effect.fromOption(
+          O.flatMap(Str.match(logLinePattern)(line), (match) =>
+            O.map(O.all({ day: A.get(match, 1), name: A.get(match, 2), learned: A.get(match, 4) }), (said) =>
+              Ended.make({
+                ...said,
+                ending: O.match(O.flatMap(A.get(match, 3), O.fromUndefinedOr), {
+                  onNone: () => Ending.cases.Dropped.make({}),
+                  onSome: (to) => Ending.cases.Graduated.make({ to })
+                })
+              })
+            )
+          )
+        ),
+        () => new SchemaIssue.InvalidValue({ message: "no line of the log" }, O.some(line))
+      )
+    ),
+    encode: SchemaGetter.transform(logLine)
+  }),
+  $I.annoteSchema("EndedLogLine", { description: "An ended experiment as its line of the log" })
+)
+
+/** The decoded value of `EndedLogLine`. */
+export type EndedLogLine = typeof EndedLogLine.Type
+
+/** The encoded value of `EndedLogLine`, written out. */
+export declare namespace EndedLogLine {
+  export type Encoded = string
+}
+
 /**
  * A line of the log read back; a line that is not one (the heading, the paragraph under it) is none.
  *
  * @category rules
  */
-export const readLogLine = (line: string): O.Option<Ended> =>
-  O.map(
-    O.fromNullishOr(/^- (\d{4}-\d{2}-\d{2}) ([a-z][a-z0-9-]*): (?:graduated to (\S+)|dropped)\. (.+)$/.exec(line)),
-    (match) =>
-      Ended.make({
-        day: match[1] ?? "",
-        name: match[2] ?? "",
-        ending: O.match(O.fromNullishOr(match[3]), {
-          onNone: () => Ending.cases.Dropped.make({}),
-          onSome: (to) => Ending.cases.Graduated.make({ to })
-        }),
-        learned: match[4] ?? ""
-      })
-  )
+export const readLogLine = (line: string): O.Option<Ended> => S.decodeOption(EndedLogLine)(line)
 
 const plural: {
   (one: string, many: string): (count: number) => string

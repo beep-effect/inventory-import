@@ -16,6 +16,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -24,7 +25,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { decodeJsonc } from "../../Sync.rules.ts"
+import { decodeJsonc } from "../../Text.schema.ts"
 import { committedFiles } from "./internal/listed.ts"
 
 const $I = $RepoCliId.create("commands/Laws/FallowProjects.rules")
@@ -154,16 +155,17 @@ export const fallowProjectsSentence: (finding: FallowProjectsFinding) => Line = 
 const isProjectName = (file: string) => /(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/.test(file)
 const isProfile = (file: string) => /(?:^|\/)tsconfig\.base\.json$/.test(file)
 
+/** A `<folder>/**` pattern, read as the folder it leaves out with its closing slash. */
+const FolderGlob = S.String.check(S.isPattern(/^.+\/\*\*$/)).pipe(
+  S.decodeTo(S.String, {
+    decode: SchemaGetter.transform((pattern: string) => Str.slice(0, -2)(pattern)),
+    encode: SchemaGetter.transform((folder: string) => `${folder}**`)
+  })
+)
+
 // The folders `<folder>/**` patterns leave out, each with its closing slash.
 const ignoredFolders = (patterns: ReadonlyArray<string>) =>
-  A.getSomes(
-    A.map(patterns, (pattern) =>
-      O.fromNullishOr(/^(.+)\/\*\*$/.exec(pattern)).pipe(
-        O.flatMap((match) => O.fromNullishOr(match[1])),
-        O.map((folder) => `${folder}/`)
-      )
-    )
-  )
+  A.flatMap(patterns, (pattern) => O.toArray(S.decodeOption(FolderGlob)(pattern)))
 
 const onlyReferences = (project: ProjectFiles) =>
   O.exists(project.files, A.isReadonlyArrayEmpty) && O.isNone(project.include)

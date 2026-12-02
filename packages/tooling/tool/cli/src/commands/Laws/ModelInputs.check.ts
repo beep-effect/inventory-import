@@ -50,8 +50,9 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { decodeJsonc, literally } from "../../Sync.rules.ts"
-import { CodeFile, RepoPath, TypeScriptFile } from "../../Text.schema.ts"
+import { literally } from "../../Sync.rules.ts"
+import { CodeFile, RepoPath, TypeScriptFile, decodeJsonc } from "../../Text.schema.ts"
+import { TurboGlob, TurboInput, TurboInputText } from "../../Turbo.schema.ts"
 import { MutantsFile, mutantsFile } from "../Mutants/Mutants.schema.ts"
 import { readImports } from "./internal/importsCode.ts"
 
@@ -343,21 +344,20 @@ const readingOf: {
   (fromPackage: string, fromRoot: string): (inputs: ReadonlyArray<string>) => Reading
   (inputs: ReadonlyArray<string>, fromPackage: string, fromRoot: string): Reading
 } = dual(3, (inputs: ReadonlyArray<string>, fromPackage: string, fromRoot: string): Reading => {
-  const fits = (glob: string): boolean =>
-    glob === turboDefault
-      ? !Str.startsWith("../")(fromPackage)
-      : Str.startsWith("$TURBO_ROOT$/")(glob)
-        ? globFits(Str.slice("$TURBO_ROOT$/".length)(glob))(fromRoot)
-        : globFits(glob)(fromPackage)
+  const fits = TurboGlob.match({
+    Default: () => !Str.startsWith("../")(fromPackage),
+    FromRoot: ({ glob }) => globFits(glob)(fromRoot),
+    Local: ({ glob }) => globFits(glob)(fromPackage)
+  })
+  const read = A.flatMap(inputs, (written) =>
+    A.map(O.toArray(S.decodeOption(TurboInputText)(written)), (input) => ({ written, input }))
+  )
   return O.match(
-    A.findFirst(inputs, (glob) => Str.startsWith("!")(glob) && fits(Str.slice(1)(glob))),
+    A.findFirst(read, ({ input }) => TurboInput.guards.TakesOut(input) && fits(input.files)),
     {
-      onSome: (glob): Reading => Reading.cases.TakenOut.make({ glob }),
+      onSome: ({ written }): Reading => Reading.cases.TakenOut.make({ glob: written }),
       onNone: (): Reading =>
-        A.some(
-          A.filter(inputs, (glob) => !Str.startsWith("!")(glob)),
-          fits
-        )
+        A.some(read, ({ input }) => TurboInput.guards.Reads(input) && fits(input.files))
           ? Reading.cases.Read.make({})
           : Reading.cases.Missing.make({})
     }

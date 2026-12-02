@@ -8,9 +8,11 @@
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { Frontmatter } from "../../Text.schema.ts"
 import { DecisionFile, DecisionFileName, LogName } from "./Decisions.schema.ts"
 
 /** The file names of a log: a packet's decisions, and a goal's field verdicts. */
@@ -56,31 +58,9 @@ export const folderFor = (log: string): string => {
   return Str.isEmpty(folder) ? name : `${folder}/${name}`
 }
 
-/** A frontmatter value without the quotes it may be written in. */
-const unquoted = (value: string): string => {
-  const trimmed = Str.trim(value)
-  return /^".*"$/.test(trimmed)
-    ? pipe(trimmed, Str.slice(1, -1), Str.replaceAll('\\"', '"'), Str.replaceAll("\\\\", "\\"))
-    : trimmed
-}
-
-/** The value of one field of a file's frontmatter; none when the file has no frontmatter or no such field. */
-export const field: (name: string) => (text: string) => O.Option<string> = (name) => (text) => {
-  const lines = Str.split("\n")(text)
-  if (
-    !pipe(
-      A.head(lines),
-      O.exists((line) => Str.trim(line) === "---")
-    )
-  )
-    return O.none()
-  const block = A.takeWhile(A.drop(lines, 1), (line) => Str.trim(line) !== "---")
-  return pipe(
-    A.findFirst(block, Str.startsWith(`${name}:`)),
-    O.map((line) => unquoted(Str.slice(Str.length(name) + 1)(line))),
-    O.filter(Str.isNonEmpty)
-  )
-}
+/** The value of one field of a file's frontmatter (`Frontmatter`); none when the file has no frontmatter or no such field. */
+export const field: (name: string) => (text: string) => O.Option<string> = (name) => (text) =>
+  O.flatMap(S.decodeOption(Frontmatter)(text), R.get(name))
 
 /** A title as a file's slug: lower case, a hyphen for each run of anything else, sixty characters at most. */
 export const slugOf = (title: string): string => {

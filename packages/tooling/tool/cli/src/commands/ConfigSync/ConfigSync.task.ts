@@ -46,7 +46,6 @@ import {
   anchorless,
   arrayOf,
   blankComments,
-  decodeJsonc,
   entriesOf,
   fits,
   isLocalPath,
@@ -62,6 +61,8 @@ import {
 import { syncSpan } from "../../Sync.rules.ts"
 import type { Mode } from "../../Sync.schema.ts"
 import { Drift, Plan, Problem, SyncFinding, mergePlans, settle } from "../../Sync.schema.ts"
+import { decodeJsonc } from "../../Text.schema.ts"
+import { rootTaskOf } from "../../Turbo.schema.ts"
 
 const $I = $RepoCliId.create("commands/ConfigSync/ConfigSync.rules")
 
@@ -649,9 +650,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     const turbo = yield* readIfThere(repo.join(repo.root, "turbo.json"))
     if (O.isNone(turbo)) return nothing
     const config = yield* decodeJsonc(TurboFile)(turbo.value.file, turbo.value.text)
-    const rootTasks = A.flatMap(R.keys(config.tasks), (name) =>
-      Str.startsWith("//#")(name) ? [Str.slice(3)(name)] : []
-    )
+    const rootTasks = A.flatMap(R.keys(config.tasks), (key) => O.toArray(rootTaskOf(key)))
     const own = rootManifest.scripts
     const unscripted = A.map(
       A.filter(rootTasks, (name) => !R.has(own, name)),

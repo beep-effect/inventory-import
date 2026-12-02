@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as Random from "effect/Random"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -20,6 +21,42 @@ import { Repo } from "../../Repo.service.ts"
 import { CheckFinding, CheckRunFailed } from "./CheckSummary.schema.ts"
 import { checkRuns, checkSentence, checkSummary } from "./CheckSummary.task.ts"
 
+/**
+ * Where a run's log goes: a file of this run's own, which it removes after; the file `--log-file` names; or, for a
+ * bare `--log-file`, the newest of turbo's own logs, the named file (or this run's own) when there is none.
+ */
+const LogChoice = S.TaggedUnion({
+  Owned: { path: S.String.pipe(S.annotateKey({ description: "This run's own log, removed after" })) },
+  Given: { path: S.String.pipe(S.annotateKey({ description: "The log --log-file names" })) },
+  Latest: { fallback: S.String.pipe(S.annotateKey({ description: "The log read when turbo kept none" })) }
+})
+type LogChoice = typeof LogChoice.Type
+
+/** Where the arguments put the log, `--log-file=<path>` before `--log-file <path>`; `own` when they name none. */
+const logChoiceOf = ({ args, own }: { readonly args: ReadonlyArray<string>; readonly own: string }): LogChoice => {
+  const supplied = O.map(
+    A.findFirst(args, (arg) => Str.startsWith("--log-file=")(arg)),
+    Str.slice(11)
+  )
+  const bare = A.findFirstIndex(args, (arg) => arg === "--log-file")
+  const barePath = O.flatMap(bare, (index) => A.get(args, index + 1).pipe(O.filter((arg) => !Str.startsWith("-")(arg))))
+  const given = O.orElse(supplied, () => barePath)
+  if (O.isSome(bare) && O.isNone(barePath)) {
+    return LogChoice.cases.Latest.make({ fallback: O.getOrElse(supplied, () => own) })
+  }
+  return O.match(given, {
+    onNone: () => LogChoice.cases.Owned.make({ path: own }),
+    onSome: (path) => LogChoice.cases.Given.make({ path })
+  })
+}
+
+/** The log's path as the arguments name it, or this run's own. */
+const pathOf: (choice: LogChoice) => string = LogChoice.match({
+  Owned: ({ path }) => path,
+  Given: ({ path }) => path,
+  Latest: ({ fallback }) => fallback
+})
+
 /** Runs turbo, retaining exactly its exit code even when the summary cannot be read. */
 export const checkRun = Effect.fn("Check.run")(function* (
   args: ReadonlyArray<string>
@@ -28,18 +65,11 @@ export const checkRun = Effect.fn("Check.run")(function* (
   const command = A.head(args)
   if (O.isNone(command))
     return yield* RepoError.make({ path: "check run", message: "Supply a command, for example turbo run check" })
-  const suppliedLog = A.findFirst(args, (arg) => Str.startsWith("--log-file=")(arg))
-  const bareLog = A.findFirstIndex(args, (arg) => arg === "--log-file")
-  const barePath = O.flatMap(bareLog, (index) =>
-    A.get(args, index + 1).pipe(O.filter((arg) => !Str.startsWith("-")(arg)))
-  )
-  const ownsLog = O.isNone(suppliedLog) && O.isNone(bareLog)
   // A log of this run's own: two checks at once in one worktree never write, nor remove, each other's.
   const own = (yield* Random.nextIntBetween(0, 2_147_483_647)).toString(36)
-  const structuredPath = O.getOrElse(
-    O.orElse(O.map(suppliedLog, Str.slice(11)), () => barePath),
-    () => `.turbo/check-output.${own}.json`
-  )
+  const choice = logChoiceOf({ args, own: `.turbo/check-output.${own}.json` })
+  const ownsLog = LogChoice.guards.Owned(choice)
+  const structuredPath = pathOf(choice)
   // The records before the run, to know which one is this run's. Without them the check still runs and keeps its exit
   // code: only the attribution of a record, and so its diagnostics, is given up.
   const before = yield* checkRuns().pipe(
@@ -105,7 +135,7 @@ export const checkRun = Effect.fn("Check.run")(function* (
   const overlapped = O.filter(appeared, (records) => records.length > 1)
   if (O.isSome(fresh)) {
     let output = repo.resolve(repo.root, structuredPath)
-    if (O.isSome(bareLog) && O.isNone(barePath)) {
+    if (LogChoice.guards.Latest(choice)) {
       const logs = yield* repo.entries(repo.join(repo.root, ".turbo/logs")).pipe(Effect.orElseSucceed(() => []))
       const latest = A.head(
         A.sort(logs, (a: { readonly name: string }, b: { readonly name: string }) =>
