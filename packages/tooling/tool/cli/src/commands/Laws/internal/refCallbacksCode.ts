@@ -10,6 +10,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import { dual } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableRef from "effect/MutableRef"
@@ -50,7 +51,7 @@ const functions = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionEx
 const isFunction = (node: Node): boolean => typeIs(node, [...functions])
 
 /** How a file binds a name. */
-type Binding =
+type Binding = Data.TaggedEnum<{
   /**
    * At the file's top level, or imported: made once. `hooks` says it is imported from a module of hooks
    * (`isHookModule`), `fn` is the function a top-level declaration is, `init` what a declaration gives it and `prop`
@@ -59,39 +60,39 @@ type Binding =
    * (`refs[id] ??= …` writes into the whole record, `[]`; `big.a[id] = …` into `["a"]`): a cache by hand, whose
    * entries a draw made.
    */
-  | {
-      readonly kind: "module"
-      readonly hooks: boolean
-      readonly fn: O.Option<Node>
-      readonly init: O.Option<Node>
-      readonly prop: O.Option<string>
-      readonly reassigned: boolean
-      readonly filled: ReadonlyArray<ReadonlyArray<string>>
-    }
+  readonly Module: {
+    readonly hooks: boolean
+    readonly fn: O.Option<Node>
+    readonly init: O.Option<Node>
+    readonly prop: O.Option<string>
+    readonly reassigned: boolean
+    readonly filled: ReadonlyArray<ReadonlyArray<string>>
+  }
   /** A parameter of a function (a component's props), or a name taken out of one in the parameter list. */
-  | { readonly kind: "param"; readonly prop: O.Option<string> }
+  readonly Param: { readonly prop: O.Option<string> }
   /**
    * The first parameter of a function handed to a list's `map`, `forEach`, `filter` or their kin: one element of
    * `list`, which is read in `listScopes`, the scopes the call is written in. `prop` is the key it is taken out by.
    */
-  | {
-      readonly kind: "element"
-      readonly list: Node
-      readonly listScopes: ReadonlyArray<Scope>
-      readonly prop: O.Option<string>
-    }
+  readonly Element: {
+    readonly list: Node
+    readonly listScopes: ReadonlyArray<Scope>
+    readonly prop: O.Option<string>
+  }
   /** A function declared inside another function: made again each time that one runs. */
-  | { readonly kind: "inner-function" }
+  readonly InnerFunction: {}
   /**
    * A `const`, `let` or `var` inside a function: `init` is what it is given, `prop` the key when it is taken out of it,
    * `also` what the function assigns it afterwards (`r = refs`).
    */
-  | {
-      readonly kind: "inner"
-      readonly init: O.Option<Node>
-      readonly prop: O.Option<string>
-      readonly also: ReadonlyArray<Node>
-    }
+  readonly Inner: {
+    readonly init: O.Option<Node>
+    readonly prop: O.Option<string>
+    readonly also: ReadonlyArray<Node>
+  }
+}>
+const Binding = Data.taggedEnum<Binding>()
+const isModule = Binding.$is("Module")
 
 /** The names one function (or the file) binds. */
 type Scope = Readonly<Record<string, Binding>>
@@ -178,9 +179,9 @@ const scopeOf: {
         index === 0 && O.isSome(element)
           ? [
               found.name,
-              { kind: "element", list: element.value.list, listScopes: element.value.listScopes, prop: found.prop }
+              Binding.Element({ list: element.value.list, listScopes: element.value.listScopes, prop: found.prop })
             ]
-          : [found.name, { kind: "param", prop: found.prop }]
+          : [found.name, Binding.Param({ prop: found.prop })]
       )
     ),
     ...O.match(child(fn, "body"), {
@@ -190,7 +191,7 @@ const scopeOf: {
           if (declaration.type === "FunctionDeclaration") {
             return O.match(child(declaration, "id"), {
               onNone: () => [],
-              onSome: (id) => [[nameOf(id), { kind: "inner-function" }] as const]
+              onSome: (id) => [[nameOf(id), Binding.InnerFunction()] as const]
             })
           }
           return A.flatMap(nodes(declaration["declarations"]), (declarator) =>
@@ -202,12 +203,11 @@ const scopeOf: {
                   (found) =>
                     [
                       found.name,
-                      {
-                        kind: "inner",
+                      Binding.Inner({
                         init: child(declarator, "init"),
                         prop: found.prop,
                         also: assignedTo(found.name)
-                      }
+                      })
                     ] as const
                 )
             })
@@ -325,7 +325,7 @@ const isHookCall: {
         root,
         (name) =>
           name.type === "Identifier" &&
-          O.exists(lookUp(scopes, nameOf(name)), (binding) => binding.kind === "module" && binding.hooks)
+          O.exists(lookUp(scopes, nameOf(name)), (binding) => isModule(binding) && binding.hooks)
       )
     })
 )
@@ -349,8 +349,8 @@ export declare namespace Verdict {
     | { readonly kind: "refused"; readonly why: string }
 }
 
-const steady: Verdict = { kind: "steady" }
-const refused = (why: string): Verdict => ({ kind: "refused", why })
+const steady: Verdict = Verdict.cases.steady.make({})
+const refused = (why: string): Verdict => Verdict.cases.refused.make({ why })
 
 /** How many names deep a value is followed; past it, nothing is shown steady, so it is refused. */
 const maxDepth = 8
@@ -422,7 +422,7 @@ const judgeNow: {
       // Not bound in the file: a global.
       onNone: () => steady,
       onSome: ({ at, binding }): Verdict => {
-        if (binding.kind === "module") {
+        if (isModule(binding)) {
           if (binding.reassigned) {
             return refused(`${name} is a module variable a function sets again: it holds what the last draw gave it`)
           }
@@ -431,16 +431,18 @@ const judgeNow: {
             ? refused(`${name} is a module record a function fills in place: a cache by hand, holding what a draw made`)
             : steady
         }
-        if (binding.kind === "inner-function") {
+        if (Binding.$is("InnerFunction")(binding)) {
           return refused(`${name} is a function declared inside the component: made again on every draw`)
         }
-        if (binding.kind === "param") {
+        if (Binding.$is("Param")(binding)) {
           // What a caller hands down is the caller's to keep steady, at any depth: every place that hands it is judged.
           const prop = O.getOrElse(binding.prop, () => path[0] ?? "")
-          return O.isSome(binding.prop) || A.isReadonlyArrayNonEmpty(path) ? { kind: "prop", name: prop } : steady
+          return O.isSome(binding.prop) || A.isReadonlyArrayNonEmpty(path)
+            ? Verdict.cases.prop.make({ name: prop })
+            : steady
         }
         if (depth > maxDepth) return tooDeep
-        if (binding.kind === "element") {
+        if (Binding.$is("Element")(binding)) {
           // One element of a list is as steady as the list: a list made in the draw makes what it holds in the draw.
           const from = judge(binding.list, binding.listScopes, { depth: depth + 1 })
           return Verdict.guards.refused(from) ? refused(`${name} is an element of a list: ${from.why}`) : from
@@ -462,7 +464,7 @@ const judgeNow: {
           const from = judge(init, where, { depth: depth + 1 })
           // Taken out of the props: the prop's own name is the one a caller writes.
           return Verdict.guards.prop(from) && O.isSome(binding.prop) && init.type === "Identifier"
-            ? { kind: "prop", name: binding.prop.value }
+            ? Verdict.cases.prop.make({ name: binding.prop.value })
             : from
         }
         if (typeIs(init, ["ArrowFunctionExpression", "FunctionExpression"])) {
@@ -499,7 +501,7 @@ const localFunction: {
   O.flatMap(child(call, "callee"), (called) => {
     const callee = unwrapped(called)
     if (callee.type !== "Identifier") return O.none()
-    return O.flatMap(lookUp(scopes, nameOf(callee)), (binding) => (binding.kind === "module" ? binding.fn : O.none()))
+    return O.flatMap(lookUp(scopes, nameOf(callee)), (binding) => (isModule(binding) ? binding.fn : O.none()))
   })
 )
 
@@ -606,15 +608,14 @@ const topLevel: {
           const name = O.getOrElse(O.map(child(specifier, "local"), nameOf), () => "")
           return [
             name,
-            {
-              kind: "module",
+            Binding.Module({
               hooks,
               fn: O.none(),
               init: O.none(),
               prop: O.none(),
               reassigned: false,
               filled: filled(name)
-            }
+            })
           ] as const
         })
       }
@@ -626,15 +627,14 @@ const topLevel: {
             onSome: (id) =>
               A.map(namesIn(id), (found): readonly [string, Binding] => [
                 found.name,
-                {
-                  kind: "module",
+                Binding.Module({
                   hooks: false,
                   fn: O.filter(O.map(child(declarator, "init"), unwrapped), isFunction),
                   init: child(declarator, "init"),
                   prop: found.prop,
                   reassigned: !constant && A.contains(written.reassigned, found.name),
                   filled: filled(found.name)
-                }
+                })
               ])
           })
         )
@@ -644,15 +644,14 @@ const topLevel: {
         onSome: (id) => [
           [
             nameOf(id),
-            {
-              kind: "module",
+            Binding.Module({
               hooks: false,
               fn: O.liftPredicate(declared, isFunction),
               init: O.none(),
               prop: O.none(),
               reassigned: false,
               filled: filled(nameOf(id))
-            }
+            })
           ] as const
         ]
       })
@@ -828,7 +827,7 @@ const resolved: {
           // A name already followed on this path (`cache = cache ?? make()`) adds nothing new: following it again would
           // branch once per such assignment at every step, which grew without bound on a lazily filled module variable.
           const key = `${at}:${place.root}`
-          if (depth > maxAliases || A.contains(followed, key)) return binding.kind === "module" ? [place] : []
+          if (depth > maxAliases || A.contains(followed, key)) return isModule(binding) ? [place] : []
           const where = A.take(scopes, at + 1)
           const through: {
             (sourceScopes: ReadonlyArray<Scope>, prop: O.Option<string>): (source: Node) => ReadonlyArray<Place>
@@ -841,7 +840,7 @@ const resolved: {
               })
             )
           )
-          if (binding.kind === "module") {
+          if (isModule(binding)) {
             const given = A.flatMap(O.toArray(binding.init), (init) => through(init, where, binding.prop))
             const assigned = A.flatMap(
               A.filter(topAssigned, (each) => each.name === place.root),
@@ -849,7 +848,7 @@ const resolved: {
             )
             return A.prepend(A.appendAll(given, assigned), place)
           }
-          if (binding.kind !== "inner") return []
+          if (!Binding.$is("Inner")(binding)) return []
           return A.appendAll(
             A.flatMap(O.toArray(binding.init), (init) => through(init, where, binding.prop)),
             A.flatMap(binding.also, (value) => through(value, where, O.none()))

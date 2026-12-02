@@ -1143,8 +1143,9 @@ export const mutants: {
         Effect.tap(runCopy(m.key, O.some(m), m.proof), (trial) => {
           const verdict = verdictOf(m, trial)
           const found = classOf(trial)
-          const said =
-            found === "rule" || found === "proof" ? A.join(whyOf(trial), "; ") : A.join(storiesOf(trial), " | ")
+          const said = Trial.isAnyOf(["Rule", "Proof"])(trial)
+            ? A.join(whyOf(trial), "; ")
+            : A.join(storiesOf(trial), " | ")
           return say(
             cases.Ran.make({
               key: m.key,
@@ -1216,7 +1217,7 @@ export const mutants: {
       const gone = weakerRules(m, trial)
       const weaker = Holder.is.story(m.expect)
         ? "the trial saw a story fail, and none does now"
-        : classOf(trial) !== "rule"
+        : !Trial.guards.Rule(trial)
           ? `a rule got weaker: no rule is named now, where the trial saw ${dash(A.join(m.trialRules, "; "))}`
           : `a rule got weaker: no longer named, ${A.join(gone, ", ")}`
       const what = FailingVerdict.match(verdict, {

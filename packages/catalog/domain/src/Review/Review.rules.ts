@@ -69,6 +69,7 @@ import {
 } from "./CellReading.rules.ts"
 import { canonical, cellValue, hasSpacesRound, inCapitals, isBlank, isSku, sameValues } from "./CellRules.rules.ts"
 import { keepSome } from "./Mapping.rules.ts"
+import { costText, countText } from "./ValueText.rules.ts"
 import type { Context, FileRow } from "./internal/context.ts"
 import { makeContext, ofEachField, preferredOf } from "./internal/context.ts"
 import { fault } from "./internal/faults.ts"
@@ -218,6 +219,43 @@ export const differenceLine = (difference: {
   readonly file: string
 }): string =>
   `${fieldLabels[difference.field]} is ${compared(difference.stored)} in Items, ${compared(difference.file)} in this file`
+
+/** One side of a difference as Items shows it: money as dollars and cents, a count with its separators and unit. */
+const shownSide = (input: { readonly field: Field; readonly text: string; readonly uom: string }): string => {
+  const { field, text, uom } = input
+  if (Field.is.unitCost(field)) return costText(text)
+  if ((Field.is.quantityOnHand(field) || Field.is.reorderPoint(field)) && /^\s*\d+\s*$/.test(text))
+    return `${countText(text)} ${uom}`
+  if (Field.is.isActive(field) || Field.is.lotTracked(field))
+    return text === "true" ? "Yes" : text === "false" ? "No" : text
+  return text
+}
+
+/**
+ * The differences of a row as Items shows their values, for the sentences that put Items beside the file: a cost
+ * "$9.50" (not the "9.5" the review compares), a quantity "300 BX" in its own side's unit, true and false as Yes and
+ * No. Dates, names and the rest read as they are. The review still compares the plain text (`differences`).
+ *
+ * @example shownDifferences([{ field: "unitCost", stored: "9.5", file: "8.03" }], "EA")
+ * // [{ field: "unitCost", stored: "$9.50", file: "$8.03" }]
+ */
+export const shownDifferences: {
+  (fileUom: string): (differences: ReadonlyArray<StoredDifference>) => ReadonlyArray<StoredDifference>
+  (differences: ReadonlyArray<StoredDifference>, fileUom: string): ReadonlyArray<StoredDifference>
+} = dual(2, (differences: ReadonlyArray<StoredDifference>, fileUom: string): ReadonlyArray<StoredDifference> => {
+  // Items' unit is the file's unless the unit of measure is one of the differences.
+  const storedUom = O.match(
+    A.findFirst(differences, (difference) => Field.is.uom(difference.field)),
+    { onNone: () => fileUom, onSome: (difference) => difference.stored }
+  )
+  return A.map(differences, (difference) =>
+    StoredDifference.make({
+      field: difference.field,
+      stored: shownSide({ field: difference.field, text: difference.stored, uom: storedUom }),
+      file: shownSide({ field: difference.field, text: difference.file, uom: fileUom })
+    })
+  )
+})
 
 /** One item of the file as the review reads it: a row of the file, or one of the items a row holds. */
 const reviewedFields = {
@@ -904,7 +942,7 @@ export const review = (input: {
             // Every field that differs, as Items holds it beside the file's value, so the person sees what a replace
             // writes over before choosing.
             message: `SKU ${named(sku)} is already there with other values: ${A.join(
-              A.map(entry.stored, differenceLine),
+              A.map(shownDifferences(entry.stored, entry.values.uom), differenceLine),
               "; "
             )}. Keep the stored item, or replace it with this row.`,
             ask: O.none(),
