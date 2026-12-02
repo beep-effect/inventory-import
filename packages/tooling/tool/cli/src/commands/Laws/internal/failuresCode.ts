@@ -26,6 +26,7 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { bare, isNamed, isTest } from "./idiomsCode.ts"
 import type { ListedSource } from "./listed.ts"
@@ -406,12 +407,17 @@ const literalOf = (value: unknown): O.Option<unknown> => {
   return isNode(node) && node.type === "Literal" ? O.some(node["value"]) : O.none()
 }
 
+/** A refusal's status: a whole number from 400 to 499. */
+const RefusalStatus = S.Int.check(S.isBetween({ minimum: 400, maximum: 499 })).pipe(
+  $I.annoteSchema("RefusalStatus", { description: "An HTTP status that refuses a request: 400 to 499" })
+)
+
 /** The 4xx status a class's heritage declares, as an `httpApiStatus` with a number, anywhere in its annotations. */
 const refusalStatus = (heritage: unknown): O.Option<number> =>
   isNode(heritage)
     ? A.findFirst(nodesOf(heritage), (node) =>
         node.type === "Property" && isNamed(node["key"], ["httpApiStatus"])
-          ? O.filter(O.filter(literalOf(node["value"]), P.isNumber), (status) => status >= 400 && status < 500)
+          ? O.flatMap(literalOf(node["value"]), S.decodeUnknownOption(RefusalStatus))
           : O.none()
       )
     : O.none()
@@ -435,13 +441,19 @@ const declaredLevel = (body: unknown): O.Option<string> =>
       )
     : O.none()
 
+/** The levels a refusal may declare under `[ErrorReporter.severity]`. */
+const ReportLevel = LiteralKit(["Warn", "Info"]).pipe(
+  $I.annoteSchema("ReportLevel", { description: "The level a refusal's status asks it to declare" })
+)
+type ReportLevel = typeof ReportLevel.Type
+
 /**
  * The level a refusal of `status` declares (Benjamin, 2026-11-29, "a routine refusal is one log line with no stack"):
  * Warn for a 409 and a 429, Info for the rest.
  *
  * @example levelFor(409) // "Warn"
  */
-export const levelFor = (status: number): "Warn" | "Info" => (status === 409 || status === 429 ? "Warn" : "Info")
+export const levelFor = (status: number): ReportLevel => (status === 409 || status === 429 ? "Warn" : "Info")
 
 /**
  * The offset of each class whose annotations give a 4xx `httpApiStatus` and whose body does not declare
