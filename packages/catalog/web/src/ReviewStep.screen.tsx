@@ -31,7 +31,8 @@ import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Sugges
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { Field, fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { recheckRow, review, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
+import { recheckRow, review, ruleFixes, shownDifferences } from "@inventory/catalog-domain/Review/Review.rules"
+import { totalText } from "@inventory/catalog-domain/Review/ValueText.rules"
 import { ProblemKindId } from "@inventory/catalog-domain/Review/values/ProblemKindId.value"
 import { readerWarnings } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { offersSuggestions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
@@ -108,7 +109,6 @@ import { acceptsWords } from "./ReviewDraft.atoms.ts"
 import { DimensionsForm, VendorsForm } from "./internal/CellForms.tsx"
 import { WhyFlagged } from "./internal/WhyFlagged.tsx"
 import { heldBackSentence, notImportedColumn, reviewStepWords } from "./internal/format.tsx"
-import { totalText } from "./internal/itemText.ts"
 import type { LineGroup } from "./internal/leftOver.ts"
 import { lineGroups, linesAsk, linesAtOnce, linesDrawn, linesTitle } from "./internal/leftOver.ts"
 import { importAddress } from "./internal/route.ts"
@@ -233,7 +233,8 @@ const recheckOf = perKey((id: ImportId) =>
         const answered = O.exists(R.get(asked.cells, storedChoice), isStoredAnswer)
         if (O.exists(problem, (open) => ProblemKindId.is.changed(open.kind)) && answered)
           return ReviewRow.problemOf(asked.row)
-        return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false }))
+        // The check never asks keep-or-replace (`recheckRow`), so no stored values are named here.
+        return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false, stored: [] }))
       }
     })
   )
@@ -354,7 +355,10 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
   const replacing = A.getSomes(
     A.map(
       A.filter(current.rows, (row) => row.update && A.isReadonlyArrayNonEmpty(row.stored)),
-      (row) => O.map(row.item, (item) => replacingSentence({ sku: item.sku, stored: row.stored }))
+      (row) =>
+        O.map(row.item, (item) =>
+          replacingSentence({ sku: item.sku, stored: shownDifferences(row.stored, row.values.uom) })
+        )
     )
   )
   // How many are already there is the region's to say (its tag and its count, in `importWords`), once.

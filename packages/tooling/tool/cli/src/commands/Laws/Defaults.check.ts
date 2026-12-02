@@ -231,6 +231,11 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "how a reviewed cell's number, vendors and tags are shown: the trim is for display of the file's own text (Benjamin, 2026-11-26)"
   },
   {
+    file: "packages/catalog/domain/src/Review/ValueText.rules.ts",
+    kinds: ["normalise"],
+    why: "how a cost, a count and a total are shown, moved from itemText.ts so the review's question reads them as Items does: the trim is for display of the file's own text (Benjamin, 2026-11-26)"
+  },
+  {
     file: "packages/catalog/web/src/internal/WhyFlagged.tsx",
     kinds: ["normalise"],
     why: "the file's own name and SKU shown beside why a row was flagged: the trim is for display of a reviewed cell (Benjamin, 2026-11-26)"

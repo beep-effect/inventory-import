@@ -28,9 +28,11 @@ import type { UnusedColumn } from "@inventory/catalog-contract/Import/values/Unu
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
 import { fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-contract/values/Field.value"
+import { compared } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { filledAt } from "@inventory/catalog-domain/Review/CellRules.rules"
-import type { Problem, Proposal, Review } from "@inventory/catalog-domain/Review/Review.rules"
-import { ReviewedRow, problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
+import type { Problem, Proposal, Review, StoredDifference } from "@inventory/catalog-domain/Review/Review.rules"
+import { ReviewedRow, problemKinds, rowPlace, shownDifferences } from "@inventory/catalog-domain/Review/Review.rules"
+import { costText, countText } from "@inventory/catalog-domain/Review/ValueText.rules"
 import { ProblemKindId } from "@inventory/catalog-domain/Review/values/ProblemKindId.value"
 import { DecisionFlags, fromFlags, toFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
 import type { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
@@ -45,7 +47,7 @@ import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import type { RowStanding } from "@inventory/review/Region/values/RowStanding.value"
 
-import { costText, countText, dimensionsCellText, tagsCellText, vendorsCellText } from "./internal/itemText.ts"
+import { dimensionsCellText, tagsCellText, vendorsCellText } from "./internal/itemText.ts"
 
 /** The problem kinds in the region's shape, in the order their headings show. */
 export const regionKinds: ReadonlyArray<ProblemKind> = A.map(problemKinds, (kind) =>
@@ -110,65 +112,124 @@ const storedWords: Readonly<Record<string, string>> = {
   replace: "Replace it with this row"
 } satisfies Record<StoredAnswer, string>
 
+/** The most fields a keep-or-replace button names; the row's question names every one (decision 2026-12-01). */
+const fieldsOnAButton = 3
+
+/**
+ * One side of a stored item that differs, on the button that keeps that side: each field with its value as Items
+ * holds it (`stored`) or as the file has it (`file`), at most three, then how many more.
+ *
+ * @example sideNote([{ field: "name", stored: "Oak Foam Insert, edited", file: "Oak Foam Insert XL" }], "stored")
+ * // Some("Name “Oak Foam Insert, edited”")
+ */
+const sideNote: {
+  (side: "stored" | "file"): (differences: ReadonlyArray<StoredDifference>) => O.Option<string>
+  (differences: ReadonlyArray<StoredDifference>, side: "stored" | "file"): O.Option<string>
+} = dual(2, (differences: ReadonlyArray<StoredDifference>, side: "stored" | "file"): O.Option<string> => {
+  if (A.isReadonlyArrayEmpty(differences)) return O.none()
+  const named = A.map(
+    A.take(differences, fieldsOnAButton),
+    (difference) => `${fieldLabels[difference.field]} ${compared(difference[side])}`
+  )
+  const more = differences.length - fieldsOnAButton
+  return O.some(`${A.join(named, "; ")}${more > 0 ? ` and ${more} more` : ""}`)
+})
+
+// The side of the stored item each answer keeps, said on its button.
+const sideOf: Readonly<Record<string, "stored" | "file">> = {
+  keep: "stored",
+  replace: "file"
+} satisfies Record<StoredAnswer, "stored" | "file">
+
 /**
  * The values a person picks from when a cell has to be one of a short list and no rule has a reading of it: the
  * categories, the units of measure, true or false, or what to do with a stored item that differs. The list is the
- * domain's (`Problem.choices`). None is proposed in the cell and none is suggested.
+ * domain's (`Problem.choices`). None is proposed in the cell and none is suggested. Keep and replace each name the
+ * values they keep: the stored item's on Keep, the file's on Replace (`differences`, the row's own).
  */
-const choicesFor = (problem: Problem): O.Option<{ readonly ask: string; readonly choices: ReadonlyArray<Choice> }> => {
-  if (O.isSome(problem.proposal) || A.isReadonlyArrayEmpty(problem.choices)) return O.none()
-  return O.map(problem.field, (field) => ({
-    ask: ProblemKindId.is.changed(problem.kind)
-      ? "Keep or replace"
-      : O.match(problem.ask, {
-          onNone: () => `Choose ${field === "sku" ? "sku" : fieldWords[field]}`,
-          onSome: (ask) => ask
-        }),
-    choices: A.map(problem.choices, (value) =>
-      Choice.make({
-        value,
-        label: O.match(R.get(storedWords, value), { onNone: () => value, onSome: (label) => label })
-      })
-    )
-  }))
-}
+const choicesFor: {
+  (
+    differences: ReadonlyArray<StoredDifference>
+  ): (problem: Problem) => O.Option<{ readonly ask: string; readonly choices: ReadonlyArray<Choice> }>
+  (
+    problem: Problem,
+    differences: ReadonlyArray<StoredDifference>
+  ): O.Option<{ readonly ask: string; readonly choices: ReadonlyArray<Choice> }>
+} = dual(
+  2,
+  (
+    problem: Problem,
+    differences: ReadonlyArray<StoredDifference>
+  ): O.Option<{ readonly ask: string; readonly choices: ReadonlyArray<Choice> }> => {
+    if (O.isSome(problem.proposal) || A.isReadonlyArrayEmpty(problem.choices)) return O.none()
+    return O.map(problem.field, (field) => ({
+      ask: ProblemKindId.is.changed(problem.kind)
+        ? "Keep or replace"
+        : O.match(problem.ask, {
+            onNone: () => `Choose ${field === "sku" ? "sku" : fieldWords[field]}`,
+            onSome: (ask) => ask
+          }),
+      choices: A.map(problem.choices, (value) =>
+        Choice.make({
+          value,
+          label: O.match(R.get(storedWords, value), { onNone: () => value, onSome: (label) => label }),
+          note: ProblemKindId.is.changed(problem.kind)
+            ? O.flatMap(R.get(sideOf, value), (side) => sideNote(differences, side))
+            : O.none()
+        })
+      )
+    }))
+  }
+)
 
 /**
  * A domain problem as the region shows it. Its proposal rides along as the fix; a value with no proposal that has to
  * be one of a short list is a pick between equal buttons (`choices`) instead of a box to type in.
  */
 export const toRegionProblem: {
-  (options: { readonly withoutRivals: boolean }): (problem: Problem) => RegionProblem
-  (problem: Problem, options: { readonly withoutRivals: boolean }): RegionProblem
-} = dual(2, (problem: Problem, options: { readonly withoutRivals: boolean }): RegionProblem => {
-  const pick = choicesFor(problem)
-  const column = ProblemKindId.is.changed(problem.kind) ? O.some(storedChoice) : problem.field
-  // A pick between equal buttons, else the proposal, else a value to type into its column.
-  const answer = O.match(O.all({ pick, column }), {
-    onSome: ({ pick, column }): ProblemAnswer => ({ kind: "pick", column, choices: pick.choices }),
-    onNone: () =>
-      O.match(problem.proposal, {
-        onSome: (proposal): ProblemAnswer => ({ kind: "fix", column, fix: toFix(proposal, O.none()) }),
-        onNone: () =>
-          O.match(column, {
-            onSome: (column): ProblemAnswer => ({ kind: "type", column }),
-            onNone: (): ProblemAnswer => ({ kind: "none" })
-          })
-      })
-  })
-  return RegionProblem.make({
-    kind: problem.kind,
-    tone: O.some(problem.tone),
-    reason: O.some(problem.message),
-    answer,
-    ask: O.orElse(
-      O.map(pick, (pick) => pick.ask),
-      () => problem.ask
-    ),
-    note: problem.note,
-    rivals: A.isReadonlyArrayEmpty(problem.rivals) || options.withoutRivals ? O.none() : O.some(problem.rivals)
-  })
-})
+  (options: {
+    readonly withoutRivals: boolean
+    readonly stored: ReadonlyArray<StoredDifference>
+  }): (problem: Problem) => RegionProblem
+  (
+    problem: Problem,
+    options: { readonly withoutRivals: boolean; readonly stored: ReadonlyArray<StoredDifference> }
+  ): RegionProblem
+} = dual(
+  2,
+  (
+    problem: Problem,
+    options: { readonly withoutRivals: boolean; readonly stored: ReadonlyArray<StoredDifference> }
+  ): RegionProblem => {
+    const pick = choicesFor(problem, options.stored)
+    const column = ProblemKindId.is.changed(problem.kind) ? O.some(storedChoice) : problem.field
+    // A pick between equal buttons, else the proposal, else a value to type into its column.
+    const answer = O.match(O.all({ pick, column }), {
+      onSome: ({ pick, column }): ProblemAnswer => ({ kind: "pick", column, choices: pick.choices }),
+      onNone: () =>
+        O.match(problem.proposal, {
+          onSome: (proposal): ProblemAnswer => ({ kind: "fix", column, fix: toFix(proposal, O.none()) }),
+          onNone: () =>
+            O.match(column, {
+              onSome: (column): ProblemAnswer => ({ kind: "type", column }),
+              onNone: (): ProblemAnswer => ({ kind: "none" })
+            })
+        })
+    })
+    return RegionProblem.make({
+      kind: problem.kind,
+      tone: O.some(problem.tone),
+      reason: O.some(problem.message),
+      answer,
+      ask: O.orElse(
+        O.map(pick, (pick) => pick.ask),
+        () => problem.ask
+      ),
+      note: problem.note,
+      rivals: A.isReadonlyArrayEmpty(problem.rivals) || options.withoutRivals ? O.none() : O.some(problem.rivals)
+    })
+  }
+)
 
 /**
  * A row's reason on screen: its first problem's sentence and, when the row has more, how many more wait behind it
@@ -236,7 +297,7 @@ const toRegionRow: {
   const problem = O.orElse(
     O.map(open, (open) =>
       RegionProblem.make({
-        ...toRegionProblem(open, { withoutRivals: stricter }),
+        ...toRegionProblem(open, { withoutRivals: stricter, stored: shownDifferences(row.stored, row.values.uom) }),
         reason: O.some(reasonShown(open.message, row.reasons.length))
       })
     ),

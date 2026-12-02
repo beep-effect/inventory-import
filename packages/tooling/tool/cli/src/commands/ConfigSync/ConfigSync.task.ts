@@ -63,6 +63,7 @@ import type { Mode } from "../../Sync.schema.ts"
 import { Drift, Plan, Problem, SyncFinding, mergePlans, settle } from "../../Sync.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { rootTaskOf } from "../../Turbo.schema.ts"
+import { ToolOutcome, lastLines, outcomeOf } from "../Scratch/ScratchTools.task.ts"
 
 const $I = $RepoCliId.create("commands/ConfigSync/ConfigSync.rules")
 
@@ -766,12 +767,11 @@ export const configSync: {
     const installed = yield* install
     return A.append<SyncFinding, SyncFinding>(
       said,
-      installed.code === 0
-        ? SyncFinding.cases.Installed.make({ command: "config-sync" })
-        : SyncFinding.cases.InstallFailed.make({
-            command: "config-sync",
-            output: A.join(A.takeRight(Str.split("\n")(installed.output), 12), "\n")
-          })
+      ToolOutcome.$match(outcomeOf(installed), {
+        Succeeded: () => SyncFinding.cases.Installed.make({ command: "config-sync" }),
+        Failed: ({ output }) =>
+          SyncFinding.cases.InstallFailed.make({ command: "config-sync", output: lastLines(output) })
+      })
     )
   })
 )
