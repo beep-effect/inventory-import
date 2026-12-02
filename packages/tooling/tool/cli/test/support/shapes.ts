@@ -18,8 +18,8 @@ import {
   refsStepsPerCharacter,
   tagsStepsPerCharacter
 } from "../../src/commands/Laws/internal/budget.ts"
-import { readScreen } from "../../src/commands/Laws/internal/refCallbacksCode.ts"
-import { readTags } from "../../src/commands/Laws/internal/tagsCode.ts"
+import { ScreenRefs, readScreen } from "../../src/commands/Laws/internal/refCallbacksCode.ts"
+import { TagsRead, readTags } from "../../src/commands/Laws/internal/tagsCode.ts"
 
 /** One shape of source, as long as `n` says. */
 export type Shape = (n: number) => string
@@ -224,9 +224,19 @@ export const chainTagShapes: ReadonlyArray<readonly [string, number, number, (de
 ]
 
 /** Why a law did not read a file, by its case's name, or "read". */
-/** Where and why a law's read of a file stopped, or none when it read the whole file. */
-export const stoppedIn = <A>(read: LawRead<A>): O.Option<{ readonly line: number; readonly unread: Unread }> =>
-  LawRead.$match(read, { Read: () => O.none(), Stopped: ({ line, unread }) => O.some({ line, unread }) })
+/** Where and why a law's read of a file stopped, or none when it read the whole file: any read with a `Stopped` case. */
+export const stoppedIn = (
+  read: { readonly _tag: "Read" } | { readonly _tag: "Stopped"; readonly line: number; readonly unread: Unread }
+): O.Option<{ readonly line: number; readonly unread: Unread }> =>
+  LawRead.$is("Stopped")(read) ? O.some({ line: read.line, unread: read.unread }) : O.none()
+
+/** The places the tags law found in a file: none when it stopped. */
+export const tagsFound = (read: TagsRead): ReadonlyArray<TagsRead.Read["found"][number]> =>
+  TagsRead.match(read, { Read: ({ found }) => found, Stopped: () => [] })
+
+/** The refs and subscriptions the ref-callbacks law judged in a screen: none when it stopped. */
+export const screenRefsOf = (read: ScreenRefs): ReadonlyArray<ScreenRefs.Read["refs"][number]> =>
+  ScreenRefs.match(read, { Read: ({ refs }) => refs, Stopped: () => [] })
 
 export const whyOf = (unread: O.Option<{ readonly unread: Unread }>): string =>
   O.match(unread, {
@@ -243,16 +253,11 @@ export const whyOf = (unread: O.Option<{ readonly unread: Unread }>): string =>
 export type Read = { readonly steps: number; readonly unread: boolean; readonly length: number }
 export const tagsRead = (source: string): Read => {
   const read = readTags({ file: "a.tsx", source })
-  const unread = O.isSome(read.unread)
-  // Refused in words at one line, and nothing else said.
-  if (unread) expect(read.found).toEqual([])
-  return { steps: read.steps, unread, length: source.length }
+  return { steps: read.steps, unread: TagsRead.guards.Stopped(read), length: source.length }
 }
 export const refsRead = (source: string): Read => {
   const read = readScreen({ file: "a.tsx", source })
-  const unread = O.isSome(read.unread)
-  if (unread) expect([read.refs, read.attributes]).toEqual([[], []])
-  return { steps: read.steps, unread, length: source.length }
+  return { steps: read.steps, unread: ScreenRefs.guards.Stopped(read), length: source.length }
 }
 
 /** Reads `source`, and holds that the law ended within its budget: what it said is the caller's to look at. */

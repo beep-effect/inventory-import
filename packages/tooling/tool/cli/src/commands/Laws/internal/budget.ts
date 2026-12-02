@@ -105,17 +105,17 @@ export const unreadSentence: (unread: Unread) => string = Unread.match({
   Unparsed: ({ message }) => `the file could not be parsed (${message}): the law reads it once it parses`
 })
 
-/** Evidence shared by scans subject to a step budget. */
-export const scanEvidence = {
-  unread: S.Option(
-    S.Struct({
-      line: S.Int.pipe(S.annotateKey({ description: "The line where reading stopped, from one" })),
-      unread: Unread.pipe(S.annotateKey({ description: "Why the scanner stopped" }))
-    })
-  ),
+/** What a scan subject to a step budget spent, whether it read the whole file or stopped. */
+export const scanSpent = {
   steps: S.Int.pipe(S.annotateKey({ description: "The total reading steps across all passes" })),
   deepest: S.Int.pipe(S.annotateKey({ description: "The deepest chain of name resolution" })),
   nestedMost: S.Int.pipe(S.annotateKey({ description: "The deepest recursion of any kind" }))
+}
+
+/** Where a scan subject to a step budget stopped reading, and why. */
+export const scanStopped = {
+  line: S.Int.pipe(S.annotateKey({ description: "The line where reading stopped, from one" })),
+  unread: Unread.pipe(S.annotateKey({ description: "Why the scanner stopped" }))
 }
 
 /** Where a law stopped reading a file, and why. */
