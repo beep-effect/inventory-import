@@ -207,9 +207,9 @@ export declare namespace LedgerBase {
  */
 export class CacheSettings extends S.Opaque<CacheSettings, { readonly brand: unique symbol }>()(
   S.Struct({
-    api: S.String.pipe(S.annotateKey({ description: "The cache's address (TURBO_CACHE_API)" })),
-    team: S.String.pipe(S.annotateKey({ description: "The cache's team (TURBO_CACHE_TEAM)" })),
-    token: S.Redacted(S.String).pipe(S.annotateKey({ description: "The read or write token for this run" })),
+    api: S.NonEmptyString.pipe(S.annotateKey({ description: "The cache's address (TURBO_CACHE_API)" })),
+    team: S.NonEmptyString.pipe(S.annotateKey({ description: "The cache's team (TURBO_CACHE_TEAM)" })),
+    token: S.Redacted(S.NonEmptyString).pipe(S.annotateKey({ description: "The read or write token for this run" })),
     mode: S.String.pipe(S.annotateKey({ description: "TURBO_CACHE: what this run may read and write" }))
   }).pipe($I.annoteSchema("CacheSettings", { description: "The shared turbo cache's settings for one run" }))
 ) {}

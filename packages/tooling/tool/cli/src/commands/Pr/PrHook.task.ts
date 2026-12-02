@@ -14,7 +14,6 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import { CheckedOut } from "./CheckedOut.service.ts"
 import { refusalFor } from "./PrHook.rules.ts"
@@ -74,7 +73,10 @@ export const pushHookOutput: {
  */
 export const prHookSays = Effect.fn("Pr.prHookSays")(
   function* (stdin: string): Effect.fn.Return<O.Option<string>, Config.ConfigError, CheckedOut> {
-    const home = yield* Config.option(Config.String("HOME")).pipe(Config.map(O.filter(Str.isNonEmpty)))
+    // HOME read as a name that holds something: unset or empty, it is none.
+    const home = yield* Config.option(Config.schema(S.NonEmptyString, "HOME")).pipe(
+      Effect.orElseSucceed(() => O.none<string>())
+    )
     return yield* O.match(prHookOutput(stdin), {
       onNone: () => pushHookOutput(stdin, home),
       onSome: Effect.succeedSome
