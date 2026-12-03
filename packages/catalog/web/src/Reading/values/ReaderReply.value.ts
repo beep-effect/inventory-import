@@ -48,6 +48,11 @@ export const ReaderReply = S.Union([
 
 export type ReaderReply = typeof ReaderReply.Type
 export declare namespace ReaderReply {
+  /**
+   * The reader's messages as plain values for copying between the worker and the page.
+   *
+   * @category models
+   */
   export type Encoded = Data.TaggedEnum<{
     readonly Progress: ReaderProgress.Encoded
     readonly Head: {

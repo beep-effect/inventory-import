@@ -26,7 +26,7 @@
     "db:reset": "bun run --cwd apps/inventory db:reset",
     "dev": "bun run --cwd apps/inventory db:migrate && ALCHEMY_TELEMETRY_DISABLED=1 alchemy dev packages/infra/src/InventoryLocal.stack.ts",
     "format": "oxfmt",
-    "lint": "turbo run lint",
+    "lint": "turbo run lint @beep/repo-cli#cycles:check",
     "lint:fix": "bun packages/tooling/tool/cli/src/bin.main.ts lint fix",
     "prepare": "effect-tsgo patch --typescript --oxlint --tsrs && bun run beep conflicts install",
     "start": "bun run --cwd apps/inventory preview",

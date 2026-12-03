@@ -21,8 +21,8 @@ export const TermKind = LiteralKit(["Class", "ObjectProperty", "DatatypeProperty
 )
 /** The decoded kind. */
 export type TermKind = typeof TermKind.Type
-/** The kind in the static index. */
 export declare namespace TermKind {
+  /** The kind in the static index. */
   export type Encoded = "Class" | "ObjectProperty" | "DatatypeProperty" | "Scheme" | "Concept"
 }
 
@@ -39,8 +39,8 @@ export const RelationKind = LiteralKit([
 ]).pipe($I.annoteSchema("RelationKind", { description: "The directed predicate of an asserted vocabulary statement." }))
 /** The decoded kind. */
 export type RelationKind = typeof RelationKind.Type
-/** The kind in the static index. */
 export declare namespace RelationKind {
+  /** The kind in the static index. */
   export type Encoded =
     | "Parent"
     | "Domain"
@@ -61,8 +61,8 @@ export class Relation extends S.Opaque<Relation, { readonly brand: unique symbol
     $I.annoteSchema("Relation", { description: "A directed statement from the current term to another identifier." })
   )
 ) {}
-/** Relation in the generated index. */
 export declare namespace Relation {
+  /** Relation in the generated index. */
   export interface Encoded {
     readonly kind: RelationKind.Encoded
     readonly target: string
@@ -94,8 +94,8 @@ export class Term extends S.Opaque<Term, { readonly brand: unique symbol }>()(
   /** Whether this term belongs to the local ERP vocabulary. */
   static readonly isLocal = (term: Term): boolean => Str.startsWith(term.id, "inv:")
 }
-/** Term in the generated index. */
 export declare namespace Term {
+  /** Term in the generated index. */
   export interface Encoded {
     readonly id: string
     readonly key: string
@@ -117,8 +117,8 @@ export class Taxonomy extends S.Opaque<Taxonomy, { readonly brand: unique symbol
     )
   }).pipe($I.annoteSchema("Taxonomy", { description: "A public read-only snapshot of the ERP vocabulary." }))
 ) {}
-/** Taxonomy in the generated index. */
 export declare namespace Taxonomy {
+  /** Taxonomy in the generated index. */
   export interface Encoded {
     readonly version: string
     readonly terms: ReadonlyArray<Term.Encoded>
