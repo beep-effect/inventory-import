@@ -1295,7 +1295,7 @@ const catalogEdit = Effect.gen(function* () {
         label: "Decide"
       })
     )
-  return { ...browser, edit, press, history: reader.ImportActs.list(importId) }
+  return { ...browser, edit, press, importId, acts: reader.ImportActs }
 })
 
 describe("Catalog commands use the pressing member's session", () => {
@@ -1310,8 +1310,8 @@ describe("Catalog commands use the pressing member's session", () => {
       yield* settle
       expect([t.server.named.length, t.registry.get(t.edit).waiting]).toEqual([before, true])
       answerAt(t.page, 1, signedInAs({ who: "Dana", organization: "Prairie" }), 200)
-      yield* AtomRegistry.getResult(t.registry, t.edit, { suspendOnWaiting: true })
-      const history = yield* t.history
+      const receipt = yield* AtomRegistry.getResult(t.registry, t.edit, { suspendOnWaiting: true })
+      const history = yield* t.acts.list(t.importId, { atLeast: [receipt] })
       const acts = A.map(history.entries, (entry) => entry.event)
       expect(acts).toHaveLength(1)
       expect(A.map(A.filter(acts, S.is(ActCounted)), (act) => act.by)).toEqual(["mem_dana"])
@@ -1331,7 +1331,7 @@ describe("Catalog commands use the pressing member's session", () => {
       yield* settle
       expect([t.page.asked.length, t.page.left]).toEqual([2, ["/"]])
       t.server.cookie = "mem_dana/org_prairie"
-      const history = yield* t.history
+      const history = yield* t.acts.list(t.importId)
       expect(history.entries).toEqual([])
     }, Effect.scoped)
   )
@@ -1360,7 +1360,7 @@ describe("Catalog commands use the pressing member's session", () => {
         "You opened another organization before it was saved, so nothing was changed. Switch back to do it there."
       )
       t.server.cookie = "mem_dana/org_prairie"
-      const history = yield* t.history
+      const history = yield* t.acts.list(t.importId)
       expect(history.entries).toEqual([])
     }, Effect.scoped)
   )
