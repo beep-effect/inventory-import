@@ -209,18 +209,15 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
     function* (write: TakeBackWrite): Effect.fn.Return<TookBack, D1Error> {
       const audit = write.audit
       const confirms = write.confirms
-      const scope = TakeBackScope.make(
-        {
-          org: audit.organizationId,
-          actor: audit.actorId,
-          name: audit.actorName,
-          id: write.draft,
-          takeBack: write.takeBack,
-          confirms,
-          at: audit.createdAt
-        },
-        { disableChecks: true }
-      )
+      const scope = TakeBackScope.make({
+        org: audit.organizationId,
+        actor: audit.actorId,
+        name: audit.actorName,
+        id: write.draft,
+        takeBack: write.takeBack,
+        confirms,
+        at: audit.createdAt
+      })
       // One restore pass per confirm asked for (at most 10): enough for an item each of them replaced in turn.
       const passes = A.flatMap(A.range(1, Math.min(Math.max(confirms.length, 1), 10)), () => [
         flagRestorable(scope),
@@ -250,7 +247,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
         importId: string,
         organizationId: OrganizationId
       ): Effect.fn.Return<ReadonlyArray<ImportEvent>, S.SchemaError | SqlError.SqlError> {
-        const confirms = yield* findBatches(Scope.make({ org: organizationId, id: importId }, { disableChecks: true }))
+        const confirms = yield* findBatches(Scope.make({ org: organizationId, id: importId }))
         // One take-back can reverse several confirms of the import. It is one event, and its numbers are the sums
         // over every confirm it reversed, so "removed" is every item that take-back removed, not the last confirm's.
         const groups = A.groupBy(
@@ -388,7 +385,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
     2,
     Effect.fn("Imports.takeBackState")(
       function* (importId: string, organizationId: OrganizationId): Effect.fn.Return<TakeBackState, D1Error> {
-        const scope = Scope.make({ org: organizationId, id: importId }, { disableChecks: true })
+        const scope = Scope.make({ org: organizationId, id: importId })
         const [confirms, removable, restorable, changed, kept] = yield* batch([
           confirmsInForce(scope),
           removableCount(scope),
@@ -406,7 +403,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
     2,
     Effect.fn("Imports.takeBackCounts")(
       function* (importId: string, organizationId: OrganizationId): Effect.fn.Return<TakeBackCounts, D1Error> {
-        const scope = Scope.make({ org: organizationId, id: importId }, { disableChecks: true })
+        const scope = Scope.make({ org: organizationId, id: importId })
         const counts = yield* run(changedCounts(scope))
         return yield* O.match(A.head(counts), {
           onNone: () => Effect.die(Invariant.make({ message: "take-back counts returned no row" })),
@@ -423,7 +420,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
     2,
     Effect.fn("Imports.takeBackPreview")(
       function* (self: string, organizationId: OrganizationId): Effect.fn.Return<TakeBackPreviewRead, D1Error> {
-        const scope = Scope.make({ org: organizationId, id: self }, { disableChecks: true })
+        const scope = Scope.make({ org: organizationId, id: self })
         const [confirms, removable, restorable, changed, kept, counts] = yield* batch([
           confirmsInForce(scope),
           removableCount(scope),

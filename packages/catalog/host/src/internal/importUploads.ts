@@ -225,8 +225,8 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
       }
       const org = actor.organizationId
       const [, , , started] = yield* batch([
-        dropAbandonedChunks(AbandonedBefore.make({ org, before }, { disableChecks: true })),
-        dropAbandonedUploads(AbandonedBefore.make({ org, before }, { disableChecks: true })),
+        dropAbandonedChunks(AbandonedBefore.make({ org, before })),
+        dropAbandonedUploads(AbandonedBefore.make({ org, before })),
         insertUpload({
           ...Acting.ofMember(actor),
           id,
@@ -302,9 +302,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
         ReadonlyArray<{ readonly seq: number; readonly rows: ReadonlyArray<StagedRow> }>,
         S.SchemaError | SqlError.SqlError
       > {
-        return yield* findUploadChunks(
-          Scope.make({ org: actor.organizationId, id: upload.id }, { disableChecks: true })
-        )
+        return yield* findUploadChunks(Scope.make({ org: actor.organizationId, id: upload.id }))
       },
       storageRefused({ step: "Imports.uploadChunks", during: "read" })
     )
@@ -360,10 +358,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
     ): Effect.fn.Return<boolean, StorageUnavailable> {
       const activity = yield* random.uuidV4()
       const at = yield* now
-      const scope = UploadScope.make(
-        { org: actor.organizationId, actor: actor.id, id: upload.id },
-        { disableChecks: true }
-      )
+      const scope = UploadScope.make({ org: actor.organizationId, actor: actor.id, id: upload.id })
       const [, , , , dropped] = yield* batch([
         draftFromUpload({ ...scope, at, needsAtStart }),
         chunksFromUpload(scope),
@@ -388,7 +383,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
       id: string,
       actor: Member
     ): Effect.fn.Return<boolean, StorageUnavailable> {
-      const scope = UploadScope.make({ org: actor.organizationId, actor: actor.id, id }, { disableChecks: true })
+      const scope = UploadScope.make({ org: actor.organizationId, actor: actor.id, id })
       const [, dropped] = yield* batch([dropUploadChunks(scope), dropUpload(scope)]).pipe(
         storageRefused({ step: "Imports.discardUpload", during: "write" })
       )
