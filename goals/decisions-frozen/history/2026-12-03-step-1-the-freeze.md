@@ -159,3 +159,74 @@ Left to Benjamin, and not built: whether a frozen decision may gain only known k
 new `supersedes:` passes now, as the SPEC allows a key main lacks), and whether a link's destination may change only
 when main's target no longer resolves (now any destination may change, so a link can be pointed at another
 document).
+
+## The second review, the same day
+
+Each finding was reproduced before it was acted on; each fix has the test that would have caught it, and each
+mutant the reviewers ran (the part dropped from the key of a pair, the first place taken for a destination, no
+`FrontmatterLost`, no column-0 items, every decision named, `every` for `some`) now fails a test.
+
+- **An autolink's address could change.** In `<https://...>` the address is the text a reader sees, and the
+  masking took it out of both lines, so any address passed; an email autolink, whose destination `mailto:` is not
+  written, was refused. A destination is now masked only where it is written apart from its text, after `](` (or
+  `](<`) or a definition's `]:`; an autolink's line is compared whole, either kind.
+- **A final newline added was refused** as a body change quoting an empty line. Blank lines at the end of a body
+  no longer count; a blank line put inside a body is still refused, and the refusal says it is a blank line.
+- **A decision could supersede itself, and two could supersede each other whole**, leaving none standing. An entry
+  naming its own file is `SelfNamed`; an entry closing a ring of whole supersessions, of any length, is `Circular`;
+  `decisions supersede` refuses both for the files it is given. Two decisions that each replace a part of the other
+  are no ring.
+- **The refusal said `git checkout origin/main -- <file>`**, while the comparison is with the merge base, and the
+  command would wipe the marks `decisions supersede` had written. It now prints
+  `git restore --source <the merge base> -- <file>` and says `decisions supersede` writes the marks again. In the
+  trial below, that command and then `decisions supersede` put the file back with its mark, and `docs:check` passed.
+- **`state:` and the link keys were told apart by hand** (`O.contains(state, "superseded")`, `key === "supersedes"`).
+  `state:` is decoded once through `DecisionState` (`stateOf`) and branched with `DecisionState.is.*`;
+  `LinkKey.is.*` tests a key.
+- **`DecisionReferenceFromString` had no round-trip test**: it is now tested through `TestSchema.Asserts`, decoding,
+  encoding, the three refusals with their words, and `verifyRoundTripEffect`.
+- **A `supersedes:` written on one line was refused in the schema's identifier.** `DecisionReferences` carries a
+  message: "Expected a YAML list of decisions, one a line, each its path from the root without .md".
+- **The link check's data were interfaces.** `Linked`, `LinkEntry`, `SupersessionEnd`, `SupersessionEnds` and
+  `MaskedBody` are `S.Opaque` schemas, each generated in `Decisions.property.test.ts`. `LegacyValue.written` is
+  checked as `YYYY-MM-DD`; it stays a string, as `Decision.date` is, until that moves to a date schema.
+- **`Decision` itself was not extended**, though the task said so: its two link fields were never read and could not
+  decode a file's strings, so the link fields are `DecisionReferences`, read per key so that a refusal names the key
+  and its line. Said here, as the reviewers asked.
+- **The plan said step 1 was done while acceptance box 4 is not true.** Its status is back to `doing`.
+
+**What blocks step 1**, each Benjamin's:
+
+1. Acceptance box 4: `rg '^superseded_by:'` finds no decision today, and four files say `state: superseded` by hand
+   (the one the goal names and three written on 2026-12-03, held in `legacyValues`).
+2. `governs:` (the decision-pointers law, #835) and the freeze disagree: the comment law asks for a new entry in an
+   answered decision's `governs:` when code points at it, and the freeze refuses any change to an existing value.
+   Four answered decisions under `explorations/documentation/decisions/` carry `governs:`.
+3. Whether a `supersedes:` on a decision that is not answered (`state: open`) is refused. Today it is not, and
+   `decisions supersede` marks the old decision for it.
+
+The trial of the loop was run again on a throwaway local branch (nothing of it committed): a new decision whose
+`supersedes:` names `goals/schema-and-unions/decisions/2026-12-01-c06-keeps-sixteen-lines#the count of lines`.
+
+```text
+decisions supersede  goals/schema-and-unions/decisions/2026-12-01-c06-keeps-sixteen-lines.md: superseded_by: explorations/knowledge-format/decisions/2026-12-03-trial-supersedes-a-part#the count of lines; state: answered
+docs:check OK  8 frozen logs are as they were frozen; 597 decision files are named and say their state; 1 entries of supersedes: are answered by superseded_by:
+docs:check OK  the 1 decisions main holds as answered that this branch changes keep their words and values, but for repaired link targets, new keys and the marks of decisions supersede
+```
+
+Then its Answer changed to "No, none of the 16.":
+
+```text
+docs:check FAIL  goals/schema-and-unions/decisions/2026-12-01-c06-keeps-sixteen-lines.md:13 changes a decision main holds as answered: '**Answer:** No, none of the 16. Benjamin delegated this decision to the orche...'.
+    A decision is frozen once answered (explorations/knowledge-format/decisions/2026-12-03-a-decision-is-frozen-once-answered.md).
+    Put it back as it was where this branch left main (git restore --source cb1ddcb613cbc7cd8611d5c91d66b0ee64d61186 -- goals/schema-and-unions/decisions/2026-12-01-c06-keeps-sixteen-lines.md; then
+    `bun run beep decisions supersede` writes again the marks this branch's decisions call for), and write the
+    change of mind as a new decision whose frontmatter names this one, whole or one part of it:
+      supersedes:
+        - "goals/schema-and-unions/decisions/2026-12-01-c06-keeps-sixteen-lines"
+        - "goals/schema-and-unions/decisions/2026-12-01-c06-keeps-sixteen-lines#<the part, in your words>"
+    then run `bun run beep decisions supersede <new file>`, which marks this one. In a frozen decision a link's target
+    may be repaired and a key main lacks may be added; nothing else changes.
+```
+
+Running the two commands it names put the mark back and `docs:check` passed again.
