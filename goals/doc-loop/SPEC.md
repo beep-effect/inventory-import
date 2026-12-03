@@ -45,4 +45,4 @@ prints them. The ones this goal builds on:
 
 - [the loop is a stale queue and a command per package](../../explorations/documentation/decisions/2026-12-03-the-loop-is-a-stale-queue-and-a-command-per-package.md)
 - [prose comments stay and the loop proposes](../../explorations/documentation/decisions/2026-12-03-prose-comments-stay-and-the-loop-proposes.md)
-- [four goals in order](../../explorations/documentation/decisions/2026-12-03-four-goals-in-order.md)
+- [four goals in order](../../explorations/documentation/decisions/2026-12-03-documentation-four-goals-in-order.md)

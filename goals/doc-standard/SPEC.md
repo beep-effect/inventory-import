@@ -79,4 +79,4 @@ prints them. The ones this goal builds on:
 - [a decision lists what it governs](../../explorations/documentation/decisions/2026-12-03-a-decision-a-pointer-names-lists-what-it-governs.md)
 - [the hazard form](../../explorations/documentation/decisions/2026-12-03-a-hazard-is-marked-in-a-body-and-is-gotchas-on-a-declaration.md)
 - [prose comments stay](../../explorations/documentation/decisions/2026-12-03-prose-comments-stay-and-the-loop-proposes.md)
-- [the brief matches](../../explorations/documentation/decisions/2026-12-03-the-brief-matches.md)
+- [the brief matches](../../explorations/documentation/decisions/2026-12-03-the-documentation-brief-matches.md)

@@ -41,7 +41,7 @@ The vendored kit's files; a change to what any code does, beyond a rename or an 
 All in [the exploration's `decisions/`](../../explorations/documentation/decisions/); `bun run beep decisions list explorations/documentation`
 prints them. The ones this goal builds on:
 
-- [four goals in order](../../explorations/documentation/decisions/2026-12-03-four-goals-in-order.md)
+- [four goals in order](../../explorations/documentation/decisions/2026-12-03-documentation-four-goals-in-order.md)
 - [an example is a titled fence run as a test](../../explorations/documentation/decisions/2026-12-03-an-example-is-a-titled-fence-run-as-a-test.md)
 - [no path in a comment](../../explorations/documentation/decisions/2026-12-03-no-path-in-a-comment-code-is-named-or-linked.md)
 - [one record per shape](../../explorations/documentation/decisions/2026-12-03-a-shape-is-one-record-and-every-export-has-a-category.md)

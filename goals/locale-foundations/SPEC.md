@@ -12,7 +12,7 @@ Graduated from [the i18n exploration](../../explorations/i18n/README.md) on 2026
 [brief](../../explorations/i18n/BRIEF.md); the design is W of
 [research 09](../../explorations/i18n/research/09-synthesis.md) as corrected by
 [research 10](../../explorations/i18n/research/10-checked-claims.md). Not begun: no step starts until Benjamin says
-([decision](../../explorations/i18n/decisions/2026-12-03-the-brief-matches.md)).
+([decision](../../explorations/i18n/decisions/2026-12-03-the-i18n-brief-matches.md)).
 
 ## Objective
 
@@ -95,4 +95,4 @@ All in [the exploration's `decisions/`](../../explorations/i18n/decisions/), all
 - [docs and CLI stay English](../../explorations/i18n/decisions/2026-12-03-docs-and-cli-stay-english.md)
 - [the first goal is the foundations and one screen](../../explorations/i18n/decisions/2026-12-03-first-goal-is-the-foundations-and-one-screen.md)
 - [the appetite](../../explorations/i18n/decisions/2026-12-03-first-goal-appetite.md)
-- [the brief matches](../../explorations/i18n/decisions/2026-12-03-the-brief-matches.md)
+- [the brief matches](../../explorations/i18n/decisions/2026-12-03-the-i18n-brief-matches.md)

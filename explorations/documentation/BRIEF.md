@@ -28,7 +28,7 @@ repository's own rules are added to it.
 ## Appetite
 
 Four goals, each of which can merge and stop on its own
-([four goals in order](decisions/2026-12-03-four-goals-in-order.md)). `doc-standard` and `doc-loop` are a few
+([four goals in order](decisions/2026-12-03-documentation-four-goals-in-order.md)). `doc-standard` and `doc-loop` are a few
 sessions each. `doc-migration` is the large one, one pull request per package over 35 packages, and is bounded by
 its ledgers: it is done when each reads zero. `doc-site` is a few sessions once one package is migrated. If the
 port of the checker does not fit the type-check or the law machinery as sketched, `doc-standard` stops and reports.

@@ -44,7 +44,7 @@ count and how it was made.
 ## Goals
 
 Graduated on 2026-12-03 from [the brief](BRIEF.md), which Benjamin signed that day
-([decision](decisions/2026-12-03-the-brief-matches.md)). All three came from the brief.
+([decision](decisions/2026-12-03-the-knowledge-format-brief-matches.md)). All three came from the brief.
 
 | Goal | What it is | Waits on |
 | --- | --- | --- |

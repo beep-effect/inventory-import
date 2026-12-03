@@ -462,7 +462,7 @@ independent check of ACE found weak gains, ReAPO shows single runs mislead, Meta
 and context files written by a model did not help while costing a fifth more. It is decided that [the loop opens
 pull requests](../decisions/2026-12-03-the-loop-opens-pull-requests.md) a person merges, judged by the same rework
 rule, so no instruction change reaches `main` unread, and that the loop is the last of [four goals in
-order](../decisions/2026-12-03-four-goals-in-order.md), built once there is a number for it to move. What it must
+order](../decisions/2026-12-03-agent-metrics-four-goals-in-order.md), built once there is a number for it to move. What it must
 show before opening one is still open, asked at `agent-loop` step 1; this evidence argues for repeated runs with
 an interval, pass^k beside pass@k, and a held-out set, and for cost as a column of its own when a change grows a
 context file. Replay of a stored session needs its content, which [the

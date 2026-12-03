@@ -89,7 +89,7 @@ All in [the packet's decisions](../../explorations/agent-metrics/decisions/), on
   exports one session into a local viewer.
 - [nothing from sessions in the public repository](../../explorations/agent-metrics/decisions/2026-12-03-nothing-from-sessions-in-the-public-repository.md):
   briefings stay on the private store.
-- [four goals in order](../../explorations/agent-metrics/decisions/2026-12-03-four-goals-in-order.md): this goal
+- [four goals in order](../../explorations/agent-metrics/decisions/2026-12-03-agent-metrics-four-goals-in-order.md): this goal
   is the third, after `agent-outcomes`.
 - [plain files first](../../explorations/agent-metrics/decisions/2026-12-03-plain-files-first.md): SQL reads
   partitioned Parquet on R2 with DuckDB.
