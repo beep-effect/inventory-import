@@ -35,6 +35,20 @@ const grantJson = S.fromJsonString(WriterGrant)
 // Keeping grants in `R2Bucket` gives `identify` strongly consistent reads after `revoke`.
 const grantKey = (digest: string) => `tokens/${digest}.json`
 
+/** Verify the supplied credential without comparing variable-length secret strings. */
+export const authorizeCredential = Effect.fn("agentRecord.authorizeCredential")(function* (input: {
+  readonly expected: Redacted.Redacted<string>
+  readonly supplied: Redacted.Redacted<string>
+}): Effect.fn.Return<void, HttpApiError.Unauthorized | HttpApiError.InternalServerError> {
+  const expected = yield* pipe(input.expected, Redacted.value, hash)
+  const received = yield* pipe(input.supplied, Redacted.value, hash)
+  const a = new Uint8Array(expected)
+  const b = new DataView(received)
+  let difference = 0
+  for (const [index, byte] of a.entries()) difference |= byte ^ b.getUint8(index)
+  if (difference !== 0 || pipe(input.expected, Redacted.value, Str.isEmpty)) return yield* refused()
+})
+
 /** Bindings passed to the fetch entry point. */
 export interface IngestBindings {
   readonly EVIDENCE: R2Bucket
@@ -50,17 +64,6 @@ export const bucketLayer = (env: IngestBindings) =>
       const admin = yield* Config.Redacted("AGENT_RECORD_ADMIN").parse(
         ConfigProvider.fromUnknown({ AGENT_RECORD_ADMIN: env.AGENT_RECORD_ADMIN })
       )
-      const authorize = Effect.fnUntraced(function* (
-        credential: Redacted.Redacted<string>
-      ): Effect.fn.Return<void, HttpApiError.Unauthorized | HttpApiError.InternalServerError> {
-        const expected = yield* pipe(admin, Redacted.value, hash)
-        const received = yield* pipe(credential, Redacted.value, hash)
-        const a = new Uint8Array(expected)
-        const b = new DataView(received)
-        let difference = 0
-        for (const [index, byte] of a.entries()) difference |= byte ^ b.getUint8(index)
-        if (difference !== 0 || pipe(admin, Redacted.value, Str.isEmpty)) return yield* refused()
-      })
       const identify: WriterTokensShape["identify"] = Effect.fnUntraced(function* (credential): Effect.fn.Return<
         Enrollment,
         HttpApiError.Unauthorized | HttpApiError.InternalServerError
@@ -78,7 +81,7 @@ export const bucketLayer = (env: IngestBindings) =>
         credential,
         enrollment
       }): Effect.fn.Return<Redacted.Redacted<string>, HttpApiError.Unauthorized | HttpApiError.InternalServerError> {
-        yield* authorize(credential)
+        yield* authorizeCredential({ expected: admin, supplied: credential })
         const token = Hex.encode(crypto.getRandomValues(new Uint8Array(32)))
         const digest = yield* digestOf(token)
         const issuedAt = yield* DateTime.now
@@ -96,7 +99,7 @@ export const bucketLayer = (env: IngestBindings) =>
         credential,
         digest
       }): Effect.fn.Return<void, HttpApiError.Unauthorized | HttpApiError.InternalServerError> {
-        yield* authorize(credential)
+        yield* authorizeCredential({ expected: admin, supplied: credential })
         yield* Effect.tryPromise({ try: () => env.EVIDENCE.delete(grantKey(digest)), catch: failed })
       })
       const append: WriterTokensShape["append"] = Effect.fnUntraced(function* ({
