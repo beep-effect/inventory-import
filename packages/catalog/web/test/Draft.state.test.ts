@@ -142,6 +142,30 @@ describe("the review's draft, whatever order things happen in", () => {
 })
 
 describe("the orderings that lost or hid a decision", () => {
+  it("her decision of a row, sent while somebody confirmed and landed after they reopened, is this tab's after a reload", () => {
+    // Found on CI (run 47059909650). Somebody confirms while her "out" of row b is on its way: the closed picture ends
+    // the draft, and that save is no longer waited for (a stray). Somebody reopens, and the server takes the stray
+    // save after all. She empties the row on the reopened picture and reloads, so the stray's answer never comes. Her
+    // "empty" stood only over what the reopened picture showed, not over what the stray may have stored, so the server
+    // judged it decided since and the line said her own "out" was someone else's. A decision now stands over what a
+    // save still out but no longer waited for carried of the row (`deciding`, in src/internal/draftPresses.ts).
+    const C = Command.cases
+    expect(
+      broken([
+        C.SomeoneConfirms.make({}),
+        C.Decide.make({ row: "b", to: "out" }),
+        C.OtherAnswerSent.make({}),
+        C.OtherAnswerArrives.make({}),
+        C.SomeoneReopens.make({}),
+        C.OtherAnswerSent.make({}),
+        C.ServerTakesSave.make({ which: "last" }),
+        C.OtherAnswerArrives.make({}),
+        C.Decide.make({ row: "b", to: "empty" }),
+        C.Reload.make({})
+      ])
+    ).toEqual(O.none())
+  })
+
   it("an earlier save that landed after somebody confirmed is still this tab's when the reopened import is read", () => {
     const C = Command.cases
     expect(
