@@ -29,7 +29,7 @@ import { openRoot, settle } from "./support/root.ts"
 const mounted: Array<unknown> = []
 vi.mock("@effect/atom-react", { spy: true })
 // The pages, each by its name: this test is about what is above them.
-vi.mock("@inventory/catalog-web/ImportPage", () => ({ ImportPage: () => "THE IMPORT PAGE" }))
+vi.mock("@inventory/catalog-web/Import/ImportPage.screen", () => ({ ImportPage: () => "THE IMPORT PAGE" }))
 vi.mock("@inventory/catalog-web/ItemsPage", () => ({ ItemsPage: () => "THE ITEMS PAGE" }))
 vi.mock("@inventory/access-web/People/PeoplePage.screen", () => ({ PeoplePage: () => "THE PEOPLE PAGE" }))
 vi.mock("@/pages/ActivityPage.screen", () => ({ ActivityPage: () => "THE ACTIVITY PAGE" }))
@@ -47,7 +47,7 @@ const removed =
 interface LoadedWorkspace {
   readonly page: ReturnType<typeof openPage>
   readonly registry: AtomRegistry.AtomRegistry
-  readonly imports: typeof import("@inventory/catalog-web/Imports")
+  readonly imports: typeof import("@inventory/catalog-web/Import/Imports.atoms")
   readonly leaving: typeof import("@inventory/catalog-web/Draft/Leaving.atoms")
   readonly member: typeof import("@inventory/client/Member.runtime")
   readonly drawn: Effect.Effect<string>
@@ -75,7 +75,7 @@ const load: {
         Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
         Effect.promise(() => import("@effect/atom-react")),
         Effect.promise(() => import("../../src/web/Workspace.component.tsx")),
-        Effect.promise(() => import("@inventory/catalog-web/Imports")),
+        Effect.promise(() => import("@inventory/catalog-web/Import/Imports.atoms")),
         Effect.promise(() => import("@inventory/catalog-web/Draft/Leaving.atoms")),
         Effect.promise(() => import("@inventory/client/Member.runtime")),
         Effect.promise(() => import("@inventory/access-web/Session/Session.atoms"))
