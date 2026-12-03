@@ -119,6 +119,25 @@ Better Auth's performance guide, item by item:
 - **`better-auth/minimal` is not used**: it cannot take a direct D1 connection and has no migration planner. The
   reason is beside the import in `@beep/better-auth` (`BetterAuth.service.ts`).
 
+## Coming: Better Auth on Drizzle
+
+None of this is built yet. [goals/drizzle](../goals/drizzle/PLAN.md) moves Better Auth off its Kysely D1 dialect, as
+Benjamin decided on 2026-12-03; the rules are in [the tables standard](standards/tables.md) (TB-17). Until it lands,
+everything above holds as written.
+
+- **Our tables, its adapter.** Better Auth's six tables, `organization` and `member` become Drizzle tables in
+  `access-host`, written by us with the checks the table can hold, and Better Auth reads and writes them through
+  `@better-auth/drizzle-adapter` (pinned in the root catalog at better-auth's version; no package uses it yet).
+  Stored names and rows do not change.
+- **Both Workers.** The site Worker gives `drizzleAdapter` a plain `drizzle-orm/d1` instance and moves to
+  `better-auth/minimal`, which the adapter makes possible; full better-auth stays only in the `auth schema` command
+  and its test. The model Worker uses `@alchemy.run/better-auth/Drizzle`.
+- **Faster sign-in.** Better Auth's joins are turned on, with an index `member(userId, createdAt)`, each proved by
+  the query-plan test.
+- **Changing the schema** becomes a table change and a migration drizzle-kit generates (`db make-migrations`), and a
+  `diffSchema` test compares our tables with what Better Auth expects. The steps under "Changing the schema" below
+  hold until then.
+
 ## Agents act for a person
 
 An agent (a model's tool loop, or rules) runs on the server inside `asAgent(AgentRun.make({ agent, maxRole }))`
