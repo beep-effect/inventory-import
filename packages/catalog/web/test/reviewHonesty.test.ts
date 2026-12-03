@@ -123,9 +123,9 @@ describe("a second load after a confirm that took accepted proposals", () => {
           A.filter(current.rows, (each) => each.rowNumber === rowNumber),
           (each) => each.status
         )
-      expect(A.flatMap([55, 85, 135, 172, 186, 191], statusOf)).toEqual(A.replicate("already", 6))
+      expect(A.flatMap([55, 85, 135, 172, 186, 191], statusOf)).toEqual(A.replicate("Already", 6))
       // A SKU that does not read yet as written keeps its row waiting, stored or not.
-      expect(A.flatMap([148, 195], statusOf)).toEqual(["needs", "needs"])
+      expect(A.flatMap([148, 195], statusOf)).toEqual(["Needs", "Needs"])
       const counts = count(
         viewRows({
           columns,

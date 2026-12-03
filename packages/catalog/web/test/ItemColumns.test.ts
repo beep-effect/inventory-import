@@ -85,7 +85,7 @@ describe("the Items table's columns", () => {
         return expectedSome1.value
       }
       expect(registry.get(quickFilterOptions)).toEqual({
-        category: [{ label: "Components", value: "Components", count: 2 }],
+        category: [{ label: "components", value: "components", count: 2 }],
         uom: [{ label: "EA", value: "EA", count: 2 }]
       })
       expect([column("category")(before).enableColumnFilter, column("category")(before).meta?.variant]).toEqual([
@@ -93,7 +93,7 @@ describe("the Items table's columns", () => {
         "select"
       ])
       expect(column("category")(before).meta).toMatchObject({
-        options: [{ label: "Components", value: "Components", count: 2 }]
+        options: [{ label: "components", value: "components", count: 2 }]
       })
       expect(column("unitCost")(before).meta).toMatchObject({ min: 1, max: 10 })
 
@@ -115,13 +115,13 @@ describe("the Items table's columns", () => {
       yield* settle
       const after = taken()
       expect(registry.get(quickFilterOptions).category).toEqual([
-        { label: "Components", value: "Components", count: 1 },
-        { label: "Packaging", value: "Packaging", count: 1 }
+        { label: "components", value: "components", count: 1 },
+        { label: "packaging", value: "packaging", count: 1 }
       ])
       expect(column("category")(after).meta).toMatchObject({
         options: [
-          { label: "Components", value: "Components", count: 1 },
-          { label: "Packaging", value: "Packaging", count: 1 }
+          { label: "components", value: "components", count: 1 },
+          { label: "packaging", value: "packaging", count: 1 }
         ]
       })
       expect(column("unitCost")(after).meta).toMatchObject({ min: 1, max: 42 })

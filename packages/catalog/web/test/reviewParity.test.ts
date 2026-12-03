@@ -44,7 +44,6 @@ import { Action } from "@inventory/review/Draft/values/Action.value"
 import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import type { RowView } from "@inventory/review/Draft/values/RowView.value"
 import { leftOutReasonOf, openProblem, rivalOf } from "@inventory/review/Draft/values/RowView.value"
-import { changeHowWords } from "@inventory/review/Region/ImportChange.data"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
 import { Problem } from "@inventory/review/Region/values/Problem.value"
 import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
@@ -72,8 +71,6 @@ type Screen = {
 }
 
 /** One screen: the decisions the server would be sent, and the region's own state, kept in step. */
-// A row's status on the screen in the domain's words, to compare the two: the domain keeps its own words until its kit
-// is renamed.
 // A stored change's words for who proposed it and who decided, in the region's words.
 const regionWord = { Rule: "Rule", Model: "Model", Person: "Person" } as const
 const domainStatus = { Needs: "Needs", Cannot: "Needs", Ready: "Ready", Out: "Out", Stored: "Already" } as const
@@ -366,7 +363,7 @@ describe("the screen and the server apply decisions the same way", () => {
                 to: change.to,
                 source: change.source,
                 decidedBy: change.decidedBy,
-                how: changeHowWords[change.how]
+                how: change.how
               }))
             )
           )
@@ -489,7 +486,7 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
       const s = screen(table, "Propose", [])
       const groups = A.filter(
         waitingGroups({ kind: O.none(), views: s.derive().views }),
-        (group) => group.kind === "spaces"
+        (group) => group.kind === "Spaces"
       )
       expect(A.map(groups, (group) => [group.id, group.heading, group.rowIds.length > 1])).toEqual([
         ["sku:trim", { kind: "Labelled", label: "the value without its spaces" }, true]

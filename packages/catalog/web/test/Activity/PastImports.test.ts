@@ -56,7 +56,7 @@ const confirmedAt = DateTime.makeUnsafe("2026-11-30T12:00:00Z")
 const pastImport = (status: PastImport["status"]): PastImport =>
   PastImport.make({
     id: ImportId.make(`00000000-0000-4000-8000-0000000002${{ Imported: "01", TakenBack: "02", Open: "03" }[status]}`),
-    fileName: `items_${status}.csv`,
+    fileName: `items_${{ Imported: "imported", TakenBack: "takenBack", Open: "open" }[status]}.csv`,
     rowCount: 1200,
     status,
     confirmedByName: "Dana Whitfield",

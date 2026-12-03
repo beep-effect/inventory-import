@@ -49,7 +49,7 @@ describe("progress", () => {
       expect(done).toBe(read)
       expect(total).toEqual(O.map(about, (estimate) => Math.max(read, estimate)))
       expect(state.rows.kind).toBe(
-        O.match(about, { onNone: () => "unknown", onSome: () => (exact ? "counted" : "about") })
+        O.match(about, { onNone: () => "Unknown", onSome: () => (exact ? "Counted" : "About") })
       )
     }
   )

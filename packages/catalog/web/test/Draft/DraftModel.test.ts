@@ -560,6 +560,6 @@ it.effect(
       Stream.runDrain
     )
     expect(A.some(writes, (saved) => Str.includes('"state":"Waiting"')(saved))).toBe(true)
-    expect(A.some(writes, (saved) => Str.includes('"state":"sent"')(saved))).toBe(true)
+    expect(A.some(writes, (saved) => Str.includes('"state":"Sent"')(saved))).toBe(true)
   })
 )
