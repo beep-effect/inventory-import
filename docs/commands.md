@@ -661,7 +661,7 @@ The ontology's own commands: write its generated files, and run the reasoner on 
 | `bun run --cwd apps/inventory telemetry` | `bun run beep app telemetry up`: Start the telemetry stack and wait until it answers |
 | `bun run --cwd apps/inventory test:all` | Runs `vitest run` |
 | `bun run --cwd apps/inventory test:live` | Runs `vitest run --project live` |
-| `bun run --cwd apps/inventory test:slow` | Runs `vitest run --project slow` |
+| `bun run --cwd apps/inventory test:slow` | Runs `vitest run --config vitest.slow.config.ts --project slow` |
 | `bun run --cwd apps/inventory test:watch` | Runs `vitest` |
 | `bun run --cwd apps/inventory test` | Runs `vitest run --project fast` |
 | `bun run --cwd apps/inventory two-reviewers` | `bun run beep app journey two-reviewers`: Play two reviewers on one draft in Chromium and judge both screens after a reload |
