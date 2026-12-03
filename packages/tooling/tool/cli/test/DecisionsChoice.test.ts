@@ -222,6 +222,20 @@ describe("the who-chose fields of one decision", () => {
 })
 
 describe("the who-chose fields in a repository, against main", () => {
+  it.effect("keeps an answered decision without choice fields at its unique new path", () =>
+    inTree(
+      { [old]: oldText },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* onMain()
+        yield* repo.remove(repo.join(repo.root, old))
+        yield* repo.write(repo.join(repo.root, file), oldText)
+        const findings = yield* choices()
+        expect(findings).toEqual([found.Held.make({ fresh: 0, carrying: 0 })])
+      })
+    )
+  )
+
   it.effect(
     "refuses a decision new on a branch of Markdown alone without the fields, with the file, the line and what to write",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
