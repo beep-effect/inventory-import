@@ -391,7 +391,7 @@ packages/usage/          The usage context (the day's model calls), as two packa
                         and domain/ (the
                         allowance as a model of `@alchemy.run/domain`: its aggregate, view, Apis, proof, stories and
                         mutants, hosted by apps/model).
-packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d1, better-auth, openrouter). The kernel
+packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d1, better-auth, openrouter, agent-record-ingest). The kernel
                         also holds the ERP vocabulary (`Terms.vocab.ts`: the one place a term's facts are written) and
                         the typed helpers a record is marked with (`Terms.rules.ts`, `@inventory/kernel/TermsPointer`).
 packages/ontology/       @inventory/ontology: what is made from the vocabulary and what checks it. The projector and the
@@ -515,7 +515,7 @@ A technique that reads the same in another product fails the test. It goes to a 
 | `packages/foundation/modeling/` | Schemas and helpers that have no behavior at run time. | `@beep/schema`, `@beep/csv`, `@beep/identity-next` |
 | `packages/foundation/browser/` | The browser's APIs, read once and answered as an Option or an Effect, and what every package that runs in the browser shares. | `@beep/browser` |
 | `packages/foundation/capability/` | A technical capability that has behavior at run time. It has no product semantics, it wraps no external engine, and two or more named packages import it. | `@beep/same-origin` |
-| `packages/drivers/` | An external engine, SDK or service. | `@beep/d1` |
+| `packages/drivers/` | An external engine, SDK or service. | `@beep/d1`, `@beep/agent-record-ingest` (the R2 ingest Worker) |
 
 The files that say who acts pass the test: `Identity.middleware.ts`, `Actor.context.ts`, `Agent.context.ts` and
 `SessionLookup.port.ts`. They are not an exception ([who acts is kernel language](../explorations/ideal-architecture/decisions/2026-12-01-who-acts-is-kernel-language.md)).

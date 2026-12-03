@@ -69,6 +69,8 @@
       "packages/catalog/web/tsconfig.test.json",
       "packages/client/tsconfig.json",
       "packages/client/tsconfig.test.json",
+      "packages/drivers/agent-record-ingest/tsconfig.json",
+      "packages/drivers/agent-record-ingest/tsconfig.test.json",
       "packages/drivers/better-auth/tsconfig.json",
       "packages/drivers/better-auth/tsconfig.test.json",
       "packages/drivers/d1/tsconfig.json",
