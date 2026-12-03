@@ -4,8 +4,10 @@
  * inside a schema's decode. That is the value of a property named `decode` in an object literal handed to a call of
  * `SchemaTransformation`'s (`SchemaTransformation.transform({ decode: … })`), or to `S.decodeTo` or `S.decode`
  * (`S.decodeTo(To, { decode: SchemaGetter.transform(…), encode: … })`): there the value was just decoded by the
- * schema the transformation starts from (Benjamin, 2026-12-01, "inside a schema's decode"). The tree is read, not the
- * text, so the word in a comment or a string is no place.
+ * schema the transformation starts from (Benjamin, 2026-12-01, "inside a schema's decode"). Nor is a `make` whose
+ * receiver is a call of `S.toEncoded` (`S.toEncoded(X).make(v, { disableChecks: true })`): that value is the encoded
+ * side, a draft such as a form's opening, never a value typed as the schema's class (Benjamin, 2026-12-03, "the
+ * encoded side is not a place"). The tree is read, not the text, so the word in a comment or a string is no place.
  *
  * What it does not see, each passed as no place:
  *
@@ -73,6 +75,31 @@ const isDecodeCall = (call: Node): boolean => {
   )
 }
 
+/** Whether a call is `S.toEncoded(X).make(…)`: a value of the encoded side, which a blank may fill. */
+const isEncodedMake = (call: Node): boolean => {
+  const callee = bare(call["callee"])
+  if (!isNode(callee) || callee.type !== "MemberExpression" || callee["computed"] === true) return false
+  if (!O.exists(nameOf(callee["property"]), (name) => name === "make")) return false
+  const receiver = bare(callee["object"])
+  if (!isNode(receiver) || receiver.type !== "CallExpression") return false
+  const made = bare(receiver["callee"])
+  return (
+    isNode(made) &&
+    made.type === "MemberExpression" &&
+    made["computed"] !== true &&
+    O.exists(nameOf(bare(made["object"])), (name) => name === "S") &&
+    O.exists(nameOf(made["property"]), (name) => name === "toEncoded")
+  )
+}
+
+/** Where each object literal handed to a call starts and ends. */
+const objectsOf = (call: Node): ReadonlyArray<{ readonly start: number; readonly end: number }> =>
+  A.filterMap(nodes(call["arguments"]), (argument) =>
+    argument.type === "ObjectExpression"
+      ? Result.succeed({ start: argument.start, end: argument.end })
+      : Result.failVoid
+  )
+
 /** Where each decode written in a call's object literals starts and ends. */
 const decodesOf = (call: Node): ReadonlyArray<{ readonly start: number; readonly end: number }> =>
   A.flatMap(nodes(call["arguments"]), (argument) =>
@@ -112,7 +139,12 @@ export const readUnchecked = (input: { readonly file: string; readonly source: s
     A.filter(all, (node) => node.type === "CallExpression" && isDecodeCall(node)),
     decodesOf
   )
-  const inDecode = (node: Node) => A.some(decodes, (range) => range.start <= node.start && node.end <= range.end)
+  const encodedMakes = A.flatMap(
+    A.filter(all, (node) => node.type === "CallExpression" && isEncodedMake(node)),
+    objectsOf
+  )
+  const allowed = A.appendAll(decodes, encodedMakes)
+  const inDecode = (node: Node) => A.some(allowed, (range) => range.start <= node.start && node.end <= range.end)
   const found = A.filterMap(all, (node) =>
     isPropertyNamed({ node, key: "disableChecks" }) && !inDecode(node)
       ? Result.succeed(lineAt(node.start))

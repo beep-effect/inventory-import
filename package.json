@@ -117,6 +117,7 @@
     "test-asserts:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws test-asserts",
     "test-bodies:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws test-bodies",
     "throw:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws throw",
+    "tracked-ignored:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws tracked-ignored",
     "try:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws try",
     "type-imports:check": "oxlint --disable-nested-config --deny-warnings -c .oxlintrc.type-imports.jsonc .",
     "type-imports:fix": "oxlint --disable-nested-config -c .oxlintrc.type-imports.jsonc --fix . && oxfmt",

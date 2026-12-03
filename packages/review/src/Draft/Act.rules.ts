@@ -493,17 +493,15 @@ export const partsOf = (written: ReadonlyArray<Pick<Written, "row" | "patch">>):
     A.map(written, (one) => one.patch),
     samePatch
   )
+  // Checked: each patch was first written to some row, so every part has a row, as `ActPart` asks.
   return A.map(patches, (patch) =>
-    ActPart.make(
-      {
-        patch,
-        rows: A.map(
-          A.filter(written, (one) => samePatch(one.patch, patch)),
-          (one) => one.row
-        )
-      },
-      { disableChecks: true }
-    )
+    ActPart.make({
+      patch,
+      rows: A.map(
+        A.filter(written, (one) => samePatch(one.patch, patch)),
+        (one) => one.row
+      )
+    })
   )
 }
 

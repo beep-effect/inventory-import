@@ -267,7 +267,7 @@ export const inventory = Effect.gen(function* () {
     Effect.provideService(ModelWorkerEnv, modelWorkerEnv({ database, secret: signInSecret, secureCookies: !dev })),
     Effect.provideService(
       ModelWorkerCollector,
-      O.map(modelCollectorFor(sendsTo), (to) => Collector.make(to, { disableChecks: true }))
+      O.map(modelCollectorFor(sendsTo), (to) => Collector.make(to))
     )
   )
 

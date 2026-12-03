@@ -233,13 +233,8 @@ opens after its `unions:check` lands, one lane clearing both ledgers for its pac
 Ahead of each, the places where a refusal now comes earlier than the check it reached before are listed here, each
 with that check; one a person would see is put to Benjamin.
 
-The schema-and-unions lanes are all done (2026-12-02) and left the ledgers as they were, so this goal empties them.
-Emptied so far:
-
-- `access/domain`, 1 place: the seed account's decode in `internal/memory.ts`, a proof that sat in a bare options
-  object of `S.encodeTo`, which the law does not read as a decode. Its two getters are now handed over as
-  `SchemaTransformation.makeTransformation`, the same schema, and the account still goes on to `MemoryAccount`'s own
-  checks, its email key's match among them. No refusal moves.
+The schema-and-unions lanes are all done (2026-12-02) and left the ledgers as they were, so this goal empties them,
+a package a pull request. Each package's note is in [history/](history/), named `<date>-step-5-<package>.md`.
 
 ## Step 6, defects
 
@@ -423,21 +418,8 @@ Emptied so far:
   model's Worker runs in the same local runtime under `bun run dev`, so its failure cannot be provoked without changing
   code. Both packages' ledger files are gone.
 
-- `catalog/web`, 7 places, all in `Upload.atoms.ts`, once schema-and-unions lane k (#596) had merged. Named at the
-  place, each with the kernel's `Invariant` (`Effect.catchTag("SchemaError", ...)`): the request the page sends its
-  own reader worker, encoded, and the six messages that worker sends back, decoded (its progress, the head, the
-  workbook, a chunk's rows, and the `FileMoved` and `ChunkNotLoaded` it reports). The page and the worker are one
-  build, so a message that does not read is our own code's. The census's one `Effect.die` this package held whose
-  kind the rule does not allow, `read.ts`'s `input-decode`, is named too: a browser's `File` always has a name and a
-  whole count of bytes, so only an empty file is refused (as the file's problem, unchanged) and anything else dies
-  with `Invariant`; `readSpreadsheet.test.ts` gives it a file whose size reads `NaN` and sees it die named, with
-  nothing read. A person meets none of these unless our code is wrong, and then reads what they read before, "Something
-  went wrong on our side", as `sayError` says any defect. Seen on screen, 2026-12-03, `bun run dev` on this branch:
-  "Use items_messy.csv" reached Review with "200 rows read · 20 values fixed for you", Needs a decision 24, Cannot
-  import 21, Ready 155; `messy.xlsx` (the reader's test fixture), chosen with Choose file, reached "Match columns"
-  with "Review 7 rows". Not seen: a moved file and a reader chunk that did not load, whose decodes these are, as
-  neither can be provoked on `bun run dev` without changing code; their tests (`UploadOwner.test.ts`,
-  `ReaderWorker.test.ts`) pass.
+- `catalog/web`, 7 places, all in `Upload.atoms.ts`, and `read.ts`'s one `Effect.die`: each named with the kernel's
+  `Invariant`, and seen on screen ([its note](history/2026-12-03-step-6-catalog-web.md)).
 
 Nothing is left: no package holds a `ledgers/or-die.json`, so `bun run or-die:check` refuses every `Effect.orDie` and
 `Effect.orDieWith` in code under `apps/` and `packages/` that is not a test.

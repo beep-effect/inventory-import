@@ -36,7 +36,8 @@ export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique sy
   /** The item's fields without its id, creation metadata, or revision. */
   static readonly fieldsOf = (item: StoredItem): ItemFields => {
     const { id: _id, createdAt: _at, createdBy: _by, revision: _revision, ...fields } = item
-    return ItemFields.make(fields, { disableChecks: true })
+    // Checked again: a stored item's fields are `ItemFields`' own, so nothing the item held is refused here.
+    return ItemFields.make(fields)
   }
 }
 /** `StoredItem` on the wire. */

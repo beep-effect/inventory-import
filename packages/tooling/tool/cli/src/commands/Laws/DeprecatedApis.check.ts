@@ -311,12 +311,12 @@ export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(functio
 
   /** The files with no project, by the summary `tsgolint` logs: no summary is not an empty one. */
   const unowned = Effect.gen(function* () {
-    // Checked when it encodes, as before.
+    // `OwnersRequest` holds no check over its types, so its make refuses nothing; the encode is what can fail.
     const request = yield* asRequest(
-      OwnersRequest.make(
-        { version: 2, configs: [{ file_paths: A.map(files, (file) => repo.join(repo.root, file)), rules: [] }] },
-        { disableChecks: true }
-      )
+      OwnersRequest.make({
+        version: 2,
+        configs: [{ file_paths: A.map(files, (file) => repo.join(repo.root, file)), rules: [] }]
+      })
     ).pipe(
       Effect.catchTag("SchemaError", () =>
         Effect.die(Unencodable.make({ message: "the request to oxlint for the rules' owners did not encode" }))

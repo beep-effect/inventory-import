@@ -1,6 +1,6 @@
 /**
  * `ItemRowStore` in memory: the twin a test runs `ItemRows` on. One state holds what the tables would, and a batch is
- * one pure step from a state to the next, as one item's batch on D1 is one atomic batch. The one thing not to break:
+ * one pure step from a state to the next, as one organization's batch on D1 is one atomic batch. The one thing not to break:
  * a write whose place is among the marks writes nothing, as the D1 batch's statements are conditional on its marker
  * row, and every write that is made leaves its mark.
  *
@@ -22,12 +22,14 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
+import { Invariant } from "@inventory/kernel/Invariant"
+
 import type { ItemRowStoreShape } from "./ItemRowStore.port.ts"
 import { ItemRowStore } from "./ItemRowStore.port.ts"
 import type { Version } from "./ItemText.schema.ts"
 import { ItemInstance } from "./values/ItemInstance.value.ts"
 import { ItemRow } from "./values/ItemRow.value.ts"
-import { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
+import { ItemRowWrite, isOfOrganization, itemOfWrite } from "./values/ItemRowWrite.value.ts"
 import { ReplacedCopy } from "./values/ReplacedCopy.value.ts"
 import { WritePlace } from "./values/WritePlace.value.ts"
 
@@ -192,7 +194,8 @@ export class ItemRowsMemory extends Context.Service<ItemRowsMemory, ItemRowsMemo
 }
 
 /**
- * `ItemRowStore` in memory: a batch is made in order, all at once.
+ * `ItemRowStore` in memory: a batch is made in order, all at once, and a batch with a write of another organization's
+ * item dies with nothing made.
  *
  * @category layers
  * @since 0.0.0
@@ -201,11 +204,18 @@ export const ItemRowStoreMemory: Layer.Layer<ItemRowStore, never, ItemRowsMemory
   ItemRowStore,
   Effect.gen(function* () {
     const { ref } = yield* ItemRowsMemory
-    const write: ItemRowStoreShape["write"] = Effect.fn("ItemRowStore.write")(function* (
-      writes: ReadonlyArray<ItemRowWrite>
-    ): Effect.fn.Return<void> {
-      yield* Ref.update(ref, (state) => A.reduce(writes, state, writeOnce))
-    })
+    const write: ItemRowStoreShape["write"] = dual(
+      2,
+      Effect.fnUntraced(function* (self: ReadonlyArray<ItemRowWrite>, organizationId: string): Effect.fn.Return<void> {
+        // As on D1, a batch with a write of another organization's item is a routing defect, and none of it is made.
+        const stray = A.findFirst(self, (w) => !isOfOrganization(w, organizationId))
+        if (O.isSome(stray))
+          return yield* Effect.die(
+            Invariant.make({ message: `ItemRows handed ${itemOfWrite(stray.value)} under ${organizationId}` })
+          )
+        yield* Ref.update(ref, (state) => A.reduce(self, state, writeOnce))
+      })
+    )
     const versions: ItemRowStoreShape["versions"] = dual(
       2,
       Effect.fnUntraced(function* (

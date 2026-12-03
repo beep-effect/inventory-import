@@ -1,9 +1,10 @@
 /**
  * The stored rows of items, written from each item's own events (decision 17): its row on a create, the new record
  * and the copy of what was there on a replace, the record put back on a restore, and the row deleted on a removal.
- * Keyed by the item, so the handler is given one item's events at a time and in order, and each item is one batch
- * of the store: a batch never spans items. Delivery is at least once, so every write carries its event's place and
- * the store writes each place once (decision 18). It writes no audit line: an import's confirm and take-back keep
+ * Keyed by the organization the item's instance names (decision of 2026-12-03, "ItemRows is keyed by the
+ * organization"), so a first import's new items reach one key, not one new key each, and the handler is given up to
+ * 100 of an organization's events at once: several items, each item's events in their order. Delivery is at least
+ * once, so every write carries its event's place and the store writes each place once (decision 18). It writes no audit line: an import's confirm and take-back keep
  * their one line each (decision 36), and the edit, with its own line, joins at move 4. A projection never sends a
  * command, so running it again over the history (a new `version`) acts on nothing but the store.
  *
@@ -12,6 +13,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 
 import * as Domain from "@alchemy.run/domain"
 import type * as Projection from "@alchemy.run/domain/Projection"
@@ -21,11 +23,13 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { storageInBackground } from "../internal/storageInBackground.ts"
 import { Item } from "./Item.aggregate.ts"
 import { ItemRowStore } from "./ItemRowStore.port.ts"
+import { OrganizationKey } from "./ItemText.schema.ts"
 import * as ItemCreated from "./events/ItemCreated.event.ts"
 import { ItemEvent } from "./events/ItemEvent.union.ts"
 import * as ItemRemoved from "./events/ItemRemoved.event.ts"
 import * as ItemReplaced from "./events/ItemReplaced.event.ts"
 import * as ItemRestored from "./events/ItemRestored.event.ts"
+import { organizationOfItem } from "./values/ItemInstance.value.ts"
 import { ItemRow } from "./values/ItemRow.value.ts"
 import { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
 import { ReplacedCopy } from "./values/ReplacedCopy.value.ts"
@@ -34,7 +38,13 @@ import { WritePlace } from "./values/WritePlace.value.ts"
 /**
  * **Details**
  *
- * Every item's row, its replaced copies and its removal, from the item's four events, one item at a time.
+ * Every item's row, its replaced copies and its removal, from the item's four events, one organization at a time.
+ *
+ * **Gotchas**
+ *
+ * The key is read from the item's instance (`organizationOfItem`), never from the store. Every event reaches a key:
+ * an instance that names no organization (`itemKeyOf` makes none) is routed under its own text, and the store dies on
+ * its write with nothing written.
  *
  * @category projections
  * @since 0.0.0
@@ -43,14 +53,15 @@ export class ItemRows extends Domain.Projection(
   "ItemRows",
   {
     from: [Item],
-    key: Item,
+    key: OrganizationKey,
+    keyOf: { Item: ({ source }) => organizationOfItem(source.id) },
     on: [ItemCreated.Event, ItemReplaced.Event, ItemRestored.Event, ItemRemoved.Event]
   },
   { description: "Every item's stored row and the copies its replaces put aside, written from the item's events" }
 ) {}
 
 /**
- * One input of `ItemRows`: an item's event, the item it is of, and its place.
+ * One input of `ItemRows`: an item's event, the organization it is keyed by, the item it came from, and its place.
  *
  * @category models
  * @since 0.0.0
@@ -58,13 +69,13 @@ export class ItemRows extends Domain.Projection(
 export type ItemRowsInput = Projection.InputOf<typeof ItemRows>
 
 /**
- * What one input writes: the event read as it says, with the item from the key and the place from the envelope.
+ * What one input writes: the event read as it says, with the item from its source and the place from the envelope.
  *
  * @category behavior
  * @since 0.0.0
  */
 export const writeOf = (input: ItemRowsInput): ItemRowWrite => {
-  const item = input.key.id
+  const item = input.source.id
   const place = WritePlace.make({ stream: input.envelope.stream, seq: input.envelope.seq })
   return ItemEvent.match(input.event, {
     ItemCreated: (e) =>
@@ -105,8 +116,15 @@ export const writeOf = (input: ItemRowsInput): ItemRowWrite => {
 }
 
 /**
- * `ItemRows` on the store `ItemRowStore` gives: each batch, one item's inputs in order, is handed to the store as one
- * write. Version 1, the first; raise it when what a row holds changes, after the store is emptied or migrated.
+ * `ItemRows` on the store `ItemRowStore` gives: each batch, up to 100 of one organization's inputs in order, is handed
+ * to the store as one write under that organization.
+ *
+ * **Details**
+ *
+ * Version 2: version 1 was keyed by the item. The new version runs the projection again over the history into the
+ * organizations' keys; every write it hands again is already marked, so the rows and markers version 1 stored are left
+ * as they are and need no migration. Raise it again when what a row holds changes, after the store is emptied or
+ * migrated.
  *
  * @category layers
  * @since 0.0.0
@@ -117,8 +135,11 @@ export const ItemRowsLive = ItemRows.toLayer(
     return Effect.fn("ItemRows.write")(function* (
       batch: ReadonlyArray<ItemRowsInput>
     ): Effect.fn.Return<void, StorageUnavailable> {
-      yield* store.write(A.map(batch, writeOf))
+      // One batch is one key's: its inputs are all of one organization.
+      const first = A.head(batch)
+      if (O.isNone(first)) return
+      yield* store.write(A.map(batch, writeOf), first.value.key)
     }, storageInBackground)
   }),
-  { version: 1 }
+  { version: 2, batch: { size: 100 } }
 )

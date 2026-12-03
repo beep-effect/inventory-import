@@ -5,11 +5,12 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { Fields, Version } from "../ItemText.schema.ts"
-import { ItemInstance } from "./ItemInstance.value.ts"
+import { ItemInstance, organizationOfItem } from "./ItemInstance.value.ts"
 import { ItemRow } from "./ItemRow.value.ts"
 import { ReplacedCopy } from "./ReplacedCopy.value.ts"
 import { WritePlace } from "./WritePlace.value.ts"
@@ -109,3 +110,34 @@ export declare namespace ItemRowWrite {
   }
   export type Encoded = Created.Encoded | Replaced.Encoded | Restored.Encoded | Removed.Encoded
 }
+
+/**
+ * The item a write is of.
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const itemOfWrite = (write: ItemRowWrite): ItemInstance =>
+  ItemRowWrite.match(write, {
+    Created: (w) => w.row.item,
+    Replaced: (w) => w.copy.item,
+    Restored: (w) => w.item,
+    Removed: (w) => w.item
+  })
+
+/**
+ * Whether a write is the organization's: its item's instance names it, and a create's row names it too. A store
+ * handed one organization's writes makes none that is not.
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const isOfOrganization: {
+  (organizationId: string): (self: ItemRowWrite) => boolean
+  (self: ItemRowWrite, organizationId: string): boolean
+} = dual(
+  2,
+  (self: ItemRowWrite, organizationId: string): boolean =>
+    organizationOfItem(itemOfWrite(self)) === organizationId &&
+    (!ItemRowWrite.guards.Created(self) || self.row.organizationId === organizationId)
+)

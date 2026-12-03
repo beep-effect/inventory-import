@@ -87,6 +87,12 @@ const named = (missing: string) =>
     )
   )
 
+/**
+ * An organization's name as typed: the spaces at either end taken off, and empty or spaces only refused with "Give the
+ * organization a name." Sign-up's box and the page that creates a first organization read it alike.
+ */
+export const OrganizationNameField = named(organizationMissing)
+
 const EmailField = BlankText.pipe(
   S.decodeTo(BrowserEmail, SchemaTransformation.transform({ decode: sanitized, encode: identity }))
 )
@@ -127,7 +133,7 @@ export class SignUpForm extends S.Opaque<SignUpForm, { readonly brand: unique sy
     name: named(nameMissing).pipe($I.annoteKey("SignUpForm.name", { description: "The person's name, as typed" })),
     email: EmailField.pipe($I.annoteKey("SignUpForm.email", { description: "The email, as typed" })),
     password: NewPasswordField.pipe($I.annoteKey("SignUpForm.password", { description: "The new password, as typed" })),
-    organization: named(organizationMissing).pipe(
+    organization: OrganizationNameField.pipe(
       $I.annoteKey("SignUpForm.organization", { description: "The new organization's name, as typed" })
     )
   }).pipe($I.annoteSchema("SignUpForm", { description: "The sign-up form's four boxes, each read" }))

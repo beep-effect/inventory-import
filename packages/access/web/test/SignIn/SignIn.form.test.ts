@@ -60,6 +60,7 @@ import { CreateOrganization } from "@inventory/access-web/SignIn/CreateOrganizat
 import { organizationSlugCodecs, slugFor } from "@inventory/access-web/SignIn/OrganizationSlug.browser"
 import { createOrganization } from "@inventory/access-web/SignIn/SignIn.atoms"
 import { SignIn } from "@inventory/access-web/SignIn/SignIn.screen"
+import { OrganizationNameRefused } from "@inventory/access-web/SignIn/values/OrganizationNameRefused.value"
 import { plainSentence } from "@inventory/form/Form.rules"
 import { drawnIn } from "@inventory/form/FormFocus.browser"
 import { Problems, noProblems, saidOfForm } from "@inventory/form/values/Problems.value"
@@ -83,6 +84,7 @@ import {
   signInForm,
   signUpForm
 } from "../../src/SignIn/SignIn.form.ts"
+import { refusalOf } from "../../src/SignIn/SignIn.rules.ts"
 import { $AccessWebId } from "../../src/internal/identity.ts"
 import { makeRegistry, mount } from "../Fixtures.ts"
 
@@ -1255,6 +1257,44 @@ describe("a sign-up refusal code", () => {
           "INVALID_EMAIL_OR_PASSWORD",
           'Expected "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" | "USER_ALREADY_EXISTS" | "PASSWORD_COMPROMISED"'
         )
+    })
+  )
+})
+
+describe("the first organization's name, read as sign-up reads it", () => {
+  it.effect(
+    "refuses a name of spaces only with the organization box's sentence, and sends nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      providerCreate.mockReset().mockImplementation(() => Effect.void)
+      const registry = yield* makeRegistry()
+      yield* AtomRegistry.mount(registry, createOrganization)
+      const onCreated = vi.fn()
+      registry.set(createOrganization, { name: "   ", onCreated })
+      const result = yield* AtomRegistry.getResult(registry, createOrganization, { suspendOnWaiting: true }).pipe(
+        Effect.result
+      )
+      assertFailure(result, OrganizationNameRefused.make({ message: "Give the organization a name." }))
+      assertSome(refusalOf(registry.get(createOrganization)), "Give the organization a name.")
+      expect(providerCreate).not.toHaveBeenCalled()
+      expect(onCreated).not.toHaveBeenCalled()
+    })
+  )
+
+  it.effect(
+    "sends the name without the spaces at either end",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, OrganizationNameRefused | BetterAuthRefused, Scope.Scope> {
+      providerCreate.mockReset().mockImplementation(() => Effect.void)
+      const registry = yield* makeRegistry()
+      yield* AtomRegistry.mount(registry, createOrganization)
+      const onCreated = vi.fn()
+      registry.set(createOrganization, { name: "  North Line  ", onCreated })
+      yield* AtomRegistry.getResult(registry, createOrganization, { suspendOnWaiting: true })
+      const sent = O.flatMap(A.head(providerCreate.mock.calls), A.head)
+      assertSome(
+        O.map(sent, (organization) => organization.name),
+        "North Line"
+      )
+      expect(onCreated).toHaveBeenCalledTimes(1)
     })
   )
 })
