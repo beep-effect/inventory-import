@@ -1,5 +1,5 @@
 ---
-type: note
+type: Note
 title: Archived audit runs of the thread
 description: Records of earlier foundational-auditor runs of the thin thread, kept outside the validator's scan root.
 ---

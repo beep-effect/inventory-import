@@ -1,5 +1,5 @@
 ---
-type: Code Patterns
+type: Guide
 title: Patterns
 description: Code and notes for cases in this stack that are easy to get wrong (D1, the API contract, the model, workbooks, accessibility).
 tags: [effect, cloudflare, ai, accessibility]

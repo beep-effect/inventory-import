@@ -8,6 +8,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -17,6 +18,9 @@ import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { DocumentDay, DocumentText, TextOrList, choicesSaid, closedFields } from "../Docs/FrontmatterValue.schema.ts"
+import { GovernsLine } from "../Laws/Comments.schema.ts"
 
 const $I = $RepoCliId.create("commands/Decisions/Decisions.schema")
 
@@ -447,18 +451,113 @@ export const isOffered = (input: { readonly options: O.Option<OfferedOptions>; r
   O.exists(input.options, A.contains(input.label))
 
 /**
- * What a decision's frontmatter says of it for `decisions list`: its title, date and state. Its link fields are read
- * apart, each by its own key through `DecisionReferences` (`referencesOf`), so that a refusal names the key and
- * its line and a decision whose title is missing still has its links checked.
+ * The frontmatter of a document of the type `Decision`: what every decision file carries (`title`, `date`, `state`)
+ * and what some carry (`reversal`, `supersedes` and `superseded_by`, each a sentence or a list whose pointers another
+ * check reads, and `governs`, the list the decision-pointers law reads). It is the
+ * `Decision` member of the union of document types, and `Decision` below takes its fields from it.
+ *
+ * @category schemas
+ */
+export class DecisionFrontmatter extends S.Opaque<DecisionFrontmatter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: S.tag("Decision").pipe(S.annotateKey({ description: "The document type" })),
+    title: DocumentText.pipe(S.annotateKey({ description: "The decision in one line" })),
+    date: DocumentDay.pipe(S.annotateKey({ description: "The day it was asked, written YYYY-MM-DD" })),
+    state: DecisionState.pipe(
+      S.annotate({ expected: choicesSaid(DecisionState.literals) }),
+      S.annotateKey({ description: "Where it stands: open, answered or superseded" })
+    ),
+    chose: WhoChose.pipe(
+      S.annotate({ expected: choicesSaid(WhoChose.literals) }),
+      S.annotateKey({ description: "Who chose the answer" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    asked: HowAsked.pipe(
+      S.annotate({ expected: choicesSaid(HowAsked.literals) }),
+      S.annotateKey({ description: "How the question was put" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    options: OfferedOptions.pipe(
+      S.annotate({ expected: "a non-empty list of distinct, nonblank option labels" }),
+      S.annotateKey({ description: "The distinct labels offered" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    recommended: ChoiceText.pipe(
+      S.annotate({ expected: "nonblank text naming the recommended option" }),
+      S.annotateKey({ description: "The label recommended" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    answer: ChoiceText.pipe(
+      S.annotate({ expected: "nonblank text giving the answer" }),
+      S.annotateKey({ description: "The chosen answer" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    reversal: DocumentText.pipe(
+      S.annotateKey({ description: "How it is undone, when the file says so in its frontmatter" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    supersedes: TextOrList.pipe(
+      S.annotateKey({ description: "The decisions, or parts of them, it replaces: a list of pointers, or a sentence" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    superseded_by: TextOrList.pipe(
+      S.annotateKey({
+        description: "The decisions that replace it, or a part of it: a list of pointers, or a sentence"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    governs: S.Array(
+      GovernsLine.pipe(S.annotateKey({ description: "A file, or a file and a declaration in it" }))
+    ).pipe(
+      S.annotate({ expected: "a list of files from the repository's root, each maybe with #declaration" }),
+      S.annotateKey({ description: "What it governs, which a `decision:` pointer in a comment may name" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    )
+  }).pipe(closedFields, $I.annoteSchema("DecisionFrontmatter", { description: "The frontmatter of a decision file" }))
+) {}
+
+/** The encoded value of `DecisionFrontmatter`, written out. */
+export declare namespace DecisionFrontmatter {
+  export interface Encoded {
+    readonly type: "Decision"
+    readonly title: string
+    readonly date: string
+    readonly state: DecisionState.Encoded
+    readonly chose?: WhoChose.Encoded
+    readonly asked?: HowAsked.Encoded
+    readonly options?: OfferedOptions.Encoded
+    readonly recommended?: ChoiceText.Encoded
+    readonly answer?: ChoiceText.Encoded
+    readonly reversal?: string
+    readonly supersedes?: TextOrList.Encoded
+    readonly superseded_by?: TextOrList.Encoded
+    readonly governs?: ReadonlyArray<GovernsLine.Encoded>
+  }
+}
+
+/**
+ * What a decision's frontmatter says of it for `decisions list`: its file, and its title, date and state as
+ * `DecisionFrontmatter` reads them. Its link fields are read apart, each by its own key through `DecisionReferences`
+ * (`referencesOf`), so that a refusal names the key and its line and a decision whose title is missing still has its
+ * links checked.
  *
  * @category schemas
  */
 export class Decision extends S.Class<Decision, { readonly brand: unique symbol }>($I`Decision`)(
   {
     file: fileKey,
-    title: S.String.pipe(S.annotateKey({ description: "The decision in one line" })),
-    date: S.String.pipe(S.annotateKey({ description: "The day it was asked, as YYYY-MM-DD" })),
-    state: DecisionState.pipe(S.annotateKey({ description: "Where it stands" }))
+    title: DecisionFrontmatter.fields.title,
+    date: DecisionFrontmatter.fields.date,
+    state: DecisionFrontmatter.fields.state
   },
   $I.annote("Decision", { description: "One decision file: its title, date and state" })
 ) {}
@@ -1178,14 +1277,18 @@ export declare namespace Frozen {
 }
 
 /**
- * A file of a `decisions/` folder, from the root.
+ * A file of a `decisions/` folder, from the root: any Markdown file there but its `index.md`, which Open Knowledge
+ * Format reserves for the folder's index and which is no decision.
  *
  * @example S.is(DecisionFile)("goals/x/decisions/2026-12-01-a.md") // true
+ * @example S.is(DecisionFile)("decisions/index.md") // false
  * @category schemas
  */
 export const DecisionFile = S.String.check(
-  S.isPattern(/(^|\/)decisions\/[^/]+\.md$/, { expected: "a file of a decisions/ folder" })
-).pipe($I.annoteSchema("DecisionFile", { description: "A file of a `decisions/` folder, from the root" }))
+  S.isPattern(/(^|\/)decisions\/(?!index\.md$)[^/]+\.md$/, {
+    expected: "a file of a decisions/ folder, not its index.md"
+  })
+).pipe($I.annoteSchema("DecisionFile", { description: "A decision's file of a `decisions/` folder, from the root" }))
 
 /** The decoded value of `DecisionFile`. */
 export type DecisionFile = typeof DecisionFile.Type

@@ -1,5 +1,5 @@
 ---
-type: Scope
+type: Reference
 title: ERP ontology scope for the thin thread
 description: What the first audit of terms covers, what it leaves out, and the upper ontology, for the foundational auditor.
 ---
