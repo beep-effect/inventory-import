@@ -12,7 +12,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { SQLiteTable } from "drizzle-orm/sqlite-core"
-import { SQLiteDialect, blob, getTableConfig, integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core"
+import { SQLiteDialect, blob, getTableConfig, integer, numeric, real, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 import { D1Instant } from "@beep/d1/D1Instant"
 import { checkName, derivedCheck } from "@beep/d1/DrizzleCheck"
@@ -138,6 +138,35 @@ export declare namespace Mixed {
   export type Encoded = "a" | 1
 }
 
+/**
+ * Whole numbers beyond JavaScript's safe integers: 2^62 within SQLite's 64-bit integers, which JavaScript writes with
+ * its last digits rounded, and 1e21 and -2^63 beyond them, which SQLite stores as reals.
+ */
+export const Huge = LiteralKit([1e21, -9223372036854775808, 4611686018427387904, 2]).pipe(
+  $I.annoteSchema("HelpedHuge", { description: "1e21, -2^63, 2^62 or 2" })
+)
+
+/** The decoded value of `Huge`. */
+export type Huge = typeof Huge.Type
+
+/** `Huge` as it is stored. */
+export declare namespace Huge {
+  export type Encoded = 1e21 | -9223372036854775808 | 4611686018427387904 | 2
+}
+
+/** A number from 2^62: an end JavaScript writes with its last digits rounded. */
+export const Far = S.Finite.check(S.isGreaterThanOrEqualTo(4611686018427387904)).pipe(
+  $I.annoteSchema("HelpedFar", { description: "A number of at least 2^62" })
+)
+
+/** The decoded value of `Far`. */
+export type Far = typeof Far.Type
+
+/** `Far` as it is stored. */
+export declare namespace Far {
+  export type Encoded = number
+}
+
 /** A list of literals: `uom IN (…)` with its type guard. */
 export const helpedUnit = sqliteTable("helpedUnit", { uom: text("uom").notNull() }, (t) => [
   ...derivedCheck({
@@ -232,6 +261,29 @@ export const helpedReal = sqliteTable(
   ]
 )
 
+/** `Huge` on an INTEGER column and on a NUMERIC one, and `Far` on an INTEGER column. */
+export const helpedHuge = sqliteTable(
+  "helpedHuge",
+  { big: integer("big").notNull(), amount: numeric("amount").notNull(), far: integer("far").notNull() },
+  (t) => [
+    ...derivedCheck({
+      name: checkName({ table: "helpedHuge", column: "big", rule: "known" }),
+      column: t.big,
+      schema: Huge
+    }),
+    ...derivedCheck({
+      name: checkName({ table: "helpedHuge", column: "amount", rule: "known" }),
+      column: t.amount,
+      schema: Huge
+    }),
+    ...derivedCheck({
+      name: checkName({ table: "helpedHuge", column: "far", rule: "range" }),
+      column: t.far,
+      schema: Far
+    })
+  ]
+)
+
 /** Every table of the fixture. */
 export const helpedTables: ReadonlyArray<SQLiteTable> = [
   helpedUnit,
@@ -240,7 +292,8 @@ export const helpedTables: ReadonlyArray<SQLiteTable> = [
   helpedLabel,
   helpedFlag,
   helpedQuoted,
-  helpedReal
+  helpedReal,
+  helpedHuge
 ]
 
 const dialect = new SQLiteDialect()
