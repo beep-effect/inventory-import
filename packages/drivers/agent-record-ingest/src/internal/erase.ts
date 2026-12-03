@@ -22,8 +22,8 @@ import { EraseBatch, EraseStatus } from "@beep/agent-record-model/EraseApi"
 import { Erased, Manifest, Segment, Tombstone } from "@beep/agent-record-model/Evidence"
 import { IngestApi } from "@beep/agent-record-model/IngestApi"
 
-import type { IngestBindings } from "../Bucket.service.ts"
-import { authorizeCredential } from "../Bucket.service.ts"
+import type { IngestBindings } from "./bucket.ts"
+import { authorizeCredential } from "./bucket.ts"
 
 const journal = "erase/current"
 const failed = () => HttpApiError.InternalServerError.make({})

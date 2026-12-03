@@ -148,7 +148,7 @@ describe("provider token totals", () => {
 
   it("describes both token totals in the JSON Schema", () => {
     const document = S.toJsonSchemaDocument(ReportedTokenTotals)
-    expect(document.definitions["@beep/openrouter/OpenRouterModel/ReportedTokenTotals"]).toMatchObject({
+    expect(document.definitions["@beep/openrouter/ReportedTokenTotals"]).toMatchObject({
       properties: {
         inputTokens: { allOf: [{ description: "Tokens sent, zero when not reported" }] },
         outputTokens: { allOf: [{ description: "Tokens answered, zero when not reported" }] }
@@ -161,7 +161,7 @@ describe("answered model usage", () => {
   it("keeps the ModelUsage type and describes the key in JSON Schema", () => {
     expectTypeOf<ModelAnswered["usage"]>().toEqualTypeOf<ModelUsage>()
     const document = S.toJsonSchemaDocument(ModelAnswered)
-    expect(document.definitions["@beep/openrouter/OpenRouterModel/ModelAnswered"]).toMatchObject({
+    expect(document.definitions["@beep/openrouter/ModelAnswered"]).toMatchObject({
       properties: {
         usage: { allOf: expect.arrayContaining([{ description: "What the call used" }]) }
       }
