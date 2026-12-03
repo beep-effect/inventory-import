@@ -1,7 +1,7 @@
 ---
 type: History
 title: "Step 2: the fourteen migrations re-housed into folders"
-description: What step 2 of goals/drizzle built on 2026-12-03 (the fourteen migrations moved byte for byte into drizzle-kit's folders, every reader of the flat folder moved with them, db migrate's rename of the local ledger, the slow tests on Alchemy's ledger and on wrangler's, the dump's ledger filter), what was checked and what was not.
+description: What step 2 of goals/drizzle built on 2026-12-03 (the fourteen migrations moved byte for byte into drizzle-kit's folders, every reader of the flat folder moved with them, db migrate's folder rows in the local ledger, added beside the flat ones, the slow tests on Alchemy's ledger and on wrangler's, the dump's ledger filter), what was checked and what was not.
 from: goals/drizzle
 ---
 
@@ -13,7 +13,8 @@ from: goals/drizzle
   `<14 digits>_<old name>/migration.sql`. The fourteen digits are the UTC time of the commit that first added the
   file (`git log --diff-filter=A --follow`), so the folders sort in the old order and before any migration
   drizzle-kit will write: `20261118191225_0001_init` to `20261201022556_0014_import_batch_rows`. The decisions fix
-  the shape (`<timestamp>_<old name>`), not the digits; this rule for them is this step's.
+  the shape (`<timestamp>_<old name>`); Benjamin chose these digits by dialog after the build
+  ([decision](../../../explorations/ideal-architecture/decisions/2026-12-03-the-rehoused-folders-carry-each-files-first-commit-time.md)).
 - **The readers of the flat folder**, all in the same commit:
   - `@beep/d1/D1Test` reads the folder as Alchemy's `detectLayout` does: one migration a `<14 digits>_<name>`
     folder holding `migration.sql` when there is one such folder, otherwise one a `.sql` file (the driver's own
@@ -22,10 +23,14 @@ from: goals/drizzle
     `.sql` file or another folder is not a migration, as for Alchemy. Its "save as the next" line names the folder.
   - `wrangler.jsonc` sets `migrations_pattern: "migrations/*/migration.sql"`; wrangler's ledger names each by its
     path under `migrations/`.
-  - `db migrate` first runs one statement through wrangler that renames the fourteen known `d1_migrations` rows from
-    their flat names to their folders' paths (`RETURNING name`), from a fixed list in `Migrate.rules.ts`. A database
-    with no ledger yet answers "no such table: d1_migrations", read as nothing to rename; any other refusal stops the
-    command before anything is applied. A second run renames nothing. Written in the existing `effect/cli` command.
+  - `db migrate` first runs one statement through wrangler (`ledgerFolderRows`, from a fixed list in
+    `Migrate.rules.ts`) that adds a `d1_migrations` row under each re-housed migration's folder path beside its row
+    under the flat name, with that row's `applied_at`, where the folder's row is not there yet (`INSERT … SELECT`
+    over a `VALUES` pair list, `RETURNING name`). It renames nothing, so the configuration from before the
+    re-housing still finds each applied. A database with no ledger yet answers "no such table: d1_migrations", read
+    as nothing to add; any other refusal stops the command before anything is applied. A half-done ledger is
+    completed, and a second run adds nothing. Written in the existing `effect/cli` command. As first built it
+    renamed the rows instead; see "Revised" below.
   - `appliedCount` counted every ✅ wrangler printed, and wrangler prints its table again after each migration, so a
     fresh database read "applied 105 migration(s)" (it did before this step too). It counts each name once now.
   - The stack (`packages/infra/src/Inventory.stack.ts`) still names the folder; Alchemy reads the layout. Unchanged.
@@ -46,11 +51,14 @@ from: goals/drizzle
     `@alchemy.run/sql` is a new dev dependency of the app (the vendored `449ba5c` build `@alchemy.run/cloudflare`
     already installs; `bun.lock` gains one line).
   - `apps/inventory/cli/test/MigrateLedger.slow.test.ts` runs `db migrate` with the real wrangler on a database
-    folder of its own: on a fresh database (14 applied, the ledger names the folders), on a database wrangler made
-    from the flat files with the configuration as it was (14 rows renamed with their ids, nothing applied, a row of
-    `verification` kept), and a second run of each (nothing renamed or applied). The app's vitest `slow` project
+    folder of its own: on a fresh database (14 applied, the ledger names the folders); on a database wrangler made
+    from the flat files with the configuration as it was (the 14 flat rows unchanged, 14 folder rows added with their
+    applied times, nothing applied, a row of `verification` kept, and then `wrangler d1 migrations list` with the old
+    configuration and with the new one both saying "No migrations to apply"); on that database with five folder rows
+    already (nine added, both configurations see nothing to apply); on one the earlier build's rename left (nothing
+    added or applied); and a second run of each (nothing added or applied). The app's vitest `slow` project
     now includes `cli/test/**/*.slow.test.ts`.
-  - Fast tests: the rename's statement, its reading of wrangler's answer, the order of runs, a refused rename, the
+  - Fast tests: the folder rows' statement, its reading of wrangler's answer, the order of runs, a refused statement, the
     fixed list against the folders on disk; `auth schema` on folders, a loose file ignored; `D1Test` on a folder
     of folders with a stray `.sql` file; the dump's filter on `__alchemy_migrations`.
 
@@ -70,13 +78,29 @@ from: goals/drizzle
 - **`bun run dev`'s own database** (Alchemy local) was not started against the folders by hand. The stack slow test
   (`test/stack/Stack.slow.test.ts`), which deploys the app's stack on Alchemy's local providers from the folders and
   imports through it, passed (7 of 7, 179 s).
-- **Going back is not covered.** A review reproduced it with the installed wrangler 4.170.0: once `db migrate` has
-  renamed a local plain-Vite ledger, a checkout from before the re-housing (main before this merges, or a branch
-  not rebased onto it) matches wrangler's ledger by name only, sees `0001_init.sql` as not applied, fails on
-  `table "user" already exists`, and its `db migrate` prints the hint to run `bun run db:reset`, which would delete
-  the local data. The remedy is to return to a commit after the re-housing. Written into TB-13; making the rename
-  two-way (a folder row added beside each flat one) would change the answered decision and is Benjamin's.
-- **A database whose ledger already has a folder's name beside its flat one** (no command makes one) would fail the
-  rename on `name`'s unique key; not built, not tested.
+- **A database made fresh after the re-housing, or renamed by the earlier build,** holds folder rows only, so a
+  checkout from before the re-housing would still run 0001 again there. The statement adds folder rows beside flat
+  ones, as decided, and never flat rows beside folder ones; the renamed case is tested to add nothing.
+- **The old configuration seeing nothing after `db migrate`** was read with `wrangler d1 migrations list`, not by
+  checking out a commit from before the re-housing and running its `db migrate`.
 - `packages/catalog/host/src/HeldItems.adapter.ts` names `0011_item_rows.sql` in a comment; left, as a host file
   other goals are changing.
+
+## Revised, 2026-12-03
+
+Benjamin answered two questions by dialog after the first build.
+
+- **The folders' digits**: the UTC time each file was first committed, as built (recommended). Nothing rebuilt
+  ([decision](../../../explorations/ideal-architecture/decisions/2026-12-03-the-rehoused-folders-carry-each-files-first-commit-time.md)).
+- **The local ledger**: the first build's rename went one way. Once `db migrate` had renamed a local plain-Vite
+  ledger, a checkout from before the re-housing (main before this merges, or a branch not rebased onto it) matched
+  wrangler's ledger by name, saw `0001_init.sql` as not applied, failed on `table "user" already exists`, and its
+  `db migrate` printed the hint to run `bun run db:reset`, which would delete the local data. He chose "Add rows,
+  both ways work", against the build (the one-way rename was the agent's as-built state)
+  ([decision](../../../explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-folder-rows-beside-the-flat-ones.md),
+  superseding [the rename](../../../explorations/ideal-architecture/decisions/2026-12-03-db-migrate-renames-the-local-ledgers-rows.md)).
+  `ledgerRename` became `ledgerFolderRows`, `renamedRows` and `renamedSentence` became `addedRows` and
+  `addedSentence`, the command's description names the folder rows, TB-13's one-way paragraph is gone, and the
+  slow test gained the half-done and renamed cases and the check that both configurations see nothing to apply.
+  The plan's step 2 row still says "renames the 14 local ledger rows first": the plan changes only in its status
+  cells, so this note is where the change is said.

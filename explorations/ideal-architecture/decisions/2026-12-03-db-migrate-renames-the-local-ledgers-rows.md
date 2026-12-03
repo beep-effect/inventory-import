@@ -2,8 +2,12 @@
 type: Decision
 title: "db migrate renames the local ledger's fourteen rows"
 date: 2026-12-03
-state: answered
+state: superseded
 ---
+
+Superseded the same day by
+[2026-12-03-db-migrate-adds-the-folder-rows-beside-the-flat-ones.md](2026-12-03-db-migrate-adds-the-folder-rows-beside-the-flat-ones.md):
+the rename went one way, so `db migrate` adds a row under each folder beside each flat row instead, and both ways work.
 
 Raised by [goals/drizzle](../../../goals/drizzle/SPEC.md). wrangler's local ledger is keyed by file name. After the re-housing it would see 14 new names, run 0001 again and fail on `create table "user"`. Deployed stages and the `bun run dev` database are on Alchemy's ledger, which matches by hash: an explorer applied the 14 flat files and then the re-housed folders with the installed `@alchemy.run/sql`, and nothing ran again. He was asked by dialog, with the recommended option
 first, and chose it.

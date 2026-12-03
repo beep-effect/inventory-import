@@ -1,8 +1,8 @@
 /**
- * `db migrate`: renames the local ledger's rows of the fourteen re-housed migrations to their folders, applies the D1
- * migrations to the local database (a SQLite file under `.wrangler/`), then the seeds, then writes a development
- * secret into `.dev.vars` if it has none. Runs before `bun run dev` and `bun run test`, so
- * a fresh checkout needs no manual step. It runs the project's own wrangler with bun.
+ * `db migrate`: adds the local ledger's rows for the fourteen re-housed migrations' folders beside their flat ones,
+ * applies the D1 migrations to the local database (a SQLite file under `.wrangler/`), then the seeds, then writes a
+ * development secret into `.dev.vars` if it has none. Runs before `bun run dev` and `bun run test`, so a fresh
+ * checkout needs no manual step. It runs the project's own wrangler with bun.
  *
  * `INVENTORY_LOCAL_STATE` names another folder for the local database than `.wrangler/state` (vite.config.ts reads
  * it too): `bun run two-reviewers` gives each run an empty one.
@@ -24,13 +24,13 @@ import type { ToolAnswer } from "../../App.service.ts"
 import { App } from "../../App.service.ts"
 import { CommandFailed, ToolExited, ToolUnstarted } from "../../Cli.errors.ts"
 import {
+  addedRows,
+  addedSentence,
   appliedCount,
   appliedSentence,
   earlierMigrationsHint,
-  ledgerRename,
+  ledgerFolderRows,
   madeByEarlierMigrations,
-  renamedRows,
-  renamedSentence,
   secretSentence,
   seedFiles,
   seededSentence,
@@ -52,7 +52,7 @@ const refused = Effect.fnUntraced(function* (
 })
 
 /**
- * The ledger's rename, the migrations, the seeds and the development secret, in that order.
+ * The ledger's folder rows, the migrations, the seeds and the development secret, in that order.
  *
  * @category commands
  */
@@ -69,12 +69,13 @@ export const migrate = Effect.fn("db.migrate")(function* (): Effect.fn.Return<
   const wranglerRun = (args: ReadonlyArray<string>) =>
     app.capture({ command: "bun", args: [wrangler, "d1", ...args, "DB", "--local", ...persist], env: wranglerEnv })
 
-  // A database made before the re-housing has its applied migrations under their flat names: renamed first, so wrangler
-  // finds each applied under its folder and runs none again. Its rows and data are kept.
-  const rename = yield* wranglerRun(["execute", "--json", "--command", ledgerRename])
-  const renamed = renamedRows(rename.stdout)
-  if (O.isNone(renamed)) return yield* refused(rename)
-  if (renamed.value > 0) yield* Console.log(renamedSentence(renamed.value))
+  // A database made before the re-housing has its applied migrations under their flat names: a row under each folder's
+  // path is added beside each first, so wrangler finds each applied under its folder and runs none again. The flat rows
+  // stay, so a checkout from before the re-housing finds each applied too. Its rows and data are kept.
+  const folderRows = yield* wranglerRun(["execute", "--json", "--command", ledgerFolderRows])
+  const added = addedRows(folderRows.stdout)
+  if (O.isNone(added)) return yield* refused(folderRows)
+  if (added.value > 0) yield* Console.log(addedSentence(added.value))
 
   const migrations = yield* wranglerRun(["migrations", "apply"])
   if (migrations.code !== 0) return yield* refused(migrations)
@@ -122,5 +123,8 @@ export const migrate = Effect.fn("db.migrate")(function* (): Effect.fn.Return<
  * @category commands
  */
 export const migrateCommand = Command.make("migrate", {}, () => migrate()).pipe(
-  Command.withDescription("Apply the migrations and the seeds to the local database, and write a development secret")
+  Command.withDescription(
+    "Record each re-housed migration under its folder beside its old name, apply the migrations and the seeds to the " +
+      "local database, and write a development secret"
+  )
 )

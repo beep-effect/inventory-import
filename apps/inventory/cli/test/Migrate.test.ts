@@ -1,8 +1,8 @@
 /**
  * The `db` group run through the app's command line (`Command.runWith`, read through `TestConsole`), for the cases
  * step 2's proof compared: `db migrate` on a fresh state, a second run, a blank secret, a `.dev.vars` with no last
- * line break and a database made by earlier migrations; the ledger's rename before anything is applied (goals/drizzle,
- * step 2); `db reset`; and `db accounts`. `db migrate`'s decision of
+ * line break and a database made by earlier migrations; the ledger's folder rows, added before anything is applied
+ * (goals/drizzle, step 2); `db reset`; and `db accounts`. `db migrate`'s decision of
  * what to apply. Wrangler is a stand-in that answers from what the test gives it and
  * writes down each run it was asked for, so these show what the command runs, in which order, what it stops on and
  * what it prints, never that wrangler does what its help says (the old script and the command were compared on a real
@@ -40,16 +40,16 @@ import type { CommandFailed, ToolUnstarted } from "../src/Cli.errors.ts"
 import { ToolExited } from "../src/Cli.errors.ts"
 import { dbCommand } from "../src/commands/Db/Db.command.ts"
 import {
+  addedRows,
+  addedSentence,
   appliedCount,
   appliedSentence,
   earlierMigrationsHint,
   flatName,
   folderName,
-  ledgerRename,
+  ledgerFolderRows,
   madeByEarlierMigrations,
   rehousedFolders,
-  renamedRows,
-  renamedSentence,
   secretSentence,
   seededSentence,
   withSecret
@@ -63,14 +63,14 @@ const db = cliOf(dbCommand)
 const answer = (said: ToolAnswer): ToolAnswer => said
 const twoApplied = answer({ code: 0, stdout: "│ 0001_init.sql │ ✅ │\n│ 0002_more.sql │ ✅ │", stderr: "" })
 
-/** What wrangler prints for the ledger's rename: the rows it renamed, or D1's error on a database with no ledger. */
-const renamedNone = answer({ code: 0, stdout: '[{"results":[],"success":true,"meta":{"duration":0}}]', stderr: "" })
+/** What wrangler prints for the ledger's folder rows: the rows it added, or D1's error on a database with no ledger. */
+const addedNone = answer({ code: 0, stdout: '[{"results":[],"success":true,"meta":{"duration":0}}]', stderr: "" })
 const noLedgerYet = answer({
   code: 1,
   stdout: '\n{\n  "error": {\n    "text": "no such table: d1_migrations: SQLITE_ERROR"\n  }\n}\n',
   stderr: ""
 })
-const renamedAll = answer({
+const addedAll = answer({
   code: 0,
   stdout: `[{"results":[${A.join(
     A.map(rehousedFolders, (folder) => `{"name":"${folderName(folder)}"}`),
@@ -138,18 +138,18 @@ const ran = Effect.fn("ran")(
 
 const wrangler = "/modules/wrangler/bin/wrangler.js"
 const isMigrations = (args: ReadonlyArray<string>) => A.contains(args, "migrations")
-const isRename = (args: ReadonlyArray<string>) => A.contains(args, ledgerRename)
-const renameRun = ["bun", wrangler, "d1", "execute", "--json", "--command", ledgerRename, "DB", "--local"]
+const isFolderRows = (args: ReadonlyArray<string>) => A.contains(args, ledgerFolderRows)
+const folderRowsRun = ["bun", wrangler, "d1", "execute", "--json", "--command", ledgerFolderRows, "DB", "--local"]
 
-/** Wrangler's answers, with `rename` for the ledger's rename. */
-const withRename =
-  (input: { readonly answers: (args: ReadonlyArray<string>) => ToolAnswer; readonly rename: ToolAnswer }) =>
+/** Wrangler's answers, with `folderRows` for the ledger's folder rows. */
+const withFolderRows =
+  (input: { readonly answers: (args: ReadonlyArray<string>) => ToolAnswer; readonly folderRows: ToolAnswer }) =>
   (args: ReadonlyArray<string>) =>
-    isRename(args) ? input.rename : input.answers(args)
+    isFolderRows(args) ? input.folderRows : input.answers(args)
 
-/** Wrangler's answers, with nothing renamed. */
+/** Wrangler's answers, with no folder row added. */
 const withLedger = (answers: (args: ReadonlyArray<string>) => ToolAnswer) =>
-  withRename({ answers, rename: renamedNone })
+  withFolderRows({ answers, folderRows: addedNone })
 
 describe("db migrate", () => {
   it.effect("applies the migrations, then each seed, then writes a secret into a .dev.vars that has none", () =>
@@ -159,7 +159,7 @@ describe("db migrate", () => {
     }).pipe(
       Effect.map((run) => {
         expect(run.runs).toEqual([
-          renameRun,
+          folderRowsRun,
           ["bun", wrangler, "d1", "migrations", "apply", "DB", "--local"],
           ["bun", wrangler, "d1", "execute", "--file", "seeds/organizations.sql", "DB", "--local"],
           ["bun", wrangler, "d1", "execute", "--file", "seeds/accounts.sql", "DB", "--local"]
@@ -227,15 +227,15 @@ const quiet = withLedger((args: ReadonlyArray<string>) =>
   isMigrations(args) ? twoApplied : answer({ code: 0, stdout: "", stderr: "" })
 )
 
-describe("db migrate, the local ledger's rename", () => {
-  it.effect("renames before it applies anything, and says how many rows it carried over", () =>
+describe("db migrate, the local ledger's folder rows", () => {
+  it.effect("adds the folder rows before it applies anything, and says how many it added", () =>
     ran({
       devVars: O.some("BETTER_AUTH_SECRET=kept\n"),
-      answers: withRename({ answers: quiet, rename: renamedAll })
+      answers: withFolderRows({ answers: quiet, folderRows: addedAll })
     }).pipe(
       Effect.map((run) => {
-        expect(A.head(run.runs)).toEqual(O.some(renameRun))
-        expect(run.out).toEqual([renamedSentence(14), appliedSentence(2), seededSentence])
+        expect(A.head(run.runs)).toEqual(O.some(folderRowsRun))
+        expect(run.out).toEqual([addedSentence(14), appliedSentence(2), seededSentence])
         expect(run.result).toEqual(Result.succeed(undefined))
       })
     )
@@ -244,7 +244,7 @@ describe("db migrate, the local ledger's rename", () => {
   it.effect("goes on with nothing to say on a fresh database, where wrangler has made no ledger yet", () =>
     ran({
       devVars: O.some("BETTER_AUTH_SECRET=kept\n"),
-      answers: withRename({ answers: quiet, rename: noLedgerYet })
+      answers: withFolderRows({ answers: quiet, folderRows: noLedgerYet })
     }).pipe(
       Effect.map((run) => {
         expect(A.length(run.runs)).toBe(4)
@@ -255,16 +255,16 @@ describe("db migrate, the local ledger's rename", () => {
     )
   )
 
-  it.effect("stops before applying anything when wrangler refuses the rename for another reason", () =>
+  it.effect("stops before applying anything when wrangler refuses the folder rows for another reason", () =>
     ran({
       devVars: O.none(),
-      answers: withRename({
+      answers: withFolderRows({
         answers: quiet,
-        rename: answer({ code: 1, stdout: '{"error":{"text":"database is locked"}}', stderr: "x\n" })
+        folderRows: answer({ code: 1, stdout: '{"error":{"text":"database is locked"}}', stderr: "x\n" })
       })
     }).pipe(
       Effect.map((run) => {
-        expect(run.runs).toEqual([renameRun])
+        expect(run.runs).toEqual([folderRowsRun])
         expect(run.out).toEqual([])
         expect(run.err).toBe('{"error":{"text":"database is locked"}}x\n')
         expect(run.result).toEqual(Result.fail(ToolExited.make({ tool: "wrangler", code: 1 })))
@@ -317,7 +317,7 @@ describe("db reset", () => {
       Effect.map((run) => {
         expect(run.stateLeft).toBe(false)
         expect(run.runs).toEqual([
-          renameRun,
+          folderRowsRun,
           ["bun", wrangler, "d1", "migrations", "apply", "DB", "--local"],
           ["bun", wrangler, "d1", "execute", "--file", "seeds/organizations.sql", "DB", "--local"],
           ["bun", wrangler, "d1", "execute", "--file", "seeds/accounts.sql", "DB", "--local"]
@@ -375,22 +375,26 @@ describe("db migrate's rules", () => {
     ).toBe(2)
   })
 
-  it("renames each of the fourteen re-housed migrations from its flat name to its folder's path, and nothing else", () => {
+  it("adds a folder row beside each of the fourteen flat ones it finds, with its applied time, and renames nothing", () => {
     expect(A.length(rehousedFolders)).toBe(14)
     expect(flatName("20261118191225_0001_init")).toBe("0001_init.sql")
     expect(folderName("20261118191225_0001_init")).toBe("20261118191225_0001_init/migration.sql")
-    expect(Str.startsWith("UPDATE d1_migrations SET name = CASE name WHEN '0001_init.sql' THEN ")(ledgerRename)).toBe(
-      true
-    )
+    expect(
+      Str.startsWith(
+        "WITH pair(flat, folder) AS (VALUES ('0001_init.sql', '20261118191225_0001_init/migration.sql'), " +
+          "('0002_column_moves.sql', '20261120112313_0002_column_moves/migration.sql'), "
+      )(ledgerFolderRows)
+    ).toBe(true)
     expect(
       Str.endsWith(
-        "WHEN '0014_import_batch_rows.sql' THEN '20261201022556_0014_import_batch_rows/migration.sql' END WHERE name IN " +
-          "('0001_init.sql', '0002_column_moves.sql', '0003_match_take_backs.sql', '0004_write_lists.sql', " +
-          "'0005_decision_revision.sql', '0006_take_backs_kept_from.sql', '0007_decision_last_saved.sql', " +
-          "'0008_item_checks.sql', '0009_activity_reference.sql', '0010_draft_rows.sql', '0011_item_rows.sql', " +
-          "'0012_confirm_plans.sql', '0013_confirm_plan_expiry.sql', '0014_import_batch_rows.sql') RETURNING name"
-      )(ledgerRename)
+        "('0014_import_batch_rows.sql', '20261201022556_0014_import_batch_rows/migration.sql')) INSERT INTO " +
+          "d1_migrations (name, applied_at) SELECT pair.folder, ledger.applied_at FROM pair JOIN d1_migrations AS " +
+          "ledger ON ledger.name = pair.flat WHERE pair.folder NOT IN (SELECT name FROM d1_migrations) ORDER BY " +
+          "ledger.id RETURNING name"
+      )(ledgerFolderRows)
     ).toBe(true)
+    expect(Str.includes("UPDATE")(ledgerFolderRows)).toBe(false)
+    expect(Str.includes("DELETE")(ledgerFolderRows)).toBe(false)
   })
 
   it.effect(
@@ -404,12 +408,12 @@ describe("db migrate's rules", () => {
     }, built(NodeServices.layer))
   )
 
-  it("reads how many rows the rename moved, none on a database with no ledger, and nothing from a refusal", () => {
-    expect(renamedRows(renamedAll.stdout)).toEqual(O.some(14))
-    expect(renamedRows(renamedNone.stdout)).toEqual(O.some(0))
-    expect(renamedRows(noLedgerYet.stdout)).toEqual(O.some(0))
-    assertNone(renamedRows('{"error":{"text":"database is locked"}}'))
-    assertNone(renamedRows("✘ [ERROR] something wrangler said"))
+  it("reads how many folder rows were added, none on a database with no ledger, and nothing from a refusal", () => {
+    expect(addedRows(addedAll.stdout)).toEqual(O.some(14))
+    expect(addedRows(addedNone.stdout)).toEqual(O.some(0))
+    expect(addedRows(noLedgerYet.stdout)).toEqual(O.some(0))
+    assertNone(addedRows('{"error":{"text":"database is locked"}}'))
+    assertNone(addedRows("✘ [ERROR] something wrangler said"))
   })
 
   it("knows a database made by an earlier set of migrations from wrangler's words", () => {

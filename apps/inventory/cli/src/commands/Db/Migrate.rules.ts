@@ -1,6 +1,6 @@
 /**
- * What `db migrate` decides from what wrangler said and from what `.dev.vars` holds: the rename of the local ledger's
- * rows for the re-housed migrations, how many migrations were applied, whether the database was made by an earlier set
+ * What `db migrate` decides from what wrangler said and from what `.dev.vars` holds: the local ledger's rows for the
+ * re-housed migrations' folders, added beside their flat ones, how many migrations were applied, whether the database was made by an earlier set
  * of migrations, and the text `.dev.vars` gets when it has no development secret yet.
  *
  * @packageDocumentation
@@ -14,7 +14,8 @@ import * as Str from "effect/String"
 /**
  * The fourteen migrations re-housed on 2026-12-03 into drizzle-kit's folders, each by its folder's name: the time
  * its file was first committed (UTC, fourteen digits), then the file's old name. Fixed: a later migration is never
- * added here (explorations/ideal-architecture/decisions/2026-12-03-db-migrate-renames-the-local-ledgers-rows.md).
+ * added here
+ * (explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-folder-rows-beside-the-flat-ones.md).
  *
  * @category constants
  */
@@ -58,21 +59,24 @@ export const folderName = (folder: string): string => `${folder}/migration.sql`
 const quoted = (text: string) => `'${Str.replaceAll("'", "''")(text)}'`
 
 /**
- * The statement that renames the local ledger's rows of the re-housed migrations from their flat names to their
- * folders' paths, and gives back each row it renamed. Run before wrangler applies anything, it keeps a database made
- * before the re-housing from running 0001 again. It touches only those fourteen names, so a second run renames
- * nothing.
+ * The statement that adds to the local ledger, beside each re-housed migration's row under its flat name, a row under
+ * its folder's path with the same applied time, and gives back each row it added. Run before wrangler applies
+ * anything, it keeps a database made before the re-housing from running 0001 again, and leaves its flat rows in place,
+ * so a checkout from before the re-housing still finds each applied (wrangler passes over a row that names no file).
+ * One statement, so all of it or none is written. It adds a row only where the flat one is there and the folder's is
+ * not, so a half-done ledger is completed and a second run adds nothing.
  *
  * @category constants
  */
-export const ledgerRename = A.join(
+export const ledgerFolderRows = A.join(
   [
-    "UPDATE d1_migrations SET name = CASE name",
-    ...A.map(rehousedFolders, (folder) => `WHEN ${quoted(flatName(folder))} THEN ${quoted(folderName(folder))}`),
-    `END WHERE name IN (${A.join(
-      A.map(rehousedFolders, (folder) => quoted(flatName(folder))),
+    `WITH pair(flat, folder) AS (VALUES ${A.join(
+      A.map(rehousedFolders, (folder) => `(${quoted(flatName(folder))}, ${quoted(folderName(folder))})`),
       ", "
-    )}) RETURNING name`
+    )})`,
+    "INSERT INTO d1_migrations (name, applied_at) SELECT pair.folder, ledger.applied_at FROM pair",
+    "JOIN d1_migrations AS ledger ON ledger.name = pair.flat",
+    "WHERE pair.folder NOT IN (SELECT name FROM d1_migrations) ORDER BY ledger.id RETURNING name"
   ],
   " "
 )
@@ -99,17 +103,17 @@ const ExecuteAnswer = S.fromJsonString(
 const noLedger = /no such table: d1_migrations/
 
 /**
- * How many ledger rows the rename moved, from what wrangler printed: none on a database with no ledger yet, and
+ * How many ledger rows were added for the folders, from what wrangler printed: none on a database with no ledger yet, and
  * nothing when wrangler refused for another reason or printed what is not its answer.
  *
  * @example
- * renamedRows('[{"results":[{"name":"20261118191225_0001_init/migration.sql"}]}]') // some(1)
- * renamedRows('{"error":{"text":"no such table: d1_migrations: SQLITE_ERROR"}}') // some(0)
- * renamedRows('{"error":{"text":"database is locked"}}') // none()
+ * addedRows('[{"results":[{"name":"20261118191225_0001_init/migration.sql"}]}]') // some(1)
+ * addedRows('{"error":{"text":"no such table: d1_migrations: SQLITE_ERROR"}}') // some(0)
+ * addedRows('{"error":{"text":"database is locked"}}') // none()
  *
  * @category rules
  */
-export const renamedRows = (stdout: string): O.Option<number> =>
+export const addedRows = (stdout: string): O.Option<number> =>
   O.flatMap(S.decodeOption(ExecuteAnswer)(stdout), (answer) =>
     "error" in answer
       ? noLedger.test(answer.error.text)
@@ -119,12 +123,12 @@ export const renamedRows = (stdout: string): O.Option<number> =>
   )
 
 /**
- * The line `db migrate` prints when it renamed ledger rows; it prints none when it renamed nothing.
+ * The line `db migrate` prints when it added ledger rows; it prints none when it added nothing.
  *
  * @category rules
  */
-export const renamedSentence = (renamed: number): string =>
-  `Local database: ${renamed} migration(s) recorded under their new folders; none runs again.`
+export const addedSentence = (added: number): string =>
+  `Local database: ${added} migration(s) recorded under their folders as well as their old names; none runs again.`
 
 /**
  * The seeds, applied after the migrations: the two test organizations and their people, then sign-in accounts for
