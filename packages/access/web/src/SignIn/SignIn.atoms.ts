@@ -13,6 +13,7 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { NewOrganization } from "@beep/better-auth/ClientSchema"
 
+import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import type { Pressable } from "@inventory/form/Form.rules"
 
@@ -38,7 +39,7 @@ export const shownForm = Atom.make<ShownForm>("sign-in")
  * The test account whose one-click sign-in was pressed last, so its button, and no other, shows that it is working;
  * none once the form's own button is pressed.
  */
-export const accountPressed = Atom.make<O.Option<string>>(O.none())
+export const accountPressed = Atom.make<O.Option<AccountEmail>>(O.none())
 
 const pressSignIn = reportFormPress("The sign-in form stopped before it was sent")
 

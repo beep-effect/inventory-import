@@ -10,6 +10,7 @@ import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
@@ -106,7 +107,7 @@ describe("Better Auth configuration boundary", () => {
         ...choices,
         database: database(),
         secret,
-        mayCreateAccount: O.some((email) => email === user.email)
+        mayCreateAccount: O.some((email) => Redacted.value(email) === user.email)
       })
       yield* Effect.tryPromise({ try: () => invited.databaseHooks.user.create.before(user), catch: rejectedAuthCall })
       const refused = yield* Effect.flip(

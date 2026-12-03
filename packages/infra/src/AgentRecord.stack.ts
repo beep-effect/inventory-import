@@ -26,10 +26,17 @@ export default Alchemy.Stack(
   Effect.gen(function* () {
     const bucket = yield* Cloudflare.R2.Bucket("Evidence")
     const admin = yield* Config.Redacted(adminName)
+    const from = yield* Config.String("QUIET_FROM")
+    const to = yield* Config.String("QUIET_TO")
+    const email = yield* Cloudflare.Email.SendEmail("QUIET_EMAIL", {
+      destinationAddress: to,
+      allowedSenderAddresses: [from]
+    })
     const worker = yield* Cloudflare.Worker("Ingest", {
       main: "./packages/drivers/agent-record-ingest/src/internal/Worker.ts",
       compatibility: { date: "2026-11-01", flags: ["nodejs_compat", "enable_request_signal"] },
-      env: { EVIDENCE: bucket, AGENT_RECORD_ADMIN: admin }
+      crons: ["0 9 * * *"],
+      env: { EVIDENCE: bucket, AGENT_RECORD_ADMIN: admin, QUIET_EMAIL: email, QUIET_FROM: from, QUIET_TO: to }
     })
     return { url: worker.url }
   })

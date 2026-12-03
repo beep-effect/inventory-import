@@ -119,7 +119,7 @@ describe("laws scripts", () => {
   )
 
   it.effect(
-    "holds the root's closed list: its 16 names pass, and a 17th is refused at its line, naming the decision it needs",
+    "holds the root's closed list: its 17 names pass, and a 18th is refused at its line, naming the decision it needs",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const kept = R.fromIterableWith(KeptScript.literals, (name) => [name, "bun run beep --help"])
       const closed = yield* inTree(
@@ -127,7 +127,7 @@ describe("laws scripts", () => {
         inRepository
       )
       expect(closed.failed).toBe(false)
-      const seventeen = yield* inTree(
+      const eighteen = yield* inTree(
         {
           "package.json": json({
             name: "root",
@@ -137,12 +137,12 @@ describe("laws scripts", () => {
         },
         inRepository
       )
-      expect(seventeen.failed).toBe(true)
-      expect(places(seventeen)).toEqual([refused, "err: package.json:1"])
-      expect(A.join(printed(seventeen), "\n")).toContain(
-        'err: package.json:1  "docs:check": the root package.json keeps only the 16 names of its closed list'
+      expect(eighteen.failed).toBe(true)
+      expect(places(eighteen)).toEqual([refused, "err: package.json:1"])
+      expect(A.join(printed(eighteen), "\n")).toContain(
+        'err: package.json:1  "docs:check": the root package.json keeps only the 17 names of its closed list'
       )
-      expect(A.join(printed(seventeen), "\n")).toContain(
+      expect(A.join(printed(eighteen), "\n")).toContain(
         "A new root name needs a decision of Benjamin's first, as explorations/ideal-architecture/decisions/2026-12-03-the-roots-script-list-is-closed-by-a-law.md says"
       )
       const inPackage = yield* inTree(

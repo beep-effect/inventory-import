@@ -26,7 +26,7 @@ its own packet. No SKOS or other RDF is generated. No single table or module hol
 
 ## Constraints
 
-- Each step is its own pull request, and `bun run check` passes on each.
+- Each step is its own pull request, and `bun run check` passes on each. Step 2 uses [separate pull requests for the tested command and its output](../../explorations/knowledge-format/decisions/2026-12-03-three-migrations-use-separate-sweep-prs.md).
 - A term is a document held by `documents-graph`'s schemas and links; this goal adds one type and its link kinds.
 - The definition of a working word is Benjamin's: each is drafted from the sentence that already uses the word in
   `CLAUDE.md` or a README and shown to him before it lands.

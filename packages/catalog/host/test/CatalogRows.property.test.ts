@@ -8,6 +8,7 @@ import { it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import { dual } from "effect/Function"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { catalogRows } from "../src/internal/catalogRows.ts"
@@ -28,16 +29,4 @@ const generatesOnlyValid: {
   )
 )
 
-generatesOnlyValid(catalogRows.importUploadChunk, "importUploadChunk")
-generatesOnlyValid(catalogRows.importChunk, "importChunk")
-generatesOnlyValid(catalogRows.importChange, "importChange")
-generatesOnlyValid(catalogRows.importWriteList, "importWriteList")
-generatesOnlyValid(catalogRows.importReplaced, "importReplaced")
-generatesOnlyValid(catalogRows.projectionMarker, "projectionMarker")
-generatesOnlyValid(catalogRows.importDecisionHistory, "importDecisionHistory")
-generatesOnlyValid(catalogRows.importDraftTakenBack, "importDraftTakenBack")
-generatesOnlyValid(catalogRows.confirmPlanPiece, "confirmPlanPiece")
-generatesOnlyValid(catalogRows.importFileRow, "importFileRow")
-generatesOnlyValid(catalogRows.importBatchRow, "importBatchRow")
-generatesOnlyValid(catalogRows.importChangeRow, "importChangeRow")
-generatesOnlyValid(catalogRows.importLineRow, "importLineRow")
+for (const name of R.keys(catalogRows)) generatesOnlyValid(catalogRows[name], name)
