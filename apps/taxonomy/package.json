@@ -4,6 +4,7 @@
   "private": true,
   "description": "A standalone public reference for the ERP vocabulary",
   "type": "module",
+  "exports": {},
   "scripts": {
     "build": "bun run index:write && vite build",
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
