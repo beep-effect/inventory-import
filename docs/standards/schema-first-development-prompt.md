@@ -2,6 +2,7 @@
 type: Playbook
 title: Schema-first development session prompt
 description: Start a schema-heavy session with a task, the rules to read, and the checks that prove the change.
+reach: offered to beep-effect
 ---
 
 # Schema-first development session prompt

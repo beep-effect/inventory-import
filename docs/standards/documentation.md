@@ -4,6 +4,7 @@ title: Documentation
 description: How a doc block, an example, a link, a dual's overloads, a schema's lead, a category and a comment are written (DOC-1 to DOC-20), each rule ending with the law that holds it or who judges it until its law is built.
 tags: [engineering, documentation]
 status: draft
+reach: offered to beep-effect
 ---
 
 A doc block, a comment and a `@category` each have one written rule here. A reader who opens any export finds the

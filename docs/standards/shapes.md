@@ -4,6 +4,7 @@ title: Service and generator shapes
 description: A service's shape is a named interface and its layers name each member; every Effect.fn generator states its return type; every named generator, and every plain function named at module scope, of two values or more is dual; each held by a law whose ledger only falls.
 tags: [effect, engineering]
 status: draft
+reach: offered to beep-effect
 ---
 
 My rules, 2026-11-29 (goals/shape-rules, R1 to R3; the schema rules R4 to R6 are SF-9 in

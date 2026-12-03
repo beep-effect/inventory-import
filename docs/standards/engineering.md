@@ -4,6 +4,7 @@ title: Engineering targets
 description: How the code is designed, tested, documented and measured, the server's rules for data, and how close development stays to production.
 tags: [effect, cloudflare]
 status: stable
+reach: kit
 ---
 
 My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This page adds what they leave out.

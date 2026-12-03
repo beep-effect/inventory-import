@@ -1,25 +1,31 @@
 /**
  * The pure rules of the map page: each kind's guide against the laws and the files there are, each document's row from
- * its frontmatter, and the page made of the rows.
+ * its frontmatter, each law and standard with no reach, and the page made of the rows.
+ *
+ * decision: each-law-and-standard-names-its-reach-on-itself
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import { dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type * as Command from "effect/cli/Command"
 
 import type { KindGuide } from "../Laws/KindGuides.schema.ts"
 import { endingOf } from "../Laws/Kinds.schema.ts"
+import { LawReach, Reach } from "../Laws/Reach.schema.ts"
 import { frontmatterOf } from "./Corpus.rules.ts"
 import { Frontmatter } from "./Corpus.schema.ts"
-import { foldersSection, kindsBefore, mapStart, standardsBefore } from "./Map.data.ts"
+import { foldersSection, kindsBefore, lawsBefore, mapStart, standardsBefore } from "./Map.data.ts"
 import type { KindRow } from "./Map.schema.ts"
-import { DocumentRow, MapFinding, StandardRow } from "./Map.schema.ts"
+import { DocumentRow, LawRow, MapFinding, StandardRow } from "./Map.schema.ts"
 import { closingOf, numberedRules } from "./RuleChecks.rules.ts"
 import { RuleClosing } from "./RuleChecks.schema.ts"
 
@@ -93,13 +99,61 @@ export const standardRow = (input: { readonly file: string; readonly text: strin
   const closings = A.getSomes(
     A.map(rules, (rule) => O.flatMap(A.last(rule.closings), (closing) => closingOf(closing.text)))
   )
+  const frontmatter = frontmatterOf(input.text)
   return StandardRow.make({
-    document: documentRow({ file: input.file, frontmatter: frontmatterOf(input.text) }),
+    document: documentRow({ file: input.file, frontmatter }),
+    reach: S.decodeUnknownOption(Reach)(fieldOf(frontmatter, "reach")),
     rules: A.length(rules),
     checked: A.length(A.filter(closings, RuleClosing.guards.Check)),
     judged: A.length(A.filter(closings, RuleClosing.guards.Judged))
   })
 }
+
+/**
+ * The laws of a `laws` group, in its order: each command's name, what it checks (its short description, or its
+ * description) and the reach its `LawReach` annotation carries.
+ *
+ * @example lawRows(lawsCommand) // [LawRow { name: "assertions", checks, reach: Option.some("offered to beep-effect") }, ...]
+ * @category rules
+ */
+export const lawRows = (laws: Command.Command.Any): ReadonlyArray<LawRow> =>
+  A.flatMap(laws.subcommands, (group) =>
+    A.map(group.commands, (command) =>
+      LawRow.make({
+        name: command.name,
+        checks: pipe(
+          O.fromNullishOr(command.shortDescription),
+          O.orElse(() => O.fromNullishOr(command.description)),
+          O.getOrElse(() => "")
+        ),
+        reach: O.map(Context.getOption(command.annotations, LawReach), (found) => found.reach)
+      })
+    )
+  )
+
+/**
+ * Each law and each standard that names no reach, laws first.
+ *
+ * @example reachFindings({ laws, standards }) // [] when every law and standard names one
+ * @category rules
+ */
+export const reachFindings = (input: {
+  readonly laws: ReadonlyArray<LawRow>
+  readonly standards: ReadonlyArray<StandardRow>
+}): ReadonlyArray<MapFinding> =>
+  A.appendAll(
+    A.map(
+      A.filter(input.laws, (law) => O.isNone(law.reach)),
+      (law) => MapFinding.cases.LawReachMissing.make({ law: law.name })
+    ),
+    A.map(
+      A.filter(input.standards, (standard) => O.isNone(standard.reach)),
+      (standard) => MapFinding.cases.StandardReachMissing.make({ file: standard.document.file })
+    )
+  )
+
+/** A reach cell: the word, or that there is none. */
+const reachCell = (reach: O.Option<Reach>): string => O.getOrElse(reach, () => "none")
 
 /** A table cell's text: one line, its pipes escaped. */
 const cellOf = (text: string): string =>
@@ -133,6 +187,13 @@ const kindsTable = (rows: ReadonlyArray<KindRow>): string =>
     ])
   )
 
+/** The laws' table. */
+const lawsTable = (rows: ReadonlyArray<LawRow>): string =>
+  tableOf(
+    ["Law", "What it checks", "Reach"],
+    A.map(rows, (row) => [`\`${row.name}\``, cellOf(row.checks), reachCell(row.reach)])
+  )
+
 /** What a standard's rules cell says: how many numbered rules, and how each kind of closing line counts. */
 const rulesCell = (row: StandardRow): string =>
   row.rules === 0 ? "none numbered yet" : `${row.rules}: ${row.checked} checked by a command, ${row.judged} judged`
@@ -140,25 +201,37 @@ const rulesCell = (row: StandardRow): string =>
 /** The standards' table. */
 const standardsTable = (rows: ReadonlyArray<StandardRow>): string =>
   tableOf(
-    ["Standard", "What it covers", "Numbered rules"],
+    ["Standard", "What it covers", "Numbered rules", "Reach"],
     A.map(rows, (row) => [
       `[${cellOf(row.document.title)}](${Str.replace("docs/", "")(row.document.file)})`,
       cellOf(row.document.description),
-      rulesCell(row)
+      rulesCell(row),
+      reachCell(row.reach)
     ])
   )
 
 /**
- * The page: its opening, the module kinds, the standards, then where the goals and explorations are described.
+ * The page: its opening, the module kinds, the laws, the standards, then where the goals and explorations are
+ * described.
  *
- * @example renderMap({ kinds, standards }) // "---\ntype: Reference\n..."
+ * @example renderMap({ kinds, laws, standards }) // "---\ntype: Reference\n..."
  * @category rules
  */
 export const renderMap = (input: {
   readonly kinds: ReadonlyArray<KindRow>
+  readonly laws: ReadonlyArray<LawRow>
   readonly standards: ReadonlyArray<StandardRow>
 }): string =>
   A.join(
-    [mapStart, kindsBefore, kindsTable(input.kinds), standardsBefore, standardsTable(input.standards), foldersSection],
+    [
+      mapStart,
+      kindsBefore,
+      kindsTable(input.kinds),
+      lawsBefore,
+      lawsTable(input.laws),
+      standardsBefore,
+      standardsTable(input.standards),
+      foldersSection
+    ],
     "\n\n"
   ) + "\n"

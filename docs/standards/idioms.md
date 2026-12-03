@@ -4,6 +4,7 @@ title: Emptiness tests, module headers and list methods
 description: Every emptiness test that is not a rule on data is a predicate of effect/Array or effect/String, every module opens with a JSDoc header, never a // comment, and every list method the type-check misses is an effect/Array call; each held by a law that refuses every place outside a named exception.
 tags: [effect, engineering]
 status: draft
+reach: offered to beep-effect
 ---
 
 My rules, 2026-11-29 (goals/idiom-rules, I2 and I3; the first rule, I1, is SF-10 in

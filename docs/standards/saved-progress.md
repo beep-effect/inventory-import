@@ -4,6 +4,7 @@ title: Leaving is safe
 description: A hard refresh, a closed tab or a mis-click never makes the person repeat work, and they resume where they stopped.
 tags: [ui, import, review]
 status: stable
+reach: kit
 ---
 
 - **A hard refresh does not lose work.** The step is in the URL (`?step=`) and each decision is saved when it is

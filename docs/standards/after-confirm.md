@@ -4,6 +4,7 @@ title: The result tells the whole truth
 description: After Confirm, the screen says what was imported, changed and left out, in named parts that add up to the file, each number read from what is stored.
 tags: [import, review, evidence]
 status: draft
+reach: kit
 ---
 
 The screen after Confirm is the one the person keeps. It says what happened to every row of the file, counted from

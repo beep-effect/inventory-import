@@ -4,6 +4,7 @@ title: Settings, logs and traces
 description: Settings and secrets come through Effect Config on the server, a missing setting turns its feature off, and logs, failures and spans are useful without leaking anything.
 tags: [effect, cloudflare, security]
 status: stable
+reach: kit
 ---
 
 ## Settings
