@@ -121,3 +121,79 @@ true of main today; what the last builder compares is that each of these stays w
    with a reference and of one without, and the when cell (its day only, the hour being the machine's zone). Proven by
    breaking once: the `ReferenceLine` left out of the detail cell, the test failed; the when cell drawing the line's id,
    the test failed.
+4. **Session/.** `Session.atoms.ts` (771 lines) split into eight files under `Session/`; git sees no rename for it, so
+   where each piece went (every `$AccessWebId.create("Session")` kept, so each identifier still reads
+   `@beep/inventory/access/web/Session/<Name>`, as part 0's pins prove):
+   - `Session/Session.atoms.ts`: `stalePage`, `reloadStalePage`, `session`, `actor`, `signedInAsked`, `sessionView`,
+     `refreshSession`, `askedWhenChangedElsewhere`, `switchOrganization` and the class `SwitchRefused`; private, as
+     before: `switchingTo`, `emailOf`, `isChosen`, `Some` and `some`.
+   - `Session/Session.runtime.ts`: `configureSession`, `askSession`, `settled`, the class `SessionUnreadable` and the
+     type `SessionFailure`; private: `let setup`, `SessionSetup`, `loadDecoder`, `let decoder`, `startDecoder`,
+     `sessionFailure`, `readSessionBody`, and the `import("./SessionDecode.rules.ts")`.
+   - `Session/Session.browser.ts`: `wasSignedIn`, `signedOutHere`, `sessionEnded`, `signInAs`, `signOut`,
+     `signInWithPassword`, and, for the atoms and the runtime, `rememberSignedIn`, `rememberEnded`, `takeEnded`,
+     `sayChanged`, `leavePage`; private: `StoredFlag`, `EndedSession`, `ReturnPath`, the three storage key literals
+     and `rememberSignedOut`.
+   - `Session/Session.data.ts`: `changedKey`, with no import.
+   - `Session/values/SessionView.value.ts` (`SessionView`, its `Encoded`; `LoadingView`, `answeredViews` and the field
+     helpers private), `values/StalePage.value.ts`, `values/StaleNoSession.value.ts`,
+     `values/StaleAnotherMember.value.ts`: one shape each.
+   - `internal/Session.decode.ts` is `Session/SessionDecode.rules.ts` (git rename, `decodeSession` unchanged; its
+     comment names `./Session.runtime.ts`).
+
+   Imports run atoms to runtime to browser to data, and atoms to the values; the runtime imports no atoms, the browser
+   no runtime, the data and value files nothing of the module, and no Session file imports `AccessForms.runtime.ts`.
+   `fallow architecture --cycles` finds no cycle. The `./Session` key went; `beep.modules` is
+   `["Access", "AuditEvents", "Session"]`.
+
+   Readers rewritten to their final keys. The app's source, 5 files: `Workspace.component.tsx` and `Root.atoms.ts`
+   (atoms), `AppSidebar.component.tsx` (atoms and browser), `SignedIn.component.tsx` (atoms, browser and
+   `values/SessionView.value`), and `lib/Actor.atoms.ts`, which imports `configureSession` from `Session.runtime` and
+   no longer hands on the four browser functions (the critic's correction); `SignedIn.component.tsx` imports
+   `sessionEnded`, `signInWithPassword` and `signedOutHere` itself and keeps the call with a bare
+   `import "@/lib/Actor.atoms"`. The app's tests, 5 files: `refusedStorage` (browser), `root` and `workspace`
+   (atoms), and `session` (11 sites) and `sessionStoredKeys` (4 sites), which now load the session through a new
+   helper, `test/web/support/session.ts`: `importSession` imports the atoms, browser and data files after the
+   caller's `vi.resetModules` and gives them as one module (`SessionFiles`). Access tests: `People.test.ts` (the
+   import and the `vi.mock`, now `@inventory/access-web/Session/Session.atoms`), `Schemas.property.test.ts` and
+   `Session.storedKeys.test.ts`, both moved to `test/Session/` by git rename (the values read by key, the value kind
+   being open), the fresh-page `import()` of `Session.storedKeys` reading `Session/Session.atoms` (that test uses only
+   `session` and `switchOrganization`, and the atoms bring the runtime in). Inside `src`: `People.screen.tsx:67` and
+   `SignIn.form.ts:29`. `Defaults.check.ts`'s absence exemption names `Session/Session.atoms.ts`.
+
+   Lines fallen: block-files 5 (`Session.atoms.ts` 4, `internal/Session.decode.ts` 1; 9 to 4); module-folders 3
+   (`Session.atoms.ts`, `test/Schemas.property.test.ts`, `test/Session.storedKeys.test.ts`; 10 to 7); pattern-keys 1
+   (5 to 4). Moved with the renames: test-asserts `Schemas.property` 4 and `Session.storedKeys` 1 (5 to 5), and the
+   defaults line `test/Session.storedKeys.test.ts` `[2, 0, 0, 0]`. Carried in `defaults-baseline.json`, by hand:
+   `Session.atoms.ts` `[3, 0, 0, 0]` is `Session/Session.browser.ts` `{ "held": [2, 0, 0, 0], "from": [...] }`
+   (`EndedSession`'s `O.match` and `O.getOrElse`) and `Session/Session.atoms.ts` `{ "held": [1, 0, 0, 0], "from":
+   [...] }` (`switchOrganization`'s `O.match`): 3 in all, as before.
+
+   Proven by breaking once:
+   - `importSession` taking the atoms from a static import (a module from before the reset) while the browser and
+     data files came fresh: `session.test` and `sessionStoredKeys` hung and never finished in 300 s (stopped by hand).
+   - `People.test.ts`'s `vi.mock` naming `Session/Session.runtime` instead of `Session/Session.atoms`: 3 of 7 failed.
+   - The decoder's `import()` naming a missing file: 19 of 64 tests under `test/Session/` failed.
+   - The bare `import "@/lib/Actor.atoms"` taken out of `SignedIn.component.tsx`: no app test failed (87 of 87 under
+     `test/web` passed; the plan expected a `session.test` case of the preload, and there is none). So
+     `sessionStoredKeys.test.ts` gained two cases: with `signed-in` kept as `yes`, loading the sign-in gate's module asks
+     for the workspace's code once (`Preload.browser.ts` mocked), and with nothing kept, not at all. With the bare
+     import taken out, the first failed (1 of 15). (A test file of its own was refused by module-folders: the app
+     lists no modules yet.)
+
+   Run after the part: access-web's type-check and tests (196), the app's type-check and fast tests (48 files, then
+   237 tests with the two new cases), `fallow architecture --cycles`, `check:changed` (83 tasks, the laws among them).
+
+## Not checked, and what differs from the plan (parts 0 to 4)
+
+- Not seen on screen: nothing of parts 0 to 4 was looked at in a browser (no dev server was assigned to this builder).
+  The build's chunk list after the moves was not taken; the last builder compares it with the list above.
+- catalog-web's tests were not run after part 4: it imports nothing of `@inventory/access-web/Session`, and
+  `check:changed` ran what the change touches.
+- The bare `import "@/lib/Actor.atoms"` is the last import of `SignedIn.component.tsx`, since side-effect imports come
+  last (`docs/standards/imports.md`); it was the second-last named import. So `configureSession` now runs after
+  `AppShell.component.tsx`'s module has loaded instead of before it, in the same first download and the same
+  synchronous evaluation, before anything is drawn. Nothing in `AppShell`'s modules reads the session's setup as it
+  loads.
+- The docs that name `@inventory/access-web/Session` (`docs/auth.md`, `docs/building.md`, `docs/standards/errors.md`)
+  are left for part 7, as the plan orders.

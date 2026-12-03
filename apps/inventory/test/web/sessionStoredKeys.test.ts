@@ -20,16 +20,22 @@ import { vi } from "vitest"
 
 import { answerAt, inNoOrganization, nobody, openPage, pageStart, signedInAs } from "./support/page.ts"
 import { openRoot, until } from "./support/root.ts"
+import type { SessionFiles } from "./support/session.ts"
+import { importSession } from "./support/session.ts"
 
 // Better Auth agrees to every sign-out and sign-in.
 vi.mock("@beep/better-auth/Client", () => ({
   betterAuthClient: { signOut: Effect.void, signIn: () => Effect.void, setActiveOrganization: () => Effect.void }
 }))
 
+// The workspace's code, as the session starts it for a signed-in member (only the sign-in gate's module calls it).
+const preload = vi.hoisted(() => vi.fn<() => void>())
+vi.mock("../../src/web/Preload.browser.ts", () => ({ preload }))
+
 interface LoadedPage {
   readonly page: ReturnType<typeof openPage>
   readonly registry: AtomRegistry.AtomRegistry
-  readonly session: typeof import("@inventory/access-web/Session")
+  readonly session: SessionFiles
 }
 
 /** A page of the app with what the browser keeps, its modules loaded afresh, the session answered with `answer`. */
@@ -45,10 +51,7 @@ const loadAs: {
     const page = openPage(options)
     vi.resetModules()
     const [root, session] = yield* Effect.all(
-      [
-        Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
-        Effect.promise(() => import("@inventory/access-web/Session"))
-      ],
+      [Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")), importSession],
       { concurrency: "unbounded" }
     )
     const registry = yield* openRoot({ rootRegistry: root.rootRegistry, api: Layer.empty })
@@ -63,10 +66,10 @@ const loadAs: {
 const sessionOf = Effect.fnUntraced(function* (stores: {
   readonly kept: Record<string, string>
   readonly tab: Record<string, string>
-}): Effect.fn.Return<typeof import("@inventory/access-web/Session")> {
+}): Effect.fn.Return<SessionFiles> {
   openPage({ ...pageStart(), ...stores })
   vi.resetModules()
-  return yield* Effect.promise(() => import("@inventory/access-web/Session"))
+  return yield* importSession
 })
 
 /** The address the page is at. */
@@ -97,6 +100,20 @@ describe("signed-in, in the storage every tab shares", () => {
         read.push(session.wasSignedIn())
       }
       expect(read).toEqual([true, false, false])
+    })
+  )
+
+  it.live.each([
+    ["is yes", { "signed-in": "yes" }, 1],
+    ["is not kept", {}, 0]
+  ] as const)(
+    "asks for the workspace's code as the sign-in gate's module loads only when it %s",
+    Effect.fnUntraced(function* ([, kept, times]): Effect.fn.Return<void> {
+      openPage({ ...pageStart(), kept })
+      preload.mockClear()
+      vi.resetModules()
+      yield* Effect.promise(() => import("../../src/web/components/app/SignedIn.component.tsx"))
+      expect(preload).toHaveBeenCalledTimes(times)
     })
   )
 })

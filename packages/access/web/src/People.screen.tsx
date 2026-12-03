@@ -66,7 +66,7 @@ import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/nativ
 import { roleCapabilities, roleWords } from "./Access.data.ts"
 import { reportFormPress } from "./Access/AccessForms.runtime.ts"
 import { addOpen, addPersonForm } from "./AddPerson.form.ts"
-import { actor as signedIn } from "./Session.atoms.ts"
+import { actor as signedIn } from "./Session/Session.atoms.ts"
 import type { PersonRow } from "./internal/People.atoms.ts"
 import { changeRole, people, peopleRows, remove, setRole } from "./internal/People.atoms.ts"
 

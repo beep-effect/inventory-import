@@ -38,30 +38,33 @@ import { NoOrganization, Ready, SessionState, SignedOut } from "@inventory/acces
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import type { SessionFailure, SwitchRefused } from "@inventory/access-web/Session"
+import type { SwitchRefused } from "@inventory/access-web/Session/Session.atoms"
 import {
-  SessionUnreadable,
   askedWhenChangedElsewhere,
-  changedKey,
   refreshSession,
   reloadStalePage,
   session,
-  sessionEnded,
   sessionView,
+  stalePage,
+  switchOrganization
+} from "@inventory/access-web/Session/Session.atoms"
+import {
+  sessionEnded,
   signInAs,
   signInWithPassword,
   signOut,
   signedOutHere,
-  stalePage,
-  switchOrganization,
   wasSignedIn
-} from "@inventory/access-web/Session"
+} from "@inventory/access-web/Session/Session.browser"
+import { changedKey } from "@inventory/access-web/Session/Session.data"
+import type { SessionFailure } from "@inventory/access-web/Session/Session.runtime"
+import { SessionUnreadable } from "@inventory/access-web/Session/Session.runtime"
 import { beforeOwnSwitch } from "@inventory/client/Member.atoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { makeRegistry } from "./Fixtures.ts"
+import { makeRegistry } from "../Fixtures.ts"
 
 const auth = vi.hoisted(() => ({
   calls: Array<string>(),
@@ -659,7 +662,7 @@ it.effect(
     // Re-evaluate the module exactly as a fresh page does.
     vi.resetModules()
     const fresh = yield* Effect.tryPromise({
-      try: () => import("@inventory/access-web/Session"),
+      try: () => import("@inventory/access-web/Session/Session.atoms"),
       catch: () => SessionUnreadable.make({})
     })
     const page = yield* Effect.tryPromise({

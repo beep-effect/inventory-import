@@ -17,7 +17,7 @@ import * as React from "react"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { session, sessionView } from "@inventory/access-web/Session"
+import { session, sessionView } from "@inventory/access-web/Session/Session.atoms"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { askBeforeLeaving, importViewShown } from "@inventory/catalog-web/Imports"
 import { lazyScreen } from "@inventory/catalog-web/LazyScreen"

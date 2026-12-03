@@ -1,0 +1,196 @@
+/**
+ * The session's browser half: the flags kept in storage (whether this browser was signed in, whether the person signed
+ * out in this tab, where a session ended), the word said to the other tabs, leaving the page, and Better Auth's sign-in
+ * and sign-out. The rule this file protects: every stored key and every stored text keeps its bytes, since a browser
+ * keeps them from one deploy to the next.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Str from "effect/String"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import { betterAuthClient } from "@beep/better-auth/Client"
+import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+import { Credentials } from "@beep/better-auth/ClientSchema"
+import { sharedStorage, tabStorage } from "@beep/browser/Storage.browser"
+
+import { forgetReads } from "@inventory/client/Api.runtime"
+import { keyOfMember } from "@inventory/client/Member.rules"
+import type { Member } from "@inventory/kernel/Member"
+import { leaveApp } from "@inventory/ui/Route.browser"
+
+import { $AccessWebId } from "../internal/identity.ts"
+import { changedKey } from "./Session.data.ts"
+
+const $I = $AccessWebId.create("Session")
+
+const signedInKey = "signed-in"
+const signedOutKey = "signed-out-here"
+
+/** A flag kept in storage: the word "yes" while it is set, and no key at all while it is not. */
+const StoredFlag = S.Option(S.String).pipe(
+  S.decodeTo(
+    S.Boolean,
+    SchemaTransformation.transform({
+      decode: O.contains("yes"),
+      encode: (set: boolean): O.Option<string> => (set ? O.some("yes") : O.none())
+    })
+  ),
+  $I.annoteSchema("StoredFlag", { description: "A flag kept in storage: yes while set, no key while not." })
+)
+const readFlag = S.decodeOption(StoredFlag)
+const flagText = S.encodeOption(StoredFlag)
+
+/**
+ * Whether this browser was signed in when it last asked. It decides only what is drawn before the session answer
+ * comes (the sign-in page at once, or a placeholder for the app); it grants nothing, and the answer always wins.
+ */
+export const wasSignedIn = (): boolean => O.contains(readFlag(sharedStorage.read(signedInKey)), true)
+
+/**
+ * Keeps whether someone is signed in, for the next page load. Private windows can refuse storage: the placeholder is
+ * then drawn until the answer comes.
+ */
+export const rememberSignedIn = (signedIn: boolean) =>
+  O.match(O.flatten(flagText(signedIn)), {
+    onNone: () => sharedStorage.remove(signedInKey),
+    onSome: (text) => sharedStorage.write(signedInKey, text)
+  })
+
+/**
+ * Whether the person signed out in this tab. Development signs a visitor in as the first test account on its own
+ * (the app's sign-in gate); after a sign-out it does not, so the sign-in page can be seen and another account chosen there.
+ */
+export const signedOutHere = (): boolean => O.contains(readFlag(tabStorage.read(signedOutKey)), true)
+
+// Without storage a sign-out in development is followed by the first test account again: nothing is lost.
+const rememberSignedOut = (signedOut: boolean) =>
+  O.match(O.flatten(flagText(signedOut)), {
+    onNone: () => tabStorage.remove(signedOutKey),
+    onSome: (text) => tabStorage.write(signedOutKey, text)
+  })
+
+/** Tells the other tabs of this browser that who is signed in may have changed. */
+export const sayChanged = (): void => {
+  // Storage refused: the other tabs ask again when they are next shown.
+  sharedStorage.write(changedKey, SecureRandom.uuidV4Unsafe())
+}
+
+const endedKey = "session-ended"
+
+/** The two lines kept when a session ends: whose it was (none before joining an organization), and where they were. */
+const EndedSession = S.String.pipe(
+  S.decodeTo(
+    S.Struct({
+      of: S.Option(S.String).pipe(
+        S.annotateKey({ description: "The previous member's key; none before joining an organization" })
+      ),
+      at: S.String.pipe(S.annotateKey({ description: "The address of the page that was left" }))
+    }),
+    SchemaTransformation.transform({
+      decode: (text) => {
+        const parts = Str.split(text, "\n")
+        return {
+          of: O.filter(A.get(parts, 0), Str.isNonEmpty),
+          at: O.match(A.get(parts, 1), { onNone: () => "", onSome: identity })
+        }
+      },
+      encode: ({ of, at }) => `${O.getOrElse(of, () => "")}\n${at}`
+    })
+  ),
+  $I.annoteSchema("EndedSession", { description: "The two lines kept when a session ends." })
+)
+const readEnded = S.decodeOption(EndedSession)
+const writeEnded = S.encodeOption(EndedSession)
+const ReturnPath = S.String.check(S.isPattern(/^\/(?!\/)/))
+
+/**
+ * A member's session was found ended on this page: kept for the sign-in page of this tab, which says so, with where
+ * they were, for them alone. Two lines: the member, and the address.
+ */
+export const rememberEnded = (who: O.Option<Member>) => {
+  sayChanged()
+  // Without storage the sign-in page says nothing, and signing in again lands on the first screen. Where the page has
+  // no address to read (no window), nothing is kept either.
+  O.liftThrowable(() => `${window.location.pathname}${window.location.search}`)().pipe(
+    O.flatMap((at) => writeEnded({ of: O.liftPredicate(keyOfMember(who), Str.isNonEmpty), at })),
+    O.map((stored) => tabStorage.write(endedKey, stored))
+  )
+}
+
+/** Whether this tab's last page was left because its member's session had ended. */
+export const sessionEnded = (): boolean => O.isSome(tabStorage.read(endedKey))
+
+/** Where `who` was when their session ended in this tab, taken once; none for anybody else, who lands on the first screen. */
+export const takeEnded = (who: O.Option<Member>): O.Option<string> => {
+  const kept = tabStorage.read(endedKey)
+  // Where the browser refuses to forget it, it is not taken: nothing is said, and the first screen is the landing.
+  if (O.isNone(tabStorage.remove(endedKey))) return O.none()
+  return kept.pipe(
+    O.flatMap(readEnded),
+    O.filter(({ of }) => O.contains(of, keyOfMember(who))),
+    O.flatMap(({ at }) => S.decodeOption(ReturnPath)(at))
+  )
+}
+
+/**
+ * Leaves this page for a fresh one, on purpose: nothing asks first, the previous person's reads leave memory, and a
+ * browser that brings the page back as it was (its back button) loads it again instead.
+ */
+export const leavePage = (): void => {
+  forgetReads()
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) window.location.reload()
+  })
+  leaveApp("/")
+}
+
+/**
+ * Signs in as another account (a test account, from the person's menu): out of this one, into that one, then a full
+ * reload, so nothing the previous person saw stays in memory. A sign-out Better Auth refused does not stop it: the
+ * sign-in that follows replaces the session either way.
+ */
+export const signInAs = Effect.fn("Session.signInAs")(function* (
+  account: Credentials.Encoded
+): Effect.fn.Return<void, BetterAuthRefused> {
+  yield* betterAuthClient.signOut.pipe(
+    Effect.ignore({ log: "Warn", message: "Signing out before signing in as another account was refused" }),
+    Effect.andThen(betterAuthClient.signIn(Credentials.make(account))),
+    Effect.andThen(
+      Effect.sync(() => {
+        rememberSignedOut(false)
+        sayChanged()
+        leavePage()
+      })
+    )
+  )
+})
+
+/** Signs out, then a full reload: nothing the previous person saw stays in memory for the next one. */
+export const signOut: Effect.Effect<void, BetterAuthRefused> = betterAuthClient.signOut.pipe(
+  Effect.andThen(
+    Effect.sync(() => {
+      rememberSignedIn(false)
+      rememberSignedOut(true)
+      sayChanged()
+      leavePage()
+    })
+  )
+)
+
+/**
+ * Signs in with an email and a password through Better Auth's own sign-in: a real session, the one the sign-in page
+ * makes. For the app's development sign-in as the first test account; the page then asks who is signed in again.
+ */
+export const signInWithPassword = Effect.fn("Session.signInWithPassword")(function* (
+  account: Credentials.Encoded
+): Effect.fn.Return<void, BetterAuthRefused> {
+  yield* betterAuthClient.signIn(Credentials.make(account))
+})

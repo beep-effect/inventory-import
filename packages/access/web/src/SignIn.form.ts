@@ -28,7 +28,7 @@ import { sayError, sayRequestIssue } from "@inventory/client/SayError.rules"
 
 import { accessForms } from "./Access/AccessForms.runtime.ts"
 import { withPageContext } from "./Access/PageContext.runtime.ts"
-import { refreshSession } from "./Session.atoms.ts"
+import { refreshSession } from "./Session/Session.atoms.ts"
 import { authSentence } from "./internal/authWords.ts"
 import { $AccessWebId } from "./internal/identity.ts"
 import { organizationSlug } from "./internal/organizationSlug.ts"

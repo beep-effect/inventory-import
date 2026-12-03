@@ -76,7 +76,7 @@ const load: {
         Effect.promise(() => import("../../src/web/Workspace.component.tsx")),
         Effect.promise(() => import("@inventory/catalog-web/Imports")),
         Effect.promise(() => import("@inventory/client/Member.runtime")),
-        Effect.promise(() => import("@inventory/access-web/Session"))
+        Effect.promise(() => import("@inventory/access-web/Session/Session.atoms"))
       ],
       { concurrency: "unbounded" }
     )

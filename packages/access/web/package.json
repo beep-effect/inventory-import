@@ -15,7 +15,6 @@
     "./*.data": "./src/*.data.ts",
     "./*.value": "./src/*.value.ts",
     "./*.browser": "./src/*.browser.ts",
-    "./Session": "./src/Session.atoms.ts",
     "./SignIn": "./src/SignIn.screen.tsx",
     "./SignInForm": "./src/SignIn.form.ts",
     "./People": "./src/People.screen.tsx",
@@ -60,7 +59,8 @@
     "layer": "web",
     "modules": [
       "Access",
-      "AuditEvents"
+      "AuditEvents",
+      "Session"
     ]
   }
 }

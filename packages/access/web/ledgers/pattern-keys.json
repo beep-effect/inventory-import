@@ -1,7 +1,6 @@
 {
   "packages/access/web/src/AddPerson.form.ts": 1,
   "packages/access/web/src/People.screen.tsx": 1,
-  "packages/access/web/src/Session.atoms.ts": 1,
   "packages/access/web/src/SignIn.form.ts": 1,
   "packages/access/web/src/SignIn.screen.tsx": 1
 }

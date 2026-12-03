@@ -27,7 +27,7 @@ import { submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
 import { addOpen, addPersonForm } from "@inventory/access-web/AddPerson"
 import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
 import { PeoplePage } from "@inventory/access-web/People"
-import { actor as signedIn } from "@inventory/access-web/Session"
+import { actor as signedIn } from "@inventory/access-web/Session/Session.atoms"
 import type { PersonRow } from "@inventory/access-web/internal/People.atoms"
 import { changeRole, people, peopleRows, remove, setRole } from "@inventory/access-web/internal/People.atoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -45,7 +45,7 @@ vi.mock("sonner", () => ({ toast: { error: toast } }))
 const table = vi.hoisted(() => vi.fn<(props: Parameters<typeof ListTable<PersonRow>>[0]) => null>(() => null))
 vi.mock("@inventory/ui/ListTable.component", () => ({ ListTable: table }))
 vi.mock("@inventory/ui/TableSkeleton.component", () => ({ TableSkeleton: () => null }))
-vi.mock("@inventory/access-web/Session", () => ({ actor: Atom.make<O.Option<Member>>(O.none()) }))
+vi.mock("@inventory/access-web/Session/Session.atoms", () => ({ actor: Atom.make<O.Option<Member>>(O.none()) }))
 
 const dana = Person.make({
   memberId: MemberId.make("mem_dana"),

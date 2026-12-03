@@ -65,6 +65,8 @@ import {
   signedInAs
 } from "./support/page.ts"
 import { openRoot, settle } from "./support/root.ts"
+import type { SessionFiles } from "./support/session.ts"
+import { importSession } from "./support/session.ts"
 
 // Better Auth's client, as the app loads it: a switch of organization the server takes, or refuses.
 // A switch the test holds (`hold`) is answered when the test says.
@@ -93,14 +95,14 @@ vi.mock("@beep/better-auth/Client", () => ({
 
 interface LoadedPage {
   readonly page: ReturnType<typeof openPage>
-  readonly session: typeof import("@inventory/access-web/Session")
+  readonly session: SessionFiles
   readonly member: typeof import("@inventory/client/Member.atoms")
   readonly registry: AtomRegistry.AtomRegistry
   readonly onPurpose: ReadonlyArray<string>
   readonly who: () => string
   readonly asked: () => boolean
   readonly ask: () => void
-  readonly view: () => import("@inventory/access-web/Session").SessionView
+  readonly view: () => import("@inventory/access-web/Session/values/SessionView.value").SessionView
   readonly pick: (organization: string) => void
 }
 
@@ -112,7 +114,7 @@ const load = (options: Parameters<typeof openPage>[0]) =>
     return Effect.all(
       [
         Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
-        Effect.promise(() => import("@inventory/access-web/Session")),
+        importSession,
         Effect.promise(() => import("@inventory/client/Member.atoms")),
         Effect.promise(() => import("@inventory/client/Member.runtime")),
         Effect.promise(() => import("@inventory/ui/Route.data"))
@@ -168,10 +170,7 @@ const load = (options: Parameters<typeof openPage>[0]) =>
 const pressesAtOnce = MutableRef.make(true)
 
 /** The person at the page: Reload is pressed as soon as it is offered, while `pressesAtOnce` says so. */
-const withPerson = (page: {
-  readonly registry: AtomRegistry.AtomRegistry
-  readonly session: typeof import("@inventory/access-web/Session")
-}): void => {
+const withPerson = (page: { readonly registry: AtomRegistry.AtomRegistry; readonly session: SessionFiles }): void => {
   page.registry.subscribe(page.session.stalePage, (stale) => {
     O.map(
       O.filter(stale, () => MutableRef.get(pressesAtOnce)),
@@ -511,7 +510,7 @@ describe("a write pressed on the page", () => {
       })
       const save = api.makeApiAtoms(SaveServer).write<void>()((one) => one.save, { reactivityKeys: O.none() })
       const registry = yield* openRoot({ rootRegistry: root.rootRegistry, api: layer })
-      const sessionAtoms = yield* Effect.promise(() => import("@inventory/access-web/Session"))
+      const sessionAtoms = yield* importSession
       withPerson({ registry, session: sessionAtoms })
       yield* settle
       answerAt(page, 0, signedInAs({ who: "dana", organization: "prairie" }), 200)
@@ -674,7 +673,7 @@ interface BrowserWithServer {
   readonly api: typeof import("@inventory/client/Api.runtime")
   readonly member: typeof import("@inventory/client/Member.atoms")
   readonly memberRuntime: typeof import("@inventory/client/Member.runtime")
-  readonly session: typeof import("@inventory/access-web/Session")
+  readonly session: SessionFiles
 }
 
 /**
@@ -692,7 +691,7 @@ const browserWithServer = Effect.fnUntraced(function* (): Effect.fn.Return<Brows
         Effect.promise(() => import("@inventory/client/Api.runtime")),
         Effect.promise(() => import("@inventory/client/Member.atoms")),
         Effect.promise(() => import("@inventory/client/Member.runtime")),
-        Effect.promise(() => import("@inventory/access-web/Session")),
+        importSession,
         Effect.promise(() => import("../../src/web/lib/OfThisPage.rules.ts")),
         Effect.promise(() => import("effect/http/HttpClient")),
         Effect.promise(() => import("effect/http/HttpClientRequest")),
@@ -736,7 +735,7 @@ const browserWithServer = Effect.fnUntraced(function* (): Effect.fn.Return<Brows
   const registry = yield* openRoot({ rootRegistry: root.rootRegistry, api: layer })
   // Release held reads before disposal runs their atom finalizers.
   yield* Effect.addFinalizer(() => Effect.sync(api.forgetReads))
-  const sessionAtoms = yield* Effect.promise(() => import("@inventory/access-web/Session"))
+  const sessionAtoms = yield* importSession
   withPerson({ registry, session: sessionAtoms })
   yield* settle
   answerAt(page, 0, signedInAs({ who: "dana", organization: "prairie" }), 200)
@@ -1033,7 +1032,7 @@ type CountRead = ReturnType<(typeof UsageMemberApi.Client)["Service"]["Allowance
 
 interface BrowserWithModel {
   readonly catalogContext: HostedModelsShape["catalog"]
-  readonly session: typeof import("@inventory/access-web/Session")
+  readonly session: SessionFiles
   readonly page: ReturnType<typeof openPage>
   readonly registry: AtomRegistry.AtomRegistry
   readonly server: Record<"cookie", string> & {
@@ -1082,7 +1081,7 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
       Effect.promise(() => import("@inventory/client/Api.runtime")),
       Effect.promise(() => import("@inventory/client/Member.atoms")),
       Effect.promise(() => import("@inventory/client/Member.runtime")),
-      Effect.promise(() => import("@inventory/access-web/Session")),
+      importSession,
       Effect.promise(() => import("../../src/web/lib/Models.runtime.ts")),
       Effect.promise(() => import("@inventory/model-app/Models")),
       Effect.promise(() => import("@inventory/kernel/SessionLookup")),
@@ -1160,7 +1159,7 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
   const registry = yield* openRoot({ rootRegistry: root.rootRegistry, api: Layer.merge(usage, catalog) })
   // Release held reads before disposal runs their atom finalizers.
   yield* Effect.addFinalizer(() => Effect.sync(api.forgetReads))
-  const sessionAtoms = yield* Effect.promise(() => import("@inventory/access-web/Session"))
+  const sessionAtoms = yield* importSession
   withPerson({ registry, session: sessionAtoms })
   yield* settle
   answerAt(page, 0, signedInAs({ who: "dana", organization: "prairie" }), 200)

@@ -19,21 +19,19 @@ import { SignInFeatures } from "@inventory/access-contract/Session/values/SignIn
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { AccessClient } from "@inventory/access-web/Access.runtime"
 import { AddPersonForm } from "@inventory/access-web/AddPerson"
-import {
-  SessionUnreadable,
-  SessionView,
-  StaleAnotherMember,
-  StaleNoSession,
-  StalePage,
-  SwitchRefused
-} from "@inventory/access-web/Session"
+import { SwitchRefused } from "@inventory/access-web/Session/Session.atoms"
+import { SessionUnreadable } from "@inventory/access-web/Session/Session.runtime"
+import { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
+import { StaleAnotherMember } from "@inventory/access-web/Session/values/StaleAnotherMember.value"
+import { StaleNoSession } from "@inventory/access-web/Session/values/StaleNoSession.value"
+import { StalePage } from "@inventory/access-web/Session/values/StalePage.value"
 import { ShownForm, SignInForm, SignInRefused, SignUpFieldRefused, SignUpForm } from "@inventory/access-web/SignInForm"
 import { RoleChange, Row } from "@inventory/access-web/internal/People.atoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { organizationSlugCodecs } from "../src/internal/organizationSlug.ts"
+import { organizationSlugCodecs } from "../../src/internal/organizationSlug.ts"
 
 // The names of the schemas and of the client's key as each was made before any file moved: a moved or split file keeps
 // the identity it had, so a log line, a JSON Schema document or a provided service reads the same after the move.
