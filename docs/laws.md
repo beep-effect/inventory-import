@@ -115,6 +115,9 @@ copied tests included, with no override.
   `terms/<slug>`. The graph prints counts and gives each unresolved value with its file, line and allowed
   kinds. The frozen prose value of `supersedes` stays a finding. Code declarations under `governs` belong to the
   decision-pointers law.
+- **A generated glossary matches its term files.** Run
+  `bun run beep docs glossary --write` after changing a term. The migration command accepts the reviewed
+  hand-written glossary and preserves each entry’s label, definition, section and mistake.
 - **A new decision says who chose** (Benjamin, 2026-12-03,
   `explorations/knowledge-format/decisions/2026-12-03-who-chose-is-fields-on-a-new-decision.md` and
   `2026-12-03-the-who-chose-fields.md`; goals/decisions-frozen, step 2; `docs:check`): a decision file `main` does not

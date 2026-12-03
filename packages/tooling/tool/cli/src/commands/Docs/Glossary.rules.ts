@@ -1,0 +1,125 @@
+/**
+ * Read the trade glossary into individual terms and render the page from those terms and the working vocabulary.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import { pipe } from "effect/Function"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as Result from "effect/Result"
+import * as Str from "effect/String"
+
+import { stringify } from "yaml"
+
+import type { TermFrontmatter } from "./DocumentType.schema.ts"
+
+export interface GlossaryEntry {
+  readonly slug: string
+  readonly term: TermFrontmatter.Encoded
+}
+
+export const glossaryHeader = A.join(
+  [
+    "---",
+    "type: Glossary",
+    "title: Inventory glossary",
+    "description: The trade words in stock, purchasing and production files, each with the mistake an import makes with it.",
+    "tags: [inventory, import, units, money]",
+    "---",
+    "",
+    "# Inventory glossary",
+    "",
+    "What each word means in a stock, purchasing or production file, then the mistake an import makes with it."
+  ],
+  "\n"
+)
+
+export const generatedGlossary = "<!-- Generated from the term files. -->"
+
+const slugOf = (title: string) =>
+  pipe(title, Str.toLowerCase, Str.replace(/[^a-z0-9]+/g, "-"), Str.replace(/^-|-$/g, ""))
+
+/** Parse every entry and reject unknown content before any file is written. */
+export const tradeEntries = (source: string): Result.Result<ReadonlyArray<GlossaryEntry>, string> => {
+  const normalized = Str.replace(/\r\n/g, "\n")(source)
+  if (!Str.startsWith(glossaryHeader + "\n\n")(normalized))
+    return Result.fail("unrecognized glossary heading or introduction")
+  const body = Str.slice(glossaryHeader.length + 2)(normalized)
+  const entries: Array<GlossaryEntry> = []
+  let section = ""
+  for (const line of pipe(body, Str.replace(/\n {2}(?=\S)/g, " "), Str.split("\n"))) {
+    if (Str.isEmpty(line)) continue
+    if (Str.startsWith("## ")(line)) {
+      section = Str.slice(3)(line)
+      continue
+    }
+    const parsed = /^- \*\*(.+?)\*\*(?:: (.+?)| (\(.+?\)\.)) Mistake: (.+)$/.exec(line)
+    if (parsed === null || Str.isEmpty(section)) return Result.fail(`unrecognized glossary entry: ${line}`)
+    const [, title, definition, parenthetical, mistake] = parsed
+    const description = definition ?? parenthetical
+    if (title === undefined || description === undefined || mistake === undefined)
+      return Result.fail("incomplete entry: " + line)
+    const slug = slugOf(title)
+    if (Str.isEmpty(slug) || A.some(entries, (entry) => entry.slug === slug))
+      return Result.fail(`duplicate or empty term identifier: ${title}`)
+    entries.push({ slug, term: { type: "Term", title, description, section, mistake } })
+  }
+  return Result.succeed(entries)
+}
+
+/** Write only the frontmatter of a migrated trade term. */
+export const tradeTermFile = ({ term }: GlossaryEntry): string =>
+  "---\n" +
+  stringify(term, {
+    defaultStringType: "QUOTE_DOUBLE",
+    defaultKeyType: "PLAIN",
+    doubleQuotedAsJSON: true,
+    lineWidth: 0
+  }) +
+  "---\n"
+
+const byTitle = Order.mapInput(Order.String, (entry: GlossaryEntry) => entry.term.title)
+const sectionOrder = [
+  "Items",
+  "Units and packs",
+  "Places and stock",
+  "Buying and making",
+  "Money",
+  "In the file",
+  "How we work"
+]
+
+/** Render each definition once, including both directions of a broader relation. */
+export const glossaryPage = (entries: ReadonlyArray<GlossaryEntry>): string => {
+  const sorted = A.sort(entries, byTitle)
+  const link = (entry: GlossaryEntry) => `[${entry.term.title}](terms/${entry.slug}.md)`
+  const sections = A.dedupe([
+    ...sectionOrder,
+    ...A.sort(
+      A.map(entries, (entry) => entry.term.section),
+      Order.String
+    )
+  ])
+  const lines = [glossaryHeader, "", generatedGlossary]
+  for (const section of sections) {
+    const members = A.filter(sorted, (entry) => entry.term.section === section)
+    if (A.isReadonlyArrayEmpty(members)) continue
+    lines.push("", "## " + section, "")
+    for (const entry of members) {
+      const { term } = entry
+      const punctuation = Str.startsWith("(")(term.description) ? " " : ": "
+      const details = [`- **${link(entry)}**${punctuation}${term.description}`]
+      if (term.mistake !== undefined) details.push("Mistake: " + term.mistake)
+      if (term.aliases !== undefined && A.isReadonlyArrayNonEmpty(term.aliases))
+        details.push("Also written: " + A.join(term.aliases, ", ") + ".")
+      const broader = A.findFirst(sorted, (other) => "terms/" + other.slug === term.broader)
+      if (O.isSome(broader)) details.push("Broader: " + link(broader.value) + ".")
+      const narrower = A.filter(sorted, (other) => other.term.broader === "terms/" + entry.slug)
+      if (A.isReadonlyArrayNonEmpty(narrower)) details.push("Narrower: " + A.join(A.map(narrower, link), ", ") + ".")
+      lines.push(A.join(details, " "))
+    }
+  }
+  return A.join([...lines, ""], "\n")
+}
