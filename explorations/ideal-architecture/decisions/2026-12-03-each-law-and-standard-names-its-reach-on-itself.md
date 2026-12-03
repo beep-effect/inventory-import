@@ -3,6 +3,11 @@ type: Decision
 title: "each law and each standard names its reach on itself, and a check refuses one with none"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Docs/Map.check.ts
+  - packages/tooling/tool/cli/src/commands/Docs/Map.rules.ts
+  - packages/tooling/tool/cli/src/commands/Laws/Laws.command.ts
+  - packages/tooling/tool/cli/src/commands/Laws/Reach.schema.ts
 ---
 
 Raised by [goals/reference-grade](../../../goals/reference-grade/SPEC.md), step 11 (what another project can take).

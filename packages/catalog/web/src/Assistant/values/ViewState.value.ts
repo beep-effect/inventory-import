@@ -1,0 +1,28 @@
+/**
+ * The parts of a table's view the assistant may change: its order, filters, columns and search.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { Sort } from "./Sort.value.ts"
+import { ViewFilter } from "./ViewFilter.value.ts"
+
+/** The parts of a table's state the assistant may change. A column missing from `visibility` is shown. */
+export class ViewState extends S.Opaque<ViewState, { readonly brand: unique symbol }>()(
+  S.Struct({
+    sorting: S.Array(Sort),
+    filters: S.Array(ViewFilter),
+    visibility: S.Record(S.String, S.Boolean),
+    search: S.String
+  }).annotate({ description: "The sorting, filters, visibility and search of the table" })
+) {}
+export declare namespace ViewState {
+  export interface Encoded {
+    readonly sorting: ReadonlyArray<Sort.Encoded>
+    readonly filters: ReadonlyArray<ViewFilter.Encoded>
+    readonly visibility: Readonly<Record<string, boolean>>
+    readonly search: string
+  }
+}

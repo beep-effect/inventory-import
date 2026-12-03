@@ -302,7 +302,7 @@ sign-in secret into `.dev.vars` the first time).
 - **The Items page** (`packages/catalog/web/src/ItemsPage.screen.tsx`): the data table paged, sorted and filtered by the server
   (`packages/catalog/host/src/ItemStore.adapter.ts`), one search box that finds every word in any order and forgives one wrong letter (a
   full-text index in the migration, `packages/catalog/domain/src/Item/ItemSearch.rules.ts`), the table assistant (a request in words becomes a
-  checked change to the view: `packages/catalog/web/src/TableAssistant.screen.tsx`, `packages/catalog/domain/src/Assistant/Assistant.handler.ts`), and an
+  checked change to the view: `packages/catalog/web/src/Assistant/TableAssistant.component.tsx`, `packages/catalog/domain/src/Assistant/Assistant.handler.ts`), and an
   editor for one item (`ItemEditor.screen.tsx`, editors and admins). With no key the assistant's fixed rules answer and
   it says so.
 - **Activity** (`src/web/pages/ActivityPage.screen.tsx`): every value an import wrote that differs from its file, who decided
@@ -424,7 +424,10 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         and write a CSV and an Excel workbook as Effect Schema codecs, and beep-effect's kit, vendored:
                         @beep/types (primitive/), @beep/identity, @beep/schema and @beep/utils (modeling/). Also this repository's own
                         @beep/vocabulary (modeling/vocabulary): the model a vocabulary is written in, its coherence
-                        rules and the makers of the typed helpers; it knows no term of the ERP. And @beep/observability
+                        rules and the makers of the typed helpers; it knows no term of the ERP. And
+                        @beep/agent-record-model (modeling/agent-record-model): the coding-agent record's five layers
+                        (Evidence, Witness, Claim, Outcome, Link) as schemas and its four ports, with no Node code, so
+                        the ingest Worker and the CLI share it. And @beep/observability
                         (primitive/observability): the registry of span attribute keys and metric labels, the three
                         span helpers, and the logging and reporting layer both Workers install. And @beep/cli-help
                         (primitive/cli-help): the help of a CLI as data (`HelpTree`), read from an effect/cli command

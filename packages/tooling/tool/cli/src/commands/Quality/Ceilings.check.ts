@@ -1,8 +1,7 @@
 /**
- * The stage C ceilings of every package with screens add up to at most 0: the exception was split between them at
- * 678 (decision "ui-packages brief", (d)) and swept to nothing on 2026-11-29 (Benjamin, "native array and string
- * methods"), when every package but `@inventory/ui` lost its ceiling file. `@inventory/ui` keeps one at 0 for its
- * profile's drift check; this keeps any package from bringing a ceiling back.
+ * The stage C ceilings of every package with screens add up to at most 0: the exception was split between them and
+ * swept to nothing, when every package but `@inventory/ui` lost its ceiling file. `@inventory/ui` keeps one at 0 for
+ * its profile's drift check; this keeps any package from bringing a ceiling back.
  *
  * @packageDocumentation
  */

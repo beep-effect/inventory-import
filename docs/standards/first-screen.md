@@ -4,6 +4,7 @@ title: Someone new can start
 description: A first-time user can say what the screen is for and reaches the review in one click.
 tags: [ui, import]
 status: stable
+reach: kit
 ---
 
 - **A first-time user can say what the screen is for.** Check: show a fresh agent only the 1440 px screenshot and

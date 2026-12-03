@@ -5,6 +5,8 @@ date: 2026-12-03
 state: answered
 governs:
   - packages/tooling/tool/cli/src/commands/Docs/Map.check.ts
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-03-the-map-names-no-goal-or-exploration-and-links-their-indexes#the goals and explorations section of docs/map.md"
 ---
 
 Raised by [goals/reference-grade](../../../goals/reference-grade/SPEC.md), step 10 (the map). He was asked by dialog,

@@ -12,7 +12,6 @@ import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { RepoError } from "../../Cli.errors.ts"
@@ -23,9 +22,9 @@ import { candidates, frozenPath } from "./Decisions.check.ts"
 import type { Entry } from "./Decisions.rules.ts"
 import {
   baseName,
+  decisionOf,
   diffLines,
   entriesOf,
-  field,
   fileText,
   folderFor,
   folderOf,
@@ -34,18 +33,7 @@ import {
   rowEntry,
   slugOf
 } from "./Decisions.rules.ts"
-import { Decision, Frozen, MoveFinding } from "./Decisions.schema.ts"
-
-/** A decision file's frontmatter, decoded as a `Decision`; none when a field is missing or its state is no state. */
-const decisionOf = (input: { readonly file: string; readonly text: string }): O.Option<Decision> =>
-  O.flatMap(
-    O.all({
-      title: field("title")(input.text),
-      date: field("date")(input.text),
-      state: field("state")(input.text)
-    }),
-    (said) => S.decodeUnknownOption(Decision)({ file: input.file, ...said })
-  )
+import { Frozen, MoveFinding } from "./Decisions.schema.ts"
 
 /**
  * The decisions of the packets named (all of them when none is), a folder at a time: each with its date, its state

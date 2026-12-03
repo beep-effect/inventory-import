@@ -6,6 +6,10 @@
 
 `create-beep-app`: how to use his project starter tool, which made this repository (`beep.json` records the modules).
 
+`documentation`: this repository's own, written here. It teaches the documentation standard
+(`docs/standards/documentation.md`) with worked examples from `packages/catalog/domain`, and that standard wins where
+the two disagree.
+
 The procedures written for the original timed build (intake, lead, references, next, qa, verify, decisions, ship)
 were removed with that build's tooling; git history has them.
 
@@ -59,7 +63,7 @@ The "Skills" section of `docs/agents.md` (moved there from `CLAUDE.md`) says how
 | `diagnosing-bugs` | mattpocock/skills | commit `5863806` | MIT | A disciplined loop for a bug that resists the first fix |
 | `unslop` | [cursor/plugins, pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan | commit `6e359ce` | MIT | Cuts filler and vague phrases from the write-up, and rewrites a sentence that names a feeling so it names the mechanism or the number |
 | `in-your-own-words` | cursor/plugins, pstack | commit `6e359ce` | MIT | The agent restates the goal before work starts, so a misunderstanding costs one message |
-| `okf-open-knowledge-format` | [fabricioctelles/skills](https://github.com/fabricioctelles/skills/tree/main/skills/okf-open-knowledge-format) by ft.ia.br | commit `ec4099f` (skill version 2.0) | Apache-2.0 (the repository's `LICENSE`, copied into the folder) | Writes `docs/` in the Open Knowledge Format (v0.2) and ships `scripts/validate.sh`, which `bun run docs:check` runs |
+| `okf-open-knowledge-format` | [fabricioctelles/skills](https://github.com/fabricioctelles/skills/tree/main/skills/okf-open-knowledge-format) by ft.ia.br | commit `ec4099f` (skill version 2.0) | Apache-2.0 (the repository's `LICENSE`, copied into the folder) | Writes `docs/` in the Open Knowledge Format (v0.2). Its `scripts/validate.sh` is kept as published and no longer run: `bun run docs:check` holds the documents to OKF 0.3 with the repository's own check (goals/documents-graph, step 3) |
 | `shadcn` | [shadcn-ui/ui, `skills/shadcn`](https://github.com/shadcn-ui/ui/tree/main/skills/shadcn) by shadcn | commit `e62c943` | MIT (the repository's `LICENSE.md`, copied as `LICENSE`) | shadcn/ui's own composition rules, CLI reference and MCP tool guide. It reads this project's `components.json` (`shadcn info --json`) when it loads, so the agent looks a component up and adds it with the CLI instead of writing it from memory |
 | `better-auth-best-practices`, `create-auth`, `email-and-password-best-practices`, `organization-best-practices`, `two-factor-authentication-best-practices`, `better-auth-security-best-practices` | [better-auth/skills](https://github.com/better-auth/skills) by Better Auth, the pack its docs install (`bunx skills add better-auth/skills`) | commit `20c9e88` | No licence file in that repository (the Better Auth library itself is MIT) | Better Auth's own rules for sign-in, sessions, organisations, roles and their security settings. Sign-in is installed: `docs/auth.md` says how it is wired here and wins where they disagree |
 | `drizzle` | the `skills/drizzle` folder of the published [drizzle-kit](https://www.npmjs.com/package/drizzle-kit) package (`drizzle-kit skills` installs it) | 1.0.0-rc.6 (skill revision 15) | MIT (the package's `package.json`; no licence file) | drizzle-kit's own rules for schema code, migrations, hints and its JSON output. Removed with Drizzle on 2026-11-18 and copied back unchanged on 2026-12-03 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-drizzle-skill-comes-back-without-its-mcp.md)), with one added section, "In this repository", that points to `docs/standards/tables.md`, which wins where they disagree. Its MCP server is not configured |

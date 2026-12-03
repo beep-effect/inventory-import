@@ -4,6 +4,7 @@ title: The app shows it is working
 description: Nothing blocks the screen, every press shows its result or its progress at once, a large file never freezes the page, and data already fetched shows without a wait.
 tags: [ui]
 status: draft
+reach: kit
 ---
 
 The person should never wonder whether the app heard them. Every state change is shown as it happens, in words they

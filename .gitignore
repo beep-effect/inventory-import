@@ -53,3 +53,6 @@ __pycache__/
 # Each package's drift test of its written-out Encoded types: written by `@beep/repo-cli#encoded:write` before the type-check
 # (goals/merge-conflicts, step 3), never committed
 **/test/Encoded.types.test.ts
+
+# Generated models (bun run beep docs model)
+.data/

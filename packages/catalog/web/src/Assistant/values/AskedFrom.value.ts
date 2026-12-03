@@ -1,0 +1,26 @@
+/**
+ * Where a request to the table assistant was asked from, so its answer is applied only there.
+ *
+ * @packageDocumentation
+ */
+
+import type * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import { MemberKeyOrEmpty } from "@inventory/kernel/Member"
+
+import { AssistantScreen } from "./AssistantScreen.value.ts"
+
+/** Where a request was asked from: who was signed in to which organization, and which drawing of the assistant. */
+export class AskedFrom extends S.Opaque<AskedFrom, { readonly brand: unique symbol }>()(
+  S.Struct({ member: MemberKeyOrEmpty, screen: S.Option(AssistantScreen) }).annotate({
+    identifier: "AskedFrom",
+    description: "The member and drawing in effect when the assistant was asked"
+  })
+) {}
+export declare namespace AskedFrom {
+  export interface Encoded {
+    readonly member: string
+    readonly screen: O.Option<AssistantScreen.Encoded>
+  }
+}

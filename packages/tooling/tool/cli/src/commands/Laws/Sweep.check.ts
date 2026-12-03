@@ -1,5 +1,5 @@
 /**
- * The two tools of the shape-rules sweep (goals/shape-rules, step 5), over the dual law and the five shape-rules
+ * The two tools of the shape-rules sweep, over the dual law and the five shape-rules
  * laws: `laws places <path>` names every place under a path that breaks one, listed files included, which the laws
  * themselves do not (a listed file passes at its number); and `laws lower` lowers each ledger to what the tree holds,
  * never raising one, and names a file whose number rose, which the law refuses. A third, `laws shapes <file…>`, answers

@@ -1,22 +1,20 @@
 /**
- * A UI package exports one pattern key for each kind it opens (explorations/ideal-architecture, 2026-11-29, a UI
- * package exports one pattern key per kind; goals/ui-grammar, step 6). It reads the `exports` of every UI package
+ * A UI package exports one pattern key for each kind it opens. It reads the `exports` of every UI package
  * (`uiPackages`: a slice's web package, the client, the review region, the kit and the form package) but the app,
  * which exports nothing: each key is `./package.json`, the key the registry's maker writes for a kind whose
  * `exportedBy` names the package's layer (`"./*.component": "./src/*.component.tsx"`), a named exception
  * (`patternKeysExceptions`), a key into the kit's vendored folders, which `laws exports` holds, or a `null` that
- * closes an `internal/` folder (`"./internal/*": null`, goals/public-surface answer A1). A key that names
+ * closes an `internal/` folder (`"./internal/*": null`). A key that names
  * one file is refused unless the ledger lists it; a pattern of a kind the layer does not open, an opened kind's key
  * with another target and a target that is not one path are refused always. No source file is read.
  *
  * `ledgers/pattern-keys.json` in each package lists the file each of today's exact keys names, with how many keys name
  * it, which only falls, held against the files there are and against main (`internal/ledger.ts`): a line is keyed by
  * the file, so a `git mv` of it with its key re-pointed carries the line. The kit and the form package each open the
- * kinds other packages read of it, counted at step 8 of goals/ui-grammar: their layer, `library`, opens the union, and
+ * kinds other packages read of it, as counted when they were opened: their layer, `library`, opens the union, and
  * each one's own row (`libraryOpens`, `internal/uiPackages.ts`) narrows it to its own; the client opens atoms,
- * runtime, rules, browser and schema, counted at step 9, the one package of its layer; the review region opens value,
- * rules, component, data, atoms, hook and browser, counted at step 10 (explorations/ideal-architecture, 2026-11-30),
- * the one package of its layer.
+ * runtime, rules, browser and schema, the one package of its layer; the review region opens value, rules, component,
+ * data, atoms, hook and browser, the one package of its layer.
  *
  * @packageDocumentation
  */

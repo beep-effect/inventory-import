@@ -16,7 +16,12 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
 - `decisions/<date>-<slug>.md`: one file a decision, never numbered. Frontmatter `type: Decision`, `title` (the
   decision in one line), `date` and `state` (`open`, `answered` or `superseded`); the body is Question, Answer,
   Rationale (the options rejected and the recommendation given), and how to reverse it. `bun run beep decisions list
-  explorations/<slug>` prints them; no index is committed. A packet begun before 2026-11-29 also has a `DECISIONS.md`,
+  explorations/<slug>` prints them; no index is committed. Once `main` holds a decision as answered it is not edited
+  (`bun run docs:check` refuses it; a link's target may be repaired and `governs:` follows the code): a change of mind
+  is a new answered file whose `supersedes:` lists the decisions it replaces, each by its path without `.md`, a part
+  after `#` (an open decision supersedes nothing), and `bun run beep
+  decisions supersede <new file>` marks each old one with `superseded_by:`, and `state: superseded` when the whole is
+  replaced. A packet begun before 2026-11-29 also has a `DECISIONS.md`,
   frozen: `bun run check` refuses an edit to it (merge-conflicts, "the eight existing logs are frozen").
 - `BRIEF.md`: Problem, Appetite, Sketch, Rabbit holes, No-gos and a Map (goal slugs, the first slice, "later, when
   <gate>", each part citing existing code or marked NET-NEW).
@@ -85,6 +90,13 @@ its decisions, and each graduated packet's `decisions/` folder keeps taking the 
   in git, words as Effect Schema data, codes on the wire and in D1. Graduated to the goal `locale-foundations`
   (2026-12-03), not yet begun.
 
+- [agent-metrics](agent-metrics/README.md): a coding-agent metrics and eval system designed from first principles
+  for a team on many harnesses and providers. Three reports (what exists, the field checked on 54 claims from five
+  research lanes, an ADHD run on six providers) and twenty-two decisions: each harness's own files kept on R2 as
+  the record, tables rebuilt from them, outcomes swept from the repository, an MCP server of briefings and
+  read-only SQL, a loop that only opens pull requests. Graduated to the goals `agent-record`, `agent-outcomes`,
+  `agent-briefings` and `agent-loop` (2026-12-03), not yet begun.
+
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.
 
@@ -106,4 +118,6 @@ goal whose `from:` names it, and its README says which came from a brief (ideal-
 without a brief", 2026-11-29). A brief Benjamin signed stands as signed: a later correction is a dated status line
 at its top ("the briefs signed as written").
 
-`bun run docs:check` validates every file here as an Open Knowledge Format document.
+`bun run docs:check` holds every file here to Open Knowledge Format 0.3 with the repository's own check: frontmatter
+that is a YAML mapping and names its `type`, links that lead somewhere, and an `index.md` or `log.md` held to the
+format's rule for one (goals/documents-graph, step 3).

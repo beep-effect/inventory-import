@@ -4,6 +4,7 @@ title: How I work
 description: Design order, pushback, plain before ambitious, measured numbers, and how agents share work.
 tags: [evidence]
 status: stable
+reach: kit
 ---
 
 - **Design before code**: Schemas, then the service contract, then the code (`docs/building.md` "Adding a feature: follow the Items example").

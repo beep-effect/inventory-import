@@ -3,6 +3,8 @@ type: Decision
 title: "identity.ts is the generator's, and no law requires it"
 date: 2026-12-03
 state: superseded
+superseded_by:
+  - "explorations/identity/decisions/2026-12-03-every-owned-workspace-has-identity-ts"
 ---
 
 Raised by [goals/public-surface](../../../goals/public-surface/SPEC.md), step 4, from

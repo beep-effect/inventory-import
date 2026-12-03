@@ -90,6 +90,12 @@ In [the architecture log](../../explorations/ideal-architecture/decisions/):
 - [DisplayName is not split](../../explorations/ideal-architecture/decisions/2026-12-03-displayname-is-not-split.md)
 - [The sinks outside Effect are audited, and a leak is fixed](../../explorations/ideal-architecture/decisions/2026-12-03-the-sinks-outside-effect-are-audited-and-a-leak-is-fixed.md)
 - [An item's key in domain.id is the one row value in telemetry](../../explorations/ideal-architecture/decisions/2026-12-03-an-items-key-in-domain-id-is-the-one-row-value-in-telemetry.md)
+- [A SIGN_UP entry that is no email stops the deploy](../../explorations/ideal-architecture/decisions/2026-12-03-a-sign-up-entry-that-is-no-email-stops-the-deploy.md)
+- [A stored email the kit refuses is an accepted risk](../../explorations/ideal-architecture/decisions/2026-12-03-a-stored-email-the-kit-refuses-is-an-accepted-risk.md)
+
+In [the product log](../../decisions/):
+
+- [An email with no dot after the @ is refused at the box](../../decisions/2026-12-03-an-email-with-no-dot-after-the-at-is-refused-at-the-box.md)
 
 In [the observability log](../../explorations/observability/decisions/):
 

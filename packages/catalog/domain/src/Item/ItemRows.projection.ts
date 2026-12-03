@@ -123,8 +123,8 @@ export const writeOf = (input: ItemRowsInput): ItemRowWrite => {
  *
  * Version 2: version 1 was keyed by the item. The new version runs the projection again over the history into the
  * organizations' keys; every write it hands again is already marked, so the rows and markers version 1 stored are left
- * as they are and need no migration. Raise it again when what a row holds changes, after the store is emptied or
- * migrated.
+ * as they are and need no migration. Raise it again when what a row holds changes, after the migration has emptied
+ * the store's rows and this projection's markers together: a replay over kept markers writes nothing.
  *
  * @category layers
  * @since 0.0.0

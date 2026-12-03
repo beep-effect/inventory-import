@@ -1,0 +1,27 @@
+/**
+ * Who proposed a changed value, who decided it and how sure the proposal was, in the words the decisions list shows.
+ * The one thing a reader must not break: a value a rule applied was decided by the rule, never by the person who
+ * confirmed the import.
+ *
+ * @packageDocumentation
+ */
+
+import * as O from "effect/Option"
+
+import { Change, changeConfidence, changeSource } from "@inventory/catalog-contract/Import/values/Change.value"
+import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
+
+import { importWords } from "../internal/format.tsx"
+import { importDecisionSourceWords } from "./ImportDecisions.data.ts"
+
+/** Who proposed the value: a rule, the model or a person. */
+export const proposedBy = (record: ChangeRecord): string => importDecisionSourceWords[changeSource(record.change)]
+
+/** Who decided the value: the rule that applied it, else the member's name, or the words that say none was recorded. */
+export const decidedBy = (record: ChangeRecord): string =>
+  Change.guards.appliedByRule(record.change)
+    ? "Rule"
+    : O.match(record.decidedByName, { onNone: () => importWords.notRecorded, onSome: (name) => name })
+
+/** How sure the proposal's source was, when the value came from a proposal. */
+export const confidenceOf = (record: ChangeRecord): O.Option<string> => changeConfidence(record.change)

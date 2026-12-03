@@ -4,6 +4,7 @@ title: Schema first
 description: Data is an Effect Schema that decodes into canonical Effect values, normalises, defaults and refuses emptiness at the boundary, models every finite variant as a tagged union, annotates keys as keys, generates only valid values, exports its types under its own name, every struct an S.Opaque class, and builds a value with its checks off only inside a schema's decode.
 tags: [schema, effect, engineering]
 status: draft
+reach: offered to beep-effect
 ---
 
 The schema is the truth about the data. What a value is, what it becomes when it crosses a boundary, what it starts

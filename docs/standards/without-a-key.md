@@ -4,6 +4,7 @@ title: Complete without an AI key
 description: The whole job works with no AI key, someone without a key still sees the AI path, a provider's outage falls back in order, and keys stay secret.
 tags: [ai]
 status: stable
+reach: kit
 ---
 
 - **The app works with no AI key.** Each AI feature has a rules path that does the job alone, and the screen says
