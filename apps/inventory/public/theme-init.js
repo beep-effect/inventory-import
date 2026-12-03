@@ -21,13 +21,16 @@ try {
   try {
     language = localStorage.getItem("reader-language")
   } catch {}
-  if (language !== "en" && language !== "es" && language !== "es-MX") {
-    language = "en"
+  const root = document.documentElement
+  const shipped = (root.dataset.readerLanguages || root.lang).split(" ")
+  if (!language || !shipped.includes(language)) {
+    language = root.lang
     for (const preference of navigator.languages) {
-      const [base, region] = preference.toLowerCase().split("-")
-      if (base === "en") break
-      if (base === "es") {
-        language = region === "mx" ? "es-MX" : "es"
+      const parts = preference.toLowerCase().split("-")
+      const regional = shipped.find((tag) => tag.toLowerCase() === parts.slice(0, 2).join("-"))
+      const match = regional || shipped.find((tag) => tag === parts[0])
+      if (match) {
+        language = match
         break
       }
     }
