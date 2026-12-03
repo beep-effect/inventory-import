@@ -20,7 +20,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { DecidedBy, decidedByNobody, decidedByPerson } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { RowOutcome, maxReason, outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { maxSaid } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
@@ -94,11 +94,14 @@ describe("the outcome rows a confirm stores", () => {
 
   it.effect.each([
     {
-      decidedBy: decidedByPerson(DisplayName.makeOption("Dana Whitfield")),
+      decidedBy: DecidedBy.cases.person.make({ name: DisplayName.makeOption("Dana Whitfield") }),
       attribution: { decidedBy: "person", decidedByName: "Dana Whitfield" }
     },
-    { decidedBy: decidedByPerson(O.none()), attribution: { decidedBy: "person", decidedByName: null } },
-    { decidedBy: decidedByNobody, attribution: { decidedBy: "nobody", decidedByName: null } }
+    {
+      decidedBy: DecidedBy.cases.person.make({ name: O.none() }),
+      attribution: { decidedBy: "person", decidedByName: null }
+    },
+    { decidedBy: DecidedBy.cases.nobody.make({}), attribution: { decidedBy: "nobody", decidedByName: null } }
   ] as const)(
     "preserves flat attribution for $attribution.decidedBy / $attribution.decidedByName",
     ({ decidedBy, attribution }) =>

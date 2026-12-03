@@ -11,7 +11,6 @@ import { dual, identity } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -19,7 +18,8 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { memberKey } from "@inventory/client/Member.atoms"
 import { answeredFor, askedOfAnswer, keyOfMember, memberOfAnswer } from "@inventory/client/Member.rules"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
+import type { MemberKey } from "@inventory/kernel/Member"
+import { Member, sameMemberKey } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
 /** Who is signed in: a member, or nobody. */
@@ -132,18 +132,18 @@ export const sessionStandIn = (first: Who) => {
       ) => (registry: AtomRegistry.AtomRegistry) => () => void,
       (registry: AtomRegistry.AtomRegistry, what: (registry: AtomRegistry.AtomRegistry) => () => void) => () => void
     >(2, (registry: AtomRegistry.AtomRegistry, what: (registry: AtomRegistry.AtomRegistry) => () => void) => {
-      const on: MutableRef.MutableRef<{ readonly for: string; readonly stop: (() => void) | undefined }> =
-        MutableRef.make<{ readonly for: string; readonly stop: (() => void) | undefined }>({
+      const on: MutableRef.MutableRef<{ readonly for: O.Option<MemberKey>; readonly stop: (() => void) | undefined }> =
+        MutableRef.make<{ readonly for: O.Option<MemberKey>; readonly stop: (() => void) | undefined }>({
           for: keyOfMember(O.none()),
           stop: undefined
         })
       return registry.subscribe(
         memberKey,
         (now) => {
-          if (now === on.current.for) return
+          if (sameMemberKey(now, on.current.for)) return
           on.current.stop?.()
           on.current = { ...on.current, for: now }
-          on.current = { ...on.current, stop: Str.isEmpty(now) ? undefined : what(registry) }
+          on.current = { ...on.current, stop: O.match(now, { onNone: () => undefined, onSome: () => what(registry) }) }
         },
         { immediate: true }
       )

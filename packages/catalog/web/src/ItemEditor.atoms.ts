@@ -30,6 +30,7 @@ import { keptOfMember, memberKey } from "@inventory/client/Member.atoms"
 import { optimisticWrite } from "@inventory/client/Optimistic.atoms"
 import { optimisticChange } from "@inventory/client/Optimistic.rules"
 import { Problems, noProblems } from "@inventory/form/values/Problems.value"
+import { sameMemberKey } from "@inventory/kernel/Member"
 import { navigate } from "@inventory/ui/Route.browser"
 
 import { catalogKeys } from "./Catalog.data.ts"
@@ -216,7 +217,7 @@ const editAgain = (input: {
   const { base } = editor
   const savedAs = registry.get(memberKey)
   return () => {
-    if (registry.get(memberKey) !== savedAs) {
+    if (!sameMemberKey(registry.get(memberKey), savedAs)) {
       toast.error(`${base.name} is not in this organization`, {
         description: "It belongs to the one you were in when you saved it. Switch back to it, and edit it there."
       })

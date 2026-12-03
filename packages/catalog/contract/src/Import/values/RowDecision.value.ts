@@ -19,8 +19,8 @@ import * as Tuple from "effect/Tuple"
 import { emptyWhenLeftOut } from "@beep/schema/Wire"
 
 import { fields } from "../../values/Field.value.ts"
-import { RowPlace, RowPlaceKind, hasKeep, placeKept, placeLeftOut, placeOpen } from "./RowPlace.value.ts"
-import { StoredChoice, StoredChoiceKind, storedKeep, storedReplace, storedUndecided } from "./StoredChoice.value.ts"
+import { RowPlace, RowPlaceKind, hasKeep } from "./RowPlace.value.ts"
+import { StoredChoice, StoredChoiceKind } from "./StoredChoice.value.ts"
 
 const bounded = (max: number) => S.String.check(S.isMaxLength(max))
 
@@ -172,11 +172,15 @@ const undoneOnly: {
  * Read the wire's flags, which already dropped unknown edit keys, into the parts used by both constructors.
  */
 const partsOfFlags = (flags: RowDecisionFlags) => ({
-  place: flags.out ? placeLeftOut(flags.kept) : flags.kept ? placeKept : placeOpen,
+  place: flags.out
+    ? RowPlace.cases.leftOut.make({ wasKept: flags.kept })
+    : flags.kept
+      ? RowPlace.cases.kept.make({})
+      : RowPlace.cases.open.make({}),
   stored: StoredChoiceKind.match(flags.stored, {
-    undecided: () => storedUndecided,
-    keep: () => storedKeep,
-    replace: () => storedReplace
+    undecided: (): StoredChoice => StoredChoice.cases.undecided.make({}),
+    keep: (): StoredChoice => StoredChoice.cases.keep.make({}),
+    replace: (): StoredChoice => StoredChoice.cases.replace.make({})
   }),
   accepted: flags.accepted,
   reverted: undoneOnly(flags.reverted, flags.accepted),
@@ -188,8 +192,8 @@ const partsOfFlags = (flags: RowDecisionFlags) => ({
 // A decision made in code starts with nothing said: open, the stored item undecided, nothing accepted, undone or typed.
 class RowDecisionParts extends S.Opaque<RowDecisionParts, { readonly brand: unique symbol }>()(
   S.Struct({
-    place: RowPlace.pipe(S.withConstructorDefault(Effect.succeed(placeOpen))),
-    stored: StoredChoice.pipe(S.withConstructorDefault(Effect.succeed(storedUndecided))),
+    place: RowPlace.pipe(S.withConstructorDefault(Effect.succeed(RowPlace.cases.open.make({})))),
+    stored: StoredChoice.pipe(S.withConstructorDefault(Effect.succeed(StoredChoice.cases.undecided.make({})))),
     accepted: fieldList.pipe(S.withConstructorDefault(Effect.succeed([]))),
     reverted: fieldList.pipe(S.withConstructorDefault(Effect.succeed([]))),
     edits: editsByField.pipe(S.withConstructorDefault(Effect.succeed({})))
@@ -223,10 +227,8 @@ const DecisionParts = S.declareConstructor<RowDecisionParts, (typeof RowDecision
     toCodecArbitrary: () =>
       S.link<RowDecisionParts>()(DrawnDecision, {
         decode: SchemaGetter.transform((drawn: DrawnDecision) =>
-          RowDecisionParts.make(
-            { ...drawn, reverted: undoneOnly(drawn.reverted, drawn.accepted) },
-            { disableChecks: true }
-          )
+          // Checked: no field is both accepted and undone once the undone are only the drawn ones not accepted.
+          RowDecisionParts.make({ ...drawn, reverted: undoneOnly(drawn.reverted, drawn.accepted) })
         ),
         encode: SchemaGetter.forbiddenEncoding
       })

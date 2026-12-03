@@ -33,10 +33,10 @@ import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { hasKeep, isLeftOut, placeLeftOut, placeOpen } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import { RowPlace, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
-import { StoredChoice, storedUndecided } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
+import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -303,8 +303,12 @@ const judgeRow = (input: {
       ...decision,
       accepted: A.filter(decision.accepted, (field) => !stale(field)),
       reverted: A.filter(decision.reverted, (field) => !stale(field)),
-      stored: O.isSome(storedBy) ? storedUndecided : decision.stored,
-      place: twin ? (isLeftOut(decision) ? placeLeftOut(false) : placeOpen) : decision.place
+      stored: O.isSome(storedBy) ? StoredChoice.cases.undecided.make({}) : decision.stored,
+      place: twin
+        ? RowPlace.guards.leftOut(decision.place)
+          ? RowPlace.cases.leftOut.make({ wasKept: false })
+          : RowPlace.cases.open.make({})
+        : decision.place
     },
     taken
   }
@@ -809,7 +813,9 @@ const atMatch = (
       onSome: (field) => ({
         row: {
           own: O.map(judged.row.own, (own) =>
-            ownJudged(own) ? { ...own, decision: { ...own.decision, stored: storedUndecided } } : own
+            ownJudged(own)
+              ? { ...own, decision: { ...own.decision, stored: StoredChoice.cases.undecided.make({}) } }
+              : own
           ),
           laid: A.filter(judged.row.laid, (part) => !(groupJudged(part.group) && GroupPatch.guards.stored(part.patch)))
         },

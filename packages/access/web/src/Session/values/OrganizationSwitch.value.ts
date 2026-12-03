@@ -1,0 +1,50 @@
+/**
+ * A switch of organization under way in this tab, from the person's press until the session has answered for the
+ * organization they chose (Benjamin, 2026-12-01, "switching organization locks until the session answers").
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { $AccessWebId } from "../../internal/identity.ts"
+
+const $I = $AccessWebId.create("Session")
+
+/**
+ * Where a switch is: the organization left still ending its work (`ending`: an upload's last request goes as its
+ * member), Better Auth asked (`asked`), or Better Auth answered and the session asked again (`answered`).
+ */
+export const SwitchStep = LiteralKit(["ending", "asked", "answered"]).pipe(
+  $I.annoteSchema("SwitchStep", { description: "Where a switch of organization is, from the press to the session" })
+)
+
+/** One step of a switch. */
+export type SwitchStep = typeof SwitchStep.Type
+
+/** `SwitchStep` as written. */
+export declare namespace SwitchStep {
+  export type Encoded = "ending" | "asked" | "answered"
+}
+
+/** A switch of organization under way: the press that owns it, where it goes, and how far it is. */
+export class OrganizationSwitch extends S.Opaque<OrganizationSwitch, { readonly brand: unique symbol }>()(
+  S.Struct({
+    attempt: S.String.pipe(
+      S.annotateKey({ description: "The press that owns this switch; only it ends the switch on a refusal" })
+    ),
+    to: S.String.pipe(S.annotateKey({ description: "The organization the person chose" })),
+    step: SwitchStep.pipe(S.annotateKey({ description: "How far the switch is" }))
+  }).pipe($I.annoteSchema("OrganizationSwitch", { description: "A switch of organization under way in this tab." }))
+) {}
+
+/** `OrganizationSwitch` as written. */
+export declare namespace OrganizationSwitch {
+  export interface Encoded {
+    readonly attempt: string
+    readonly to: string
+    readonly step: SwitchStep.Encoded
+  }
+}

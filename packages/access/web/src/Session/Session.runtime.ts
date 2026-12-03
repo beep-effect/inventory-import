@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
@@ -87,6 +88,22 @@ export type SessionFailure = HttpClientError.HttpClientError | SessionUnreadable
 const sessionFailure = (cause: unknown): SessionFailure =>
   HttpClientError.isHttpClientError(cause) ? cause : SessionUnreadable.make({})
 
+/**
+ * How long a session read waits for a response body it no longer reads to be cancelled: a source that never settles its
+ * `cancel()` would otherwise hold the read (and an interrupted one would never end). Past it the body is left to the
+ * browser, which drops it with the response.
+ */
+const cancelBound = Duration.seconds(1)
+
+/** A body's cancellation, waited for no longer than `cancelBound`; its failure or its time running out are said at Debug. */
+const cancelled = ({
+  cancel,
+  message
+}: {
+  readonly cancel: Effect.Effect<void, SessionFailure>
+  readonly message: string
+}): Effect.Effect<void> => cancel.pipe(Effect.timeout(cancelBound), Effect.ignore({ log: "Debug", message }))
+
 /** Reads the native response body under a lock owned by this session read. */
 const readSessionBody = (body: ReadableStream<Uint8Array>): Effect.Effect<string, SessionFailure> =>
   Effect.acquireUseRelease(
@@ -107,12 +124,14 @@ const readSessionBody = (body: ReadableStream<Uint8Array>): Effect.Effect<string
     (reader, exit) => {
       const release = Effect.sync(() => reader.releaseLock())
       return Exit.hasInterrupts(exit)
-        ? Effect.tryPromise({ try: () => reader.cancel(), catch: sessionFailure }).pipe(
+        ? cancelled({
+            cancel: Effect.tryPromise({ try: () => reader.cancel(), catch: sessionFailure }),
+            message: "The interrupted session response body could not be cancelled in time"
+          }).pipe(
             // Start cancellation under the lock, then release it while the source finishes cleanup.
             Effect.forkScoped({ startImmediately: true }),
             Effect.ensuring(release),
             Effect.flatMap(Fiber.join),
-            Effect.ignore({ log: "Debug", message: "The interrupted session response body could not be cancelled" }),
             Effect.scoped
           )
         : release
@@ -134,9 +153,10 @@ export const askSession: Effect.Effect<SessionState, SessionFailure> = Effect.su
       const cancel = O.match(O.fromNullOr(response.body), {
         onNone: () => Effect.void,
         onSome: (body) =>
-          Effect.tryPromise({ try: () => body.cancel(), catch: sessionFailure }).pipe(
-            Effect.ignore({ log: "Debug", message: "The unreadable session response body could not be cancelled" })
-          )
+          cancelled({
+            cancel: Effect.tryPromise({ try: () => body.cancel(), catch: sessionFailure }),
+            message: "The unreadable session response body could not be cancelled in time"
+          })
       })
       return cancel.pipe(Effect.andThen(Effect.fail(SessionUnreadable.make({}))))
     }),

@@ -9,6 +9,7 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
@@ -16,6 +17,7 @@ import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import type { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
 
 import { roleWords } from "../Access.data.ts"
+import { OrganizationNameRefused } from "./values/OrganizationNameRefused.value.ts"
 
 /**
  * A sentence for the person from a Better Auth refusal: its own, which is already written for people ("Invalid email
@@ -27,15 +29,20 @@ export const authSentence = (refused: BetterAuthRefused): string =>
     : O.match(refused.sentence, { onNone: () => "Something went wrong. Try again.", onSome: (sentence) => sentence })
 
 /**
- * What to say under the form after a refusal, while nothing is on its way: Better Auth's own sentence, or a general one
- * for a failure that is not a refusal.
+ * What to say under the form after a refusal, while nothing is on its way: the name box's sentence for a name refused
+ * before it was sent, Better Auth's own sentence, or a general one for a failure that is not a refusal.
  */
-export const refusalOf = (result: AsyncResult.AsyncResult<void, BetterAuthRefused>): O.Option<string> =>
+export const refusalOf = (
+  result: AsyncResult.AsyncResult<void, BetterAuthRefused | OrganizationNameRefused>
+): O.Option<string> =>
   !AsyncResult.isFailure(result) || result.waiting
     ? O.none()
     : result.pipe(
         AsyncResult.error,
-        O.match({ onNone: () => "Something went wrong. Try again.", onSome: authSentence }),
+        O.match({
+          onNone: () => "Something went wrong. Try again.",
+          onSome: (refused) => (S.is(OrganizationNameRefused)(refused) ? refused.message : authSentence(refused))
+        }),
         O.some
       )
 

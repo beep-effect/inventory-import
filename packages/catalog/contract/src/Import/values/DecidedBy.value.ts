@@ -1,11 +1,10 @@
 /**
  * For a row that was not imported: the person who left it out, or that nobody had settled it yet. A union and its
- * cases are one value, with its constructors.
+ * cases are one value: a case is made with `DecidedBy.cases.<case>.make`.
  *
  * @packageDocumentation
  */
 
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
@@ -56,8 +55,3 @@ export type DecidedBy = typeof DecidedBy.Type
 export declare namespace DecidedBy {
   export type Encoded = { readonly kind: "person"; readonly name?: string } | { readonly kind: "nobody" }
 }
-
-/** `name` left the row out; none when a person did and no name is recorded for it. */
-export const decidedByPerson = (name: O.Option<DisplayName>): DecidedBy => DecidedByPerson.make({ name })
-/** Nobody had settled the row. */
-export const decidedByNobody: DecidedBy = DecidedByNobody.make({})

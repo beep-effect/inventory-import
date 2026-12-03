@@ -333,19 +333,16 @@ export class SheetReader {
         this.warn(DeclaredExtentWrong.make({ sheet: this.sheet, declared, found }))
       }
     }
-    return SheetLayout.make(
-      {
-        declared: this.declared.current,
-        merges: MutableList.toArray(this.merges),
-        hiddenColumns: A.fromIterable(this.hiddenColumns),
-        rows: this.rowCount.current,
-        rowsWithValues: this.rowsWithValues.current,
-        cellsWithValues: this.cellsWithValues.current,
-        lastRow: this.lastRowWithValues.current === 0 ? O.none() : O.some(this.lastRowWithValues.current),
-        unordered: this.unordered.current
-      },
-      { disableChecks: true }
-    )
+    return SheetLayout.make({
+      declared: this.declared.current,
+      merges: MutableList.toArray(this.merges),
+      hiddenColumns: A.fromIterable(this.hiddenColumns),
+      rows: this.rowCount.current,
+      rowsWithValues: this.rowsWithValues.current,
+      cellsWithValues: this.cellsWithValues.current,
+      lastRow: this.lastRowWithValues.current === 0 ? O.none() : O.some(this.lastRowWithValues.current),
+      unordered: this.unordered.current
+    })
   }
 
   private warn(finding: XlsxWarning["finding"]): void {
@@ -555,17 +552,13 @@ export class SheetReader {
     const unreadable = (reason: UnreadableCell["reason"]): XlsxValue => {
       this.warn(UnreadableCell.make({ sheet: this.sheet, address: address(), reason }))
       const written = unescaped(raw)
-      return XlsxUnreadable.make(
-        {
-          kind: "Unreadable",
-          raw: detached(S.is(XlsxErrorCode)(written) ? `'${written}` : written)
-        },
-        { disableChecks: true }
-      )
+      return XlsxUnreadable.make({
+        kind: "Unreadable",
+        raw: detached(S.is(XlsxErrorCode)(written) ? `'${written}` : written)
+      })
     }
     if (this.cellType.current === "inlineStr") {
-      if (this.hasInline.current)
-        value = XlsxText.make({ kind: "Text", text: detached(unescaped(raw)) }, { disableChecks: true })
+      if (this.hasInline.current) value = XlsxText.make({ kind: "Text", text: detached(unescaped(raw)) })
     } else if (this.hasValue.current || this.hasInline.current) {
       value = CellType.matchOrElse(
         this.cellType.current,
@@ -573,11 +566,9 @@ export class SheetReader {
           s: () => {
             const written = Str.trim(raw)
             const text = sharedIndex.test(written) ? this.strings[Number(written)] : undefined
-            return text === undefined
-              ? unreadable("sharedString")
-              : XlsxText.make({ kind: "Text", text }, { disableChecks: true })
+            return text === undefined ? unreadable("sharedString") : XlsxText.make({ kind: "Text", text })
           },
-          str: () => XlsxText.make({ kind: "Text", text: detached(unescaped(raw)) }, { disableChecks: true }),
+          str: () => XlsxText.make({ kind: "Text", text: detached(unescaped(raw)) }),
           b: () => {
             const decoded = decodeBoolean(raw)
             return O.match(decoded, { onNone: () => unreadable("boolean"), onSome: (value) => (value ? yes : no) })
@@ -608,7 +599,7 @@ export class SheetReader {
             if (O.isNone(serial) || serial.value > maxSerialOf(this.date1904 ? "1904" : "1900"))
               return unreadable("date")
             if (!style.dated) style = shortDate
-            return XlsxDate.make({ kind: "Date", serial: serial.value }, { disableChecks: true })
+            return XlsxDate.make({ kind: "Date", serial: serial.value })
           }
         },
         // A number, which is also what a cell of no type or of a type nobody knows holds.
@@ -619,8 +610,8 @@ export class SheetReader {
           if (O.isNone(decoded)) return unreadable("number")
           const number = decoded.value
           return style.dated && S.is(XlsxSerial)(number) && number <= maxSerialOf(this.date1904 ? "1904" : "1900")
-            ? XlsxDate.make({ kind: "Date", serial: number }, { disableChecks: true })
-            : XlsxNumber.make({ kind: "Number", value: number }, { disableChecks: true })
+            ? XlsxDate.make({ kind: "Date", serial: number })
+            : XlsxNumber.make({ kind: "Number", value: number })
         }
       )
     }
@@ -664,4 +655,4 @@ export class SheetReader {
 }
 
 /** A read row as the `XlsxRow` it is. */
-export const toRow = (row: ReadRow): XlsxRow => XlsxRow.make(row, { disableChecks: true })
+export const toRow = (row: ReadRow): XlsxRow => XlsxRow.make(row)

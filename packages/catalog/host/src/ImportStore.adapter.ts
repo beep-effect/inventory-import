@@ -113,9 +113,7 @@ const changePieces = jsonPieces({ of: ChangeInsert, most: chunkRows })
 
 /** Decisions as they travel to SQL, in pieces. */
 const decisionPieces = (set: Readonly<Record<string, RowDecision>>) =>
-  decisionEntryPieces(
-    A.map(R.toEntries(set), ([rowId, json]) => DecisionEntry.make({ rowId, json }, { disableChecks: true }))
-  )
+  decisionEntryPieces(A.map(R.toEntries(set), ([rowId, json]) => DecisionEntry.make({ rowId, json })))
 
 class StoredChangeRow extends S.Opaque<StoredChangeRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -399,7 +397,7 @@ export const ImportStoreD1 = Layer.effect(
         organizationId: OrganizationId
       ): Effect.fn.Return<{ readonly rows: number; readonly cells: number }, StorageUnavailable> {
         return yield* columns
-          .findFixed(Scope.make({ org: organizationId, id: self }, { disableChecks: true }))
+          .findFixed(Scope.make({ org: organizationId, id: self }))
           .pipe(storageRefused({ step: "Imports.fixed", during: "read" }))
       })
     )
@@ -430,7 +428,7 @@ export const ImportStoreD1 = Layer.effect(
         self: string,
         organizationId: OrganizationId
       ): Effect.fn.Return<O.Option<Draft>, StorageUnavailable> {
-        return yield* findDraft(Scope.make({ org: organizationId, id: self }, { disableChecks: true })).pipe(
+        return yield* findDraft(Scope.make({ org: organizationId, id: self })).pipe(
           storageRefused({ step: "Imports.find", during: "read" })
         )
       })
@@ -441,7 +439,7 @@ export const ImportStoreD1 = Layer.effect(
         self: string,
         organizationId: OrganizationId
       ): Effect.fn.Return<ReadonlyArray<RowOutcome>, StorageUnavailable> {
-        return yield* findOutcomes(Scope.make({ org: organizationId, id: self }, { disableChecks: true })).pipe(
+        return yield* findOutcomes(Scope.make({ org: organizationId, id: self })).pipe(
           storageRefused({ step: "Imports.outcomes", during: "read" })
         )
       })

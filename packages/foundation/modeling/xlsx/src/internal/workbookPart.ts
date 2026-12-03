@@ -461,9 +461,5 @@ export const open = Effect.fnUntraced(function* (input: {
     }
     dropped.push(XlsxDroppedPart.make({ path, kind: droppedKindOf(path) }))
   }
-  // The parser has already checked the workbook's metadata and limits at their boundaries.
-  return Opened.make(
-    { bytes, limits, dateSystem, sheets, styles: styled.styles, strings, dropped },
-    { disableChecks: true }
-  )
+  return Opened.make({ bytes, limits, dateSystem, sheets, styles: styled.styles, strings, dropped })
 })

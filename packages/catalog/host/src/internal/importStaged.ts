@@ -35,10 +35,9 @@ export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" |
         organizationId: OrganizationId
       ): Effect.fn.Return<StagedTable, S.SchemaError | SqlError.SqlError> {
         const head = yield* Draft.stagedHead(draft)
-        const chunks = yield* findChunks(Scope.make({ org: organizationId, id: draft.id }, { disableChecks: true }))
+        const chunks = yield* findChunks(Scope.make({ org: organizationId, id: draft.id }))
         const rows = A.flatMap(chunks, (chunk) => chunk.rowsJson)
-        // Decoded from what is stored: not checked again.
-        return StagedTable.make({ ...head, rows }, { disableChecks: true })
+        return StagedTable.make({ ...head, rows })
       },
       storageRefused({ step: "Imports.table", during: "read" })
     )
@@ -51,8 +50,8 @@ export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" |
         importId: string,
         organizationId: OrganizationId
       ): Effect.fn.Return<StoredDecisions, S.SchemaError | SqlError.SqlError> {
-        const saves = yield* findSaves(Scope.make({ org: organizationId, id: importId }, { disableChecks: true }))
-        const rows = yield* findDecisions(Scope.make({ org: organizationId, id: importId }, { disableChecks: true }))
+        const saves = yield* findSaves(Scope.make({ org: organizationId, id: importId }))
+        const rows = yield* findDecisions(Scope.make({ org: organizationId, id: importId }))
         return StoredDecisions.fromRows({ rows, saves: O.map(A.head(saves), (row) => row.saves) })
       },
       storageRefused({ step: "Imports.decisions", during: "read" })

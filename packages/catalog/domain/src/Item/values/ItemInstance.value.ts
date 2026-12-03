@@ -5,7 +5,9 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { OrganizationKey, SkuKey } from "../ItemText.schema.ts"
 
@@ -66,3 +68,14 @@ export type ItemInstanceId = typeof ItemInstanceId.Type
 export declare namespace ItemInstanceId {
   export type Encoded = `${string}/${string}`
 }
+
+/**
+ * The organization an item's instance names: its text before the first `/`. The organization's id holds no `/`
+ * (`ItemInstanceId`), so for every instance `itemKeyOf` makes it is the organization `ItemInstanceId` reads. It is
+ * total, so `ItemRows` routes every event to a key: an instance with no `/` names itself, and the store, which checks
+ * that a write's item is the organization's, dies on it with nothing written.
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const organizationOfItem = (item: ItemInstance): string => A.headNonEmpty(Str.split(item, "/"))

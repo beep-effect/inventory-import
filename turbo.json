@@ -1044,6 +1044,9 @@
       ],
       "outputs": []
     },
+    // No tracked file is one `.gitignore` names (`beep laws tracked-ignored`). What is tracked lives in git's index, not
+    // in a file turbo hashes (`git rm --cached` changes nothing on disk), so the task is never cached.
+    "//#tracked-ignored:check": { "cache": false },
     // No `try` statement is written (`beep laws try`), in the code or in a doc comment's example, read from each file's
     // own syntax tree: every code file git would commit is an input, in a folder nobody listed too (`.claude` and
     // `.codex` among them), with `.gitignore`, `bun.lock` (the parser's version) and the law's own source. Left out

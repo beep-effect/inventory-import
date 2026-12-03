@@ -289,8 +289,9 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
       )
       // A piece: its items sent side by side, the steps of one item one after another in the walk's order (a removal
       // finds the item back on its create's version), then one wait until `ItemRows` has written every row changed, so
-      // the walk is recorded only once the stored rows a later read sees are there. What each step did is kept in the
-      // walk's order.
+      // the walk is recorded only once the stored rows a later read sees are there. Each step's wait follows its item's
+      // events to the organization's key of `ItemRows` and holds until that key has handled them. What each step did
+      // is kept in the walk's order.
       const walkPiece = Effect.fn("TakeBackItems.walkPiece")(function* (
         piece: ReadonlyArray<Step>
       ): Effect.fn.Return<ReadonlyArray<Walked>> {

@@ -3,8 +3,8 @@ name: Reference point
 # The reference point (docs/reference.md): the branch `reference`, the commit another project's agent reads this
 # repository at. Only a push run of CI on main that passed moves it, and only forward: an older commit's run that
 # passes after a newer one's leaves it where it is (`bun run beep ci reference`). A failed or cancelled run moves
-# nothing. The ruleset "reference point" (packages/infra/src/GitHub.stack.ts) refuses every other push to the branch,
-# an admin's too: GitHub Actions is its one bypass.
+# nothing. The ruleset "reference point" (packages/infra/src/GitHub.stack.ts) refuses the branch's deletion and every
+# rewrite, an admin's too, with no bypass; a push forward is not refused, this job's included.
 #
 # GitHub runs a `workflow_run` workflow from the default branch: this file as main has it, with main as its ref. The
 # trigger's `branches: [main]` reads only the branch's name, so a pull request from a fork's own `main` starts it too;

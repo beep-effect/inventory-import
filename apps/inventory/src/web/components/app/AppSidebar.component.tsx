@@ -32,7 +32,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
-import { sessionView, switchOrganization } from "@inventory/access-web/Session/Session.atoms"
+import { sessionView, switchOrganization, switching } from "@inventory/access-web/Session/Session.atoms"
 import { signInAs, signOut } from "@inventory/access-web/Session/Session.browser"
 import { toastCause, toastError } from "@inventory/client/Toast.browser"
 import { linkTo, navigate } from "@inventory/ui/Route.browser"
@@ -160,6 +160,8 @@ const signOutSaid = Atom.fn(() =>
 function OrganizationPicker() {
   const { actor: member, organizations } = useAtomValue(sessionView)
   const switchTo = useAtomSet(switchSaid)
+  // Locked from the press until the session answers for the organization chosen (Benjamin, 2026-12-01).
+  const locked = useAtomValue(switching)
   const { isMobile } = useSidebar()
   if (O.isNone(member)) return null
   const actor = member.value
@@ -167,9 +169,10 @@ function OrganizationPicker() {
     <SidebarMenu>
       <SidebarMenuItem>
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
+          <DropdownMenuTrigger asChild disabled={locked}>
             <SidebarMenuButton
               size="lg"
+              disabled={locked}
               tooltip={actor.organizationName}
               aria-label={`${actor.organizationName}, ${roleWords[actor.role]}. Choose an organization`}
             >
@@ -194,8 +197,9 @@ function OrganizationPicker() {
               {A.map(organizations, (organization) => (
                 <DropdownMenuItem
                   key={organization.id}
+                  disabled={locked}
                   onSelect={() => {
-                    if (organization.id !== actor.organizationId) {
+                    if (!locked && organization.id !== actor.organizationId) {
                       navigate(addressInAnother(window.location), { replace: false })
                       // The server checks the membership, so the switch is not shown before it answers: it says
                       // what it is doing, and the pages show their skeletons once it has.

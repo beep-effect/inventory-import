@@ -199,22 +199,20 @@ const statementExportNames = (statement: Node): ReadonlyArray<string> => {
   return A.empty()
 }
 
+// `SchemaDoc` holds no check over its two options, so its make refuses nothing.
 const statementDoc = (statement: Node): O.Option<SchemaDoc> =>
   pipe(
     Node.isJSDocable(statement) ? A.last(statement.getJsDocs()) : O.none(),
     O.map((doc) =>
-      SchemaDoc.make(
-        {
-          summary: jsDocSummary(doc.getDescription()),
-          category: pipe(
-            A.findFirst(doc.getTags(), (tag) => tag.getTagName() === "category"),
-            O.flatMap((tag) => O.fromNullishOr(tag.getCommentText())),
-            O.map(Str.trim),
-            O.filter(Str.isNonEmpty)
-          )
-        },
-        { disableChecks: true }
-      )
+      SchemaDoc.make({
+        summary: jsDocSummary(doc.getDescription()),
+        category: pipe(
+          A.findFirst(doc.getTags(), (tag) => tag.getTagName() === "category"),
+          O.flatMap((tag) => O.fromNullishOr(tag.getCommentText())),
+          O.map(Str.trim),
+          O.filter(Str.isNonEmpty)
+        )
+      })
     )
   )
 

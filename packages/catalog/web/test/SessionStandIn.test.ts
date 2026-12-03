@@ -14,6 +14,7 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { memberKey } from "@inventory/client/Member.atoms"
 import { settle } from "@inventory/client/TestWorld"
+import { MemberKey } from "@inventory/kernel/Member"
 
 import { registryOnTestClock, registryStart } from "./support/catalog.ts"
 import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
@@ -22,7 +23,7 @@ interface SignedInPage {
   readonly session: ReturnType<typeof sessionStandIn>
   readonly registry: AtomRegistry.AtomRegistry
   readonly ask: () => void
-  readonly who: () => string
+  readonly who: () => O.Option<MemberKey>
 }
 
 /** Dana's page, in Prairie, on the test's clock, and how to ask who is signed in again. */
@@ -63,7 +64,7 @@ describe("the person's own switch, as the tests' page has it", () => {
       yield* settle
       yield* t.session.answer(danaInNorthline)
       yield* settle
-      expect([t.session.left.times, t.who()]).toEqual([0, "mem_dana_northline/org_northline"])
+      expect([t.session.left.times, t.who()]).toEqual([0, O.some(MemberKey.make("mem_dana_northline/org_northline"))])
     })
   )
 
@@ -76,7 +77,7 @@ describe("the person's own switch, as the tests' page has it", () => {
       yield* settle
       yield* t.session.answer(marcusInNorthline)
       yield* settle
-      expect([t.session.left.times, t.who()]).toEqual([1, "mem_dana/org_prairie"])
+      expect([t.session.left.times, t.who()]).toEqual([1, O.some(MemberKey.make("mem_dana/org_prairie"))])
     })
   )
 
@@ -89,7 +90,7 @@ describe("the person's own switch, as the tests' page has it", () => {
       yield* settle
       yield* t.session.answer(danaInNorthline)
       yield* settle
-      expect([t.session.left.times, t.who()]).toEqual([0, "mem_dana_northline/org_northline"])
+      expect([t.session.left.times, t.who()]).toEqual([0, O.some(MemberKey.make("mem_dana_northline/org_northline"))])
       t.ask()
       yield* settle
       yield* t.session.answer(marcusInNorthline)
@@ -107,7 +108,7 @@ describe("the person's own switch, as the tests' page has it", () => {
       yield* settle
       yield* t.session.answer(memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" }))
       yield* settle
-      expect([t.session.left.times, t.who()]).toEqual([0, "mem_dana/org_prairie"])
+      expect([t.session.left.times, t.who()]).toEqual([0, O.some(MemberKey.make("mem_dana/org_prairie"))])
       t.ask()
       yield* settle
       yield* t.session.answer(danaInNorthline)

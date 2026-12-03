@@ -29,7 +29,7 @@ import type { HttpEffect } from "alchemy/Http"
 import type { MemoryDB } from "better-auth/adapters/memory"
 
 import { MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
-import { notMatched } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
@@ -209,7 +209,9 @@ export const at = (path: string): string => `http://model${path}`
 export const stageRequest = Effect.fnUntraced(function* (
   importId: ImportId
 ): Effect.fn.Return<StageImport.Command, S.SchemaError> {
-  const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(A.map(fields, (field) => notMatched({ field }))))
+  const columns = yield* S.encodeEffect(ColumnsText)(
+    fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.none.make({ field })))
+  )
   return yield* StageImport.Command.makeEffect({ importId, fileName: "items.csv", rows: 3, columns }).pipe(
     Effect.mapError((issue) => new S.SchemaError(issue))
   )

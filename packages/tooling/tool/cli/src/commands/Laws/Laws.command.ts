@@ -63,6 +63,8 @@ import {
   nativeArrays,
   nativeArraysSentence
 } from "./IdiomRules.check.ts"
+import { internals } from "./Internals.check.ts"
+import { InternalsRule, internalsSentence } from "./Internals.schema.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
 import {
   literalAliases,
@@ -107,6 +109,7 @@ import { silenced, silencedSentence } from "./Silenced.check.ts"
 import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
 import { tags, tagsSentence } from "./Tags.check.ts"
 import { throwSentence, throwStatements } from "./Throw.check.ts"
+import { trackedIgnored, trackedIgnoredSentence } from "./TrackedIgnored.check.ts"
 import { trySentence, tryStatements } from "./Try.check.ts"
 import { unchecked, uncheckedSentence } from "./Unchecked.check.ts"
 import { unions, unionsSentence } from "./Unions.check.ts"
@@ -505,6 +508,33 @@ export const importsCommand = Command.make("imports", { write, check, files }, (
       does: "The Effect imports (`imports:fix` repairs code)"
     })
   ])
+)
+
+/**
+ * `laws internals`: each place a workspace breaks a rule of docs/standards/internals.md. The reader of
+ * goals/public-surface: it reports and refuses nothing until that goal's step 13.
+ */
+export const internalsCommand = Command.make(
+  "internals",
+  {
+    rule: Flag.Literals("rule", InternalsRule.literals).pipe(
+      Flag.withDescription("One rule's breaks only"),
+      Flag.optional
+    ),
+    workspaces: Flag.Boolean("workspaces").pipe(
+      Flag.withDescription("Also a line for each workspace: its keys and its files by what they are"),
+      Flag.withDefault(false)
+    ),
+    files: Flag.Boolean("files").pipe(
+      Flag.withDescription("Also a line for each file: public, internal, test, vendored or generated"),
+      Flag.withDefault(false)
+    )
+  },
+  (flags) => Effect.flatMap(internals(flags), emit(internalsSentence))
+).pipe(
+  Command.withDescription(
+    "Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line; a report"
+  )
 )
 
 /** `laws keys`: no key-shaped string in any file git would commit. */
@@ -999,6 +1029,20 @@ export const throwCommand = Command.make("throw", {}, () =>
   ])
 )
 
+/** `laws tracked-ignored`: no tracked file is one `.gitignore` names. */
+export const trackedIgnoredCommand = Command.make("tracked-ignored", {}, () =>
+  Effect.flatMap(trackedIgnored(), emit(trackedIgnoredSentence))
+).pipe(
+  Command.withDescription("No tracked file is one .gitignore names"),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`tracked-ignored:check`",
+      does: "No tracked file is one `.gitignore` names (`git ls-files -ci --exclude-standard` prints nothing): a generated file stays out of git, so two lanes that each write it never meet there"
+    })
+  ])
+)
+
 /** `laws try`: no `try` statement in any code file git would commit, its doc comments' examples included. */
 export const tryCommand = Command.make("try", {}, () => Effect.flatMap(tryStatements(), emit(trySentence))).pipe(
   Command.withDescription(
@@ -1181,6 +1225,7 @@ export const lawsCommand = Command.make("laws").pipe(
     fnReturnCommand,
     formatHookCommand,
     importsCommand,
+    internalsCommand,
     keysCommand,
     literalAliasesCommand,
     loggersCommand,
@@ -1219,6 +1264,7 @@ export const lawsCommand = Command.make("laws").pipe(
     testAssertsCommand,
     testBodiesCommand,
     throwCommand,
+    trackedIgnoredCommand,
     tryCommand,
     uncheckedCommand,
     unionsCommand,

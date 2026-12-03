@@ -127,12 +127,12 @@ describe("a return to a screen", () => {
       const t = yield* world
       t.leave()
       yield* libraryTimePasses("2 seconds")
-      expect(heldReadMembers()).toContain("")
+      expect(heldReadMembers()).toContainEqual(O.none())
       yield* TestClock.adjust("5 minutes")
       yield* settle
-      expect(heldReadMembers()).toContain("")
+      expect(heldReadMembers()).toContainEqual(O.none())
       yield* libraryTimePasses("200 millis")
-      expect(heldReadMembers()).not.toContain("")
+      expect(heldReadMembers()).not.toContainEqual(O.none())
       t.mount()
       expect(AsyncResult.isInitial(t.registry.get(t.rows))).toBe(true)
       yield* settle

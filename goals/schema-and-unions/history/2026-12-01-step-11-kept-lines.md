@@ -28,19 +28,20 @@ now. Two had been moved by other work and are `moved` now: catalog-domain 163 (q
 below with the rest.
 
 **For Benjamin.** The kept lines are his to see before the goal closes (SPEC, "Each kept line has its reason").
-Three groups ask more than a look:
+He saw them at 5acc7426 and chose to move the 18 lines no lane had moved before the close
+([decision](../decisions/2026-12-03-move-the-18-first.md)). Nine are moved: catalog-contract's hand makers
+(5, 7, 8, 10, 12; #739) and the page's member key as an Option (client 2, app-inventory 41 and 42, access-host 2;
+#740). The other nine, catalog-domain's `Problem`, `Proposal` and `redoes` shapes that catalog-web reads flat
+(1, 2, 106, 120, 124, 128, 132, 137, 144), move once ui-grammar step 12 (catalog-web) has merged.
 
-- **18 lines: no lane moved them.** The change was in reach and nobody made it: catalog-contract's hand makers
-  still called beside `X.cases` (5, 7, 8, 10, 12), the client's `""` member key that no reader turned into an
-  Option (client 2, app-inventory 41 and 42, access-host 2), and catalog-domain's `Problem`, `Proposal` and
-  `redoes` shapes that catalog-web reads flat (1, 2, 106, 120, 124, 128, 132, 137, 144). None is a product
-  question; each could be a later lane.
+Two more groups ask more than a look:
+
 - **15 lines are left to another goal's open work** on the same code: ui-grammar step 12 (the draft machine's
   rename and `ImportPage`'s split, still todo), step 13 (`AppPath`), and alchemy-domain-uptake's web-19 (the draft's
-  saves as a queue, doing).
+  saves as a queue, doing). They stay kept as written.
 - **12 lines are "Not a finding"**: they say a census premise was wrong.
 
-420 lines are kept in 21 census files. By reason:
+411 lines are kept in 21 census files. By reason:
 
 | Reason | Lines |
 | --- | --- |
@@ -49,7 +50,7 @@ Three groups ask more than a look:
 | The lock: families E to G, kept for Benjamin's later round (2026-12-03) | 4 |
 | The lock: family H, as it is (Benjamin, 2026-12-02) | 6 |
 | The lock: step 9 moved part of the line, and no family names the rest | 8 |
-| No lane moved it: the change was in reach, and its callers were left as they are | 18 |
+| No lane moved it: the change was in reach, and its callers were left as they are | 9 |
 | Left to another goal's open work on the same code (ui-grammar steps 12 and 13, alchemy-domain-uptake's web-19) | 15 |
 | A decision keeps the shape (schemas admitting impossible states; the `Field` registry) | 6 |
 | The model prover reads it only as written | 7 |
@@ -86,13 +87,9 @@ Three groups ask more than a look:
 
 - [catalog-domain](../census/catalog-domain.md): 17, 21, 38, 39, 41, 43, 61, 115
 
-## No lane moved it: the change was in reach, and its callers were left as they are (18)
+## No lane moved it: the change was in reach, and its callers were left as they are (9)
 
-- [access-host](../census/access-host.md): 2
-- [app-inventory](../census/app-inventory.md): 41, 42
-- [catalog-contract](../census/catalog-contract.md): 5, 7, 8, 10, 12
 - [catalog-domain](../census/catalog-domain.md): 1, 2, 106, 120, 124, 128, 132, 137, 144
-- [client](../census/client.md): 2
 
 ## Left to another goal's open work on the same code (ui-grammar steps 12 and 13, alchemy-domain-uptake's web-19) (15)
 

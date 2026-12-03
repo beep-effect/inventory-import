@@ -283,7 +283,7 @@ layer(
   )
 
   it.effect(
-    "lets no one but GitHub Actions make, move, rewrite or delete the reference point, an admin neither",
+    "lets no one rewrite or delete the reference point, an admin neither, with no bypass",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, Effect.Services<typeof declarations>> {
       const stack = yield* declarations
       expect(resourceProps(stack, "ReferencePoint")).toEqual({
@@ -293,9 +293,6 @@ layer(
         target: "branch",
         enforcement: "active",
         conditions: { include: ["refs/heads/reference"] },
-        bypassActors: [{ actorType: "Integration", actorId: 15368, bypassMode: "always" }],
-        creation: true,
-        update: true,
         deletion: true,
         nonFastForward: true
       })

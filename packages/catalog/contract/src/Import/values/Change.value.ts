@@ -204,11 +204,3 @@ export const changeToStored = (change: Change): StoredChange & { readonly decide
   basis: changeBasis(change),
   confidence: changeConfidence(change)
 })
-
-/** A value a form-only rule wrote. */
-export const appliedByRule = (change: Omit<AppliedByRule, "how" | "brand">): Change => AppliedByRule.make(change)
-/** A proposal the person accepted. */
-export const acceptedProposal = (change: Omit<AcceptedProposal, "how" | "brand">): Change =>
-  AcceptedProposal.make(change)
-/** A value the person typed or chose. */
-export const typedChange = (change: Omit<TypedValue, "how" | "brand">): Change => TypedValue.make(change)

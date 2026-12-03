@@ -18,7 +18,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import { decisionFromFlags, editsInFieldOrder } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { hasKeep, isLeftOut } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import { RowPlace, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
@@ -40,7 +40,11 @@ const label = (field: string): string =>
  */
 const decided = (decision: RowDecision): string => {
   const parts = [
-    ...(isLeftOut(decision) ? ["left out"] : hasKeep(decision) ? ["kept over the other row with its SKU"] : []),
+    ...(RowPlace.guards.leftOut(decision.place)
+      ? ["left out"]
+      : hasKeep(decision)
+        ? ["kept over the other row with its SKU"]
+        : []),
     ...StoredChoice.match(decision.stored, {
       undecided: (): ReadonlyArray<string> => [],
       keep: () => ["kept the stored item"],
