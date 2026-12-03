@@ -31,11 +31,9 @@ import type { ModelPolicy, OpenRouterSettings } from "./OpenRouter.config.ts"
 import type { ModelUnavailable } from "./OpenRouter.errors.ts"
 import type { AnswerSchema, ModelAnswer, ModelPrompt, ModelStatus } from "./OpenRouter.schema.ts"
 import { ModelAccess, modelAccessOf, modelStatusOf } from "./OpenRouter.schema.ts"
-import { $OpenrouterId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import { offService } from "./internal/offService.ts"
 import { ask } from "./internal/plan.ts"
-
-const $I = $OpenrouterId.create("OpenRouter")
 
 type TokenCapped<A, E, R> = Effect.Effect<A, E, R> | Effect.Effect<A, E, Exclude<R, OpenRouterLanguageModel.Config>>
 
@@ -72,7 +70,7 @@ export interface OpenRouterShape {
  *
  * @category services
  */
-export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($I`OpenRouter`) {
+export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($I.id("OpenRouter")) {
   /**
    * The service from the settings: on, it builds an `OpenRouterClient` with the key over the given `HttpClient`; off,
    * it builds nothing and every call fails with `noKey`.
