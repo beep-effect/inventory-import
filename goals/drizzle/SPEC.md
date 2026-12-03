@@ -105,7 +105,7 @@ a file sees nothing change, and no stored row is changed or lost.
       Drizzle can express the statement; what stays raw is listed with its reason in `docs/standards/tables.md`.
 - [x] The root forwards `bun run db:migrate` and `bun run db:make-migrations`. The app has both and `bun run db:studio`,
       each with a row in `docs/commands.md`.
-- [ ] Studio opens the `bun run dev` database on 127.0.0.1 and shows the `item` table, seen on screen.
+- [x] Studio opens the `bun run dev` database on 127.0.0.1 and shows the `item` table, seen on screen.
 - [x] `bun run check` refuses `drizzle-orm` in a contract, domain, kernel or web package (test).
 - [ ] The messy sample through Confirm on a fresh database stores 155 items, a take-back removes them, and a second
       import adds nothing, seen on screen at close.

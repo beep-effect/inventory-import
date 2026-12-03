@@ -5,7 +5,9 @@
  */
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
+import * as NodeSocketServer from "@effect/platform-node/NodeSocketServer"
 import { expect, layer } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -16,6 +18,12 @@ import type * as PlatformError from "effect/PlatformError"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpClient from "effect/http/HttpClient"
+import type * as HttpClientError from "effect/http/HttpClientError"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
+import * as NetAddress from "effect/net/NetAddress"
+import type * as SocketServer from "effect/socket/SocketServer"
 
 import { App } from "../../cli/src/App.service.ts"
 import type { ToolUnstarted } from "../../cli/src/Cli.errors.ts"
@@ -51,92 +59,187 @@ const fixture = Effect.gen(function* () {
   return { run, app, fs, root, path }
 })
 
-layer(NodeServices.layer, { timeout: "60 seconds" })("local migration commands", (it) => {
-  it.effect(
-    "requires a name, accepts a named no-change generate and checks drift without adding a migration",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      PlatformError.PlatformError | PlatformError.BadArgument | ToolUnstarted,
-      NodeServices.NodeServices | Scope.Scope
-    > {
-      const { run, fs, app, path, root } = yield* fixture
-      const names = yield* fs.readDirectory(app.file("migrations"))
-      const snapshotFile = app.file("migrations", "20261201022556_0014_import_batch_rows", "snapshot.json")
-      const baseline = yield* fs.readFileString(snapshotFile)
-      const missing = yield* run("make-migrations")
-      expect(missing.code).toBe(1)
-      expect(missing.stderr).toContain("Give the migration a name")
-      const generated = yield* run("make-migrations", "--name", "unchanged")
-      expect(generated.code, generated.stderr).toBe(0)
-      expect(generated.stdout).toContain("match the migration snapshot")
-      const checked = yield* run("make-migrations", "--check")
-      expect(checked.code, checked.stderr).toBe(0)
-      const file = path.join(root, "packages/access/host/src/User.table.ts")
-      const text = yield* fs.readFileString(file)
-      yield* fs.writeFileString(file, Str.replace('name: text("name").notNull()', 'name: text("name")')(text))
-      const changed = yield* run("make-migrations", "--check")
-      expect(changed.code).toBe(1)
-      expect(changed.stderr).toContain("user")
-      expect(changed.stderr).toContain("notNull")
-      yield* fs.writeFileString(file, text)
-      const migration = app.file("migrations", "20261201022556_0014_import_batch_rows", "migration.sql")
-      const sql = yield* fs.readFileString(migration)
-      yield* fs.writeFileString(migration, sql + '\nALTER TABLE "user" ADD COLUMN unexpected TEXT;\n')
-      const drift = yield* run("make-migrations", "--check")
-      expect(drift.code).toBe(1)
-      expect(drift.stderr).toContain("user.columns")
-      expect(drift.stderr).toContain("unexpected")
-      const unchanged = yield* fs.readFileString(snapshotFile)
-      expect(unchanged).toBe(baseline)
-      const afterCheck = yield* fs.readDirectory(app.file("migrations"))
-      expect(afterCheck).toEqual(names)
-      const custom = yield* run("make-migrations", "--name", "manual", "--custom")
-      expect(custom.code, custom.stderr).toBe(0)
-      const afterCustom = yield* fs.readDirectory(app.file("migrations"))
-      expect(A.length(afterCustom)).toBe(names.length + 1)
-    })
-  )
-  it.effect(
-    "starts Studio on the loopback address for the selected SQLite file",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      PlatformError.PlatformError | PlatformError.BadArgument | ToolUnstarted,
-      NodeServices.NodeServices | Scope.Scope
-    > {
-      const { app, fs, root, path } = yield* fixture
-      const directory = app.file(".wrangler/state/v3/d1/miniflare-D1DatabaseObject")
-      yield* fs.makeDirectory(directory, { recursive: true })
-      yield* fs.writeFileString(path.join(directory, "inventory.sqlite"), "")
-      const server = yield* app.running({
-        command: "bun",
-        args: ["cli/src/bin.main.ts", "db", "studio", "--target", "vite"],
-        env: { XDG_CONFIG_HOME: path.join(root, "config"), INVENTORY_LOCAL_STATE: app.file(".wrangler/state") }
+layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 seconds" })(
+  "local migration commands",
+  (it) => {
+    it.effect(
+      "refuses drift in SQL-only objects, generated columns and migration ancestry",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        PlatformError.PlatformError | PlatformError.BadArgument | ToolUnstarted,
+        NodeServices.NodeServices | Scope.Scope
+      > {
+        const { run, fs, app } = yield* fixture
+        const name = "20261203151250_0015_reader_settings"
+        const file = app.file("migrations", name, "migration.sql")
+        const original = yield* fs.readFileString(file)
+        for (const [addition, reason] of [
+          ["DROP TABLE itemSearch;", "itemSearch"],
+          ["DROP TRIGGER item_search_insert;", "item_search_insert"],
+          ["CREATE TRIGGER unexpected AFTER INSERT ON item BEGIN SELECT 1; END;", "unexpected"],
+          ["ALTER TABLE user ADD COLUMN lowerName AS (lower(name)) VIRTUAL;", "user.columns"],
+          ["ALTER TABLE user ADD COLUMN lowerName AS (lower(name)) STORED;", "user.columns"],
+          ["PRAGMA foreign_keys = OFF;", "--custom"]
+        ]) {
+          yield* fs.writeFileString(file, original + "\n" + addition)
+          const result = yield* run("make-migrations", "--check")
+          expect(result.stderr, addition).toContain(reason)
+          expect(result.code).toBe(1)
+        }
+        yield* fs.writeFileString(file, original)
+        const fkFile = app.file("migrations", "20261130044507_0012_confirm_plans", "migration.sql")
+        const fk = yield* fs.readFileString(fkFile)
+        yield* fs.writeFileString(fkFile, Str.replace("DEFERRABLE INITIALLY DEFERRED", "")(fk))
+        expect((yield* run("make-migrations", "--check")).stderr).toContain("DEFERRABLE INITIALLY DEFERRED")
+        yield* fs.writeFileString(fkFile, fk)
+        const snapshot = app.file("migrations", name, "snapshot.json")
+        const json = yield* fs.readFileString(snapshot)
+        yield* fs.writeFileString(
+          snapshot,
+          Str.replace("c4b8eaa4-4a67-4e8a-a071-56062d08775b", "ffffffff-ffff-4fff-8fff-ffffffffffff")(json)
+        )
+        expect((yield* run("make-migrations", "--check")).stderr).toContain("parent")
       })
-      const address = yield* server.said.pipe(
-        Stream.splitLines,
-        Stream.filter(Str.includes("Studio is running at")),
-        Stream.runHead
-      )
-      expect(address).toEqual(O.some("Studio is running at http://127.0.0.1:4983"))
-    })
-  )
-  it.effect(
-    "refuses each missing local SQLite file and identifies the target directory",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      PlatformError.PlatformError | PlatformError.BadArgument | ToolUnstarted,
-      NodeServices.NodeServices | Scope.Scope
-    > {
-      const { run } = yield* fixture
-      for (const [target, folder] of [
-        ["dev", ".alchemy/local/d1"],
-        ["vite", ".wrangler/state/v3/d1"]
-      ] as const) {
-        const result = yield* run("studio", "--target", target)
-        expect(result.code).toBe(1)
-        expect(result.stderr).toContain(folder)
-        expect(result.stderr).toContain("found 0")
-      }
-    })
-  )
-})
+    )
+    it.effect(
+      "discovers new hosts, diagnoses invalid declarations and snapshots a hand-written rename",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        PlatformError.PlatformError | PlatformError.BadArgument | ToolUnstarted,
+        NodeServices.NodeServices | Scope.Scope
+      > {
+        const { run, fs, app, path, root } = yield* fixture
+        const directory = path.join(root, "packages/review/host/src/nested")
+        yield* fs.makeDirectory(directory, { recursive: true })
+        const extra = path.join(directory, "Probe.table.ts")
+        yield* fs.writeFileString(
+          extra,
+          'import {sqliteTable,text} from "drizzle-orm/sqlite-core"; export const probe = sqliteTable("probe",{id:text("id")})'
+        )
+        expect((yield* run("make-migrations", "--check")).stderr).toContain("probe")
+        yield* fs.remove(extra)
+        const user = path.join(root, "packages/access/host/src/User.table.ts")
+        const source = yield* fs.readFileString(user)
+        yield* fs.writeFileString(user, Str.replace('image: text("image")', 'image: text("name")')(source))
+        const invalid = yield* run("make-migrations", "--name", "invalid")
+        expect(invalid.code).toBe(1)
+        expect(invalid.stderr).toContain("name")
+        yield* fs.writeFileString(user, Str.replace('image: text("image")', 'photo: text("photo")')(source))
+        const rename = yield* run("make-migrations", "--name", "rename_photo")
+        expect(rename.stderr).toContain("--name rename_photo --custom")
+        const custom = yield* run("make-migrations", "--name", "rename_photo", "--custom")
+        expect(custom.code, custom.stderr).toBe(0)
+        const folders = yield* fs.readDirectory(app.file("migrations"))
+        const [folder] = A.filter(folders, Str.endsWith("_rename_photo"))
+        assertDefined(folder)
+        yield* fs.writeFileString(
+          app.file("migrations", folder, "migration.sql"),
+          "ALTER TABLE user RENAME COLUMN image TO photo;"
+        )
+        const checked = yield* run("make-migrations", "--check")
+        expect(checked.code, checked.stderr).toBe(0)
+      })
+    )
+    it.effect(
+      "requires a name, accepts a named no-change generate and checks drift without adding a migration",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        PlatformError.PlatformError | PlatformError.BadArgument | ToolUnstarted,
+        NodeServices.NodeServices | Scope.Scope
+      > {
+        const { run, fs, app, path, root } = yield* fixture
+        const names = yield* fs.readDirectory(app.file("migrations"))
+        const snapshotFile = app.file("migrations", "20261201022556_0014_import_batch_rows", "snapshot.json")
+        const baseline = yield* fs.readFileString(snapshotFile)
+        const missing = yield* run("make-migrations")
+        expect(missing.code).toBe(1)
+        expect(missing.stderr).toContain("Give the migration a name")
+        const generated = yield* run("make-migrations", "--name", "unchanged")
+        expect(generated.code, generated.stderr).toBe(0)
+        expect(generated.stdout).toContain("match the migration snapshot")
+        const checked = yield* run("make-migrations", "--check")
+        expect(checked.code, checked.stderr).toBe(0)
+        const file = path.join(root, "packages/access/host/src/User.table.ts")
+        const text = yield* fs.readFileString(file)
+        yield* fs.writeFileString(file, Str.replace('name: text("name").notNull()', 'name: text("name")')(text))
+        const changed = yield* run("make-migrations", "--check")
+        expect(changed.code).toBe(1)
+        expect(changed.stderr).toContain("user")
+        expect(changed.stderr).toContain("notNull")
+        yield* fs.writeFileString(file, text)
+        const migration = app.file("migrations", "20261201022556_0014_import_batch_rows", "migration.sql")
+        const sql = yield* fs.readFileString(migration)
+        yield* fs.writeFileString(migration, sql + '\nALTER TABLE "user" ADD COLUMN unexpected TEXT;\n')
+        const drift = yield* run("make-migrations", "--check")
+        expect(drift.code).toBe(1)
+        expect(drift.stderr).toContain("user.columns")
+        expect(drift.stderr).toContain("unexpected")
+        const unchanged = yield* fs.readFileString(snapshotFile)
+        expect(unchanged).toBe(baseline)
+        const afterCheck = yield* fs.readDirectory(app.file("migrations"))
+        expect(afterCheck).toEqual(names)
+        const custom = yield* run("make-migrations", "--name", "manual", "--custom")
+        expect(custom.code, custom.stderr).toBe(0)
+        const afterCustom = yield* fs.readDirectory(app.file("migrations"))
+        expect(A.length(afterCustom)).toBe(names.length + 1)
+      })
+    )
+    it.effect(
+      "starts Studio on the loopback address for the selected SQLite file",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | PlatformError.PlatformError
+        | PlatformError.BadArgument
+        | ToolUnstarted
+        | SocketServer.SocketServerError
+        | HttpClientError.HttpClientError,
+        NodeServices.NodeServices | Scope.Scope | HttpClient.HttpClient
+      > {
+        const { app, fs, root, path } = yield* fixture
+        const directory = app.file("../../.alchemy/local/d1/cloudflare-runtime-D1DatabaseObject")
+        const port = yield* NodeSocketServer.make({ port: 0, host: "127.0.0.1" }).pipe(
+          Effect.map((socket) => (NetAddress.isInetAddress(socket.address) ? socket.address.port : 0)),
+          Effect.scoped
+        )
+        yield* fs.makeDirectory(directory, { recursive: true })
+        yield* fs.writeFileString(path.join(directory, "inventory.sqlite"), "")
+        yield* fs.writeFileString(path.join(directory, "metadata.sqlite"), "")
+        const server = yield* app.running({
+          command: "bun",
+          args: ["cli/src/bin.main.ts", "db", "studio", "--target", "dev"],
+          env: { XDG_CONFIG_HOME: path.join(root, "config"), INVENTORY_STUDIO_PORT: String(port) }
+        })
+        const address = yield* server.said.pipe(
+          Stream.splitLines,
+          Stream.filter(Str.includes("Studio is running at")),
+          Stream.runHead
+        )
+        expect(address).toEqual(O.some(`Studio is running at http://127.0.0.1:${port}`))
+        const response = yield* HttpClientRequest.post(`http://127.0.0.1:${port}/`).pipe(
+          HttpClientRequest.bodyText('{"type":"init"}', "application/json"),
+          HttpClient.execute
+        )
+        expect(response.status).toBe(200)
+      })
+    )
+    it.effect(
+      "refuses each missing local SQLite file and identifies the target directory",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        PlatformError.PlatformError | PlatformError.BadArgument | ToolUnstarted,
+        NodeServices.NodeServices | Scope.Scope
+      > {
+        const { run } = yield* fixture
+        for (const [target, folder] of [
+          ["dev", ".alchemy/local/d1"],
+          ["vite", ".wrangler/state/v3/d1"]
+        ] as const) {
+          const result = yield* run("studio", "--target", target)
+          expect(result.code).toBe(1)
+          expect(result.stderr).toContain(folder)
+          expect(result.stderr).toContain("found 0")
+        }
+      })
+    )
+  }
+)

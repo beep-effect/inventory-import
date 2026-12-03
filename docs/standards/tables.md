@@ -280,7 +280,7 @@ Each is a command of the app's CLI (`db migrate`, `db make-migrations --name <n>
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-db-scripts-are-app-cli-commands.md);
 [Commands only](commands-only.md)).
 
-Run `bun run db:make-migrations -- --check` to check the snapshot and all migrated tables. CI runs the app's `db:check` task before its type-check. Generate a named migration with `--name add_item_index` or a hand-written one with `--custom`. From the app, `bun run db:studio --target dev` selects Alchemy local and `--target vite` selects Wrangler local. Studio binds to 127.0.0.1 and refuses a missing or ambiguous file.
+Run `bun run db:make-migrations -- --check` to check the snapshot and all migrated tables. CI runs the app's `db:check` task before its type-check. Generate a named migration with `--name add_item_index` or a hand-written one with `--custom`. From the app, `bun run db:studio --target dev` selects Alchemy local and `--target vite` selects Wrangler local. Studio binds to 127.0.0.1 on port 4983 (overridable with `INVENTORY_STUDIO_PORT`) and refuses a missing or ambiguous database after excluding the runtime’s metadata.sqlite. For a rename the generator cannot resolve, use the named custom migration and write the intended SQL. Its snapshot records the new declarations.
 
 Check: `bun run db:make-migrations -- --check`, `bun run check:full`
 

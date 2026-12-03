@@ -10,12 +10,8 @@ import * as A from "effect/Array"
 
 import { defineConfig } from "drizzle-kit"
 
-/** Patterns relative to the workspace that owns the two hosts. */
-export const tableSources = [
-  "packages/access/host/src/*.table.ts",
-  "packages/catalog/host/src/*.table.ts",
-  "packages/access/host/src/Auth.relations.ts"
-]
+/** Patterns relative to the workspace that owns the context hosts. */
+export const tableSources = ["packages/*/host/src/**/*.table.ts", "packages/access/host/src/Auth.relations.ts"]
 
 export default defineConfig({
   dialect: "sqlite",

@@ -26,7 +26,7 @@ import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import { is } from "drizzle-orm"
-import { SQLiteTable } from "drizzle-orm/sqlite-core"
+import { SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core"
 
 import { declaredShape } from "@beep/d1/DrizzleShape"
 
@@ -39,11 +39,14 @@ const Snapshot = S.fromJsonString(
     dialect: S.Literal("sqlite"),
     version: S.Literal("7"),
     id: S.String.check(S.isUUID()),
-    prevIds: S.Array(S.String.check(S.isUUID())),
+    prevIds: S.NonEmptyArray(S.String.check(S.isUUID())),
     renames: S.Array(S.String),
     ddl: S.Array(S.JsonObject)
-  })
+  }),
+  { space: 2 }
 )
+type Snapshot = typeof Snapshot.Type
+
 const fail = (message: string) => CommandFailed.make({ message })
 const failed = (action: string) => (cause: unknown) => fail(`${action}: ${Formatter.format(cause)}`)
 
@@ -57,23 +60,22 @@ interface MigrationsShape {
   readonly studio: (target: "dev" | "vite") => Effect.Effect<void, CommandFailed>
 }
 
-const accounted = [
+const searchTables = [
   "itemSearch",
   "itemSearch_data",
   "itemSearch_idx",
   "itemSearch_content",
   "itemSearch_docsize",
-  "itemSearch_config",
-  "modelCall",
-  "d1_migrations",
-  "__alchemy_migrations",
-  "__drizzle_migrations"
+  "itemSearch_config"
 ]
+const triggers = ["item_search_insert", "item_search_update", "item_search_delete", "confirmPlanGeneration"]
+const accounted = [...searchTables, "modelCall", "d1_migrations", "__alchemy_migrations", "__drizzle_migrations"]
 
 const make = Effect.gen(function* () {
   const app = yield* App
   const path = yield* Path.Path
   const fs = yield* FileSystem.FileSystem
+  const kitSdk = Effect.tryPromise({ try: () => import("drizzle-kit/cli"), catch: failed("Load drizzle-kit") })
   const tables = Effect.gen(function* () {
     const files = yield* fs
       .glob(tableSources, { root: app.file("../..") })
@@ -87,8 +89,40 @@ const make = Effect.gen(function* () {
         }),
       { concurrency: 1 }
     )
-    return R.fromEntries(A.flatMap(modules, (mod: Readonly<Record<string, unknown>>) => R.toEntries(mod)))
+    const imports = R.fromEntries(A.flatMap(modules, (mod: Readonly<Record<string, unknown>>) => R.toEntries(mod)))
+    for (const table of R.values(imports)) {
+      if (!is(table, SQLiteTable)) continue
+      const config = getTableConfig(table)
+      const names = MutableHashSet.empty<string>()
+      for (const column of config.columns) {
+        if (MutableHashSet.has(names, column.name))
+          return yield* fail(
+            `Give each declared column of ${config.name} a distinct SQL name. The name ${column.name} occurs twice.`
+          )
+        MutableHashSet.add(names, column.name)
+      }
+    }
+    const kit = yield* kitSdk
+    const validated = yield* Effect.tryPromise({
+      try: () => kit.exportSql({ config: app.file("drizzle.config.ts") }),
+      catch: failed("Validate the table declarations")
+    })
+    if ("error" in validated)
+      return yield* fail(
+        `Repair the table declarations before generating a snapshot: ${Formatter.format(validated.error)}.`
+      )
+    return imports
   })
+
+  const snapshotOf = (imports: Readonly<Record<string, unknown>>) =>
+    Effect.tryPromise({
+      try: () => import("drizzle-kit/payload/sqlite"),
+      catch: failed("Load the snapshot generator")
+    }).pipe(
+      Effect.flatMap((kit) =>
+        Effect.tryPromise({ try: () => kit.generateDrizzleJson(imports), catch: failed("Read the declared tables") })
+      )
+    )
 
   const generate: MigrationsShape["generate"] = Effect.fn("Migrations.generate")(function* ({
     name,
@@ -96,36 +130,73 @@ const make = Effect.gen(function* () {
   }): Effect.fn.Return<string, CommandFailed> {
     if (!/^[a-z0-9]+(?:_[a-z0-9]+)*$/u.test(name))
       return yield* fail("Give --name a migration name in lower snake_case, such as add_item_index.")
-    const kit = yield* Effect.tryPromise({ try: () => import("drizzle-kit/cli"), catch: failed("Load drizzle-kit") })
+    const imports = yield* tables
+    const kit = yield* kitSdk
     const result = yield* Effect.tryPromise({
       try: () => kit.generate({ config: app.file("drizzle.config.ts"), name, custom }),
       catch: failed("Generate the migration")
     })
     if (S.is(S.Struct({ status: S.Literal("no_changes") }))(result)) return "The tables match the migration snapshot."
-    if ("migration_path" in result) return `Review the migration at ${result.migration_path}.`
+    if ("migration_path" in result) {
+      if (custom) {
+        const current = yield* snapshotOf(imports)
+        const file = path.join(path.dirname(result.migration_path), "snapshot.json")
+        yield* Effect.gen(function* () {
+          const raw = yield* fs.readFileString(file)
+          const snapshot = yield* S.decodeEffect(Snapshot)(raw)
+          const temporary = yield* fs.makeTempFileScoped({ directory: path.dirname(file) })
+          const content = yield* S.encodeEffect(Snapshot)({ ...snapshot, ddl: current.ddl })
+          yield* fs.writeFileString(temporary, content)
+          yield* fs.rename(temporary, file)
+        }).pipe(Effect.scoped, Effect.mapError(failed(`Record the declarations in ${file}`)))
+      }
+      return `Review the migration at ${result.migration_path}.`
+    }
+    if ("unresolved" in result)
+      return yield* fail(
+        `Write the intended SQL with db make-migrations --name ${name} --custom. Review the ambiguous change: ${Formatter.format(result)}`
+      )
     return yield* fail(`Review the schema changes before generating a migration: ${Formatter.format(result)}`)
   })
 
   const check = Effect.gen(function* () {
     const imports = yield* tables
-    const kit = yield* Effect.tryPromise({
-      try: () => import("drizzle-kit/payload/sqlite"),
-      catch: failed("Load drizzle-kit")
-    })
-    const current = yield* Effect.tryPromise({
-      try: () => kit.generateDrizzleJson(imports),
-      catch: failed("Read the declared tables")
-    })
+    const current = yield* snapshotOf(imports)
     const folders = yield* fs.readDirectory(app.file("migrations"))
-    const last = A.last(
-      A.sort(
-        A.filter(folders, (name) => /^\d{14}_/.test(name)),
-        Str.Order
-      )
+    const ordered = A.sort(
+      A.filter(folders, (name) => /^\d{14}_/.test(name)),
+      Str.Order
     )
-    if (O.isNone(last)) return yield* fail("Add a migration folder containing the baseline snapshot.")
-    const snapshot = yield* fs.readFileString(app.file("migrations", last.value, "snapshot.json"))
-    const stored = yield* S.decodeEffect(Snapshot)(snapshot)
+    const baseline = "20261201022556_0014_import_batch_rows"
+    const origin = "00000000-0000-0000-0000-000000000000"
+    const known = MutableHashSet.empty<string>()
+    const leaves = MutableHashSet.empty<string>()
+    let latest = O.none<Snapshot>()
+    for (const folder of ordered) {
+      const migration = yield* fs.readFileString(app.file("migrations", folder, "migration.sql"))
+      if (/^\s*PRAGMA\s+foreign_keys\b/im.test(migration))
+        return yield* fail(`Write the rebuild in ${folder} with --custom and remove PRAGMA foreign_keys.`)
+      const file = app.file("migrations", folder, "snapshot.json")
+      if (folder < baseline && !(yield* fs.exists(file))) continue
+      const raw = yield* fs.readFileString(file)
+      const stored = yield* S.decodeEffect(Snapshot)(raw)
+      const parents = stored.prevIds
+      if (stored.id === origin || MutableHashSet.has(known, stored.id))
+        return yield* fail(`Give the snapshot in ${folder} a unique ID.`)
+      const validParents =
+        folder === baseline
+          ? isDeepStrictEqual(parents, [origin])
+          : A.dedupe(parents).length === parents.length &&
+            A.every(parents, (parent) => MutableHashSet.has(known, parent))
+      if (!validParents) return yield* fail(`Repair the snapshot parent in ${folder}.`)
+      for (const parent of parents) MutableHashSet.remove(leaves, parent)
+      MutableHashSet.add(known, stored.id)
+      MutableHashSet.add(leaves, stored.id)
+      latest = O.some(stored)
+    }
+    if (O.isNone(latest) || MutableHashSet.size(leaves) !== 1)
+      return yield* fail("Resolve the migration snapshot history to one latest snapshot.")
+    const stored = latest.value
     const key = (e: Readonly<Record<string, unknown>>) => Formatter.format([e.table ?? e.name, e.entityType, e.name])
     const previous = MutableHashMap.fromIterable(A.map(stored.ddl, (e) => [key(e), e] as const))
     if (MutableHashMap.size(previous) !== stored.ddl.length)
@@ -152,11 +223,36 @@ const make = Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
       const inventory = yield* SqlSchema.findAll({
         Request: S.Void,
-        Result: S.Struct({ name: S.String }),
+        Result: S.Struct({ name: S.String, type: S.Literals(["trigger", "table"]), sql: S.String }),
         execute: () =>
-          sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*'`
+          sql`SELECT name, type, sql FROM sqlite_master WHERE type IN ('table', 'trigger') AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*'`
       })(undefined)
-      const names = MutableHashSet.fromIterable(A.map(inventory, (row) => row.name))
+      const triggerNames = A.map(
+        A.filter(inventory, (row) => S.is(S.Literal("trigger"))(row.type)),
+        (row) => row.name
+      )
+      if (!isDeepStrictEqual(A.sort(triggerNames, Str.Order), A.sort(triggers, Str.Order)))
+        return yield* fail(
+          `Restore the migration triggers. Expected ${Formatter.format(triggers)}, found ${Formatter.format(triggerNames)}.`
+        )
+      const physical = A.filter(inventory, (row) => S.is(S.Literal("table"))(row.type))
+      const names = MutableHashSet.fromIterable(A.map(physical, (row) => row.name))
+      for (const name of searchTables)
+        if (!MutableHashSet.has(names, name))
+          return yield* fail(`Restore the FTS5 table itemSearch and its shadow ${name}.`)
+      if (!A.some(physical, (row) => row.name === "itemSearch" && /\bUSING\s+fts5\s*\(/i.test(row.sql)))
+        return yield* fail("Restore itemSearch as an FTS5 virtual table.")
+      if (
+        !A.some(
+          physical,
+          (row) =>
+            row.name === "confirmPlanPiece" &&
+            /REFERENCES confirmPlan \(organizationId, commandId\)\s+ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED/i.test(
+              row.sql
+            )
+        )
+      )
+        return yield* fail("Restore the confirmPlanPiece foreign key as DEFERRABLE INITIALLY DEFERRED.")
       for (const table of R.values(imports)) {
         if (!is(table, SQLiteTable)) continue
         const declared = yield* declaredShape(table)
@@ -195,7 +291,10 @@ const make = Effect.gen(function* () {
         .pipe(
           Effect.catchTag("PlatformError", (e) => (e.reason._tag === "NotFound" ? Effect.succeed([]) : Effect.fail(e)))
         )
-      const files = A.filter(entries, (entry) => entry.type === "File" && Str.endsWith(".sqlite")(entry.name))
+      const files = A.filter(
+        entries,
+        (entry) => entry.type === "File" && entry.name !== "metadata.sqlite" && Str.endsWith(".sqlite")(entry.name)
+      )
       const file = A.head(files)
       if (O.isNone(file) || files.length !== 1)
         return yield* fail(
@@ -206,8 +305,10 @@ const make = Effect.gen(function* () {
         try: () => import("drizzle-kit/api-sqlite"),
         catch: failed("Load Studio")
       })
+      const port = yield* Config.Port("INVENTORY_STUDIO_PORT").pipe(Config.withDefault(4983))
       yield* Effect.tryPromise({
-        try: () => kit.startStudioServer(imports, { url: `${directory}/${file.value.name}` }, { host: "127.0.0.1" }),
+        try: () =>
+          kit.startStudioServer(imports, { url: `${directory}/${file.value.name}` }, { host: "127.0.0.1", port }),
         catch: failed("Open the local SQLite file in Studio")
       })
       return yield* Effect.never

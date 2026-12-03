@@ -68,7 +68,11 @@
       "dependsOn": ["transit", "@beep/repo-cli#transit", "encoded:write", "db:check"],
       "outputs": []
     },
-    "@inventory/app#db:check": { "dependsOn": ["transit"], "outputs": [] },
+    "@inventory/app#db:check": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/*/host/src/**/*.table.ts"],
+      "outputs": []
+    },
     // The production build and its identity check. Cloudflare's Vite plugin copies a `.dev.vars` (and a `.env`) it
     // finds beside the app into `dist`, for `vite preview`; that file holds the workstation's secrets, so it is
     // never part of the result turbo stores and may share. `test/TurboCache.test.ts` of the CLI holds these lines.
