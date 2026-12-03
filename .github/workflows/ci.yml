@@ -27,10 +27,28 @@ jobs:
   # one runner's four cores: the two longest tasks each have a runner (`web`, `slow`), the root laws a third (`laws`)
   # and every other package task shares a fourth (`rest`). The job named "Check, test and build" below waits for them
   # and is the name the rule on main requires (packages/infra/src/GitHub.stack.ts).
+  #
+  # `rest` is two halves, a runner each: the CLI and the catalog's domain, whose tests (`@beep/repo-cli#test`, 190 to
+  # 330 s, and `@inventory/catalog-domain#test`, 240 to 260 s cold) are the two longest of the job, and every other
+  # package. On one runner the job's tasks added up to about 1,000 s on a cold run, two at a time, and turbo took
+  # 523 s. A package added later lands in the second half, which names the ones it leaves out.
   rest:
-    name: Check, test and build (all but the two longest)
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      # One half failing does not stop the other: a red run says everything that is wrong.
+      fail-fast: false
+      matrix:
+        include:
+          - half: longest
+            name: Check, test and build of the CLI and the catalog's domain
+            filter: --filter=@beep/repo-cli --filter=@inventory/catalog-domain
+            artifact: turbo-runs-rest-longest
+          - half: others
+            name: Check, test and build (all but the two longest)
+            filter: --filter='!@inventory/catalog-web' --filter='!@beep/repo-cli' --filter='!@inventory/catalog-domain'
+            artifact: turbo-runs-rest
     # A push to main writes the shared cache, through the environment that alone holds the write token and that only
     # main may use; every other run only reads it. Named only once the repository's stack wrote the cache's settings,
     # so no run makes the environment before the stack does (packages/infra/src/TurboCache.rules.ts).
@@ -107,7 +125,7 @@ jobs:
       # A change to documents only runs none of this: the `laws` job reads documents.
       - name: Check, test and build
         if: ${{ steps.profile.outputs.documents != 'true' }}
-        run: bun run beep check packages -- --filter='!@inventory/catalog-web' --summarize --continue --concurrency=2 ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
+        run: bun run beep check packages -- ${{ matrix.filter }} --summarize --continue --concurrency=2 ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
       # Turbo's own time for each task of this job (`--summarize` writes it), kept with the run: what a change to
@@ -117,7 +135,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: turbo-runs-rest
+          name: ${{ matrix.artifact }}
           path: .turbo/runs/*.json
           include-hidden-files: true
           if-no-files-found: warn
