@@ -360,7 +360,7 @@ decisions in `Review/` (`Deciding`, `Undoing`, `DecidingGroup`, `UndoingGroup`);
 two relations, the model's invariants and `sometimes` rules; `Catalog.api.ts` with `CatalogApi`;
 `Actor/Actor.context.ts`, the RequestContext, and `Actor/Session.middleware.ts`, the middleware that provides it. Tests: `test/*.story.test.ts`, `test/*.prove.test.ts`, `test/Catalog.verify.test.ts` with
 `test/Catalog.lock.json`, `test/proving.ts` (`missingRules`), `mutants/`, and the fold in
-`packages/catalog/web/test/ReviewModelFold.fold.test.ts`. Count rules, stories and mutants from those files; do not
+`packages/catalog/web/test/Review/ReviewModelFold*.fold.test.ts`. Count rules, stories and mutants from those files; do not
 copy a number from a document.
 
 In use: Event, Rejection, Command, Aggregate, invariants and transitions, Decision, Relation, Model with its rules,
