@@ -23,8 +23,8 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type { ApiServer } from "@alchemy.run/domain/Api"
 
 import type { HostedModel } from "./HostedModel.schema.ts"
+import type { ApiSegment } from "./HostedModel.schema.ts"
 import { ModelAddress } from "./HostedModel.schema.ts"
-import { ApiSegment } from "./internal/ApiSegment.schema.ts"
 
 /** The two Apis one hosted model serves: what a member's page may send, and what only the site's Worker sends. */
 export type ServedApis = { readonly [segment in ApiSegment]: ApiServer }
