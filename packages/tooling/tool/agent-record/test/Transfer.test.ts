@@ -32,10 +32,10 @@ import * as TestConsole from "effect/testing/TestConsole"
 import { DuckDBInstance } from "@duckdb/node-api"
 import { Miniflare, convertV4MiniflareOptions } from "miniflare"
 
+import type { RebuildStopped } from "@beep/agent-record/AgentRecordTool"
 import { TransferStopped } from "@beep/agent-record/AgentRecordTool"
 import { LocalEnrollmentFromJson } from "@beep/agent-record/LocalEnrollment"
 
-import type { RebuildStopped } from "../src/AgentRecordTool.errors.ts"
 import { sharedRebuild } from "../src/SharedRebuild.task.ts"
 import { enrollCommand, sendCommand, urlOf } from "../src/Transfer.command.ts"
 import { send } from "../src/Transfer.task.ts"

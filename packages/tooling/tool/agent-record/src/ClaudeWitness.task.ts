@@ -96,7 +96,9 @@ const readPart = ({ segment, bytes }: TranscriptPart) => {
     unread("unsupported evidence format")
     return { rows, entries, progress }
   }
-  const recordLine = (raw: Result.Result<string, unknown>, lineNumber: number) => {
+  let lineNumber = 0
+  const recordLine = (raw: Result.Result<string, unknown>) => {
+    lineNumber++
     if (Result.isFailure(raw)) unread(`line ${lineNumber}: invalid UTF-8`)
     else {
       const line = readTranscriptLine(raw.success)
@@ -111,13 +113,11 @@ const readPart = ({ segment, bytes }: TranscriptPart) => {
   const decoder = new TextDecoder("utf-8", { fatal: true })
   const buffer = bytes.value
   let start = 0
-  let lineNumber = 0
   do {
-    const newline = buffer.indexOf(10, start)
-    const end = newline === -1 ? buffer.length : newline
+    let end = start
+    while (end < buffer.length && buffer[end] !== 10) end++
     const raw = Result.try(() => decoder.decode(buffer.subarray(start, end)))
-    lineNumber++
-    recordLine(raw, lineNumber)
+    recordLine(raw)
     start = end + 1
   } while (start < buffer.length)
   return { rows, entries, progress }

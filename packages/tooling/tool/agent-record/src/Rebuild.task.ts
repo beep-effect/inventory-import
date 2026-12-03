@@ -62,7 +62,15 @@ const sourceFile = ({ segment, file }: { readonly segment: Segment; readonly fil
   ])
 const fileKey = ({ segment }: Located) => sourceFile({ segment, file: segment.file })
 
-const captureDay = (manifest: O.Option<Manifest>, receipts: O.Option<ReadonlyArray<Receipt>>, run: string) => {
+const captureDay = ({
+  manifest,
+  receipts,
+  run
+}: {
+  readonly manifest: O.Option<Manifest>
+  readonly receipts: O.Option<ReadonlyArray<Receipt>>
+  readonly run: string
+}) => {
   const stamp = O.orElse(
     O.map(manifest, (m) => m.createdAt),
     () => O.map(O.flatMap(receipts, A.head), (r) => r.ranAt)
@@ -72,11 +80,15 @@ const captureDay = (manifest: O.Option<Manifest>, receipts: O.Option<ReadonlyArr
     : O.getOrElse(O.fromUndefinedOr(/(?:^|\.)(\d{4}-\d{2}-\d{2})T/.exec(run)?.[1]), () => "1970-01-01")
 }
 
-const expectsManifest = (
-  names: ReadonlyArray<string>,
-  entries: ReadonlyArray<string>,
-  receipts: O.Option<ReadonlyArray<Receipt>>
-) => {
+const expectsManifest = ({
+  names,
+  entries,
+  receipts
+}: {
+  readonly names: ReadonlyArray<string>
+  readonly entries: ReadonlyArray<string>
+  readonly receipts: O.Option<ReadonlyArray<Receipt>>
+}) => {
   const idle = O.exists(
     receipts,
     (rs) => A.isReadonlyArrayNonEmpty(rs) && !A.some(rs, (r) => Coverage.guards.covered(r.coverage))
@@ -137,14 +149,14 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
     unread({ file: "receipts.json", reason: "unreadable or invalid capture receipts", evidence: [] })
   if (O.isNone(segmentNames) && A.contains(names, "segments"))
     unread({ file: "segments", reason: "segment directory cannot be read", evidence: [] })
-  if (O.isNone(manifest) && expectsManifest(names, entries, receipts))
+  if (O.isNone(manifest) && expectsManifest({ names, entries, receipts }))
     unread({ file: "manifest.json", reason: "missing or invalid capture manifest", evidence: [] })
   for (const name of entries) {
     if (HashSet.has(known, name)) continue
     const digest = S.decodeOption(Sha256)(Str.replace(/\.seg$/, "")(name))
     unread({ file: `segments/${name}`, reason: "segment has no manifest entry", evidence: O.toArray(digest) })
   }
-  return { segments, notice: { day: captureDay(manifest, receipts, run), rows: MutableList.takeAll(rows) } }
+  return { segments, notice: { day: captureDay({ manifest, receipts, run }), rows: MutableList.takeAll(rows) } }
 })
 
 interface RebuildInput {
