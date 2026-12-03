@@ -281,7 +281,7 @@ describe("the lift", () => {
         ...kernelTerms,
         objectProperties: {
           ...kernelTerms.objectProperties,
-          grantsRole: { ...kernelTerms.objectProperties.grantsRole, range: { kind: "class", key: "Person" } }
+          grantsRole: { ...kernelTerms.objectProperties.grantsRole, range: { kind: "Class", key: "Person" } }
         }
       })
       const wrong = yield* Effect.flip(lift(LiftContext.make({ ...context, vocabulary }), Member, value)).pipe(
@@ -369,7 +369,7 @@ describe("the lift", () => {
       const context = yield* threadContext
       const member = yield* ravi
       const { lifted } = yield* names
-      const unmarked = memberWith({ role: Role.pipe(S.annotateKey(noTerm("screen"))) })
+      const unmarked = memberWith({ role: Role.pipe(S.annotateKey(noTerm("Screen"))) })
       const triples = yield* lift(context, unmarked, member)
       const all = lifted("test_ExampleWorks", "test_RaviWorks", "admin")
       expect(linesOf(triples)).toStrictEqual(linesOf([...A.take(all, 2), ...A.takeRight(all, 1)]))
@@ -462,7 +462,7 @@ describe("the lift", () => {
       const context = yield* threadContext
       const member = yield* ravi
       const noTenant = memberWith({
-        organizationId: OrganizationId.pipe(S.annotateKey(noTerm("screen")))
+        organizationId: OrganizationId.pipe(S.annotateKey(noTerm("Screen")))
       })
       const refusal = yield* Effect.flip(lift(context, noTenant, member))
       expect(refusal.reason).toContain("0 fields name a property ranging over the tenant")
@@ -581,7 +581,7 @@ describe("the lift's literals", () => {
         O.some("Symbol(action)"),
         "the field's key is a symbol, which names no property of the graph: give it a string key"
       ])
-      const screen = { [action]: S.String.pipe(S.annotateKey(noTerm("screen"))) }
+      const screen = { [action]: S.String.pipe(S.annotateKey(noTerm("Screen"))) }
       const lifted = yield* liftEntry(screen, { [action]: "Imported items" })
       expect(linesOf(lifted)).toStrictEqual(linesOf(head))
     })
@@ -637,7 +637,7 @@ describe("the lift's literals", () => {
         S.Struct({
           id: ActivityId.pipe(S.annotateKey(aboutClass("inv:AuditEntry"))),
           organizationId: OrganizationId.pipe(S.annotateKey(aboutProperty("inv:inTenant"))),
-          elapsed: S.DurationFromNanos.pipe(S.annotateKey(noTerm("screen")))
+          elapsed: S.DurationFromNanos.pipe(S.annotateKey(noTerm("Screen")))
         }).pipe(S.annotate(aboutClass("inv:AuditEntry")))
       ) {}
       const timed = yield* S.decodeEffect(record)({
@@ -764,7 +764,7 @@ describe("the tenant given beside the rows", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused> {
       const context = yield* threadContext
       const { lifted } = yield* names
-      const record = twoTenants(noTerm("screen"))
+      const record = twoTenants(noTerm("Screen"))
       const row = yield* S.decodeUnknownEffect(record)({ ...raviRow, workspaceId: "test_SecondOrg" })
       const triples = yield* lift(context, record, row)
       expect(linesOf(triples)).toStrictEqual(linesOf(lifted("test_ExampleWorks", "test_RaviWorks", "admin")))

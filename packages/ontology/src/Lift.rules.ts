@@ -159,7 +159,7 @@ const objectOf: {
     )
     if (O.isNone(pointed)) {
       // A link to another record: the property's range names its class, the field's value is its id.
-      if (!RangeTarget.guards.class(property.range)) {
+      if (!RangeTarget.guards.Class(property.range)) {
         return yield* refused(at, `${property.key} ranges over a scheme the field's schema does not point at`)
       }
       if (storesNoId(vocabulary, property.range.key)) {
@@ -180,8 +180,8 @@ const objectOf: {
       return yield* refused(at, `the field's value is no notation of ${scheme}`)
     }
     const fits = RangeTarget.match(property.range, {
-      scheme: (range) => range.key === scheme,
-      class: (range) => O.isSome(concept.value.alsoInstanceOf) && concept.value.alsoInstanceOf.value === range.key
+      Scheme: (range) => range.key === scheme,
+      Class: (range) => O.isSome(concept.value.alsoInstanceOf) && concept.value.alsoInstanceOf.value === range.key
     })
     if (!fits) {
       return yield* refused(at, `${property.key}'s range does not admit the concept ${scheme}-${notation.value}`)
@@ -401,7 +401,7 @@ const attributePath: {
       )
     }
     // A reverse step makes the record's own node the object: no other field fills it, so the attribute states nothing.
-    const nodeIsSubject = Direction.match(step.value.direction, { forward: () => false, reverse: () => true })
+    const nodeIsSubject = Direction.match(step.value.direction, { Forward: () => false, Reverse: () => true })
     if (nodeIsSubject) {
       return []
     }
@@ -505,8 +505,8 @@ const pathTriples: {
           typed,
           ...fixed,
           Direction.match(nodeStep.direction, {
-            forward: () => link(subject, linking, node),
-            reverse: () => link(node, linking, subject)
+            Forward: () => link(subject, linking, node),
+            Reverse: () => link(node, linking, subject)
           })
         ]
       }
@@ -567,7 +567,7 @@ export const lift: {
     }))
     // No property of the graph is named by a symbol, so a field keyed by one states nothing the lift can write. One
     // marked as standing for no term states nothing anyway, and is left to lift.
-    const symbolKeyed = A.findFirst(fields, (field) => P.isSymbol(field.key) && !MarkReading.guards.noTerm(field.mark))
+    const symbolKeyed = A.findFirst(fields, (field) => P.isSymbol(field.key) && !MarkReading.guards.NoTerm(field.mark))
     if (O.isSome(symbolKeyed)) {
       return yield* refused(
         O.some(symbolKeyed.value.name),
@@ -577,7 +577,7 @@ export const lift: {
     const valueOf = (field: Field): O.Option<unknown> =>
       P.hasProperty(value, field.key) ? O.some(value[field.key]) : O.none()
     const termOf = (field: Field): O.Option<string> =>
-      MarkReading.guards.term(field.mark) ? local(field.mark.term) : O.none()
+      MarkReading.guards.Term(field.mark) ? local(field.mark.term) : O.none()
     const isId = (field: Field): boolean => O.contains(termOf(field), own.value)
     const isTenant = (field: Field): boolean =>
       O.exists(
@@ -611,11 +611,11 @@ export const lift: {
         }
         const unreadable = () => refused(at, "the field carries no mark the lift can follow")
         return yield* MarkReading.match(field.mark, {
-          none: unreadable,
-          several: unreadable,
-          malformed: unreadable,
-          noTerm: () => Effect.succeed([]),
-          term: Effect.fnUntraced(function* ({ term }): Effect.fn.Return<ReadonlyArray<Triple>, LiftRefused> {
+          None: unreadable,
+          Several: unreadable,
+          Malformed: unreadable,
+          NoTerm: () => Effect.succeed([]),
+          Term: Effect.fnUntraced(function* ({ term }): Effect.fn.Return<ReadonlyArray<Triple>, LiftRefused> {
             const property = yield* propertyNamed(context, at, term)
             const predicate = yield* iriOf(context, at, term)
             if (Property.guards.datatype(property)) {
@@ -624,7 +624,7 @@ export const lift: {
             const object = yield* objectOf(context, organization, property, field, valueOf(field))
             return [link(subject, predicate, object)]
           }),
-          path: ({ path }) =>
+          Path: ({ path }) =>
             pathTriples(context, organization, subject, field, path, valueOf(field), encodedOf(field), {
               fields,
               termOf,

@@ -270,7 +270,7 @@ const isLiteralCall: {
   if (first === undefined || A.isReadonlyArrayNonEmpty(rest)) return false
   if (helper === "aboutPath") return second === undefined && isArrayOf(first, isStep)
   if (helper === "noTerm") {
-    return second === undefined ? isString(first) : O.contains(stringOf(first), "deferred") && isString(second)
+    return second === undefined ? isString(first) : O.contains(stringOf(first), "Deferred") && isString(second)
   }
   return second === undefined && isString(first)
 })

@@ -196,11 +196,11 @@ const retirementOf: {
   return [
     literal(subject, term("owl", "deprecated"), "true", term("xsd", "boolean")),
     ...Deprecation.match(deprecation, {
-      replaced: (retired) => [
+      Replaced: (retired) => [
         link(subject, term("dcterms", "isReplacedBy"), successor(retired.replacedBy)),
         text(subject, term("skos", "historyNote"), `Deprecated in ${since}.`, language)
       ],
-      withdrawn: (retired) => [
+      Withdrawn: (retired) => [
         text(subject, term("skos", "historyNote"), `Deprecated in ${since}. ${retired.reason}`, language)
       ]
     })
@@ -348,7 +348,7 @@ export const owlProjection: {
       term("skos", "definition"),
       term("dcterms", "source"),
       ...(A.isReadonlyArrayNonEmpty(retirements) ? [term("skos", "historyNote")] : []),
-      ...(A.some(retirements, Deprecation.guards.replaced) ? [term("dcterms", "isReplacedBy")] : [])
+      ...(A.some(retirements, Deprecation.guards.Replaced) ? [term("dcterms", "isReplacedBy")] : [])
     ],
     (property) => link(property, type, term("owl", "AnnotationProperty"))
   )
@@ -372,9 +372,9 @@ export const owlProjection: {
     ...wordsOf(inv(key), entry),
     ...liveOrRetired(inv(key), entry.deprecation, inv, () => [
       ...ParentLink.match(entry.parent, {
-        gist: (parent) => [link(inv(key), term("rdfs", "subClassOf"), gist(parent.name))],
-        local: (parent) => [link(inv(key), term("rdfs", "subClassOf"), inv(parent.key))],
-        none: () => []
+        Gist: (parent) => [link(inv(key), term("rdfs", "subClassOf"), gist(parent.name))],
+        Local: (parent) => [link(inv(key), term("rdfs", "subClassOf"), inv(parent.key))],
+        None: () => []
       }),
       // Decision 12: each category the class also falls under is one more `rdfs:subClassOf`, beside its one parent.
       ...A.map(entry.categoryParents, (category) => link(inv(key), term("rdfs", "subClassOf"), inv(category)))
@@ -398,10 +398,10 @@ export const owlProjection: {
   // Decision 16: a gist property is declared, so the OWL file says what the sub-property link points at, and no more:
   // gist's domain and range stay in the module for rule C9. Each sits among the properties of its kind.
   const gistRelations = A.flatMap(R.toEntries(vocabulary.gist.properties), ([name, entry]) =>
-    GistProperty.guards.object(entry) ? [link(gist(name), type, term("owl", "ObjectProperty"))] : []
+    GistProperty.guards.Object(entry) ? [link(gist(name), type, term("owl", "ObjectProperty"))] : []
   )
   const gistAttributes = A.flatMap(R.toEntries(vocabulary.gist.properties), ([name, entry]) =>
-    GistProperty.guards.datatype(entry) ? [link(gist(name), type, term("owl", "DatatypeProperty"))] : []
+    GistProperty.guards.Datatype(entry) ? [link(gist(name), type, term("owl", "DatatypeProperty"))] : []
   )
   const objectProperties = [
     ...gistRelations,
@@ -411,9 +411,9 @@ export const owlProjection: {
       ...liveOrRetired(inv(key), entry.deprecation, inv, () => [
         ...domainOf(key, entry.domain),
         ...RangeTarget.match(entry.range, {
-          class: (range) => [link(inv(key), term("rdfs", "range"), inv(range.key))],
+          Class: (range) => [link(inv(key), term("rdfs", "range"), inv(range.key))],
           // Section 2.2: a concept of a scheme is no class, so no range is written.
-          scheme: () => []
+          Scheme: () => []
         }),
         ...gistParentOf(key, entry.subPropertyOf)
       ])

@@ -81,7 +81,7 @@ const none = Unmarked.make({})
 // A branded id, a union of literals pointing at a scheme, and a struct with a mark in every field position.
 const BookId = S.String.check(S.isPattern(/^[a-z0-9-]{1,40}$/)).pipe(S.brand("BookId"))
 
-const LoanStatus = LiteralKit(["open", "closed"]).pipe(
+const LoanStatus = LiteralKit(["Open", "Closed"]).pipe(
   $I.annoteSchema("LoanStatus", { description: "Whether a loan is open", ...aboutScheme("lib:LoanStatusScheme") })
 )
 
@@ -100,9 +100,9 @@ class Book extends S.Opaque<Book, { readonly brand: unique symbol }>()(
     id: BookId.pipe(S.annotateKey({ description: "The book's id", ...aboutClass("lib:Book") })),
     title: S.String.pipe(S.annotateKey({ description: "The title on the cover", ...aboutProperty("lib:title") })),
     status: LoanStatus.pipe(S.annotateKey({ description: "Whether the book is out", ...loanPath })),
-    note: S.optionalKey(S.String).pipe(S.annotateKey({ description: "A remark for the screen", ...noTerm("screen") })),
+    note: S.optionalKey(S.String).pipe(S.annotateKey({ description: "A remark for the screen", ...noTerm("Screen") })),
     shelf: S.optionalKey(S.String).pipe(
-      S.annotateKey({ description: "Where it stands", ...noTerm("deferred", "party") })
+      S.annotateKey({ description: "Where it stands", ...noTerm("Deferred", "party") })
     ),
     isbn: S.String
   }).pipe($I.annoteSchema("Book", { description: "A book the library holds", ...aboutClass("lib:Book") }))
@@ -116,8 +116,8 @@ const fieldsOf = ({ fields }: SchemaMarks): Record<string, MarkReading> => {
 describe("the makers", () => {
   it("write one annotation key each", () => {
     expect(aboutClass("lib:Book")).toEqual({ term: "lib:Book" })
-    expect(noTerm("screen")).toEqual({ noTerm: { reason: "screen" } })
-    expect(noTerm("deferred", "party")).toEqual({ noTerm: { reason: "deferred", slice: "party" } })
+    expect(noTerm("Screen")).toEqual({ noTerm: { reason: "Screen" } })
+    expect(noTerm("Deferred", "party")).toEqual({ noTerm: { reason: "Deferred", slice: "party" } })
     expect(loanPath).toEqual({
       path: [
         {
@@ -139,11 +139,11 @@ describe("the makers", () => {
     // @ts-expect-error a class is not a scheme
     aboutScheme("lib:Book")
     // @ts-expect-error a closed reason takes no slice
-    noTerm("screen", "party")
+    noTerm("Screen", "party")
     // @ts-expect-error deferred names its slice
-    noTerm("deferred")
+    noTerm("Deferred")
     // @ts-expect-error a slice the caller did not name
-    noTerm("deferred", "catalogue")
+    noTerm("Deferred", "catalogue")
     // @ts-expect-error a reason outside the closed list
     noTerm("convenience")
   }).returns.toBeVoid()
@@ -200,7 +200,7 @@ describe("reading a struct", () => {
           nodes: [
             NodeStepRead.make({
               property: "lib:loanOf",
-              direction: "reverse",
+              direction: "Reverse",
               node: "lib:Loan",
               fixed: [FixedConceptRead.make({ property: "lib:loanScope", concept: "lib:LoanScopeScheme-branch" })]
             })
@@ -214,21 +214,21 @@ describe("reading a struct", () => {
   it("defaults a forward node step's direction and fixed concepts", () => {
     const forward = aboutPath([{ property: "lib:loanOf", node: "lib:Loan" }, { property: "lib:loanStatus" }])
     const reading = readKeyMark(S.String.annotateKey(forward).ast)
-    assertTrue(MarkReading.guards.path(reading))
+    assertTrue(MarkReading.guards.Path(reading))
     const [step] = reading.path.nodes
     assertTrue(S.is(NodeStepRead)(step))
-    expect(step.direction).toBe("forward")
+    expect(step.direction).toBe("Forward")
     expect(step.fixed).toEqual([])
   })
 
   it("keeps the scheme pointer and the field's path in their two stores", () => {
     expect(readSchemaMark(Book.fields.status.ast)).toEqual(term("lib:LoanStatusScheme"))
-    expect(readKeyMark(Book.fields.status.ast).kind).toBe("path")
+    expect(readKeyMark(Book.fields.status.ast).kind).toBe("Path")
   })
 
   it("reads a closed noTerm and a deferred one on optional fields", () => {
-    assertSome(R.get(fields, "note"), NoTermReading.make({ noTerm: { reason: "screen" } }))
-    assertSome(R.get(fields, "shelf"), NoTermReading.make({ noTerm: { reason: "deferred", slice: "party" } }))
+    assertSome(R.get(fields, "note"), NoTermReading.make({ noTerm: { reason: "Screen" } }))
+    assertSome(R.get(fields, "shelf"), NoTermReading.make({ noTerm: { reason: "Deferred", slice: "party" } }))
   })
 
   it("reads a field with no mark as none", () => {
@@ -249,9 +249,9 @@ describe("reading a schema that is not a record", () => {
 
   it("reads a noTerm on a schema that stands for no term", () => {
     const RequestKey = S.String.check(S.isMaxLength(64)).pipe(
-      S.annotate({ description: "A retry key", ...noTerm("request") })
+      S.annotate({ description: "A retry key", ...noTerm("Request") })
     )
-    expect(readSchemaMark(RequestKey.ast)).toEqual(NoTermReading.make({ noTerm: { reason: "request" } }))
+    expect(readSchemaMark(RequestKey.ast)).toEqual(NoTermReading.make({ noTerm: { reason: "Request" } }))
   })
 
   it("reads the same schema mark with or without checks and keeps the key mark separate", () => {
@@ -327,7 +327,7 @@ describe("reading classes", () => {
 describe("reading a Model.Class", () => {
   const LoanId = S.String.pipe(S.brand("LoanId"))
   const subject = aboutClass("lib:Loan")
-  const deferred = { description: "Who lent it, when that is not the reader", ...noTerm("deferred", "party") }
+  const deferred = { description: "Who lent it, when that is not the reader", ...noTerm("Deferred", "party") }
   const at = aboutProperty("lib:title")
 
   class LoanRow extends Model.Class<LoanRow>("LoanRow")(
@@ -347,7 +347,7 @@ describe("reading a Model.Class", () => {
         jsonCreate: (s) => s.annotateKey(deferred),
         jsonUpdate: (s) => s.annotateKey(deferred)
       }),
-      hidden: Model.FieldOption(S.String.pipe(S.annotateKey({ ...noTerm("screen") }))),
+      hidden: Model.FieldOption(S.String.pipe(S.annotateKey({ ...noTerm("Screen") }))),
       createdAt: Model.fieldEvolve(Model.DateTimeInsert, {
         select: (s) => s.annotateKey(at),
         insert: (s) => s.annotateKey(at),
@@ -360,7 +360,7 @@ describe("reading a Model.Class", () => {
   const expected: Record<string, MarkReading> = {
     id: term("lib:Loan"),
     status: term("lib:loanStatus"),
-    lender: NoTermReading.make({ noTerm: { reason: "deferred", slice: "party" } }),
+    lender: NoTermReading.make({ noTerm: { reason: "Deferred", slice: "party" } }),
     hidden: none,
     createdAt: term("lib:title")
   }
@@ -396,25 +396,25 @@ describe("reading a Model.Class", () => {
   })
 
   it("keeps the insert variant's generated id: make still takes a row with no id", () => {
-    const row = LoanRow.insert.make({ status: "open", lender: O.none(), hidden: O.none() })
+    const row = LoanRow.insert.make({ status: "Open", lender: O.none(), hidden: O.none() })
     expect(S.is(S.String.check(S.isUUID(4)))(row.id)).toBe(true)
   })
 })
 
 describe("reading marks that are not well formed", () => {
   it("reports two keys at one position", () => {
-    const both = S.String.annotateKey({ ...noTerm("screen"), ...aboutProperty("lib:title") })
-    expect(readKeyMark(both.ast)).toEqual({ kind: "several", keys: ["term", "noTerm"] })
+    const both = S.String.annotateKey({ ...noTerm("Screen"), ...aboutProperty("lib:title") })
+    expect(readKeyMark(both.ast)).toEqual({ kind: "Several", keys: ["term", "noTerm"] })
   })
 
   it("reports three keys in registry order", () => {
-    const all = S.String.annotateKey({ ...noTerm("screen"), ...loanPath, ...aboutProperty("lib:title") })
-    expect(readKeyMark(all.ast)).toEqual({ kind: "several", keys: ["term", "path", "noTerm"] })
+    const all = S.String.annotateKey({ ...noTerm("Screen"), ...loanPath, ...aboutProperty("lib:title") })
+    expect(readKeyMark(all.ast)).toEqual({ kind: "Several", keys: ["term", "path", "noTerm"] })
   })
 
   it("rejects empty, singleton and repeated several-mark keys", () => {
     for (const keys of [[], ["term"], ["term", "term"]]) {
-      expect(S.is(SeveralMarks)({ kind: "several", keys })).toBe(false)
+      expect(S.is(SeveralMarks)({ kind: "Several", keys })).toBe(false)
     }
   })
 
@@ -425,20 +425,20 @@ describe("reading marks that are not well formed", () => {
       ["noTerm", "path"],
       ["term", "noTerm", "path"]
     ]) {
-      assertFalse(S.is(SeveralMarks)({ kind: "several", keys }))
+      assertFalse(S.is(SeveralMarks)({ kind: "Several", keys }))
     }
-    assertTrue(S.is(SeveralMarks)({ kind: "several", keys: ["term", "noTerm"] }))
+    assertTrue(S.is(SeveralMarks)({ kind: "Several", keys: ["term", "noTerm"] }))
   })
 
   it("reports a hand-written term that is not a CURIE", () => {
     const reading = readKeyMark(S.String.pipe(S.annotateKey({ term: 5 })).ast)
-    expect(reading).toMatchObject({ kind: "malformed", key: "term" })
+    expect(reading).toMatchObject({ kind: "Malformed", key: "term" })
   })
 
   it("requires CURIE syntax and preserves a syntactically valid name outside the registry", () => {
     const unqualified = readKeyMark(S.String.annotateKey({ term: "Book" }).ast)
     const unregistered = readKeyMark(S.String.annotateKey({ term: "other:Book" }).ast)
-    expect(unqualified).toMatchObject({ kind: "malformed", key: "term" })
+    expect(unqualified).toMatchObject({ kind: "Malformed", key: "term" })
     expect(unregistered).toEqual(term("other:Book"))
   })
 
@@ -453,7 +453,7 @@ describe("reading marks that are not well formed", () => {
       | BookkeepingNoTermRead
       | DeferredNoTermRead
     > {
-      const noTerm = { reason: "screen", slice: "party" }
+      const noTerm = { reason: "Screen", slice: "party" }
       const refusal = yield* Effect.flip(S.decodeUnknownEffect(NoTermRead, { onExcessProperty: "error" })(noTerm))
       const message = 'Expected no excess property\n  at ["slice"]'
       expect(refusal.message).toBe(message)
@@ -464,13 +464,13 @@ describe("reading marks that are not well formed", () => {
   )
 
   it("reports a deferred reason with no slice", () => {
-    const noSlice = readKeyMark(S.String.annotateKey({ noTerm: { reason: "deferred" } }).ast)
-    expect(noSlice).toMatchObject({ kind: "malformed", key: "noTerm" })
+    const noSlice = readKeyMark(S.String.annotateKey({ noTerm: { reason: "Deferred" } }).ast)
+    expect(noSlice).toMatchObject({ kind: "Malformed", key: "noTerm" })
   })
 
   it.each(["", " party"])("reports an invalid deferred slice %j", (slice) => {
-    const reading = readKeyMark(S.String.annotateKey({ noTerm: { reason: "deferred", slice } }).ast)
-    expect(reading).toMatchObject({ kind: "malformed", key: "noTerm" })
+    const reading = readKeyMark(S.String.annotateKey({ noTerm: { reason: "Deferred", slice } }).ast)
+    expect(reading).toMatchObject({ kind: "Malformed", key: "noTerm" })
   })
 
   it.effect(
@@ -510,7 +510,7 @@ describe("reading marks that are not well formed", () => {
       path: LiftRoute.make({
         nodes: [
           NodeStepRead.make({ property: "lib:loanOf", node: "lib:Book" }),
-          NodeStepRead.make({ property: "lib:loanScope", node: "lib:Loan", direction: "reverse" })
+          NodeStepRead.make({ property: "lib:loanScope", node: "lib:Loan", direction: "Reverse" })
         ],
         value: ValueStepRead.make({ property: "lib:loanStatus" })
       })
@@ -520,12 +520,12 @@ describe("reading marks that are not well formed", () => {
 
   it("reports a path that has a value step before a node step", () => {
     const path = [{ property: "lib:loanStatus" }, { property: "lib:loanOf", node: "lib:Loan" }]
-    expect(readKeyMark(S.String.annotateKey({ path }).ast)).toMatchObject({ kind: "malformed", key: "path" })
+    expect(readKeyMark(S.String.annotateKey({ path }).ast)).toMatchObject({ kind: "Malformed", key: "path" })
   })
 
   it("reports a path that explicitly sets reverse to false", () => {
     const path = [{ property: "lib:loanOf", node: "lib:Loan", reverse: false }, { property: "lib:loanStatus" }]
-    expect(readKeyMark(S.String.annotateKey({ path }).ast)).toMatchObject({ kind: "malformed", key: "path" })
+    expect(readKeyMark(S.String.annotateKey({ path }).ast)).toMatchObject({ kind: "Malformed", key: "path" })
   })
 
   it("reads undefined as absent and null as malformed in both annotation stores", () => {
@@ -534,8 +534,8 @@ describe("reading marks that are not well formed", () => {
     expect(readSchemaMark(S.String.annotate(absent).ast)).toEqual(none)
 
     const malformed = { term: null }
-    expect(readKeyMark(S.String.annotateKey(malformed).ast)).toMatchObject({ kind: "malformed", key: "term" })
-    expect(readSchemaMark(S.String.annotate(malformed).ast)).toMatchObject({ kind: "malformed", key: "term" })
+    expect(readKeyMark(S.String.annotateKey(malformed).ast)).toMatchObject({ kind: "Malformed", key: "term" })
+    expect(readSchemaMark(S.String.annotate(malformed).ast)).toMatchObject({ kind: "Malformed", key: "term" })
   })
 })
 
@@ -553,13 +553,13 @@ describe("a lift path is read as its node steps and its value step", () => {
   const valueStep = { property: "lib:loanStatus" }
   const route = LiftRoute.make({
     nodes: [
-      NodeStepRead.make({ property: "lib:loanOf", node: "lib:Loan", direction: "reverse" }),
+      NodeStepRead.make({ property: "lib:loanOf", node: "lib:Loan", direction: "Reverse" }),
       NodeStepRead.make({ property: "lib:loanScope", node: "lib:Book" })
     ],
     value: ValueStepRead.make(valueStep)
   })
 
-  const reversed = NodeStepRead.make({ property: "lib:loanOf", node: "lib:Loan", direction: "reverse" })
+  const reversed = NodeStepRead.make({ property: "lib:loanOf", node: "lib:Loan", direction: "Reverse" })
   const forward = NodeStepRead.make(forwardStep)
 
   it.effect(

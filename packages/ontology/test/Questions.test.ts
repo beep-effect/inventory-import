@@ -586,7 +586,7 @@ describe("gate 8, the must-fail cases of CQ-P06", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const { context, written } = yield* parts
       const n = yield* names
-      const copy = memberWithRole(noTerm("screen"))
+      const copy = memberWithRole(noTerm("Screen"))
       const graph = yield* graphOf(context, copy, threadRows, threadHandWritten)
       const rows = yield* asked(graph, membersAndRoles, membersVariables)
       expect(rows).toStrictEqual([])

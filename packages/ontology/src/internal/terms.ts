@@ -63,7 +63,7 @@ export const Property = PropertyKind.mapMembers(() =>
   $I.annoteSchema("Property", { description: "A vocabulary property and the constraints on its values" }),
   withStatics((schema) => ({
     rangesOverClass: (property: ObjectProperty | DatatypeProperty, key: string): boolean =>
-      schema.guards.object(property) && RangeTarget.guards.class(property.range) && property.range.key === key
+      schema.guards.object(property) && RangeTarget.guards.Class(property.range) && property.range.key === key
   }))
 )
 /** Runtime type of {@link Property}. */
@@ -182,5 +182,5 @@ export const propertyOf: {
 /** The term a node's own schema annotations point at, when they point at one. */
 export const schemaTermOf = (ast: SchemaAST.AST): O.Option<string> => {
   const mark = readSchemaMark(ast)
-  return MarkReading.guards.term(mark) ? O.some(mark.term) : O.none()
+  return MarkReading.guards.Term(mark) ? O.some(mark.term) : O.none()
 }
