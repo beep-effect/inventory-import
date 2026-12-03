@@ -1,8 +1,8 @@
 /**
  * Access's table files, read without a database: Better Auth's own schema diff finds nothing to add or change for
  * this app's configuration over our tables, read as its Drizzle adapter reads them; each file holds one table
- * exported under its SQL name, its columns keyed by their stored names (TB-2, TB-5); and every check is named as the
- * driver reads a refused check back (TB-10).
+ * exported under its SQL name and reached by an exact key, as a host's entries are (PS-4), its columns keyed by their
+ * stored names (TB-2, TB-5); and every check is named as the driver reads a refused check back (TB-10).
  *
  * @packageDocumentation
  */
@@ -16,6 +16,7 @@ import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { IntrospectedTable } from "@better-auth/core/db/internal"
@@ -136,6 +137,28 @@ layer(NodeFileSystem.layer)("each table file", (it) => {
           )
         ).toEqual([[sqlName, sqlName]])
       })
+    })
+  )
+
+  it.effect(
+    "is reached by an exact key of the host's package.json, never a pattern key",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      FileSystem.FileSystem
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const text = yield* fs.readFileString(new URL("../package.json", import.meta.url).pathname)
+      const manifest = yield* S.decodeEffect(
+        // The part of a package.json read here: its entries, each a path or closed.
+        S.fromJsonString(S.Struct({ exports: S.Record(S.String, S.NullOr(S.String)) }))
+      )(text)
+      const files = yield* tableFiles
+      A.forEach(files, ({ file }) => {
+        const name = Str.takeLeft(file, file.length - ".ts".length)
+        expect(manifest.exports[`./${name}`]).toBe(`./src/${file}`)
+      })
+      expect(A.filter(R.keys(manifest.exports), Str.includes("*"))).toEqual([])
     })
   )
 

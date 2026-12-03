@@ -29,7 +29,9 @@ Read from `apps/inventory/migrations/*/migration.sql` after 0001 to 0014, and fr
   name. Every column keeps its stored name, type, NOT NULL, default (none of access's columns has one), primary key,
   foreign key with its ON DELETE, uniqueness and index, in the stored column order (`activity.reference` last, as
   0009's `ALTER TABLE` left it). Better Auth's `date` and `bigint` columns use `@beep/d1/DrizzleColumn`.
-  `package.json` exports `./*.table` and `./Auth.relations`.
+  `package.json` exports each table file under its own exact key (`./Account.table` to `./Verification.table`) and
+  `./Auth.relations`: a host takes exact keys only (PS-4), and a pattern key would also have left `src/internal/`
+  reachable. `AuthTables.test.ts` asserts every `*.table.ts` has its key and no key is a pattern.
 - **`Auth.relations.ts`**: `authTables` (the eight tables Better Auth addresses, keyed by its model names) and
   `authRelations`, built with `defineRelations`, with the keys and joins Better Auth's own generator writes for this
   configuration (`user.sessions`, `accounts`, `members`, `invitations`; `organization.members`, `invitations`; the
@@ -37,7 +39,12 @@ Read from `apps/inventory/migrations/*/migration.sql` after 0001 to 0014, and fr
 - **Row schemas for the eight tables that had none** (`src/internal/authRows.ts`): `OrganizationRow`, `MemberRow`,
   `UserRow`, `SessionRow`, `AuthAccountRow`, `VerificationRow`, `InvitationRow` and `RateLimitRow`, each reading
   every row the migrations and Better Auth write and no stricter. Internal: only the tests read them today. `activity`
-  keeps the kernel's `Activity`.
+  keeps the kernel's `Activity`. By SF-2 and the decision that secrets and emails are Redacted by type, a session's
+  token, an account's password hash and provider tokens, a verification's identifier and value (Better Auth puts a
+  reset or magic-link token in the identifier, a code or nonce in the value) and the user's and invitation's email
+  decode to a `Redacted`; `rateLimit.lastRequest` decodes from milliseconds to a `DateTime.Utc`. The encoded side is
+  unchanged, so the tables and the round trip are too. The redacted-audit ledger's rows on the session token and the
+  stored password hash (20 and 22) said no app schema decodes them; these schemas now do, Redacted.
 - **The comparison, in `@beep/d1`**, so step 7 reuses it for catalog: under the boundaries law any host's test may
   import the driver.
   - `@beep/d1/StoredTable` (`StoredTable.schema.ts`): the shape a table has, as data: columns, foreign keys with
@@ -81,6 +88,32 @@ Read from `apps/inventory/migrations/*/migration.sql` after 0001 to 0014, and fr
 - No access table has a default expression, a collation, a partial index or `WITHOUT ROWID`. (`item_org_sku`'s
   `COLLATE NOCASE` is catalog's, step 7; the comparison reads collations.)
 
+## For steps 8, 9 and 12: what drizzle-kit and Better Auth's Drizzle adapter make of these files
+
+Read in drizzle-kit's source at rc.6, not run (no workspace installs drizzle-kit until step 8):
+
+- **The baseline is the snapshot generated from the table files, never an introspection of a database.** drizzle-kit's
+  SQLite introspection (`sqlTypeFrom` in its sqlite grammar) reads a stored `date` or `DATE` as `numeric` and a
+  `bigint` as `integer`, while the schema side keeps the custom type's `date` and `bigint`. A diff of these files
+  against an introspected database sees a type change on every date column of `user`, `session`, `account`,
+  `verification`, `invitation`, `organization` and `member`, and on `rateLimit.lastRequest`, and a column type change
+  puts its table in the set drizzle-kit recreates: all eight Better Auth tables would be rebuilt. `push` is already
+  refused; `pull` must not seed step 8's snapshot either.
+- **Until step 12 stores the TB-10 check names, a database diff rebuilds `member` and `activity`.** Introspection names
+  each unnamed stored check `<table>_check_<n>`, with one counter across all tables, and checks are matched by name,
+  so each named check here is a create and a drop, and either recreates the table. The condition text differs too
+  (`"role" IN (...)` declared, `role IN (...)` stored), so even equal names would be an alter, which also recreates.
+  `activity` is the audit trail. The same rule holds: step 8's baseline comes from the files, and only step 12's
+  rebuild (after Benjamin's count) brings the names to the database.
+- **`user.emailVerified` comes back from Better Auth's Drizzle adapter as 0 or 1.** The adapter keeps the factory's
+  `supportsBooleans: true` and expects the column to convert (its own generator writes `integer(..., { mode:
+  'boolean' })`), while `User.table.ts` declares a plain `integer` so a selected row stays `UserRow`'s encoded side.
+  A reviewer's probe outside the tree (the real adapter over these tables on local D1) saw `"emailVerified":0` in
+  sign-up, sign-in and getSession, where Kysely gives `false`; everything else it ran matched. Sign-in is unaffected
+  (`requireEmailVerification` is false, and 0 and 1 read as false and true), but the response's shape changes when
+  step 9 switches adapters. No decision covers booleans; it is put to Benjamin, and step 9's sign-in proof asserts the
+  type of `user.emailVerified` whichever he chooses.
+
 ## Tests
 
 - `test/AuthTables.test.ts` (fast, 6 tests): Better Auth's own `diffSchema` against `getExpectedSchema` for the app's
@@ -100,7 +133,11 @@ Read from `apps/inventory/migrations/*/migration.sql` after 0001 to 0014, and fr
   the decoding defaults; the SQL reader's written form, checks with and without names (not one in a comment or a
   literal), and index parts split at their top-level commas, read as a column with its collation and order, or an
   expression.
-- `test/HostSchemas.property.test.ts`: the eight row schemas generate only values they accept (SF-7).
+- `test/HostSchemas.property.test.ts`: the eight row schemas generate only values they accept (SF-7); a stored
+  account, session, verification and user decode their secrets and email to a `Redacted` that opens to the stored
+  text, prints none of it as JSON, and encodes back to the stored row; `rateLimit.lastRequest` decodes to the moment
+  and encodes back to the same milliseconds. The slow round trip compares each Redacted field opened, since `toEqual`
+  passes on any two Redacted values.
 - The comparison was seen to differ: the shapes of `member` and `activity` were dumped once from a throwaway test,
   equal but for the check names; the sensitivity test above fails each declaration it builds.
 

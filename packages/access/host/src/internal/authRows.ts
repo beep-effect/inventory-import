@@ -3,6 +3,8 @@
  * Better Auth's six. Each is the source its table file sits beside (`Organization.table.ts` and the rest): the
  * table's columns are this schema's encoded fields, under the same names. A moment is ISO text (`D1Instant`), a flag
  * 0 or 1, an empty column NULL; each schema reads every row the migrations and Better Auth write, and no stricter.
+ * A token, a password's hash, a value waiting to be proved and an email decode to a `Redacted`, so a decoded row
+ * prints none of them; the encoded side, and so the column, stays the stored text.
  *
  * @packageDocumentation
  */
@@ -20,6 +22,13 @@ const $I = $AccessHostId.create("AuthRows")
 
 /** A text column that may be NULL, read as an Option. */
 const optionalText = (description: string) => S.String.pipe(S.annotateKey({ description }), S.OptionFromNullOr)
+
+/** A text column that holds a secret or an email, read as a `Redacted`. */
+const secretText = (description: string) => S.RedactedFromValue(S.String).pipe(S.annotateKey({ description }))
+
+/** A secret text column that may be NULL, read as an Option of a `Redacted`. */
+const optionalSecret = (description: string) =>
+  S.RedactedFromValue(S.String).pipe(S.annotateKey({ description }), S.OptionFromNullOr)
 
 /** A moment column that may be NULL, read as an Option. */
 const optionalMoment = (description: string) => D1Instant.pipe(S.annotateKey({ description }), S.OptionFromNullOr)
@@ -105,7 +114,7 @@ export class UserRow extends S.Opaque<UserRow, { readonly brand: unique symbol }
   S.Struct({
     id: UserId.pipe(S.annotateKey({ description: "The account's id" })),
     name: S.String.pipe(S.annotateKey({ description: "The account holder's name" })),
-    email: S.String.pipe(S.annotateKey({ description: "The email the account signs in with" })),
+    email: secretText("The email the account signs in with"),
     emailVerified: S.BooleanFromBit.pipe(S.annotateKey({ description: "Whether the email was verified, 1 or 0" })),
     image: optionalText("The account's picture address, or none"),
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When the account was made" })),
@@ -139,7 +148,7 @@ export class SessionRow extends S.Opaque<SessionRow, { readonly brand: unique sy
   S.Struct({
     id: S.String.pipe(S.annotateKey({ description: "The session's id" })),
     expiresAt: D1Instant.pipe(S.annotateKey({ description: "When the session ends unless it is renewed" })),
-    token: S.String.pipe(S.annotateKey({ description: "The session's token, unique" })),
+    token: secretText("The session's token, unique"),
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When the session began" })),
     updatedAt: D1Instant.pipe(S.annotateKey({ description: "When the session was last renewed" })),
     ipAddress: optionalText("The address it signed in from, or none"),
@@ -182,13 +191,13 @@ export class AuthAccountRow extends S.Opaque<AuthAccountRow, { readonly brand: u
     accountId: S.String.pipe(S.annotateKey({ description: "The account's id at its provider" })),
     providerId: S.String.pipe(S.annotateKey({ description: "The provider: credential, for a password" })),
     userId: UserId.pipe(S.annotateKey({ description: "The user who signs in this way" })),
-    accessToken: optionalText("The provider's access token, or none"),
-    refreshToken: optionalText("The provider's refresh token, or none"),
-    idToken: optionalText("The provider's id token, or none"),
+    accessToken: optionalSecret("The provider's access token, or none"),
+    refreshToken: optionalSecret("The provider's refresh token, or none"),
+    idToken: optionalSecret("The provider's id token, or none"),
     accessTokenExpiresAt: optionalMoment("When the access token ends, or none"),
     refreshTokenExpiresAt: optionalMoment("When the refresh token ends, or none"),
     scope: optionalText("What the provider granted, or none"),
-    password: optionalText("The password's hash, for a credential account"),
+    password: optionalSecret("The password's hash, for a credential account"),
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When the account was linked" })),
     updatedAt: D1Instant.pipe(S.annotateKey({ description: "When it last changed" }))
   }).pipe($I.annoteSchema("AuthAccountRow", { description: "One account row as D1 stores it" }))
@@ -225,8 +234,8 @@ export declare namespace AuthAccountRow {
 export class VerificationRow extends S.Opaque<VerificationRow, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.String.pipe(S.annotateKey({ description: "The row's id" })),
-    identifier: S.String.pipe(S.annotateKey({ description: "What the value proves" })),
-    value: S.String.pipe(S.annotateKey({ description: "The value to prove" })),
+    identifier: secretText("What the value proves; a reset or a link holds its token here"),
+    value: secretText("The value to prove"),
     expiresAt: D1Instant.pipe(S.annotateKey({ description: "When the value stops being accepted" })),
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When it was made" })),
     updatedAt: D1Instant.pipe(S.annotateKey({ description: "When it last changed" }))
@@ -258,7 +267,7 @@ export class InvitationRow extends S.Opaque<InvitationRow, { readonly brand: uni
   S.Struct({
     id: S.String.pipe(S.annotateKey({ description: "The invitation's id" })),
     organizationId: OrganizationId.pipe(S.annotateKey({ description: "The organization asked to join" })),
-    email: S.String.pipe(S.annotateKey({ description: "The email invited" })),
+    email: secretText("The email invited"),
     role: optionalText("The role offered, or none"),
     status: S.String.pipe(S.annotateKey({ description: "Where the invitation stands, as the plugin writes it" })),
     expiresAt: D1Instant.pipe(S.annotateKey({ description: "When the invitation ends" })),
@@ -295,7 +304,9 @@ export class RateLimitRow extends S.Opaque<RateLimitRow, { readonly brand: uniqu
     id: S.String.pipe(S.annotateKey({ description: "The row's id" })),
     key: S.String.pipe(S.annotateKey({ description: "The address and path counted, unique" })),
     count: Count.pipe(S.annotateKey({ description: "The requests counted in the window" })),
-    lastRequest: S.Int.pipe(S.annotateKey({ description: "The last request, in milliseconds since 1970" }))
+    lastRequest: S.DateTimeUtcFromMillis.pipe(
+      S.annotateKey({ description: "The last request, stored in milliseconds since 1970" })
+    )
   }).pipe($I.annoteSchema("RateLimitRow", { description: "One rateLimit row as D1 stores it" }))
 ) {}
 

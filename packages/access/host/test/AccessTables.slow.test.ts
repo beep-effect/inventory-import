@@ -13,6 +13,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
@@ -188,7 +189,7 @@ const organizationRow = OrganizationRow.make({
 const userRow = UserRow.make({
   id: UserId.make("usr_round"),
   name: "Rhea Round",
-  email: "rhea@round.test",
+  email: Redacted.make("rhea@round.test"),
   emailVerified: true,
   image: O.none(),
   createdAt: DateTime.makeUnsafe(at),
@@ -206,7 +207,7 @@ const memberRow = MemberRow.make({
 const sessionRow = SessionRow.make({
   id: "ses_round",
   expiresAt: DateTime.makeUnsafe(later),
-  token: "token-round",
+  token: Redacted.make("token-round"),
   createdAt: DateTime.makeUnsafe(at),
   updatedAt: DateTime.makeUnsafe(at),
   ipAddress: O.some("203.0.113.7"),
@@ -225,14 +226,14 @@ const accountRow = AuthAccountRow.make({
   accessTokenExpiresAt: O.some(DateTime.makeUnsafe(later)),
   refreshTokenExpiresAt: O.none(),
   scope: O.none(),
-  password: O.some("salt:hash"),
+  password: O.some(Redacted.make("salt:hash")),
   createdAt: DateTime.makeUnsafe(at),
   updatedAt: DateTime.makeUnsafe(at)
 })
 const verificationRow = VerificationRow.make({
   id: "ver_round",
-  identifier: "reset-password:rhea",
-  value: "a-value",
+  identifier: Redacted.make("reset-password:rhea"),
+  value: Redacted.make("a-value"),
   expiresAt: DateTime.makeUnsafe(later),
   createdAt: DateTime.makeUnsafe(at),
   updatedAt: DateTime.makeUnsafe(at)
@@ -240,7 +241,7 @@ const verificationRow = VerificationRow.make({
 const invitationRow = InvitationRow.make({
   id: "inv_round",
   organizationId: organizationRow.id,
-  email: "new@round.test",
+  email: Redacted.make("new@round.test"),
   role: O.some("viewer"),
   status: "pending",
   expiresAt: DateTime.makeUnsafe(later),
@@ -251,7 +252,7 @@ const rateLimitRow = RateLimitRow.make({
   id: "rl_round",
   key: "203.0.113.7/sign-in/email",
   count: 3,
-  lastRequest: 1_763_000_000_123
+  lastRequest: DateTime.makeUnsafe(1_763_000_000_123)
 })
 const activityRow = Activity.make({
   id: ActivityId.make("5f0c8a52-1b7e-4c11-9a1f-0d6c2e9b7a31"),
@@ -366,6 +367,23 @@ layer(Database, { timeout: "60 seconds" })("one row of each access table through
         rateLimit: [rateLimitRow],
         activity: [activityRow]
       })
+      // `toEqual` passes on any two Redacted values, so each secret and email is compared opened.
+      const opened = (value: Redacted.Redacted<string>) => Redacted.value(value)
+      expect([
+        A.map(back.user, (row) => opened(row.email)),
+        A.map(back.session, (row) => opened(row.token)),
+        A.map(back.account, (row) => O.map(row.password, opened)),
+        A.map(back.verification, (row) => [opened(row.identifier), opened(row.value)]),
+        A.map(back.invitation, (row) => opened(row.email)),
+        A.map(back.rateLimit, (row) => DateTime.toEpochMillis(row.lastRequest))
+      ]).toEqual([
+        ["rhea@round.test"],
+        ["token-round"],
+        [O.some("salt:hash")],
+        [["reset-password:rhea", "a-value"]],
+        ["new@round.test"],
+        [1_763_000_000_123]
+      ])
       const sql = yield* SqlClient.SqlClient
       const stored =
         yield* sql`SELECT typeof(createdAt) AS createdAt, createdAt AS text FROM "user" WHERE id = 'usr_round'
