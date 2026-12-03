@@ -73,6 +73,12 @@ export const writtenLinks = (source: string): ReadonlyArray<WrittenLink> =>
  */
 export const isUrlTarget = (target: string): boolean => /^https?:\/\//.test(target)
 
+/** The fields a link needs to identify its target across packages. */
+export type LinkTarget = Pick<
+  DocApi.Encoded,
+  "id" | "moduleName" | "apiFqn" | "apiName" | "localName" | "source" | "twins"
+>
+
 // The names a link's target may be written under: without a `:kind` suffix, `#` read as `.`, and without a trailing
 // `_` too: Effect's `normalizeSeeTarget`.
 const targetForms = (target: string): ReadonlyArray<string> => {
@@ -93,7 +99,7 @@ const namesOf = (link: DocLink.Encoded): ReadonlyArray<string> =>
 
 const matchesNames =
   (names: ReadonlyArray<string>) =>
-  (api: DocApi.Encoded): boolean =>
+  (api: LinkTarget): boolean =>
     A.isReadonlyArrayEmpty(names) ||
     A.contains(names, api.localName) ||
     A.contains(names, api.apiName) ||
@@ -109,11 +115,11 @@ const overlaps =
   (that: DocRange.Encoded): boolean =>
     self[0] <= that[1] && that[0] <= self[1]
 
-const width = (api: DocApi.Encoded): number => api.source.range[1] - api.source.range[0]
+const width = (api: LinkTarget): number => api.source.range[1] - api.source.range[0]
 
-const byWidth: Order.Order<DocApi.Encoded> = Order.mapInput(Order.Number, width)
+const byWidth: Order.Order<LinkTarget> = Order.mapInput(Order.Number, width)
 
-const resolved = (api: DocApi.Encoded): DocLinkResolution.Encoded =>
+const resolved = (api: LinkTarget): DocLinkResolution.Encoded =>
   DocLinkResolution.cases.Resolved.make({ apiId: api.id, apiFqn: api.apiFqn })
 
 const notFound: DocLinkResolution.Encoded = DocLinkResolution.cases.Unresolved.make({
@@ -122,7 +128,7 @@ const notFound: DocLinkResolution.Encoded = DocLinkResolution.cases.Unresolved.m
 })
 
 // One record resolves the link, two or more make it ambiguous, none leaves it to the next way of looking.
-const fromCandidates = (candidates: ReadonlyArray<DocApi.Encoded>): O.Option<DocLinkResolution.Encoded> => {
+const fromCandidates = (candidates: ReadonlyArray<LinkTarget>): O.Option<DocLinkResolution.Encoded> => {
   const unique = A.dedupeWith(candidates, (self, that) => self.id === that.id)
   if (A.isReadonlyArrayEmpty(unique)) return O.none()
   if (unique.length === 1) return O.map(A.head(unique), resolved)
@@ -134,14 +140,14 @@ const fromCandidates = (candidates: ReadonlyArray<DocApi.Encoded>): O.Option<Doc
 const rangeKey = (symbol: DocLinkSymbol.Encoded): string => `${symbol.file}:${symbol.range[0]}:${symbol.range[1]}`
 
 const pushInto =
-  (table: MutableHashMap.MutableHashMap<string, ReadonlyArray<DocApi.Encoded>>) =>
-  (entry: readonly [string, DocApi.Encoded]): void => {
+  (table: MutableHashMap.MutableHashMap<string, ReadonlyArray<LinkTarget>>) =>
+  (entry: readonly [string, LinkTarget]): void => {
     const [key, api] = entry
     MutableHashMap.set(
       table,
       key,
       A.append(
-        O.getOrElse(MutableHashMap.get(table, key), () => A.empty<DocApi.Encoded>()),
+        O.getOrElse(MutableHashMap.get(table, key), () => A.empty<LinkTarget>()),
         api
       )
     )
@@ -164,12 +170,12 @@ export interface LinkPlace {
  * @category constructors
  */
 export const linkResolver = (
-  apis: ReadonlyArray<DocApi.Encoded>
+  apis: ReadonlyArray<LinkTarget>
 ): ((place: LinkPlace) => (link: DocLink.Encoded) => DocLinkResolution.Encoded) => {
-  const byModuleAndName = MutableHashMap.empty<string, DocApi.Encoded>()
-  const bySourceRange = MutableHashMap.empty<string, DocApi.Encoded>()
-  const byName = MutableHashMap.empty<string, ReadonlyArray<DocApi.Encoded>>()
-  const byFile = MutableHashMap.empty<string, ReadonlyArray<DocApi.Encoded>>()
+  const byModuleAndName = MutableHashMap.empty<string, LinkTarget>()
+  const bySourceRange = MutableHashMap.empty<string, LinkTarget>()
+  const byName = MutableHashMap.empty<string, ReadonlyArray<LinkTarget>>()
+  const byFile = MutableHashMap.empty<string, ReadonlyArray<LinkTarget>>()
   A.forEach(apis, (api) => {
     MutableHashMap.set(byModuleAndName, `${api.moduleName}:${api.apiName}`, api)
     MutableHashMap.set(bySourceRange, rangeKey(api.source), api)
@@ -178,8 +184,8 @@ export const linkResolver = (
     pushInto(byFile)([api.source.file, api])
     A.forEach(A.dedupe([api.apiName, api.localName]), (name) => pushInto(byName)([name, api]))
   })
-  const inFile = (file: string): ReadonlyArray<DocApi.Encoded> =>
-    O.getOrElse(MutableHashMap.get(byFile, file), () => A.empty<DocApi.Encoded>())
+  const inFile = (file: string): ReadonlyArray<LinkTarget> =>
+    O.getOrElse(MutableHashMap.get(byFile, file), () => A.empty<LinkTarget>())
   const bySymbol = (link: DocLink.Encoded): O.Option<DocLinkResolution.Encoded> =>
     O.flatMap(O.fromNullishOr(link.symbol), (symbol) =>
       O.orElse(O.map(MutableHashMap.get(bySourceRange, rangeKey(symbol)), resolved), () => {
@@ -214,9 +220,7 @@ export const linkResolver = (
       return O.getOrElse(
         O.orElse(O.map(local, resolved), () =>
           fromCandidates(
-            A.flatMap(targets, (target) =>
-              O.getOrElse(MutableHashMap.get(byName, target), () => A.empty<DocApi.Encoded>())
-            )
+            A.flatMap(targets, (target) => O.getOrElse(MutableHashMap.get(byName, target), () => A.empty<LinkTarget>()))
           )
         ),
         () => notFound

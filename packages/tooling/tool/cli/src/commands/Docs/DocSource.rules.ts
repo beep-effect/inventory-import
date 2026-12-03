@@ -29,8 +29,9 @@ import * as Str from "effect/String"
 
 import { ts } from "ts-morph"
 
+import { memberOverloads } from "../Laws/DocOverloads.check.ts"
 import type { BlockProblem } from "./DocBlock.rules.ts"
-import { fenceStretches, readBlock } from "./DocBlock.rules.ts"
+import { fenceStretches, readScopedBlock } from "./DocBlock.rules.ts"
 import type { Imports } from "./DocFacets.rules.ts"
 import { annotationsOf, facetsOf, importsOf, kindOfFile, overloadsOf, printSignature } from "./DocFacets.rules.ts"
 import type { WrittenLink } from "./DocLinks.rules.ts"
@@ -84,7 +85,10 @@ export interface SourceReading {
  *
  * @category models
  */
-export type ModuleParts = Pick<DocModule.Encoded, "kind" | "description" | "examples" | "tags" | "see" | "links">
+export type ModuleParts = Pick<
+  DocModule.Encoded,
+  "kind" | "description" | "examples" | "tags" | "see" | "links" | "signatureLinks"
+>
 
 /**
  * The resolution a link holds until the model resolves it.
@@ -98,7 +102,7 @@ export const unresolvedLink: DocLink.Encoded["resolution"] = DocLinkResolution.c
 
 // A block read, with its links tied to their declarations.
 interface Block {
-  readonly reading: ReturnType<typeof readBlock>
+  readonly reading: ReturnType<typeof readScopedBlock>
   readonly see: ReadonlyArray<DocSeeTag.Encoded>
   readonly links: ReadonlyArray<DocLink.Encoded>
 }
@@ -158,6 +162,7 @@ const fromRoot =
     Str.startsWith(`${root}/`)(file) ? Str.slice(root.length + 1)(file) : file
 
 const isModuleBlock = (doc: ts.JSDoc): boolean =>
+  doc.parent === (doc.getSourceFile().statements[0] ?? doc.getSourceFile().endOfFileToken) &&
   A.some(doc.tags ?? [], (tag) => tag.tagName.text === "packageDocumentation")
 
 // The block a declaration carries: the last doc block before it, the module's own block left out.
@@ -314,8 +319,14 @@ const blockOf =
   (doc: ts.JSDoc): { readonly block: Block; readonly diagnostics: ReadonlyArray<DocDiagnostic.Encoded> } => {
     const text = link.sourceFile.text
     const raw = Str.slice(doc.pos, doc.end)(text)
-    const reading = readBlock(raw)
-    const fences = fenceStretches(raw)
+    const reading = readScopedBlock({ raw, moduleHeader: isModuleBlock(doc) })
+    const fences = [
+      ...fenceStretches(raw),
+      ...A.map(A.fromIterable(raw.matchAll(/(?<!`)(`+)(?!`)[^\n]*?\1(?!`)/g)), (match): readonly [number, number] => [
+        match.index,
+        match.index + match[0].length
+      ])
+    ]
     const inFence = (node: LinkNode): boolean =>
       A.some(fences, ([start, end]) => node.pos - doc.pos >= start && node.pos - doc.pos < end)
     let diagnostics = A.map(reading.problems, (found: BlockProblem) =>
@@ -699,12 +710,28 @@ export const readSource = (input: {
   const make = recordOf(context)
   let apis = A.empty<DocApi.Encoded>()
   let diagnostics = A.empty<DocDiagnostic.Encoded>()
+  const blocks = MutableHashMap.empty<number, Block>()
   const read = (doc: O.Option<ts.JSDoc>): O.Option<Block> =>
-    O.map(doc, (found) => {
-      const result = blockOf(link)(found)
-      diagnostics = A.appendAll(diagnostics, result.diagnostics)
-      return result.block
-    })
+    O.map(doc, (found) =>
+      O.getOrElse(MutableHashMap.get(blocks, found.pos), () => {
+        const result = blockOf(link)(found)
+        diagnostics = A.appendAll(diagnostics, result.diagnostics)
+        MutableHashMap.set(blocks, found.pos, result.block)
+        return result.block
+      })
+    )
+  const signatures = MutableHashSet.empty<number>()
+  let signatureLinks = A.empty<DocLink.Encoded>()
+  const readSignature = (node: ts.Node): void => {
+    if (node.getSourceFile() !== sourceFile || MutableHashSet.has(signatures, node.pos)) return
+    MutableHashSet.add(signatures, node.pos)
+    const block = read(jsDocOf(node))
+    if (O.isSome(block))
+      signatureLinks = A.appendAll(signatureLinks, [
+        ...block.value.links,
+        ...A.flatMap(block.value.see, (see) => see.links)
+      ])
+  }
   // The value of each name a `const` or a class declares, by its record's place, and each type, interface and
   // namespace at the root that may be a twin of one.
   const holders = MutableHashMap.empty<string, number>()
@@ -729,7 +756,7 @@ export const readSource = (input: {
       onSome: (found): Facets => {
         const overloads =
           found.form === "dual" && O.isSome(of.dual) && ts.isVariableDeclaration(declaration)
-            ? overloadsOf({ checker: context.checker, root: context.root })({
+            ? overloadsOf({ checker: context.checker, root: context.root, readSignature })({
                 name: of.dual.value.name,
                 nameNode,
                 declaration,
@@ -1003,10 +1030,16 @@ export const readSource = (input: {
       })
     )
   })
+  const memberDiagnostics = memberOverloads({
+    file: context.file,
+    source: sourceFile,
+    checker: context.checker,
+    readSignature
+  })
   return {
-    module: moduleParts,
+    module: { ...moduleParts, signatureLinks },
     apis: mergeTwins({ apis, holders, twinCandidates, checker: context.checker }),
-    diagnostics
+    diagnostics: [...diagnostics, ...memberDiagnostics]
   }
 }
 

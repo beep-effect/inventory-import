@@ -103,6 +103,11 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `deprecated-apis` | No deprecated API is used, in any code file git would commit outside .agents | offered to beep-effect |
 | `diagnostics` | No @effect-diagnostics directive turns a rule off, in any code file git would commit | offered to beep-effect |
 | `die` | No Effect.die of a string or a template: a defect is Invariant or a named tagged error | offered to beep-effect |
+| `doc-blocks` | Every export record has a doc block with a lead | offered to beep-effect |
+| `doc-layout` | Each doc block orders its sections and gives each example one titled TypeScript fence | offered to beep-effect |
+| `doc-links` | Every documentation link resolves and each see tag says why to follow it | offered to beep-effect |
+| `doc-overloads` | A dual documents its shared behavior and each calling form | offered to beep-effect |
+| `doc-tags` | A declaration uses only the four allowed documentation tags | offered to beep-effect |
 | `dual` | Every helper takes the value it acts on first and is dual, and so is every named generator of two values or more, but where an exception is named | offered to beep-effect |
 | `empty-checks` | Every emptiness test is a predicate of effect/Array or effect/String, never .length against zero or "" | offered to beep-effect |
 | `encoded` | Each schema's written-out Encoded is compared with its own by a generated type test | offered to beep-effect |
@@ -176,7 +181,7 @@ The rules in `docs/standards/`, one file a subject, each with what it covers. A 
 | [Commands only](standards/commands-only.md) | Every runnable thing is a command on a CLI's one bin.main.ts, never a .mjs, .sh or .py script, a scripts folder, a .ts file run directly or inline code in a package.json or a workflow; a check refuses every one outside two named exceptions, and an edit hook refuses a new script as it is written. | none numbered yet | offered to beep-effect |
 | [Settings, logs and traces](standards/config-and-logs.md) | Settings and secrets come through Effect Config on the server, a missing setting turns its feature off, and logs, failures and spans are useful without leaking anything. | none numbered yet | kit |
 | [Deprecated APIs](standards/deprecated-apis.md) | No API marked deprecated is used, whether a library's or one of our own packages', and a check that reads every file's types holds it; with what that check cannot see. | none numbered yet | offered to beep-effect |
-| [Documentation](standards/documentation.md) | How a doc block, an example, a link, a dual's overloads, a schema's lead, a category and a comment are written (DOC-1 to DOC-20), each rule ending with the law that holds it or who judges it until its law is built. | 20: 5 checked by a command, 15 judged | offered to beep-effect |
+| [Documentation](standards/documentation.md) | How a doc block, an example, a link, a dual's overloads, a schema's lead, a category and a comment are written (DOC-1 to DOC-20), each rule ending with the law that holds it or who judges it until its law is built. | 20: 13 checked by a command, 7 judged | offered to beep-effect |
 | [Effect imports](standards/effect-imports.md) | Every Effect module is imported whole from its own path under one fixed name, never through the "effect" barrel or a folder of modules, and a check holds it. | 5: 3 checked by a command, 2 judged | offered to beep-effect |
 | [Engineering targets](standards/engineering.md) | How the code is designed, tested, documented and measured, the server's rules for data, and how close development stays to production. | none numbered yet | kit |
 | [An error says what to do next](standards/errors.md) | An error says what went wrong and what to do instead, in the person's words, every problem at once, and never shows technical detail. | none numbered yet | kit |

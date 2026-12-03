@@ -42,7 +42,7 @@ describe("a doc block", () => {
         "1 + 1 // => 2",
         "```",
         "",
-        "@see {@link add}",
+        "@see {@link add} for addition",
         "@category combinators",
         "@deprecated use plus",
         "  from now on"
@@ -58,7 +58,7 @@ describe("a doc block", () => {
       { title: "Adding", body: null, language: "ts", info: "ts check", code: "1 + 1 // => 2" }
     ])
     expect(reading.tags).toEqual({ category: "combinators", deprecated: "use plus\nfrom now on", default: null })
-    expect(reading.see).toEqual(["{@link add}"])
+    expect(reading.see).toEqual(["{@link add} for addition"])
     expect(reading.problems).toEqual([])
   })
 

@@ -1,0 +1,6 @@
+{
+  "packages/usage/domain/src/Allowance/AllowanceLeft.rules.ts": 2,
+  "packages/usage/domain/src/Allowance/AllowanceToday.view.ts": 2,
+  "packages/usage/domain/src/Allowance/commands/TakeCall.command.ts": 2,
+  "packages/usage/domain/src/Allowance/events/CallTaken.event.ts": 2
+}

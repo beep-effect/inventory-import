@@ -277,14 +277,18 @@ const constRole =
 export const isSchemaType = (type: ts.Type): boolean =>
   A.every(["ast", "Rebuild", "DecodingServices", "EncodingServices"], (name) => type.getProperty(name) !== undefined)
 
-// Whether a `const`'s value is a call of `dual`.
-const isDualCall =
+/** Whether a value is made with the imported dual function. */
+export const isDualCall =
   (imports: Imports) =>
-  (declaration: ts.VariableDeclaration): boolean =>
+  (declaration: ts.VariableDeclaration | ts.PropertyDeclaration): boolean =>
     O.exists(O.fromNullishOr(declaration.initializer), (initializer) => {
       const node = unwrapped(initializer)
       return (
-        ts.isCallExpression(node) && O.exists(importedName(imports)(node.expression), (head) => head.name === "dual")
+        ts.isCallExpression(node) &&
+        O.exists(
+          importedName(imports)(node.expression),
+          (head) => head.name === "dual" && head.module === "effect/Function"
+        )
       )
     })
 
@@ -396,7 +400,11 @@ const ownBlock = (node: ts.Node): O.Option<ts.JSDoc> => A.last(A.filter(ts.getJS
  * @category getters
  */
 export const overloadsOf =
-  (input: { readonly checker: ts.TypeChecker; readonly root: string }) =>
+  (input: {
+    readonly checker: ts.TypeChecker
+    readonly root: string
+    readonly readSignature?: (node: ts.Node) => void
+  }) =>
   (dual: {
     readonly name: string
     readonly nameNode: ts.Node
@@ -418,6 +426,7 @@ export const overloadsOf =
     const print = printSignature(input)({ name: dual.name, node: dual.nameNode })
     const overloads = A.map(signatures, (signature, index): DocOverload.Encoded => {
       const declaration = O.fromNullishOr(signature.getDeclaration())
+      if (O.isSome(declaration)) input.readSignature?.(declaration.value)
       const block = O.map(O.flatMap(declaration, ownBlock), (doc) =>
         readBlock(Str.slice(doc.pos, doc.end)(doc.getSourceFile().text))
       )

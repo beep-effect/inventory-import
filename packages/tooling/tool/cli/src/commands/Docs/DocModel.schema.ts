@@ -1207,6 +1207,9 @@ export class DocModule extends S.Opaque<DocModule, { readonly brand: unique symb
     tags: DocTags.pipe(S.annotateKey({ description: "The module block's tags as written" })),
     see: S.Array(DocSeeTag).pipe(S.annotateKey({ description: "The module block's @see tags, each link resolved" })),
     links: S.Array(DocLink).pipe(S.annotateKey({ description: "The {@link} of the module block's prose, resolved" })),
+    signatureLinks: S.optionalKey(S.Array(DocLink)).pipe(
+      S.annotateKey({ description: "The links in overload blocks declared in this module" })
+    ),
     diagnostics: S.Array(DocDiagnostic).pipe(S.annotateKey({ description: "The checker's findings in the file" }))
   }).pipe(
     $I.annoteSchema("DocModule", {
@@ -1233,6 +1236,7 @@ export declare namespace DocModule {
     readonly tags: DocTags.Encoded
     readonly see: ReadonlyArray<DocSeeTag.Encoded>
     readonly links: ReadonlyArray<DocLink.Encoded>
+    readonly signatureLinks?: ReadonlyArray<DocLink.Encoded>
     readonly diagnostics: ReadonlyArray<DocDiagnostic.Encoded>
   }
 }
@@ -1260,7 +1264,7 @@ const linksOf = (record: DocModule | DocApi): ReadonlyArray<DocLink> => [
 ]
 
 const allLinks = (model: DocModelFields): ReadonlyArray<DocLink> => [
-  ...A.flatMap(model.modules, linksOf),
+  ...A.flatMap(model.modules, (module) => [...linksOf(module), ...(module.signatureLinks ?? [])]),
   ...A.flatMap(model.apis, linksOf)
 ]
 
@@ -1400,7 +1404,14 @@ const keepModelRules = (model: DocModelFields): DocModelFields => {
     links: A.map(record.links, keepLink),
     see: A.map(record.see, (see) => ({ ...see, links: A.map(see.links, keepLink) }))
   })
-  return { ...model, modules: A.map(modules, keepLinks), apis: A.map(apis, keepLinks) }
+  return {
+    ...model,
+    modules: A.map(modules, (module) => ({
+      ...keepLinks(module),
+      signatureLinks: A.map(module.signatureLinks ?? [], keepLink)
+    })),
+    apis: A.map(apis, keepLinks)
+  }
 }
 
 // A model drawn for a test, before it is made to keep the rules.

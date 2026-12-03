@@ -1,0 +1,12 @@
+{
+  "packages/catalog/host/src/Catalog.http.ts": 3,
+  "packages/catalog/host/src/ImportBatchStore.adapter.ts": 1,
+  "packages/catalog/host/src/ItemStore.adapter.ts": 2,
+  "packages/catalog/host/src/internal/auditLine.ts": 2,
+  "packages/catalog/host/src/internal/changeInsert.ts": 3,
+  "packages/catalog/host/src/internal/draftJournal.ts": 10,
+  "packages/catalog/host/src/internal/importKit.ts": 3,
+  "packages/catalog/host/src/internal/importRows.ts": 12,
+  "packages/catalog/host/src/internal/itemRow.ts": 2,
+  "packages/catalog/host/src/internal/stockingColumns.ts": 2
+}

@@ -443,7 +443,14 @@ describe("docs model", () => {
           ),
           (diagnostic: DocDiagnostic.Encoded) => diagnostic.code
         )
-      ).toEqual(["when-to-use-format", "url-link", "unresolved-link", "missing-description"])
+      ).toEqual([
+        "when-to-use-format",
+        "see-purpose",
+        "url-link",
+        "unresolved-link",
+        "see-purpose",
+        "missing-description"
+      ])
     })
   )
 

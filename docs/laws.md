@@ -189,6 +189,16 @@ copied tests included, with no override.
   a path with no slash (`kit.ts`).
 - **Conditions are booleans**: `if (name !== "")`, `if (count > 0)`, `if (O.isSome(row))`. Not
   `if (name)` or `if (row)`: a count of 0 is false.
+- **Documentation blocks** are read from the extractor's package models. Every export record, including a named
+  re-export, has a lead (`doc-blocks:check`). A folded twin adds no record. An ordinary member is read when it
+  has a block. The layout law (`doc-layout:check`) checks section order and titled examples with a `ts` or
+  `ts check` fence. Only `@category`, `@see`, `@default` and `@deprecated` are declaration tags
+  (`doc-tags:check`). Its ledger counts each file and tag together. A link resolves to a workspace record and
+  each `@see` says why to follow it (`doc-links:check`). A dual has a shared lead and each overload names and
+  demonstrates its form (`doc-overloads:check`), including public static and interface members. Run
+  `bun run beep laws doc-blocks`, `doc-layout`, `doc-tags`, `doc-links` or `doc-overloads` under the same
+  command. Each law lists its findings with `--list` and writes its initial ledger with `--write`.
+
 - **Effect 4 only**: an API that Effect 4 removed or renamed is an error.
 - **Effect's collections, never `Map` or `Set`** (Benjamin, 2026-11-29; `collections:check`, `bun run beep laws
   collections [file…]`): in every code file git would commit, scripts, `.mjs` and the vendored kit included, as a value

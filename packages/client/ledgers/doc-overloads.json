@@ -1,0 +1,13 @@
+{
+  "packages/client/src/Api.rules.ts": 4,
+  "packages/client/src/Api.runtime.ts": 8,
+  "packages/client/src/Call.runtime.ts": 2,
+  "packages/client/src/Http.browser.ts": 2,
+  "packages/client/src/Model.runtime.ts": 17,
+  "packages/client/src/Optimistic.atoms.ts": 9,
+  "packages/client/src/Optimistic.rules.ts": 6,
+  "packages/client/src/Receipt.schema.ts": 2,
+  "packages/client/src/SayError.rules.ts": 6,
+  "packages/client/src/SayError.runtime.ts": 2,
+  "packages/client/src/Toast.browser.ts": 4
+}

@@ -1,0 +1,62 @@
+/**
+ * One place where the documentation of an export breaks a checked rule.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+import { DocSource, DocTwin } from "../Docs/DocModel.schema.ts"
+
+const $I = $RepoCliId.create("commands/Laws/DocLaw.schema")
+
+/** A finding names its file, its character offset and the repair its reader can make. */
+export class DocPlace extends S.Opaque<DocPlace, { readonly brand: unique symbol }>()(
+  S.Struct({
+    file: S.String.pipe(S.annotateKey({ description: "The source file from the workspace root" })),
+    offset: S.Natural.pipe(S.annotateKey({ description: "The character offset in the file" })),
+    message: S.String.pipe(S.annotateKey({ description: "What the block must say or change" })),
+    key: S.String.pipe(S.annotateKey({ description: "The ledger key, with the tag for a forbidden tag" }))
+  }).pipe($I.annoteSchema("DocPlace", { description: "A documentation law finding in its source file" }))
+) {}
+
+export declare namespace DocPlace {
+  /** The file, offset, repair and ledger key as written. */
+  export interface Encoded {
+    readonly file: string
+    readonly offset: number
+    readonly message: string
+    readonly key: string
+  }
+}
+
+/** Identifies a documentation record when resolving a link across package boundaries. */
+export const DocLinkTargets = S.Array(
+  S.Struct({
+    id: S.NonEmptyString.pipe(S.annotateKey({ description: "The identity of the record" })),
+    moduleName: S.NonEmptyString.pipe(S.annotateKey({ description: "The module declaring the record" })),
+    apiFqn: S.NonEmptyString.pipe(S.annotateKey({ description: "The fully qualified export name" })),
+    apiName: S.NonEmptyString.pipe(S.annotateKey({ description: "The name under which it is exported" })),
+    localName: S.NonEmptyString.pipe(S.annotateKey({ description: "The name used in its declaration" })),
+    source: S.toEncoded(DocSource).pipe(S.annotateKey({ description: "The declaration the target occupies" })),
+    twins: S.Array(S.toEncoded(DocTwin)).pipe(
+      S.annotateKey({ description: "The declarations folded into this record" })
+    )
+  })
+).pipe($I.annoteSchema("DocLinkTargets", { description: "The records a package provides as link targets" }))
+
+export type DocLinkTargets = typeof DocLinkTargets.Type
+export declare namespace DocLinkTargets {
+  /** The identities and source ranges written to the package index. */
+  export type Encoded = ReadonlyArray<{
+    readonly id: string
+    readonly moduleName: string
+    readonly apiFqn: string
+    readonly apiName: string
+    readonly localName: string
+    readonly source: DocSource.Encoded
+    readonly twins: ReadonlyArray<DocTwin.Encoded>
+  }>
+}

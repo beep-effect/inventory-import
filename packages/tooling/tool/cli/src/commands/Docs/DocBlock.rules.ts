@@ -198,13 +198,13 @@ const sectionAt =
     if (!blankAt(lines)(headingIndex + 1)) {
       problems = A.append(problems, problem("invalid-spacing")(`${heading} must be followed by exactly one blank line`))
     }
-    const start = headingIndex + 2
+    const start = blankAt(lines)(headingIndex + 1) ? headingIndex + 2 : headingIndex + 1
     let index = start
     let inFence = false
     while (index < lines.length) {
       const trimmed = O.getOrElse(O.map(line(index), Str.trim), () => "")
       if (Str.startsWith("```")(trimmed)) inFence = !inFence
-      if (!inFence && Str.isEmpty(trimmed) && isHeadingLine(line(index + 1))) break
+      if (!inFence && (isHeadingLine(line(index)) || (Str.isEmpty(trimmed) && isHeadingLine(line(index + 1))))) break
       if (!inFence && !Str.isEmpty(trimmed) && isMarkdownHeading(trimmed)) {
         problems = A.append(
           problems,
@@ -283,6 +283,9 @@ const exampleAt =
       )
     }
     const opened = fenceInfo(O.getOrElse(line(fenceIndex), () => "```"))
+    if (opened.info !== "ts" && opened.info !== "ts check") {
+      problems = A.append(problems, problem("example-language")("Examples must use a ts or ts check fence"))
+    }
     const codeStart = fenceIndex + 1
     index = codeStart
     while (index < lines.length && !O.exists(line(index), (written) => Str.trim(written) === "```")) index += 1
@@ -486,7 +489,16 @@ const uniqueProblems = (problems: ReadonlyArray<BlockProblem>): ReadonlyArray<Bl
  *
  * @category converting
  */
-export const readBlock = (raw: string): BlockReading => {
+export const readBlock = (raw: string): BlockReading => readScopedBlock({ raw, moduleHeader: false })
+
+/** Reads a block with the module header's tag allowance. */
+export const readScopedBlock = ({
+  raw,
+  moduleHeader
+}: {
+  readonly raw: string
+  readonly moduleHeader: boolean
+}): BlockReading => {
   const lines = blockLines(raw)
   const tags = tagsOf(lines)
   const firstTag = O.getOrElse(
@@ -533,7 +545,41 @@ export const readBlock = (raw: string): BlockReading => {
       ),
       Str.isNonEmpty
     ),
-    problems: uniqueProblems(A.appendAll(problems, read.problems))
+    problems: [
+      ...(A.some(A.drop(lines, firstTag), (line) => isHeadingLine(O.some(line)))
+        ? [problem("section-after-tag")("JSDoc sections and examples must appear before tags")]
+        : []),
+      ...(A.filter(lines, isFenceLine).length > 2 * read.examples.length &&
+      !A.some(
+        read.problems,
+        (found) =>
+          found.code === "loose-ts-fence" ||
+          found.code === "malformed-example" ||
+          found.code === "example-heading-spelling"
+      )
+        ? [problem("loose-fence")("Code examples must use **Example** (Title) sections")]
+        : []),
+      ...uniqueProblems(A.appendAll(problems, read.problems)),
+      ...A.flatMap(tags, (tag): ReadonlyArray<BlockProblem> => {
+        if (tag.name === "see") {
+          return /^\{@link\s+[^}]+\}\s+for\s+\S/s.test(tag.value)
+            ? []
+            : [problem("see-purpose")("@see must be written as {@link X} for <purpose>")]
+        }
+        if (
+          A.contains(["category", "deprecated", "default"], tag.name) ||
+          (moduleHeader && tag.name === "packageDocumentation")
+        )
+          return []
+        return [
+          problem(`forbidden-tag:@${tag.name}`)(
+            tag.name === "example"
+              ? "@example is not allowed; use a canonical **Example** (Title) section"
+              : `@${tag.name} is not allowed in declaration JSDoc`
+          )
+        ]
+      })
+    ]
   }
 }
 

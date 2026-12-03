@@ -1,0 +1,9 @@
+{
+  "packages/foundation/ui-system/form/src/Form.rules.ts": 1,
+  "packages/foundation/ui-system/form/src/Form.runtime.ts": 2,
+  "packages/foundation/ui-system/form/src/values/ErrorMessage.value.ts": 1,
+  "packages/foundation/ui-system/form/src/values/FormSentence.value.ts": 1,
+  "packages/foundation/ui-system/form/src/values/NoBoxIssues.value.ts": 1,
+  "packages/foundation/ui-system/form/src/values/NormalizedFieldProblem.value.ts": 1,
+  "packages/foundation/ui-system/form/src/values/Problems.value.ts": 1
+}

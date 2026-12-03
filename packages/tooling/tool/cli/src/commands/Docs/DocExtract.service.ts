@@ -105,6 +105,7 @@ export interface DocExtractorShape {
   readonly model: (input: {
     readonly packages: ReadonlyArray<DocPackage>
     readonly generatedAt: O.Option<DateTime.Utc>
+    readonly inputHash?: string
   }) => Effect.Effect<DocModel, RepoError>
 }
 
@@ -116,7 +117,7 @@ export interface DocExtractorShape {
 export class DocExtractor extends Context.Service<DocExtractor, DocExtractorShape>()($I`DocExtractor`) {}
 
 /** The model's version of the inputs' hash: raised with the model's version. */
-const hashVersion = "docs-model/1"
+const hashVersion = "docs-model/2"
 
 const isOwnSource = (file: string): boolean =>
   (Str.endsWith(".ts")(file) || Str.endsWith(".tsx")(file)) && !Str.endsWith(".d.ts")(file)
@@ -281,6 +282,7 @@ const modelOf = (input: {
     const resolved = (link: DocLink.Encoded): DocLink.Encoded => ({ ...link, resolution: here(link) })
     return {
       ...module.parts,
+      signatureLinks: A.map(module.parts.signatureLinks ?? [], resolved),
       links: A.map(module.parts.links, resolved),
       see: A.map(module.parts.see, (see) => ({ ...see, links: A.map(see.links, resolved) }))
     }
@@ -357,7 +359,14 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
     const encoder = new TextEncoder()
 
     const packages: DocExtractorShape["packages"] = Effect.gen(function* () {
-      const listed = yield* listPresentFiles({ keep: () => true, concurrency: 16 })
+      const listed = yield* listPresentFiles({
+        keep: (file) =>
+          /^(apps|packages)\//.test(file) &&
+          (Str.endsWith("/package.json")(file) ||
+            Str.endsWith("/tsconfig.json")(file) ||
+            (Str.includes("/src/")(file) && isOwnSource(file))),
+        concurrency: 16
+      })
       if (Result.isFailure(listed)) {
         return yield* RepoError.make({
           path: "git ls-files",
@@ -439,6 +448,7 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
     const model: DocExtractorShape["model"] = Effect.fn("DocExtractor.model")(function* (input: {
       readonly packages: ReadonlyArray<DocPackage>
       readonly generatedAt: O.Option<DateTime.Utc>
+      readonly inputHash?: string
     }): Effect.fn.Return<DocModel, RepoError> {
       const chosen = input.packages
       const read = yield* Effect.forEach(
@@ -456,7 +466,7 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
         }),
         { concurrency: 1 }
       )
-      const hash = yield* inputHash(chosen)
+      const hash = input.inputHash ?? (yield* inputHash(chosen))
       const now = O.isSome(input.generatedAt) ? input.generatedAt.value : yield* DateTime.now
       const encoded = modelOf({ modules: A.flatten(read), generatedAt: DateTime.formatIso(now), inputHash: hash })
       return yield* S.decodeEffect(DocModel)(encoded).pipe(

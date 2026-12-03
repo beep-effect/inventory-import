@@ -39,6 +39,7 @@ import { conflictMarkers, conflictMarkersSentence } from "./ConflictMarkers.chec
 import { defaults, defaultsSentence, exemptions } from "./Defaults.check.ts"
 import { deprecatedApis, deprecatedApisSentence } from "./DeprecatedApis.check.ts"
 import { diagnostics, diagnosticsSentence } from "./Diagnostics.check.ts"
+import { documentationLaw } from "./DocLaw.task.ts"
 import { effectImports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
 import { EncodedRun, encodedSentence, encodedTests } from "./Encoded.check.ts"
@@ -588,6 +589,64 @@ export const nativeArraysCommand = Command.make("native-arrays", { files }, (fla
   example({ does: "Checks that native array methods such as .includes and .slice are effect/Array calls" })
 )
 
+const docLawFlags = {
+  local: Flag.Boolean("local").pipe(
+    Flag.withDescription("Read the current package's model produced by its turbo dependency"),
+    Flag.withDefault(false)
+  ),
+  write: Flag.Boolean("write").pipe(
+    Flag.withDescription("Write the initial workspace ledger before main holds it"),
+    Flag.withDefault(false)
+  ),
+  list: Flag.Boolean("list").pipe(
+    Flag.withDescription("List every finding with its file and character offset"),
+    Flag.withDefault(false)
+  )
+}
+
+/** Every export record has a doc block with a lead. */
+export const docBlocksCommand = Command.make("doc-blocks", docLawFlags, documentationLaw("doc-blocks")).pipe(
+  Command.withShortDescription("Every export record has a doc block with a lead"),
+  Command.withDescription("Every export record has a doc block with a lead, against the ledger of existing places"),
+  example({ does: "Checks the workspace against the doc-blocks ledger" })
+)
+
+/** Each doc block orders its sections and gives each example one titled TypeScript fence. */
+export const docLayoutCommand = Command.make("doc-layout", docLawFlags, documentationLaw("doc-layout")).pipe(
+  Command.withShortDescription("Each doc block orders its sections and gives each example one titled TypeScript fence"),
+  Command.withDescription(
+    "Each doc block orders its sections and gives each example one titled TypeScript fence, against the ledger of existing places"
+  ),
+  example({ does: "Checks the workspace against the doc-layout ledger" })
+)
+
+/** Every documentation link resolves and each see tag says why to follow it. */
+export const docLinksCommand = Command.make("doc-links", docLawFlags, documentationLaw("doc-links")).pipe(
+  Command.withShortDescription("Every documentation link resolves and each see tag says why to follow it"),
+  Command.withDescription(
+    "Every documentation link resolves and each see tag says why to follow it, against the ledger of existing places"
+  ),
+  example({ does: "Checks the workspace against the doc-links ledger" })
+)
+
+/** A dual documents its shared behavior and each calling form. */
+export const docOverloadsCommand = Command.make("doc-overloads", docLawFlags, documentationLaw("doc-overloads")).pipe(
+  Command.withShortDescription("A dual documents its shared behavior and each calling form"),
+  Command.withDescription(
+    "A dual documents its shared behavior and each calling form, against the ledger of existing places"
+  ),
+  example({ does: "Checks the workspace against the doc-overloads ledger" })
+)
+
+/** A declaration uses only the four allowed documentation tags. */
+export const docTagsCommand = Command.make("doc-tags", docLawFlags, documentationLaw("doc-tags")).pipe(
+  Command.withShortDescription("A declaration uses only the four allowed documentation tags"),
+  Command.withDescription(
+    "A declaration uses only the four allowed documentation tags, against the ledger of existing places"
+  ),
+  example({ does: "Checks the workspace against the doc-tags ledger" })
+)
+
 /** `laws provenance`: no comment carries a date, a name, a goal, a plan step or a pull request number. */
 export const provenanceCommand = Command.make("provenance", {}, () =>
   Effect.flatMap(provenance(), emit(provenanceSentence))
@@ -1074,6 +1133,11 @@ export const lawsCommand = Command.make("laws").pipe(
     deprecatedApisCommand.pipe(withReach("offered to beep-effect")),
     diagnosticsCommand.pipe(withReach("offered to beep-effect")),
     dieCommand.pipe(withReach("offered to beep-effect")),
+    docBlocksCommand.pipe(withReach("offered to beep-effect")),
+    docLayoutCommand.pipe(withReach("offered to beep-effect")),
+    docLinksCommand.pipe(withReach("offered to beep-effect")),
+    docOverloadsCommand.pipe(withReach("offered to beep-effect")),
+    docTagsCommand.pipe(withReach("offered to beep-effect")),
     dualCommand.pipe(withReach("offered to beep-effect")),
     emptyChecksCommand.pipe(withReach("offered to beep-effect")),
     encodedCommand.pipe(withReach("offered to beep-effect")),

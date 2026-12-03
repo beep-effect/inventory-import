@@ -150,16 +150,26 @@ export const unresolvedFindings = Effect.fn("Docs.model.unresolved")(function* (
   const repo = yield* Repo
   const texts = MutableHashMap.empty<string, string>()
   const unresolved = A.getSomes(
-    A.map(A.flatMap(model.apis, linksOf), ([file, link]) =>
-      DocLinkResolution.match(link.resolution, {
-        Resolved: () => O.none(),
-        Unresolved: ({ reason, candidates }) =>
-          O.some({
-            file,
-            link,
-            reason: reason === "ambiguous" ? `ambiguous: ${A.join(candidates, ", ")}` : "no record of that name"
-          })
-      })
+    A.map(
+      [
+        ...A.flatMap(model.apis, linksOf),
+        ...A.flatMap(model.modules, (module) =>
+          A.map(
+            [...module.links, ...(module.signatureLinks ?? []), ...A.flatMap(module.see, (tag) => tag.links)],
+            (link): readonly [string, DocLink.Encoded] => [module.file, link]
+          )
+        )
+      ],
+      ([file, link]) =>
+        DocLinkResolution.match(link.resolution, {
+          Resolved: () => O.none(),
+          Unresolved: ({ reason, candidates }) =>
+            O.some({
+              file,
+              link,
+              reason: reason === "ambiguous" ? `ambiguous: ${A.join(candidates, ", ")}` : "no record of that name"
+            })
+        })
     )
   )
   return yield* Effect.forEach(
@@ -203,7 +213,9 @@ export const docsModel = Effect.fn("Docs.model")(function* (
   const started = yield* Clock.currentTimeMillis
   const all = yield* extractor.packages
   const asked = O.map(options.package, (written) => Str.replace(/\/+$/, "")(Str.replace(/^\.\//, "")(written)))
-  const one = O.flatMap(asked, (written) => A.findFirst(all, (pkg) => pkg.dir === written || pkg.name === written))
+  const local = O.contains(asked, ".")
+  const target = local ? O.some(repo.relative(repo.cwd, repo.root)) : asked
+  const one = O.flatMap(target, (written) => A.findFirst(all, (pkg) => pkg.dir === written || pkg.name === written))
   if (O.isSome(asked) && O.isNone(one)) {
     return yield* RepoError.make({
       path: asked.value,
@@ -211,7 +223,7 @@ export const docsModel = Effect.fn("Docs.model")(function* (
     })
   }
   const chosen = O.match(one, { onNone: () => all, onSome: (pkg) => [pkg] })
-  const output = modelOutput(one)
+  const output = local && O.isSome(one) ? `${one.value.dir}/.data/docs/model.json` : modelOutput(one)
   const path = repo.join(repo.root, output)
   const hash = yield* extractor.inputHash(chosen)
   const present = yield* repo.exists(path)
@@ -222,15 +234,37 @@ export const docsModel = Effect.fn("Docs.model")(function* (
   }
   // A model of unchanged inputs written again keeps the time it was first taken, so its bytes are the same.
   const generatedAt = O.flatMap(stored, ({ generatedAt }) => O.fromUndefinedOr(generatedAt))
-  const model = yield* extractor.model({ packages: chosen, generatedAt })
+  const model = yield* extractor.model({ packages: chosen, generatedAt, inputHash: hash })
   const unwritable = (cause: S.SchemaError) =>
     RepoError.make({ path: output, message: `the model could not be written: ${cause.message}` })
   const encoded = yield* S.encodeEffect(DocModel)(model).pipe(Effect.mapError(unwritable))
   const json = yield* S.encodeEffect(DocModelJson)(model).pipe(Effect.mapError(unwritable))
   yield* repo.write(path, `${json}\n`)
+  if (local && O.isSome(one)) {
+    const targets = A.map(encoded.apis, ({ id, moduleName, apiFqn, apiName, localName, source, twins }) => ({
+      id,
+      moduleName,
+      apiFqn,
+      apiName,
+      localName,
+      source,
+      twins
+    }))
+    yield* repo.write(repo.join(repo.root, one.value.dir, ".data/docs/targets.json"), JSON.stringify(targets))
+  }
   const unresolved = yield* unresolvedFindings(encoded)
   const ended = yield* Clock.currentTimeMillis
-  const links = A.length(A.flatMap(encoded.apis, linksOf))
+  const links =
+    A.length(A.flatMap(encoded.apis, linksOf)) +
+    A.reduce(
+      encoded.modules,
+      0,
+      (count, module) =>
+        count +
+        module.links.length +
+        (module.signatureLinks?.length ?? 0) +
+        A.flatMap(module.see, (see) => see.links).length
+    )
   return [
     ModelFinding.cases.Written.make({
       output,

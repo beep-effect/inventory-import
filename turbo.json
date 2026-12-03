@@ -87,6 +87,87 @@
       "outputs": []
     },
     "dev": { "dependsOn": ["@beep/repo-cli#patches:installed"], "cache": false, "persistent": true },
+    "doc-blocks:check": {
+      "dependsOn": ["docs:model"],
+      "env": ["LEDGER_BASE"],
+      "inputs": ["ledgers/doc-blocks.json"],
+      "outputs": []
+    },
+    "doc-inputs": {
+      "dependsOn": ["^doc-inputs", "@beep/repo-cli#patches:installed"],
+      "inputs": ["src/**", "package.json", "tsconfig*.json", "vendor.json"],
+      "outputs": []
+    },
+    "doc-layout:check": {
+      "dependsOn": ["docs:model"],
+      "env": ["LEDGER_BASE"],
+      "inputs": ["ledgers/doc-layout.json"],
+      "outputs": []
+    },
+    "doc-links:check": {
+      "dependsOn": [
+        "docs:model",
+        "@beep/agent-record#docs:model",
+        "@beep/agent-record-model#docs:model",
+        "@beep/better-auth#docs:model",
+        "@beep/browser#docs:model",
+        "@beep/cli-help#docs:model",
+        "@beep/csv#docs:model",
+        "@beep/d1#docs:model",
+        "@beep/identity#docs:model",
+        "@beep/infra#docs:model",
+        "@beep/locale#docs:model",
+        "@beep/observability#docs:model",
+        "@beep/openrouter#docs:model",
+        "@beep/repo-cli#docs:model",
+        "@beep/schema#docs:model",
+        "@beep/test-throw#docs:model",
+        "@beep/types#docs:model",
+        "@beep/unsafe-assert#docs:model",
+        "@beep/utils#docs:model",
+        "@beep/vocabulary#docs:model",
+        "@beep/xlsx#docs:model",
+        "@inventory/access-contract#docs:model",
+        "@inventory/access-domain#docs:model",
+        "@inventory/access-host#docs:model",
+        "@inventory/access-web#docs:model",
+        "@inventory/app#docs:model",
+        "@inventory/catalog-contract#docs:model",
+        "@inventory/catalog-domain#docs:model",
+        "@inventory/catalog-host#docs:model",
+        "@inventory/catalog-web#docs:model",
+        "@inventory/client#docs:model",
+        "@inventory/form#docs:model",
+        "@inventory/kernel#docs:model",
+        "@inventory/model-app#docs:model",
+        "@inventory/ontology#docs:model",
+        "@inventory/review#docs:model",
+        "@inventory/ui#docs:model",
+        "@inventory/usage-contract#docs:model",
+        "@inventory/usage-domain#docs:model"
+      ],
+      "env": ["LEDGER_BASE"],
+      "inputs": ["ledgers/doc-links.json"],
+      "outputs": []
+    },
+    "doc-overloads:check": {
+      "dependsOn": ["docs:model"],
+      "env": ["LEDGER_BASE"],
+      "inputs": ["ledgers/doc-overloads.json"],
+      "outputs": []
+    },
+    "doc-tags:check": {
+      "dependsOn": ["docs:model"],
+      "env": ["LEDGER_BASE"],
+      "inputs": ["ledgers/doc-tags.json"],
+      "outputs": []
+    },
+
+    "docs:model": {
+      "dependsOn": ["doc-inputs", "@beep/repo-cli#patches:installed", "@beep/repo-cli#doc-inputs"],
+      "inputs": ["src/**", "package.json", "tsconfig*.json", "$TURBO_ROOT$/tsconfig*.json", "$TURBO_ROOT$/bun.lock"],
+      "outputs": [".data/docs/model.json", ".data/docs/targets.json"]
+    },
     // Writes the package's drift test of its written-out Encoded types (`beep laws encoded --write --package .`), or
     // removes it when the package no longer needs one. Git ignores the file (goals/merge-conflicts, step 3); its
     // `check`, `test` and `build` wait for this task, and its output is the file, so a replay puts it back. The task
