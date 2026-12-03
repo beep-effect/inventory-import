@@ -1,5 +1,5 @@
 ---
-type: Tooling Guide
+type: Guide
 title: Trying an idea in the scratchpad
 description: "How to try an idea against the repository's own packages without touching them: one folder for each experiment, from a template whose test already runs, apart from the check, the build and a deploy, and ended by graduating its code into a package or dropping it."
 tags: [tooling, experiments, scratchpad]
