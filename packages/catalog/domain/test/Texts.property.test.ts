@@ -14,12 +14,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
-import {
-  matchedByHeading,
-  matchedByPerson,
-  notMatched
-} from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
 import { RowDecision, decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
@@ -60,10 +55,12 @@ const matchOf: {
   FieldColumn.match(column, {
     column: ({ index }) => {
       const pick = ColumnPick.make({ index, header: `Column ${index}`, examples: [] })
-      return byHand ? matchedByPerson({ field, column: O.some(pick) }) : matchedByHeading({ field, column: pick })
+      return byHand
+        ? ColumnMatch.cases.person.make({ field, column: O.some(pick) })
+        : ColumnMatch.cases.heading.make({ field, column: pick })
     },
-    noneOnPurpose: () => matchedByPerson({ field, column: O.none() }),
-    notMatched: () => notMatched({ field })
+    noneOnPurpose: () => ColumnMatch.cases.person.make({ field, column: O.none() }),
+    notMatched: () => ColumnMatch.cases.none.make({ field })
   })
 )
 

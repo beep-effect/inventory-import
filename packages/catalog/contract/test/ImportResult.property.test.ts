@@ -18,7 +18,7 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
-import { decidedByPerson } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportResult, resultCounts } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { Instant } from "@inventory/kernel/Text"
@@ -40,7 +40,7 @@ describe("an import's result", () => {
           RowOutcome.cases.notImported.make({
             ...row,
             reason: "Left out",
-            decidedBy: decidedByPerson(O.none())
+            decidedBy: DecidedBy.cases.person.make({ name: O.none() })
           }),
           4
         ),

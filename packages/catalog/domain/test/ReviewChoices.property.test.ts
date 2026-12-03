@@ -22,8 +22,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
-import { matchedByPerson, matchedColumn, notMatched } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { ColumnMatch, matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
@@ -77,7 +76,7 @@ const columnsUnder = (choices: ReadonlyArray<MappingChoice>): FieldColumns =>
     ...matchColumns({ table, choices }),
     ...A.flatMap(choices, (choice): ReadonlyArray<ColumnMatch> =>
       O.match(choice.column, {
-        onNone: () => [matchedByPerson({ field: choice.field, column: O.none() })],
+        onNone: () => [ColumnMatch.cases.person.make({ field: choice.field, column: O.none() })],
         onSome: () => []
       })
     )
@@ -167,7 +166,7 @@ describe("the choices read back from the columns", () => {
     const skuUnmatched = MatchingColumns.make({
       matching: 1,
       change: 1,
-      columns: fieldColumnsOf([...matchColumns({ table, choices: [] }), notMatched({ field: "sku" })])
+      columns: fieldColumnsOf([...matchColumns({ table, choices: [] }), ColumnMatch.cases.none.make({ field: "sku" })])
     })
     const derived = choicesAt({ head, columnsAt: [staged, skuUnmatched] })
     expect(derived).toEqual([MappingChoice.make({ field: "sku", column: O.none(), by: "person", at: 1 })])

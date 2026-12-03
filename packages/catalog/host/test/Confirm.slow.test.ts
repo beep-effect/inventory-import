@@ -18,8 +18,8 @@ import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as TestConsole from "effect/testing/TestConsole"
 
-import { acceptedProposal, appliedByRule, typedChange } from "@inventory/catalog-contract/Import/values/Change.value"
-import { decidedByNobody } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
@@ -90,15 +90,15 @@ layer(stores)("D1 confirm", (it) => {
         stocking: discontinued("2025-02-26")
       })
       const newItem = ItemId.make("40000000-0000-4000-8000-000000000002")
-      const typed = typedChange({ field: "name", from: "Old mount", to: item.name })
-      const applied = appliedByRule({
+      const typed = Change.cases.typed.make({ field: "name", from: "Old mount", to: item.name })
+      const applied = Change.cases.appliedByRule.make({
         field: "uom",
         from: "ea",
         to: "EA",
         basis: "Standard spelling",
         confidence: O.none()
       })
-      const proposal = acceptedProposal({
+      const proposal = Change.cases.acceptedProposal.make({
         field: "category",
         from: "parts",
         to: "components",
@@ -146,7 +146,7 @@ layer(stores)("D1 confirm", (it) => {
             sku: "MIX-0004",
             name: "Held",
             reason: "Left out",
-            decidedBy: decidedByNobody
+            decidedBy: DecidedBy.cases.nobody.make({})
           })
         ]
       }).pipe(Effect.withTracer(tracer))
@@ -212,7 +212,7 @@ layer(stores)("D1 confirm", (it) => {
 
       yield* sql`UPDATE importChange SET source = 'person', basis = NULL, confidence = NULL
         WHERE organizationId = ${organizationId} AND batchId = ${batch} AND field = 'category'`
-      const legacy = acceptedProposal({
+      const legacy = Change.cases.acceptedProposal.make({
         field: "category",
         from: "parts",
         to: "components",
@@ -270,7 +270,7 @@ layer(stores)("D1 confirm", (it) => {
       const draft = yield* startDraft
       const incoming = ItemFields.make({ ...item, name: "Incoming bracket", quantityOnHand: 99 })
       const change = PlannedChange.make({
-        change: typedChange({ field: "name", from: "Bracket draft", to: incoming.name }),
+        change: Change.cases.typed.make({ field: "name", from: "Bracket draft", to: incoming.name }),
         decidedByName: O.some(editor.name)
       })
       const batch = yield* confirm({
@@ -369,7 +369,7 @@ layer(stores)("D1 confirm", (it) => {
         item,
         changes: [
           PlannedChange.make({
-            change: typedChange({ field: "name", from: "Sheet name", to: item.name }),
+            change: Change.cases.typed.make({ field: "name", from: "Sheet name", to: item.name }),
             decidedByName: O.some(editor.name)
           })
         ]

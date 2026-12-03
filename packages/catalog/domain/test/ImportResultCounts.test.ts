@@ -34,7 +34,7 @@ import * as InMemory from "@alchemy.run/domain/InMemory"
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { vi } from "vitest"
 
-import { decidedByNobody } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { RowOutcome, outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -384,7 +384,7 @@ describe("the Result step's rules", () => {
         name: "Crate",
         outcome: "created",
         reason: "",
-        decidedBy: decidedByNobody
+        decidedBy: DecidedBy.cases.nobody.make({})
       })
     )
     const first = outcomesPageOf({ rows, after: undefined, take: 2 })

@@ -12,9 +12,9 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 
 import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { hasKeep, isLeftOut, placeLeftOut, placeOpen } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import { RowPlace, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
-import { StoredChoice, storedUndecided } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
+import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 
 import * as DraftState from "../Draft.state.ts"
@@ -51,11 +51,15 @@ export const withParts: {
         reverted: A.filter(decision.reverted, (field) => stays(`undo:${field}`)),
         stored: StoredChoice.match(decision.stored, {
           undecided: () => decision.stored,
-          keep: () => (stays("stored:keep") ? decision.stored : storedUndecided),
-          replace: () => (stays("stored:replace") ? decision.stored : storedUndecided)
+          keep: () => (stays("stored:keep") ? decision.stored : StoredChoice.cases.undecided.make({})),
+          replace: () => (stays("stored:replace") ? decision.stored : StoredChoice.cases.undecided.make({}))
         }),
         place:
-          !hasKeep(decision) || stays("twin") ? decision.place : isLeftOut(decision) ? placeLeftOut(false) : placeOpen
+          !hasKeep(decision) || stays("twin")
+            ? decision.place
+            : RowPlace.guards.leftOut(decision.place)
+              ? RowPlace.cases.leftOut.make({ wasKept: false })
+              : RowPlace.cases.open.make({})
       })
     )
 )
