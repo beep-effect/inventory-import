@@ -9,7 +9,7 @@
   "exports": {
     "./package.json": "./package.json",
     "./HelpTree": "./src/HelpTree.schema.ts",
-    "./Mount": "./src/Mount.command.ts",
+    "./Mount": "./src/Mount.ts",
     "./Walk": "./src/Walk.rules.ts"
   },
   "scripts": {

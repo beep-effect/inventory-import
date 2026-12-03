@@ -118,7 +118,7 @@ export class CommandHelp extends S.Opaque<CommandHelp, { readonly brand: unique 
 /** The encoded value of `CommandHelp`, written out. */
 export declare namespace CommandHelp {
   export interface Encoded {
-    readonly path: readonly [string, ...Array<string>]
+    readonly path: readonly [string, ...ReadonlyArray<string>]
     readonly description?: string
     readonly group?: string
     readonly flags: ReadonlyArray<FlagHelp.Encoded>

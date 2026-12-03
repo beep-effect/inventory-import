@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import type * as Command from "effect/cli/Command"
@@ -32,6 +33,10 @@ const pathsOf = (options: {
     options.path
   )
 
+/** Whether a flag is declared on the command itself, not inherited or one of the CLI's global flags. */
+const declaredHere = (scope: CommandSpec.Scope): boolean =>
+  Match.valueTags(scope, { Local: () => true, Inherited: () => false, Global: () => false })
+
 /** The group a command's parent lists it under, read from the parent's spec. */
 const groupOf = (options: {
   readonly root: Command.Command.Any
@@ -53,7 +58,7 @@ const commandHelp = (options: { readonly root: Command.Command.Any; readonly spe
       ? groupOf({ root: options.root, path: options.spec.path })
       : O.none(),
     flags: A.map(
-      A.filter(options.spec.flags, (flag) => flag.scope._tag === "Local" && !flag.hidden),
+      A.filter(options.spec.flags, (flag) => declaredHere(flag.scope) && !flag.hidden),
       (flag) =>
         FlagHelp.make({
           name: flag.name,

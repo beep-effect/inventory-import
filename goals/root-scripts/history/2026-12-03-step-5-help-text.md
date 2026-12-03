@@ -20,7 +20,7 @@ foundation --kind primitive`) holds:
   example a command's file writes (`CommandExample`), what a tree lacks (`HelpGap`) and its sentence.
 - `Walk.rules.ts`: `helpTreeOf`, a pure walk over effect's own `effect/cli/CommandSpec`, the data `--help` renders,
   so no help text is parsed and no CLI is run; `gapsOf`.
-- `Mount.command.ts`: the unlisted `help-tree` command, which prints the tree as one line of JSON, and
+- `Mount.ts`: the unlisted `help-tree` command, which prints the tree as one line of JSON, and
   `examplesAt(door)`, the `example` and `examples` helpers bound to a CLI's door.
 
 The plan's open question on the example API is settled: `Command.withExamples` takes a function of the command's path,
