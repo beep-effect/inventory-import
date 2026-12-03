@@ -13,9 +13,7 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
 import { ModelId } from "./OpenRouter.schema.ts"
-import { $OpenrouterId } from "./internal/identity.ts"
-
-const $I = $OpenrouterId.create("OpenRouterConfig")
+import { $I } from "./internal/identity.ts"
 
 const enabledDefault = Effect.succeed(true)
 const providerTextDefault = Effect.succeed(false)
@@ -66,9 +64,7 @@ export class OpenRouterSettings extends S.Opaque<OpenRouterSettings, { readonly 
       S.annotateKey({ description: "The OpenRouter key. None, or only spaces: AI is off" }),
       S.withConstructorDefault(Effect.succeedNone)
     )
-  }).pipe(
-    $I.annoteSchema("OpenRouterSettings", { description: "The model settings: key, model, fallbacks, on or off" })
-  )
+  }).pipe($I.annotate("OpenRouterSettings", { description: "The model settings: key, model, fallbacks, on or off" }))
 ) {}
 
 /**
@@ -94,7 +90,6 @@ const deadlineDefault = Effect.succeed(Duration.seconds(40))
 /** A time a call is bounded by: finite, so a hung request always ends. Infinity would leave the caller waiting. */
 const Bound = S.Duration.check(
   S.makeFilter(Duration.isFinite, {
-    identifier: "FiniteDuration",
     title: "A finite time",
     description: "A time that ends, so a call bounded by it always ends",
     expected: "a finite duration, not infinity"
@@ -130,7 +125,7 @@ export class ModelPolicy extends S.Opaque<ModelPolicy, { readonly brand: unique 
       S.withConstructorDefault(deadlineDefault),
       S.withDecodingDefaultTypeKey(deadlineDefault)
     )
-  }).pipe($I.annoteSchema("ModelPolicy", { description: "The one retry policy for model calls" }))
+  }).pipe($I.annotate("ModelPolicy", { description: "The one retry policy for model calls" }))
 ) {
   /** The policy with its usual values: 15 s per attempt, 2 retries from 500 ms, a 40 s deadline. */
   static readonly default: ModelPolicy = ModelPolicy.make({})

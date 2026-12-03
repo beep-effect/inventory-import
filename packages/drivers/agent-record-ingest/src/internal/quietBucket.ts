@@ -23,11 +23,11 @@ import { harnessNames } from "@beep/agent-record-model/Common"
 import { Receipt } from "@beep/agent-record-model/Evidence"
 import { WriterGrant } from "@beep/agent-record-model/Ingest"
 
-import { quietOnes } from "./Quiet.rules.ts"
-import type { QuietNotice } from "./Quiet.schema.ts"
-import { Arrival, QuietInput } from "./Quiet.schema.ts"
-import type { QuietWatchShape } from "./QuietWatch.service.ts"
-import { QuietWatch } from "./QuietWatch.service.ts"
+import { quietOnes } from "./quietRules.ts"
+import type { QuietNotice } from "./quietSchema.ts"
+import { Arrival, QuietInput } from "./quietSchema.ts"
+import type { QuietWatchShape } from "./quietWatch.ts"
+import { QuietWatch } from "./quietWatch.ts"
 
 /** Bindings used by the daily cron. */
 export interface QuietBindings {

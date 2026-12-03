@@ -1,11 +1,10 @@
 /**
- * The package's identity composer. The vendored `@beep/identity/packages` has no `openrouter` entry, so it is composed
- * here from the same root and yields the same `@beep/openrouter/...` identifiers it would.
+ * The names of declarations in the OpenRouter driver.
  *
  * @packageDocumentation
  */
 
-import { $I } from "@beep/identity/packages"
+import * as Identity from "@beep/identity-next/Identity"
 
 /** Identity composer for `@beep/openrouter`. */
-export const $OpenrouterId = $I.compose("openrouter").$OpenrouterId
+export const $I = Identity.make("@beep/openrouter")
