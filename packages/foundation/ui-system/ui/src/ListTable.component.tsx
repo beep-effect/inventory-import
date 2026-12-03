@@ -2,6 +2,8 @@
  * A list the page already holds whole (the activity, the people), on the same data table as the Items page: sortable
  * headings, the column toggle, the one search box and the quick filters. The Items page asks the server for each
  * page; these lists are small, so the table sorts, filters, searches and pages them here, with its own row models.
+ * A list that is the page keeps its search, order, filters and page in the address (`urlState`), as Items does, so a
+ * refresh shows the same rows; on a phone its cards are ordered from the Sort menu, having no headings to sort by.
  *
  * @packageDocumentation
  */
@@ -30,6 +32,7 @@ import { Button } from "./components/button.tsx"
 import { DataTableCards } from "./components/data-table/data-table-cards.tsx"
 import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
 import { DataTablePagination } from "./components/data-table/data-table-pagination.tsx"
+import { DataTableSortMenu } from "./components/data-table/data-table-sort-menu.tsx"
 import { DataTableToolbar } from "./components/data-table/data-table-toolbar.tsx"
 import { DataTable } from "./components/data-table/data-table.tsx"
 import { useDataTable } from "./hooks/use-data-table.ts"
@@ -54,6 +57,12 @@ type ListTableProps<Row extends RowData> = {
   readonly maxWidth?: number
   /** The rows shown are being asked for again (a return to the page, a change being saved): the search box says so. */
   readonly updating?: boolean
+  /**
+   * Keep the search, the order, the filters and the page in the address, as Items does: a refresh or a copied link
+   * shows the same rows. Only for the one list that is the page (People); a list beside another on its page, or
+   * inside a step, keeps them in its own atoms, since two lists would write the same names.
+   */
+  readonly urlState?: boolean
 }
 
 /** How the list's runtime draws a column's heading and its cells: the held list's own cell components. */
@@ -103,6 +112,7 @@ function ListBody<Row extends RowData>(props: ListTableProps<Row>) {
     getRowId: props.rowKey,
     globalFilterFn: everyWord<Row>,
     enableRowSelection: false,
+    urlState: props.urlState === true,
     initialState: { columnPinning: { start: pinnedStart, end: ends } }
   })
 
@@ -140,7 +150,10 @@ function ListBody<Row extends RowData>(props: ListTableProps<Row>) {
           className={narrow ? "w-auto min-w-0 flex-1" : "w-80"}
         />
       }
-    />
+    >
+      {/* Cards have no headings to sort by: on a phone the Sort menu orders them, as on Items. */}
+      {narrow ? <DataTableSortMenu table={table} align="end" /> : null}
+    </DataTableToolbar>
   )
 
   if (narrow) {
