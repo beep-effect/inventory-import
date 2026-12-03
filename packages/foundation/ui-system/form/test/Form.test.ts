@@ -231,6 +231,21 @@ describe("the definition as a Standard Schema", () => {
     })
   })
 
+  it("keeps the schema identifier out of a field's wrong-type message", () => {
+    const SupplierCode = S.String.pipe($I.annoteSchema("SupplierCode", { description: "The supplier code" }))
+    type Coded = { readonly code: string }
+    const validateCode = forms.make({
+      schema: S.Struct({ code: SupplierCode }),
+      submit: dual(2, (_payload: Coded, _context: { readonly values: Coded }) => Effect.void)
+    }).validator["~standard"].validate
+    const result = validateCode({ code: 42 })
+    assertTrue(P.hasProperty(result, "issues") && A.isArray(result.issues))
+    const message = problemsOf(result.issues).fields["code"]
+    assertDefined(message)
+    expect(message.length).toBeGreaterThan(0)
+    expect(message).not.toContain($I`SupplierCode`)
+  })
+
   it("reads rules only from the form's own shape", () => {
     const rule = vi.fn(() => O.some(badSaid.active))
     const guarded = forms.make({
