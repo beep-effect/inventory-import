@@ -13,6 +13,7 @@
   "exports": {
     "./package.json": "./package.json",
     "./LiteralKit": "./src/LiteralKit/index.ts",
+    "./LocalDate": "./src/LocalDate/index.ts",
     "./SchemaUtils": "./src/SchemaUtils/index.ts",
     "./SchemaUtils/collectAnnotationsAt": "./src/SchemaUtils/collectAnnotationsAt.ts",
     "./SchemaUtils/defectDiagnostics": "./src/SchemaUtils/defectDiagnostics.ts",

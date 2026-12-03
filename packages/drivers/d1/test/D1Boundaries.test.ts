@@ -18,6 +18,7 @@ import * as FileSystem from "effect/FileSystem"
 import { constant } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
@@ -292,6 +293,50 @@ it.effect(
             return yield* Str.endsWith("README.txt")(path)
               ? Effect.succeed("SELECT 'ignored';")
               : fs.readFileString(path, encoding)
+          })
+        })
+      )
+    ).pipe(Layer.provide(originalFileSystem))
+    nodeFileSystemLayer.mockReturnValueOnce(fileSystem)
+    yield* Layer.build(D1Test.layer(D1TestOptions.make({ migrations }))).pipe(Effect.scoped)
+    expect(db.prepare.mock.calls).toEqual([
+      [expect.stringContaining("CREATE TABLE note")],
+      [expect.stringContaining("ALTER TABLE note")]
+    ])
+  })
+)
+
+it.effect(
+  "reads one migration a folder, in name order, once the folder holds drizzle-kit's folders, and skips a stray .sql",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, D1Error> {
+    const db = binding()
+    const dispose = vi.fn<Awaited<ReturnType<typeof getPlatformProxy>>["dispose"]>().mockResolvedValue(undefined)
+    vi.mocked(getPlatformProxy, { partial: true }).mockResolvedValueOnce({ env: { DB: db }, dispose })
+    // Each folder's migration.sql is read from the flat fixture of the same migration; the stray file is not read.
+    const folders = [
+      ["20260102000000_note_tag/migration.sql", "0002_note_tag.sql"],
+      ["20260101000000_note/migration.sql", "0001_note.sql"]
+    ] as const
+    const ofFolder = (path: string) => A.findFirst(folders, ([folder]) => Str.endsWith(folder)(path))
+    const fileSystem = Layer.effect(
+      FileSystem.FileSystem,
+      Effect.map(FileSystem.FileSystem, (fs) =>
+        FileSystem.FileSystem.of({
+          ...fs,
+          readDirectory: constant(
+            Effect.succeed(["20260102000000_note_tag", "README.txt", "0003_stray.sql", "20260101000000_note", "notes"])
+          ),
+          exists: Effect.fnUntraced(function* (path: string): Effect.fn.Return<boolean, PlatformError.PlatformError> {
+            return O.isSome(ofFolder(path))
+          }),
+          readFileString: Effect.fnUntraced(function* (
+            path: string,
+            encoding?: string
+          ): Effect.fn.Return<string, PlatformError.PlatformError> {
+            return yield* O.match(ofFolder(path), {
+              onNone: () => Effect.succeed("SELECT 'not a migration';"),
+              onSome: ([folder, flat]) => fs.readFileString(Str.replace(folder, flat)(path), encoding)
+            })
           })
         })
       )

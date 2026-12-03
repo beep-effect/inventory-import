@@ -2,13 +2,14 @@
   "$comment": "Written by bun run beep vendor sync; checked by bun run beep vendor check. sha256 is of each file without its first (provenance) line; it equals sourceSha256 unless the file lists rewrites (tests) or patches (deliberate source patches, each with its reason, against source.commit). local files are written here, not copied.",
   "source": {
     "repository": "beep-effect",
-    "commit": "27cb31276e38ac7b510b7ec6aadd6157c2422f74",
+    "commit": "ea60abd2cf687e82d7d72d6bdbed889a7e9458f5",
     "path": "packages/foundation/modeling/schema",
     "license": "MIT"
   },
   "exports": {
     "./package.json": "./package.json",
     "./LiteralKit": "./src/LiteralKit/index.ts",
+    "./LocalDate": "./src/LocalDate/index.ts",
     "./SchemaUtils": "./src/SchemaUtils/index.ts",
     "./SchemaUtils/collectAnnotationsAt": "./src/SchemaUtils/collectAnnotationsAt.ts",
     "./SchemaUtils/defectDiagnostics": "./src/SchemaUtils/defectDiagnostics.ts",
@@ -57,6 +58,30 @@
           "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check. Unnecessary once beep-effect's builders.ts imports @beep/utils/Array and @beep/utils/Record itself."
         }
       ]
+    },
+    {
+      "path": "src/LocalDate/LocalDate.calendarDay.ts",
+      "sourceSha256": "0a3480ff5056346da4b5c70d40cc439c52c94a6c10cc4ba206476108061fccc6",
+      "sha256": "0a3480ff5056346da4b5c70d40cc439c52c94a6c10cc4ba206476108061fccc6",
+      "rewrites": []
+    },
+    {
+      "path": "src/LocalDate/LocalDate.schema.ts",
+      "sourceSha256": "85bfb9ff8187aa405170a9f0e8637c9c1c4bcae7b79e63a65877838935a3b446",
+      "sha256": "d95c24e33c87e3f550b9ceb8b005d6d46c5ed2497e763bc5c31a7b86b417254d",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import { Str } from \"@beep/utils\"; -> import * as Str from \"@beep/utils/Str\";",
+          "reason": "As LiteralKit.schema.ts: the @beep/utils root brings Node types into the type-check of the screens and the Worker, which reach LocalDate through catalog-contract's IsoDate. Unnecessary once beep-effect's LocalDate.schema.ts imports @beep/utils/Str itself."
+        }
+      ]
+    },
+    {
+      "path": "src/LocalDate/index.ts",
+      "sourceSha256": "5b778f6d873d9b96232d6eb8269b92f6a8abaf92c3ace4ab8f9e60f8fbdf2983",
+      "sha256": "5b778f6d873d9b96232d6eb8269b92f6a8abaf92c3ace4ab8f9e60f8fbdf2983",
+      "rewrites": []
     },
     {
       "path": "src/SchemaUtils/collectAnnotationsAt.ts",
@@ -109,8 +134,14 @@
     {
       "path": "src/SchemaUtils/withLiteralKitStatics.ts",
       "sourceSha256": "149dfbaf6fb59664c26e0c27a0867fa0154938ca92c6e28ca7731cfa9d47007a",
-      "sha256": "149dfbaf6fb59664c26e0c27a0867fa0154938ca92c6e28ca7731cfa9d47007a",
-      "rewrites": []
+      "sha256": "a8b0b03f719f65720c6d87325ed31177167423fd5184ba9ea617ec4e6eef3f8b",
+      "rewrites": [],
+      "patches": [
+        {
+          "change": "import type { A } from \"@beep/utils\"; -> import type * as A from \"@beep/utils/Array\";",
+          "reason": "As LocalDate.schema.ts, which reaches this file through SchemaUtils/index.ts: a type import of the @beep/utils root still brings its Node types into the screens' type-check. Unnecessary once beep-effect's withLiteralKitStatics.ts imports @beep/utils/Array itself."
+        }
+      ]
     },
     {
       "path": "src/SchemaUtils/withStatics.ts",
@@ -128,6 +159,15 @@
       "path": "test/LiteralKit.test.ts",
       "sourceSha256": "31f0e80dbb3f66b465a70e04abe4d3ecc89c1b6cb571d554769d0446b30f8e5d",
       "sha256": "e159f6ea6aa15b5a0221cbb9574bb09e55aa141cc667aa57cf0087c6c19d9dbb",
+      "rewrites": [
+        "@beep/test-runner -> @effect/vitest",
+        "@beep/fc-runs -> ./support/fcRuns.ts"
+      ]
+    },
+    {
+      "path": "test/LocalDate.calendarDay.test.ts",
+      "sourceSha256": "195a561fd89f22be6d2af4d0c8f54157534996e396757bc7360f81f09ec5d53b",
+      "sha256": "e638b00b63f7ff5480a1ddcf4a0143fb3170d0eb63457d8b3f9b363c123844dd",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest",
         "@beep/fc-runs -> ./support/fcRuns.ts"

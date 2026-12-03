@@ -1,0 +1,29 @@
+/**
+ * The model command a queued review press carries.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
+import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
+
+/** The model command a queued press carries, closed so its users branch with its own guards. */
+export const QueuedCommand = S.Union([
+  DecideRow.Command,
+  UndoRowStep.Command,
+  DecideGroup.Command,
+  UndoGroup.Command
+]).pipe(S.toTaggedUnion("_tag"))
+/** The decoded value of `QueuedCommand`. */
+export type QueuedCommand = typeof QueuedCommand.Type
+export declare namespace QueuedCommand {
+  export type Encoded =
+    | DecideRow.Command.Encoded
+    | UndoRowStep.Command.Encoded
+    | DecideGroup.Command.Encoded
+    | UndoGroup.Command.Encoded
+}

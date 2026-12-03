@@ -70,6 +70,11 @@ its decisions, and each graduated packet's `decisions/` folder keeps taking the 
   through MCP) is set up here, as the judge of the rules no law can decide. Four reports, a trial of crispen's
   ladder on 24 files from history, and 24 decisions. Graduated to the goal `traits` (2026-12-03), not yet begun.
 
+- [documentation](documentation/README.md): what a doc comment and a code comment may hold, how the standard is
+  checked and kept true, and how it is published as an API reference. Eleven reports, a trial page on `effect/ui`
+  and twenty-one decisions. Graduated to the goals `doc-standard`, `doc-loop`, `doc-migration` and `doc-site`
+  (2026-12-03), not yet begun.
+
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.
 

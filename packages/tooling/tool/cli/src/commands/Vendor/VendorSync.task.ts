@@ -500,6 +500,7 @@ export const vendorSync: {
           beep: upstream.beep,
           exports: exportsMap,
           scripts: {
+            "encoded:write": "beep-cli laws encoded --write --package .",
             check: "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
             test: "vitest run"
           },

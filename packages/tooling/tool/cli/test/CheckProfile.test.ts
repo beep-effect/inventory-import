@@ -401,7 +401,7 @@ layer(here)("on this repository", (it) => {
       for (const file of [
         "packages/review/src/ReviewDraft.rules.ts",
         "packages/catalog/host/src/ImportStore.adapter.ts",
-        "apps/inventory/migrations/0001_init.sql",
+        "apps/inventory/migrations/20261118191225_0001_init/migration.sql",
         "packages/access/host/src/Auth.config.ts",
         "packages/foundation/primitive/types/src/index.ts",
         // `--expect chosen` plays it on the local two-Worker stack: the model's Worker and the stack it is started from.

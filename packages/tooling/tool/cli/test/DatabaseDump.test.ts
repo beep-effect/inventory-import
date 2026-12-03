@@ -219,6 +219,10 @@ describe("the tables a dump names", () => {
       dumpTables([
         ListedTable.make({ name: "_cf_KV", sql: O.some("CREATE TABLE _cf_KV (key TEXT)") }),
         ListedTable.make({ name: "d1_migrations", sql: O.some("CREATE TABLE d1_migrations(id INTEGER)") }),
+        ListedTable.make({
+          name: "__alchemy_migrations",
+          sql: O.some('CREATE TABLE "__alchemy_migrations" (id INTEGER PRIMARY KEY, hash text NOT NULL)')
+        }),
         ListedTable.make({ name: "item", sql: O.some('CREATE TABLE "item" (id TEXT)') }),
         ListedTable.make({ name: "itemSearch", sql: O.some("CREATE VIRTUAL TABLE itemSearch USING fts5(name)") }),
         ListedTable.make({ name: "itemSearch_data", sql: O.some("CREATE TABLE 'itemSearch_data'(id INTEGER)") }),
