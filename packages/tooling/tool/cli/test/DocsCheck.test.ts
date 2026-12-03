@@ -82,8 +82,9 @@ const passing: Tree = {
   "docs/standards/index.md": "# Standards\n\n* [S](s.md) - a standard\n",
   "docs/standards/s.md":
     "---\ntype: Standard\ntitle: S\ndescription: One rule.\n---\n\n## SR-1. One\n\nWords.\n\nCheck: `bun run docs:check`\n",
-  "goals/README.md": "---\ntype: Readme\n---\n\nThe goals.\n",
-  "explorations/README.md": "---\ntype: Readme\n---\n\nThe explorations.\n",
+  "goals/README.md": "---\ntype: Readme\n---\n\nThe goals: `status` (`active`, `done` or `dropped`).\n",
+  "explorations/README.md":
+    "---\ntype: Readme\n---\n\nThe explorations: `status` (`active`, `parked`, `graduated` or\n`dropped`).\n",
   "goals/g/SPEC.md": "---\ntype: Goal\ntitle: G\ndescription: A goal.\nstatus: active\n---\n",
   "explorations/e/README.md": "---\ntype: Exploration\ntitle: E\ndescription: A question.\nstatus: active\n---\n",
   "decisions/2026-12-03-a.md": "---\ntype: Decision\ntitle: A\ndate: 2026-12-03\nstate: answered\n---\n\nA.\n"

@@ -47,9 +47,11 @@ copied tests included, with no override.
   reserves, needs no `type`: an `index.md` has a section under a heading and frontmatter only at its folder's root,
   where it may hold `okf_version: "0.3"`, `title`, `description`, `license` and keys of our own, never a key the
   format gives a concept; a `log.md` has no frontmatter, and its level-two headings are days written `YYYY-MM-DD`,
-  newest first. Each refusal names the file and the line. An unknown type, key or status is not refused (the format
-  leaves them to readers; the types are step 4's), and a folder whose root declares no `okf_version` is printed as a
-  note. The check is TypeScript and runs no Bash.
+  newest first. A goal's or an exploration's `status`, in any document of `goals/` or `explorations/` that gives one,
+  is one its folder's README names in backticks after `status`, and a README that names none is refused once a
+  document there gives one. Each refusal names the file and the line. Otherwise an unknown type, key or status is not
+  refused (the format leaves them to readers; the types are step 4's), and a folder whose root declares no
+  `okf_version` is printed as a note. The check is TypeScript and runs no Bash.
 - **A document's frontmatter is a YAML mapping, and its links lead somewhere** (Benjamin, 2026-12-03,
   explorations/knowledge-format/decisions/2026-12-03-the-bundles-move-to-okf-0-3-with-plain-key-names.md;
   goals/documents-graph, step 2; `docs:check`): every Markdown file git would commit under `docs/`, `goals/`,

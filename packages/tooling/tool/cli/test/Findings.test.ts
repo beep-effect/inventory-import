@@ -1035,6 +1035,20 @@ members<OkfFinding>("docs check, OKF 0.3", OkfFinding, okfSentence, {
     OkfFinding.cases.LogOrder.make({ file: "docs/log.md", line: 7, date: "2026-12-03", previous: "2026-12-01" }),
     "err: docs:check FAIL  docs/log.md:7 dates a group 2026-12-03, after one dated 2026-12-01: a log.md has one group a day, the newest\n    first (OKF 0.3, §9; docs/laws.md)."
   ],
+  UnknownStatus: [
+    OkfFinding.cases.UnknownStatus.make({
+      file: "goals/g/SPEC.md",
+      line: 4,
+      folder: "goals",
+      status: '"activ"',
+      named: ["active", "done", "dropped"]
+    }),
+    'err: docs:check FAIL  goals/g/SPEC.md:4 gives `status` "activ", which goals/README.md does not name: a document of goals/\n    is active, done or dropped (docs/laws.md).'
+  ],
+  StatusesUnnamed: [
+    OkfFinding.cases.StatusesUnnamed.make({ folder: "explorations" }),
+    'err: docs:check FAIL  explorations/README.md does not say which statuses a document of explorations/ may have, and some give one: write them\n    in backticks after `status`, as "`status` (`active`, `done` or `dropped`)" (docs/laws.md).'
+  ],
   NothingRead: [
     OkfFinding.cases.NothingRead.make({}),
     "err: docs:check FAIL  no document of docs/, goals/, explorations/ or decisions/ was read, so nothing was held to OKF 0.3: run it\n    in the repository, where git lists them."

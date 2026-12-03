@@ -3,7 +3,8 @@
  * would pass it if the rule were missing (the rest of the tree holds), and one for what must pass: a reserved index.md
  * with no frontmatter, a bundle's root index.md declaring "0.3" with a key of our own, an unknown type, an unknown key,
  * a status outside OKF's three, a scalar `tags`, a log.md whose days run newest first, and a link to nothing (the
- * corpus part's refusal, not this one's). The sentences themselves are tested beside the other findings'.
+ * corpus part's refusal, not this one's). A goal's and an exploration's status is held to what its folder's README
+ * names, and only theirs. The sentences themselves are tested beside the other findings'.
  *
  * @packageDocumentation
  */
@@ -13,6 +14,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
@@ -24,12 +26,19 @@ import { okfCheck, okfSentence } from "../src/commands/Docs/Okf.check.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
-/** A tree every bundle of which holds: each folder's root declares 0.3, each document names its type. */
+/**
+ * A tree every bundle of which holds: each folder's root declares 0.3, each document names its type, and the README of
+ * the goals and of the explorations names the statuses their documents give.
+ */
 const whole: Tree = {
   "docs/index.md": '---\nokf_version: "0.3"\n---\n\n# Pages\n\n* [A](a.md) - a page\n',
   "docs/a.md": "---\ntype: Note\ntitle: A\n---\n\nText.\n",
   "goals/index.md": '---\nokf_version: "0.3"\n---\n\n# Goals\n',
+  "goals/README.md":
+    "---\ntype: Index\n---\n\n- `SPEC.md`: frontmatter `type: Goal`, `status` (`active`, `done` or\n  `dropped`).\n",
   "goals/g/SPEC.md": "---\ntype: Goal\nstatus: active\n---\n",
+  "explorations/README.md":
+    "---\ntype: Index\n---\n\n- `README.md`: `status` (`active`, `parked`, `graduated` or `dropped`).\n",
   "explorations/index.md": '---\nokf_version: "0.3"\n---\n\n# Packets\n',
   "explorations/e/README.md": "---\ntype: Exploration\nstatus: graduated\n---\n",
   "decisions/index.md": '---\nokf_version: "0.3"\n---\n\n# Decisions\n',
@@ -72,7 +81,7 @@ describe("docs check, OKF 0.3", () => {
       })
       expect(report.failed).toBe(false)
       expect(printed(report)).toEqual([
-        "out: docs:check OK  11 documents held to OKF 0.3: 4 in docs/, 3 in goals/, 2 in explorations/, 2 in decisions/; 6 of them an index.md or a log.md, held to the format's rule for one"
+        "out: docs:check OK  13 documents held to OKF 0.3: 4 in docs/, 4 in goals/, 3 in explorations/, 2 in decisions/; 6 of them an index.md or a log.md, held to the format's rule for one"
       ])
     })
   )
@@ -253,6 +262,51 @@ describe("docs check, OKF 0.3", () => {
       expect(A.lastNonEmpty(Str.split("\n")(A.join(printed(report), "\n")))).toBe(
         "out: docs:check  note: decisions/ has no index.md at the root declaring okf_version, which OKF 0.3 asks of each bundle (a SHOULD, §8.1); not refused"
       )
+    })
+  )
+
+  it.effect(
+    "holds a goal's and an exploration's status to the statuses its folder's README names, and no other folder's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const named = yield* checked({
+        ...whole,
+        "goals/g/PLAN.md": "---\ntype: Plan\nstatus: done\n---\n",
+        "goals/h/SPEC.md": "---\ntype: Goal\ntitle: H\n---\n",
+        "docs/a.md": "---\ntype: Note\nstatus: activ\n---\n",
+        "decisions/2026-12-03-a.md": "---\ntype: Decision\nstate: answered\nstatus: whatever\n---\n"
+      })
+      expect(named.failed).toBe(false)
+      const misspelt = yield* checked({
+        ...whole,
+        "goals/g/SPEC.md": "---\ntype: Goal\ntitle: G\nstatus: activ\n---\n",
+        "explorations/e/README.md": "---\ntype: Exploration\nstatus: [active]\n---\n"
+      })
+      expect(misspelt.failed).toBe(true)
+      expect(refusedAt(misspelt)).toEqual(["explorations/e/README.md:3", "goals/g/SPEC.md:4"])
+      expect(A.head(A.filter(printed(misspelt), Str.includes("goals/g/SPEC.md")))).toEqual(
+        O.some(
+          'err: docs:check FAIL  goals/g/SPEC.md:4 gives `status` "activ", which goals/README.md does not name: a document of goals/\n    is active, done or dropped (docs/laws.md).'
+        )
+      )
+    })
+  )
+
+  it.effect(
+    "refuses a README of the goals or the explorations that names no status once a document there gives one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const unnamed = yield* checked({
+        ...R.remove(whole, "explorations/README.md"),
+        "goals/README.md": "---\ntype: Index\n---\n\n# Goals\n\nEach has a `status`.\n"
+      })
+      expect(unnamed.failed).toBe(true)
+      expect(refusedAt(unnamed)).toEqual(["goals/README.md", "explorations/README.md"])
+      const nothingGiven = yield* checked({
+        ...whole,
+        "goals/README.md": "---\ntype: Index\n---\n\n# Goals\n",
+        "goals/g/SPEC.md": "---\ntype: Goal\n---\n",
+        "goals/g/log.md": "# Log\n\n## 2026-12-03\n"
+      })
+      expect(nothingGiven.failed).toBe(false)
     })
   )
 
