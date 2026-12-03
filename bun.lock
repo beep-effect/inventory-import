@@ -529,6 +529,19 @@
         "vitest": "catalog:",
       },
     },
+    "packages/foundation/primitive/locale": {
+      "name": "@beep/locale",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/foundation/primitive/observability": {
       "name": "@beep/observability",
       "version": "0.0.0",
@@ -954,6 +967,8 @@
     "@beep/identity": ["@beep/identity@workspace:packages/foundation/modeling/identity"],
 
     "@beep/infra": ["@beep/infra@workspace:packages/infra"],
+
+    "@beep/locale": ["@beep/locale@workspace:packages/foundation/primitive/locale"],
 
     "@beep/observability": ["@beep/observability@workspace:packages/foundation/primitive/observability"],
 
