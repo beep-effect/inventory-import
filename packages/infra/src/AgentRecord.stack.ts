@@ -39,7 +39,7 @@ export default Alchemy.Stack(
       allowedSenderAddresses: [from]
     })
     const worker = yield* Cloudflare.Worker("Ingest", {
-      main: "./packages/drivers/agent-record-ingest/src/internal/Worker.ts",
+      main: "./packages/drivers/agent-record-ingest/src/internal/worker.ts",
       compatibility: { date: "2026-11-01", flags: ["nodejs_compat", "enable_request_signal"] },
       crons: ["0 9 * * *"],
       env: {

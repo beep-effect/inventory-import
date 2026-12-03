@@ -11,8 +11,8 @@ import * as Effect from "effect/Effect"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 
-import { quietOnes } from "../src/Quiet.rules.ts"
-import { QuietInput, QuietNotice } from "../src/Quiet.schema.ts"
+import { quietOnes } from "../src/internal/quietRules.ts"
+import { QuietInput, QuietNotice } from "../src/internal/quietSchema.ts"
 
 it.effect(
   "reports at 48 hours, including never-reporting enrollments",

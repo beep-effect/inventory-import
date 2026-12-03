@@ -9,7 +9,7 @@ import * as S from "effect/Schema"
 import { GitHubLogin, Harness, MachineName } from "@beep/agent-record-model/Common"
 import { WriterGrant } from "@beep/agent-record-model/Ingest"
 
-import { $AgentRecordIngestId } from "./internal/identity.ts"
+import { $AgentRecordIngestId } from "./identity.ts"
 
 const $I = $AgentRecordIngestId.create("Quiet")
 const identity = {
