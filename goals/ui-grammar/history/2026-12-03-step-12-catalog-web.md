@@ -769,3 +769,102 @@ and the forms runtime are inside the chunks they were in before.
 - `./Catalog` had nine reading files, not the plan's five: pull requests B and G had made more tests read it.
 - `test/Catalog/Drawn.test.ts` is new: the plan had no test for `Drawn.rules`, and breaking `openedOf`'s `behind`
   failed no test before it.
+
+### The second part: `LazyScreen` in `Catalog/`
+
+Built by a second session on the same branch, in two commits: `c1fb0b70` moves the file and its test whole, and
+`0d67b3e7` turns the factory into a component. Two commits so that git sees the move as a rename: the split file
+changes too much for git to match it with its old path.
+
+**The build before.** `bun run build` in `apps/inventory` at `17ccd3d2`, exit 0: the same 66 chunks as the list after
+A2's first half, with the same sizes (`ImportPage.screen` 58.28, `ItemsPage.screen` 51.37, `Workspace.component` 18.50,
+`index` 1,413.11 kB).
+
+**What was built.**
+
+| Was | Is now | Git | Importers rewritten |
+| --- | --- | --- | --- |
+| `src/LazyScreen.atoms.ts` (`lazyScreen`) | `src/Catalog/LazyScreen.atoms.ts` (`screenOf`) | rename, at `c1fb0b70` (2 lines changed) | 4: `ImportPage.screen`, `ItemsPage.screen`, the app's `Workspace.component` and `App.component`; and `docs/standards/errors.md` |
+| (new) | `src/Catalog/LazyScreen.component.tsx` (`LazyScreen`, `LazyScreenProps`) | added at `0d67b3e7` | the same 4 files |
+| `test/LazyScreen.test.ts` | `test/Catalog/LazyScreen.test.ts` | rename at both commits | none |
+
+- `screenOf` is a `perKey` keyed by the Effect each module declares once. Each key builds its own runtime, as each
+  `lazyScreen` call did, and its atom stays `keepAlive`. The atoms file imports nothing of catalog-web; the component
+  file imports only it and `NewerVersion.component`. So the first download gets no more catalog code than before.
+- `LazyScreen` takes `screen` and `props`, the screen's props in one object: `<LazyScreen screen={matchStep}
+  props={{ view, table, canImport }} />`. Spreading the props beside `screen` would have needed a type assertion to
+  hand them on without `screen`.
+- The call sites: 12 in 5 files, as the plan counted. ImportPage has 3 steps (`matchStep`, `reviewStep` and
+  `resultStep`, each drawn with a `key` of its step). ItemsPage has 2 menus (`sortMenu`, `filterMenu`). The app's
+  Workspace has 4 pages (`importPageScreen`, `itemsPageScreen`, `activityPageScreen`, `peoplePageScreen`) in its one
+  slot, each keyed by its path. App has 3: the workspace, and the review and grid galleries (development only, keyed
+  by their path). The test has 2.
+- The key `./LazyScreen` was removed at `c1fb0b70`, in the commit that rewrote its 5 readers. `bun run beep laws
+  encoded --write` ran after it.
+- `docs/standards/errors.md` gives the new form and the test's new path. `docs/laws.md` (component-names) no longer
+  says the app holds `lazyScreen` constants. The comment in `packages/client/src/Chunk.browser.ts` names `LazyScreen`.
+  The tooling's law tests keep `lazyScreen(…)` in the made-up sources they read: the law still refuses such a
+  constant. `ModuleFolders.test.ts` and `moduleFoldersCode.ts` keep `src/LazyScreen.atoms.ts` as an example path: it
+  is a string the law places, not the file.
+- Found on the way: the build's walk over the app's sources (`inventory:used-sources`, `ReachableSources`) reads
+  imports as text, comments too. The moved file's example said `import("./MatchStep.screen.tsx")`, which from
+  `Catalog/` names no file, so the build stopped. The examples in both files now load a named `matchStepCode`.
+
+**The ledger lines.**
+
+| Ledger | Before this part | After `c1fb0b70` | After `0d67b3e7` |
+| --- | --- | --- | --- |
+| `module-folders` | 53 lines | 51 | 51 |
+| `pattern-keys` | 23 lines | 22 | 22 |
+| `component-names` | 8 lines, 45 places | 8, 45 | 8, 40 |
+
+- `module-folders`: `src/LazyScreen.atoms.ts` and `test/LazyScreen.test.ts` fell. At its new path the test is in a
+  listed module, so the law said to take the line off, not to move it.
+- `pattern-keys`: `src/LazyScreen.atoms.ts` fell (the key `./LazyScreen`).
+- `component-names`: `ImportPage.screen.tsx` 4 became 1 (its three lazy steps went; `NotReadAgain` stays for pull
+  request D). `ItemsPage.screen.tsx` 21 became 19 (its two menus went).
+- Nothing was carried. The app's ledgers did not change: a component file's unexported constants were never
+  counted, and the app's `Workspace.component.tsx` line in `atom-builds` is about its own atoms.
+
+**What was proven.** Each change below was made once, run, seen to fail, and undone:
+
+- `LazyScreen` drawing nothing where the chunk did not load: "draws the newer-version words and the Reload button
+  where its chunk did not load, and never reloads" failed.
+- `screenOf` with no `perKey`, a new atom on every call: the new test "fetches each screen's code once, keyed by the
+  screen as its module declares it" failed. With the whole file run, the worker ran out of memory: each render built
+  a new atom and suspended again forever. That is what the key prevents.
+- The warning logged at Debug instead of Warn: the newer-version test failed on its warnings.
+- The test's dynamic import of `support/lazyTestScreen.ts` named the old relative path at first. The type-check
+  caught it (`Cannot find module './support/lazyTestScreen.ts'`); the test itself passed, since it interrupts the
+  render before the import ends. It now names `../support/lazyTestScreen.ts`.
+- No `vi.mock` or `vi.doMock` named a moved path or the removed key (`rg`). The `ReviewStep.screen.tsx` mocks in
+  `UploadOwner` and `UploadRetries` still name a file ImportPage loads.
+- `bun run check:changed` passed before each commit: catalog-web 617 tests in 71 files, the app 238 in 48, the client
+  202, the tooling 2,099. Three tooling tests that start the binary (`HookCommand`, `PrHook`, `PushHook`) timed out
+  at 30 s in the first run, while the machine was loaded; run alone, all 118 tests of those files passed.
+  `bunx fallow architecture --cycles` found no cycle. `tsrs` passed for catalog-web and for the app.
+
+**The build after.** `bun run build` in `apps/inventory` at `0d67b3e7`, exit 0. The same 66 chunks, by name. Every
+lazy chunk is still its own: `MatchStep.screen` 3.36, `ReviewStep.screen` 259.07, `ResultStep.screen` 9.66,
+`data-table-sort-menu` 5.98, `data-table-filter-menu` 13.67, `ActivityPage.screen` 6.50, `PeoplePage.screen` 8.62,
+`ItemsPage.screen` 51.40, `ImportPage.screen` 58.34, `Workspace.component` 18.59, `Csv.rules` 27.05, `Xlsx.rules`
+108.11, `Reader.main` 245.99, `ReviewDraft.atoms` 48.51. Four sizes moved by less than 0.1 kB, from the props objects
+and keys: `ImportPage.screen` 58.28 to 58.34, `ItemsPage.screen` 51.37 to 51.40, `Workspace.component` 18.50 to 18.59,
+`index` (the first download) 1,413.11 to 1,413.20. At `c1fb0b70` the list was the before list exactly.
+
+**Not checked.**
+
+- Not seen on screen: this session started no dev server. The keyed swaps (pages, steps) and the newer-version alert
+  in a browser are the orchestrator's screen check.
+- No test draws a swap from one screen to another: the static renderer draws one tree. The keys are read in the code,
+  not proven by a test.
+- `bun run check` (the full check) was not run.
+
+**What differs from the plan.**
+
+- Two commits, not one, so the move is a rename git detects.
+- `LazyScreen` takes the screen's props as one `props` object, not spread beside `screen`; the plan left the typing
+  open ("typing the passed props is the cost").
+- ImportPage's steps are keyed too, though each sits in a `StepperContent` of its own and so never shares a slot. A
+  key there changes nothing, and it matches the plan. App's workspace is not keyed: it never shares its place.
+- The examples in the JSDoc no longer write `import(…)`, because of the build's walk (above).
