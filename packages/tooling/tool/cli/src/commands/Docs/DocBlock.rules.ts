@@ -103,6 +103,18 @@ const isFenceLine = (line: string): boolean => Str.startsWith("```")(Str.trim(li
 
 const isFenceClose = (line: string): boolean => Str.trim(line) === "```"
 
+const fenceMarker = (line: string): O.Option<string> => {
+  const opening = /^(?:(`{3,})[^`]*|(~{3,}).*)$/.exec(Str.trim(line))
+  return O.fromNullishOr(opening?.[1] ?? opening?.[2])
+}
+
+const closesMarkdownFence =
+  (opening: string) =>
+  (line: string): boolean => {
+    const marker = Str.trim(line)
+    return Str.startsWith(opening)(marker) && /^(?:`+|~+)$/.test(marker)
+  }
+
 const isHeadingLine = (line: O.Option<string>): boolean =>
   O.exists(line, (written) => {
     const trimmed = Str.trim(written)
@@ -114,6 +126,14 @@ const isHeadingLine = (line: O.Option<string>): boolean =>
       isMarkdownHeading(trimmed)
     )
   })
+
+// A misplaced category can touch a Markdown block without a separating blank line.
+const isCategoryBoundary = (text: string): boolean =>
+  isHeadingLine(O.some(text)) ||
+  O.isSome(fenceMarker(text)) ||
+  /^(?:[-+*]|\d{1,9}[.)])(?:\s|$)/.test(text) ||
+  /^(?:>|\||<[A-Za-z!/?]|\[[^\]]+\]:)/.test(text) ||
+  /^(?:=+|-+|([*_-])(?:[ \t]*\1){2,})$/.test(text)
 
 const lineAt =
   (lines: ReadonlyArray<string>) =>
@@ -218,9 +238,7 @@ const tagsOf = ({
             A.takeWhile(
               rest,
               ({ text }) =>
-                !isBlank(text) &&
-                !isFenceLine(text) &&
-                (node.tagName.text !== "category" || !isHeadingLine(O.some(text)))
+                !isBlank(text) && !isFenceLine(text) && (node.tagName.text !== "category" || !isCategoryBoundary(text))
             ),
             first ?? { text: "", end }
           )
@@ -568,6 +586,7 @@ const firstValue =
 interface Fence {
   readonly line: number
   readonly range: BlockProblem["range"]
+  readonly marker: string
 }
 
 const fencesOf = ({
@@ -581,11 +600,11 @@ const fencesOf = ({
   let fences = A.empty<Fence>()
   A.forEach(lines, (line, index) => {
     if (O.isSome(open)) {
-      if (!isFenceClose(line.text)) return
+      if (!closesMarkdownFence(open.value.marker)(line.text)) return
       fences = A.append(fences, { ...open.value, range: [open.value.range[0], line.range[1]] })
       open = O.none()
-    } else if (isFenceLine(line.text)) {
-      open = O.some({ line: index, range: [line.range[0], end] })
+    } else {
+      open = O.map(fenceMarker(line.text), (marker) => ({ line: index, range: [line.range[0], end], marker }))
     }
   })
   return O.isSome(open) ? A.append(fences, open.value) : fences

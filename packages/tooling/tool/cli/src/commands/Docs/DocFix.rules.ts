@@ -15,7 +15,7 @@ import { Node, createWrappedNode, ts } from "ts-morph"
 
 import { annotationLead, leadFindings } from "../Laws/DocAnnotationLeads.check.ts"
 import { twinHasAdditionalWords } from "../Laws/DocCategories.check.ts"
-import { blockLines, docWords, readBlock, rewriteCategories } from "./DocBlock.rules.ts"
+import { blockLines, docWords, fenceStretches, readBlock, rewriteCategories } from "./DocBlock.rules.ts"
 import type { DocApi, DocRange } from "./DocModel.schema.ts"
 import { declarationDoc } from "./DocSource.rules.ts"
 
@@ -87,6 +87,18 @@ const withCategory =
         : edited.value
     }
     if (role === null) return raw
+    const unclosed = A.findFirst(fenceStretches(raw), ([, end]) => end === raw.length)
+    if (O.isSome(unclosed)) {
+      const [start] = unclosed.value
+      const before = Str.slice(0, start)(raw)
+      const prefix = /[^\r\n]*$/.exec(before)?.[0] ?? ""
+      const lineStart = start - prefix.length
+      if (lineStart === 0) {
+        const gap = before === "/**" ? " " : ""
+        return `${before}${gap}@category ${role}${nl}${indent} * ${Str.slice(start)(raw)}`
+      }
+      return `${Str.slice(0, lineStart)(raw)}${indent} * @category ${role}${nl}${Str.slice(lineStart)(raw)}`
+    }
     const lines = Str.split(raw, /\r?\n/)
     const closing = lines[lines.length - 1] ?? ""
     if (lines.length > 1 && /^\s*\*\/$/.test(closing)) {
