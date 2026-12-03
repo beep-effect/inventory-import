@@ -44,7 +44,11 @@ acceptance, set by the slow job, the fold and the search ("Seen on CI, 2026-12-0
 After them, over 31 green pull-request runs, the median run spans 1,100 s and its median longest job is 487 s
 ([seen after steps 15 to 17](history/2026-12-03-seen-after-steps-15-to-17.md)): the span is now set by runs waiting
 for one of the 20 runners a public repository of a user account gets at once, and the longest job by the root laws
-and the slow tests. What the 420 s box measures, and whether it can hold while many sessions push, is Benjamin's.
+and the slow tests. Benjamin chose on 2026-12-03 that the 420 s box measures a run's longest job, not its span
+([decision](../../explorations/ideal-architecture/decisions/2026-12-03-ci-speed-the-420-s-box-measures-the-longest-job.md)):
+at 487 s it is not met, and the work goes on with the root laws job, the slow job and the sample of the catalog's
+mutants, whose 355 to 580 s come from reference-grade's #767 (every mutant of a file now applies), so a change to the
+mutants runner waits on reference-grade.
 
 What follows is how step 9 stood when it moved. Step 9 is built and cannot be seen working until its tokens are in 1Password and the GitHub stack is deployed: "By
 hand" 2 and 3 below, each Benjamin's. As of 2026-11-27, 03:34 UTC: the team exists on the Worker (step 1 done), and
