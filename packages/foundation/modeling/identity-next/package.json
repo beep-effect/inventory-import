@@ -1,0 +1,31 @@
+{
+  "name": "@beep/identity-next",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the identity-next library (modeling): what it holds is said here once it holds something",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+    "encoded:write": "beep-cli laws encoded --write --package .",
+    "lint": "oxlint --quiet src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@beep/identity": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  },
+  "beep": {
+    "family": "foundation",
+    "kind": "modeling"
+  }
+}
