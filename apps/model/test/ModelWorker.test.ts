@@ -23,6 +23,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 
 import * as Domain from "@alchemy.run/domain"
+import type { CommandIdReused } from "@alchemy.run/domain/Command"
 import type { HttpEffect } from "alchemy/Http"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -199,7 +200,7 @@ describe("the model's Worker", () => {
       "takes TakeCall at usage's server address, and a member reads the count at its member address",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        UsageCallError,
+        UsageCallError | CommandIdReused,
         RpcMiddleware.ForClient<Session> | HostedModels | Scope.Scope
       > {
         const client = yield* binding
@@ -222,7 +223,7 @@ describe("the model's Worker", () => {
       "takes nothing when TakeCall is sent to usage's member address, whose Api serves no command",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        UsageCallError,
+        UsageCallError | CommandIdReused,
         RpcMiddleware.ForClient<Session> | HostedModels | Scope.Scope
       > {
         expect(UsageMemberApi.commands).toEqual([])
@@ -252,7 +253,7 @@ describe("the model's Worker", () => {
       "stages an import at the catalog's server address, and a member reads its status at the catalog's member address",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Domain.ConsistencyTimeout | ImportStatusReadError | StageImport.AlreadyStaged | S.SchemaError,
+        Domain.ConsistencyTimeout | ImportStatusReadError | StageImport.AlreadyStaged | S.SchemaError | CommandIdReused,
         RpcMiddleware.ForClient<Session> | HostedModels | Scope.Scope
       > {
         const client = yield* binding
@@ -279,7 +280,7 @@ describe("the model's Worker", () => {
       "stages nothing when StageImport is sent to the catalog's member address, whose Api does not serve it",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Domain.ConsistencyTimeout | ImportStatusReadError | StageImport.AlreadyStaged | S.SchemaError,
+        Domain.ConsistencyTimeout | ImportStatusReadError | StageImport.AlreadyStaged | S.SchemaError | CommandIdReused,
         RpcMiddleware.ForClient<Session> | HostedModels | Scope.Scope
       > {
         const client = yield* binding

@@ -27,6 +27,7 @@ import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { ConsistencyTimeout } from "@alchemy.run/domain"
 import type * as Api from "@alchemy.run/domain/Api"
+import type { CommandIdReused } from "@alchemy.run/domain/Command"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -325,7 +326,8 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       | AlreadyStaged
       | ConsistencyTimeout
       | RpcClientError.RpcClientError
-      | StorageUnavailable,
+      | StorageUnavailable
+      | CommandIdReused,
       Scope.Scope
     > {
       const { clientsAs, control } = yield* hosted
@@ -489,6 +491,7 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       | ConsistencyTimeout
       | RpcClientError.RpcClientError
       | StorageUnavailable
+      | CommandIdReused
     > {
       const { member, server, staged, after } = yield* answersOf(noSession)
       expect(member).toEqual(R.map(memberCases, () => ({ refused: "NotSignedIn" })))
@@ -508,6 +511,7 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       | ConsistencyTimeout
       | RpcClientError.RpcClientError
       | StorageUnavailable
+      | CommandIdReused
     > {
       const { member, server, staged, after } = yield* answersOf(sessionAs(priya))
       expect(member).toEqual(R.map(memberCases, () => ({ refused: "NotPermitted", required: "editor" })))
@@ -527,6 +531,7 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       | ConsistencyTimeout
       | RpcClientError.RpcClientError
       | StorageUnavailable
+      | CommandIdReused
     > {
       const { member, server, staged, after } = yield* answersOf(sessionAs(elena))
       expect(member).toEqual(R.map(memberCases, () => ({ refused: "ImportNotFound", reason: NoImportThere })))

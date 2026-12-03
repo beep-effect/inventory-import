@@ -3,7 +3,7 @@ import { assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as S from "effect/Schema"
 
-import { NonBlankSecret } from "../src/internal/Secret.ts"
+import { NonBlankSecret } from "../src/internal/secret.ts"
 
 describe("secret presence without changing its bytes", () => {
   it("rejects blank text, including Unicode whitespace", () => {

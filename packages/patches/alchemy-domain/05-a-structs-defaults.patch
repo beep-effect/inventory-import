@@ -1,5 +1,5 @@
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-449ba5c.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-3b8fa1b.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3861
 Why: The prover reads `State.make({...})` of a struct as the fields written and nothing more, where the library's
   `make` adds each field left out that has a constructor default (`Schema.withConstructorDefault`, and the tag of
@@ -12,17 +12,10 @@ Remove-when: The library's prover reads a struct's constructor defaults. `bun ru
 Test: test/alchemy-domain/05-a-structs-defaults/StructDefaults.test.ts
 
 diff --git a/lib/Prove/internal/Interpreter.js b/lib/Prove/internal/Interpreter.js
-index 9403f20..215ad72 100644
+index f730224..0179725 100644
 --- a/lib/Prove/internal/Interpreter.js
 +++ b/lib/Prove/internal/Interpreter.js
-@@ -1,5 +1,6 @@
- import * as Data from "effect/Data";
- import * as Effect from "effect/Effect";
-+import * as Exit from "effect/Exit";
- import * as Option from "effect/Option";
- import * as Brands from "./Brands.js";
- import * as Compare from "./Compare.js";
-@@ -71,6 +72,40 @@ const fromHost = (value, name) => typeof value === "number"
+@@ -77,6 +77,40 @@ export const fromHost = (value, name) => typeof value === "number"
                      : value === undefined
                          ? Value.undef
                          : { _tag: "Host", value, name };
@@ -63,41 +56,26 @@ index 9403f20..215ad72 100644
  const child = (parent) => ({ variables: new Map(), parent });
  /** A value the prover knows, as the text JavaScript makes of it in a string. */
  const shown = (v) => v._tag === "Null"
-@@ -812,9 +847,17 @@ export const make = (loader, run) => {
+@@ -1615,7 +1649,13 @@ export const make = (given, run) => {
                      return {
                          _tag: "Native",
                          name: `${value.name}.make`,
--                        call: ([made]) => made && Symbolic.assumeFits(made, ast, current.run)
--                            ? Effect.succeed(made)
--                            : Effect.fail(new Value.Infeasible()),
+-                        call: ([made = Value.undef]) => Effect.as(refuses([[made, ast]]), made),
 +                        // A field left to its constructor default is the default, as the real `make` gives it.
-+                        call: ([made], at) => {
-+                            if (!made)
-+                                return Effect.fail(new Value.Infeasible());
++                        call: ([made = Value.undef], at) => {
 +                            const filled = withDefaults(made, ast);
 +                            if ("unread" in filled)
 +                                return fail(at, `leaves ${filled.unread} of ${value.name}.make to a default the prover does not read`);
-+                            return Symbolic.assumeFits(filled.made, ast, current.run)
-+                                ? Effect.succeed(filled.made)
-+                                : Effect.fail(new Value.Infeasible());
++                            return Effect.as(refuses([[filled.made, ast]]), filled.made);
 +                        },
                      };
                  }
                  return (library.unionMember(value.value, key, value.name) ??
 diff --git a/src/Prove/internal/Interpreter.ts b/src/Prove/internal/Interpreter.ts
-index e4502fb..8e01f7d 100644
+index 8e221f4..0e6856b 100644
 --- a/src/Prove/internal/Interpreter.ts
 +++ b/src/Prove/internal/Interpreter.ts
-@@ -1,6 +1,8 @@
- import * as Data from "effect/Data";
- import * as Effect from "effect/Effect";
-+import * as Exit from "effect/Exit";
- import * as Option from "effect/Option";
-+import type * as SchemaAST from "effect/SchemaAST";
- import * as Brands from "./Brands.ts";
- import * as Compare from "./Compare.ts";
- import { fromTruth, isQuotient, same, textual, truth } from "./Compare.ts";
-@@ -100,6 +102,40 @@ const fromHost = (value: unknown, name: string): V =>
+@@ -107,6 +107,41 @@ export const fromHost = (value: unknown, name: string): V =>
                ? Value.undef
                : { _tag: "Host", value, name };
  
@@ -135,29 +113,21 @@ index e4502fb..8e01f7d 100644
 +  return { made: made.brand ? Value.obj(fields, made.brand) : Value.obj(fields) };
 +};
 +
++
  const child = (parent: Scope | undefined): Scope => ({ variables: new Map(), parent });
  
  export interface Interpreter {
-@@ -1009,10 +1045,19 @@ export const make = (loader: Loader, run: Run): Interpreter => {
+@@ -1982,7 +2017,13 @@ export const make = (given: Loader, run: Run): Interpreter => {
            return {
              _tag: "Native",
              name: `${value.name}.make`,
--            call: ([made]) =>
--              made && Symbolic.assumeFits(made, ast, current.run)
--                ? Effect.succeed(made)
--                : Effect.fail(new Value.Infeasible()),
+-            call: ([made = Value.undef]) => Effect.as(refuses([[made, ast]]), made),
 +            // A field left to its constructor default is the default, as the real `make` gives it.
-+            call: ([made], at) => {
-+              if (!made) return Effect.fail(new Value.Infeasible());
++            call: ([made = Value.undef], at) => {
 +              const filled = withDefaults(made, ast);
 +              if ("unread" in filled)
-+                return fail(
-+                  at,
-+                  `leaves ${filled.unread} of ${value.name}.make to a default the prover does not read`,
-+                );
-+              return Symbolic.assumeFits(filled.made, ast, current.run)
-+                ? Effect.succeed(filled.made)
-+                : Effect.fail(new Value.Infeasible());
++                return fail(at, `leaves ${filled.unread} of ${value.name}.make to a default the prover does not read`);
++              return Effect.as(refuses([[filled.made, ast]]), filled.made);
 +            },
            };
          }

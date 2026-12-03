@@ -30,7 +30,12 @@ import { recentActivity } from "@inventory/access-domain/Activity/Activity.handl
 import type { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { addPerson, changeRole, listPeople, removePerson } from "@inventory/access-domain/People/People.handler"
 import type { PeopleStoreShape } from "@inventory/access-domain/People/PeopleStore.port"
-import { PeopleStore, RoleLine, SetRoleWrite } from "@inventory/access-domain/People/PeopleStore.port"
+import {
+  PeopleStore,
+  RemovePersonWrite,
+  RoleLine,
+  SetRoleWrite
+} from "@inventory/access-domain/People/PeopleStore.port"
 import { Account } from "@inventory/access-domain/People/values/Account.value"
 import { AddWrite } from "@inventory/access-domain/People/values/AddWrite.value"
 import { RemoveWrite } from "@inventory/access-domain/People/values/RemoveWrite.value"
@@ -169,6 +174,8 @@ describe("people", () => {
         const line = audit[0]
         assertDefined(line)
         expect(line.actorName).toBe("Dana Whitfield")
+        // The line names who added, by member id, not only by a name another member may share.
+        expect(line.actorId).toBe(dana.member.id)
         expect(line.createdAt).toEqual(now)
 
         // A second press is the same add: the person comes back and nothing more is written.
@@ -325,6 +332,108 @@ describe("people", () => {
         yield* people.setRole(toViewer(1))
         yield* people.setRole(toViewer(4))
         yield* reads(lines.pipe(as(dana)), ["Changed a role: from editor"])
+      })
+    )
+  })
+
+  layer(App)("writes that land after the member was removed", (it) => {
+    // Two admins at the same moment: one removes Marcus, and the other's removal or change of role lands after it.
+    // The handler read Marcus as a member before either write; the store is what refuses the late one.
+    const write = (n: number) =>
+      Activity.make({
+        id: ActivityId.make(`00000000-0000-4000-8000-0000000003${n}0`),
+        organizationId: dana.member.organizationId,
+        actorId: dana.member.id,
+        actorName: dana.member.name,
+        action: "Removed a person",
+        detail: `write ${n}`,
+        agent: O.none(),
+        createdAt: DateTime.makeUnsafe("2026-11-14T00:00:00.000Z")
+      })
+
+    it.effect(
+      "refuses a second removal and a change of role on the removed member, and records the one removal",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Cause.NoSuchElementError | StorageUnavailable,
+        MemberDirectory | PeopleStore | AuditTrailStore
+      > {
+        const people = yield* PeopleStore
+        const removed = yield* people.remove(RemovePersonWrite.make({ member: marcus.member.id, audit: write(1) }))
+        const again = yield* people.remove(RemovePersonWrite.make({ member: marcus.member.id, audit: write(2) }))
+        const role = yield* people.setRole(
+          SetRoleWrite.make({
+            member: marcus.member.id,
+            role: "admin",
+            lines: [RoleLine.make({ from: "editor", audit: write(3) })]
+          })
+        )
+        expect(removed).toEqual(RemoveWrite.cases.removed.make({}))
+        expect(again).toEqual(RemoveWrite.cases.missing.make({}))
+        expect(role).toEqual(RoleWrite.cases.missing.make({}))
+        yield* reads(lines.pipe(as(dana)), ["Removed a person: write 1"])
+      })
+    )
+  })
+
+  // Marcus and Dana are both admins, and each asks to make the other an editor at the same moment. Dana's lands
+  // between the read of Marcus's request and its write, as two requests can on D1.
+  const twoAdmins = Layer.mergeAll(
+    accessMemory({
+      ...seed,
+      memberships: [dana, MemoryMembership.withRole(marcus, "admin"), priya, elena, danaAtSupply]
+    }),
+    SecureRandom.layerWebCrypto
+  )
+  const danaDemotesMarcus = SetRoleWrite.make({
+    member: marcus.member.id,
+    role: "editor",
+    lines: [
+      RoleLine.make({
+        from: "admin",
+        audit: Activity.make({
+          id: ActivityId.make("00000000-0000-4000-8000-000000000400"),
+          organizationId: dana.member.organizationId,
+          actorId: dana.member.id,
+          actorName: dana.member.name,
+          action: "Changed a role",
+          detail: "Marcus Oyelaran: admin to editor",
+          agent: O.none(),
+          createdAt: DateTime.makeUnsafe("2026-11-14T00:00:00.000Z")
+        })
+      })
+    ]
+  })
+  const demotedMeanwhile = Layer.effect(
+    PeopleStore,
+    Effect.map(PeopleStore, (real) =>
+      PeopleStore.of({
+        ...real,
+        setRole: Effect.fn("TestPeopleStore.setRole")((write) =>
+          Effect.andThen(real.setRole(danaDemotesMarcus), real.setRole(write))
+        )
+      })
+    )
+  ).pipe(Layer.provideMerge(twoAdmins))
+
+  layer(demotedMeanwhile)("two admins making each other editors at once", (it) => {
+    it.effect(
+      "refuses the later change, naming the admin who is left, and records only the first",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Person | Cause.NoSuchElementError | StorageUnavailable,
+        MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
+      > {
+        const refused = yield* changeRole({
+          member: dana.member.id,
+          command: ChangeRole.make({ role: "editor" })
+        }).pipe(as(marcus), Effect.flip)
+        expect(refused).toEqual(
+          LastAdmin.make({
+            reason: "Dana Whitfield is the only admin of Example Works (test). Make someone else an admin first."
+          })
+        )
+        yield* reads(lines.pipe(as(dana)), ["Changed a role: Marcus Oyelaran: admin to editor"])
       })
     )
   })

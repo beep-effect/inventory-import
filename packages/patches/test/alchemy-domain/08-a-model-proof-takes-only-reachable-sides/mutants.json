@@ -1,0 +1,12 @@
+{
+  "package": "@alchemy.run/domain",
+  "mutants": [
+    {
+      "key": "model-proof-feasible-dropped",
+      "file": "lib/Explore/internal/ModelSearch.js",
+      "old": "interpreter.current.feasible = Check.feasible(solver);",
+      "new": "interpreter.current.feasible = unchecked;",
+      "why": "a model search that proves its decisions on an interpreter that takes both sides of every test"
+    }
+  ]
+}

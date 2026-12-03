@@ -579,7 +579,8 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
       const mutantsOf = runsMutants ? yield* Effect.asSome(repo.json(MutantsFile)(mutantsPath)) : O.none<MutantsFile>()
       const names = O.match(mutantsOf, {
         onNone: () => A.empty<string>(),
-        onSome: (file) => A.dedupe([...file.stories, ...A.flatMap(file.mutants, (m) => [m.proof, m.file])])
+        onSome: (file) =>
+          A.dedupe([...file.stories, ...A.flatMap(file.mutants, (m) => [...O.toArray(m.proof), m.file])])
       })
       const checked = yield* Effect.forEach(
         names,

@@ -13,15 +13,15 @@ import type { Activity } from "@inventory/kernel/Activity"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { AccessPorts } from "./Access.ports.ts"
+import type { MemoryMembership } from "./AccessState.memory.ts"
+import { AccessMemoryRef, AccessMemoryState, SeedAccount, emptyTable } from "./AccessState.memory.ts"
 import { AuditTrailStore } from "./Activity/AuditTrailStore.port.ts"
 import { PeopleStore } from "./People/PeopleStore.port.ts"
 import { MemberDirectory } from "./Session/MemberDirectory.port.ts"
 import { $AccessDomainId } from "./internal/identity.ts"
-import type { MemoryMembership } from "./internal/memory.ts"
-import { AccessMemoryRef, AccessMemoryState, SeedAccount, emptyTable } from "./internal/memory.ts"
 
-export { AccessMemoryState, MembershipLink, MemoryAccount, MemoryMembership } from "./internal/memory.ts"
-export { AccessMemoryRef } from "./internal/memory.ts"
+export { AccessMemoryState, MembershipLink, MemoryAccount, MemoryMembership } from "./AccessState.memory.ts"
+export { AccessMemoryRef } from "./AccessState.memory.ts"
 
 const $I = $AccessDomainId.create("Access.memory")
 

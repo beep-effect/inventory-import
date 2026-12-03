@@ -1,7 +1,8 @@
 /**
  * The test of `alchemy-domain/01-computed-instance-id.patch`. Without the patch the rule below is "not proved", with
  * the sentence "the real code keeps Card.ACardKeepsItsAuthor on it" and no state: the prover replays the solver's
- * answer on the stream `Card/`, and the real `keyOf` reads `Card//`.
+ * answer on the stream `Card/`, and the real `keyOf` reads `Card//`. A rule a decision keeps is "read wrongly" without
+ * it: the real code is checked on the empty id too, finds no author there, and records nothing.
  *
  * @packageDocumentation
  */
@@ -20,6 +21,7 @@ import * as S from "effect/Schema"
 import * as Prove from "@alchemy.run/domain/Prove"
 
 import { Card, CardWritten } from "./Card.aggregate.ts"
+import { RewritingCard } from "./RewritingCard.decision.ts"
 import { WriteCard, WritingCard } from "./WritingCard.decision.ts"
 import { WritingSecondCard } from "./WritingSecondCard.decision.ts"
 
@@ -82,6 +84,28 @@ layer(NodeServices.layer)("a rule a decision breaks, where keyOf builds the id f
       expect(events).toEqual([CardWritten.make({ by: command.by })])
       expect(after.card.by).toBe(command.by)
       expect(after.spare).toEqual(state.spare)
+    }),
+    120_000
+  )
+})
+
+layer(NodeServices.layer)("a rule a decision keeps, where keyOf builds the id from two fields", (it) => {
+  it.effect(
+    "comes back proved: the real code is checked on the card the prover read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
+      const report = yield* Prove.decisionReport(RewritingCard, {
+        source: new URL("./RewritingCard.decision.ts", import.meta.url)
+      })
+      const proved = A.some(
+        report.rules,
+        ({ name, verdict }) =>
+          name === "Card.ACardKeepsItsAuthor" &&
+          Match.value(verdict).pipe(
+            Match.tag("Proved", () => true),
+            Match.orElse(() => false)
+          )
+      )
+      assertTrue(proved, Prove.renderDecision(report))
     }),
     120_000
   )

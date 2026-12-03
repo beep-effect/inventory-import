@@ -12,29 +12,29 @@
 ## What is here
 
 <!-- pin:start (written by `beep vendor alchemy repin` from sources.json; do not edit by hand) -->
-The commit is `449ba5c` of the library's `main`, pinned on 2026-11-30: 19 packages, 40.4 MB as files.
+The commit is `3b8fa1b` of the library's `main`, pinned on 2026-12-03: 19 packages, 41.4 MB as files.
 
 | Package | Version | Licence | Size | Sibling addresses replaced |
 | --- | --- | --- | ---: | ---: |
-| `@alchemy.run/1password` | 2.0.0-beta.87 | Apache-2.0 | 22.8 kB | 1 |
-| `@alchemy.run/acme` | 2.0.0-beta.87 | Apache-2.0 | 61.8 kB | 2 |
-| `@alchemy.run/better-auth` | 2.0.0-beta.87 | Apache-2.0 | 64.4 kB | 7 |
-| `@alchemy.run/cloudflare` | 2.0.0-beta.87 | Apache-2.0 | 3.8 MB | 11 |
-| `@alchemy.run/cloudflare-runtime` | 2.0.0-beta.87 | Apache-2.0 | 1.7 MB | 2 |
-| `@alchemy.run/docker` | 2.0.0-beta.87 | Apache-2.0 | 309.1 kB | 1 |
-| `@alchemy.run/domain` | 2.0.0-beta.87 | Apache-2.0 | 1.8 MB | 7 |
-| `@alchemy.run/github` | 2.0.0-beta.87 | Apache-2.0 | 204.9 kB | 3 |
-| `@alchemy.run/node-utils` | 2.0.0-beta.87 | Apache-2.0 | 83.1 kB | 0 |
-| `@alchemy.run/sql` | 2.0.0-beta.87 | Apache-2.0 | 121.3 kB | 1 |
-| `@distilled.cloud/acme` | 1.0.0-rc.20 | Apache-2.0 | 55.3 kB | 1 |
-| `@distilled.cloud/aws` | 1.0.0-rc.20 | Apache-2.0 | 20.2 MB | 2 |
-| `@distilled.cloud/aws4signer` | 1.0.0-rc.20 | Apache-2.0 | 44.1 kB | 1 |
-| `@distilled.cloud/cloudflare` | 1.0.0-rc.20 | Apache-2.0 | 6.6 MB | 2 |
-| `@distilled.cloud/core` | 1.0.0-rc.20 | Apache-2.0 | 419.5 kB | 0 |
-| `@distilled.cloud/github` | 1.0.0-rc.20 | Apache-2.0 | 2.4 MB | 1 |
-| `@distilled.cloud/iceberg` | 1.0.0-rc.20 | Apache-2.0 | 100.1 kB | 1 |
-| `@distilled.cloud/s3` | 1.0.0-rc.20 | Apache-2.0 | 480.8 kB | 2 |
-| `alchemy` | 2.0.0-beta.87 | Apache-2.0 | 1.9 MB | 2 |
+| `@alchemy.run/1password` | 2.0.0-beta.88 | Apache-2.0 | 22.8 kB | 1 |
+| `@alchemy.run/acme` | 2.0.0-beta.88 | Apache-2.0 | 61.8 kB | 2 |
+| `@alchemy.run/better-auth` | 2.0.0-beta.88 | Apache-2.0 | 64.4 kB | 8 |
+| `@alchemy.run/cloudflare` | 2.0.0-beta.88 | Apache-2.0 | 3.9 MB | 11 |
+| `@alchemy.run/cloudflare-runtime` | 2.0.0-beta.88 | Apache-2.0 | 1.7 MB | 2 |
+| `@alchemy.run/docker` | 2.0.0-beta.88 | Apache-2.0 | 309.1 kB | 1 |
+| `@alchemy.run/domain` | 2.0.0-beta.88 | Apache-2.0 | 2.2 MB | 7 |
+| `@alchemy.run/github` | 2.0.0-beta.88 | Apache-2.0 | 204.9 kB | 3 |
+| `@alchemy.run/node-utils` | 2.0.0-beta.88 | Apache-2.0 | 83.1 kB | 0 |
+| `@alchemy.run/sql` | 2.0.0-beta.88 | Apache-2.0 | 121.4 kB | 1 |
+| `@distilled.cloud/acme` | 1.0.0-rc.23 | Apache-2.0 | 55.3 kB | 1 |
+| `@distilled.cloud/aws` | 1.0.0-rc.23 | Apache-2.0 | 20.8 MB | 2 |
+| `@distilled.cloud/aws4signer` | 1.0.0-rc.23 | Apache-2.0 | 44.1 kB | 1 |
+| `@distilled.cloud/cloudflare` | 1.0.0-rc.23 | Apache-2.0 | 6.6 MB | 2 |
+| `@distilled.cloud/core` | 1.0.0-rc.23 | Apache-2.0 | 424.7 kB | 0 |
+| `@distilled.cloud/github` | 1.0.0-rc.23 | Apache-2.0 | 2.4 MB | 1 |
+| `@distilled.cloud/iceberg` | 1.0.0-rc.23 | Apache-2.0 | 100.1 kB | 1 |
+| `@distilled.cloud/s3` | 1.0.0-rc.23 | Apache-2.0 | 488.4 kB | 2 |
+| `alchemy` | 2.0.0-beta.88 | Apache-2.0 | 1.9 MB | 2 |
 <!-- pin:end -->
 
 `sources.json` lists every file: its package, its licence, the address the registry served it from (the address

@@ -43,6 +43,16 @@
       "isIgnored": true
     },
     {
+      "label": "Better Auth's Drizzle adapter is the one better-auth itself depends on, so it is held at better-auth's exact version and moved with it, never alone (goals/drizzle). To move: write the new better-auth and this adapter at the same version in the root's catalog, then follow better-auth's steps above",
+      "dependencies": ["@better-auth/drizzle-adapter"],
+      "isIgnored": true
+    },
+    {
+      "label": "drizzle-orm and drizzle-kit are a release candidate pinned exactly, moved by hand as one pair: drizzle-kit writes the migrations and snapshot that drizzle-orm's tables are compared with (explorations/ideal-architecture/decisions/2026-12-03-drizzle-is-pinned-at-rc6.md). @alchemy.run/better-auth asks for exactly 1.0.0-rc.5 as an optional peer, a mismatch that decision accepts. To move: read what changed between the two versions, write both at the new version in the root's catalog in one commit, `bun install`, then `bun run check:full`",
+      "dependencies": ["drizzle-orm", "drizzle-kit"],
+      "isIgnored": true
+    },
+    {
       "label": "The Cloudflare SDK that wrangler pins (wrangler 4 asks for exactly 5.2.0), named by @inventory/patches so its patch (packages/patches/cloudflare) is tested against the build wrangler installs. A newer one here would test a build nothing else uses. To move: when wrangler asks for another version (`bun info wrangler dependencies`), write that one in packages/patches/package.json, re-make or drop the patch (docs/patches.md, \"When a patched dependency moves\"), `bun install`, then `bun run check:full`",
       "dependencies": ["cloudflare"],
       "isIgnored": true
@@ -70,6 +80,7 @@
       "policy": "catalog",
       "dependencies": [
         "@base-ui/react",
+        "@better-auth/drizzle-adapter",
         "@cloudflare/workers-types",
         "@dnd-kit/core",
         "@dnd-kit/modifiers",
@@ -94,6 +105,8 @@
         "class-variance-authority",
         "cmdk",
         "cn",
+        "drizzle-kit",
+        "drizzle-orm",
         "effect",
         "embla-carousel-react",
         "fallow",
@@ -132,6 +145,11 @@
     {
       "label": "fallow and its similar-code companion are pinned to one exact version: the companion refuses a fallow of another version, and the pull-request workflow reads the CLI's version from the catalog (goals/fallow)",
       "dependencies": ["fallow", "fallow-similar-code", "fallow-type-aware"],
+      "range": ""
+    },
+    {
+      "label": "drizzle-orm, drizzle-kit and Better Auth's Drizzle adapter are each pinned to one exact version: a release candidate pair and an adapter held at better-auth's version (goals/drizzle)",
+      "dependencies": ["drizzle-orm", "drizzle-kit", "@better-auth/drizzle-adapter"],
       "range": ""
     }
   ]

@@ -64,10 +64,11 @@
     // its Api, and of every code file of the package these inputs read (its own test), and fails on a file no input
     // here reads, so this list cannot fall behind the model.
     "verify": {
-      // Verify reads these two: under CI it writes no lock and refuses a rule the lock does not list, and with
-      // UPDATE_VERIFY_LOCK=1 it locks every rule as written and passes. Both are in the hash, so a run under one is
-      // never replayed as a run under another.
-      "env": ["CI", "UPDATE_VERIFY_LOCK"],
+      // Verify reads the first two: under CI it writes no lock and refuses a rule the lock does not list, and with
+      // UPDATE_VERIFY_LOCK=1 it locks every rule as written and passes. The test reads the third: `short` (a pull
+      // request) searches less (goals/ci-speed, step 17). All three are in the hash, so a run under one is never
+      // replayed as a run under another.
+      "env": ["CI", "UPDATE_VERIFY_LOCK", "PROPERTY_RUNS"],
       "dependsOn": ["//#patches:installed", "@inventory/kernel#transit", "@inventory/catalog-contract#transit"],
       "inputs": [
         "package.json",

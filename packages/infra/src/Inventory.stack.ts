@@ -55,14 +55,7 @@ import {
   testPasswordOf,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
-import {
-  exactTrueOf,
-  inWorkflow,
-  redactedTextOf,
-  refusalsAsConfig,
-  secretOf,
-  textOf
-} from "./internal/Deployment.config.ts"
+import { exactTrueOf, inWorkflow, redactedTextOf, refusalsAsConfig, secretOf, textOf } from "./internal/deployment.ts"
 
 /**
  * The model the app asks, and the one it falls back to. The same two values as `apps/inventory/wrangler.jsonc`,
