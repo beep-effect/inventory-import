@@ -42,6 +42,29 @@ figures together, not apart.
 
 ## Blocker
 
+After step 22, the ten latest completed pull-request CI runs as of 16:12 UTC on 2026-12-03 had a median longest job
+of **503 s**, down 170 s from the 673 s baseline and **83 s above** the 420 s target. Each time below is one job's
+end minus its start, from GitHub Actions. The slow job includes the first half of the app's slow tests.
+
+| Run, newest first | Longest job | Seconds |
+| --- | --- | ---: |
+| 47145610672 | Slow tests and the data grid | 502 |
+| 47145595000 | Slow tests and the data grid | 551 |
+| 47144239586 (failed) | Slow tests and the data grid | 467 |
+| 47143818361 | Slow tests and the data grid | 504 |
+| 47143650021 | Slow tests and the data grid | 510 |
+| 47143023872 | The root laws | 330 |
+| 47142681053 | Slow tests and the data grid | 458 |
+| 47141365863 | Slow tests and the data grid | 569 |
+| 47141342420 | The search of the model | 392 |
+| 47141270818 | Slow tests and the data grid | 524 |
+
+The middle two times are 502 and 504 s. Counting only green runs replaces the failed run with 47141232522
+(the root laws, 367 s) and gives the same median. Step 19's sequencer shipped in #828. Its two measured
+single-runner results fell inside the baseline range, as recorded in the
+[step 19 measurements](history/2026-12-03-seen-after-steps-18-to-20.md). Step 21 split that order across two
+runners. The first slow job still set the time in eight of these ten runs.
+
 None of Benjamin's since 2026-11-29: step 9 moved to [ci-cache](../ci-cache/SPEC.md) by
 [his decision](../../explorations/ideal-architecture/decisions/2026-11-29-ci-speed-step-9-moves-to-a-goal-of-its-own.md), and ci-speed closes on the rest. The rest is not met: step 13 brought the
 proofs' own task down to 35 s, but on 2026-12-03 the median pull-request run is 937 s against the 420 s of the
