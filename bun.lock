@@ -33,6 +33,7 @@
         "@beep/cli-help": "workspace:*",
         "@beep/csv": "workspace:*",
         "@beep/d1": "workspace:*",
+        "@beep/locale": "workspace:*",
         "@beep/observability": "workspace:*",
         "@beep/openrouter": "workspace:*",
         "@beep/schema": "workspace:*",
@@ -150,6 +151,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/locale": "workspace:*",
         "@beep/schema": "workspace:*",
         "@inventory/kernel": "workspace:*",
         "effect": "catalog:",
@@ -183,6 +185,7 @@
         "@beep/better-auth": "workspace:*",
         "@beep/d1": "workspace:*",
         "@beep/identity": "workspace:*",
+        "@beep/locale": "workspace:*",
         "@beep/observability": "workspace:*",
         "@cloudflare/workers-types": "catalog:",
         "@inventory/access-contract": "workspace:*",
@@ -206,6 +209,7 @@
         "@beep/better-auth": "workspace:*",
         "@beep/browser": "workspace:*",
         "@beep/identity": "workspace:*",
+        "@beep/locale": "workspace:*",
         "@beep/schema": "workspace:*",
         "@effect/atom-react": "catalog:",
         "@inventory/access-contract": "workspace:*",
@@ -295,6 +299,7 @@
       "dependencies": {
         "@beep/browser": "workspace:*",
         "@beep/csv": "workspace:*",
+        "@beep/locale": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/unsafe-assert": "workspace:*",
         "@beep/xlsx": "workspace:*",
@@ -334,6 +339,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/browser": "workspace:*",
+        "@beep/locale": "workspace:*",
         "@beep/schema": "workspace:*",
         "@inventory/kernel": "workspace:*",
         "effect": "catalog:",
@@ -373,6 +379,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/locale": "workspace:*",
         "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "better-auth": "catalog:",

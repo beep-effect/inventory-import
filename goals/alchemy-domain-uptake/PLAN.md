@@ -130,7 +130,7 @@ His answers of 2026-11-29 (the exploration's DECISIONS, "Move 3 opens"):
 | 4: the screens | web-09 to 15, web-19, 20, 21, 23 to 28, catalog-03, tests-26 | doing |
 | 5: what leaves once nothing calls it | catalog-06 (the endpoint), catalog-30, host-19, tests-15, tests-16 | todo |
 | 6: his stage | tests-21 | todo [notes](history/2026-11-29-status-notes.md) |
-| Held, against an answered decision | catalog-26 | todo [notes](history/2026-11-29-status-notes.md) |
+| Held, against an answered decision | catalog-26 | dropped [decision](../../decisions/2026-12-03-a-line-keeps-the-name-written-at-the-act.md) |
 | Closed by his answer | catalog-27 | dropped [decision](../../explorations/alchemy-domain/decisions/2026-12-03-a-group-s-rows-are-not-sealed.md) |
 
 His answers of the second round, the same day: the Result step reads "Writing your items" with no counts until the last item is written (Q7); the projection reads a member's name when it writes a line (Q6); `TakeBackItems`, `ImportBatches`, `TakeBackPreview` and an address per model go into the brief as named (Q9); a row's typed values are listed in the item's field order (web-16).
