@@ -4,13 +4,20 @@
  * file of a `decisions/` folder is named `<date>-<slug>.md` and says its type, title, date and state.
  *
  * A log is compared with a hash and not with `main`, so the answer is the tree's alone: the same on a branch, on
- * `main` and in a checkout with no history.
+ * `main` and in a checkout with no history. A decision file is compared with `main` (`Freeze.check.ts`).
+ *
+ * Supersession is held at both ends here (`Supersession.rules.ts`): an entry of `supersedes:` names a decision and is
+ * answered by the old decision's `superseded_by:`, which `bun run beep decisions supersede` writes; a mark answers a
+ * `supersedes:`; `state: superseded` stands exactly where a mark names the whole decision; and an open decision
+ * supersedes nothing. A value written before the freeze that would be refused now is kept only where `legacyValues`
+ * names it.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -18,12 +25,13 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { RepoError } from "../../Cli.errors.ts"
+import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { baseName, field, isDecisionFile, isLog, isNamed, logNames } from "./Decisions.rules.ts"
 import { DecisionState, DecisionsFinding, Frozen } from "./Decisions.schema.ts"
+import { supersession } from "./Supersession.rules.ts"
 
 /** Where the frozen logs are named, from the repository's root. */
 export const frozenPath = "packages/tooling/tool/cli/src/commands/Decisions/frozen.json"
@@ -32,6 +40,10 @@ export const frozenPath = "packages/tooling/tool/cli/src/commands/Decisions/froz
 const folders: ReadonlyArray<string> = ["explorations", "goals", "decisions", "verdicts"]
 
 const fail = (text: string): Line => err(`docs:check FAIL  ${text}`)
+
+/** How a link field is written. */
+const listed =
+  '    supersedes:\n      - "explorations/<packet>/decisions/<date>-<slug>"\n      - "decisions/<date>-<slug>#<the part, in your words>"'
 
 /**
  * The line each finding prints.
@@ -51,6 +63,7 @@ export const decisionsSentence: (finding: DecisionsFinding) => Line = DecisionsF
       `${file} is a new log. Write each decision as its own file, ${Str.replace(/[^/]+$/, "")(file)}decisions/<date>-<slug>.md, with\n` +
         "    type: Decision, title:, date: and state: (open, answered or superseded) in its frontmatter."
     ),
+  IrregularPath: ({ file }) => fail(irregularSentence(file)),
   Misnamed: ({ file }) =>
     fail(`${file} is not named <date>-<slug>.md (2026-11-29-ledgers-per-package.md): lower case, digits and hyphens.`),
   Unreadable: ({ file, field: name }) =>
@@ -58,9 +71,57 @@ export const decisionsSentence: (finding: DecisionsFinding) => Line = DecisionsF
       `${file} has no usable '${name}' in its frontmatter. A decision says type: Decision, title:, date: (the day in its\n` +
         "    name) and state: (open, answered or superseded)."
     ),
-  Held: ({ frozen, decisions: count }) =>
+  LinkUnread: ({ file, line, key, said }) =>
+    fail(
+      `${file}:${line}: ${key}: is no list of decisions named (${said}). Write each as its path from the root without\n` +
+        `    .md, a part after #, one a line:\n${listed}`
+    ),
+  NotADecision: ({ file, line, named }) =>
+    fail(
+      `${file}:${line}: supersedes: names ${named}, and ${Str.replace(/#.*$/, "")(named)}.md is no decision. Name a decision\n` +
+        "    file by its path from the root without .md (explorations/knowledge-format/decisions/2026-12-03-a-decision-is-named-by-its-path-without-md.md)."
+    ),
+  Unmarked: ({ file, by, entry }) =>
+    fail(
+      `${file} is superseded by ${by}, whose supersedes: names it, and its superseded_by: does not say so (${entry}).\n` +
+        `    Run \`bun run beep decisions supersede ${by}\`, which writes the mark; never write it by hand.`
+    ),
+  Unclaimed: ({ file, line, entry }) =>
+    fail(
+      `${file}:${line}: superseded_by: names ${entry}, whose supersedes: does not name this decision so. The mark is the\n` +
+        "    command's answer to a new decision's supersedes:: write the supersedes: in the new decision and run\n" +
+        "    `bun run beep decisions supersede <new file>`, or take the entry out."
+    ),
+  SelfNamed: ({ file, line }) =>
+    fail(
+      `${file}:${line}: supersedes: names this decision itself. A decision supersedes an earlier one; name that one, or\n` +
+        "    take the entry out."
+    ),
+  OpenSupersedes: ({ file, line }) =>
+    fail(
+      `${file}:${line}: supersedes: on a decision whose state is open. An open decision supersedes nothing: what it names\n` +
+        "    stays in force until this one is answered. Write supersedes: once it says state: answered, then run\n" +
+        "    `bun run beep decisions supersede <this file>` (explorations/knowledge-format/decisions/2026-12-03-an-open-decision-supersedes-nothing.md)."
+    ),
+  Circular: ({ file, line, named }) =>
+    fail(
+      `${file}:${line}: supersedes: names ${named} whole, which supersedes this one whole in turn (perhaps through\n` +
+        "    others), so none of them would stand. Name in supersedes: only the decisions this one replaces."
+    ),
+  StateStale: ({ file, line }) =>
+    fail(
+      `${file}:${line}: its superseded_by: names a decision that replaces the whole of it, and state: is not superseded.\n` +
+        "    Run `bun run beep decisions supersede`, which sets it (explorations/knowledge-format/decisions/2026-12-03-a-superseded-decisions-state.md)."
+    ),
+  StateUnmarked: ({ file, line }) =>
+    fail(
+      `${file}:${line}: state: superseded, and no decision replaces the whole of it. A decision is superseded by a new\n` +
+        "    one whose supersedes: names it, then `bun run beep decisions supersede <new file>` marks it; one replaced in\n" +
+        "    part stays answered (explorations/knowledge-format/decisions/2026-12-03-a-superseded-decisions-state.md)."
+    ),
+  Held: ({ frozen, decisions: count, supersessions }) =>
     out(
-      `docs:check OK  ${frozen} frozen logs are as they were frozen; ${count} decision files are named and say their state`
+      `docs:check OK  ${frozen} frozen logs are as they were frozen; ${count} decision files are named and say their state; ${supersessions} entries of supersedes: are answered by superseded_by:`
     )
 })
 
@@ -86,17 +147,64 @@ const lacks: {
   ])
 })
 
-/** Every file under the folders a log or a decision may be in, and the logs at the root, each from the root. */
-export const candidates: Effect.Effect<ReadonlyArray<string>, RepoError, Repo> = Effect.gen(function* () {
+/** The repair shared by the check and both lists. */
+export const irregularSentence = (file: string): string =>
+  `${file}: a decision must be a regular file in a real folder. Put the file itself there and replace any symbolic link in its path.`
+
+/** Regular candidates and paths that cannot hold decisions, optionally scoped to selected folders. */
+export const inventory = Effect.fn("Decisions.inventory")(function* (
+  wanted?: ReadonlyArray<string>
+): Effect.fn.Return<
+  { readonly files: ReadonlyArray<string>; readonly irregular: ReadonlyArray<string> },
+  RepoError,
+  Repo | FileSystem.FileSystem
+> {
   const repo = yield* Repo
-  const nested = yield* Effect.forEach(
-    folders,
-    (folder) =>
-      repo.files(repo.join(repo.root, folder)).pipe(Effect.map(A.map((file) => repo.relative(file, repo.root)))),
-    { concurrency: 1 }
+  const fs = yield* FileSystem.FileSystem
+  const files = A.empty<string>()
+  const irregular = A.empty<string>()
+  const inScope = (file: string) =>
+    wanted === undefined ||
+    A.some(wanted, (folder) => folder === file || Str.startsWith(`${file}/`)(folder) || folder === repo.dirname(file))
+  const walk = Effect.fnUntraced(function* (file: string): Effect.fn.Return<void, RepoError> {
+    const path = repo.join(repo.root, file)
+    const unread = (cause: { readonly message: string }) => RepoError.make({ path: file, message: cause.message })
+    const info = yield* fs.lstat(path).pipe(Effect.mapError(unread))
+    if (info.type === "File") {
+      if (isLog(file) || isDecisionFile(file)) files.push(file)
+      return
+    }
+    if (isDecisionFile(file) || (baseName(file) === "decisions" && info.type !== "Directory")) {
+      irregular.push(file)
+      return
+    }
+    if (info.type === "SymbolicLink") {
+      if (/^(?:explorations|goals)$/.test(file)) irregular.push(file)
+      else if (/^(?:explorations|goals)\/[^/]+$/.test(file) && (yield* repo.exists(repo.join(path, "decisions"))))
+        irregular.push(`${file}/decisions`)
+      else if (isLog(file)) files.push(file)
+      return
+    }
+    if (info.type !== "Directory") return
+    const names = yield* fs.readDirectory(path).pipe(Effect.mapError(unread))
+    yield* Effect.forEach(
+      names,
+      (name) => {
+        const child = `${file}/${name}`
+        return inScope(child) ? walk(child) : Effect.void
+      },
+      { concurrency: 1, discard: true }
+    )
+  })
+  const roots = yield* fs
+    .readDirectory(repo.root)
+    .pipe(Effect.mapError((cause) => RepoError.make({ path: repo.root, message: cause.message })))
+  yield* Effect.forEach(
+    A.filter(roots, (name) => inScope(name) && (A.contains(folders, name) || A.contains(logNames, name))),
+    walk,
+    { concurrency: 1, discard: true }
   )
-  const atRoot = yield* Effect.filter(logNames, (name) => repo.exists(repo.join(repo.root, name)), { concurrency: 1 })
-  return A.sort(A.appendAll(atRoot, A.flatten(nested)), Order.String)
+  return { files: A.sort(files, Order.String), irregular: A.sort(irregular, Order.String) }
 })
 
 /**
@@ -107,12 +215,12 @@ export const candidates: Effect.Effect<ReadonlyArray<string>, RepoError, Repo> =
 export const decisions = Effect.fn("Decisions.check")(function* (): Effect.fn.Return<
   ReadonlyArray<DecisionsFinding>,
   RepoError,
-  Repo
+  Repo | FileSystem.FileSystem
 > {
   const repo = yield* Repo
   const pinsFile = repo.join(repo.root, frozenPath)
   const pins = (yield* repo.exists(pinsFile)) ? yield* repo.json(Frozen)(pinsFile) : R.empty<string, string>()
-  const files = yield* candidates
+  const { files, irregular } = yield* inventory()
   const frozen = yield* Effect.forEach(
     A.sort(R.keys(pins), Order.String),
     Effect.fnUntraced(function* (file: string): Effect.fn.Return<ReadonlyArray<DecisionsFinding>, RepoError> {
@@ -131,15 +239,27 @@ export const decisions = Effect.fn("Decisions.check")(function* (): Effect.fn.Re
     (file) => DecisionsFinding.cases.NewLog.make({ file })
   )
   const own = A.filter(files, isDecisionFile)
-  const unwhole = yield* Effect.forEach(
+  const read = yield* Effect.forEach(
     own,
-    (file) => Effect.map(repo.text(repo.join(repo.root, file)), (text) => lacks(file, text)),
+    (file) => Effect.map(repo.text(repo.join(repo.root, file)), (text) => ({ file, text })),
     { concurrency: 1 }
   )
-  const refused = A.flatten([A.flatten(frozen), fresh, A.flatten(unwhole)])
+  const unwhole = A.map(read, ({ file, text }) => lacks(file, text))
+  const linked = supersession(read)
+  const refused = A.flatten([
+    A.map(irregular, (file) => DecisionsFinding.cases.IrregularPath.make({ file })),
+    A.flatten(frozen),
+    fresh,
+    A.flatten(unwhole),
+    linked.findings
+  ])
   return A.isReadonlyArrayNonEmpty(refused)
     ? refused
     : A.of<DecisionsFinding>(
-        DecisionsFinding.cases.Held.make({ frozen: A.length(R.keys(pins)), decisions: A.length(own) })
+        DecisionsFinding.cases.Held.make({
+          frozen: A.length(R.keys(pins)),
+          decisions: A.length(own),
+          supersessions: linked.answered
+        })
       )
 })

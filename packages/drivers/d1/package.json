@@ -16,7 +16,9 @@
     "./D1Instant": "./src/D1Instant.schema.ts",
     "./Drizzle": "./src/Drizzle.service.ts",
     "./DrizzleCheck": "./src/DrizzleCheck.rules.ts",
-    "./DrizzleColumn": "./src/DrizzleColumn.rules.ts"
+    "./DrizzleColumn": "./src/DrizzleColumn.rules.ts",
+    "./DrizzleShape": "./src/DrizzleShape.rules.ts",
+    "./StoredTable": "./src/StoredTable.schema.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

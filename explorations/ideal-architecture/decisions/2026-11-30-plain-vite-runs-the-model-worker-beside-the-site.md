@@ -3,6 +3,8 @@ type: Decision
 title: "Plain Vite runs the model's Worker beside the site"
 date: 2026-11-30
 state: superseded
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-11-30-bun-run-dev-starts-alchemys-stack-and-keeps-its-data"
 ---
 
 Superseded the same day by
