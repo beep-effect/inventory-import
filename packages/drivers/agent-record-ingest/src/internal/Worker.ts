@@ -7,6 +7,7 @@
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Str from "effect/String"
@@ -67,15 +68,17 @@ const app = (env: IngestBindings) =>
     { disableLogger: true }
   )
 
-/** Fetch owns the handler's scope until its response has been encoded. */
+// An isolate is given one `env` for its life, so its handler is built at its first request and kept.
+const built = MutableRef.make(O.none<ReturnType<typeof app>>())
+
+const handlerFor = (env: IngestBindings): ReturnType<typeof app> =>
+  O.getOrElse(MutableRef.get(built), () => {
+    const made = app(env)
+    MutableRef.set(built, O.some(made))
+    return made
+  })
+
+/** Cloudflare calls `fetch` with each request and the isolate's bindings. */
 export default {
-  fetch: dual(2, (request: Request, env: IngestBindings): Promise<Response> =>
-    Effect.runPromise(
-      Effect.acquireUseRelease(
-        Effect.sync(() => app(env)),
-        (server) => Effect.promise(() => server.handler(request)),
-        (server) => Effect.promise(() => server.dispose())
-      )
-    )
-  )
+  fetch: dual(2, (request: Request, env: IngestBindings) => handlerFor(env).handler(request))
 }

@@ -14,8 +14,9 @@
     "packages/tooling/package.json"
   ],
   // The root has no alchemy dependency, so fallow's alchemy plugin does not read the root stack file as an entry.
-  // The Traits server started from .mcp.json and .codex/config.toml loads traits.ts; no code imports it.
-  "supportEntry": ["alchemy.run.ts", "traits.ts"],
+  // The Traits server started from .mcp.json and .codex/config.toml loads traits.ts; no code imports it. The agent
+  // record's stack is deployed on its own, by hand, only when Benjamin asks: no stack file or workflow imports it.
+  "supportEntry": ["alchemy.run.ts", "traits.ts", "packages/infra/src/AgentRecord.stack.ts"],
   // A package's type tests (`test/**/*.types.ts`, at any depth of packages/) are read by the type-check, not imported;
   // the catalog's handlers are checked at compile time.
   "dynamicallyLoaded": ["packages/**/test/**/*.types.ts", "packages/catalog/domain/src/Catalog.handlers.ts"],
