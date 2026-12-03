@@ -36,5 +36,5 @@ export interface WriterTokensShape {
 
 /** The administrative and writer capabilities over one bucket. */
 export class WriterTokens extends Context.Service<WriterTokens, WriterTokensShape>()(
-  "@beep/agent-record-ingest/WriterTokens.service/WriterTokens"
+  "@beep/agent-record-ingest/internal/writerTokens"
 ) {}

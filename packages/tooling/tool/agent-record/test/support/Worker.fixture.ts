@@ -15,7 +15,7 @@ import { build } from "esbuild"
 export const workerScript = Effect.promise(() =>
   build({
     entryPoints: [
-      fileURLToPath(new URL("../../../../../drivers/agent-record-ingest/src/internal/Worker.ts", import.meta.url))
+      fileURLToPath(new URL("../../../../../drivers/agent-record-ingest/src/internal/worker.ts", import.meta.url))
     ],
     write: false,
     format: "esm",
