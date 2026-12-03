@@ -28,7 +28,7 @@ import type { Stopped } from "./budget.ts"
 import { Unread, budgetOf, parseFailure, refsStepsPerCharacter, scanSpent, scanStopped, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, nameOf, nodes, typeIs } from "./tryCode.ts"
+import { child, children, isNode, nameOf, nodes, syntaxNodeTypes, typeIs } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/refCallbacksCode")
 
@@ -101,7 +101,7 @@ type Scope = Readonly<Record<string, Binding>>
 const namesIn = (pattern: Node): ReadonlyArray<{ readonly name: string; readonly prop: O.Option<string> }> =>
   nestedIn(pattern, [], () => namesInNow(pattern))
 const namesInNow = (pattern: Node): ReadonlyArray<{ readonly name: string; readonly prop: O.Option<string> }> => {
-  if (pattern.type === "Identifier") return [{ name: nameOf(pattern), prop: O.none() }]
+  if (pattern.type === syntaxNodeTypes.Identifier) return [{ name: nameOf(pattern), prop: O.none() }]
   if (pattern.type === "AssignmentPattern")
     return O.match(child(pattern, "left"), { onNone: () => [], onSome: namesIn })
   if (pattern.type === "RestElement") {
@@ -164,7 +164,7 @@ const scopeOf: {
         body,
         (node) =>
           node.type === "AssignmentExpression" &&
-          O.exists(O.map(child(node, "left"), unwrapped), (left) => left.type === "Identifier")
+          O.exists(O.map(child(node, "left"), unwrapped), (left) => left.type === syntaxNodeTypes.Identifier)
       )
   })
   const assignedTo = (name: string): ReadonlyArray<Node> =>
@@ -324,7 +324,7 @@ const isHookCall: {
       return O.exists(
         root,
         (name) =>
-          name.type === "Identifier" &&
+          name.type === syntaxNodeTypes.Identifier &&
           O.exists(lookUp(scopes, nameOf(name)), (binding) => isModule(binding) && binding.hooks)
       )
     })
@@ -407,7 +407,11 @@ const judgeNow: {
     return refused("a ref switched on and off by a condition is an effect on that condition under another name")
   }
   if (node.type === "CallExpression") return judgeCall(node, scopes, depth)
-  if (node.type === "Literal" || (node.type === "Identifier" && nameOf(node) === "undefined")) return steady
+  if (
+    node.type === syntaxNodeTypes.Literal ||
+    (node.type === syntaxNodeTypes.Identifier && nameOf(node) === "undefined")
+  )
+    return steady
   if (node.type === "ThisExpression") return steady
   // The place read under its name, as far as its keys are written out: `["lead"]` in `b.lead`, `[]` in `refs[id]`.
   const readPath = O.getOrElse(
@@ -463,7 +467,7 @@ const judgeNow: {
         if (typeIs(init, ["Identifier", "MemberExpression"])) {
           const from = judge(init, where, { depth: depth + 1 })
           // Taken out of the props: the prop's own name is the one a caller writes.
-          return Verdict.guards.Prop(from) && O.isSome(binding.prop) && init.type === "Identifier"
+          return Verdict.guards.Prop(from) && O.isSome(binding.prop) && init.type === syntaxNodeTypes.Identifier
             ? Verdict.cases.Prop.make({ name: binding.prop.value })
             : from
         }
@@ -481,11 +485,11 @@ const judgeNow: {
       }
     })
   )
-  if (node.type === "Identifier") return named(nameOf(node), [])
+  if (node.type === syntaxNodeTypes.Identifier) return named(nameOf(node), [])
   return O.match(memberOf(node), {
     onNone: () => refused("not a name: give the ref a module-level function, or one an atom or a hook holds"),
     onSome: ({ path, root }) =>
-      root.type === "Identifier"
+      root.type === syntaxNodeTypes.Identifier
         ? named(nameOf(root), path)
         : root.type === "ThisExpression"
           ? steady
@@ -500,7 +504,7 @@ const localFunction: {
 } = dual(2, (call: Node, scopes: ReadonlyArray<Scope>): O.Option<Node> =>
   O.flatMap(child(call, "callee"), (called) => {
     const callee = unwrapped(called)
-    if (callee.type !== "Identifier") return O.none()
+    if (callee.type !== syntaxNodeTypes.Identifier) return O.none()
     return O.flatMap(lookUp(scopes, nameOf(callee)), (binding) => (isModule(binding) ? binding.fn : O.none()))
   })
 )
@@ -673,7 +677,7 @@ interface Place {
 const writtenKey = (member: Node): O.Option<string> =>
   member["computed"] === true
     ? O.flatMap(child(member, "property"), (key) =>
-        key.type === "Literal" && (P.isString(key["value"]) || P.isNumber(key["value"]))
+        key.type === syntaxNodeTypes.Literal && (P.isString(key["value"]) || P.isNumber(key["value"]))
           ? O.some(`${key["value"]}`)
           : O.none()
       )
@@ -700,7 +704,7 @@ const placesOf = (value: Node): ReadonlyArray<Place> => {
       for (const key of A.reverse(keys))
         for (const next of O.toArray(child(bare, key))) pending.push({ node: next, after })
     }
-    if (bare.type === "Identifier") found.push(keyed(nameOf(bare), after))
+    if (bare.type === syntaxNodeTypes.Identifier) found.push(keyed(nameOf(bare), after))
     else if (bare.type === "LogicalExpression") push("left", "right")
     else if (bare.type === "ConditionalExpression") push("consequent", "alternate")
     else if (bare.type === "MemberExpression") {
@@ -900,7 +904,7 @@ const writtenInFunctions: {
           if (!atTop(name)) continue
           if (here.length > 1) reassigned.push(name)
           // `r = refs`, wherever it is written, makes `r` another name for `refs`.
-          const simple = O.exists(O.map(target, unwrapped), (left) => left.type === "Identifier")
+          const simple = O.exists(O.map(target, unwrapped), (left) => left.type === syntaxNodeTypes.Identifier)
           if (simple)
             for (const value of O.toArray(child(node, "right"))) topAssigned.push({ name, value, scopes: here })
         }

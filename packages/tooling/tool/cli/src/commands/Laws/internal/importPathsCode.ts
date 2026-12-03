@@ -37,7 +37,7 @@ import {
 import type { Hit } from "./effectImportsJudge.ts"
 import { BoundName } from "./effectImportsJudge.ts"
 import type { Node } from "./tryCode.ts"
-import { nameOf, nodes, objectPropertyNodeType, typeIs } from "./tryCode.ts"
+import { nameOf, nodes, syntaxNodeTypes, typeIs } from "./tryCode.ts"
 
 /** One workspace package: its name, its folder from the root, and its `exports`. */
 export interface Owner {
@@ -320,7 +320,7 @@ const specifierNodes = (program: Node): ReadonlyArray<Node> => {
       return
     const literal = O.filter(
       child(node, "source"),
-      (source) => source.type === "Literal" && P.isString(source["value"])
+      (source) => source.type === syntaxNodeTypes.Literal && P.isString(source["value"])
     )
     if (O.isSome(literal)) found = A.append(found, literal.value)
   })
@@ -579,7 +579,7 @@ const reactEdits: {
         const next = renames[name] ?? name
         const shorthand = O.exists(
           parent,
-          (above) => above.type === objectPropertyNodeType && above["shorthand"] === true
+          (above) => above.type === syntaxNodeTypes.Property && above["shorthand"] === true
         )
         return { start: node.start, end: node.end, replacement: shorthand ? `${name}: ${next}` : next }
       }

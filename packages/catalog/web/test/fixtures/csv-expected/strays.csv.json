@@ -2,7 +2,7 @@
   "table": {
     "fileName": "strays.csv",
     "kind": "Csv",
-    "format": { "_tag": "csv", "delimiter": ",", "encoding": "utf-8" },
+    "format": { "_tag": "Csv", "delimiter": ",", "encoding": "utf-8" },
     "headerRowNumber": 1,
     "columns": [
       { "index": 0, "letter": "A", "header": "SKU", "label": "SKU" },
@@ -13,33 +13,33 @@
       {
         "rowNumber": 2,
         "cells": [
-          { "type": "text", "text": "A-1" },
-          { "type": "text", "text": "ab\"c" },
-          { "type": "text", "text": "x" }
+          { "type": "Text", "text": "A-1" },
+          { "type": "Text", "text": "ab\"c" },
+          { "type": "Text", "text": "x" }
         ]
       },
       {
         "rowNumber": 3,
         "cells": [
-          { "type": "text", "text": "A-2" },
-          { "type": "text", "text": "q" },
-          { "type": "text", "text": "y" }
+          { "type": "Text", "text": "A-2" },
+          { "type": "Text", "text": "q" },
+          { "type": "Text", "text": "y" }
         ]
       },
       {
         "rowNumber": 4,
         "cells": [
-          { "type": "text", "text": "A-3" },
-          { "type": "text", "text": "r\" s,\"t" },
-          { "type": "empty", "text": "" }
+          { "type": "Text", "text": "A-3" },
+          { "type": "Text", "text": "r\" s,\"t" },
+          { "type": "Empty", "text": "" }
         ]
       },
       {
         "rowNumber": 7,
         "cells": [
-          { "type": "empty", "text": "" },
-          { "type": "text", "text": "x" },
-          { "type": "empty", "text": "" }
+          { "type": "Empty", "text": "" },
+          { "type": "Text", "text": "x" },
+          { "type": "Empty", "text": "" }
         ]
       }
     ],

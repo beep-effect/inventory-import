@@ -28,7 +28,7 @@ import type { Layer } from "../Kinds.schema.ts"
 import { normalize } from "./importPathsCode.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, nameOf, nodes, specifierName, stringValueOf } from "./tryCode.ts"
+import { child, children, isNode, nameOf, nodes, specifierName, stringValueOf, syntaxNodeTypes } from "./tryCode.ts"
 
 /** One import or re-export of a file, as written. */
 export interface Link {
@@ -314,7 +314,7 @@ export const readLinks = (input: { readonly file: string; readonly source: strin
 
 /** The name a reference starts with: `A` of `A`, of `A.B` and of `A.B.C`. */
 const rootOf = (node: Node): O.Option<string> =>
-  node.type === "Identifier"
+  node.type === syntaxNodeTypes.Identifier
     ? O.liftPredicate(nameOf(node), Str.isNonEmpty)
     : node.type === "TSQualifiedName"
       ? O.flatMap(child(node, "left"), rootOf)
@@ -343,7 +343,7 @@ const typeNamesUnder = (node: Node): ReadonlyArray<string> =>
  * field of an argument. A name that is only called (`make` of `make(…)`, `$I` of a tagged template) is left out.
  */
 const valuesGiven = (node: Node): ReadonlyArray<string> =>
-  node.type === "Identifier" || node.type === "MemberExpression"
+  node.type === syntaxNodeTypes.Identifier || node.type === "MemberExpression"
     ? O.toArray(rootOf(node))
     : node.type === "CallExpression"
       ? A.appendAll(

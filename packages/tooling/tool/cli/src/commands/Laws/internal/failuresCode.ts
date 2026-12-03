@@ -32,7 +32,7 @@ import { bare, isNamed, isTest } from "./idiomsCode.ts"
 import type { ListedSource } from "./listed.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode, objectPropertyNodeType } from "./tryCode.ts"
+import { isNode, syntaxNodeTypes } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/failuresCode")
 
@@ -157,7 +157,7 @@ const mergesWithExisting = (value: unknown): boolean => {
     A.some(listIn(node, "properties"), (property) => {
       if (!isNode(property) || !isNamed(property["key"], ["mergeWithExisting"])) return false
       const written = bare(property["value"])
-      return isNode(written) && written.type === "Literal" && written["value"] === true
+      return isNode(written) && written.type === syntaxNodeTypes.Literal && written["value"] === true
     })
   )
 }
@@ -405,7 +405,7 @@ export const swallows: {
 /** A literal's value, when the node is a literal. */
 const literalOf = (value: unknown): O.Option<unknown> => {
   const node = bare(value)
-  return isNode(node) && node.type === "Literal" ? O.some(node["value"]) : O.none()
+  return isNode(node) && node.type === syntaxNodeTypes.Literal ? O.some(node["value"]) : O.none()
 }
 
 /** A refusal's status: a whole number from 400 to 499. */
@@ -417,7 +417,7 @@ const RefusalStatus = S.Int.check(S.isBetween({ minimum: 400, maximum: 499 })).p
 const refusalStatus = (heritage: unknown): O.Option<number> =>
   isNode(heritage)
     ? A.findFirst(nodesOf(heritage), (node) =>
-        node.type === objectPropertyNodeType && isNamed(node["key"], ["httpApiStatus"])
+        node.type === syntaxNodeTypes.Property && isNamed(node["key"], ["httpApiStatus"])
           ? O.flatMap(literalOf(node["value"]), S.decodeUnknownOption(RefusalStatus))
           : O.none()
       )

@@ -31,7 +31,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { linesOf } from "./lines.ts"
 import { isIdentityMatch } from "./loopLawsCode.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, objectPropertyNodeType } from "./tryCode.ts"
+import { child, children, isNode, syntaxNodeTypes } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/defaultsCode")
 
@@ -126,10 +126,11 @@ const named: {
 } = dual(
   2,
   (node: Node, name: string): boolean =>
-    node.type === "Identifier" && O.exists(text(node, "name"), (own) => own === name)
+    node.type === syntaxNodeTypes.Identifier && O.exists(text(node, "name"), (own) => own === name)
 )
 const isMissing = (node: Node): boolean =>
-  named(node, "undefined") || (node.type === "Literal" && O.exists(text(node, "raw"), (raw) => raw === "null"))
+  named(node, "undefined") ||
+  (node.type === syntaxNodeTypes.Literal && O.exists(text(node, "raw"), (raw) => raw === "null"))
 // `typeof x === "undefined"` asks the same thing in other words.
 const isTypeofMissing: {
   (other: Node): (one: Node) => boolean
@@ -139,7 +140,7 @@ const isTypeofMissing: {
   (one: Node, other: Node): boolean =>
     one.type === "UnaryExpression" &&
     O.exists(text(one, "operator"), (operator) => operator === "typeof") &&
-    other.type === "Literal" &&
+    other.type === syntaxNodeTypes.Literal &&
     O.exists(text(other, "value"), (value) => value === "undefined")
 )
 
@@ -199,7 +200,9 @@ const propertyIs: {
 } = dual(2, (node: Node, name: string): boolean =>
   O.exists(
     child(node, "key"),
-    (key) => named(key, name) || (key.type === "Literal" && O.exists(text(key, "value"), (value) => value === name))
+    (key) =>
+      named(key, name) ||
+      (key.type === syntaxNodeTypes.Literal && O.exists(text(key, "value"), (value) => value === name))
   )
 )
 const decodingWrapper = (node: Node): boolean => {
@@ -265,7 +268,7 @@ const optionalIsWrapped: {
 const literalFallback = (node: Node): boolean => {
   const value = bare(node)
   return (
-    (value.type === "Literal" &&
+    (value.type === syntaxNodeTypes.Literal &&
       (P.isNumber(value["value"]) ||
         (P.isString(value["value"]) && Str.isEmpty(value["value"])) ||
         value["value"] === null)) ||
@@ -274,7 +277,10 @@ const literalFallback = (node: Node): boolean => {
     (value.type === "ObjectExpression" && A.isArray(value["properties"]) && A.isArrayEmpty(value["properties"])) ||
     (value.type === "UnaryExpression" &&
       O.exists(text(value, "operator"), (operator) => operator === "-" || operator === "+") &&
-      O.exists(child(value, "argument"), (argument) => argument.type === "Literal" && P.isNumber(argument["value"])))
+      O.exists(
+        child(value, "argument"),
+        (argument) => argument.type === syntaxNodeTypes.Literal && P.isNumber(argument["value"])
+      ))
   )
 }
 const testGuard: {
@@ -310,7 +316,7 @@ const bindingHas: {
 } = dual(2, (node: Node, name: string): boolean => {
   if (named(node, name)) return true
   if (node.type === "AssignmentPattern") return O.exists(child(node, "left"), (left) => bindingHas(left, name))
-  if (node.type === objectPropertyNodeType) return O.exists(child(node, "value"), (value) => bindingHas(value, name))
+  if (node.type === syntaxNodeTypes.Property) return O.exists(child(node, "value"), (value) => bindingHas(value, name))
   if (node.type === "ObjectPattern" || node.type === "ArrayPattern" || node.type === "RestElement")
     return A.some(children(node), (child) => bindingHas(child, name))
   return false
@@ -350,13 +356,15 @@ const rebinds: {
 const propRead = (value: Node): boolean =>
   value.type === "MemberExpression" &&
   (value["computed"] !== true ||
-    O.exists(child(value, "property"), (key) => key.type === "Literal" && P.isString(key["value"])))
+    O.exists(child(value, "property"), (key) => key.type === syntaxNodeTypes.Literal && P.isString(key["value"])))
 const ownProp: {
   (ancestors: ReadonlyArray<Node>): (value: Node) => boolean
   (value: Node, ancestors: ReadonlyArray<Node>): boolean
 } = dual(2, (value: Node, ancestors: ReadonlyArray<Node>): boolean => {
   const reference = propRead(value) ? child(value, "object") : O.some(value)
-  const localName = O.flatMap(reference, (node) => (node.type === "Identifier" ? text(node, "name") : O.none()))
+  const localName = O.flatMap(reference, (node) =>
+    node.type === syntaxNodeTypes.Identifier ? text(node, "name") : O.none()
+  )
   if (O.isNone(localName)) return false
   const name = localName.value
   for (const { index, node: scope } of A.reverse(A.map(ancestors, (node, index) => ({ index, node })))) {
@@ -375,7 +383,8 @@ const ownProp: {
     return O.exists(
       A.head(bindings),
       (param) =>
-        bindingHas(param, name) && (param.type === "Identifier" ? propRead(value) : value.type === "Identifier")
+        bindingHas(param, name) &&
+        (param.type === syntaxNodeTypes.Identifier ? propRead(value) : value.type === syntaxNodeTypes.Identifier)
     )
   }
   return false
@@ -448,7 +457,7 @@ const kindOf: {
     if (isIdentityMatch(node)) return O.some(DefaultsKind.Enum.Fallback)
     if (
       business &&
-      node.type === objectPropertyNodeType &&
+      node.type === syntaxNodeTypes.Property &&
       node["computed"] !== true &&
       propertyIs(node, "onNone") &&
       // Inside an O.match that gives its value back, the whole call is the one place, counted there.

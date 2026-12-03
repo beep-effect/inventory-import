@@ -5,15 +5,14 @@
  * - `Switch`: a `switch` statement, but one on a `_tag`, which `tags:check` refuses already. A union's `.match`,
  *   or a `LiteralKit`'s, says each case and is checked for all of them. Where every case but `default` tests a word, the
  *   file hands back those words and the law keeps the switch only when a schema of some file it reads declares one of
- *   them, as it keeps a compare: a switch over the parser's own node types (`case "Identifier":`) is none, since no
- *   schema declares them (explorations/ideal-architecture/decisions/2026-12-02-a-switch-counts-only-declared-words.md;
+ *   them, as it keeps a compare. Parser cases that coincide with a schema member count too (explorations/ideal-architecture/decisions/2026-12-02-a-switch-counts-only-declared-words.md;
  *   the census's C03). A switch with any other case (a number, a name) is a place whatever its words.
  * - `Compare`: a discriminator compared by hand with a word: `x.kind === "a"` or `!==` (`==` and `!=` too, and `x?.kind`),
  *   for a property named `kind`, `type`, `status`, `state`, `mode`, `variant`, `step` or `outcome`, against a string
  *   or a template with no `${}`, on either side. The file hands back each with its word, and the words its own schemas
  *   declare as members (`LiteralKit([...])`, `S.Literal`, `S.Literals`, `S.tag`, `S.TaggedStruct`'s tag); the law keeps
- *   a compare only when a schema of some file it reads declares the word. Any word at all refused the parser's own
- *   node types (`node.type === "Identifier"`), which no schema declares (PLAN.md, step 3).
+ *   a compare only when a schema of some file it reads declares the word. Parser readers use ESTree constants where a node type
+ *   has the same spelling as a domain member (PLAN.md, step 3).
  * - `Union`: an `S.Union([...])` with a struct or class member that no `S.toTaggedUnion` closes. A member is a struct
  *   or a class when it is written as one there (`S.Struct`, `S.TaggedStruct`, `S.Class`, `S.TaggedClass`,
  *   `S.ErrorClass`, `S.TaggedErrorClass`, each with its `.pipe(…)`), or a name the file declares as one (a class, or a
@@ -51,7 +50,7 @@ import { bare } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode, nodes, parsedAs } from "./tryCode.ts"
+import { isNode, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/unionsCode")
 
@@ -128,7 +127,9 @@ const structCalls: ReadonlyArray<string> = [
 const comparisons: ReadonlyArray<string> = ["===", "!==", "==", "!="]
 
 const nameOf = (node: unknown): O.Option<string> =>
-  isNode(node) && (node.type === "Identifier" || node.type === "IdentifierName") && P.isString(node["name"])
+  isNode(node) &&
+  (node.type === syntaxNodeTypes.Identifier || node.type === "IdentifierName") &&
+  P.isString(node["name"])
     ? O.some(node["name"])
     : O.none()
 
@@ -175,7 +176,7 @@ const isStructWritten = (node: unknown): boolean => {
 const wordOf = (node: unknown): O.Option<string> => {
   const value = bare(node)
   if (!isNode(value)) return O.none()
-  if (value.type === "Literal") return O.liftPredicate(value["value"], P.isString)
+  if (value.type === syntaxNodeTypes.Literal) return O.liftPredicate(value["value"], P.isString)
   if (value.type !== "TemplateLiteral" || !A.isReadonlyArrayEmpty(nodes(value["expressions"]))) return O.none()
   return O.flatMap(A.head(nodes(value["quasis"])), (quasi) =>
     P.isObject(quasi["value"]) ? O.liftPredicate(quasi["value"]["cooked"], P.isString) : O.none()
