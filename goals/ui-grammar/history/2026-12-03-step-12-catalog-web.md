@@ -278,10 +278,10 @@ Also not seen: Cancel during a read (the samples read too fast to press it), the
 
 ## Pull request G: the draft's files and its queue of review acts to `Draft/`
 
-On `ui-grammar/step-12-g-draft`, cut at `d662a41e` (main after pull request 769). Three commits: the plan's G1
-(`b80125bc`), its G2 (`14ff4cdf`), then this record. G3 (the split of `Draft.atoms.ts`) and G4 (`Draft.state.ts` and
-`Draft.rules.ts` into `Draft/`) are not in it. `ReviewDraft.atoms.ts` and `LiveReview.atoms.ts` stay where they are
-(pull request F's), and the editor's forms are untouched (another session's change to `@inventory/form`).
+On `ui-grammar/step-12-g-draft`, cut at `d662a41e` (main after pull request 769). Six commits: the plan's G1
+(`b80125bc`), its G2 (`14ff4cdf`), the first record of them, then G4 (`887b0906`), G3 (`b93b054d`) and the record of
+those two ("G4 and G3", below). `ReviewDraft.atoms.ts` and `LiveReview.atoms.ts` stay where they are (pull request
+F's), and the editor's forms are untouched (another session's change to `@inventory/form`).
 
 ### The build before anything moved
 
@@ -449,3 +449,160 @@ two: `ReviewDraft.atoms` 48.52 to 48.51 kB, `ReviewStep.screen` 259.07 to 259.08
 - The pins are in G1's commit, not a commit before it: the module-folders law refuses `Draft` in `beep.modules`
   while no file sits in `src/Draft/`. They were proven on the old files before the move.
 - Tests moved with their subject in G1 and G2, not in a later commit.
+
+### G4 and G3: the state, the rules and the atoms into `Draft/`
+
+Built by a second session on the same branch, after `52c83edc`. G4 came first: G3's `dismissalsKey` was to land in
+`Draft/Draft.rules.ts`, and the new runtime file could then import the parts from `Draft/values/` at once instead of
+being rewritten a second time.
+
+G4 (`887b0906`), the state and the rules:
+
+| Was | Is now | Git |
+| --- | --- | --- |
+| `src/Draft.state.ts` | `src/Draft/Draft.state.ts`, its part shapes in `values/` | rename (384 lines out) |
+| `src/Draft.rules.ts` | `src/Draft/Draft.rules.ts` | rename |
+| `test/Draft.state.test.ts`, `DraftServer`, `DraftModel`, `DraftWorld.types` | `test/Draft/` | rename |
+
+The fourteen part shapes another file imports each got a value file in `src/Draft/values/`, moved verbatim with their
+`Encoded` namespaces and statics: `Picture`, `Side` (with the type `Sides`), `Line` (with `Lines`), `Keep`,
+`LinePick`, `Named`, `Waiting`, `Flight`, `Stray`, `HeldBack`, `TakenBackAt`, `MemberRef`, `ConfirmPhase` and `Said`.
+The state file keeps `Draft`, `emptyDraft`, `DraftEvent`, `DraftEffect`, `Stepped`, the types `RowDecision`,
+`RowChanges`, `Several` and `MadeOn`, and its helpers (`only`, `over`, `sameDecision` and the rest), all under their
+names until H1. Its hand-on `export type { StaleAccept }` is gone: its one reader, `ReviewDraft.atoms.ts`, imports it
+from the contract.
+
+Importers, each rewritten once: inside `Draft/`, the 12 rules and data files and `LineAction` and `LinesAction`
+values; outside it, 8 source files (`Draft.atoms.ts`, `LiveReview.atoms.ts`, `MatchNotices.atoms.ts`,
+`Notices/Notices.atoms.ts`, `Notices.rules.ts`, `Notices.runtime.ts`, `ReviewDraft.atoms.ts`,
+`ReviewStep.screen.tsx`) and 22 test files (the 4 moved, `ConfirmDraft`, `DraftRegion`, `KeptRows`, `RemoveImport`,
+`ReviewDraft`, `SessionAsked`, `StoredDraft`, `TabRows` with its dynamic import of the state file, `Notices/StoredNotices`,
+`Draft/DraftLines`, `DraftPicks`, `DraftShapes`, `LeftOver`, `RefusedStorage`, `StoredWaiting`, `TakenBackWords`,
+and `support/draftWorld`, `draftWorldCommands`, `draftWorldParts`, `draftWorldPlay`). A reader that took a part through
+`DraftState.<Part>` now imports the part; the Notices module and `MatchNotices.atoms.ts` read the state file no more.
+Nothing outside `packages/catalog/web` imports the state or the rules. The CLI's test "the pilot's real files against
+rule state" had asserted that the Notices module reads `Draft.state.ts` whole; it now reads the three files of the
+draft that read it whole and nothing by name (`DraftHolds.rules.ts`, `DraftParts.rules.ts`, `DraftSaves.rules.ts`),
+named in `test/support/rootSources.ts` and in the CLI's test inputs (`turbo.json`).
+
+G3 (`b93b054d`), the atoms:
+
+| Was | Is now | Git |
+| --- | --- | --- |
+| `src/Draft.atoms.ts` | `src/Draft/Draft.runtime.ts` (the registry functions) | rename, 173 lines changed |
+| (part of it) | `src/Draft/Draft.atoms.ts`: `draftOf`, `draftOwnerOf`, `waitingAtOf`, `keysRead`, `takeBackDismissalsOf`, `entriesToSend` | new |
+| (part of it) | `src/Draft/Leaving.atoms.ts`: `askBeforeLeaving` | new |
+| (part of it) | `src/Draft/Dismissals.rules.ts`: `dismissalsKey` | new |
+| `test/KeptRows`, `TabRows`, `StoredDraft`, `SessionAsked`, `ConfirmDraft`, `DraftRegion` | `test/Draft/` | rename |
+
+The runtime keeps `ownedByAnother`, `ownerOf`, `signedInAs`, `anotherThan`, `claimDraft`, `letAnothersDraftGo`,
+`takeUpGoneTabs`, `keptWaiting`, `unreadKept`, `keepWaiting`, `forgetDraft`, `removedHere`, `rememberReviewWaiting`
+and the private helpers; it exports `entriesOfThisTab` and `forgetIfRemoved` too, which `Leaving.atoms.ts` reads.
+The two `Atom.family` atoms (`waitingAt`, `takeBackDismissals`) are keyed with `perKey`, and the private `draftOwner`
+is exported as `draftOwnerOf`. The stored keys keep their bytes: `import:<id>:waiting`, `…:waiting:<tab>`,
+`inventory-kept:<key>` and `import:<id>:takenBack`.
+
+Importers, each rewritten once: `Imports.atoms.ts` (its hand-on of `askBeforeLeaving` dropped, `forgetDraft` and
+`removedHere` from the runtime), `LiveReview.atoms.ts`, `MatchNotices.atoms.ts`, `ReviewDraft.atoms.ts`, the app's
+`Workspace.component.tsx` (`@inventory/catalog-web/Draft/Leaving.atoms`, through the `./*.atoms` key, so no key was
+opened) and its test `test/web/workspace.test.ts` (it loads that module to find the mounted atom), and the tests
+`StoredDraft`, `RefusedStorage`, `DraftRegion`, `RemoveImport`, `KeptRows` and `TabRows` (its dynamic import and its
+`notLoaded` string now name `Draft/Leaving.atoms`); two comments name the new path (`Notices.runtime.ts`,
+`test/support/catalog.ts`). `rg` for `Draft.atoms` (outside `Draft/`), `catalog-web/Draft.state`,
+`catalog-web/Draft.rules` and `takeBackDismissals(` comes back empty.
+
+`beep.modules` already listed `Draft` (G1). The git-ignored `test/Encoded.types.test.ts` was written again after each
+commit. No `docs/` page named a moved path; none changed.
+
+#### The ledger lines of G4 and G3
+
+Lines and places, before G4 (`52c83edc`), after G4 and after G3. Nothing was carried with `from`: each line followed a
+rename git sees, fell, or was lowered.
+
+| Ledger | Before | After G4 | After G3 |
+| --- | --- | --- | --- |
+| `block-files` | 63 lines, 118 places | 58, 109 | 58, 108 |
+| `module-folders` | 70 lines | 64 | 57 |
+| `atom-builds` | 11 lines, 51 places | 11, 51 | 10, 49 |
+| `atom-names` | 5 lines, 44 places | 5, 44 | 4, 43 |
+| `unchecked` | 22 lines, 100 places | 22, 100 | 22, 100 |
+| `test-asserts` | 32 lines, 119 places | 32, 119 | 32, 119 |
+
+- `block-files`, G4: re-keyed `Draft.state.ts` 5, `Draft.rules.ts` 2, `test/Draft.state.test.ts` 2,
+  `test/DraftServer.test.ts` 2. Lowered by the picks of parts that left: `DraftConfirm` 2 to 1, `DraftPresses` 3 to 2,
+  `DraftTransition` 2 to 1, `ReviewStep.screen` 2 to 1. Fell off: `StoredWaiting.rules`, `LiveReview.atoms`, the tests
+  `LeftOver`, `StoredWaiting`, `StoredDraft`. G3: `Draft.atoms.ts` 2 followed the rename to `Draft/Draft.runtime.ts`
+  and was lowered to 1 (its one pick, `startAgain`); the tests `ConfirmDraft` 1, `DraftRegion` 1, `KeptRows` 1 and
+  `SessionAsked` 1 were re-keyed under `test/Draft/`. The new `Draft.atoms.ts` reads the state file whole, so it holds
+  none.
+- `module-folders`: G4 lost `Draft.state.ts`, `Draft.rules.ts` and the four tests it moved; G3 lost `Draft.atoms.ts`
+  and the six tests it moved.
+- `atom-builds`: `Draft.atoms.ts` 2 fell (its two `Atom.family` are `perKey` now). `atom-names`: its 1
+  (`takeBackDismissals`) fell.
+- `unchecked` and `test-asserts`: re-keyed only (`Draft.state` 5, `Draft.rules` 3; `ConfirmDraft` 13, `Draft.state` 3,
+  `DraftModel` 1, `DraftRegion` 2, `DraftServer` 1, `KeptRows` 17, `SessionAsked` 2, `TabRows` 1).
+- `defaults-baseline.json`: re-keyed with the same counts: `Draft.state.ts` [1], `Draft.atoms.ts` [1] to
+  `Draft/Draft.runtime.ts`, the tests `Draft.state` [2], `DraftModel` [2], `KeptRows` [4], `TabRows` [3]. `--write`
+  also wanted to lower four lines that are not this pull request's (`Workspace.component`, access-web's
+  `Session.atoms` and `SignIn.rules`, the host's `importRows`); they were put back as they were.
+
+#### What was proven, G4 and G3
+
+Each change was made once, run, seen to fail, and undone:
+
+- `DraftShapes.test.ts` gained the parts' descriptions, `ConfirmPhase`'s identifier and the encoded fields of a draft
+  and of a side, in order. It passed on `Draft.state.ts` before the move. A description shortened and a field renamed
+  in the state file: 2 failed.
+- `dismissalsKey`'s `takenBack` written `takenback`: `StoredDraft` and `KeptRows` failed (2), in `Draft.rules.ts` and
+  again in `Dismissals.rules.ts`.
+- The question's `event.preventDefault()` taken out of `Leaving.atoms.ts`: `RefusedStorage`, `KeptRows` and `TabRows`
+  failed (6).
+- `waitingAtOf` keyed one character off: `StoredDraft` failed (2).
+- The workspace's `useAtomMount(askBeforeLeaving)` taken out: `workspace.test` failed.
+- A named pick of the state file added to `DraftSaves.rules.ts`: the CLI's real-files test failed.
+- Pull request 757: `git show 91aada7b` compared with the moved files. The strays expression in `deciding` is in
+  `Draft/DraftPresses.rules.ts` unchanged; `test/Draft/Draft.state.test.ts` differs from `main`'s only in its import
+  lines and one comment's path, so its pinned order is carried.
+
+After each commit: `bun run beep check laws` passed (75 tasks), `packages/catalog/web` tests passed (614 in 70 files),
+`apps/inventory` tests passed (238 in 48 files), `bunx fallow architecture --cycles` found none, and
+`bun run check:changed` passed (it ran the CLI's 2,093 tests too).
+
+#### The build after G4 and G3
+
+`bun run build` in `apps/inventory` at `52c83edc` before the first change, and again with G3 built, exit 0: 55 browser
+chunks both times. Two chunks changed size and one its name; the lazy ones are the same:
+
+- `Imports.atoms` 71.49 to 70.90 kB and `Workspace.component` 17.67 to 18.37 kB: `askBeforeLeaving` and what it reads
+  now load with the workspace, which imports `Draft/Leaving.atoms` itself, not through `Imports`.
+- The 11.12 kB chunk of `SavedProgress.rules` is named `Catalog.data` now, the same size and modules: Rollup names a
+  shared chunk after one of its modules, and the order it met them changed.
+- `ReviewDraft.atoms` 48.51, `ReviewStep.screen` 259.07, `ResultStep.screen` 9.66, `MatchStep.screen` 3.36,
+  `Csv.rules` 27.06, `Xlsx.rules` 108.10, `Reader.main` 245.87, `NotImported.rules` 0.46 and `index` 1,413.01 kB, as
+  before, give or take 0.01 kB.
+- A first try put `dismissalsKey` in `Draft.rules.ts`, as the plan said: `ReviewDraft.atoms` fell to 33.49 kB and
+  `Imports.atoms` rose to 84.91 kB, the draft's transition pulled out of the Review step's chunk. It went to
+  `Dismissals.rules.ts` instead.
+
+#### Not checked, G4 and G3
+
+- Not seen on screen: no dev server was started by this session.
+- `bun run check` (the full check) was not run; `check:changed` was, before each commit.
+- That `perKey` keeps the two kept atoms through a garbage collection where `Atom.family` might not: the reason for
+  `perKey`, not tested here (`PerKey.runtime.ts` holds it).
+- The merged tree with `main` since `d662a41e` was not built or tested.
+
+#### What differs from the plan, G4 and G3
+
+- G4 before G3, so no new file was written twice (see above).
+- `dismissalsKey` is in `Draft/Dismissals.rules.ts`, not `Draft/Draft.rules.ts`: in `Draft.rules.ts` it moved 15 kB
+  of the draft's transition from the Review step's lazy chunk into `Imports.atoms`.
+- The runtime exports `entriesOfThisTab` and `forgetIfRemoved` for `Leaving.atoms.ts`; the plan named neither.
+- `Draft/Draft.atoms.ts` is the new piece and `Draft/Draft.runtime.ts` the rename, since most of the file's lines
+  went to the runtime: git pairs the old path with the runtime, which kept its `block-files` and `defaults` lines.
+- The part types `Sides` and `Lines` went with `Side` and `Line`; `RowDecision`, `RowChanges`, `Several` and `MadeOn`
+  stay in the state file for H1.
+- The CLI's real-files test of rule state and its inputs changed (not in the plan): the Notices module reads no state
+  file once its two parts are values.
+- The workspace's test loads `Draft/Leaving.atoms` beside `Imports` to find the mounted atom: the plan dropped the
+  hand-on it read.
