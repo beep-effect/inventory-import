@@ -10,7 +10,8 @@ import * as O from "effect/Option"
 
 import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 
-const wholeNumber = new Intl.NumberFormat()
+/** Whole counts in the person’s number format. */
+export const wholeNumber = new Intl.NumberFormat()
 
 /**
  * What is left to do on an open import, for its card on the Upload step: the rows that wait for a decision and the

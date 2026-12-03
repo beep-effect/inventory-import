@@ -26,6 +26,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { toast } from "sonner"
 
+import { data, droppedFiles, query } from "@beep/browser/Dom.browser"
 import { browserZoneHeaders } from "@beep/locale/ReaderRequest"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
@@ -46,7 +47,7 @@ import { invalidate } from "@inventory/client/Api.runtime"
 import { ChunkNotLoaded, prefetchChunk } from "@inventory/client/Chunk.browser"
 import { FileMoved } from "@inventory/client/File.browser"
 import { request } from "@inventory/client/Http.browser"
-import { beforeOwnSwitch, keptOfMember, memberKey } from "@inventory/client/Member.atoms"
+import { beforeOwnSwitch, keptOfMember, memberKey, ofMember } from "@inventory/client/Member.atoms"
 import { askWhoIsSignedIn, onceSignedInKnown } from "@inventory/client/Member.runtime"
 import { failureOf, sayError } from "@inventory/client/SayError.rules"
 import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
@@ -56,19 +57,19 @@ import { sameMemberKey } from "@inventory/kernel/Member"
 import { navigate } from "@inventory/ui/Route.browser"
 import { leavingApp } from "@inventory/ui/Route.data"
 
-import { catalogKeys } from "./Catalog.data.ts"
-import type { Client } from "./Catalog.runtime.ts"
-import { apiPrefixOf, call, catalogRuntime, fork } from "./Catalog.runtime.ts"
-import { importAddress } from "./Import/ImportAddress.rules.ts"
-import { importTableOf, importViewOf, openWorkbookOf } from "./Import/ImportView.atoms.ts"
-import { OpenWorkbook } from "./Import/values/OpenWorkbook.value.ts"
-import { reader } from "./Reading/Reader.browser.ts"
-import { ReadMessage } from "./Reading/Reader.rules.ts"
-import { ReadRequest } from "./Reading/values/ReadRequest.value.ts"
-import { ReaderCause } from "./Reading/values/ReaderCause.value.ts"
-import { ReaderProgress } from "./Reading/values/ReaderProgress.value.ts"
-import { StagedRows } from "./Reading/values/StagedRows.value.ts"
-import { ReaderWorkbook } from "./Reading/values/WorkbookDetails.value.ts"
+import { catalogKeys } from "../Catalog.data.ts"
+import type { Client } from "../Catalog.runtime.ts"
+import { apiPrefixOf, call, catalogRuntime, fork } from "../Catalog.runtime.ts"
+import { importAddress } from "../Import/ImportAddress.rules.ts"
+import { importTableOf, importViewOf, openWorkbookOf } from "../Import/ImportView.atoms.ts"
+import { OpenWorkbook } from "../Import/values/OpenWorkbook.value.ts"
+import { reader } from "../Reading/Reader.browser.ts"
+import { ReadMessage } from "../Reading/Reader.rules.ts"
+import { ReadRequest } from "../Reading/values/ReadRequest.value.ts"
+import { ReaderCause } from "../Reading/values/ReaderCause.value.ts"
+import { ReaderProgress } from "../Reading/values/ReaderProgress.value.ts"
+import { StagedRows } from "../Reading/values/StagedRows.value.ts"
+import { ReaderWorkbook } from "../Reading/values/WorkbookDetails.value.ts"
 import { UploadFailureStep, UploadState, rowsOf } from "./Upload.state.ts"
 
 export type { UploadState } from "./Upload.state.ts"
@@ -156,7 +157,7 @@ const set: {
     )
   }
   // While the rows are saving, fetch the review's code, so it is ready when the import is.
-  if (UploadState.guards.Saving(next)) prefetchChunk(() => import("./ReviewStep.screen.tsx"))
+  if (UploadState.guards.Saving(next)) prefetchChunk(() => import("../ReviewStep.screen.tsx"))
 })
 
 /** How an upload ended, for a caller that keeps something until it does (the chosen file, for Continue). */
@@ -291,7 +292,7 @@ const program: {
           void,
           FileProblem | LeftBehind | Refused<"putChunk">
         > {
-          // The rows crossed the threads in the wire's form (Reading/values/StagedRows.value.ts): decoded once here.
+          // The rows crossed the threads in the wire's form (`StagedRows`): decoded once here.
           // Our own reader made them, so rows that do not decode are a defect, not the file's problem.
           const decoded = yield* S.decodeEffect(StagedRows)(message.rows).pipe(
             Effect.catchTag("SchemaError", () =>
@@ -683,3 +684,80 @@ export const cancelUpload = Atom.fnSync((_: void, get) => {
 export const dismissUpload = Atom.fnSync((_: void, get) => {
   set(get.registry, UploadState.cases.Idle.make({}))
 })
+
+const carriesFiles = (event: DragEvent): boolean =>
+  O.exists(O.fromNullishOr(event.dataTransfer), (transfer) => A.contains(transfer.types, "Files"))
+
+/**
+ * The Upload step's frame while it is on the page (`data-upload-step`), found at the moment of a drop: the page hands
+ * it a file only then, and only while it says it takes one (`data-takes-files`). A file dropped anywhere on the page
+ * goes in through the upload's own input, so it meets the same checks as a chosen one: one way in.
+ */
+const stepOnPage = (): O.Option<HTMLElement> => query({ selector: "[data-upload-step]", root: document })
+
+const giveStep: {
+  (files: ReadonlyArray<File>): (step: HTMLElement) => void
+  (step: HTMLElement, files: ReadonlyArray<File>): void
+} = dual(2, (step: HTMLElement, files: ReadonlyArray<File>): void => {
+  const input = query<HTMLInputElement>({ selector: 'input[type="file"]', root: step })
+  if (O.isNone(input) || A.isReadonlyArrayEmpty(files)) return
+  const transfer = new DataTransfer()
+  for (const file of files) transfer.items.add(file)
+  input.value.files = transfer.files
+  input.value.dispatchEvent(new Event("change", { bubbles: true }))
+})
+
+/**
+ * Whether a file is being dragged over the page, and the page's one way to take a dropped file. dragenter and
+ * dragleave fire for every element the pointer crosses: the page is left when they balance.
+ *
+ * The whole page takes a dropped file, not only the dashed box: a file let go beside the box would otherwise make the
+ * browser open it and leave the app. One `drop` listener cancels the drop, hands the files to the step and only then
+ * lowers the flag, and it stays the same listener for as long as the step is on screen. Two listeners did this once:
+ * the first lowered the flag, the step drew again in the gap the browser leaves between listeners, and the second,
+ * the one that cancels, was taken off the window before it ran. While the step takes no file (a viewer, an upload
+ * under way) the drop is swallowed, so the page stays, and nothing is read. The dashed box takes a file dropped on it
+ * itself.
+ */
+export const fileOverPage: Atom.Atom<boolean> = Atom.readable((get) => {
+  let depth = 0
+  const enter = (event: DragEvent) => {
+    if (!carriesFiles(event)) return
+    depth += 1
+    get.setSelf(true)
+  }
+  const leave = (event: DragEvent) => {
+    if (!carriesFiles(event)) return
+    depth = Math.max(0, depth - 1)
+    if (depth === 0) get.setSelf(false)
+  }
+  // Without this the browser refuses the drop and opens the file instead.
+  const hold = (event: DragEvent) => {
+    if (carriesFiles(event)) event.preventDefault()
+  }
+  const drop = (event: DragEvent) => {
+    if (!carriesFiles(event)) return
+    const step = stepOnPage()
+    if (!event.defaultPrevented && O.isSome(step)) {
+      event.preventDefault()
+      if (O.isSome(data("takesFiles")(step.value)))
+        giveStep(step.value, O.match(droppedFiles(event), { onNone: A.empty, onSome: A.fromIterable }))
+    }
+    depth = 0
+    get.setSelf(false)
+  }
+  window.addEventListener("dragenter", enter)
+  window.addEventListener("dragleave", leave)
+  window.addEventListener("dragover", hold)
+  window.addEventListener("drop", drop)
+  get.addFinalizer(() => {
+    window.removeEventListener("dragenter", enter)
+    window.removeEventListener("dragleave", leave)
+    window.removeEventListener("dragover", hold)
+    window.removeEventListener("drop", drop)
+  })
+  return false
+})
+
+/** A sentence for a file the screen itself could not take (a sample that would not load, a file no longer kept). */
+export const uploadProblem = ofMember(() => O.none<string>())

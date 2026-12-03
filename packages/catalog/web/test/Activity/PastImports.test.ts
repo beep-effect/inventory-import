@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import { RegistryContext } from "@effect/atom-react"
 import { expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -24,7 +25,7 @@ import { PastImports as PastImportsRead } from "@inventory/catalog-contract/Impo
 import { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { pastImportRows, pastImportShortColumnList } from "@inventory/catalog-web/Activity/PastImports.atoms"
-import { PastImports } from "@inventory/catalog-web/Activity/PastImports.component"
+import { PastImports, PastImportsShort } from "@inventory/catalog-web/Activity/PastImports.component"
 import {
   pastImportColumns,
   pastImportColumnsShort,
@@ -38,6 +39,16 @@ import { registryOnTestClock, registryStart } from "../support/catalog.ts"
 
 const table = vi.hoisted(() => vi.fn<(props: Parameters<typeof ListTable<PastImport>>[0]) => null>(() => null))
 vi.mock("@inventory/ui/ListTable.component", () => ({ ListTable: table }))
+
+const loaded = vi.hoisted(() => ({ uploadState: false }))
+vi.mock("@inventory/catalog-web/Upload/Upload.state", () => {
+  loaded.uploadState = true
+  return {}
+})
+
+it("loads the past import tables without starting the upload machine", () => {
+  expect(loaded.uploadState).toBe(false)
+})
 
 const confirmedAt = DateTime.makeUnsafe("2026-11-30T12:00:00Z")
 
@@ -178,11 +189,24 @@ it.effect(
     })
     expect(registry.get(props.columns)).toBe(pastImportColumns)
     expect(registry.get(pastImportShortColumnList)).toBe(pastImportColumnsShort)
+    const shortList = () =>
+      ReactDOMServer.renderToStaticMarkup(
+        React.createElement(RegistryContext, { value: registry }, React.createElement(PastImportsShort))
+      )
     registry.mount(pastImportRows)
     yield* settle
+    expect(shortList()).toBe("")
     expect(registry.get(pastImportRows)).toEqual([])
     yield* Deferred.succeed(answer, PastImportsRead.make({ imports: [imported, takenBack], older: 4 }))
     yield* settle
     expect(registry.get(pastImportRows)).toEqual([imported, takenBack])
+    const markup = shortList()
+    expect(markup).toContain("Imported before")
+    expect(markup).toContain("4 older imports are listed under Activity, Imports.")
+    const short = table.mock.lastCall
+    assertDefined(short)
+    expect(short[0].columns).toBe(pastImportShortColumnList)
+    expect(short[0].rows).toBe(pastImportRows)
+    expect(short[0].caption).toBe("Files imported before")
   })
 )
