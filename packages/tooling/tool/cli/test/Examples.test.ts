@@ -49,7 +49,10 @@ const example = (input: { readonly info: string; readonly code: ReadonlyArray<st
 const fences = (source: string) => fencesAmong(parsedAs({ file: "a.ts", source }).comments, linesOf(source))
 
 const module = (code: string) =>
-  fenceModule({ origin: "src/a.ts:7", code, helperFrom: "../assert.ts", rebase: (s) => `../../src/${s}` })
+  Result.map(
+    fenceModule({ source: "src/a.ts", line: 7, code, helperFrom: "../assert.ts", rebase: (s) => `../../src/${s}` }),
+    (made) => made.text
+  )
 
 describe("the fences of a doc block", () => {
   it("reads each ts fence with its title, its first line of code and how it runs", () => {
@@ -115,15 +118,15 @@ describe("a fence as a module", () => {
     assertSuccess(made, made.pipe(Result.getOrElse(() => "")))
     const text = made.pipe(Result.getOrElse(() => ""))
     expect(text).toContain('import { addOne } from "../../src/./a.ts"')
-    expect(text).toContain("__docAssert0({ actual: addOne(1), expected: 2 });")
-    expect(text).toContain("const two = addOne(1)\n__docAssert0({ actual: two, expected: 2 });")
+    expect(text).toContain('__docAssert0({ place: "src/a.ts:9", actual: addOne(1), expected: 2 });')
+    expect(text).toContain('const two = addOne(1)\n__docAssert0({ place: "src/a.ts:10", actual: two, expected: 2 });')
     expect(text).toContain('import { assertEquals as __docAssert0 } from "../assert.ts"')
     expect(text).toContain("from the fence at src/a.ts:7")
   })
 
   it("reads a // => line alone on the line after a statement as that statement's assertion", () => {
     const text = module(A.join(["addOne(1)", "// => 2"], "\n")).pipe(Result.getOrElse(() => ""))
-    expect(text).toContain("__docAssert0({ actual: addOne(1), expected: 2 });")
+    expect(text).toContain('__docAssert0({ place: "src/a.ts:8", actual: addOne(1), expected: 2 });')
     assertFailure(
       module(A.join(["addOne(1)", "", "// => 2"], "\n")),
       "a // => line must trail a complete statement, on its line or alone on the next"
@@ -152,9 +155,10 @@ describe("a fence as a module", () => {
   })
 })
 
-/** A package `a` whose source holds `source`, and a package `b` with no example. */
+/** A package `a` with tests whose source holds `source`, and a package `b` with no example. */
 const tree = (source: string) => ({
-  "packages/a/package.json": json({ name: "@x/a" }),
+  "packages/a/package.json": json({ name: "@x/a", scripts: { test: "vitest run" } }),
+  "packages/a/tsconfig.json": json({ include: ["src", "test"] }),
   "packages/a/src/a.ts": source,
   "packages/b/package.json": json({ name: "@x/b" }),
   "packages/b/src/b.ts": "export const b = 1\n"
@@ -224,6 +228,35 @@ describe("docs examples", () => {
   )
 
   it.effect(
+    "refuses the fences of a package whose type-check does not read its tests, or that has no tests to run them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const unchecked = yield* inTree(
+        { ...tree(passing), "packages/a/tsconfig.json": json({ include: ["src"] }) },
+        writing(ExamplesRun.make({ write: true, only: O.none() }))
+      )
+      expect(unchecked.said).toContain(
+        "err: examples FAIL  packages/a  no tsconfig of the package includes test, so its examples would not be type-checked; give it one, or open its fences ```ts broken"
+      )
+      expect(unchecked.files).toEqual([])
+      const unrun = yield* inTree(
+        { ...tree(passing), "packages/a/package.json": json({ name: "@x/a" }) },
+        writing(ExamplesRun.make({ write: true, only: O.none() }))
+      )
+      expect(unrun.said).toContain(
+        "err: examples FAIL  packages/a  the package has no test script, so its examples would not run; give it one, or open its fences ```ts broken"
+      )
+      const checkOnly = yield* inTree(
+        {
+          ...tree(example({ info: "ts check", code: ["addOne(1)"] })),
+          "packages/a/package.json": json({ name: "@x/a" })
+        },
+        writing(ExamplesRun.make({ write: true, only: O.none() }))
+      )
+      expect(checkOnly.files).toEqual(["packages/a/test/doc-examples/a.1.ts", "packages/a/test/doc-examples/assert.ts"])
+    })
+  )
+
+  it.effect(
     "with --package writes the package it is run in, and says a folder that holds no package",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const only = yield* inTree(
@@ -287,6 +320,36 @@ layer(here)("a fence run by vitest", (it) => {
       expect(wrong.code).not.toBe(0)
       expect(wrong.output).toContain("Add one (line 7)")
       expect(wrong.output).toContain("expected 2 to strictly equal 3")
+    }),
+    { timeout: 120_000 }
+  )
+
+  it.effect(
+    "fails a fence whose // => line never runs, and passes one whose // => line runs inside a function it calls",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const never = yield* ran(
+        example({
+          info: "ts",
+          code: ['import { addOne } from "./a.ts"', "", "const never = () => {", "  addOne(1) // => 3", "}"]
+        })
+      )
+      expect(never.code).not.toBe(0)
+      expect(never.output).toContain("packages/a/src/a.ts:10 never ran")
+      const guarded = yield* ran(
+        example({
+          info: "ts",
+          code: ['import { addOne } from "./a.ts"', "", "if (addOne(1) === 3) {", "  addOne(1) // => 3", "}"]
+        })
+      )
+      expect(guarded.code).not.toBe(0)
+      expect(guarded.output).toContain("packages/a/src/a.ts:10 never ran")
+      const called = yield* ran(
+        example({
+          info: "ts",
+          code: ['import { addOne } from "./a.ts"', "", "const once = () => {", "  addOne(1) // => 2", "}", "once()"]
+        })
+      )
+      expect(called.code).toBe(0)
     }),
     { timeout: 120_000 }
   )

@@ -27,7 +27,7 @@ import * as Str from "effect/String"
 import type { Node } from "../Laws/internal/tryCode.ts"
 import { child, isNode, parsedAs } from "../Laws/internal/tryCode.ts"
 import type { FenceMode } from "./Examples.schema.ts"
-import { DocFence } from "./Examples.schema.ts"
+import { DocFence, FenceModule } from "./Examples.schema.ts"
 
 /**
  * A fence found in a file: the offset of its opening line in the file's text, and the fence.
@@ -243,6 +243,9 @@ const offsetOf =
     return P.isNumber(value) ? value : 0
   }
 
+/** A string literal of `text`, as an import or a test names it. */
+const quoted = (text: string): string => `"${pipe(text, Str.replace(/[\\"]/g, "\\$&"), Str.replace(/\n/g, "\\n"))}"`
+
 // The edit that makes one `// => expected` comment an assertion of the statement it trails, or why it cannot.
 const assertionEdit = (input: {
   readonly code: string
@@ -250,8 +253,10 @@ const assertionEdit = (input: {
   readonly comment: { readonly start: number; readonly end: number }
   readonly expected: string
   readonly helper: string
+  readonly place: string
 }): Result.Result<Edit, string> => {
-  const { code, statements, comment, expected, helper } = input
+  const { code, statements, comment, expected, helper, place } = input
+  const call = (actual: string) => `${helper}({ place: ${quoted(place)}, actual: ${actual}, expected: ${expected} });`
   const trailed = A.filter(
     statements,
     ({ node }) => node.end <= comment.start && /^[ \t]*(?:\r?\n[ \t]*)?$/.test(Str.slice(node.end, comment.start)(code))
@@ -265,7 +270,8 @@ const assertionEdit = (input: {
       )
     )
   )
-  if (O.isNone(target)) return Result.fail("a // => line must trail a complete statement, on its line or alone on the next")
+  if (O.isNone(target))
+    return Result.fail("a // => line must trail a complete statement, on its line or alone on the next")
   const { node, parent } = target.value
   if (O.exists(parent, (held) => A.some(unbracedParents, (type) => type === held.type))) {
     return Result.fail("a // => line inside an if or a loop needs braces around its statement")
@@ -277,7 +283,7 @@ const assertionEdit = (input: {
         Result.succeed({
           start: expression.start,
           end: comment.end,
-          text: `${helper}({ actual: ${Str.slice(expression.start, expression.end)(code)}, expected: ${expected} });`
+          text: call(Str.slice(expression.start, expression.end)(code))
         })
     })
   }
@@ -307,16 +313,13 @@ const assertionEdit = (input: {
     return Result.succeed({
       start: node.end,
       end: comment.end,
-      text: `\n${indentation}${helper}({ actual: ${String(name.value["name"])}, expected: ${expected} });`
+      text: `\n${indentation}${call(String(name.value["name"]))}`
     })
   }
   return Result.fail(
     "a // => line trails an expression statement, or a const that binds one name to a value, and nothing else"
   )
 }
-
-/** A string literal of `text`, as an import or a test names it. */
-const quoted = (text: string): string => `"${pipe(text, Str.replace(/[\\"]/g, "\\$&"), Str.replace(/\n/g, "\\n"))}"`
 
 /** The name the assertion helper is imported under in a module of a fence: one the fence does not use. */
 const helperName = (code: string): string => {
@@ -342,19 +345,24 @@ const specifierEdit =
     )
 
 /**
- * A fence's code as a module of its own, its header naming where it was read (`origin`): each `// =>` line an assertion through `helper` (imported from `helperFrom`),
+ * A fence's code as a module of its own, its header naming the file (`source`) and the line (`line`) its code starts
+ * on: each `// =>` line an assertion through `helper` (imported from `helperFrom`) that records its place as it runs,
  * each relative import moved by `rebase` to read from where the module is written. Fails with the reason when a
  * `// =>` line trails nothing it can assert, or the code does not parse.
  *
  * @category converting
  */
 export const fenceModule = (input: {
-  readonly origin: string
+  readonly source: string
+  readonly line: number
   readonly code: string
   readonly helperFrom: string
   readonly rebase: (specifier: string) => string
-}): Result.Result<string, string> => {
-  const { origin, code, helperFrom, rebase } = input
+}): Result.Result<FenceModule, string> => {
+  const { source, line, code, helperFrom, rebase } = input
+  // The place of a `// =>` line: the source's file, and the line of the source the comment is on.
+  const placeOf = (offset: number): string =>
+    `${source}:${line + A.length(Str.split(Str.slice(0, offset)(code), "\n")) - 1}`
   const parsed = parsedAs({ file: "example.ts", source: code })
   if (O.isSome(parsed.failed)) return Result.fail("the fence's code does not parse as TypeScript")
   if (O.isNone(parsed.program)) return Result.fail("the fence's code does not parse as TypeScript")
@@ -380,7 +388,8 @@ export const fenceModule = (input: {
             {
               start: offsetOf("start")(comment),
               end: offsetOf("end")(comment),
-              expected: Str.trim(match[1] ?? "")
+              expected: Str.trim(match[1] ?? ""),
+              place: placeOf(offsetOf("start")(comment))
             }
           ]
         })
@@ -390,7 +399,7 @@ export const fenceModule = (input: {
     const expected = parsedAs({ file: "expected.ts", source: `const __expected = (${marker.expected})` })
     return O.isSome(expected.failed)
       ? Result.fail(`the value after // => does not parse: ${marker.expected}`)
-      : assertionEdit({ code, statements, comment: marker, expected: marker.expected, helper })
+      : assertionEdit({ code, statements, comment: marker, expected: marker.expected, helper, place: marker.place })
   })
   const failed = A.findFirst(asserted, Result.isFailure)
   if (O.isSome(failed)) return Result.fail(failed.value.failure)
@@ -399,23 +408,22 @@ export const fenceModule = (input: {
   const helperImport = A.isReadonlyArrayNonEmpty(assertions)
     ? [`import { assertEquals as ${helper} } from ${quoted(helperFrom)}`]
     : []
-  return Result.succeed(
-    A.join(
-      [
-        "/**",
-        ` * Generated by \`bun run beep docs examples --write\` from the fence at ${origin}, as a module. Do not edit;`,
-        " * edit the fence.",
-        " *",
-        " * @packageDocumentation",
-        " */",
-        "",
-        body,
-        ...(A.isReadonlyArrayNonEmpty(helperImport) ? ["", ...helperImport] : []),
-        ""
-      ],
-      "\n"
-    )
+  const text = A.join(
+    [
+      "/**",
+      ` * Generated by \`bun run beep docs examples --write\` from the fence at ${source}:${line}, as a module. Do not`,
+      " * edit; edit the fence.",
+      " *",
+      " * @packageDocumentation",
+      " */",
+      "",
+      body,
+      ...(A.isReadonlyArrayNonEmpty(helperImport) ? ["", ...helperImport] : []),
+      ""
+    ],
+    "\n"
   )
+  return Result.succeed(FenceModule.make({ text, assertions: A.map(markers, (marker) => marker.place) }))
 }
 
 /**
@@ -431,13 +439,19 @@ export const testName = (fence: DocFence): string =>
 
 /**
  * The test file that runs a source's fences: one test a fence, each importing the fence's module, so the module's
- * assertions run as the test runs.
+ * assertions run as the test runs, and failing when one of the fence's `// =>` lines never ran (one in a function
+ * never called, or under a guard that is false), so an assertion cannot pass by not running.
  *
  * @category converting
  */
 export const collectorOf = (input: {
   readonly source: string
-  readonly tests: ReadonlyArray<{ readonly name: string; readonly module: string }>
+  readonly helperFrom: string
+  readonly tests: ReadonlyArray<{
+    readonly name: string
+    readonly module: string
+    readonly assertions: ReadonlyArray<string>
+  }>
 }): string =>
   A.join(
     [
@@ -450,8 +464,14 @@ export const collectorOf = (input: {
       "",
       'import { describe, it } from "vitest"',
       "",
+      `import { assertRan } from ${quoted(input.helperFrom)}`,
+      "",
       `describe(${quoted(input.source)}, () => {`,
-      ...A.map(input.tests, (test) => `  it(${quoted(test.name)}, () => import(${quoted(test.module)}))`),
+      ...A.map(
+        input.tests,
+        (test) =>
+          `  it(${quoted(test.name)}, () => assertRan({ load: () => import(${quoted(test.module)}), places: [${A.join(A.map(test.assertions, quoted), ", ")}] }))`
+      ),
       "})",
       ""
     ],
@@ -460,7 +480,8 @@ export const collectorOf = (input: {
 
 /**
  * The assertion every fence's module imports: Effect's `Equal.equals`, with the two values shown side by side when
- * they differ.
+ * they differ. Each records its place as it runs, and `assertRan` fails a fence's test when one of its places was
+ * never reached.
  *
  * @category constants
  */
@@ -472,16 +493,37 @@ export const assertionModule = A.join(
     " * @packageDocumentation",
     " */",
     "",
+    'import * as A from "effect/Array"',
     'import * as Equal from "effect/Equal"',
     'import { expect } from "vitest"',
     "",
+    "/** The place of each `// =>` line that ran in this test file, in the order they ran. */",
+    "const reached: Array<string> = []",
+    "",
     "/** The value of the expression a `// =>` line trails, compared with the value written after it. */",
-    "export const assertEquals = <A>(values: { readonly actual: A; readonly expected: A }): void => {",
+    "export const assertEquals = <Value>(values: {",
+    "  readonly place: string",
+    "  readonly actual: Value",
+    "  readonly expected: Value",
+    "}): void => {",
+    "  reached.push(values.place)",
     "  if (!Equal.equals(values.actual, values.expected)) {",
     "    expect(values.actual).toStrictEqual(values.expected)",
     '    expect.fail("the values are not Equal.equals")',
     "  }",
     "}",
+    "",
+    "/** Runs a fence's module (`load`), then fails when one of its `// =>` lines (`places`) never ran. */",
+    "export const assertRan = (run: {",
+    "  readonly load: () => Promise<unknown>",
+    "  readonly places: ReadonlyArray<string>",
+    "}): Promise<void> =>",
+    "  run.load().then(() => {",
+    "    const missed = A.filter(run.places, (place) => !A.contains(reached, place))",
+    "    if (A.isReadonlyArrayNonEmpty(missed)) {",
+    '      expect.fail(`${A.join(missed, ", ")} never ran: a // => line must run when its example does`)',
+    "    }",
+    "  })",
     ""
   ],
   "\n"

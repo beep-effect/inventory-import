@@ -152,6 +152,7 @@
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Docs/Examples.rules.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Docs/Examples.schema.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Docs/Examples.task.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/FallowProjects.check.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Shapes.check.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/budget.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/kit.ts",

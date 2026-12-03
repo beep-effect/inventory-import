@@ -9,8 +9,9 @@
  *
  * A package's fences go under its tests, in the folder `examplesFolder` names, mirroring `src`: a fence is `<module>.<n>.ts`, a module of its own
  * with its `// =>` lines made assertions, and a source with a fence that runs has `<module>.test.ts`, a test for each
- * such fence that imports its module. A `ts check` fence has its module and no test, so it is type-checked and not
- * run; a `ts broken` fence is not written at all. The kit's hashed files and what the shapes laws leave out are not
+ * such fence that imports its module and fails when one of its `// =>` lines never ran. A `ts check` fence has its
+ * module and no test, so it is type-checked and not run; a `ts broken` fence is not written at all. A package whose
+ * tsconfig does not include `test`, or with fences to run and no `test` script, is refused and nothing is written. The kit's hashed files and what the shapes laws leave out are not
  * read.
  *
  * @packageDocumentation
@@ -25,10 +26,12 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../../Cli.errors.ts"
+import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { readEntries, readLine } from "../../Text.schema.ts"
+import { decodeJsonc, readEntries, readLine } from "../../Text.schema.ts"
+import { ProjectFiles } from "../Laws/FallowProjects.check.ts"
 import { shapesLeftOut } from "../Laws/Shapes.check.ts"
 import { hashedKitFiles } from "../Laws/internal/kit.ts"
 import { linesOf } from "../Laws/internal/lines.ts"
@@ -62,6 +65,8 @@ export const examplesSentence: (finding: ExamplesFinding) => Line = ExamplesFind
     err(`examples FAIL  ${file}  is missing, stale or not needed; run bun run beep docs examples --write`),
   Unreadable: ({ place, why }) =>
     err(`examples FAIL  ${place}  ${why}; fix the fence, or open it \`\`\`ts broken while it fails`),
+  Untested: ({ folder, why }) =>
+    err(`examples FAIL  ${folder}  ${why}; give it one, or open its fences \`\`\`ts broken`),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
   NoPackage: ({ folder }) => err(`examples FAIL  ${folder} holds no package, so no example was written`)
 })
@@ -87,6 +92,40 @@ const joined = (wanted: ReadonlyArray<Wanted>): Wanted =>
     broken: all.broken + one.broken,
     refused: A.appendAll(all.refused, one.refused)
   }))
+
+// A tsconfig include that reads the whole of a package's tests, where the examples are written.
+const readsTests = (glob: string): boolean => A.contains(["test", "test/", "test/**", "test/**/*"], glob)
+
+/**
+ * Why a package's fences would go unchecked, when they would: a fence that is type-checked needs a tsconfig of the
+ * package that includes `test`, and one that runs needs the package's `test` script.
+ */
+const untestedWhy = Effect.fnUntraced(function* (input: {
+  readonly folder: string
+  readonly tracked: ReadonlyArray<string>
+  readonly all: Wanted
+}): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const { folder, tracked, all } = input
+  if (all.run + all.checked === 0) return O.none()
+  const projects = A.filter(
+    tracked,
+    (file) => repo.dirname(file) === folder && /(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/.test(file)
+  )
+  const includes = yield* Effect.forEach(
+    projects,
+    (file) => Effect.flatMap(repo.text(repo.join(repo.root, file)), (text) => decodeJsonc(ProjectFiles)(file, text)),
+    { concurrency: 1 }
+  )
+  if (!A.some(includes, (project) => O.exists(project.include, A.some(readsTests)))) {
+    return O.some("no tsconfig of the package includes test, so its examples would not be type-checked")
+  }
+  const manifest = yield* repo.json(Manifest)(repo.join(repo.root, folder, "package.json"))
+  if (all.run > 0 && !R.has(manifest.scripts, "test")) {
+    return O.some("the package has no test script, so its examples would not run")
+  }
+  return O.none()
+})
 
 /**
  * Writes, or checks, the generated examples of every package git would commit, or of the one `run.only` names: each
@@ -132,7 +171,7 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
   }
   const found = yield* Effect.forEach(
     packages,
-    Effect.fnUntraced(function* (folder: string): Effect.fn.Return<ReadonlyArray<ExamplesFinding>, RepoError> {
+    Effect.fnUntraced(function* (folder: string): Effect.fn.Return<ReadonlyArray<ExamplesFinding>, RepoError, Repo> {
       const sources = A.filter(
         tracked,
         (file) => Str.startsWith(`${folder}/src/`)(file) && isSource(file) && O.contains(ownerOf(file), folder)
@@ -152,7 +191,8 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
               const module = repo.join(target, `${stem}.${index + 1}.ts`)
               const from = repo.dirname(module)
               const text = fenceModule({
-                origin: `${Str.slice(folder.length + 1)(file)}:${found.fence.line}`,
+                source: file,
+                line: found.fence.line,
                 code: found.fence.code,
                 helperFrom: importPath({ file: helper, from }),
                 rebase: (specifier) => importPath({ file: repo.join(repo.root, repo.dirname(file), specifier), from })
@@ -172,16 +212,18 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
                     collector,
                     collectorOf({
                       source: Str.slice(folder.length + 1)(file),
-                      tests: A.map(runs, ({ found, module }) => ({
+                      helperFrom: importPath({ file: helper, from: repo.dirname(collector) }),
+                      tests: A.map(runs, ({ found, module, text }) => ({
                         name: testName(found.fence),
-                        module: importPath({ file: module, from: repo.dirname(collector) })
+                        module: importPath({ file: module, from: repo.dirname(collector) }),
+                        assertions: Result.isSuccess(text) ? text.success.assertions : []
                       }))
                     })
                   ] as const
                 ]
               : []
             const moduleFiles = A.flatMap(modules, ({ module, text }) =>
-              Result.isSuccess(text) ? [[module, text.success] as const] : []
+              Result.isSuccess(text) ? [[module, text.success.text] as const] : []
             )
             return {
               files: R.fromEntries(A.appendAll(moduleFiles, tests)),
@@ -194,6 +236,11 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
         { concurrency: 1 }
       )
       const all = joined(perSource)
+      // A package whose fences its own type-check or tests would not reach is refused, not written: a fence written
+      // there would be counted and never checked.
+      const lacking = yield* untestedWhy({ folder, tracked, all })
+      if (O.isSome(lacking))
+        return [...all.refused, ExamplesFinding.cases.Untested.make({ folder, why: lacking.value })]
       const files: Readonly<Record<string, string>> = R.isEmptyRecord(all.files)
         ? all.files
         : R.set(all.files, helper, assertionModule)

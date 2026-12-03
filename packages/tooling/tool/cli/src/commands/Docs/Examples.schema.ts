@@ -83,6 +83,39 @@ export declare namespace DocFence {
 }
 
 /**
+ * A fence's code made a module of its own: its text, and the place of each `// =>` line it holds, as
+ * `<file>:<line>` from the root, which the fence's test requires to have run.
+ *
+ * @category models
+ */
+export class FenceModule extends S.Opaque<FenceModule, { readonly brand: unique symbol }>()(
+  S.Struct({
+    text: S.String.pipe(S.annotateKey({ description: "The module, as it is written under the package's tests" })),
+    assertions: S.Array(S.String).pipe(
+      S.annotateKey({
+        description: "The place of each // => line, file and line from the root, in the order written"
+      })
+    )
+  }).pipe(
+    $I.annoteSchema("FenceModule", {
+      description: "A fence's code as a module, with the place of each // => line its test requires to have run"
+    })
+  )
+) {}
+
+/**
+ * The encoded value of `FenceModule`, written out.
+ *
+ * @category models
+ */
+export declare namespace FenceModule {
+  export interface Encoded {
+    readonly text: string
+    readonly assertions: ReadonlyArray<string>
+  }
+}
+
+/**
  * What one run of `docs examples` is asked: whether to write, and the one package to look at, or every package.
  *
  * @category models
@@ -114,8 +147,8 @@ export declare namespace ExamplesRun {
 
 /**
  * What `docs examples` finds: every package's generated examples are current, one was written, one is missing,
- * stale or not needed, a fence cannot be made a test as written, git could not list the files, or the folder asked
- * for holds no package.
+ * stale or not needed, a fence cannot be made a test as written, a package holds fences its own type-check or tests
+ * would not reach, git could not list the files, or the folder asked for holds no package.
  *
  * @category models
  */
@@ -135,6 +168,12 @@ export const ExamplesFinding = S.TaggedUnion({
   Unreadable: {
     place: S.String.pipe(S.annotateKey({ description: "The fence's file and line, from the root" })),
     why: S.String.pipe(S.annotateKey({ description: "Why the fence cannot be made a test as written" }))
+  },
+  Untested: {
+    folder: S.String.pipe(S.annotateKey({ description: "The package's folder, from the root" })),
+    why: S.String.pipe(
+      S.annotateKey({ description: "What the package lacks: a tsconfig that includes test, or a test script" })
+    )
   },
   Unlisted: {
     why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
@@ -168,6 +207,7 @@ export declare namespace ExamplesFinding {
     | { readonly _tag: "Wrote"; readonly file: string }
     | { readonly _tag: "Stale"; readonly file: string }
     | { readonly _tag: "Unreadable"; readonly place: string; readonly why: string }
+    | { readonly _tag: "Untested"; readonly folder: string; readonly why: string }
     | { readonly _tag: "Unlisted"; readonly why: string }
     | { readonly _tag: "NoPackage"; readonly folder: string }
 }
