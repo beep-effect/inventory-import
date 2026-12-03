@@ -46,10 +46,10 @@ import { StoredItem } from "./Item/values/StoredItem.value.ts"
 import { StagingOutcome } from "./Staging/FileProblem.read.ts"
 import { StagedTable } from "./Staging/Staged.read.ts"
 import { UploadChunk, UploadDiscard, UploadStart } from "./Staging/Upload.payload.ts"
-import { reasonForPerson } from "./internal/described.ts"
 import { Field } from "./values/Field.value.ts"
 import { ImportId } from "./values/ImportId.id.ts"
 import { ItemId } from "./values/ItemId.id.ts"
+import { ReasonForPerson } from "./values/ReasonForPerson.value.ts"
 
 const importId = {
   id: ImportId.annotateKey({
@@ -340,7 +340,7 @@ export const typedItemQueryParams: ReadonlyArray<keyof ItemQueryParams.Encoded> 
 /** The item id in the address matches no item of the caller's organization: never there, or taken back. */
 export class ItemNotFound extends S.TaggedError<ItemNotFound, { readonly brand: unique symbol }>()(
   "ItemNotFound",
-  { reason: reasonForPerson },
+  { reason: ReasonForPerson },
   {
     description:
       "The item id in the address matches no item of the caller's organization: it was never there, or it was taken back",
@@ -366,7 +366,7 @@ export declare namespace ItemNotFound {
  */
 export class ItemChanged extends S.TaggedError<ItemChanged, { readonly brand: unique symbol }>()(
   "ItemChanged",
-  { reason: reasonForPerson, item: StoredItem },
+  { reason: ReasonForPerson, item: StoredItem },
   {
     description:
       "The edit was made on an older revision of the item and says something else than what is stored now: someone changed it in between",
