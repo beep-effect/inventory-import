@@ -24,6 +24,7 @@ import * as Tracer from "effect/Tracer"
 import * as HttpClient from "effect/http/HttpClient"
 
 import * as Domain from "@alchemy.run/domain"
+import type { CommandIdReused } from "@alchemy.run/domain/Command"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
@@ -52,6 +53,7 @@ type ImportStatusReadError = Domain.Api.ReadError<(typeof ImportStatus)["definit
 
 /** What recording the calls can fail with: sign-in, a take refused or timed out, a read refused, or a check taken. */
 type RecordError =
+  | CommandIdReused
   | Domain.ConsistencyTimeout
   | Domain.Api.ReadError<(typeof AllowanceToday)["definition"]>
   | DayUsedUp
@@ -218,7 +220,12 @@ it.effect(
   "traces Catalog staging without a per-event ImportStatus span",
   Effect.fnUntraced(function* (): Effect.fn.Return<
     void,
-    SiteAuthError | S.SchemaError | StageImport.AlreadyStaged | ImportStatusReadError | Domain.ConsistencyTimeout
+    | SiteAuthError
+    | S.SchemaError
+    | StageImport.AlreadyStaged
+    | ImportStatusReadError
+    | Domain.ConsistencyTimeout
+    | CommandIdReused
   > {
     const spans: Array<Tracer.NativeSpan> = []
     yield* Effect.gen(function* () {

@@ -1,0 +1,61 @@
+Package: @alchemy.run/domain
+Applies-to: vendor/alchemy/alchemy.run-domain-3b8fa1b.tgz
+Upstream: https://github.com/alchemy-run/alchemy/issues/4019
+Why: `Verify.report` of a model proves each decision's rules inside its search, on an interpreter made without the
+  solver's `feasible`, so every test takes both sides there, as `Prove` never does. A schema's `make` in an `evolve`
+  (the import's `Open.make` in ImportStaged) then has a side where it refuses a value the command's schema already
+  ruled out, and `strict` reads that side as "evolve fails". A decision's row has no check of whether a stopped side
+  is reached, so the aggregate is not closed and every rule of it, and of the decisions that read it, is only
+  checked; the catalog's import, row and group rules lose their proofs, and take-back and reopen are never reached.
+  With this the search's proofs take a side only where some inputs reach it, as `Prove` does, and the search after
+  them takes both sides as before.
+Remove-when: The library's model search proves with `feasible`, or a decision's row asks whether a stopped side is
+  reached. `bun run beep patches prove` then says this patch's test passes without it.
+Test: test/alchemy-domain/08-a-model-proof-takes-only-reachable-sides/ModelProofReachableSides.test.ts
+
+diff --git a/lib/Explore/internal/ModelSearch.js b/lib/Explore/internal/ModelSearch.js
+index 7aaf3a2..5351b52 100644
+--- a/lib/Explore/internal/ModelSearch.js
++++ b/lib/Explore/internal/ModelSearch.js
+@@ -522,6 +522,10 @@ export const search = Effect.fn(function* (solver, interpreter, located, externa
+     const dead = [];
+     const kept = new Map();
+     const unkept = [];
++    // The proofs take a side of a test only where some inputs reach it, as `Prove` does: a schema's
++    // refusal no inputs reach is not a step that fails. The search after them takes both sides.
++    const unchecked = interpreter.current.feasible;
++    interpreter.current.feasible = Check.feasible(solver);
+     // A decision is one more command of each aggregate it reads: it has to keep their
+     // rules, and its own, from any states their schemas allow.
+     const decisionRows = new Map();
+@@ -625,6 +629,7 @@ export const search = Effect.fn(function* (solver, interpreter, located, externa
+                     touched.add(agg);
+         return row.verdict._tag === "Proved" && [...touched].every(settled) ? [row.name] : [];
+     }));
++    interpreter.current.feasible = unchecked;
+     const pass = Effect.fn(function* (skipped) {
+         const policies = located.policies.filter((policy) => !skipped.has(policy.name));
+         const sagas = located.sagas.filter((saga) => !skipped.has(saga.name));
+diff --git a/src/Explore/internal/ModelSearch.ts b/src/Explore/internal/ModelSearch.ts
+index 675d3a0..cc26f0a 100644
+--- a/src/Explore/internal/ModelSearch.ts
++++ b/src/Explore/internal/ModelSearch.ts
+@@ -1195,6 +1195,10 @@ export const search = Effect.fn(function* (
+   const dead: Array<string> = [];
+   const kept = new Map<string, ReadonlySet<string>>();
+   const unkept: Array<string> = [];
++  // The proofs take a side of a test only where some inputs reach it, as `Prove` does: a schema's
++  // refusal no inputs reach is not a step that fails. The search after them takes both sides.
++  const unchecked = interpreter.current.feasible;
++  interpreter.current.feasible = Check.feasible(solver);
+   // A decision is one more command of each aggregate it reads: it has to keep their
+   // rules, and its own, from any states their schemas allow.
+   const decisionRows = new Map<Decided, Induction.DecisionRow>();
+@@ -1319,6 +1323,7 @@ export const search = Effect.fn(function* (
+     }),
+   );
+ 
++  interpreter.current.feasible = unchecked;
+   const pass = Effect.fn(function* (skipped: ReadonlyMap<string, Skipped>) {
+     const policies = located.policies.filter((policy) => !skipped.has(policy.name));
+     const sagas = located.sagas.filter((saga) => !skipped.has(saga.name));

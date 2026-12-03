@@ -144,25 +144,25 @@
     "typescript": "catalog:"
   },
   "overrides": {
-    "@alchemy.run/1password": "file:vendor/alchemy/alchemy.run-1password-449ba5c.tgz",
-    "@alchemy.run/acme": "file:vendor/alchemy/alchemy.run-acme-449ba5c.tgz",
-    "@alchemy.run/better-auth": "file:vendor/alchemy/alchemy.run-better-auth-449ba5c.tgz",
-    "@alchemy.run/cloudflare": "file:vendor/alchemy/alchemy.run-cloudflare-449ba5c.tgz",
-    "@alchemy.run/cloudflare-runtime": "file:vendor/alchemy/alchemy.run-cloudflare-runtime-449ba5c.tgz",
-    "@alchemy.run/docker": "file:vendor/alchemy/alchemy.run-docker-449ba5c.tgz",
-    "@alchemy.run/domain": "file:vendor/alchemy/alchemy.run-domain-449ba5c.tgz",
-    "@alchemy.run/github": "file:vendor/alchemy/alchemy.run-github-449ba5c.tgz",
-    "@alchemy.run/node-utils": "file:vendor/alchemy/alchemy.run-node-utils-449ba5c.tgz",
-    "@alchemy.run/sql": "file:vendor/alchemy/alchemy.run-sql-449ba5c.tgz",
-    "@distilled.cloud/acme": "file:vendor/alchemy/distilled.cloud-acme-449ba5c.tgz",
-    "@distilled.cloud/aws": "file:vendor/alchemy/distilled.cloud-aws-449ba5c.tgz",
-    "@distilled.cloud/aws4signer": "file:vendor/alchemy/distilled.cloud-aws4signer-449ba5c.tgz",
-    "@distilled.cloud/cloudflare": "file:vendor/alchemy/distilled.cloud-cloudflare-449ba5c.tgz",
-    "@distilled.cloud/core": "file:vendor/alchemy/distilled.cloud-core-449ba5c.tgz",
-    "@distilled.cloud/github": "file:vendor/alchemy/distilled.cloud-github-449ba5c.tgz",
-    "@distilled.cloud/iceberg": "file:vendor/alchemy/distilled.cloud-iceberg-449ba5c.tgz",
-    "@distilled.cloud/s3": "file:vendor/alchemy/distilled.cloud-s3-449ba5c.tgz",
-    "alchemy": "file:vendor/alchemy/alchemy-449ba5c.tgz"
+    "@alchemy.run/1password": "file:vendor/alchemy/alchemy.run-1password-3b8fa1b.tgz",
+    "@alchemy.run/acme": "file:vendor/alchemy/alchemy.run-acme-3b8fa1b.tgz",
+    "@alchemy.run/better-auth": "file:vendor/alchemy/alchemy.run-better-auth-3b8fa1b.tgz",
+    "@alchemy.run/cloudflare": "file:vendor/alchemy/alchemy.run-cloudflare-3b8fa1b.tgz",
+    "@alchemy.run/cloudflare-runtime": "file:vendor/alchemy/alchemy.run-cloudflare-runtime-3b8fa1b.tgz",
+    "@alchemy.run/docker": "file:vendor/alchemy/alchemy.run-docker-3b8fa1b.tgz",
+    "@alchemy.run/domain": "file:vendor/alchemy/alchemy.run-domain-3b8fa1b.tgz",
+    "@alchemy.run/github": "file:vendor/alchemy/alchemy.run-github-3b8fa1b.tgz",
+    "@alchemy.run/node-utils": "file:vendor/alchemy/alchemy.run-node-utils-3b8fa1b.tgz",
+    "@alchemy.run/sql": "file:vendor/alchemy/alchemy.run-sql-3b8fa1b.tgz",
+    "@distilled.cloud/acme": "file:vendor/alchemy/distilled.cloud-acme-3b8fa1b.tgz",
+    "@distilled.cloud/aws": "file:vendor/alchemy/distilled.cloud-aws-3b8fa1b.tgz",
+    "@distilled.cloud/aws4signer": "file:vendor/alchemy/distilled.cloud-aws4signer-3b8fa1b.tgz",
+    "@distilled.cloud/cloudflare": "file:vendor/alchemy/distilled.cloud-cloudflare-3b8fa1b.tgz",
+    "@distilled.cloud/core": "file:vendor/alchemy/distilled.cloud-core-3b8fa1b.tgz",
+    "@distilled.cloud/github": "file:vendor/alchemy/distilled.cloud-github-3b8fa1b.tgz",
+    "@distilled.cloud/iceberg": "file:vendor/alchemy/distilled.cloud-iceberg-3b8fa1b.tgz",
+    "@distilled.cloud/s3": "file:vendor/alchemy/distilled.cloud-s3-3b8fa1b.tgz",
+    "alchemy": "file:vendor/alchemy/alchemy-3b8fa1b.tgz"
   },
   "engines": {
     "node": ">=22"
@@ -221,8 +221,8 @@
     "wrangler": "^4.170.0"
   },
   "patchedDependencies": {
-    "@alchemy.run/cloudflare@vendor/alchemy/alchemy.run-cloudflare-449ba5c.tgz": "packages/patches/alchemy-cloudflare.patch",
-    "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-449ba5c.tgz": "packages/patches/alchemy-domain.patch",
+    "@alchemy.run/cloudflare@vendor/alchemy/alchemy.run-cloudflare-3b8fa1b.tgz": "packages/patches/alchemy-cloudflare.patch",
+    "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-3b8fa1b.tgz": "packages/patches/alchemy-domain.patch",
     "cloudflare@5.2.0": "packages/patches/cloudflare.patch",
     "@types/compression@1.8.1": "packages/patches/types-compression.patch"
   },

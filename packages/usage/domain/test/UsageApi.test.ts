@@ -48,6 +48,7 @@ type ApiCallError =
   | NotPermitted
   | NotSignedIn
   | StorageUnavailable
+  | Domain.CommandIdReused
   | Domain.ConsistencyTimeout
   | RpcClientError
 

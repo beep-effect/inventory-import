@@ -29,6 +29,7 @@ import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
+import type { CommandIdReused } from "@alchemy.run/domain/Command"
 import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 
@@ -355,7 +356,8 @@ describe("ItemRows on the memory host, from the item's own commands", () => {
       | ItemNotFound
       | ChangedSince
       | RpcClientError.RpcClientError
-      | StorageUnavailable,
+      | StorageUnavailable
+      | CommandIdReused,
       Scope.Scope
     > {
       const { client, sent } = yield* hosted
