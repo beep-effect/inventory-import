@@ -40,7 +40,6 @@
   "packages/tooling/tool/cli/src/commands/Docs/Corpus.schema.ts": 3,
   "packages/tooling/tool/cli/src/commands/Docs/Corpus.service.ts": 1,
   "packages/tooling/tool/cli/src/commands/Docs/Docs.command.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Docs/Graph.task.ts": 2,
   "packages/tooling/tool/cli/src/commands/Docs/Help.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Docs/Help.schema.ts": 1,
   "packages/tooling/tool/cli/src/commands/Docs/LawsPage.check.ts": 2,
