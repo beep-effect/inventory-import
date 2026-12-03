@@ -1416,3 +1416,62 @@ export const innerNotDual = (program: Node): ReadonlyArray<number> => {
   })
   return A.filter(A.dedupe([...inner, ...members, ...classMembers]), (offset) => !A.contains(counted, offset))
 }
+
+/**
+ * SF-2 refuses a credential or email field whose codec carries ordinary text. Read field expressions, including
+ * tagged-error fields and local aliases. A domain key (SKU, row key) is ordinary data; API and private keys are secrets.
+ */
+export const clearSecretFields = (program: Node): ReadonlyArray<number> => {
+  const all = nodesOf(program)
+  const modules = schemaModules(all)
+  const memberOfSchema = (expression: Node): string =>
+    O.match(chainRoot(expression), {
+      onNone: () => "",
+      onSome: ({ module, member }) => (A.contains(modules, module) ? member : "")
+    })
+  const clearText = (expression: unknown): boolean => {
+    if (!isNode(expression)) return false
+    if (expression.type === "Identifier") return O.exists(localValue(expression, all, []), clearText)
+    if (expression.type !== "CallExpression")
+      return A.contains(["String", "NonEmptyString", "Trim"], memberOfSchema(expression))
+    const called = expression["callee"]
+    if (!isNode(called) || called.type !== "MemberExpression") return false
+    const args = nodesIn(expression["arguments"])
+    if (O.contains(nameOf(called["property"]), "pipe")) {
+      // A decodeTo changes the decoded side, while annotations and checks preserve it. Read stages in order.
+      return A.reduce(args, clearText(called["object"]), (clear, stage) => {
+        switch (memberOfSchema(stage)) {
+          case "Redacted":
+          case "RedactedFromValue":
+            return false
+          case "decodeTo":
+            return A.some(nodesIn(stage["arguments"]), clearText)
+          default:
+            return clear
+        }
+      })
+    }
+    if (
+      A.contains(
+        ["optional", "optionalKey", "Option", "NullOr", "UndefinedOr", "Union", "Array"],
+        memberOfSchema(expression)
+      )
+    ) {
+      return A.some(args, (arg) =>
+        arg.type === "ArrayExpression" ? A.some(nodesIn(arg["elements"]), clearText) : clearText(arg)
+      )
+    }
+    return clearText(called["object"]) || A.contains(["String", "NonEmptyString", "Trim"], memberOfSchema(called))
+  }
+  return A.flatMap(all, (field) => {
+    if (field.type !== "Property" || !isNode(field["key"])) return []
+    const key = field["key"]["name"] ?? field["key"]["value"]
+    return P.isString(key) &&
+      /^(?:password|secret|token|apiKey|privateKey|email)$|(?:Password|Secret|Token|ApiKey|PrivateKey|Email)$/.test(
+        key
+      ) &&
+      clearText(field["value"])
+      ? [field.start]
+      : []
+  })
+}

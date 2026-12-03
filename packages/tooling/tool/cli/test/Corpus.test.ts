@@ -630,7 +630,8 @@ describe("the corpus reader, the graph", () => {
       ["supersedes", "supersedes", ["Decision"], "superseded_by", O.some("dcterms:replaces")],
       ["superseded_by", "superseded_by", ["Decision"], "supersedes", O.none()],
       ["confirms", "confirms", ["Decision"], "confirmed_by", O.none()],
-      ["broader", "broader", ["Term"], "narrower", O.some("skos:broader")]
+      ["broader", "broader", ["Term"], "narrower", O.some("skos:broader")],
+      ["decides", "decides", ["Goal", "Step", "Exploration"], "decided_by", O.none()]
     ])
   })
 

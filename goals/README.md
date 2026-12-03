@@ -6,6 +6,10 @@ description: How a goal packet is laid out, its statuses, and where it comes fro
 
 # Goals
 
+`bun run beep docs packet goals/forms` lists the forms goal's files, every decision whose `decides:`
+names the goal or a numbered step, and each frozen log cited by its SPEC or PLAN. A cited log appears
+once as a whole file. The documents check names a citation in an active goal’s SPEC or PLAN that points to a superseded decision.
+
 A goal is work with a definition of done. Each lives in `goals/<slug>/`:
 
 - `SPEC.md`: frontmatter `type: Goal`, `title`, `description`, `status` (`active`, `done` or `dropped`) and

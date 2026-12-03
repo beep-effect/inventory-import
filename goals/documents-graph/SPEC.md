@@ -57,11 +57,11 @@ The 582 citations in code and an address for a ruling inside a frozen log are la
 - [ ] `from:` is on goals only; `rg -l '^from:' goals explorations docs` lists SPEC files and nothing else.
 - [ ] `bun run beep docs links explorations/ideal-architecture` prints every goal whose `from:` names the packet,
       with its status; no exploration's frontmatter has `goals:`, and a hand-written one fails the check.
-- [ ] `bun run beep docs packet goals/forms` prints the goal's own files and every decision that decides it,
+- [x] `bun run beep docs packet goals/forms` prints the goal's own files and every decision that decides it,
       wherever it is filed.
-- [ ] Each question of the graph has a fixture in the package's tests that it fails on, and
+- [x] Each question of the graph has a fixture in the package's tests that it fails on, and
       `bun run beep docs check` fails when "no active goal rests on a superseded decision" is not empty.
-- [ ] The time of a fresh run of the whole documents check is measured after step 5 and after step 8 and written
+- [x] The time of a fresh run of the whole documents check is measured after step 5 and after step 8 and written
       in that step's history (research 05 timed the bare read at about a quarter of a second; no limit is set
       here, since a limit is Benjamin's).
 
@@ -81,8 +81,8 @@ The list of types closes at fifteen ([decision](../../explorations/knowledge-for
 carry what every file of it carries today
 ([decision](../../explorations/knowledge-format/decisions/2026-12-03-a-type-carries-what-its-files-carry-today.md), step 4).
 
-Still deferred: whether the product decisions that link a goal are given `decides:` by a command (step 8, once it
-prints the count).
+Step 8 counted the 22 product decisions with goal citations. [They stay as written](../../explorations/knowledge-format/decisions/2026-12-03-the-22-linked-product-decisions-stay-as-written.md).
+A new decision may [name one target](../../explorations/knowledge-format/decisions/2026-12-03-decides-names-one-target.md).
 
 ## Decisions
 

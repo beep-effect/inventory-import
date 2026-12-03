@@ -270,6 +270,7 @@ The repository's documents
 | `bun run beep docs migrate-origins` | List every origin change in the corpus. With --write, validate all targets before replacing the files; running it again leaves migrated files alone. |
 | `bun run beep docs migrate-packet-goals` | Preview the packet and goal changes. With --write, move the opening facts onto their owning goals before replacing the inverse lists. |
 | `bun run beep docs model` | Read every package under `packages/` and `apps/` (or the one `--package` names, by folder or name) from its syntax trees with ts-morph, never importing a module, and write the documentation model to `.data/docs/model.json` (one package: `.data/docs/<folder with - for />.json`; `.data/` is git-ignored): a record for each module and for each export, namespace and member, its block split into lead, When to use, Details and Gotchas, its `**Example** (Title)` fences, its tags and its links resolved to a record. A model whose sources are unchanged is not written again unless `--force`; each link that resolves to no record is printed with its file and line. What in a block breaks the layout is kept in its record's diagnostics, an example heading with the title inside the bold among it. Fails only when a package cannot be read. |
+| `bun run beep docs packet` | Print each path once, in order. Include documents in the goal folder, decisions whose decides field names the goal or one of its numbered steps, and frozen logs cited by the goal specification or plan. A cited log is included whole. |
 | `bun run beep docs retype` | Rewrite the YAML type value of every document of `docs/`, `goals/`, `explorations/` and the root `decisions/` whose `type` is one of the `--from` names to `--to`, which must be one of the sixteen types a schema declares. It replaces the YAML type value, prints each file and line it changed with the type before and after, and when no document needs retyping, says so and changes nothing, so a second run changes nothing. It selects every matching document. Reversing a fold for only the recorded paths needs a path-scoped change. |
 
 ### `bun run beep hook`
@@ -594,12 +595,13 @@ The app played in a real browser
 
 ## `bun run beep ontology`
 
-The ontology's own commands: write its generated files, and run the reasoner on them
+The ontology's own commands: write its generated files, run the reasoner and print vocabulary definitions
 
 | Command | What it does |
 | --- | --- |
 | `bun run beep ontology write` | Write the generated Turtle files into the package from the kernel's vocabulary |
 | `bun run beep ontology reason` | Gate 9: run the reasoner on the generated ontology and each fixture, with the pinned ROBOT |
+| `bun run beep ontology definitions` | Print the vocabulary's named entries and their definitions as JSON |
 
 ## `apps/inventory`'s scripts
 

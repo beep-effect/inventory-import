@@ -87,6 +87,7 @@ describe("docs check, the schemas of the document types", () => {
       ["type", "title", "date", "state"],
       [
         "confirms",
+        "decides",
         "reversal",
         "supersedes",
         "superseded_by",
@@ -114,7 +115,7 @@ describe("docs check, the schemas of the document types", () => {
     Glossary: [[...common, "tags"], []],
     Term: [
       [...common, "section"],
-      ["aliases", "mistake", "broader"]
+      ["aliases", "mistake", "broader", "vocabulary"]
     ]
   }
 
@@ -145,6 +146,7 @@ describe("docs check, the schemas of the document types", () => {
         aliases: ["task"],
         mistake: "Example.",
         broader: "terms/work",
+        vocabulary: "Member",
         status: type === "Goal" || type === "Exploration" ? "active" : "draft",
         reach: "kit",
         verified: stamp,
@@ -167,6 +169,14 @@ describe("docs check, the schemas of the document types", () => {
         )
         for (const key of required) assertNone(decode(R.remove(minimal, key)))
         for (const [key, value] of R.toEntries(values)) {
+          if (type === "Term" && key === "vocabulary") {
+            assertNone(decode({ ...minimal, vocabulary: value }))
+            assertSome(
+              O.map(decode({ ...R.remove(minimal, "description"), vocabulary: value }), (doc) => doc.type),
+              "Term"
+            )
+            continue
+          }
           const decoded = decode({ ...minimal, [key]: value })
           if (A.contains([...required, ...allowed], key))
             assertSome(

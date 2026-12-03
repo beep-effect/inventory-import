@@ -5,11 +5,13 @@
  */
 
 import * as A from "effect/Array"
+import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as Random from "effect/Random"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -87,6 +89,26 @@ const ownRecord = Effect.fnUntraced(function* (input: {
   return named.length === 1 ? A.head(named) : O.none()
 })
 
+/** Bun loads secret references from .env literally. Resolve only the cache token for the turbo child. */
+const cacheTokenEnv = Effect.fnUntraced(function* (): Effect.fn.Return<
+  Record<string, Redacted.Redacted<string>>,
+  RepoError,
+  Repo
+> {
+  const failure = RepoError.make({
+    path: "TURBO_TOKEN",
+    message: "Could not read the cache token. Check the TURBO_TOKEN reference and 1Password CLI access."
+  })
+  const token = yield* Config.option(Config.Redacted("TURBO_TOKEN")).pipe(Effect.mapError(() => failure))
+  if (O.isNone(token)) return {}
+  const reference = Redacted.value(token.value)
+  if (!Str.startsWith("op://")(reference)) return {}
+  const repo = yield* Repo
+  const reply = yield* repo.run("op", ["read", "--no-newline", reference]).pipe(Effect.mapError(() => failure))
+  if (reply.code !== 0 || Str.isEmpty(reply.stdout)) return yield* failure
+  return { TURBO_TOKEN: Redacted.make(reply.stdout) }
+})
+
 /**
  * Runs turbo, retaining exactly its exit code even when the summary cannot be read. A turbo run is given the host's
  * widths (`HostBudget.schema.ts`): `--concurrency` unless the caller gave its own, and `VITEST_MAX_WORKERS` for every
@@ -128,6 +150,7 @@ export const checkRun = Effect.fn("Check.run")(function* (
     )
   )
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const tokenEnv = command.value === "turbo" ? yield* cacheTokenEnv() : {}
   const handle = yield* spawner
     .spawn(
       ChildProcess.make(
@@ -151,7 +174,7 @@ export const checkRun = Effect.fn("Check.run")(function* (
           stdin: "inherit",
           stdout: "inherit",
           stderr: "inherit",
-          env: O.match(widths, { onNone: () => ({}), onSome: vitestWidthEnv }),
+          env: { ...O.match(widths, { onNone: () => ({}), onSome: vitestWidthEnv }), ...tokenEnv },
           extendEnv: true
         }
       )

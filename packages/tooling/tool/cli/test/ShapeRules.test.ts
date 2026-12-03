@@ -22,12 +22,16 @@ import {
   fnReturns,
   opaqueStructsSpec,
   schemaTypesSpec,
+  secretFields,
+  secretFieldsSentence,
+  secretFieldsSpec,
   serviceShapeSpec
 } from "../src/commands/Laws/ShapeRules.check.ts"
 import { sweepFiles, sweepLower, sweepPlaces, sweepSentence, sweptSpecs } from "../src/commands/Laws/Sweep.check.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import { listedLaw, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
 import {
+  clearSecretFields,
   generatorsNotDual,
   generatorsUntyped,
   generatorsWrapped,
@@ -354,6 +358,16 @@ const refusal = (method: string, cause: unknown): string => method
   })
 })
 
+describe("schema-types checks secret fields (SF-2)", () => {
+  it("refuses a planted password and a token under a local schema alias", () => {
+    const source = `import * as S from "effect/Schema"
+const Typed = S.String
+const account = S.Struct({ password: S.String, apiKey: S.RedactedFromValue(Typed) })
+class Refused extends S.TaggedError<Refused>()("Refused", { token: Typed.pipe(S.annotateKey({ description: "token" })) }) {}`
+    expect(lines(source, clearSecretFields)).toEqual([3, 4])
+  })
+})
+
 describe("laws schema-types (R4, R5)", () => {
   it("passes a schema with its type and written-out Encoded, and a class with its Encoded interface", () => {
     const source = `import * as S from "effect/Schema"
@@ -418,11 +432,30 @@ describe("the shape-rules laws over a repository", () => {
       dualGeneratorsSpec,
       dualPlainSpec,
       schemaTypesSpec,
+      secretFieldsSpec,
       opaqueStructsSpec
     ]
     expect(A.filter(sweptSpecs, (spec) => O.isSome(spec.ledger))).toEqual([])
     expect(A.every(shapeSpecs, (spec) => A.contains(sweptSpecs, spec))).toBe(true)
   })
+
+  it.effect(
+    "reports the planted SF-2 password on its source line",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const said = yield* inTree(
+        {
+          "packages/x/src/Login.ts":
+            'import * as S from "effect/Schema"\nconst Login = S.Struct({ password: S.String })'
+        },
+        Effect.gen(function* () {
+          yield* onMain()
+          const found = yield* secretFields
+          return printed(render(secretFieldsSentence)(found))
+        })
+      )
+      expect(said).toContain(`err: packages/x/src/Login.ts:2  ${secretFieldsSpec.instead}`)
+    })
+  )
 
   it.effect(
     "refuses a place outside a named exception, with no ledger, and names the line with what to write",

@@ -54,6 +54,7 @@ import { docsMigrateOrigins, inheritedOrigins } from "./Origins.task.ts"
 import { docsMigratePacketGoals, docsPacketLinks, packetInverseCheck } from "./PacketGoals.task.ts"
 import { planChanges, planChangesSentence } from "./PlanChanges.check.ts"
 import { planStatus, planStatusSentence } from "./PlanStatus.check.ts"
+import { docsPacket, graphQuestions } from "./Questions.task.ts"
 import { docsRetype, retypeSentence } from "./Retype.task.ts"
 import { ruleChecks } from "./RuleChecks.check.ts"
 import { ruleChecksSentence } from "./RuleChecks.rules.ts"
@@ -202,6 +203,7 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
         const inverses = yield* packetInverseCheck()
         const inverseReport = yield* Effect.result(emit(identity<Line>)(inverses.findings))
         const types = yield* typesCheck({ origins: inherited, goalLists: inverses.inherited })
+        const questions = yield* Effect.result(graphQuestions(true))
         const unread = [
           ...A.filter(choiceFindings, ChoiceFinding.guards.Unread),
           ...A.map(A.filter(decisionFindings, DecisionsFinding.guards.ConfirmationRefused), ({ file }) => ({
@@ -218,6 +220,7 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
           )
         )
         yield* Effect.fromResult(inverseReport)
+        yield* Effect.fromResult(questions)
         yield* Effect.fromResult(links)
         return yield* Effect.fromResult(rest)
       })
@@ -289,7 +292,12 @@ const docsMapCommand = (root: () => Command.Command.Any) =>
  * nothing (goals/documents-graph, step 1); `docs check` refuses the two lists.
  */
 const docsGraphCommand = Command.make("graph", {}, () =>
-  withCorpus(Effect.flatMap(docsGraph(), emit(graphSentence)).pipe(Effect.andThen(fieldReport({ check: false }))))
+  withCorpus(
+    Effect.flatMap(docsGraph(), emit(graphSentence)).pipe(
+      Effect.andThen(fieldReport({ check: false })),
+      Effect.andThen(graphQuestions(false))
+    )
+  )
 ).pipe(
   Command.withShortDescription(
     "The documents of docs/, goals/, explorations/ and decisions/ read as one graph: counts, unparsed frontmatter and missing link targets and typed field counts; fails nothing"
@@ -336,6 +344,23 @@ const migratePacketGoalsCommand = Command.make(
     { does: "Preview the packet and specification edits" },
     { words: "--write", does: "Write the checked migration" }
   ])
+)
+
+/** Print one goal packet by its checked identifier. */
+const docsPacketCommand = Command.make(
+  "packet",
+  {
+    goal: Argument.String("goal").pipe(Argument.withDescription("The goal identifier, such as goals/forms"))
+  },
+  ({ goal }) => withCorpus(docsPacket(goal))
+).pipe(
+  Command.withShortDescription(
+    "Print the goal's documents, decisions that decide it or one of its steps, and cited frozen logs"
+  ),
+  Command.withDescription(
+    "Print each path once, in order. Include documents in the goal folder, decisions whose decides field names the goal or one of its numbered steps, and frozen logs cited by the goal specification or plan. A cited log is included whole."
+  ),
+  example({ words: "goals/forms", does: "Prints the forms goal's packet" })
 )
 
 /** Preview or apply the frontmatter origin migration. */
@@ -493,6 +518,7 @@ export const docsCommand = (root: () => Command.Command.Any) =>
       migrateOriginsCommand,
       migratePacketGoalsCommand,
       docsModelCommand,
+      docsPacketCommand,
       docsRetypeCommand
     ])
   )

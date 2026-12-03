@@ -107,7 +107,7 @@ export const makeBetterAuthClient = <NotLoaded>(
     password
   }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
     const client = yield* load
-    return yield* asked(() => client.signIn.email({ email: Redacted.value(email), password }))
+    return yield* asked(() => client.signIn.email({ email: Redacted.value(email), password: Redacted.value(password) }))
   }),
   signUp: Effect.fn("BetterAuthClient.signUp")(function* ({
     name,
@@ -115,7 +115,9 @@ export const makeBetterAuthClient = <NotLoaded>(
     password
   }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
     const client = yield* load
-    return yield* asked(() => client.signUp.email({ name, email: Redacted.value(email), password }))
+    return yield* asked(() =>
+      client.signUp.email({ name, email: Redacted.value(email), password: Redacted.value(password) })
+    )
   }),
   signOut: Effect.flatMap(load, (client) => asked(() => client.signOut())).pipe(
     Effect.withSpan("BetterAuthClient.signOut")

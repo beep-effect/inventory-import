@@ -241,6 +241,14 @@ export const linkFields = [
     targets: ["Term"],
     inverse: "narrower",
     property: O.some("skos:broader")
+  },
+  {
+    name: "decides",
+    schema: DocumentPath,
+    kind: "decides",
+    targets: ["Goal", "Step", "Exploration"],
+    inverse: "decided_by",
+    property: O.none<string>()
   }
 ] as const
 
@@ -680,7 +688,16 @@ export class TermFrontmatter extends S.Opaque<TermFrontmatter, { readonly brand:
   S.Struct({
     type: S.tag("Term").pipe(S.annotateKey({ description: "The document type" })),
     title: termText.pipe(S.annotateKey({ description: "The label of the term" })),
-    description: termText.pipe(S.annotateKey({ description: "The definition of the term" })),
+    description: termText.pipe(
+      S.annotateKey({ description: "The local definition, when the term has no vocabulary entry" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    vocabulary: termText.pipe(
+      S.annotateKey({ description: "The exact name of the ERP vocabulary entry that defines the term" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     section: termText.pipe(S.annotateKey({ description: "The heading the glossary prints it under" })),
     aliases: WordList.pipe(
       S.annotateKey({ description: "Other spellings of the term" }),
@@ -699,6 +716,12 @@ export class TermFrontmatter extends S.Opaque<TermFrontmatter, { readonly brand:
     )
   }).pipe(
     closedFields,
+    (schema) =>
+      schema.check(
+        S.makeFilter(({ description, vocabulary }) => O.isSome(description) !== O.isSome(vocabulary), {
+          expected: "exactly one of description and vocabulary"
+        })
+      ),
     $I.annoteSchema("TermFrontmatter", { description: "The label, definition and section of a glossary term" })
   )
 ) {}
@@ -708,7 +731,8 @@ export declare namespace TermFrontmatter {
   export interface Encoded {
     readonly type: "Term"
     readonly title: string
-    readonly description: string
+    readonly description?: string
+    readonly vocabulary?: string
     readonly section: string
     readonly aliases?: ReadonlyArray<string>
     readonly mistake?: string

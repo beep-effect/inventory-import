@@ -208,6 +208,13 @@ export const inventory = Effect.fn("Decisions.inventory")(function* (options?: {
   return { files: A.sort(files, Order.String), irregular: A.sort(irregular, Order.String) }
 })
 
+/** The frozen log inventory shared by the freeze check and packet membership. */
+export const frozenLogs = Effect.fn("Decisions.frozenLogs")(function* (): Effect.fn.Return<Frozen, RepoError, Repo> {
+  const repo = yield* Repo
+  const path = repo.join(repo.root, frozenPath)
+  return (yield* repo.exists(path)) ? yield* repo.json(Frozen)(path) : R.empty<string, string>()
+})
+
 /**
  * The frozen logs against their hashes, new logs, and each decision file's name and frontmatter.
  *
@@ -218,8 +225,7 @@ export const decisions = Effect.fn("Decisions.check")(function* (corpus?: {
   readonly graph: DocumentGraph
 }): Effect.fn.Return<ReadonlyArray<DecisionsFinding>, RepoError, Repo | FileSystem.FileSystem> {
   const repo = yield* Repo
-  const pinsFile = repo.join(repo.root, frozenPath)
-  const pins = (yield* repo.exists(pinsFile)) ? yield* repo.json(Frozen)(pinsFile) : R.empty<string, string>()
+  const pins = yield* frozenLogs()
   const { files, irregular } = yield* inventory({ members: corpus?.members })
   const frozen = yield* Effect.forEach(
     A.sort(R.keys(pins), Order.String),
