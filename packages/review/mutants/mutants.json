@@ -1,0 +1,666 @@
+{
+  "stories": [
+    "test/Draft/Review.test.ts",
+    "test/Draft/ReviewDecision.property.test.ts",
+    "test/Draft/UndoHistory.test.ts",
+    "test/Draft/TotalCells.property.test.ts",
+    "test/Draft/LongValues.test.ts",
+    "test/Draft/HeldFile.test.ts",
+    "test/Grid/GridWidths.test.ts",
+    "test/Grid/ReviewLayout.test.ts",
+    "test/Region/EmptyValues.test.ts",
+    "test/Region/ReservedKeys.test.ts",
+    "test/Region/ReviewRegion.atoms.test.ts"
+  ],
+  "sample": [
+    {
+      "key": "act-leaveout-nothing",
+      "why": "nothing, Act: a leave-out records nothing; the counts, the held line and the undo step see it"
+    },
+    {
+      "key": "act-keep-count",
+      "why": "field, Act: a keep's words count every rival, not the ones it left out; the twin decided on purpose shows it"
+    },
+    {
+      "key": "standing-own-decided",
+      "why": "check, Standing: a keep leaves out a twin the person decided on purpose, the rule a reader must not break"
+    },
+    {
+      "key": "groups-blocked",
+      "why": "check, Groups: a row that cannot be imported as written joins a one-press group and its bulk accept"
+    },
+    {
+      "key": "confirm-idle",
+      "why": "check, Confirm: with decisions open and nothing ready the button gives way to words saying there is nothing to import, instead of saying none is ready yet"
+    },
+    {
+      "key": "words-no-confidence",
+      "why": "check, DraftWords: a fix with no confidence becomes one press instead of a question"
+    },
+    {
+      "key": "values-counts-total",
+      "why": "field, values: the outcomes no longer add up to the rows in the file; the property and the footer see it"
+    }
+  ],
+  "mutants": [
+    {
+      "key": "act-history-200",
+      "target": "Act",
+      "kind": "check",
+      "file": "src/Draft/Act.rules.ts",
+      "anchors": ["const decide: {"],
+      "until": "/** A fix's column taken out of force",
+      "old": "A.takeRight([...state.undo, step], undoStepsKept)",
+      "new": "[...state.undo, step]",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["UndoHistory: edit 201 still saves: history keeps the newest 200 steps and every decision"]
+    },
+    {
+      "key": "act-redo-cleared",
+      "target": "Act",
+      "kind": "field",
+      "file": "src/Draft/Act.rules.ts",
+      "anchors": ["const decide: {"],
+      "until": "/** A fix's column taken out of force",
+      "old": "undoStepsKept), redo: [] }",
+      "new": "undoStepsKept), redo: state.redo }",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["ReviewLayout: any new decision empties the redo stack"]
+    },
+    {
+      "key": "act-accept-lift",
+      "target": "Act",
+      "kind": "field",
+      "file": "src/Draft/Act.rules.ts",
+      "anchors": ["const accept = (view: RowView): void => {"],
+      "until": "const label = write({",
+      "old": "lift: wasApplied })",
+      "new": "lift: false })",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: a group taken back is one group act even of one row, and its accept again lifts the undone fix",
+        "ReviewRegion.atoms: hands on one group act for the safe rows of a kind and leaves its guess undecided"
+      ]
+    },
+    {
+      "key": "act-acceptgroup-except",
+      "target": "Act",
+      "kind": "check",
+      "file": "src/Draft/Act.rules.ts",
+      "anchors": ["acceptGroup: ({ groupId, except }) =>"],
+      "until": "keep: ({ rowId }) =>",
+      "old": "          if (A.contains(except, rowId)) continue\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: a group typed to a new value has one edit patch and group accept respects exclusions",
+        "Review: a group accept leaves out the rows the person unticked",
+        "ReviewRegion.atoms: keeps a fix-group untick through saved progress and applies the fix only to the ticked rows"
+      ]
+    },
+    {
+      "key": "act-keep-count",
+      "target": "Act",
+      "kind": "field",
+      "file": "src/Draft/Act.rules.ts",
+      "anchors": ["keep: ({ rowId }) =>"],
+      "until": "chooseGroup: ({ groupId, value, except }) =>",
+      "old": "const left = rivalsLeftOut(rivals.value, d)",
+      "new": "const left = rivals.value.length",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["Review: a twin the person decided on purpose keeps its decision, and both rows wait"]
+    },
+    {
+      "key": "act-leaveout-nothing",
+      "target": "Act",
+      "kind": "nothing",
+      "file": "src/Draft/Act.rules.ts",
+      "anchors": ["leaveOut: ({ rowIds }) =>"],
+      "until": "putBack: ({ rowId }) =>",
+      "old": "          d.set(rowId, leaveOut(d.decisionOf(rowId)), leaving())\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: the button's number is the Ready count, and the held line is everything else",
+        "Review: keeps first-write order and undo focus when a bulk action touches a row twice",
+        "Review: a group accept skips a row the person typed a value into, and a row they left out",
+        "Review: leaving one copy out settles the other without asking again",
+        "Review: a kept row left out and put back is kept again, and its twin is left out for it again",
+        "Review: a press on one row is one row act, and on several rows one group act",
+        "Review: the import result says who decided each change, with the basis and confidence of a fix",
+        "ReviewLayout: undo moves a step to redo, redo moves it back, and each says what it did",
+        "ReviewLayout: lists each kind with rows left, keeps a finished one ticked, and its counts add up to Needs you",
+        "ReviewRegion.atoms: goes to the next kind on the work list when the kind the table chose by itself is finished",
+        "ReviewRegion.atoms: keeps the columns' parts while a decision changes no width, so the rows drawn are not drawn again",
+        "ReviewRegion.atoms: says why under Left out as under All, and gives a row left out for a kept row room for its two answers"
+      ]
+    },
+    {
+      "key": "act-edit-stored",
+      "target": "Act",
+      "kind": "check",
+      "file": "src/Draft/Act.rules.ts",
+      "anchors": ["edit: ({ rowId, column, value }) =>"],
+      "until": "revert: ({ rowId, column, how }) =>",
+      "old": "if (O.isNone(foundView) || RowView.isAnyOf([\"stored\", \"cannot\"])(foundView.value)) return \"\"",
+      "new": "if (O.isNone(foundView)) return \"\"",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: counts both blockers under Cannot import while only the fixable one takes an answer",
+        "ReviewLayout: cannot be left out or edited: there is nothing to decide"
+      ]
+    },
+    {
+      "key": "act-edit-nothing",
+      "target": "Act",
+      "kind": "nothing",
+      "file": "src/Draft/Act.rules.ts",
+      "anchors": ["edit: ({ rowId, column, value }) =>"],
+      "until": "revert: ({ rowId, column, how }) =>",
+      "old": "        d.set(\n          rowId,\n          O.match(decision, {\n            onNone: () => ReviewDecision.make({ edits: { [column]: value } }),\n            onSome: (decision) => ReviewDecision.make({ ...decision, edits: { ...decision.edits, [column]: value } })\n          }),\n          Patch.cases.edit.make({ kind: \"edit\", column, value })\n        )\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: a group accept skips a row the person typed a value into, and a row they left out",
+        "Review: keeping one copy leaves its twin out, but not a twin the person already gave a new SKU",
+        "Review: a twin the person decided on purpose keeps its decision, and both rows wait",
+        "Review: a row the caller's rule leaves out offers the kept row the caller names and a new value, and asks nothing",
+        "Review: a kept row reads Kept only while a row is left out for it",
+        "Review: a typed value is checked again by the caller's rule",
+        "Review: marks why a ready row is ready: fixed by a rule, or decided by the person",
+        "Review: counts both blockers under Cannot import while only the fixable one takes an answer",
+        "Review: quotes the held reason in one CSV field and uses the original cell",
+        "Review: undoes an applied rule fix, rejects a proposal in apply mode, and protects a typed value",
+        "Review: the import result says who decided each change, with the basis and confidence of a fix",
+        "Review: choices: nothing is proposed or picked for the person, and a pick is the person's own value",
+        "Review: undo survives the decisions being kept as a draft and started from again",
+        "TotalCells.property: completes proposal, typed, undone, redone and restored views without adding sparse output keys",
+        "UndoHistory: edit 201 still saves: history keeps the newest 200 steps and every decision",
+        "ReviewLayout: a redo right after an undo brings back exactly the decisions that were undone",
+        "ReviewLayout: an undo right after a redo takes the same decisions back again",
+        "ReviewLayout: any new decision empties the redo stack",
+        "ReservedKeys: a value typed in a column named `__proto__` is written and marked",
+        "ReviewRegion.atoms: ignores an older bulk toast while a newer decision is in force",
+        "ReviewRegion.atoms: opens on the first fixable blocker, retains the tab after fixing it, and opens ready files on All",
+        "ReviewRegion.atoms: drops a facet selection when an edit removes its last source spelling",
+        "ReviewRegion.atoms: hands an edit on once, as one row act with the row's whole decision"
+      ]
+    },
+    {
+      "key": "act-revert-typed",
+      "target": "Act",
+      "kind": "check",
+      "file": "src/Draft/Act.rules.ts",
+      "anchors": ["revert: ({ rowId, column, how }) =>"],
+      "until": "revertGroup: ({ groupId }) =>",
+      "old": " || isTypedMark(mark.value)",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: undoes an applied rule fix, rejects a proposal in apply mode, and protects a typed value"
+      ]
+    },
+    {
+      "key": "act-groupact-accept",
+      "target": "Act",
+      "kind": "check",
+      "file": "src/Draft/Act.rules.ts",
+      "anchors": ["export const isGroupAct"],
+      "until": "export const partsOf",
+      "old": "accept: () => rows > 1,",
+      "new": "accept: () => rows > 0,",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "ReviewRegion.atoms: makes a new step for every press, and hands on no act for an undo, a redo or a press that changes nothing"
+      ]
+    },
+    {
+      "key": "act-undo-focus",
+      "target": "Act",
+      "kind": "field",
+      "file": "src/Draft/Act.rules.ts",
+      "anchors": ["const travel: {"],
+      "until": "const without: {",
+      "old": "focus: step.focus",
+      "new": "focus: O.none()",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["ReviewLayout: undo moves a step to redo, redo moves it back, and each says what it did"]
+    },
+    {
+      "key": "standing-stored",
+      "target": "Standing",
+      "kind": "check",
+      "file": "src/Draft/Standing.rules.ts",
+      "anchors": ["const build: {"],
+      "until": "/** Every row as it stands now",
+      "old": "    if (ReviewRow.isStored(row))\n      return { row, status: \"stored\", cells: original, original, written: row.cells, marks: {} }\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: gives the exact footer variant and label when no rows are ready",
+        "ReviewLayout: counts apart, shows under All only, and is held with its own reason",
+        "ReviewLayout: cannot be left out or edited: there is nothing to decide"
+      ]
+    },
+    {
+      "key": "standing-own-decided",
+      "target": "Standing",
+      "kind": "check",
+      "file": "src/Draft/Standing.rules.ts",
+      "anchors": ["const build: {", "for (const candidate of open) {"],
+      "until": "/** Every row as it stands now",
+      "old": "if (!own && O.isSome(keptFor)) {",
+      "new": "if (O.isSome(keptFor)) {",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: a twin the person decided on purpose keeps its decision, and both rows wait",
+        "Review: a kept row still waiting names only the rival that still contends"
+      ]
+    },
+    {
+      "key": "standing-cannot",
+      "target": "Standing",
+      "kind": "check",
+      "file": "src/Draft/Standing.rules.ts",
+      "anchors": ["const build: {"],
+      "until": "/** Every row as it stands now",
+      "old": "      if (!fixable(problem.value.kind)) return { ...common, status: \"cannot\", problem: problem.value }\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: counts both blockers under Cannot import while only the fixable one takes an answer",
+        "Review: gives the exact footer variant and label when no rows are ready"
+      ]
+    },
+    {
+      "key": "standing-kept-reads",
+      "target": "Standing",
+      "kind": "check",
+      "file": "src/Draft/Standing.rules.ts",
+      "anchors": ["const build: {", "const decided: O.Option<Decided> = typed"],
+      "until": "/** Every row as it stands now",
+      "old": "remembersKeep(decision.value.place) && rivals.keeps(row.id)",
+      "new": "remembersKeep(decision.value.place)",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["Review: a kept row reads Kept only while a row is left out for it"]
+    },
+    {
+      "key": "standing-recheck",
+      "target": "Standing",
+      "kind": "check",
+      "file": "src/Draft/Standing.rules.ts",
+      "anchors": ["const build: {"],
+      "until": "/** Every row as it stands now",
+      "old": "if (typed && O.isSome(recheck))",
+      "new": "if (false)",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: a typed value is checked again by the caller's rule",
+        "Review: quotes the held reason in one CSV field and uses the original cell",
+        "Review: routes a group's cross-column choice to the destination in the patch, decision and recheck",
+        "TotalCells.property: completes proposal, typed, undone, redone and restored views without adding sparse output keys"
+      ]
+    },
+    {
+      "key": "standing-leaveout-remembers",
+      "target": "Standing",
+      "kind": "field",
+      "file": "src/Draft/Standing.rules.ts",
+      "anchors": ["export const leaveOut"],
+      "until": "export type Recheck",
+      "old": "place: leftOut(remembersKeep(decision.place))",
+      "new": "place: leftOut(false)",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["Review: a kept row left out and put back is kept again, and its twin is left out for it again"]
+    },
+    {
+      "key": "lines-queue-split",
+      "target": "Lines",
+      "kind": "check",
+      "file": "src/Draft/Lines.rules.ts",
+      "anchors": ["export function queue("],
+      "until": "export function nextProblem(",
+      "old": "(group) => !HashSet.has(split, group.id)",
+      "new": "() => true",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: the phone asks each thing once: a group is one decision until the person splits it",
+        "ReviewRegion.atoms: counts two opening decisions and three live decisions after a proposal group is split"
+      ]
+    },
+    {
+      "key": "lines-next-wrap",
+      "target": "Lines",
+      "kind": "check",
+      "file": "src/Draft/Lines.rules.ts",
+      "anchors": ["export function nextProblem("],
+      "until": "export function workList(",
+      "old": "A.get(list, ((index % list.length) + list.length) % list.length)",
+      "new": "A.get(list, index)",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["Review: moves to the next undecided row and wraps round"]
+    },
+    {
+      "key": "lines-worklist-seen",
+      "target": "Lines",
+      "kind": "check",
+      "file": "src/Draft/Lines.rules.ts",
+      "anchors": ["export function workList("],
+      "until": "export function nextKind(",
+      "old": "left > 0 || HashSet.has(input.seen, kind.id)",
+      "new": "left > 0",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "ReviewLayout: lists each kind with rows left, keeps a finished one ticked, and its counts add up to Needs you"
+      ]
+    },
+    {
+      "key": "lines-progress-floor",
+      "target": "Lines",
+      "kind": "check",
+      "file": "src/Draft/Lines.rules.ts",
+      "anchors": ["export const decided = "],
+      "old": "Math.max(0, progress.total - progress.left)",
+      "new": "progress.total - progress.left",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["ReviewLayout: counts phone progress through completion and when the queue grows"]
+    },
+    {
+      "key": "groups-blocked",
+      "target": "Groups",
+      "kind": "check",
+      "file": "src/Draft/Groups.rules.ts",
+      "anchors": ["export function waitingGroups("],
+      "until": "export const variantsText",
+      "old": "if (!RowView.guards.needs(view) || view.blocked) continue",
+      "new": "if (!RowView.guards.needs(view)) continue",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["Review: excludes a fixable blocker from a proposal group and its bulk accept"]
+    },
+    {
+      "key": "groups-largest-first",
+      "target": "Groups",
+      "kind": "field",
+      "file": "src/Draft/Groups.rules.ts",
+      "anchors": ["export function waitingGroups("],
+      "until": "export const variantsText",
+      "old": "A.sort(Order.mapInput(Order.flip(Order.Number), (group: FixGroup) => group.rowIds.length))",
+      "new": "A.sort(Order.mapInput(Order.Number, (group: FixGroup) => group.rowIds.length))",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: a group holds one change only, with a count per spelling",
+        "Review: puts each group's heading directly above its rows, and only its rows"
+      ]
+    },
+    {
+      "key": "groups-needs-kind",
+      "target": "Groups",
+      "kind": "check",
+      "file": "src/Draft/Groups.rules.ts",
+      "anchors": ["export function visible("],
+      "until": "export type Gathered",
+      "old": "(O.isNone(input.kind) || O.contains(input.kind, view.problem.kind))",
+      "new": "true",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: a problem kind narrows Needs you only",
+        "Review: puts each group's heading directly above its rows, and only its rows",
+        "ReviewRegion.atoms: goes to the next kind on the work list when the kind the table chose by itself is finished"
+      ]
+    },
+    {
+      "key": "confirm-unmatched",
+      "target": "Confirm",
+      "kind": "check",
+      "file": "src/Draft/Confirm.rules.ts",
+      "anchors": ["export function primary("],
+      "until": "const tabTally",
+      "old": "(column) => O.exists(column.match, ColumnMatch.guards.unmatched)",
+      "new": "() => false",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["Review: names the blocker when a column has no match"]
+    },
+    {
+      "key": "confirm-idle",
+      "target": "Confirm",
+      "kind": "check",
+      "file": "src/Draft/Confirm.rules.ts",
+      "anchors": ["export function primary("],
+      "until": "const tabTally",
+      "old": "          if (counts.needs + counts.blocked > 0) return Primary.Idle({ label: `No ${input.noun[1]} ready yet` })\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["Review: gives the exact footer variant and label when no rows are ready"]
+    },
+    {
+      "key": "confirm-decided-by",
+      "target": "Confirm",
+      "kind": "field",
+      "file": "src/Draft/Confirm.rules.ts",
+      "anchors": ["export function result("],
+      "old": "RowView.guards.out(view) ? \"person\"",
+      "new": "RowView.guards.out(view) ? \"nobody\"",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["Review: the import result says who decided each change, with the basis and confidence of a fix"]
+    },
+    {
+      "key": "confirm-kept",
+      "target": "Confirm",
+      "kind": "field",
+      "file": "src/Draft/Confirm.rules.ts",
+      "anchors": ["export function result("],
+      "old": "kept: O.contains(view.decided, \"kept\")",
+      "new": "kept: false",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["Review: the import result marks the row kept over its twin, and no other"]
+    },
+    {
+      "key": "words-reason-own",
+      "target": "DraftWords",
+      "kind": "check",
+      "file": "src/Draft/DraftWords.rules.ts",
+      "anchors": ["export const reasonOf = "],
+      "until": "export function heldLines(",
+      "old": "    if (O.isSome(problem.reason) && Str.isNonEmpty(problem.reason.value)) return problem.reason.value\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "HeldFile: ends every line with CRLF, the last one too, and quotes a cell with a comma, a quote, a line feed or a carriage return",
+        "HeldFile: reads back as the same cells, without the byte-order mark, as text and as the bytes saved",
+        "Review: names the explicit reason, fix evidence, kind help and kind label in that order",
+        "Review: exports each held row with its own reason and leaves ready rows out",
+        "Review: quotes the held reason in one CSV field and uses the original cell"
+      ]
+    },
+    {
+      "key": "words-out-blank",
+      "target": "DraftWords",
+      "kind": "check",
+      "file": "src/Draft/DraftWords.rules.ts",
+      "anchors": ["export const reasonOf = "],
+      "until": "export function heldLines(",
+      "old": "O.match(O.filter(view.leftOut, isSaid), {",
+      "new": "O.match(view.leftOut, {",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["EmptyValues: a blank left-out reason is absent: the Reason cell says the status word"]
+    },
+    {
+      "key": "words-no-confidence",
+      "target": "DraftWords",
+      "kind": "check",
+      "file": "src/Draft/DraftWords.rules.ts",
+      "anchors": ["export const choicesOf = "],
+      "until": "export const valueText",
+      "old": "onNone: () => true, onSome: Confidence.is.low",
+      "new": "onNone: () => false, onSome: Confidence.is.low",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "LongValues: a group never offers an alternative longer than a cell as a button, and keeps the others in order",
+        "Review: is a question between its value and the alternatives, as a low one is"
+      ]
+    },
+    {
+      "key": "words-long-alternative",
+      "target": "DraftWords",
+      "kind": "check",
+      "file": "src/Draft/DraftWords.rules.ts",
+      "anchors": ["export const choicesOf = "],
+      "until": "export const valueText",
+      "old": "A.filter(fix.why.alternatives, S.is(CellText))",
+      "new": "fix.why.alternatives",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "LongValues: a group never offers an alternative longer than a cell as a button, and keeps the others in order"
+      ]
+    },
+    {
+      "key": "words-column-for",
+      "target": "DraftWords",
+      "kind": "field",
+      "file": "src/Draft/DraftWords.rules.ts",
+      "anchors": ["export const columnFor = "],
+      "until": "/** A number as a cell writes it plainly",
+      "old": "onSome: (column) => column }",
+      "new": "onSome: () => fix.column }",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: uses the first choice position and falls back when its label or target is absent",
+        "Review: routes a group's cross-column choice to the destination in the patch, decision and recheck"
+      ]
+    },
+    {
+      "key": "grid-actions-readonly",
+      "target": "GridWidths",
+      "kind": "check",
+      "file": "src/Grid/GridWidths.rules.ts",
+      "anchors": ["export const actionsFit = "],
+      "old": "  if (input.readOnly) return actionsQuiet\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "GridWidths: a review open only to look gives its actions column the quiet width: it has no answers to press"
+      ]
+    },
+    {
+      "key": "grid-actions-rival",
+      "target": "GridWidths",
+      "kind": "check",
+      "file": "src/Grid/GridWidths.rules.ts",
+      "anchors": ["export const actionsFit = "],
+      "old": " || O.isSome(rivalOf(entry.view))",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "ReviewRegion.atoms: says why under Left out as under All, and gives a row left out for a kept row room for its two answers"
+      ]
+    },
+    {
+      "key": "grid-actions-least",
+      "target": "GridWidths",
+      "kind": "check",
+      "file": "src/Grid/GridWidths.rules.ts",
+      "anchors": ["export const actionsFit = "],
+      "old": "Math.max(actionsLeast, Math.ceil(widest + actionsChrome))",
+      "new": "Math.ceil(widest + actionsChrome)",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "ReviewRegion.atoms: says why under Left out as under All, and gives a row left out for a kept row room for its two answers"
+      ]
+    },
+    {
+      "key": "grid-status-most",
+      "target": "GridWidths",
+      "kind": "check",
+      "file": "src/Grid/GridWidths.rules.ts",
+      "anchors": ["export const statusFit = "],
+      "until": "const xsHint",
+      "old": "Math.ceil(Math.min(statusMost, widest + cellChrome))",
+      "new": "Math.ceil(widest + cellChrome)",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["GridWidths: a long problem label never makes the Status column wider than 200 px"]
+    },
+    {
+      "key": "values-counts-total",
+      "target": "values",
+      "kind": "field",
+      "file": "src/Draft/values/Counts.value.ts",
+      "anchors": ["export const completeCounts = "],
+      "until": "/** How many rows stand where.",
+      "old": "total: needs + cannot + parts.ready + parts.out + parts.stored",
+      "new": "total: needs + cannot + parts.ready + parts.out",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: gives the exact footer variant and label when no rows are ready",
+        "ReviewDecision.property: completes 50 Counts cases with seed 0",
+        "ReviewDecision.property: completes 50 Counts cases with seed 1",
+        "ReviewLayout: counts apart, shows under All only, and is held with its own reason"
+      ]
+    },
+    {
+      "key": "values-protects-rival",
+      "target": "values",
+      "kind": "check",
+      "file": "src/Draft/values/ReviewDecision.value.ts",
+      "anchors": ["static readonly protectsRival"],
+      "old": " || !R.isEmptyRecord(d.edits)",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: keeping one copy leaves its twin out, but not a twin the person already gave a new SKU",
+        "Review: a twin the person decided on purpose keeps its decision, and both rows wait",
+        "Review: a kept row reads Kept only while a row is left out for it"
+      ]
+    },
+    {
+      "key": "values-weak-guess",
+      "target": "values",
+      "kind": "check",
+      "file": "src/Region/values/Fix.value.ts",
+      "anchors": ["static readonly weakGuess"],
+      "old": "O.exists(fix.by, FixSource.is.model) && ",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["Review: is never a row's one-press answer: only a model's low guess is held back for typing"]
+    }
+  ]
+}

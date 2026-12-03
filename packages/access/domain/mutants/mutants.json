@@ -1,0 +1,739 @@
+{
+  "stories": [
+    "test/People.test.ts",
+    "test/Session.test.ts",
+    "test/Activity.test.ts",
+    "test/Rules.test.ts",
+    "test/SignUp.test.ts",
+    "test/StagePassword.test.ts",
+    "test/Memory.property.test.ts",
+    "test/Values.property.test.ts"
+  ],
+  "sample": [
+    {
+      "key": "add-admin",
+      "why": "check, story: the admin role on adding removed; an editor or a viewer adds people, and the People story refuses both"
+    },
+    {
+      "key": "change-member",
+      "why": "field, story: a change of role written on the admin who asks, not on the member named; the last admin and two-admin stories see it"
+    },
+    {
+      "key": "store-find-org",
+      "why": "check, story: the store finds a member in any organization; a change or removal reaches another organization's member, which the cross-organization story refuses"
+    },
+    {
+      "key": "lastadmin-self",
+      "why": "check, story: the last-admin rule counts the member who is leaving; the only admin steps down, held by the rule's property and the People story"
+    },
+    {
+      "key": "directory-stillin",
+      "why": "check, story: a removed member is still found as current and keeps acting; the last admin story reads them gone"
+    },
+    {
+      "key": "remove-nothing",
+      "why": "nothing, story: a removal answered done with nothing written; the person stays and no line is recorded"
+    },
+    {
+      "key": "signup-invited-contains",
+      "why": "check, story: an invitation list admits any email; closed sign-up (decision infra I8) opens to everyone"
+    }
+  ],
+  "mutants": [
+    {
+      "key": "add-admin",
+      "target": "People",
+      "kind": "check",
+      "file": "src/People/People.handler.ts",
+      "anchors": ["export const addPerson"],
+      "until": "const store",
+      "old": "  const actor = yield* requireRole(\"admin\")\n",
+      "new": "  const actor = yield* CurrentActor\n",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["People: everyone sees the list; only an admin adds, and an add is one audit line"]
+    },
+    {
+      "key": "add-editor",
+      "target": "People",
+      "kind": "check",
+      "file": "src/People/People.handler.ts",
+      "anchors": ["export const addPerson"],
+      "until": "const store",
+      "old": "requireRole(\"admin\")",
+      "new": "requireRole(\"editor\")",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["People: everyone sees the list; only an admin adds, and an add is one audit line"]
+    },
+    {
+      "key": "change-admin",
+      "target": "People",
+      "kind": "check",
+      "file": "src/People/People.handler.ts",
+      "anchors": ["export const changeRole"],
+      "until": "const store",
+      "old": "  const actor = yield* requireRole(\"admin\")\n",
+      "new": "  const actor = yield* CurrentActor\n",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["People: refuses editors and viewers and preserves the target role and audit trail"]
+    },
+    {
+      "key": "remove-admin",
+      "target": "People",
+      "kind": "check",
+      "file": "src/People/People.handler.ts",
+      "anchors": ["export const removePerson"],
+      "until": "const store",
+      "old": "  const actor = yield* requireRole(\"admin\")\n",
+      "new": "  const actor = yield* CurrentActor\n",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["People: cannot be demoted or removed; with a second admin the first steps down"]
+    },
+    {
+      "key": "add-noaccount",
+      "target": "People",
+      "kind": "check",
+      "file": "src/People/People.handler.ts",
+      "anchors": ["export const addPerson"],
+      "until": "const random",
+      "old": "  if (O.isNone(account)) return Result.fail(noAccount(command.email)) satisfies AddPersonOutcome\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["People: everyone sees the list; only an admin adds, and an add is one audit line"]
+    },
+    {
+      "key": "add-same-role",
+      "target": "People",
+      "kind": "check",
+      "file": "src/People/People.handler.ts",
+      "anchors": ["export const addPerson", "alreadyMember: ({ existing })"],
+      "until": "onSome:",
+      "old": "(person) => person.role === command.role",
+      "new": "() => true",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: everyone sees the list; only an admin adds, and an add is one audit line",
+        "People: names the existing viewer role and leaves one membership and one audit line"
+      ]
+    },
+    {
+      "key": "add-write-role",
+      "target": "People",
+      "kind": "field",
+      "file": "src/People/People.handler.ts",
+      "anchors": ["export const addPerson", "AddPersonWrite.make({"],
+      "until": "})",
+      "old": "role: command.role",
+      "new": "role: \"admin\"",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: everyone sees the list; only an admin adds, and an add is one audit line",
+        "People: links the account to a distinct membership and opens each chosen organization",
+        "People: names the existing viewer role and leaves one membership and one audit line"
+      ]
+    },
+    {
+      "key": "audit-organization",
+      "target": "People",
+      "kind": "field",
+      "file": "src/People/People.handler.ts",
+      "anchors": ["const auditLine", "Activity.make({"],
+      "until": "})",
+      "old": "organizationId: actor.organizationId,",
+      "new": "organizationId: actor.id,",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: everyone sees the list; only an admin adds, and an add is one audit line",
+        "People: links the account to a distinct membership and opens each chosen organization",
+        "People: names the existing viewer role and leaves one membership and one audit line",
+        "People: refuses the later change, naming the admin who is left, and records only the first",
+        "People: cannot be demoted or removed; with a second admin the first steps down",
+        "People: creates a new sign-in membership and preserves the retired one",
+        "People: lets one linked admin leave while another remains and records one removal"
+      ]
+    },
+    {
+      "key": "audit-actorid",
+      "target": "People",
+      "kind": "field",
+      "file": "src/People/People.handler.ts",
+      "anchors": ["const auditLine", "Activity.make({"],
+      "until": "})",
+      "old": "actorId: actor.id,",
+      "new": "actorId: MemberId.make(id),",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["People: everyone sees the list; only an admin adds, and an add is one audit line"]
+    },
+    {
+      "key": "audit-actorname",
+      "target": "People",
+      "kind": "field",
+      "file": "src/People/People.handler.ts",
+      "anchors": ["const auditLine", "Activity.make({"],
+      "until": "})",
+      "old": "actorName: actor.name,",
+      "new": "actorName: actor.organizationName,",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["People: everyone sees the list; only an admin adds, and an add is one audit line"]
+    },
+    {
+      "key": "audit-detail",
+      "target": "People",
+      "kind": "field",
+      "file": "src/People/People.handler.ts",
+      "anchors": ["const auditLine", "Activity.make({"],
+      "until": "})",
+      "old": "detail: said.detail,",
+      "new": "detail: said.action,",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: everyone sees the list; only an admin adds, and an add is one audit line",
+        "People: names the existing viewer role and leaves one membership and one audit line",
+        "People: cannot be demoted or removed; with a second admin the first steps down",
+        "People: creates a new sign-in membership and preserves the retired one",
+        "People: lets one linked admin leave while another remains and records one removal"
+      ]
+    },
+    {
+      "key": "person-notfound",
+      "target": "People",
+      "kind": "check",
+      "file": "src/People/People.handler.ts",
+      "anchors": ["const personNamed"],
+      "until": "export const changeRole",
+      "old": "    if (O.isNone(found)) return yield* PersonNotFound.make({ reason: personNotFoundSentence })\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: cannot be demoted or removed; with a second admin the first steps down",
+        "People: refuses both writes and keeps the other organization's viewer and both audit trails intact"
+      ]
+    },
+    {
+      "key": "change-to",
+      "target": "People",
+      "kind": "field",
+      "file": "src/People/People.handler.ts",
+      "anchors": ["export const changeRole"],
+      "until": "export const removePerson",
+      "old": "  const to = change.command.role\n",
+      "new": "  const to = \"admin\"\n",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: refuses the later change, naming the admin who is left, and records only the first",
+        "People: cannot be demoted or removed; with a second admin the first steps down"
+      ]
+    },
+    {
+      "key": "change-member",
+      "target": "People",
+      "kind": "field",
+      "file": "src/People/People.handler.ts",
+      "anchors": ["export const changeRole", "SetRoleWrite.make({"],
+      "until": "})",
+      "old": "member: change.member",
+      "new": "member: actor.id",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: refuses the later change, naming the admin who is left, and records only the first",
+        "People: cannot be demoted or removed; with a second admin the first steps down",
+        "People: lets one linked admin leave while another remains and records one removal"
+      ]
+    },
+    {
+      "key": "change-lastadmin-organization",
+      "target": "People",
+      "kind": "field",
+      "file": "src/People/People.handler.ts",
+      "anchors": ["export const changeRole", "lastAdmin: () =>"],
+      "until": "missing:",
+      "old": "organization: actor.organizationName",
+      "new": "organization: before.name",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: refuses the later change, naming the admin who is left, and records only the first",
+        "People: cannot be demoted or removed; with a second admin the first steps down"
+      ]
+    },
+    {
+      "key": "change-lastadmin-person",
+      "target": "People",
+      "kind": "field",
+      "file": "src/People/People.handler.ts",
+      "anchors": ["export const changeRole", "lastAdmin: () =>"],
+      "until": "missing:",
+      "old": "person: before.name",
+      "new": "person: actor.name",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["People: refuses the later change, naming the admin who is left, and records only the first"]
+    },
+    {
+      "key": "change-missing",
+      "target": "People",
+      "kind": "check",
+      "file": "src/People/People.handler.ts",
+      "anchors": ["export const changeRole", "missing: () =>"],
+      "until": "export const removePerson",
+      "old": " Effect.fail(PersonNotFound.make({ reason: personNotFoundSentence }))",
+      "new": " Effect.succeed(before)",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["People: refuses a role change when the member disappears after the read"]
+    },
+    {
+      "key": "change-nothing",
+      "target": "People",
+      "kind": "nothing",
+      "file": "src/People/People.handler.ts",
+      "anchors": ["export const changeRole"],
+      "until": "export const removePerson",
+      "old": "  const write = yield* store.setRole(SetRoleWrite.make({ member: change.member, role: to, lines }))\n",
+      "new": "  const write = RoleWrite.cases.changed.make({ person: before })\n",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: refuses the later change, naming the admin who is left, and records only the first",
+        "People: cannot be demoted or removed; with a second admin the first steps down",
+        "People: lets one linked admin leave while another remains and records one removal",
+        "People: refuses a role change when the member disappears after the read"
+      ]
+    },
+    {
+      "key": "remove-member",
+      "target": "People",
+      "kind": "field",
+      "file": "src/People/People.handler.ts",
+      "anchors": ["export const removePerson", "RemovePersonWrite.make({"],
+      "until": "})",
+      "old": "member, audit",
+      "new": "member: actor.id, audit",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: cannot be demoted or removed; with a second admin the first steps down",
+        "People: creates a new sign-in membership and preserves the retired one"
+      ]
+    },
+    {
+      "key": "remove-missing",
+      "target": "People",
+      "kind": "check",
+      "file": "src/People/People.handler.ts",
+      "anchors": ["export const removePerson", "missing: () =>"],
+      "old": " Effect.fail(PersonNotFound.make({ reason: personNotFoundSentence }))",
+      "new": " Effect.void",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["People: refuses removal when the member disappears after the read"]
+    },
+    {
+      "key": "remove-nothing",
+      "target": "People",
+      "kind": "nothing",
+      "file": "src/People/People.handler.ts",
+      "anchors": ["export const removePerson"],
+      "old": "  const write = yield* store.remove(RemovePersonWrite.make({ member, audit }))\n",
+      "new": "  const write = RemoveWrite.cases.removed.make({})\n",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: cannot be demoted or removed; with a second admin the first steps down",
+        "People: creates a new sign-in membership and preserves the retired one",
+        "People: lets one linked admin leave while another remains and records one removal",
+        "People: refuses removal when the member disappears after the read"
+      ]
+    },
+    {
+      "key": "lastadmin-notadmin",
+      "target": "LastAdmin",
+      "kind": "check",
+      "file": "src/People/LastAdmin.rules.ts",
+      "anchors": ["export const keepsAnAdmin"],
+      "until": "export const lastAdminSentence",
+      "old": "  if (O.isNone(now) || now.value.role !== \"admin\") return true\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["Rules: a member who is not an admin can always change or go; the only admin cannot"]
+    },
+    {
+      "key": "lastadmin-stays-admin",
+      "target": "LastAdmin",
+      "kind": "check",
+      "file": "src/People/LastAdmin.rules.ts",
+      "anchors": ["export const keepsAnAdmin"],
+      "until": "export const lastAdminSentence",
+      "old": "  if (O.isSome(change.next) && change.next.value === \"admin\") return true\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: cannot be demoted or removed; with a second admin the first steps down",
+        "Rules: a linked admin can change or leave exactly when a linked admin remains",
+        "Rules: a member who is not an admin can always change or go; the only admin cannot"
+      ]
+    },
+    {
+      "key": "lastadmin-self",
+      "target": "LastAdmin",
+      "kind": "check",
+      "file": "src/People/LastAdmin.rules.ts",
+      "anchors": ["export const keepsAnAdmin"],
+      "until": "export const lastAdminSentence",
+      "old": "candidate.memberId !== change.member && ",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: refuses the later change, naming the admin who is left, and records only the first",
+        "People: cannot be demoted or removed; with a second admin the first steps down",
+        "Rules: a linked admin can change or leave exactly when a linked admin remains",
+        "Rules: a member who is not an admin can always change or go; the only admin cannot"
+      ]
+    },
+    {
+      "key": "lastadmin-role",
+      "target": "LastAdmin",
+      "kind": "check",
+      "file": "src/People/LastAdmin.rules.ts",
+      "anchors": ["export const keepsAnAdmin"],
+      "until": "export const lastAdminSentence",
+      "old": " && candidate.role === \"admin\"",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: refuses the later change, naming the admin who is left, and records only the first",
+        "People: cannot be demoted or removed; with a second admin the first steps down",
+        "Rules: a linked admin can change or leave exactly when a linked admin remains",
+        "Rules: a member who is not an admin can always change or go; the only admin cannot"
+      ]
+    },
+    {
+      "key": "lastadmin-linked",
+      "target": "LastAdmin",
+      "kind": "check",
+      "file": "src/People/LastAdmin.rules.ts",
+      "anchors": ["export const keepsAnAdmin"],
+      "until": "export const lastAdminSentence",
+      "old": " && candidate.linked",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: cannot be demoted or removed; with a second admin the first steps down",
+        "Rules: a linked admin can change or leave exactly when a linked admin remains",
+        "Rules: a member who is not an admin can always change or go; the only admin cannot"
+      ]
+    },
+    {
+      "key": "store-find-org",
+      "target": "PeopleStore",
+      "kind": "check",
+      "file": "src/People/PeopleStore.port.ts",
+      "anchors": ["const found: {"],
+      "until": "const list:",
+      "old": "(row) => MemoryMembership.isCurrentIn(row, organization) && row.member.id === member",
+      "new": "(row) => !MembershipLink.guards.removed(row.link) && row.member.id === member",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: refuses both writes and keeps the other organization's viewer and both audit trails intact"
+      ]
+    },
+    {
+      "key": "store-list-org",
+      "target": "PeopleStore",
+      "kind": "check",
+      "file": "src/People/PeopleStore.port.ts",
+      "anchors": ["const inOrganization: {"],
+      "until": "const candidates:",
+      "old": "(row) => MemoryMembership.isCurrentIn(row, organization)",
+      "new": "(row) => !MembershipLink.guards.removed(row.link)",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: everyone sees the list; only an admin adds, and an add is one audit line",
+        "People: reads everyone by name whatever order they joined in, as D1 lists them",
+        "People: cannot be demoted or removed; with a second admin the first steps down"
+      ]
+    },
+    {
+      "key": "store-candidates-org",
+      "target": "PeopleStore",
+      "kind": "check",
+      "file": "src/People/PeopleStore.port.ts",
+      "anchors": ["const candidates: {"],
+      "until": "const found:",
+      "old": "A.filter(state.memberships, (row) => row.member.organizationId === organization)",
+      "new": "state.memberships",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: refuses the later change, naming the admin who is left, and records only the first",
+        "People: cannot be demoted or removed; with a second admin the first steps down"
+      ]
+    },
+    {
+      "key": "store-add-existing",
+      "target": "PeopleStore",
+      "kind": "check",
+      "file": "src/People/PeopleStore.port.ts",
+      "anchors": ["const add: PeopleStoreShape"],
+      "until": "const setRole:",
+      "old": "          if (O.isSome(existing)) {\n            return [AddWrite.cases.alreadyMember.make({ existing: O.some(personOf(state, existing.value)) }), state]\n          }\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: everyone sees the list; only an admin adds, and an add is one audit line",
+        "People: names the existing viewer role and leaves one membership and one audit line"
+      ]
+    },
+    {
+      "key": "store-add-existing-org",
+      "target": "PeopleStore",
+      "kind": "check",
+      "file": "src/People/PeopleStore.port.ts",
+      "anchors": ["const add: PeopleStoreShape"],
+      "until": "const setRole:",
+      "old": "MemoryMembership.isCurrentIn(row, organization) && MemoryMembership.isLinkedTo(row, write.account.userId)",
+      "new": "!MembershipLink.guards.removed(row.link) && MemoryMembership.isLinkedTo(row, write.account.userId)",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["People: links the account to a distinct membership and opens each chosen organization"]
+    },
+    {
+      "key": "store-setrole-missing",
+      "target": "PeopleStore",
+      "kind": "check",
+      "file": "src/People/PeopleStore.port.ts",
+      "anchors": ["const setRole: PeopleStoreShape"],
+      "until": "const remove:",
+      "old": "            if (O.isNone(row)) return [RoleWrite.cases.missing.make({}), state]\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: refuses a second removal and a change of role on the removed member, and records the one removal"
+      ]
+    },
+    {
+      "key": "store-setrole-lastadmin",
+      "target": "PeopleStore",
+      "kind": "check",
+      "file": "src/People/PeopleStore.port.ts",
+      "anchors": ["const setRole: PeopleStoreShape"],
+      "until": "const remove:",
+      "old": "            if (!allowed) return [RoleWrite.cases.lastAdmin.make({}), state]\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: refuses the later change, naming the admin who is left, and records only the first",
+        "People: cannot be demoted or removed; with a second admin the first steps down"
+      ]
+    },
+    {
+      "key": "store-linefor-same",
+      "target": "PeopleStore",
+      "kind": "check",
+      "file": "src/People/PeopleStore.port.ts",
+      "anchors": ["export const lineFor"],
+      "until": "export class RemovePersonWrite",
+      "old": "stored === write.role",
+      "new": "false",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: record one change for two identical requests, named by the role the member held when it landed",
+        "People: cannot be demoted or removed; with a second admin the first steps down"
+      ]
+    },
+    {
+      "key": "store-remove-missing",
+      "target": "PeopleStore",
+      "kind": "check",
+      "file": "src/People/PeopleStore.port.ts",
+      "anchors": ["const remove: PeopleStoreShape"],
+      "until": "return PeopleStore.of",
+      "old": "            if (O.isNone(row)) return [RemoveWrite.cases.missing.make({}), state]\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: refuses a second removal and a change of role on the removed member, and records the one removal"
+      ]
+    },
+    {
+      "key": "store-remove-lastadmin",
+      "target": "PeopleStore",
+      "kind": "check",
+      "file": "src/People/PeopleStore.port.ts",
+      "anchors": ["const remove: PeopleStoreShape"],
+      "until": "return PeopleStore.of",
+      "old": "            if (!allowed) return [RemoveWrite.cases.lastAdmin.make({}), state]\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["People: cannot be demoted or removed; with a second admin the first steps down"]
+    },
+    {
+      "key": "store-remove-retire",
+      "target": "PeopleStore",
+      "kind": "nothing",
+      "file": "src/People/PeopleStore.port.ts",
+      "anchors": ["const remove: PeopleStoreShape"],
+      "until": "return PeopleStore.of",
+      "old": "const gone = MemoryMembership.retire(row.value)",
+      "new": "const gone = row.value",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: refuses a second removal and a change of role on the removed member, and records the one removal",
+        "People: cannot be demoted or removed; with a second admin the first steps down",
+        "People: creates a new sign-in membership and preserves the retired one",
+        "People: lets one linked admin leave while another remains and records one removal"
+      ]
+    },
+    {
+      "key": "session-signedout",
+      "target": "Session",
+      "kind": "check",
+      "file": "src/Session/Session.handler.ts",
+      "anchors": ["export const actorOf"],
+      "until": "export const sessionState",
+      "old": "  if (O.isNone(user)) return yield* NotSignedIn.make({ reason: signInSentence })\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["Session: nobody signed in: sign in to continue, and an answer with nothing but the features"]
+    },
+    {
+      "key": "session-noactor-reason",
+      "target": "Session",
+      "kind": "field",
+      "file": "src/Session/Session.handler.ts",
+      "anchors": ["export const actorOf"],
+      "until": "export const sessionState",
+      "old": "noActorSentence(chose)",
+      "new": "noActorSentence(!chose)",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: cannot be demoted or removed; with a second admin the first steps down",
+        "Session: signed up and in no organization: said so, and the answer has an email and no actor"
+      ]
+    },
+    {
+      "key": "directory-active-org",
+      "target": "MemberDirectory",
+      "kind": "check",
+      "file": "src/Session/MemberDirectory.port.ts",
+      "anchors": ["const actorFor: MemberDirectoryShape"],
+      "until": "const organizationsOf:",
+      "old": " || row.member.organizationId === user.active.value",
+      "new": " || true",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "People: links the account to a distinct membership and opens each chosen organization",
+        "People: cannot be demoted or removed; with a second admin the first steps down",
+        "Session: signed up and in no organization: said so, and the answer has an email and no actor",
+        "Session: defaults to the earliest membership, honors an explicit choice and preserves the account offer"
+      ]
+    },
+    {
+      "key": "directory-stillin",
+      "target": "MemberDirectory",
+      "kind": "check",
+      "file": "src/Session/MemberDirectory.port.ts",
+      "anchors": ["const stillIn: MemberDirectoryShape"],
+      "until": "return MemberDirectory.of",
+      "old": "MemoryMembership.isCurrentIn(row, member.organizationId) && ",
+      "new": "row.member.organizationId === member.organizationId && ",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["People: cannot be demoted or removed; with a second admin the first steps down"]
+    },
+    {
+      "key": "signup-invited-contains",
+      "target": "SignUp",
+      "kind": "check",
+      "file": "src/Session/values/SignUpRule.value.ts",
+      "anchors": ["allows: schema.match({"],
+      "until": "offer:",
+      "old": "A.contains(emails, email)",
+      "new": "true",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "SignUp: opens only an exact open setting and closes empty or mistyped settings",
+        "SignUp: admits only named emails after the boundary trims and folds case"
+      ]
+    },
+    {
+      "key": "signup-open-alone",
+      "target": "SignUp",
+      "kind": "check",
+      "file": "src/Session/values/SignUpSetting.value.ts",
+      "anchors": ["const SignUpCodec"],
+      "until": "encode:",
+      "old": "words.length === 1 && words[0] === \"open\"",
+      "new": "A.contains(words, \"open\")",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "SignUp: opens only an exact open setting and closes empty or mistyped settings",
+        "SignUp: normalizes repeated separators, Unicode whitespace and duplicate email case without widening signup"
+      ]
+    },
+    {
+      "key": "stage-repository-refused",
+      "target": "StagePassword",
+      "kind": "check",
+      "file": "src/Session/StagePassword.rules.ts",
+      "anchors": ["export const passwordToVerify"],
+      "old": "return isRepository ? O.none() : O.some(input.typed)",
+      "new": "return O.some(input.typed)",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "StagePassword: is nothing when the repository's password is typed on a stage with its own: refused without a look",
+        "StagePassword: stage password selection agrees with exact text equality"
+      ]
+    },
+    {
+      "key": "audit-trail-org",
+      "target": "AuditTrail",
+      "kind": "check",
+      "file": "src/Activity/AuditTrailStore.port.ts",
+      "anchors": ["const belongsTo"],
+      "until": "\n",
+      "old": "(line: Activity) => line.organizationId === organization",
+      "new": "(_line: Activity) => true",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Activity: counts all tenant lines and returns exactly the newest 500 for that tenant, by time whatever the append order",
+        "Activity: counts zero when only another organization has activity",
+        "People: everyone sees the list; only an admin adds, and an add is one audit line"
+      ]
+    }
+  ]
+}

@@ -7,9 +7,9 @@ name: Proofs, every night
 # changed under them (the runner's image, a solver that answers otherwise) shows here. Six jobs: the proofs, the
 # search and the fold; the walks; the review's mutants but the slow one; the slow one alone; the usage model's
 # mutants; the mutants of the packages with no proof (the contracts, the access domain, the review). A failure of any
-# of them opens one issue, or adds a comment to it while it is open (`bun run beep ci nightly-failed`, through `gh api`; each job installs
-# first, so the step can run). GitHub turns a schedule off, without a word, after 60 days in which
-# a public repository had no commit: turn it on again from the Actions tab, or with `gh workflow enable`.
+# of them opens one issue, or adds a comment to it while it is open (`bun run beep ci nightly-failed`, through
+# `gh api`; each job installs first, so the step can run). GitHub turns a schedule off, without a word, after 60 days
+# in which a public repository had no commit: turn it on again from the Actions tab, or with `gh workflow enable`.
 on:
   schedule:
     - cron: "23 8 * * *"
@@ -211,7 +211,7 @@ jobs:
       - run: bun install --frozen-lockfile
       # The runner is called without turbo here, so the check its task waits for is run by name: what is installed
       # holds the repository's patches, or the mutant would be proved against the library as published.
-      - run: bun run patches:installed
+      - run: bun run beep patches installed
       - name: Run the slow mutant
         timeout-minutes: 130
         run: bun run beep mutants packages/catalog/domain --only row-open --jobs 1 --nice 0 --proof-limit 6000 --timeout 6600

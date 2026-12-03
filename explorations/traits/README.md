@@ -2,10 +2,10 @@
 type: Exploration
 title: Traits
 description: Whether Traits (reusable agent preferences stored as Markdown and checked by a decision model through MCP) is set up here, and how it sits beside the laws, the standards and the effect-first, schema-first and crispen skills.
-status: active
-stage: shape
-next: Benjamin says whether the brief matches; then the goal `traits` is seeded
-goals: []
+status: graduated
+stage: graduated
+next: the goal `traits` is built in one session and one pull request; nothing of it is started
+goals: [traits]
 ---
 
 # Traits
@@ -19,9 +19,10 @@ file each in `decisions/`.
 
 ## Open questions
 
-One: whether the [brief](BRIEF.md) matches. Deferred, each with its reason in the brief's last section: the
-launcher's install at session start, a larger corpus with Benjamin reading a sample, and `derive_trait` as an
-overlap test.
+None. The brief is signed (`decisions/2026-12-03-the-brief-matches.md`) and the packet graduated to the goal
+[`traits`](../../goals/traits/SPEC.md), which came from the brief. Deferred, each with its reason in the brief's last
+section: the launcher's install at session start, a larger corpus with Benjamin reading a sample, and `derive_trait`
+as an overlap test.
 
 ## Trail
 
@@ -37,3 +38,4 @@ overlap test.
 - 2026-12-03: twelve more decisions in three rounds: `perplexity/pplx-decider-v1.2`, rung 2 not a trait, rungs 1
   and 5 reworded (30 of 32 findings true), the trait file as the rule with one standard, traits saved by dialog,
   checks advisory before a commit, both agents, the existing key, setup only. The brief written.
+- 2026-12-03: Benjamin: "The brief matches." Graduated to the goal `traits`; the trial worktree removed.
