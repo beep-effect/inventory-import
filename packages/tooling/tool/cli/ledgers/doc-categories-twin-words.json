@@ -48,7 +48,6 @@
   "packages/tooling/tool/cli/src/commands/Docs/Questions.schema.ts": 1,
   "packages/tooling/tool/cli/src/commands/Docs/Retype.task.ts": 2,
   "packages/tooling/tool/cli/src/commands/Docs/RuleChecks.schema.ts": 7,
-  "packages/tooling/tool/cli/src/commands/Docs/Units.schema.ts": 2,
   "packages/tooling/tool/cli/src/commands/EffectIdioms/EffectIdioms.errors.ts": 1,
   "packages/tooling/tool/cli/src/commands/EffectIdioms/EffectIdioms.schema.ts": 11,
   "packages/tooling/tool/cli/src/commands/Forward/Forward.schema.ts": 4,
