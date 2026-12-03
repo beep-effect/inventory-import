@@ -15,7 +15,7 @@ request.
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
 | 1 | `@beep/locale`: `LocaleTag`, `Entry`, `Catalog`, `Formatters`, `ReaderLocale`, `FileLocale`, `Words`; the bundle cost of `messageformat` measured | nothing | done [measurements](history/2026-12-03-step-1-bundle.md) |
-| 2 | The four laws and their ledgers: raw locale formatting, plural helpers, `message` annotations, direction classes | 1 | todo |
+| 2 | The four laws and their ledgers: raw locale formatting, plural helpers, `message` annotations, direction classes | 1 | doing |
 | 3 | Reasons, proposals and the Review step's failures as cases on the wire, with their English catalogs; form and decode issues worded per locale | 1 | todo |
 | 4 | Cases in D1 for reasons, `how`, `basis` and Activity; old rows read as written; the locale and catalog hash recorded at Confirm and download | 3 | todo |
 | 5 | The language setting on the user and the organization, the middleware, the switch, `html lang` | 1 | todo |

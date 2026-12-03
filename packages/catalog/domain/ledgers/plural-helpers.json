@@ -1,0 +1,12 @@
+{
+  "packages/catalog/domain/src/Assistant/Assistant.handler.ts": 1,
+  "packages/catalog/domain/src/Draft/ImportBatches.rules.ts": 3,
+  "packages/catalog/domain/src/Import/Imports.handler.ts": 2,
+  "packages/catalog/domain/src/Import/Rematch.rules.ts": 1,
+  "packages/catalog/domain/src/Reading/SheetLayout.rules.ts": 27,
+  "packages/catalog/domain/src/Suggestion/Suggest.rules.ts": 1,
+  "packages/catalog/domain/src/Suggestion/Suggestions.handler.ts": 1,
+  "packages/catalog/domain/src/Words.rules.ts": 1,
+  "packages/catalog/domain/src/internal/memorySteps.ts": 3,
+  "packages/catalog/domain/test/ReasonLength.property.test.ts": 1
+}
