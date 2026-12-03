@@ -21,6 +21,7 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 
@@ -84,7 +85,7 @@ export const https = Effect.fn("dev.https")(function* (input: {
       .readFileString(path)
       .pipe(Effect.mapError((cause) => CommandFailed.make({ message: `${path} could not be read: ${cause.message}` })))
   const certPem = yield* read(pair.cert)
-  const keyPem = yield* read(pair.key)
+  const keyPem = yield* read(pair.key).pipe(Effect.map(Redacted.make))
   const code = yield* app.attach({
     command: vite,
     args: input.words,

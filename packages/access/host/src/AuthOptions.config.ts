@@ -14,6 +14,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -188,7 +189,7 @@ export const pwnedPasswordMessage =
  */
 type AuthOptionsInput = {
   readonly database: NonNullable<BetterAuthOptions["database"]>
-  readonly secret: string
+  readonly secret: Redacted.Redacted<string>
   /** The address people open the app at (BETTER_AUTH_URL). Unset: each request's own origin. */
   readonly baseURL: O.Option<string>
   /** Secure, `__Secure-` prefixed cookies: a production build, or an `https:` BETTER_AUTH_URL. */
@@ -218,7 +219,7 @@ export type AuthRulesInput = Omit<AuthOptionsInput, "database" | "secret">
 
 /** Builds Better Auth from explicit security choices, omitting absent third-party options. */
 export const authOptions = (input: AuthOptionsInput) =>
-  ({ ...authRules(input), database: input.database, secret: input.secret }) satisfies BetterAuthOptions
+  ({ ...authRules(input), database: input.database, secret: Redacted.value(input.secret) }) satisfies BetterAuthOptions
 
 /**
  * Everything of Better Auth's configuration but its database and its secret, from explicit security choices, omitting

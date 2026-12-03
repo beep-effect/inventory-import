@@ -5,6 +5,7 @@
  */
 
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
 import { $AccessHostId } from "../../src/internal/identity.ts"
@@ -38,4 +39,4 @@ export const choices = {
   passwordToVerify: O.none(),
   backgroundTasks: O.none()
 }
-export const secret = "a-test-secret-long-enough-for-better-auth"
+export const secret = Redacted.make("a-test-secret-long-enough-for-better-auth")

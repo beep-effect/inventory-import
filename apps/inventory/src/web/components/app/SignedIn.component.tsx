@@ -17,6 +17,7 @@ import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
@@ -78,7 +79,7 @@ const developmentSignIn = Atom.make((get) => {
   }
   if (signedOutHere()) return Effect.succeed(DevelopmentSignIn.Enum.idle)
   const { email, password } = first.value
-  return signInWithPassword({ email, password }).pipe(
+  return signInWithPassword({ email, password: Redacted.make(password) }).pipe(
     Effect.andThen(Effect.sync(() => get.set(refreshSession, undefined))),
     Effect.as(DevelopmentSignIn.Enum.idle),
     Effect.catch((cause) =>

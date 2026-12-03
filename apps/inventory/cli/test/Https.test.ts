@@ -12,9 +12,12 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
@@ -79,10 +82,13 @@ describe("dev https, run through its command line", () => {
       expect(A.map(runs, (run) => run.command)).toEqual(["mkcert", "/modules/.bin/vite"])
       const vite = A.getUnsafe(runs, 1)
       expect(vite.args).toEqual(["--port", "5199"])
-      expect(vite.env).toEqual({
-        INVENTORY_HTTPS_CERT_PEM: `PEM of ${ran.root}/.wrangler/certs/localhost.pem`,
-        INVENTORY_HTTPS_KEY_PEM: `PEM of ${ran.root}/.wrangler/certs/localhost-key.pem`
-      })
+      expect(Formatter.format(vite.env)).toContain("<redacted>")
+      expect(
+        Eq.equals(vite.env, {
+          INVENTORY_HTTPS_CERT_PEM: `PEM of ${ran.root}/.wrangler/certs/localhost.pem`,
+          INVENTORY_HTTPS_KEY_PEM: Redacted.make(`PEM of ${ran.root}/.wrangler/certs/localhost-key.pem`)
+        })
+      ).toBe(true)
     })
   )
 

@@ -24,9 +24,11 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { shapesLeftOut } from "./Shapes.check.ts"
+import { isTest } from "./internal/idiomsCode.ts"
 import type { ListedException, ListedSource, ListedSpec } from "./internal/listed.ts"
 import { listedLaw, listedSentence } from "./internal/listed.ts"
 import {
+  clearSecretFields,
   generatorsNotDual,
   generatorsUntyped,
   generatorsWrapped,
@@ -292,6 +294,29 @@ export const schemaTypesSpec: ListedSpec = {
   offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => schemaTypesBroken(program)),
   exceptions: []
 }
+
+/** SF-2's sensitive fields use a redacted schema, including in a tagged error. */
+export const secretFieldsSpec: ListedSpec = {
+  ...schemaTypesSpec,
+  rule: "passwords, tokens, signing secrets, API keys, private keys and email fields are redacted",
+  instead:
+    "a sensitive schema field holding clear text: use S.RedactedFromValue for a wire string or S.Redacted for an already wrapped value (schema-first.md, SF-2)",
+  offsets: dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> =>
+    isTest(read.file) ? [] : clearSecretFields(program)
+  ),
+  exceptions: [
+    {
+      file: "packages/access/contract/src/Session/values/TestAccountsOffer.value.ts",
+      places: 1,
+      reason: "the public local-only test password is offered on the sign-in page"
+    }
+  ]
+}
+
+/** The SF-2 check and its printed findings. */
+export const secretFields = listedLaw(secretFieldsSpec)
+/** Render a clear sensitive field found by SF-2. */
+export const secretFieldsSentence = listedSentence(secretFieldsSpec)
 
 /** What the opaque-structs law is (R6). */
 export const opaqueStructsSpec: ListedSpec = {
