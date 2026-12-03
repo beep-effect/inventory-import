@@ -17,7 +17,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { PhoneDrawerLazy } from "./PhoneDrawerLazy.component.tsx"
 import type { Activity } from "./values/Activity.value.ts"
 
-const stepTag = { read: "Read", rule: "Rule", model: "Model" } as const
+const stepTag = { Read: "Read", Rule: "Rule", Model: "Model" } as const
 /** What the activity panel is given: the run, whether it is open, and where focus goes back to. */
 export type ActivityPanelProps = {
   readonly activity: Activity
@@ -37,7 +37,7 @@ export function ActivityPanel(props: ActivityPanelProps) {
         steps={A.map(props.activity.steps, (step) => ({
           id: step.id,
           label: step.label,
-          status: "done" as const,
+          status: "Done" as const,
           tag: O.some(stepTag[step.by]),
           input: O.none(),
           output: step.detail

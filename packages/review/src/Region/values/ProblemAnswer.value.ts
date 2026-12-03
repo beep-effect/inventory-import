@@ -21,7 +21,7 @@ const $I = $ReviewId.create("ReviewRegion")
  * What would settle a problem: a fix to accept, a pick between equal choices, a value to type, or nothing on this
  * screen (the person leaves the row out).
  */
-export const AnswerKind = LiteralKit(["fix", "pick", "type", "none"]).pipe(
+export const AnswerKind = LiteralKit(["Fix", "Pick", "Type", "None"]).pipe(
   $I.annoteSchema("AnswerKind", {
     description: "What settles a problem: a fix to accept, a pick between choices, a value to type, or none"
   })
@@ -31,7 +31,7 @@ export const AnswerKind = LiteralKit(["fix", "pick", "type", "none"]).pipe(
 export type AnswerKind = typeof AnswerKind.Type
 /** The encoded value of `AnswerKind`, written out. */
 export declare namespace AnswerKind {
-  export type Encoded = "fix" | "pick" | "type" | "none"
+  export type Encoded = "Fix" | "Pick" | "Type" | "None"
 }
 
 /**
@@ -41,11 +41,11 @@ export declare namespace AnswerKind {
  * person leaves the row out. Branch with `ProblemAnswer.match`.
  */
 export const ProblemAnswer = AnswerKind.toTaggedUnion("kind")({
-  fix: {
+  Fix: {
     fix: S.suspend(() => Fix).pipe(S.annotateKey({ description: "The change that would settle it" })),
     column: S.Option(ColumnKey).pipe(S.annotateKey({ description: "The cell the problem is in, when it is in one" }))
   },
-  pick: {
+  Pick: {
     column: ColumnKey.pipe(S.annotateKey({ description: "The cell the picked value is written to" })),
     choices: S.Array(Choice)
       .check(S.isMinLength(1))
@@ -57,10 +57,10 @@ export const ProblemAnswer = AnswerKind.toTaggedUnion("kind")({
         })
       )
   },
-  type: {
+  Type: {
     column: ColumnKey.pipe(S.annotateKey({ description: "The cell the person types a value into" }))
   },
-  none: {}
+  None: {}
 }).pipe($I.annoteSchema("ProblemAnswer", { description: "What would settle a problem, as the caller offers it" }))
 
 /** The decoded value of `ProblemAnswer`. */
@@ -68,37 +68,37 @@ export type ProblemAnswer = typeof ProblemAnswer.Type
 /** Each case of `ProblemAnswer`, and `ProblemAnswer` as it is encoded. */
 export declare namespace ProblemAnswer {
   /** A change to accept. */
-  export type Proposal = Extract<ProblemAnswer, { readonly kind: "fix" }>
+  export type Proposal = Extract<ProblemAnswer, { readonly kind: "Fix" }>
   /** A pick between equal choices. */
-  export type Pick = Extract<ProblemAnswer, { readonly kind: "pick" }>
+  export type Pick = Extract<ProblemAnswer, { readonly kind: "Pick" }>
   /** A value to type. */
-  export type Type = Extract<ProblemAnswer, { readonly kind: "type" }>
+  export type Type = Extract<ProblemAnswer, { readonly kind: "Type" }>
   /** Nothing on this screen. */
-  export type None = Extract<ProblemAnswer, { readonly kind: "none" }>
+  export type None = Extract<ProblemAnswer, { readonly kind: "None" }>
   export type Encoded = Proposal.Encoded | Pick.Encoded | Type.Encoded | None.Encoded
   export namespace Proposal {
     export interface Encoded {
-      readonly kind: "fix"
+      readonly kind: "Fix"
       readonly fix: Fix.Encoded
       readonly column: O.Option<ColumnKey.Encoded>
     }
   }
   export namespace Pick {
     export interface Encoded {
-      readonly kind: "pick"
+      readonly kind: "Pick"
       readonly column: ColumnKey.Encoded
       readonly choices: ReadonlyArray<Choice.Encoded>
     }
   }
   export namespace Type {
     export interface Encoded {
-      readonly kind: "type"
+      readonly kind: "Type"
       readonly column: ColumnKey.Encoded
     }
   }
   export namespace None {
     export interface Encoded {
-      readonly kind: "none"
+      readonly kind: "None"
     }
   }
 }

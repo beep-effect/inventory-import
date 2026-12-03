@@ -17,6 +17,6 @@ export const reasonColumn: ReviewColumn = ReviewColumn.make({
   display: identity,
   id: "review:reason",
   label: "Reason",
-  size: "fill",
+  size: "Fill",
   width: O.some(240)
 })

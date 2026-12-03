@@ -15,7 +15,7 @@ import { CellText } from "./CellText.value.ts"
 const $I = $ReviewId.create("ReviewDraft")
 
 /** Whether a fix taken out of force was one made for the person (`undo`) or a proposal they turned down (`reject`). */
-export const RevertHow = LiteralKit(["undo", "reject"]).pipe(
+export const RevertHow = LiteralKit(["Undo", "Reject"]).pipe(
   $I.annoteSchema("RevertHow", {
     description: "How a fix left force: undone after it was made, or rejected while it was proposed."
   })
@@ -23,22 +23,22 @@ export const RevertHow = LiteralKit(["undo", "reject"]).pipe(
 export type RevertHow = typeof RevertHow.Type
 /** `RevertHow` as it is encoded. */
 export declare namespace RevertHow {
-  export type Encoded = "undo" | "reject"
+  export type Encoded = "Undo" | "Reject"
 }
 
 /** The eleven things a person can do on the review. */
 export const ActionType = LiteralKit([
-  "accept",
-  "acceptGroup",
-  "chooseGroup",
-  "keep",
-  "leaveOut",
-  "putBack",
-  "edit",
-  "revertGroup",
-  "revert",
-  "undo",
-  "redo"
+  "Accept",
+  "AcceptGroup",
+  "ChooseGroup",
+  "Keep",
+  "LeaveOut",
+  "PutBack",
+  "Edit",
+  "RevertGroup",
+  "Revert",
+  "Undo",
+  "Redo"
 ]).pipe($I.annoteSchema("ActionType", { description: "What a person can do on the review" }))
 
 /** The decoded value of `ActionType`. */
@@ -46,17 +46,17 @@ export type ActionType = typeof ActionType.Type
 /** `ActionType` as it is encoded. */
 export declare namespace ActionType {
   export type Encoded =
-    | "accept"
-    | "acceptGroup"
-    | "chooseGroup"
-    | "keep"
-    | "leaveOut"
-    | "putBack"
-    | "edit"
-    | "revertGroup"
-    | "revert"
-    | "undo"
-    | "redo"
+    | "Accept"
+    | "AcceptGroup"
+    | "ChooseGroup"
+    | "Keep"
+    | "LeaveOut"
+    | "PutBack"
+    | "Edit"
+    | "RevertGroup"
+    | "Revert"
+    | "Undo"
+    | "Redo"
 }
 
 const rowIds = S.Array(S.String).pipe(S.annotateKey({ description: "The rows it is done to" }))
@@ -65,23 +65,23 @@ const except = S.Array(S.String).pipe(
 )
 
 /**
- * One thing the person did, by `type`: an object written as it is (`{ type: "keep", rowId }`). Branch with
+ * One thing the person did, by `type`: an object written as it is (`{ type: "Keep", rowId }`). Branch with
  * `Action.match`. `chooseGroup` is the person's own value for every row of a group: it accepts where that is the
  * proposed value and types it elsewhere. `revert` takes one fix on one row out of force: a fix made for the person
  * undone, or a proposal rejected. `redo` puts the last step taken back in force again.
  */
 export const Action = ActionType.toTaggedUnion("type")({
-  accept: { rowIds },
-  acceptGroup: { groupId: S.String, except },
-  chooseGroup: { groupId: S.String, value: CellText, except },
-  keep: { rowId: S.String },
-  leaveOut: { rowIds },
-  putBack: { rowId: S.String },
-  edit: { rowId: S.String, column: S.String, value: CellText },
-  revertGroup: { groupId: S.String },
-  revert: { rowId: S.String, column: S.String, how: RevertHow },
-  undo: {},
-  redo: {}
+  Accept: { rowIds },
+  AcceptGroup: { groupId: S.String, except },
+  ChooseGroup: { groupId: S.String, value: CellText, except },
+  Keep: { rowId: S.String },
+  LeaveOut: { rowIds },
+  PutBack: { rowId: S.String },
+  Edit: { rowId: S.String, column: S.String, value: CellText },
+  RevertGroup: { groupId: S.String },
+  Revert: { rowId: S.String, column: S.String, how: RevertHow },
+  Undo: {},
+  Redo: {}
 }).pipe($I.annoteSchema("Action", { description: "One thing the person did on the review" }))
 
 /** The decoded value of `Action`. */
@@ -89,27 +89,27 @@ export type Action = typeof Action.Type
 /** Each case of `Action`, and `Action` as it is encoded. */
 export declare namespace Action {
   /** Accept the proposed fix on these rows. */
-  export type Accept = Extract<Action, { readonly type: "accept" }>
+  export type Accept = Extract<Action, { readonly type: "Accept" }>
   /** Accept a group's fix on every row of it but the unticked. */
-  export type AcceptGroup = Extract<Action, { readonly type: "acceptGroup" }>
+  export type AcceptGroup = Extract<Action, { readonly type: "AcceptGroup" }>
   /** The person's own value for every row of a group but the unticked. */
-  export type ChooseGroup = Extract<Action, { readonly type: "chooseGroup" }>
+  export type ChooseGroup = Extract<Action, { readonly type: "ChooseGroup" }>
   /** Keep a row over the rows that share its key. */
-  export type Keep = Extract<Action, { readonly type: "keep" }>
+  export type Keep = Extract<Action, { readonly type: "Keep" }>
   /** Leave these rows out. */
-  export type LeaveOut = Extract<Action, { readonly type: "leaveOut" }>
+  export type LeaveOut = Extract<Action, { readonly type: "LeaveOut" }>
   /** Put a left-out row back. */
-  export type PutBack = Extract<Action, { readonly type: "putBack" }>
+  export type PutBack = Extract<Action, { readonly type: "PutBack" }>
   /** A value the person typed into one cell. */
-  export type Edit = Extract<Action, { readonly type: "edit" }>
+  export type Edit = Extract<Action, { readonly type: "Edit" }>
   /** Take a group's fixes out of force. */
-  export type RevertGroup = Extract<Action, { readonly type: "revertGroup" }>
+  export type RevertGroup = Extract<Action, { readonly type: "RevertGroup" }>
   /** Take one fix on one row out of force. */
-  export type Revert = Extract<Action, { readonly type: "revert" }>
+  export type Revert = Extract<Action, { readonly type: "Revert" }>
   /** Take the last step back. */
-  export type Undo = Extract<Action, { readonly type: "undo" }>
+  export type Undo = Extract<Action, { readonly type: "Undo" }>
   /** Put the last step taken back in force again. */
-  export type Redo = Extract<Action, { readonly type: "redo" }>
+  export type Redo = Extract<Action, { readonly type: "Redo" }>
   export type Encoded =
     | Accept.Encoded
     | AcceptGroup.Encoded
@@ -124,20 +124,20 @@ export declare namespace Action {
     | Redo.Encoded
   export namespace Accept {
     export interface Encoded {
-      readonly type: "accept"
+      readonly type: "Accept"
       readonly rowIds: ReadonlyArray<string>
     }
   }
   export namespace AcceptGroup {
     export interface Encoded {
-      readonly type: "acceptGroup"
+      readonly type: "AcceptGroup"
       readonly groupId: string
       readonly except: ReadonlyArray<string>
     }
   }
   export namespace ChooseGroup {
     export interface Encoded {
-      readonly type: "chooseGroup"
+      readonly type: "ChooseGroup"
       readonly groupId: string
       readonly value: string
       readonly except: ReadonlyArray<string>
@@ -145,25 +145,25 @@ export declare namespace Action {
   }
   export namespace Keep {
     export interface Encoded {
-      readonly type: "keep"
+      readonly type: "Keep"
       readonly rowId: string
     }
   }
   export namespace LeaveOut {
     export interface Encoded {
-      readonly type: "leaveOut"
+      readonly type: "LeaveOut"
       readonly rowIds: ReadonlyArray<string>
     }
   }
   export namespace PutBack {
     export interface Encoded {
-      readonly type: "putBack"
+      readonly type: "PutBack"
       readonly rowId: string
     }
   }
   export namespace Edit {
     export interface Encoded {
-      readonly type: "edit"
+      readonly type: "Edit"
       readonly rowId: string
       readonly column: string
       readonly value: string
@@ -171,13 +171,13 @@ export declare namespace Action {
   }
   export namespace RevertGroup {
     export interface Encoded {
-      readonly type: "revertGroup"
+      readonly type: "RevertGroup"
       readonly groupId: string
     }
   }
   export namespace Revert {
     export interface Encoded {
-      readonly type: "revert"
+      readonly type: "Revert"
       readonly rowId: string
       readonly column: string
       readonly how: RevertHow.Encoded
@@ -185,12 +185,12 @@ export declare namespace Action {
   }
   export namespace Undo {
     export interface Encoded {
-      readonly type: "undo"
+      readonly type: "Undo"
     }
   }
   export namespace Redo {
     export interface Encoded {
-      readonly type: "redo"
+      readonly type: "Redo"
     }
   }
 }

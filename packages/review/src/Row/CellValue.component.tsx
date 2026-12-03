@@ -23,8 +23,8 @@ import { CutText } from "./CutText.component.tsx"
 import { FixMark } from "./FixMark.component.tsx"
 
 // Each enum's own guard, made once: these run for every row and every cell.
-const isCellMarkApplied = CellMark.guards.applied
-const isCellMarkProposed = CellMark.guards.proposed
+const isCellMarkApplied = CellMark.guards.Applied
+const isCellMarkProposed = CellMark.guards.Proposed
 
 /** What `CellValue` is given. */
 export type CellValueProps = {
@@ -95,9 +95,9 @@ export function CellValue(props: CellValueProps) {
       }
       const state = isCellMarkApplied(mark)
         ? props.accepted === true && !isTypedMark(raw)
-          ? "accepted"
-          : "applied"
-        : "proposed"
+          ? "Accepted"
+          : "Applied"
+        : "Proposed"
       const source = O.match(markSourceOf(raw), { onNone: () => null, onSome: (by) => <FixMark by={by} /> })
       // The file's value struck through and the value that would be imported beside it, as real `<del>` and `<ins>` with
       // hidden "was" and "now". Short of room the old value is the part that is cut; its whole spelling is then one hover
@@ -110,7 +110,7 @@ export function CellValue(props: CellValueProps) {
               {spellingOf(mark.from)}
             </CutText>
           </del>
-          {state === "applied" ? (
+          {state === "Applied" ? (
             <ins className="inline-flex items-center gap-1 no-underline">
               <span className="sr-only">now </span>
               {mark.to}
@@ -121,7 +121,7 @@ export function CellValue(props: CellValueProps) {
             <>
               <ArrowRightIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
               <ins className="shrink-0 no-underline">
-                <span className="sr-only">{state === "accepted" ? "accepted " : "proposed "}</span>
+                <span className="sr-only">{state === "Accepted" ? "accepted " : "proposed "}</span>
                 <ProposedValueChip state={state}>
                   {mark.to}
                   {source}

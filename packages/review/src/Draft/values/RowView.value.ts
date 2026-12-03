@@ -26,7 +26,7 @@ import { TotalCells } from "./TotalCells.value.ts"
 const $I = $ReviewId.create("ReviewRegion")
 
 /** `cannot`: the row's problem is of a kind nothing on this screen can settle (`ProblemKind.fixable: false`). */
-export const RowStatus = LiteralKit(["needs", "cannot", "ready", "out", "stored"]).pipe(
+export const RowStatus = LiteralKit(["Needs", "Cannot", "Ready", "Out", "Stored"]).pipe(
   $I.annoteSchema("RowStatus", {
     description: "Where a row stands: it needs the person, cannot be fixed here, is ready, left out or already stored."
   })
@@ -36,7 +36,7 @@ export const RowStatus = LiteralKit(["needs", "cannot", "ready", "out", "stored"
 export type RowStatus = typeof RowStatus.Type
 /** The encoded value of `RowStatus`, written out. */
 export declare namespace RowStatus {
-  export type Encoded = "needs" | "cannot" | "ready" | "out" | "stored"
+  export type Encoded = "Needs" | "Cannot" | "Ready" | "Out" | "Stored"
 }
 
 /** What every row view holds, whatever its status. */
@@ -64,7 +64,7 @@ const viewFields = {
  * a row only when its view is a new object.
  */
 export const RowView = RowStatus.toTaggedUnion("status")({
-  needs: {
+  Needs: {
     ...viewFields,
     problem: S.suspend(() => Problem).pipe(S.annotateKey({ description: "What is still open on the row" })),
     blocked: S.Boolean.pipe(
@@ -75,11 +75,11 @@ export const RowView = RowStatus.toTaggedUnion("status")({
       })
     )
   },
-  cannot: {
+  Cannot: {
     ...viewFields,
     problem: S.suspend(() => Problem).pipe(S.annotateKey({ description: "What nothing on this screen can settle" }))
   },
-  ready: {
+  Ready: {
     ...viewFields,
     decided: S.Option(Decided).pipe(
       S.annotateKey({
@@ -87,7 +87,7 @@ export const RowView = RowStatus.toTaggedUnion("status")({
       })
     )
   },
-  out: {
+  Out: {
     ...viewFields,
     problem: S.Option(S.suspend(() => Problem)).pipe(
       S.annotateKey({ description: "The problem the row had when the person left it out" })
@@ -109,7 +109,7 @@ export const RowView = RowStatus.toTaggedUnion("status")({
       })
     )
   },
-  stored: { ...viewFields }
+  Stored: { ...viewFields }
 }).pipe($I.annoteSchema("RowView", { description: "A row as it stands after the person's decisions" }))
 
 /** The decoded value of `RowView`. */
@@ -121,7 +121,7 @@ export const proposedMark: {
 } = dual(2, (view: RowView, column: O.Option<ColumnKey>): O.Option<CellMark.Proposed> =>
   O.filter(
     O.flatMap(column, (key) => R.get(view.marks, key)),
-    CellMark.guards.proposed
+    CellMark.guards.Proposed
   )
 )
 
@@ -139,15 +139,15 @@ export const firstCellName: {
 /** Each case of `RowView`, and `RowView` as it is encoded. */
 export declare namespace RowView {
   /** The person can settle its problem here. */
-  export type Needs = Extract<RowView, { readonly status: "needs" }>
+  export type Needs = Extract<RowView, { readonly status: "Needs" }>
   /** Nothing here can settle its problem. */
-  export type Cannot = Extract<RowView, { readonly status: "cannot" }>
+  export type Cannot = Extract<RowView, { readonly status: "Cannot" }>
   /** It will be imported. */
-  export type Ready = Extract<RowView, { readonly status: "ready" }>
+  export type Ready = Extract<RowView, { readonly status: "Ready" }>
   /** Left out. */
-  export type Out = Extract<RowView, { readonly status: "out" }>
+  export type Out = Extract<RowView, { readonly status: "Out" }>
   /** Already stored. */
-  export type Stored = Extract<RowView, { readonly status: "stored" }>
+  export type Stored = Extract<RowView, { readonly status: "Stored" }>
   export type Encoded = Needs.Encoded | Cannot.Encoded | Ready.Encoded | Out.Encoded | Stored.Encoded
   interface Common {
     readonly row: ReviewRow.Encoded
@@ -158,26 +158,26 @@ export declare namespace RowView {
   }
   export namespace Needs {
     export interface Encoded extends Common {
-      readonly status: "needs"
+      readonly status: "Needs"
       readonly problem: Problem.Encoded
       readonly blocked: boolean
     }
   }
   export namespace Cannot {
     export interface Encoded extends Common {
-      readonly status: "cannot"
+      readonly status: "Cannot"
       readonly problem: Problem.Encoded
     }
   }
   export namespace Ready {
     export interface Encoded extends Common {
-      readonly status: "ready"
+      readonly status: "Ready"
       readonly decided: O.Option<Decided.Encoded>
     }
   }
   export namespace Out {
     export interface Encoded extends Common {
-      readonly status: "out"
+      readonly status: "Out"
       readonly problem: O.Option<Problem.Encoded>
       readonly leftOut: O.Option<string>
       readonly rival: O.Option<Problem.Encoded>
@@ -185,37 +185,37 @@ export declare namespace RowView {
   }
   export namespace Stored {
     export interface Encoded extends Common {
-      readonly status: "stored"
+      readonly status: "Stored"
     }
   }
 }
 
 /** The problem still open on a row, or, on a row left out, the one it had. None on a ready or stored row. */
 export const openProblem: (view: RowView) => O.Option<Problem> = RowView.match({
-  needs: (view) => O.some(view.problem),
-  cannot: (view) => O.some(view.problem),
-  ready: () => O.none(),
-  out: (view) => view.problem,
-  stored: () => O.none()
+  Needs: (view) => O.some(view.problem),
+  Cannot: (view) => O.some(view.problem),
+  Ready: () => O.none(),
+  Out: (view) => view.problem,
+  Stored: () => O.none()
 })
 
 /** Why a ready row is ready, when something happened to it; none on any other row. */
 export const decidedOf = (view: RowView): O.Option<Decided> =>
-  RowView.matchOrElse(view, { ready: (view) => view.decided }, () => O.none())
+  RowView.matchOrElse(view, { Ready: (view) => view.decided }, () => O.none())
 
 /** Why a row is left out when nobody left it out themselves (a kept row); none on any other row. */
 export const leftOutReasonOf = (view: RowView): O.Option<string> =>
-  RowView.matchOrElse(view, { out: (view) => view.leftOut }, () => O.none())
+  RowView.matchOrElse(view, { Out: (view) => view.leftOut }, () => O.none())
 
 /** What a row left out for a kept row still offers; none on any other row. */
 export const rivalOf = (view: RowView): O.Option<Problem> =>
-  RowView.matchOrElse(view, { out: (view) => view.rival }, () => O.none())
+  RowView.matchOrElse(view, { Out: (view) => view.rival }, () => O.none())
 
 /** True when the row is counted under `words.cannot`: nothing here can settle it, or it is blocked. */
 export const countedCannot: (view: RowView) => boolean = RowView.match({
-  needs: (view) => view.blocked,
-  cannot: () => true,
-  ready: () => false,
-  out: () => false,
-  stored: () => false
+  Needs: (view) => view.blocked,
+  Cannot: () => true,
+  Ready: () => false,
+  Out: () => false,
+  Stored: () => false
 })

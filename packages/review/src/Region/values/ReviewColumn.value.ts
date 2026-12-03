@@ -32,8 +32,8 @@ class ColumnData extends S.Opaque<ColumnData, { readonly brand: unique symbol }>
     ),
     size: ColumnSize.pipe(
       S.annotateKey({ description: "`fit` (the default) or `fill`: see `ColumnSize`." }),
-      S.withDecodingDefaultTypeKey(Effect.succeed<ColumnSize>("fit")),
-      S.withConstructorDefault(Effect.succeed<ColumnSize>("fit"))
+      S.withDecodingDefaultTypeKey(Effect.succeed<ColumnSize>("Fit")),
+      S.withConstructorDefault(Effect.succeed<ColumnSize>("Fit"))
     ),
     priority: S.Finite.pipe(
       S.annotateKey({
@@ -71,6 +71,7 @@ class ColumnData extends S.Opaque<ColumnData, { readonly brand: unique symbol }>
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
+    // literal-case: CSS text-align, as the kit's sticky table takes it
     align: S.Literal("right").pipe(
       S.annotateKey({ description: "`right` for numbers; left out, the column is set left." }),
       S.OptionFromOptionalKey,

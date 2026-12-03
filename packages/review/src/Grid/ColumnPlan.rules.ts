@@ -60,9 +60,9 @@ export const sameColumnPlan: {
  * @example
  * planColumns({
  *   columns: [
- *     { id: "name", size: "fill", need: 200, priority: 9, keep: true },
- *     { id: "sku", size: "fit", need: 120, priority: 1, keep: false },
- *     { id: "note", size: "fit", need: 300, priority: 0, keep: false }
+ *     { id: "name", size: "Fill", need: 200, priority: 9, keep: true },
+ *     { id: "sku", size: "Fit", need: 120, priority: 1, keep: false },
+ *     { id: "note", size: "Fit", need: 300, priority: 0, keep: false }
  *   ],
  *   fixed: 240,
  *   room: 700
@@ -90,7 +90,7 @@ export function planColumns(input: {
       b: { readonly column: SizedColumn; readonly index: number }
     ) =>
       a.column.size !== b.column.size
-        ? ColumnSize.match(a.column.size, { fit: (): Ordering.Ordering => -1, fill: (): Ordering.Ordering => 1 })
+        ? ColumnSize.match(a.column.size, { Fit: (): Ordering.Ordering => -1, Fill: (): Ordering.Ordering => 1 })
         : Num.sign(a.column.priority - b.column.priority || b.index - a.index)
   )
   for (const { column } of candidates) {
@@ -101,7 +101,7 @@ export function planColumns(input: {
   const shown = A.filter(columns, isShown)
   const used = total()
   const scrolls = used > room
-  const fills = A.filter(shown, (column) => ColumnSize.is.fill(column.size))
+  const fills = A.filter(shown, (column) => ColumnSize.is.Fill(column.size))
   // What is left over goes to the `fill` columns in equal parts; with none, the first column takes it.
   const extra = scrolls ? 0 : room - used
   const share = A.isReadonlyArrayEmpty(fills) ? 0 : Math.floor(extra / fills.length)
@@ -113,8 +113,8 @@ export function planColumns(input: {
     shown: A.map(shown, (column) => ({
       id: column.id,
       width: ColumnSize.match(column.size, {
-        fill: () => column.need + share,
-        fit: () => (A.isReadonlyArrayEmpty(fills) && O.contains(flex, column.id) ? column.need + extra : column.need)
+        Fill: () => column.need + share,
+        Fit: () => (A.isReadonlyArrayEmpty(fills) && O.contains(flex, column.id) ? column.need + extra : column.need)
       })
     })),
     flex,

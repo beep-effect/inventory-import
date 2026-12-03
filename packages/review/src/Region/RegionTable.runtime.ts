@@ -117,8 +117,8 @@ export interface RegionTable {
   readonly keys: Atom.Atom<void>
 }
 
-const isActionUndo = Action.guards.undo
-const isActionRedo = Action.guards.redo
+const isActionUndo = Action.guards.Undo
+const isActionRedo = Action.guards.Redo
 
 /** The set with `id` taken out when it was in, put in when it was not: a tick or a fold pressed again. */
 const flip: {
@@ -205,7 +205,7 @@ export const makeRegionTable: {
       const filter = get(region.filter)
       const active = get(region.activeKind)
       const closed = get(folded)
-      return FilterId.is.needs(filter)
+      return FilterId.is.Needs(filter)
         ? sectionsOf({
             list: get(ordered),
             groups: get(region.groups),
@@ -215,26 +215,26 @@ export const makeRegionTable: {
             ),
             collapsed: dual(2, (entry: ProblemKind, _hasGroups: boolean): boolean => HashSet.has(closed, entry.id))
           })
-        : entriesOf({ list: get(ordered), groups: get(region.groups), applied: FilterId.is.auto(filter) })
+        : entriesOf({ list: get(ordered), groups: get(region.groups), applied: FilterId.is.Auto(filter) })
     })
     const stops = Atom.map(lines, (now): ReadonlyArray<Stop> =>
       A.getSomes(
         A.map(now, (entry): O.Option<Stop> =>
           Entry.match(entry, {
-            row: ({ view }) => (RowView.guards.needs(view) ? O.some(Stop.Row({ rowId: view.row.id })) : O.none()),
-            kind: ({ collapsed, kind, rowIds }) =>
+            Row: ({ view }) => (RowView.guards.Needs(view) ? O.some(Stop.Row({ rowId: view.row.id })) : O.none()),
+            Kind: ({ collapsed, kind, rowIds }) =>
               collapsed
                 ? O.map(A.head(rowIds), (rowId) => Stop.Folded({ rowId, kindId: kind.id, among: rowIds }))
                 : O.none(),
-            group: () => O.none<Stop>(),
-            rest: () => O.none<Stop>()
+            Group: () => O.none<Stop>(),
+            Rest: () => O.none<Stop>()
           })
         )
       )
     )
     const flagged = Atom.map(ordered, (rows) =>
       A.map(
-        A.filter(rows, (view) => RowView.guards.needs(view) || RowView.guards.cannot(view)),
+        A.filter(rows, (view) => RowView.guards.Needs(view) || RowView.guards.Cannot(view)),
         (view) => view.row
       )
     )
@@ -303,11 +303,12 @@ export const makeRegionTable: {
       const history = isActionUndo(action) || isActionRedo(action)
       const recorded = region.input.history
       if (history && O.isSome(recorded)) {
-        const direction = isActionUndo(action) ? "undo" : "redo"
-        const step = A.head(registry.get(recorded.value.stacks)[direction])
+        const direction = isActionUndo(action) ? "Undo" : "Redo"
+        const stacks = registry.get(recorded.value.stacks)
+        const step = A.head(direction === "Undo" ? stacks.undo : stacks.redo)
         if (O.isSome(step)) {
           registry.set(recorded.value.onPress, { direction, step: step.value })
-          if (registry.get(regionLayout) !== "narrow") {
+          if (registry.get(regionLayout) !== "Narrow") {
             want(O.some(Wanted.Row({ rowId: A.head(step.value.rows), toGroup: false, waited: 0 })))
           }
         }
@@ -323,7 +324,7 @@ export const makeRegionTable: {
         rejects: registry.get(region.rejects)
       })
       if (Outcome.$is("Unchanged")(outcome) || Str.isEmpty(outcome.label)) return
-      const narrow = Layout.is.narrow(registry.get(regionLayout))
+      const narrow = Layout.is.Narrow(registry.get(regionLayout))
       let unfold: O.Option<string> = O.none()
       // On a phone the queue moves focus to the card that takes the decided one's place.
       let move: O.Option<Wanted> = O.none()
@@ -398,7 +399,7 @@ export const makeRegionTable: {
                   O.exists(lastStep, (last) => last === step)
                 )
               : O.exists(A.head(registry.get(recorded.value.stacks).undo), (step) => O.contains(actStep, step.step))
-            if (isLast) run(Action.cases.undo.make({}), O.none())
+            if (isLast) run(Action.cases.Undo.make({}), O.none())
           }
         }
       })
@@ -507,29 +508,29 @@ export const makeRegionTable: {
     const excluded = (groupId: string) =>
       O.match(R.get(registry.get(region.unticked), groupId), { onNone: A.empty<string>, onSome: identity })
     const actions: RowActions = {
-      accept: (rowId) => run(Action.cases.accept.make({ rowIds: [rowId] }), O.some(rowId)),
-      keep: (rowId) => run(Action.cases.keep.make({ rowId }), O.some(rowId)),
-      leaveOut: (rowId) => run(Action.cases.leaveOut.make({ rowIds: [rowId] }), O.some(rowId)),
-      putBack: (rowId) => run(Action.cases.putBack.make({ rowId }), O.some(rowId)),
+      accept: (rowId) => run(Action.cases.Accept.make({ rowIds: [rowId] }), O.some(rowId)),
+      keep: (rowId) => run(Action.cases.Keep.make({ rowId }), O.some(rowId)),
+      leaveOut: (rowId) => run(Action.cases.LeaveOut.make({ rowIds: [rowId] }), O.some(rowId)),
+      putBack: (rowId) => run(Action.cases.PutBack.make({ rowId }), O.some(rowId)),
       edit: dual(3, (rowId: string, column: string, value: string): void =>
-        run(Action.cases.edit.make({ rowId, column, value }), O.some(rowId))
+        run(Action.cases.Edit.make({ rowId, column, value }), O.some(rowId))
       ),
       undoFix: dual(2, (rowId: string, column: string): void =>
-        run(Action.cases.revert.make({ rowId, column, how: "undo" }), O.some(rowId))
+        run(Action.cases.Revert.make({ rowId, column, how: "Undo" }), O.some(rowId))
       ),
       reject: O.some((rowId: string, column: string) =>
-        run(Action.cases.revert.make({ rowId, column, how: "reject" }), O.some(rowId))
+        run(Action.cases.Revert.make({ rowId, column, how: "Reject" }), O.some(rowId))
       ),
       peek: (rowId) => A.findFirst(registry.get(region.views), (view) => view.row.id === rowId)
     }
     const groupActions: GroupActions = {
-      accept: (groupId) => run(Action.cases.acceptGroup.make({ groupId, except: excluded(groupId) }), O.none()),
+      accept: (groupId) => run(Action.cases.AcceptGroup.make({ groupId, except: excluded(groupId) }), O.none()),
       choose: dual(2, (groupId: string, value: string): void =>
-        run(Action.cases.chooseGroup.make({ groupId, value, except: excluded(groupId) }), O.none())
+        run(Action.cases.ChooseGroup.make({ groupId, value, except: excluded(groupId) }), O.none())
       ),
-      leaveOut: (rowIds) => run(Action.cases.leaveOut.make({ rowIds }), O.none()),
-      revert: (groupId) => run(Action.cases.revertGroup.make({ groupId }), O.none()),
-      acceptRows: (rowIds) => run(Action.cases.accept.make({ rowIds }), O.none()),
+      leaveOut: (rowIds) => run(Action.cases.LeaveOut.make({ rowIds }), O.none()),
+      revert: (groupId) => run(Action.cases.RevertGroup.make({ groupId }), O.none()),
+      acceptRows: (rowIds) => run(Action.cases.Accept.make({ rowIds }), O.none()),
       toggle: (rowId) => {
         if (onPage()) region.toggleGroupRow(rowId)
       },
@@ -548,15 +549,15 @@ export const makeRegionTable: {
           const key = ReviewText.word(event.key)
           if ((event.ctrlKey || event.metaKey) && !event.altKey && key === "z") {
             event.preventDefault()
-            run(event.shiftKey ? Action.cases.redo.make({}) : Action.cases.undo.make({}), O.none())
+            run(event.shiftKey ? Action.cases.Redo.make({}) : Action.cases.Undo.make({}), O.none())
             return
           }
           if (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && key === "y") {
             event.preventDefault()
-            run(Action.cases.redo.make({}), O.none())
+            run(Action.cases.Redo.make({}), O.none())
             return
           }
-          if (event.ctrlKey || event.metaKey || event.altKey || Layout.is.narrow(registry.get(regionLayout))) return
+          if (event.ctrlKey || event.metaKey || event.altKey || Layout.is.Narrow(registry.get(regionLayout))) return
           if (event.key === "j" || event.key === "J") step(false)
           else if (event.key === "k" || event.key === "K") step(true)
         }

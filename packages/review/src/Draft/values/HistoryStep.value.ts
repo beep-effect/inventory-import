@@ -12,7 +12,7 @@ export class HistoryStep extends S.Opaque<HistoryStep, { readonly brand: unique 
     step: S.NonEmptyString.annotateKey({ description: "The recorded step's identity" }),
     change: S.Natural.annotateKey({ description: "The change that recorded the original decision" }),
     label: S.String.annotateKey({ description: "What the step did, as recorded at the press" }),
-    kind: S.Literals(["row", "group"]).annotateKey({ description: "Whether the decision was on one row or a group" }),
+    kind: S.Literals(["Row", "Group"]).annotateKey({ description: "Whether the decision was on one row or a group" }),
     rows: S.Array(S.String).annotateKey({ description: "The rows the recorded decision named" })
   }).annotate({ description: "A step in the review's Undo or Redo history" })
 ) {}
@@ -22,13 +22,13 @@ export declare namespace HistoryStep {
     readonly step: string
     readonly change: number
     readonly label: string
-    readonly kind: "row" | "group"
+    readonly kind: "Row" | "Group"
     readonly rows: ReadonlyArray<string>
   }
 }
 
 /** The history press the caller should send. */
 export interface HistoryPress {
-  readonly direction: "undo" | "redo"
+  readonly direction: "Undo" | "Redo"
   readonly step: HistoryStep
 }

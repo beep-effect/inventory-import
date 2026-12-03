@@ -19,7 +19,7 @@ const $I = $ReviewId.create("ReviewRegion")
  * What the caller says of a row before the person decides anything: nothing is wrong, it has a problem, the caller's
  * rule left it out, or its record is already stored.
  */
-export const RowStandingKind = LiteralKit(["open", "problem", "leftOut", "stored"]).pipe(
+export const RowStandingKind = LiteralKit(["Open", "Problem", "LeftOut", "Stored"]).pipe(
   $I.annoteSchema("RowStandingKind", {
     description: "A row as the caller hands it in: nothing wrong, a problem, left out by its rule, or already stored"
   })
@@ -29,7 +29,7 @@ export const RowStandingKind = LiteralKit(["open", "problem", "leftOut", "stored
 export type RowStandingKind = typeof RowStandingKind.Type
 /** The encoded value of `RowStandingKind`, written out. */
 export declare namespace RowStandingKind {
-  export type Encoded = "open" | "problem" | "leftOut" | "stored"
+  export type Encoded = "Open" | "Problem" | "LeftOut" | "Stored"
 }
 
 /**
@@ -38,8 +38,8 @@ export declare namespace RowStandingKind {
  * the sentence that says why. `stored`: its record is already in the system. Branch with `RowStanding.match`.
  */
 export const RowStanding = RowStandingKind.toTaggedUnion("kind")({
-  open: {},
-  problem: {
+  Open: {},
+  Problem: {
     problem: S.suspend(() => Problem).pipe(S.annotateKey({ description: "Why this row needs the person" })),
     blocked: S.Option(S.Boolean).pipe(
       S.annotateKey({
@@ -49,7 +49,7 @@ export const RowStanding = RowStandingKind.toTaggedUnion("kind")({
       })
     )
   },
-  leftOut: {
+  LeftOut: {
     reason: S.String.pipe(
       S.annotateKey({
         description:
@@ -67,7 +67,7 @@ export const RowStanding = RowStandingKind.toTaggedUnion("kind")({
       })
     )
   },
-  stored: {}
+  Stored: {}
 }).pipe($I.annoteSchema("RowStanding", { description: "What the caller says of a row before the person decides" }))
 
 /** The decoded value of `RowStanding`. */
@@ -75,36 +75,36 @@ export type RowStanding = typeof RowStanding.Type
 /** Each case of `RowStanding`, and `RowStanding` as it is encoded. */
 export declare namespace RowStanding {
   /** Nothing is wrong. */
-  export type Open = Extract<RowStanding, { readonly kind: "open" }>
+  export type Open = Extract<RowStanding, { readonly kind: "Open" }>
   /** Why the row needs the person. */
-  export type Problem = Extract<RowStanding, { readonly kind: "problem" }>
+  export type Problem = Extract<RowStanding, { readonly kind: "Problem" }>
   /** Left out by the caller's rule. */
-  export type LeftOut = Extract<RowStanding, { readonly kind: "leftOut" }>
+  export type LeftOut = Extract<RowStanding, { readonly kind: "LeftOut" }>
   /** Already stored. */
-  export type Stored = Extract<RowStanding, { readonly kind: "stored" }>
+  export type Stored = Extract<RowStanding, { readonly kind: "Stored" }>
   export type Encoded = Open.Encoded | Problem.Encoded | LeftOut.Encoded | Stored.Encoded
   export namespace Open {
     export interface Encoded {
-      readonly kind: "open"
+      readonly kind: "Open"
     }
   }
   export namespace Problem {
     export interface Encoded {
-      readonly kind: "problem"
+      readonly kind: "Problem"
       readonly problem: ProblemEncoded
       readonly blocked: O.Option<boolean>
     }
   }
   export namespace LeftOut {
     export interface Encoded {
-      readonly kind: "leftOut"
+      readonly kind: "LeftOut"
       readonly reason: string
       readonly problem: O.Option<ProblemEncoded>
     }
   }
   export namespace Stored {
     export interface Encoded {
-      readonly kind: "stored"
+      readonly kind: "Stored"
     }
   }
 }

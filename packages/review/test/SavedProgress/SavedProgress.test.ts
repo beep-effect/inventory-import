@@ -343,13 +343,13 @@ describe("saved progress", () => {
         yield* fresh
         browser.items["review-density"] = "comfortable"
         const first = yield* page
-        expect(first.get(density)).toBe("comfortable")
-        first.set(density, "compact")
+        expect(first.get(density)).toBe("Comfortable")
+        first.set(density, "Compact")
         yield* settle
-        expect((yield* page).get(density)).toBe("compact")
-        // With nothing kept it is compact, and reading it keeps that.
+        expect((yield* page).get(density)).toBe("Compact")
+        // With nothing kept it is Compact, and reading it keeps that.
         yield* fresh
-        expect((yield* page).get(density)).toBe("compact")
+        expect((yield* page).get(density)).toBe("Compact")
       })
     )
   )
@@ -382,7 +382,7 @@ describe("saved progress", () => {
       id: `row-${i + 2}`,
       line: i + 2,
       cells: { name: `Item ${i}`, qty: "" },
-      standing: ReviewRow.standingOf(O.some(Problem.make({ kind: "blank", answer: { kind: "type", column: "qty" } })))
+      standing: ReviewRow.standingOf(O.some(Problem.make({ kind: "blank", answer: { kind: "Type", column: "qty" } })))
     })
   )
   class Step extends S.Opaque<Step, { readonly brand: unique symbol }>()(
@@ -407,8 +407,8 @@ describe("saved progress", () => {
         const row = rows[step.row]
         assertDefined(row)
         const action = step.leaveOut
-          ? Action.cases.leaveOut.make({ rowIds: [row.id] })
-          : Action.cases.edit.make({ rowId: row.id, column: "qty", value: step.value })
+          ? Action.cases.LeaveOut.make({ rowIds: [row.id] })
+          : Action.cases.Edit.make({ rowId: row.id, column: "qty", value: step.value })
         state = act({
           columns: reviewColumns,
           recheck: O.none(),
@@ -427,7 +427,7 @@ describe("saved progress", () => {
           rejects: false,
           rows,
           state,
-          action: Action.cases.undo.make({})
+          action: Action.cases.Undo.make({})
         }).state
       // And one redo, so the redo history makes the trip too.
       if (undos > 1)
@@ -438,7 +438,7 @@ describe("saved progress", () => {
           rejects: false,
           rows,
           state,
-          action: Action.cases.redo.make({})
+          action: Action.cases.Redo.make({})
         }).state
       // What a refresh does: the decisions handed out, kept as JSON text, decoded and handed back.
       const text = yield* S.encodeEffect(asText)(storedReview(state))
@@ -463,7 +463,7 @@ describe("saved progress", () => {
               rejects: false,
               rows,
               state: back,
-              action: Action.cases.undo.make({})
+              action: Action.cases.Undo.make({})
             }).state.decisions
           )
         ).toEqual(
@@ -475,7 +475,7 @@ describe("saved progress", () => {
               rejects: false,
               rows,
               state,
-              action: Action.cases.undo.make({})
+              action: Action.cases.Undo.make({})
             }).state.decisions
           )
         )

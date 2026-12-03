@@ -90,15 +90,15 @@ fetch fails, say so and point at the download.
 toast("Accepted 6 changes", { action: { label: "Undo", onClick: undo } })
 ```
 
-`source="rule" | "model" | "person"` adds a small label after the new value (its mark, with `state`) when proposals from different sources mix
+`source="Rule" | "Model" | "Person"` adds a small label after the new value (its mark, with `state`) when proposals from different sources mix
 on one screen; leave it out when the bar already says who prepared them.
 
 ## Run log and walkthrough
 
 ```tsx
 <AgentRun title="What the review did" producer={aiAvailable ? "AI (model name)" : "Rules (no AI key)"} steps={[
-  { id: "read", label: "Read 13 rows from items_messy.csv", status: "done", input: "items_messy.csv", output: "8 columns" },
-  { id: "flag", label: "Flagging rows that need a decision", status: "running" }]} />
+  { id: "read", label: "Read 13 rows from items_messy.csv", status: "Done", input: "items_messy.csv", output: "8 columns" },
+  { id: "flag", label: "Flagging rows that need a decision", status: "Running" }]} />
 
 <Button variant="outline" onClick={() => setTourOpen(true)}>Show me around</Button>
 <Tour open={tourOpen} onOpenChange={setTourOpen} stepFooter={
@@ -287,7 +287,7 @@ return (
 
 `e.preventDefault()` keeps the selection (and the bar) open while the action's answer shows. Put that answer in a
 `role="status"` line above the grid that names the lines it is about. A suggested change is data, not an edit:
-render it with `<ProposedValue from="21.50 m" to="22.00 m" source="rule" state="proposed" />` in the column's `cell`,
+render it with `<ProposedValue from="21.50 m" to="22.00 m" source="Rule" state="Proposed" />` in the column's `cell`,
 offer Accept all, Step through and Dismiss in the title row, and confirm with
 `toast("Accepted 12 changes", { action: { label: "Undo", onClick: restore } })`. Without a key, the same proposals
 come from rules and say `rule`; the model's say `AI`.

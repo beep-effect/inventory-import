@@ -43,11 +43,11 @@ const views = (state: ReviewState) =>
 const plain = (state: ReviewState) => R.fromEntries(state.decisions)
 
 describe("column sizing", () => {
-  const name: SizedColumnInput = { id: "name", size: "fill", need: 200, priority: 9, keep: true }
-  const sku: SizedColumnInput = { id: "sku", size: "fit", need: 120, priority: 2, keep: false }
-  const unit: SizedColumnInput = { id: "unit", size: "fit", need: 90, priority: 3, keep: false }
-  const buy: SizedColumnInput = { id: "buy", size: "fit", need: 60, priority: 0, keep: false }
-  const make: SizedColumnInput = { id: "make", size: "fit", need: 60, priority: 0, keep: false }
+  const name: SizedColumnInput = { id: "name", size: "Fill", need: 200, priority: 9, keep: true }
+  const sku: SizedColumnInput = { id: "sku", size: "Fit", need: 120, priority: 2, keep: false }
+  const unit: SizedColumnInput = { id: "unit", size: "Fit", need: 90, priority: 3, keep: false }
+  const buy: SizedColumnInput = { id: "buy", size: "Fit", need: 60, priority: 0, keep: false }
+  const make: SizedColumnInput = { id: "make", size: "Fit", need: 60, priority: 0, keep: false }
 
   it("gives every fit column its measured width and the fill columns what is left", () => {
     const plan = planColumns({ columns: [name, sku, unit, buy], fixed: 240, room: 1000 })
@@ -73,7 +73,7 @@ describe("column sizing", () => {
 
   it("keeps the next candidate when folding one fit column leaves exactly enough room", () => {
     const plan = planColumns({
-      columns: [name, { ...sku, size: "fill" }, buy, { ...buy, id: "other", keep: true }],
+      columns: [name, { ...sku, size: "Fill" }, buy, { ...buy, id: "other", keep: true }],
       fixed: 240,
       room: 620
     })
@@ -140,7 +140,7 @@ describe("column sizing", () => {
     ({ needs, room }) => {
       const sized = A.map(needs, (need, index): SizedColumnInput => ({
         id: `c${index}`,
-        size: index === 0 ? "fill" : "fit",
+        size: index === 0 ? "Fill" : "Fit",
         need,
         priority: index % 3,
         keep: index === 0
@@ -150,7 +150,7 @@ describe("column sizing", () => {
         const found = A.findFirst(sized, (candidate) => candidate.id === shown.id)
         assertTrue(O.isSome(found), "expected a present test value")
         const column = found.value
-        if (column.size === "fit") expect(shown.width).toBe(column.need)
+        if (column.size === "Fit") expect(shown.width).toBe(column.need)
         else expect(shown.width).toBeGreaterThanOrEqual(column.need)
       }
       if (!plan.scrolls) expect(plan.minWidth).toBeLessThanOrEqual(room)
@@ -187,11 +187,11 @@ describe("undo and redo", () => {
     assertTrue(O.isSome(subject), "expected a present test value")
     const column = subject.value
     return PickKind.match(pick.kind, {
-      leaveOut: (): Action => Action.cases.leaveOut.make({ rowIds: [one.id] }),
-      edit: (): Action => Action.cases.edit.make({ rowId: open.id, column, value: `v${pick.at}` }),
-      accept: (): Action => Action.cases.accept.make({ rowIds: [open.id] }),
-      undo: (): Action => Action.cases.undo.make({}),
-      redo: (): Action => Action.cases.redo.make({})
+      leaveOut: (): Action => Action.cases.LeaveOut.make({ rowIds: [one.id] }),
+      edit: (): Action => Action.cases.Edit.make({ rowId: open.id, column, value: `v${pick.at}` }),
+      accept: (): Action => Action.cases.Accept.make({ rowIds: [open.id] }),
+      undo: (): Action => Action.cases.Undo.make({}),
+      redo: (): Action => Action.cases.Redo.make({})
     })
   }
   const press = ({ state, action }: { readonly state: ReviewState; readonly action: Action }) =>
@@ -203,7 +203,7 @@ describe("undo and redo", () => {
     assertDefined(row)
     const appended = press({
       state: prefix,
-      action: Action.cases.edit.make({ rowId: row.id, column: "name", value: "History anchor" })
+      action: Action.cases.Edit.make({ rowId: row.id, column: "name", value: "History anchor" })
     })
     expect(writtenOf(appended)).toHaveLength(1)
     expect(appended.state.undo.length).toBe(prefix.undo.length + 1)
@@ -212,7 +212,7 @@ describe("undo and redo", () => {
 
   const undo = (state: ReviewState): ReviewState => {
     expect(state.undo.length).toBeGreaterThan(0)
-    const undone = press({ state, action: Action.cases.undo.make({}) }).state
+    const undone = press({ state, action: Action.cases.Undo.make({}) }).state
     expect(undone.redo.length).toBeGreaterThan(0)
     return undone
   }
@@ -223,7 +223,7 @@ describe("undo and redo", () => {
     ({ picks }) => {
       const state = play(picks)
       const undone = undo(state)
-      const redone = press({ state: undone, action: Action.cases.redo.make({}) }).state
+      const redone = press({ state: undone, action: Action.cases.Redo.make({}) }).state
       expect(plain(redone)).toEqual(plain(state))
       expect(redone.undo.length).toBe(state.undo.length)
       expect(redone.redo.length).toBe(state.redo.length)
@@ -235,7 +235,7 @@ describe("undo and redo", () => {
     { picks: S.Array(Pick).check(S.isMaxLength(15)) },
     ({ picks }) => {
       const state = undo(play(picks))
-      const redone = press({ state, action: Action.cases.redo.make({}) }).state
+      const redone = press({ state, action: Action.cases.Redo.make({}) }).state
       expect(redone.undo.length).toBe(state.undo.length + 1)
       expect(plain(undo(redone))).toEqual(plain(state))
     }
@@ -247,7 +247,7 @@ describe("undo and redo", () => {
     assertDefined(row)
     const outcome = press({
       state,
-      action: Action.cases.edit.make({ rowId: row.id, column: "name", value: "New future" })
+      action: Action.cases.Edit.make({ rowId: row.id, column: "name", value: "New future" })
     })
     expect(A.map(writtenOf(outcome), (write) => write.decision.edits.name)).toEqual(["New future"])
     expect(outcome.state.redo).toEqual([])
@@ -263,7 +263,7 @@ describe("undo and redo", () => {
       rejects: false,
       rows,
       state: emptyState,
-      action: Action.cases.leaveOut.make({ rowIds: [row.id] })
+      action: Action.cases.LeaveOut.make({ rowIds: [row.id] })
     })
     const undone = act({
       columns,
@@ -272,7 +272,7 @@ describe("undo and redo", () => {
       rejects: false,
       rows,
       state: left.state,
-      action: Action.cases.undo.make({})
+      action: Action.cases.Undo.make({})
     })
     expect([undone.state.undo.length, undone.state.redo.length]).toEqual([0, 1])
     expect(labelOf(undone)).toBe("Undone: 1 row left out")
@@ -283,7 +283,7 @@ describe("undo and redo", () => {
       rejects: false,
       rows,
       state: undone.state,
-      action: Action.cases.redo.make({})
+      action: Action.cases.Redo.make({})
     })
     expect([redone.state.undo.length, redone.state.redo.length]).toEqual([1, 0])
     expect(labelOf(redone)).toBe("Redone: 1 row left out")
@@ -298,7 +298,7 @@ describe("undo and redo", () => {
           rejects: false,
           rows,
           state: redone.state,
-          action: Action.cases.redo.make({})
+          action: Action.cases.Redo.make({})
         })
       )
     ).toBe("")
@@ -325,7 +325,7 @@ describe("the work list", () => {
       rejects: false,
       rows,
       state: emptyState,
-      action: Action.cases.leaveOut.make({ rowIds: ids })
+      action: Action.cases.LeaveOut.make({ rowIds: ids })
     }).state
     const after = workList({ counts: count(views(state)), problemKinds, seen })
     expect(after[0]).toEqual({ kind: first.kind, left: 0, done: true })
@@ -371,7 +371,7 @@ describe("a row already in the system", () => {
     id: "row-900",
     line: 900,
     cells: { name: "Hex bolt M6", sku: "HB-M6" },
-    standing: { kind: "stored" }
+    standing: { kind: "Stored" }
   })
   const all = [...rows, stored]
   const viewsOf = (state: ReviewState) =>
@@ -381,15 +381,15 @@ describe("a row already in the system", () => {
     const counts = count(viewsOf(emptyState))
     expect(counts.stored).toBe(1)
     expect(counts.needs + counts.ready + counts.out + counts.stored).toBe(counts.total)
-    const shows = (filter: "all" | "needs" | "ready" | "out") =>
+    const shows = (filter: "All" | "Needs" | "Ready" | "Out") =>
       A.some(visible({ kind: O.none(), views: viewsOf(emptyState), filter }), (view) => view.row.id === stored.id)
-    expect(shows("all")).toBe(true)
-    for (const filter of ["needs", "ready", "out"] as const) expect(shows(filter)).toBe(false)
+    expect(shows("All")).toBe(true)
+    for (const filter of ["Needs", "Ready", "Out"] as const) expect(shows(filter)).toBe(false)
     const held = A.findFirst(
       result({ words: defaultReviewWords, views: viewsOf(emptyState), problemKinds }).held,
       (row) => row.id === stored.id
     )
-    expect(held).toEqual(O.some({ id: stored.id, line: 900, reason: "Already there", decidedBy: "stored" }))
+    expect(held).toEqual(O.some({ id: stored.id, line: 900, reason: "Already there", decidedBy: "Stored" }))
     expect(
       heldCsv({ views: viewsOf(emptyState), columns, problemKinds, words: { ...defaultReviewWords, stored: "Stored" } })
     ).toContain("900,Stored,Hex bolt M6")
@@ -405,7 +405,7 @@ describe("a row already in the system", () => {
           rejects: false,
           rows: all,
           state: emptyState,
-          action: Action.cases.leaveOut.make({ rowIds: [stored.id] })
+          action: Action.cases.LeaveOut.make({ rowIds: [stored.id] })
         })
       )
     ).toBe("")
@@ -418,7 +418,7 @@ describe("a row already in the system", () => {
           rejects: false,
           rows: all,
           state: emptyState,
-          action: Action.cases.edit.make({ rowId: stored.id, column: "name", value: "X" })
+          action: Action.cases.Edit.make({ rowId: stored.id, column: "name", value: "X" })
         })
       )
     ).toBe("")
@@ -433,7 +433,7 @@ describe("the table fits at 1440", () => {
     (id: string, need: number, priority: number): SizedColumnInput
   } = dual(3, (id: string, need: number, priority: number): SizedColumnInput => ({
     id,
-    size: "fit",
+    size: "Fit",
     need,
     priority,
     keep: false
@@ -443,7 +443,7 @@ describe("the table fits at 1440", () => {
     (id: string, need: number, priority: number): SizedColumnInput
   } = dual(3, (id: string, need: number, priority: number): SizedColumnInput => ({
     id,
-    size: "fill",
+    size: "Fill",
     need,
     priority,
     keep: false

@@ -20,10 +20,10 @@ import { PastImportsTableFile, PastImportsTableStatus, PastImportsTableWhen } fr
 export const pastImportStatusWords: Readonly<
   Record<PastImport["status"], { readonly words: string; readonly tone: Tone }>
 > = {
-  imported: { words: "Imported", tone: "success" },
-  takenBack: { words: "Taken back", tone: "neutral" },
+  imported: { words: "Imported", tone: "Success" },
+  takenBack: { words: "Taken back", tone: "Neutral" },
   // Confirmed once, then opened again to finish the rows it left out.
-  open: { words: "Opened again", tone: "warning" }
+  open: { words: "Opened again", tone: "Warning" }
 }
 
 const whole = new Intl.NumberFormat("en-US")

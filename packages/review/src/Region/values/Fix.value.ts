@@ -78,7 +78,7 @@ export class Fix extends S.Opaque<Fix, { readonly brand: unique symbol }>()(
    * with words its description lacks). It is never a row's one-press answer.
    */
   static readonly weakGuess = (fix: Pick<Fix, "by" | "confidence">): boolean =>
-    O.exists(fix.by, FixSource.is.model) && O.exists(fix.confidence, Confidence.is.low)
+    O.exists(fix.by, FixSource.is.Model) && O.exists(fix.confidence, Confidence.is.Low)
 }
 /** `Fix` as it is encoded. */
 export declare namespace Fix {

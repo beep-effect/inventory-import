@@ -207,8 +207,8 @@ describe("the undo history kept in the browser", () => {
       first.open(10, {})
       yield* settle
       expect(labels(first.state())).toEqual([])
-      first.run({ type: "leaveOut" as const, rowIds: ["row-2"] })
-      const left = first.run({ type: "leaveOut" as const, rowIds: ["row-3"] })
+      first.run({ type: "LeaveOut" as const, rowIds: ["row-2"] })
+      const left = first.run({ type: "LeaveOut" as const, rowIds: ["row-3"] })
       yield* settle
       expect(labels(left)).toHaveLength(2)
       // Written to the browser with each step, not when the screen leaves.
@@ -220,7 +220,7 @@ describe("the undo history kept in the browser", () => {
       yield* settle
       expect(labels(again.state())).toEqual(labels(left))
       // "Undo last step" takes back the last step taken before the refresh.
-      const undone = again.run({ type: "undo" as const })
+      const undone = again.run({ type: "Undo" as const })
       expect(R.keys(saved(undone))).toEqual(["row-2"])
     })
   )
@@ -234,7 +234,7 @@ describe("the undo history kept in the browser", () => {
       const first = yield* visit(id, { ...visitStart, time })
       first.open(10, {})
       yield* settle
-      first.run({ type: "leaveOut" as const, rowIds: ["row-2"] })
+      first.run({ type: "LeaveOut" as const, rowIds: ["row-2"] })
       yield* settle
 
       // Somebody else has since put row 2 back and left row 3 out: the kept history ends somewhere else.
@@ -256,7 +256,7 @@ describe("the undo history kept in the browser", () => {
       const first = yield* visit(id, { ...visitStart, saves: "lost", time })
       first.open(10, {})
       yield* settle
-      first.run({ type: "leaveOut" as const, rowIds: ["row-2"] })
+      first.run({ type: "LeaveOut" as const, rowIds: ["row-2"] })
       yield* settle
       expect(first.sent).toEqual([{ madeOn: { "row-2": 10 }, over: {}, set: { "row-2": out }, clear: [] }])
 
@@ -287,7 +287,7 @@ describe("the undo history kept in the browser", () => {
       const first = yield* visit(id, { ...visitStart, time })
       first.open(10, {})
       yield* settle
-      first.run({ type: "leaveOut" as const, rowIds: ["row-2"] })
+      first.run({ type: "LeaveOut" as const, rowIds: ["row-2"] })
       yield* settle
 
       const other = yield* visit(id, { ...visitStart, member: "mem_lee", time })

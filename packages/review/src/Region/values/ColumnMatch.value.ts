@@ -16,7 +16,7 @@ import { ColumnCandidate } from "./ColumnCandidate.value.ts"
 const $I = $ReviewId.create("ReviewRegion")
 
 /** The two ways a column of ours stands against the file: found in it, or not. */
-export const ColumnMatchState = LiteralKit(["matched", "unmatched"]).pipe(
+export const ColumnMatchState = LiteralKit(["Matched", "Unmatched"]).pipe(
   $I.annoteSchema("ColumnMatchState", { description: "Whether a column of ours was found in the file" })
 )
 
@@ -24,11 +24,11 @@ export const ColumnMatchState = LiteralKit(["matched", "unmatched"]).pipe(
 export type ColumnMatchState = typeof ColumnMatchState.Type
 /** The encoded value of `ColumnMatchState`, written out. */
 export declare namespace ColumnMatchState {
-  export type Encoded = "matched" | "unmatched"
+  export type Encoded = "Matched" | "Unmatched"
 }
 
 /** Who found a matched column: the heading's name, or a model. */
-export const ColumnMatchSource = LiteralKit(["name", "model"]).pipe(
+export const ColumnMatchSource = LiteralKit(["Name", "Model"]).pipe(
   $I.annoteSchema("ColumnMatchSource", { description: "What matched a column: the heading's name, or a model" })
 )
 
@@ -36,12 +36,12 @@ export const ColumnMatchSource = LiteralKit(["name", "model"]).pipe(
 export type ColumnMatchSource = typeof ColumnMatchSource.Type
 /** The encoded value of `ColumnMatchSource`, written out. */
 export declare namespace ColumnMatchSource {
-  export type Encoded = "name" | "model"
+  export type Encoded = "Name" | "Model"
 }
 
 class MatchedColumn extends S.Opaque<MatchedColumn, { readonly brand: unique symbol }>()(
   S.Struct({
-    state: S.tag("matched"),
+    state: S.tag("Matched"),
     source: S.String.pipe(S.annotateKey({ description: "The file column's heading" })),
     by: ColumnMatchSource.pipe(S.annotateKey({ description: "What matched it: the heading's name, or a model" })),
     samples: S.Array(S.String).pipe(S.annotateKey({ description: "A few of that column's values" }))
@@ -50,7 +50,7 @@ class MatchedColumn extends S.Opaque<MatchedColumn, { readonly brand: unique sym
 
 class UnmatchedColumn extends S.Opaque<UnmatchedColumn, { readonly brand: unique symbol }>()(
   S.Struct({
-    state: S.tag("unmatched"),
+    state: S.tag("Unmatched"),
     candidates: S.Array(ColumnCandidate).pipe(
       S.annotateKey({ description: "The file columns the person may pick from" })
     )
@@ -71,13 +71,13 @@ export type ColumnMatch = typeof ColumnMatch.Type
 /** Each case of `ColumnMatch`, and `ColumnMatch` as it is encoded. */
 export declare namespace ColumnMatch {
   /** The column was found in the file. */
-  export type Matched = Extract<ColumnMatch, { readonly state: "matched" }>
+  export type Matched = Extract<ColumnMatch, { readonly state: "Matched" }>
   /** No file column was found for it. */
-  export type Unmatched = Extract<ColumnMatch, { readonly state: "unmatched" }>
+  export type Unmatched = Extract<ColumnMatch, { readonly state: "Unmatched" }>
   export type Encoded = Matched.Encoded | Unmatched.Encoded
   export namespace Matched {
     export interface Encoded {
-      readonly state: "matched"
+      readonly state: "Matched"
       readonly source: string
       readonly by: ColumnMatchSource.Encoded
       readonly samples: ReadonlyArray<string>
@@ -85,7 +85,7 @@ export declare namespace ColumnMatch {
   }
   export namespace Unmatched {
     export interface Encoded {
-      readonly state: "unmatched"
+      readonly state: "Unmatched"
       readonly candidates: ReadonlyArray<ColumnCandidate.Encoded>
     }
   }

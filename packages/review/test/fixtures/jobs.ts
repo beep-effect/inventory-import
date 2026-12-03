@@ -33,21 +33,21 @@ export const lineKinds: ReadonlyArray<ProblemKind> = [
   ProblemKind.make({
     id: "unit",
     label: "Unit to pick",
-    tone: "decision",
+    tone: "Decision",
     help: O.some("The file says “length”. Pick the unit the job counts it in."),
     fixable: true
   }),
   ProblemKind.make({
     id: "comma",
     label: "Decimal comma",
-    tone: "decision",
+    tone: "Decision",
     help: O.some("The quantity is written with a comma."),
     fixable: true
   }),
   ProblemKind.make({
     id: "stock",
     label: "Not in stock",
-    tone: "blocker",
+    tone: "Blocker",
     help: O.some("The SKU is not on your item list. Type one, or leave it out."),
     fixable: true
   })
@@ -58,7 +58,7 @@ export const lineColumns: ReadonlyArray<ReviewColumn> = [
     display: identity,
     id: "material",
     label: "Material",
-    size: "fill",
+    size: "Fill",
     width: O.some(200),
     core: true
   }),
@@ -239,7 +239,7 @@ export function makeJobs(): ReadonlyArray<Job> {
           unit: "length",
           problem: Problem.makeOption({
             kind: "unit",
-            answer: { kind: "type", column: "unit" },
+            answer: { kind: "Type", column: "unit" },
             ask: O.some("Pick a unit")
           })
         })
@@ -257,14 +257,14 @@ export function makeJobs(): ReadonlyArray<Job> {
           problem: Problem.makeOption({
             kind: "comma",
             answer: {
-              kind: "fix",
+              kind: "Fix",
               column: O.some("qty"),
               fix: Fix.make({
                 column: "qty",
                 to,
                 label: O.some("a decimal point"),
-                by: O.some("rule"),
-                confidence: O.some("high"),
+                by: O.some("Rule"),
+                confidence: O.some("High"),
                 kind: "comma",
                 group: O.some("qty:comma"),
                 why: {
@@ -286,7 +286,7 @@ export function makeJobs(): ReadonlyArray<Job> {
           unit: material.unit,
           problem: Problem.makeOption({
             kind: "stock",
-            answer: { kind: "type", column: "sku" },
+            answer: { kind: "Type", column: "sku" },
             ask: O.some("Type a SKU")
           })
         })
@@ -303,7 +303,7 @@ export function makeJobs(): ReadonlyArray<Job> {
           ...entry,
           problem: O.map(entry.problem, (problem) =>
             problem.kind === "unit"
-              ? Problem.make({ ...problem, answer: { kind: "pick", column: "unit", choices: unitChoices(entry, all) } })
+              ? Problem.make({ ...problem, answer: { kind: "Pick", column: "unit", choices: unitChoices(entry, all) } })
               : problem
           )
         })
@@ -366,11 +366,11 @@ export const questionRows = dual<
 export function recheckLine(input: { readonly cells: Readonly<Record<string, string>> }): O.Option<Problem> {
   const { cells } = input
   if (!O.exists(R.get(cells, "sku"), (sku) => A.contains(knownSkus, sku)))
-    return Problem.makeOption({ kind: "stock", answer: { kind: "type", column: "sku" }, ask: O.some("Type a SKU") })
+    return Problem.makeOption({ kind: "stock", answer: { kind: "Type", column: "sku" }, ask: O.some("Type a SKU") })
   if (!O.exists(R.get(cells, "qty"), (qty) => /^\d+(\.\d+)?$/.test(qty)))
-    return Problem.makeOption({ kind: "comma", answer: { kind: "type", column: "qty" } })
+    return Problem.makeOption({ kind: "comma", answer: { kind: "Type", column: "qty" } })
   if (!O.exists(R.get(cells, "unit"), (unit) => A.contains(["m", "pcs", "kg", "L"], unit)))
-    return Problem.makeOption({ kind: "unit", answer: { kind: "type", column: "unit" } })
+    return Problem.makeOption({ kind: "unit", answer: { kind: "Type", column: "unit" } })
   return O.none()
 }
 
@@ -385,7 +385,7 @@ const answerOf: {
       O.match(decision, {
         onNone: () => "open",
         onSome: (decision) => {
-          if (decision.place.kind === "leftOut") return "out"
+          if (decision.place.kind === "LeftOut") return "out"
           const column = O.match(Problem.columnOf(problem), { onNone: () => "", onSome: identity })
           if (A.contains(decision.accepted, column)) return "answered"
           return O.match(R.get(decision.edits, column), {

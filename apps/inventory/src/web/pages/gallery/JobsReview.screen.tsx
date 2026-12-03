@@ -59,9 +59,9 @@ const statusWords = JobStatus.match({
   out: () => pageWords.out
 })
 const statusTone = JobStatus.match({
-  ready: () => "info" as const,
-  waiting: () => "warning" as const,
-  out: () => "neutral" as const
+  ready: () => "Info" as const,
+  waiting: () => "Warning" as const,
+  out: () => "Neutral" as const
 })
 
 /** Which view is open, which jobs it lists, the region's decisions and the jobs left out. */

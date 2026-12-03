@@ -285,14 +285,14 @@ declare namespace RunPress {
 class RunHistory extends S.Opaque<RunHistory, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag(RunKind.Enum.history),
-    direction: LiteralKit(["undo", "redo"]).annotateKey({ description: "Whether the step is undone or redone" }),
+    direction: LiteralKit(["Undo", "Redo"]).annotateKey({ description: "Whether the step is undone or redone" }),
     step: HistoryStep
   }).annotate({ description: "Queue an Undo or a Redo of the history" })
 ) {}
 declare namespace RunHistory {
   export interface Encoded {
     readonly kind: "history"
-    readonly direction: "undo" | "redo"
+    readonly direction: "Undo" | "Redo"
     readonly step: HistoryStep.Encoded
   }
 }
@@ -546,8 +546,8 @@ const runQueue = apiRuntime.fn<Input>()(
                 importId: id,
                 commandId,
                 read,
-                press: Act.cases.row.make({
-                  type: "row",
+                press: Act.cases.Row.make({
+                  type: "Row",
                   row: command.row,
                   step: commandId,
                   label: command.label,

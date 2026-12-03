@@ -45,7 +45,7 @@ export function WorkList(props: WorkListProps) {
       key={item.kind.id}
       value={item.kind.id}
       aria-label={`${item.kind.label}: ${item.done ? "done" : `${whole.format(item.left)} left`}`}
-      className={ListMode.is.rail(props.mode) ? "w-full justify-between" : undefined}
+      className={ListMode.is.Rail(props.mode) ? "w-full justify-between" : undefined}
     >
       <span className="truncate">{item.kind.label}</span>
       {item.done ? (
@@ -59,7 +59,7 @@ export function WorkList(props: WorkListProps) {
   const onValueChange = (next: string) => {
     if (Str.isNonEmpty(next)) props.onPick(next)
   }
-  if (ListMode.is.rail(props.mode)) {
+  if (ListMode.is.Rail(props.mode)) {
     return (
       <nav aria-label="Problems to settle" className="flex w-44 flex-none flex-col border-r">
         <ScrollArea className="min-h-0 flex-1">

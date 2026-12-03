@@ -30,10 +30,20 @@ import { Patch } from "@inventory/review/Draft/values/Patch.value"
 import { isStoredAnswer, storedChoice, toServerDecision } from "../ImportReview.rules.ts"
 import { QueuedReviewAct } from "./values/QueuedReviewAct.value.ts"
 
+// The review's patch in the catalog model's words, field for field: the catalog's patch kinds are its own until its kit
+// is renamed. Only a stored item's answer becomes a patch of its own.
 const modelPatch = (patch: Patch): ModelPatch =>
-  Patch.guards.edit(patch) && patch.column === storedChoice && isStoredAnswer(patch.value)
-    ? ModelPatch.cases.stored.make({ kind: "stored", choice: patch.value })
-    : patch
+  Patch.match(patch, {
+    Accept: ({ column, lift }): ModelPatch => ({ kind: "accept", column, lift }),
+    Edit: ({ column, value }): ModelPatch =>
+      column === storedChoice && isStoredAnswer(value)
+        ? ModelPatch.cases.stored.make({ kind: "stored", choice: value })
+        : { kind: "edit", column, value },
+    LeaveOut: (): ModelPatch => ({ kind: "leaveOut" }),
+    Keep: (): ModelPatch => ({ kind: "keep" }),
+    PutBack: (): ModelPatch => ({ kind: "putBack" }),
+    Revert: ({ column }): ModelPatch => ({ kind: "revert", column })
+  })
 
 /** A press and the exact model place and row the screen had received when the person made it. */
 export const queueReviewPress = (input: {
@@ -50,7 +60,7 @@ export const queueReviewPress = (input: {
   readonly asItReads: boolean
 }): Effect.Effect<QueuedReviewAct, S.SchemaError> =>
   Act.match(input.press, {
-    row: Effect.fn("ReviewPress.row")(function* ({
+    Row: Effect.fn("ReviewPress.row")(function* ({
       step,
       row,
       label,
@@ -74,7 +84,7 @@ export const queueReviewPress = (input: {
       }).pipe(Effect.mapError((issue) => new S.SchemaError(issue)))
       return QueuedReviewAct.make({ commandId: input.commandId, command })
     }),
-    group: Effect.fn("ReviewPress.group")(function* ({
+    Group: Effect.fn("ReviewPress.group")(function* ({
       step,
       label,
       parts,
@@ -144,8 +154,8 @@ export const queuePressOnReview = (input: {
     asItReads: false
   }
   return Act.match(press, {
-    group: () => queueReviewPress(at),
-    row: ({ row, decision }) => {
+    Group: () => queueReviewPress(at),
+    Row: ({ row, decision }) => {
       const own = R.get(read.own, row)
       const instances = ReviewFold.Instances.make({
         own: R.getSomes({ [row]: O.map(own, ({ change, decision }) => ReviewFold.Own.make({ change, decision })) }),

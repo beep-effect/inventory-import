@@ -8,8 +8,8 @@ import { ProposedValueSource } from "@inventory/ui/ProposedValue.component"
 
 import type { MarkSource } from "../Draft/values/MarkSource.value.ts"
 
-/** A mark's source as the shared mark takes it: `unknown` is a source the caller did not name. */
-const markSource = (by: MarkSource): "rule" | "model" | undefined => (by === "unknown" ? undefined : by)
+/** A mark's source as the shared mark takes it: `Unknown` is a source the caller did not name. */
+const markSource = (by: MarkSource): "Rule" | "Model" | undefined => (by === "Unknown" ? undefined : by)
 
 /** What `FixMark` is given. */
 export type FixMarkProps = { readonly by: MarkSource }
