@@ -38,15 +38,17 @@ import { NoOrganization, Ready, SessionState, SignedOut } from "@inventory/acces
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import type { SwitchRefused } from "@inventory/access-web/Session/Session.atoms"
 import {
+  SwitchRefused,
   askedWhenChangedElsewhere,
   refreshSession,
   reloadStalePage,
   session,
   sessionView,
+  signedInAsked,
   stalePage,
-  switchOrganization
+  switchOrganization,
+  switching
 } from "@inventory/access-web/Session/Session.atoms"
 import {
   sessionEnded,
@@ -70,6 +72,8 @@ const auth = vi.hoisted(() => ({
   calls: Array<string>(),
   credentials: Array<Credentials>(),
   switches: Array<string>(),
+  switchGate: Array<Deferred.Deferred<void>>(),
+  refuseSwitch: false,
   refuseSignOut: false,
   refuseSignIn: false
 }))
@@ -78,8 +82,11 @@ vi.mock("@beep/better-auth/Client", () => ({
   betterAuthClient: {
     preload: Effect.void,
     setActiveOrganization: (id) =>
-      Effect.sync(() => {
+      Effect.suspend(() => {
         auth.switches.push(id)
+        return O.match(A.head(auth.switchGate), { onNone: () => Effect.void, onSome: Deferred.await }).pipe(
+          Effect.andThen(auth.refuseSwitch ? Effect.fail(refused) : Effect.void)
+        )
       }),
     signOut: Effect.suspend(() => {
       auth.calls.push("sign-out")
@@ -184,6 +191,8 @@ afterEach(() => {
   auth.calls.length = 0
   auth.credentials.length = 0
   auth.switches.length = 0
+  auth.switchGate.length = 0
+  auth.refuseSwitch = false
   auth.refuseSignOut = false
   auth.refuseSignIn = false
   server.pending.length = 0
@@ -458,6 +467,101 @@ it.effect.each(["replacement sign-in", "sign-out"])(
     expect(route.exits).toEqual([])
   })
 )
+
+it.effect(
+  "a sign-in as another account refused after the sign-out went through lands signed out, and says so to the other tabs",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthRefused> {
+    const shared: Record<string, string> = { "signed-in": "yes" }
+    const tab: Record<string, string> = {}
+    openPage({ shared, tab })
+    auth.refuseSignIn = true
+    yield* signInAs({ email: "dana@example.com", password: "a password" })
+    expect(auth.calls).toEqual(["sign-out", "sign-in"])
+    expect(R.keys(shared)).toEqual(["inventory:signed-in-changed"])
+    expect(shared["inventory:signed-in-changed"]).toMatch(uuidV4)
+    expect(tab).toEqual({ "signed-out-here": "yes" })
+    expect(route.exits).toEqual(["/"])
+  })
+)
+
+describe("a switch of organization locks until the session answers", () => {
+  const north = OrganizationId.make("org_north")
+  const inNorth = Ready.make({ ...dana, actor: Member.make({ ...dana.actor, organizationId: north }) })
+  /** A page signed in as Dana, with the switch's atoms mounted and Better Auth holding its answer. */
+  const heldSwitch = Effect.fnUntraced(function* (): Effect.fn.Return<
+    { readonly registry: AtomRegistry.AtomRegistry; readonly gate: Deferred.Deferred<void> },
+    S.SchemaError | SessionFailure,
+    Scope.Scope
+  > {
+    openPage({ shared: {}, tab: {} })
+    const registry = yield* askedOnce({ answer: dana, heard: false })
+    yield* AtomRegistry.mount(registry, signedInAsked)
+    yield* AtomRegistry.mount(registry, switching)
+    yield* AtomRegistry.mount(registry, switchOrganization)
+    const gate = yield* Deferred.make<void>()
+    auth.switchGate.push(gate)
+    registry.set(switchOrganization, north)
+    yield* Effect.repeat(Effect.yieldNow, { until: () => auth.switches.length === 1 })
+    return { registry, gate }
+  })
+
+  it.live(
+    "keeps writes held when a session read settles as the original member while Better Auth has not answered",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | SessionFailure | SwitchRefused,
+      Scope.Scope
+    > {
+      const { gate, registry } = yield* heldSwitch()
+      expect([registry.get(switching), registry.get(signedInAsked)]).toEqual([true, true])
+      registry.refresh(session)
+      const before = yield* settled(registry)
+      expect(before).toEqual(dana)
+      expect([registry.get(switching), registry.get(signedInAsked)]).toEqual([true, true])
+      server.answer = yield* encodeSession(inNorth)
+      yield* Deferred.succeed(gate, undefined)
+      yield* AtomRegistry.getResult(registry, switchOrganization, { suspendOnWaiting: true })
+      const after = yield* settled(registry)
+      expect(after).toEqual(inNorth)
+      expect([registry.get(switching), registry.get(signedInAsked)]).toEqual([false, false])
+    })
+  )
+
+  it.live(
+    "waits for the switch under way when another organization is picked meanwhile, and asks Better Auth once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | SessionFailure | SwitchRefused,
+      Scope.Scope
+    > {
+      const { gate, registry } = yield* heldSwitch()
+      registry.set(switchOrganization, OrganizationId.make("org_east"))
+      yield* Effect.yieldNow
+      expect(auth.switches).toEqual([north])
+      server.answer = yield* encodeSession(inNorth)
+      yield* Deferred.succeed(gate, undefined)
+      yield* AtomRegistry.getResult(registry, switchOrganization, { suspendOnWaiting: true })
+      const after = yield* settled(registry)
+      expect(auth.switches).toEqual([north])
+      expect(after).toEqual(inNorth)
+      expect(registry.get(switching)).toBe(false)
+    })
+  )
+
+  it.live(
+    "opens the picker again when Better Auth refuses the switch",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
+      auth.refuseSwitch = true
+      const { gate, registry } = yield* heldSwitch()
+      yield* Deferred.succeed(gate, undefined)
+      const result = yield* Effect.result(
+        AtomRegistry.getResult(registry, switchOrganization, { suspendOnWaiting: true })
+      )
+      assertFailure(result, SwitchRefused.make({ message: "Refused" }))
+      expect([registry.get(switching), registry.get(signedInAsked)]).toEqual([false, false])
+    })
+  )
+})
 
 const pendingSession = Effect.fnUntraced(function* (): Effect.fn.Return<
   {
