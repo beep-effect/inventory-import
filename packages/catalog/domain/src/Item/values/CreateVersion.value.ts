@@ -25,12 +25,6 @@ export class CreatedRow extends S.Opaque<CreatedRow, { readonly brand: unique sy
     )
   }).annotate({ identifier: "CreatedRow", description: "The confirm, row and part a create wrote an item from" })
 ) {}
-/**
- * The encoded side of `CreatedRow`: the same fields.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace CreatedRow {
   export interface Encoded {
     readonly confirm: string
@@ -48,9 +42,9 @@ const Digits = S.String.check(S.isPattern(/^(?:0|[1-9][0-9]*)$/, { expected: "a 
 /**
  * The version a create gives an item, read as the row it was created from: `${confirm}/${row}/${part}`.
  *
+ * @category models
  * @example S.encodeEffect(CreateVersion)(CreatedRow.make({ confirm: "c-1", row: 12, part: 0 })) // "c-1/12/0"
  *
- * @category models
  * @since 0.0.0
  */
 export const CreateVersion = S.TemplateLiteralParser([S.String.check(S.isMinLength(1)), "/", Digits, "/", Digits]).pipe(
@@ -62,19 +56,7 @@ export const CreateVersion = S.TemplateLiteralParser([S.String.check(S.isMinLeng
   }),
   S.annotate({ identifier: "CreateVersion", description: "The version a create gives an item: confirm/row/part" })
 )
-/**
- * The decoded value of `CreateVersion`: the row the version names.
- *
- * @category models
- * @since 0.0.0
- */
 export type CreateVersion = typeof CreateVersion.Type
-/**
- * `CreateVersion` stored: the version's text.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace CreateVersion {
   export type Encoded = `${string}/${string}/${string}`
 }

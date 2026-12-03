@@ -39,12 +39,6 @@ export class BatchConfirmed extends S.Opaque<BatchConfirmed, { readonly brand: u
     at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the confirm was recorded" }))
   }).annotate({ description: "A confirm recorded: written as writing, with no count" })
 ) {}
-/**
- * The encoded side of `BatchConfirmed`.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace BatchConfirmed {
   export interface Encoded {
     readonly place: InputPlace.Encoded

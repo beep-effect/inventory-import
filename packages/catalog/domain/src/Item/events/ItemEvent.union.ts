@@ -23,19 +23,7 @@ import * as ItemRestored from "./ItemRestored.event.ts"
 export const ItemEvent = S.Union([ItemCreated.Event, ItemReplaced.Event, ItemRestored.Event, ItemRemoved.Event])
   .annotate({ description: "An event the item folds" })
   .pipe(S.toTaggedUnion("_tag"))
-/**
- * An event the item folds, as `ItemEvent` decodes it.
- *
- * @category models
- * @since 0.0.0
- */
 export type ItemEvent = typeof ItemEvent.Type
-/**
- * The encoded side of `ItemEvent`: each case with its `_tag` and its fields as they are written.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace ItemEvent {
   export type Encoded =
     | {

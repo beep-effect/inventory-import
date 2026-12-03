@@ -21,7 +21,7 @@ import { Undone } from "../values/Undone.value.ts"
  * `next` goes under the decision put back, with `below` under it. `undo`, `step` and `by` say which change was taken
  * back, in which step and by whom: the row keeps them as its last undo.
  *
- * @category events
+ * @category models
  * @since 0.0.0
  */
 export class Event extends Domain.Event(
@@ -82,7 +82,7 @@ export class Event extends Domain.Event(
  * after.undone.change // => 4
  * ```
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const evolve: {

@@ -20,7 +20,7 @@ import * as ImportState from "../Import.state.ts"
  * "Suggestions"). It is an optional key on the wire, as decision 35 asks of a new field, so an event stored without it
  * still reads, as `O.none()`.
  *
- * @category events
+ * @category models
  * @since 0.0.0
  */
 export class Event extends Domain.Event(
@@ -56,7 +56,7 @@ export class Event extends Domain.Event(
  * }
  * ```
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const evolve = (s: ImportState.State): ImportState.State =>

@@ -53,6 +53,7 @@ import { ChoicesJson, inForce, isOpen, line, mapDraft, readNow, sameDraft } from
 import { withSaved } from "./memorySteps.ts"
 import { ownValue } from "./ownValue.ts"
 
+/** @category constructors */
 export const memoryDrafts = ({
   ref,
   random

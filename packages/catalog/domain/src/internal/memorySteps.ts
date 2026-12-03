@@ -55,6 +55,7 @@ const withFields: {
 
 const alreadyThere = "This SKU is already there. It is skipped, not changed."
 
+/** @category combinators */
 export const commitStep: {
   (write: ConfirmWrite, unsaved: ReadonlyArray<MemSet>): (state: CatalogState) => readonly [Confirmed, CatalogState]
   (state: CatalogState, write: ConfirmWrite, unsaved: ReadonlyArray<MemSet>): readonly [Confirmed, CatalogState]
@@ -310,6 +311,8 @@ export const commitStep: {
  * A draft's stored decisions after one person's save: the same decision sent again leaves the row, who made it and the
  * revision it was saved at as they are; a new or changed one is theirs, saved at `savedAt`; a cleared row has none.
  * Every row the save names, changed or not, was last saved by them, on the revision the draft was at (`savedOn`).
+ *
+ * @category combinators
  */
 export const withSaved: {
   (save: {
@@ -374,6 +377,7 @@ export const withSaved: {
 
 // -- The take-back, as one step -----------------------------------------------------------------------------------
 
+/** @category combinators */
 export const takeBackStep: {
   (state: CatalogState, write: TakeBackWrite): readonly [TookBack, CatalogState]
   (write: TakeBackWrite): (state: CatalogState) => readonly [TookBack, CatalogState]

@@ -18,20 +18,8 @@ export const FlagsText = S.fromJsonString(RowDecision).annotate({
   description: "A row's decision as flags text"
 })
 
-/**
- * The decision read from flags text.
- *
- * @category models
- * @since 0.0.0
- */
 export type FlagsText = typeof FlagsText.Type
 
-/**
- * The one text in which the flags are written.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace FlagsText {
   export type Encoded = string
 }

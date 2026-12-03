@@ -16,7 +16,11 @@ import * as Domain from "@alchemy.run/domain"
 
 import { Catalog } from "./Catalog.model.ts"
 
-/** A member's Api over the catalog's model: the review's acts, a column's match, a reopening, and an import's status. */
+/**
+ * A member's Api over the catalog's model: the review's acts, a column's match, a reopening, and an import's status.
+ *
+ * @category models
+ */
 export class CatalogMemberApi extends Domain.Api(
   "CatalogMemberApi",
   {

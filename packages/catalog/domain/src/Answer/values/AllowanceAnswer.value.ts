@@ -11,14 +11,16 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-/** The three answers to taking a call. */
+/**
+ * The three answers to taking a call.
+ *
+ * @category models
+ */
 export const AllowanceAnswerKind = LiteralKit(["taken", "usedUp", "uncounted"]).annotate({
   identifier: "CatalogAllowanceAnswerKind",
   description: "A call was taken, the day's calls are used, or they could not be counted"
 })
-/** The decoded value of `AllowanceAnswerKind`. */
 export type AllowanceAnswerKind = typeof AllowanceAnswerKind.Type
-/** `AllowanceAnswerKind` on the wire. */
 export declare namespace AllowanceAnswerKind {
   export type Encoded = "taken" | "usedUp" | "uncounted"
 }
@@ -49,14 +51,16 @@ class Uncounted extends S.Opaque<Uncounted, { readonly brand: unique symbol }>()
   })
 ) {}
 
-/** Whether a call was taken: the catalog's own union of the usage context's three cases. */
+/**
+ * Whether a call was taken: the catalog's own union of the usage context's three cases.
+ *
+ * @category models
+ */
 export const AllowanceAnswer = AllowanceAnswerKind.mapMembers(() => Tuple.make(Taken, UsedUp, Uncounted)).pipe(
   S.annotate({ identifier: "CatalogAllowanceAnswer", description: "Whether a model call was taken" }),
   S.toTaggedUnion("kind")
 )
-/** The decoded value of `AllowanceAnswer`. */
 export type AllowanceAnswer = typeof AllowanceAnswer.Type
-/** `AllowanceAnswer` on the wire. */
 export declare namespace AllowanceAnswer {
   export type Encoded =
     | { readonly kind: "taken" }
@@ -64,9 +68,21 @@ export declare namespace AllowanceAnswer {
     | { readonly kind: "uncounted"; readonly reason: string }
 }
 
-/** A call was taken. */
+/**
+ * A call was taken.
+ *
+ * @category constructors
+ */
 export const taken: AllowanceAnswer = Taken.make({})
-/** The day's calls are used; `reason` says so. */
+/**
+ * The day's calls are used; `reason` says so.
+ *
+ * @category constructors
+ */
 export const usedUp = (reason: string): AllowanceAnswer => UsedUp.make({ reason })
-/** The day's calls could not be counted; `reason` says so, a whole sentence. */
+/**
+ * The day's calls could not be counted; `reason` says so, a whole sentence.
+ *
+ * @category constructors
+ */
 export const uncounted = (reason: string): AllowanceAnswer => Uncounted.make({ reason })

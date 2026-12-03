@@ -14,6 +14,8 @@ import { RowPart } from "./RowPart.value.ts"
 /**
  * One item a row of the file holds: which of the row's items it is, with the file's own word for it, and its values
  * by field. A row that is one item has no part.
+ *
+ * @category models
  */
 export class RowItem extends S.Opaque<RowItem, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -21,7 +23,6 @@ export class RowItem extends S.Opaque<RowItem, { readonly brand: unique symbol }
     file: S.Record(Field, S.String)
   }).annotate({ identifier: "RowItem", description: "The review's RowItem record." })
 ) {}
-/** The RowItem record on the wire. */
 export declare namespace RowItem {
   export interface Encoded {
     /** Which of the row's several items it is; none when the row is one item. */

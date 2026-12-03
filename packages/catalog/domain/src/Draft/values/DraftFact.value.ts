@@ -104,19 +104,7 @@ export const DraftFact = S.TaggedUnion({
     standing: DraftStanding
   }
 }).annotate({ description: "One thing an import's events said that its rows are read from" })
-/**
- * The decoded value of `DraftFact`. Branch with `DraftFact.match`.
- *
- * @category models
- * @since 0.0.0
- */
 export type DraftFact = typeof DraftFact.Type
-/**
- * The cases of `DraftFact`, each under its tag, and each one's encoded side.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace DraftFact {
   export type Matched = Extract<DraftFact, { readonly _tag: "Matched" }>
   export namespace Matched {
@@ -188,5 +176,9 @@ export declare namespace DraftFact {
   export type Encoded = Matched.Encoded | Own.Encoded | Group.Encoded | Undone.Encoded | Counted.Encoded | Stood.Encoded
 }
 
-/** The import change that recorded this fact. */
+/**
+ * The import change that recorded this fact.
+ *
+ * @category getters
+ */
 export const changeOf = (fact: DraftFact): number => (DraftFact.guards.Own(fact) ? fact.act : fact.change)

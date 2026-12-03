@@ -54,7 +54,11 @@ const columnsUpTo = ({
     A.sort(byMatching)
   )
 
-/** Run the shared review using the decisions and matching read for this draft. */
+/**
+ * Run the shared review using the decisions and matching read for this draft.
+ *
+ * @category getters
+ */
 export const reviewDraft = (input: {
   readonly written: DraftRead
   readonly facts: ReadonlyArray<DraftFact>
@@ -96,7 +100,7 @@ const nothingReviewed = Review.make({
  * How many rows needed the person when the file was staged, before any decision: `needsAtStart` over the file, and
  * the review of no file's count when the store holds none.
  *
- * @category rules
+ * @category getters
  * @since 0.0.0
  */
 export const needsAtStartOf = (table: O.Option<StagedTable>): number =>

@@ -6,13 +6,15 @@
 
 import * as S from "effect/Schema"
 
-/** The id the screen gives one act at the press: never empty. The rows of a group act share it. */
+/**
+ * The id the screen gives one act at the press: never empty. The rows of a group act share it.
+ *
+ * @category models
+ */
 export const Step = S.String.check(S.isMinLength(1), S.isMaxLength(64)).annotate({
   description: "The id the screen gives one act at the press; the rows of a group act share it"
 })
-/** The decoded value of `Step`. */
 export type Step = typeof Step.Type
-/** `Step` on the wire. */
 export declare namespace Step {
   export type Encoded = string
 }

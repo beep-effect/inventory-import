@@ -34,7 +34,7 @@ type Asked = (transition: Transition) => Effect.Effect<boolean, never, CurrentAc
 /**
  * A group is decided only on an import that is open.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AGroupIsDecidedOnlyOnAnOpenImport: Rule = ({ before }) => ImportState.guards.Open(before.life)
@@ -42,7 +42,7 @@ export const AGroupIsDecidedOnlyOnAnOpenImport: Rule = ({ before }) => ImportSta
 /**
  * A group is decided only in the opening it was made in: one made before a confirm is not taken after a reopen.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AGroupIsOfThisOpening: Rule = ({ before, command }) =>
@@ -51,7 +51,7 @@ export const AGroupIsOfThisOpening: Rule = ({ before, command }) =>
 /**
  * Its screen had every change: the rows it names are the ones the act fits.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AGroupIsMadeOnEveryChange: Rule = ({ before, command }) =>
@@ -60,7 +60,7 @@ export const AGroupIsMadeOnEveryChange: Rule = ({ before, command }) =>
 /**
  * A group is decided only on the import's matching now.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AGroupIsMadeOnTheMatchingNow: Rule = ({ before, command }) =>
@@ -69,7 +69,7 @@ export const AGroupIsMadeOnTheMatchingNow: Rule = ({ before, command }) =>
 /**
  * A step decides one group: the group it names was untouched before.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AStepDecidesOneGroup: Rule = ({ before }) => GroupState.guards.Untouched(before.group)
@@ -77,7 +77,7 @@ export const AStepDecidesOneGroup: Rule = ({ before }) => GroupState.guards.Unto
 /**
  * It is recorded whole: every row it names, what it does to them, as its sender's, in force.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AGroupIsRecorded: Rule = ({ after }) => GroupState.guards.Decided(after.group)
@@ -85,7 +85,7 @@ export const AGroupIsRecorded: Rule = ({ after }) => GroupState.guards.Decided(a
 /**
  * The group recorded names the rows the command names.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const WithEveryRowItNames: Rule = ({ after, command }) =>
@@ -94,7 +94,7 @@ export const WithEveryRowItNames: Rule = ({ after, command }) =>
 /**
  * The group recorded does to each row what the command says.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const WithWhatItDoes: Rule = ({ after, command }) =>
@@ -103,7 +103,7 @@ export const WithWhatItDoes: Rule = ({ after, command }) =>
 /**
  * The group recorded keeps the command's count of rows.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const WithItsCount: Rule = ({ after, command }) =>
@@ -112,7 +112,7 @@ export const WithItsCount: Rule = ({ after, command }) =>
 /**
  * The group recorded holds the matching it was made on.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const OnItsMatching: Rule = ({ after, command }) =>
@@ -121,7 +121,7 @@ export const OnItsMatching: Rule = ({ after, command }) =>
 /**
  * The group recorded is in force: its `standing` is `InForce`.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const InForce: Rule = ({ after }) =>
@@ -130,7 +130,7 @@ export const InForce: Rule = ({ after }) =>
 /**
  * The group recorded is its sender's: it is by the member who acts.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AsItsSenders: Asked = Effect.fn("DecidingGroup.AsItsSenders")(function* ({ after }) {
@@ -142,7 +142,7 @@ export const AsItsSenders: Asked = Effect.fn("DecidingGroup.AsItsSenders")(funct
 /**
  * It is one change of the import, whatever the number of its rows, with the same number on the group.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AGroupIsOneChange: Rule = ({ before, after }) =>
@@ -153,7 +153,7 @@ export const AGroupIsOneChange: Rule = ({ before, after }) =>
 /**
  * The group carries that same number: the change the import counted last.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const OnTheGroupToo: Rule = ({ after }) =>
@@ -164,7 +164,7 @@ export const OnTheGroupToo: Rule = ({ after }) =>
 /**
  * The import holds it as its last act on a group: `lastGroup` is the change it counted last.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const TheImportHoldsItAsItsLastGroupAct: Rule = ({ after }) =>
@@ -173,7 +173,7 @@ export const TheImportHoldsItAsItsLastGroupAct: Rule = ({ after }) =>
 /**
  * It is now the last group in force, and keeps which one was before it.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AGroupDecidedIsTheLastInForce: Rule = ({ after }) =>
@@ -182,7 +182,7 @@ export const AGroupDecidedIsTheLastInForce: Rule = ({ after }) =>
 /**
  * The group keeps, as `under`, the import's last group in force before it.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AndKeepsWhichOneWasBeforeIt: Rule = ({ before, after }) =>
@@ -193,7 +193,7 @@ export const AndKeepsWhichOneWasBeforeIt: Rule = ({ before, after }) =>
 /**
  * The import's event says how many rows the group covers: the command's count.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const TheImportsEventSaysHowManyRows: Rule = ({ command, events }) =>
@@ -205,7 +205,7 @@ export const TheImportsEventSaysHowManyRows: Rule = ({ command, events }) =>
  * group" is the undo's rule and not stated here: deciding a group never takes one back, so it could not fail
  * in this decision.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const OnlyItsOwnOrganizationChangesTheGroup: Asked = Effect.fn(
@@ -219,7 +219,7 @@ export const OnlyItsOwnOrganizationChangesTheGroup: Asked = Effect.fn(
 /**
  * A viewer changes no group: the member who acts is not a viewer.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AViewerChangesNoGroup: Asked = Effect.fn("DecidingGroup.AViewerChangesNoGroup")(function* () {

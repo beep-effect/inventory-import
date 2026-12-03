@@ -17,6 +17,8 @@ import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedD
  * One row's saved decision as a store reads it back: the decision, who made it (name and member id), the revision it
  * was saved at, and who last saved the row and on which revision. A row stored before who last saved it was kept has
  * no one: it cannot say, and is never the sender's.
+ *
+ * @category models
  */
 export class SavedDecisionRow extends S.Opaque<SavedDecisionRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -29,7 +31,6 @@ export class SavedDecisionRow extends S.Opaque<SavedDecisionRow, { readonly bran
     lastSavedOn: S.Finite
   }).annotate({ identifier: "SavedDecisionRow", description: "One row's saved decision, as a store reads it back" })
 ) {}
-/** `SavedDecisionRow` on the wire. */
 export declare namespace SavedDecisionRow {
   export interface Encoded {
     readonly rowId: string
@@ -47,6 +48,8 @@ export declare namespace SavedDecisionRow {
  * again, even to the same decision by way of another, has a later one (0 for a row saved before this was kept).
  * `authors` holds names, for the screen and the confirm's words; `deciders` holds the members' ids, which tell people
  * apart: a row that waited is judged by whose decision is stored, and a name is not unique.
+ *
+ * @category models
  */
 export class StoredDecisions extends S.Opaque<StoredDecisions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -97,7 +100,6 @@ export class StoredDecisions extends S.Opaque<StoredDecisions, { readonly brand:
     })
   }
 }
-/** `StoredDecisions` on the wire. */
 export declare namespace StoredDecisions {
   export interface Encoded {
     readonly decisions: SavedDecisions.Encoded
@@ -110,5 +112,9 @@ export declare namespace StoredDecisions {
   }
 }
 
-/** Nothing stored: a draft with no decision, read by nobody. */
+/**
+ * Nothing stored: a draft with no decision, read by nobody.
+ *
+ * @category constructors
+ */
 export const noStoredDecisions: StoredDecisions = StoredDecisions.make({})

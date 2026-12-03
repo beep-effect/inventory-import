@@ -14,7 +14,11 @@ import { Field } from "@inventory/catalog-contract/values/Field.value"
 
 import { ProblemKindId } from "./ProblemKindId.value.ts"
 
-/** A change to one cell that a rule proposes, with who proposes it, how sure it is and the evidence. */
+/**
+ * A change to one cell that a rule proposes, with who proposes it, how sure it is and the evidence.
+ *
+ * @category models
+ */
 export class Proposal extends S.Opaque<Proposal, { readonly brand: unique symbol }>()(
   S.Struct({
     field: Field,
@@ -31,7 +35,6 @@ export class Proposal extends S.Opaque<Proposal, { readonly brand: unique symbol
     group: S.String
   }).annotate({ identifier: "Proposal", description: "The review's Proposal record." })
 ) {}
-/** The Proposal record on the wire. */
 export declare namespace Proposal {
   export interface Encoded {
     readonly field: Field.Encoded

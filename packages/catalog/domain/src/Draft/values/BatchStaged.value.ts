@@ -28,12 +28,6 @@ export class BatchStaged extends S.Opaque<BatchStaged, { readonly brand: unique 
     fileName: S.String.pipe(S.annotateKey({ description: "The staged file's name, for the lines" }))
   }).annotate({ description: "An import staged: its organization and file name, kept for its lines" })
 ) {}
-/**
- * The encoded side of `BatchStaged`.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace BatchStaged {
   export interface Encoded {
     readonly place: InputPlace.Encoded

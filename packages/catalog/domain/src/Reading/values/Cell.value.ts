@@ -12,6 +12,8 @@ import { CellType } from "./CellType.value.ts"
 /**
  * One cell, as the file holds it. A plain object at run time, not a class instance: a 50,000-row file has hundreds of
  * thousands.
+ *
+ * @category models
  */
 export class Cell extends S.Opaque<Cell, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -35,7 +37,6 @@ export class Cell extends S.Opaque<Cell, { readonly brand: unique symbol }>()(
     description: "One cell as the file holds it: its type, its text with nothing coerced, and how it shows."
   })
 ) {}
-/** `Cell` on the wire. */
 export declare namespace Cell {
   export interface Encoded {
     readonly type: CellType.Encoded

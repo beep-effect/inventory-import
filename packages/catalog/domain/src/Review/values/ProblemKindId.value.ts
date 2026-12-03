@@ -13,6 +13,8 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  * rows is a filter above the table and the screen has a budget of words. The full sentence is `Problem.message`.
  * `tone` is the kind's usual one; each problem carries its own (`Problem.tone`), since a SKU in lower case is a
  * decision and a SKU "ab-12" is a blocker.
+ *
+ * @category constants
  */
 export const problemKinds = [
   { id: "missing", label: "Missing", tone: "blocker" },
@@ -35,14 +37,16 @@ export const problemKinds = [
   { id: "clash", label: "SKU clash", tone: "decision" },
   { id: "duplicate", label: "Copy", tone: "decision" }
 ] as const
-/** The id of one kind of problem (`problemKinds`): what a row's problem is filed under on the screen and in the API. */
+/**
+ * The id of one kind of problem (`problemKinds`): what a row's problem is filed under on the screen and in the API.
+ *
+ * @category models
+ */
 export const ProblemKindId = LiteralKit(A.map(problemKinds, (kind) => kind.id)).annotate({
   identifier: "ProblemKindId",
   description: "The kind under which a row problem or proposal is filed."
 })
-/** The decoded kind of a row problem or proposal. */
 export type ProblemKindId = typeof ProblemKindId.Type
-/** A problem kind on the wire. */
 export declare namespace ProblemKindId {
   export type Encoded =
     | "missing"

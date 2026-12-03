@@ -27,14 +27,7 @@ import * as GroupUndone from "./GroupUndone.event.ts"
 export const GroupEvent = S.Union([GroupDecided.Event, GroupUndone.Event])
   .annotate({ description: "An event an act on a group of rows folds: the act, or its undo" })
   .pipe(S.toTaggedUnion("_tag"))
-/**
- * The decoded value of `GroupEvent`: a `GroupDecided` or a `GroupUndone` event.
- *
- * @category models
- * @since 0.0.0
- */
 export type GroupEvent = typeof GroupEvent.Type
-/** `GroupEvent` on the wire. */
 export declare namespace GroupEvent {
   export type Encoded =
     | {

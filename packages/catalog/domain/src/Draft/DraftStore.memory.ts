@@ -86,7 +86,6 @@ export class DraftRowsState extends S.Opaque<DraftRowsState, { readonly brand: u
     description: "The draft projection's in-memory records and write marks."
   })
 ) {}
-/** The draft projection state on the wire. */
 export declare namespace DraftRowsState {
   export interface Encoded {
     readonly starts: HashMap.HashMap<string, DraftStart.Encoded>
@@ -113,7 +112,7 @@ export declare namespace DraftRowsState {
 /**
  * Nothing written, nothing compared against.
  *
- * @category models
+ * @category constructors
  * @since 0.0.0
  */
 export const emptyDrafts: DraftRowsState = DraftRowsState.make({})
@@ -238,7 +237,7 @@ const matchedLines: {
 /**
  * One write, made once: a write whose place is marked leaves the state as it is, and any other is made and marked.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const writeOnce: {

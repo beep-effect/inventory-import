@@ -22,7 +22,7 @@ import { ConfirmKey, Fields, Version } from "../ItemText.schema.ts"
  * `was` and `wasVersion` are what the item held before. The item keeps no history, so this event is where a take-back
  * of the replace finds what to put back. `by` is a member's id, never a name.
  *
- * @category events
+ * @category models
  * @since 0.0.0
  */
 export class Event extends Domain.Event(
@@ -43,7 +43,7 @@ export class Event extends Domain.Event(
  * Gives a stored item the event's record and version, keeping whose it is and who created it; any other state is
  * left as it was.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const evolve: {

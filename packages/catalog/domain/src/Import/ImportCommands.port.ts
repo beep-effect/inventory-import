@@ -28,7 +28,11 @@ import type { NotClosed } from "./commands/ReopenImport.command.ts"
 import type { ItemsStillBeingWritten, MoreKeptThanInForce, NotImported } from "./commands/TakeBackImport.command.ts"
 import type { TakeBackCounts } from "./values/TakeBackCounts.value.ts"
 
-/** What the model may refuse a confirm with, or the handler's wait for `DraftRows` answer, before anything is written. */
+/**
+ * What the model may refuse a confirm with, or the handler's wait for `DraftRows` answer, before anything is written.
+ *
+ * @category errors
+ */
 export type ConfirmRefused =
   | ConfirmPlanExpired
   | ConfirmStillSaving
@@ -40,7 +44,11 @@ export type ConfirmRefused =
   | ReviewMovedOn
   | StillBeingTakenBack
 
-/** What the model may refuse a take-back with. */
+/**
+ * What the model may refuse a take-back with.
+ *
+ * @category errors
+ */
 export type TakeBackRefused =
   | ImportNotFound
   | ItemsStillBeingWritten
@@ -49,7 +57,11 @@ export type TakeBackRefused =
   | NotPermitted
   | ReviewMovedOn
 
-/** What the model may refuse a reopen with. */
+/**
+ * What the model may refuse a reopen with.
+ *
+ * @category errors
+ */
 export type ReopenRefused =
   | ImportNotFound
   | ItemsStillBeingWritten
@@ -58,10 +70,18 @@ export type ReopenRefused =
   | ReviewMovedOn
   | StillBeingTakenBack
 
-/** What the model may refuse a removal with. */
+/**
+ * What the model may refuse a removal with.
+ *
+ * @category errors
+ */
 export type RemoveRefused = HasItemsInForce | ImportNotFound | NotOpen | NotPermitted | ReviewMovedOn
 
-/** The import's commands as the endpoints send them, and what a press names. */
+/**
+ * The import's commands as the endpoints send them, and what a press names.
+ *
+ * @category services
+ */
 export interface ImportCommandsShape {
   /**
    * What a press of the import names now: the last change `DraftRows` wrote, and what a confirm would do. None when
@@ -103,7 +123,11 @@ export interface ImportCommandsShape {
   }) => Effect.Effect<void, RemoveRefused | StorageUnavailable>
 }
 
-/** The site's client of the import's commands in the catalog's model. */
+/**
+ * The site's client of the import's commands in the catalog's model.
+ *
+ * @category services
+ */
 export class ImportCommands extends Context.Service<ImportCommands, ImportCommandsShape>()(
   "@inventory/catalog-domain/Import/ImportCommands.port/ImportCommands"
 ) {}

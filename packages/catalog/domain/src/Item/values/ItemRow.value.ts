@@ -34,12 +34,6 @@ export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }
     version: Version.pipe(S.annotateKey({ description: "The id of the change that made this record" }))
   }).annotate({ description: "One stored item: its origin, its record and its version" })
 ) {}
-/**
- * The encoded side of `ItemRow`: the same fields.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace ItemRow {
   export interface Encoded {
     readonly item: ItemInstance.Encoded

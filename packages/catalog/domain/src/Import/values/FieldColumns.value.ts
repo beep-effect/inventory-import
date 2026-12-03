@@ -27,19 +27,7 @@ import { Field } from "@inventory/catalog-contract/values/Field.value"
 export const FieldColumnKind = LiteralKit(["column", "noneOnPurpose", "notMatched"]).annotate({
   description: "column: a file column fills the field. noneOnPurpose: a person chose none. notMatched: none was found"
 })
-/**
- * The decoded value of `FieldColumnKind`.
- *
- * @category models
- * @since 0.0.0
- */
 export type FieldColumnKind = typeof FieldColumnKind.Type
-/**
- * The encoded value of `FieldColumnKind`, written out.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace FieldColumnKind {
   export type Encoded = "column" | "noneOnPurpose" | "notMatched"
 }
@@ -56,12 +44,6 @@ export class ColumnAt extends S.Opaque<ColumnAt, { readonly brand: unique symbol
     )
   }).annotate({ description: "A file column fills the field, whether its heading or a person gave it" })
 ) {}
-/**
- * The encoded side of `ColumnAt`: the same fields.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace ColumnAt {
   export interface Encoded {
     readonly kind: "column"
@@ -76,12 +58,6 @@ export declare namespace ColumnAt {
 export class NoneOnPurpose extends S.Opaque<NoneOnPurpose, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("noneOnPurpose") }).annotate({ description: "A person chose that no column fills the field" })
 ) {}
-/**
- * The encoded side of `NoneOnPurpose`: the same fields.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace NoneOnPurpose {
   export interface Encoded {
     readonly kind: "noneOnPurpose"
@@ -97,12 +73,6 @@ export class NotMatched extends S.Opaque<NotMatched, { readonly brand: unique sy
     description: "No heading names the field and nobody chose a column for it"
   })
 ) {}
-/**
- * The encoded side of `NotMatched`: the same fields.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace NotMatched {
   export interface Encoded {
     readonly kind: "notMatched"
@@ -122,19 +92,7 @@ export const FieldColumn = FieldColumnKind.mapMembers(() => Tuple.make(ColumnAt,
   S.annotate({ description: "What fills one field: a file column, none on purpose, or none found" }),
   S.toTaggedUnion("kind")
 )
-/**
- * The decoded value of `FieldColumn`.
- *
- * @category models
- * @since 0.0.0
- */
 export type FieldColumn = typeof FieldColumn.Type
-/**
- * The encoded side of `FieldColumn`: one of its three cases.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace FieldColumn {
   export type Encoded = ColumnAt.Encoded | NoneOnPurpose.Encoded | NotMatched.Encoded
 }
@@ -151,19 +109,7 @@ export declare namespace FieldColumn {
 export const FieldColumns = S.Record(Field, FieldColumn).annotate({
   description: "What fills each of an item's fields"
 })
-/**
- * The decoded value of `FieldColumns`.
- *
- * @category models
- * @since 0.0.0
- */
 export type FieldColumns = typeof FieldColumns.Type
-/**
- * The encoded side of `FieldColumns`: each field's column, encoded.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace FieldColumns {
   export type Encoded = { readonly [K in Field.Encoded]: FieldColumn.Encoded }
 }
@@ -180,19 +126,7 @@ export declare namespace FieldColumns {
 export const ColumnsText = S.fromJsonString(FieldColumns).annotate({
   description: "What fills each of an item's fields, as the one text an import holds"
 })
-/**
- * The decoded value of `ColumnsText`.
- *
- * @category models
- * @since 0.0.0
- */
 export type ColumnsText = typeof ColumnsText.Type
-/**
- * The encoded side of `ColumnsText`: the text.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace ColumnsText {
   export type Encoded = string
 }
@@ -211,8 +145,8 @@ const ofMatch: (match: ColumnMatch) => FieldColumn = ColumnMatch.match({
  * What fills each field, from the matches of a file's columns. A field the list says twice reads as its last match,
  * and one it leaves out as not matched.
  *
+ * @category getters
  * @example fieldColumnsOf(matches).sku // { kind: "column", index: 2 }
- * @category rules
  * @since 0.0.0
  */
 export const fieldColumnsOf = (matches: ReadonlyArray<ColumnMatch>): FieldColumns => {
@@ -245,8 +179,8 @@ export const fieldColumnsOf = (matches: ReadonlyArray<ColumnMatch>): FieldColumn
  * The position of the column a field reads in a file of `columnCount` columns. A position the file does not have is
  * read as no column (Benjamin, 2026-11-29, "Read as none"): the text is never refused for one.
  *
+ * @category getters
  * @example columnRead(columns, { field: "sku", columnCount: 12 }) // O.some(2)
- * @category rules
  * @since 0.0.0
  */
 export const columnRead: {

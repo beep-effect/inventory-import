@@ -23,7 +23,7 @@ import * as GroupState from "../Group.state.ts"
  * matching. `under` is the last group in force on the import when this one was decided (0 for none), so that taking
  * this one back makes that one the last in force again.
  *
- * @category events
+ * @category models
  * @since 0.0.0
  */
 export class Event extends Domain.Event(
@@ -74,7 +74,7 @@ export class Event extends Domain.Event(
  * GroupState.guards.Decided(decided) && decided.standing // => { kind: "inForce" }
  * ```
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const evolve: {

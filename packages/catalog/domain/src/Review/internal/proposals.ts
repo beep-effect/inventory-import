@@ -86,6 +86,8 @@ const ruleKind = (field: Field): ProblemKindId =>
  * file's rows. Confidence says what it is: high, a form-only fix with one reading (in force unless undone); medium, a
  * likely reading to accept or reject; low, a question with the other reading in `alternatives` and nothing
  * preselected, unless the column's own rows settle it, and then the whole column is one medium proposal.
+ *
+ * @category getters
  */
 export const proposeFor: {
   (row: FileRow, field: Field): (ctx: Context) => O.Option<Proposal>

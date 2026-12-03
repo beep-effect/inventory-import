@@ -12,14 +12,22 @@ import { ConfirmKey } from "../../Item/ItemText.schema.ts"
 import * as ImportState from "../Import.state.ts"
 import { ConfirmPlanHistory, planToken } from "../values/ConfirmPlanHistory.value.ts"
 
-/** The import authorized expiry for this unused confirm id. */
+/**
+ * The import authorized expiry for this unused confirm id.
+ *
+ * @category models
+ */
 export class Event extends Domain.Event(
   "ConfirmPlanFenced",
   { plan: ConfirmKey },
   { description: "A confirm id can no longer be accepted for this import" }
 ) {}
 
-/** The fence changes no counts, standing or review cursor. */
+/**
+ * The fence changes no counts, standing or review cursor.
+ *
+ * @category combinators
+ */
 export const evolve: {
   (event: Event): (state: ImportState.State) => ImportState.State
   (state: ImportState.State, event: Event): ImportState.State

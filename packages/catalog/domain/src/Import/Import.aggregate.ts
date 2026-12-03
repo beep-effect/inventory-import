@@ -89,7 +89,7 @@ import * as SuggestionRecorded from "./events/SuggestionRecorded.event.ts"
  * in its state: each is its own instance, and the four decisions record an act on the import and on one of them, or
  * on neither.
  *
- * @category aggregates
+ * @category models
  * @since 0.0.0
  */
 export class Import extends Domain.Aggregate(

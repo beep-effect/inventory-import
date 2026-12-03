@@ -25,6 +25,7 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
 import { Draft } from "./Import/values/Draft.value.ts"
 
+/** @category models */
 export class MemUpload extends S.Opaque<MemUpload, { readonly brand: unique symbol }>()(
   S.Struct({
     organizationId: OrganizationId,
@@ -40,7 +41,6 @@ export class MemUpload extends S.Opaque<MemUpload, { readonly brand: unique symb
     chunks: S.Array(S.Struct({ seq: S.Finite, rows: S.Array(StagedRow) }))
   }).annotate({ identifier: "MemUpload", description: "The in-memory upload record." })
 ) {}
-/** The in-memory record on the wire. */
 export declare namespace MemUpload {
   export interface Encoded {
     readonly organizationId: string
@@ -57,6 +57,7 @@ export declare namespace MemUpload {
   }
 }
 
+/** @category models */
 export class MemDecision extends S.Opaque<MemDecision, { readonly brand: unique symbol }>()(
   S.Struct({
     rowId: S.String,
@@ -69,7 +70,6 @@ export class MemDecision extends S.Opaque<MemDecision, { readonly brand: unique 
     lastSavedOn: S.Finite
   }).annotate({ identifier: "MemDecision", description: "The in-memory decision record." })
 ) {}
-/** The in-memory record on the wire. */
 export declare namespace MemDecision {
   export interface Encoded {
     readonly rowId: string
@@ -83,9 +83,14 @@ export declare namespace MemDecision {
   }
 }
 
-/** What a save leaves for the store to fill in of each decision it names. */
+/**
+ * What a save leaves for the store to fill in of each decision it names.
+ *
+ * @category models
+ */
 export type MemSet = Pick<MemDecision, "rowId" | "json" | "decision">
 
+/** @category models */
 export class MemDraft extends S.Opaque<MemDraft, { readonly brand: unique symbol }>()(
   S.Struct({
     organizationId: OrganizationId,
@@ -95,7 +100,6 @@ export class MemDraft extends S.Opaque<MemDraft, { readonly brand: unique symbol
     saves: S.Finite
   }).annotate({ identifier: "MemDraft", description: "The in-memory draft record." })
 ) {}
-/** The in-memory record on the wire. */
 export declare namespace MemDraft {
   export interface Encoded {
     readonly organizationId: string
@@ -107,6 +111,7 @@ export declare namespace MemDraft {
 }
 
 // Who last changed an item and when: the two together, or neither for an item unchanged since its create.
+/** @category models */
 export class MemUpdate extends S.Opaque<MemUpdate, { readonly brand: unique symbol }>()(
   S.Struct({ by: S.String, at: S.DateTimeUtc }).annotate({
     identifier: "MemUpdate",
@@ -120,6 +125,7 @@ export declare namespace MemUpdate {
   }
 }
 
+/** @category models */
 export class MemItem extends S.Opaque<MemItem, { readonly brand: unique symbol }>()(
   S.Struct({
     organizationId: OrganizationId,
@@ -131,7 +137,6 @@ export class MemItem extends S.Opaque<MemItem, { readonly brand: unique symbol }
     updated: S.Option(MemUpdate)
   }).annotate({ identifier: "MemItem", description: "The in-memory item record." })
 ) {}
-/** The in-memory record on the wire. */
 export declare namespace MemItem {
   export interface Encoded {
     readonly organizationId: string
@@ -145,6 +150,7 @@ export declare namespace MemItem {
 }
 
 // A confirm's take-back: who took it back and when, and what it did to the confirm's items. None while in force.
+/** @category models */
 export class MemTakeBack extends S.Opaque<MemTakeBack, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.String,
@@ -166,6 +172,7 @@ export declare namespace MemTakeBack {
   }
 }
 
+/** @category models */
 export class MemConfirm extends S.Opaque<MemConfirm, { readonly brand: unique symbol }>()(
   S.Struct({
     organizationId: OrganizationId,
@@ -180,7 +187,6 @@ export class MemConfirm extends S.Opaque<MemConfirm, { readonly brand: unique sy
     takeBack: S.Option(MemTakeBack)
   }).annotate({ identifier: "MemConfirm", description: "The in-memory confirm record." })
 ) {}
-/** The in-memory record on the wire. */
 export declare namespace MemConfirm {
   export interface Encoded {
     readonly organizationId: string
@@ -196,6 +202,7 @@ export declare namespace MemConfirm {
   }
 }
 
+/** @category models */
 export class MemOutcome extends S.Opaque<MemOutcome, { readonly brand: unique symbol }>()(
   S.Struct({
     organizationId: OrganizationId,
@@ -209,7 +216,6 @@ export class MemOutcome extends S.Opaque<MemOutcome, { readonly brand: unique sy
     decidedBy: DecidedBy
   }).annotate({ identifier: "MemOutcome", description: "The in-memory outcome record." })
 ) {}
-/** The in-memory record on the wire. */
 export declare namespace MemOutcome {
   export interface Encoded {
     readonly organizationId: string
@@ -224,6 +230,7 @@ export declare namespace MemOutcome {
   }
 }
 
+/** @category models */
 export class MemChange extends S.Opaque<MemChange, { readonly brand: unique symbol }>()(
   S.Struct({
     organizationId: OrganizationId,
@@ -237,7 +244,6 @@ export class MemChange extends S.Opaque<MemChange, { readonly brand: unique symb
     createdAt: S.DateTimeUtc
   }).annotate({ identifier: "MemChange", description: "The in-memory change record." })
 ) {}
-/** The in-memory record on the wire. */
 export declare namespace MemChange {
   export interface Encoded {
     readonly organizationId: string
@@ -253,6 +259,7 @@ export declare namespace MemChange {
 }
 
 // The copy of an item a confirm replaced, kept so a take-back can put it back.
+/** @category models */
 export class MemReplaced extends S.Opaque<MemReplaced, { readonly brand: unique symbol }>()(
   S.Struct({
     organizationId: OrganizationId,
@@ -266,7 +273,6 @@ export class MemReplaced extends S.Opaque<MemReplaced, { readonly brand: unique 
     restored: S.Boolean
   }).annotate({ identifier: "MemReplaced", description: "The in-memory replaced record." })
 ) {}
-/** The in-memory record on the wire. */
 export declare namespace MemReplaced {
   export interface Encoded {
     readonly organizationId: string
@@ -281,6 +287,7 @@ export declare namespace MemReplaced {
   }
 }
 
+/** @category models */
 export class MemSuggestion extends S.Opaque<MemSuggestion, { readonly brand: unique symbol }>()(
   S.Struct({
     organizationId: OrganizationId,
@@ -288,7 +295,6 @@ export class MemSuggestion extends S.Opaque<MemSuggestion, { readonly brand: uni
     suggestion: Suggestion
   }).annotate({ identifier: "MemSuggestion", description: "The in-memory suggestion record." })
 ) {}
-/** The in-memory record on the wire. */
 export declare namespace MemSuggestion {
   export interface Encoded {
     readonly organizationId: string
