@@ -167,6 +167,22 @@ export declare namespace DocForm {
 }
 
 /**
+ * The word a refusal prints for a form, as it read before the members were PascalCase.
+ *
+ * @category models
+ */
+export const docFormWords: (form: DocForm) => string = DocForm.match({
+  Class: () => "class",
+  Function: () => "function",
+  Dual: () => "dual",
+  Type: () => "type",
+  Interface: () => "interface",
+  Namespace: () => "namespace",
+  Schema: () => "schema",
+  Constant: () => "constant"
+})
+
+/**
  * The kind of the file a record is in: an ending the registry of kinds knows, or `module` for a library file named
  * for its module.
  *
@@ -1048,7 +1064,7 @@ const annotationsRule = S.makeFilter(
   (api: DocApiFields) =>
     O.isNone(api.annotations) ||
     !O.exists(api.form, S.is(Unannotated)) ||
-    `${api.apiFqn} is a ${O.getOrElse(api.form, () => "member")} and carries a schema's annotation`,
+    `${api.apiFqn} is a ${O.match(api.form, { onNone: () => "member", onSome: docFormWords })} and carries a schema's annotation`,
   { expected: "a schema's annotation only on a declaration that can be a schema" }
 )
 

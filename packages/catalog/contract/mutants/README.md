@@ -5,7 +5,7 @@ What the contract's tests are worth, measured by breaking its rules on purpose. 
 are the review's: `packages/catalog/domain/mutants/README.md`. This page says only what is here.
 
 A contract has no proof: no prover reads a schema. So no mutant here names a `proof`, each runs the stories alone,
-and each is kept as `expect: "story"`. `mutants.json` holds 39 mutants, each run against the 20 test files it names in
+and each is kept as `expect: "Story"`. `mutants.json` holds 39 mutants, each run against the 20 test files it names in
 `stories`: every test file of the package. The whole suite runs in about 2 s, so nothing is left out to save time.
 
 Each mutant is a change a person importing a file would feel: a bound moved, a check removed, a normalisation dropped,

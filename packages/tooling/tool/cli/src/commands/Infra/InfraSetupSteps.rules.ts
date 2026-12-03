@@ -36,7 +36,7 @@ import type { Given } from "./Workstation.service.ts"
  * from the smallest: a test stage is deployed before anything is asked about production.
  *
  * @example
- * stepsFor(["test-stage"]) // Cloudflare (preview), Profile (preview), StateStore (preview), Deploy (test-stage)
+ * stepsFor(["test-stage"]) // Cloudflare (Preview), Profile (Preview), StateStore (Preview), Deploy (TestStage)
  */
 export const stepsFor = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<Step> => {
   const test = has(sizes, "test-stage")
