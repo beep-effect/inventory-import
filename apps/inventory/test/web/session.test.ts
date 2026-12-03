@@ -34,7 +34,7 @@ import { vi } from "vitest"
 
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 
-import { matchedByPerson, notMatched } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -1194,7 +1194,7 @@ const stagedCatalog = Effect.gen(function* () {
   const { catalogModel } = yield* Effect.promise(() => import("@inventory/catalog-web/Catalog"))
   const server = yield* CatalogServerApi.clientInProcess.pipe(Effect.provideContext(browser.catalogContext))
   const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63")
-  const initial = A.map(fields, (field) => notMatched({ field }))
+  const initial = A.map(fields, (field) => ColumnMatch.cases.none.make({ field }))
   const encodeColumns = S.encodeEffect(ColumnsText)
   const before = yield* encodeColumns(fieldColumnsOf(initial))
   yield* server.StageImport({ importId, fileName: "items.csv", rows: 3, columns: before }, { consistency: "strong" })
@@ -1205,7 +1205,7 @@ it.live(
   "a Catalog atom records a match and reads it through the member client",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
     const { browser: t, catalogModel, importId, initial, encodeColumns } = yield* stagedCatalog
-    const sku = matchedByPerson({
+    const sku = ColumnMatch.cases.person.make({
       field: "sku",
       column: O.some(ColumnPick.make({ index: 0, header: "Item code", examples: ["ABC"] }))
     })

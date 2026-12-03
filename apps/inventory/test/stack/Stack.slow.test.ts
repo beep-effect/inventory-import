@@ -66,7 +66,7 @@ import InventoryDev, { localStackState } from "@beep/infra/InventoryDev"
 
 import { signInSentence } from "@inventory/access-domain/Session/Session.rules"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import { notMatched } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
@@ -591,7 +591,9 @@ test(
     const cookie = yield* signInAs(url, O.some("dana@example-works.test"))
     const actor = yield* memberOf(url, cookie)
     const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62")
-    const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(A.map(fields, (field) => notMatched({ field }))))
+    const columns = yield* S.encodeEffect(ColumnsText)(
+      fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.none.make({ field })))
+    )
     const server = yield* CatalogServerApi.clientHttp(`${model}${serverPathOf("catalog")}`)
     const receipt = yield* server.StageImport(
       { importId, fileName: "catalog-host.csv", rows: 3, columns },
@@ -709,7 +711,9 @@ test(
     const cookie = yield* signInAs(url, O.some("dana@example-works.test"))
     const member = yield* memberOf(url, cookie)
     const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c64")
-    const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(A.map(fields, (field) => notMatched({ field }))))
+    const columns = yield* S.encodeEffect(ColumnsText)(
+      fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.none.make({ field })))
+    )
     const server = yield* CatalogServerApi.clientHttp(`${model}${serverPathOf("catalog")}`)
     yield* server.StageImport(
       { importId, fileName: "watch-catalog.csv", rows: 3, columns },

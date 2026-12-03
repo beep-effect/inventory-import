@@ -20,8 +20,8 @@ import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { RowDecision, decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { placeKept, placeLeftOut } from "@inventory/catalog-contract/Import/values/RowPlace.value"
-import { storedKeep } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
+import { RowPlace } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import {
   GroupUnit,
   Instances,
@@ -106,8 +106,8 @@ describe("the fold, one example a rule", () => {
       own: {},
       groups: [groupOf(2, [Part.make({ patch: leaveOut, rows: ["row-1", "row-1"] })], 0)]
     })
-    expect(fold(instances)).toEqual({ "row-1": decisionOf({ place: placeKept }) })
-    expect(fold(twice)).toEqual({ "row-1": decisionOf({ place: placeLeftOut(false) }) })
+    expect(fold(instances)).toEqual({ "row-1": decisionOf({ place: RowPlace.cases.kept.make({}) }) })
+    expect(fold(twice)).toEqual({ "row-1": decisionOf({ place: RowPlace.cases.leftOut.make({ wasKept: false }) }) })
     expect(patchesOver(twice, "row-1")).toEqual([leaveOut])
   })
 })
@@ -135,18 +135,20 @@ describe("one patch on a row's decision", () => {
 
   it("a kept row left out remembers the keep, and is kept again when it is put back", () => {
     const out = applyPatch(O.some(applyPatch(O.none(), keep)), leaveOut)
-    expect(out.place).toEqual(placeLeftOut(true))
-    expect(applyPatch(O.some(out), putBack).place).toEqual(placeKept)
+    expect(out.place).toEqual(RowPlace.cases.leftOut.make({ wasKept: true }))
+    expect(applyPatch(O.some(out), putBack).place).toEqual(RowPlace.cases.kept.make({}))
     expect(applyPatch(O.some(applyPatch(O.none(), leaveOut)), putBack)).toEqual(decisionOf({}))
   })
 
   it("a row put back that was never left out stays where it is", () => {
-    expect(applyPatch(O.some(decisionOf({ place: placeKept })), putBack).place).toEqual(placeKept)
+    expect(applyPatch(O.some(decisionOf({ place: RowPlace.cases.kept.make({}) })), putBack).place).toEqual(
+      RowPlace.cases.kept.make({})
+    )
   })
 
   it("the answer for a stored item is held apart from the typed values", () => {
     const answered = applyPatch(O.some(typedSku), Patch.cases.stored.make({ kind: "stored", choice: "keep" }))
-    expect(answered).toEqual(decisionOf({ edits: { sku: "HB-8" }, stored: storedKeep }))
+    expect(answered).toEqual(decisionOf({ edits: { sku: "HB-8" }, stored: StoredChoice.cases.keep.make({}) }))
   })
 
   it("a patch that names no field of an item is no patch", () => {

@@ -11,12 +11,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
-import {
-  matchedByHeading,
-  matchedByPerson,
-  notMatched
-} from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
@@ -27,15 +22,19 @@ const pick = (index: number): ColumnPick => ColumnPick.make({ index, header: `Co
 const byItsHeading: {
   (index: number): (field: Field) => ColumnMatch
   (field: Field, index: number): ColumnMatch
-} = dual(2, (field: Field, index: number): ColumnMatch => matchedByHeading({ field, column: pick(index) }))
+} = dual(2, (field: Field, index: number): ColumnMatch =>
+  ColumnMatch.cases.heading.make({ field, column: pick(index) })
+)
 const byHand: {
   (index: number): (field: Field) => ColumnMatch
   (field: Field, index: number): ColumnMatch
-} = dual(2, (field: Field, index: number): ColumnMatch => matchedByPerson({ field, column: O.some(pick(index)) }))
+} = dual(2, (field: Field, index: number): ColumnMatch =>
+  ColumnMatch.cases.person.make({ field, column: O.some(pick(index)) })
+)
 
 /** What the file's headings give: five fields a column each, the other ten none found. */
 const headings: ReadonlyArray<ColumnMatch> = [
-  ...A.map(fields, (field) => notMatched({ field })),
+  ...A.map(fields, (field) => ColumnMatch.cases.none.make({ field })),
   byItsHeading("name", 0),
   byItsHeading("unitCost", 1),
   byItsHeading("sku", 2),
@@ -62,7 +61,7 @@ export const skuInA = textOf(byHand("sku", 0))
 /** The SKU read from column B. */
 export const skuInB = textOf(byHand("sku", 1))
 /** Tags filled by no column, on purpose. */
-export const tagsNone = textOf(matchedByPerson({ field: "tags", column: O.none() }))
+export const tagsNone = textOf(ColumnMatch.cases.person.make({ field: "tags", column: O.none() }))
 /** The unit cost read from a column headed "List price". */
 export const unitCostListPrice = textOf(byHand("unitCost", 5))
 /** The unit of measure read from a column headed "Unit". */
@@ -72,4 +71,7 @@ export const uomUoM = textOf(byHand("uom", 7))
 /** The unit of measure read from a column headed "Unit of measure". */
 export const uomUnitOfMeasure = textOf(byHand("uom", 8))
 /** The unit of measure read from column G, and tags filled by no column, on purpose. */
-export const uomUnitTagsNone = textOf(byHand("uom", 6), matchedByPerson({ field: "tags", column: O.none() }))
+export const uomUnitTagsNone = textOf(
+  byHand("uom", 6),
+  ColumnMatch.cases.person.make({ field: "tags", column: O.none() })
+)
