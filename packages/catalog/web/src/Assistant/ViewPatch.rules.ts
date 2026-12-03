@@ -28,6 +28,8 @@ import { Sort } from "./values/Sort.value.ts"
 import { ViewFilter } from "./values/ViewFilter.value.ts"
 import { ViewState } from "./values/ViewState.value.ts"
 
+const tableFilterVariant = { Text: "text", Number: "number", Boolean: "boolean", Select: "select" } as const
+
 const labelOf: {
   (id: string): (columns: ColumnCatalog) => string
   (columns: ColumnCatalog, id: string): string
@@ -79,12 +81,12 @@ export const describe: {
       })
     },
     Search: (change) => (Str.isEmpty(change.text) ? "Stopped searching" : `Searched for “${change.text}”`),
-    hide: (change) => `Hid ${labelOf(columns, change.column)}`,
-    show: (change) => `Showed ${labelOf(columns, change.column)}`,
-    clear: (change) =>
-      change.what === "everything"
+    Hide: (change) => `Hid ${labelOf(columns, change.column)}`,
+    Show: (change) => `Showed ${labelOf(columns, change.column)}`,
+    Clear: (change) =>
+      change.what === "Everything"
         ? "Cleared the search, the filters, the order and the hidden columns"
-        : change.what === "sorting"
+        : change.what === "Sorting"
           ? "Cleared the order"
           : `Cleared the ${change.what}`
   })
@@ -126,7 +128,7 @@ export const applyChange = (input: {
       const initial = ViewFilter.make({ id: change.column, operator: change.operator, filterId: `${change.column}-0` })
       const typed = O.match(column, {
         onNone: () => initial,
-        onSome: (column) => ViewFilter.make({ ...initial, variant: column.type })
+        onSome: (column) => ViewFilter.make({ ...initial, variant: tableFilterVariant[column.type] })
       })
       const filter = O.exists(column, (column) => ColumnType.is.Select(column.type))
         ? ViewFilter.make({ ...typed, value: change.values })
@@ -149,25 +151,25 @@ export const applyChange = (input: {
       state: ViewState.make({ ...state, search: change.text }),
       patch: Patch.make({ search: O.some(state.search) })
     }),
-    hide: (change) => visible(change.column, false),
-    show: (change) => visible(change.column, true),
-    clear: (change) => {
-      const all = change.what === "everything"
+    Hide: (change) => visible(change.column, false),
+    Show: (change) => visible(change.column, true),
+    Clear: (change) => {
+      const all = change.what === "Everything"
       return {
         state: ViewState.make({
-          sorting: all || change.what === "sorting" ? [] : state.sorting,
-          filters: all || change.what === "filters" ? [] : state.filters,
-          search: all || change.what === "search" ? "" : state.search,
-          visibility: all || change.what === "columns" ? opened.visibility : state.visibility
+          sorting: all || change.what === "Sorting" ? [] : state.sorting,
+          filters: all || change.what === "Filters" ? [] : state.filters,
+          search: all || change.what === "Search" ? "" : state.search,
+          visibility: all || change.what === "Columns" ? opened.visibility : state.visibility
         }),
         patch: Patch.make({
-          sorting: O.liftPredicate(state.sorting, () => all || change.what === "sorting"),
+          sorting: O.liftPredicate(state.sorting, () => all || change.what === "Sorting"),
           filterRestore:
-            all || change.what === "filters"
+            all || change.what === "Filters"
               ? FilterRestore.cases.All.make({ filters: state.filters })
               : FilterRestore.cases.None.make({}),
-          search: O.liftPredicate(state.search, () => all || change.what === "search"),
-          visibility: O.liftPredicate(state.visibility, () => all || change.what === "columns")
+          search: O.liftPredicate(state.search, () => all || change.what === "Search"),
+          visibility: O.liftPredicate(state.visibility, () => all || change.what === "Columns")
         })
       }
     }
@@ -239,17 +241,17 @@ const clearTargets: R.ReadonlyRecord<ClearChange["what"], ReadonlyArray<Target>>
   ],
   Filters: [Target.Filter({ column: O.none() })],
   Sorting: [Target.Sorting()],
-  search: [Target.Search()],
-  columns: [Target.Column({ column: O.none() })]
+  Search: [Target.Search()],
+  Columns: [Target.Column({ column: O.none() })]
 }
 
 const targets: (change: ViewChange) => ReadonlyArray<Target> = ViewChange.match({
   Sort: () => [Target.Sorting()],
   Filter: (change) => [Target.Filter({ column: O.some(change.column) })],
   Search: () => [Target.Search()],
-  hide: (change) => [Target.Column({ column: O.some(change.column) })],
-  show: (change) => [Target.Column({ column: O.some(change.column) })],
-  clear: (change) => clearTargets[change.what]
+  Hide: (change) => [Target.Column({ column: O.some(change.column) })],
+  Show: (change) => [Target.Column({ column: O.some(change.column) })],
+  Clear: (change) => clearTargets[change.what]
 })
 
 // Two columns overlap when they are the same, or when either is every column.

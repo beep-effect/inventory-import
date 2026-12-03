@@ -90,7 +90,7 @@ export const choicesAt = (input: {
     FieldColumn.match(now.columns[field], {
       Column: () => Result.succeed(choiceOf(field, readIn(now, { field, columnCount }))),
       NoneOnPurpose: () => Result.succeed(choiceOf(field, O.none())),
-      notMatched: () => Result.failVoid
+      NotMatched: () => Result.failVoid
     })
   )
   // The column a field's heading gives it, the other choices in place.
@@ -105,7 +105,7 @@ export const choicesAt = (input: {
     FieldColumn.match(now.columns[field], {
       Column: () => Result.failVoid,
       NoneOnPurpose: () => Result.failVoid,
-      notMatched: () => (O.isSome(headingGives(field)) ? Result.succeed(choiceOf(field, O.none())) : Result.failVoid)
+      NotMatched: () => (O.isSome(headingGives(field)) ? Result.succeed(choiceOf(field, O.none())) : Result.failVoid)
     })
   )
   return [...A.filter(candidates, (choice) => !byHeading(choice)), ...unmatchedOverHeading]

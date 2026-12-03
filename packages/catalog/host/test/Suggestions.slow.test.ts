@@ -98,7 +98,7 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
       const column = Suggestion.cases.Column.make({
         id: SuggestionId.make("30000000-0000-4000-8000-000000000013"),
         field: "unitCost",
-        Column: 4,
+        column: 4,
         heading: "Price",
         by: suggestedByRule,
         confidence: "Low",

@@ -666,6 +666,11 @@ WHERE action IN (SELECT old FROM pclLiteralWords WHERE family = 'Activity');
 UPDATE importLineRow SET action = (SELECT new FROM pclLiteralWords WHERE family = 'Activity' AND old = action)
 WHERE action IN (SELECT old FROM pclLiteralWords WHERE family = 'Activity');
 
+-- A category suggestion names a listed category. Its earlier cell text is data from the file.
+UPDATE importSuggestion
+SET toValue = (SELECT new FROM pclLiteralWords WHERE family = 'Category' AND old = toValue)
+WHERE kind = 'Category' AND toValue IN (SELECT old FROM pclLiteralWords WHERE family = 'Category');
+
 UPDATE importChangeRow SET how = (SELECT new FROM pclLiteralWords WHERE family = 'ChangeHow' AND old = how)
 WHERE how IN (SELECT old FROM pclLiteralWords WHERE family = 'ChangeHow');
 

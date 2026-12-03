@@ -99,17 +99,17 @@ describe("Drizzle without a database", () => {
         reads,
         build: (db) => db.insert(checked).values({ id: "x", body: "b" }).returning({ itemId: checked.id })
       })
-      expect(aliased).toMatchObject({ stage: "encode", cause: DrizzleAnswerRefused.make({ field: "itemId" }) })
+      expect(aliased).toMatchObject({ stage: "Encode", cause: DrizzleAnswerRefused.make({ field: "itemId" }) })
       const computed = yield* refusalOf({
         reads,
         build: (db) => db.delete(checked).returning({ id: checked.id, twice: sql<number>`${checked.count} * 2` })
       })
-      expect(computed).toMatchObject({ stage: "encode", cause: DrizzleAnswerRefused.make({ field: "twice" }) })
+      expect(computed).toMatchObject({ stage: "Encode", cause: DrizzleAnswerRefused.make({ field: "twice" }) })
       const twice = yield* refusalOf({
         reads,
         build: (db) => db.select({ a: checked.id, id: checked.id }).from(checked)
       })
-      expect(twice).toMatchObject({ stage: "encode", cause: DrizzleAnswerRefused.make({ field: "a" }) })
+      expect(twice).toMatchObject({ stage: "Encode", cause: DrizzleAnswerRefused.make({ field: "a" }) })
       expect(MutableHashSet.size(reads)).toBe(0)
     })
   )
@@ -120,7 +120,7 @@ describe("Drizzle without a database", () => {
       const reads = MutableHashSet.empty<string | symbol>()
       const ids = A.makeBy(101, (index) => `id-${index}`)
       const tooMany = yield* refusalOf({ reads, build: (db) => db.delete(checked).where(inArray(checked.id, ids)) })
-      expect(tooMany).toMatchObject({ stage: "encode", cause: D1TooManyValues.make({ values: 101, limit: 100 }) })
+      expect(tooMany).toMatchObject({ stage: "Encode", cause: D1TooManyValues.make({ values: 101, limit: 100 }) })
       expect(MutableHashSet.size(reads)).toBe(0)
     })
   )

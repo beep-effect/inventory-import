@@ -16,7 +16,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  */
 export class DraftActivity extends S.Opaque<DraftActivity, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("import"),
+    kind: S.tag("Import"),
     by: S.String.pipe(S.annotateKey({ description: "The id of the member who reopened or removed the import" })),
     action: LiteralKit(["ReopenedAnImport", "RemovedAnImport"]).pipe(
       S.annotateKey({ description: "The title shown in Activity" })
@@ -27,7 +27,7 @@ export class DraftActivity extends S.Opaque<DraftActivity, { readonly brand: uni
 
 export declare namespace DraftActivity {
   export interface Encoded {
-    readonly kind: "import"
+    readonly kind: "Import"
     readonly by: string
     readonly action: "ReopenedAnImport" | "RemovedAnImport"
     readonly detail: string

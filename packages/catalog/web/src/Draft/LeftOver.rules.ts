@@ -371,7 +371,7 @@ export const decidedAgain: {
     Accept: A.contains(decision.accepted, taken.field),
     Undo: A.contains(decision.reverted, taken.field),
     Stored: !StoredChoice.guards.Undecided(decision.stored),
-    twin: hasKeep(decision)
+    Twin: hasKeep(decision)
   }
   return again[taken.kind]
 })

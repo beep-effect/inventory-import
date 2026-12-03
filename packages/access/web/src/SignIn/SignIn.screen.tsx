@@ -69,12 +69,12 @@ export function SignIn(props: SignInProps) {
       SignIn: () => {
         signUpBoxes.setFieldValue("email", signInBoxes.state.values.email)
         signUpBoxes.setFieldValue("password", signInBoxes.state.values.password)
-        return ShownForm.Enum["SignUp"]
+        return ShownForm.Enum.SignUp
       },
       SignUp: () => {
         signInBoxes.setFieldValue("email", signUpBoxes.state.values.email)
         signInBoxes.setFieldValue("password", signUpBoxes.state.values.password)
-        return ShownForm.Enum["SignIn"]
+        return ShownForm.Enum.SignIn
       }
     })
     sendSignIn(Atom.Reset)
@@ -113,14 +113,14 @@ export function SignIn(props: SignInProps) {
                 SignUpOffer.matchOrElse(
                   offer,
                   {
-                    closed: () => "Use your email and password. New accounts are added by the person who runs this app."
+                    Closed: () => "Use your email and password. New accounts are added by the person who runs this app."
                   },
                   () => "Use your email and password."
                 ),
               SignUp: () =>
                 SignUpOffer.matchOrElse(
                   offer,
-                  { invited: () => "For an email that has been invited. You will be the admin of a new organization." },
+                  { Invited: () => "For an email that has been invited. You will be the admin of a new organization." },
                   () => "You will be the admin of a new organization."
                 )
             })}

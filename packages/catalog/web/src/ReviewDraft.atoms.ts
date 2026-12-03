@@ -216,7 +216,7 @@ export const acceptsWords = (accepts: ReadonlyArray<StaleAccept>): string =>
         Accept: `${field} on ${row}`,
         Stored: `the keep-or-replace on ${row} (${field} matched again)`,
         Twin: `the row kept of two on ${row} (${field} matched again)`,
-        undo: `the undone fix of ${field} on ${row}`
+        Undo: `the undone fix of ${field} on ${row}`
       }
       return said[taken.kind]
     }),

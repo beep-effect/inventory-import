@@ -186,8 +186,8 @@ const present = <A>(value: A): O.Some<A> => {
 const common = { features: present(features), error: O.none() } as const
 const memberDetails = { ...common, email: present(email), organizations: [] } as const
 const answered = [
-  SessionView.cases["SignedOut"].make(common),
-  SessionView.cases["NoOrganization"].make(memberDetails),
+  SessionView.cases.SignedOut.make(common),
+  SessionView.cases.NoOrganization.make(memberDetails),
   SessionView.cases.Ready.make({ ...memberDetails, actor: present(actor) })
 ]
 
@@ -207,7 +207,7 @@ it.effect.each(answered)(
 )
 
 it.effect.each([
-  SessionView.cases["NoOrganization"].make(memberDetails),
+  SessionView.cases.NoOrganization.make(memberDetails),
   SessionView.cases.Ready.make({
     ...memberDetails,
     actor: present(actor)

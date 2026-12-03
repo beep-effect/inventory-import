@@ -118,7 +118,7 @@ export declare namespace RowNumber {
 }
 
 /** Which item of its row an item is: 0 for a row that is one item, else its part from 1, the range `RowId` names. */
-export const Part = PlannedRow.cases.ready.fields.part.annotate({
+export const Part = PlannedRow.cases.Ready.fields.part.annotate({
   description: "0 for a row that is one item, else which of its row's items, from 1"
 })
 
@@ -197,7 +197,7 @@ export declare namespace ItemsPiece {
  * is refused at the write. The result and the download of left-out rows read it back as `StoredReason` does: as
  * written when it fits, else with its long quoted values shortened.
  */
-export const OutcomeReason = PlannedRow.cases.notImported.fields.reason
+export const OutcomeReason = PlannedRow.cases.NotImported.fields.reason
 export type OutcomeReason = typeof OutcomeReason.Type
 export declare namespace OutcomeReason {
   export type Encoded = string
@@ -377,27 +377,27 @@ const outcomePlace = { rowNumber: RowNumber, part: Part, sku: S.String, name: S.
 const noReason = { reason: S.Literal(""), decidedBy: S.Null, decidedByName: S.Null }
 // A row that was already there: its reason, and nobody who decided it.
 const alreadyReason = { reason: OutcomeReason, decidedBy: S.Null, decidedByName: S.Null }
-const outcomeStatuses = LiteralKit(["ready", "update", "already", "notImported"])
+const outcomeStatuses = LiteralKit(["Ready", "Update", "Already", "NotImported"])
 const noDecider = { decidedBy: null, decidedByName: null } as const
 
 class ReadyOutcome extends S.Opaque<ReadyOutcome, { readonly brand: unique symbol }>()(
-  S.Struct({ ...outcomePlace, status: S.tag("ready") }).annotate({ description: "A new item to write" })
+  S.Struct({ ...outcomePlace, status: S.tag("Ready") }).annotate({ description: "A new item to write" })
 ) {}
 class UpdateOutcome extends S.Opaque<UpdateOutcome, { readonly brand: unique symbol }>()(
-  S.Struct({ ...outcomePlace, status: S.tag("update") }).annotate({ description: "A stored item to replace" })
+  S.Struct({ ...outcomePlace, status: S.tag("Update") }).annotate({ description: "A stored item to replace" })
 ) {}
 class AlreadyOutcome extends S.Opaque<AlreadyOutcome, { readonly brand: unique symbol }>()(
-  S.Struct({ ...outcomePlace, status: S.tag("already"), reason: OutcomeReason }).annotate({
+  S.Struct({ ...outcomePlace, status: S.tag("Already"), reason: OutcomeReason }).annotate({
     description: "An item already in storage and the reason it was left alone"
   })
 ) {}
 class NotImportedOutcome extends S.Opaque<NotImportedOutcome, { readonly brand: unique symbol }>()(
-  S.Struct({ ...outcomePlace, status: S.tag("notImported"), reason: OutcomeReason, decidedBy: DecidedBy }).annotate({
+  S.Struct({ ...outcomePlace, status: S.tag("NotImported"), reason: OutcomeReason, decidedBy: DecidedBy }).annotate({
     description: "An item left out, why, and who decided"
   })
 ) {}
 
-const notImportedPlace = { ...outcomePlace, status: S.tag(outcomeStatuses.Enum.notImported), reason: OutcomeReason }
+const notImportedPlace = { ...outcomePlace, status: S.tag(outcomeStatuses.Enum.NotImported), reason: OutcomeReason }
 const notImportedColumns = S.Union([
   S.Struct({
     ...notImportedPlace,
@@ -472,7 +472,7 @@ export declare namespace OutcomeInsert {
         readonly part: Part.Encoded
         readonly sku: string
         readonly name: string
-        readonly status: "ready"
+        readonly status: "Ready"
         readonly reason: ""
         readonly decidedBy: null
         readonly decidedByName: null
@@ -482,7 +482,7 @@ export declare namespace OutcomeInsert {
         readonly part: Part.Encoded
         readonly sku: string
         readonly name: string
-        readonly status: "update"
+        readonly status: "Update"
         readonly reason: ""
         readonly decidedBy: null
         readonly decidedByName: null
@@ -492,7 +492,7 @@ export declare namespace OutcomeInsert {
         readonly part: Part.Encoded
         readonly sku: string
         readonly name: string
-        readonly status: "already"
+        readonly status: "Already"
         readonly reason: OutcomeReason.Encoded
         readonly decidedBy: null
         readonly decidedByName: null
@@ -502,9 +502,9 @@ export declare namespace OutcomeInsert {
         readonly part: Part.Encoded
         readonly sku: string
         readonly name: string
-        readonly status: "notImported"
+        readonly status: "NotImported"
         readonly reason: OutcomeReason.Encoded
-        readonly decidedBy: "person"
+        readonly decidedBy: "Person"
         readonly decidedByName: DisplayName.Encoded | null
       }
     | {
@@ -512,9 +512,9 @@ export declare namespace OutcomeInsert {
         readonly part: Part.Encoded
         readonly sku: string
         readonly name: string
-        readonly status: "notImported"
+        readonly status: "NotImported"
         readonly reason: OutcomeReason.Encoded
-        readonly decidedBy: "nobody"
+        readonly decidedBy: "Nobody"
         readonly decidedByName: null
       }
 }
@@ -522,15 +522,15 @@ export declare namespace OutcomeInsert {
 /**
  * What the outcome rows store for a planned row: the reason of a row that is not written, and who left it out.
  *
- * @example outcomeInsertOf(plannedAlready) // { status: "already", reason: "SKU RJS-3545 is already there.", ... }
+ * @example outcomeInsertOf(plannedAlready) // { status: "Already", reason: "SKU RJS-3545 is already there.", ... }
  */
 export const outcomeInsertOf = (row: PlannedRow): OutcomeInsert => {
   const at = { rowNumber: row.rowNumber, part: row.part, sku: row.sku, name: row.name }
   return PlannedRow.match(row, {
-    ready: () => ReadyOutcome.make(at),
-    update: () => UpdateOutcome.make(at),
-    already: ({ reason }) => AlreadyOutcome.make({ ...at, reason }),
-    notImported: ({ reason, decidedBy }) => NotImportedOutcome.make({ ...at, reason, decidedBy })
+    Ready: () => ReadyOutcome.make(at),
+    Update: () => UpdateOutcome.make(at),
+    Already: ({ reason }) => AlreadyOutcome.make({ ...at, reason }),
+    NotImported: ({ reason, decidedBy }) => NotImportedOutcome.make({ ...at, reason, decidedBy })
   })
 }
 

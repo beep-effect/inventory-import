@@ -44,7 +44,7 @@ export const storedChange = {
 
 // Whether the row creates its item or replaces the stored one: a replace's change is recorded without looking for a
 // created item.
-const WrittenStatus = LiteralKit(["ready", "update"]).annotate({
+const WrittenStatus = LiteralKit(["Ready", "Update"]).annotate({
   identifier: "WrittenStatus",
   description: "The status of a planned row that writes an item: create it, or replace the stored one"
 })
@@ -75,7 +75,7 @@ export class ChangeInsert extends S.Opaque<ChangeInsert, { readonly brand: uniqu
 ) {
   /** The changed values of a planned row that writes an item, each made with its checks. */
   static readonly ofPlanned = (
-    row: Extract<PlannedRow, { readonly status: "ready" | "update" }>
+    row: Extract<PlannedRow, { readonly status: "Ready" | "Update" }>
   ): ReadonlyArray<ChangeInsert> =>
     A.map(row.changes, (entry) =>
       ChangeInsert.make({
@@ -94,7 +94,7 @@ export declare namespace ChangeInsert {
     readonly rowNumber: number
     readonly part: number
     readonly sku: string
-    readonly status: "ready" | "update"
+    readonly status: "Ready" | "Update"
     readonly decidedByName: string | null
     readonly field: Field.Encoded
     readonly from: string

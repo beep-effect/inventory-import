@@ -154,7 +154,7 @@ it.effect(
     const pendingColumn = Suggestion.cases.Column.make({
       id: SuggestionId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c56"),
       field: "reorderPoint",
-      Column: 6,
+      column: 6,
       heading: "Stock now",
       by: suggestedByRule,
       confidence: "Low",

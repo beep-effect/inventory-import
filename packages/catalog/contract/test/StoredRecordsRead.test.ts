@@ -35,7 +35,7 @@ const head: UploadHead.Encoded = {
     { index: 1, letter: "B", label: "Name" },
     { index: 27, letter: "AB", label: "Unit" }
   ],
-  notes: [{ kind: "blankRows", level: "Info", message: "Two blank rows were skipped.", rows: [4, 9] }]
+  notes: [{ kind: "BlankRows", level: "Info", message: "Two blank rows were skipped.", rows: [4, 9] }]
 }
 
 const twoAtOnePlace = {
@@ -48,7 +48,7 @@ const twoAtOnePlace = {
 const wrongLetter = { ...head, columns: [{ index: 1, letter: "C", label: "Name" }] }
 const rowTwice = {
   ...head,
-  notes: [{ kind: "blankRows", level: "info" as const, message: "Blank rows were skipped.", rows: [4, 4] }]
+  notes: [{ kind: "BlankRows", level: "Info" as const, message: "Blank rows were skipped.", rows: [4, 4] }]
 }
 
 describe("an upload's head", () => {
@@ -158,7 +158,7 @@ describe("a stored suggestion", () => {
     { breaking: "a model's name over 200 characters", row: { ...stored, model: O.some(Str.repeat(201)("m")) } },
     {
       breaking: "a column before the first",
-      row: { ...stored, kind: "column" as const, rowId: O.none(), rowNumber: O.none(), column: O.some(-1) }
+      row: { ...stored, kind: "Column" as const, rowId: O.none(), rowNumber: O.none(), column: O.some(-1) }
     }
   ])("with $breaking is left out, not a failure", ({ row }) => {
     assertNone(suggestionFromStored(row))

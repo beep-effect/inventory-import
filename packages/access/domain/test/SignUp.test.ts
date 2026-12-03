@@ -21,11 +21,11 @@ it.effect(
   "opens only an exact open setting and closes empty or mistyped settings",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const email = yield* S.decodeEffect(SignUpEmail)("ada@example.com")
-    for (const setting of ["open", " OPEN ", "Closed", "", "  ", "opne", "true", "no", "open,open"]) {
+    for (const setting of ["open", " OPEN ", "closed", "", "  ", "opne", "true", "no", "open,open"]) {
       const rule = yield* S.decodeEffect(SignUpSetting)(setting)
       const opens = setting === "open" || setting === " OPEN "
       expect([setting, mayCreateAccount(rule, email)]).toEqual([setting, opens])
-      expect([setting, signUpOfferOf(rule)]).toEqual([setting, opens ? "open" : "Closed"])
+      expect([setting, signUpOfferOf(rule)]).toEqual([setting, opens ? "Open" : "Closed"])
     }
     const mixed = yield* S.decodeEffect(SignUpSetting)("open ada@example.com")
     const stranger = yield* S.decodeEffect(SignUpEmail)("anyone@example.com")

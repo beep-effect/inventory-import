@@ -60,7 +60,7 @@ const matchOf: {
         : ColumnMatch.cases.Heading.make({ field, column: pick })
     },
     NoneOnPurpose: () => ColumnMatch.cases.Person.make({ field, column: O.none() }),
-    notMatched: () => ColumnMatch.cases.None.make({ field })
+    NotMatched: () => ColumnMatch.cases.None.make({ field })
   })
 )
 

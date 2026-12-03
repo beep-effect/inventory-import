@@ -96,7 +96,7 @@ class UploadPiece extends S.Opaque<UploadPiece, { readonly brand: unique symbol 
   })
 ) {}
 
-const asStaged = DraftPlace.make({ change: 0, standing: "open" })
+const asStaged = DraftPlace.make({ change: 0, standing: "Open" })
 const noFile: DraftCompared = {
   table: O.none(),
   storedItems: [],
@@ -191,7 +191,7 @@ export const DraftStoreD1 = Layer.effect(
       Request: Scope,
       Result: FactRow,
       execute: (r) => sql`SELECT payload FROM importDraftFact
-        WHERE organizationId = ${r.organizationId} AND importId = ${r.importId} AND kind = ${JournalKind.Enum.fact} ORDER BY rowid`
+        WHERE organizationId = ${r.organizationId} AND importId = ${r.importId} AND kind = ${JournalKind.Enum.Fact} ORDER BY rowid`
     })
 
     const organizationOf: DraftStoreShape["organizationOf"] = Effect.fn("DraftStore.organizationOf")(
@@ -391,7 +391,7 @@ export const DraftStoreD1 = Layer.effect(
               AND u.id = ${importId} AND u.actorId = ${start.activity.by}), ''),
             COALESCE((SELECT u.rowCount FROM importUpload u WHERE u.organizationId = ${organizationId}
               AND u.id = ${importId} AND u.actorId = ${start.activity.by}), 0),
-            'open', ${at}, ${start.needsAtStart}, ${activity}
+            'Open', ${at}, ${start.needsAtStart}, ${activity}
           WHERE ${fresh} ${stageGate}
           ON CONFLICT (organizationId, id) DO UPDATE SET
             fileName = excluded.fileName, needsAtStart = excluded.needsAtStart, draftUploadJson = excluded.draftUploadJson`
@@ -470,8 +470,8 @@ export const DraftStoreD1 = Layer.effect(
         ...A.map(A.fromOption(start), startDraft),
         ...A.map(draftLines, line),
         ...A.map(input.matched, matchedLine),
-        ...A.map(input.facts, (payload, position) => journal(position)({ kind: JournalKind.Enum.fact, payload })),
-        ...A.map(input.history, (payload, position) => journal(position)({ kind: JournalKind.Enum.act, payload })),
+        ...A.map(input.facts, (payload, position) => journal(position)({ kind: JournalKind.Enum.Fact, payload })),
+        ...A.map(input.history, (payload, position) => journal(position)({ kind: JournalKind.Enum.Act, payload })),
         ...A.map(input.decisions, (row) => writeDecision({ ...row, at })),
         ...A.map(input.cleared, (row) =>
           pending(sql`DELETE FROM importDecision

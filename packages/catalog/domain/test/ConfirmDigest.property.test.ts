@@ -62,11 +62,11 @@ it.effect(
   "retains the existing digest and includes the quantity of an otherwise identical ready row",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const current = reviewForConfirm({ storedItems: confirmStock, out: false })
-    const ready = O.getOrThrow(A.findFirst(current.rows, ReviewedRow.guards.ready))
+    const ready = O.getOrThrow(A.findFirst(current.rows, ReviewedRow.guards.Ready))
     expect(ready.item.value.quantityOnHand).toBe(0)
     const item = O.some(ItemFields.make({ ...ready.item.value, quantityOnHand: 12 }))
     assertTrue(O.isSome(item))
-    const changed = ReviewedRow.cases.ready.make({
+    const changed = ReviewedRow.cases.Ready.make({
       ...ready,
       item
     })

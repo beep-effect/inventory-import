@@ -22,7 +22,7 @@ const notDone = AuthStep.match({
   SignUp: () => "The account was not made. Try again.",
   SignOut: () => "You were not signed out. Try again.",
   CreateOrganization: () => "The organization was not made. Try again.",
-  switch: () => "The organization was not opened. Try again."
+  Switch: () => "The organization was not opened. Try again."
 })
 
 /**
@@ -41,14 +41,14 @@ export const authSentence = ({
   if (O.contains(refused.status, 429)) return tooManyAttempts
   // A test account the menu could not sign in as has its own sentence, whatever the code: the person typed nothing to
   // check. With no answer at all, the connection is what to check.
-  if (AuthStep.is["SignInAs"](step) && O.isSome(refused.status)) return signInAsRefused
+  if (AuthStep.is.SignInAs(step) && O.isSome(refused.status)) return signInAsRefused
   // A code the app has a sentence for; no code, or one it does not know, is said by the status, then by the step.
   const known = O.flatMap(refused.code, (code) => R.get(byCode, code))
   if (O.isSome(known)) return known.value
-  if (O.contains(refused.status, 401) && !AuthStep.is["SignIn"](step) && !AuthStep.is["SignUp"](step)) {
+  if (O.contains(refused.status, 401) && !AuthStep.is.SignIn(step) && !AuthStep.is.SignUp(step)) {
     return "You are no longer signed in. Reload the page and sign in again."
   }
-  if (O.contains(refused.status, 403) && AuthStep.is["SignUp"](step)) return signUpClosed
+  if (O.contains(refused.status, 403) && AuthStep.is.SignUp(step)) return signUpClosed
   if (O.isNone(refused.status)) return "The server could not be reached. Check the connection and try again."
   return notDone(step)
 }

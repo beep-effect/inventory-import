@@ -57,7 +57,10 @@ const activityWords: Readonly<Record<string, string>> = {
 }
 
 /** Read an action for the audit trail, with the text of an older or custom action as written. */
-export const activityActionWord = (action: string): string => O.getOrElse(R.get(activityWords, action), () => action)
+export const activityActionWord = (action: string): string => {
+  const word = R.get(activityWords, action)
+  return O.isSome(word) ? word.value : action
+}
 
 /**
  * One line of the audit trail: who did what, in words a person can read. Written by the thing it records, in the same

@@ -181,7 +181,7 @@ describe("people", () => {
         // A second press is the same add: the person comes back and nothing more is written.
         const again = yield* add("sam@example.test", "editor").pipe(as(dana), Effect.flatMap(Effect.fromResult))
         expect(again).toEqual(sam)
-        yield* reads(lines.pipe(as(dana)), ["Added a person: Sam Okafor as editor"])
+        yield* reads(lines.pipe(as(dana)), ["AddedPerson: Sam Okafor as editor"])
 
         const other = yield* add("sam@example.test", "viewer").pipe(as(dana))
         assertFailure(
@@ -201,7 +201,7 @@ describe("people", () => {
             todo: "Ask them to create an account, then add them here."
           })
         )
-        yield* reads(lines.pipe(as(dana)), ["Added a person: Sam Okafor as editor"])
+        yield* reads(lines.pipe(as(dana)), ["AddedPerson: Sam Okafor as editor"])
         // The other organization saw none of it.
         yield* reads(lines.pipe(as(elena)), [])
       })
@@ -250,7 +250,7 @@ describe("people", () => {
         )
         const people = yield* listPeople().pipe(as(dana))
         expect(A.filter(people, (person) => O.contains(person.email, samAccount.email))).toEqual([sam])
-        yield* reads(lines.pipe(as(dana)), ["Added a person: Sam Okafor as viewer"])
+        yield* reads(lines.pipe(as(dana)), ["AddedPerson: Sam Okafor as viewer"])
       })
     )
   })
@@ -304,7 +304,7 @@ describe("people", () => {
           organizationId: dana.member.organizationId,
           actorId: dana.member.id,
           actorName: dana.member.name,
-          action: "Changed a role",
+          action: "ChangedRole",
           detail: `from ${from}`,
           agent: O.none(),
           createdAt: DateTime.makeUnsafe("2026-11-14T00:00:00.000Z")
@@ -331,7 +331,7 @@ describe("people", () => {
         const people = yield* PeopleStore
         yield* people.setRole(toViewer(1))
         yield* people.setRole(toViewer(4))
-        yield* reads(lines.pipe(as(dana)), ["Changed a role: from editor"])
+        yield* reads(lines.pipe(as(dana)), ["ChangedRole: from editor"])
       })
     )
   })
@@ -345,7 +345,7 @@ describe("people", () => {
         organizationId: dana.member.organizationId,
         actorId: dana.member.id,
         actorName: dana.member.name,
-        action: "Removed a person",
+        action: "RemovedPerson",
         detail: `write ${n}`,
         agent: O.none(),
         createdAt: DateTime.makeUnsafe("2026-11-14T00:00:00.000Z")
@@ -371,7 +371,7 @@ describe("people", () => {
         expect(removed).toEqual(RemoveWrite.cases.Removed.make({}))
         expect(again).toEqual(RemoveWrite.cases.Missing.make({}))
         expect(role).toEqual(RoleWrite.cases.Missing.make({}))
-        yield* reads(lines.pipe(as(dana)), ["Removed a person: write 1"])
+        yield* reads(lines.pipe(as(dana)), ["RemovedPerson: write 1"])
       })
     )
   })
@@ -396,7 +396,7 @@ describe("people", () => {
           organizationId: dana.member.organizationId,
           actorId: dana.member.id,
           actorName: dana.member.name,
-          action: "Changed a role",
+          action: "ChangedRole",
           detail: "Marcus Oyelaran: admin to editor",
           agent: O.none(),
           createdAt: DateTime.makeUnsafe("2026-11-14T00:00:00.000Z")
@@ -433,7 +433,7 @@ describe("people", () => {
             reason: "Dana Whitfield is the only admin of Example Works (test). Make someone else an admin first."
           })
         )
-        yield* reads(lines.pipe(as(dana)), ["Changed a role: Marcus Oyelaran: admin to editor"])
+        yield* reads(lines.pipe(as(dana)), ["ChangedRole: Marcus Oyelaran: admin to editor"])
       })
     )
   })
@@ -534,10 +534,10 @@ describe("people", () => {
         assertNone(currentMember)
         yield* refusedAs(removePerson(self).pipe(as(marcus)), PersonNotFound)
         yield* reads(lines.pipe(as(marcus)), [
-          "Removed a person: Dana Whitfield (editor)",
-          "Changed a role: Priya Raman: viewer to admin",
-          "Changed a role: Dana Whitfield: admin to editor",
-          "Changed a role: Marcus Oyelaran: editor to admin"
+          "RemovedPerson: Dana Whitfield (editor)",
+          "ChangedRole: Priya Raman: viewer to admin",
+          "ChangedRole: Dana Whitfield: admin to editor",
+          "ChangedRole: Marcus Oyelaran: editor to admin"
         ])
       })
     )
@@ -568,8 +568,8 @@ describe("people", () => {
         const actor = yield* actorOf(O.some(signedIn({ ...marcusAccount, active: dana.member.organizationId })))
         expect(actor.id).toBe(added.memberId)
         yield* reads(lines.pipe(as(dana)), [
-          "Added a person: Marcus Oyelaran as editor",
-          "Removed a person: Marcus Oyelaran (editor)"
+          "AddedPerson: Marcus Oyelaran as editor",
+          "RemovedPerson: Marcus Oyelaran (editor)"
         ])
       })
     )
@@ -629,8 +629,8 @@ describe("people", () => {
           "admin"
         )
         yield* reads(lines.pipe(as(marcus)), [
-          "Removed a person: Dana Whitfield (admin)",
-          "Changed a role: Marcus Oyelaran: editor to admin"
+          "RemovedPerson: Dana Whitfield (admin)",
+          "ChangedRole: Marcus Oyelaran: editor to admin"
         ])
       })
     )

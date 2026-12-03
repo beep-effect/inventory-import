@@ -107,7 +107,7 @@ describe("authSentence", () => {
     )
   })
 
-  it.each(A.filter(AuthStep.literals, (step) => !AuthStep.is["SignInAs"](step)))(
+  it.each(A.filter(AuthStep.literals, (step) => !AuthStep.is.SignInAs(step)))(
     "says an unknown code at %s by what did not happen, never in Better Auth's text",
     (step) => {
       const said = authSentence({ refused: refusal({ status: O.some(400), code: O.some("FUTURE_REFUSAL") }), step })

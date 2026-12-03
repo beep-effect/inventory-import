@@ -295,13 +295,13 @@ export function ResultStep(props: {
   const shown = useAtomValue(shownRows(view.id))
   const views: ReadonlyArray<readonly [Filter, string, number]> = [
     ...(result.takenBack > 0 || filter === "TakenBack"
-      ? [["takenBack", importWords.takenBack, result.takenBack] as const]
+      ? [["TakenBack", importWords.TakenBack, result.takenBack] as const]
       : []),
-    ["NotImported", importWords.notImported, result.notImported],
-    ["Created", importWords.created, result.created],
+    ["NotImported", importWords.NotImported, result.notImported],
+    ["Created", importWords.Created, result.created],
     // Rows that replaced a stored item, as the person chose in the review: shown only when there are any.
-    ...(result.updated > 0 || filter === "Updated" ? [["Updated", importWords.updated, result.updated] as const] : []),
-    ["Already", importWords.already, result.already],
+    ...(result.updated > 0 || filter === "Updated" ? [["Updated", importWords.Updated, result.updated] as const] : []),
+    ["Already", importWords.Already, result.already],
     ["all", importWords.all, result.rows.length]
   ]
 

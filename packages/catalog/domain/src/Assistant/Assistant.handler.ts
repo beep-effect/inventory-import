@@ -149,7 +149,7 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
     return answerByRules({ request, why: tooLarge })
   }
   // One call from the day's allowance, taken before the call is made, so a call that fails still counts.
-  const call = yield* allowance.take("view")
+  const call = yield* allowance.take("View")
   if (AllowanceAnswer.guards.UsedUp(call)) {
     return answerByRules({ request, why: usedUpSentence(call.reason) })
   }

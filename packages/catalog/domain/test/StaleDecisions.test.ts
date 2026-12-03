@@ -510,7 +510,7 @@ describe("accepts made before their field's column was matched again, as the sav
 
   it("are taken out and named; the rest of the decision, and every other row, is applied", () => {
     const made = judge({ "row-55": 11, "row-18": 11 })
-    expect(made.notApplied).toEqual([{ rowId: "row-55", field: "unitCost", kind: "accept" }])
+    expect(made.notApplied).toEqual([{ rowId: "row-55", field: "unitCost", kind: "Accept" }])
     expect(made.applied).toEqual({
       "row-55": decisionFromFlags({ accepted: ["uom"], edits: { name: "Steel Tube 1in" } }),
       "row-18": set["row-18"]
@@ -523,8 +523,8 @@ describe("accepts made before their field's column was matched again, as the sav
 
   it("names every accept of every field matched since, on a row decided before any match", () => {
     expect(judge({ "row-55": 2, "row-18": 2 }).notApplied).toEqual([
-      { rowId: "row-55", field: "unitCost", kind: "accept" },
-      { rowId: "row-55", field: "uom", kind: "accept" }
+      { rowId: "row-55", field: "unitCost", kind: "Accept" },
+      { rowId: "row-55", field: "uom", kind: "Accept" }
     ])
   })
 
@@ -536,8 +536,8 @@ describe("accepts made before their field's column was matched again, as the sav
     })
     // Row 9 waited from revision 10, before unit cost was matched again at 12; row 55 was accepted on 12.
     expect(judgeWith({ "row-55": 12, "row-9": 10 }, three).notApplied).toEqual([
-      { rowId: "row-9", field: "unitCost", kind: "accept" },
-      { rowId: "row-3", field: "unitCost", kind: "accept" }
+      { rowId: "row-9", field: "unitCost", kind: "Accept" },
+      { rowId: "row-3", field: "unitCost", kind: "Accept" }
     ])
   })
 
@@ -552,7 +552,7 @@ describe("accepts made before their field's column was matched again, as the sav
       set: flags({ "row-55": { accepted: ["uom"] } }),
       changed: []
     })
-    expect(made.notApplied).toEqual([{ rowId: "row-55", field: "uom", kind: "accept" }])
+    expect(made.notApplied).toEqual([{ rowId: "row-55", field: "uom", kind: "Accept" }])
   })
 })
 
@@ -574,8 +574,8 @@ describe("each kind of decision judged on its row's revision", () => {
       changed: []
     })
     expect(made.notApplied).toEqual([
-      { rowId: "row-2", field: "sku", kind: "stored" },
-      { rowId: "row-4", field: "sku", kind: "twin" }
+      { rowId: "row-2", field: "sku", kind: "Stored" },
+      { rowId: "row-4", field: "sku", kind: "Twin" }
     ])
     expect(made.applied).toEqual({
       "row-2": decisionFromFlags({ accepted: ["name"], reverted: ["uom"] }),
@@ -596,7 +596,7 @@ describe("each kind of decision judged on its row's revision", () => {
       set: both,
       changed: [ComparisonChanged.make({ rowId: "row-3", field: "unitCost" })]
     })
-    expect(made.notApplied).toEqual([{ rowId: "row-3", field: "unitCost", kind: "stored" }])
+    expect(made.notApplied).toEqual([{ rowId: "row-3", field: "unitCost", kind: "Stored" }])
     expect(made.applied).toEqual({ "row-2": both["row-2"], "row-3": decisionFromFlags({}) })
   })
 })
@@ -627,8 +627,8 @@ describe("a Replace or Keep-stored across a re-match of the SKU column", () => {
           set: { "row-2": { stored: "Replace" }, "row-3": { stored: "Keep" } }
         })
         const named = [
-          { rowId: "row-2", field: "sku", kind: "stored" },
-          { rowId: "row-3", field: "sku", kind: "stored" }
+          { rowId: "row-2", field: "sku", kind: "Stored" },
+          { rowId: "row-3", field: "sku", kind: "Stored" }
         ]
         expect([done.notApplied, done.refused, done.status]).toEqual([named, named, "open"])
         const undecided = [O.some(decisionFromFlags({})), O.some(decisionFromFlags({}))]
@@ -665,8 +665,8 @@ describe("a keep-one-of-two across a re-match of the SKU column", () => {
           set: { "row-4": { kept: true }, "row-5": { out: true, kept: true } }
         })
         const named = [
-          { rowId: "row-4", field: "sku", kind: "twin" },
-          { rowId: "row-5", field: "sku", kind: "twin" }
+          { rowId: "row-4", field: "sku", kind: "Twin" },
+          { rowId: "row-5", field: "sku", kind: "Twin" }
         ]
         expect([done.notApplied, done.refused, done.status]).toEqual([named, named, "open"])
         const after = [O.some(decisionFromFlags({})), O.some(decisionFromFlags({ out: true }))]
@@ -702,7 +702,7 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
           rematch: [{ field: "unitCost", column: column("List cost") }],
           set: { "row-2": { stored: "Replace" }, "row-3": { stored: "Replace" } }
         })
-        const named = [{ rowId: "row-3", field: "unitCost", kind: "stored" }]
+        const named = [{ rowId: "row-3", field: "unitCost", kind: "Stored" }]
         expect([done.notApplied, done.refused, done.status]).toEqual([named, named, "open"])
         const after = [O.some(decisionFromFlags({ stored: "Replace" })), O.some(decisionFromFlags({}))]
         expect(decided(done.saved, ["row-2", "row-3"])).toEqual(after)
@@ -757,7 +757,7 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
           .pipe(as(marcus))
         expect([before.notApplied, between.notApplied]).toEqual([
           [],
-          [{ rowId: "row-3", field: "unitCost", kind: "stored" }]
+          [{ rowId: "row-3", field: "unitCost", kind: "Stored" }]
         ])
       })
     )
@@ -946,7 +946,7 @@ describe("an undone fix across a re-match of its field's column", () => {
           rematch: [{ field: "uom", column: column("Pack unit") }],
           set: { "row-6": { reverted: ["uom"], edits: { name: "Hemp Rope 10m" } } }
         })
-        const named = [{ rowId: "row-6", field: "uom", kind: "undo" }]
+        const named = [{ rowId: "row-6", field: "uom", kind: "Undo" }]
         expect([done.notApplied, done.refused, done.status]).toEqual([named, named, "open"])
         const after = [O.some(decisionFromFlags({ edits: { name: "Hemp Rope 10m" } }))]
         expect(decided(done.saved, ["row-6"])).toEqual(after)
@@ -985,8 +985,8 @@ describe("a field moved off its column when a person gives that column to anothe
           set: { "row-6": { reverted: ["uom"] }, "row-2": { accepted: ["uom"] } }
         })
         const named = [
-          { rowId: "row-6", field: "uom", kind: "undo" },
-          { rowId: "row-2", field: "uom", kind: "accept" }
+          { rowId: "row-6", field: "uom", kind: "Undo" },
+          { rowId: "row-2", field: "uom", kind: "Accept" }
         ]
         expect([done.notApplied, done.refused, done.status]).toEqual([named, named, "open"])
         const after = [O.some(decisionFromFlags({})), O.some(decisionFromFlags({}))]
@@ -1240,9 +1240,9 @@ describe("a field matched to another column and back to the one it read", () => 
           set: { "row-2": { stored: "Replace" }, "row-3": { stored: "Keep" }, "row-4": { kept: true } }
         })
         const named = [
-          { rowId: "row-2", field: "sku", kind: "stored" },
-          { rowId: "row-3", field: "sku", kind: "stored" },
-          { rowId: "row-4", field: "sku", kind: "twin" }
+          { rowId: "row-2", field: "sku", kind: "Stored" },
+          { rowId: "row-3", field: "sku", kind: "Stored" },
+          { rowId: "row-4", field: "sku", kind: "Twin" }
         ]
         expect([done.notApplied, done.refused, done.status]).toEqual([named, named, "open"])
         expect(decided(done.matched, ["row-2", "row-3", "row-4"])).toEqual(
@@ -1278,8 +1278,8 @@ describe("a field matched to another column and back to the one it read", () => 
           set: { "row-2": { accepted: ["uom"] }, "row-6": { reverted: ["uom"] } }
         })
         const named = [
-          { rowId: "row-2", field: "uom", kind: "accept" },
-          { rowId: "row-6", field: "uom", kind: "undo" }
+          { rowId: "row-2", field: "uom", kind: "Accept" },
+          { rowId: "row-6", field: "uom", kind: "Undo" }
         ]
         expect([done.notApplied, done.refused, done.status]).toEqual([named, named, "open"])
         expect(decided(done.matched, ["row-2", "row-6"])).toEqual(A.replicate(O.some(decisionFromFlags({})), 2))
@@ -1293,8 +1293,8 @@ describe("a Replace or Keep-stored on an import matched before moves were kept",
   // column it read takes its Replace back. Row 3's reads 9.00 in "unit_cost" and "Net cost", 3 in "List cost".
   const set = flags({ "row-2": { stored: "Replace" }, "row-3": { stored: "Keep" } })
   const named = [
-    { rowId: "row-2", field: "unitCost", kind: "stored" },
-    { rowId: "row-3", field: "unitCost", kind: "stored" }
+    { rowId: "row-2", field: "unitCost", kind: "Stored" },
+    { rowId: "row-3", field: "unitCost", kind: "Stored" }
   ]
   /** The import as a match of its cost to "List cost" left it before moves were kept: a choice, and no move. */
   const matchedLongAgo = Effect.fn("matchedLongAgo")(function* (
@@ -1481,7 +1481,7 @@ describe("a Replace or Keep-stored on an import matched before moves were kept",
             field: "unitCost",
             matched: O.some("unitCost"),
             reads: O.some(true),
-            kind: "stored",
+            kind: "Stored",
             count: 1,
             rows: ["row-2"],
             saved: O.some({ "row-2": saved.revision })
@@ -1706,7 +1706,7 @@ describe("a match worked out again because something changed between two tries",
             })
             .pipe(as(marcus))
           // Marcus sees the stocked items and presses row 2's Replace again, by way of Keep: the same decision, made again.
-          const pressed = (stored: "keep" | "replace") =>
+          const pressed = (stored: "Keep" | "Replace") =>
             Effect.flatMap(plain.get({ params }).pipe(as(marcus)), (now) =>
               plain
                 .decide({
@@ -1732,7 +1732,7 @@ describe("a match worked out again because something changed between two tries",
                   { disableChecks: true }
                 )
               })
-              .pipe(as(marcus), Effect.andThen(pressed("keep")), Effect.andThen(pressed("replace")), Effect.orDie)
+              .pipe(as(marcus), Effect.andThen(pressed("Keep")), Effect.andThen(pressed("Replace")), Effect.orDie)
           )
           const matched = yield* imports
             .match({ params, payload: { field: "unitCost", column: O.some(column("List cost")) } })
@@ -1902,7 +1902,7 @@ describe("a save worked out again because something it read changed, and a colum
           .pipe(as(marcus))
         expect([MutableRef.get(tries), saved.notApplied]).toEqual([
           2,
-          [{ rowId: "row-2", field: "unitCost", kind: "stored" }]
+          [{ rowId: "row-2", field: "unitCost", kind: "Stored" }]
         ])
         const after = yield* plain.get({ params }).pipe(as(marcus))
         expect(R.get(after.decisions, "row-2")).toEqual(O.some(decisionFromFlags({})))

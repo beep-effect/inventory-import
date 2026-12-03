@@ -31,7 +31,12 @@ const columns: Readonly<Record<string, string>> = {
 }
 
 /** Replace a stored literal at a known property, preserving every other value on the object. */
-const wordAt = (key: string, words: Readonly<Record<string, string>>, value: unknown): unknown => {
+const wordAt = (input: {
+  readonly key: string
+  readonly words: Readonly<Record<string, string>>
+  readonly value: unknown
+}): unknown => {
+  const { key, words, value } = input
   if (!P.isReadonlyObject(value)) return value
   const word = value[key]
   if (typeof word !== "string") return value
@@ -39,40 +44,46 @@ const wordAt = (key: string, words: Readonly<Record<string, string>>, value: unk
   return O.match(next, { onNone: () => value, onSome: (word) => ({ ...value, [key]: word }) })
 }
 
-const changeText = (text: string, convert: (value: unknown) => unknown): string =>
-  O.match(readJson(text), {
-    onNone: () => text,
-    onSome: (decoded) => {
-      const canonical = convert(decoded)
-      return O.getOrElse(
-        O.filter(writeJson(canonical), (encoded) => O.isNone(O.filter(writeJson(decoded), (original) => original === encoded))),
-        () => text
-      )
-    }
-  })
+const changeText =
+  (convert: (value: unknown) => unknown) =>
+  (text: string): string =>
+    O.match(readJson(text), {
+      onNone: () => text,
+      onSome: (decoded) => {
+        const canonical = convert(decoded)
+        const rewritten = O.filter(writeJson(canonical), (encoded) =>
+          O.isNone(O.filter(writeJson(decoded), (original) => original === encoded))
+        )
+        return O.isSome(rewritten) ? rewritten.value : text
+      }
+    })
 
 /** Preserve the bounded text model while reading old decision flags with their canonical choices. */
 export const flagsVocabulary = SchemaTransformation.transform({
-  decode: (text: string) => changeText(text, (flags) => wordAt("stored", choices, flags)),
+  decode: (text: string) => changeText((flags) => wordAt({ key: "stored", words: choices, value: flags }))(text),
   encode: (text: string) => text
 })
 
 /** Preserve the order of a group's patches and the text of the values its author typed. */
 export const patchVocabulary = SchemaTransformation.transform({
-  decode: (text: string) => changeText(text, (value) =>
-    A.isArray(value)
-      ? A.map(value, (patch) => wordAt("choice", choices, wordAt("kind", patches, patch)))
-      : value
-  ),
+  decode: (text: string) =>
+    changeText((value) =>
+      A.isArray(value)
+        ? A.map(value, (patch) =>
+            wordAt({ key: "choice", words: choices, value: wordAt({ key: "kind", words: patches, value: patch }) })
+          )
+        : value
+    )(text),
   encode: (text: string) => text
 })
 
 /** Keep the field names and their order while reading the previous column cases. */
 export const columnsVocabulary = SchemaTransformation.transform({
-  decode: (text: string) => changeText(text, (value) =>
-    P.isReadonlyObject(value)
-      ? R.map(value, (column) => wordAt("kind", columns, column))
-      : value
-  ),
+  decode: (text: string) =>
+    changeText((value) =>
+      P.isReadonlyObject(value)
+        ? R.map(value, (column) => wordAt({ key: "kind", words: columns, value: column }))
+        : value
+    )(text),
   encode: (text: string) => text
 })

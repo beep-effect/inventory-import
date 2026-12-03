@@ -124,8 +124,8 @@ it("accepts zero and positive review counts and generates no negatives", () => {
 })
 
 it("requires ready rows to carry an item and forbids item or replacement data on blocked rows", () => {
-  const ready = O.getOrThrow(A.findFirst(unstocked.rows, ReviewedRow.guards.ready))
-  const cannot = O.getOrThrow(A.findFirst(unstocked.rows, ReviewedRow.guards.cannot))
+  const ready = O.getOrThrow(A.findFirst(unstocked.rows, ReviewedRow.guards.Ready))
+  const cannot = O.getOrThrow(A.findFirst(unstocked.rows, ReviewedRow.guards.Cannot))
   const valid = S.is(ReviewedRow)
   expect(valid(ready)).toBe(true)
   expect(valid(cannot)).toBe(true)
@@ -196,10 +196,10 @@ it.effect(
       field: "name",
       kind: "missing",
       to: "Copper Plate",
-      by: "rule",
+      by: "Rule",
       suggestionId: O.none(),
       lossless: false,
-      confidence: "low",
+      confidence: "Low",
       basis: "Description",
       group: ""
     } as const

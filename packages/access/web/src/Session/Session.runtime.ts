@@ -175,7 +175,7 @@ export const askSession = (received: (language: Shipped) => void): Effect.Effect
       Effect.flatMap((text) =>
         Effect.flatMap(Fiber.join(reader), ({ decodeSession }) => Effect.mapError(decodeSession(text), sessionFailure))
       ),
-      Effect.tap((answer) => Effect.sync(() => rememberSignedIn(!SessionState.guards["SignedOut"](answer))))
+      Effect.tap((answer) => Effect.sync(() => rememberSignedIn(!SessionState.guards.SignedOut(answer))))
     )
   })
 

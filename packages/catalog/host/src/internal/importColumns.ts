@@ -102,7 +102,7 @@ export const columnsOf = (
     Result: NoRows,
     execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
         SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'MatchedAColumn', ${r.detail}, ${r.at}
-        WHERE EXISTS (SELECT 1 FROM importDraft WHERE organizationId = ${r.org} AND id = ${r.id} AND status = 'open'
+        WHERE EXISTS (SELECT 1 FROM importDraft WHERE organizationId = ${r.org} AND id = ${r.id} AND status = 'Open'
           AND revision = ${r.revision} AND choicesJson = ${r.before})
           AND ${itemsAsRead(r.org, r.id, r)}`
   })
@@ -121,7 +121,7 @@ export const columnsOf = (
     Result: Ids,
     execute: (r) => sql`UPDATE importDraft SET choicesJson = ${r.choices}, movesJson = ${r.moves},
           takenBackJson = ${r.takenBack}, revision = revision + 1
-        WHERE organizationId = ${r.org} AND id = ${r.id} AND status = 'open' AND revision = ${r.revision}
+        WHERE organizationId = ${r.org} AND id = ${r.id} AND status = 'Open' AND revision = ${r.revision}
           AND choicesJson = ${r.before} AND ${thisMatch(r.org, r.activity)}
         RETURNING id`
   })
@@ -159,7 +159,7 @@ export const columnsOf = (
           MatchContention | S.SchemaError | SqlError.SqlError | D1Error | StorageUnavailable
         > {
           const found = yield* findDraft(Scope.make({ org, id: draft.id }))
-          if (O.isNone(found) || !DraftStatus.is.open(found.value.status)) return "closed" as const
+          if (O.isNone(found) || !DraftStatus.is.Open(found.value.status)) return "closed" as const
           const current = found.value
           const before = yield* S.decodeEffect(ChoicesJson)(current.choicesJson)
           // Choices that are already so are not a change: no audit line and no new revision.
@@ -271,7 +271,7 @@ export const columnsOf = (
           JOIN importOutcome o ON o.organizationId = c.organizationId AND o.importId = c.importId
             AND o.rowNumber = c.rowNumber AND o.part = c.part
           WHERE c.organizationId = ${org} AND c.importId = ${id} AND c.how = 'AppliedByRule'
-            AND o.outcome IN ('created', 'updated')
+            AND o.outcome IN ('Created', 'Updated')
             AND c.batchId = (SELECT b.id FROM importBatch b WHERE b.organizationId = ${org} AND b.importId = ${id}
               ORDER BY b.confirmedAt DESC, b.id DESC LIMIT 1)`
   })

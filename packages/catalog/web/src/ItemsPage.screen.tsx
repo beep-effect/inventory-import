@@ -346,7 +346,6 @@ const NameCell = ({ row }: CellProps) => (
   </span>
 )
 const categoryLabel = (value: string): string => (S.is(Category)(value) ? categoryWords[value] : value)
-const CategoryCell = ({ row }: CellProps) => categoryWords[row.original.category]
 const SkuCell = ({ row }: CellProps) => <Code>{row.original.sku}</Code>
 const UnitCostCell = ({ row }: CellProps) => (
   <div className="text-right tabular-nums">{costOf(row.original.unitCost)}</div>
@@ -453,7 +452,7 @@ const buildColumns = (canImport: boolean) => {
     col.accessor("category", {
       id: "category",
       header: SortHeader,
-      cell: CategoryCell,
+      cell: ({ row }) => categoryWords[row.original.category],
       meta: { label: labels.category },
       size: widths.category[0]
     }),
@@ -558,7 +557,7 @@ type Found = O.Option<Atom.Success<typeof itemFacets>>
  */
 const itemFacetValues = answerOf(itemFacets)
 
-const options = (listed: Counted, text: (value: string) => string = identity) =>
+const options = (text: (value: string) => string) => (listed: Counted) =>
   A.map(O.match(listed, { onNone: A.empty, onSome: (entries) => entries }), (entry) => ({
     label: text(entry.value),
     value: text(entry.value),
@@ -591,12 +590,9 @@ const withFilterValues: {
   ): ReadonlyArray<(typeof editorColumns)[number]> => {
     const values: Readonly<Record<string, object>> = {
       category: {
-        options: options(
-          O.map(found, (facets) => facets.category),
-          categoryLabel
-        )
+        options: options(categoryLabel)(O.map(found, (facets) => facets.category))
       },
-      uom: { options: options(O.map(found, (facets) => facets.uom)) },
+      uom: { options: options(identity)(O.map(found, (facets) => facets.uom)) },
       isActive: { options: flagOptions(O.map(found, (facets) => facets.isActive)) },
       lotTracked: { options: flagOptions(O.map(found, (facets) => facets.lotTracked)) },
       // A range in whole numbers, wide enough to hold the lowest and the highest value there is.
@@ -626,11 +622,8 @@ export const itemColumns = perKey((canImport: boolean) =>
 export const quickFilterOptions = Atom.readable((get) => {
   const found = get(itemFacetValues)
   return {
-    category: options(
-      O.map(found, (facets) => facets.category),
-      categoryLabel
-    ),
-    uom: options(O.map(found, (facets) => facets.uom))
+    category: options(categoryLabel)(O.map(found, (facets) => facets.category)),
+    uom: options(identity)(O.map(found, (facets) => facets.uom))
   }
 })
 

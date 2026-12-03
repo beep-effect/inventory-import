@@ -43,12 +43,17 @@ const parts: Readonly<Record<string, string>> = {
   columns: "Columns"
 }
 const outcomes: Readonly<Record<string, string>> = { applied: "Applied", refused: "Refused", failed: "Failed" }
-const word = (value: unknown, words: Readonly<Record<string, string>>): unknown =>
-  typeof value === "string" ? O.getOrElse(R.get(words, value), () => value) : value
+const word =
+  (words: Readonly<Record<string, string>>) =>
+  (value: unknown): unknown => {
+    if (typeof value !== "string") return value
+    const found = R.get(words, value)
+    return O.isSome(found) ? found.value : value
+  }
 
 // Both stored versions used the original vocabulary. Only their discriminants change; prompts, notes, filters,
 // search text and Undo's previous view keep their bytes.
-const storedWords = (value: unknown): unknown =>
+const normalizeStoredConversation = (value: unknown): unknown =>
   P.isReadonlyObject(value) && A.isArray(value.entries)
     ? {
         ...value,
@@ -57,7 +62,7 @@ const storedWords = (value: unknown): unknown =>
           const { answeredBy, applied } = entry
           return {
             ...entry,
-            outcome: word(entry.outcome, outcomes),
+            outcome: word(outcomes)(entry.outcome),
             answeredBy:
               P.isReadonlyObject(answeredBy) && answeredBy.provider === "openrouter"
                 ? { ...answeredBy, provider: "OpenRouter" }
@@ -66,14 +71,14 @@ const storedWords = (value: unknown): unknown =>
               ? A.map(applied, (one) => {
                   if (!P.isReadonlyObject(one) || !P.isReadonlyObject(one.change)) return one
                   const { change } = one
-                  const kind = word(change.kind, changes)
+                  const kind = word(changes)(change.kind)
                   return {
                     ...one,
                     change:
                       kind === "Sort"
-                        ? { ...change, kind, direction: word(change.direction, directions) }
+                        ? { ...change, kind, direction: word(directions)(change.direction) }
                         : kind === "Clear"
-                          ? { ...change, kind, what: word(change.what, parts) }
+                          ? { ...change, kind, what: word(parts)(change.what) }
                           : { ...change, kind }
                   }
                 })
@@ -84,7 +89,9 @@ const storedWords = (value: unknown): unknown =>
     : value
 
 const decode = (text: string): O.Option<Conversation> =>
-  O.flatMap(O.map(decodeJson(text), storedWords), (saved) => O.orElse(decodeV2(saved), () => decodeV1(saved)))
+  O.flatMap(O.map(decodeJson(text), normalizeStoredConversation), (saved) =>
+    O.orElse(decodeV2(saved), () => decodeV1(saved))
+  )
 const encode = S.encodeOption(S.fromJsonString(Conversation))
 
 // The global `localStorage`, as this module has always read it (the same storage as `window.localStorage`).

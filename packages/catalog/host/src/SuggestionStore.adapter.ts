@@ -120,7 +120,7 @@ export const SuggestionStoreD1 = Layer.effect(
                                  ${r.row.basis},
                                  ${r.actor},
                                  ${r.at} WHERE EXISTS (SELECT 1 FROM importDraft WHERE organizationId = ${r.org} AND id = ${r.importId}
-                              AND status = 'open')
+                              AND status = 'Open')
                           ON CONFLICT (organizationId, importId, rowId, field) DO NOTHING RETURNING id`
     })
 

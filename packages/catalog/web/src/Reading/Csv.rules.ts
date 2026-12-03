@@ -75,8 +75,8 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
     notes.push(
       Note.make(
         {
-          kind: "delimiter",
-          level: "info",
+          kind: "Delimiter",
+          level: "Info",
           message: `Columns are separated by ${delimiterName(delimiter)}.`,
           rows: []
         },
@@ -92,8 +92,8 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
     notes.push(
       Note.make(
         {
-          kind: "notUtf8",
-          level: "warning",
+          kind: "NotUtf8",
+          level: "Warning",
           message:
             'The file is not UTF-8, so it was read as Windows-1252, the encoding Excel uses for "CSV (Comma delimited)". ' +
             (A.isReadonlyArrayEmpty(rows)
@@ -116,8 +116,8 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
     notes.push(
       Note.make(
         {
-          kind: "strayQuote",
-          level: "warning",
+          kind: "StrayQuote",
+          level: "Warning",
           message: `${Str.replace(/^r/, "R")(describeRows(stray))} ${stray.length === 1 ? "has" : "have"} a quote (") in an odd place; check how ${stray.length === 1 ? "it was" : "they were"} split into columns.`,
           rows: stray
         },

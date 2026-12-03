@@ -192,9 +192,9 @@ const group = (input: {
 
 const acceptOf = (column: Field) => Patch.cases.Accept.make({ kind: "Accept", column, lift: false })
 const editOf: {
-  (value: string): (column: Field) => Extract<Patch, { readonly kind: "edit" }>
-  (column: Field, value: string): Extract<Patch, { readonly kind: "edit" }>
-} = dual(2, (column: Field, value: string): Extract<Patch, { readonly kind: "edit" }> =>
+  (value: string): (column: Field) => Extract<Patch, { readonly kind: "Edit" }>
+  (column: Field, value: string): Extract<Patch, { readonly kind: "Edit" }>
+} = dual(2, (column: Field, value: string): Extract<Patch, { readonly kind: "Edit" }> =>
   Patch.cases.Edit.make({ kind: "Edit", column, value })
 )
 const storedOf = (choice: "Keep" | "Replace") => Patch.cases.Stored.make({ kind: "Stored", choice })
@@ -339,8 +339,8 @@ describe("a group in force when a match lands", () => {
           change: 5,
           madeOn: 0,
           parts: [
-            { patch: storedOf("replace"), rows: ["row-2"] },
-            { patch: storedOf("keep"), rows: ["row-3"] },
+            { patch: storedOf("Replace"), rows: ["row-2"] },
+            { patch: storedOf("Keep"), rows: ["row-3"] },
             { patch: keep, rows: ["row-4"] },
             { patch: editOf("name", "Twin"), rows: ["row-4"] }
           ]
@@ -369,7 +369,7 @@ describe("a group in force when a match lands", () => {
     const found = read({
       columnsAt: sku,
       own: { "row-2": { change: 7, madeOn: 0, decision: decisionFromFlags({ edits: { name: "Mine" } }) } },
-      groups: [group({ change: 5, madeOn: 0, parts: [{ patch: storedOf("replace"), rows: ["row-2", "row-3"] }] })]
+      groups: [group({ change: 5, madeOn: 0, parts: [{ patch: storedOf("Replace"), rows: ["row-2", "row-3"] }] })]
     })
     expect(named(found)).toEqual([["row-3", "sku", "stored", 1, O.some(5)]])
     expect(found.reads).toEqual({ "row-2": decisionFromFlags({ edits: { name: "Mine" } }) })
@@ -452,8 +452,8 @@ describe("accepts made before their field's column was matched again", () => {
 
 describe("a field matched to the column it already reads, or away and back", () => {
   const everyKind = {
-    "row-2": { stored: "replace", accepted: ["unitCost"] },
-    "row-3": { stored: "keep" },
+    "row-2": { stored: "Replace", accepted: ["unitCost"] },
+    "row-3": { stored: "Keep" },
     "row-4": { kept: true },
     "row-5": { out: true },
     "row-6": { reverted: ["uom"] }
@@ -552,7 +552,7 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
         const found = read({
           storedItems,
           columnsAt: matchings(reviewed, [[to("unitCost", "List cost")]]),
-          groups: [group({ change: 4, madeOn: 0, parts: [{ patch: storedOf("replace"), rows: ["row-2", "row-3"] }] })]
+          groups: [group({ change: 4, madeOn: 0, parts: [{ patch: storedOf("Replace"), rows: ["row-2", "row-3"] }] })]
         })
         expect(named(found)).toEqual([["row-3", "unitCost", "stored", 1, O.some(4)]])
         expect(found.reads).toEqual({ "row-2": decisionFromFlags({ stored: "Replace" }) })

@@ -188,7 +188,7 @@ describe("the wire", () => {
       expect([stored.rowId, stored.to, stored.by, stored.model, stored.column]).toEqual([
         O.some("row-7"),
         "Nylon Coil",
-        "model",
+        "Model",
         O.some("test/model"),
         O.none()
       ])
@@ -220,16 +220,16 @@ describe("a stored suggestion", () => {
   const rowId = RowId.make("row-7")
 
   it("round-trips rule attribution and a column at index zero, and drops incomplete rows", () => {
-    const provenance = { by: suggestedByRule, confidence: "low", basis: "The file suggests a category." } as const
+    const provenance = { by: suggestedByRule, confidence: "Low", basis: "The file suggests a category." } as const
     const category = storedSuggestion({
       id,
-      made: { ...provenance, kind: "category", rowId, rowNumber: 7, from: "coils", to: "components" }
+      made: { ...provenance, kind: "Category", rowId, rowNumber: 7, from: "coils", to: "components" }
     })
     const categoryRow = suggestionToStored(category)
     expect(categoryRow).toMatchObject({
-      kind: "category",
+      kind: "Category",
       field: "category",
-      by: "rule",
+      by: "Rule",
       model: O.none(),
       rowId: O.some(rowId),
       rowNumber: O.some(7),
@@ -245,13 +245,13 @@ describe("a stored suggestion", () => {
 
     const column = storedSuggestion({
       id,
-      made: { ...provenance, kind: "Column", field: "sku", Column: 0, heading: "Part code" }
+      made: { ...provenance, kind: "Column", field: "sku", column: 0, heading: "Part code" }
     })
     const columnRow = suggestionToStored(column)
     expect(columnRow).toMatchObject({
-      kind: "column",
+      kind: "Column",
       field: "sku",
-      by: "rule",
+      by: "Rule",
       model: O.none(),
       rowId: O.none(),
       rowNumber: O.none(),
@@ -282,7 +282,7 @@ describe("a stored suggestion", () => {
       dimensions: "",
       vendors: ""
     })
-    const name = { kind: "name", to: "Nylon Coil", file } as const
+    const name = { kind: "Name", to: "Nylon Coil", file } as const
     expect(suggestionFits(name)).toBe(true)
     expect(suggestionFits({ ...name, file: FileCells.make({ ...file, name: "   " }) })).toBe(true)
     expect(suggestionFits({ ...name, file: FileCells.make({ ...file, name: "Existing coil" }) })).toBe(false)
@@ -290,7 +290,7 @@ describe("a stored suggestion", () => {
     expect(suggestionFits({ ...name, to: Str.repeat(121)("x") })).toBe(false)
 
     const category = {
-      kind: "category",
+      kind: "Category",
       to: "components",
       file: FileCells.make({ ...file, category: "coils" })
     } as const
@@ -330,7 +330,7 @@ describe("stored change provenance", () => {
         basis: "The unit is written as BX."
       } as const
       const decoding = new TestSchema.Asserts(Change.cases.AcceptedProposal).decoding()
-      for (const source of ["rule", "model"] as const) {
+      for (const source of ["Rule", "Model"] as const) {
         const wire = { ...proposal, source }
         yield* decoding.succeedEffect(wire, Change.cases.AcceptedProposal.make({ ...wire, confidence: O.none() }))
       }
@@ -348,7 +348,7 @@ describe("stored change provenance", () => {
       from: "bx",
       to: "BX",
       basis: "The unit is written as BX.",
-      confidence: O.some("high" as const)
+      confidence: O.some("High" as const)
     } as const
     const applied = Change.cases.AppliedByRule.make(fields)
     const rule = Change.cases.AcceptedProposal.make({ ...fields, source: "Rule" })
@@ -356,7 +356,7 @@ describe("stored change provenance", () => {
     const typed = Change.cases.Typed.make({ field: fields.field, from: fields.from, to: fields.to })
     const typedRow = changeToStored(typed)
     expect(typedRow).toMatchObject({
-      how: "typed or chose a value",
+      how: "Typed",
       source: "person",
       decidedBy: "person",
       basis: O.none(),
@@ -366,10 +366,10 @@ describe("stored change provenance", () => {
     const appliedRow = changeToStored(applied)
     const ruleRow = changeToStored(rule)
     const modelRow = changeToStored(model)
-    const evidence = { basis: O.some("The unit is written as BX."), confidence: O.some("high") }
-    expect(appliedRow).toMatchObject({ ...evidence, how: "applied by a rule", source: "rule", decidedBy: "rule" })
-    expect(ruleRow).toMatchObject({ ...evidence, how: "accepted a proposal", source: "rule", decidedBy: "person" })
-    expect(modelRow).toMatchObject({ ...evidence, how: "accepted a proposal", source: "model", decidedBy: "person" })
+    const evidence = { basis: O.some("The unit is written as BX."), confidence: O.some("High") }
+    expect(appliedRow).toMatchObject({ ...evidence, how: "AppliedByRule", source: "Rule", decidedBy: "Rule" })
+    expect(ruleRow).toMatchObject({ ...evidence, how: "AcceptedProposal", source: "Rule", decidedBy: "person" })
+    expect(modelRow).toMatchObject({ ...evidence, how: "AcceptedProposal", source: "Model", decidedBy: "person" })
     expect(changeFromStored(appliedRow)).toEqual(applied)
     expect(changeFromStored(ruleRow)).toEqual(rule)
     expect(changeFromStored(modelRow)).toEqual(model)
@@ -415,7 +415,7 @@ describe("a decision invalidated by a rematch", () => {
       const decoding = new TestSchema.Asserts(StaleAccept).decoding()
       const legacy = { rowId: RowId.make("row-7"), field: Field.make("unitCost") }
       yield* decoding.succeedEffect(legacy, StaleAccept.make({ ...legacy, kind: "Accept" }))
-      const undo = { ...legacy, kind: "undo" } as const
+      const undo = { ...legacy, kind: "Undo" } as const
       yield* decoding.succeedEffect(undo, StaleAccept.make(undo))
     })
   )

@@ -90,7 +90,7 @@ export const stockingOf = (stored: {
   readonly discontinuedOn: O.Option<string>
 }): Stocking =>
   O.match(stored.discontinuedOn, {
-    onNone: () => (stored.isActive ? Active : inactive),
+    onNone: () => (stored.isActive ? active : inactive),
     onSome: discontinued
   })
 

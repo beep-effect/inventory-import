@@ -298,7 +298,7 @@ class ReviewedReady extends S.Opaque<ReviewedReady, { readonly brand: unique sym
   S.Struct({
     ...reviewedFields,
     status: S.tag("ready"),
-    outcome: S.tag("ready"),
+    outcome: S.tag("Ready"),
     item: itemPresent,
     update: S.Boolean
   }).annotate({ identifier: "ReviewedReady", description: "A review row with the ready outcome." })
@@ -308,7 +308,7 @@ class ReviewedDecision extends S.Opaque<ReviewedDecision, { readonly brand: uniq
   S.Struct({
     ...reviewedFields,
     status: S.tag("needs"),
-    outcome: S.tag("decision"),
+    outcome: S.tag("Decision"),
     item: itemAbsent,
     update: S.tag(false)
   }).annotate({ identifier: "ReviewedDecision", description: "A review row with the decision outcome." })
@@ -318,7 +318,7 @@ class ReviewedCannot extends S.Opaque<ReviewedCannot, { readonly brand: unique s
   S.Struct({
     ...reviewedFields,
     status: S.tag("needs"),
-    outcome: S.tag("cannot"),
+    outcome: S.tag("Cannot"),
     item: itemAbsent,
     update: S.tag(false)
   }).annotate({ identifier: "ReviewedCannot", description: "A review row with the cannot outcome." })
@@ -328,7 +328,7 @@ class ReviewedOut extends S.Opaque<ReviewedOut, { readonly brand: unique symbol 
   S.Struct({
     ...reviewedFields,
     status: S.tag("out"),
-    outcome: S.tag("out"),
+    outcome: S.tag("Out"),
     item: itemAbsent,
     update: S.tag(false)
   }).annotate({ identifier: "ReviewedOut", description: "A review row with the out outcome." })
@@ -338,7 +338,7 @@ class ReviewedAlready extends S.Opaque<ReviewedAlready, { readonly brand: unique
   S.Struct({
     ...reviewedFields,
     status: S.tag("already"),
-    outcome: S.tag("already"),
+    outcome: S.tag("Already"),
     item: itemAbsent,
     update: S.tag(false)
   }).annotate({ identifier: "ReviewedAlready", description: "A review row with the already outcome." })
@@ -396,27 +396,27 @@ export declare namespace ReviewedRow {
     readonly reasons: ReadonlyArray<string>
   }
   interface Ready extends Common {
-    readonly outcome: "ready"
+    readonly outcome: "Ready"
     readonly status: "ready"
     readonly update: boolean
   }
   interface Decision extends Common {
-    readonly outcome: "decision"
+    readonly outcome: "Decision"
     readonly status: "needs"
     readonly update: false
   }
   interface Cannot extends Common {
-    readonly outcome: "cannot"
+    readonly outcome: "Cannot"
     readonly status: "needs"
     readonly update: false
   }
   interface Out extends Common {
-    readonly outcome: "out"
+    readonly outcome: "Out"
     readonly status: "out"
     readonly update: false
   }
   interface Already extends Common {
-    readonly outcome: "already"
+    readonly outcome: "Already"
     readonly status: "already"
     readonly update: false
   }
@@ -1076,7 +1076,7 @@ export const review = (input: {
       : ReviewedDecision.make(blocked, { disableChecks: true })
   })
 
-  const ready = A.filter(rows, ReviewedRow.guards.ready)
+  const ready = A.filter(rows, ReviewedRow.guards.Ready)
   const readyItems = A.map(ready, (row) => row.item.value)
   const readyQuantities = keepSome(uoms, (unit): O.Option<UnitTotal> => {
     const inUnit = A.filter(readyItems, (item) => item.uom === unit)
@@ -1089,7 +1089,7 @@ export const review = (input: {
           )
         )
   })
-  const byRule = A.map(A.filter(rows, ReviewedRow.isAnyOf(["ready", "decision", "cannot"])), (row) =>
+  const byRule = A.map(A.filter(rows, ReviewedRow.isAnyOf(["Ready", "Decision", "Cannot"])), (row) =>
     A.countBy(row.changes, Change.guards.AppliedByRule)
   )
 
@@ -1102,12 +1102,12 @@ export const review = (input: {
       counts: {
         rows: rows.length,
         fileRows: ctx.fileRows,
-        ready: A.countBy(rows, ReviewedRow.guards.ready),
-        needs: A.countBy(rows, ReviewedRow.isAnyOf(["decision", "cannot"])),
-        decision: A.countBy(rows, ReviewedRow.guards.decision),
-        cannot: A.countBy(rows, ReviewedRow.guards.cannot),
-        out: A.countBy(rows, ReviewedRow.guards.out),
-        already: A.countBy(rows, ReviewedRow.guards.already),
+        ready: A.countBy(rows, ReviewedRow.guards.Ready),
+        needs: A.countBy(rows, ReviewedRow.isAnyOf(["Decision", "Cannot"])),
+        decision: A.countBy(rows, ReviewedRow.guards.Decision),
+        cannot: A.countBy(rows, ReviewedRow.guards.Cannot),
+        out: A.countBy(rows, ReviewedRow.guards.Out),
+        already: A.countBy(rows, ReviewedRow.guards.Already),
         updates: A.countBy(rows, (row) => row.update)
       },
       fixed: {

@@ -117,9 +117,9 @@ const typedOn = (row: { readonly name: string }) =>
 const plan = ConfirmPlan.make({
   ...reviewed,
   rows: A.map(reviewed.rows, (row): PlannedRow =>
-    PlannedRow.guards.ready(row)
+    PlannedRow.guards.Ready(row)
       ? PlannedReady.make({ ...row, changes: [typedOn(row)] })
-      : PlannedRow.guards.update(row)
+      : PlannedRow.guards.Update(row)
         ? PlannedUpdate.make({ ...row, changes: [typedOn(row)] })
         : row
   )
@@ -146,7 +146,7 @@ const changesOf = ({
   status,
   at
 }: {
-  readonly status: "ready" | "update"
+  readonly status: "Ready" | "Update"
   readonly at: DateTime.Utc
 }): ReadonlyArray<BatchChange> =>
   A.flatMap(
@@ -181,7 +181,7 @@ const outcome = (input: {
     name: row.name,
     outcome: input.outcome,
     reason: input.reason,
-    decidedBy: PlannedRow.guards.notImported(row) ? row.decidedBy : DecidedBy.cases.Nobody.make({})
+    decidedBy: PlannedRow.guards.NotImported(row) ? row.decidedBy : DecidedBy.cases.Nobody.make({})
   })
 }
 
@@ -304,17 +304,17 @@ describe("ImportBatches on an isolated model, from the import's own events", () 
         outcome({
           rowNumber: 4,
           outcome: "Already",
-          reason: plan.rows[2]?.status === "already" ? plan.rows[2].reason : ""
+          reason: plan.rows[2]?.status === "Already" ? plan.rows[2].reason : ""
         }),
         outcome({
           rowNumber: 5,
           outcome: "NotImported",
-          reason: plan.rows[3]?.status === "notImported" ? plan.rows[3].reason : ""
+          reason: plan.rows[3]?.status === "NotImported" ? plan.rows[3].reason : ""
         })
       ])
       const values = [
-        ...changesOf({ status: "ready", at: writtenAt }),
-        ...changesOf({ status: "update", at: writtenAt })
+        ...changesOf({ status: "Ready", at: writtenAt }),
+        ...changesOf({ status: "Update", at: writtenAt })
       ]
       expect(A.isReadonlyArrayNonEmpty(values)).toBe(true)
       expect(written.changes).toEqual(values)
@@ -464,8 +464,8 @@ describe("ImportBatchStore, from what the saga reports it did", () => {
         O.some(BatchCounts.make({ created: 1, updated: 1, already: 1, notImported: 1 }))
       )
       expect(written.changes).toEqual([
-        ...changesOf({ status: "ready", at: storeAt }),
-        ...changesOf({ status: "update", at: storeAt })
+        ...changesOf({ status: "Ready", at: storeAt }),
+        ...changesOf({ status: "Update", at: storeAt })
       ])
     })
   )

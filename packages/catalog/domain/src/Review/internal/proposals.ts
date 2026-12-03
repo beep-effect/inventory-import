@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import {
@@ -15,7 +16,11 @@ import {
   suggestionField as suggestionFieldOf,
   suggestionFits
 } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import { categories as categoryValues, categoryWords } from "@inventory/catalog-contract/values/Category.value"
+import {
+  Category,
+  categories as categoryValues,
+  categoryWords
+} from "@inventory/catalog-contract/values/Category.value"
 import { Field, fieldWords } from "@inventory/catalog-contract/values/Field.value"
 
 import { plural } from "../../Words.rules.ts"
@@ -109,7 +114,7 @@ const proposeStored: {
     A.findLast(
       ctx.suggestions,
       // A row's suggestion for this very cell: a column's is offered beside the review, not on a row.
-      (s): s is Exclude<Suggestion, { readonly kind: "column" }> =>
+      (s): s is Exclude<Suggestion, { readonly kind: "Column" }> =>
         Suggestion.isAnyOf(["Name", "Category"])(s) &&
         suggestionFieldOf(s) === field &&
         s.rowId === row.id &&
@@ -120,7 +125,7 @@ const proposeStored: {
       Proposal.make({
         field,
         kind: Suggestion.guards.Name(s) ? "missing" : "category",
-        to: s.to,
+        to: Suggestion.guards.Category(s) && S.is(Category)(s.to) ? categoryWords[s.to] : s.to,
         by: s.by.kind,
         suggestionId: O.some(s.id),
         lossless: false,

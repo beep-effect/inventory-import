@@ -93,28 +93,28 @@ const writeListMember = <Name extends ListName>(name: Name) =>
     piece: listCodecs[name].annotateKey({ description: "Values bound together as one JSON array" })
   })
 class DecisionSets extends S.Opaque<DecisionSets, { readonly brand: unique symbol }>()(
-  writeListMember(ListName.Enum.sets)
+  writeListMember(ListName.Enum.Sets)
 ) {}
 class DecisionClears extends S.Opaque<DecisionClears, { readonly brand: unique symbol }>()(
-  writeListMember(ListName.Enum.clears)
+  writeListMember(ListName.Enum.Clears)
 ) {}
-class ItemKeys extends S.Opaque<ItemKeys, { readonly brand: unique symbol }>()(writeListMember(ListName.Enum.keys)) {}
+class ItemKeys extends S.Opaque<ItemKeys, { readonly brand: unique symbol }>()(writeListMember(ListName.Enum.Keys)) {}
 class ReadItems extends S.Opaque<ReadItems, { readonly brand: unique symbol }>()(
-  writeListMember(ListName.Enum.items)
+  writeListMember(ListName.Enum.Items)
 ) {}
 class CreatedRows extends S.Opaque<CreatedRows, { readonly brand: unique symbol }>()(
-  writeListMember(ListName.Enum.created)
+  writeListMember(ListName.Enum.Created)
 ) {}
 class ReadSuggestions extends S.Opaque<ReadSuggestions, { readonly brand: unique symbol }>()(
-  writeListMember(ListName.Enum.suggestions)
+  writeListMember(ListName.Enum.Suggestions)
 ) {}
 const listMembers = {
-  sets: DecisionSets,
-  clears: DecisionClears,
-  keys: ItemKeys,
-  items: ReadItems,
-  created: CreatedRows,
-  suggestions: ReadSuggestions
+  Sets: DecisionSets,
+  Clears: DecisionClears,
+  Keys: ItemKeys,
+  Items: ReadItems,
+  Created: CreatedRows,
+  Suggestions: ReadSuggestions
 } satisfies { readonly [K in ListName]: S.Top & { readonly Type: { readonly list: K } } }
 const ImportWriteListRecord = ListName.mapMembers((members) =>
   A.map(members, (member) => listMembers[member.literal])
@@ -210,13 +210,13 @@ const planPieceMember = <K extends PieceKind>(kind: K) =>
     position: S.Natural.annotateKey({ description: "Position within that list" }),
     payload: piecePayloads[kind].annotateKey({ description: "Ordered entries of this plan piece" })
   })
-class PlanRows extends S.Opaque<PlanRows, { readonly brand: unique symbol }>()(planPieceMember(PieceKind.Enum.rows)) {}
+class PlanRows extends S.Opaque<PlanRows, { readonly brand: unique symbol }>()(planPieceMember(PieceKind.Enum.Rows)) {}
 class PlanReplacements extends S.Opaque<PlanReplacements, { readonly brand: unique symbol }>()(
-  planPieceMember(PieceKind.Enum.replacements)
+  planPieceMember(PieceKind.Enum.Replacements)
 ) {}
 const kindMembers = {
-  rows: PlanRows,
-  replacements: PlanReplacements
+  Rows: PlanRows,
+  Replacements: PlanReplacements
 } satisfies { readonly [K in PieceKind]: S.Top & { readonly Type: { readonly kind: K } } }
 const ConfirmPlanPieceRecord = PieceKind.mapMembers((members) =>
   A.map(members, (member) => kindMembers[member.literal])

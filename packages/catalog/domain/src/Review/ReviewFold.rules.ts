@@ -128,7 +128,7 @@ const putBack: (place: RowPlace) => RowPlace = RowPlace.match({
  * screen, which draws an undone rule fix apart from a proposal.
  *
  * @category combinators
- * @example applyPatch(O.none(), Patch.cases.keep.make({})).place.kind // "kept"
+ * @example applyPatch(O.none(), Patch.cases.Keep.make({})).place.kind // "kept"
  */
 export const applyPatch: {
   (patch: Patch): (before: O.Option<RowDecision>) => RowDecision
@@ -139,12 +139,12 @@ export const applyPatch: {
     Accept: ({ column }) =>
       decisionOf({ ...d, reverted: without(d.reverted, column), accepted: [...without(d.accepted, column), column] }),
     Edit: ({ column, value }) => decisionOf({ ...d, edits: { ...d.edits, [column]: value } }),
-    leaveOut: () => decisionOf({ ...d, place: RowPlace.cases.LeftOut.make({ wasKept: hasKeep(d) }) }),
-    keep: () => decisionOf({ ...d, place: RowPlace.cases.Kept.make({}) }),
-    putBack: () => decisionOf({ ...d, place: putBack(d.place) }),
-    revert: ({ column }) =>
+    LeaveOut: () => decisionOf({ ...d, place: RowPlace.cases.LeftOut.make({ wasKept: hasKeep(d) }) }),
+    Keep: () => decisionOf({ ...d, place: RowPlace.cases.Kept.make({}) }),
+    PutBack: () => decisionOf({ ...d, place: putBack(d.place) }),
+    Revert: ({ column }) =>
       decisionOf({ ...d, reverted: [...without(d.reverted, column), column], accepted: without(d.accepted, column) }),
-    stored: ({ choice }) => decisionOf({ ...d, stored: StoredChoice.cases[choice].make({}) })
+    Stored: ({ choice }) => decisionOf({ ...d, stored: StoredChoice.cases[choice].make({}) })
   })
 })
 

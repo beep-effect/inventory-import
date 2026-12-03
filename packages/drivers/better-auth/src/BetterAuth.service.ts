@@ -222,7 +222,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             }))
           })
 
-          const handle: BetterAuthShape["Handle"] = Effect.fn("BetterAuth.handle")(function* (
+          const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(function* (
             request: Request
           ): Effect.fn.Return<Response, BetterAuthError> {
             const asked = {
@@ -238,7 +238,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             if (request.method !== "GET") yield* Span.line("Auth request answered", { ...asked, ...answered })
             return response
           }, Span.outcome())
-          const session: BetterAuthShape["Session"] = Effect.fn("BetterAuth.session")(function* (
+          const session: BetterAuthShape["session"] = Effect.fn("BetterAuth.session")(function* (
             headers: Headers
           ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError> {
             const answer = yield* Effect.tryPromise({

@@ -69,7 +69,7 @@ export const confirmOf = (
           confirmedAt)
         SELECT ${r.batch}, ${r.org}, ${r.id}, ${r.actor}, ${r.name}, ${r.at}
         WHERE EXISTS (SELECT 1 FROM importDraft WHERE organizationId = ${r.org} AND id = ${r.id}
-          AND status = 'open' AND revision = ${r.expected})
+          AND status = 'Open' AND revision = ${r.expected})
           AND ${itemsAsRead(r.org, r.id, r)}
         RETURNING id`
   })
@@ -86,9 +86,9 @@ export const confirmOf = (
     Result: Ids,
     // One revision on: a confirmed import is never taken for the open one of the same revision. What its matches
     // took back is let go: there is nothing left to name, and from this revision on it is kept again.
-    execute: (r) => sql`UPDATE importDraft SET status = 'imported', revision = revision + 1,
+    execute: (r) => sql`UPDATE importDraft SET status = 'Imported', revision = revision + 1,
           importedBy = ${r.name}, importedAt = ${r.at}, takenBackJson = '[]', takenBackFrom = revision + 1
-        WHERE organizationId = ${r.org} AND id = ${r.id} AND status = 'open' AND ${thisConfirm(r.org, r.batch)}
+        WHERE organizationId = ${r.org} AND id = ${r.id} AND status = 'Open' AND ${thisConfirm(r.org, r.batch)}
         RETURNING id`
   })
   // The confirming person's own decisions not saved yet, under their name, in the confirm's own write: after the
@@ -203,17 +203,17 @@ export const confirmOf = (
         SELECT ${r.id}, ${r.org}, json_extract(value, '$.rowNumber'), json_extract(value, '$.part'),
           json_extract(value, '$.sku'),
           json_extract(value, '$.name'),
-          CASE WHEN json_extract(value, '$.status') = 'update' THEN 'updated'
-            WHEN ${landed(r.org, r.id)} THEN 'created'
-            WHEN json_extract(value, '$.status') = 'ready' THEN 'already'
+          CASE WHEN json_extract(value, '$.status') = 'Update' THEN 'Updated'
+            WHEN ${landed(r.org, r.id)} THEN 'Created'
+            WHEN json_extract(value, '$.status') = 'Ready' THEN 'Already'
             ELSE json_extract(value, '$.status') END,
-          CASE WHEN json_extract(value, '$.status') = 'update' OR ${landed(r.org, r.id)} THEN ''
-            WHEN json_extract(value, '$.status') = 'ready'
+          CASE WHEN json_extract(value, '$.status') = 'Update' OR ${landed(r.org, r.id)} THEN ''
+            WHEN json_extract(value, '$.status') = 'Ready'
               THEN 'This SKU is already there. It is skipped, not changed.'
             ELSE json_extract(value, '$.reason') END,
-          CASE WHEN json_extract(value, '$.status') = 'update' OR ${landed(r.org, r.id)} THEN NULL
+          CASE WHEN json_extract(value, '$.status') = 'Update' OR ${landed(r.org, r.id)} THEN NULL
             ELSE json_extract(value, '$.decidedBy') END,
-          CASE WHEN json_extract(value, '$.status') = 'update' OR ${landed(r.org, r.id)} THEN NULL
+          CASE WHEN json_extract(value, '$.status') = 'Update' OR ${landed(r.org, r.id)} THEN NULL
             ELSE json_extract(value, '$.decidedByName') END
         FROM json_each(${r.outcomes}) WHERE ${thisConfirm(r.org, r.batch)}
         ON CONFLICT (organizationId, importId, rowNumber, part) DO UPDATE SET sku = excluded.sku, name = excluded.name,
@@ -233,7 +233,7 @@ export const confirmOf = (
           json_extract(value, '$.decidedByName'), json_extract(value, '$.how'), json_extract(value, '$.basis'),
           json_extract(value, '$.confidence'), ${r.at}
         FROM json_each(${r.changes})
-        WHERE ${thisConfirm(r.org, r.batch)} AND (json_extract(value, '$.status') = 'update'
+        WHERE ${thisConfirm(r.org, r.batch)} AND (json_extract(value, '$.status') = 'Update'
           OR EXISTS (SELECT 1 FROM item WHERE item.organizationId = ${r.org}
             AND item.batchId = ${r.batch} AND item.sourceRow = json_extract(value, '$.rowNumber')
             AND item.sourcePart = json_extract(value, '$.part')))
@@ -246,11 +246,11 @@ export const confirmOf = (
     execute: (r) => sql`UPDATE importBatch SET
           created = (SELECT COUNT(*) FROM item WHERE organizationId = ${r.org} AND batchId = ${r.batch}),
           updated = (SELECT COUNT(*) FROM importOutcome
-            WHERE organizationId = ${r.org} AND importId = ${r.id} AND outcome = 'updated'),
+            WHERE organizationId = ${r.org} AND importId = ${r.id} AND outcome = 'Updated'),
           already = (SELECT COUNT(*) FROM importOutcome
-            WHERE organizationId = ${r.org} AND importId = ${r.id} AND outcome = 'already'),
+            WHERE organizationId = ${r.org} AND importId = ${r.id} AND outcome = 'Already'),
           notImported = (SELECT COUNT(*) FROM importOutcome
-            WHERE organizationId = ${r.org} AND importId = ${r.id} AND outcome = 'notImported')
+            WHERE organizationId = ${r.org} AND importId = ${r.id} AND outcome = 'NotImported')
         WHERE organizationId = ${r.org} AND id = ${r.batch}`
   })
   const importedLine = D1.statement({
@@ -289,10 +289,10 @@ export const confirmOf = (
         "import.id": write.draft,
         "import.revision": write.expected,
         "import.rows": rows.length,
-        "import.rows.created": A.countBy(rows, PlannedRow.guards.ready),
-        "import.rows.updated": A.countBy(rows, PlannedRow.guards.update),
-        "import.rows.already_there": A.countBy(rows, PlannedRow.guards.already),
-        "import.rows.not_imported": A.countBy(rows, PlannedRow.guards.notImported)
+        "import.rows.created": A.countBy(rows, PlannedRow.guards.Ready),
+        "import.rows.updated": A.countBy(rows, PlannedRow.guards.Update),
+        "import.rows.already_there": A.countBy(rows, PlannedRow.guards.Already),
+        "import.rows.not_imported": A.countBy(rows, PlannedRow.guards.NotImported)
       } as const
       return effect.pipe(
         storageRefused({ step: "Imports.commit", during: "Write" }),
@@ -322,8 +322,8 @@ export const confirmOf = (
       })
       const rows = write.plan.rows
       const written = plannedItems(write.plan)
-      const ready = A.filter(written, PlannedRow.guards.ready)
-      const replacing = A.filter(written, PlannedRow.guards.update)
+      const ready = A.filter(written, PlannedRow.guards.Ready)
+      const replacing = A.filter(written, PlannedRow.guards.Update)
       const entries = (list: ReadonlyArray<readonly [(typeof written)[number], string]>) =>
         itemPieces(
           A.map(list, ([row, id]) =>

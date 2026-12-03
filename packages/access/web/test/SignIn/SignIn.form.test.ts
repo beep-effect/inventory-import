@@ -91,8 +91,8 @@ import { makeRegistry, mount } from "../Fixtures.ts"
 const $I = $AccessWebId.create("SignInTest")
 
 const { providerCreate, providerSignIn, providerPreload } = vi.hoisted(() => ({
-  providerCreate: vi.fn<BetterAuthClient["CreateOrganization"]>(),
-  providerSignIn: vi.fn<BetterAuthClient["SignIn"]>(),
+  providerCreate: vi.fn<BetterAuthClient["createOrganization"]>(),
+  providerSignIn: vi.fn<BetterAuthClient["signIn"]>(),
   providerPreload: vi.fn<() => Effect.Effect<void>>()
 }))
 vi.mock("@beep/better-auth/Client", () => ({
@@ -325,9 +325,9 @@ type Asked = typeof Asked.Type
 
 /** How each call of the stand-in answers: done, unless given a refusal (or a defect). */
 interface Answers {
-  readonly SignIn: Effect.Effect<void, BetterAuthRefused>
-  readonly SignUp: Effect.Effect<void, BetterAuthRefused>
-  readonly CreateOrganization: Effect.Effect<void, BetterAuthRefused>
+  readonly signIn: Effect.Effect<void, BetterAuthRefused>
+  readonly signUp: Effect.Effect<void, BetterAuthRefused>
+  readonly createOrganization: Effect.Effect<void, BetterAuthRefused>
 }
 
 /** A refusal as Better Auth's client gives one, with a code when it has one. */
@@ -361,9 +361,9 @@ const page = Effect.fn("SignInTest.page")(function* (
 ): Effect.fn.Return<Page, never, Scope.Scope> {
   const asked: Array<Asked> = []
   const answering: Answers = {
-    SignIn: Effect.void,
-    SignUp: Effect.void,
-    CreateOrganization: Effect.void,
+    signIn: Effect.void,
+    signUp: Effect.void,
+    createOrganization: Effect.void,
     ...answers
   }
   const auth: BetterAuthClient<never> = {
@@ -506,7 +506,7 @@ describe("signing in, through a stand-in for Better Auth", () => {
     "says a wrong email or password of the form in the app's sentence, on neither box",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const wrong = yield* page({
-        SignIn: refusal({
+        signIn: refusal({
           status: O.some(401),
           code: O.some("INVALID_EMAIL_OR_PASSWORD"),
           sentence: O.some("Invalid email or password")
@@ -526,14 +526,14 @@ describe("signing in, through a stand-in for Better Auth", () => {
     "says too many attempts, and a refusal that brought no answer, in the page's own words",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const limited = yield* signedInWith({
-        opened: yield* page({ SignIn: refusal({ status: O.some(429), sentence: O.some("Too many requests") }) }),
+        opened: yield* page({ signIn: refusal({ status: O.some(429), sentence: O.some("Too many requests") }) }),
         typed: signInTyped({})
       })
       expect(limited.signIn.state.errors).toContainEqual(
         plainSentence("Too many attempts. Wait a minute, then try again.")
       )
       const unanswered = yield* signedInWith({
-        opened: yield* page({ SignIn: refusal({ status: O.none(), sentence: O.none() }) }),
+        opened: yield* page({ signIn: refusal({ status: O.none(), sentence: O.none() }) }),
         typed: signInTyped({})
       })
       expect(unanswered.signIn.state.errors).toContainEqual(
@@ -546,7 +546,7 @@ describe("signing in, through a stand-in for Better Auth", () => {
     "signs in as a test account through the same form's submit, its refusal said under the form shown",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const opened = yield* page({
-        SignIn: refusal({
+        signIn: refusal({
           status: O.some(401),
           code: O.some("INVALID_EMAIL_OR_PASSWORD"),
           sentence: O.some("Invalid email or password")
@@ -661,7 +661,7 @@ describe("signing up, through a stand-in for Better Auth", () => {
       expected
     }: (typeof fieldRefusals)[number]): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const { signUp, asked, signedIn, focused } = yield* signedUpWith({
-        opened: yield* page({ SignUp: refusal({ status: O.some(status), code: O.some(code), sentence }) }),
+        opened: yield* page({ signUp: refusal({ status: O.some(status), code: O.some(code), sentence }) }),
         typed: signUpTyped({})
       })
       expect(signUp.state.errors).toEqual([])
@@ -727,7 +727,7 @@ describe("signing up, through a stand-in for Better Auth", () => {
       expected
     }: (typeof refusals)[number]): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const { signUp, asked, signedIn, focused } = yield* signedUpWith({
-        opened: yield* page({ SignUp: refusal({ status: O.some(status), code, sentence }) }),
+        opened: yield* page({ signUp: refusal({ status: O.some(status), code, sentence }) }),
         typed: signUpTyped({})
       })
       expect(signUp.state.errors).toContainEqual(plainSentence(expected))
@@ -771,7 +771,7 @@ describe("signing up, through a stand-in for Better Auth", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const { signUp, asked, signedIn } = yield* signedUpWith({
         opened: yield* page({
-          CreateOrganization: refusal({
+          createOrganization: refusal({
             status: O.some(400),
             code: O.some("ORGANIZATION_ALREADY_EXISTS"),
             sentence: O.some("Organization already exists")
@@ -791,7 +791,7 @@ describe("signing up, through a stand-in for Better Auth", () => {
 const drawOn = (registry: AtomRegistry.AtomRegistry) => (screen: React.ReactNode) =>
   ReactDOMServer.renderToStaticMarkup(React.createElement(RegistryContext.Provider, { value: registry }, screen))
 
-const signInFeatures = (SignUp: SignUpOffer) =>
+const signInFeatures = (signUp: SignUpOffer) =>
   SignInFeatures.make({ signUp, pwnedPasswordCheck: false, testAccounts: O.none() })
 
 it.effect.each([
@@ -980,7 +980,7 @@ it.effect(
       }
       return React.createElement(originalButton, props)
     })
-    const features = O.some(SignInFeatures.make({ SignUp: "open", pwnedPasswordCheck: false, testAccounts: O.none() }))
+    const features = O.some(SignInFeatures.make({ signUp: "Open", pwnedPasswordCheck: false, testAccounts: O.none() }))
     const draw = () =>
       ReactDOMServer.renderToStaticMarkup(
         React.createElement(RegistryContext.Provider, { value: registry }, React.createElement(SignIn, { features }))

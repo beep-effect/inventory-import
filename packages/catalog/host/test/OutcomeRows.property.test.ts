@@ -51,9 +51,9 @@ class StoredByAnyVersion extends S.Opaque<StoredByAnyVersion, { readonly brand: 
     part: Part,
     sku: S.String,
     name: S.String,
-    outcome: S.Literals(["created", "updated", "already", "notImported", "takenBack"]),
+    outcome: S.Literals(["Created", "Updated", "Already", "NotImported", "TakenBack"]),
     reason: S.Union([S.Literal(""), S.Literal("  "), S.String.check(S.isMaxLength(maxReason))]),
-    decidedBy: S.OptionFromNullOr(S.Literals(["person", "nobody"])),
+    decidedBy: S.OptionFromNullOr(S.Literals(["Person", "Nobody"])),
     decidedByName: S.OptionFromNullOr(S.Union([DisplayName, S.Literal(""), S.Literal(" "), S.String]))
   })
 ) {}
@@ -84,7 +84,7 @@ describe("the SQL part sentinel", () => {
 describe("the outcome rows a confirm stores", () => {
   const outcome = new TestSchema.Asserts(OutcomeInsert)
   const columns = {
-    status: "notImported",
+    status: "NotImported",
     rowNumber: 2,
     part: 0,
     sku: "ABC-1234",
@@ -95,24 +95,24 @@ describe("the outcome rows a confirm stores", () => {
   it.effect.each([
     {
       decidedBy: DecidedBy.cases.Person.make({ name: DisplayName.makeOption("Dana Whitfield") }),
-      attribution: { decidedBy: "person", decidedByName: "Dana Whitfield" }
+      attribution: { decidedBy: "Person", decidedByName: "Dana Whitfield" }
     },
     {
       decidedBy: DecidedBy.cases.Person.make({ name: O.none() }),
-      attribution: { decidedBy: "person", decidedByName: null }
+      attribution: { decidedBy: "Person", decidedByName: null }
     },
-    { decidedBy: DecidedBy.cases.Nobody.make({}), attribution: { decidedBy: "nobody", decidedByName: null } }
+    { decidedBy: DecidedBy.cases.Nobody.make({}), attribution: { decidedBy: "Nobody", decidedByName: null } }
   ] as const)(
     "preserves flat attribution for $attribution.decidedBy / $attribution.decidedByName",
     ({ decidedBy, attribution }) =>
-      outcome.encoding().succeedEffect(outcomeInsertOf(PlannedRow.cases.notImported.make({ ...columns, decidedBy })), {
+      outcome.encoding().succeedEffect(outcomeInsertOf(PlannedRow.cases.NotImported.make({ ...columns, decidedBy })), {
         ...columns,
         ...attribution
       })
   )
 
   it.effect("refuses a name when nobody decided", () =>
-    S.decodeUnknownEffect(OutcomeInsert)({ ...columns, decidedBy: "nobody", decidedByName: "Dana Whitfield" }).pipe(
+    S.decodeUnknownEffect(OutcomeInsert)({ ...columns, decidedBy: "Nobody", decidedByName: "Dana Whitfield" }).pipe(
       Effect.flip,
       Effect.asVoid
     )
@@ -125,12 +125,12 @@ describe("the outcome rows a confirm stores", () => {
       const row = yield* S.encodeEffect(OutcomeInsert)(outcomeInsertOf(plan))
       expect([row.rowNumber, row.part, row.sku, row.name]).toEqual([plan.rowNumber, plan.part, plan.sku, plan.name])
       PlannedRow.match(plan, {
-        ready: () => expect([row.status, row.reason, row.decidedBy]).toEqual(["ready", "", null]),
-        update: () => expect([row.status, row.reason, row.decidedBy]).toEqual(["update", "", null]),
-        already: (already) =>
-          expect([row.status, row.reason, row.decidedBy]).toEqual(["already", already.reason, null]),
-        notImported: (out) => {
-          expect([row.status, row.reason, row.decidedBy]).toEqual(["notImported", out.reason, out.decidedBy.kind])
+        Ready: () => expect([row.status, row.reason, row.decidedBy]).toEqual(["ready", "", null]),
+        Update: () => expect([row.status, row.reason, row.decidedBy]).toEqual(["update", "", null]),
+        Already: (already) =>
+          expect([row.status, row.reason, row.decidedBy]).toEqual(["Already", already.reason, null]),
+        NotImported: (out) => {
+          expect([row.status, row.reason, row.decidedBy]).toEqual(["NotImported", out.reason, out.decidedBy.kind])
           // A person with no recorded name is stored as a person and no name: never as someone else's.
           expect(O.fromNullOr(row.decidedByName)).toEqual(
             DecidedBy.guards.Person(out.decidedBy) ? out.decidedBy.name : O.none()
@@ -156,11 +156,11 @@ describe("the outcome rows a confirm stores", () => {
         stored.name
       ])
       expect(shown.part).toEqual(stored.part === 0 ? O.none() : O.some(stored.part))
-      const hasReason = stored.outcome === "already" || stored.outcome === "notImported"
+      const hasReason = stored.outcome === "Already" || stored.outcome === "NotImported"
       expect(outcomeReasonOf(shown)).toEqual(hasReason ? O.some(stored.reason) : O.none())
       if (RowOutcome.guards.NotImported(shown)) {
         const named = DecidedBy.guards.Person(shown.decidedBy) ? shown.decidedBy.name : O.none()
-        const byAPerson = O.filter(stored.decidedBy, (who) => who === "person")
+        const byAPerson = O.filter(stored.decidedBy, (who) => who === "Person")
         // A row a person left out stays a person's, with or without a name: it never reads as nobody's.
         expect(DecidedBy.guards.Person(shown.decidedBy)).toBe(O.isSome(byAPerson))
         expect(named).toEqual(O.flatMap(byAPerson, () => O.filter(stored.decidedByName, readable)))

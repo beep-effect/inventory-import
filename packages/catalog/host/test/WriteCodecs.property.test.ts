@@ -16,8 +16,8 @@ import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.valu
 import { ChangeInsert } from "../src/internal/changeInsert.ts"
 import { JournalEntry } from "../src/internal/draftJournal.ts"
 
-const fact = new TestSchema.Asserts(JournalEntry.cases.fact)
-const act = new TestSchema.Asserts(JournalEntry.cases.act)
+const fact = new TestSchema.Asserts(JournalEntry.cases.Fact)
+const act = new TestSchema.Asserts(JournalEntry.cases.Act)
 const change = new TestSchema.Asserts(ChangeInsert)
 
 it("generates valid fact, act and change writes", () => {
@@ -30,7 +30,7 @@ it.effect("round-trips a journal fact through kind and JSON", () => fact.verifyR
 
 /** A fact with no recorded name, as the schema holds it: the name is none. */
 const unnamed = {
-  kind: "fact" as const,
+  kind: "Fact" as const,
   payload: DraftFact.cases.Matched.make({ matching: 0, change: 0, columns: "" })
 }
 
@@ -38,15 +38,15 @@ const unnamed = {
  * What the property found on #410's CI (54 runs, 2 shrinks): the same fact with an explicit `undefined` name, which a
  * JSON round trip drops, so it came back unequal.
  */
-const shrunk = { kind: "fact", payload: { ...unnamed.payload, byName: undefined } }
+const shrunk = { kind: "Fact", payload: { ...unnamed.payload, byName: undefined } }
 
 it.effect(
   "holds a name not recorded as none, never as an explicit undefined that JSON drops",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    expect(S.is(JournalEntry.cases.fact)(shrunk)).toBe(false)
-    const stored = yield* S.encodeEffect(JournalEntry.cases.fact)(unnamed)
+    expect(S.is(JournalEntry.cases.Fact)(shrunk)).toBe(false)
+    const stored = yield* S.encodeEffect(JournalEntry.cases.Fact)(unnamed)
     expect(stored.payload).toBe('{"_tag":"Matched","matching":0,"change":0,"columns":""}')
-    const back = yield* S.decodeEffect(JournalEntry.cases.fact)(stored)
+    const back = yield* S.decodeEffect(JournalEntry.cases.Fact)(stored)
     expect(back).toStrictEqual(unnamed)
   })
 )
@@ -59,7 +59,7 @@ it.effect("round-trips a journal fact on the seed that found it", () =>
 
 it.effect("round-trips a journal act through kind and JSON", () => act.verifyRoundTripEffect())
 
-it.effect.each(["typed", "AcceptedProposal", "AppliedByRule"] as const)(
+it.effect.each(["Typed", "AcceptedProposal", "AppliedByRule"] as const)(
   "round-trips %s changes with and without a decision name",
   (how) => {
     const only = ChangeInsert.check(S.makeFilter(({ change }) => Change.guards[how](change)))

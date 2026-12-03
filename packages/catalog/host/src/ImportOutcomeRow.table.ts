@@ -34,7 +34,7 @@ export const importOutcomeRow = sqliteTable(
     check("importOutcomeRow_part_count", sql`${t.part} >= 0`),
     check(
       "importOutcomeRow_outcome_known",
-      sql`${t.outcome} IN ('created', 'updated', 'already', 'notImported', 'takenBack')`
+      sql`${t.outcome} IN ('Created', 'Updated', 'Already', 'NotImported', 'TakenBack')`
     )
   ]
 )

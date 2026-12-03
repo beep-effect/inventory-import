@@ -70,8 +70,8 @@ const table = stagedTableOf({
 
 const uploaded = {
   by: "ana",
-  kind: "upload",
-  action: "Uploaded a file",
+  kind: "Upload",
+  action: "UploadedAFile",
   detail: "items.csv: 2 rows staged, nothing imported yet"
 }
 
@@ -164,7 +164,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
             id: O.getOrThrow(matchedLineId({ importId, matching: 1 })),
             by: "ana",
             byName: "Ana",
-            action: "Matched a column",
+            action: "MatchedAColumn",
             detail: 'SKU reads column A "Name" in items.csv'
           })
         ])

@@ -111,12 +111,12 @@ describe("a staged file's notes", () => {
       const counts = countsOf(aim, drawn, shift, only)
       const kindAt = (n: number): LayoutKind => O.getOrThrow(A.get(kinds, n % kinds.length))
       const warnings: ReadonlyArray<Note> = A.map(
-        tier(counts.warning, (n) => ({ kind: kindAt(n), level: "warning" }), message),
+        tier(counts.warning, (n) => ({ kind: kindAt(n), level: "Warning" }), message),
         // The first warning is a total row, naming its rows: the review reads them.
-        (note, n) => (n === 0 ? Note.make({ ...note, kind: "totalRow", rows: totalRows }) : note)
+        (note, n) => (n === 0 ? Note.make({ ...note, kind: "TotalRow", rows: totalRows }) : note)
       )
-      const layouts = tier(counts.layout, (n) => ({ kind: kindAt(n), level: "info" }), message)
-      const formats = tier(counts.format, () => ({ kind: "formatNotShown", level: "info" }), message)
+      const layouts = tier(counts.layout, (n) => ({ kind: kindAt(n), level: "Info" }), message)
+      const formats = tier(counts.format, () => ({ kind: "FormatNotShown", level: "Info" }), message)
       const read = [...formats, ...layouts, ...warnings]
       const out = stageTable({
         table: SpreadsheetTable.make({

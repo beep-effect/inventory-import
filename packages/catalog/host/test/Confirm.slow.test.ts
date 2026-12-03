@@ -71,7 +71,7 @@ layer(stores)("D1 confirm", (it) => {
         draft: oldDraft,
         itemIds: [ItemId.make("40000000-0000-4000-8000-000000000001")],
         rows: [
-          PlannedRow.cases.ready.make({
+          PlannedRow.cases.Ready.make({
             rowNumber: 2,
             part: 0,
             sku: existing.sku,
@@ -104,7 +104,7 @@ layer(stores)("D1 confirm", (it) => {
         to: "components",
         source: "Model",
         basis: "Matches the description",
-        confidence: O.some("high")
+        confidence: O.some("High")
       })
       const changes = [
         PlannedChange.make({ change: typed, decidedByName: O.some(editor.name) }),
@@ -124,8 +124,8 @@ layer(stores)("D1 confirm", (it) => {
         draft,
         itemIds: [newItem],
         rows: [
-          PlannedRow.cases.ready.make({ rowNumber: 2, part: 0, sku: item.sku, name: item.name, item, changes }),
-          PlannedRow.cases.update.make({
+          PlannedRow.cases.Ready.make({ rowNumber: 2, part: 0, sku: item.sku, name: item.name, item, changes }),
+          PlannedRow.cases.Update.make({
             rowNumber: 3,
             part: 0,
             sku: existing.sku,
@@ -133,14 +133,14 @@ layer(stores)("D1 confirm", (it) => {
             item: existing,
             changes: []
           }),
-          PlannedRow.cases.already.make({
+          PlannedRow.cases.Already.make({
             rowNumber: 4,
             part: 0,
             sku: "MIX-0003",
             name: "Known",
             reason: "Already there"
           }),
-          PlannedRow.cases.notImported.make({
+          PlannedRow.cases.NotImported.make({
             rowNumber: 5,
             part: 0,
             sku: "MIX-0004",
@@ -184,7 +184,7 @@ layer(stores)("D1 confirm", (it) => {
           decidedByName: editor.name,
           how: "accepted a proposal",
           basis: "Matches the description",
-          confidence: "high"
+          confidence: "High"
         },
         {
           field: "name",
@@ -257,7 +257,7 @@ layer(stores)("D1 confirm", (it) => {
         draft: source,
         itemIds: [originalId],
         rows: [
-          PlannedRow.cases.ready.make({
+          PlannedRow.cases.Ready.make({
             rowNumber: 2,
             part: 0,
             sku: item.sku,
@@ -277,7 +277,7 @@ layer(stores)("D1 confirm", (it) => {
         draft,
         itemIds: [ItemId.make("40000000-0000-4000-8000-000000000004")],
         rows: [
-          PlannedRow.cases.ready.make({
+          PlannedRow.cases.Ready.make({
             rowNumber: 2,
             part: 0,
             sku: item.sku,
@@ -338,7 +338,7 @@ layer(stores)("D1 confirm", (it) => {
         draft: source,
         itemIds: [originalId],
         rows: [
-          PlannedRow.cases.ready.make({
+          PlannedRow.cases.Ready.make({
             rowNumber: 2,
             part: 0,
             sku: original.sku,
@@ -383,9 +383,9 @@ layer(stores)("D1 confirm", (it) => {
         draft,
         itemIds: [keptId, removedId],
         rows: [
-          PlannedRow.cases.update.make(changed(replacement, 2)),
-          PlannedRow.cases.ready.make(changed(kept, 3)),
-          PlannedRow.cases.ready.make(changed(removed, 4))
+          PlannedRow.cases.Update.make(changed(replacement, 2)),
+          PlannedRow.cases.Ready.make(changed(kept, 3)),
+          PlannedRow.cases.Ready.make(changed(removed, 4))
         ]
       })
       const stored = yield* imports.items(org)

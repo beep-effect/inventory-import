@@ -380,7 +380,7 @@ describe("preparing a confirm press on the memory host", () => {
       const host = yield* hosted(false)
       const read: DraftStoreShape["read"] = (id) =>
         Effect.map(host.drafts.read(id), (written) =>
-          DraftRead.make({ ...written, place: DraftPlace.make({ change: 0, standing: "open" }) })
+          DraftRead.make({ ...written, place: DraftPlace.make({ change: 0, standing: "Open" }) })
         )
       const comparisons = yield* Ref.make(0)
       const readStoredItems = Effect.as(
@@ -443,7 +443,7 @@ describe("preparing a confirm press on the memory host", () => {
         host.plans.get({ organizationId: "org_prairie", commandId }),
         Effect.fromOption
       )
-      expect(A.map(A.filter(saved.plan.rows, PlannedRow.guards.notImported), (row) => row.rowNumber)).toEqual([2, 3, 5])
+      expect(A.map(A.filter(saved.plan.rows, PlannedRow.guards.NotImported), (row) => row.rowNumber)).toEqual([2, 3, 5])
     }, Effect.scoped)
   )
 
@@ -459,7 +459,7 @@ describe("preparing a confirm press on the memory host", () => {
         const number = yield* Ref.getAndUpdate(reads, (count) => count + 1)
         const written = yield* host.drafts.read(importId)
         return number === 0
-          ? DraftRead.make({ ...written, place: DraftPlace.make({ change: 0, standing: "open" }) })
+          ? DraftRead.make({ ...written, place: DraftPlace.make({ change: 0, standing: "Open" }) })
           : written
       })
       const input = { ...press(host), seen: 0, readLastChange: Effect.succeed(0) }

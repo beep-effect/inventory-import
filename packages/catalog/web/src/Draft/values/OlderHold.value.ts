@@ -9,23 +9,32 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { StoredDecision } from "./StoredDecision.value.ts"
 
-const heldKind = <const Current extends string, const Legacy extends string>(current: Current, legacy: Legacy) =>
+const heldKind = <const Current extends string, const Legacy extends string>({
+  current,
+  legacy
+}: {
+  readonly current: Current
+  readonly legacy: Legacy
+}) =>
   // literal-case: the reader accepts the old browser's stored discriminator
   S.Union([S.Literal(current), S.Literal(legacy)]).pipe(
     S.decodeTo(
       S.tag(current),
       SchemaTransformation.transform({
-        decode: () => current,
-        encode: () => current
+        decode: (_input: Current | Legacy) => current,
+        encode: (_value: Current): Current | Legacy => current
       })
     )
   )
 
 /** Why a row was held, including the vocabulary the older page wrote. */
 export const OlderHold = S.Union([
-  S.Struct({ kind: heldKind("Refused", "refused"), reason: S.String }),
-  S.Struct({ kind: heldKind("Elsewhere", "elsewhere"), theirs: StoredDecision }),
-  S.Struct({ kind: heldKind("OtherTab", "othertab"), thisTab: StoredDecision.pipe(S.OptionFromOptionalKey) })
+  S.Struct({ kind: heldKind({ current: "Refused", legacy: "refused" }), reason: S.String }),
+  S.Struct({ kind: heldKind({ current: "Elsewhere", legacy: "elsewhere" }), theirs: StoredDecision }),
+  S.Struct({
+    kind: heldKind({ current: "OtherTab", legacy: "othertab" }),
+    thisTab: StoredDecision.pipe(S.OptionFromOptionalKey)
+  })
 ]).pipe(
   S.annotate({ description: "Why one of the person's rows was held, as an older page kept it" }),
   S.toTaggedUnion("kind")

@@ -14,7 +14,7 @@ import * as Tuple from "effect/Tuple"
 
 import { Confidence } from "../../Import/values/Confidence.value.ts"
 import { maxNameLength } from "../../Item/values/ItemFields.value.ts"
-import { Category } from "../../values/Category.value.ts"
+import { Category, categoryFromWord } from "../../values/Category.value.ts"
 import { Field } from "../../values/Field.value.ts"
 import { RowId } from "../../values/RowId.id.ts"
 import { SuggestionId } from "../../values/SuggestionId.id.ts"
@@ -63,7 +63,7 @@ class ColumnSuggestion extends S.Opaque<ColumnSuggestion, { readonly brand: uniq
     kind: S.tag("Column"),
     id: suggestionId,
     field: Field,
-    Column: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
+    column: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
       S.annotateKey({ description: "The file column's position from 0: what `match` takes" })
     ),
     heading: S.String.pipe(S.annotateKey({ description: "That file column's heading" })),
@@ -219,7 +219,7 @@ export const suggestionToStored = (suggestion: Suggestion): StoredSuggestionRow 
         rowNumber: O.none(),
         from: "",
         to: suggestion.heading,
-        column: O.some(suggestion.Column)
+        column: O.some(suggestion.column)
       }
     : {
         ...shared,
@@ -276,6 +276,6 @@ export const suggestionFits = (input: {
 }): boolean =>
   SuggestionKind.match(input.kind, {
     Name: () => isBlank(input.file.name) && isProposableName(input.to),
-    Category: () => isCategory(input.to) && !isCategory(input.file.category),
+    Category: () => isCategory(input.to) && !O.isSome(categoryFromWord(input.file.category)),
     Column: () => false
   })

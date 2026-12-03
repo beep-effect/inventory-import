@@ -21,12 +21,12 @@ import { WorkbookFormat } from "../Reading/values/WorkbookFormat.value.ts"
  *
  * @category models
  */
-export const FileKind = LiteralKit(["csv", "xlsx"]).annotate({
+export const FileKind = LiteralKit(["Csv", "Xlsx"]).annotate({
   description: "The file's format, from its contents rather than its name: csv or xlsx."
 })
 export type FileKind = typeof FileKind.Type
 export declare namespace FileKind {
-  export type Encoded = "csv" | "xlsx"
+  export type Encoded = "Csv" | "Xlsx"
 }
 
 /**
@@ -52,7 +52,7 @@ export class SpreadsheetTable extends S.Opaque<SpreadsheetTable, { readonly bran
     .check(
       S.makeFilter(
         ({ kind, format }) =>
-          Match.valueTags(format, { csv: () => FileKind.is.csv(kind), xlsx: () => FileKind.is.xlsx(kind) }),
+          Match.valueTags(format, { csv: () => FileKind.is.Csv(kind), xlsx: () => FileKind.is.Xlsx(kind) }),
         {
           identifier: "SpreadsheetKindMatchesFormat",
           title: "A table's kind and its format agree",

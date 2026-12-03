@@ -174,7 +174,7 @@ const start = {
   key: "upload-1",
   head: {
     fileName: "items.csv",
-    kind: "csv",
+    kind: "Csv",
     sheet: null,
     headerRowNumber: 1,
     columns: [

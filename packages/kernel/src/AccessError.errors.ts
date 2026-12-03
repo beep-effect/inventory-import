@@ -76,7 +76,12 @@ export class NotSignedIn extends S.TaggedError<NotSignedIn, { readonly brand: un
 
   /** Which case it is, on the line the reporter writes. */
   override get [ErrorReporter.attributes](): Readonly<Record<string, unknown>> {
-    return { "app.not_signed_in.cause": this.cause }
+    return {
+      "app.not_signed_in.cause": NotSignedInCause.match(this.cause, {
+        NoSession: () => "no session",
+        AnotherMember: () => "another member"
+      })
+    }
   }
 }
 
