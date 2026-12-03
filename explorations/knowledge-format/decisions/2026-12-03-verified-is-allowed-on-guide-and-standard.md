@@ -3,6 +3,14 @@ type: Decision
 title: "`verified` is allowed on a Guide and on a Standard"
 date: 2026-12-03
 state: answered
+chose: benjamin
+asked: dialog
+options:
+  - "Allow it on Guide and Standard"
+  - "Refuse it until someone needs it"
+  - "Allow it on every type"
+recommended: "Allow it on Guide and Standard"
+answer: "Allow it on Guide and Standard"
 reversal: "Take `verified` out of the two schemas, so the key is refused until a file needs it."
 ---
 
