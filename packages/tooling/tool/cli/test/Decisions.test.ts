@@ -46,7 +46,7 @@ describe("docs check, the decisions", () => {
         Effect.andThen(freeze([log]), checked)
       )
       expect(printed(report)).toEqual([
-        "out: docs:check OK  1 frozen logs are as they were frozen; 1 decision files are named and say their state; 0 entries of supersedes: are answered by superseded_by:"
+        "out: docs:check OK  1 frozen logs are as they were frozen; 1 decision files are named, no two alike, and say their state; 0 entries of supersedes: are answered by superseded_by:"
       ])
     })
   )
@@ -106,6 +106,67 @@ describe("docs check, the decisions", () => {
         "err: docs:check FAIL  goals/b/decisions/2026-11-29-bare.md has no usable 'state' in its frontmatt",
         "err: docs:check FAIL  goals/b/decisions/2026-11-29-decided.md has no usable 'state' in its frontm",
         "err: docs:check FAIL  goals/b/decisions/36-a-number.md is not named <date>-<slug>.md (2026-11-29-"
+      ])
+    })
+  )
+
+  it.effect(
+    "holds decision files whose names differ in every folder, though their packets are alike",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inGitTree(
+        {
+          "explorations/a/decisions/2026-11-29-the-a-brief-matches.md": decision("answered"),
+          "explorations/b/decisions/2026-11-29-the-b-brief-matches.md": decision("answered"),
+          "decisions/2026-11-29-one-thing.md": decision("answered")
+        },
+        checked
+      )
+      expect(printed(report)).toEqual([
+        "out: docs:check OK  0 frozen logs are as they were frozen; 3 decision files are named, no two alike, and say their state; 0 entries of supersedes: are answered by superseded_by:"
+      ])
+    })
+  )
+
+  it.effect(
+    "refuses a file name two decisions/ folders share, naming each file, wherever the folders are",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inGitTree(
+        {
+          "explorations/a/decisions/2026-11-29-one-thing.md": decision("answered"),
+          "explorations/b/decisions/2026-11-29-one-thing.md": decision("answered"),
+          "goals/c/decisions/2026-11-29-one-thing.md": decision("answered"),
+          "explorations/a/decisions/2026-11-29-another.md": decision("answered")
+        },
+        checked
+      )
+      expect(report.failed).toBe(true)
+      expect(printed(report)).toEqual([
+        expect.stringMatching(
+          /^err: docs:check FAIL {2}3 decision files have the slug one-thing: explorations\/a\/decisions\/2026-11-29-one-thing\.md, explorations\/b\/decisions\/2026-11-29-one-thing\.md, goals\/c\/decisions\/2026-11-29-one-thing\.md\. /
+        )
+      ])
+      expect(printed(report)[0]).toContain("the packet's name to each slug")
+    })
+  )
+
+  it.effect(
+    "refuses one slug two decisions/ folders share on two days, since a pointer names the slug without its date",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inGitTree(
+        {
+          "explorations/a/decisions/2026-11-29-the-brief-matches.md": decision("answered"),
+          "explorations/b/decisions/2026-12-03-the-brief-matches.md": Str.replace(
+            "2026-11-29",
+            "2026-12-03"
+          )(decision("answered"))
+        },
+        checked
+      )
+      expect(report.failed).toBe(true)
+      expect(printed(report)).toEqual([
+        expect.stringMatching(
+          /^err: docs:check FAIL {2}2 decision files have the slug the-brief-matches: explorations\/a\/decisions\/2026-11-29-the-brief-matches\.md, explorations\/b\/decisions\/2026-12-03-the-brief-matches\.md\. /
+        )
       ])
     })
   )

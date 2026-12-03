@@ -40,7 +40,9 @@ import {
   SupersedeFinding,
   SupersessionEnd,
   SupersessionEnds,
-  Wanted
+  Wanted,
+  decisionFile,
+  resolveDecisionFile
 } from "./Decisions.schema.ts"
 
 /**
@@ -212,18 +214,20 @@ const endsOf = (files: ReadonlyArray<{ readonly file: string; readonly text: str
         ]
       : []
   )
+  const resolves = (reference: Pick<DecisionReference, "decision">): boolean =>
+    O.isSome(resolveDecisionFile({ reference, isDecision: (file) => HashSet.has(decisions, file) }))
   const isEnd = ({ one, reference }: (typeof claimed)[number]): boolean =>
-    HashSet.has(decisions, `${reference.decision}.md`) && reference.decision !== idOf(one.file)
+    resolves(reference) && reference.decision !== idOf(one.file)
   const named = A.flatMap(claimed, ({ one, reference, line }): ReadonlyArray<DecisionsFinding> =>
     reference.decision === idOf(one.file)
       ? [DecisionsFinding.cases.SelfNamed.make({ file: one.file, line })]
-      : HashSet.has(decisions, `${reference.decision}.md`)
+      : resolves(reference)
         ? []
         : [DecisionsFinding.cases.NotADecision.make({ file: one.file, line, named: entryOf(reference) })]
   )
   const claims = A.flatMap(A.filter(claimed, isEnd), ({ one, reference, line }) => [
     SupersessionEnd.make({
-      old: `${reference.decision}.md`,
+      old: decisionFile(reference),
       entry: entryOf(DecisionReference.make({ decision: idOf(one.file), part: reference.part })),
       whole: O.isNone(reference.part),
       by: one.file,
@@ -256,7 +260,7 @@ const endsOf = (files: ReadonlyArray<{ readonly file: string; readonly text: str
             old: one.file,
             entry: entryOf(reference),
             whole: O.isNone(reference.part),
-            by: `${reference.decision}.md`,
+            by: decisionFile(reference),
             line
           })
         )
@@ -346,6 +350,7 @@ export const wantedMarks = (input: {
       IrregularPath: () => [],
       Misplaced: () => [],
       Misnamed: () => [],
+      SharedName: () => [],
       Unreadable: () => [],
       Unmarked: () => [],
       Unclaimed: () => [],

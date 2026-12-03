@@ -3,6 +3,7 @@ import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -27,6 +28,8 @@ import { supersedeDecisions, supersedeSentence } from "../src/commands/Decisions
 import { markedText, referencesOf, supersession, wantedMarks } from "../src/commands/Decisions/Supersession.rules.ts"
 import { MainBase } from "../src/commands/Docs/AgainstMain.schema.ts"
 import { againstMain } from "../src/commands/Docs/AgainstMain.task.ts"
+import { corpusCheck, corpusSentence } from "../src/commands/Docs/Corpus.check.ts"
+import { CorpusLive } from "../src/commands/Docs/Corpus.service.ts"
 import { planChanges, planChangesSentence } from "../src/commands/Docs/PlanChanges.check.ts"
 import { inGitTree, inTree, mergedTwice, onMain, printed } from "./support/tree.ts"
 
@@ -380,7 +383,10 @@ describe("the freeze against main, in a repository", () => {
           const repo = yield* Repo
           yield* onMain()
           yield* repo.remove(repo.join(repo.root, file))
-          yield* repo.write(repo.join(repo.root, "decisions/2026-12-04-new.md"), answered)
+          yield* repo.write(
+            repo.join(repo.root, "decisions/2026-12-04-new.md"),
+            decision({ body: "Another decision." })
+          )
           return yield* Effect.map(freeze(), render(freezeSentence))
         })
       )
@@ -1080,22 +1086,72 @@ describe("the comparison with main the plan law and the freeze share", () => {
     })
   )
 
-  it.effect(
-    "reads a renamed decision as its old path gone, so a decision main holds as answered cannot leave its path",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+  const moved = "decisions/2026-11-29-one-thing-moved.md"
+  const copy = "decisions/2026-11-29-another-copy.md"
+
+  const renames: ReadonlyArray<{
+    readonly name: string
+    readonly files: Readonly<Record<string, string>>
+    readonly refusal: string
+  }> = [
+    { name: "pure rename", files: { [moved]: answered }, refusal: "" },
+    {
+      name: "permitted new key",
+      files: { [moved]: Str.replace("state: answered", "state: answered\nreversal: Write a new decision")(answered) },
+      refusal: ""
+    },
+    {
+      name: "choice field added",
+      files: { [moved]: Str.replace("state: answered", "state: answered\nasked: dialog")(answered) },
+      refusal: "a rename may not change the decision"
+    },
+    {
+      name: "changed word",
+      files: { [moved]: Str.replace("this.", "that.")(answered) },
+      refusal: "a rename may not change the decision"
+    },
+    { name: "two candidates", files: { [moved]: answered, [copy]: answered }, refusal: "ambiguous" }
+  ]
+  it.effect.each(renames)(
+    "compares a missing decision with its new paths: $name",
+    Effect.fnUntraced(function* ({ files, refusal }): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         { [file]: answered },
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* onMain()
-          yield* repo.run("git", ["mv", file, "explorations/a/decisions/2026-11-29-one-thing-moved.md"])
+          yield* repo.remove(repo.join(repo.root, file))
+          for (const [path, text] of R.toEntries(files)) yield* repo.write(repo.join(repo.root, path), text)
           return yield* Effect.map(freeze(), render(freezeSentence))
         })
       )
-      expect(report.failed).toBe(true)
-      expect(printed(report)).toEqual([
-        expect.stringContaining(`err: docs:check FAIL  ${file} is gone, and main holds it as answered.`)
-      ])
+      expect(report.failed).toBe(Str.isNonEmpty(refusal))
+      expect(printed(report)[0]).toContain(refusal || "1 decisions main holds")
+    })
+  )
+
+  it.effect(
+    "refuses a link to the old path until it points to the renamed decision",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const source = "docs/guide.md"
+      const link = (target: string) => `[The decision](/${target})\n`
+      const check = Effect.flatMap(Layer.build(CorpusLive), (context) =>
+        corpusCheck().pipe(Effect.provideContext(context), Effect.map(render(corpusSentence)))
+      )
+      const reports = yield* inTree(
+        { [file]: answered, [source]: link(file) },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onMain()
+          yield* repo.remove(repo.join(repo.root, file))
+          yield* repo.write(repo.join(repo.root, moved), answered)
+          const stale = yield* check
+          yield* repo.write(repo.join(repo.root, source), link(moved))
+          return { stale, repaired: yield* check }
+        })
+      )
+      expect(printed(reports.stale)).toEqual([expect.stringContaining(`${source}:1 links to /${file}`)])
+      expect(reports.repaired.failed).toBe(false)
     })
   )
 })

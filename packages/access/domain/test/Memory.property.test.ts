@@ -10,8 +10,10 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
+import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -73,7 +75,7 @@ describe("the access twin's initial state", () => {
   it.effect(
     "preserves supplied accounts and memberships through constructor and decoding defaults",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const emailKey = EmailToFind.make("sam@example.test")
+      const emailKey = samAccount.email
       const account = MemoryAccount.make({ ...samAccount, emailKey })
       expect(AccessMemoryState.make({ accounts: [account] })).toEqual({ ...empty, accounts: [account] })
       const decoded = yield* S.decodeEffect(AccessMemoryState)({ memberships: [dana] })
@@ -82,14 +84,14 @@ describe("the access twin's initial state", () => {
         seed.accounts,
         (seedAccount) =>
           Effect.map(S.decodeEffect(EmailToFind)(seedAccount.email), (key) =>
-            MemoryAccount.make({ ...seedAccount, emailKey: key })
+            MemoryAccount.make({ ...seedAccount, email: key, emailKey: key })
           ),
         { concurrency: 1 }
       )
       const made = AccessMemoryState.make({ ...seed, accounts })
       expect(made).toEqual({ ...empty, ...seed, accounts })
       const roundTripped = yield* S.decodeEffect(AccessMemoryState)({
-        accounts: made.accounts,
+        accounts: A.map(made.accounts, (account) => ({ ...account, email: Redacted.value(account.email) })),
         memberships: made.memberships
       })
       expect(roundTripped).toEqual(made)
@@ -115,19 +117,24 @@ it.prop(
   [Arbitrary.schema(MemoryAccount)],
   ([row]) => {
     expect(S.is(MemoryAccount)(row)).toBe(true)
-    assertSome(S.decodeOption(EmailToFind)(row.email), row.emailKey)
+    expect(Eq.equals(row.email, row.emailKey)).toBe(true)
   }
 )
 
 const memoryAccount = new TestSchema.Asserts(MemoryAccount)
-const unrelatedKey = { ...samAccount, emailKey: EmailToFind.make("another@example.test") }
+const unrelatedKey = { ...samAccount, emailKey: Result.getOrThrow(S.decodeResult(EmailToFind)("another@example.test")) }
 
 it("cannot construct a memory account with an unrelated normalized key", () => {
   assertNone(MemoryAccount.makeOption(unrelatedKey))
 })
 
 it.effect("cannot decode a memory account with an unrelated normalized key", () =>
-  memoryAccount.decoding().failEffect(unrelatedKey, "Expected an email key normalized from this account's email")
+  memoryAccount
+    .decoding()
+    .failEffect(
+      { ...unrelatedKey, email: "sam@example.test" },
+      "Expected an email key normalized from this account's email"
+    )
 )
 
 const seedInput = new TestSchema.Asserts(AccessSeedInput)
@@ -135,21 +142,21 @@ const seedInput = new TestSchema.Asserts(AccessSeedInput)
 it.effect(
   "decodes the seed lookup key and encodes only the original account fields",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const seed = { accounts: [samAccount], memberships: [], lines: [] }
-    const account = MemoryAccount.make({ ...samAccount, emailKey: EmailToFind.make("sam@example.test") })
+    const seed = { accounts: [{ ...samAccount, email: "sam@example.test" }], memberships: [], lines: [] }
+    const account = MemoryAccount.make({ ...samAccount, emailKey: samAccount.email })
     const decoded = AccessSeedInput.make({ accounts: [account] })
     yield* seedInput.decoding().succeedEffect(seed, decoded)
     yield* seedInput.encoding().succeedEffect(decoded, seed)
   })
 )
 
-layer(accessMemory({ accounts: [samAccount] }))("a mixed-case seed account", (it) => {
+layer(accessMemory({ accounts: [{ ...samAccount, email: "Sam@Example.test" }] }))("a mixed-case seed account", (it) => {
   it.effect(
     "preserves the display email and stores the independently specified lookup key",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, AccessMemoryRef> {
       const ref = yield* AccessMemoryRef
       const state = yield* Ref.get(ref)
-      const emailKey = EmailToFind.make("sam@example.test")
+      const emailKey = samAccount.email
       const expected = MemoryAccount.make({ ...samAccount, emailKey })
       assertSome(A.head(state.accounts), expected)
       expect(state.accounts).toHaveLength(1)

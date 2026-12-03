@@ -164,7 +164,7 @@ export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* 
     A.filter(linked, (one) => R.has(one.fields, "confirms")),
     (one) => one.file
   )
-  const findings = A.isReadonlyArrayEmpty(witnesses) ? [] : yield* freeze(witnesses)
+  const findings = A.isReadonlyArrayEmpty(witnesses) ? [] : yield* freeze()
   const refused = A.filter(findings, (finding) => "file" in finding)
   const { byTarget } = confirmations(linked)
   const wanted = wantedFolders(packets)

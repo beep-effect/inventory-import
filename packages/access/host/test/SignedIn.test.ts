@@ -8,6 +8,8 @@
 import { describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
@@ -25,7 +27,7 @@ describe("a Better Auth session, read as the signed-in user", () => {
         danaSession(sevenDayExpiry),
         SignedInUser.make({
           userId: UserId.make(danaAccount.userId),
-          email: AccountEmail.make(danaAccount.email),
+          email: Result.getOrThrow(S.decodeResult(AccountEmail)(danaAccount.email)),
           active: O.some(OrganizationId.make(dana.organizationId))
         })
       )

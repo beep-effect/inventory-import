@@ -99,7 +99,7 @@
       "file": "src/People/People.handler.ts",
       "anchors": ["export const addPerson"],
       "until": "const random",
-      "old": "  if (O.isNone(account)) return Result.fail(noAccount(command.email)) satisfies AddPersonOutcome\n",
+      "old": "  if (O.isNone(account)) return command.email.pipe(noAccount, Result.fail) satisfies AddPersonOutcome\n",
       "new": "",
       "expect": "story",
       "trialRules": [],
