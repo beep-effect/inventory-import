@@ -1633,3 +1633,148 @@ with this section staged: 89 of 90 tasks passed (the app's 246 fast tests among 
 - The plan counted 10 importers of format; there are 9 (6 source files, 3 tests) beside the docs, and the two new
   tests.
 - `internal/SheetButton.tsx` reads `importAddress` too: the plan's "10 src files" included it without naming it.
+
+### What was built (D3)
+
+`1a7384c9a`. The build before it is the one after D2 (69 lines of JavaScript at `5c9557d05`, rebuilt by this session
+before any change: `ImportPage.screen` 58.41 kB, `Imports.atoms` 70.90 kB, `MatchStep.screen` 3.42 kB,
+`ReviewStep.screen` 259.18 kB, `ResultStep.screen` 10.09 kB, `Workspace.component` 18.70 kB, `index` 1,415.71 kB).
+
+| Was | Is now | Git |
+| --- | --- | --- |
+| `src/ImportPage.screen.tsx` | `src/Import/ImportPage.screen.tsx` (`ImportPage`; `steps`, `isGone` and the three lazy steps stay private) | rename (`git show -M 1a7384c9a`: `{ => Import}/ImportPage.screen.tsx`) |
+| | `src/Import/ImportPage.atoms.ts` (`readAgainWhenBackOf`, was `readAgainWhenBack`; `readAgain`, `nothingToFollow`, `noImport`, now exported) | added |
+| | `src/Import/NotReadAgain.component.tsx` (`NotReadAgain` and `NotReadAgainProps`) | added |
+| `test/ImportPage.test.ts` | `test/Import/ImportPage.test.ts` | rename |
+
+The three later steps were already drawn as `<LazyScreen key=… screen={…} />` (pull request A); each `import()` now
+names `../<Step>.screen.tsx` and stays inside its module-level `loadChunk`. There is no default export to keep: the
+plan's "the default export is kept" did not match the code.
+
+Importers of the key, rewritten once to `@inventory/catalog-web/Import/ImportPage.screen` (5): the app's
+`Workspace.component.tsx` (the lazy page) and `Preload.browser.ts` (the prefetch), `root.test.ts` (a dynamic import),
+the `vi.mock` of `workspace.test.ts`, and the moved test (which reads `readAgainWhenBackOf` from the atoms file). The
+moved test's own `vi.mock` strings follow it (`../../src/ReviewStep.screen.tsx`, `../../src/UploadStep.screen.tsx`).
+Docs: `architecture.md` (2 lines), `kit.md`, `ui.md` and `.claude/agents/frontend.md`. The key `./ImportPage` goes.
+`Boundaries.test.ts` and `ComponentNames.test.ts` name `ImportPage` in the laws' own made-up trees and were left.
+
+### The ledger lines (D3)
+
+| Ledger | Before | After |
+| --- | --- | --- |
+| `atom-builds` | 7 lines, 35 places | 6, 31 |
+| `block-files` | 46, 78 | 45, 77 |
+| `component-names` | 6, 37 | 5, 36 |
+| `fast-refresh` | 4, 8 | 3, 7 |
+| `module-folders` | 43 | 41 |
+| `pattern-keys` | 14 | 13 |
+
+Fell: `ImportPage.screen.tsx` (atom-builds 4, block-files 1, component-names 1, fast-refresh 1, module-folders 1,
+pattern-keys 1) and `test/ImportPage.test.ts` (module-folders 1). Nothing was carried; the new files break no law.
+
+### What was proven (D3)
+
+A new test, "reads the import again when the person asks, and only what could not be read", pins `readAgain` (the
+"Read it now" button): after a failed read it asks once, and once the view is read it asks nothing. Made to ask when
+the view was read instead of when it failed, it failed, and was undone. The existing tests hold the rest:
+`readAgainWhenBackOf` is mounted on every step and reads again on `online` and on a server answer. `bun run
+check:changed`: catalog-web 646 tests, the app 246, the tooling 2308 (`Release.test.ts` timed out at 32 s under load
+once and passed alone, 43 tests), every law but `dual:check`, which fails only at `HostBudget.service.ts:68`.
+
+### What was built (D4)
+
+`7ad690923`.
+
+| Was | Is now | Git |
+| --- | --- | --- |
+| `src/Imports.atoms.ts` | `src/Import/Imports.atoms.ts` (`removeImportOf`, was `removeImport`, now through `perKey`; `openImports`, `pastImports`, `giveView`, `importMatching`, `importReviewOf`, `followMatchReviewOf`, `sendColumnMatchOf`, `reopenImport`, `takeBackImport`, `suggestFixes`) | rename (`{ => Import}/Imports.atoms.ts`, 154 lines changed) |
+| | `src/Import/ImportView.atoms.ts` (`importViewOf`, `importViewShownOf`, `followRemovalOf`, `importTableOf`, `openWorkbookOf`) | added |
+| | `src/Import/Imports.runtime.ts` (`changeView`, `putView`, `putConfirmed`) | added |
+| | `src/Import/ImportView.rules.ts` (`viewWith`) | added |
+| | `src/Import/Imports.data.ts` (`afterImportChange`) | added |
+| | `src/Import/values/OpenWorkbook.value.ts` (`OpenWorkbook`) | added |
+| `test/{RemoveImport,RemoveImportAddress,ImportViewAnswers}.test.ts` | `test/Import/` | rename |
+
+The code is the old code with the six names changed. The runtime file imports the view atoms and the data file, and
+the atoms file imports the runtime: one way each, and `bunx fallow architecture --cycles` found no cycle. The comment
+of `putConfirmed` named a file; it now says "the review's draft sends it", by the comment-paths law, and
+`PastImports.atoms.ts`'s comment names `pastImports` alone.
+
+`removeImportOf` through `perKey` keeps an entry for each import removed while the page is open, where `Atom.family`
+held them weakly: nothing stored changes, the page's memory does, by one write atom an import removed.
+
+Every reader rewritten in the one commit (28 files with a static import, besides docs): 12 source files of the package (`ImportPage.screen`,
+`ImportPage.atoms`, `ResultStep`, `ReviewStep`, `MatchStep` and `UploadStep` screens, `ReviewDraft.atoms`,
+`LiveReview.atoms`, `Upload.atoms`, `ColumnMatch.hook`, `internal/SheetButton.tsx`, `Activity/PastImports.atoms`),
+the app's `Workspace.component.tsx` and `ActivityPage.screen.tsx` and the `Preload.browser.ts` comment, its
+`workspace.test.ts` (the type and the dynamic import now name `Import/Imports.atoms`), and 14 test files of the
+package with `support/catalog.ts`'s comment. `TabRows.test.ts`'s dynamic import of the key became two, of
+`Import/Imports.atoms` and `Import/ImportView.atoms`, each with its `notLoaded` string. `docs/architecture.md`'s
+example of an exact key names `@inventory/catalog-web/Upload`. The key `./Imports` goes. Left: the laws' made-up
+strings in `BlockFiles.test.ts:1664`, `ModuleFolders.test.ts:336`, `uiHoldsCode.ts:16` and `Findings.test.ts`, and
+`docs/laws.md`'s example of the rename. No `mutants/` folder names any of these files.
+
+### The ledger lines (D4)
+
+| Ledger | Before | After |
+| --- | --- | --- |
+| `atom-builds` | 6 lines, 31 places | 5, 30 |
+| `atom-names` | 4, 43 | 3, 37 |
+| `block-files` | 45, 77 | 44, 76 |
+| `module-folders` | 41 | 37 |
+| `pattern-keys` | 13 | 12 |
+| `test-asserts` | 32, 119 | 32, 119 (two lines re-keyed) |
+
+- Fell: `Imports.atoms.ts` (atom-builds 1, the `Atom.family`; atom-names 6; block-files 1, `OpenWorkbook`;
+  module-folders 1; pattern-keys 1) and the three tests' module-folders lines.
+- Re-keyed with the test's move, at the same number: block-files `RemoveImport.test.ts` 1, test-asserts
+  `RemoveImport.test.ts` 1 and `ImportViewAnswers.test.ts` 1.
+- The defaults baseline's `[1, 0, 0, 0]` follows the rename to `src/Import/Imports.atoms.ts`: the fallback stayed in
+  that piece, and `defaults:check` passes with it. Nothing was carried with `from`.
+
+### What was proven (D4)
+
+Two new tests, each broken once on the moved code: `test/Import/OpenWorkbook.test.ts` pins the shape's description,
+its file's description and its first field (its description changed to "that tab": failed), and
+`test/Import/Imports.data.test.ts` pins `afterImportChange` as `imports-open`, `imports-past`, `activity` (activity
+taken out: failed; no other test saw that). Each change below was made once, run, seen to fail, and undone:
+
+- `putView` putting an earlier revision over a later: `ReviewDraft.test.ts`, "never replaces a later revision" failed.
+- `removeImportOf` keeping the staged rows: `RemoveImport.test.ts`, "lets its staged rows go" failed.
+- `followRemovalOf` naming a removal when the import is not gone: `TabRows.test.ts`, "names what the person's closed
+  tabs kept for it" failed.
+- `viewWith` dropping the parts: three `ReviewDraft.test.ts` tests failed.
+
+`bun run check:changed`: catalog-web 647 tests in 78 files, the app 246, the tooling 2308, every law but `dual:check`,
+again only at `HostBudget.service.ts:68`. `tsrs` passed for catalog-web, source and tests.
+
+### The build after (D3 and D4)
+
+Exit 0, 69 lines, built once after D4 (not between D3 and D4). The lazy chunks are all there and unchanged in kind:
+`MatchStep.screen` 3.42 to 3.38 kB, `ReviewStep.screen` 259.18 (unchanged), `ResultStep.screen` 10.09 to 10.10,
+`ReviewDraft.atoms` 48.50 to 48.54. What moved is the shared code Rollup groups:
+
+- `Imports.atoms` 70.90 kB is gone; `ImportView.atoms` 42.59 kB is new; `ImportPage.screen` 58.41 to 83.32 kB.
+- The shared table chunk is named `Optimistic.rules` 104.36 kB (was `use-data-table` 101.84 kB); `dropdown-menu`
+  34.66 to 32.01; `StatusPill.component` 0.57 to 4.10.
+- Those seven add up to 266.38 kB before and after. `index` (the first download) 1,415.71 to 1,415.72 kB.
+- `Workspace.component` now reads `ImportView.atoms` (42.59 kB) where it read `Imports.atoms` (70.90 kB), and
+  `ActivityPage.screen` reads neither `ImportPage.screen` nor `ImportView.atoms`.
+
+### Not checked (D3 and D4)
+
+- Not seen on screen: this session started no dev server.
+- `bun run check` (the full check) was not run.
+- The order of import-time work moved inside the import's chunk: `ImportPage.atoms` builds its four atoms before the
+  screen module runs, and `ImportView.atoms` builds the view atoms before `Imports.atoms`. No atom reads another at
+  build, and no test reads that order.
+- `perKey` for `removeImportOf` changes memory, not behaviour; no test measures it.
+
+### What differs from the plan (D3 and D4)
+
+- The plan's "the default export is kept" for `ImportPage`: there is none, so nothing was kept.
+- The plan counted 31 importers of `Imports.atoms`; 28 files read it at this base (the askBeforeLeaving hand-on had
+  gone with pull request G), plus `TabRows.test.ts`'s dynamic import and the docs.
+- Two pins were added that the plan did not list (`OpenWorkbook`, `afterImportChange`), since no test held them.
+- `test/ModelColumnMatch.test.ts` was re-pointed to `Import/Imports.atoms` here but not moved: `test/Match/` needs the
+  `Match` module, which D5 makes.
