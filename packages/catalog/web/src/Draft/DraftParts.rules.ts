@@ -74,7 +74,7 @@ export const partsNamed = (taken: ReadonlyArray<StaleAccept>): ((rowId: string) 
         Accept: [`accept:${field}`],
         Undo: [`undo:${field}`],
         Stored: ["stored:keep", "stored:replace"],
-        twin: ["twin"]
+        Twin: ["twin"]
       }
       return parts[kind]
     })

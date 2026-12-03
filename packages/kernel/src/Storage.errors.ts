@@ -79,7 +79,7 @@ export class StorageUnavailable extends S.TaggedError<StorageUnavailable, { read
 
   /** Which step failed, on the line the reporter writes. */
   override get [ErrorReporter.attributes](): Readonly<Record<string, unknown>> {
-    return { "app.storage.during": this.during }
+    return { "app.storage.during": StorageStep.match(this.during, { Read: () => "read", Write: () => "write" }) }
   }
 }
 

@@ -150,7 +150,7 @@ describe("a keep and its rivals", () => {
       authors: { "row-2": "Ana Ruiz" }
     })
     expect(
-      A.map(A.filter(plan.rows, PlannedRow.guards.notImported), (row) => [
+      A.map(A.filter(plan.rows, PlannedRow.guards.NotImported), (row) => [
         row.rowNumber,
         row.reason,
         DecidedBy.guards.Person(row.decidedBy) ? row.decidedBy.name : O.none()

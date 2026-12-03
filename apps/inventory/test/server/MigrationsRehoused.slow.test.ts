@@ -228,7 +228,7 @@ const populatedPascalCutover = Effect.fnUntraced(function* (): Effect.fn.Return<
       (SELECT json_extract(decisionJson, '$.stored') = 'Replace'
           AND json_extract(decisionJson, '$.edits.name') = 'keep' FROM importDecision) AS decision,
       (SELECT kind = 'Category' AND madeBy = 'Model' AND confidence = 'Medium'
-          AND fromValue = 'supplies' AND toValue = 'components' AND basis = 'low'
+          AND fromValue = 'supplies' AND toValue = 'Components' AND basis = 'low'
         FROM importSuggestion) AS suggestion,
       (SELECT outcome = 'NotImported' AND decidedBy = 'Nobody' AND reason = 'person' FROM importOutcome) AS outcome,
       (SELECT outcome = 'TakenBack' AND json_extract(decidedBy, '$.kind') = 'Nobody' FROM importOutcomeRow) AS outcomeRow,

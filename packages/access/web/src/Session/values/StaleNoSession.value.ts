@@ -17,7 +17,7 @@ const $I = $AccessWebId.create("Session")
 /** The page's session ended or lost its organization. */
 export class StaleNoSession extends S.Opaque<StaleNoSession, { readonly brand: unique symbol }>()(
   S.Struct({
-    cause: S.tag(NotSignedInCause.Enum["NoSession"]),
+    cause: S.tag(NotSignedInCause.Enum.NoSession),
     ended: S.Boolean.pipe(S.annotateKey({ description: "Whether reload keeps the session-ended marker" })),
     had: S.Option(Member).pipe(S.annotateKey({ description: "The member who owned the outgoing page, if any" }))
   }).pipe($I.annoteSchema("StaleNoSession", { description: "The page's session ended or lost its organization." }))

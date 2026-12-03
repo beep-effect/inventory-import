@@ -26,8 +26,8 @@ const outcomeTone = {
   Created: "Success",
   Updated: "Success",
   Already: "Neutral",
-  notImported: "Danger",
-  takenBack: "Outline"
+  NotImported: "Danger",
+  TakenBack: "Outline"
 } as const satisfies Record<OutcomeKind, Tone>
 
 /** What the outcome cell takes: what the confirm did with the row. */

@@ -27,14 +27,20 @@ export declare namespace ActStandingKind {
   export type Encoded = "InForce" | "Undone"
 }
 
-const readStanding = <const Current extends string, const Legacy extends string>(current: Current, legacy: Legacy) =>
+const readStanding = <const Current extends string, const Legacy extends string>({
+  current,
+  legacy
+}: {
+  readonly current: Current
+  readonly legacy: Legacy
+}) =>
   // literal-case: the reader accepts the old Durable Object snapshot's discriminator
   S.Union([S.Literal(current), S.Literal(legacy)]).pipe(
     S.decodeTo(
       S.tag(current),
       SchemaTransformation.transform({
-        decode: () => current,
-        encode: () => current
+        decode: (_input: Current | Legacy) => current,
+        encode: (_value: Current): Current | Legacy => current
       })
     )
   )
@@ -46,7 +52,7 @@ const readStanding = <const Current extends string, const Legacy extends string>
  * @since 0.0.0
  */
 export class InForce extends S.Opaque<InForce, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: readStanding("InForce", "inForce") }).annotate({
+  S.Struct({ kind: readStanding({ current: "InForce", legacy: "inForce" }) }).annotate({
     identifier: "InForce",
     description: "An act that still gives its rows what it decided"
   })
@@ -65,7 +71,7 @@ export declare namespace InForce {
  */
 export class Undone extends S.Opaque<Undone, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: readStanding("Undone", "undone"),
+    kind: readStanding({ current: "Undone", legacy: "undone" }),
     at: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
       S.annotateKey({ description: "The change that undid the act, from 1" })
     )

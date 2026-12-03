@@ -198,7 +198,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
               A.findFirst(
                 plan.rows,
                 (planned) =>
-                  PlannedRow.guards.update(planned) &&
+                  PlannedRow.guards.Update(planned) &&
                   itemKeyOf({ organizationId, sku: skuKey(planned.item) }) === copy.item
               )
             )

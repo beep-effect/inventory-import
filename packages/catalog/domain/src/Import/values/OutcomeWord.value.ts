@@ -38,8 +38,8 @@ export const outcomeWord: (outcome: ReviewOutcome) => OutcomeWordText = ReviewOu
   Ready: (): OutcomeWordText => "ready",
   Decision: (): OutcomeWordText => "needs_a_decision",
   Cannot: (): OutcomeWordText => "cannot_import",
-  out: (): OutcomeWordText => "left_out",
-  already: (): OutcomeWordText => "already_there"
+  Out: (): OutcomeWordText => "left_out",
+  Already: (): OutcomeWordText => "already_there"
 })
 
 /**

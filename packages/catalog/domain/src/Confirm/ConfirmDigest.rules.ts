@@ -10,7 +10,6 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
@@ -37,7 +36,7 @@ const pictureEnd = {
 class ReadyPictureRow extends S.Opaque<ReadyPictureRow, { readonly brand: unique symbol }>()(
   S.Struct({
     ...pictureStart,
-    outcome: S.tag("ready"),
+    outcome: S.tag("Ready"),
     ...pictureIdentity,
     update: S.Boolean,
     item: S.OptionFromNullOr(ItemFields).pipe(S.refine(O.isSome<ItemFields>)),
@@ -45,7 +44,7 @@ class ReadyPictureRow extends S.Opaque<ReadyPictureRow, { readonly brand: unique
   }).annotate({ description: "A ready row and the item to write in the confirm digest." })
 ) {}
 
-const withoutItem = <Outcome extends Exclude<RowOutcome, "ready">>(outcome: Outcome) =>
+const withoutItem = <Outcome extends Exclude<RowOutcome, "Ready">>(outcome: Outcome) =>
   S.Struct({
     ...pictureStart,
     outcome: S.tag(outcome),
@@ -97,11 +96,11 @@ export declare namespace ConfirmPictureRow {
     readonly leftOutFor: RowId.Encoded | null
   }
   export type Encoded =
-    | Row<"ready", boolean>
-    | Row<"decision", false>
-    | Row<"cannot", false>
-    | Row<"out", false>
-    | Row<"already", false>
+    | Row<"Ready", boolean>
+    | Row<"Decision", false>
+    | Row<"Cannot", false>
+    | Row<"Out", false>
+    | Row<"Already", false>
 }
 
 type ConfirmPicture = ReadonlyArray<ConfirmPictureRow>
@@ -111,10 +110,22 @@ const encodeJson = S.encodeEffect(S.fromJsonString(S.Unknown))
 
 // Active tabs and staged plans already hold this hash. Keep the exact v1 words
 // at the hash boundary so the same picture keeps the same digest across releases.
+const digestOutcome: Record<RowOutcome, string> = {
+  Ready: "ready",
+  Decision: "decision",
+  Cannot: "cannot",
+  Out: "out",
+  Already: "already"
+}
+const digestStocking: Record<ItemFields.Encoded["stocking"]["kind"], string> = {
+  Active: "active",
+  Inactive: "inactive",
+  Discontinued: "discontinued"
+}
 const digestItem = (item: ItemFields.Encoded) => ({
   ...item,
   category: categoryWords[item.category],
-  stocking: { ...item.stocking, kind: Str.toLowerCase(item.stocking.kind) }
+  stocking: { ...item.stocking, kind: digestStocking[item.stocking.kind] }
 })
 const encodeHex = S.encodeEffect(S.Uint8ArrayFromHex)
 
@@ -137,7 +148,7 @@ export const confirmPicture = (input: {
       // showed, so an edit of it on the Items page since then must change what the press names (decisions/2026-12-01-
       // confirm-asks-again-when-an-item-it-would-replace-changed-since-the-preview.md).
       compared:
-        row.update || ReviewedRow.guards.already(row) || ReviewedRow.guards.decision(row)
+        row.update || ReviewedRow.guards.Already(row) || ReviewedRow.guards.Decision(row)
           ? O.map(
               O.flatMap(row.comparedSku, (key) => HashMap.get(stored, key)),
               (item) =>
@@ -151,11 +162,11 @@ export const confirmPicture = (input: {
       leftOutFor: row.leftOutFor
     }
     return ReviewedRow.match(row, {
-      ready: ({ item, update }) => ReadyPictureRow.make({ ...fields, item, update }),
-      decision: ({ item }) => DecisionPictureRow.make({ ...fields, item }),
-      cannot: ({ item }) => CannotPictureRow.make({ ...fields, item }),
-      out: ({ item }) => OutPictureRow.make({ ...fields, item }),
-      already: ({ item }) => AlreadyPictureRow.make({ ...fields, item })
+      Ready: ({ item, update }) => ReadyPictureRow.make({ ...fields, item, update }),
+      Decision: ({ item }) => DecisionPictureRow.make({ ...fields, item }),
+      Cannot: ({ item }) => CannotPictureRow.make({ ...fields, item }),
+      Out: ({ item }) => OutPictureRow.make({ ...fields, item }),
+      Already: ({ item }) => AlreadyPictureRow.make({ ...fields, item })
     })
   })
 }
@@ -177,9 +188,9 @@ export const digestOf = Effect.fn("Confirm.digestOf")(function* (plan: ConfirmPi
   )
   const legacyPicture = A.map(picture, (row) => ({
     ...row,
-    outcome: Str.toLowerCase(row.outcome),
-    item: row.item === null ? null : digestItem(row.item),
-    compared: row.compared === null ? null : [row.compared[0], digestItem(row.compared[1])]
+    outcome: digestOutcome[row.outcome],
+    item: O.getOrNull(O.map(O.fromNullOr(row.item), digestItem)),
+    compared: O.getOrNull(O.map(O.fromNullOr(row.compared), ([replacement, item]) => [replacement, digestItem(item)]))
   }))
   const json = yield* encodeJson(legacyPicture).pipe(
     ownValue("Confirm.digestOf: the confirm picture could not be encoded")

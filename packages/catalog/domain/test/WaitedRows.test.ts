@@ -511,9 +511,9 @@ describe("a row that waited across a match", () => {
         const saved = yield* danaSaves({
           on: replaced.revision,
           set: { "row-2": { stored: "Replace", edits: { name: "Crate" } } },
-          over: { "row-2": [O.some({ stored: "replace" })] }
+          over: { "row-2": [O.some({ stored: "Replace" })] }
         })
-        expect([saved.decidedSince, saved.notApplied]).toEqual([[], [{ rowId: "row-2", field: "sku", kind: "stored" }]])
+        expect([saved.decidedSince, saved.notApplied]).toEqual([[], [{ rowId: "row-2", field: "sku", kind: "Stored" }]])
         const now = yield* stored(["row-2"])
         expect(now).toEqual([some({ edits: { name: "Crate" } })])
       })
@@ -551,8 +551,8 @@ describe("a row that waited across a match", () => {
           on: replaced.revision,
           set: { "row-2": { out: true }, "row-3": { out: true } },
           over: {
-            "row-2": [O.some({ stored: "replace" })],
-            "row-3": [O.some({ stored: "replace", accepted: ["unitCost"] })]
+            "row-2": [O.some({ stored: "Replace" })],
+            "row-3": [O.some({ stored: "Replace", accepted: ["unitCost"] })]
           }
         })
         expect(named(saved.decidedSince)).toEqual([["row-2", O.none()]])
@@ -585,7 +585,7 @@ describe("a row that waited across a match", () => {
         const saved = yield* danaSaves({
           on: replaced.revision,
           set: { "row-3": { out: true } },
-          over: { "row-3": [O.none(), O.some({ stored: "replace", edits: { name: "Bolt" } })] }
+          over: { "row-3": [O.none(), O.some({ stored: "Replace", edits: { name: "Bolt" } })] }
         })
         expect(saved.decidedSince).toEqual([])
         const now = yield* stored(["row-3"])
@@ -1058,7 +1058,7 @@ describe("a row that waited across a match, and the items since", () => {
       const first = yield* danaSaves({ on: view.revision, set: { "row-2": mine }, over: { "row-2": [O.none()] } })
       expect([first.decidedSince, first.notApplied]).toEqual([
         [],
-        [{ rowId: "row-2", field: "unitCost", kind: "stored" }]
+        [{ rowId: "row-2", field: "unitCost", kind: "Stored" }]
       ])
       const left = yield* stored(["row-2"])
       expect(left).toEqual([some({ edits: { name: "Sack" } })])
@@ -1239,7 +1239,7 @@ describe("a row that waited across a match, and the items since", () => {
       const last = `row-${takenBackRowsNamed + 2}`
       const replaced = yield* marcusSaves({
         set: {
-          ...R.fromEntries(A.map(taken, (_line, index) => [`row-${index + 2}`, { stored: "replace" }] as const)),
+          ...R.fromEntries(A.map(taken, (_line, index) => [`row-${index + 2}`, { stored: "Replace" }] as const)),
           [standing]: both
         }
       })
@@ -1252,8 +1252,8 @@ describe("a row that waited across a match, and the items since", () => {
         on: replaced.revision,
         set: { "row-2": { out: true }, [last]: { out: true }, [standing]: { out: true } },
         over: {
-          "row-2": [O.some({ stored: "replace" })],
-          [last]: [O.some({ stored: "replace" })],
+          "row-2": [O.some({ stored: "Replace" })],
+          [last]: [O.some({ stored: "Replace" })],
           [standing]: [O.some(both)]
         }
       })
@@ -1480,12 +1480,12 @@ describe("what lands between a save's comparison and its write", () => {
         const saved = yield* people(imports, params.id).danaSaves({
           on: replaced.revision,
           set: { "row-2": { stored: "Replace", edits: { name: "Crate" } } },
-          over: { "row-2": [O.some({ stored: "replace" })] }
+          over: { "row-2": [O.some({ stored: "Replace" })] }
         })
         expect([MutableRef.get(tries), saved.decidedSince, saved.notApplied]).toEqual([
           2,
           [],
-          [{ rowId: "row-2", field: "sku", kind: "stored" }]
+          [{ rowId: "row-2", field: "sku", kind: "Stored" }]
         ])
         const now = yield* stored(["row-2"])
         expect(now).toEqual([some({ edits: { name: "Crate" } })])
@@ -1777,7 +1777,7 @@ describe("what a save with rows that waited costs", () => {
           const fixture = yield* InstrumentedImports
           const imports = fixture.withItemsOfRow(counting)
           // Eight decisions a row may name, each one the match leaves as the row's name alone.
-          const variants = A.flatMap(["replace", "keep"] as const, (stored) =>
+          const variants = A.flatMap(["Replace", "Keep"] as const, (stored) =>
             A.flatMap([[], ["unitCost"]], (accepted) =>
               A.map([[], ["unitCost"]], (reverted): RowDecisionFlags.Encoded => ({
                 stored,

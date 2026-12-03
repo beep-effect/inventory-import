@@ -17,7 +17,7 @@ import { Patch } from "./Patch.value.ts"
  */
 export const GroupPatches = S.String.pipe(
   S.decodeTo(S.String, patchVocabulary),
-  S.decodeTo(S.fromJsonString(S.Array(Patch)))
+  S.decodeTo(Patch.pipe(S.Array, S.fromJsonString))
 ).annotate({
   description: "A group's distinct patches, as the text the group holds"
 })

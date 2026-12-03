@@ -405,7 +405,7 @@ layer(failingAuth)("auth failures", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Response | S.SchemaError, BetterAuth> {
       const auth = yield* BetterAuth
       const error = yield* Effect.flip(auth.handle(new Request(`${origin}/api/auth/ok`)))
-      expect(error.operation).toBe("handle")
+      expect(error.operation).toBe("Handle")
       expect(error.cause).toBe(syntheticFailure)
       const encoded = yield* S.encodeEffect(BetterAuthError)(error)
       expect(encoded.cause).toMatchObject({ stack: syntheticFailure.stack })
@@ -477,7 +477,7 @@ layer(sessionLookup.pipe(Layer.provideMerge(recording(sessionSpans))))("session 
       const auth = yield* BetterAuth
       const error = yield* Effect.flip(auth.session(new Headers({ "x-test-reject-session": "true" })))
       expect(error).toBeInstanceOf(BetterAuthError)
-      expect(error.operation).toBe("session")
+      expect(error.operation).toBe("Session")
       expect(error.cause).toBe(syntheticFailure)
     })
   )
@@ -489,7 +489,7 @@ layer(sessionLookup.pipe(Layer.provideMerge(recording(sessionSpans))))("session 
       const error = yield* Effect.flip(auth.session(new Headers()))
       const expected = yield* Effect.flip(authSessionOf(malformedSession))
       expect(error).toBeInstanceOf(BetterAuthError)
-      expect(error.operation).toBe("session")
+      expect(error.operation).toBe("Session")
       assertTrue(S.isSchemaError(error.cause), "A malformed session answer should leave its schema error")
       expect(error.cause.issue).toEqual(expected.issue)
     })

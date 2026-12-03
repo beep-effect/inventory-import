@@ -210,7 +210,7 @@ export const suggest = Effect.fn("Suggestions.suggest")(function* (input: {
   const store = yield* SuggestionStore
   const allowance = yield* ModelAllowance
   const random = yield* SecureRandom.SecureRandom
-  const proposed = yield* propose({ source: input.source, fileName: input.fileName, take: allowance.take("suggest") })
+  const proposed = yield* propose({ source: input.source, fileName: input.fileName, take: allowance.take("Suggest") })
   if (A.isReadonlyArrayEmpty(proposed.suggestions)) {
     const none: ReadonlyArray<Suggestion> = []
     return Suggested.make({ made: none, answeredBy: proposed.answeredBy, lines: proposed.lines, audited: O.none() })

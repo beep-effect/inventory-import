@@ -61,7 +61,7 @@ const features = S.suspend(() => SignInFeatures).annotateKey({
  */
 export class SignedOut extends S.Opaque<SignedOut, { readonly brand: unique symbol }>()(
   S.Struct({
-    status: S.tag(SessionStatus.Enum["SignedOut"]).pipe(
+    status: S.tag(SessionStatus.Enum.SignedOut).pipe(
       S.annotateKey({ description: "This session's state: nobody is signed in" })
     ),
     features
@@ -85,7 +85,7 @@ export declare namespace SignedOut {
  */
 export class NoOrganization extends S.Opaque<NoOrganization, { readonly brand: unique symbol }>()(
   S.Struct({
-    status: S.tag(SessionStatus.Enum["NoOrganization"]).pipe(
+    status: S.tag(SessionStatus.Enum.NoOrganization).pipe(
       S.annotateKey({ description: "This session's state: signed in, with no organization to act in" })
     ),
     email,

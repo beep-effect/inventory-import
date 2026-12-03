@@ -31,6 +31,6 @@ export const importDraftFact = sqliteTable(
       columns: [t.organizationId, t.importId],
       foreignColumns: [importDraft.organizationId, importDraft.id]
     }),
-    check("importDraftFact_kind_known", sql`${t.kind} IN ('fact', 'act')`)
+    check("importDraftFact_kind_known", sql`${t.kind} IN ('Fact', 'Act')`)
   ]
 )

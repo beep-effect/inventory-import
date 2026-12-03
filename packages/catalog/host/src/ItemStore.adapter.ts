@@ -520,17 +520,20 @@ export const ItemStoreD1 = Layer.effect(
       )
     )
 
-    const categoryFilterValue = (value: string): string => O.getOrElse(categoryFromWord(value), () => value)
+    const categoryFilterValue = (value: string): string => {
+      const category = categoryFromWord(value)
+      return O.isSome(category) ? category.value : value
+    }
 
     // A list is one JSON parameter read with json_each, so fifty units are one bound value of D1's hundred.
     const selectCondition = Effect.fn("Items.selectCondition")(function* ({
       column,
       operand,
-      valueOf = identity
+      valueOf
     }: {
       readonly column: Statement.Fragment
       readonly operand: FilterOperand
-      readonly valueOf?: (value: string) => string
+      readonly valueOf: (value: string) => string
     }): Effect.fn.Return<O.Option<Statement.Fragment>> {
       const { operator } = operand
       if (emptyOperand(operand)) return emptyCondition(column, operator)

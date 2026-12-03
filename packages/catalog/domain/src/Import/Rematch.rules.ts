@@ -707,13 +707,13 @@ const partTaken: {
 } = dual(2, (patch: GroupPatch, moved: (field: string) => boolean): O.Option<readonly [Field, TakenBackKind]> =>
   GroupPatch.match(patch, {
     Accept: ({ column }) =>
-      moved(column) ? O.map(fieldNamed(column), (field) => [field, "accept"] as const) : O.none(),
-    Revert: ({ column }) => (moved(column) ? O.map(fieldNamed(column), (field) => [field, "undo"] as const) : O.none()),
-    stored: () => (moved("sku") ? O.some(["sku", "stored"] as const) : O.none()),
-    keep: () => (moved("sku") ? O.some(["sku", "twin"] as const) : O.none()),
-    edit: () => O.none(),
-    leaveOut: () => O.none(),
-    putBack: () => O.none()
+      moved(column) ? O.map(fieldNamed(column), (field) => [field, "Accept"] as const) : O.none(),
+    Revert: ({ column }) => (moved(column) ? O.map(fieldNamed(column), (field) => [field, "Undo"] as const) : O.none()),
+    Stored: () => (moved("sku") ? O.some(["sku", "Stored"] as const) : O.none()),
+    Keep: () => (moved("sku") ? O.some(["sku", "Twin"] as const) : O.none()),
+    Edit: () => O.none(),
+    LeaveOut: () => O.none(),
+    PutBack: () => O.none()
   })
 )
 
@@ -1274,7 +1274,7 @@ const kindWords: Readonly<Record<TakenBackKind, readonly [string, string]>> = {
   Accept: ["accepted proposal", "accepted proposals"],
   Stored: ["Replace or Keep-stored", "Replaces or Keep-storeds"],
   Twin: ["keep of one of two", "keeps of one of two"],
-  undo: ["undone fix", "undone fixes"]
+  Undo: ["undone fix", "undone fixes"]
 }
 
 /**

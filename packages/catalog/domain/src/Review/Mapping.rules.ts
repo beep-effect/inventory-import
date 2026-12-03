@@ -73,7 +73,7 @@ export const totalRowNumbers = (input: {
 }): ReadonlyArray<number> => {
   const { table, skuColumn } = input
   const noted = A.flatMap(table.notes, (note: StagedNote): ReadonlyArray<number> =>
-    NoteKind.is.totalRow(note.kind) ? note.rows : []
+    NoteKind.is.TotalRow(note.kind) ? note.rows : []
   )
   const noSku = (row: StagedRow): boolean => !O.exists(skuColumn, (index) => O.isSome(filledAt(row, index)))
   return A.map(

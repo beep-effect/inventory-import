@@ -253,12 +253,12 @@ const readClause: {
     return O.some(
       ClearChange.make({
         what: Str.startsWith("filter")(part)
-          ? "filters"
+          ? "Filters"
           : part === "search"
-            ? "search"
+            ? "Search"
             : part === "columns"
-              ? "columns"
-              : "sorting"
+              ? "Columns"
+              : "Sorting"
       })
     )
   }

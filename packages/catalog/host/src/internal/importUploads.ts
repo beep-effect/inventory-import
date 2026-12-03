@@ -73,7 +73,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
   } = dual(
     2,
     (org: string, id: string): Statement.Fragment => sql`EXISTS (SELECT 1 FROM importDraft
-      WHERE organizationId = ${org} AND id = ${id} AND status = 'open')`
+      WHERE organizationId = ${org} AND id = ${id} AND status = 'Open')`
   )
   const stillUploading: {
     (actor: string, id: string): (org: string) => Statement.Fragment
@@ -313,7 +313,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
     Result: NoRows,
     execute: (r) => sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson,
           rowCount, status, createdAt, needsAtStart)
-        SELECT id, organizationId, actorId, actorName, fileName, headJson, rowCount, 'open', ${r.at}, ${r.needsAtStart}
+        SELECT id, organizationId, actorId, actorName, fileName, headJson, rowCount, 'Open', ${r.at}, ${r.needsAtStart}
         FROM importUpload WHERE organizationId = ${r.org} AND id = ${r.id} AND actorId = ${r.actor}`
   })
   const chunksFromUpload = D1.statement({

@@ -251,8 +251,8 @@ const rowsWith =
       Ready: () => counts.ready,
       Decision: () => counts.decision,
       Cannot: () => counts.cannot,
-      out: () => counts.out,
-      already: () => counts.already
+      Out: () => counts.out,
+      Already: () => counts.already
     })
 
 /** A review's rows by the five outcome words, as a span says them: they add up to `import.rows`. */
@@ -779,7 +779,7 @@ export const importsEndpoints = Effect.gen(function* () {
         table,
         O.none()
       )
-      const confirmed = !DraftStatus.is.open(draft.status)
+      const confirmed = !DraftStatus.is.Open(draft.status)
       const outcomes = confirmed ? yield* imports.outcomes(draft.id, actor.organizationId) : []
       const history = yield* imports.history(draft.id, actor.organizationId)
       const takeBack = yield* imports.takeBackState(draft.id, actor.organizationId)
@@ -987,7 +987,7 @@ export const importsEndpoints = Effect.gen(function* () {
         | StorageUnavailable
       > {
         const draft = yield* find(actor, id)
-        if (!DraftStatus.is.open(draft.status)) return yield* closed(draft)
+        if (!DraftStatus.is.Open(draft.status)) return yield* closed(draft)
         // A revision the draft has not reached is not taken on the client's word.
         const madeOn = madeOnRead({ ...payload, over: {} })
         if (latestNamed(madeOn, payload.revision) > draft.revision) return yield* ahead(draft)
@@ -1016,7 +1016,7 @@ export const importsEndpoints = Effect.gen(function* () {
         // made here, so the store only writes.
         const confirmId = payload.commandId
         const itemIds = yield* Effect.forEach(
-          A.filter(plannedItems(plan), PlannedRow.guards.ready),
+          A.filter(plannedItems(plan), PlannedRow.guards.Ready),
           () => Effect.map(random.uuidV4(), (id) => ItemId.make(id)),
           { concurrency: 1 }
         )
@@ -1097,7 +1097,7 @@ export const importsEndpoints = Effect.gen(function* () {
   > {
     const actor = yield* requireRole("editor")
     const draft = yield* find(actor, id)
-    if (!DraftStatus.is.open(draft.status)) return yield* closed(draft)
+    if (!DraftStatus.is.Open(draft.status)) return yield* closed(draft)
     const table = yield* imports.table(draft, actor.organizationId)
     return { actor, draft, table }
   })
@@ -1135,7 +1135,7 @@ export const importsEndpoints = Effect.gen(function* () {
 
   const kept = (draft: Draft) =>
     ImportKept.make({
-      reason: DraftStatus.is.open(draft.status)
+      reason: DraftStatus.is.Open(draft.status)
         ? `${draft.fileName} has items in the system, so it stays with them. Nothing was removed.`
         : `${draft.fileName} was confirmed, so it stays with the items and results it wrote. Nothing was removed.`
     })
@@ -1415,7 +1415,7 @@ export const importsEndpoints = Effect.gen(function* () {
       draft: Draft,
       commandId: ConfirmId
     ): Effect.fn.Return<boolean, StorageUnavailable> {
-      if (DraftStatus.is.open(draft.status)) return false
+      if (DraftStatus.is.Open(draft.status)) return false
       const history = yield* imports.history(draft.id, actor.organizationId)
       return A.some(history, (event) => ImportEvent.guards.Confirmed(event) && event.batchId === commandId)
     })
@@ -1608,7 +1608,7 @@ export const importsEndpoints = Effect.gen(function* () {
   }): Effect.fn.Return<ImportView, DraftBusy | Forbidden | ImportNotFound | StorageUnavailable, CurrentActor> {
     const actor = yield* requireRole("editor")
     const draft = yield* find(actor, params.id)
-    if (!DraftStatus.is.open(draft.status)) {
+    if (!DraftStatus.is.Open(draft.status)) {
       if (O.isSome(commands)) {
         // Recorded in the catalog's model first, whose rows write the audit line; an import it holds open already is
         // reopened here as well, with no second line.
@@ -1658,7 +1658,7 @@ export const importsEndpoints = Effect.gen(function* () {
   }): Effect.fn.Return<void, DraftMoved | Forbidden | ImportKept | ImportNotFound | StorageUnavailable, CurrentActor> {
     const actor = yield* requireRole("editor")
     const draft = yield* find(actor, params.id)
-    if (!DraftStatus.is.open(draft.status)) return yield* kept(draft)
+    if (!DraftStatus.is.Open(draft.status)) return yield* kept(draft)
     if (O.isSome(commands)) {
       // Asked of D1 first: a confirm still standing, or an item it created still stored, keeps the import.
       const standing = yield* imports.takeBackState(draft.id, actor.organizationId)

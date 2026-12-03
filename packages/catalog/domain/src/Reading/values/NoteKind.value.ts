@@ -12,63 +12,63 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  * @category models
  */
 export const NoteKind = LiteralKit([
-  "rowsAboveHeader",
-  "blankRows",
-  "secondTable",
-  "totalRow",
-  "duplicateHeader",
-  "emptyHeader",
-  "headerSpaces",
-  "cellSpaces",
-  "shortRows",
-  "extraCells",
-  "formulas",
-  "formulaWithoutResult",
-  "errorCells",
-  "unreadableCells",
-  "formatNotShown",
-  "dates",
-  "leadingZeros",
-  "longNumbers",
-  "mergedCells",
-  "hiddenRows",
-  "hiddenColumns",
-  "hiddenSheets",
-  "delimiter",
-  "notUtf8",
-  "strayQuote",
-  "wrongExtension",
+  "RowsAboveHeader",
+  "BlankRows",
+  "SecondTable",
+  "TotalRow",
+  "DuplicateHeader",
+  "EmptyHeader",
+  "HeaderSpaces",
+  "CellSpaces",
+  "ShortRows",
+  "ExtraCells",
+  "Formulas",
+  "FormulaWithoutResult",
+  "ErrorCells",
+  "UnreadableCells",
+  "FormatNotShown",
+  "Dates",
+  "LeadingZeros",
+  "LongNumbers",
+  "MergedCells",
+  "HiddenRows",
+  "HiddenColumns",
+  "HiddenSheets",
+  "Delimiter",
+  "NotUtf8",
+  "StrayQuote",
+  "WrongExtension",
   // Written when a file is staged, not by the reader: more notes than a staged file keeps (`stageTable`).
-  "notesNotKept"
+  "NotesNotKept"
 ]).annotate({ description: "What a Note is about, so the screen can group or filter notes." })
 export type NoteKind = typeof NoteKind.Type
 export declare namespace NoteKind {
   export type Encoded =
-    | "rowsAboveHeader"
-    | "blankRows"
-    | "secondTable"
-    | "totalRow"
-    | "duplicateHeader"
-    | "emptyHeader"
-    | "headerSpaces"
-    | "cellSpaces"
-    | "shortRows"
-    | "extraCells"
-    | "formulas"
-    | "formulaWithoutResult"
-    | "errorCells"
-    | "unreadableCells"
-    | "formatNotShown"
-    | "dates"
-    | "leadingZeros"
-    | "longNumbers"
-    | "mergedCells"
-    | "hiddenRows"
-    | "hiddenColumns"
-    | "hiddenSheets"
-    | "delimiter"
-    | "notUtf8"
-    | "strayQuote"
-    | "wrongExtension"
-    | "notesNotKept"
+    | "RowsAboveHeader"
+    | "BlankRows"
+    | "SecondTable"
+    | "TotalRow"
+    | "DuplicateHeader"
+    | "EmptyHeader"
+    | "HeaderSpaces"
+    | "CellSpaces"
+    | "ShortRows"
+    | "ExtraCells"
+    | "Formulas"
+    | "FormulaWithoutResult"
+    | "ErrorCells"
+    | "UnreadableCells"
+    | "FormatNotShown"
+    | "Dates"
+    | "LeadingZeros"
+    | "LongNumbers"
+    | "MergedCells"
+    | "HiddenRows"
+    | "HiddenColumns"
+    | "HiddenSheets"
+    | "Delimiter"
+    | "NotUtf8"
+    | "StrayQuote"
+    | "WrongExtension"
+    | "NotesNotKept"
 }

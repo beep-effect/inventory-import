@@ -133,7 +133,7 @@ it.effect(
         { commandId: "prepare-test" }
       )
       .pipe(Effect.orDie)
-    const ready = yield* A.findFirst(plan.rows, PlannedRow.guards.ready).pipe(Effect.fromOption, Effect.orDie)
+    const ready = yield* A.findFirst(plan.rows, PlannedRow.guards.Ready).pipe(Effect.fromOption, Effect.orDie)
     const fields = yield* S.encodeEffect(S.fromJsonString(ItemFields))(ready.item).pipe(Effect.orDie)
     yield* items
       .send(
@@ -206,7 +206,7 @@ it.effect(
       review: reviewForConfirm({ storedItems: confirmStock, out: false }),
       authors: {}
     })
-    const replace = yield* A.findFirst(plan.rows, PlannedRow.guards.update).pipe(Effect.fromOption, Effect.orDie)
+    const replace = yield* A.findFirst(plan.rows, PlannedRow.guards.Update).pipe(Effect.fromOption, Effect.orDie)
     const before = yield* A.findFirst(confirmStock, (item) => item.sku === replace.sku).pipe(
       Effect.fromOption,
       Effect.orDie
@@ -387,7 +387,7 @@ it.effect(
       }),
       authors: {}
     })
-    expect(A.filter(plan.rows, PlannedRow.guards.ready)).toHaveLength(70)
+    expect(A.filter(plan.rows, PlannedRow.guards.Ready)).toHaveLength(70)
     yield* plans.stage({
       organizationId,
       plan: StagedConfirmPlan.make({

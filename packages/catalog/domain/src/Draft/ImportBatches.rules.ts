@@ -126,9 +126,9 @@ export const rowCame: {
   (row: PlannedRow, skipped: O.Option<ItemWriteSkipReason>): RowCame
 } = dual(2, (row: PlannedRow, skipped: O.Option<ItemWriteSkipReason>): RowCame => {
   const written: {
-    (outcome: "created" | "updated"): (sku: string) => RowCame
-    (sku: string, outcome: "created" | "updated"): RowCame
-  } = dual(2, (sku: string, outcome: "created" | "updated"): RowCame =>
+    (outcome: "Created" | "Updated"): (sku: string) => RowCame
+    (sku: string, outcome: "Created" | "Updated"): RowCame
+  } = dual(2, (sku: string, outcome: "Created" | "Updated"): RowCame =>
     O.match(skipped, {
       onNone: (): RowCame => ({ outcome, reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) }),
       onSome: (why): RowCame =>
@@ -147,10 +147,10 @@ export const rowCame: {
     })
   )
   return PlannedRow.match(row, {
-    update: (one): RowCame => written(one.sku, "updated"),
-    ready: (one): RowCame => written(one.sku, "created"),
-    already: (one): RowCame => ({ outcome: "Already", reason: one.reason, decidedBy: DecidedBy.cases.Nobody.make({}) }),
-    notImported: (one): RowCame => ({ outcome: "NotImported", reason: one.reason, decidedBy: one.decidedBy })
+    Update: (one): RowCame => written(one.sku, "Updated"),
+    Ready: (one): RowCame => written(one.sku, "Created"),
+    Already: (one): RowCame => ({ outcome: "Already", reason: one.reason, decidedBy: DecidedBy.cases.Nobody.make({}) }),
+    NotImported: (one): RowCame => ({ outcome: "NotImported", reason: one.reason, decidedBy: one.decidedBy })
   })
 })
 
@@ -246,7 +246,7 @@ export const batchLineId = (place: { readonly stream: string; readonly seq: numb
   nameUuidOf(`ImportBatches:${place.stream}:${place.seq}`)
 
 /** A row of a plan that writes an item: a ready row or an update row. */
-type PlannedItem = Extract<PlannedRow, { readonly status: "ready" | "update" }>
+type PlannedItem = Extract<PlannedRow, { readonly status: "Ready" | "Update" }>
 
 /**
  * What a confirm's write comes to once its items are written, from its plan and what the saga reports it did: every
@@ -284,7 +284,7 @@ export const confirmWrote = (input: {
     })
   )
   // The rows that write an item (`plannedItems` in the confirm's rules) and were not skipped.
-  const wrote = A.filter(A.filter(plan.rows, PlannedRow.isAnyOf(["ready", "update"])), (row: PlannedItem): boolean =>
+  const wrote = A.filter(A.filter(plan.rows, PlannedRow.isAnyOf(["Ready", "Update"])), (row: PlannedItem): boolean =>
     O.isNone(skippedOf(done, row))
   )
   const changes = A.flatMap(wrote, (row: PlannedItem): ReadonlyArray<BatchChange> =>

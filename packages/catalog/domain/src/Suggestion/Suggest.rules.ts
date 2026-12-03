@@ -29,7 +29,12 @@ import {
 } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { SuggestionBy, SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { SuggestionKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionKind.value"
-import { Category, categories, categoryWords } from "@inventory/catalog-contract/values/Category.value"
+import {
+  Category,
+  categories,
+  categoryFromWord,
+  categoryWords
+} from "@inventory/catalog-contract/values/Category.value"
 import { Field, fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 
 import { isCategory } from "../Review/CellReading.rules.ts"
@@ -330,13 +335,14 @@ export const guard = (input: {
   const cats = A.map(
     A.dedupeWith(input.answer.categories, (a, b) => a.rowNumber === b.rowNumber),
     (entry): Judged => {
-      const what = `Category "${Str.slice(0, 60)(entry.category)}" for row ${entry.rowNumber}`
+      const picked = S.is(Category)(entry.category) ? O.some(entry.category) : categoryFromWord(entry.category)
+      const to = O.match(picked, { onNone: () => entry.category, onSome: (category) => categoryWords[category] })
+      const what = `Category "${Str.slice(0, 60)(to)}" for row ${entry.rowNumber}`
       const row = O.filter(rowOf(entry.rowNumber), (found) =>
         A.some(asked.rowsWithoutCategory, (shown) => shown.rowNumber === found.rowNumber)
       )
       if (O.isNone(row)) return no(what, "It is not a row whose category is off the list.")
-      const to = entry.category
-      if (!S.is(Category)(to) || !suggestionFits({ kind: "Category", to: categoryWords[to], file: row.value.file })) {
+      if (O.isNone(picked) || !suggestionFits({ kind: "Category", to: picked.value, file: row.value.file })) {
         return no(what, `It is not one of the ${categories.length} categories.`)
       }
       // The evidence a person would look at: the other rows whose name starts with the same word, and what they say.
@@ -355,7 +361,7 @@ export const guard = (input: {
           rowId: row.value.id,
           rowNumber: row.value.rowNumber,
           from: row.value.file.category,
-          to: to,
+          to: picked.value,
           by,
           confidence: kin.length >= 2 && agree * 2 > kin.length ? "Medium" : "Low",
           basis: A.isReadonlyArrayEmpty(kin)

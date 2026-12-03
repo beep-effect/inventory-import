@@ -299,21 +299,21 @@ describe("a file problem", () => {
       ],
       [
         fileProblem.Incomplete({ fileName, how: "Missing" }),
-        "incomplete",
+        "Incomplete",
         "The file did not arrive whole",
         'Part of "items.csv" did not reach the server.',
         "Choose the file again."
       ],
       [
         fileProblem.Incomplete({ fileName, how: "Order" }),
-        "incomplete",
+        "Incomplete",
         "The file did not arrive whole",
         'The rows of "items.csv" arrived out of order.',
         "Choose the file again."
       ],
       [
         fileProblem.Incomplete({ fileName, how: "Unsent" }),
-        "incomplete",
+        "Incomplete",
         "The file did not arrive whole",
         '"items.csv" could not be sent.',
         "Choose the file again."
@@ -330,13 +330,13 @@ describe("the parts a file problem names", () => {
     "reads the part too long to store and how an upload fell short, and nothing else",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const part = new TestSchema.Asserts(LongPart).decoding()
-      yield* part.succeedEffect("cells")
-      yield* part.succeedEffect("headings")
+      yield* part.succeedEffect("Cells")
+      yield* part.succeedEffect("Headings")
       yield* part.failEffect("rows", "Expected LongPart")
       const how = new TestSchema.Asserts(Incompleteness).decoding()
-      yield* how.succeedEffect("missing")
-      yield* how.succeedEffect("order")
-      yield* how.succeedEffect("unsent")
+      yield* how.succeedEffect("Missing")
+      yield* how.succeedEffect("Order")
+      yield* how.succeedEffect("Unsent")
       yield* how.failEffect("late", "Expected Incompleteness")
     })
   )

@@ -33,8 +33,8 @@ export const ModelAllowanceViaUsage = Layer.effect(
       const call = yield* gateway.take(purpose)
       return GatewayAnswer.match(call, {
         Taken: () => taken,
-        usedUp: () => usedUp(usedUpWords),
-        uncounted: (unreached) => uncounted(unreached.reason)
+        UsedUp: () => usedUp(usedUpWords),
+        Uncounted: (unreached) => uncounted(unreached.reason)
       })
     })
 

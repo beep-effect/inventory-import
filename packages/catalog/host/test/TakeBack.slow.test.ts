@@ -65,7 +65,7 @@ layer(stores)("D1 take-back", (it) => {
         draft: initial,
         itemIds: [itemId],
         rows: [
-          PlannedRow.cases.ready.make({
+          PlannedRow.cases.Ready.make({
             rowNumber: 2,
             part: 0,
             sku: original.sku,
@@ -90,7 +90,7 @@ layer(stores)("D1 take-back", (it) => {
         draft: replacement,
         itemIds: [],
         rows: [
-          PlannedRow.cases.update.make({
+          PlannedRow.cases.Update.make({
             rowNumber: 2,
             part: 0,
             sku: first.sku,
@@ -107,7 +107,7 @@ layer(stores)("D1 take-back", (it) => {
         draft: replacement,
         itemIds: [],
         rows: [
-          PlannedRow.cases.update.make({
+          PlannedRow.cases.Update.make({
             rowNumber: 3,
             part: 0,
             sku: second.sku,
@@ -202,7 +202,7 @@ layer(stores)("D1 take-back", (it) => {
             dimensions: O.none(),
             vendors: []
           })
-          return PlannedRow.cases.ready.make({
+          return PlannedRow.cases.Ready.make({
             rowNumber: n + 1,
             part: 0,
             sku: item.sku,

@@ -135,9 +135,9 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
   const markOutcomes = D1.statement({
     Request: TakeBackScope,
     Result: NoRows,
-    execute: (r) => sql`UPDATE importOutcome SET outcome = 'takenBack', reason = '', decidedBy = NULL,
+    execute: (r) => sql`UPDATE importOutcome SET outcome = 'TakenBack', reason = '', decidedBy = NULL,
           decidedByName = NULL
-        WHERE organizationId = ${r.org} AND importId = ${r.id} AND outcome = 'created'
+        WHERE organizationId = ${r.org} AND importId = ${r.id} AND outcome = 'Created'
           AND EXISTS (SELECT 1 FROM item WHERE item.organizationId = ${r.org} AND item.importId = ${r.id}
             AND item.sourceRow = importOutcome.rowNumber AND item.sourcePart = importOutcome.part
             AND item.revision = 1 AND item.batchId IN ${ofTakeBack(r.org, r.takeBack)})`
@@ -146,9 +146,9 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
   const markReplacedOutcomes = D1.statement({
     Request: TakeBackScope,
     Result: NoRows,
-    execute: (r) => sql`UPDATE importOutcome SET outcome = 'takenBack', reason = '', decidedBy = NULL,
+    execute: (r) => sql`UPDATE importOutcome SET outcome = 'TakenBack', reason = '', decidedBy = NULL,
           decidedByName = NULL
-        WHERE organizationId = ${r.org} AND importId = ${r.id} AND outcome = 'updated'
+        WHERE organizationId = ${r.org} AND importId = ${r.id} AND outcome = 'Updated'
           AND EXISTS (SELECT 1 FROM importReplaced p WHERE p.organizationId = ${r.org} AND p.importId = ${r.id}
             AND p.sourceRow = importOutcome.rowNumber AND p.sourcePart = importOutcome.part AND p.restored = 1
             AND p.batchId IN ${ofTakeBack(r.org, r.takeBack)})`
@@ -164,8 +164,8 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
     Request: TakeBackScope,
     Result: NoRows,
     execute: (r) => sql`UPDATE importDraft SET revision = revision + 1,
-          status = CASE WHEN status = 'imported' AND NOT EXISTS (SELECT 1 FROM importBatch
-            WHERE organizationId = ${r.org} AND importId = ${r.id} AND takeBackId IS NULL) THEN 'takenBack'
+          status = CASE WHEN status = 'Imported' AND NOT EXISTS (SELECT 1 FROM importBatch
+            WHERE organizationId = ${r.org} AND importId = ${r.id} AND takeBackId IS NULL) THEN 'TakenBack'
             ELSE status END
         WHERE organizationId = ${r.org} AND id = ${r.id} AND EXISTS ${ofTakeBack(r.org, r.takeBack)}`
   })

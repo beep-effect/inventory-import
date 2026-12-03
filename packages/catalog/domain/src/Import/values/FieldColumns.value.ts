@@ -143,7 +143,7 @@ const ofMatch: (match: ColumnMatch) => FieldColumn = ColumnMatch.match({
       onNone: (): FieldColumn => NoneOnPurpose.make({}),
       onSome: (column): FieldColumn => ColumnAt.make({ index: column.index })
     }),
-  none: (): FieldColumn => NotMatched.make({})
+  None: (): FieldColumn => NotMatched.make({})
 })
 
 /**
@@ -195,6 +195,6 @@ export const columnRead: {
   FieldColumn.match(columns[from.field], {
     Column: ({ index }) => (index < from.columnCount ? O.some(index) : O.none()),
     NoneOnPurpose: () => O.none(),
-    notMatched: () => O.none()
+    NotMatched: () => O.none()
   })
 )

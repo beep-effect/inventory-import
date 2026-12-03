@@ -143,7 +143,7 @@ const typedIn: {
   (column: string, value: string): Patch
 } = dual(2, (column: string, value: string): Patch =>
   column === storedChoice && (value === "keep" || value === "replace")
-    ? Patch.cases.Stored.make({ kind: "Stored", choice: value })
+    ? Patch.cases.Stored.make({ kind: "Stored", choice: value === "keep" ? "Keep" : "Replace" })
     : Patch.cases.Edit.make({ kind: "Edit", column, value })
 )
 

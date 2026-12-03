@@ -105,7 +105,7 @@ export const isOpen: {
   (organizationId: OrganizationId, id: string): (state: CatalogState) => boolean
   (state: CatalogState, organizationId: OrganizationId, id: string): boolean
 } = dual(3, (state: CatalogState, organizationId: OrganizationId, id: string): boolean =>
-  A.some(state.drafts, (entry) => sameDraft(organizationId, id)(entry) && DraftStatus.is.open(entry.draft.status))
+  A.some(state.drafts, (entry) => sameDraft(organizationId, id)(entry) && DraftStatus.is.Open(entry.draft.status))
 )
 
 /** What `readNow` answers: the three lists a judgement's read is checked against. */

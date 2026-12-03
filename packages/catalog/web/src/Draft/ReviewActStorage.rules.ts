@@ -41,21 +41,19 @@ const QueueText = S.String.pipe(
       decode: (text) =>
         O.match(queueJson(text), {
           onNone: () => text,
-          onSome: (value) =>
-            A.isArray(value)
-              ? O.getOrElse(
-                  writeQueueJson(
-                    A.map(value, (entry) => {
-                      if (!P.isReadonlyObject(entry) || typeof entry.state !== "string") return entry
-                      return O.match(R.get(oldStates, entry.state), {
-                        onNone: () => entry,
-                        onSome: (state) => ({ ...entry, state })
-                      })
-                    })
-                  ),
-                  () => text
-                )
-              : text
+          onSome: (value) => {
+            if (!A.isArray(value)) return text
+            const rewritten = writeQueueJson(
+              A.map(value, (entry) => {
+                if (!P.isReadonlyObject(entry) || typeof entry.state !== "string") return entry
+                return O.match(R.get(oldStates, entry.state), {
+                  onNone: () => entry,
+                  onSome: (state) => ({ ...entry, state })
+                })
+              })
+            )
+            return O.isSome(rewritten) ? rewritten.value : text
+          }
         }),
       encode: (text) => text
     })

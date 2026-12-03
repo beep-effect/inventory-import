@@ -110,7 +110,7 @@ const toFix: {
 export const storedChoice = "storedItem"
 
 /** The answers a person gives to a stored item that differs: keep it, or replace it with the file's row. */
-export const StoredAnswer = StoredChoiceKind.pick(["keep", "replace"])
+export const StoredAnswer = StoredChoiceKind.pick(["Keep", "Replace"])
 /** One of the two `StoredAnswer` names. */
 export type StoredAnswer = typeof StoredAnswer.Type
 
@@ -279,7 +279,7 @@ const toRegionRow: {
     label: O.map(row.part, (part) => rowPlace({ rowNumber: row.rowNumber, label: O.some(part.label) }))
   }
   // Already stored: nothing to decide and nothing written; the region counts it apart under All with its tag.
-  if (ReviewedRow.guards.already(row))
+  if (ReviewedRow.guards.Already(row))
     return ReviewRow.make({ ...where, cells: row.file, standing: { kind: "Stored" } })
   const decided = decisionOfRow(decisions, row.id)
   const accepted = decided.accepted
@@ -329,8 +329,8 @@ const toRegionRow: {
           onSome: (problem): RowStanding => ({
             kind: "Problem",
             problem,
-            blocked: ReviewedRow.isAnyOf(["decision", "cannot"])(row)
-              ? O.some(ReviewedRow.guards.cannot(row))
+            blocked: ReviewedRow.isAnyOf(["Decision", "Cannot"])(row)
+              ? O.some(ReviewedRow.guards.Cannot(row))
               : O.none()
           })
         })

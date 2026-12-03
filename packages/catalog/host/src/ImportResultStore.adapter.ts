@@ -112,7 +112,7 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, SqlClien
           ON o.organizationId = c.organizationId AND o.importId = c.importId AND o.rowNumber = c.rowNumber
             AND o.part = c.part
         WHERE c.organizationId = ${organizationId} AND c.importId = ${importId} AND c.batch = ${batch}
-          AND c.how = 'AppliedByRule' AND o.outcome IN ('created', 'updated')`
+          AND c.how = 'AppliedByRule' AND o.outcome IN ('Created', 'Updated')`
     })
 
     const rowsOf = Effect.fn("ImportResultStore.rowsOf")(function* (

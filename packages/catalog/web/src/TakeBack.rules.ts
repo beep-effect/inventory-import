@@ -30,7 +30,7 @@ export const takenPartsSentence = (taken: {
     Accept: one ? "accepted proposal was" : "accepted proposals were",
     Stored: one ? "keep-or-replace answer was" : "keep-or-replace answers were",
     Twin: one ? "row kept over its twin was" : "rows kept over their twins were",
-    undo: one ? "undone fix was" : "undone fixes were"
+    Undo: one ? "undone fix was" : "undone fixes were"
   }
   const numbers = A.map(A.take(taken.rows, rowsNamedInLine), (id) => Str.replace(/^row-/, "")(id))
   const more = taken.count - numbers.length

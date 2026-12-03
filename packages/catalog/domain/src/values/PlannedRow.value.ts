@@ -47,13 +47,13 @@ export declare namespace PlannedChange {
  *
  * @category models
  */
-export const PlannedStatus = LiteralKit(["ready", "update", "already", "notImported"]).annotate({
+export const PlannedStatus = LiteralKit(["Ready", "Update", "Already", "NotImported"]).annotate({
   identifier: "PlannedStatus",
   description: "Create the item, replace the stored one, skip it as already there, or leave it out"
 })
 export type PlannedStatus = typeof PlannedStatus.Type
 export declare namespace PlannedStatus {
-  export type Encoded = "ready" | "update" | "already" | "notImported"
+  export type Encoded = "Ready" | "Update" | "Already" | "NotImported"
 }
 
 // Where the item is in the file, and what the file calls it. The row and the part are the ones the contract's row id
@@ -88,14 +88,14 @@ const reason = Sentence.check(S.isMaxLength(maxReason)).pipe(
 
 /** @category models */
 export class PlannedReady extends S.Opaque<PlannedReady, { readonly brand: unique symbol }>()(
-  S.Struct({ status: S.tag("ready"), ...written }).annotate({
+  S.Struct({ status: S.tag("Ready"), ...written }).annotate({
     identifier: "PlannedReady",
     description: "The row becomes a new item"
   })
 ) {}
 export declare namespace PlannedReady {
   export interface Encoded {
-    readonly status: "ready"
+    readonly status: "Ready"
     readonly rowNumber: RowNumber.Encoded
     readonly part: number
     readonly sku: string
@@ -107,14 +107,14 @@ export declare namespace PlannedReady {
 
 /** @category models */
 export class PlannedUpdate extends S.Opaque<PlannedUpdate, { readonly brand: unique symbol }>()(
-  S.Struct({ status: S.tag("update"), ...written }).annotate({
+  S.Struct({ status: S.tag("Update"), ...written }).annotate({
     identifier: "PlannedUpdate",
     description: "The row replaces the stored item with its SKU, as the person chose"
   })
 ) {}
 export declare namespace PlannedUpdate {
   export interface Encoded {
-    readonly status: "update"
+    readonly status: "Update"
     readonly rowNumber: RowNumber.Encoded
     readonly part: number
     readonly sku: string
@@ -126,14 +126,14 @@ export declare namespace PlannedUpdate {
 
 /** @category models */
 export class PlannedAlready extends S.Opaque<PlannedAlready, { readonly brand: unique symbol }>()(
-  S.Struct({ status: S.tag("already"), ...place, reason }).annotate({
+  S.Struct({ status: S.tag("Already"), ...place, reason }).annotate({
     identifier: "PlannedAlready",
     description: "The row says what is stored already: nothing is written for it"
   })
 ) {}
 export declare namespace PlannedAlready {
   export interface Encoded {
-    readonly status: "already"
+    readonly status: "Already"
     readonly rowNumber: RowNumber.Encoded
     readonly part: number
     readonly sku: string
@@ -144,14 +144,14 @@ export declare namespace PlannedAlready {
 
 /** @category models */
 export class PlannedNotImported extends S.Opaque<PlannedNotImported, { readonly brand: unique symbol }>()(
-  S.Struct({ status: S.tag("notImported"), ...place, reason, decidedBy: DecidedBy }).annotate({
+  S.Struct({ status: S.tag("NotImported"), ...place, reason, decidedBy: DecidedBy }).annotate({
     identifier: "PlannedNotImported",
     description: "The row is left out: by the person, or because nobody settled it"
   })
 ) {}
 export declare namespace PlannedNotImported {
   export interface Encoded {
-    readonly status: "notImported"
+    readonly status: "NotImported"
     readonly rowNumber: RowNumber.Encoded
     readonly part: number
     readonly sku: string

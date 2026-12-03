@@ -406,7 +406,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
             variant="outline"
             size="xs"
             disabled={!canMatch}
-            onClick={() => match({ field: suggestion.field, column: O.some(suggestion.Column) })}
+            onClick={() => match({ field: suggestion.field, column: O.some(suggestion.column) })}
           >
             Use column “{suggestion.heading}” for {fieldLabels[suggestion.field]}
           </Button>

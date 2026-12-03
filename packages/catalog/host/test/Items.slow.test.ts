@@ -93,7 +93,7 @@ const fixture = Layer.effectDiscard(
     yield* confirm({
       draft,
       rows: A.map(catalog, (item, idx) =>
-        PlannedRow.cases.ready.make({
+        PlannedRow.cases.Ready.make({
           rowNumber: idx + 2,
           part: 0,
           sku: item.sku,
@@ -477,7 +477,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
         draft,
         itemIds: [id],
         rows: [
-          PlannedRow.cases.ready.make({
+          PlannedRow.cases.Ready.make({
             rowNumber: 2,
             part: 0,
             sku: fields.sku,

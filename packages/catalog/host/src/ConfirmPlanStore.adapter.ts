@@ -98,8 +98,8 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
       )
       return { read, cut: jsonPieces({ of, most: 500 }), write }
     }
-    const rowPieces = piecesFor(PieceKind.Enum.rows)
-    const replacementPieces = piecesFor(PieceKind.Enum.replacements)
+    const rowPieces = piecesFor(PieceKind.Enum.Rows)
+    const replacementPieces = piecesFor(PieceKind.Enum.Replacements)
 
     const seal = D1.statement({
       Request: S.Struct({
