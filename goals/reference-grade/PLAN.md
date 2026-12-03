@@ -25,7 +25,7 @@ own pull request.
 | 6 | Defects: a census of the 209 `orDie` and `die` by the kind of file and of failure; the rule proposed to Benjamin from it; the standard, the law and its ledger; the ledger emptied | Type and schema discipline | agent, Benjamin for the rule | done |
 | 7 | Checks turned off: the two comments of ours gone, the kit's eight casts added to the list for beep-effect, the vendored components named as the one exception in the law that reads them | Type and schema discipline | agent | done |
 | 8 | Mutants: `mutants:sample` in each `*-domain` and `*-contract` package and `@inventory/review`, survivors killed or named; the nightly proofs' failure of 2026-11-30 found and fixed | Test depth | agent | todo |
-| 9 | "Known wrong or missing": the 18 lines as a table here, each fixed and seen, put to Benjamin, or tied to the goal that owns it | Domain modelling | agent, Benjamin for each acceptance | todo |
+| 9 | "Known wrong or missing": the 18 lines as a table here, each fixed and seen, put to Benjamin, or tied to the goal that owns it | Domain modelling | agent, Benjamin for each acceptance | doing [the table](#step-9-known-wrong-or-missing) |
 | 10 | The map: a command writes `docs/reference.md` from the module kinds, the laws' registry and the standards' rules; `docs:check` refuses a stale map and a rule with no check and no judge | Documentation, Fit to purpose | agent | todo |
 | 11 | What another project can take: each law and standard sorted as in the kit, offered to beep-effect or this app's own | Fit to purpose | agent | todo |
 | 12 | Alchemy, to its ceiling: a command that says whether the newest published release holds every block the code imports, and the way out written in `vendor/alchemy/README.md`; removing the kept files is a later goal that command opens | Dependency risk | agent | todo |
@@ -442,6 +442,36 @@ It read 1,987 files on 2026-12-01 and found none.
 - The kit's eight `as unknown as` (`Id.ts` 3, `LiteralKit.schema.ts` 4, `Predicate.ts` 1) are rows of
   [package-quality-loop's list for beep-effect](../package-quality-loop/beep-effect.md), "The kit's casts". The
   copied components' seven stay, as oxlint's assertion ban lets them.
+
+## Step 9, known wrong or missing
+
+The 18 lines of `DECISIONS.md`'s "Known wrong or missing", in its order: six lines, the seven of "A review that saves
+as you decide", and the five sentences of "For whoever changes the code". Each was read against `main` d662a41e
+(2026-12-03) in the code, the tests and the history, with nothing run; the history is
+[2026-12-03-step-9-audit.md](history/2026-12-03-step-9-audit.md). "By reading" means not reproduced. A line is
+closed when it is fixed and seen, accepted by Benjamin, or owned by a goal that is done; one owned by a goal still
+active stays open with its owner named.
+
+| # | The line | Where it stands on `main` | What is done with it | Status |
+| --- | --- | --- | --- | --- |
+| 1 | A weak name guess's panel is never seen on screen; a test covers the rule | The rule `Fix.weakGuess` has its test; nothing tests that a row offers the guess, and no gallery state shows the panel | Fix: a review gallery state with a low-rated guess, looked at, and a test on the row's answer | todo |
+| 2 | Activity, People and past imports keep search, sort and filters only until a refresh; phone cards cannot be sorted | True: only Items passes `urlState`; the phone toolbar has no sort | Fix: `ListTable` takes the address and a phone sort, People first; past imports after ui-grammar step 12, Activity after its step 13 | todo |
+| 3 | "Why flagged?" has no tick box for picking rows one at a time | True: it reads the rows the view narrows to | Put to Benjamin: accept as is, or a tick box after ui-grammar step 12 | todo |
+| 4 | On a phone the result's grey line is cut to one line | True: `PageHeaderLine` truncates | Fix: the line wraps on a narrow screen, looked at at 375 px | todo |
+| 5 | A filter typed on Items, then a click to another page within ⅓ s, is written into that page's address | True by reading: the guard compares the filters, not the page | Fix: the guard compares the page too, with a test of leaving the page, looked at | todo |
+| 6 | A take-back restores at most ten replaces of one item in turn; no test of two rows replacing one SKU | The cap of ten is in D1's take-back; the model's saga has none. Two rows of one SKU now both wait, so the second half no longer happens | Owned: [alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) layer 5, the D1 path removed | todo |
+| 7 | A waiting row is held as decided by someone else when nobody decided it | True by reading; two neighbouring causes fixed (`c0de1987`, `91aada7b`) | Owned: alchemy-domain-uptake move 3 (the per-tab queue), then the case run again | doing |
+| 8 | A left-out row whose answer was lost is sent again over a colleague's put-back | True by reading in D1; the model refuses a press decided since | Owned: alchemy-domain-uptake move 3 | doing |
+| 9 | An accept unticked and ticked again behind a colleague's rematch is dropped without a word | True by reading | Owned: alchemy-domain-uptake move 3 | doing |
+| 10 | "Keep this tab's" beside a closed tab's decision keeps nothing | True: still offered on a refused side | Owned: alchemy-domain-uptake move 3 | doing |
+| 11 | A save on its way at a reload lands over a newer decision | True by reading | Owned: alchemy-domain-uptake move 3, the commands' ids and ordered queue | doing |
+| 12 | With rows waiting, Import asks "Import 155 items?" and then says nothing was imported | True: the dialog opens before the waiting rows are known | Fix after ui-grammar step 12: with rows waiting, Import goes to them | todo |
+| 13 | A refusal that arrives before the reopened import is read is dropped without a word | True: still open in `881bd4e7` | Owned: alchemy-domain-uptake move 3 | doing |
+| 14 | A file built to kill the parser still kills `tags:check`, `refs:check` and `try:check` | True; the check fails, never passes | Put to Benjamin: accept, as it fails closed | todo |
+| 15 | `try:check` misses a `try` in a few doc-comment examples | True; `no-try.md` names the shapes | Put to Benjamin: accept, change the standard, or fix | todo |
+| 16 | No test fails without the browser-storage guard in the review's kept store and the sign-in writes | Partly fixed: one guarded module, `@beep/browser` Storage, with its tests; a refused read of the kept store is tested, a refused write is not | Fix: a kept-store test where the write is refused | todo |
+| 17 | The kept form of a held row is a tagged union built by hand | Mostly moot: `OlderHold` is only read from older pages' saves, and no code builds it | Put to Benjamin: tie to alchemy-domain-uptake web-20, which removes it, or accept | todo |
+| 18 | Nothing fails when the held-confirm line is removed | True by reading: tests check the atom and the sentence, not that the line is drawn | Fix after ui-grammar step 12: a screen test that renders the line | todo |
 
 ## What waits on other goals
 
