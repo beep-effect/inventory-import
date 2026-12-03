@@ -758,7 +758,7 @@
     // are in every task's hash and node_modules is in none, so a task run after a patch changed and before
     // `bun install` would run on the package as it was and be stored under the new patch's hash, then replayed
     // after the install. So every task that runs or type-checks code waits for this one, whichever script started
-    // it (`bun run test` and `bun run proofs` too), and a failure here runs none of them: every package task below
+    // it (`bun run test` and `bun run beep check proofs` too), and a failure here runs none of them: every package task below
     // (`beep patches check` refuses one that does not), and the two root tasks that read installed types. Never
     // replayed; under a second. A waiting task takes this one's hash into its own: the files bun applies, which
     // every task has already, and the root's package.json, which says which file bun applies to which package

@@ -127,7 +127,6 @@
     "typecheck": "bun packages/tooling/tool/cli/src/bin.main.ts check types",
     "unchecked:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws unchecked",
     "unions:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws unions",
-    "unrun-examples:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws unrun-examples",
     "vendor:check": "bun packages/tooling/tool/cli/src/bin.main.ts vendor check",
     "version-sync": "bun packages/tooling/tool/cli/src/bin.main.ts version-sync",
     "waits:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws waits",
