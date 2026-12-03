@@ -1,0 +1,184 @@
+/**
+ * The part of `docs check` that holds `docs/laws.md`'s lists in order: in every list of the page, each item, a line
+ * that starts `- **name**` with the lines under it, comes in the order of its name, compared in lower case with its
+ * backticks left out.
+ *
+ * Each new law adds its item to one of these lists. Added at the end, or after the last law someone wrote, two lanes
+ * that each add one meet on the same lines (`docs/laws.md` conflicted so in step 7's count of goals/merge-conflicts);
+ * in name order, two new laws land in two places unless their names sit side by side
+ * (explorations/merge-conflicts/decisions/2026-12-03-laws-page-sorted-and-no-tracked-ignored-file.md).
+ *
+ * A list is a run of items with nothing between them but blank lines and the indented lines of an item. An item whose
+ * first line holds no bold name is read by its first line's text.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+import type { RepoError } from "../../Cli.errors.ts"
+import { Repo } from "../../Repo.service.ts"
+import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+
+const $I = $RepoCliId.create("commands/Docs/LawsPage.check")
+
+/** The page, from the repository's root. */
+export const lawsPage = "docs/laws.md"
+
+/**
+ * What `docs check` finds in `docs/laws.md`'s lists.
+ *
+ * @category schemas
+ */
+export const LawsPageFinding = S.TaggedUnion({
+  OutOfOrder: {
+    line: S.Int.pipe(S.annotateKey({ description: "The line of the item out of order, counted from 1" })),
+    name: S.String.pipe(S.annotateKey({ description: "The item's name" })),
+    before: S.String.pipe(S.annotateKey({ description: "The name of the item above it, which sorts after it" }))
+  },
+  Held: {
+    lists: S.Int.pipe(S.annotateKey({ description: "How many lists the page has" })),
+    items: S.Int.pipe(S.annotateKey({ description: "How many items they hold" }))
+  }
+}).pipe(
+  $I.annoteSchema("LawsPageFinding", {
+    description: "An item of a list of docs/laws.md out of name order, or that every list is in order"
+  })
+)
+
+/**
+ * The decoded value of `LawsPageFinding`.
+ *
+ * @category models
+ */
+export type LawsPageFinding = typeof LawsPageFinding.Type
+/** `LawsPageFinding` on the wire. */
+export declare namespace LawsPageFinding {
+  export type OutOfOrder = Extract<LawsPageFinding, { readonly _tag: "OutOfOrder" }>
+  export namespace OutOfOrder {
+    export interface Encoded {
+      readonly _tag: "OutOfOrder"
+      readonly line: number
+      readonly name: string
+      readonly before: string
+    }
+  }
+  export type Held = Extract<LawsPageFinding, { readonly _tag: "Held" }>
+  export namespace Held {
+    export interface Encoded {
+      readonly _tag: "Held"
+      readonly lists: number
+      readonly items: number
+    }
+  }
+  export type Encoded = OutOfOrder.Encoded | Held.Encoded
+}
+
+/**
+ * The line each finding prints.
+ *
+ * @category rendering
+ */
+export const lawsPageSentence: (finding: LawsPageFinding) => Line = LawsPageFinding.match({
+  OutOfOrder: ({ line, name, before }) =>
+    err(
+      `docs:check FAIL  ${lawsPage}:${line}, '${name}', comes after '${before}' but sorts before it. Each list of the\n` +
+        "    page is in the order of its items' names (lower case, backticks left out), so two new laws land in two\n" +
+        "    places: move the item, with the lines under it, to where its name sorts\n" +
+        "    (explorations/merge-conflicts/decisions/2026-12-03-laws-page-sorted-and-no-tracked-ignored-file.md)."
+    ),
+  Held: ({ lists, items }) =>
+    out(`docs:check OK  the ${items} items of ${lawsPage}'s ${lists} lists are each in the order of their names`)
+})
+
+/** One item of a list: the line it starts on and its name. */
+interface Item {
+  readonly line: number
+  readonly name: string
+}
+
+/** An item's first line: `- ` at the start of the line. */
+const isItem = Str.startsWith("- ")
+
+/** A line inside an item: blank, or indented. */
+const isInside = (line: string): boolean => Str.isEmpty(Str.trim(line)) || /^\s/.test(line)
+
+/** An item's name: its first bold text, else its first line's text, without the `- `. */
+const nameOf = (line: string): string =>
+  pipe(
+    O.fromNullishOr(/^- \*\*(.+?)\*\*/.exec(line)),
+    O.flatMap((found) => A.get(found, 1)),
+    O.getOrElse(() => Str.slice(2)(line))
+  )
+
+/** What an item's name is sorted by: lower case, its backticks left out. */
+const sortKey = (name: string): string => Str.toLowerCase(Str.replaceAll("`", "")(name))
+
+/**
+ * The page's lists, each the items in it, in the page's order.
+ *
+ * @category rules
+ */
+export const listsOf = (text: string): ReadonlyArray<ReadonlyArray<Item>> => {
+  const read = A.reduce(
+    Str.split("\n")(text),
+    { closed: A.empty<ReadonlyArray<Item>>(), open: A.empty<Item>(), inList: false },
+    ({ closed, open, inList }, line, index) => {
+      if (!isItem(line)) return { closed, open, inList: inList && isInside(line) }
+      const item: Item = { line: index + 1, name: nameOf(line) }
+      if (inList) return { closed, open: A.append(open, item), inList }
+      return {
+        closed: A.isReadonlyArrayNonEmpty(open) ? A.append(closed, open) : closed,
+        open: A.of(item),
+        inList: true
+      }
+    }
+  )
+  return A.isReadonlyArrayNonEmpty(read.open) ? A.append(read.closed, read.open) : read.closed
+}
+
+/**
+ * Each item of a list that sorts before the item above it.
+ *
+ * @category rules
+ */
+export const outOfOrder = (lists: ReadonlyArray<ReadonlyArray<Item>>): ReadonlyArray<LawsPageFinding> =>
+  A.flatMap(lists, (items) =>
+    A.flatMap(A.zip(items, A.drop(items, 1)), ([above, item]) =>
+      Order.String(sortKey(item.name), sortKey(above.name)) < 0
+        ? [LawsPageFinding.cases.OutOfOrder.make({ line: item.line, name: item.name, before: above.name })]
+        : A.empty<LawsPageFinding>()
+    )
+  )
+
+/**
+ * `docs/laws.md`'s lists against the order of their names.
+ *
+ * @category rules
+ */
+export const lawsPageOrder = Effect.fn("LawsPage.check")(function* (): Effect.fn.Return<
+  ReadonlyArray<LawsPageFinding>,
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  const path = repo.join(repo.root, lawsPage)
+  if (!(yield* repo.exists(path))) return A.of<LawsPageFinding>(LawsPageFinding.cases.Held.make({ lists: 0, items: 0 }))
+  const text = yield* repo.text(path)
+  const lists = listsOf(text)
+  const refused = outOfOrder(lists)
+  return A.isReadonlyArrayNonEmpty(refused)
+    ? refused
+    : A.of<LawsPageFinding>(
+        LawsPageFinding.cases.Held.make({ lists: A.length(lists), items: A.length(A.flatten(lists)) })
+      )
+})

@@ -29,8 +29,33 @@ profile. No package keeps a `tsconfig.base.json` or a `strict-ceiling.json` of i
 test and screen code have no exception at all, and neither has the vendored kit: it passes the full profile, its
 copied tests included, with no override.
 
-**What fails the check.** Write to these from the start:
+**What fails the check.** Write to these from the start (in name order, which `docs:check` holds):
 
+- **A defect is named at its place** (decided for Benjamin by the orchestrator, 2026-12-01;
+  `docs/standards/errors.md`; goals/reference-grade, step 6): no `Effect.orDie` or `Effect.orDieWith` in any code file
+  under `apps/` and `packages/` that is not a test (`or-die:check`, `bun run beep laws or-die`). A failure a person can
+  meet is a typed failure the screen words; one right code or a good deploy rules out is caught by its tag and answered
+  with `Effect.die(Invariant.make({ message }))`, which `die:check` reads. The law reads the syntax tree, so the words
+  in a comment or a string are no place; the kit's hashed files and every test are left out. What it does not see is
+  in the header of `Laws/internal/orDieCode.ts`. Its ledger (`ledgers/or-die.json`, in each package) held 158 places
+  in 56 files on 2026-12-01, compared with main's as the bans' ledgers are, and only falls.
+- **A typed value is decoded or proved** (Benjamin, 2026-11-30 and 2026-12-01; `docs/standards/schema-first.md`,
+  SF-11; goals/reference-grade, step 5): no property named `disableChecks` outside a schema's decode, that is the
+  `decode` of `S.decodeTo`, `S.decode` or a `SchemaTransformation`, in any code file under `apps/` and `packages/`
+  that is not a test (`unchecked:check`, `bun run beep laws unchecked`). The law reads the syntax tree, so the word in
+  a comment or a string is no place; the kit's hashed files and every test are left out. What it does not see is in
+  the header of `Laws/internal/uncheckedCode.ts`. Its ledger (`ledgers/unchecked.json`, in each package) held 214
+  places in 67 files on 2026-12-01, compared with main's as the bans' ledgers are, and only falls.
+- **A union is told apart by its own match** (Benjamin, 2026-11-30, "unions:check holds SF-6 and the census closes
+  the rest"; `docs/standards/schema-first.md`, SF-6; goals/schema-and-unions, step 3): in any code file under `apps/`
+  and `packages/` that is not a test, no `switch` (one on a `_tag` is `tags:check`'s), no discriminator (`kind`,
+  `type`, `status`, `state`, `mode`, `variant`, `step`, `outcome`) compared by hand with a word some schema declares
+  (`LiteralKit`, `S.Literal`, `S.Literals`, `S.tag`, `S.TaggedStruct`'s tag), and no `S.Union` with a struct or class
+  member that no `S.toTaggedUnion` closes (`unions:check`, `bun run beep laws unions`). The law reads the syntax tree;
+  tests, the vendored ui components and hooks and the kit's hashed files are left out. What it does not see is in the
+  header of `Laws/internal/unionsCode.ts`. Its ledger (`ledgers/unions.json`, in each package) held 229 places in 88
+  files on 2026-12-01, and 164 in 75 once step 4 had cleared review's. It is compared with main's as the bans' ledgers are, and only falls: each package's lane takes its
+  lines off. A hidden sum and a sentinel are no parser's: the census of goals/schema-and-unions holds them.
 - **Absence, starting values and clean-ups are a schema's, never the code's** (`docs/standards/schema-first.md`, SF-3
   to SF-5). A value that may be missing is an `Option`, decoded where it enters (`S.OptionFromOptionalKey`,
   `S.OptionFromNullOr`, `S.OptionFromNullishOr`); a starting value is on the field (`S.withConstructorDefault`,
@@ -60,73 +85,27 @@ copied tests included, with no override.
   or a version while its schema decodes to a primitive, with the schema to use, once for a field in a session.
   `bun run beep schema-idioms hint <file>` says the same for a whole file, and `lookup <topic>` lists what
   `effect/Schema` ships for a wire type. It refuses nothing: a hint you decline is not repeated.
-- **Optional properties**: never pass `undefined` for an optional property. In our own types there is none but a
-  React component's props: the field is an `Option`. Where another library's API has one, spread it from the Option:
-  `...O.match(x, { onNone: () => ({}), onSome: (x) => ({ x }) })`.
-- **Indexing can miss**: `rows[0]` is `T | undefined`. Take it as an Option: `A.head(rows)`, `A.get(rows, i)`.
 - **Conditions are booleans**: `if (name !== "")`, `if (count > 0)`, `if (O.isSome(row))`. Not
   `if (name)` or `if (row)`: a count of 0 is false.
+- **Effect 4 only**: an API that Effect 4 removed or renamed is an error.
+- **Effect's collections, never `Map` or `Set`** (Benjamin, 2026-11-29; `collections:check`, `bun run beep laws
+  collections [file…]`): in every code file git would commit, scripts, `.mjs` and the vendored kit included, as a value
+  (`new Map`, `Set(…)`, `Map.groupBy`, `x instanceof Set`, `globalThis.Map`) or as a type (`Map`, `Set`, `ReadonlyMap`,
+  `ReadonlySet`). `HashMap` and `HashSet` for a value handed on (React state and atoms included), `MutableHashMap` and
+  `MutableHashSet` for one a function fills, or a `Record` keyed by text, or `A.dedupe`. `WeakMap` and `WeakSet` stay
+  where an entry must go with its key (Effect has no weak collection), holding no native collection. Two differences
+  bite when one is moved: `HashMap` and `HashSet` keep **no insertion order** (`MutableHashMap` and `MutableHashSet`
+  do, as they iterate a native `Map` inside), so where a value handed on is shown in order (files in the order added,
+  steps on the page) keep an ordered `ReadonlyArray` and look up in it, or keep the order beside the lookup; and Effect's `Equal` and `Hash` are **structural for every object** that does not
+  implement `Equal`, so two distinct objects with the same fields (two `File`s, two empty sets of listeners) are one
+  key: key by a primitive id, or mark the object with `Equal.byReferenceUnsafe`. The law has no ledger; its one named
+  exception (`collectionsSpec` in `Laws/Collections.check.ts`) is Oxigraph's solutions, which the library returns as a
+  native `Map`. Adding one is Benjamin's decision. In a Claude Code session it reads each file as it is edited
+  (`bun run beep hook idioms`).
 - **Every Effect runs**: an Effect that is built and not yielded, returned or assigned is an error (the work never
   happens). `return yield*` a failure; `yield*`, never a bare `yield`.
 - **Every service and error is accounted for**: a missing Layer shows as a type error in `worker.main.ts`; no `any` or
   `unknown` in an error or requirement channel; no type assertion that hides one.
-- **Type assertions**: decode application values with a Schema, narrow with a guard, or use a checked type annotation.
-  The only compiler claim written here is inside `unsafeAssert<T>(value, "reason")` from `@beep/unsafe-assert`
-  (`packages/foundation/typing/unsafe-assert`), a dependency-free foundation package owned here, outside the hashed
-  kit. Use it only for a library typing gap that cannot be expressed by the library's types. It performs no runtime
-  check. Each call needs an approved, nonempty string-literal reason in
-  `ledgers/unsafe-asserts.json` of the package that holds the file, counted by file and exact reason. `assertions:check` refuses
-  unlisted calls, stale entries, indirect helper values and counts or reasons added against the branch's base, even when source and ledger
-  change together. The first ledger is a proposal for Benjamin's approval; later approvals only decrease. Fewer than
-  15 calls are allowed. `cast` of `effect/Function` is the same claim made as a call (its target type inferred, no
-  reason given), which the lint rule does not see: `assertions:check` refuses any import, re-export or namespace use
-  of it outside the hashed kit. The old `assertions.json` stays as a migration receipt; an own file removed from the old
-  override must hold zero assertions. The vendored kit and registry lists retain their existing accounting.
-- **Failures stay typed**: errors a caller can act on are `Schema.TaggedError`s (no class extending `Error`); no
-  `try/catch` in a generator, no `async` function, no `new Promise`; `Effect.try` and `Effect.tryPromise` always have
-  a `catch` that returns a typed error. The global `Error` is refused in an Effect's failure channel and in a `catch`
-  callback (`globalErrorInEffectFailure`, `globalErrorInEffectCatch`); the type-check reads no `throw` in plain code,
-  so `throw:check` refuses every `throw` statement ([no throw statement](standards/no-throw.md)). No Promise is
-  written (`promises:check`). The law reads every code file git would commit outside `.agents/`, the scratchpad
-  and `vendor/` by name, with oxlint's typed rules, and with TypeScript's checker. The checker refuses a Promise
-  expression that no slot's own type asks for. Only the files `promiseEntryPoints` names may run an Effect as a Promise
-  and name its type. These include the Worker's and the browser's roots, Better Auth's hooks and Web Locks in
-  `Locks.browser.ts` (Benjamin, 2026-11-29).
-- **Shapes** (Benjamin, 2026-11-29; `docs/standards/shapes.md` and SF-9 in `docs/standards/schema-first.md`): a
-  service's shape is a named `XShape` interface and each layer names its members, `const member: XShape["member"] = …`
-  then `return X.of({ member, … })`, a helper returning `XShape` or a `Pick` of it ends `return { member, … }` the
-  same way, and an endpoint group names each endpoint as a `const` (`service-shape:check`); every `Effect.fn` and `Effect.fnUntraced` generator
-  states `Effect.fn.Return<A, E, R>`, and no function returns `Effect.gen(…)` but is written `Effect.fn` or
-  `Effect.fnUntraced` (`fn-return:check`); every named generator of two values or more is `dual`, its
-  subject first, and so is every function of two values or more but a React hook and a callback handed to a call
-  (at module scope or inside another function, a class's static or instance member, an own object's member), and
-  every function type of two values or more we declare is written as its two signatures (`dual:check`, beside its
-  older rule on helpers that name their subject; goals/dual-everywhere emptied and deleted the plain functions'
-  ledger); every exported schema
-  exports its type and a written-out `Encoded` under its own name, and no code writes `typeof X.Type` or
-  `typeof X.Encoded` but R4's own line and the drift test (`schema-types:check`); no named `S.Struct` or
-  `S.TaggedStruct`, each an `S.Opaque` class (`opaque-structs:check`); and each package whose schemas write `Encoded`
-  out has a generated `test/Encoded.types.test.ts`, git-ignored and written by `//#encoded:write` before its
-  type-check, which is the gate (`bun run beep laws encoded --write` writes them by hand).
-  goals/shape-rules emptied their ledgers and deleted them (2026-11-29), so each refuses every place but the
-  exceptions named in its source (`ShapeRules.check.ts`, `Shapes.check.ts`); adding one is Benjamin's.
-- **Idioms** (Benjamin, 2026-11-29; `docs/standards/idioms.md` and SF-10 in `docs/standards/schema-first.md`): an
-  emptiness rule on data is the schema's check where the data comes in (SF-10, no law of its own); every other
-  emptiness test is `A.isReadonlyArrayEmpty`, `A.isReadonlyArrayNonEmpty`, `Str.isEmpty` or `Str.isNonEmpty`, never a
-  `.length` against zero or one, a `.length` as a condition or a comparison with `""` (`empty-checks:check`); and every
-  module opens with a JSDoc header closed by `@packageDocumentation`, never a `//` comment, every source module with
-  one (`module-headers:check`). Both read the vendored ui components too. And every list method the type-check's
-  `preferEffectArray` leaves alone (`.includes`, `.slice`, `.at`, `.indexOf`, `.lastIndexOf`, `.sort`, `.reverse`,
-  `.concat`, and `Array.from`/`Array.of`) is an `effect/Array` call (`native-arrays:check`, ID-3), outside the vendored
-  ui components and the `.mjs` scripts. No law has a ledger (goals/idiom-rules emptied and deleted the first two, the
-  third came in with none): every place is refused but the named exceptions in each law's source,
-  `empty-checks:check`'s two, each a `.length` on a value that is not a list, and `native-arrays:check`'s three, the
-  files that scan a file's bytes. Given files (`bun run beep laws empty-checks <file>…`), each reads only those, and
-  in a Claude Code session all three read each file as it is edited and name the new line
-  and what to write (`bun run beep hook idioms`, beside `hook defaults`).
-  These idiom rules refuse. The idiom hints (`bun run beep hook schema-idiom`) and the idiom indexes (`bun run beep
-  schema-idioms`, `bun run beep effect-idioms`) are not laws: they advise, and only `index --check`, which compares a
-  committed index with what it would generate, exits non-zero, when that index is stale.
 - **Failures** (Benjamin, 2026-11-29; `docs/standards/errors.md`, goals/failures-said): a cause reaches words whole,
   through `failureOf` or `sayCause` of `@inventory/client/SayError.rules` or `toastCause` of
   `@inventory/client/Toast.browser`, never through `Cause.squash`, which
@@ -153,10 +132,90 @@ copied tests included, with no override.
   ledger, only `runs:check` has an exception (the reader worker, `packages/catalog/web/src/internal/reader.worker.ts`,
   which has no page), and none but `die:check` reads a test. Given files (`bun run beep laws squash <file>…`),
   each reads only those, and in a Claude Code session each reads each file as it is edited (`bun run beep hook idioms`).
+- **Failures stay typed**: errors a caller can act on are `Schema.TaggedError`s (no class extending `Error`); no
+  `try/catch` in a generator, no `async` function, no `new Promise`; `Effect.try` and `Effect.tryPromise` always have
+  a `catch` that returns a typed error. The global `Error` is refused in an Effect's failure channel and in a `catch`
+  callback (`globalErrorInEffectFailure`, `globalErrorInEffectCatch`); the type-check reads no `throw` in plain code,
+  so `throw:check` refuses every `throw` statement ([no throw statement](standards/no-throw.md)). No Promise is
+  written (`promises:check`). The law reads every code file git would commit outside `.agents/`, the scratchpad
+  and `vendor/` by name, with oxlint's typed rules, and with TypeScript's checker. The checker refuses a Promise
+  expression that no slot's own type asks for. Only the files `promiseEntryPoints` names may run an Effect as a Promise
+  and name its type. These include the Worker's and the browser's roots, Better Auth's hooks and Web Locks in
+  `Locks.browser.ts` (Benjamin, 2026-11-29).
+- **Idioms** (Benjamin, 2026-11-29; `docs/standards/idioms.md` and SF-10 in `docs/standards/schema-first.md`): an
+  emptiness rule on data is the schema's check where the data comes in (SF-10, no law of its own); every other
+  emptiness test is `A.isReadonlyArrayEmpty`, `A.isReadonlyArrayNonEmpty`, `Str.isEmpty` or `Str.isNonEmpty`, never a
+  `.length` against zero or one, a `.length` as a condition or a comparison with `""` (`empty-checks:check`); and every
+  module opens with a JSDoc header closed by `@packageDocumentation`, never a `//` comment, every source module with
+  one (`module-headers:check`). Both read the vendored ui components too. And every list method the type-check's
+  `preferEffectArray` leaves alone (`.includes`, `.slice`, `.at`, `.indexOf`, `.lastIndexOf`, `.sort`, `.reverse`,
+  `.concat`, and `Array.from`/`Array.of`) is an `effect/Array` call (`native-arrays:check`, ID-3), outside the vendored
+  ui components and the `.mjs` scripts. No law has a ledger (goals/idiom-rules emptied and deleted the first two, the
+  third came in with none): every place is refused but the named exceptions in each law's source,
+  `empty-checks:check`'s two, each a `.length` on a value that is not a list, and `native-arrays:check`'s three, the
+  files that scan a file's bytes. Given files (`bun run beep laws empty-checks <file>…`), each reads only those, and
+  in a Claude Code session all three read each file as it is edited and name the new line
+  and what to write (`bun run beep hook idioms`, beside `hook defaults`).
+  These idiom rules refuse. The idiom hints (`bun run beep hook schema-idiom`) and the idiom indexes (`bun run beep
+  schema-idioms`, `bun run beep effect-idioms`) are not laws: they advise, and only `index --check`, which compares a
+  committed index with what it would generate, exits non-zero, when that index is stale.
+- **Indexing can miss**: `rows[0]` is `T | undefined`. Take it as an Option: `A.head(rows)`, `A.get(rows, i)`.
+- **No check is turned off in code of ours** (goals/reference-grade, step 7): no comment turns a linter's rule off
+  (`oxlint-disable` or `eslint-disable`, for a line, the next one or the file) and none the compiler's (`@ts-ignore`,
+  `@ts-nocheck`), in any code file under `apps/` and `packages/`, tests included (`silenced:check`,
+  `bun run beep laws silenced`). `@ts-expect-error` passes: it is a test of the types. A rule's exception is written
+  where the rule is set, an `overrides` entry of the package's `.oxlintrc.json` (`@inventory/form` and
+  `@inventory/review`), and `LintOverrides.test.ts` holds each restated list equal to the atoms rule's but for its one
+  exception. The one folder left out is the components copied into `packages/foundation/ui-system/ui/src/components/`,
+  kept as their registry wrote them. A cast (`as unknown as`) is the assertion ban's; the kit's eight are listed for
+  beep-effect (`goals/package-quality-loop/beep-effect.md`).
+- **Nothing that differs or throws on Workers**: no bare `fetch`, `JSON.parse`/`JSON.stringify`, `process.env`,
+  `setTimeout`, and no Node built-in import. Use `Effect.tryPromise` at the edge of a Promise API.
+- **Numbers** in Schemas are `Schema.Finite` or `Schema.Int`, never `Schema.Number`. Decode inside an Effect with
+  the Effect decoders, not `decodeSync`.
+- **Optional properties**: never pass `undefined` for an optional property. In our own types there is none but a
+  React component's props: the field is an `Option`. Where another library's API has one, spread it from the Option:
+  `...O.match(x, { onNone: () => ({}), onSome: (x) => ({ x }) })`.
+- **Shapes** (Benjamin, 2026-11-29; `docs/standards/shapes.md` and SF-9 in `docs/standards/schema-first.md`): a
+  service's shape is a named `XShape` interface and each layer names its members, `const member: XShape["member"] = …`
+  then `return X.of({ member, … })`, a helper returning `XShape` or a `Pick` of it ends `return { member, … }` the
+  same way, and an endpoint group names each endpoint as a `const` (`service-shape:check`); every `Effect.fn` and `Effect.fnUntraced` generator
+  states `Effect.fn.Return<A, E, R>`, and no function returns `Effect.gen(…)` but is written `Effect.fn` or
+  `Effect.fnUntraced` (`fn-return:check`); every named generator of two values or more is `dual`, its
+  subject first, and so is every function of two values or more but a React hook and a callback handed to a call
+  (at module scope or inside another function, a class's static or instance member, an own object's member), and
+  every function type of two values or more we declare is written as its two signatures (`dual:check`, beside its
+  older rule on helpers that name their subject; goals/dual-everywhere emptied and deleted the plain functions'
+  ledger); every exported schema
+  exports its type and a written-out `Encoded` under its own name, and no code writes `typeof X.Type` or
+  `typeof X.Encoded` but R4's own line and the drift test (`schema-types:check`); no named `S.Struct` or
+  `S.TaggedStruct`, each an `S.Opaque` class (`opaque-structs:check`); and each package whose schemas write `Encoded`
+  out has a generated `test/Encoded.types.test.ts`, git-ignored and written by `//#encoded:write` before its
+  type-check, which is the gate (`bun run beep laws encoded --write` writes them by hand).
+  goals/shape-rules emptied their ledgers and deleted them (2026-11-29), so each refuses every place but the
+  exceptions named in its source (`ShapeRules.check.ts`, `Shapes.check.ts`); adding one is Benjamin's.
 - **Site Worker OTLP export uses the stage's collector rule.** Supply the same optional collector and secret
   authorization as the model Worker. Use the one stage trace sampling rate for the site Worker's OTLP traces and
   Cloudflare's head sampling. Keep exporter I/O in the request that owns it and schedule a bounded flush with
   `waitUntil`. The Worker telemetry tests exercise authorization, sampling and the deadline with a stand-in.
+- **The package quality loop's four laws** (Benjamin, 2026-12-01; explorations/ideal-architecture, "four law
+  candidates start as laws"; `Laws/LoopLaws.check.ts`). The loop saw each pattern in three packages or more. A test
+  narrows a `Result`, an `Exit` or an `Option` with the assert of `@effect/vitest/utils` that names the expected
+  value, never `assertTrue(Result.isSuccess(x))` (and `assertFalse`, of `isSuccess`, `isFailure`, `isSome` and
+  `isNone`) nor `expect(O.isSome(x)).toBe(true)` (or `false`, for a guard of `Result`, `Exit`, `Option`, `Schema` or
+  `Predicate`) (`test-asserts:check`). An `O.match` whose `onSome` is `identity` or `(a) => a` is a fallback: the
+  defaults law counts it as one wherever it reads, beside `getOrElse` (Benjamin, 2026-12-01, "an O.match identity is a
+  fallback"), and where it does not read (packages/tooling, the kit's vendored folders, `apps/inventory/cli`:
+  `defaultsReads`) it is written `O.getOrElse` (`option-identity:check`). A named set of words is a `LiteralKit` and its type, never a type
+  alias that is a union of string literals; an alias inside a `declare namespace`, where a schema's encoded side is
+  written out, is not read (`literal-aliases:check`). A test body that runs a generator is
+  `Effect.fnUntraced(function* () { … })`, never an arrow that gives back `Effect.gen(…)` or
+  `Effect.scoped(Effect.gen(…))` (`test-bodies:check`). The first and the last read only tests (`isTest`). Each reads
+  the syntax tree, so a word in a comment or a string is no place. Each leaves out what the shapes laws leave out, and
+  the kit's hashed files. Each has a ledger of the places on 2026-12-01 (`ledgers/<law>.json` in each package: 707,
+  44, 33 and 64), and the number only falls. What they do not see, each passed as no place: a guard called through
+  another name, `expect(...).toEqual(true)`, an `O.match` reached through a helper, a union alias
+  that mixes a literal with another type, and a test body that is a named function declared elsewhere.
 - **Time in a test is `TestClock`'s** (Benjamin, 2026-11-29; `docs/standards/engineering.md`, "Tests",
   goals/test-services): no test waits in real time, through `Effect.sleep` or a call of `setTimeout` (bare or through
   `globalThis`, `window` or `self`), and no source reads the wall clock through `DateTime.nowUnsafe`, which `TestClock`
@@ -177,77 +236,18 @@ copied tests included, with no override.
   branch adds is refused, compared with main's as the bans' ledgers are; a place it lets through for good is a named exception
   in its source (`waitsExceptions` in `Laws/Waits.check.ts`), with its reason. It names none yet, and adding one is
   Benjamin's decision.
-- **A typed value is decoded or proved** (Benjamin, 2026-11-30 and 2026-12-01; `docs/standards/schema-first.md`,
-  SF-11; goals/reference-grade, step 5): no property named `disableChecks` outside a schema's decode, that is the
-  `decode` of `S.decodeTo`, `S.decode` or a `SchemaTransformation`, in any code file under `apps/` and `packages/`
-  that is not a test (`unchecked:check`, `bun run beep laws unchecked`). The law reads the syntax tree, so the word in
-  a comment or a string is no place; the kit's hashed files and every test are left out. What it does not see is in
-  the header of `Laws/internal/uncheckedCode.ts`. Its ledger (`ledgers/unchecked.json`, in each package) held 214
-  places in 67 files on 2026-12-01, compared with main's as the bans' ledgers are, and only falls.
-- **A defect is named at its place** (decided for Benjamin by the orchestrator, 2026-12-01;
-  `docs/standards/errors.md`; goals/reference-grade, step 6): no `Effect.orDie` or `Effect.orDieWith` in any code file
-  under `apps/` and `packages/` that is not a test (`or-die:check`, `bun run beep laws or-die`). A failure a person can
-  meet is a typed failure the screen words; one right code or a good deploy rules out is caught by its tag and answered
-  with `Effect.die(Invariant.make({ message }))`, which `die:check` reads. The law reads the syntax tree, so the words
-  in a comment or a string are no place; the kit's hashed files and every test are left out. What it does not see is
-  in the header of `Laws/internal/orDieCode.ts`. Its ledger (`ledgers/or-die.json`, in each package) held 158 places
-  in 56 files on 2026-12-01, compared with main's as the bans' ledgers are, and only falls.
-- **A union is told apart by its own match** (Benjamin, 2026-11-30, "unions:check holds SF-6 and the census closes
-  the rest"; `docs/standards/schema-first.md`, SF-6; goals/schema-and-unions, step 3): in any code file under `apps/`
-  and `packages/` that is not a test, no `switch` (one on a `_tag` is `tags:check`'s), no discriminator (`kind`,
-  `type`, `status`, `state`, `mode`, `variant`, `step`, `outcome`) compared by hand with a word some schema declares
-  (`LiteralKit`, `S.Literal`, `S.Literals`, `S.tag`, `S.TaggedStruct`'s tag), and no `S.Union` with a struct or class
-  member that no `S.toTaggedUnion` closes (`unions:check`, `bun run beep laws unions`). The law reads the syntax tree;
-  tests, the vendored ui components and hooks and the kit's hashed files are left out. What it does not see is in the
-  header of `Laws/internal/unionsCode.ts`. Its ledger (`ledgers/unions.json`, in each package) held 229 places in 88
-  files on 2026-12-01, and 164 in 75 once step 4 had cleared review's. It is compared with main's as the bans' ledgers are, and only falls: each package's lane takes its
-  lines off. A hidden sum and a sentinel are no parser's: the census of goals/schema-and-unions holds them.
-- **No check is turned off in code of ours** (goals/reference-grade, step 7): no comment turns a linter's rule off
-  (`oxlint-disable` or `eslint-disable`, for a line, the next one or the file) and none the compiler's (`@ts-ignore`,
-  `@ts-nocheck`), in any code file under `apps/` and `packages/`, tests included (`silenced:check`,
-  `bun run beep laws silenced`). `@ts-expect-error` passes: it is a test of the types. A rule's exception is written
-  where the rule is set, an `overrides` entry of the package's `.oxlintrc.json` (`@inventory/form` and
-  `@inventory/review`), and `LintOverrides.test.ts` holds each restated list equal to the atoms rule's but for its one
-  exception. The one folder left out is the components copied into `packages/foundation/ui-system/ui/src/components/`,
-  kept as their registry wrote them. A cast (`as unknown as`) is the assertion ban's; the kit's eight are listed for
-  beep-effect (`goals/package-quality-loop/beep-effect.md`).
-- **The package quality loop's four laws** (Benjamin, 2026-12-01; explorations/ideal-architecture, "four law
-  candidates start as laws"; `Laws/LoopLaws.check.ts`). The loop saw each pattern in three packages or more. A test
-  narrows a `Result`, an `Exit` or an `Option` with the assert of `@effect/vitest/utils` that names the expected
-  value, never `assertTrue(Result.isSuccess(x))` (and `assertFalse`, of `isSuccess`, `isFailure`, `isSome` and
-  `isNone`) nor `expect(O.isSome(x)).toBe(true)` (or `false`, for a guard of `Result`, `Exit`, `Option`, `Schema` or
-  `Predicate`) (`test-asserts:check`). An `O.match` whose `onSome` is `identity` or `(a) => a` is a fallback: the
-  defaults law counts it as one wherever it reads, beside `getOrElse` (Benjamin, 2026-12-01, "an O.match identity is a
-  fallback"), and where it does not read (packages/tooling, the kit's vendored folders, `apps/inventory/cli`:
-  `defaultsReads`) it is written `O.getOrElse` (`option-identity:check`). A named set of words is a `LiteralKit` and its type, never a type
-  alias that is a union of string literals; an alias inside a `declare namespace`, where a schema's encoded side is
-  written out, is not read (`literal-aliases:check`). A test body that runs a generator is
-  `Effect.fnUntraced(function* () { … })`, never an arrow that gives back `Effect.gen(…)` or
-  `Effect.scoped(Effect.gen(…))` (`test-bodies:check`). The first and the last read only tests (`isTest`). Each reads
-  the syntax tree, so a word in a comment or a string is no place. Each leaves out what the shapes laws leave out, and
-  the kit's hashed files. Each has a ledger of the places on 2026-12-01 (`ledgers/<law>.json` in each package: 707,
-  44, 33 and 64), and the number only falls. What they do not see, each passed as no place: a guard called through
-  another name, `expect(...).toEqual(true)`, an `O.match` reached through a helper, a union alias
-  that mixes a literal with another type, and a test body that is a named function declared elsewhere.
-- **Nothing that differs or throws on Workers**: no bare `fetch`, `JSON.parse`/`JSON.stringify`, `process.env`,
-  `setTimeout`, and no Node built-in import. Use `Effect.tryPromise` at the edge of a Promise API.
-- **Numbers** in Schemas are `Schema.Finite` or `Schema.Int`, never `Schema.Number`. Decode inside an Effect with
-  the Effect decoders, not `decodeSync`.
-- **Effect 4 only**: an API that Effect 4 removed or renamed is an error.
-- **Effect's collections, never `Map` or `Set`** (Benjamin, 2026-11-29; `collections:check`, `bun run beep laws
-  collections [file…]`): in every code file git would commit, scripts, `.mjs` and the vendored kit included, as a value
-  (`new Map`, `Set(…)`, `Map.groupBy`, `x instanceof Set`, `globalThis.Map`) or as a type (`Map`, `Set`, `ReadonlyMap`,
-  `ReadonlySet`). `HashMap` and `HashSet` for a value handed on (React state and atoms included), `MutableHashMap` and
-  `MutableHashSet` for one a function fills, or a `Record` keyed by text, or `A.dedupe`. `WeakMap` and `WeakSet` stay
-  where an entry must go with its key (Effect has no weak collection), holding no native collection. Two differences
-  bite when one is moved: `HashMap` and `HashSet` keep **no insertion order** (`MutableHashMap` and `MutableHashSet`
-  do, as they iterate a native `Map` inside), so where a value handed on is shown in order (files in the order added,
-  steps on the page) keep an ordered `ReadonlyArray` and look up in it, or keep the order beside the lookup; and Effect's `Equal` and `Hash` are **structural for every object** that does not
-  implement `Equal`, so two distinct objects with the same fields (two `File`s, two empty sets of listeners) are one
-  key: key by a primitive id, or mark the object with `Equal.byReferenceUnsafe`. The law has no ledger; its one named
-  exception (`collectionsSpec` in `Laws/Collections.check.ts`) is Oxigraph's solutions, which the library returns as a
-  native `Map`. Adding one is Benjamin's decision. In a Claude Code session it reads each file as it is edited
-  (`bun run beep hook idioms`).
+- **Type assertions**: decode application values with a Schema, narrow with a guard, or use a checked type annotation.
+  The only compiler claim written here is inside `unsafeAssert<T>(value, "reason")` from `@beep/unsafe-assert`
+  (`packages/foundation/typing/unsafe-assert`), a dependency-free foundation package owned here, outside the hashed
+  kit. Use it only for a library typing gap that cannot be expressed by the library's types. It performs no runtime
+  check. Each call needs an approved, nonempty string-literal reason in
+  `ledgers/unsafe-asserts.json` of the package that holds the file, counted by file and exact reason. `assertions:check` refuses
+  unlisted calls, stale entries, indirect helper values and counts or reasons added against the branch's base, even when source and ledger
+  change together. The first ledger is a proposal for Benjamin's approval; later approvals only decrease. Fewer than
+  15 calls are allowed. `cast` of `effect/Function` is the same claim made as a call (its target type inferred, no
+  reason given), which the lint rule does not see: `assertions:check` refuses any import, re-export or namespace use
+  of it outside the hashed kit. The old `assertions.json` stays as a migration receipt; an own file removed from the old
+  override must hold zero assertions. The vendored kit and registry lists retain their existing accounting.
 
 **Also enforced, beyond the list above** (the full profile): the Effect modules for strings, arrays and records
 (`A`, `Str` and `R`, imported as `docs/standards/effect-imports.md` says: `A.map(xs, f)`, `A.findFirst` (an Option),
