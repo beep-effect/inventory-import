@@ -45,7 +45,7 @@ export const loadChunk = <A>(load: ChunkLoad<A>): Effect.Effect<A, ChunkNotLoade
 
 /**
  * Fetches a chunk ahead of its use, so it is here when asked for. A chunk that does not load is logged at Debug and
- * dropped: nothing is lost, the place that uses it says so when it asks (`lazyScreen`, `loadChunk`), and no rejection
+ * dropped: nothing is lost, the place that uses it says so when it asks (`LazyScreen`, `loadChunk`), and no rejection
  * goes unhandled.
  *
  * @example prefetchChunk(() => import("./ReviewStep.screen.tsx"))

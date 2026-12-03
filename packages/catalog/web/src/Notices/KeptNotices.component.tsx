@@ -15,7 +15,7 @@ import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/al
 import { Button } from "@inventory/ui/components/button"
 
 import { dismissNotice, notices } from "./Notices.atoms.ts"
-import { noticeWords } from "./Notices.rules.ts"
+import { noticeSentence } from "./Notices.rules.ts"
 
 /**
  * What became of the person's unsaved decisions while this tab was away, above whatever page is shown: taken up by
@@ -30,7 +30,7 @@ export function KeptNotices() {
     // A few lines at most, never over the page: many of them scroll in their own room.
     <div className="max-h-1/3 flex-none overflow-y-auto">
       {A.map(said, (notice) => {
-        const words = noticeWords(notice)
+        const words = noticeSentence(notice)
         return (
           <Alert
             key={`${words.title}:${notice.importId}`}
