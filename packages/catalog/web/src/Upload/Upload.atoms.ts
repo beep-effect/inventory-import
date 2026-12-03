@@ -30,7 +30,6 @@ import { data, droppedFiles, query } from "@beep/browser/Dom.browser"
 import { browserZoneHeaders } from "@beep/locale/ReaderRequest"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
@@ -49,8 +48,8 @@ import { FileMoved } from "@inventory/client/File.browser"
 import { request } from "@inventory/client/Http.browser"
 import { beforeOwnSwitch, keptOfMember, memberKey, ofMember } from "@inventory/client/Member.atoms"
 import { askWhoIsSignedIn, onceSignedInKnown } from "@inventory/client/Member.runtime"
-import { failureOf, sayError } from "@inventory/client/SayError.rules"
-import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import { failureOf, isTransient, sayError } from "@inventory/client/SayError.rules"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { MemberKey } from "@inventory/kernel/Member"
 import { sameMemberKey } from "@inventory/kernel/Member"
@@ -129,15 +128,9 @@ const staged = <A, E>(answer: Effect.Effect<Result.Result<A, FileProblem>, E>): 
 /** Pieces sent at once. Three keeps the network busy without queueing work on a server that writes one at a time. */
 const inFlight = 3
 
-/** Errors that say something about the request itself; sending it again would get the same answer. */
-const final = S.Union([UploadNotFound, Forbidden, NotSignedIn, ReadFailed, LeftBehind, FileMoved, ChunkNotLoaded]).pipe(
-  S.toTaggedUnion("_tag")
-)
-const transient = (error: unknown): boolean => !S.is(final)(error)
-
 /** A request that failed on the network or with a server error is tried three more times, waiting longer each time. */
 const retrying = <A, E>(effect: Effect.Effect<A, E>) =>
-  effect.pipe(Effect.retry({ schedule: Schedule.exponential("400 millis"), times: 3, while: transient }))
+  effect.pipe(Effect.retry({ schedule: Schedule.exponential("400 millis"), times: 3, while: isTransient }))
 
 /**
  * Where the upload of this tab stands: kept for the page, as the upload carries on across pages. What the last one said

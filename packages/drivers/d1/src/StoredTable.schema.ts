@@ -16,10 +16,8 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
-import { $D1Id } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import { sqlText } from "./internal/sqlText.ts"
-
-const $I = $D1Id.create("StoredTable")
 
 /**
  * A name SQLite reads without regard to case (a declared type, a collation, a foreign key's action), upper-cased as
@@ -29,7 +27,7 @@ const $I = $D1Id.create("StoredTable")
  */
 export const SqlWord = S.String.pipe(
   S.decodeTo(S.String, { decode: SchemaGetter.toUpperCase(), encode: SchemaGetter.passthrough() }),
-  $I.annoteSchema("SqlWord", { description: "A word SQLite reads without regard to case, upper-cased" })
+  $I.annotate("SqlWord", { description: "A word SQLite reads without regard to case, upper-cased" })
 )
 
 /**
@@ -60,7 +58,7 @@ export const SqlText = S.String.pipe(
     decode: SchemaGetter.transform(sqlText([])),
     encode: SchemaGetter.passthrough()
   }),
-  $I.annoteSchema("SqlText", { description: "A piece of SQL in one written form" })
+  $I.annotate("SqlText", { description: "A piece of SQL in one written form" })
 )
 
 /**
@@ -97,7 +95,7 @@ export class StoredColumn extends S.Opaque<StoredColumn, { readonly brand: uniqu
     primaryKey: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
       S.annotateKey({ description: "The column's place in the primary key, from 1. 0: not in the primary key" })
     )
-  }).pipe($I.annoteSchema("StoredColumn", { description: "One column of a stored table" }))
+  }).pipe($I.annotate("StoredColumn", { description: "One column of a stored table" }))
 ) {}
 
 /**
@@ -138,7 +136,7 @@ export class StoredForeignKey extends S.Opaque<StoredForeignKey, { readonly bran
       S.annotateKey({ description: "What changing the parent row's key does: NO ACTION unless one is named" }),
       S.withDecodingDefaultKey(Effect.succeed("NO ACTION"))
     )
-  }).pipe($I.annoteSchema("StoredForeignKey", { description: "One foreign key of a stored table" }))
+  }).pipe($I.annotate("StoredForeignKey", { description: "One foreign key of a stored table" }))
 ) {}
 
 /**
@@ -176,7 +174,7 @@ export const IndexPart = S.TaggedUnion({
     sql: SqlText.pipe(S.annotateKey({ description: "The expression, in its written form" })),
     descending: S.Boolean.pipe(S.annotateKey({ description: "Whether the index holds it in descending order" }))
   }
-}).pipe($I.annoteSchema("IndexPart", { description: "One part of an index: a column or an expression" }))
+}).pipe($I.annotate("IndexPart", { description: "One part of an index: a column or an expression" }))
 
 /**
  * The decoded value of `IndexPart`.
@@ -228,7 +226,7 @@ export class StoredIndex extends S.Opaque<StoredIndex, { readonly brand: unique 
       S.annotateKey({ description: "A partial index's condition, in its written form. None: every row" }),
       S.OptionFromOptionalKey
     )
-  }).pipe($I.annoteSchema("StoredIndex", { description: "One index made by CREATE INDEX" }))
+  }).pipe($I.annotate("StoredIndex", { description: "One index made by CREATE INDEX" }))
 ) {}
 
 /**
@@ -255,7 +253,7 @@ export class StoredUnique extends S.Opaque<StoredUnique, { readonly brand: uniqu
     columns: S.NonEmptyArray(S.String.pipe(S.annotateKey({ description: "One column of the constraint" }))).pipe(
       S.annotateKey({ description: "The columns that are unique together, in order" })
     )
-  }).pipe($I.annoteSchema("StoredUnique", { description: "One UNIQUE constraint of a stored table" }))
+  }).pipe($I.annotate("StoredUnique", { description: "One UNIQUE constraint of a stored table" }))
 ) {}
 
 /**
@@ -282,7 +280,7 @@ export class StoredCheck extends S.Opaque<StoredCheck, { readonly brand: unique 
       S.OptionFromOptionalKey
     ),
     sql: SqlText.pipe(S.annotateKey({ description: "The condition, in its written form" }))
-  }).pipe($I.annoteSchema("StoredCheck", { description: "One CHECK of a stored table" }))
+  }).pipe($I.annotate("StoredCheck", { description: "One CHECK of a stored table" }))
 ) {}
 
 /**
@@ -312,7 +310,7 @@ export class StoredTable extends S.Opaque<StoredTable, { readonly brand: unique 
     uniques: S.Array(StoredUnique).pipe(S.annotateKey({ description: "The UNIQUE constraints, in a fixed order" })),
     checks: S.Array(StoredCheck).pipe(S.annotateKey({ description: "The checks, in a fixed order" })),
     withoutRowid: S.Boolean.pipe(S.annotateKey({ description: "Whether the table is WITHOUT ROWID" }))
-  }).pipe($I.annoteSchema("StoredTable", { description: "A stored table: columns, keys, indexes and checks" }))
+  }).pipe($I.annotate("StoredTable", { description: "A stored table: columns, keys, indexes and checks" }))
 ) {}
 
 /**

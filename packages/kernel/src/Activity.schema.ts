@@ -146,6 +146,7 @@ export class Activity extends Model.Class<Activity>($I.id("Activity"))(
 
 /** The audit line as encoded by the Activity read model. */
 export declare namespace Activity {
+  /** The audit entry carried by Confirm and Take Back write commands. */
   export interface Encoded {
     readonly id: string
     readonly organizationId: string

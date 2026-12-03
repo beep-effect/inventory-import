@@ -72,6 +72,7 @@ export const sayOutcomeReason =
       ? fitReasonText(words)(A.map(reason.reasons, words.say(rowReasons)))
       : words.say(reason, reviewFailures)
 
+/** Render a row outcome reason for a reader using the English catalog. */
 export const englishOutcomeReason = (reason: OutcomeReason | string): string =>
   typeof reason === "string" ? reason : sayOutcomeReason(englishWords)(reason)
 

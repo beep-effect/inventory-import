@@ -115,6 +115,7 @@ class ReversedAsked extends S.Opaque<ReversedAsked, { readonly brand: unique sym
  * @since 0.0.0
  */
 const outcomeColumns = { ...BatchOutcome.fields, decidedBy: S.fromJsonString(DecidedBy) }
+/** An import outcome read from D1 in either the recorded or historical format. */
 export const StoredOutcome = S.Union([
   S.Struct({ ...outcomeColumns, reasonFormat: storedFormat.current, reason: S.fromJsonString(OutcomeReason) }),
   S.Struct({

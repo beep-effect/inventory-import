@@ -114,7 +114,9 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   screens (`web`), the slow tests with the live one and the data grid (`slow`), every other package task (`rest`,
   `bun run beep check packages`) and the root laws (`laws`, `bun run beep check laws`, on every change, documents
   included); the job the rule on main requires waits for them, and each job keeps turbo's own time for every task
-  with the run (`goals/ci-speed`). The laws are the one exception to two at a time: no law starts a test worker but `patches:prove`, one test file at a time,
+  with the run (`goals/ci-speed`). The laws matrix gives the five documentation ledgers a runner of their own.
+  It runs `check laws --shard documentation` two tasks at a time and compares the restored findings again when a push has a ledger base.
+  The other runner uses `check laws --shard root`. Those laws are the exception to two at a time: no law starts a test worker but `patches:prove`, one test file at a time,
   most read every code file on one core, and turbo's own ten at once keeps the four cores busy (109 to 169 s for
   all of them on CI, from the documents-only runs that ran them alone). On a pull request, while no cache is shared, the longest properties run fewer times (`PROPERTY_RUNS=short`, read in
   `vitest.shared.ts` and hashed by the `test` task); a push to main and the nightly leave it unset and run today's
@@ -130,7 +132,7 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   `DECISIONS.md`, 2026-11-22).
 - **Off CI, a check is as wide as its host allows, never a fixed count.** Every check that starts turbo goes through
   the check's runner (`check changed`, `check laws`, `check packages`, `check types`, `check proofs`, and the tiers
-  `bun run check`, `check:ci` and `check:full`), which gives each turbo run two widths: the tasks turbo starts at once
+  `bun run check`, `bun run beep check run --tier ci` and `bun run check:full`), which gives each turbo run two widths: the tasks turbo starts at once
   (`--concurrency`) and the workers each vitest run starts (`VITEST_MAX_WORKERS`, set for every task; vitest reads no percentage from it, so `50%` there is passed over). Each is taken,
   first found: a width the caller gave (`-- --concurrency=<n>`, and CI's above), the environment (`TURBO_CONCURRENCY`,
   `VITEST_MAX_WORKERS`, each on its own), the host's budget file (`~/.config/beep/host-budget.json`,

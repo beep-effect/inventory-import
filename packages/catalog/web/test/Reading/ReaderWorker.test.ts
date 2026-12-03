@@ -77,6 +77,7 @@ const failing = (reason: unknown) =>
 const readIn = Effect.fn("test.readIn")(function* (input: {
   readonly csv: CsvChunk
   readonly file: File
+  readonly request?: unknown
 }): Effect.fn.Return<ReadonlyArray<ReadMessage>, ModuleNotLoaded> {
   scope.posted.length = 0
   vi.resetModules()
@@ -102,7 +103,7 @@ const readIn = Effect.fn("test.readIn")(function* (input: {
   scope.listen((message) => {
     if (isLast(message)) Deferred.doneUnsafe(finished, Effect.void)
   })
-  onmessage.value({ data: request })
+  onmessage.value({ data: "request" in input ? input.request : request })
   yield* Deferred.await(finished)
   return A.filter(scope.posted, (message): message is ReadMessage => !ReadMessage.$is("Progress")(message))
 })
@@ -120,6 +121,16 @@ const onlyOne = <Tag extends ReadMessage["_tag"]>(input: {
 const csvFile = () => new File(["SKU,Item\nBRK-040,Steel bracket\n"], "items.csv")
 
 describe("the reader worker", () => {
+  it.effect(
+    "says to choose the selected file again when the request has no filename",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded> {
+      const messages = yield* readIn({ csv: "Built", file: new File([], "unused.csv"), request: null })
+      expect(A.map(A.filter(messages, ReadMessage.$is("Crashed")), (message) => message.message)).toEqual([
+        "We couldn’t open the selected file. Choose it again."
+      ])
+    })
+  )
+
   it.effect(
     "posts the decoded head and one row of the CSV in order",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ModuleNotLoaded> {

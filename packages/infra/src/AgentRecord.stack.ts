@@ -14,6 +14,7 @@ import * as Secrets from "alchemy/Secrets"
 import { opEnvReferences } from "./OpReferences.stack.ts"
 
 const rebuildName = "AGENT_RECORD_REBUILD"
+const eraseName = "AGENT_RECORD_ERASE"
 const adminName = "AGENT_RECORD_ADMIN"
 
 /** The ingest Worker and its private bucket. */
@@ -22,12 +23,15 @@ export default Alchemy.Stack(
   {
     providers: Cloudflare.providers(),
     state: Cloudflare.state(),
-    secrets: [Secrets.DotEnv(), opEnvReferences(() => [adminName, rebuildName])]
+    secrets: [Secrets.DotEnv(), opEnvReferences(() => [adminName, rebuildName, eraseName])]
   },
   Effect.gen(function* () {
     const bucket = yield* Cloudflare.R2.Bucket("Evidence")
     const admin = yield* Config.Redacted(adminName)
     const rebuild = yield* Config.Redacted(rebuildName)
+    const erase = yield* Config.Redacted(eraseName)
+    const erasePerson = yield* Config.String("ERASE_PERSON")
+    const eraseMachine = yield* Config.String("ERASE_MACHINE")
     const from = yield* Config.String("QUIET_FROM")
     const to = yield* Config.String("QUIET_TO")
     const email = yield* Cloudflare.Email.SendEmail("QUIET_EMAIL", {
@@ -40,6 +44,9 @@ export default Alchemy.Stack(
       crons: ["0 9 * * *"],
       env: {
         EVIDENCE: bucket,
+        AGENT_RECORD_ERASE: erase,
+        ERASE_PERSON: erasePerson,
+        ERASE_MACHINE: eraseMachine,
         AGENT_RECORD_ADMIN: admin,
         AGENT_RECORD_REBUILD: rebuild,
         QUIET_EMAIL: email,

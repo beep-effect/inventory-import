@@ -22,8 +22,7 @@ import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/Ta
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 
 import { takenPartsSentence } from "../Review/TakeBack.rules.ts"
-import type { RowDecision } from "./Draft.state.ts"
-import { sameDecision } from "./Draft.state.ts"
+import { sameDecision } from "./Draft.rules.ts"
 import type { LineShown } from "./DraftHolds.rules.ts"
 import { linesAtOnce } from "./LeftOver.data.ts"
 import { Asked } from "./values/Asked.value.ts"
@@ -34,6 +33,7 @@ import { LinePick } from "./values/LinePick.value.ts"
 import { LinesAction } from "./values/LinesAction.value.ts"
 import type { Named } from "./values/Named.value.ts"
 import { Side } from "./values/Side.value.ts"
+import type { RowDecision } from "./values/State.value.ts"
 
 const label = (field: string): string =>
   O.match(R.get<string, string>(fieldLabels, field), { onNone: () => field, onSome: identity })

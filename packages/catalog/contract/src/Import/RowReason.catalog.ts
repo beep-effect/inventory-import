@@ -256,9 +256,17 @@ export const maxSentence = 600
  * "…" (the start of the sentence, not of a value, so no length is given), and a sentence that would then still pass the
  * bound is left off, with every one after it, and the reason ends by saying how many.
  *
+ * **Example** (Joining two row reasons)
+ *
+ * ```ts
+ * import { englishWords, fitReasonText } from "@inventory/catalog-contract/Import/RowReason.catalog"
+ *
+ * const fit = fitReasonText(englishWords)
+ * fit(["Name is empty.", 'Category "Misc" is not one of the 5 categories.'])
+ * // => 'Name is empty. Category "Misc" is not one of the 5 categories.'
+ * ```
+ *
  * @category formatting
- * @example fitted(["Name is empty.", 'Category "Misc" is not one of the 5 categories.'])
- * // 'Name is empty. Category "Misc" is not one of the 5 categories.'
  */
 export const fitReasonText =
   (words: WordsShape) =>

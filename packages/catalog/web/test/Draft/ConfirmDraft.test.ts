@@ -38,7 +38,7 @@ import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAcce
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { draftOf } from "@inventory/catalog-web/Draft/Draft.atoms"
-import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
+import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
 import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import {
   confirmHeldBackOf,
@@ -142,7 +142,7 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
       registry.mount(importViewShownOf(id))
       registry.mount(reviewLocalOf(id))
       registry.mount(followDraftOf(id))
-      const happened = (event: DraftEvent) => registry.set(draftEventsOf(id), event)
+      const happened = (event: DraftState.Message) => registry.set(draftEventsOf(id), event)
       return {
         registry,
         atRevision,
@@ -154,8 +154,9 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
           A.map(confirms, ({ payload: { revision, madeOn, set, clear } }) => ({ revision, madeOn, set, clear })),
         pressed: () => A.map(confirms, ({ payload: { commandId, seen, shown } }) => ({ commandId, seen, shown })),
         keptAlive: () => A.map(confirms, (confirm) => confirm.keptAlive),
-        decide: (rowId: string) => happened(DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(out) } })),
-        press: () => happened(DraftEvent.cases.ConfirmPressed.make({})),
+        decide: (rowId: string) =>
+          happened(DraftState.Message.cases.Decided.make({ changes: { [rowId]: O.some(out) } })),
+        press: () => happened(DraftState.Message.cases.ConfirmPressed.make({})),
         confirming: () => registry.get(confirmingImportOf(id)),
         heldBack: () => registry.get(confirmHeldBackOf(id)),
         shown: () => {
@@ -220,7 +221,9 @@ describe("a confirm", () => {
       const rows = A.map(A.range(1, 2000), (n) => `row-${n}`)
       t.registry.set(
         draftEventsOf(id),
-        DraftEvent.cases.Decided.make({ changes: R.fromEntries(A.map(rows, (row) => [row, O.some(out)] as const)) })
+        DraftState.Message.cases.Decided.make({
+          changes: R.fromEntries(A.map(rows, (row) => [row, O.some(out)] as const))
+        })
       )
       yield* settle
       for (const save of t.saves) yield* Deferred.fail(save.answer, HttpApiError.InternalServerErrorProblem.make({}))
@@ -388,7 +391,10 @@ describe("a confirm", () => {
       yield* settle
       page.said.length = 0
       const accepted = decisionFromFlags({ accepted: ["unitCost"] })
-      t.registry.set(draftEventsOf(id), DraftEvent.cases.Decided.make({ changes: { "row-55": O.some(accepted) } }))
+      t.registry.set(
+        draftEventsOf(id),
+        DraftState.Message.cases.Decided.make({ changes: { "row-55": O.some(accepted) } })
+      )
       yield* settle
       expect(t.saves[0]?.madeOn).toEqual({ "row-55": 10 })
       const requiredEntry6 = A.get(t.saves, 0)
@@ -413,7 +419,10 @@ describe("a confirm", () => {
       yield* settle
       page.said.length = 0
       const accepted = decisionFromFlags({ accepted: ["unitCost"] })
-      t.registry.set(draftEventsOf(id), DraftEvent.cases.Decided.make({ changes: { "row-55": O.some(accepted) } }))
+      t.registry.set(
+        draftEventsOf(id),
+        DraftState.Message.cases.Decided.make({ changes: { "row-55": O.some(accepted) } })
+      )
       yield* settle
       // The save fails: the row waits, and rides with the confirm.
       const requiredEntry7 = A.get(t.saves, 0)

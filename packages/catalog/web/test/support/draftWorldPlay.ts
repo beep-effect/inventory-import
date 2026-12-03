@@ -18,8 +18,8 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import type { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
-import { over, sameDecision } from "@inventory/catalog-web/Draft/Draft.state"
+import { over, sameDecision } from "@inventory/catalog-web/Draft/Draft.rules"
+import type * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
 import { shown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
 
 import type { Choices, Save, World } from "./draftWorld.ts"
@@ -379,8 +379,8 @@ const playIn: {
 
 /** What one event does to the world: the draft steps, and the world does what it asks. */
 export const dispatch: {
-  (event: DraftEvent): (world: World) => void
-  (world: World, event: DraftEvent): void
+  (event: DraftState.Message): (world: World) => void
+  (world: World, event: DraftState.Message): void
 } = dual(2, dispatchIn)
 
 /** One command played in the world, then everything that must hold checked. */

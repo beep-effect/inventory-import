@@ -1,0 +1,210 @@
+.taxonomy-graph {
+  display: grid;
+  min-width: 0;
+  gap: 0.65rem;
+}
+
+.taxonomy-graph-controls,
+.taxonomy-graph-viewport-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.taxonomy-graph-controls {
+  justify-content: space-between;
+}
+
+.taxonomy-graph-control {
+  min-height: 2.25rem;
+  min-width: 2.25rem;
+  padding-inline: 0.55rem;
+  border: 1px solid var(--border, GrayText);
+  border-radius: 0.25rem;
+  background: var(--background, Canvas);
+  color: var(--foreground, CanvasText);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.taxonomy-graph-control:hover,
+.taxonomy-graph-control[aria-pressed="true"] {
+  background: var(--muted, Canvas);
+}
+
+.taxonomy-graph-control[aria-pressed="true"] {
+  border-color: var(--brand, CanvasText);
+  color: var(--brand, CanvasText);
+}
+
+.taxonomy-graph-control:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.taxonomy-graph-toggle {
+  font-weight: 500;
+}
+
+.taxonomy-graph-zoom {
+  min-width: 2.75rem;
+  color: var(--muted-foreground, CanvasText);
+  font-size: 0.8rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.taxonomy-graph-viewport {
+  position: relative;
+  height: clamp(18rem, 64vw, 34rem);
+  overflow: hidden;
+  border: 1px solid var(--border, GrayText);
+  border-radius: 0.35rem;
+  background: var(--muted, Canvas);
+}
+
+.taxonomy-graph-pan,
+.taxonomy-graph-diagram,
+.taxonomy-graph-diagram svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.taxonomy-graph-pan {
+  cursor: grab;
+  touch-action: none;
+}
+
+.taxonomy-graph-pan.is-dragging {
+  cursor: grabbing;
+}
+
+.taxonomy-graph-diagram {
+  pointer-events: none;
+  user-select: none;
+}
+
+.taxonomy-graph-node {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.1rem;
+  padding: 0.12rem 0.35rem;
+  border: 1px solid var(--border, GrayText);
+  border-radius: 0.35rem;
+  background: var(--background, Canvas);
+  color: var(--foreground, CanvasText);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-decoration: none;
+}
+
+a.taxonomy-graph-node {
+  pointer-events: auto;
+}
+
+a.taxonomy-graph-node:hover,
+a.taxonomy-graph-node:focus-visible {
+  border-color: var(--brand, CanvasText);
+  background: var(--muted, Canvas);
+  color: var(--brand, CanvasText);
+}
+
+.taxonomy-graph-node.is-selected {
+  border-color: var(--brand, CanvasText);
+  background: var(--brand, CanvasText);
+  color: var(--brand-foreground, Canvas);
+}
+
+.taxonomy-graph-node code {
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.taxonomy-graph-arrow {
+  fill: var(--muted-foreground, CanvasText);
+}
+
+.taxonomy-graph-edge {
+  fill: none;
+  stroke: var(--muted-foreground, CanvasText);
+  stroke-width: 1.4;
+}
+
+.taxonomy-graph-edge.is-property {
+  stroke-dasharray: 4 3;
+}
+
+.taxonomy-graph-edge-label {
+  fill: var(--foreground, CanvasText);
+  font-size: 11px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--background, Canvas);
+  stroke-linejoin: round;
+  stroke-width: 3px;
+  text-anchor: middle;
+}
+
+.taxonomy-graph-instructions,
+.taxonomy-graph-links p {
+  margin: 0;
+  color: var(--muted-foreground, CanvasText);
+  font-size: 0.83rem;
+}
+
+.taxonomy-graph-links {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.taxonomy-graph-links h3,
+.taxonomy-graph-links h4,
+.taxonomy-graph-links ul {
+  margin: 0;
+}
+
+.taxonomy-graph-links h4,
+.taxonomy-graph-links ul {
+  font-size: 0.88rem;
+}
+
+.taxonomy-graph-links ul {
+  padding-inline-start: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.taxonomy-graph-links a {
+  color: var(--brand, LinkText);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.taxonomy-graph-direction {
+  color: var(--muted-foreground, CanvasText);
+}
+
+.taxonomy-graph-control:focus-visible,
+.taxonomy-graph-viewport:focus-visible,
+.taxonomy-graph-links a:focus-visible {
+  outline: 2px solid var(--ring, Highlight);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .taxonomy-graph-control {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+}

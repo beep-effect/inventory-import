@@ -42,6 +42,7 @@ export class StoredActivity extends S.Opaque<StoredActivity, { readonly brand: u
   )
 ) {}
 export declare namespace StoredActivity {
+  /** The persisted audit fields accepted by the storage decoder. */
   export interface Encoded {
     readonly id: string
     readonly organizationId: string

@@ -164,6 +164,10 @@ export class UnitOfWork extends S.Opaque<UnitOfWork, { readonly brand: unique sy
     repository,
     unitKind: S.NonEmptyString.pipe(S.annotateKey({ description: "The kind, as the repository declares it" })),
     id: S.NonEmptyString.pipe(S.annotateKey({ description: "The unit's id within the repository" })),
+    state: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The state the repository recorded for the unit, when available" }),
+      S.OptionFromOptionalKey
+    ),
     parent: S.NonEmptyString.pipe(
       S.annotateKey({ description: "The id of the unit it belongs to, when it belongs to one" }),
       S.OptionFromOptionalKey
@@ -178,6 +182,7 @@ export declare namespace UnitOfWork {
     readonly repository: string
     readonly unitKind: string
     readonly id: string
+    readonly state?: string
     readonly parent?: string
   }
 }

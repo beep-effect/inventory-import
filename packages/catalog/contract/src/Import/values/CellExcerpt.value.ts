@@ -10,6 +10,7 @@ import * as Str from "effect/String"
 
 const limit = 80
 
+/** A bounded prefix and original length retained for a long input cell. */
 export class CellExcerpt extends S.Opaque<CellExcerpt, { readonly brand: unique symbol }>()(
   S.Struct({
     prefix: S.String.check(S.isMaxLength(limit)).annotateKey({
@@ -21,15 +22,18 @@ export class CellExcerpt extends S.Opaque<CellExcerpt, { readonly brand: unique 
   }).annotate({ identifier: "CellExcerpt", description: "A long source cell cited by a stored reason or proposal" })
 ) {}
 export declare namespace CellExcerpt {
+  /** The prefix and original length written in place of a long cell. */
   export interface Encoded {
     readonly prefix: string
     readonly length: number
   }
 }
 
+/** A cell value retained in full or as an excerpt for later explanation. */
 export const CaseText = S.Union([S.String, CellExcerpt])
 export type CaseText = typeof CaseText.Type
 export declare namespace CaseText {
+  /** A complete cell string or its stored excerpt. */
   export type Encoded = string | CellExcerpt.Encoded
 }
 

@@ -159,6 +159,7 @@ export const ChangeHowWords = S.Literals([
 ])
 export type ChangeHowWords = typeof ChangeHowWords.Type
 export declare namespace ChangeHowWords {
+  /** The historical wording retained for how a change was made. */
   export type Encoded = (typeof changeHowWords)[ChangeHow]
 }
 

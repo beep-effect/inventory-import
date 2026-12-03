@@ -39,10 +39,10 @@ const post = (message: ReadMessage) => self.postMessage(message)
  * The reader failed: its whole cause crosses to the page, every reason with its stack, where it is written to the log
  * as one record by `startUpload`. A cause that would not encode crosses as none: the page still says the sentence.
  */
-const crash = ({ cause, fileName }: { readonly fileName: string; readonly cause: Cause.Cause<unknown> }) =>
+const crash = ({ cause, message }: { readonly message: string; readonly cause: Cause.Cause<unknown> }) =>
   post(
     ReadMessage.Crashed({
-      message: crashedSentence(fileName),
+      message,
       cause: O.match(S.encodeOption(ReaderCause)(cause), { onNone: () => [], onSome: identity })
     })
   )
@@ -144,14 +144,14 @@ const read = Effect.fnUntraced(function* ({ file, sheet }: ReadRequest): Effect.
       FileMoved: (moved) =>
         Effect.sync(() =>
           O.match(S.encodeOption(FileMoved)(moved), {
-            onNone: () => crash({ fileName: file.name, cause: Cause.fail(moved) }),
+            onNone: () => crash({ message: crashedSentence(file.name), cause: Cause.fail(moved) }),
             onSome: (error) => post(ReadMessage.Moved({ error }))
           })
         ),
       ChunkNotLoaded: (missing) =>
         Effect.sync(() =>
           O.match(S.encodeOption(ChunkNotLoaded)(missing), {
-            onNone: () => crash({ fileName: file.name, cause: Cause.fail(missing) }),
+            onNone: () => crash({ message: crashedSentence(file.name), cause: Cause.fail(missing) }),
             onSome: (error) => post(ReadMessage.Outdated({ error }))
           })
         )
@@ -159,12 +159,23 @@ const read = Effect.fnUntraced(function* ({ file, sheet }: ReadRequest): Effect.
   )
 })
 
-self.onmessage = (event: MessageEvent<ReadRequest.Encoded>) => {
-  // The reader itself broke (not the file): its whole cause goes to the page, which records it once.
+const requestName = S.decodeUnknownOption(S.Struct({ file: S.Struct({ name: S.NonEmptyString }) }))
+
+self.onmessage = (event: MessageEvent<unknown>) => {
   Effect.runFork(
-    S.decodeEffect(ReadRequest)(event.data).pipe(
+    S.decodeUnknownEffect(ReadRequest)(event.data).pipe(
       Effect.flatMap(read),
-      Effect.catchCause((cause) => Effect.sync(() => crash({ fileName: event.data.file.name, cause })))
+      Effect.catchCause((cause) =>
+        Effect.sync(() =>
+          crash({
+            cause,
+            message: O.match(requestName(event.data), {
+              onNone: () => "We couldn’t open the selected file. Choose it again.",
+              onSome: ({ file }) => crashedSentence(file.name)
+            })
+          })
+        )
+      )
     )
   )
 }

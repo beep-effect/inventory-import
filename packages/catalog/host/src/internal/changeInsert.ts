@@ -46,12 +46,14 @@ export const storedChange = {
 }
 
 // Older builds stored plain basis text under both English and PascalCase actions.
+/** Columns for a change whose basis records a case. */
 export const currentChange = {
   ...storedChange,
   basisFormat: storedFormat.current,
   how: ChangeHow,
   basis: ProposalEvidence.pipe(S.fromJsonString, S.OptionFromNullOr)
 }
+/** Columns for a historical change whose basis preserves the original wording. */
 export const previousChange = { ...storedChange, basisFormat: storedFormat.earlier }
 
 // Whether the row creates its item or replaces the stored one: a replace's change is recorded without looking for a

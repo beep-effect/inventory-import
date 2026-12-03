@@ -556,16 +556,19 @@ const outcomeFields = {
   decidedBy: S.OptionFromNullOr(DecidedByKind),
   decidedByName: S.OptionFromNullOr(S.String)
 }
+/** Outcome columns for a row whose reason was stored as prose. */
 export const earlierOutcomeFields = {
   ...outcomeFields,
   reasonFormat: storedFormat.earlier,
   reason: StoredReason
 }
+/** Outcome columns for a row whose reason was stored as a case. */
 export const currentOutcomeFields = {
   ...outcomeFields,
   reasonFormat: storedFormat.current,
   reason: S.fromJsonString(RecordedReason)
 }
+/** A D1 outcome distinguished by the storage format of its reason. */
 export const OutcomeRow = S.Union([S.Struct(currentOutcomeFields), S.Struct(earlierOutcomeFields)]).pipe(
   S.toTaggedUnion("reasonFormat")
 )
