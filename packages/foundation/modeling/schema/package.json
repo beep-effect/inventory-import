@@ -28,6 +28,7 @@
     "./Wire": "./src/Wire.schema.ts"
   },
   "scripts": {
+    "doc-inputs": "beep-cli docs model --package . --inputs-only",
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
     "doc-blocks:check": "beep-cli laws doc-blocks --local",
     "doc-layout:check": "beep-cli laws doc-layout --local",

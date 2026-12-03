@@ -282,6 +282,10 @@ const docsModelCommand = Command.make(
       ),
       Flag.optional
     ),
+    inputsOnly: Flag.Boolean("inputs-only").pipe(
+      Flag.withDescription("Write the compiler input hash beside the model for the package cache"),
+      Flag.withDefault(false)
+    ),
     force: Flag.Boolean("force").pipe(
       Flag.withDescription("Write the model even when its sources are unchanged since it was last written"),
       Flag.withDefault(false)
@@ -289,10 +293,7 @@ const docsModelCommand = Command.make(
   },
   (flags) =>
     Effect.flatMap(Layer.build(DocExtractorLive), (extractor) =>
-      Effect.provideContext(
-        Effect.flatMap(docsModel({ package: flags.package, force: flags.force }), emit(modelSentence)),
-        extractor
-      )
+      Effect.provideContext(Effect.flatMap(docsModel(flags), emit(modelSentence)), extractor)
     )
 ).pipe(
   Command.withShortDescription(
@@ -307,7 +308,8 @@ const docsModelCommand = Command.make(
       words: "--package packages/catalog/domain",
       does: "Writes the model of one package, .data/docs/packages-catalog-domain.json"
     },
-    { words: "--force", does: "Writes the model of every package even when its sources are unchanged" }
+    { words: "--force", does: "Writes the model of every package even when its sources are unchanged" },
+    { words: "--package . --inputs-only", does: "Writes the current package’s compiler input hash" }
   ])
 )
 

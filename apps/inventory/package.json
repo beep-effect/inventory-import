@@ -16,6 +16,7 @@
     "dev:https": "bun cli/src/bin.main.ts db migrate && bun cli/src/bin.main.ts dev https",
     "dev:portless": "bun cli/src/bin.main.ts db migrate && portless inventory vite",
     "doc-blocks:check": "beep-cli laws doc-blocks --local",
+    "doc-inputs": "beep-cli docs model --package . --inputs-only",
     "doc-layout:check": "beep-cli laws doc-layout --local",
     "doc-links:check": "beep-cli laws doc-links --local",
     "doc-overloads:check": "beep-cli laws doc-overloads --local",

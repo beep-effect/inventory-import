@@ -72,7 +72,14 @@ import { syncSpan } from "../../Sync.rules.ts"
 import type { Mode } from "../../Sync.schema.ts"
 import { Drift, Plan, Problem, SyncFinding, mergePlans, settle } from "../../Sync.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
-import { lawPackageDir, lawsOf, rootTaskOf } from "../../Turbo.schema.ts"
+import {
+  docPackageScripts,
+  isDocLedgerTask,
+  lawPackage,
+  lawPackageDir,
+  lawsOf,
+  rootTaskOf
+} from "../../Turbo.schema.ts"
 import { encodedWriteScript } from "../Laws/Encoded.check.ts"
 import { ToolOutcome, lastLines, outcomeOf } from "../Scratch/ScratchTools.task.ts"
 
@@ -794,6 +801,11 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     { concurrency: 1 }
   )
 
+  const turbo = yield* readIfThere(repo.join(repo.root, "turbo.json"))
+  const taskNames = O.isSome(turbo)
+    ? R.keys((yield* decodeJsonc(TurboFile)(turbo.value.file, turbo.value.text)).tasks)
+    : []
+  const modelsEnabled = A.contains(taskNames, "docs:model")
   // scripts: a package has the scripts turbo runs for what it holds.
   const scripts = yield* Effect.forEach(
     workspaces,
@@ -818,6 +830,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
         A.isReadonlyArrayEmpty(steps) ? [] : [["check", A.join(steps, " && ")] as const],
         // The package's own drift test of its written-out Encoded types, which its check, tests and build wait for.
         A.isReadonlyArrayEmpty(steps) ? [] : [["encoded:write", encodedWriteScript] as const],
+        hasMain && modelsEnabled ? R.toEntries(docPackageScripts) : [],
         linted ? [["lint", `oxlint --quiet ${A.join(lintFolders, " ")}`] as const] : [],
         tested ? [["test", "vitest run"] as const] : []
       ])
@@ -837,6 +850,21 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
               ]
         })
       }
+      const docEdits =
+        hasMain && modelsEnabled
+          ? A.flatMap(R.toEntries(docPackageScripts), ([name, command]) =>
+              A.map(
+                A.filter(stringValues(name)(at.text), (found) => inside(block.value)(found) && found.value !== command),
+                (found) =>
+                  drift(at, found, {
+                    what: `the ${name} documentation script`,
+                    found: found.value,
+                    expected: command,
+                    text: command
+                  })
+              )
+            )
+          : []
       const empty = A.isReadonlyArrayEmpty(R.keys(own))
       const added = A.map(missing, ([name, command]) => `${block.value.indent}  ${quoted(name)}: ${quoted(command)}`)
       const adding = A.isReadonlyArrayEmpty(missing)
@@ -881,17 +909,56 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
       })
       return Plan.make({
         checked: wantedScripts.length + steps.length,
-        drifts: A.appendAll(adding, completing)
+        drifts: [...adding, ...completing, ...docEdits]
       })
     }),
     { concurrency: 1 }
   )
 
+  const docDependencies = Effect.fn("ConfigSync.docDependencies")(function* (): Effect.fn.Return<Plan, RepoError> {
+    if (!modelsEnabled || O.isNone(turbo)) return nothing
+    const at = turbo.value
+    const producers = yield* Effect.filter(workspaces, (pkg) => repo.exists(repo.join(pkg.dir, "tsconfig.json")))
+    const names = A.sort(A.getSomes(A.map(producers, (pkg) => pkg.manifest.name)), Order.String)
+    const dependencies = A.filter(taskNames, (task) => task === "doc-links:check" || isDocLedgerTask(task))
+    return mergePlans(
+      A.map(dependencies, (task) => {
+        const links = task === "doc-links:check"
+        const script = links ? "docs:model" : "doc-findings"
+        const expected = [
+          links ? "docs:model" : `${lawPackage}#patches:installed`,
+          ...A.map(names, (name) => `${name}#${script}`)
+        ]
+        const location = O.flatMap(objectOf(task)(at.text), (outer) =>
+          O.map(arrayOf("dependsOn")(Str.slice(outer.start, outer.end)(at.text)), (inner) =>
+            placed({ start: outer.start + inner.start, end: outer.start + inner.end })(at.text)
+          )
+        )
+        if (O.isNone(location))
+          return one({
+            problems: [
+              Problem.make({
+                file: at.file,
+                message: `Add "dependsOn": [] to ${task} so config-sync can write its package dependencies`
+              })
+            ]
+          })
+        const found = A.map(stringsIn(location.value)(at.text), (entry) => entry.value)
+        if (A.join(found, "\n") === A.join(expected, "\n")) return agreed
+        return blockDrift(at, location.value, {
+          what: `the package tasks for ${task}`,
+          found: listed(found),
+          expected: listed(expected),
+          text: renderArray(location.value)(A.map(expected, quoted))
+        })
+      })
+    )
+  })
+
   // tasks: every law has its script beside it, a root task of turbo.json in the root's package.json and a law of the
   // tooling package's turbo.json in that package's (goals/root-scripts). The three checks run each without naming it:
   // `check run --tier` reads them from the two turbo.json (goals/merge-conflicts, step 5).
   const tasksPlan = Effect.fn("ConfigSync.tasks")(function* (): Effect.fn.Return<Plan, RepoError> {
-    const turbo = yield* readIfThere(repo.join(repo.root, "turbo.json"))
     if (O.isNone(turbo)) return nothing
     const config = yield* decodeJsonc(TurboFile)(turbo.value.file, turbo.value.text)
     const rootTasks = A.flatMap(R.keys(config.tasks), (key) => O.toArray(rootTaskOf(key)))
@@ -994,7 +1061,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
       [sources, catalogued, pins, coverage, paths],
       solutions,
       scripts,
-      [tasks, vendored]
+      [tasks, vendored, yield* docDependencies()]
     ])
   )
 })

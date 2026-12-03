@@ -15,16 +15,18 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
 import type { RepoError } from "../src/Cli.errors.ts"
-import { Repo } from "../src/Repo.service.ts"
+import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
 import type { DocApi, DocDiagnostic, DocModule } from "../src/commands/Docs/DocModel.schema.ts"
 import { DocLinkResolution, DocModel } from "../src/commands/Docs/DocModel.schema.ts"
 import { ModelFinding, docsModel, modelSentence } from "../src/commands/Docs/DocModel.task.ts"
-import { inTree, json, onMain } from "./support/tree.ts"
+import { inTree, json, onMain, repoRunLayer } from "./support/tree.ts"
 
 const shapes = `/**
  * Shapes the fixture documents.
@@ -291,6 +293,44 @@ const byName = (apis: ReadonlyArray<DocApi.Encoded>) => (apiName: string) =>
   O.getOrThrow(A.findFirst(apis, (api) => api.apiName === apiName && api.moduleName === "@fixture/docs/Shapes"))
 
 describe("docs model", () => {
+  it.effect(
+    "invalidates a package model when a dual's imported signature example outside src changes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const base = "node_modules/@fixture/compiler/base.json"
+      const auxiliary = "packages/fixture/auxiliary.ts"
+      const source = "packages/fixture/src/Independent.ts"
+      const calls =
+        "export interface Calls {\n/** Data-first.\n *\n * **Example** (Add)\n * ```ts\n * plus(1,2)\n * ```\n */\n(a:number,b:number):number\n(b:number):(a:number)=>number\n}"
+      const fixture = {
+        "packages/fixture/package.json": tree["packages/fixture/package.json"],
+        "packages/fixture/tsconfig.json": json({ extends: "@fixture/compiler/base.json", include: ["src"] }),
+        [base]: json({ compilerOptions }),
+        [auxiliary]: calls,
+        [source]:
+          'import { dual } from "effect/Function"\nimport type {Calls} from "../auxiliary"\nexport const plus: Calls = dual(2,(x:number,y:number)=>x+y)'
+      }
+      const run = docsModel({ package: O.some("packages/fixture"), force: false })
+      const listing = repoRunLayer(() =>
+        Effect.succeed(
+          toolAnswer({ code: 0, bytes: new Uint8Array(), stdout: A.join(R.keys(fixture), "\0"), stderr: "" })
+        )
+      )
+      yield* inTree(
+        fixture,
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* run
+          yield* repo.write(repo.join(repo.root, auxiliary), Str.replace("plus(1,2)", "unrelated(1,2)")(calls))
+          expect(A.map(A.take(yield* run, 1), ModelFinding.guards.Written)).toEqual([true])
+          yield* repo.write(
+            repo.join(repo.root, base),
+            json({ compilerOptions: { ...compilerOptions, strict: false } })
+          )
+          expect(A.map(A.take(yield* run, 1), ModelFinding.guards.Written)).toEqual([true])
+        }).pipe(Effect.provide(DocExtractorLive), Effect.provide(listing))
+      )
+    })
+  )
   it.effect(
     "reads each form of export of a fixture package into a model that decodes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {

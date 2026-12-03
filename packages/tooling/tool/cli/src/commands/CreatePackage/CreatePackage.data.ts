@@ -19,6 +19,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import { docPackageScripts } from "../../Turbo.schema.ts"
 import { encodedWriteScript } from "../Laws/Encoded.check.ts"
 import {
   beepOf,
@@ -116,12 +117,7 @@ export const manifestOf = (input: {
     exports: { "./package.json": "./package.json" },
     scripts: {
       check: "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
-      "doc-blocks:check": "beep-cli laws doc-blocks --local",
-      "doc-layout:check": "beep-cli laws doc-layout --local",
-      "doc-links:check": "beep-cli laws doc-links --local",
-      "doc-overloads:check": "beep-cli laws doc-overloads --local",
-      "doc-tags:check": "beep-cli laws doc-tags --local",
-      "docs:model": "beep-cli docs model --package . --force",
+      ...docPackageScripts,
       "encoded:write": encodedWriteScript,
       lint,
       test: isDomain(input.target) ? "vitest run --project fast" : "vitest run"

@@ -1,6 +1,6 @@
 {
   "packages/foundation/ui-system/ui/src/ProposedValue.component.tsx": 2,
-  "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-state.ts": 2,
+  "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-state.ts": 3,
   "packages/foundation/ui-system/ui/src/components/data-grid/data-grid.tsx": 2,
   "packages/foundation/ui-system/ui/src/components/data-grid/use-data-grid.ts": 2,
   "packages/foundation/ui-system/ui/src/components/data-table/data-table-state.ts": 4,

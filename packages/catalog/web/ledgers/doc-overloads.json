@@ -20,11 +20,10 @@
   "packages/catalog/web/src/Draft/ReviewActQueue.rules.ts": 2,
   "packages/catalog/web/src/Draft/ReviewPressAct.rules.ts": 4,
   "packages/catalog/web/src/Draft/StoredWaiting.rules.ts": 2,
+  "packages/catalog/web/src/Import/ImportAddress.rules.ts": 2,
+  "packages/catalog/web/src/Import/ImportView.rules.ts": 2,
   "packages/catalog/web/src/ImportReview.rules.ts": 8,
-  "packages/catalog/web/src/Imports.atoms.ts": 2,
   "packages/catalog/web/src/ItemEdit.form.ts": 2,
   "packages/catalog/web/src/Notices/Notices.rules.ts": 6,
-  "packages/catalog/web/src/Reading/SpreadsheetReader.rules.ts": 2,
-  "packages/catalog/web/src/internal/format.tsx": 5,
-  "packages/catalog/web/src/internal/route.ts": 2
+  "packages/catalog/web/src/Reading/SpreadsheetReader.rules.ts": 2
 }

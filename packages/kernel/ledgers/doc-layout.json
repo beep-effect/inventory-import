@@ -4,5 +4,5 @@
   "packages/kernel/src/Member.schema.ts": 2,
   "packages/kernel/src/SameOrigin.middleware.ts": 2,
   "packages/kernel/src/Terms.rules.ts": 2,
-  "packages/kernel/src/Terms.vocab.ts": 2
+  "packages/kernel/src/Terms.vocab.ts": 3
 }

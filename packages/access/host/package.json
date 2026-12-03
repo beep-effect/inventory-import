@@ -34,6 +34,7 @@
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
     "doc-blocks:check": "beep-cli laws doc-blocks --local",
+    "doc-inputs": "beep-cli docs model --package . --inputs-only",
     "doc-layout:check": "beep-cli laws doc-layout --local",
     "doc-links:check": "beep-cli laws doc-links --local",
     "doc-overloads:check": "beep-cli laws doc-overloads --local",

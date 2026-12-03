@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Str from "effect/String"
 
 import { Project } from "ts-morph"
 
@@ -19,11 +20,13 @@ import { docOverloads } from "../src/commands/Laws/DocOverloads.check.ts"
 import { docTags } from "../src/commands/Laws/DocTags.check.ts"
 
 const file = "src/Rows.ts"
-const modelOf = (source: string): DocModel.Encoded => {
-  const project = new Project({ useInMemoryFileSystem: true })
-  const tree = project.createSourceFile(file, source)
+const modelOf = (fixture: string | { readonly source: string; readonly implementation: string }): DocModel.Encoded => {
+  const project = new Project({ useInMemoryFileSystem: true, compilerOptions: { noLib: true, types: [] } })
+  const tree = project.createSourceFile(file, typeof fixture === "string" ? fixture : fixture.source)
+  if (typeof fixture !== "string") project.createSourceFile("src/Implementation.ts", fixture.implementation)
+  const program = project.getProgram().compilerObject
   const read = readSource({
-    context: { root: "/", file, moduleName: "Rows", exported: true, checker: project.getTypeChecker().compilerObject },
+    context: { root: "/", file, moduleName: "Rows", exported: true, checker: program.getTypeChecker(), program },
     sourceFile: tree.compilerNode
   })
   const resolve = linkResolver(read.apis)
@@ -57,11 +60,11 @@ const modelOf = (source: string): DocModel.Encoded => {
 }
 
 const block = (...lines: ReadonlyArray<string>) => ["/**", ...A.map(lines, (line) => ` * ${line}`), " */"].join("\n")
-const forms = (name: string) => (first: string) =>
+const forms = (last: string) => (first: string) =>
   `{
   ${block("Data-first. Count both arguments.", "", "**Example** (Count two)", "", "\x60\x60\x60ts", first, "\x60\x60\x60")}
   (a: number, b: number): number
-  ${block("Data-last. Supply the increment.", "", "**Example** (Increment)", "", "\x60\x60\x60ts", `${name}(1)(2)`, "\x60\x60\x60")}
+  ${block("Data-last. Supply the increment.", "", "**Example** (Increment)", "", "\x60\x60\x60ts", last, "\x60\x60\x60")}
   (b: number): (a: number) => number
 }`
 
@@ -71,6 +74,17 @@ describe("documentation laws", () => {
       "/** A row. */\nexport const Row = 1\nexport type Row = number\n/** A box. */\nexport interface Box { size: number }\n"
     expect(docBlocks(modelOf(source))).toEqual([])
     expect(docBlocks(modelOf(source + "export { Row as R }"))).toHaveLength(1)
+  })
+  it("requires a lead on defaults, binding names and exported namespace values", () => {
+    const source = `export default function nowhere() {}
+      export const { absent } = { absent: 1 }
+      /** Container. */
+      export namespace Box { export const missing = 1 }`
+    expect(A.map(docBlocks(modelOf(source)), (place) => Str.split(place.message, ":")[0])).toEqual([
+      "default",
+      "absent",
+      "Box.missing"
+    ])
   })
   it("requires sections in order and one titled fence of an allowed language", () => {
     const clean = block(
@@ -113,7 +127,7 @@ describe("documentation laws", () => {
   it("checks the call in each exported, static and interface overload example", () => {
     const exported = (call: string) => `import { dual } from "effect/Function"
       /** Count rows. */
-      export const count: ${forms("count")(call)} = dual(2, (a: number, b: number) => a + b)`
+      export const count: ${forms("count(1)(2)")(call)} = dual(2, (a: number, b: number) => a + b)`
     expect(docOverloads(modelOf(exported("count(1, 2)")))).toEqual([])
     expect(docOverloads(modelOf(exported("count(1)(2)")))).toHaveLength(1)
     const tagged = exported("count(1, 2)").replace(
@@ -122,16 +136,128 @@ describe("documentation laws", () => {
     )
     expect(docTags(modelOf(tagged))).toHaveLength(1)
     expect(docLinks(modelOf(tagged))).toHaveLength(1)
-    const member = (call: string) => `import { dual as both } from "effect/Function"
+    const member = (args: string) => `import { dual as both } from "effect/Function"
       export interface Rows {
         ${block("Count rows.")}
-        count: ${forms("count")(call)}
+        count: ${forms("declare const rows: Rows; rows.count(1)(2)")(`declare const rows: Rows; rows.count${args}`)}
       }
+      const rows: Rows = { count: both(2, (a: number, b: number) => a + b) }
       export class Box {
         ${block("Count rows.")}
-        static count: ${forms("count")(call)} = both(2, (a: number, b: number) => a + b)
+        static count: ${forms("Box.count(1)(2)")(`Box.count${args}`)} = both(2, (a: number, b: number) => a + b)
       }`
-    expect(docOverloads(modelOf(member("rows.count(1, 2)")))).toEqual([])
-    expect(docOverloads(modelOf(member("rows.count(1)(2)")))).toHaveLength(2)
+    expect(docOverloads(modelOf(member("(1, 2)")))).toEqual([])
+    expect(docOverloads(modelOf(member("(1)(2)")))).toHaveLength(2)
+  })
+  it("checks confirmed duals, including callable returns and narrowed bindings", () => {
+    const ordinary = `/** A store. */
+      export interface Store {
+        get(id: number): () => number
+        get(id: number, version: number): number
+      }`
+    expect(docOverloads(modelOf(ordinary))).toEqual([])
+    const callable = `import { dual } from "effect/Function"
+      /** A box. */
+      export class Box {
+        static count: {
+          (a: number, b: number): () => number
+          (b: number): (a: number) => () => number
+        } = dual(2, (a: number, b: number) => () => a + b)
+      }`
+    expect(docOverloads(modelOf(callable))).toHaveLength(3)
+    const narrow = `import { dual } from "effect/Function"
+      /** Count rows. */
+      export const narrow: (a: number, b: number) => number = dual(2, (a: number, b: number) => a + b)`
+    expect(A.some(docOverloads(modelOf(narrow)), (place) => Str.includes("data-last")(place.message))).toBe(true)
+  })
+  it("recognizes an interface dual when another file supplies its typed implementation", () => {
+    const source = `/** A store. */
+      export interface Store {
+        get: {
+          (id: number, version: number): number
+          (version: number): (id: number) => number
+        }
+      }`
+    const implementation = `import { dual } from "effect/Function"
+      import type { Store } from "./Rows"
+      const get = dual(2, (id: number, version: number) => id + version)
+      const store: Store = { get }`
+    expect(docOverloads(modelOf({ source, implementation }))).toHaveLength(3)
+  })
+  it("checks default exports made with Effect dual", () => {
+    const effect = 'import { dual } from "effect/Function"'
+    const make = "dual(2, (a: number, b: number) => a + b)"
+    const defaultDual = modelOf(`${effect}
+      /** Count rows. */
+      export default ${make}`)
+    expect(A.some(docOverloads(defaultDual), (place) => Str.includes("data-last")(place.message))).toBe(true)
+    const signatures = forms('import plus from "Rows"; plus(1)(2)')('import plus from "Rows"; plus(1, 2)')
+    const documentedDefault = modelOf(`${effect}
+      const plus: ${signatures} = ${make}
+      /** Count rows. */
+      export default plus`)
+    expect(A.some(documentedDefault.apis, (api) => api.apiName === "default" && api.form === "dual")).toBe(true)
+    expect(docOverloads(documentedDefault)).toEqual([])
+  })
+
+  it("checks a public static bound to an Effect dual", () => {
+    const aliasedStatic = modelOf(`import { dual } from "effect/Function"
+      const plus = dual(2, (a: number, b: number) => a + b)
+      /** Count rows. */
+      export class Box { static plus = plus }`)
+    expect(A.some(docOverloads(aliasedStatic), (place) => Str.includes("data-last")(place.message))).toBe(true)
+  })
+
+  it("does not treat a mutable variable's outdated initializer as the exported dual", () => {
+    const source = `import { dual } from "effect/Function"
+      let plus: (a: number, b: number) => number = dual(2, (a: number, b: number) => a + b)
+      plus = (a, b) => a + b
+      /** Count rows. */
+      export class Box { static plus = plus }
+      /** Count rows. */
+      export default plus`
+    expect(docOverloads(modelOf(source))).toEqual([])
+  })
+
+  it("counts the arguments supplied by a tuple spread", () => {
+    const read = (last: string) => (first: string) =>
+      docOverloads(
+        modelOf(`import { dual } from "effect/Function"
+        /** Count rows. */
+        export const plus: ${forms(last)(first)} = dual(2, (a: number, b: number) => a + b)`)
+      )
+    expect(read("plus(...[1, 2] as const)")("plus(1, ...[] as const)")).toHaveLength(2)
+    expect(read("plus(1, ...[] as const)(2)")("plus(...[1, 2] as const)")).toEqual([])
+    expect(read("plus(1)(2)")("const pair: readonly [number, number] = [1, 2]; plus(...pair)")).toEqual([])
+    expect(read("plus(1)(2)")("declare const args: number[]; plus(1, ...args)")).toHaveLength(1)
+  })
+
+  it("matches a static dual accessed by a literal member name", () => {
+    const read = (last: string) => (first: string) =>
+      docOverloads(
+        modelOf(`import { dual } from "effect/Function"
+        /** Count rows. */
+        export class Box {
+          /** Count rows. */
+          static plus: ${forms(last)(first)} = dual(2, (a: number, b: number) => a + b)
+        }`)
+      )
+    expect(read('Box["plus"](1)(2)')('Box["plus"](1, 2)')).toEqual([])
+    expect(
+      read("Box.plus(1)(2)")('const other = { plus(a: number, b: number) { return a + b } }; other["plus"](1, 2)')
+    ).toHaveLength(1)
+  })
+
+  it("requires the example to call the documented export", () => {
+    const read = (call: string) =>
+      docOverloads(
+        modelOf(`import { dual } from "effect/Function"
+      /** Count rows. */
+      export const plus: ${forms("plus(1)(2)")(call)} = dual(2, (a: number, b: number) => a + b)`)
+      )
+    expect(read("const other = { plus(a: number, b: number) { return 42 } }; other.plus(1, 2)")).toHaveLength(1)
+    expect(read('import { plus as add } from "Rows"; add(1, 2)')).toEqual([])
+    expect(read('import { plus } from "Other"; plus(1, 2)')).toHaveLength(1)
+    expect(read("const plus = (a: number, b: number) => 42; plus(1, 2)")).toHaveLength(1)
   })
 })

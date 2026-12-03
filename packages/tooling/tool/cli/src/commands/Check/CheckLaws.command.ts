@@ -48,7 +48,7 @@ export const rootLaws = Effect.fn("Check.rootLaws")(function* (): Effect.fn.Retu
   const ownTasks = ownThere ? R.keys((yield* read(ownFile)).tasks) : A.empty<string>()
   const atRoot = A.filter(R.keys(root.tasks), (key) => O.isSome(rootTaskOf(key)))
   const inPackage = A.map(lawsOf({ root: R.keys(root.tasks), own: ownTasks }), (task) => `${lawPackage}#${task}`)
-  return [...atRoot, ...inPackage, ...A.filter(R.keys(root.tasks), (key) => /^doc-.+:check$/.test(key))]
+  return [...atRoot, ...inPackage]
 })
 
 /**

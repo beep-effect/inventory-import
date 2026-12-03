@@ -40,6 +40,7 @@ const outputKey = S.NonEmptyString.pipe(S.annotateKey({ description: "The model'
  * @category schemas
  */
 export const ModelFinding = S.TaggedUnion({
+  Inputs: { output: outputKey },
   Written: {
     output: outputKey,
     packages: countKey("How many packages were read"),
@@ -65,6 +66,13 @@ export type ModelFinding = typeof ModelFinding.Type
 
 /** `ModelFinding` and each case, written out. */
 export declare namespace ModelFinding {
+  export type Inputs = Extract<ModelFinding, { readonly _tag: "Inputs" }>
+  export namespace Inputs {
+    export interface Encoded {
+      readonly _tag: "Inputs"
+      readonly output: string
+    }
+  }
   export type Written = Extract<ModelFinding, { readonly _tag: "Written" }>
   export namespace Written {
     export interface Encoded {
@@ -95,7 +103,7 @@ export declare namespace ModelFinding {
       readonly reason: string
     }
   }
-  export type Encoded = Written.Encoded | Current.Encoded | Unresolved.Encoded
+  export type Encoded = Inputs.Encoded | Written.Encoded | Current.Encoded | Unresolved.Encoded
 }
 
 /**
@@ -105,6 +113,7 @@ export declare namespace ModelFinding {
  * @category rendering
  */
 export const modelSentence: (finding: ModelFinding) => Line = ModelFinding.match({
+  Inputs: ({ output }) => out(`docs model  wrote compiler input hash to ${output}`),
   Written: ({ output, packages, modules, records, links, unresolved, millis }) =>
     out(
       `docs model  ${output} written: ${packages} packages, ${modules} modules, ${records} records, ${links} links (${unresolved} resolve to no record), in ${millis} ms`
@@ -197,6 +206,7 @@ export const unresolvedFindings = Effect.fn("Docs.model.unresolved")(function* (
  */
 export interface ModelOptions {
   readonly package: O.Option<string>
+  readonly inputsOnly?: boolean
   readonly force: boolean
 }
 
@@ -226,6 +236,11 @@ export const docsModel = Effect.fn("Docs.model")(function* (
   const output = local && O.isSome(one) ? `${one.value.dir}/.data/docs/model.json` : modelOutput(one)
   const path = repo.join(repo.root, output)
   const hash = yield* extractor.inputHash(chosen)
+  if (options.inputsOnly) {
+    const fingerprint = Str.replace(/\.json$/, ".sha256")(output)
+    yield* repo.write(repo.join(repo.root, fingerprint), hash)
+    return [ModelFinding.cases.Inputs.make({ output: fingerprint })]
+  }
   const present = yield* repo.exists(path)
   const written = present ? yield* Effect.asSome(repo.text(path)) : O.none<string>()
   const stored = O.filter(O.flatMap(written, S.decodeOption(Stored)), ({ inputHash }) => inputHash === hash)

@@ -117,7 +117,7 @@ export interface DocExtractorShape {
 export class DocExtractor extends Context.Service<DocExtractor, DocExtractorShape>()($I`DocExtractor`) {}
 
 /** The model's version of the inputs' hash: raised with the model's version. */
-const hashVersion = "docs-model/2"
+const hashVersion = "docs-model/3"
 
 const isOwnSource = (file: string): boolean =>
   (Str.endsWith(".ts")(file) || Str.endsWith(".tsx")(file)) && !Str.endsWith(".d.ts")(file)
@@ -230,7 +230,8 @@ const readPackage = (input: {
           file,
           moduleName: named.moduleName,
           exported: named.exported,
-          checker: program.getTypeChecker()
+          checker: program.getTypeChecker(),
+          program
         }
         const reading = readSource({ context, sourceFile })
         return {
@@ -441,8 +442,44 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
         (file) => Effect.map(hashOf(file), (hash) => `${file}\u0000${hash}`),
         { concurrency: 16 }
       )
+      // A signature can come from any file the compiler follows, including an ignored or installed declaration.
+      const computed = MutableHashMap.empty<string, string>()
+      const configs = HashSet.fromIterable(
+        A.flatMap(chosen, (pkg) => configsOf(repo.join(repo.root, pkg.dir, "tsconfig.json")))
+      )
+      for (const config of configs) {
+        const inputs = yield* Effect.try({
+          try: () => {
+            const texts = MutableHashMap.empty<string, string>()
+            const fileSystem = new Project().getFileSystem()
+            const readFile = fileSystem.readFileSync.bind(fileSystem)
+            fileSystem.readFileSync = (path, encoding) => {
+              const content = readFile(path, encoding)
+              MutableHashMap.set(texts, path, content)
+              return content
+            }
+            const project = new Project({ tsConfigFilePath: config, fileSystem })
+            // The compiler can also supply library sources from memory.
+            for (const source of project.getProgram().compilerObject.getSourceFiles()) {
+              MutableHashMap.set(texts, source.fileName, source.text)
+            }
+            return texts
+          },
+          catch: (cause) => RepoError.make({ path: config, message: Formatter.format(cause) })
+        })
+        for (const [filename, content] of inputs) {
+          const path = repo.relative(filename, repo.root)
+          if (!MutableHashMap.has(computed, path)) {
+            MutableHashMap.set(computed, path, yield* repo.sha256(encoder.encode(content)))
+          }
+        }
+      }
+      const program = A.sort(
+        A.map(A.fromIterable(computed), ([path, hash]) => `${path}\u0000${hash}`),
+        Order.String
+      )
       const asked = A.map(chosen, (pkg) => `package\u0000${pkg.dir}`)
-      return yield* repo.sha256(encoder.encode(A.join([hashVersion, ...asked, ...lines], "\n")))
+      return yield* repo.sha256(encoder.encode(A.join([hashVersion, ...asked, ...lines, ...program], "\n")))
     })
 
     const model: DocExtractorShape["model"] = Effect.fn("DocExtractor.model")(function* (input: {

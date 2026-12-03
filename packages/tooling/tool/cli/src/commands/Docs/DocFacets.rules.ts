@@ -8,9 +8,9 @@
  * - The kind is the ending of the file's name when the registry of kinds knows it, and `module` for a file named for
  *   its module, with no ending; an ending the registry does not know gives none.
  * - The form is the declaration's syntax: a `class`, a `function`, a `type`, an `interface` or a `namespace` as
- *   written; a `const` whose value is a call of `dual` is a `dual`, one whose type is a schema is a `schema`, one that
- *   can be called is a `function`, and any other is a `constant`. A name passed on by `export { … }` takes the form of
- *   the declaration it names.
+ *   written. A value made with Effect's `dual` is a `dual`, including one passed on by a binding or default export.
+ *   A const whose type is a schema is a `schema`, one that can be called is a `function`, and any other is a
+ *   `constant`. A name passed on by `export { … }` takes the form of the declaration it names.
  * - The role is generated where the declaration decides it, and then it wins over a written `@category`: a schema, a
  *   schema class, a block class of the domain kit and an interface are `models`, a `…Shape` interface `services`; a
  *   `TaggedError` class and a `Domain.Rejection` are `errors`; a `Context.Service`, a `Context.Reference`, a
@@ -20,7 +20,7 @@
  *   have their role written.
  * - A dual's overloads are its call signatures: one whose parameters reach the dual's arity is data-first, and the
  *   others are data-last; with no arity written, one that answers a function is data-last. A dual whose signatures do
- *   not give one of each is read as a function.
+ *   not give one of each is published as a function and the overload law reports the missing form.
  * - A schema's annotation is read from the expression that makes it, outermost last, so a later annotation's field
  *   wins as it does at run time: a composer's call (`annoteSchema`, `annote`, `annoteError`), an `.annotate(…)` or
  *   `S.annotate(…)` given one record, the argument a schema class takes after its fields (second for `Class`, `Error`
@@ -44,7 +44,7 @@ import * as Str from "effect/String"
 import { ts } from "ts-morph"
 
 import { KindEnding, endingOf } from "../Laws/Kinds.schema.ts"
-import { readBlock } from "./DocBlock.rules.ts"
+import { readScopedBlock } from "./DocBlock.rules.ts"
 import type {
   DocAbout,
   DocAnnotations,
@@ -277,20 +277,51 @@ const constRole =
 export const isSchemaType = (type: ts.Type): boolean =>
   A.every(["ast", "Rebuild", "DecodingServices", "EncodingServices"], (name) => type.getProperty(name) !== undefined)
 
-/** Whether a value is made with the imported dual function. */
-export const isDualCall =
-  (imports: Imports) =>
-  (declaration: ts.VariableDeclaration | ts.PropertyDeclaration): boolean =>
-    O.exists(O.fromNullishOr(declaration.initializer), (initializer) => {
-      const node = unwrapped(initializer)
-      return (
-        ts.isCallExpression(node) &&
-        O.exists(
-          importedName(imports)(node.expression),
-          (head) => head.name === "dual" && head.module === "effect/Function"
-        )
+/** Finds the Effect dual call that supplies a value, directly or through immutable bindings. */
+export const dualCall = ({ imports, checker }: FacetContext) => {
+  const read = (input: {
+    readonly expression: ts.Expression
+    readonly imports: Imports
+    readonly seen: ReadonlyArray<ts.VariableDeclaration>
+  }): O.Option<ts.CallExpression> => {
+    const node = unwrapped(input.expression)
+    if (ts.isIdentifier(node)) {
+      const symbol = ts.isShorthandPropertyAssignment(node.parent)
+        ? checker.getShorthandAssignmentValueSymbol(node.parent)
+        : checker.getSymbolAtLocation(node)
+      const binding =
+        symbol !== undefined && (symbol.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(symbol) : symbol
+      const declaration = binding?.valueDeclaration
+      return declaration !== undefined &&
+        ts.isVariableDeclaration(declaration) &&
+        ts.isVariableDeclarationList(declaration.parent) &&
+        (declaration.parent.flags & ts.NodeFlags.Const) !== 0 &&
+        declaration.initializer !== undefined &&
+        !A.contains(input.seen, declaration)
+        ? read({
+            expression: declaration.initializer,
+            imports: importsOf(declaration.getSourceFile()),
+            seen: A.append(input.seen, declaration)
+          })
+        : O.none()
+    }
+    if (
+      !ts.isCallExpression(node) ||
+      !O.exists(
+        importedName(input.imports)(node.expression),
+        (head) => head.name === "dual" && head.module === "effect/Function"
       )
-    })
+    ) {
+      return O.none()
+    }
+    const callee = unwrapped(node.expression)
+    const name = ts.isPropertyAccessExpression(callee) ? unwrapped(callee.expression) : callee
+    const symbol = checker.getSymbolAtLocation(name)
+    return symbol !== undefined && (symbol.flags & ts.SymbolFlags.Alias) !== 0 ? O.some(node) : O.none()
+  }
+  return (expression: ts.Expression | undefined): O.Option<ts.CallExpression> =>
+    O.flatMap(O.fromNullishOr(expression), (expression) => read({ expression, imports, seen: [] }))
+}
 
 /**
  * What the facets of a declaration are read with: its file's imports and the type of the value it declares, when it
@@ -352,9 +383,15 @@ export const facetsOf =
       return O.some({ form: "type", role: isLayerType(imports)(declaration.type) ? O.some("layers") : O.none() })
     }
     if (ts.isModuleDeclaration(declaration)) return O.some({ form: "namespace", role: O.none() })
+    if (ts.isExportAssignment(declaration)) {
+      return O.map(dualCall(context)(declaration.expression), (): DeclarationFacets => ({
+        form: "dual",
+        role: O.none()
+      }))
+    }
     if (ts.isVariableDeclaration(declaration)) {
       const role = constRole(context)(declaration)
-      if (isDualCall(imports)(declaration)) return O.some({ form: "dual", role })
+      if (O.isSome(dualCall({ imports, checker })(declaration.initializer))) return O.some({ form: "dual", role })
       const type = valueType(checker)(declaration.name)
       if (O.exists(type, isSchemaType)) return O.some({ form: "schema", role: O.orElse(role, () => O.some("models")) })
       const callable = O.exists(type, (found) => A.isReadonlyArrayNonEmpty(found.getCallSignatures()))
@@ -380,22 +417,42 @@ export const printSignature =
     return `declare function ${named.name}${shown}`
   }
 
-// The arity a dual is made with, when its first argument is a number written as one.
-const arityOf = (declaration: ts.VariableDeclaration): O.Option<number> =>
-  O.flatMap(O.fromNullishOr(declaration.initializer), (initializer) => {
-    const node = unwrapped(initializer)
-    if (!ts.isCallExpression(node)) return O.none()
-    return O.flatMap(A.head(node.arguments), (first) =>
-      ts.isNumericLiteral(first) ? O.some(Number(first.text)) : O.none()
-    )
-  })
+/** Classifies a confirmed dual's signatures using the arity of its call and implementation. */
+export const dualForms = ({
+  checker,
+  call
+}: {
+  readonly checker: ts.TypeChecker
+  readonly call: ts.CallExpression
+}) => {
+  const [arity, body] = call.arguments
+  const count =
+    arity !== undefined && ts.isNumericLiteral(arity)
+      ? O.some(Number(arity.text))
+      : O.map(
+          A.head(body === undefined ? [] : checker.getTypeAtLocation(body).getCallSignatures()),
+          (signature) => signature.getParameters().length
+        )
+  return (signature: ts.Signature): O.Option<DocOverloadForm.Encoded> => {
+    const callable = A.isReadonlyArrayNonEmpty(signature.getReturnType().getCallSignatures())
+    return O.match(count, {
+      onNone: () => O.some(callable ? "data-last" : "data-first"),
+      onSome: (n) =>
+        signature.getParameters().length >= n
+          ? O.some("data-first")
+          : callable && signature.getParameters().length === n - 1
+            ? O.some("data-last")
+            : O.none()
+    })
+  }
+}
 
 // The doc block a node carries: the last block before it.
 const ownBlock = (node: ts.Node): O.Option<ts.JSDoc> => A.last(A.filter(ts.getJSDocCommentsAndTags(node), ts.isJSDoc))
 
 /**
  * The overloads of a dual: each call signature of its type with its form, its text and its own block's lead and
- * examples. None when the signatures do not give a data-first and a data-last one, so the dual is read as a function.
+ * examples. The caller reports an absent calling form before deciding how to publish the signatures.
  *
  * @category getters
  */
@@ -408,32 +465,26 @@ export const overloadsOf =
   (dual: {
     readonly name: string
     readonly nameNode: ts.Node
-    readonly declaration: ts.VariableDeclaration
+    readonly file: ts.SourceFile
+    readonly call: ts.CallExpression
     readonly range: readonly [number, number]
   }): ReadonlyArray<DocOverload.Encoded> => {
-    const signatures = O.match(valueType(input.checker)(dual.nameNode), {
-      onNone: () => A.empty<ts.Signature>(),
-      onSome: (type) => type.getCallSignatures()
-    })
-    const arity = arityOf(dual.declaration)
-    const formOf = (signature: ts.Signature): DocOverloadForm.Encoded =>
-      O.match(arity, {
-        onSome: (count) => (signature.getParameters().length >= count ? "data-first" : "data-last"),
-        onNone: () =>
-          A.isReadonlyArrayNonEmpty(signature.getReturnType().getCallSignatures()) ? "data-last" : "data-first"
-      })
-    const file = dual.declaration.getSourceFile()
+    const signatures = input.checker.getTypeAtLocation(dual.nameNode).getCallSignatures()
+    const formOf = dualForms({ checker: input.checker, call: dual.call })
     const print = printSignature(input)({ name: dual.name, node: dual.nameNode })
-    const overloads = A.map(signatures, (signature, index): DocOverload.Encoded => {
+    const classified = A.getSomes(
+      A.map(signatures, (signature) => O.map(formOf(signature), (form) => ({ signature, form })))
+    )
+    return A.map(classified, ({ signature, form }, index): DocOverload.Encoded => {
       const declaration = O.fromNullishOr(signature.getDeclaration())
       if (O.isSome(declaration)) input.readSignature?.(declaration.value)
       const block = O.map(O.flatMap(declaration, ownBlock), (doc) =>
-        readBlock(Str.slice(doc.pos, doc.end)(doc.getSourceFile().text))
+        readScopedBlock({ raw: Str.slice(doc.pos, doc.end)(doc.getSourceFile().text), doc, moduleHeader: false })
       )
-      const here = O.filter(declaration, (node) => node.getSourceFile() === file)
+      const here = O.filter(declaration, (node) => node.getSourceFile() === dual.file)
       return {
         index,
-        form: formOf(signature),
+        form,
         signature: print(signature),
         lead: O.getOrNull(O.flatMap(block, (read) => O.fromNullishOr(read.description.lead))),
         examples: O.match(block, { onNone: () => [], onSome: (read) => read.examples }),
@@ -443,10 +494,6 @@ export const overloadsOf =
         })
       }
     })
-    const both =
-      A.some(overloads, (overload) => overload.form === "data-first") &&
-      A.some(overloads, (overload) => overload.form === "data-last")
-    return both ? overloads : A.empty<DocOverload.Encoded>()
   }
 
 // The annotation fields one record of the source writes; a field it does not write is none.

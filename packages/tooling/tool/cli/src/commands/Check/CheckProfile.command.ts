@@ -14,6 +14,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../../Cli.errors.ts"
@@ -39,13 +40,34 @@ import {
   unreadableProfile
 } from "./CheckProfile.schema.ts"
 
+const ProfileInputCases = S.TaggedUnion({
+  Glob: { input: S.toType(TurboInputText) },
+  Jit: { globs: S.Array(S.toType(TurboInputText)) }
+})
+
+/** A task input names a glob or waits for generated files that match one or more globs. */
+const ProfileTaskInput = S.Union([
+  TurboInputText.pipe(
+    S.decodeTo(ProfileInputCases.cases.Glob, {
+      decode: SchemaGetter.transform((input) => ProfileInputCases.cases.Glob.make({ input })),
+      encode: SchemaGetter.transform(({ input }) => input)
+    })
+  ),
+  S.Struct({ mode: S.Literal("jit"), globs: S.Array(TurboInputText) }).pipe(
+    S.decodeTo(ProfileInputCases.cases.Jit, {
+      decode: SchemaGetter.transform(({ globs }) => ProfileInputCases.cases.Jit.make({ globs })),
+      encode: SchemaGetter.transform(({ globs }) => ({ mode: "jit" as const, globs }))
+    })
+  )
+]).pipe(S.toTaggedUnion("_tag"))
+
 /** The tasks of a `turbo.json` and the inputs each names. */
 class TurboInputs extends S.Opaque<TurboInputs, { readonly brand: unique symbol }>()(
   S.Struct({
     tasks: S.Record(
       S.String,
       S.Struct({
-        inputs: S.Array(TurboInputText).pipe(
+        inputs: S.Array(ProfileTaskInput).pipe(
           S.annotateKey({ description: "The globs whose files the task's hash is taken from" }),
           S.withDecodingDefaultKey(Effect.succeed([]))
         )
@@ -64,10 +86,18 @@ type RootInput = { readonly task: TurboTask; readonly glob: string }
 const rootInputs = (turbo: TurboInputs): ReadonlyArray<RootInput> =>
   A.flatMap(R.toEntries(turbo.tasks), ([key, { inputs }]) =>
     A.flatMap(O.toArray(S.decodeOption(TurboTaskKey)(key)), (task) =>
-      A.flatMap(inputs, (input) =>
-        TurboInput.guards.Reads(input) && TurboGlob.guards.FromRoot(input.files)
-          ? A.of<RootInput>({ task, glob: input.files.glob })
-          : A.empty<RootInput>()
+      A.flatMap(
+        A.flatMap(
+          inputs,
+          ProfileTaskInput.match({
+            Glob: ({ input }) => A.of(input),
+            Jit: ({ globs }) => globs
+          })
+        ),
+        (input) =>
+          TurboInput.guards.Reads(input) && TurboGlob.guards.FromRoot(input.files)
+            ? A.of<RootInput>({ task, glob: input.files.glob })
+            : A.empty<RootInput>()
       )
     )
   )

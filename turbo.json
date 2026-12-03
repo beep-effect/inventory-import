@@ -32,6 +32,54 @@
     ]
   },
   "tasks": {
+    // The uncached workspace gate compares cached findings with every ledger shard and Git history.
+    // Config sync keeps the package dependencies in step.
+    "@beep/repo-cli#doc-ledgers:check": {
+      "dependsOn": [
+        "@beep/repo-cli#patches:installed",
+        "@beep/agent-record#doc-findings",
+        "@beep/agent-record-model#doc-findings",
+        "@beep/better-auth#doc-findings",
+        "@beep/browser#doc-findings",
+        "@beep/cli-help#doc-findings",
+        "@beep/csv#doc-findings",
+        "@beep/d1#doc-findings",
+        "@beep/identity#doc-findings",
+        "@beep/identity-next#doc-findings",
+        "@beep/infra#doc-findings",
+        "@beep/locale#doc-findings",
+        "@beep/observability#doc-findings",
+        "@beep/openrouter#doc-findings",
+        "@beep/repo-cli#doc-findings",
+        "@beep/schema#doc-findings",
+        "@beep/test-throw#doc-findings",
+        "@beep/types#doc-findings",
+        "@beep/unsafe-assert#doc-findings",
+        "@beep/utils#doc-findings",
+        "@beep/vocabulary#doc-findings",
+        "@beep/xlsx#doc-findings",
+        "@inventory/access-contract#doc-findings",
+        "@inventory/access-domain#doc-findings",
+        "@inventory/access-host#doc-findings",
+        "@inventory/access-web#doc-findings",
+        "@inventory/app#doc-findings",
+        "@inventory/catalog-contract#doc-findings",
+        "@inventory/catalog-domain#doc-findings",
+        "@inventory/catalog-host#doc-findings",
+        "@inventory/catalog-web#doc-findings",
+        "@inventory/client#doc-findings",
+        "@inventory/form#doc-findings",
+        "@inventory/kernel#doc-findings",
+        "@inventory/model-app#doc-findings",
+        "@inventory/ontology#doc-findings",
+        "@inventory/review#doc-findings",
+        "@inventory/ui#doc-findings",
+        "@inventory/usage-contract#doc-findings",
+        "@inventory/usage-domain#doc-findings"
+      ],
+      "cache": false
+    },
+
     // Its tests run that law with the root's own profile and the installed packages, whose deprecation notes they
     // expect word for word: the same installed manifests are inputs here. One of its tests reads the workflows GitHub
     // runs (test/DeployWorkflow.test.ts), so a change to a workflow alone runs the tests again and is never replayed.
@@ -89,20 +137,23 @@
     "dev": { "dependsOn": ["@beep/repo-cli#patches:installed"], "cache": false, "persistent": true },
     "doc-blocks:check": {
       "dependsOn": ["docs:model"],
-      "env": ["LEDGER_BASE"],
-      "inputs": ["ledgers/doc-blocks.json"],
-      "outputs": []
+      "inputs": ["package.json"],
+      "outputs": [".data/docs/doc-blocks.json"]
+    },
+    // Each package produces its five finding artifacts before the workspace compares them with the ledgers.
+    "doc-findings": {
+      "dependsOn": ["doc-blocks:check", "doc-layout:check", "doc-links:check", "doc-overloads:check", "doc-tags:check"]
     },
     "doc-inputs": {
-      "dependsOn": ["^doc-inputs", "@beep/repo-cli#patches:installed"],
-      "inputs": ["src/**", "package.json", "tsconfig*.json", "vendor.json"],
-      "outputs": []
+      "dependsOn": ["@beep/repo-cli#patches:installed"],
+      "cache": false,
+      "inputs": ["package.json"],
+      "outputs": [".data/docs/model.sha256"]
     },
     "doc-layout:check": {
       "dependsOn": ["docs:model"],
-      "env": ["LEDGER_BASE"],
-      "inputs": ["ledgers/doc-layout.json"],
-      "outputs": []
+      "inputs": ["package.json"],
+      "outputs": [".data/docs/doc-layout.json"]
     },
     "doc-links:check": {
       "dependsOn": [
@@ -115,6 +166,7 @@
         "@beep/csv#docs:model",
         "@beep/d1#docs:model",
         "@beep/identity#docs:model",
+        "@beep/identity-next#docs:model",
         "@beep/infra#docs:model",
         "@beep/locale#docs:model",
         "@beep/observability#docs:model",
@@ -146,26 +198,23 @@
         "@inventory/usage-contract#docs:model",
         "@inventory/usage-domain#docs:model"
       ],
-      "env": ["LEDGER_BASE"],
-      "inputs": ["ledgers/doc-links.json"],
-      "outputs": []
+      "inputs": ["package.json"],
+      "outputs": [".data/docs/doc-links.json"]
     },
     "doc-overloads:check": {
       "dependsOn": ["docs:model"],
-      "env": ["LEDGER_BASE"],
-      "inputs": ["ledgers/doc-overloads.json"],
-      "outputs": []
+      "inputs": ["package.json"],
+      "outputs": [".data/docs/doc-overloads.json"]
     },
     "doc-tags:check": {
       "dependsOn": ["docs:model"],
-      "env": ["LEDGER_BASE"],
-      "inputs": ["ledgers/doc-tags.json"],
-      "outputs": []
+      "inputs": ["package.json"],
+      "outputs": [".data/docs/doc-tags.json"]
     },
 
     "docs:model": {
-      "dependsOn": ["doc-inputs", "@beep/repo-cli#patches:installed", "@beep/repo-cli#doc-inputs"],
-      "inputs": ["src/**", "package.json", "tsconfig*.json", "$TURBO_ROOT$/tsconfig*.json", "$TURBO_ROOT$/bun.lock"],
+      "dependsOn": ["doc-inputs", "@beep/repo-cli#patches:installed"],
+      "inputs": ["package.json", { "mode": "jit", "globs": [".data/docs/model.sha256"] }],
       "outputs": [".data/docs/model.json", ".data/docs/targets.json"]
     },
     // Writes the package's drift test of its written-out Encoded types (`beep laws encoded --write --package .`), or

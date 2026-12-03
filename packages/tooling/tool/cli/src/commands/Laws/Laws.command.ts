@@ -39,7 +39,7 @@ import { conflictMarkers, conflictMarkersSentence } from "./ConflictMarkers.chec
 import { defaults, defaultsSentence, exemptions } from "./Defaults.check.ts"
 import { deprecatedApis, deprecatedApisSentence } from "./DeprecatedApis.check.ts"
 import { diagnostics, diagnosticsSentence } from "./Diagnostics.check.ts"
-import { documentationLaw } from "./DocLaw.task.ts"
+import { docLawNames, documentationLaw, documentationLedgers } from "./DocLaw.task.ts"
 import { effectImports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
 import { EncodedRun, encodedSentence, encodedTests } from "./Encoded.check.ts"
@@ -589,17 +589,19 @@ export const nativeArraysCommand = Command.make("native-arrays", { files }, (fla
   example({ does: "Checks that native array methods such as .includes and .slice are effect/Array calls" })
 )
 
+const docList = Flag.Boolean("list").pipe(
+  Flag.withDescription("List every finding with its file and character offset"),
+  Flag.withDefault(false)
+)
+
 const docLawFlags = {
   local: Flag.Boolean("local").pipe(
-    Flag.withDescription("Read the current package's model produced by its turbo dependency"),
+    Flag.withDescription("Extract package findings from its cached model"),
     Flag.withDefault(false)
   ),
+  list: docList,
   write: Flag.Boolean("write").pipe(
     Flag.withDescription("Write the initial workspace ledger before main holds it"),
-    Flag.withDefault(false)
-  ),
-  list: Flag.Boolean("list").pipe(
-    Flag.withDescription("List every finding with its file and character offset"),
     Flag.withDefault(false)
   )
 }
@@ -618,6 +620,28 @@ export const docLayoutCommand = Command.make("doc-layout", docLawFlags, document
     "Each doc block orders its sections and gives each example one titled TypeScript fence, against the ledger of existing places"
   ),
   example({ does: "Checks the workspace against the doc-layout ledger" })
+)
+
+/** Checks workspace documentation ledgers from the package findings restored by Turbo. */
+export const docLedgersCommand = Command.make(
+  "doc-ledgers",
+  {
+    list: docList,
+    law: Argument.Literals("law", docLawNames).pipe(
+      Argument.withDescription("The documentation law to check. Omit it to check every documentation ledger"),
+      Argument.optional
+    )
+  },
+  (flags) => documentationLedgers({ ...flags, write: false })
+).pipe(
+  Command.withShortDescription("Checks the workspace documentation ledgers from cached package findings"),
+  Command.withDescription(
+    "Compares the package findings with the selected documentation ledgers and their Git history"
+  ),
+  examples([
+    { does: "Checks all workspace documentation ledgers" },
+    { words: "doc-tags --list", does: "Lists the forbidden documentation tags and checks their ledger" }
+  ])
 )
 
 /** Every documentation link resolves and each see tag says why to follow it. */
@@ -1135,6 +1159,7 @@ export const lawsCommand = Command.make("laws").pipe(
     dieCommand.pipe(withReach("offered to beep-effect")),
     docBlocksCommand.pipe(withReach("offered to beep-effect")),
     docLayoutCommand.pipe(withReach("offered to beep-effect")),
+    docLedgersCommand.pipe(withReach("offered to beep-effect")),
     docLinksCommand.pipe(withReach("offered to beep-effect")),
     docOverloadsCommand.pipe(withReach("offered to beep-effect")),
     docTagsCommand.pipe(withReach("offered to beep-effect")),

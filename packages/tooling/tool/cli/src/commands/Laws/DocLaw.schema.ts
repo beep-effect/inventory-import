@@ -32,6 +32,26 @@ export declare namespace DocPlace {
   }
 }
 
+/**
+ * Cached findings for one package, with every file the law read.
+ *
+ * @category models
+ */
+export class DocPackageFindings extends S.Opaque<DocPackageFindings, { readonly brand: unique symbol }>()(
+  S.Struct({
+    files: S.Array(S.String).pipe(S.annotateKey({ description: "All source files the law read" })),
+    places: S.Array(S.toEncoded(DocPlace)).pipe(S.annotateKey({ description: "The places that break the law" }))
+  }).pipe($I.annoteSchema("DocPackageFindings", { description: "Cached documentation law findings for one package" }))
+) {}
+
+/** The files and findings written to the cache. */
+export declare namespace DocPackageFindings {
+  export interface Encoded {
+    readonly files: ReadonlyArray<string>
+    readonly places: ReadonlyArray<DocPlace.Encoded>
+  }
+}
+
 /** Identifies a documentation record when resolving a link across package boundaries. */
 export const DocLinkTargets = S.Array(
   S.Struct({

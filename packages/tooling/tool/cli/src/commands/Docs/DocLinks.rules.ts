@@ -86,15 +86,13 @@ const targetForms = (target: string): ReadonlyArray<string> => {
   return A.filter(A.dedupe([bare, ...(Str.endsWith("_")(bare) ? [Str.slice(0, -1)(bare)] : [])]), Str.isNonEmpty)
 }
 
-// Every name a link may mean: each part of its target and display text, and each whole: Effect's `seeTargetNames`.
-const namesOf = (link: DocLink.Encoded): ReadonlyArray<string> =>
+// The parts and whole of each spelling of the link's target.
+const namesOf = (target: string): ReadonlyArray<string> =>
   A.dedupe(
-    A.flatMap([link.target, ...(link.text === null ? [] : [link.text])], (written) =>
-      A.flatMap(targetForms(written), (form) => {
-        const parts = A.filter(Str.split(form, "."), Str.isNonEmpty)
-        return A.isReadonlyArrayNonEmpty(parts) ? [...parts, A.join(parts, ".")] : []
-      })
-    )
+    A.flatMap(targetForms(target), (form) => {
+      const parts = A.filter(Str.split(form, "."), Str.isNonEmpty)
+      return A.isReadonlyArrayNonEmpty(parts) ? [...parts, A.join(parts, ".")] : []
+    })
   )
 
 const matchesNames =
@@ -189,7 +187,7 @@ export const linkResolver = (
   const bySymbol = (link: DocLink.Encoded): O.Option<DocLinkResolution.Encoded> =>
     O.flatMap(O.fromNullishOr(link.symbol), (symbol) =>
       O.orElse(O.map(MutableHashMap.get(bySourceRange, rangeKey(symbol)), resolved), () => {
-        const names = namesOf(link)
+        const names = namesOf(link.target)
         const named = A.filter(inFile(symbol.file), matchesNames(names))
         const near = A.sort(
           A.filter(
@@ -206,7 +204,7 @@ export const linkResolver = (
     )
   return (place) => (link) =>
     O.getOrElse(bySymbol(link), () => {
-      const targets = A.dedupe([...targetForms(link.target), ...(link.text === null ? [] : targetForms(link.text))])
+      const targets = targetForms(link.target)
       const local = A.findFirst(targets, (target) =>
         O.orElse(MutableHashMap.get(byModuleAndName, `${place.moduleName}:${target}`), () =>
           Str.includes(".")(target) || A.isReadonlyArrayEmpty(place.namespacePath)

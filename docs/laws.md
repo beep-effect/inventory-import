@@ -210,7 +210,11 @@ copied tests included, with no override.
   each `@see` says why to follow it (`doc-links:check`). A dual has a shared lead and each overload names and
   demonstrates its form (`doc-overloads:check`), including public static and interface members. Run
   `bun run beep laws doc-blocks`, `doc-layout`, `doc-tags`, `doc-links` or `doc-overloads` under the same
-  command. Each law lists its findings with `--list` and writes its initial ledger with `--write`.
+  command. Turbo caches each package's findings. The shared `doc-ledgers:check` task checks all five ledgers
+  against those findings and Git history on every run, so a carried allowance accounts for all the packages using
+  it. A tag allowance follows its source on a Git rename and keeps the same tag on a carry. Each law lists its
+  cached findings with `--list` and writes its initial ledger from the same findings with `--write` when the
+  readable main tip has no shard for it.
 
 - **Effect 4 only**: an API that Effect 4 removed or renamed is an error.
 - **Effect's collections, never `Map` or `Set`** (Benjamin, 2026-11-29; `collections:check`, `bun run beep laws

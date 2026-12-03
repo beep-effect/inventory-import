@@ -750,21 +750,46 @@ export const ledgerPartsIn = Effect.fn("ledger.ledgerPartsIn")(function* (at: {
   return Result.succeed<LedgerParts>({ packages, parts: A.flatten(parts) })
 })
 
+const ledgerPathsAt = Effect.fn("ledger.ledgerPathsAt")(function* (at: {
+  readonly commit: string
+  readonly shard: string
+}): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const tree = yield* repo.run("git", ["ls-tree", "-r", "-z", "--name-only", at.commit])
+  if (tree.code !== 0) {
+    return yield* RepoError.make({
+      path: at.shard,
+      message: `could not read the ledger tree at ${at.commit}: git ls-tree failed (${Str.trim(tree.stderr)})`
+    })
+  }
+  const files = yield* readEntries(tree.stdout)
+  return A.filter(files, isShardOf({ shard: at.shard, packages: packageFolders(files) }))
+})
+
 /**
- * The parts of the ledger `shard` at `commit`, each path with its text: the parts of every package there, the one
- * place a law kept its whole ledger before step 4 among them, so a base from before the move is read whole.
+ * The parts of the ledger `shard` at `commit`, each path with its text, including the former location of a
+ * standalone ledger before it was split into package shards.
  */
 const ledgerPartsAt = Effect.fn("ledger.ledgerPartsAt")(function* (at: {
   readonly commit: string
   readonly shard: string
 }): Effect.fn.Return<ReadonlyArray<{ readonly path: string; readonly text: string }>, RepoError, Repo> {
   const repo = yield* Repo
-  const tree = yield* repo.run("git", ["ls-tree", "-r", "-z", "--name-only", at.commit])
-  const files = yield* readEntries(tree.stdout)
-  const paths = A.filter(files, isShardOf({ shard: at.shard, packages: packageFolders(files) }))
+  const paths = yield* ledgerPathsAt(at)
   return yield* Effect.forEach(
     paths,
-    (path) => Effect.map(repo.run("git", ["show", `${at.commit}:${path}`]), (shown) => ({ path, text: shown.stdout })),
+    Effect.fnUntraced(function* (
+      path: string
+    ): Effect.fn.Return<{ readonly path: string; readonly text: string }, RepoError> {
+      const shown = yield* repo.run("git", ["show", `${at.commit}:${path}`])
+      if (shown.code !== 0) {
+        return yield* RepoError.make({
+          path,
+          message: `could not read the ledger at ${at.commit}: git show failed (${Str.trim(shown.stderr)})`
+        })
+      }
+      return { path, text: shown.stdout }
+    }),
     { concurrency: 1 }
   )
 })
@@ -1203,18 +1228,28 @@ const linesOnMain = Effect.fn("ledger.linesOnMain")(function* (
 })
 
 /**
- * Whether main holds any part of the ledger `shard` where HEAD left it, an empty one too: then the ledger is written
- * and only falls.
+ * Whether the current tip of main holds any part of the ledger, including an empty shard.
+ * An initial write requires a readable main tip and tree.
  *
  * @category rules
  */
 export const ledgerOnMain = Effect.fn("ledger.ledgerOnMain")(function* (
   shard: string
 ): Effect.fn.Return<boolean, RepoError, Repo> {
-  const left = yield* leftMain()
-  if (O.isNone(left)) return false
-  const parts = yield* ledgerPartsAt({ commit: left.value, shard })
-  return A.isReadonlyArrayNonEmpty(parts)
+  const repo = yield* Repo
+  for (const ref of ["refs/remotes/origin/main", "refs/heads/main"]) {
+    const there = yield* repo.run("git", ["show-ref", "--exists", ref])
+    if (there.code === 2) continue
+    const commit = there.code === 0 ? yield* commitOf(ref) : O.none<string>()
+    if (O.isNone(commit) || Str.isEmpty(commit.value)) {
+      return yield* RepoError.make({ path: shard, message: `could not read the current main tip at ${ref}` })
+    }
+    return A.isReadonlyArrayNonEmpty(yield* ledgerPathsAt({ commit: commit.value, shard }))
+  }
+  return yield* RepoError.make({
+    path: shard,
+    message: "could not read main: fetch origin/main before writing its first ledger"
+  })
 })
 
 /** Where HEAD left main: their merge base, HEAD itself on main once it is there; none when main is not here. */
@@ -1272,6 +1307,7 @@ const readsStandingOf = Effect.fn("ledger.readsStandingOf")(function* (at: {
  * new rules' places now, a file the base does not list at no more than the new rules' places, and carried lines at no
  * more than their sources and the new rules' places in them. The rules the base reads stay capped, since the ledger
  * held every place they found there and the law refuses a number that is not its file's places.
+ * With `keySeparator: "#@"`, Git renames the file part of each key and carries preserve the tag suffix.
  *
  * @category rules
  */
@@ -1279,12 +1315,14 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
   readonly path: string
   readonly now: Ledger
   readonly files: ReadonlyArray<string>
+  readonly keySeparator?: "#@"
   readonly rules?: {
     readonly names: A.NonEmptyReadonlyArray<string>
     readonly places: Readonly<Record<string, Readonly<Record<string, number>>>>
   }
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
+  const keys = ledgerFiles(input.now)
   const here = yield* ledgerPartsIn({ root: repo.root, shard: input.path })
   const partOf = shardFor({
     shard: input.path,
@@ -1301,6 +1339,24 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
     (_, file: string) => R.has(input.now, file)
   )
   const base = yield* atBase(input.path, input.files)
+  const keyParts = (key: string): readonly [file: string, suffix: string] =>
+    input.keySeparator === undefined
+      ? [key, ""]
+      : O.match(Str.lastIndexOf(input.keySeparator)(key), {
+          onNone: (): readonly [string, string] => [key, ""],
+          onSome: (at): readonly [string, string] => [Str.slice(0, at)(key), Str.slice(at)(key)]
+        })
+  const isListed = (key: string): boolean => A.contains(input.files, keyParts(key)[0])
+  const wrongTag =
+    input.keySeparator === undefined
+      ? []
+      : A.flatMap(R.toEntries(carried), ([key, from]) =>
+          A.flatMap(from, (source) =>
+            keyParts(key)[1] === keyParts(source)[1]
+              ? []
+              : [`${key}  carries from ${source}: a carried place must keep the same tag`]
+          )
+        )
   // A law that hands its rules is held to its marker, and may rise once for a rule a base was not written for.
   const reads = yield* O.match(O.fromUndefinedOr(input.rules), {
     onNone: () => Effect.succeed<ReadsStanding>(ReadsStanding.cases.Holds.make({})),
@@ -1340,18 +1396,26 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
       A.contains(input.files, to) ? Result.succeed([from, to] as const) : Result.failVoid
     )
   )
-  const missing = A.map(
-    A.filter(ledgerFiles(input.now), (file) => !A.contains(input.files, file)),
-    (file) =>
-      O.match(R.get(movedTo, file), {
-        onNone: () =>
-          `${file}  is in ${partOf(file)} but the law reads no file at that path (deleted, ignored or out of its reach): take its line off, so a new file at its path inherits nothing`,
-        // A line already written at the new name keeps the number: the old one only goes.
-        onSome: (to) =>
-          R.has(input.now, to)
-            ? `${file}  is in ${partOf(file)} but was moved to ${to}, which has a line of its own: take this one off`
-            : `${file}  is in ${partOf(file)} but was moved to ${to}: move its line to ${to}, or take it off if ${to} breaks the rule no more`
-      })
+  const missing = A.appendAll(
+    wrongTag,
+    A.map(
+      A.filter(keys, (file) => !isListed(file)),
+      (file) => {
+        const [path, suffix] = keyParts(file)
+        return O.match(
+          O.map(R.get(movedTo, path), (to) => `${to}${suffix}`),
+          {
+            onNone: () =>
+              `${file}  is in ${partOf(file)} but the law reads no file at that path (deleted, ignored or out of its reach): take its line off, so a new file at its path inherits nothing`,
+            // A line already written at the new name keeps the number: the old one only goes.
+            onSome: (to) =>
+              R.has(input.now, to)
+                ? `${file}  is in ${partOf(file)} but was moved to ${to}, which has a line of its own: take this one off`
+                : `${file}  is in ${partOf(file)} but was moved to ${to}: move its line to ${to}, or take it off if ${to} breaks the rule no more`
+          }
+        )
+      }
+    )
   )
   if (atBaseIs.Refused(base)) return A.flatten([missing, [base.problem], readsSaid])
   // A base with no such ledger yet: the first one comes in whole, and nothing is compared.
@@ -1360,9 +1424,15 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
   if (Result.isFailure(joined)) return A.flatten([missing, [joined.failure], readsSaid])
   if (O.isNone(joined.success)) return A.appendAll(missing, readsSaid)
   const before = joined.success.value
-  const wasOf = (file: string): string => O.getOrElse(R.get(base.renamed, file), () => file)
+  const oldKey =
+    (key: string) =>
+    (renames: Readonly<Record<string, string>>): O.Option<string> => {
+      const [file, suffix] = keyParts(key)
+      return O.map(R.get(renames, file), (was) => `${was}${suffix}`)
+    }
+  const wasOf = (file: string): string => O.getOrElse(oldKey(file)(base.renamed), () => file)
   // While the ledger rises for a rule its law newly reads, that rule's places in a file may join it, and no others.
-  const moved = A.flatMap(ledgerFiles(input.now), (file) => {
+  const moved = A.flatMap(keys, (file) => {
     const now = O.getOrElse(R.get(input.now, file), () => 0)
     const extra = extraOf(file)
     // A file renamed since then is held at what main held it under its old name.
@@ -1371,10 +1441,10 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
       // A carried line the base does not list is held with its sources, below; while it rises, a line for a file the
       // law reads not at all is refused once, as missing, above.
       onNone: () =>
-        R.has(carried, file) || (A.isReadonlyArrayNonEmpty(rising) && (now <= extra || !A.contains(input.files, file)))
+        R.has(carried, file) || (A.isReadonlyArrayNonEmpty(rising) && (now <= extra || !isListed(file)))
           ? []
           : [
-              O.match(R.get(base.retaken, file), {
+              O.match(oldKey(file)(base.retaken), {
                 onNone: () =>
                   A.isReadonlyArrayNonEmpty(rising)
                     ? `${file}  is in ${partOf(file)} but not on main, at ${now}, and the rule ${risingFor} of ${law}, which its ledger rises once for, finds ${extra} of those places: only that rule's places join the ledger. Fix the file's other places instead, or, if they came from files main lists (a split, or a move git does not see), write its line as { "places": ${now}, "from": [those files] }`
@@ -1402,7 +1472,7 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
     now: input.now,
     carried: carriedHere,
     before,
-    renamed: base.renamed,
+    renamed: R.fromEntries(A.map(keys, (key) => [key, wasOf(key)] as const)),
     partOf,
     extraOf
   })
