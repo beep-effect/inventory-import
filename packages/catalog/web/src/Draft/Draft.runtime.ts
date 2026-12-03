@@ -46,6 +46,7 @@ import { call, catalogRuntime } from "../Catalog.runtime.ts"
 import { leaveRemoved, leaveTakenUp } from "../Notices/Notices.runtime.ts"
 import { dismissalsKey } from "./Dismissals.rules.ts"
 import { draftOf, draftOwnerOf, entriesToSend, keysRead, takeBackDismissalsOf, waitingAtOf } from "./Draft.atoms.ts"
+import { claimKept } from "./Draft.data.ts"
 import { startAgain } from "./Draft.state.ts"
 import { decisionsIn, eachOnce } from "./DraftNaming.rules.ts"
 import { waiting } from "./DraftSends.rules.ts"
@@ -220,16 +221,6 @@ export const takeUpGoneTabs = (input: {
     )
   })
 }
-
-/**
- * How long a claim is kept after this tab has read and erased the entry it took. An assumption, not a guarantee: that
- * every other tab of this browser sees the erase in its own copy of the browser's storage within half a second. Nothing
- * here can check that: this tab's own copy reads the entry as gone at once, whatever the others read. A tab whose copy
- * lags longer than that, and that claims the same entry after this claim is let go, would find it still there and take
- * it up a second time. Kept short so that a tab of that id that comes back and is gone again (a reload, then a close)
- * is soon taken up again.
- */
-const claimKept = "500 millis"
 
 /** The entry's own claim, and where its tab is gone, `then` done under it and the claim kept `claimKept` longer. */
 const claimOne = Effect.fn("Draft.claimOne")(function* (input: {
