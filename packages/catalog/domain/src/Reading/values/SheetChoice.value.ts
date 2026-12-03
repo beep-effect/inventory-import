@@ -8,7 +8,11 @@ import * as S from "effect/Schema"
 
 import { SheetChoiceReason } from "./SheetChoiceReason.value.ts"
 
-/** Which sheet the table came from and why, stated so the choice is never silent. */
+/**
+ * Which sheet the table came from and why, stated so the choice is never silent.
+ *
+ * @category models
+ */
 export class SheetChoice extends S.Opaque<SheetChoice, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String,
@@ -33,7 +37,6 @@ export class SheetChoice extends S.Opaque<SheetChoice, { readonly brand: unique 
     )
     .annotate({ description: "Which sheet the table came from and why, so the choice is never silent." })
 ) {}
-/** `SheetChoice` on the wire. */
 export declare namespace SheetChoice {
   export interface Encoded {
     readonly name: string

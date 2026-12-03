@@ -22,6 +22,8 @@ const fieldName = S.String.check(S.isPattern(new RegExp(`^(${A.join(fields, "|")
  * it also put an undone rule fix back in force (`lift`), because the rows a screen draws change with the decisions and
  * would answer that differently later. `stored` is the answer for a row whose SKU is stored with other values, which a
  * decision holds apart from the typed values.
+ *
+ * @category models
  */
 export const Patch = S.Union([
   S.Struct({
@@ -52,9 +54,7 @@ export const Patch = S.Union([
     })
   })
 ]).pipe(S.annotate({ description: "What one press did to one row" }), S.toTaggedUnion("kind"))
-/** The decoded value of `Patch`. */
 export type Patch = typeof Patch.Type
-/** `Patch` on the wire. */
 export declare namespace Patch {
   export type Encoded =
     | { readonly kind: "accept"; readonly column: string; readonly lift: boolean }

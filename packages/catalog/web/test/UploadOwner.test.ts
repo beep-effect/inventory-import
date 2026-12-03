@@ -43,7 +43,7 @@ import type { StagedHead } from "@inventory/catalog-contract/Staging/values/Stag
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
-import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog"
+import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog.runtime"
 import { importTable, openWorkbook } from "@inventory/catalog-web/Imports"
 import { ReadMessage } from "@inventory/catalog-web/Reading/Reader.rules"
 import { UploadEnd, cancelUpload, startUpload, uploadState } from "@inventory/catalog-web/Upload"

@@ -17,8 +17,9 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../../Cli.errors.ts"
+import type { Entry } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
-import { CheckFinding, CheckRunFailed } from "./CheckSummary.schema.ts"
+import { CheckFinding, CheckRunFailed, TurboRun } from "./CheckSummary.schema.ts"
 import { checkRuns, checkSentence, checkSummary } from "./CheckSummary.task.ts"
 
 /**
@@ -55,6 +56,33 @@ const pathOf: (choice: LogChoice) => string = LogChoice.match({
   Owned: ({ path }) => path,
   Given: ({ path }) => path,
   Latest: ({ fallback }) => fallback
+})
+
+/**
+ * Of the records that appeared during a run, the one whose command names every task the run asked for (the words
+ * after `run`), when exactly one does. A record that cannot be read names nothing.
+ */
+const ownRecord = Effect.fnUntraced(function* (input: {
+  readonly records: ReadonlyArray<Entry>
+  readonly asked: ReadonlyArray<string>
+}): Effect.fn.Return<O.Option<Entry>, never, Repo> {
+  // A run that asked for no task by name (not `turbo run <task>…`) has nothing to tell its record by.
+  if (A.isReadonlyArrayEmpty(input.asked)) return O.none()
+  const repo = yield* Repo
+  const named = yield* Effect.filter(input.records, (record) =>
+    repo
+      .json(TurboRun)(record.path)
+      .pipe(
+        Effect.map((run) =>
+          O.exists(run.execution.command, (command) => {
+            const words = Str.split(" ")(command)
+            return A.every(input.asked, (task) => A.contains(words, task))
+          })
+        ),
+        Effect.orElseSucceed(() => false)
+      )
+  )
+  return named.length === 1 ? A.head(named) : O.none()
 })
 
 /** Runs turbo, retaining exactly its exit code even when the summary cannot be read. */
@@ -126,13 +154,29 @@ export const checkRun = Effect.fn("Check.run")(function* (
       Console.error(`Check summary unavailable: ${error.message}`).pipe(Effect.as([]))
     )
   )
-  // This run's record is the one new record. Two or more mean another check ran here at the same time, and turbo's
-  // records say nothing that tells which is this run's: none is taken, rather than one that may be the other's.
+  // This run's record is the one new record. Two or more mean another check ran here at the same time: this run's is
+  // then the one whose command names every task this run asked for (`check laws` runs its longest laws beside the
+  // rest, each in a run of its own). None is taken when that does not settle it, rather than one that may be the other's.
   const appeared = O.map(before, (known) =>
     A.filter(after, (entry) => !A.some(known, (old) => old.name === entry.name))
   )
-  const fresh = O.flatMap(appeared, (records) => (records.length === 1 ? A.head(records) : O.none()))
-  const overlapped = O.filter(appeared, (records) => records.length > 1)
+  const fresh = yield* O.match(appeared, {
+    onNone: () => Effect.succeed(O.none<Entry>()),
+    onSome: (records) =>
+      records.length === 1
+        ? Effect.succeed(A.head(records))
+        : ownRecord({
+            records,
+            asked: O.match(
+              A.findFirstIndex(args, (arg) => arg === "run"),
+              {
+                onNone: () => A.empty<string>(),
+                onSome: (index) => A.filter(A.drop(args, index + 1), (arg) => !Str.startsWith("-")(arg))
+              }
+            )
+          })
+  })
+  const overlapped = O.filter(appeared, (records) => records.length > 1 && O.isNone(fresh))
   if (O.isSome(fresh)) {
     let output = repo.resolve(repo.root, structuredPath)
     if (LogChoice.guards.Latest(choice)) {

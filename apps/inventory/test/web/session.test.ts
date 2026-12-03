@@ -1195,7 +1195,7 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
 const stagedCatalog = Effect.gen(function* () {
   const browser = yield* browserWithModel()
   const { CatalogServerApi } = yield* Effect.promise(() => import("@inventory/catalog-domain/CatalogServer.api"))
-  const { catalogModel } = yield* Effect.promise(() => import("@inventory/catalog-web/Catalog"))
+  const { catalogModel } = yield* Effect.promise(() => import("@inventory/catalog-web/Catalog.runtime"))
   const server = yield* CatalogServerApi.clientInProcess.pipe(Effect.provideContext(browser.catalogContext))
   const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63")
   const initial = A.map(fields, (field) => ColumnMatch.cases.none.make({ field }))
@@ -1333,7 +1333,9 @@ describe("Catalog commands use the pressing member's session", () => {
 /** Opens a Catalog watch whose cookie is no longer accepted and waits for the page to ask the session. */
 const refusedCatalogWatch = Effect.gen(function* () {
   const { browser: t, catalogModel, importId } = yield* stagedCatalog
-  const { CatalogClient, configureCatalog } = yield* Effect.promise(() => import("@inventory/catalog-web/Catalog"))
+  const { CatalogClient, configureCatalog } = yield* Effect.promise(
+    () => import("@inventory/catalog-web/Catalog.runtime")
+  )
   const { makeApi } = yield* Effect.promise(() => import("@inventory/client/Call.runtime"))
   const { appRuntime } = yield* Effect.promise(() => import("../../src/web/lib/Api.runtime.ts"))
   const { catalogClientOver } = yield* Effect.promise(() => import("../../src/web/lib/Models.runtime.ts"))

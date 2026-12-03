@@ -73,12 +73,6 @@ export class TakeBackPreviewRead extends S.Opaque<TakeBackPreviewRead, { readonl
       changedReplacedCount: read.counts.keptReplaced
     })
 }
-/**
- * The encoded side of `TakeBackPreviewRead`: the same fields.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace TakeBackPreviewRead {
   export interface Encoded {
     readonly removable: number

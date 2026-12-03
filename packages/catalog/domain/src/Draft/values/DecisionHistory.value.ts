@@ -10,7 +10,11 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import { DecisionStep } from "./DecisionStep.value.ts"
 import { UndoLevel } from "./UndoLevel.value.ts"
 
-/** One stored decision, its author, and the undo input when it is the row's current decision. */
+/**
+ * One stored decision, its author, and the undo input when it is the row's current decision.
+ *
+ * @category models
+ */
 export class DecisionHistory extends S.Opaque<DecisionHistory, { readonly brand: unique symbol }>()(
   S.Struct({
     by: S.String.annotateKey({ description: "The member who made the decision" }),
@@ -22,7 +26,6 @@ export class DecisionHistory extends S.Opaque<DecisionHistory, { readonly brand:
   }).annotate({ description: "One decision in the stored review history" })
 ) {}
 
-/** A stored decision on the wire. */
 export declare namespace DecisionHistory {
   export interface Encoded {
     readonly by: string

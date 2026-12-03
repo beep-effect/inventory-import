@@ -155,7 +155,7 @@ export class Catalog extends Domain.Model(
  * queries read (`ImportResultStore`). A host gives these; the model gives the rest (its aggregates, views and streams) itself. The HTTP handlers that stay have their
  * own ports, `CatalogPorts` in `Catalog.ports.ts`, checked by `handlersOf`.
  *
- * @category models
+ * @category services
  * @since 0.0.0
  */
 export type CatalogModelPorts =
@@ -172,7 +172,7 @@ export type CatalogModelPorts =
  * guarded view and stream (`HandledBy`, `node_modules/@alchemy.run/domain/src/Model.ts:481-495`), read from the model
  * itself, so a block added to `Catalog` and not to `CatalogHandlers` is a type error there.
  *
- * @category models
+ * @category services
  * @since 0.0.0
  */
 export type CatalogHandled =
@@ -183,7 +183,7 @@ export type CatalogHandled =
  * each view, stream, projection and query. The library takes these out of what the model's Layer requires
  * (`node_modules/@alchemy.run/domain/src/Model.ts:277-284`).
  *
- * @category models
+ * @category services
  * @since 0.0.0
  */
 export type CatalogHosted =

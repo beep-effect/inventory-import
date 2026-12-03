@@ -19,10 +19,18 @@ import type { ImportStore } from "./Import/ImportStore.port.ts"
 import type { ItemStore } from "./Item/ItemStore.port.ts"
 import type { SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
 
-/** The six ports of the catalog context. */
+/**
+ * The six ports of the catalog context.
+ *
+ * @category services
+ */
 export type CatalogPorts = ImportStore | ItemStore | SuggestionStore | AssistantLog | ModelAllowance | Answerer
 
-/** Everything a handler of the catalog context may require. */
+/**
+ * Everything a handler of the catalog context may require.
+ *
+ * @category services
+ */
 export type CatalogHandlerContext = CatalogPorts | CurrentActor | CurrentAgent | SecureRandom.SecureRandom
 
 /** A handler: an Effect, or a function answering one, that requires nothing beyond `CatalogHandlerContext`. */
@@ -33,6 +41,8 @@ type PureHandler =
 /**
  * Registers the catalog's handlers. Returns them as they are; its parameter type is the check: a handler that yields
  * a service outside `CatalogHandlerContext` is a type error here.
+ *
+ * @category constructors
  */
 export const handlersOf = <const Handlers extends Readonly<Record<string, PureHandler>>>(
   handlers: Handlers

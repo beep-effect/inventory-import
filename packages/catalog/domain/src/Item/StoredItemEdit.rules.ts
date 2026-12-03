@@ -13,7 +13,11 @@ import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredI
 
 const sameEditableFields = S.toEquivalence(S.Struct(Struct.omit(ItemEdit.fields, ["revision"])))
 
-/** Whether the stored item already says what the edit says. */
+/**
+ * Whether the stored item already says what the edit says.
+ *
+ * @category predicates
+ */
 export const sameAsEdit: {
   (item: StoredItem, edit: ItemEdit): boolean
   (edit: ItemEdit): (item: StoredItem) => boolean

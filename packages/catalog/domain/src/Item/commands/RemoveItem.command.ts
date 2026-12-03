@@ -34,19 +34,7 @@ import * as ItemRemoved from "../events/ItemRemoved.event.ts"
 export const Outcome = LiteralKit(["Removed", "Kept"]).annotate({
   description: "Whether the removal took the item out, or kept the item as it is"
 })
-/**
- * The decoded value of `Outcome`.
- *
- * @category models
- * @since 0.0.0
- */
 export type Outcome = typeof Outcome.Type
-/**
- * The encoded side of `Outcome`: the same two words.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace Outcome {
   export type Encoded = "Removed" | "Kept"
 }
@@ -58,7 +46,7 @@ export declare namespace Outcome {
  * since, or one that is not stored, is kept as it is: the command is accepted, records nothing and answers `Kept`, so
  * the take-back names the item and still removes the others.
  *
- * @category commands
+ * @category models
  * @since 0.0.0
  */
 export class Command extends Domain.Command(
@@ -88,7 +76,7 @@ export class Command extends Domain.Command(
  * `ItemNotFound` for a key that names another organization than the sender's, or an item another organization
  * holds.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const decide: {
@@ -119,7 +107,7 @@ export const decide: {
 /**
  * What the removal answers, from what it recorded: `Removed`, or `Kept` when it recorded nothing.
  *
- * @category behavior
+ * @category getters
  * @since 0.0.0
  */
 export const reply: {

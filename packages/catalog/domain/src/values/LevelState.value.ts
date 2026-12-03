@@ -24,14 +24,7 @@ export const LevelKind = LiteralKit(["none", "letGo", "kept"]).annotate({
   identifier: "LevelKind",
   description: "What lies under a row's decision: nothing, a level let go, or a decision kept in full"
 })
-/**
- * The decoded value of `LevelKind`.
- *
- * @category models
- * @since 0.0.0
- */
 export type LevelKind = typeof LevelKind.Type
-/** `LevelKind` on the wire. */
 export declare namespace LevelKind {
   export type Encoded = "none" | "letGo" | "kept"
 }
@@ -48,7 +41,6 @@ export class NoLevel extends S.Opaque<NoLevel, { readonly brand: unique symbol }
     description: "Nothing under a row's decision"
   })
 ) {}
-/** `NoLevel` in memory. */
 export declare namespace NoLevel {
   export interface Encoded {
     readonly kind: "none"
@@ -67,7 +59,6 @@ export class LetGo extends S.Opaque<LetGo, { readonly brand: unique symbol }>()(
     description: "A level under a row's decision that was let go"
   })
 ) {}
-/** `LetGo` in memory. */
 export declare namespace LetGo {
   export interface Encoded {
     readonly kind: "letGo"
@@ -91,7 +82,6 @@ export class KeptLevel extends S.Opaque<KeptLevel, { readonly brand: unique symb
     change: ChangeFromOne.pipe(S.annotateKey({ description: "The change that recorded it, from 1" }))
   }).annotate({ identifier: "KeptLevel", description: "A decision kept in full under the current one" })
 ) {}
-/** `KeptLevel` in memory. */
 export declare namespace KeptLevel {
   export interface Encoded {
     readonly kind: "kept"
@@ -117,14 +107,7 @@ export declare namespace KeptLevel {
 export const LevelState = LevelKind.mapMembers(() => Tuple.make(NoLevel, LetGo, KeptLevel)).pipe(
   S.toTaggedUnion("kind")
 )
-/**
- * The decoded value of `LevelState`.
- *
- * @category models
- * @since 0.0.0
- */
 export type LevelState = typeof LevelState.Type
-/** `LevelState` in memory. */
 export declare namespace LevelState {
   export type Encoded = NoLevel.Encoded | LetGo.Encoded | KeptLevel.Encoded
 }
@@ -250,14 +233,7 @@ export const LevelStateFromLevel = S.Union([
   identifier: "LevelStateFromLevel",
   description: "A row's level read as nothing under, a level let go, or a decision kept in full"
 })
-/**
- * The decoded value of `LevelStateFromLevel`.
- *
- * @category models
- * @since 0.0.0
- */
 export type LevelStateFromLevel = typeof LevelStateFromLevel.Type
-/** `LevelStateFromLevel` on the wire: a level's fields. */
 export declare namespace LevelStateFromLevel {
   export type Encoded = Level.Encoded
 }

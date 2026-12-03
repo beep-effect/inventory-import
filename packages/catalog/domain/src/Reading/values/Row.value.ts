@@ -12,7 +12,11 @@ import { emptyWhenLeftOut } from "@beep/schema/Wire"
 import { Cell } from "./Cell.value.ts"
 import { ExtraCell } from "./ExtraCell.value.ts"
 
-/** One data row. Blank rows are not rows; they are listed in a Note. */
+/**
+ * One data row. Blank rows are not rows; they are listed in a Note.
+ *
+ * @category models
+ */
 export class Row extends S.Opaque<Row, { readonly brand: unique symbol }>()(
   S.Struct({
     rowNumber: S.Int.annotateKey({
@@ -32,7 +36,6 @@ export class Row extends S.Opaque<Row, { readonly brand: unique symbol }>()(
     )
   }).annotate({ description: "One data row, numbered as the person sees it in Excel, with one cell per column." })
 ) {}
-/** `Row` on the wire. */
 export declare namespace Row {
   export interface Encoded {
     readonly rowNumber: number

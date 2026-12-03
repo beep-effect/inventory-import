@@ -10,15 +10,17 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-/** What a save of decisions did. */
+/**
+ * What a save of decisions did.
+ *
+ * @category models
+ */
 export const DecidedKind = LiteralKit(["saved", "closed", "rematched", "moved", "itemsChanged"]).annotate({
   identifier: "DecidedKind",
   description:
     "The save was written; or nothing was, because the import was no longer open, because a column was matched again since the choices its decisions were judged against, because the draft moved on from the revision its rows that waited were compared at, or because a stored item that judgement read changed since"
 })
-/** The decoded value of `DecidedKind`. */
 export type DecidedKind = typeof DecidedKind.Type
-/** `DecidedKind` on the wire. */
 export declare namespace DecidedKind {
   export type Encoded = "saved" | "closed" | "rematched" | "moved" | "itemsChanged"
 }
@@ -65,13 +67,13 @@ class DecisionsItemsChanged extends S.Opaque<DecisionsItemsChanged, { readonly b
 /**
  * What a save of decisions did: written (at which revision, and whether it moved the draft), or why not. Told apart
  * with `Decided.match` or its `guards`.
+ *
+ * @category models
  */
 export const Decided = DecidedKind.mapMembers(() =>
   Tuple.make(DecisionsSaved, DecisionsClosed, DecisionsRematched, DecisionsMoved, DecisionsItemsChanged)
 ).pipe(S.annotate({ identifier: "Decided", description: "What a save of decisions did" }), S.toTaggedUnion("kind"))
-/** The decoded value of `Decided`. */
 export type Decided = typeof Decided.Type
-/** `Decided` on the wire. */
 export declare namespace Decided {
   export type Encoded =
     | { readonly kind: "saved"; readonly revision: number; readonly changed: boolean }

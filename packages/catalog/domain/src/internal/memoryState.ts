@@ -26,12 +26,17 @@ import type { CatalogState } from "../Catalog.memory.ts"
 import type { MemConfirm, MemDraft } from "../CatalogRows.memory.ts"
 import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 
-/** What each part of the import store in memory is built on: the state the twins share, and where an id comes from. */
+/**
+ * What each part of the import store in memory is built on: the state the twins share, and where an id comes from.
+ *
+ * @category models
+ */
 export type TwinParts = {
   readonly ref: Ref.Ref<CatalogState>
   readonly random: SecureRandom.SecureRandom["Service"]
 }
 
+/** @category models */
 export const ChoicesJson = MappingChoice.pipe(S.Array, S.fromJsonString).annotate({
   identifier: "ChoicesJson",
   description: "Saved mapping choices, stored as JSON text."
@@ -40,6 +45,7 @@ export type ChoicesJson = typeof ChoicesJson.Type
 export declare namespace ChoicesJson {
   export type Encoded = string
 }
+/** @category constructors */
 export const line = (input: {
   readonly id: string
   readonly organizationId: OrganizationId
@@ -60,8 +66,10 @@ export const line = (input: {
     createdAt: input.at
   })
 
+/** @category predicates */
 export const inForce = (confirm: MemConfirm): boolean => O.isNone(confirm.takeBack)
 
+/** @category predicates */
 export const sameDraft: {
   (id: string): (organizationId: OrganizationId) => (entry: MemDraft) => boolean
   (organizationId: OrganizationId, id: string): (entry: MemDraft) => boolean
@@ -71,6 +79,7 @@ export const sameDraft: {
     entry.organizationId === organizationId && entry.draft.id === id
 )
 
+/** @category combinators */
 export const mapDraft: {
   (
     organizationId: OrganizationId,
@@ -91,6 +100,7 @@ export const mapDraft: {
   })
 )
 
+/** @category predicates */
 export const isOpen: {
   (organizationId: OrganizationId, id: string): (state: CatalogState) => boolean
   (state: CatalogState, organizationId: OrganizationId, id: string): boolean
@@ -107,6 +117,7 @@ type ReadNow = {
 
 // What a judgement's read is checked against now: the organization's items, and the import's created rows and its
 // suggestions, as `createdRows` and the suggestion store's `list` read them.
+/** @category getters */
 export const readNow: {
   (organizationId: OrganizationId, importId: string): (state: CatalogState) => ReadNow
   (state: CatalogState, organizationId: OrganizationId, importId: string): ReadNow

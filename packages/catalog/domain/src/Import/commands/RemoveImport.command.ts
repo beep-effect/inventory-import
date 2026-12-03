@@ -23,7 +23,7 @@ import * as ImportRemoved from "../events/ImportRemoved.event.ts"
  *
  * Items it created are in force, or a confirm of it was not taken back: it stays with them.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class HasItemsInForce extends Domain.Rejection(
@@ -42,7 +42,7 @@ export class HasItemsInForce extends Domain.Rejection(
  * A confirmed import is removed only after a take-back that kept nothing, and only while it is open: a take-back of
  * a confirmed import closes it, so it is opened again first.
  *
- * @category commands
+ * @category models
  * @since 0.0.0
  */
 export class Command extends Domain.Command(
@@ -56,10 +56,18 @@ export class Command extends Domain.Command(
   { description: "Remove an open import with nothing in force, naming its last change" }
 ) {}
 
-/** Events returned by `RemoveImport`. */
+/**
+ * Events returned by `RemoveImport`.
+ *
+ * @category models
+ */
 export type Decided = ReadonlyArray<ImportRemoved.Event>
 
-/** Refusals returned by `RemoveImport`. */
+/**
+ * Refusals returned by `RemoveImport`.
+ *
+ * @category errors
+ */
 export type Refusal = OpenImportRefusal | HasItemsInForce | ReviewMovedOn
 
 /**
@@ -72,7 +80,7 @@ export type Refusal = OpenImportRefusal | HasItemsInForce | ReviewMovedOn
  * `ReviewMovedOn` when `seen` is not the last change;
  * `HasItemsInForce` when an item it created is in force or a confirm of it stands.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const decide: {

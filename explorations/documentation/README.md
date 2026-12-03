@@ -32,6 +32,8 @@ Each report was written by one reader and then checked against its sources by a 
 - [09 A trial page on effect/ui](research/09-a-trial-page-on-effect-ui.md)
 - [10 A category taxonomy](research/10-a-category-taxonomy.md)
 - [11 A judged sample of comments](research/11-a-judged-sample-of-comments.md)
+- [12 The category list on catalog-domain](research/12-the-list-on-catalog-domain.md)
+- [13 ts-morph on this project](research/13-ts-morph-on-this-project.md), the probe of doc-standard, step 3
 
 ## What the research changed
 
@@ -57,3 +59,5 @@ The trial of report 09 is in `scratchpad/experiments/documentation-site/`. The p
   hazard; the loop is a stale queue and a command per package; four goals in order; the site is a public, static
   app on `effect/ui` with an `llms.txt` per package and JSON-LD in schema.org terms. The brief written.
 - 2026-12-03: he said the brief matches. Graduated to `doc-standard`, `doc-loop`, `doc-migration` and `doc-site`.
+- 2026-12-03: `doc-standard` step 1. The list placed on catalog-domain by hand (report 12); the tests of
+  `getters`, `converting` and `constructors` rewritten from it; no value added or split.

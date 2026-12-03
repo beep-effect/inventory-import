@@ -29,7 +29,7 @@ type Asked = (transition: Transition) => Effect.Effect<boolean, never, CurrentAc
 /**
  * The status becomes Imported only by a confirm.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const NothingIsWrittenBeforeConfirm: Rule = ({ before, after, command }) =>
@@ -41,7 +41,7 @@ export const NothingIsWrittenBeforeConfirm: Rule = ({ before, after, command }) 
  * A confirm leaves the status of an import that is not open as it was. It says no more: what stops a second
  * confirm from writing is that one on a closed import is refused, and "every change has its own number".
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AConfirmLeavesAClosedImportsStatusAsItWas: Rule = ({ before, after, command }) =>
@@ -51,7 +51,7 @@ export const AConfirmLeavesAClosedImportsStatusAsItWas: Rule = ({ before, after,
  * Nothing is confirmed that was not on screen: a confirm that closes an open import names its last change, as the
  * last of every one its screen received.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AConfirmNamesEveryChange: Rule = ({ before, after, command }) =>
@@ -63,7 +63,7 @@ export const AConfirmNamesEveryChange: Rule = ({ before, after, command }) =>
 /**
  * A confirm's plan is of the import's last change: the handler built it from rows written up to that number.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const APlanIsOfEveryChange: Rule = ({ before, after, command }) =>
@@ -75,7 +75,7 @@ export const APlanIsOfEveryChange: Rule = ({ before, after, command }) =>
 /**
  * A confirm's plan does what the screen said it would: its digest is the one the screen showed.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const APlanDoesWhatWasShown: Rule = ({ before, after, command }) =>
@@ -87,7 +87,7 @@ export const APlanDoesWhatWasShown: Rule = ({ before, after, command }) =>
 /**
  * Nor is an import taken back, opened again or removed by someone who has not received its last change.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const TheRestNameEveryChangeToo: Rule = ({ before, after, command }) =>
@@ -102,7 +102,7 @@ export const TheRestNameEveryChangeToo: Rule = ({ before, after, command }) =>
  * A recorded suggestion, a confirm's items marked written and a take-back's walk recorded leave the number as it
  * was.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const EveryChangeHasItsOwnNumber: Rule = ({ before, after, command }) =>
@@ -124,7 +124,7 @@ export const EveryChangeHasItsOwnNumber: Rule = ({ before, after, command }) =>
 /**
  * Only an import with at least one confirm standing is taken back.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const OnlyAnImportWithAConfirmStandingIsTakenBack: Rule = ({ before, after, command }) =>
@@ -137,7 +137,7 @@ export const OnlyAnImportWithAConfirmStandingIsTakenBack: Rule = ({ before, afte
 /**
  * A take-back records only after the last standing confirm wrote its items.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const OnlyAConfirmWithItemsWrittenIsTakenBack: Rule = ({ before, command }) =>
@@ -149,7 +149,7 @@ export const OnlyAConfirmWithItemsWrittenIsTakenBack: Rule = ({ before, command 
 /**
  * A confirmed import can only reopen after the standing confirm has written its items.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const OnlyAConfirmWithItemsWrittenIsReopened: Rule = ({ before, command }) =>
@@ -161,7 +161,7 @@ export const OnlyAConfirmWithItemsWrittenIsReopened: Rule = ({ before, command }
  * No reopen and no confirm records while the items of the import's last take-back are not all back: the take-back's
  * walk is recorded first.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const NothingReopensOrConfirmsWhileItemsAreTakenBack: Rule = ({ before, command }) =>
@@ -174,7 +174,7 @@ export const NothingReopensOrConfirmsWhileItemsAreTakenBack: Rule = ({ before, c
  * A take-back is of everything in force: what was removed and what was kept add up to it, what stays in force is
  * what was kept, and nothing stands or stays replaced after.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const ATakeBackIsOfEverythingInForce: Rule = ({ before, after, command, events }) =>
@@ -192,7 +192,7 @@ export const ATakeBackIsOfEverythingInForce: Rule = ({ before, after, command, e
  * A take-back is of everything replaced too: what its confirms replaced is put back or kept, and nothing is left
  * out of the two counts.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AndOfEverythingReplaced: Rule = ({ before, command, events }) =>
@@ -205,7 +205,7 @@ export const AndOfEverythingReplaced: Rule = ({ before, command, events }) =>
  * What a take-back's walk did is recorded once, and only for the import's last take-back: never for one it never had,
  * one a later take-back superseded, or one whose walk is already recorded.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AWalkIsRecordedOnceForTheLastTakeBack: Rule = ({ before, events }) =>
@@ -222,7 +222,7 @@ export const AWalkIsRecordedOnceForTheLastTakeBack: Rule = ({ before, events }) 
 /**
  * A walk's record says what the walk reported it did: the items removed and kept, the replacements put back and kept.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AWalkSaysWhatItDid: Rule = ({ command, events }) =>
@@ -241,7 +241,7 @@ export const AWalkSaysWhatItDid: Rule = ({ command, events }) =>
  * Each event of a person acting names them in `by`, or in `actor` for an
  * `ActCounted`, whose `by` is whose decision the row holds. `ItemsWritten` records the server finishing a plan.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const EveryEventSaysWhose: Asked = Effect.fn("Import.EveryEventSaysWhose")(function* ({ events }) {
@@ -258,7 +258,7 @@ export const EveryEventSaysWhose: Asked = Effect.fn("Import.EveryEventSaysWhose"
  * A match is made in this opening of the import: its `opening` is the import's count of confirms, so a match made
  * before a confirm is not taken after a reopen.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AMatchIsOfThisOpening: Rule = ({ before, after, command }) =>
@@ -271,7 +271,7 @@ export const AMatchIsOfThisOpening: Rule = ({ before, after, command }) =>
  * A recorded suggestion writes nothing: an open import stays open, with its matching and its change number as
  * they were.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const ASuggestionWritesNothing: Rule = ({ before, after, command }) =>
@@ -282,7 +282,7 @@ export const ASuggestionWritesNothing: Rule = ({ before, after, command }) =>
 /**
  * A match is made by someone who saw the last one, whatever field it moved: its `saw` is the import's matching.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AMatchIsMadeOnTheLastOne: Rule = ({ before, after, command }) =>
@@ -294,7 +294,7 @@ export const AMatchIsMadeOnTheLastOne: Rule = ({ before, after, command }) =>
 /**
  * A match leaves the import holding the columns it says.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AMatchHoldsTheColumnsItSays: Rule = ({ before, after, command }) =>
@@ -306,7 +306,7 @@ export const AMatchHoldsTheColumnsItSays: Rule = ({ before, after, command }) =>
 /**
  * A match raises the import's matching by exactly one.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AMatchIsTheNextOne: Rule = ({ before, after, command }) =>
@@ -319,7 +319,7 @@ export const AMatchIsTheNextOne: Rule = ({ before, after, command }) =>
  * The matching moves only on an open import. It reads the matching alone: that no row or group act lands on a
  * closed import is each decision's own rule ("a row is decided only on an open import" and its like).
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const TheMatchingMovesOnlyOnAnOpenImport: Rule = ({ before, after }) =>
@@ -333,7 +333,7 @@ export const TheMatchingMovesOnlyOnAnOpenImport: Rule = ({ before, after }) =>
 /**
  * An import that is not open becomes open again only by a reopen, and only from confirmed or taken back.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AnImportIsOpenedAgainOnlyByReopen: Rule = ({ before, after, command }) =>
@@ -346,7 +346,7 @@ export const AnImportIsOpenedAgainOnlyByReopen: Rule = ({ before, after, command
 /**
  * A removed import stays removed.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const ARemovedImportStaysRemoved: Rule = ({ before, after }) =>
@@ -355,7 +355,7 @@ export const ARemovedImportStaysRemoved: Rule = ({ before, after }) =>
 /**
  * An import is removed only while it is open, with no item in force and no confirm standing.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const OnlyAnImportWithNothingInForceIsRemoved: Rule = ({ before, after }) =>
@@ -366,7 +366,7 @@ export const OnlyAnImportWithNothingInForceIsRemoved: Rule = ({ before, after })
 /**
  * A staged import keeps the organization it was staged in.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AnImportNeverChangesOrganization: Rule = ({ before, after }) =>
@@ -378,7 +378,7 @@ export const AnImportNeverChangesOrganization: Rule = ({ before, after }) =>
  * A staged import is changed only by someone acting in its organization. Staging, which gives it its organization,
  * is not held to it.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const OnlyItsOwnOrganizationChangesAnImport: Asked = Effect.fn("Import.OnlyItsOwnOrganizationChangesAnImport")(
@@ -392,7 +392,7 @@ export const OnlyItsOwnOrganizationChangesAnImport: Asked = Effect.fn("Import.On
 /**
  * A viewer takes no step of an import.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AViewerChangesNothing: Asked = Effect.fn("Import.AViewerChangesNothing")(function* () {
@@ -405,7 +405,7 @@ export const AViewerChangesNothing: Asked = Effect.fn("Import.AViewerChangesNoth
  * the role of the person it acts for. Only `RecordSuggestion` is sent with an agent today; the cap on the other
  * commands waits for a tool that sends them (decision 50).
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const AnAgentAsksNoHigherThanItsRole: Asked = Effect.fn("Import.AnAgentAsksNoHigherThanItsRole")(function* ({
@@ -420,7 +420,7 @@ export const AnAgentAsksNoHigherThanItsRole: Asked = Effect.fn("Import.AnAgentAs
 /**
  * A recorded suggestion names the agent that asked for the person, and names none when the person asked alone.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const ASuggestionNamesItsAgent: Asked = Effect.fn("Import.ASuggestionNamesItsAgent")(function* ({

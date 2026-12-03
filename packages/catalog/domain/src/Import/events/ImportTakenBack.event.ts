@@ -26,7 +26,7 @@ import * as ImportState from "../Import.state.ts"
  * are the ones made after it, and its walk reads only their replacements. It is an optional key on the wire (decision
  * 35), read as 0 on an event stored before it.
  *
- * @category events
+ * @category models
  * @since 0.0.0
  */
 export class Event extends Domain.Event(
@@ -84,7 +84,7 @@ export class Event extends Domain.Event(
  * }
  * ```
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const evolve: {

@@ -28,7 +28,7 @@ import { ColumnsText } from "../values/FieldColumns.value.ts"
  * `columns` is every field's column after the match; `saw` is the matching the sender's screen has; `opening` is the
  * import's count of confirms as the screen had it, so a match made before a confirm is not taken after a reopen.
  *
- * @category commands
+ * @category models
  * @since 0.0.0
  */
 export class Command extends Domain.Command(
@@ -42,10 +42,18 @@ export class Command extends Domain.Command(
   { description: "Match a column to a field, naming the last match the sender saw" }
 ) {}
 
-/** Events returned by `MatchColumn`. */
+/**
+ * Events returned by `MatchColumn`.
+ *
+ * @category models
+ */
 export type Decided = ReadonlyArray<ColumnMatched.Event>
 
-/** Refusals returned by `MatchColumn`. */
+/**
+ * Refusals returned by `MatchColumn`.
+ *
+ * @category errors
+ */
 export type Refusal = OpenImportRefusal | ConfirmedSince | MatchedSince
 
 /**
@@ -62,7 +70,7 @@ export type Refusal = OpenImportRefusal | ConfirmedSince | MatchedSince
  *
  * The same columns again are no match: it records nothing, so neither the change number nor the matching moves.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const decide: {

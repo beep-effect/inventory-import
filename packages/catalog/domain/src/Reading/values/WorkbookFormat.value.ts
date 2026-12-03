@@ -49,7 +49,11 @@ const GeneratedWorkbook = S.declare(isWorkbook, {
     })
 })
 
-/** How a workbook was read: every sheet, and the one the table came from. */
+/**
+ * How a workbook was read: every sheet, and the one the table came from.
+ *
+ * @category models
+ */
 export class WorkbookFormat extends S.Opaque<WorkbookFormat, { readonly brand: unique symbol }>()(
   WorkbookFields.pipe(S.decodeTo(GeneratedWorkbook))
     .check(
@@ -76,7 +80,6 @@ export class WorkbookFormat extends S.Opaque<WorkbookFormat, { readonly brand: u
   static readonly fromSheets = (input: Pick<WorkbookFields, "sheets" | "chosen">): WorkbookFormat =>
     WorkbookFormat.make(WorkbookFields.make(input))
 }
-/** `WorkbookFormat` on the wire. */
 export declare namespace WorkbookFormat {
   export interface Encoded {
     readonly _tag: "xlsx"

@@ -94,7 +94,11 @@ const WriteFields = S.declare(isWrite, {
     })
 })
 
-/** One confirm, as it is written: its plan, the ids its new items take, and its audit line, in one atomic batch. */
+/**
+ * One confirm, as it is written: its plan, the ids its new items take, and its audit line, in one atomic batch.
+ *
+ * @category models
+ */
 export class ConfirmWrite extends S.Opaque<ConfirmWrite, { readonly brand: unique symbol }>()(
   ConfirmWriteFields.pipe(S.decodeTo(WriteFields))
     // A store pairs the rows the plan creates with the ids in order, and a pairing stops at the shorter list: with
@@ -106,7 +110,6 @@ export class ConfirmWrite extends S.Opaque<ConfirmWrite, { readonly brand: uniqu
     )
     .annotate({ identifier: "ConfirmWrite", description: "One confirm of an import, as it is written" })
 ) {}
-/** `ConfirmWrite` on the wire. */
 export declare namespace ConfirmWrite {
   export interface Encoded {
     readonly draft: string

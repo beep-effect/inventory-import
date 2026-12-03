@@ -14,6 +14,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 /**
  * Dies with the `StorageUnavailable` itself, for an effect whose only failure is that refusal.
  *
+ * @category combinators
  * @example store.write(rows).pipe(storageInBackground)
  */
 export const storageInBackground = <A, R>(

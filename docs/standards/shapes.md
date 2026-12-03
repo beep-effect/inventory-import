@@ -62,12 +62,14 @@ export const AnswererOpenRouter = Layer.effect(
 )
 ```
 
-Check: `bun run beep laws service-shape` (`service-shape:check`, in `bun run check`) refuses a service whose second type
+The law (`service-shape:check`, in `bun run check`) refuses a service whose second type
 argument is not the interface `XShape` of its own file, a layer whose service is not built by `X.of({ … })`, and a
 member of it that is not shorthand for a `const` typed `XShape["member"]`. A layer it cannot follow (a service made
 by a helper, `Layer.effect(X, Effect.map(…))`) is not read. It also refuses a function whose return type is `XShape` or a `Pick` of it
 that does not end `return { m, … }` in shorthand, and an `Effect.fn` or `Effect.fnUntraced` written inline in the
 object a `const …Endpoints = Effect.gen(…)` returns or in the one handed to `handleAll`.
+
+Check: `bun run beep laws service-shape`
 
 ## SH-2. Every generator states its return type
 
@@ -99,9 +101,11 @@ const attempt: (triesLeft: number) => Effect.Effect<Saved> = Effect.fnUntraced(
 
 A value is not a function: `const run = Effect.gen(function* () { … })` stays as it is.
 
-Check: `bun run beep laws fn-return` (`fn-return:check`) refuses a generator handed to `Effect.fn` or
+The law (`fn-return:check`) refuses a generator handed to `Effect.fn` or
 `Effect.fnUntraced` whose return type is not `Effect.fn.Return<…>`, and a function that is not a generator but returns
 `Effect.gen(…)`, including chained calls. Both halves of the check apply without a ledger.
+
+Check: `bun run beep laws fn-return`
 
 ## SH-3. Every function, and every function type we declare, of two values or more is dual, but a React hook
 
@@ -181,11 +185,13 @@ return {
 }
 ```
 
-Check: `bun run beep laws dual` (`dual:check`) holds this with three readers: the older rule on helpers that name
+The law (`dual:check`) holds this with three readers: the older rule on helpers that name
 their subject `self`, `cause`, `error` or `input`, R3's named generators, and the widened rule's functions (at module
 scope, a class's statics, declared types, functions inside another, own objects' members, instance members). The
 first two keep no ledger: goals/shape-rules emptied and deleted them. The widened rule keeps none either:
 goals/dual-everywhere emptied and deleted its ledger on 2026-11-29.
+
+Check: `bun run beep laws dual`
 
 ## The laws' lists
 

@@ -1,0 +1,240 @@
+/**
+ * What the rule-checks part of `docs check` reads and finds: every numbered rule of a standard (a heading `## XX-N.`)
+ * ends with one closing line, `Check: \`<command>\`` naming the command that holds it, or `Judged: <who>` naming who
+ * judges it, and a `Check:` names a command there is.
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import type * as HashSet from "effect/HashSet"
+import * as S from "effect/Schema"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+const $I = $RepoCliId.create("commands/Docs/RuleChecks.schema")
+
+const fileKey = S.String.pipe(S.annotateKey({ description: "The standard, from the repository's root" }))
+const lineKey = S.Int.pipe(S.annotateKey({ description: "The line, counted from 1" }))
+const ruleKey = S.String.pipe(S.annotateKey({ description: "The rule's id, as its heading writes it: SF-1" }))
+
+/**
+ * One line of a standard: its number and its text.
+ *
+ * @category schemas
+ */
+export class StandardLine extends S.Opaque<StandardLine, { readonly brand: unique symbol }>()(
+  S.Struct({
+    line: lineKey,
+    text: S.String.pipe(S.annotateKey({ description: "The line's text, as written" }))
+  }).pipe($I.annoteSchema("StandardLine", { description: "One line of a standard, with its number" }))
+) {}
+
+/** The encoded value of `StandardLine`, written out. */
+export declare namespace StandardLine {
+  export interface Encoded {
+    readonly line: number
+    readonly text: string
+  }
+}
+
+/**
+ * One numbered rule of a standard, as `docs check` reads it: its id and heading line, every line of it that starts
+ * `Check:` or `Judged:` outside a code block, and its last line that is not blank.
+ *
+ * @category schemas
+ */
+export class NumberedRule extends S.Opaque<NumberedRule, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: ruleKey,
+    line: S.Int.pipe(S.annotateKey({ description: "The line of the rule's heading, counted from 1" })),
+    closings: S.Array(StandardLine).pipe(
+      S.annotateKey({ description: "Each line of the rule that starts Check: or Judged:, outside a code block" })
+    ),
+    last: StandardLine.pipe(
+      S.annotateKey({ description: "The rule's last line that is not blank; none when the rule is only its heading" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    )
+  }).pipe($I.annoteSchema("NumberedRule", { description: "One numbered rule of a standard, with its closing lines" }))
+) {}
+
+/** The encoded value of `NumberedRule`, written out. */
+export declare namespace NumberedRule {
+  export interface Encoded {
+    readonly id: string
+    readonly line: number
+    readonly closings: ReadonlyArray<StandardLine.Encoded>
+    readonly last?: StandardLine.Encoded
+  }
+}
+
+/**
+ * A rule's closing line, read: the commands that hold the rule, or who judges it.
+ *
+ * @category schemas
+ */
+export const RuleClosing = S.TaggedUnion({
+  Check: {
+    commands: S.NonEmptyArray(S.String).pipe(
+      S.annotateKey({ description: "Each command the line names, as written between its backticks" })
+    )
+  },
+  Judged: {
+    by: S.NonEmptyString.pipe(S.annotateKey({ description: "Who judges the rule, or by which review page" }))
+  }
+}).pipe($I.annoteSchema("RuleClosing", { description: "A Check: naming its commands, or a Judged: naming who" }))
+
+/** The decoded value of `RuleClosing`. */
+export type RuleClosing = typeof RuleClosing.Type
+
+/** Each case of `RuleClosing`, and the encoded values written out. */
+export declare namespace RuleClosing {
+  export type Check = Extract<RuleClosing, { readonly _tag: "Check" }>
+  export namespace Check {
+    export interface Encoded {
+      readonly _tag: "Check"
+      readonly commands: readonly [string, ...ReadonlyArray<string>]
+    }
+  }
+  export type Judged = Extract<RuleClosing, { readonly _tag: "Judged" }>
+  export namespace Judged {
+    export interface Encoded {
+      readonly _tag: "Judged"
+      readonly by: string
+    }
+  }
+  export type Encoded = Check.Encoded | Judged.Encoded
+}
+
+/**
+ * The commands a `Check:` may name: the scripts of the root's `package.json`, each run as `bun run <script>`, and the
+ * path of every command of `beep`'s help after its root, `laws dual` for `bun run beep laws dual`.
+ *
+ * @category schemas
+ */
+export class KnownCommands extends S.Opaque<KnownCommands, { readonly brand: unique symbol }>()(
+  S.Struct({
+    scripts: S.HashSet(S.String).pipe(S.annotateKey({ description: "The scripts of the root's package.json" })),
+    beep: S.HashSet(S.String).pipe(
+      S.annotateKey({ description: "Each command of beep's help, its words after the root joined by a space" })
+    )
+  }).pipe($I.annoteSchema("KnownCommands", { description: "The commands a Check: line may name" }))
+) {}
+
+/** The encoded value of `KnownCommands`, written out. */
+export declare namespace KnownCommands {
+  export interface Encoded {
+    readonly scripts: HashSet.HashSet<string>
+    readonly beep: HashSet.HashSet<string>
+  }
+}
+
+/**
+ * What `docs check` finds of the numbered rules: a rule with no closing line, with more than one, with one that is not
+ * its last line, with one of neither form, with a `Check:` that names no command there is, or every rule held.
+ *
+ * @category schemas
+ */
+export const RuleChecksFinding = S.TaggedUnion({
+  Missing: { file: fileKey, line: lineKey, rule: ruleKey },
+  Several: {
+    file: fileKey,
+    line: lineKey,
+    rule: ruleKey,
+    lines: S.Array(S.Int).pipe(S.annotateKey({ description: "The line of each closing line, counted from 1" }))
+  },
+  NotLast: { file: fileKey, line: lineKey, rule: ruleKey },
+  Malformed: {
+    file: fileKey,
+    line: lineKey,
+    rule: ruleKey,
+    text: S.String.pipe(S.annotateKey({ description: "The closing line, as written" }))
+  },
+  UnknownCommand: {
+    file: fileKey,
+    line: lineKey,
+    rule: ruleKey,
+    command: S.String.pipe(S.annotateKey({ description: "The command the Check: names, which is none there is" }))
+  },
+  Held: {
+    standards: S.Int.pipe(S.annotateKey({ description: "How many standards have numbered rules" })),
+    checked: S.Int.pipe(S.annotateKey({ description: "How many rules end with a Check:" })),
+    judged: S.Int.pipe(S.annotateKey({ description: "How many rules end with a Judged:" }))
+  }
+}).pipe(
+  $I.annoteSchema("RuleChecksFinding", {
+    description: "A numbered rule of a standard without its one closing line, or every rule with it"
+  })
+)
+
+/** The decoded value of `RuleChecksFinding`. */
+export type RuleChecksFinding = typeof RuleChecksFinding.Type
+
+/** Each case of `RuleChecksFinding`, and the encoded values written out. */
+export declare namespace RuleChecksFinding {
+  export type Missing = Extract<RuleChecksFinding, { readonly _tag: "Missing" }>
+  export namespace Missing {
+    export interface Encoded {
+      readonly _tag: "Missing"
+      readonly file: string
+      readonly line: number
+      readonly rule: string
+    }
+  }
+  export type Several = Extract<RuleChecksFinding, { readonly _tag: "Several" }>
+  export namespace Several {
+    export interface Encoded {
+      readonly _tag: "Several"
+      readonly file: string
+      readonly line: number
+      readonly rule: string
+      readonly lines: ReadonlyArray<number>
+    }
+  }
+  export type NotLast = Extract<RuleChecksFinding, { readonly _tag: "NotLast" }>
+  export namespace NotLast {
+    export interface Encoded {
+      readonly _tag: "NotLast"
+      readonly file: string
+      readonly line: number
+      readonly rule: string
+    }
+  }
+  export type Malformed = Extract<RuleChecksFinding, { readonly _tag: "Malformed" }>
+  export namespace Malformed {
+    export interface Encoded {
+      readonly _tag: "Malformed"
+      readonly file: string
+      readonly line: number
+      readonly rule: string
+      readonly text: string
+    }
+  }
+  export type UnknownCommand = Extract<RuleChecksFinding, { readonly _tag: "UnknownCommand" }>
+  export namespace UnknownCommand {
+    export interface Encoded {
+      readonly _tag: "UnknownCommand"
+      readonly file: string
+      readonly line: number
+      readonly rule: string
+      readonly command: string
+    }
+  }
+  export type Held = Extract<RuleChecksFinding, { readonly _tag: "Held" }>
+  export namespace Held {
+    export interface Encoded {
+      readonly _tag: "Held"
+      readonly standards: number
+      readonly checked: number
+      readonly judged: number
+    }
+  }
+  export type Encoded =
+    | Missing.Encoded
+    | Several.Encoded
+    | NotLast.Encoded
+    | Malformed.Encoded
+    | UnknownCommand.Encoded
+    | Held.Encoded
+}

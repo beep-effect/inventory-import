@@ -22,7 +22,11 @@ import * as RowState from "../Row/Row.state.ts"
 import { Change } from "../values/Change.value.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 
-/** Refuse a row already owned by a different import or organization. */
+/**
+ * Refuse a row already owned by a different import or organization.
+ *
+ * @category predicates
+ */
 export const requireRowOfImport = Effect.fn("Review.requireRowOfImport")(function* ({
   row,
   importId,
@@ -54,7 +58,7 @@ export const whose = {
  * It hands back no number: the screen learns the last group act only by receiving it, so nothing it is told here lets
  * the same act pass.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class GroupedSince extends Domain.Rejection(
@@ -72,7 +76,7 @@ export class GroupedSince extends Domain.Rejection(
  * keeps no reading of a group's rows, so it cannot say which. In both, the later act was drawn on a screen that had
  * this one.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class GroupedAfter extends Domain.Rejection(
@@ -88,7 +92,7 @@ export class GroupedAfter extends Domain.Rejection(
  * what the row holds again, so the number of the row's decision does not tell it from a press made after: the last
  * undo the screen has received does.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class UndoneSince extends Domain.Rejection("UndoneSince", whose, {
@@ -101,7 +105,7 @@ export class UndoneSince extends Domain.Rejection("UndoneSince", whose, {
  * `UndoGroup` returns it too: the group is not decided, is not the sender's, was not recorded by the change named, or
  * was taken back already.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class NotYourStep extends Domain.Rejection(
@@ -116,7 +120,7 @@ export class NotYourStep extends Domain.Rejection(
  * A confirm that stands was made after the decision: the row is decided again, the item edited, or the import taken
  * back. What a standing confirm wrote is taken back with the import, not by an undo.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class DecidedBeforeTheConfirm extends Domain.Rejection(
@@ -125,10 +129,18 @@ export class DecidedBeforeTheConfirm extends Domain.Rejection(
   { description: "The decision was made before a confirm that stands, so it is not undone here" }
 ) {}
 
-/** An open import is required, and its confirmation count must match what the reviewer saw. */
+/**
+ * An open import is required, and its confirmation count must match what the reviewer saw.
+ *
+ * @category errors
+ */
 export type ReviewRefusal = OpenImportRefusal | ConfirmedSince
 
-/** A row action also checks the group, the matching and the last undo the reviewer saw. */
+/**
+ * A row action also checks the group, the matching and the last undo the reviewer saw.
+ *
+ * @category errors
+ */
 export type RowReviewRefusal = ReviewRefusal | GroupedSince | MatchedSince | UndoneSince
 
 /** What a decide of the review opens with: the sender, and the import they act on, open, with its `record`. */
@@ -140,7 +152,11 @@ type Opened = {
   }
 }
 
-/** Open a decide of the review: read the sender and require the import open for them, as `openImport` does. */
+/**
+ * Open a decide of the review: read the sender and require the import open for them, as `openImport` does.
+ *
+ * @category predicates
+ */
 export const openReview = Effect.fn("Review.openReview")(function* (
   read: Domain.Decision.Read<typeof Import>
 ): Effect.fn.Return<Opened, OpenImportRefusal, CurrentActor> {
@@ -168,6 +184,8 @@ type RowOpeningRefusal = OpenImportRefusal | ConfirmedSince | GroupedSince
  * `sentAgain` says whether the row holds this very act already, from the sender `by`. It is asked only inside each of
  * the two refusals, where a copy is answered as the first time, with nothing new: `O.none()`. Asked once before them,
  * its comparisons would multiply every way through the decide for the prover.
+ *
+ * @category predicates
  */
 export const openRowReview: {
   (sentAgain: SentAgain): (self: RowOpening) => Effect.Effect<O.Option<Opened>, RowOpeningRefusal, CurrentActor>

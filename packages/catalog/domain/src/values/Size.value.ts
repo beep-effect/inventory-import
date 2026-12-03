@@ -30,14 +30,7 @@ import * as S from "effect/Schema"
 export const Size = S.Int.check(S.isGreaterThanOrEqualTo(1)).annotate({
   description: "How many rows an act on a group covers: at least one"
 })
-/**
- * The decoded value of `Size`: a whole number of at least one.
- *
- * @category models
- * @since 0.0.0
- */
 export type Size = typeof Size.Type
-/** `Size` on the wire. */
 export declare namespace Size {
   export type Encoded = number
 }

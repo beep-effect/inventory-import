@@ -10,7 +10,11 @@ import { CsvDelimiter, CsvEncodingName } from "@beep/csv/CsvOptions"
 
 const CatalogCsvEncoding = CsvEncodingName.pick(["utf-8", "windows-1252"])
 
-/** How a CSV was read. */
+/**
+ * How a CSV was read.
+ *
+ * @category models
+ */
 export class CsvFormat extends S.Opaque<CsvFormat, { readonly brand: unique symbol }>()(
   S.TaggedStruct("csv", {
     delimiter: CsvDelimiter.annotateKey({ description: "The separator found in the file." }),
@@ -19,7 +23,6 @@ export class CsvFormat extends S.Opaque<CsvFormat, { readonly brand: unique symb
     })
   }).annotate({ description: "How a CSV was read: its separator and its text encoding." })
 ) {}
-/** `CsvFormat` on the wire. */
 export declare namespace CsvFormat {
   export interface Encoded {
     readonly _tag: "csv"

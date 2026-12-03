@@ -9,7 +9,11 @@ import * as S from "effect/Schema"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 
-/** The metadata the sweep must match before removing one staged plan. */
+/**
+ * The metadata the sweep must match before removing one staged plan.
+ *
+ * @category models
+ */
 export class ExpiringConfirmPlan extends S.Opaque<ExpiringConfirmPlan, { readonly brand: unique symbol }>()(
   S.Struct({
     organizationId: S.String.annotateKey({ description: "The organization that owns the staged plan" }),
@@ -20,7 +24,6 @@ export class ExpiringConfirmPlan extends S.Opaque<ExpiringConfirmPlan, { readonl
   }).annotate({ description: "A staged confirm plan's tenant, import, command, time and generation" })
 ) {}
 
-/** The metadata on the wire. */
 export declare namespace ExpiringConfirmPlan {
   export interface Encoded {
     readonly organizationId: string
@@ -31,7 +34,11 @@ export declare namespace ExpiringConfirmPlan {
   }
 }
 
-/** One ordered page of staged plans older than the retention cutoff. */
+/**
+ * One ordered page of staged plans older than the retention cutoff.
+ *
+ * @category models
+ */
 export class ConfirmPlanExpiryPage extends S.Opaque<ConfirmPlanExpiryPage, { readonly brand: unique symbol }>()(
   S.Struct({
     before: S.Natural.annotateKey({ description: "Exclusive expiry cutoff in Unix milliseconds" }),
@@ -42,7 +49,6 @@ export class ConfirmPlanExpiryPage extends S.Opaque<ConfirmPlanExpiryPage, { rea
   }).annotate({ description: "One page of staged confirm plans before an expiry cutoff" })
 ) {}
 
-/** The page request on the wire. */
 export declare namespace ConfirmPlanExpiryPage {
   export interface Encoded {
     readonly before: number
