@@ -9,7 +9,8 @@
  * Supersession is held at both ends here (`Supersession.rules.ts`): an entry of `supersedes:` names a decision and is
  * answered by the old decision's `superseded_by:`, which `bun run beep decisions supersede` writes; a mark answers a
  * `supersedes:`; `state: superseded` stands exactly where a mark names the whole decision; and an open decision
- * supersedes nothing. The one value written before the freeze that would be refused now is kept (`legacyValues`).
+ * supersedes nothing. A value written before the freeze that would be refused now is kept only where `legacyValues`
+ * names it.
  *
  * @packageDocumentation
  */

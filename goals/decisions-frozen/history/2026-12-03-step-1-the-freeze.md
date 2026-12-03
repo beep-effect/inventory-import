@@ -287,3 +287,19 @@ docs:check OK  the 7 decisions main holds as answered that this branch changes k
 `git ls-files -co --exclude-standard` lists 629 Markdown files in a `decisions/` folder and `rg -l '^type: Decision$'`
 finds 629; no open decision carries `supersedes:`. Acceptance box 4 is ticked; the step stays `doing` until he
 answers what becomes of the two sentences.
+
+### The follow-up's review
+
+Four reviewers checked the follow-up. The open question about the two sentences still stands and is still
+Benjamin's, so the step stays `doing`. The open section of the SPEC and the sentence about the two files in
+`docs/laws.md` change when he answers. Three gaps in the tests are closed:
+
+- The governs test proved that another value stays frozen only for `title:` and `state:`, so exempting
+  `supersedes:`, `date:`, `reversal:` or `type:` passed every test. A new case changes each of the four beside a
+  changed `governs:` and expects that key alone. Exempting any one of them now fails it.
+- In `mergedTwice` the branch's commit was always newer than main's, so git listed main's base last, and a compare
+  that always took the last base passed both the freeze's test and the plan law's test. The fixture takes
+  `branchOlder`, and both tests run in each order. Taking the last base now fails one order, and taking the first
+  fails the other.
+- `endsOf` read every decision's frontmatter twice. It now reads it once. Two doc comments said "the one value" is
+  kept. They now say a value stays only where `legacyValues` names it.

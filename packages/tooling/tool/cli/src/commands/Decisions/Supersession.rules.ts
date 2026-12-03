@@ -4,7 +4,7 @@
  * decision's `superseded_by:`, with `state: superseded` when the whole of it is replaced. The writer writes one end and
  * the command the other, so the check holds them equal both ways: an entry of `supersedes:` names a decision and is
  * answered on it, a mark is answered by a `supersedes:`, and `state: superseded` stands exactly where a mark names the
- * whole decision. The one value written before the freeze that would be refused now stays (`legacyValues`).
+ * whole decision. A value written before the freeze that would be refused now stays only where `legacyValues` names it.
  *
  * The one thing not to break: nothing here reads the disk. The frontmatter is the corpus reader's YAML
  * (`frontmatterOf`), so a list under a key is a list, and the mark is written by editing only the lines of `state:` and
@@ -171,7 +171,7 @@ const endsOf = (files: ReadonlyArray<{ readonly file: string; readonly text: str
   )
   const isOpen = (one: Linked): boolean => O.exists(stateOf(one.fields), DecisionState.is.open)
   // An open decision has no answer, so its supersedes: replaces nothing: said once, at the key's line, and no end.
-  const opened = A.flatMap(linkedOf(files), (one): ReadonlyArray<DecisionsFinding> =>
+  const opened = A.flatMap(linked, (one): ReadonlyArray<DecisionsFinding> =>
     isOpen(one) && R.has(one.fields, "supersedes")
       ? [
           DecisionsFinding.cases.OpenSupersedes.make({

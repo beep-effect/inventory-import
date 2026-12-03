@@ -127,11 +127,14 @@ export const onMain = Effect.fn("onMain")(function* (): Effect.fn.Return<void, R
  * `main` moves on with what `mainMovesOn` writes, the branch, cut before it, commits what `branchWrites` writes,
  * GitHub's merge of the branch into that `main` is made and checked out, and then `main` merges the branch as well. HEAD
  * so has two merge bases with `main`: the `main` its merge was made on, on main's first-parent line, and the branch's
- * last commit, the newer, which `git merge-base` alone would take, counting main's own change as the branch's.
+ * last commit, the newer, which `git merge-base` alone would take, counting main's own change as the branch's. With
+ * `branchOlder` the branch's commit is dated before main's, so git lists main's base first: a check that takes either
+ * end of the list, and not the base on main's line, passes one order and fails the other.
  */
 export const mergedTwice = Effect.fn("mergedTwice")(function* <E, R>(input: {
   readonly mainMovesOn: Effect.Effect<void, E, R>
   readonly branchWrites: Effect.Effect<void, E, R>
+  readonly branchOlder?: boolean
 }): Effect.fn.Return<void, E | RepoError, R | Repo> {
   const repo = yield* Repo
   const git = (args: ReadonlyArray<string>) => repo.run("git", args)
@@ -157,7 +160,7 @@ export const mergedTwice = Effect.fn("mergedTwice")(function* <E, R>(input: {
   yield* commit("2099-01-01T12:30:00Z")
   yield* git(["checkout", "-q", "work"])
   yield* input.branchWrites
-  yield* commit("2099-01-01T12:48:00Z")
+  yield* commit(input.branchOlder === true ? "2099-01-01T12:10:00Z" : "2099-01-01T12:48:00Z")
   // The merge the pull request's run checks out.
   yield* git(["checkout", "-q", "--detach", "main"])
   yield* mergeWork("2099-01-01T12:49:00Z")

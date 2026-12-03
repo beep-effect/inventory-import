@@ -145,9 +145,9 @@ describe("docs check, a plan against main", () => {
     })
   )
 
-  it.effect(
-    "takes the main a pull request's merge was made on as its base, once main has merged the branch too",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+  it.effect.each([{ branchOlder: false }, { branchOlder: true }])(
+    "takes the main a pull request's merge was made on as its base, once main has merged the branch too, the branch's commit older: $branchOlder",
+    Effect.fnUntraced(function* ({ branchOlder }): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         { "goals/a/PLAN.md": main, "src/a.ts": "export const a = 1\n" },
         Effect.gen(function* () {
@@ -160,7 +160,8 @@ describe("docs check, a plan against main", () => {
               repo.write(repo.join(repo.root, "goals/a/PLAN.md"), plan({ rows: [], after: ["", "Step 1 landed."] }))
             ),
             // The branch, cut before that step, is Markdown only: a goal's closing note, committed after it.
-            branchWrites: repo.write(repo.join(repo.root, "docs/note.md"), "A closing note.\n")
+            branchWrites: repo.write(repo.join(repo.root, "docs/note.md"), "A closing note.\n"),
+            branchOlder
           })
           return yield* Effect.map(planChanges(), render(planChangesSentence))
         })

@@ -186,6 +186,34 @@ describe("the freeze lets through", () => {
     ])
   })
 
+  it("governs: changed, but not supersedes:, date:, reversal: or type: changed beside it", () => {
+    const front = (input: { readonly governed: string; readonly old: string; readonly reversal: string }) => [
+      "state: answered",
+      `reversal: ${input.reversal}`,
+      "supersedes:",
+      `  - ${input.old}`,
+      "governs:",
+      `  - ${input.governed}`
+    ]
+    const held = { governed: "src/a.ts", old: "explorations/a/decisions/2026-11-28-old", reversal: "rename it back" }
+    const cited = decision({ front: front(held), body })
+    const governed = { ...held, governed: "src/b.ts" }
+    // Each finding by the key it names; a finding of another kind names none.
+    const keysOf = (after: string) =>
+      A.map(against(cited, after), (finding) =>
+        FreezeFinding.guards.ValueChanged(finding) ? finding.key : "another finding"
+      )
+    expect(keysOf(decision({ front: front(governed), body }))).toEqual([])
+    expect(
+      keysOf(decision({ front: front({ ...governed, old: "explorations/a/decisions/2026-11-27-older" }), body }))
+    ).toEqual(["supersedes"])
+    expect(keysOf(decision({ front: front(governed), body, date: "2026-11-30" }))).toEqual(["date"])
+    expect(keysOf(decision({ front: front({ ...governed, reversal: "leave it" }), body }))).toEqual(["reversal"])
+    expect(keysOf(Str.replace("type: Decision", "type: Verdict")(decision({ front: front(governed), body })))).toEqual([
+      "type"
+    ])
+  })
+
   it("a link's target repaired, as #799 repaired three, in an inline link and in a definition", () => {
     const before = decision({
       body: "See [ci-speed](../../goals/ci-speed/SPEC.md) and [plan].\n\n[plan]: ../../goals/a/PLAN.md\n"
@@ -1041,9 +1069,12 @@ describe("the freeze in a pull request's run, once main has merged the branch to
   const answered = decision({ body: "Question: which?\n\nAnswer: this.\n" })
   const other = "goals/b/decisions/2026-11-29-other-thing.md"
 
-  it.effect(
-    "compares with the main the merge was made on, so main's own change to a decision is not the branch's",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+  it.effect.each([
+    { listed: "the branch's base first", branchOlder: false },
+    { listed: "main's base first", branchOlder: true }
+  ])(
+    "compares with the main the merge was made on, so main's own change to a decision is not the branch's, git listing $listed",
+    Effect.fnUntraced(function* ({ branchOlder }): Effect.fn.Return<void, RepoError> {
       const answer = yield* inTree(
         { [file]: answered, [other]: answered },
         Effect.gen(function* () {
@@ -1059,14 +1090,20 @@ describe("the freeze in a pull request's run, once main has merged the branch to
             branchWrites: repo.write(
               repo.join(repo.root, other),
               decision({ front: ["state: answered", "chose: Benjamin"], body: "Question: which?\n\nAnswer: this.\n" })
-            )
+            ),
+            branchOlder
           })
           const bases = yield* repo.run("git", ["merge-base", "--all", "HEAD", "main"])
+          // The main the pull request's merge was made on: main's first parent once it has merged the branch.
+          const mains = yield* repo.run("git", ["rev-parse", "main^1"])
+          const listed = A.filter(A.map(Str.split("\n")(bases.stdout), Str.trim), Str.isNonEmpty)
           const frozen = yield* Effect.map(freeze(), render(freezeSentence))
-          return { bases: A.length(A.filter(Str.split("\n")(bases.stdout), Str.isNonEmpty)), frozen }
+          return { listed, mains: Str.trim(mains.stdout), frozen }
         })
       )
-      expect(answer.bases).toBe(2)
+      expect(A.length(answer.listed)).toBe(2)
+      // Main's base is listed first exactly when the branch's commit is the older.
+      expect(O.map(A.head(answer.listed), (first) => first === answer.mains)).toEqual(O.some(branchOlder))
       expect(answer.frozen.failed).toBe(false)
       expect(printed(answer.frozen)).toEqual([
         expect.stringContaining("out: docs:check OK  the 1 decisions main holds")
