@@ -98,7 +98,7 @@ const press = {
 }
 const staged = modelWorld({ importId, table, owner: ana, members: [ana, dana] })
 const review = catalogModel.queried((client, _get, atLeast) => client.ImportReview({ importId }, { atLeast }), {
-  keep: "page",
+  keep: "Page",
   reactivityKeys: []
 })
 

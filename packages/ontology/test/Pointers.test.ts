@@ -253,6 +253,18 @@ describe("gate 5, record pointers", () => {
 
 describe("gate 5's negatives, one rule each", () => {
   it.effect(
+    "P8: an explicit concept notation still has to name a concept in the scheme",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const misplacedPurpose = S.Literals(["View", "Check"]).annotate({
+        ...aboutScheme("inv:ModelCallPurposeScheme"),
+        conceptNotations: { View: "unknown", Check: "check" }
+      })
+      const found = yield* gate({ enrolled: { ...enrolled, [modelCallPurpose]: misplacedPurpose } })
+      expect(found).toEqual([["P8", modelCallPurpose, ""]])
+    })
+  )
+
+  it.effect(
     "P1: Enrolled.data.ts leaves out an export enrolment.json lists",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       // OrganizationChoice, whose terms other records name too: left out, it is missed by P1 alone. Person is the only
@@ -266,6 +278,7 @@ describe("gate 5's negatives, one rule each", () => {
   it.effect(
     "P2: a union of literals in Role's place points at no scheme",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      // literal-case: these fixtures use MemberRoleScheme or AccessLevelScheme concept notations
       const unpointed = S.Literals(["viewer", "editor", "admin"])
       const found = yield* gate({ enrolled: { ...enrolled, [role]: unpointed } })
       expect(found).toEqual([["P2", role, ""]])
@@ -430,6 +443,7 @@ describe("gate 5's negatives, one rule each", () => {
   it.effect(
     "P8: a union in Role's place allows a literal its scheme has no notation for",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      // literal-case: these fixtures use MemberRoleScheme or AccessLevelScheme concept notations
       const widened = S.Literals(["viewer", "owner"]).pipe(S.annotate(aboutScheme("inv:MemberRoleScheme")))
       const found = yield* gate({ enrolled: { ...enrolled, [role]: widened } })
       expect(found).toEqual([["P8", role, ""]])
@@ -908,6 +922,7 @@ const reached = `${plantedFile}#Reached`
 it.effect(
   "P7: a live concept is refused when the fixing relation ranges over another scheme",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    // literal-case: these fixtures name ontology terms by their CURIEs
     const roleWithScope = (concept: "inv:MemberRoleScheme-admin" | "inv:GrantScopeKindScheme-organization") =>
       memberRoleAs(
         aboutPath([
@@ -1035,6 +1050,7 @@ describe("gate 5 on the party slice's constructs", () => {
     "P14: a union in Role's place points at AccessLevelScheme, a retired scheme",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(live)
+      // literal-case: these fixtures use MemberRoleScheme or AccessLevelScheme concept notations
       const retired = S.Literals(["full"]).pipe(S.annotate(plantedScheme("inv:AccessLevelScheme")))
       const found = yield* gate({ vocabulary: decoded, enrolled: { ...enrolled, [role]: retired } })
       expect(found).toEqual([["P14", role, ""]])
@@ -1045,6 +1061,7 @@ describe("gate 5 on the party slice's constructs", () => {
     "P8 passes owner, a retired notation of the live MemberRoleScheme kept in Role's literals (V12)",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(live)
+      // literal-case: these fixtures use MemberRoleScheme or AccessLevelScheme concept notations
       const kept = S.Literals(["viewer", "editor", "admin", "owner"]).pipe(
         S.annotate(plantedScheme("inv:MemberRoleScheme"))
       )
@@ -1384,6 +1401,7 @@ describe("gate 5, an export enrolled as standing for no term", () => {
   it.effect(
     "P8: the struct's role field allows a literal the role scheme has no notation for",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      // literal-case: these fixtures use MemberRoleScheme or AccessLevelScheme concept notations
       const widened = S.Literals(["viewer", "owner"]).pipe(S.annotate(aboutScheme("inv:MemberRoleScheme")))
       class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
         S.Struct({ ...wordsFields, role: widened }).pipe(S.annotate(noTerm("Screen")))

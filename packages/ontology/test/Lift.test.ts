@@ -260,6 +260,7 @@ describe("the lift", () => {
       const context = yield* threadContext
       const value = yield* ravi
       const encoded = yield* S.encodeEffect(Member)(value)
+      // literal-case: the notation used in the planted AccessLevelScheme concept
       const role = S.Literals(["synthetic"]).pipe(
         S.annotate(aboutScheme("inv:MemberRoleScheme")),
         S.annotateKey(
@@ -333,6 +334,48 @@ describe("the lift", () => {
           field: O.some("role"),
           reason: "grantScope ranges over a scheme the field's schema does not point at"
         })
+      )
+    })
+  )
+
+  it.effect(
+    "lifts PascalCase call purposes to their existing concept IRIs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused> {
+      const context = yield* threadContext
+      const { inv, data } = yield* names
+      const organization = "test_ExampleWorks"
+      const id = "test-call"
+      const subject = data(organization, "ModelCall", id)
+      const purposes = ["View", "Check", "Suggest"] as const
+      const notations = { View: "view", Check: "check", Suggest: "suggest" } satisfies Readonly<
+        Record<(typeof purposes)[number], string>
+      >
+      const purposeSchema = S.Literals(purposes).annotate({
+        ...aboutScheme("inv:ModelCallPurposeScheme"),
+        conceptNotations: notations
+      })
+      class PurposeCall extends S.Opaque<PurposeCall, { readonly brand: unique symbol }>()(
+        S.Struct({
+          id: S.NonEmptyString.annotateKey(aboutClass("inv:ModelCall")),
+          purpose: purposeSchema.annotateKey(aboutProperty("inv:callPurpose"))
+        }).annotate({
+          description: "A model call with a purpose that maps to an ontology notation",
+          ...aboutClass("inv:ModelCall")
+        })
+      ) {}
+      const withinTenant = LiftContext.make({ ...context, organization: O.some(organization) })
+      yield* Effect.forEach(
+        purposes,
+        Effect.fnUntraced(function* (
+          purpose: (typeof purposes)[number]
+        ): Effect.fn.Return<void, S.SchemaError | LiftRefused> {
+          const record = PurposeCall.make({ id, purpose })
+          const triples = yield* lift(withinTenant, PurposeCall, record)
+          expect(triples).toContainEqual(
+            link(subject, inv("callPurpose"), inv(`ModelCallPurposeScheme-${notations[purpose]}`))
+          )
+        }),
+        { concurrency: 1 }
       )
     })
   )
@@ -735,7 +778,7 @@ describe("the tenant given beside the rows", () => {
       const tenant = A.findFirst(once, (triple) => triple.predicate === `${context.vocabulary.namespace}membershipIn`)
       assertSome(
         O.map(tenant, (triple) => triple.object),
-        IriNode.make({ kind: "iri", iri: `${context.vocabulary.base}/data/test_ExampleWorks/Tenant/test_ExampleWorks` })
+        IriNode.make({ kind: "Iri", iri: `${context.vocabulary.base}/data/test_ExampleWorks/Tenant/test_ExampleWorks` })
       )
     })
   )

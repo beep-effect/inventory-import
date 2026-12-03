@@ -22,7 +22,7 @@ import { auditEventColumns } from "./AuditEvents.data.ts"
  * an audit line says `accessKeys.activity` changed, and it is asked again.
  */
 export const auditEvents = accessApi.query((api) => api.activity.recent(), {
-  keep: "unwatched",
+  keep: "Unwatched",
   reactivityKeys: O.some(accessKeys.activity)
 })
 

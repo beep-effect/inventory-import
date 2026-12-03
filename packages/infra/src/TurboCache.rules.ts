@@ -71,6 +71,7 @@ export const cacheWriteEnvironment = "turbo-cache-write"
  *
  * @category schemas
  */
+// literal-case: names of GitHub Actions variables for the Turborepo cache
 export const CacheVariable = LiteralKit([cacheApiVariable, cacheReadTokenVariable, cacheWriteTokenVariable]).pipe(
   $I.annoteSchema("CacheVariable", { description: "A required setting of the shared turbo cache" })
 )
@@ -88,6 +89,7 @@ export type CacheVariable = typeof CacheVariable.Type
  * @category models
  */
 export declare namespace CacheVariable {
+  // literal-case: names of GitHub Actions variables for the Turborepo cache
   export type Encoded = "TURBO_CACHE_API" | "TURBO_CACHE_READ_TOKEN" | "TURBO_CACHE_WRITE_TOKEN"
 }
 

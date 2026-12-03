@@ -61,7 +61,7 @@ type ImportEndpointError<K extends keyof Client["imports"]> =
  * remove each. The server sends the newest few in full and counts the rest (`older`). Shown through removals.
  */
 export const openImports = shown(
-  catalogApi.query((api) => api.imports.open(), { keep: "unwatched", reactivityKeys: O.some(catalogKeys.openImports) })
+  catalogApi.query((api) => api.imports.open(), { keep: "Unwatched", reactivityKeys: O.some(catalogKeys.openImports) })
 )
 
 /**
@@ -69,7 +69,7 @@ export const openImports = shown(
  * back to a past import's result from the first screen and from Activity. The server counts the older ones.
  */
 export const pastImports = catalogApi.query((api) => api.imports.past(), {
-  keep: "unwatched",
+  keep: "Unwatched",
   reactivityKeys: O.some(catalogKeys.pastImports)
 })
 
@@ -168,7 +168,7 @@ export const importReviewOf = perKey((id: ImportId) =>
     },
     {
       reactivityKeys: catalogKeys.import(id),
-      keep: "page"
+      keep: "Page"
     }
   )
 )

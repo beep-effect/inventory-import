@@ -47,7 +47,7 @@ describe("paging", () => {
       })
       const api = makeApiAtoms(PageServer)
       const page = Atom.make(0)
-      const rows = api.query((server, get) => server.page(get(page)), { keep: "unwatched", reactivityKeys: O.none() })
+      const rows = api.query((server, get) => server.page(get(page)), { keep: "Unwatched", reactivityKeys: O.none() })
       const registry = yield* registryOnTestClock({ api: layer, initialValues: [], idleTTL: O.none() })
       registry.mount(rows)
       yield* settle

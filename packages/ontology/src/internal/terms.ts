@@ -8,9 +8,10 @@
 
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import type * as SchemaAST from "effect/SchemaAST"
+import * as SchemaAST from "effect/SchemaAST"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
@@ -24,7 +25,7 @@ import { MarkReading, readSchemaMark } from "@beep/vocabulary/Pointer"
 import { $OntologyId } from "./identity.ts"
 
 const $I = $OntologyId.create("PropertyRead")
-const PropertyKind = LiteralKit(["object", "datatype"]).pipe(
+const PropertyKind = LiteralKit(["Object", "Datatype"]).pipe(
   $I.annoteSchema("PropertyKind", { description: "A relation or a literal-valued property" })
 )
 const fields = {
@@ -34,7 +35,7 @@ const fields = {
 
 class ObjectProperty extends S.Opaque<ObjectProperty, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("object"),
+    kind: S.tag("Object"),
     ...fields,
     range: RangeTarget.pipe(S.annotateKey({ description: "The class or scheme of the target" }))
   }).pipe($I.annoteSchema("ObjectProperty", { description: "A property relating two things" }))
@@ -42,7 +43,7 @@ class ObjectProperty extends S.Opaque<ObjectProperty, { readonly brand: unique s
 
 class DatatypeProperty extends S.Opaque<DatatypeProperty, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("datatype"),
+    kind: S.tag("Datatype"),
     ...fields,
     datatype: XsdDatatype.pipe(S.annotateKey({ description: "The datatype of the literal" }))
   }).pipe($I.annoteSchema("DatatypeProperty", { description: "A property taking a literal value" }))
@@ -63,7 +64,7 @@ export const Property = PropertyKind.mapMembers(() =>
   $I.annoteSchema("Property", { description: "A vocabulary property and the constraints on its values" }),
   withStatics((schema) => ({
     rangesOverClass: (property: ObjectProperty | DatatypeProperty, key: string): boolean =>
-      schema.guards.object(property) && RangeTarget.guards.Class(property.range) && property.range.key === key
+      schema.guards.Object(property) && RangeTarget.guards.Class(property.range) && property.range.key === key
   }))
 )
 /** Runtime type of {@link Property}. */
@@ -72,13 +73,13 @@ export type Property = typeof Property.Type
 export declare namespace Property {
   export type Encoded =
     | {
-        readonly kind: "object"
+        readonly kind: "Object"
         readonly key: string
         readonly domain: O.Option<string>
         readonly range: RangeTarget.Encoded
       }
     | {
-        readonly kind: "datatype"
+        readonly kind: "Datatype"
         readonly key: string
         readonly domain: O.Option<string>
         readonly datatype: XsdDatatype.Encoded
@@ -154,6 +155,15 @@ export const schemeOf: {
 } = dual(2, (vocabulary: Vocabulary, local: string): O.Option<string> =>
   R.has(vocabulary.schemes, local) ? O.some(local) : O.none()
 )
+
+/** Reads a schema's concept notation for a literal, defaulting to the literal's exact spelling. */
+export const notationOf: {
+  (ast: SchemaAST.AST): (literal: string) => string
+  (literal: string, ast: SchemaAST.AST): string
+} = dual(2, (literal: string, ast: SchemaAST.AST): string => {
+  const notations = SchemaAST.resolve(ast)?.["conceptNotations"]
+  return P.hasProperty(notations, literal) && P.isString(notations[literal]) ? notations[literal] : literal
+})
 
 /** The property of that local name, object or datatype, when the vocabulary has one. */
 export const propertyOf: {

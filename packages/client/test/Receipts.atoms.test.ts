@@ -61,22 +61,22 @@ const counter = CounterIds.behind
 /** The counter's row, waiting for every bump it owes. */
 const row = counting.queried((api, _get, atLeast) => api.CounterRow({ counterId: counter }, { atLeast }), {
   reactivityKeys: counterRows,
-  keep: "unwatched"
+  keep: "Unwatched"
 })
 /** The same row read by a second screen, which has not asked yet. */
 const rowElsewhere = counting.queried((api, _get, atLeast) => api.CounterRow({ counterId: counter }, { atLeast }), {
   reactivityKeys: counterRows,
-  keep: "unwatched"
+  keep: "Unwatched"
 })
 /** The row read without the receipts it owes. */
 const rowAtOnce = counting.queried((api) => api.CounterRow({ counterId: counter }, { atLeast: [] }), {
   reactivityKeys: counterRows,
-  keep: "unwatched"
+  keep: "Unwatched"
 })
 /** The row read from a query that waits for nothing, given the receipts all the same. */
 const rowUnwaited = counting.queried(
   (api, _get, atLeast) => api.CounterRowUnwaited({ counterId: counter }, { atLeast }),
-  { reactivityKeys: counterRows, keep: "unwatched" }
+  { reactivityKeys: counterRows, keep: "Unwatched" }
 )
 const memberOf = (id: string) =>
   O.some(
@@ -120,7 +120,7 @@ describe("a model read after a write", () => {
               received.push(atLeast)
               return client.CounterRow({ counterId: counter }, { atLeast })
             }),
-          { reactivityKeys: ["something else"], keep: "unwatched" }
+          { reactivityKeys: ["something else"], keep: "Unwatched" }
         )
         dana.mount(bump)
         // The first bump, and the store has caught up with it.
@@ -209,13 +209,13 @@ it.effect(
           received.push(atLeast)
           return received.length === 1 ? Effect.fail(timeout) : client.CounterRow({ counterId: counter }, { atLeast })
         }),
-      { reactivityKeys: { counters: [counter] }, keep: "page" }
+      { reactivityKeys: { counters: [counter] }, keep: "Page" }
     )
     const unrelated = counting.queried(
       (client, _get, atLeast) => client.CounterRow({ counterId: counter }, { atLeast }),
       {
         reactivityKeys: { imports: [counter] },
-        keep: "unwatched"
+        keep: "Unwatched"
       }
     )
     const exactReceived: Array<ReadonlyArray<Commit>> = []
@@ -224,11 +224,11 @@ it.effect(
         exactReceived.push(atLeast)
         return client.CounterRow({ counterId: counter }, { atLeast })
       },
-      { reactivityKeys: ["counters:c-behind"], keep: "page" }
+      { reactivityKeys: ["counters:c-behind"], keep: "Page" }
     )
     const otherId = counting.queried(
       (client, _get, atLeast) => client.CounterRow({ counterId: counter }, { atLeast }),
-      { reactivityKeys: ["counters:c-other"], keep: "page" }
+      { reactivityKeys: ["counters:c-other"], keep: "Page" }
     )
     registry.mount(matching.back)
     registry.mount(unrelated)
@@ -279,7 +279,7 @@ it.effect(
         received.push(atLeast)
         return client.CounterRow({ counterId: counter }, { atLeast })
       },
-      { reactivityKeys: counterRows, keep: "unwatched" }
+      { reactivityKeys: counterRows, keep: "Unwatched" }
     )
     const acknowledgmentSizes = () =>
       A.flatMap(A.fromIterable(registry.getNodes().values()), (node) =>

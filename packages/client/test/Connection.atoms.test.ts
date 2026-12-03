@@ -86,7 +86,7 @@ const world = Effect.gen(function* () {
     })
     return RowServer.of({ rows })
   })
-  const rows = makeApiAtoms(RowServer).query((api) => api.rows, { keep: "unwatched", reactivityKeys: O.none() })
+  const rows = makeApiAtoms(RowServer).query((api) => api.rows, { keep: "Unwatched", reactivityKeys: O.none() })
   const registry = yield* registryOnTestClock({ api: layer, initialValues: [], idleTTL: O.none() })
   const stop = registry.mount(
     askedAgainWhenBack({ mayPass: isTransient, read: rows, askAgain: (at) => rows.askAgain(at, O.none()) })
@@ -492,8 +492,8 @@ it.effect(
     let closed = 0
     const row = Effect.sync(() => ++reads)
     const api = makeApiAtoms(AtomRegistry.AtomRegistry)
-    const query = api.query(() => row, { keep: "unwatched", reactivityKeys: O.none() })
-    const left = api.query(() => row, { keep: "unwatched", reactivityKeys: O.none() })
+    const query = api.query(() => row, { keep: "Unwatched", reactivityKeys: O.none() })
+    const left = api.query(() => row, { keep: "Unwatched", reactivityKeys: O.none() })
     const stub = Layer.sync(WatchServer, () => {
       const total: WatchServerShape["total"] = () =>
         Stream.concat(Stream.fromEffect(Effect.sync(() => ++opened)), Stream.never).pipe(

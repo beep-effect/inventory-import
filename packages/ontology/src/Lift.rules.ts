@@ -41,7 +41,16 @@ import type { ProjectContext } from "./Project.rules.ts"
 import { conceptIri, datatypeIri, projectFields } from "./Project.rules.ts"
 import { BooleanText, misread } from "./Write.rules.ts"
 import { $OntologyId } from "./internal/identity.ts"
-import { Property, classOf, localOf, propertyOf, schemaTermOf, schemeOf, storesNoId } from "./internal/terms.ts"
+import {
+  Property,
+  classOf,
+  localOf,
+  notationOf,
+  propertyOf,
+  schemaTermOf,
+  schemeOf,
+  storesNoId
+} from "./internal/terms.ts"
 
 const isIri = S.is(Iri)
 
@@ -104,7 +113,7 @@ type Field = {
   readonly mark: MarkReading
 }
 
-type Attribute = Extract<Property, { readonly kind: "datatype" }>
+type Attribute = Extract<Property, { readonly kind: "Datatype" }>
 
 const refused: {
   (reason: string): (field: O.Option<string>) => Effect.Effect<never, LiftRefused, never>
@@ -147,7 +156,7 @@ const objectOf: {
   ): Effect.fn.Return<Iri, LiftRefused> {
     const { vocabulary } = context
     const at = O.some(field.name)
-    if (Property.guards.datatype(property)) {
+    if (Property.guards.Datatype(property)) {
       // A path that ends in an attribute is read by `attributePath`; reaching here, the attribute is a node step's.
       return yield* refused(
         at,
@@ -172,7 +181,7 @@ const objectOf: {
     }
     // Cases (b) and (c): the scheme is read from the field's own schema, and the value is one of its notations.
     const scheme = pointed.value
-    const notation = O.filter(value, P.isString)
+    const notation = O.map(O.filter(value, P.isString), notationOf(field.ast))
     const concept = O.flatMap(notation, (code) =>
       O.flatMap(R.get(vocabulary.schemes, scheme), (term) => R.get(term.concepts, code))
     )
@@ -467,7 +476,7 @@ const pathTriples: {
     const terminal = path.value.property
     const ending = yield* propertyNamed(context, at, terminal)
     const step = A.head(path.nodes)
-    if (Property.guards.datatype(ending)) {
+    if (Property.guards.Datatype(ending)) {
       return yield* attributePath(context, organization, field, step, terminal, ending, value, encoded, siblings)
     }
     const routeOf = Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -618,7 +627,7 @@ export const lift: {
           Term: Effect.fnUntraced(function* ({ term }): Effect.fn.Return<ReadonlyArray<Triple>, LiftRefused> {
             const property = yield* propertyNamed(context, at, term)
             const predicate = yield* iriOf(context, at, term)
-            if (Property.guards.datatype(property)) {
+            if (Property.guards.Datatype(property)) {
               return yield* literalsOf(property, field, subject, predicate, valueOf(field), encodedOf(field))
             }
             const object = yield* objectOf(context, organization, property, field, valueOf(field))

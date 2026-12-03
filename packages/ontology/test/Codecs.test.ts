@@ -84,20 +84,20 @@ describe("the reasoner's machine", () => {
       const asserts = new TestSchema.Asserts(ReasonOutcomeFromResult).decoding()
       yield* asserts.succeedEffect(
         RobotResult.cases.Exited.make({ code: 0, output: "" }),
-        ReasonOutcome.Enum.consistent
+        ReasonOutcome.Enum.Consistent
       )
       yield* asserts.succeedEffect(
         RobotResult.cases.Exited.make({ code: 1, output: "ERROR The ontology is inconsistent" }),
-        ReasonOutcome.Enum.inconsistent
+        ReasonOutcome.Enum.Inconsistent
       )
       yield* asserts.succeedEffect(
         RobotResult.cases.Exited.make({ code: 1, output: "stopped after 5m" }),
-        ReasonOutcome.Enum.stopped
+        ReasonOutcome.Enum.Stopped
       )
       // A run that never reached an exit is a stop, even when what was written holds ROBOT's sentence.
       yield* asserts.succeedEffect(
         RobotResult.cases.Stopped.make({ output: "ERROR The ontology is inconsistent\nstopped after 5m" }),
-        ReasonOutcome.Enum.stopped
+        ReasonOutcome.Enum.Stopped
       )
     })
   )

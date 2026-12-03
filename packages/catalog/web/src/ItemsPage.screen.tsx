@@ -542,7 +542,7 @@ const viewerColumns = buildColumns(false)
 
 /** What the filters offer (each column's values, the range of numbers) and how many items there are in all. */
 export const itemFacets = catalogApi.query((api) => api.items.facets(), {
-  keep: "unwatched",
+  keep: "Unwatched",
   reactivityKeys: O.some(catalogKeys.itemFacets)
 })
 
