@@ -22,4 +22,7 @@ that its tests could not import `LiteralKit` or the domain blocks: `@beep/schema
   two weeks, with the `LiteralKit` and block tests dropped) and "New permanent name" (the patched `@beep/schema`
   and `@beep/utils` would import an `@inventory` package, and beep-effect could not take the redesign back under
   its name).
+- Not as the option said: "tests moved whole" holds only until the close. After it `@beep/schema` depends on this
+  package, so a dev dependency back for the `LiteralKit` scenarios would be a cycle. Those scenarios, and the ones
+  that use a domain block, are placed from step 1 in a package that already depends on both.
 - Reverse: move the file into the vendored package as a `local` file with its own export.

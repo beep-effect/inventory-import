@@ -7,6 +7,7 @@ import { expectTypeOf } from "vitest"
 
 import * as Domain from "@alchemy.run/domain"
 
+import type * as Identity from "../../Identity.ts"
 import { $I } from "./internal/identity.ts"
 
 // The record `named` returns is a `Domain.Annotations`: the call's result is not a fresh literal, so the extra key
@@ -44,3 +45,10 @@ export class Misspelt extends Domain.Command(
 declare const computed: string
 // @ts-expect-error a name nobody wrote as a literal
 $I.named(computed, { description: "d" })
+
+// A factory that takes the record `named` made, typed `Identity.Annotation`, hands it to a maker: the type is one
+// the makers take, as a record, beside Effect's own wire-side annotation.
+export const eventNamedBy = (annotation: Identity.Annotation) => Domain.Event("Ev", {}, annotation)
+export const rejectionNamedBy = (annotation: Identity.Annotation) => Domain.Rejection("Rj", {}, annotation)
+export const wireNamedBy = (annotation: Identity.Annotation) => S.String.pipe(S.annotateEncoded(annotation))
+expectTypeOf(eventNamedBy($I.named("Ev", { description: "d" })).tag).toEqualTypeOf<"Ev">()

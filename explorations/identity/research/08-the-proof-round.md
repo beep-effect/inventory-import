@@ -90,7 +90,8 @@ already owns the rest for the other 20 kinds checked, and `LiteralKit` attaches 
 ## What a person reading output will see
 
 - An error's `.name` is its identifier, so `String(error)` and the first line of `Cause.pretty` read
-  `@inventory/app/CommandFailed: ...` where the 52 errors with no identifier today read `CommandFailed: ...`. The
+  `@inventory/app/CommandFailed: ...` where the 52 of the 75 `@inventory/*` errors with no identifier today (the
+  CLI's and the other `@beep/*` packages' not counted) read `CommandFailed: ...`. The
   refusal log's message ("Refused: CommandFailed") and the metric label use the short name and do not move; the
   `error.type` attribute does.
 - A failed decode reads `Expected @inventory/catalog-contract/NewSuggestion` where it read `Expected
@@ -131,6 +132,43 @@ Four questions, each answered as recommended, each its own file in [decisions](.
 The law prototype in `law/` and the fixer in `law-fix/` were written before those answers. They hold a name equal
 to its declaration, accept `$I.named` on a check and read a request context's key as a service key; the goal's law
 is written to the answers.
+
+## The review of the packet
+
+Five reviewers then read the draft brief, the goal's SPEC and PLAN and the final `Identity.ts`, each under one
+lens: the decisions, the facts, completeness, the file itself, and whether the plan can be built. What they found
+that changed something:
+
+- **The plan contradicted an answered decision**: it took coverage from each package's `identity.ts`, where the
+  decision said a list in the law. Two more points had been written down as settled though they were the
+  sceptic's open questions (a schema in an exported object; a wire side that repeats its schema's name).
+- **Tests.** 33 test files import their package's old composer, on 136 lines, and tests in other packages assert a
+  package's identifiers (`apps/inventory/test/server/RefusalLines.test.ts:74` reads the kernel's). The draft's
+  sweeps converted `src` only.
+- **The home of step 1.** A file added to a vendored package is left out by the formatter, oxlint and the
+  Effect-imports, tags and defaults laws, and `@beep/schema` depends on `@beep/identity`, so a test there that
+  imports `LiteralKit` is a cycle.
+- **The file against the laws.** Read as owned code, `Identity.ts` was refused by five laws: one `as`, a function
+  of two values with one form, an absence test, two aliases that were unions of string literals, and a missing
+  blank line after its header. Its key check also refused keys Effect reads from a declaration
+  (`toCodecArbitrary`, `toEquivalence`, `toFormatter`), which five real schemas carry, and `noTerm`, which the
+  ontology's pointers spread into a record.
+- **Numbers.** 8,206 "lines with no importer" counted the registry `packages.ts`, which 161 CLI files import: the
+  figure is 3,934. `defect`'s seven importers make 16 patched files, not 13. Three acceptance commands could not
+  show what they claimed (a search that matched Effect's `SchemaGetter.compose`, a diff over every `*.lock.json`,
+  and `scratch:list`, which lists a graduated experiment too).
+- **Words.** About twenty documents and skill references teach the old composer or a literal key and were not in
+  the plan; ten workspaces lack the dependency, so each sweep would have edited `bun.lock`.
+
+Eight questions went to Benjamin, each answered as recommended, each its own file in [decisions](../decisions/):
+[the law covers a package by its identity.ts](../decisions/2026-12-03-the-law-covers-a-package-by-its-identity-ts.md),
+[the new package is built under a provisional name](../decisions/2026-12-03-the-new-package-is-built-under-a-provisional-name.md),
+[annotate's one claim is an unsafeAssert](../decisions/2026-12-03-annotates-one-claim-is-an-unsafe-assert.md),
+[tests use the package's composer](../decisions/2026-12-03-tests-use-the-packages-composer.md),
+[a schema another file can reach is an export](../decisions/2026-12-03-a-schema-another-file-can-reach-is-an-export.md),
+[a wire side may repeat its schema's name](../decisions/2026-12-03-a-wire-side-may-repeat-its-schemas-name.md),
+[defect moves to utils](../decisions/2026-12-03-defect-moves-to-utils.md) and
+[a sweep writes a missing description](../decisions/2026-12-03-a-sweep-writes-a-missing-description.md).
 
 ## Not checked
 

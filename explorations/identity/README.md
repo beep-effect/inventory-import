@@ -28,6 +28,7 @@ The designs are tried in the scratchpad experiment `scratchpad/experiments/ident
 - [05 How a rule is enforced here, and what leaving the vendored copy means](research/05-enforcement-machinery.md)
 - [06 The upstream pattern](research/06-beep-effect-upstream.md)
 - [07 Every Effect API that takes a name](research/07-effect-naming-apis.md)
+- [08 The proof round, and the review of the packet](research/08-the-proof-round.md)
 
 ## Trail
 
@@ -49,3 +50,13 @@ The designs are tried in the scratchpad experiment `scratchpad/experiments/ident
   `$I.named`); a class's or an error's record stays plain and the law holds its description; the law reads `src`
   only; the composer adds no title. The chosen design is built at the root of the experiment from `tokens` and
   `free`.
+- 2026-12-03: the proof round ([research 08](research/08-the-proof-round.md)). Nine agents used the design on real
+  errors, services, value schemas and blocks, wrote the law as a pure function with its autofix and ran both over
+  every owned workspace, and attacked `Identity.ts` on its types, its run time and its reach. Round four answered,
+  each as recommended: a repeated name ends with its declaration's name; a check carries a plain record and no
+  name; a request context keeps its key; a name is PascalCase by the type.
+- 2026-12-03: the brief and the goal's SPEC and PLAN drafted, then read by five reviewers. Rounds five and six
+  answered, each as recommended: the law covers a package by its `identity.ts`; the new package is built under a
+  provisional name; `annotate`'s one claim is an `unsafeAssert`; tests use the package's composer; a schema another
+  file can reach is an export; a wire side may repeat its schema's name; `defect` moves to `@beep/utils`; a sweep
+  writes a missing description. `Identity.ts` was brought under the laws an owned package is read by.

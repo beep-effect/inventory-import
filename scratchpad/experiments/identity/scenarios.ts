@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Domain from "@alchemy.run/domain"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -61,7 +62,8 @@ export class CheckedCount extends Count.extend<CheckedCount>($I.id("CheckedCount
   { description: "A count a second person checked" }
 ) {}
 
-// 3. An S.TaggedError with one field. Names: class, Self, id, tag = 4; the law holds id and tag to the class name.
+// 3. An S.TaggedError with one field. Names: class, Self, id, tag = 4; the law holds the tag to the class name and
+//    the id to end with it.
 
 /**
  * The shelf named in a count is not in the store.

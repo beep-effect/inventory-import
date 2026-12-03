@@ -10,6 +10,8 @@ import * as S from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
 import { expectTypeOf } from "vitest"
 
+import { aboutPath, noTerm } from "@inventory/kernel/TermsPointer"
+
 import * as Identity from "./Identity.ts"
 import { $I } from "./internal/identity.ts"
 import { Count, Shelf, ShelfMissing, Shelves, StoreOnly, Verbose, Zone } from "./scenarios.ts"
@@ -67,6 +69,7 @@ expectTypeOf<Identity.PackageNameProblem<"@a/b" | "@c/d">>().toEqualTypeOf<
 // A name is refused.
 declare const fromSomewhere: string
 declare const oneOfTwo: "A" | "B"
+declare const shelfNumber: number
 // @ts-expect-error a name nobody wrote as a literal
 $I.id(fromSomewhere)
 // @ts-expect-error a union of two names
@@ -82,6 +85,22 @@ $I.id("role")
 // @ts-expect-error a name with a "/", in a record
 $I.named("A/b", { description: "d" })
 
+// @ts-expect-error a name with a `${number}` hole
+$I.id(`Shelf${shelfNumber}`)
+// @ts-expect-error a union of names given as the type argument
+$I.id<"A" | "B">("A")
+
+// A name past 100 characters is refused for its length, with a reason, not with TS2589 (too deep).
+type Ten = "AAAAAAAAAA"
+type Hundred = `${Ten}${Ten}${Ten}${Ten}${Ten}${Ten}${Ten}${Ten}${Ten}${Ten}`
+type TwelveHundred = `${Hundred}${Hundred}${Hundred}${Hundred}${Hundred}${Hundred}${Hundred}${Hundred}${Hundred}${Hundred}${Hundred}${Hundred}`
+expectTypeOf<Identity.NameProblem<Hundred>>().toEqualTypeOf<never>()
+expectTypeOf<Identity.NameProblem<`${Hundred}A`>>().toEqualTypeOf<"identity: a name is at most 100 characters">()
+expectTypeOf<Identity.NameProblem<TwelveHundred>>().toEqualTypeOf<"identity: a name is at most 100 characters">()
+declare const twelveHundred: TwelveHundred
+// @ts-expect-error a name of 1,200 characters
+$I.id(twelveHundred)
+
 // A record is refused.
 // @ts-expect-error no description
 $I.named("Role", {})
@@ -91,10 +110,16 @@ $I.named("Role", { description: "" })
 $I.named("Role", { description: "d", identifier: "Role" })
 // @ts-expect-error a key nothing reads: a misspelt description beside the real one
 $I.named("Role", { description: "d", desciption: "e" })
+// @ts-expect-error a misspelt key, in the pipeable `named`
+$I.named({ description: "d", desciption: "e" })("Role")
+// @ts-expect-error an empty description, in the pipeable `named`
+$I.named({ description: "" })("Role")
 // @ts-expect-error no description on a schema either
 S.String.pipe($I.annotate("Word", {}))
 // @ts-expect-error an empty description on a schema
 S.String.pipe($I.annotate("Word", { description: "" }))
+// @ts-expect-error an empty description, data-first
+$I.annotate(S.String, "Word", { description: "" })
 // @ts-expect-error a description that is not text
 $I.annotate(S.String, "Word", { description: 1 })
 // @ts-expect-error examples of the wrong type for the schema
@@ -138,6 +163,17 @@ S.declare(isWord).pipe($I.annotate("Word", { description: "d", jsonSchema: {} })
 // @ts-expect-error `arbitrary`, a key of Effect 3 that Effect 4 never reads
 S.declare(isWord).pipe($I.annotate("Word", { description: "d", arbitrary: () => drawWord }))
 
+// The ontology's marks are declared to Effect's annotations (`rewrites/value-schemas/kernel/Terms.augment.ts`), so a
+// record spreading the real helpers' results is accepted, as `Membership` and the kernel's members write them.
+S.Struct({ name: S.String }).pipe($I.annotate("Membership", { description: "d", ...noTerm("screen") }))
+S.Struct({ name: S.String }).pipe($I.annotate("Partner", { description: "d", ...noTerm("deferred", "party") }))
+S.String.pipe(
+  $I.annotate("MemberName", {
+    description: "d",
+    ...aboutPath([{ property: "inv:membershipOf", node: "inv:Person" }, { property: "inv:name" }])
+  })
+)
+
 // A class is refused by `annotate`: it takes its name from `id`, and Effect would hand back a schema that is no
 // longer the class.
 // @ts-expect-error an S.Class, data-first
@@ -172,6 +208,22 @@ Identity.make("@inventory")
 Identity.make("")
 // @ts-expect-error npm refuses a tilde in a new name
 Identity.make("a~b")
+// @ts-expect-error a union of package names given as the type argument
+Identity.make<"@a/b" | "@c/d">("@a/b")
+// Past 214 characters a package name is refused for its length, at 999 too, with a reason and not TS2589.
+type Small = Lowercase<Hundred>
+type Small215 = `${Small}${Small}aaaaaaaaaaaaaaa`
+type Small999 = `${Small}${Small}${Small}${Small}${Small}${Small}${Small}${Small}${Small}${Lowercase<Ten>}${Lowercase<Ten>}${Lowercase<Ten>}${Lowercase<Ten>}${Lowercase<Ten>}${Lowercase<Ten>}${Lowercase<Ten>}${Lowercase<Ten>}${Lowercase<Ten>}aaaaaaaaa`
+expectTypeOf<Identity.PackageNameProblem<`${Small}${Small}aaaaaaaaaaaaaa`>>().toEqualTypeOf<never>()
+expectTypeOf<Identity.PackageNameProblem<Small215>>().toEqualTypeOf<
+  "identity: npm allows at most 214 characters in a package name"
+>()
+expectTypeOf<Identity.PackageNameProblem<Small999>>().toEqualTypeOf<
+  "identity: npm allows at most 214 characters in a package name"
+>()
+declare const small215: Small215
+// @ts-expect-error a package name of 215 characters
+Identity.make(small215)
 
 // Accepted: a bare npm name, and a scoped one with dots and hyphens.
 expectTypeOf(Identity.make("csv").id("Row")).toEqualTypeOf<"csv/Row">()

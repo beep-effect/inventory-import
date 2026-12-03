@@ -69,6 +69,37 @@ describe("identity: the composer", () => {
     expect(idOf(annotated)).toBe("@inventory/probe/AOrB")
   })
 
+  it("carries a getter static over as a getter, never reading it", () => {
+    const source = S.String.annotate({})
+    let reads = 0
+    Reflect.defineProperty(source, "live", {
+      get: () => {
+        reads += 1
+        return reads
+      },
+      enumerable: true,
+      configurable: true
+    })
+    const annotated = source.pipe($I.annotate("Live", { description: "A getter static" }))
+    expect(reads).toBe(0)
+    expect(Reflect.getOwnPropertyDescriptor(annotated, "live")?.get).toBeTypeOf("function")
+    expect(Reflect.get(annotated, "live")).toBe(1)
+    expect(Reflect.get(annotated, "live")).toBe(2)
+    expect(idOf(annotated)).toBe("@inventory/probe/Live")
+  })
+
+  it("annotates a frozen source and carries its statics to the new schema, which is not frozen", () => {
+    const source = S.String.annotate({})
+    Reflect.defineProperty(source, "extra", { value: 7, enumerable: true })
+    Object.freeze(source)
+    const annotated = source.pipe($I.annotate("Frozen", { description: "A frozen source" }))
+    expect(Object.isFrozen(annotated)).toBe(false)
+    expect(Reflect.get(annotated, "extra")).toBe(7)
+    expect(Reflect.getOwnPropertyDescriptor(annotated, "extra")?.writable).toBe(false)
+    expect(idOf(annotated)).toBe("@inventory/probe/Frozen")
+    expect(idOf(source)).toBeUndefined()
+  })
+
   it("annotates data-first and in a pipe alike", () => {
     const first = $I.annotate(S.String, "Word", { description: "A word" })
     const last = pipe(S.String, $I.annotate("Word", { description: "A word" }))
