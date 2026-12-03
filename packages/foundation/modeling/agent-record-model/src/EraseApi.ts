@@ -1,0 +1,91 @@
+/**
+ * The private erase protocol journals a checked change set before touching evidence.
+ *
+ * @packageDocumentation
+ */
+
+import type * as A from "effect/Array"
+import * as S from "effect/Schema"
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
+import * as HttpApiError from "effect/http-api/HttpApiError"
+import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
+
+import { Sha256 } from "./Common.schema.ts"
+import { Erased, Manifest } from "./Evidence.schema.ts"
+import { $AgentRecordModelId } from "./internal/identity.ts"
+
+const $I = $AgentRecordModelId.create("EraseApi")
+const evidencePath = S.String.check(
+  S.isPattern(
+    /^evidence\/[a-zA-Z0-9-]+\/[a-z0-9-]+\/\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z-[a-f0-9]{6}\/(?:manifest\.json|receipts\.json|segments\/[a-f0-9]{64}\.seg)$/
+  )
+)
+
+/** A replacement exists only for a manifest that still describes surviving files. */
+export class EraseEdit extends S.Opaque<EraseEdit, { readonly brand: unique symbol }>()(
+  S.Struct({
+    key: evidencePath,
+    before: Sha256,
+    retained: S.optionalKey(Manifest)
+  }).pipe($I.annoteSchema("EraseEdit", { description: "A checked deletion or a retained manifest" }))
+) {}
+export declare namespace EraseEdit {
+  export interface Encoded {
+    readonly key: string
+    readonly before: string
+    readonly retained?: Manifest.Encoded
+  }
+}
+
+/** The operator identity is attached by the Worker using its credential binding. */
+export class EraseBatch extends S.Opaque<EraseBatch, { readonly brand: unique symbol }>()(
+  S.Struct({
+    operation: Sha256,
+    request: Sha256,
+    revision: Sha256,
+    erased: Erased,
+    reason: S.NonEmptyString,
+    edits: S.NonEmptyArray(EraseEdit)
+  }).pipe($I.annoteSchema("EraseBatch", { description: "The evidence changes for one recoverable erase" }))
+) {}
+export declare namespace EraseBatch {
+  export interface Encoded {
+    readonly operation: string
+    readonly request: string
+    readonly revision: string
+    readonly erased: Erased.Encoded
+    readonly reason: string
+    readonly edits: A.NonEmptyReadonlyArray<EraseEdit.Encoded>
+  }
+}
+
+/** An active operation can be resumed by the same command after an interrupted write or rebuild. */
+export class EraseStatus extends S.Opaque<EraseStatus, { readonly brand: unique symbol }>()(
+  S.Struct({ operation: S.optionalKey(Sha256), request: S.optionalKey(Sha256), revision: S.optionalKey(Sha256) }).pipe(
+    $I.annoteSchema("EraseStatus", { description: "The active erase operation and its request fingerprint" })
+  )
+) {}
+export declare namespace EraseStatus {
+  export interface Encoded {
+    readonly operation?: string
+    readonly request?: string
+    readonly revision?: string
+  }
+}
+
+const errors = [HttpApiError.Unauthorized, HttpApiError.Conflict, HttpApiError.InternalServerError] as const
+/** Every erase endpoint requires the dedicated erase credential. */
+export const eraseGroup = HttpApiGroup.make("erase").add(
+  HttpApiEndpoint.get("status", "/erase", { success: EraseStatus, error: errors }),
+  HttpApiEndpoint.post("start", "/erase", { payload: EraseBatch, error: errors }),
+  HttpApiEndpoint.post("apply", "/erase/:operation/apply", {
+    params: { operation: Sha256 },
+    success: S.Boolean,
+    error: errors
+  }),
+  HttpApiEndpoint.post("finish", "/erase/:operation/finish", {
+    params: { operation: Sha256 },
+    query: { generation: S.String.check(S.isUUID(4)) },
+    error: errors
+  })
+)

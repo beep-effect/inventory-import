@@ -527,6 +527,12 @@ generation identifier to `witness/current` after all Parquet partitions have bee
 generation before publishing. To rebuild a local capture directory, pass `--data <folder>` and read its
 `tables/<table>/date=*/*.parquet` files.
 
+`bun run beep agents erase` uses `AGENT_RECORD_ERASE` to edit evidence and the rebuild credential to publish the
+result. The Worker records the erasing operator from its `ERASE_PERSON` and `ERASE_MACHINE` bindings. If a session
+belongs to several senders, pass both `--person` and `--machine` to select one. For fingerprint erasure pass the
+SHA-256 digest and the original UTF-8 byte length. Supply a reason suitable for the permanent tombstone.
+After an interrupted operation, rerun the identical command to resume its journal and finish rebuilding Witness.
+
 The files that say who acts pass the test: `Identity.middleware.ts`, `Actor.context.ts`, `Agent.context.ts` and
 `SessionLookup.port.ts`. They are not an exception ([who acts is kernel language](../explorations/ideal-architecture/decisions/2026-12-01-who-acts-is-kernel-language.md)).
 

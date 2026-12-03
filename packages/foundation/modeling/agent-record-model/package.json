@@ -21,6 +21,7 @@
     "./TableReader": "./src/TableReader.ts",
     "./Witness": "./src/Witness.schema.ts",
     "./Ingest": "./src/Ingest.schema.ts",
+    "./EraseApi": "./src/EraseApi.ts",
     "./RebuildApi": "./src/RebuildApi.ts",
     "./IngestApi": "./src/IngestApi.ts"
   },
