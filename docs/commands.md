@@ -273,6 +273,7 @@ The repository's documents
 | `bun run beep docs packet` | Print each path once, in order. Include documents in the goal folder, decisions whose decides field names the goal or one of its numbered steps, and frozen logs cited by the goal specification or plan. A cited log is included whole. |
 | `bun run beep docs links` | Print goal paths and their current status for an exploration, or unique incoming document uses and narrower terms for a glossary term, in path order. |
 | `bun run beep docs retype` | Rewrite the YAML type value of every document of `docs/`, `goals/`, `explorations/` and the root `decisions/` whose `type` is one of the `--from` names to `--to`, which must be one of the sixteen types a schema declares. It replaces the YAML type value, prints each file and line it changed with the type before and after, and when no document needs retyping, says so and changes nothing, so a second run changes nothing. It selects every matching document. Reversing a fold for only the recorded paths needs a path-scoped change. |
+| `bun run beep docs units` | Print JSON with units at the commit and the identifiers touched since its first parent. The clone and its locally swept origin/main come from the machine enrollment. Each packet path identifies its packet; only a changed numbered plan row identifies a step. |
 
 ### `bun run beep hook`
 

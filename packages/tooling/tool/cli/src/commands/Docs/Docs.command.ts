@@ -59,6 +59,7 @@ import { docsPacket, docsTermLinks, graphQuestions } from "./Questions.task.ts"
 import { docsRetype, retypeSentence } from "./Retype.task.ts"
 import { ruleChecks } from "./RuleChecks.check.ts"
 import { ruleChecksSentence } from "./RuleChecks.rules.ts"
+import { docsUnits } from "./Units.task.ts"
 
 const write = Flag.Boolean("write").pipe(
   Flag.withDescription(
@@ -353,6 +354,29 @@ const migratePacketGoalsCommand = Command.make(
   ])
 )
 
+/** Read the units and packet changes at one enrolled commit. */
+const docsUnitsCommand = Command.make(
+  "units",
+  {
+    repository: Argument.String("repository").pipe(Argument.withDescription("An enrolled GitHub owner/name")),
+    enrollment: Flag.String("enrollment").pipe(Flag.withDescription("The machine's local enrollment JSON file")),
+    merge: Flag.String("merge").pipe(
+      Flag.withDescription("First-parent commit SHA, defaulting to the locally swept origin/main tip"),
+      Flag.optional
+    )
+  },
+  (input) => docsUnits(input).pipe(Effect.flatMap((json) => emit(identity<Line>)([out(json)])))
+).pipe(
+  Command.withShortDescription("Read an enrolled merge's packet units and the units it touched"),
+  Command.withDescription(
+    "Print JSON with units at the commit and the identifiers touched since its first parent. The clone and its locally swept origin/main come from the machine enrollment. Each packet path identifies its packet; only a changed numbered plan row identifies a step."
+  ),
+  example({
+    words: "octocat/example --enrollment /home/me/record/enrollment.json",
+    does: "Prints units for the latest locally swept main commit"
+  })
+)
+
 /** Print one goal packet by its checked identifier. */
 const docsPacketCommand = Command.make(
   "packet",
@@ -526,6 +550,7 @@ export const docsCommand = (root: () => Command.Command.Any) =>
       docsModelCommand,
       docsPacketCommand,
       docsLinksCommand,
-      docsRetypeCommand
+      docsRetypeCommand,
+      docsUnitsCommand
     ])
   )
