@@ -4,7 +4,7 @@
  * `export declare namespace X { export type Encoded = … }` or `export interface Encoded { … }`, holds a generated
  * `test/Encoded.types.test.ts` that compares each one with the schema's own encoded type, so one that drifts fails
  * the package's type-check. `laws encoded --write` writes the files and removes one a package no longer needs; git
- * ignores them, and turbo's `//#encoded:write` runs it before every package's type-check and tests, so the
+ * ignores them, and turbo's `@beep/repo-cli#encoded:write` runs it before every package's type-check and tests, so the
  * type-check is the drift's one gate (goals/merge-conflicts, step 3: a committed file renumbered its imports on every
  * new module, and conflicted). Without `--write` it says which file is missing, stale or not needed.
  *

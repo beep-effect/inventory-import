@@ -15,7 +15,11 @@
     // task's hash. It is replayed until one of them changes, or the limits its vitest config takes from
     // the root: an edit to a rule (`.rules.ts`) or a test that is not a proof does not run it again.
     "prove": {
-      "dependsOn": ["//#patches:installed", "@inventory/kernel#transit", "@inventory/usage-contract#transit"],
+      "dependsOn": [
+        "@beep/repo-cli#patches:installed",
+        "@inventory/kernel#transit",
+        "@inventory/usage-contract#transit"
+      ],
       "inputs": [
         "package.json",
         "turbo.json",
@@ -51,7 +55,11 @@
       // UPDATE_VERIFY_LOCK=1 it locks every rule as written and passes. Both are in the hash, so a run under one is
       // never replayed as a run under another.
       "env": ["CI", "UPDATE_VERIFY_LOCK"],
-      "dependsOn": ["//#patches:installed", "@inventory/kernel#transit", "@inventory/usage-contract#transit"],
+      "dependsOn": [
+        "@beep/repo-cli#patches:installed",
+        "@inventory/kernel#transit",
+        "@inventory/usage-contract#transit"
+      ],
       "inputs": [
         "package.json",
         "turbo.json",
@@ -86,7 +94,7 @@
     // source; the kernel's and the contract's bring what they are built on.
     "mutants:sample": {
       "dependsOn": [
-        "//#patches:installed",
+        "@beep/repo-cli#patches:installed",
         "@inventory/kernel#transit",
         "@inventory/usage-contract#transit",
         "@beep/repo-cli#transit"
@@ -120,7 +128,7 @@
     },
     "mutants": {
       "dependsOn": [
-        "//#patches:installed",
+        "@beep/repo-cli#patches:installed",
         "@inventory/kernel#transit",
         "@inventory/usage-contract#transit",
         "@beep/repo-cli#transit"

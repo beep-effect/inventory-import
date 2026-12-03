@@ -19,8 +19,8 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Manifest } from "../src/Repo.schema.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { taskNameOf } from "../src/Turbo.schema.ts"
-import { lawPackage, lawPackageDir, rootLaws } from "../src/commands/Check/CheckLaws.command.ts"
+import { lawPackage, lawPackageDir, taskNameOf } from "../src/Turbo.schema.ts"
+import { rootLaws } from "../src/commands/Check/CheckLaws.command.ts"
 import { tierTasks } from "../src/commands/Check/CheckTier.schema.ts"
 
 describe("tierTasks", () => {
