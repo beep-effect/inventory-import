@@ -24,6 +24,7 @@ import {
   castUses,
   countAssertions,
   holdsAssertion,
+  holdsPath,
   unsafeAssertFile,
   unsafeAssertionsLedger,
   unsafeCalls
@@ -633,6 +634,138 @@ describe("laws assertions", () => {
           `err:   ${boundHead} ${bothDecision}, answered, whose text does not hold the reason word for word. Add to ${bothDecision}: the reason, word for word (a line break or an indent there counts as one space)`
         )
       }
+    })
+  )
+
+  it.effect(
+    "takes the path only where it stands whole: a longer name or a longer path around it is not it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const answered = (body: string) => decisionText({ type: "Decision", state: "answered", body })
+      for (const body of [
+        `- Answer: approved for \`${bound}x\`, the reason "${boundReason}".`,
+        `- Answer: approved for \`packages/x/src/gap.tsx\`, the reason "${boundReason}".`,
+        `- Answer: approved for \`other/${bound}\`, the reason "${boundReason}".`,
+        `- Answer: approved for \`${bound}/more\` and \`${bound}.bak\`, the reason "${boundReason}".`
+      ]) {
+        const said = yield* inTree(
+          { ...boundBaseline, [bothDecision]: answered(body) },
+          inRepository(citing(bothDecision))
+        )
+        expect(said).toEqual([
+          `err: assertions:check FAIL  the type-assertion ban's lists (${assertionsConfig}) do not hold:`,
+          `err:   ${boundHead} ${bothDecision}, answered, whose text does not hold the path ${bound}. Add to ${bothDecision}: the path ${bound}`
+        ])
+      }
+      for (const text of [
+        answered(`- Answer: approved for \`${bound}\`, the reason "${boundReason}".`),
+        answered(`- Answer: approved for "${bound}", the reason "${boundReason}".`),
+        answered(`- Answer: approved for '${bound}', the reason "${boundReason}".`),
+        answered(`- Answer: approved for ${bound}, the reason "${boundReason}".`),
+        answered(`- Answer: approved for ${bound}: the reason "${boundReason}".`),
+        answered(`- Answer: the reason "${boundReason}" is approved in ${bound}.`),
+        answered(`- Answer: approved for packages/x/src/gap.tsx, the reason "${boundReason}", and later ${bound}.`),
+        Str.trimEnd(answered(`- Answer: the reason "${boundReason}" is approved in ${bound}`))
+      ]) {
+        const said = yield* inTree({ ...boundBaseline, [bothDecision]: text }, inRepository(citing(bothDecision)))
+        expect(said).toEqual([ok])
+      }
+    })
+  )
+
+  it("finds a path at the very start and the very end of a text, and never as part of a longer one", () => {
+    expect(holdsPath(`${bound} is approved`, bound)).toBe(true)
+    expect(holdsPath(`approved: ${bound}`, bound)).toBe(true)
+    expect(holdsPath(bound, bound)).toBe(true)
+    expect(holdsPath(`${bound}x ${bound}`, bound)).toBe(true)
+    expect(holdsPath(`${bound}x`, bound)).toBe(false)
+    expect(holdsPath(`a${bound}`, bound)).toBe(false)
+    expect(holdsPath(`${bound}.`, bound)).toBe(true)
+    expect(holdsPath(`${bound}.tsx`, bound)).toBe(false)
+    expect(holdsPath(bound)(`-${bound} `)).toBe(false)
+  })
+
+  it.effect(
+    "reads nothing a reader of the page never sees: a path and reason inside an HTML comment are not there",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const hidden = yield* inTree(
+        {
+          ...boundBaseline,
+          [bothDecision]: decisionText({
+            type: "Decision",
+            state: "answered",
+            body: `Approved: another claim.\n<!-- approved for \`${bound}\`, the reason "${boundReason}" -->`
+          })
+        },
+        inRepository(citing(bothDecision))
+      )
+      expect(hidden).toEqual([
+        `err: assertions:check FAIL  the type-assertion ban's lists (${assertionsConfig}) do not hold:`,
+        `err:   ${boundHead} ${bothDecision}, answered, whose text holds neither the path ${bound} nor the reason. Add to ${bothDecision}: the path ${bound} and the reason, word for word (a line break or an indent there counts as one space)`
+      ])
+      const honest = yield* inTree(
+        {
+          ...boundBaseline,
+          [bothDecision]: decisionText({
+            type: "Decision",
+            state: "answered",
+            body: `<!-- a note -->\n- Answer: approved for \`${bound}\`, the reason "${boundReason}".\n<!--\n  another\n-->`
+          })
+        },
+        inRepository(citing(bothDecision))
+      )
+      expect(honest).toEqual([ok])
+    })
+  )
+
+  it.effect(
+    "reads any whitespace as one space and accents in either Unicode form, and eases nothing else",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const decided = ({ reason, written }: { readonly reason: string; readonly written: string }) =>
+        inTree(
+          {
+            ...boundBaseline,
+            [bothDecision]: decisionText({
+              type: "Decision",
+              state: "answered",
+              body: `- Answer: approved for \`${bound}\`, the reason "${written}".`
+            })
+          },
+          inRepository({
+            [bound]: `unsafeAssert<number>(1, ${json(reason)});`,
+            [unsafeAssertionsLedger]: json({
+              "a.ts": { gap: 1 },
+              [bound]: { [reason]: { count: 1, decision: bothDecision } }
+            })
+          })
+        )
+      const refusal = (reason: string) =>
+        `err:   ${bound} unsafeAssert reason ${reason} is a new approval against base and names ${bothDecision}, answered, whose text does not hold the reason word for word. Add to ${bothDecision}: the reason, word for word (a line break or an indent there counts as one space)`
+      // A non-breaking space, a line separator and a byte-order mark, each where the reason has a space.
+      for (const space of ["\u00A0", "\u2028", "\uFEFF"]) {
+        const spaced = yield* decided({
+          reason: boundReason,
+          written: Str.replace("typing gap", `typing${space}gap`)(boundReason)
+        })
+        expect(spaced).toEqual([ok])
+      }
+      const composed = "a gap the caf\u00E9 type leaves"
+      const decomposed = "a gap the cafe\u0301 type leaves"
+      const composedInSource = yield* decided({ reason: composed, written: decomposed })
+      expect(composedInSource).toEqual([ok])
+      const decomposedInSource = yield* decided({ reason: decomposed, written: composed })
+      expect(decomposedInSource).toEqual([ok])
+      const typographic = yield* decided({
+        reason: boundReason,
+        written: Str.replace("platform's", "platform\u2019s")(boundReason)
+      })
+      expect(typographic).toContain(refusal(boundReason))
+      const joined = yield* decided({
+        reason: boundReason,
+        written: Str.replace("typing gap", "typinggap")(boundReason)
+      })
+      expect(joined).toContain(refusal(boundReason))
+      const apart = yield* decided({ reason: "a b", written: "ab" })
+      expect(apart).toContain(refusal("a b"))
     })
   )
 

@@ -8,10 +8,15 @@
  * `{ "count": n, "decision": "<file>" }`: a file git tracks as a file in the root's `decisions/`, an
  * `explorations/<packet>/decisions/` or a `goals/<goal>/decisions/`, whose frontmatter, as git holds it, says
  * `type: Decision` and `state: answered` (explorations/ideal-architecture, 2026-12-03, "an unsafe-assert approval names
- * its decision"), and whose text, as git holds it, contains the entry's source file path as the ledger's key writes it
- * and its exact reason, whitespace apart (the same, "an approval's decision names the file and the reason"). A base
- * with no part anywhere holds no approval, so every entry is new against it. That the text is Benjamin's answer, and
- * not one written to pass, review holds: the pull request's body names each approval with its decision. A `decision`
+ * its decision"), and whose text, as git holds it and its HTML comments taken out, names the entry's source file path
+ * whole, as the ledger's key writes it (no path character just before it, and no word character, `-`, `/` or `.` and
+ * a word character just after it), and contains its exact reason (the same, "an approval's decision names the file
+ * and the reason"). Both are read in Unicode's composed form with every run of whitespace, as JavaScript's `\s` reads
+ * it (the non-breaking space and U+2028 and U+FEFF among it), as one space; case, punctuation and typographic quotes
+ * stay exact. A base with no part anywhere holds no approval, so every entry is new against it. The law does not hold
+ * what the decision means, and review does: the reason is matched as contained text, so a shorter reason that is a
+ * phrase of the decision's text passes, as does a decision that names the path and the reason while it rejects the
+ * claim; the pull request that adds an approval names it with its decision in its body. A `decision`
  * on any other line is not read, nor is that of an entry that only moved with a rename git sees. No comment may
  * silence either assertion rule. `cast` of effect/Function, the same claim made as a call that oxlint does not see,
  * is refused outside the hashed kit.
@@ -789,11 +794,14 @@ const countsOf = (reasons: Readonly<Record<string, UnsafeApproval>>): Readonly<R
 const indexFileModes: ReadonlyArray<string> = ["100644", "100755"]
 
 /**
- * A text with every run of spaces, tabs, carriage returns and line feeds made one space, and nothing else changed: no
- * case folded, no punctuation or backtick taken out, no other Unicode space touched. A decision is wrapped near 120
- * columns and a list item's wrapped line is indented two spaces, so a reason may run over several lines there.
+ * A text in Unicode's composed form (NFC), with every run of whitespace as JavaScript's `\s` reads it made one space:
+ * spaces, tabs, line breaks, the non-breaking space (U+00A0), the line and paragraph separators (U+2028, U+2029), the
+ * byte-order mark (U+FEFF) and the other Unicode spaces. Nothing else changes: no case folded, no punctuation, backtick
+ * or typographic quote taken out or swapped, and a space is never removed, so "a b" stays apart from "ab". A decision
+ * is wrapped near 120 columns, a list item's wrapped line is indented two spaces, and an editor may put a non-breaking
+ * space or a decomposed accent in, so a reason may be written any of those ways there.
  */
-const collapsedSpace = Str.replace(/[ \t\r\n]+/g, " ")
+const collapsedSpace = (text: string): string => Str.replace(/\s+/gu, " ")(Str.normalize("NFC")(text))
 
 /** Whether `text`, its whitespace collapsed, contains `phrase`, its whitespace collapsed the same way. */
 const holdsWords: {
@@ -801,11 +809,41 @@ const holdsWords: {
   (text: string, phrase: string): boolean
 } = dual(2, (text: string, phrase: string): boolean => Str.includes(collapsedSpace(phrase))(collapsedSpace(text)))
 
+/** A character a path is written with: a letter or digit of ASCII, `_`, `.`, `/` or `-`. */
+const pathCharacterAtEnd = /[A-Za-z0-9_./-]$/u
+
+/** The start of a text that carries a path on: a word character, `-`, `/`, or a `.` before a word character. */
+const pathGoesOn = /^(?:[\w/-]|\.\w)/u
+
+/**
+ * Whether `text` names `path` whole somewhere: at an occurrence with no path character just before it (none of
+ * A-Z a-z 0-9 _ . / -) and nothing after it that carries the path on (a word character, `-`, `/`, or a `.` before a
+ * word character), so a backtick, a quote, a space, a comma, a colon, a sentence's full stop or the text's end may
+ * close it, and `src/Identity.ts` is not named by `src/Identity.tsx`, nor `a/b.ts` by `packages/x/a/b.ts`. Every
+ * occurrence is tried, not only the first. Both sides are read as `holdsWords` reads them.
+ */
+export const holdsPath: {
+  (path: string): (text: string) => boolean
+  (text: string, path: string): boolean
+} = dual(2, (text: string, path: string): boolean => {
+  const name = collapsedSpace(path)
+  const pieces = Str.split(name)(collapsedSpace(text))
+  // Each piece but the last ends where an occurrence starts: what stands before it and after it decide.
+  return A.some(A.dropRight(pieces, 1), (_, at) => {
+    const before = A.join(A.take(pieces, at + 1), name)
+    const after = A.join(A.drop(pieces, at + 1), name)
+    return !pathCharacterAtEnd.test(before) && !pathGoesOn.test(after)
+  })
+})
+
+/** A text with each HTML comment, `<!--` to its `-->` or to the end, taken out: a reader of the page never sees it. */
+const uncommented = Str.replace(/<!--[\s\S]*?(?:-->|$)/gu, " ")
+
 /**
  * What the decision `approval` names says of it: the file's place, then the entry git's index holds at that path
- * exactly, its frontmatter, read from that entry with the reader `decisions list` uses, and its text, which must
- * contain `file` (the ledger's key, from the root: the entry's path now) and `reason` word for word, whitespace apart
- * (`holdsWords`). A decision comes in as git holds it, since CI reads only what is committed: a file never added, one
+ * exactly, its frontmatter, read from that entry with the reader `decisions list` uses, and its text, its HTML comments
+ * taken out (`uncommented`), which must name `file` whole (the ledger's key, from the root: the entry's path now;
+ * `holdsPath`) and contain `reason` word for word, whitespace and Unicode form apart (`holdsWords`). A decision comes in as git holds it, since CI reads only what is committed: a file never added, one
  * git ignores, a folder or a link is no decision here, even when what it leads to reads as one.
  */
 const decisionStandingOf = Effect.fn("Assertions.decisionStandingOf")(function* ({
@@ -843,8 +881,9 @@ const decisionStandingOf = Effect.fn("Assertions.decisionStandingOf")(function* 
   if (O.isNone(read)) return DecisionStanding.NotDecision({ decision })
   const { state } = read.value
   if (state !== "answered") return DecisionStanding.Unanswered({ decision, state })
-  const path = holdsWords(text, file)
-  const said = holdsWords(text, reason)
+  const shownText = uncommented(text)
+  const path = holdsPath(shownText, file)
+  const said = holdsWords(shownText, reason)
   return path && said ? DecisionStanding.Answered() : DecisionStanding.Unbound({ decision, path, reason: said })
 })
 

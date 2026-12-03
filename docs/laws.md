@@ -328,11 +328,20 @@ copied tests included, with no override.
   git holds it, contains the entry's source file path, as the ledger's key writes it from the root, and its exact
   reason (Benjamin, 2026-12-03,
   [the decision names the file and the reason](../explorations/ideal-architecture/decisions/2026-12-03-an-approvals-decision-names-the-file-and-the-reason.md)).
-  The two are compared with every run of spaces, tabs and line breaks read as one space on both sides, so a reason
-  wrapped over lines matches; nothing else is eased, neither case nor punctuation, and backticks around the path are
-  fine. One decision may approve several entries, holding each one's path and reason. A base with no part of the
-  ledger anywhere holds no approval, so every entry is new against it. That the text is Benjamin's answer, and not
-  one written to pass, review holds: the pull request's body names each new or raised approval with its decision. The
+  The path counts only where it stands whole: no letter, digit, `_`, `.`, `/` or `-` just before it, and no word
+  character, `-`, `/`, or `.` and a word character just after it, so a backtick, a quote, a space, a comma, a colon,
+  a full stop or the text's end may close it, while `src/Identity.tsx` does not name `src/Identity.ts` and
+  `packages/x/a/b.ts` does not name `a/b.ts`; every place the path occurs is tried. The reason is contained text.
+  What sits inside an HTML comment (`<!-- ... -->`) is not read, since the page never shows it. Both sides are read in
+  Unicode's composed form (NFC), with every run of whitespace as JavaScript's `\s` reads it (spaces, tabs, line
+  breaks, the non-breaking space, U+2028, U+FEFF and the other Unicode spaces) as one space, so a reason wrapped over
+  lines, or written with a non-breaking space or a decomposed accent, matches; nothing else is eased, neither case,
+  punctuation nor a typographic quote, and a space is never dropped ("a b" is not "ab"). One decision may approve
+  several entries, holding each one's path and reason. A base with no part of the ledger anywhere holds no approval,
+  so every entry is new against it. What the decision means the law does not hold, and review does: the reason is
+  matched as contained text, so a shorter reason that is a phrase of the decision's text passes, as does a decision
+  that names the path and the reason while it rejects the claim; the pull request that adds an approval names it with
+  its decision in its body, and the reviewer reads that the text is Benjamin's answer, not one written to pass. The
   `decision` of an entry that is neither new nor raised is not read, nor that of an entry that only moved with a
   rename git sees, so a decision superseded later turns no line red. Fewer than 15 calls are allowed. `cast` of `effect/Function` is the same claim made as a call (its target type inferred, no
   reason given), which the lint rule does not see: `assertions:check` refuses any import, re-export or namespace use
