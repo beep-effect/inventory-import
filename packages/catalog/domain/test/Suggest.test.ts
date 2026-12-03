@@ -128,7 +128,7 @@ it("keeps a valid name beside an empty trimmed name and an overlong name", () =>
     answer: O.getOrThrow(answer),
     by: suggestedByRule
   })
-  expect(checked.suggestions).toMatchObject([{ kind: "name", rowNumber: 2, to: "Oak crate" }])
+  expect(checked.suggestions).toMatchObject([{ kind: "Name", rowNumber: 2, to: "Oak crate" }])
   expect(A.map(checked.refused, (entry) => entry.why)).toEqual([
     "It is empty.",
     `It is ${maxNameLength + 1} characters long. A name has at most ${maxNameLength}.`
@@ -174,8 +174,8 @@ it.effect(
     })
     const checked = guard({ source, answer, by: suggestedByRule })
     expect(checked.suggestions).toMatchObject([
-      { kind: "category", rowNumber: 6, to: "components" },
-      { kind: "column", field: "quantityOnHand", heading: "Stock now" }
+      { kind: "Category", rowNumber: 6, to: "Components" },
+      { kind: "Column", field: "quantityOnHand", heading: "Stock now" }
     ])
     expect(checked.refused).toEqual([
       { what: 'Category "packaging" for row 2', why: "It is not a row whose category is off the list." },

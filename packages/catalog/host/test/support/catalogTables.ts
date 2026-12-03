@@ -71,7 +71,7 @@ export const catalogFixtures = {
     requestKey: "requestKey",
     fileName: "items.csv",
     headJson:
-      '{"fileName":"items.csv","kind":"csv","sheet":null,"headerRowNumber":1,"columns":[{"index":0,"letter":"A","label":"SKU"}],"notes":[]}',
+      '{"fileName":"items.csv","kind":"Csv","sheet":null,"headerRowNumber":1,"columns":[{"index":0,"letter":"A","label":"SKU"}],"notes":[]}',
     rowCount: 1,
     chunkCount: 1,
     createdAt: at
@@ -90,7 +90,7 @@ export const catalogFixtures = {
     actorName: "Editor",
     fileName: "items.csv",
     headJson:
-      '{"fileName":"items.csv","kind":"csv","sheet":null,"headerRowNumber":1,"columns":[{"index":0,"letter":"A","label":"SKU"}],"notes":[]}',
+      '{"fileName":"items.csv","kind":"Csv","sheet":null,"headerRowNumber":1,"columns":[{"index":0,"letter":"A","label":"SKU"}],"notes":[]}',
     rowCount: 1,
     status: "Open",
     importedBy: null,
@@ -274,7 +274,7 @@ export const catalogFixtures = {
     stream: "draft",
     seq: 1,
     position: 1,
-    payload: '{"_tag":"Stood","change":1,"standing":"open"}'
+    payload: '{"_tag":"Stood","change":1,"standing":"Open"}'
   },
   importDecisionHistory: {
     organizationId: "org_prairie",
@@ -289,7 +289,7 @@ export const catalogFixtures = {
   importDraftTakenBack: {
     organizationId: "org_prairie",
     importId: id,
-    payload: '{"rowId":"row-1","field":"name","kind":"accept","matching":1,"group":null}'
+    payload: '{"rowId":"row-1","field":"name","kind":"Accept","matching":1,"group":null}'
   },
   itemRow: {
     organizationId: "org_prairie",
