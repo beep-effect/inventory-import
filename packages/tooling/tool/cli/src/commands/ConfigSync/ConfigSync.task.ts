@@ -23,7 +23,8 @@
  *   `references` lists the packages its `package.json` declares;
  * - `scripts`: a package has the scripts turbo runs for what it holds: `check` type-checks each of its projects and
  *   counts against its ceiling file, `encoded:write` writes its Encoded drift test before that check (goals/ci-cache,
- *   step 7), `test` exists beside a `vitest.config.ts`, `lint` unless it is vendored;
+ *   step 7), `examples:write` writes its doc-block examples as tests before that check, `test` exists beside a
+ *   `vitest.config.ts`, `lint` unless it is vendored;
  * - `tasks`: every law has its script beside it: a root task of `turbo.json` (`//#name`) in the root's
  *   `package.json`, and a law of the tooling package's `turbo.json` in that package's (goals/root-scripts); `check`,
  *   `check:full` and `check:ci` run each by reading the two (`check run --tier`), so no script names them;
@@ -73,6 +74,7 @@ import type { Mode } from "../../Sync.schema.ts"
 import { Drift, Plan, Problem, SyncFinding, mergePlans, settle } from "../../Sync.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { lawPackageDir, lawsOf, rootTaskOf } from "../../Turbo.schema.ts"
+import { examplesWriteScript } from "../Docs/Examples.task.ts"
 import { encodedWriteScript } from "../Laws/Encoded.check.ts"
 import { ToolOutcome, lastLines, outcomeOf } from "../Scratch/ScratchTools.task.ts"
 
@@ -818,6 +820,8 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
         A.isReadonlyArrayEmpty(steps) ? [] : [["check", A.join(steps, " && ")] as const],
         // The package's own drift test of its written-out Encoded types, which its check, tests and build wait for.
         A.isReadonlyArrayEmpty(steps) ? [] : [["encoded:write", encodedWriteScript] as const],
+        // The package's doc-block examples written out as its tests, which its check and tests wait for too.
+        A.isReadonlyArrayEmpty(steps) ? [] : [["examples:write", examplesWriteScript] as const],
         linted ? [["lint", `oxlint --quiet ${A.join(lintFolders, " ")}`] as const] : [],
         tested ? [["test", "vitest run"] as const] : []
       ])

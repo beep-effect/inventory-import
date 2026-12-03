@@ -20,7 +20,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { DriverKind } from "./Conflicts.schema.ts"
-import { driverCommand, driverKindOf, driverName, driverWords, rewriteOf } from "./Driver.data.ts"
+import { driverCommand, driverKindOf, driverName, driverWords } from "./Driver.data.ts"
 import { commonHeadings, cutPlan, keyedOnce, mergeRows, putBack } from "./PlanMerge.rules.ts"
 
 /** The three files git wrote, and the path of the file they are versions of. */
@@ -112,8 +112,7 @@ const mergePlanFile = Effect.fn("Driver.mergePlanFile")(function* (
 
 /**
  * The driver: the file of `path` merged from the three versions git wrote, written into this side's file. A plan's
- * tables merge row by row and say nothing when clean; a generated page keeps this side's text and says, as a note,
- * which command writes it again. A line that fails the merge (`failsTheMerge`) names the rows and prose left in
+ * tables merge row by row and say nothing when clean; a generated page keeps this side's text until the commit hook can regenerate it. A line that fails the merge (`failsTheMerge`) names the rows and prose left in
  * conflict.
  *
  * @category tasks
@@ -122,12 +121,7 @@ export const mergeDriver = Effect.fn("Driver.merge")(function* (
   input: DriverInput
 ): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
   return yield* DriverKind.match(driverKindOf(input.path), {
-    Generated: () =>
-      Effect.succeed([
-        out(
-          `conflicts merge: ${input.path} is generated, kept as this side wrote it; write it again with ${O.getOrElse(rewriteOf(input.path), () => "its command")} after the merge`
-        )
-      ]),
+    Generated: () => Effect.succeed([out(`conflicts merge: deferring ${input.path} until the merge commit`)]),
     Plan: () => mergePlanFile(input)
   })
 })
@@ -139,10 +133,18 @@ export const mergeDriver = Effect.fn("Driver.merge")(function* (
  */
 export const failsTheMerge = (line: Line): boolean => line.to === "Err"
 
-/** The two values the driver's registration writes under its name. */
+/** Worktrees on earlier commits share the config but do not have the command. */
+const regenerate =
+  "test ! -f packages/tooling/tool/cli/src/commands/Conflicts/Regenerate.task.ts || bun run beep conflicts regenerate"
+
+/** The values the driver's registration writes under its name. */
 const registration: ReadonlyArray<readonly [string, string]> = [
-  ["name", driverWords],
-  ["driver", driverCommand]
+  [`merge.${driverName}.name`, driverWords],
+  [`merge.${driverName}.driver`, driverCommand],
+  ["hook.beep-merge-pages.command", `${regenerate} --automatic`],
+  ["hook.beep-merge-pages.event", "pre-merge-commit"],
+  ["hook.beep-resolved-pages.command", `! git rev-parse -q --verify MERGE_HEAD >/dev/null || ${regenerate}`],
+  ["hook.beep-resolved-pages.event", "pre-commit"]
 ]
 
 /**
@@ -161,7 +163,7 @@ export const installDriver = Effect.fn("Driver.install")(function* (): Effect.fn
   if (inside.code !== 0) return [out("conflicts install: not a git clone, nothing registered")]
   const answers = yield* Effect.forEach(
     registration,
-    ([key, value]) => repo.run("git", ["config", "--local", `merge.${driverName}.${key}`, value]),
+    ([key, value]) => repo.run("git", ["config", "--local", key, value]),
     { concurrency: 1 }
   )
   const failed = A.findFirst(answers, (answer) => answer.code !== 0)
@@ -170,6 +172,13 @@ export const installDriver = Effect.fn("Driver.install")(function* (): Effect.fn
       path: "git config",
       message: `git config could not register the driver: ${failed.value.stderr}`
     })
+  const hooks = yield* repo.run("git", ["hook", "list", "pre-merge-commit"])
+  if (hooks.code !== 0)
+    return [
+      out(
+        "conflicts install: driver registered. Automatic page regeneration needs Git with configurable hooks (2.54+). Use git merge --no-commit and bun run beep conflicts regenerate before committing on older Git."
+      )
+    ]
   return [out(`conflicts install OK  merge.${driverName}.driver is ${driverCommand}`)]
 })
 

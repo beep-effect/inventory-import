@@ -13,19 +13,38 @@ from: explorations/repository-acceptance
 | --- | --- | --- | --- | --- |
 | 1. Quick start | Repository acceptance implementer | Now | Correct the root path, follow the instructions in a fresh clone and record both sample paths, tool versions and the actual messy review counts. | done [notes](history/2026-11-29-status-notes.md) |
 | 2. Pin rehearsal | Repository acceptance implementer | Now, independent of step 1 | Exercise the documented repin and recovery in isolation. Record the patch retirement signal, original and candidate pin, commands and results. Fix a demonstrated maintenance or documentation gap and rerun the affected step. | done [notes](history/2026-11-29-status-notes.md) |
-| 3. Ship collaborative undo | Existing Alchemy domain uptake Move 3 owner | On that goal's schedule | Link its merged implementation and the revision where the ordinary review uses it. [Owning plan](../alchemy-domain-uptake/PLAN.md) | todo [notes](history/2026-11-29-status-notes.md) |
+| 3. Ship collaborative undo | Existing Alchemy domain uptake Move 3 owner | On that goal's schedule | Link its merged implementation and the revision where the ordinary review uses it. [Owning plan](../alchemy-domain-uptake/PLAN.md) | done [shipped path](#the-shipped-undo-and-the-remaining-checks) |
 | 4. Two reviewers, one draft | Repository acceptance implementer | Fixture and test design can start now. Passing acceptance needs step 3. | Exercise both sessions, assert the changed and unchanged group members, reload, and demonstrate the regression fails without the behavior. Wire the test into relevant PRs and exercise the change selection. Update the comparison test and proof guide where the old exception appears. | doing [notes](history/2026-11-29-status-notes.md) |
 | 4a. Messy sample browser fixture | Repository acceptance implementer | The local Alchemy stack serves the model-backed review. | At base `3ae21d4f`, Chromium loaded all 200 messy sample rows with one first-received date made ambiguous in the temporary upload. Dana accepted the category on Rubber Storage Bin and Oak Stool. Marcus chose 2024-06-04 on Rubber Storage Bin. Dana undid the group and saw “Row 135 was changed by Marcus Oyelaran and stays”. Both reloaded screens kept his date, category fix and attribution there and removed the fix from Oak Stool. | done |
 | 5. Hosted import and take-back | Repository acceptance implementer with authorized staging test access | Staging has deployed the candidate and the dedicated organization is available | Record the revision, baseline, row accounting, independent inventory read and post-take-back comparison specified in the goal. If staging advances during the journey, verify the revision or repeat. | done [notes](history/2026-12-03-step-5-hosted.md) |
 | 6. Re-rate | Reviewing agent | Steps 1–5 have evidence | Run the full gate, inspect exact-revision hosted CI, score each metric with evidence and append the closing note. Keep any unmet row open with its owner and reason. | todo [notes](history/2026-11-29-status-notes.md) |
 
-## Current blocker
+## The shipped undo and the remaining checks
 
-Steps 1 and 2 are done, and so is everything in step 4 that does not need the new behaviour. Three things are left, and none is this goal's to do:
+Step 3 shipped for the ordinary model-backed review in [#403](https://github.com/beep-effect/inventory-import/pull/403),
+merged at `ca2e9825f`. [#413](https://github.com/beep-effect/inventory-import/pull/413) added the sentence naming
+the colleague whose edit stayed. At `1fc6ed0e`, [ReviewStep](../../packages/catalog/web/src/ReviewStep.screen.tsx)
+gives the modeled review region `liveReviewPress` and `liveReviewHistory`.
+[ReviewHistoryAct](../../packages/catalog/web/src/Draft/ReviewHistoryAct.rules.ts) reads the member's steps and
+builds the group undo. [SendQueuedReviewAct](../../packages/catalog/web/src/Draft/SendQueuedReviewAct.rules.ts)
+sends it through the member client. [LiveReview](../../packages/catalog/web/src/LiveReview.atoms.ts) reads
+`ImportReview` at the receipt's commits and compares the before and after rows to name the edit that stayed.
 
-- **Step 3, Move 3's cutover.** At `0e7b6787` [its plan](../alchemy-domain-uptake/PLAN.md) has layer 0 done, layer 1 doing, and layers 2 (D1 behind the ports), 3 (`alchemy dev`) and 4 (the screens, web-23 among them: undo and redo as acts) to do. The review screen still runs today's `act`. Step 4's passing run, step 5's candidate and step 6 all wait for it.
-- **Step 5, the dedicated staging organization.** Benjamin chose a new organization for it ([decision](../../explorations/repository-acceptance/DECISIONS.md), 2026-11-29). It is made by an invited sign-up on staging, Sean's address kept in `SIGN_UP`, the admin's password in its own 1Password item ([decision](../../explorations/repository-acceptance/DECISIONS.md), "How the dedicated organization is made"). The organization exists (below); the run itself waits for Move 3's candidate.
-- **Merges.** Move 3's pull requests are Benjamin's to merge; this goal's (#147 and #149) are merged.
+- **Step 4.** The [messy sample fixture](https://github.com/beep-effect/inventory-import/pull/904) and the
+  [passing run and failing controls](#step-4-two-reviewers-one-draft) are recorded. After ui-grammar step 12
+  releases the catalog web package, reconcile the two cases in the
+  [fold comparison](../../packages/catalog/web/test/Review/ReviewModelFold.fold.test.ts) and the
+  [Verify guide](../../docs/verify.md). Distinguish the old region's undo from the modeled screen's undo.
+  At `1fc6ed0e` all 38 [CI selection tests](../../packages/tooling/tool/cli/test/CheckProfile.test.ts) passed,
+  including review, persistence, sign-in and the unrelated ontology change. The [hosted two-reviewer browser
+  job](https://github.com/beep-effect/inventory-import/actions/runs/47168418180/job/144474999653) passed on the same SHA.
+  Run the comparison, the two-reviewer journey and those selection cases together on the candidate.
+- **Step 5.** The [hosted receipt](history/2026-12-03-step-5-hosted.md) covers staging at `a18e7955`.
+  All 155 imported and 45 skipped rows reconciled. After take-back the independent inventory read matched the
+  empty baseline. The rehearsal below remains evidence for its earlier revision.
+- **Step 6.** Once step 4 is complete, name the candidate, rerun checks whose inputs changed, run
+  `bun run check:full` and verify hosted CI on that SHA. Score each of the five measures against
+  [the acceptance criteria](SPEC.md#acceptance) before closing.
 
 ## Evidence
 

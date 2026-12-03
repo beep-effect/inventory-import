@@ -35,6 +35,7 @@ const run: {
 const scripts = {
   check: "tsrs -p tsconfig.json",
   "encoded:write": "beep-cli laws encoded --write --package .",
+  "examples:write": "beep-cli docs examples --write --package .",
   lint: "oxlint --quiet src"
 }
 const agrees = (places: number) => [`out: config-sync OK  ${places} places agree with what they are derived from`]
@@ -80,8 +81,8 @@ describe("config-sync", () => {
           "}"
         ])
       )
-      expect(result.after).toEqual(agrees(19))
-      expect(result.again).toEqual(agrees(19))
+      expect(result.after).toEqual(agrees(22))
+      expect(result.again).toEqual(agrees(22))
     })
   )
 
@@ -303,6 +304,7 @@ describe("config-sync", () => {
             '  "scripts": {',
             '    "check": "tsrs -p tsconfig.json",',
             '    "encoded:write": "beep-cli laws encoded --write --package .",',
+            '    "examples:write": "beep-cli docs examples --write --package .",',
             '    "lint": "oxlint --quiet src; oxlint -c ../../.oxlintrc.shadcn.jsonc src"',
             "  }",
             "}"
@@ -332,7 +334,7 @@ describe("config-sync", () => {
       expect(result.before).toEqual([
         "err: config-sync FAIL  4 places differ from what they are derived from (`bun run config-sync` writes them); 1 problem needs a person, and no command repairs it",
         "err:   packages/group/web/.oxlintrc.json:2  `extends`, from the folder's depth: found ../../.oxlintrc.web.jsonc, expected ../../../.oxlintrc.web.jsonc",
-        "err:   packages/group/web/package.json:6  a script's path, from the folder's depth: found ../../.oxlintrc.shadcn.jsonc, expected ../../../.oxlintrc.shadcn.jsonc",
+        "err:   packages/group/web/package.json:7  a script's path, from the folder's depth: found ../../.oxlintrc.shadcn.jsonc, expected ../../../.oxlintrc.shadcn.jsonc",
         "err:   packages/group/web/tsconfig.json:3  `extends`, from the folder's depth: found ../../tsconfig.base.json, expected ../../../tsconfig.base.json",
         "err:   packages/group/web/tsconfig.json:4  `$schema`, from the folder's depth: found node_modules/tool/schema.json, expected ../../../node_modules/tool/schema.json",
         "err:   packages/group/web/.oxlintrc.json: line 2: `extends` names ./missing.json, which is not beside it: write the file's new name"
@@ -344,6 +346,7 @@ describe("config-sync", () => {
           '  "scripts": {',
           '    "check": "tsrs -p tsconfig.json",',
           '    "encoded:write": "beep-cli laws encoded --write --package .",',
+          '    "examples:write": "beep-cli docs examples --write --package .",',
           '    "lint": "oxlint --quiet src; oxlint -c ../../../.oxlintrc.shadcn.jsonc src"',
           "  }",
           "}"
@@ -388,7 +391,12 @@ describe("config-sync", () => {
           ]),
           "apps/shop/package.json": json({
             name: "@x/shop",
-            scripts: { check: "tsrs -b", "encoded:write": "beep-cli laws encoded --write --package .", lint: "oxlint" }
+            scripts: {
+              check: "tsrs -b",
+              "encoded:write": "beep-cli laws encoded --write --package .",
+              "examples:write": "beep-cli docs examples --write --package .",
+              lint: "oxlint"
+            }
           }),
           "apps/shop/tsconfig.base.json": "{}",
           "apps/shop/tsconfig.app.json": "{}",
@@ -577,10 +585,10 @@ describe("config-sync", () => {
       )
       expect(result.before).toEqual([
         "err: config-sync FAIL  3 places differ from what they are derived from (`bun run config-sync` writes them); 1 problem needs a person, and no command repairs it",
-        "err:   packages/kit/package.json:3  `scripts`, from what the package holds: found no check, encoded:write, expected check: tsrs -p tsconfig.json, encoded:write: beep-cli laws encoded --write --package .",
-        "err:   packages/web/package.json:3  `scripts`, from what the package holds: found no encoded:write, lint, test, expected encoded:write: beep-cli laws encoded --write --package ., lint: oxlint --quiet src test, test: vitest run",
+        "err:   packages/kit/package.json:3  `scripts`, from what the package holds: found no check, encoded:write, examples:write, expected check: tsrs -p tsconfig.json, encoded:write: beep-cli laws encoded --write --package ., examples:write: beep-cli docs examples --write --package .",
+        "err:   packages/web/package.json:3  `scripts`, from what the package holds: found no encoded:write, examples:write, lint, test, expected encoded:write: beep-cli laws encoded --write --package ., examples:write: beep-cli docs examples --write --package ., lint: oxlint --quiet src test, test: vitest run",
         "err:   packages/web/package.json:4  the `check` script, from the package's projects and ceiling file: found without tsrs -p tsconfig.test.json, beep-cli quality strict strict-ceiling.json, expected with tsrs -p tsconfig.test.json, beep-cli quality strict strict-ceiling.json",
-        'err:   packages/bare/package.json: has no "scripts", and turbo runs check, encoded:write, lint in a package like it: add "scripts": {} and run `bun run config-sync`'
+        'err:   packages/bare/package.json: has no "scripts", and turbo runs check, encoded:write, examples:write, lint in a package like it: add "scripts": {} and run `bun run config-sync`'
       ])
       expect(result.files).toEqual({
         "packages/web/package.json": lines([
@@ -588,6 +596,7 @@ describe("config-sync", () => {
           '  "name": "@x/web",',
           '  "scripts": {',
           '    "encoded:write": "beep-cli laws encoded --write --package .",',
+          '    "examples:write": "beep-cli docs examples --write --package .",',
           '    "lint": "oxlint --quiet src test",',
           '    "test": "vitest run",',
           '    "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json && beep-cli quality strict strict-ceiling.json"',
@@ -599,14 +608,15 @@ describe("config-sync", () => {
           '  "name": "@x/kit",',
           '  "scripts": {',
           '    "check": "tsrs -p tsconfig.json",',
-          '    "encoded:write": "beep-cli laws encoded --write --package ."',
+          '    "encoded:write": "beep-cli laws encoded --write --package .",',
+          '    "examples:write": "beep-cli docs examples --write --package ."',
           "  }",
           "}"
         ])
       })
       const left = [
         "err: config-sync FAIL  1 problem needs a person, and no command repairs it",
-        'err:   packages/bare/package.json: has no "scripts", and turbo runs check, encoded:write, lint in a package like it: add "scripts": {} and run `bun run config-sync`'
+        'err:   packages/bare/package.json: has no "scripts", and turbo runs check, encoded:write, examples:write, lint in a package like it: add "scripts": {} and run `bun run config-sync`'
       ]
       expect(result.after).toEqual(left)
       expect(result.again).toEqual(left)
@@ -645,7 +655,11 @@ describe("config-sync", () => {
           ".oxfmtrc.json": lines(["{", '  "ignorePatterns": ["**/dist/**"]', "}"]),
           "packages/kit/package.json": json({
             name: "@x/kit",
-            scripts: { check: "tsrs -p tsconfig.json", "encoded:write": "beep-cli laws encoded --write --package ." }
+            scripts: {
+              check: "tsrs -p tsconfig.json",
+              "encoded:write": "beep-cli laws encoded --write --package .",
+              "examples:write": "beep-cli docs examples --write --package ."
+            }
           }),
           "packages/kit/tsconfig.json": "{}",
           "packages/kit/vendor.json": "{}"

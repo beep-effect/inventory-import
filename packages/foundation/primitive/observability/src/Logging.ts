@@ -239,7 +239,7 @@ export const logReporter: ErrorReporter.ErrorReporter = (() => {
  *
  * **Example** (A Worker's composition)
  *
- * ```ts
+ * ```ts broken
  * app.pipe(Layer.provideMerge(Logging.layer({ production: true })))
  * ```
  *

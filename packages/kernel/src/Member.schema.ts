@@ -101,7 +101,7 @@ export const sameMemberKey: {
  *
  * **Example** (May this member write?)
  *
- * ```ts
+ * ```ts broken
  * import { Member } from "@inventory/kernel/Member"
  *
  * Member.allows(member, "editor")

@@ -114,6 +114,15 @@ export const KeptAcrossRestarts = Context.Reference<boolean>("@beep/infra/Invent
 })
 
 /**
+ * The local preview serves the checked production bundle using the same model and database bindings as the site.
+ *
+ * @category references
+ */
+export const ServeProductionBuild = Context.Reference<boolean>("@beep/infra/Inventory.stack/ServeProductionBuild", {
+  defaultValue: () => false
+})
+
+/**
  * The linked worktree a personal stage runs from, as its folder's absolute path: `InventoryLocal.stack.ts` reads it
  * for `bun run dev`. None, for the primary clone and for every other stack, and the Workers keep their plain names
  * (`localWorkerName`), so two checkouts of one person never answer to one name in Alchemy's dev registry.
@@ -250,11 +259,16 @@ export const inventory = Effect.gen(function* () {
   // Durable Objects' records on disk where the last start left them (their folders are named after the Worker); any
   // other stage keeps the names Alchemy makes.
   const personal = StagePlan.guards.Personal(plan)
+  const previewBuild = personal && dev && (yield* ServeProductionBuild)
   const kept = personal ? yield* KeptAcrossRestarts : false
   const localSettings = personal ? yield* GivenLocalSettings : {}
   const linkedWorktree = kept ? yield* LinkedWorktree : O.none()
   const named = (worker: string) =>
-    kept ? O.some(localWorkerName({ stage: plan.stage, worker, linkedWorktree })) : O.none()
+    kept
+      ? O.some(
+          localWorkerName({ stage: plan.stage, worker: previewBuild ? `preview-${worker}` : worker, linkedWorktree })
+        )
+      : O.none()
   const models = yield* ModelWorker.pipe(
     Effect.provideService(ModelWorkerName, named("model")),
     Effect.provideService(ModelWorkerEnv, modelWorkerEnv({ database, secret: signInSecret, secureCookies: !dev })),
@@ -264,13 +278,10 @@ export const inventory = Effect.gen(function* () {
     )
   )
 
-  const website = yield* Cloudflare.Website.Vite("Website", {
+  const websiteProps = {
     ...O.match(named("website"), { onNone: () => ({}), onSome: (name) => ({ name }) }),
-    rootDir: app,
-    main: "src/server/worker.main.ts",
     // Written out: Better Auth's password hashing needs the flag, and Alchemy does not add it for this date.
-    compatibility: { date: "2026-11-01", flags: ["nodejs_compat", "enable_request_signal"] },
-    assets: { notFoundHandling: "single-page-application", runWorkerFirst: ["/api/*"] },
+    compatibility: { date: "2026-11-01", flags: ["nodejs_compat" as const, "enable_request_signal" as const] },
     observability: O.match(destinations, {
       onNone: () => ({ enabled: true, headSamplingRate }),
       onSome: (to) => ({
@@ -304,7 +315,7 @@ export const inventory = Effect.gen(function* () {
       // `wrangler.jsonc`. The namespace is one for the account, so the app keys each count by its own host.
       ABUSE_LIMIT: Cloudflare.RateLimit("ABUSE_LIMIT", { namespaceId: 1001, simple: { limit: 30, period: 60 } }),
       // Each stage trusts its own address; none is kept by hand.
-      BETTER_AUTH_URL: Cloudflare.Worker.URL,
+      BETTER_AUTH_URL: previewBuild ? "http://localhost:4173" : Cloudflare.Worker.URL,
       BETTER_AUTH_SECRET: signInSecret,
       ...modelIds,
       TELEMETRY_TRACE_SAMPLING_RATE: String(headSamplingRate),
@@ -326,7 +337,21 @@ export const inventory = Effect.gen(function* () {
       }),
       ...localSettings
     }
-  })
+  }
+  const assets = { notFoundHandling: "single-page-application" as const, runWorkerFirst: ["/api/*"] }
+  const website = yield* previewBuild
+    ? Cloudflare.Worker("Website", {
+        ...websiteProps,
+        main: path.join(app, "dist/inventory/index.js"),
+        assets: { ...assets, directory: path.join(app, "dist/client") },
+        dev: { port: 4174 }
+      })
+    : Cloudflare.Website.Vite("Website", {
+        ...websiteProps,
+        rootDir: app,
+        main: "src/server/worker.main.ts",
+        assets
+      })
 
   return {
     stage: plan.stage,

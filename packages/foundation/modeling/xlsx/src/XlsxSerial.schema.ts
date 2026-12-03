@@ -99,7 +99,7 @@ const field: {
  *
  * **Example** (The day that never was)
  *
- * ```ts
+ * ```ts broken
  * import { XlsxCalendar } from "@beep/xlsx/XlsxSerial"
  *
  * XlsxCalendar.fromSerial(60, "Date1900") // => { year: 1900, month: 2, day: 29, hour: 0, minute: 0, second: 0 }

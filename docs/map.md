@@ -108,6 +108,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `empty-checks` | Every emptiness test is a predicate of effect/Array or effect/String, never .length against zero or "" | offered to beep-effect |
 | `encoded` | Each schema's written-out Encoded is compared with its own by a generated type test | offered to beep-effect |
 | `event-props` | Every prop named on<X> is a function, never an atom | own |
+| `example-ledger` | Writes separate ledgers for type-check-only and broken fences until main holds them | offered to beep-effect |
 | `exports` | The package in this folder has exact exports, one for every component and hook | offered to beep-effect |
 | `fallow-projects` | Every tsconfig git would commit that compiles files is named in typeAware.projects of .fallowrc.jsonc, and nothing else | own |
 | `fast-refresh` | Every file of screens exports components only, so fast refresh keeps its state | offered to the kit |
@@ -120,6 +121,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `keys` | No key-shaped string is in any file git would commit | offered to the kit |
 | `literal-aliases` | Every named set of words is a LiteralKit, never a type alias that is a union of string literals, but in the files listed | offered to beep-effect |
 | `locale-format` | Reader formatting goes through @beep/locale and catalogs are checked against their cases | own |
+| `literal-case` | Every literal member and tag is PascalCase, or its call carries the mark literal-case with why it keeps its spelling | offered to beep-effect |
 | `loggers` | No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span | offered to beep-effect |
 | `lower` | Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none | own |
 | `metrics` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset | offered to beep-effect |
@@ -165,6 +167,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `type-imports` | Every type-only import is its own import type statement, never import { type A }; --fix rewrites them and formats | offered to beep-effect |
 | `unchecked` | No disableChecks outside a schema's decode in source: a value typed as a schema's class is decoded or proved | offered to beep-effect |
 | `unions` | No switch, no discriminator compared by hand and no S.Union of structs without S.toTaggedUnion in source (SF-6) | offered to beep-effect |
+| `unrun-examples` | Every ts fence of a doc block runs as a test: one opened ts check or ts broken only where its ledger lists it | offered to beep-effect |
 | `waits` | No Effect.sleep or setTimeout in a test and no DateTime.nowUnsafe in source: time in a test is TestClock's | offered to beep-effect |
 | `words` | Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts | own |
 
@@ -180,7 +183,7 @@ The rules in `docs/standards/`, one file a subject, each with what it covers. A 
 | [Commands only](standards/commands-only.md) | Every runnable thing is a command on a CLI's one bin.main.ts, never a .mjs, .sh or .py script, a scripts folder, a .ts file run directly or inline code in a package.json or a workflow; a check refuses every one outside two named exceptions, and an edit hook refuses a new script as it is written. | none numbered yet | offered to beep-effect |
 | [Settings, logs and traces](standards/config-and-logs.md) | Settings and secrets come through Effect Config on the server, a missing setting turns its feature off, and logs, failures and spans are useful without leaking anything. | none numbered yet | kit |
 | [Deprecated APIs](standards/deprecated-apis.md) | No API marked deprecated is used, whether a library's or one of our own packages', and a check that reads every file's types holds it; with what that check cannot see. | none numbered yet | offered to beep-effect |
-| [Documentation](standards/documentation.md) | How a doc block, an example, a link, a dual's overloads, a schema's lead, a category and a comment are written (DOC-1 to DOC-20), each rule ending with the law that holds it or who judges it until its law is built. | 20: 5 checked by a command, 15 judged | offered to beep-effect |
+| [Documentation](standards/documentation.md) | How a doc block, an example, a link, a dual's overloads, a schema's lead, a category and a comment are written (DOC-1 to DOC-20), each rule ending with the law that holds it or who judges it until its law is built. | 20: 7 checked by a command, 13 judged | offered to beep-effect |
 | [Effect imports](standards/effect-imports.md) | Every Effect module is imported whole from its own path under one fixed name, never through the "effect" barrel or a folder of modules, and a check holds it. | 5: 3 checked by a command, 2 judged | offered to beep-effect |
 | [Engineering targets](standards/engineering.md) | How the code is designed, tested, documented and measured, the server's rules for data, and how close development stays to production. | none numbered yet | kit |
 | [An error says what to do next](standards/errors.md) | An error says what went wrong and what to do instead, in the person's words, every problem at once, and never shows technical detail. | none numbered yet | kit |

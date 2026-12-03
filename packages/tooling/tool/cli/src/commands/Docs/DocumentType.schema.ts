@@ -23,6 +23,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import {
+  ConfirmedDecisions,
   DecisionFile,
   DecisionFrontmatter,
   DecisionId,
@@ -198,6 +199,14 @@ export const linkFields = [
     kind: "SupersededBy",
     targets: ["Decision"],
     inverse: "Supersedes",
+    property: O.none<string>()
+  },
+  {
+    name: "confirms",
+    schema: ConfirmedDecisions,
+    kind: "Confirms",
+    targets: ["Decision"],
+    inverse: "ConfirmedBy",
     property: O.none<string>()
   }
 ] as const

@@ -1,0 +1,6 @@
+{
+  "packages/catalog/domain/src/Group/Group.state.ts": 1,
+  "packages/catalog/domain/src/Group/events/GroupDecided.event.ts": 1,
+  "packages/catalog/domain/src/Group/events/GroupUndone.event.ts": 1,
+  "packages/catalog/domain/src/Import/events/ImportEvent.union.ts": 1
+}

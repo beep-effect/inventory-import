@@ -40,6 +40,7 @@ import {
   GivenSignInSecret,
   KeptAcrossRestarts,
   LinkedWorktree,
+  ServeProductionBuild,
   inventory,
   stackProviders
 } from "./Inventory.stack.ts"
@@ -171,19 +172,23 @@ const linkedWorktree = Effect.gen(function* () {
 })
 
 /**
- * The app on this machine: `bun run dev` from the repository root.
+ * The local stack for development or for the production preview. The two stack names keep their databases separate.
  *
  * @category stacks
  */
-export default Alchemy.Stack(
-  "inventory",
-  { providers: stackProviders, state: devState },
-  inventory.pipe(
-    Effect.provideService(KeptAcrossRestarts, true),
-    Effect.provideServiceEffect(GivenSignInSecret, devVarsSecret),
-    Effect.provideServiceEffect(LinkedWorktree, linkedWorktree),
-    Effect.provideServiceEffect(GivenLocalSettings, devVarsSettings),
-    Effect.provideServiceEffect(InfraStage, InfraStage.personal),
-    refusalsAsConfig
+export const localStack = (name: "inventory" | "inventory-preview") =>
+  Alchemy.Stack(
+    name,
+    { providers: stackProviders, state: devState },
+    inventory.pipe(
+      Effect.provideService(ServeProductionBuild, name === "inventory-preview"),
+      Effect.provideService(KeptAcrossRestarts, true),
+      Effect.provideServiceEffect(GivenSignInSecret, devVarsSecret),
+      Effect.provideServiceEffect(LinkedWorktree, linkedWorktree),
+      Effect.provideServiceEffect(GivenLocalSettings, devVarsSettings),
+      Effect.provideServiceEffect(InfraStage, InfraStage.personal),
+      refusalsAsConfig
+    )
   )
-)
+
+export default localStack("inventory")
