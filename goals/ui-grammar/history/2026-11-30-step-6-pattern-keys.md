@@ -2,7 +2,6 @@
 type: History
 title: "Step 6, pattern-keys: a UI package exports one pattern key for each kind it opens"
 description: The law laws pattern-keys, the .tsx target the registry's maker now writes for a screen and a component, what the law reads and leaves out, its 83-line ledger by package with examples, how laws exports and laws boundaries fit beside it, what was proven by breaking it and what was not checked.
-from: goals/ui-grammar
 ---
 
 # Pattern keys, 2026-11-30

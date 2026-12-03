@@ -3,6 +3,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
 import * as Str from "effect/String"
 
 import { getMigrations } from "better-auth/db/migration"
@@ -33,7 +34,7 @@ layer(TestDatabase, { timeout: "60 seconds" })("the Better Auth schema", (it) =>
         passwordToVerify: O.none(),
         backgroundTasks: O.none(),
         database,
-        secret: Str.repeat(32)("x")
+        secret: Redacted.make(Str.repeat(32)("x"))
       })
       const plan = yield* Effect.promise(() => getMigrations(options, { throwOnUnsafe: false }))
       expect(A.map(plan.toBeCreated, (change) => change.table)).toEqual([])

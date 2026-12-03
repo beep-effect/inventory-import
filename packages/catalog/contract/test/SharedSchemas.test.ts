@@ -23,6 +23,7 @@ import {
   RemoveRejection,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
 import {
   Field,
@@ -154,7 +155,7 @@ describe("each command's refusals, closed once", () => {
   })
 
   it("tell their members apart by the union's own match and guards", () => {
-    const kept = ImportKept.make({ reason: "This import is kept." })
+    const kept = ImportKept.make({ detail: ReviewFailure.cases.KeptOpen.make({ fileName: "items.csv" }) })
     expect(
       RemoveRejection.match(kept, {
         Forbidden: () => "forbidden",
@@ -166,7 +167,7 @@ describe("each command's refusals, closed once", () => {
     assertFalse(CommitRejection.guards.DraftBusy(kept))
     const gone = ItemNotFound.make({ reason: "Gone." })
     assertTrue(EditRejection.isAnyOf(["ItemNotFound"])(gone))
-    const notFound = UploadNotFound.make({ reason: "Choose the file again." })
+    const notFound = UploadNotFound.make({ detail: ReviewFailure.cases.MissingUpload.make({}) })
     assertFalse(S.is(RemoveRejection)(notFound))
   })
 })

@@ -2,7 +2,6 @@
 type: Research
 title: "Translation services and pipelines: who turns the English into the other languages"
 description: "Read the pricing and documentation pages of twelve translation platforms and raw engines, two machine-translation evaluations and this repository's ontology, model and CLI code; the report compares them on cost, source of truth, glossary, drift detection and lock-in, and lays out four git-first pipelines."
-from: explorations/i18n
 ---
 
 # Translation services and pipelines

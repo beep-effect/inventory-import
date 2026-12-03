@@ -2,7 +2,6 @@
 type: History
 title: "Step 9: pr open refuses a branch that puts a file back"
 description: The revert guard of beep pr open, the case it was built from (pull request 263), and what it was checked on.
-from: goals/merge-conflicts
 ---
 
 # Step 9, 2026-11-29

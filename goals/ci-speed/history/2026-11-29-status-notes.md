@@ -2,7 +2,6 @@
 type: History
 title: "Status notes moved out of the plan's table"
 description: What each longer status cell of PLAN.md said before it became one word, word for word.
-from: goals/ci-speed
 ---
 
 # Status notes, 2026-11-29

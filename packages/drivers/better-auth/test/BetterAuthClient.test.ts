@@ -11,7 +11,9 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
+import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
@@ -77,7 +79,9 @@ describe("Better Auth's browser client requests", () => {
         catch: (cause) => BetterAuthError.make({ operation: "handle", cause })
       })
       const sent = yield* decode(body)
-      expect(sent.password).toBe(credentials.password)
+      expect(Redacted.value(sent.password)).toBe("  a-long-password  ")
+      expect(Formatter.format(sent)).toContain("<redacted>")
+      expect(Formatter.format(sent)).not.toContain("a-long-password")
     })
   )
 })

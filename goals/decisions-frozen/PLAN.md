@@ -2,7 +2,6 @@
 type: Plan
 title: "decisions-frozen, plan"
 description: The three steps of the decisions-frozen goal, a pull request each, and their status.
-from: explorations/knowledge-format
 ---
 
 # Plan

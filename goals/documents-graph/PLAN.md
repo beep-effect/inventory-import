@@ -2,7 +2,6 @@
 type: Plan
 title: "documents-graph, plan"
 description: The eight steps of the documents-graph goal, a pull request each, and their status.
-from: explorations/knowledge-format
 ---
 
 # Plan
@@ -20,6 +19,6 @@ from: explorations/knowledge-format
 | 5 | Link fields with their kind, the types they take, their inverse's name and published property; identifiers resolved; a missing or wrong-kind target a finding, then refused | 4 | done [history](history/2026-12-03-step-5-link-fields.md) |
 | 6 | `from:` on goals only: dropped from plans, histories, research reports and captures and renamed `about:` on references and notes by one command; `carriedFrom:` on the three carried goals; the two READMEs changed | 5 | doing [command](history/2026-12-03-step-6-origin-command.md) |
 | 7 | `bun run beep docs links <packet>`; each "Opened from" fact moved onto its SPEC by a command; `goals:` and the Goals tables removed, a hand-written one refused; "goals without a brief" amended in the READMEs | 6 | todo |
-| 8 | Questions with must-fail fixtures; `decides` on a decision that reaches outside its folder; `bun run beep docs packet <goal>` | 5 | todo |
+| 8 | Questions with must-fail fixtures; `decides` on a decision that reaches outside its folder; `bun run beep docs packet <goal>` | 5 | done [history](history/2026-12-03-step-8-questions.md) |
 
 Steps 6 and 7 are sweeps. Step 8 does not wait on them.

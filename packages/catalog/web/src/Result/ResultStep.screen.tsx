@@ -15,6 +15,7 @@ import { toast } from "sonner"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { englishFailure } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import type { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
@@ -183,7 +184,7 @@ export function ResultStep(props: ResultStepProps) {
                     {
                       rowNumber: row.rowNumber,
                       label: O.map(row.part, String),
-                      reason: row.reason
+                      reason: englishFailure(row.reason)
                     }
                   ]
                 : []

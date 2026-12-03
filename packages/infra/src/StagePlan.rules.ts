@@ -480,7 +480,7 @@ export class UnreadableCollector extends S.TaggedError<UnreadableCollector, { re
   override get message(): string {
     return (
       `Stage "${this.stage}" names a telemetry collector that cannot be used: ${this.variable} is not an https ` +
-      `address without a query (for example https://otel.example.com/otlp). Correct the variable in the stage's ` +
+      `address without a query or sign-in details (for example https://otel.example.com/otlp). Correct the variable in the stage's ` +
       `environment, or remove it to send nothing.`
     )
   }

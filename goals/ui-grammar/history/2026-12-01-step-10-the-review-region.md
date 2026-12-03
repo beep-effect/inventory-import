@@ -2,7 +2,6 @@
 type: History
 title: "Step 10, the review region: every file and where it went, and every ledger line that fell"
 description: Where each file of packages/review went, how many importers each move rewrote, each review ledger line before and after, what was proven by breaking the code, what was not checked, and what differs from the plan.
-from: goals/ui-grammar
 ---
 
 # The review region, 2026-12-01

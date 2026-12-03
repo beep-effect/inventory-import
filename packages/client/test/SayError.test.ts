@@ -33,14 +33,24 @@ import type { CommandIdReused } from "@alchemy.run/domain/Command"
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { onTestFinished, vi } from "vitest"
 
+import { Issue, LocatedIssue } from "@beep/locale/Issue"
+
 import { ChunkNotLoaded, loadChunk } from "@inventory/client/Chunk.browser"
 import { FileMoved, fileBytes } from "@inventory/client/File.browser"
 import { modelHttpClient } from "@inventory/client/Http.browser"
-import { failureOf, isTransient, newerVersion, sayCause, sayError } from "@inventory/client/SayError.rules"
+import {
+  failureOf,
+  formIssuesOfRequest,
+  isTransient,
+  newerVersion,
+  sayCause,
+  sayError
+} from "@inventory/client/SayError.rules"
 import { installRejectionSentences, installTroubleSentences } from "@inventory/client/SayError.runtime"
 import { reloadAction, toastCause, toastError } from "@inventory/client/Toast.browser"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
+import { RequestRejected } from "@inventory/kernel/RequestValidation"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { BelowZero, CounterIds, CountingApi, CountingHost, TooHigh, judging, signing } from "./Counting.fixture"
@@ -51,6 +61,46 @@ class AiUnavailable extends S.TaggedError<AiUnavailable, { readonly brand: uniqu
   kind: S.String,
   reason: S.String
 }) {}
+
+it.effect(
+  "names both rows, the failed check and any additional validation issues",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const original = RequestRejected.make({
+      errors: [
+        LocatedIssue.make({
+          path: ["payload", "set", "row-7", "edits", "quantity"],
+          issue: Issue.cases.Check.make({ id: "effect/schema/isBetween", payload: { minimum: 1, maximum: 1000 } })
+        }),
+        LocatedIssue.make({
+          path: ["payload", "set", "row-8.2", "edits", "quantity"],
+          issue: Issue.cases.MissingKey.make({})
+        }),
+        LocatedIssue.make({
+          path: ["payload", "clear", "row-9"],
+          issue: Issue.cases.Check.make({ id: "inventory/import/setAndClear", payload: { row: "row-9" } })
+        })
+      ],
+      more: true
+    })
+    const encoded = yield* S.encodeEffect(RequestRejected)(original)
+    const rejected = yield* S.decodeEffect(RequestRejected)(encoded)
+    const problems = [
+      "Quantity on row 7 must be between 1 and 1000.",
+      "Quantity on row 8.2 is required.",
+      "Row 9 cannot be both set and cleared in one request.",
+      "There are more validation issues. Fix these first and try again."
+    ]
+    const said = sayError(rejected, { fields: {} })
+    expect(said.sentence).toBe(A.join(problems, " "))
+    expect(said.problems).toEqual(problems)
+    expect(O.map(formIssuesOfRequest(rejected), (issues) => A.map(issues, (issue) => issue.message))).toEqual(
+      O.some(problems)
+    )
+    expect(O.map(formIssuesOfRequest(rejected), (issues) => A.map(issues, (issue) => issue.path))).toEqual(
+      O.some([["set", "row-7", "edits", "quantity"], ["set", "row-8.2", "edits", "quantity"], ["clear", "row-9"], []])
+    )
+  })
+)
 
 const request = HttpClientRequest.get("http://localhost:5173/api/v1/activity")
 const answered = (status: number) =>
@@ -133,14 +183,17 @@ describe("saying a failure", () => {
 
   it("says who is not signed in by its cause: another member in this browser reads as such, no session as before", () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined)
-    const reason = "This page was opened for somebody else than is signed in now. Load the page again."
-    expect(sayError(NotSignedIn.make({ reason, cause: "another member" }), { fields: {} })).toEqual({
+    expect(
+      sayError(NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}), cause: "another member" }), {
+        fields: {}
+      })
+    ).toEqual({
       title: "We could not tell who you are",
       sentence: "You are signed in as someone else in this browser. Reload to carry on as them.",
       problems: [],
       reference: O.none()
     })
-    expect(sayError(NotSignedIn.make({ reason: "Sign in to continue." }), { fields: {} }).sentence).toBe(
+    expect(sayError(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }), { fields: {} }).sentence).toBe(
       "Reload the page. If it happens again, sign in again."
     )
   })

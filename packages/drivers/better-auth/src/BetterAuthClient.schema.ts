@@ -32,7 +32,7 @@ const Typed = S.String
 export class Credentials extends S.Opaque<Credentials, { readonly brand: unique symbol }>()(
   S.Struct({
     email: Email.pipe(S.annotateKey({ description: "The email the account signs in with" })),
-    password: Typed.pipe(S.annotateKey({ description: "The password as typed, never logged" }))
+    password: S.RedactedFromValue(Typed).pipe(S.annotateKey({ description: "The password as typed, never logged" }))
   }).pipe($I.annoteSchema("Credentials", { description: "An email and its password, as typed on the sign-in form" }))
 ) {}
 
@@ -57,7 +57,7 @@ export class NewAccount extends S.Opaque<NewAccount, { readonly brand: unique sy
   S.Struct({
     name: Typed.pipe(S.annotateKey({ description: "The person's name, shown beside what they do" })),
     email: Email.pipe(S.annotateKey({ description: "The email the account will sign in with" })),
-    password: Typed.pipe(S.annotateKey({ description: "The password as typed, never logged" }))
+    password: S.RedactedFromValue(Typed).pipe(S.annotateKey({ description: "The password as typed, never logged" }))
   }).pipe($I.annoteSchema("NewAccount", { description: "A new account, as typed on the sign-up form" }))
 ) {}
 

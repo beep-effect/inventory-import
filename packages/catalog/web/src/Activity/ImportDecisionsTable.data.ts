@@ -9,7 +9,8 @@
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 
-import { changeBasis, changeHowWords } from "@inventory/catalog-contract/Import/values/Change.value"
+import { englishEvidence } from "@inventory/catalog-contract/Import/ProposalEvidence.catalog"
+import { changeBasis, sayChangeHow } from "@inventory/catalog-contract/Import/values/Change.value"
 import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import { when } from "@inventory/ui/Dates.rules"
@@ -102,7 +103,7 @@ export const importDecisionColumns: ReadonlyArray<ListColumn<ChangeRecord>> = [
     label: "Basis",
     // What the proposal rested on; for a value the person typed, the words that say so.
     value: O.some(({ change }) =>
-      O.match(changeBasis(change), { onNone: () => changeHowWords[change.how], onSome: (basis) => basis })
+      O.match(changeBasis(change), { onNone: () => sayChangeHow(change.how), onSome: englishEvidence })
     ),
     sortable: false,
     wrap: true

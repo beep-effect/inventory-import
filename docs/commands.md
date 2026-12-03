@@ -268,6 +268,8 @@ The repository's documents
 | `bun run beep docs map` | docs/map.md is what the module kinds' registry, each kind's guide, the laws with their reach, and the standards' frontmatter and numbered rules make of it; --write writes it. The page has a row for each module kind (its ending, what a file of it declares, the layers that hold it, the one file to copy and the laws that hold it), a row for each law of `bun run beep laws` with what it checks and its reach (the `LawReach` annotation its command carries), a row for each standard of `docs/standards/` with its numbered rules counted by how each ends (Check: or Judged:) and its reach (the `reach:` of its frontmatter), and a link to the goals' and the explorations' own indexes, which list them. A kind's file to copy must be there and of its kind, and each of its laws a command of `bun run beep laws` (`Laws/KindGuides.data.ts`); a law or a standard with no reach is refused (explorations/ideal-architecture/decisions/2026-12-03-each-law-and-standard-names-its-reach-on-itself.md). Without `--write` it says whether the page is current, and `bun run beep docs check` refuses a page that is not (explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md). Never edit the page by hand. |
 | `bun run beep docs migrate-origins` | List every origin change in the corpus. With --write, validate all targets before replacing the files; running it again leaves migrated files alone. |
 | `bun run beep docs model` | Read every package under `packages/` and `apps/` (or the one `--package` names, by folder or name) from its syntax trees with ts-morph, never importing a module, and write the documentation model to `.data/docs/model.json` (one package: `.data/docs/<folder with - for />.json`; `.data/` is git-ignored): a record for each module and for each export, namespace and member, its block split into lead, When to use, Details and Gotchas, its `**Example** (Title)` fences, its tags and its links resolved to a record. A model whose sources are unchanged is not written again unless `--force`; each link that resolves to no record is printed with its file and line. What in a block breaks the layout is kept in its record's diagnostics, an example heading with the title inside the bold among it. Fails only when a package cannot be read. |
+| `bun run beep docs packet` | Print each path once, in order. Include documents in the goal folder, decisions whose decides field names the goal or one of its numbered steps, and frozen logs cited by the goal specification or plan. A cited log is included whole. |
+| `bun run beep docs links` | Print each incoming document use and narrower term once, in path order. Only typed frontmatter links count. |
 | `bun run beep docs retype` | Rewrite the YAML type value of every document of `docs/`, `goals/`, `explorations/` and the root `decisions/` whose `type` is one of the `--from` names to `--to`, which must be one of the sixteen types a schema declares. It replaces the YAML type value, prints each file and line it changed with the type before and after, and when no document needs retyping, says so and changes nothing, so a second run changes nothing. It selects every matching document. Reversing a fold for only the recorded paths needs a path-scoped change. |
 
 ### `bun run beep hook`
@@ -592,12 +594,13 @@ The app played in a real browser
 
 ## `bun run beep ontology`
 
-The ontology's own commands: write its generated files, and run the reasoner on them
+The ontology's own commands: write its generated files, run the reasoner and print vocabulary definitions
 
 | Command | What it does |
 | --- | --- |
 | `bun run beep ontology write` | Write the generated Turtle files into the package from the kernel's vocabulary |
 | `bun run beep ontology reason` | Gate 9: run the reasoner on the generated ontology and each fixture, with the pinned ROBOT |
+| `bun run beep ontology definitions` | Print the vocabulary's named entries and their definitions as JSON |
 
 ## `apps/inventory`'s scripts
 

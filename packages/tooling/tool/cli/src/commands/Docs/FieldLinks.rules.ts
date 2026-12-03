@@ -97,6 +97,14 @@ const edgesOf = (input: {
   const values = !single && A.isArray(raw) ? raw : [raw]
   return A.map(values, (entry: unknown, index) => {
     const line = single ? keyLine : (mapping.itemLines[field.name]?.[index] ?? keyLine)
+    if (field.name === "terms" && !A.isArray(raw))
+      return Edge.cases.Field.make({
+        from: document.path,
+        line,
+        field: field.name,
+        written: Inspectable.toStringUnknown(entry, 0),
+        target: missing("expected a list of term identifiers")
+      })
     if (typeof entry !== "string")
       return Edge.cases.Field.make({
         from: document.path,
@@ -164,4 +172,15 @@ export const fieldEdges = (input: {
       ? edgesOf({ ...input, field, mapping, targets: historical ? ["Goal", "Exploration"] : field.targets })
       : []
   })
+}
+
+/** The reason a field does not resolve, together with its permitted target kinds. */
+export const fieldIssue = (edge: Edge.Field): O.Option<string> => {
+  const target = edge.target
+  if (FieldTarget.guards.Resolved(target)) return O.none()
+  return O.map(
+    A.findFirst(linkFields, (field) => field.name === edge.field),
+    (field) =>
+      `${edge.from}:${edge.line}  ${edge.field}: ${edge.written} — ${target.reason}; takes ${A.join(field.targets, " or ")}`
+  )
 }

@@ -2,7 +2,6 @@
 type: Research
 title: "What breaks if an identity string changes"
 description: "Where the strings, symbols, IRIs, CURIEs, slugs and titles the identity composer makes flow to (storage, wire, telemetry, generated files, tests, runtime lookups), and the blast radius of three changes to their format."
-from: explorations/identity
 ---
 
 # What breaks if an identity string changes

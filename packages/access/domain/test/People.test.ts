@@ -46,7 +46,7 @@ import { RemoveWrite } from "@inventory/access-domain/People/values/RemoveWrite.
 import { RoleWrite } from "@inventory/access-domain/People/values/RoleWrite.value"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { actorOf, sessionState } from "@inventory/access-domain/Session/Session.handler"
-import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { ActivityId } from "@inventory/kernel/Ids"
@@ -531,7 +531,7 @@ describe("people", () => {
         // Removed: their account no longer opens this organization, and they cannot be removed twice.
         const user = O.some(signedIn({ ...danaAccount, active: dana.member.organizationId }))
         const refused = yield* user.pipe(actorOf, Effect.flip)
-        expect(refused).toEqual(NotSignedIn.make({ reason: "You are no longer a member of that organization." }))
+        expect(refused).toEqual(NotSignedIn.make({ detail: AccessReason.cases.MembershipEnded.make({}) }))
         const request = yield* Effect.sync(() => expect.unreachable("a removed member cannot act")).pipe(
           as(dana),
           Effect.flip

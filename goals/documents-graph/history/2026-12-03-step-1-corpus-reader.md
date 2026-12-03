@@ -2,7 +2,6 @@
 type: History
 title: "Step 1: the corpus reader and docs graph"
 description: "What step 1 built (the corpus schemas, the reader, the Corpus service, bun run beep docs graph), what it printed on the real tree, how its counts were checked against an independent reader, and the time of a fresh run."
-from: goals/documents-graph
 ---
 
 # Step 1, 2026-12-03

@@ -115,13 +115,20 @@ copied tests included, with no override.
 - **A document's link fields resolve to the kinds they take**. `bun run beep docs check` resolves a goal or
   exploration by kind and slug, a decision by its path without the extension, and a numbered plan step by its
   unique first-cell number in the first numbered steps table outside code fences. Only a goal carries `from`, naming its exploration. Its optional `carriedFrom` names the goal it continues. A reference or note may name a goal or exploration in `about`. An origin inherited unchanged from main may await `bun run beep docs migrate-origins --write`. The field `goals` takes goals, and both supersession
-  fields take decisions. A term lives at `docs/terms/<slug>.md`; its `broader` field names another term by
-  `terms/<slug>`. The graph prints counts and gives each unresolved value with its file, line and allowed
+  fields take decisions. A decision’s optional `decides` field takes one goal, numbered step or exploration.
+  An active goal’s SPEC or PLAN citing a superseded decision fails the documents check with the citation line.
+  A term lives at `docs/terms/<slug>.md`; its `broader` field names another term by
+  `terms/<slug>`.
+  All non-Term types may list glossary identifiers in `terms`. Together with `broader`, these are
+  the incoming references counted by `docs links terms/<slug>` and the unused-term inventory.
+  The graph prints counts and gives each unresolved value with its file, line and allowed
   kinds. The frozen prose value of `supersedes` stays a finding. Code declarations under `governs` belong to the
   decision-pointers law.
 - **A generated glossary matches its term files.** Run
   `bun run beep docs glossary --write` after changing a term. The migration command accepts the reviewed
-  hand-written glossary and preserves each entry’s label, definition, section and mistake.
+  hand-written glossary and preserves each entry’s label, definition, section and mistake. A term defines itself
+  with `description` or cites an exact ERP entry name with `vocabulary`. The glossary reads the cited definition from
+  `bun run beep ontology definitions`.
 - **A new decision says who chose** (Benjamin, 2026-12-03,
   `explorations/knowledge-format/decisions/2026-12-03-who-chose-is-fields-on-a-new-decision.md` and
   `2026-12-03-the-who-chose-fields.md`; goals/decisions-frozen, step 2; `docs:check`): a decision file `main` does not

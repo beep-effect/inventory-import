@@ -19,7 +19,15 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { DocumentDay, DocumentText, TextOrList, choicesSaid, closedFields } from "../Docs/FrontmatterValue.schema.ts"
+import {
+  DocumentDay,
+  DocumentPath,
+  DocumentText,
+  TextOrList,
+  choicesSaid,
+  closedFields,
+  termReferenceFields
+} from "../Docs/FrontmatterValue.schema.ts"
 import { GovernsLine } from "../Laws/Comments.schema.ts"
 
 const $I = $RepoCliId.create("commands/Decisions/Decisions.schema")
@@ -551,6 +559,11 @@ export class DecisionFrontmatter extends S.Opaque<DecisionFrontmatter, { readonl
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
+    decides: DocumentPath.pipe(
+      S.annotateKey({ description: "The goal, numbered step or exploration decided by this decision" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     governs: S.Array(
       GovernsLine.pipe(S.annotateKey({ description: "A file, or a file and a declaration in it" }))
     ).pipe(
@@ -558,7 +571,8 @@ export class DecisionFrontmatter extends S.Opaque<DecisionFrontmatter, { readonl
       S.annotateKey({ description: "What it governs, which a `decision:` pointer in a comment may name" }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
-    )
+    ),
+    ...termReferenceFields
   }).pipe(closedFields, $I.annoteSchema("DecisionFrontmatter", { description: "The frontmatter of a decision file" }))
 ) {}
 
@@ -578,7 +592,9 @@ export declare namespace DecisionFrontmatter {
     readonly reversal?: string
     readonly supersedes?: TextOrList.Encoded
     readonly superseded_by?: TextOrList.Encoded
+    readonly decides?: DocumentPath.Encoded
     readonly governs?: ReadonlyArray<GovernsLine.Encoded>
+    readonly terms?: ReadonlyArray<string>
   }
 }
 

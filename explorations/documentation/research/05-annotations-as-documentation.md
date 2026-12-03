@@ -2,7 +2,6 @@
 type: Research
 title: "Annotations as documentation: what a schema or a block carries, who reads it, and one source of truth"
 description: "Every documentation annotation an Effect 4 schema and an @alchemy.run/domain block can carry, what reads each one at run time and how to read them back at build time; how this repository annotates today and what the identity exploration has decided; how often a JSDoc summary and an annotation say the same thing; four ways to keep one source, with a recommendation."
-from: explorations/documentation
 ---
 
 # Annotations as documentation

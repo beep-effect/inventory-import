@@ -2,7 +2,6 @@
 type: History
 title: "The experiment: effect-tanstack-react-form"
 description: The note of the scratchpad experiment the form layer came from, its rounds and what each found, kept when the experiment graduated at step 2.
-from: goals/forms
 ---
 
 # effect-tanstack-react-form

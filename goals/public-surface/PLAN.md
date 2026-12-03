@@ -2,7 +2,6 @@
 type: Plan
 title: "Public surface and internals, plan"
 description: "The steps of the audit of every package against Effect's internal/ pattern: the rules and the law that reads them, the census, Benjamin's answers, one fix lane for each family of packages, the upstream note for the vendored packages, and the law held at zero."
-from: explorations/ideal-architecture
 ---
 
 # Plan

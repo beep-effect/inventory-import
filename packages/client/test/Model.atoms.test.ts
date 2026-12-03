@@ -51,7 +51,7 @@ import { keyOfMember } from "@inventory/client/Member.rules"
 import { NotSentElsewhere, provideMember, provideWhoIsSignedInAsked } from "@inventory/client/Member.runtime"
 import { makeModelAtoms } from "@inventory/client/Model.runtime"
 import { Commit } from "@inventory/client/Receipt.schema"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member, MemberKey } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
@@ -938,7 +938,7 @@ describe("a live read's hold", () => {
 
 /** The model's session refusing a call: the page that sent it was opened for somebody else than is signed in now. */
 const nobodyAsNamed = NotSignedIn.make({
-  reason: "This page was opened for somebody else than is signed in now. Load the page again."
+  detail: AccessReason.cases.AnotherMember.make({})
 })
 
 /** A live read that gave up on its connection, as the library ends it after its last reconnect. */

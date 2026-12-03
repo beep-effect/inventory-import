@@ -2,7 +2,6 @@
 type: Plan
 title: "rich-telemetry, plan"
 description: The seven steps of the rich-telemetry goal, a pull request each, and their status.
-from: explorations/observability
 ---
 
 # Plan

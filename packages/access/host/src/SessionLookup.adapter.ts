@@ -23,7 +23,7 @@ import * as Span from "@beep/observability/Span"
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { accessHandlers } from "@inventory/access-domain/Access.handlers"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member, MemberKey } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
@@ -59,7 +59,7 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
         const page = yield* Effect.option(S.decodeEffect(MemberKey)(named.value))
         if (!O.contains(page, Member.key(member))) {
           return yield* NotSignedIn.make({
-            reason: "This page was opened for somebody else than is signed in now. Load the page again.",
+            detail: AccessReason.cases.AnotherMember.make({}),
             cause: "another member"
           })
         }

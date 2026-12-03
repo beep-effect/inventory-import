@@ -2,7 +2,6 @@
 type: History
 title: "Step 2: frontmatter that is no mapping and a link to nothing fail docs check"
 description: "What step 2 built (the corpus part of docs check), the eight frontmatter blocks it fixed first, the frozen log quoted and re-pinned by Benjamin's word, why the check reads what git would commit, and what it printed on the real tree."
-from: goals/documents-graph
 ---
 
 # Step 2, 2026-12-03

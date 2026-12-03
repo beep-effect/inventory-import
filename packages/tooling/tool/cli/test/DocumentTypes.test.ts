@@ -87,6 +87,7 @@ describe("docs check, the schemas of the document types", () => {
       ["type", "title", "date", "state"],
       [
         "confirms",
+        "decides",
         "reversal",
         "supersedes",
         "superseded_by",
@@ -114,13 +115,14 @@ describe("docs check, the schemas of the document types", () => {
     Glossary: [[...common, "tags"], []],
     Term: [
       [...common, "section"],
-      ["aliases", "mistake", "broader"]
+      ["aliases", "mistake", "broader", "vocabulary"]
     ]
   }
 
   it("holds the required and allowed keys independently for every member and the union", () => {
     for (const type of DocumentTypeName.literals) {
-      const [required, allowed] = matrix[type]
+      const [required, specific] = matrix[type]
+      const allowed = type === "Term" ? specific : [...specific, "terms"]
       const stamp = { by: "reader", at: "2026-11-18T18:30:00Z" }
       const values: Record<string, unknown> = {
         type,
@@ -143,8 +145,10 @@ describe("docs check, the schemas of the document types", () => {
         carriedFrom: "goals/g",
         section: "How we work",
         aliases: ["task"],
+        terms: ["terms/work"],
         mistake: "Example.",
         broader: "terms/work",
+        vocabulary: "Member",
         status: type === "Goal" || type === "Exploration" ? "active" : "draft",
         reach: "kit",
         verified: stamp,
@@ -167,6 +171,14 @@ describe("docs check, the schemas of the document types", () => {
         )
         for (const key of required) assertNone(decode(R.remove(minimal, key)))
         for (const [key, value] of R.toEntries(values)) {
+          if (type === "Term" && key === "vocabulary") {
+            assertNone(decode({ ...minimal, vocabulary: value }))
+            assertSome(
+              O.map(decode({ ...R.remove(minimal, "description"), vocabulary: value }), (doc) => doc.type),
+              "Term"
+            )
+            continue
+          }
           const decoded = decode({ ...minimal, [key]: value })
           if (A.contains([...required, ...allowed], key))
             assertSome(
@@ -197,7 +209,7 @@ describe("docs check, the schemas of the document types", () => {
   it.effect("lists the allowed keys when a Guide carries chose", () =>
     Effect.map(refusalOf({ "docs/guide.md": `---\ntype: Guide\n${head}chose: benjamin\n---\n` }), (lines) => {
       expect(lines).toEqual([
-        "err: docs:check FAIL  docs/guide.md:5 gives a Guide the key `chose`, which the type does not declare: a Guide carries\n    `type`, `title` and `description` and may carry `tags`, `status`, `verified`, `generated` or `reach`; take `chose` out, or spell it as one of those (docs/laws.md)."
+        "err: docs:check FAIL  docs/guide.md:5 gives a Guide the key `chose`, which the type does not declare: a Guide carries\n    `type`, `title` and `description` and may carry `tags`, `status`, `verified`, `generated`, `reach` or `terms`; take `chose` out, or spell it as one of those (docs/laws.md)."
       ])
     })
   )
@@ -228,8 +240,8 @@ describe("docs check, the schemas of the document types", () => {
         "docs/note.md": `---\ntype: Note\n${head}verified: {by: reader, at: 2026-11-18T18:30:00Z}\n---\n`
       })
       expect(lines).toEqual([
-        'err: docs:check FAIL  docs/guide.md:5 gives a Guide the key `""`, which the type does not declare: a Guide carries\n    `type`, `title` and `description` and may carry `tags`, `status`, `verified`, `generated` or `reach`; take `""` out, or spell it as one of those (docs/laws.md).',
-        "err: docs:check FAIL  docs/note.md:5 gives a Note the key `verified`, which the type does not declare: a Note carries\n    `type`, `title` and `description` and may carry `tags` or `about`; take `verified` out, or spell it as one of those (docs/laws.md)."
+        'err: docs:check FAIL  docs/guide.md:5 gives a Guide the key `""`, which the type does not declare: a Guide carries\n    `type`, `title` and `description` and may carry `tags`, `status`, `verified`, `generated`, `reach` or `terms`; take `""` out, or spell it as one of those (docs/laws.md).',
+        "err: docs:check FAIL  docs/note.md:5 gives a Note the key `verified`, which the type does not declare: a Note carries\n    `type`, `title` and `description` and may carry `tags`, `about` or `terms`; take `verified` out, or spell it as one of those (docs/laws.md)."
       ])
     })
   )
@@ -281,9 +293,9 @@ describe("docs check, the schemas of the document types", () => {
       })
       expect(lines).toEqual([
         "err: docs:check FAIL  explorations/e/BRIEF.md:3 gives a Brief the key `author`, which the type does not declare: a Brief carries\n" +
-          "    `type`, `title` and `description`, and nothing else; take `author` out, or spell it as one of those (docs/laws.md).",
+          "    `type`, `title` and `description` and may carry `terms`; take `author` out, or spell it as one of those (docs/laws.md).",
         "err: docs:check FAIL  goals/g/PLAN.md:5 gives a Plan the key `status`, which the type does not declare: a Plan carries\n" +
-          "    `type`, `title` and `description`, and nothing else; take `status` out, or spell it as one of those (docs/laws.md)."
+          "    `type`, `title` and `description` and may carry `terms`; take `status` out, or spell it as one of those (docs/laws.md)."
       ])
     })
   )

@@ -21,6 +21,7 @@ import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type { RpcClientError } from "effect/rpc/RpcClientError"
@@ -77,7 +78,7 @@ import type {
   NoLongerThere,
   PutBackSince
 } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -159,7 +160,7 @@ const columnsOf = S.decodeUnknownEffect(ColumnsText)
 /** What a refusal says, as plain data a test compares; anything else is left as it came, so a diff shows it whole. */
 const told = (refusal: unknown): unknown =>
   S.is(ImportNotFound)(refusal)
-    ? { refused: refusal._tag, reason: refusal.reason }
+    ? { refused: refusal._tag, reason: refusal.pipe(S.encodeResult(ImportNotFound), Result.getOrThrow).reason }
     : S.is(NotSignedIn)(refusal)
       ? { refused: refusal._tag }
       : S.is(ConsistencyTimeout)(refusal)
@@ -190,7 +191,7 @@ const decisionRow = (stored: {
 const recordOf = (removed: Ref.Ref<HashSet.HashSet<string>>): Layer.Layer<SessionLookup> => {
   const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
     function* (): Effect.fn.Return<never, NotSignedIn> {
-      return yield* NotSignedIn.make({ reason: "The test reads no session." })
+      return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
     }
   )
   const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
@@ -671,6 +672,7 @@ describe("ImportReview, who may read it", () => {
       const asElena = yield* clientsAs(sessionAs(elena))
       const another = yield* answer(asElena.member.ImportReview({ importId }, { atLeast: receipt.commits }))
       expect(another).toEqual(notThere)
+      expect(another).toHaveProperty("reason._tag", "MissingImport")
       const unstaged = yield* answer(asAna.member.ImportReview({ importId: neverStaged }))
       expect(unstaged).toEqual(notThere)
       yield* remove(ana)

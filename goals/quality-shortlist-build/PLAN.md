@@ -2,7 +2,6 @@
 type: Plan
 title: "Build the quality loop's shortlist, plan"
 description: Each of Benjamin's 27 shortlist answers as parts, one pull request a package, each with the running goal it waits for and the check that shows it failing without the change and, where a person sees it, on screen; the parts built now first, then the parts that wait, then the list for beep-effect.
-from: goals/package-quality-loop
 ---
 
 # Plan

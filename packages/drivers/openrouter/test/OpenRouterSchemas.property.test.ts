@@ -10,6 +10,7 @@ import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -210,7 +211,10 @@ it("supplies each access and status discriminator on construction and requires i
   const apiKey = Redacted.make("test-key")
   const on = { model: ModelId.make(model), fallbackModels: [ModelId.make("test/fallback")] }
   const off = { model: on.model, why: "noKey" } as const
-  expect(ModelAccess.cases.on.make({ ...on, apiKey }).kind).toBe("on")
+  const access = ModelAccess.cases.on.make({ ...on, apiKey })
+  expect(access.kind).toBe("on")
+  expect(Formatter.format(access)).toContain("<redacted>")
+  expect(Formatter.format(access)).not.toContain("test-key")
   expect(ModelAccess.cases.off.make(off).kind).toBe("off")
   expect(ModelStatus.cases.on.make(on).kind).toBe("on")
   expect(ModelStatus.cases.off.make(off).kind).toBe("off")

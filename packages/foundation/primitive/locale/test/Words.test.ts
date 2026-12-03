@@ -9,12 +9,15 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
 
 import type { Book } from "@beep/locale/Catalog"
 import type { Entry } from "@beep/locale/Entry"
 import { Made, sourceHashOf } from "@beep/locale/Entry"
 import * as Formatters from "@beep/locale/Formatters"
+import { formIssueFormatter } from "@beep/locale/IssueWords"
 import type { LocaleTag } from "@beep/locale/LocaleTag"
 import { Reader } from "@beep/locale/Reader"
 import { wordsFor } from "@beep/locale/Words"
@@ -195,4 +198,25 @@ describe("Words.say writes each parameter before it enters the message", () => {
       "Cuesta USD\u00a01,234.50."
     ])
   })
+})
+
+it("preserves a form issue's path and English while each reader words the check and missing key", () => {
+  const result = S.decodeUnknownResult(S.Struct({ name: S.String.check(S.isMinLength(3)), sku: S.String }))(
+    { name: "x" },
+    { errors: "all" }
+  )
+  const { issue } = result.pipe(Result.flip, Result.getOrThrow)
+  const original = SchemaIssue.makeFormatterStandardSchemaV1()(issue)
+  const english = formIssueFormatter(wordsOf("en"))(issue)
+  const pseudo = formIssueFormatter(wordsOf("en-XA"))(issue)
+  expect(english).toEqual(original)
+  expect(english.issues).toEqual([
+    { path: ["name"], message: "Expected a value with a length of at least 3" },
+    { path: ["sku"], message: "Missing key" }
+  ])
+  expect(A.map(pseudo.issues, (one) => one.path)).toEqual(A.map(english.issues, (one) => one.path))
+  expect(A.map(pseudo.issues, (one) => one.message)).toEqual([
+    expect.stringMatching(/^\[/),
+    expect.stringMatching(/^\[/)
+  ])
 })

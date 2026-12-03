@@ -2,7 +2,6 @@
 type: History
 title: "Step 1, the proof: turbo caches a law as a task of the tooling package"
 description: Benjamin's go-ahead for the goal, what step 1 moved, the runs that show turbo replays a tooling-package law with repository-wide inputs and re-runs it when a file it reads changes, the law names each tier runs before and after, and what differs from the plan.
-from: goals/root-scripts
 ---
 
 # Step 1, 2026-12-03

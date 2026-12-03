@@ -2,7 +2,6 @@
 type: Research
 title: "Lane 06: the beep-effect identity pattern, for contrast"
 description: "How beep-effect builds, registers, lints and calls its identity composers, what it changed since our copy, and which of its ideas the redesign should keep or drop."
-from: explorations/identity
 ---
 
 # Lane 06: the beep-effect identity pattern, for contrast

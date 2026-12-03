@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as ErrorReporter from "effect/ErrorReporter"
 import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
@@ -11,7 +12,8 @@ import * as S from "effect/Schema"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { OrganizationId } from "@inventory/kernel/Ids"
 
-import { ReasonForPerson } from "../values/ReasonForPerson.value.ts"
+import { englishFailure } from "./ReviewFailure.catalog.ts"
+import { ReviewFailure } from "./values/ReviewFailure.value.ts"
 import { StaleAccept } from "./values/StaleAccept.value.ts"
 
 /**
@@ -22,11 +24,15 @@ import { StaleAccept } from "./values/StaleAccept.value.ts"
 export class ImportNotFound extends S.TaggedError<ImportNotFound, { readonly brand: unique symbol }>()(
   "ImportNotFound",
   {
-    reason: ReasonForPerson,
+    detail: ReviewFailure.cases.MissingImport,
     organizationId: OrganizationId.annotateKey({ description: "The organization the server looked in: the caller's" })
   },
   { description: "The import id in the address matches nothing in the caller's organization", httpApiStatus: 404 }
 ) {
+  /** The English shown by existing callers after decoding the failure. */
+  get reason(): string {
+    return englishFailure(this.detail)
+  }
   /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
@@ -36,7 +42,7 @@ export class ImportNotFound extends S.TaggedError<ImportNotFound, { readonly bra
 export declare namespace ImportNotFound {
   export interface Encoded {
     readonly _tag: "ImportNotFound"
-    readonly reason: string
+    readonly detail: Extract<ReviewFailure.Encoded, { readonly _tag: "MissingImport" }>
     readonly organizationId: string
   }
 }
@@ -47,9 +53,13 @@ export declare namespace ImportNotFound {
  */
 export class ColumnNotFound extends S.TaggedError<ColumnNotFound, { readonly brand: unique symbol }>()(
   "ColumnNotFound",
-  { reason: ReasonForPerson },
+  { detail: ReviewFailure.cases.MissingColumn },
   { description: "The column position in a match is not a column of the import's file", httpApiStatus: 404 }
 ) {
+  /** The English shown by existing callers after decoding the failure. */
+  get reason(): string {
+    return englishFailure(this.detail)
+  }
   /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
@@ -59,16 +69,20 @@ export class ColumnNotFound extends S.TaggedError<ColumnNotFound, { readonly bra
 export declare namespace ColumnNotFound {
   export interface Encoded {
     readonly _tag: "ColumnNotFound"
-    readonly reason: string
+    readonly detail: Extract<ReviewFailure.Encoded, { readonly _tag: "MissingColumn" }>
   }
 }
 
 /** The import was already confirmed. A second confirm is refused instead of running again. */
 export class AlreadyImported extends S.TaggedError<AlreadyImported, { readonly brand: unique symbol }>()(
   "AlreadyImported",
-  { reason: ReasonForPerson },
+  { detail: ReviewFailure.cases.AlreadyImported },
   { description: "The import was already confirmed: nothing was written", httpApiStatus: 409 }
 ) {
+  /** The English shown by existing callers after decoding the failure. */
+  get reason(): string {
+    return englishFailure(this.detail)
+  }
   /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
@@ -78,7 +92,7 @@ export class AlreadyImported extends S.TaggedError<AlreadyImported, { readonly b
 export declare namespace AlreadyImported {
   export interface Encoded {
     readonly _tag: "AlreadyImported"
-    readonly reason: string
+    readonly detail: Extract<ReviewFailure.Encoded, { readonly _tag: "AlreadyImported" }>
   }
 }
 
@@ -91,7 +105,14 @@ export declare namespace AlreadyImported {
 export class DraftMoved extends S.TaggedError<DraftMoved, { readonly brand: unique symbol }>()(
   "DraftMoved",
   {
-    reason: ReasonForPerson,
+    detail: S.Union([
+      ReviewFailure.cases.MovedConfirm,
+      ReviewFailure.cases.MovedTakeBack,
+      ReviewFailure.cases.MovedRemove,
+      ReviewFailure.cases.ChangedItem,
+      ReviewFailure.cases.ChangedCompared,
+      ReviewFailure.cases.ChangedReplacement
+    ]),
     revision: S.Int.annotateKey({ description: "The draft's revision now: later than the one the confirm named" })
   },
   {
@@ -100,6 +121,10 @@ export class DraftMoved extends S.TaggedError<DraftMoved, { readonly brand: uniq
     httpApiStatus: 409
   }
 ) {
+  /** The English shown by existing callers after decoding the failure. */
+  get reason(): string {
+    return englishFailure(this.detail)
+  }
   /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
@@ -109,7 +134,18 @@ export class DraftMoved extends S.TaggedError<DraftMoved, { readonly brand: uniq
 export declare namespace DraftMoved {
   export interface Encoded {
     readonly _tag: "DraftMoved"
-    readonly reason: string
+    readonly detail: Extract<
+      ReviewFailure.Encoded,
+      {
+        readonly _tag:
+          | "MovedConfirm"
+          | "MovedTakeBack"
+          | "MovedRemove"
+          | "ChangedItem"
+          | "ChangedCompared"
+          | "ChangedReplacement"
+      }
+    >
     readonly revision: number
   }
 }
@@ -122,7 +158,7 @@ export declare namespace DraftMoved {
 export class RevisionAhead extends S.TaggedError<RevisionAhead, { readonly brand: unique symbol }>()(
   "RevisionAhead",
   {
-    reason: ReasonForPerson,
+    detail: ReviewFailure.cases.Ahead,
     revision: S.Int.annotateKey({ description: "The draft's revision now: the latest a request may name" })
   },
   {
@@ -131,6 +167,10 @@ export class RevisionAhead extends S.TaggedError<RevisionAhead, { readonly brand
     httpApiStatus: 400
   }
 ) {
+  /** The English shown by existing callers after decoding the failure. */
+  get reason(): string {
+    return englishFailure(this.detail)
+  }
   /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
@@ -140,7 +180,7 @@ export class RevisionAhead extends S.TaggedError<RevisionAhead, { readonly brand
 export declare namespace RevisionAhead {
   export interface Encoded {
     readonly _tag: "RevisionAhead"
-    readonly reason: string
+    readonly detail: Extract<ReviewFailure.Encoded, { readonly _tag: "Ahead" }>
     readonly revision: number
   }
 }
@@ -154,13 +194,26 @@ export declare namespace RevisionAhead {
  */
 export class DraftBusy extends S.TaggedError<DraftBusy, { readonly brand: unique symbol }>()(
   "DraftBusy",
-  { reason: ReasonForPerson },
+  {
+    detail: S.Union([
+      ReviewFailure.cases.BusyDraft,
+      ReviewFailure.cases.BusyItems,
+      ReviewFailure.cases.BusyBoth,
+      ReviewFailure.cases.Retry,
+      ReviewFailure.cases.StillWriting,
+      ReviewFailure.cases.StillTakingBack
+    ])
+  },
   {
     description:
       "What the request was worked out against kept changing under every try: the import (a column matched, or, for a match and a save of rows that waited, any save), or the stored items, created rows or suggestions its judgement read. Nothing was written; `reason` says which",
     httpApiStatus: 409
   }
 ) {
+  /** The English shown by existing callers after decoding the failure. */
+  get reason(): string {
+    return englishFailure(this.detail)
+  }
   /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
@@ -170,7 +223,10 @@ export class DraftBusy extends S.TaggedError<DraftBusy, { readonly brand: unique
 export declare namespace DraftBusy {
   export interface Encoded {
     readonly _tag: "DraftBusy"
-    readonly reason: string
+    readonly detail: Extract<
+      ReviewFailure.Encoded,
+      { readonly _tag: "BusyDraft" | "BusyItems" | "BusyBoth" | "Retry" | "StillWriting" | "StillTakingBack" }
+    >
   }
 }
 
@@ -185,7 +241,6 @@ export declare namespace DraftBusy {
 export class AcceptsTakenBack extends S.TaggedError<AcceptsTakenBack, { readonly brand: unique symbol }>()(
   "AcceptsTakenBack",
   {
-    reason: ReasonForPerson,
     accepts: S.Array(StaleAccept).annotateKey({
       description:
         "The decisions that would not be applied, each by row, field and kind (accept, stored, twin, undo), not only accepts"
@@ -197,6 +252,21 @@ export class AcceptsTakenBack extends S.TaggedError<AcceptsTakenBack, { readonly
     httpApiStatus: 409
   }
 ) {
+  /** The English shown by existing callers after decoding the failure. */
+  get reason(): string {
+    const named = A.dedupe(A.map(this.accepts, (entry) => entry.field))
+    const rows = A.dedupe(A.map(this.accepts, (entry) => entry.rowId)).length
+    const cases = ReviewFailure.cases
+    const form =
+      named.length === 1
+        ? rows === 1
+          ? cases.OneFieldOneRow
+          : cases.OneFieldSeveralRows
+        : rows === 1
+          ? cases.SeveralFieldsOneRow
+          : cases.SeveralFieldsSeveralRows
+    return englishFailure(form.make({ named, rows }))
+  }
   /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
@@ -206,7 +276,6 @@ export class AcceptsTakenBack extends S.TaggedError<AcceptsTakenBack, { readonly
 export declare namespace AcceptsTakenBack {
   export interface Encoded {
     readonly _tag: "AcceptsTakenBack"
-    readonly reason: string
     readonly accepts: ReadonlyArray<StaleAccept.Encoded>
   }
 }
@@ -218,13 +287,17 @@ export declare namespace AcceptsTakenBack {
  */
 export class ImportKept extends S.TaggedError<ImportKept, { readonly brand: unique symbol }>()(
   "ImportKept",
-  { reason: ReasonForPerson },
+  { detail: S.Union([ReviewFailure.cases.KeptConfirmed, ReviewFailure.cases.KeptOpen]) },
   {
     description:
       "The import cannot be removed because it has already created items: it is confirmed, or it was confirmed once and opened again to finish the rows it left out",
     httpApiStatus: 409
   }
 ) {
+  /** The English shown by existing callers after decoding the failure. */
+  get reason(): string {
+    return englishFailure(this.detail)
+  }
   /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
@@ -234,7 +307,7 @@ export class ImportKept extends S.TaggedError<ImportKept, { readonly brand: uniq
 export declare namespace ImportKept {
   export interface Encoded {
     readonly _tag: "ImportKept"
-    readonly reason: string
+    readonly detail: Extract<ReviewFailure.Encoded, { readonly _tag: "KeptConfirmed" | "KeptOpen" }>
   }
 }
 
@@ -244,13 +317,17 @@ export declare namespace ImportKept {
  */
 export class UploadNotFound extends S.TaggedError<UploadNotFound, { readonly brand: unique symbol }>()(
   "UploadNotFound",
-  { reason: ReasonForPerson },
+  { detail: ReviewFailure.cases.MissingUpload },
   {
     description:
       "The upload id matches no unfinished upload of the caller: it was cancelled, it finished already, or it was left for over an hour and deleted",
     httpApiStatus: 404
   }
 ) {
+  /** The English shown by existing callers after decoding the failure. */
+  get reason(): string {
+    return englishFailure(this.detail)
+  }
   /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
@@ -260,7 +337,7 @@ export class UploadNotFound extends S.TaggedError<UploadNotFound, { readonly bra
 export declare namespace UploadNotFound {
   export interface Encoded {
     readonly _tag: "UploadNotFound"
-    readonly reason: string
+    readonly detail: Extract<ReviewFailure.Encoded, { readonly _tag: "MissingUpload" }>
   }
 }
 

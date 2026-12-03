@@ -2,7 +2,6 @@
 type: Plan
 title: "traits, plan"
 description: The steps of the traits goal in one pull request and their status.
-from: explorations/traits
 ---
 
 # Plan

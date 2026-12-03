@@ -2,7 +2,6 @@
 type: Plan
 title: "Atoms, plan"
 description: The steps of the atoms goal, their status, the hook count before and after, the hand-written discriminators to turn into tagged enums or tagged unions, and the choices made along the way.
-from: explorations/ideal-architecture
 ---
 
 # Plan

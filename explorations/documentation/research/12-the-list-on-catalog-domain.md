@@ -2,7 +2,6 @@
 type: Research
 title: "The category list on catalog-domain: where the thirteen values landed, and what was hard to place"
 description: "The thirteen @category values placed on every export of packages/catalog/domain (1,041 records, 405 twins left without a block): the count per value, generated against read by hand, how today's tags moved, every export that was hard to place grouped by the reason, and the evidence that rewrites the decision tests of getters, converting and constructors."
-from: explorations/documentation
 ---
 
 # The category list on catalog-domain

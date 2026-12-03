@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
+import { englishReason } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { Read, readVendors } from "@inventory/catalog-domain/Review/CellReading.rules"
 
 import { vendorsCell } from "./CellDrafts.rules.ts"
@@ -14,7 +15,9 @@ import { VendorDraft } from "./values/VendorDraft.value.ts"
 
 /** The reader's sentence for the cell these lines write, or none when it reads. */
 const sentenceOf = (lines: ReadonlyArray<VendorDraft.Encoded>): O.Option<string> =>
-  Read.$match({ ok: () => O.none<string>(), bad: ({ message }) => O.some(message) })(readVendors(vendorsCell(lines)))
+  Read.$match({ ok: () => O.none<string>(), bad: ({ reason }) => O.some(englishReason(reason)) })(
+    readVendors(vendorsCell(lines))
+  )
 
 /** A line that reads: what stands before a line and beside a box, so the reader's sentence is about that box. */
 const readingLine: VendorDraft.Encoded = VendorDraft.make({ name: "Reading", cost: "1" })

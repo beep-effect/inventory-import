@@ -2,7 +2,6 @@
 type: Research
 title: "JSON-LD and llms.txt for the published reference"
 description: "The llms.txt format as it stands at v2.1 (2026-11-28), how effectcn, effect.website, Effect UI's launch page and Effect's ai-docgen publish for agents, which schema.org types fit a package, a module, an export, a category and an example, with a filled JSON-LD shape for `@inventory/kernel/Role`, what JSON-LD buys from search engines, agents and an internal graph, whether the ontology's projector should write it, and which fields the jsdocs JSON model has and lacks for both outputs."
-from: explorations/documentation
 ---
 
 # JSON-LD and llms.txt for the published reference

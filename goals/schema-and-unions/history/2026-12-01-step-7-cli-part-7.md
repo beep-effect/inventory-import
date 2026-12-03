@@ -2,7 +2,6 @@
 type: History
 title: "Step 7, part 7: C10, the unions, and 419"
 description: Forty-six of the CLI's C10 places told apart through a kit's or a union's own match, line 419's upstream manifests decoded, line 401 kept, and C10's ten struct-to-union lines left for a part of their own.
-from: goals/schema-and-unions
 ---
 
 # Step 7, part 7, 2026-12-01

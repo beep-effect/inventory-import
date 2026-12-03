@@ -2,7 +2,6 @@
 type: Research
 title: "The twelve decisions against the laws, the tools and the stored data"
 description: "Where the first twelve decisions on the UI grammar meet the repository's laws, ledgers, generator, documents and stored keys: fifteen confirmed problems with file and line, the stored-key literals a move must not change, the documents to correct, and the goals in flight that touch the same files."
-from: explorations/module-taxonomy
 ---
 
 # The twelve decisions against the laws, the tools and the stored data

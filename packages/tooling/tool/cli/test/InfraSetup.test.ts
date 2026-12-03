@@ -14,12 +14,14 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -1846,10 +1848,15 @@ workstationTests("infra setup: what it reads", (it) => {
     for (const text of [untouched, "", "A=1", "A=1\n\n# B=op://<vault>/<item>/<field>\r\n  C = 2\n"]) {
       expect(envTextOf(envLinesOf(text))).toBe(text)
     }
+    const printed = Formatter.format(
+      envLinesOf("A=synthetic-pasted-value\n# B=synthetic-disabled\nexport C=synthetic-unparsed")
+    )
+    expect(printed).toContain("<redacted>")
+    expect(printed).not.toContain("synthetic-")
     expect(envLinesOf("A=op://v/i/f\n  # B=x\nnote")).toEqual([
-      EnvLine.cases.Assignment.make({ name: "A", value: "op://v/i/f" }),
-      EnvLine.cases.Commented.make({ name: "B", text: "  # B=x" }),
-      EnvLine.cases.Other.make({ text: "note" })
+      EnvLine.cases.Assignment.make({ name: "A", value: Redacted.make("op://v/i/f") }),
+      EnvLine.cases.Commented.make({ name: "B", text: Redacted.make("  # B=x") }),
+      EnvLine.cases.Other.make({ text: Redacted.make("note") })
     ])
     const written: O.Option<ReadonlyArray<EnvLine.Encoded>> = S.encodeOption(S.Array(EnvLine))(
       envLinesOf("A=op://v/i/f\n  # B=x\nnote")

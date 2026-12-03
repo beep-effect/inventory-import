@@ -2,7 +2,6 @@
 type: History
 title: "Step 2, the move: the other 73 laws are tasks of the tooling package"
 description: The 73 root tasks left the root turbo.json for the tooling package's, each beside a script there; the code that read root tasks follows; each cached law hashes the same files as before, encoded:write's outputs replay from outside the package, and every tier runs the same 75 laws.
-from: goals/root-scripts
 ---
 
 # Step 2, 2026-12-03

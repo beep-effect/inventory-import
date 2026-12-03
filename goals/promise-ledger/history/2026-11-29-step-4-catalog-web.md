@@ -2,7 +2,6 @@
 type: History
 title: "Promise ledger, step 4: catalog/web"
 description: What step 4 took off the ledger, the two helpers it added to packages/client, the changes a person may notice when a write is cut off, and what was seen on screen.
-from: goals/promise-ledger
 ---
 
 # Step 4: `packages/catalog/web`

@@ -9,6 +9,7 @@ import type * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByModel, suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -40,7 +41,7 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
         to: "Winning name",
         by: suggestedByRule,
         confidence: "medium",
-        basis: "From the description."
+        basis: ProposalEvidence.cases.Legacy.make({ text: "From the description." })
       })
       const losing = Suggestion.cases.name.make({
         ...first,
@@ -86,7 +87,7 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
         to: "Kept name",
         by: suggestedByModel("test/model"),
         confidence: "medium",
-        basis: "From the description."
+        basis: ProposalEvidence.cases.Legacy.make({ text: "From the description." })
       })
       const longModel = Suggestion.cases.name.make({
         ...kept,
@@ -102,7 +103,7 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
         heading: "Price",
         by: suggestedByRule,
         confidence: "low",
-        basis: "Its values read as money."
+        basis: ProposalEvidence.cases.Legacy.make({ text: "Its values read as money." })
       })
       const line = yield* audit("Asked for suggestions")
       yield* store.store(StoreSuggestions.make({ draft, suggestions: [kept, longModel, column], audit: line }))
@@ -132,7 +133,7 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
         to: "Seeded name",
         by: suggestedByRule,
         confidence: "medium",
-        basis: "From the description."
+        basis: ProposalEvidence.cases.Legacy.make({ text: "From the description." })
       })
       const first = Suggestion.cases.name.make({
         ...seed,
@@ -184,7 +185,7 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
         to: "Late name",
         by: suggestedByRule,
         confidence: "medium",
-        basis: "From the description."
+        basis: ProposalEvidence.cases.Legacy.make({ text: "From the description." })
       })
       const line = yield* audit("Asked for suggestions")
       const written = yield* store.store(StoreSuggestions.make({ draft, suggestions: [late], audit: line }))

@@ -2,7 +2,7 @@
 type: Note
 title: "rich-telemetry and failures-said, what is general"
 description: The fixes of the two observability goals that are not about this app, listed for create-beep-app and beep-effect. Each is a proposal; Benjamin decides which go upstream.
-from: explorations/observability
+about: explorations/observability
 ---
 
 # What is general

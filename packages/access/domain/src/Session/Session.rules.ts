@@ -4,10 +4,11 @@
  * @packageDocumentation
  */
 
+import { AccessReason, sayAccessReason } from "@inventory/kernel/AccessError"
 import type { Sentence } from "@inventory/kernel/Text"
 
 /** The sentence for a request with no session. */
-export const signInSentence: Sentence = "Sign in to continue."
+export const signInSentence: Sentence = sayAccessReason(AccessReason.cases.SignIn.make({}))
 
 /**
  * Why a signed-in person acts as nobody: they chose no organization yet, or they were removed from the one they
@@ -16,6 +17,6 @@ export const signInSentence: Sentence = "Sign in to continue."
  * @category sentences
  */
 export const noActorSentence = (choseAnOrganization: boolean): Sentence =>
-  choseAnOrganization
-    ? "You are no longer a member of that organization."
-    : "You are signed in but not part of an organization yet."
+  sayAccessReason(
+    choseAnOrganization ? AccessReason.cases.MembershipEnded.make({}) : AccessReason.cases.NoOrganization.make({})
+  )

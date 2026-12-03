@@ -2,7 +2,6 @@
 type: Research
 title: "Traits for inventory-import: what it is and where it meets this repository"
 description: "Traits 0.5.17 read from its source at 76bb715: the trait file, the two MCP tools, how a check is assessed and what it costs to set up, held against this repository's laws, standards and the effect-first, schema-first and crispen skills."
-from: explorations/traits
 ---
 
 # Traits for inventory-import

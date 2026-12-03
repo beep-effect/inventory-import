@@ -2,7 +2,7 @@
 type: Reference
 title: "Schema and unions, census of packages/access/host"
 description: The 5 places the census of 2026-11-30 found in packages/access/host, each with its family, its cluster, what it does and the form proposed, and the state a lane gives it.
-from: explorations/ideal-architecture
+about: explorations/ideal-architecture
 ---
 
 # Census of `packages/access/host`

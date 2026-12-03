@@ -12,6 +12,8 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import type { Formatters } from "@beep/locale/Formatters"
+
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ColumnMatch, matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
@@ -65,6 +67,7 @@ export type FileRow = FileRowSchema
  * @category models
  */
 export type Context = {
+  readonly formatters: Formatters
   readonly mapping: ReadonlyArray<ColumnMatch>
   readonly rows: ReadonlyArray<FileRow>
   /** Rows of the file the items come from, total rows not counted. */
@@ -88,6 +91,7 @@ export type Context = {
 
 /** @category getters */
 export const makeContext = (input: {
+  readonly formatters: Formatters
   readonly table: StagedTable
   readonly choices: ReadonlyArray<MappingChoice>
   readonly storedItems: ReadonlyArray<ItemFields>
@@ -163,6 +167,7 @@ export const makeContext = (input: {
   const used = keepSome(mapping, (match) => O.map(matchedColumn(match), (column) => column.index))
   const stored = HashMap.fromIterable(A.map(input.storedItems, (item) => [skuKey(item), item] as const))
   return {
+    formatters: input.formatters,
     mapping,
     rows,
     fileRows: fileRows.length,

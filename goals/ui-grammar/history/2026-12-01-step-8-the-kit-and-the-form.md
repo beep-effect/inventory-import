@@ -2,7 +2,6 @@
 type: History
 title: "Step 8, the kit and the form package: both halves, file by file, and every ledger line that fell"
 description: How the kit's house files took the endings of the batch, which files split and into what, which four hooks nothing called were deleted, which skeletons left the kit for catalog-web, the pattern keys that replaced the kit's exact keys, every ledger line that fell, the tests that pin what could have moved, what the build showed, and what was not checked, for the kit and then for the form package.
-from: goals/ui-grammar
 ---
 
 # The kit and the form package, 2026-12-01

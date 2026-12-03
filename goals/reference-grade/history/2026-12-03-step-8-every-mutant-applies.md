@@ -2,7 +2,6 @@
 type: History
 title: The nightly proofs' failure of 2026-11-30, found and kept from coming back
 description: Step 8's first lane. 26 of the catalog's mutants no longer applied after their code moved, and only the nightly applied every mutant; now every run applies them all, the sample on each pull request included.
-from: goals/reference-grade
 ---
 
 # The nightly proofs' failure of 2026-11-30

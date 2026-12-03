@@ -2,7 +2,6 @@
 type: History
 title: "Access and the deploys, as they stand on 2026-12-03"
 description: Where Cloudflare Access, the previews, staging and production stand on 2026-12-03, the steps left that are Benjamin's, and the two reports filed upstream.
-from: goals/alchemy-domain-uptake
 ---
 
 # Access and the deploys, as they stand on 2026-12-03

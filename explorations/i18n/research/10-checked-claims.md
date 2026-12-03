@@ -2,7 +2,6 @@
 type: Research
 title: "Internationalization: the synthesis's load-bearing claims, checked"
 description: "Checks the claims that report 09's recommendation and decision options rest on against the Effect source, this repository, workerd, npm packages and vendor documentation, names the wrong ones with what is true instead and the options they change, and lists what the reports left out."
-from: explorations/i18n
 ---
 
 # The synthesis's load-bearing claims, checked

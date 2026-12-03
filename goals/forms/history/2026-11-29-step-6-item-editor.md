@@ -2,7 +2,6 @@
 type: History
 title: "Step 6: The item editor"
 description: How Items saves through the form package, what Edit again opens, and the parity recorded before the old reader and opener were deleted.
-from: goals/forms
 ---
 
 # Step 6, 2026-11-29

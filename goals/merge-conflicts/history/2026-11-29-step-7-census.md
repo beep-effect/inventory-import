@@ -2,7 +2,6 @@
 type: History
 title: "Step 7: the census as a command"
 description: What step 7 of the merge-conflicts goal built, the kinds it counts, what it reproduces of research 01 and where it differs, and how the 50-merge count is read.
-from: goals/merge-conflicts
 ---
 
 # Step 7, 2026-11-29

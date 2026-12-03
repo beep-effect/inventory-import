@@ -2,7 +2,6 @@
 type: Plan
 title: Shape rules, a package lane
 description: What one lane of the shape-rules sweep does to one package, in what order, what it may not change, how it checks its work and what it hands back.
-from: explorations/ideal-architecture
 ---
 
 # A package lane

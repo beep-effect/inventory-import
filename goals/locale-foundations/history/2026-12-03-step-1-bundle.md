@@ -2,7 +2,6 @@
 type: History
 title: "Step 1: what messageformat adds to the browser's bundle"
 description: The entry chunk of the browser's build before and after @beep/locale's Words path and messageformat are imported, minified, gzip and brotli, with each owner's size and the method.
-from: goals/locale-foundations
 ---
 
 # Measurements, step 1
