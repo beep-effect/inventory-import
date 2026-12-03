@@ -21,7 +21,6 @@ import * as Logger from "effect/Logger"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
-import * as References from "effect/References"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -61,10 +60,10 @@ import { organizationSlugCodecs, slugFor } from "@inventory/access-web/SignIn/Or
 import { createOrganization } from "@inventory/access-web/SignIn/SignIn.atoms"
 import { SignIn } from "@inventory/access-web/SignIn/SignIn.screen"
 import { OrganizationNameRefused } from "@inventory/access-web/SignIn/values/OrganizationNameRefused.value"
+import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { plainSentence } from "@inventory/form/Form.rules"
 import { drawnIn } from "@inventory/form/FormFocus.browser"
 import { Problems, noProblems, saidOfForm } from "@inventory/form/values/Problems.value"
-import { Invariant } from "@inventory/kernel/Invariant"
 import { DisplayName } from "@inventory/kernel/Text"
 import * as Buttons from "@inventory/ui/components/button"
 import * as Cards from "@inventory/ui/components/card"
@@ -73,6 +72,7 @@ import * as Inputs from "@inventory/ui/components/input"
 import {
   RefusedBox,
   SignInForm,
+  SignInRefused,
   SignUpForm,
   emailMissing,
   emailRefused,
@@ -365,7 +365,7 @@ const page = Effect.fn("SignInTest.page")(function* (
     createOrganization: Effect.void,
     ...answers
   }
-  const auth: BetterAuthClient = {
+  const auth: BetterAuthClient<never> = {
     preload: Effect.void,
     signIn: (sent) =>
       Effect.suspend(() => {
@@ -498,7 +498,7 @@ describe("signing in, through a stand-in for Better Auth", () => {
   )
 
   it.effect(
-    "says a wrong email or password of the form in Better Auth's sentence, on neither box",
+    "says a wrong email or password of the form in the app's sentence, on neither box",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const wrong = yield* page({
         signIn: refusal({
@@ -508,7 +508,9 @@ describe("signing in, through a stand-in for Better Auth", () => {
         })
       })
       const { signIn, signedIn } = yield* signedInWith({ opened: wrong, typed: signInTyped({}) })
-      expect(signIn.state.errors).toContainEqual(plainSentence("Invalid email or password"))
+      expect(signIn.state.errors).toContainEqual(
+        plainSentence("The email or password is wrong. Check both, then sign in again.")
+      )
       expect(signIn.getFieldMeta("email")?.errors).toEqual([])
       expect(signIn.getFieldMeta("password")?.errors).toEqual([])
       expect(signedIn.times).toBe(0)
@@ -516,7 +518,7 @@ describe("signing in, through a stand-in for Better Auth", () => {
   )
 
   it.effect(
-    "says too many attempts, and a refusal with no sentence worth reading, in the page's own words",
+    "says too many attempts, and a refusal that brought no answer, in the page's own words",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const limited = yield* signedInWith({
         opened: yield* page({ signIn: refusal({ status: O.some(429), sentence: O.some("Too many requests") }) }),
@@ -529,7 +531,9 @@ describe("signing in, through a stand-in for Better Auth", () => {
         opened: yield* page({ signIn: refusal({ status: O.none(), sentence: O.none() }) }),
         typed: signInTyped({})
       })
-      expect(unanswered.signIn.state.errors).toContainEqual(plainSentence("Something went wrong. Try again."))
+      expect(unanswered.signIn.state.errors).toContainEqual(
+        plainSentence("The server could not be reached. Check the connection and try again.")
+      )
     })
   )
 
@@ -537,7 +541,11 @@ describe("signing in, through a stand-in for Better Auth", () => {
     "signs in as a test account through the same form's submit, its refusal said under the form shown",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const opened = yield* page({
-        signIn: refusal({ status: O.some(401), sentence: O.some("Invalid email or password") })
+        signIn: refusal({
+          status: O.some(401),
+          code: O.some("INVALID_EMAIL_OR_PASSWORD"),
+          sentence: O.some("Invalid email or password")
+        })
       })
       // The page shows the sign-up form; the test account's button is pressed.
       opened.registry.set(opened.forms.signInForm.submit, {
@@ -552,7 +560,9 @@ describe("signing in, through a stand-in for Better Auth", () => {
           sent: Credentials.make({ email: "marcus@example-works.test", password: "local-test-password" })
         })
       ])
-      expect(opened.signUp.state.errors).toContainEqual(plainSentence("Invalid email or password"))
+      expect(opened.signUp.state.errors).toContainEqual(
+        plainSentence("The email or password is wrong. Check both, then sign in again.")
+      )
       expect(opened.signIn.state.errors).toEqual([])
     })
   )
@@ -604,47 +614,51 @@ describe("signing up, through a stand-in for Better Auth", () => {
     })
   )
 
+  const alreadyAnAccount = "An account with this email already exists. Sign in instead, or use another email."
+  const breached = "This password has appeared in a data breach. Choose another one."
   const fieldRefusals = [
     {
       field: "email" as const,
       otherField: "password" as const,
       status: 422,
       code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
-      sentence: "User already exists. Use another email."
+      sentence: O.some("User already exists. Use another email."),
+      expected: alreadyAnAccount
     },
     {
       field: "email" as const,
       otherField: "password" as const,
       status: 422,
       code: "USER_ALREADY_EXISTS",
-      sentence: "  User already exists.  "
+      sentence: O.some("  "),
+      expected: alreadyAnAccount
     },
     {
       field: "password" as const,
       otherField: "email" as const,
       status: 400,
       code: "PASSWORD_COMPROMISED",
-      sentence: "This password appears in known data breaches, so it is easy to guess. Choose a different one."
+      sentence: O.none(),
+      expected: breached
     }
   ]
 
   it.effect.each(fieldRefusals)(
-    "marks and focuses $field on $code, in Better Auth's own sentence",
+    "marks and focuses $field on $code, in the app's sentence for it",
     Effect.fnUntraced(function* ({
       field,
       otherField,
       status,
       code,
-      sentence
+      sentence,
+      expected
     }: (typeof fieldRefusals)[number]): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const { signUp, asked, signedIn, focused } = yield* signedUpWith({
-        opened: yield* page({
-          signUp: refusal({ status: O.some(status), code: O.some(code), sentence: O.some(sentence) })
-        }),
+        opened: yield* page({ signUp: refusal({ status: O.some(status), code: O.some(code), sentence }) }),
         typed: signUpTyped({})
       })
       expect(signUp.state.errors).toEqual([])
-      expect(signUp.getFieldMeta(field)?.errors).toEqual([sentence])
+      expect(signUp.getFieldMeta(field)?.errors).toEqual([expected])
       expect(signUp.getFieldMeta(otherField)?.errors).toEqual([])
       expect(focused).toEqual([field])
       expect(A.map(asked, (entry) => entry.call)).toEqual(["signUp"])
@@ -658,29 +672,27 @@ describe("signing up, through a stand-in for Better Auth", () => {
       status: 422,
       code: O.none(),
       sentence: O.some("User already exists. Use another email."),
-      expected: "User already exists. Use another email."
+      expected: "The account was not made. Try again."
     },
     {
       name: "unrelated code",
       status: 422,
       code: O.some("INVALID_EMAIL_OR_PASSWORD"),
       sentence: O.some("Invalid email or password"),
-      expected: "Invalid email or password"
+      expected: "The email or password is wrong. Check both, then sign in again."
     },
     {
       name: "future code",
       status: 422,
       code: O.some("FUTURE_REFUSAL"),
       sentence: O.some("This password appears in known data breaches, so it is easy to guess. Choose a different one."),
-      expected: "This password appears in known data breaches, so it is easy to guess. Choose a different one."
+      expected: "The account was not made. Try again."
     },
     {
       name: "closed sign-up",
-      status: 422,
+      status: 403,
       code: O.none(),
-      sentence: O.some(
-        "New accounts are not open here. Ask the person who runs this app to add your email, then try again."
-      ),
+      sentence: O.some("Sign-up is closed."),
       expected: "New accounts are not open here. Ask the person who runs this app to add your email, then try again."
     },
     {
@@ -691,18 +703,11 @@ describe("signing up, through a stand-in for Better Auth", () => {
       expected: "Too many attempts. Wait a minute, then try again."
     },
     {
-      name: "duplicate email with a whitespace-only sentence",
-      status: 422,
-      code: O.some("USER_ALREADY_EXISTS"),
-      sentence: O.some("  "),
-      expected: "Try again, and reload the page if it keeps happening."
-    },
-    {
-      name: "compromised password without a sentence",
+      name: "malformed email",
       status: 400,
-      code: O.some("PASSWORD_COMPROMISED"),
-      sentence: O.none(),
-      expected: "Something went wrong. Try again."
+      code: O.some("INVALID_EMAIL"),
+      sentence: O.some("Invalid email"),
+      expected: "Email was not accepted. Check it and try again."
     }
   ]
 
@@ -759,12 +764,18 @@ describe("signing up, through a stand-in for Better Auth", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const { signUp, asked, signedIn } = yield* signedUpWith({
         opened: yield* page({
-          createOrganization: refusal({ status: O.some(400), sentence: O.some("Organization already exists") })
+          createOrganization: refusal({
+            status: O.some(400),
+            code: O.some("ORGANIZATION_ALREADY_EXISTS"),
+            sentence: O.some("Organization already exists")
+          })
         }),
         typed: signUpTyped({})
       })
       expect(A.map(asked, (entry) => entry.call)).toEqual(["signUp", "createOrganization"])
-      expect(signUp.state.errors).toContainEqual(plainSentence("Organization already exists"))
+      expect(signUp.state.errors).toContainEqual(
+        plainSentence("An organization with this name already exists. Choose another name.")
+      )
       expect(signedIn.times).toBe(0)
     })
   )
@@ -832,7 +843,11 @@ it.effect(
       })
     )
     providerSignIn.mockImplementation(() =>
-      refusal({ status: O.some(401), sentence: O.some("Invalid email or password") })
+      refusal({
+        status: O.some(401),
+        code: O.some("INVALID_EMAIL_OR_PASSWORD"),
+        sentence: O.some("Invalid email or password")
+      })
     )
     yield* AtomRegistry.mount(registry, signInForm.submit)
     const password = "local-test-password"
@@ -887,42 +902,31 @@ it.effect(
     Reflect.apply(click, undefined, [])
     yield* Effect.exit(AtomRegistry.getResult(registry, signInForm.submit, { suspendOnWaiting: true }))
     expect(providerSignIn.mock.calls).toEqual([[Credentials.make({ email: "marcus@example.test", password })]])
-    expect(draw()).toContain("Invalid email or password")
-    expect(upApi.state.errors).toContainEqual(plainSentence("Invalid email or password"))
+    expect(draw()).toContain("The email or password is wrong. Check both, then sign in again.")
+    expect(draw()).not.toContain("Invalid email or password")
+    expect(upApi.state.errors).toContainEqual(
+      plainSentence("The email or password is wrong. Check both, then sign in again.")
+    )
     expect(inApi.state.errors).toEqual([])
   })
 )
 
 it.effect(
-  "logs a preload defect once at Debug and leaves both forms clear",
+  "fetches Better Auth's client once as the pointer comes, and leaves both forms clear",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const registry = yield* makeRegistry()
     const inForm = vi.spyOn(signInForm, "useForm")
     const upForm = vi.spyOn(signUpForm, "useForm")
-    const log = vi.fn()
-    const logged = yield* Deferred.make<void>()
-    const previous = pageRuntime()
-    const runtime = ManagedRuntime.make(
-      Layer.mergeAll(
-        Layer.succeed(References.MinimumLogLevel, "Debug"),
-        Logger.layer([
-          Logger.make(({ logLevel, message }) => {
-            log(logLevel, message)
-            Deferred.doneUnsafe(logged, Effect.void)
-          })
-        ])
-      )
-    )
-    installPageRuntime(runtime)
+    const preloaded = yield* Deferred.make<void>()
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
-        installPageRuntime(previous)
         inForm.mockRestore()
         upForm.mockRestore()
         providerPreload.mockReset()
-      }).pipe(Effect.andThen(runtime.disposeEffect))
+      })
     )
-    providerPreload.mockReturnValue(Effect.die(Invariant.make({ message: "Private preload rejection" })))
+    // The driver's preload never fails: a client that does not come is logged there, at Debug.
+    providerPreload.mockReturnValue(Deferred.succeed(preloaded, undefined).pipe(Effect.asVoid))
     const capture = vi.fn<() => void>()
     const Screen = () => {
       const screen = SignIn({ features: O.none() })
@@ -934,8 +938,8 @@ it.effect(
     }
     drawOn(registry)(React.createElement(Screen))
     capture()
-    yield* Deferred.await(logged)
-    expect(log.mock.calls).toEqual([["Debug", ["Better Auth preload failed"]]])
+    yield* Deferred.await(preloaded)
+    expect(providerPreload).toHaveBeenCalledOnce()
     const inApi = inForm.mock.results[0]?.value
     const upApi = upForm.mock.results[0]?.value
     assertDefined(inApi)
@@ -1142,12 +1146,13 @@ it.effect.each(["success", "refusal"])(
     )
     if (outcome === "success") assertSuccess(result, undefined)
     else {
-      assertFailure(result, refused)
+      assertFailure(result, SignInRefused.make({ reason: "The organization was not made. Try again." }))
       const settled = draw()
       const enabledButton = A.findFirst(button.mock.calls, ([props]) => props.type === "submit")
       assert(O.isSome(enabledButton), "Settled submit button is present")
       expect(enabledButton.value[0].disabled).toBe(false)
-      expect(settled).toContain("Organization refused")
+      expect(settled).toContain("The organization was not made. Try again.")
+      expect(settled).not.toContain("Organization refused")
       expect(settled).not.toContain('aria-label="Loading"')
     }
     expect(onCreated).toHaveBeenCalledTimes(outcome === "success" ? 1 : 0)
@@ -1274,7 +1279,10 @@ describe("the first organization's name, read as sign-up reads it", () => {
         Effect.result
       )
       assertFailure(result, OrganizationNameRefused.make({ message: "Give the organization a name." }))
-      assertSome(refusalOf(registry.get(createOrganization)), "Give the organization a name.")
+      assertSome(
+        O.map(refusalOf(registry.get(createOrganization)), (said) => said.sentence),
+        "Give the organization a name."
+      )
       expect(providerCreate).not.toHaveBeenCalled()
       expect(onCreated).not.toHaveBeenCalled()
     })
@@ -1282,7 +1290,11 @@ describe("the first organization's name, read as sign-up reads it", () => {
 
   it.effect(
     "sends the name without the spaces at either end",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, OrganizationNameRefused | BetterAuthRefused, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      OrganizationNameRefused | SignInRefused | ChunkNotLoaded,
+      Scope.Scope
+    > {
       providerCreate.mockReset().mockImplementation(() => Effect.void)
       const registry = yield* makeRegistry()
       yield* AtomRegistry.mount(registry, createOrganization)

@@ -17,6 +17,7 @@ import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -35,6 +36,7 @@ import { sessionEnded, signInWithPassword, signOut, signedOutHere } from "@inven
 import { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
 import { CreateOrganization } from "@inventory/access-web/SignIn/CreateOrganization.screen"
 import { SignIn } from "@inventory/access-web/SignIn/SignIn.screen"
+import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { memberKey } from "@inventory/client/Member.atoms"
 import { sayError } from "@inventory/client/SayError.rules"
 import { reloadAction } from "@inventory/client/Toast.browser"
@@ -168,16 +170,26 @@ export function SignedIn(props: { readonly title: string; readonly children: Rea
     <AppShell title={props.title}>
       {O.isSome(error) ? (
         <Alert variant="destructive" className="mx-auto max-w-sm">
-          <AlertTitle>Could not open the app</AlertTitle>
+          {/* A piece of the page's code that did not load says so ("A newer version is out"), not that it failed. */}
+          <AlertTitle>
+            {S.is(ChunkNotLoaded)(error.value) ? sayError(error.value, { fields: {} }).title : "Could not open the app"}
+          </AlertTitle>
           <AlertDescription>
             <p>
               {sayError(error.value, { fields: {} }).sentence}
               <ReferenceLine reference={sayError(error.value, { fields: {} }).reference} />
             </p>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={retry}>
-                Try again
-              </Button>
+              {/* A piece of the page's code that did not load comes back only with a reload: asking again cannot. */}
+              {S.is(ChunkNotLoaded)(error.value) ? (
+                <Button variant="outline" size="sm" onClick={reloadAction.onClick}>
+                  {reloadAction.label}
+                </Button>
+              ) : (
+                <Button variant="outline" size="sm" onClick={retry}>
+                  Try again
+                </Button>
+              )}
             </div>
           </AlertDescription>
         </Alert>

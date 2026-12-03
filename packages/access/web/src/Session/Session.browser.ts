@@ -9,26 +9,30 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { flow, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import { betterAuthClient } from "@beep/better-auth/Client"
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { Credentials } from "@beep/better-auth/ClientSchema"
 import { sharedStorage, tabStorage } from "@beep/browser/Storage.browser"
 
 import { forgetReads } from "@inventory/client/Api.runtime"
+import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { keyOfMember } from "@inventory/client/Member.rules"
 import type { Member } from "@inventory/kernel/Member"
 import { MemberKey } from "@inventory/kernel/Member"
 import { leaveApp } from "@inventory/ui/Route.browser"
 
+import { auth } from "../Access/Auth.browser.ts"
+import { authSentence } from "../Access/AuthWords.rules.ts"
+import type { AuthStep } from "../Access/values/AuthStep.value.ts"
 import { $AccessWebId } from "../internal/identity.ts"
 import { changedKey } from "./Session.data.ts"
+import { SessionRefused } from "./values/SessionRefused.value.ts"
 
 const $I = $AccessWebId.create("Session")
 
@@ -170,24 +174,31 @@ const leaveSignedOut = (): void => {
   leavePage()
 }
 
+/** A refusal of Better Auth's, of the step asked from the person's menu, in the app's sentence for its code. */
+const refusedAs =
+  (step: AuthStep) =>
+  (refused: BetterAuthRefused): SessionRefused =>
+    SessionRefused.make({ reason: authSentence({ refused, step }) })
+
 /**
  * Signs in as another account (a test account, from the person's menu): out of this one, into that one, then a full
  * reload, so nothing the previous person saw stays in memory. A sign-out Better Auth refused does not stop it: the
  * sign-in that follows replaces the session either way. When the sign-out went through and the sign-in is refused,
  * nobody is signed in any more: the page lands signed out, and so do the other tabs (Benjamin, 2026-12-01, "a failed
  * sign in as lands signed out"). Only when both are refused is the first account still signed in, and the refusal is
- * the caller's to say.
+ * the caller's to say, in the app's sentence for its code. A client that did not load signs nobody out or in.
  */
 export const signInAs = Effect.fn("Session.signInAs")(function* (
   account: Credentials.Encoded
-): Effect.fn.Return<void, BetterAuthRefused> {
-  const signedOut = yield* betterAuthClient.signOut.pipe(
+): Effect.fn.Return<void, SessionRefused | ChunkNotLoaded> {
+  const signedOut = yield* auth.signOut.pipe(
     Effect.as(true),
-    Effect.catch((refused) =>
+    Effect.catchTag("BetterAuthRefused", (refused) =>
       Effect.logWarning("Signing out before signing in as another account was refused", refused).pipe(Effect.as(false))
     )
   )
-  yield* betterAuthClient.signIn(Credentials.make(account)).pipe(
+  yield* auth.signIn(Credentials.make(account)).pipe(
+    Effect.catchTag("BetterAuthRefused", flow(refusedAs("sign-in"), Effect.fail)),
     Effect.matchEffect({
       onSuccess: () =>
         Effect.sync(() => {
@@ -195,18 +206,22 @@ export const signInAs = Effect.fn("Session.signInAs")(function* (
           sayChanged()
           leavePage()
         }),
-      onFailure: (refused) =>
+      onFailure: (failure) =>
         signedOut
-          ? Effect.logWarning("Signing in as another account was refused after signing out", refused).pipe(
+          ? Effect.logWarning("Signing in as another account was refused after signing out", failure).pipe(
               Effect.andThen(Effect.sync(leaveSignedOut))
             )
-          : Effect.fail(refused)
+          : Effect.fail(failure)
     })
   )
 })
 
-/** Signs out, then a full reload: nothing the previous person saw stays in memory for the next one. */
-export const signOut: Effect.Effect<void, BetterAuthRefused> = betterAuthClient.signOut.pipe(
+/**
+ * Signs out, then a full reload: nothing the previous person saw stays in memory for the next one. A refusal is said in
+ * the app's sentence for its code.
+ */
+export const signOut: Effect.Effect<void, SessionRefused | ChunkNotLoaded> = auth.signOut.pipe(
+  Effect.catchTag("BetterAuthRefused", flow(refusedAs("sign-out"), Effect.fail)),
   Effect.andThen(Effect.sync(leaveSignedOut))
 )
 
@@ -216,6 +231,6 @@ export const signOut: Effect.Effect<void, BetterAuthRefused> = betterAuthClient.
  */
 export const signInWithPassword = Effect.fn("Session.signInWithPassword")(function* (
   account: Credentials.Encoded
-): Effect.fn.Return<void, BetterAuthRefused> {
-  yield* betterAuthClient.signIn(Credentials.make(account))
+): Effect.fn.Return<void, BetterAuthRefused | ChunkNotLoaded> {
+  yield* auth.signIn(Credentials.make(account))
 })

@@ -10,6 +10,8 @@ import * as O from "effect/Option"
 
 import * as React from "react"
 
+import { reloadAction } from "@inventory/client/Toast.browser"
+import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
 import { Button } from "@inventory/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@inventory/ui/components/card"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@inventory/ui/components/field"
@@ -17,7 +19,7 @@ import { Input } from "@inventory/ui/components/input"
 import { Spinner } from "@inventory/ui/components/spinner"
 
 import { createOrganization, organizationName } from "./SignIn.atoms.ts"
-import { refusalOf } from "./SignIn.rules.ts"
+import { refusalOf, reloadOffered } from "./SignIn.rules.ts"
 
 /** What the page takes: what to do once the organization is created, and how to sign out instead. */
 export type CreateOrganizationProps = { readonly onCreated: () => void; readonly onSignOut: () => void }
@@ -56,12 +58,26 @@ export function CreateOrganization(props: CreateOrganizationProps) {
                 onChange={(event) => setName(event.target.value)}
               />
             </Field>
-            {O.match(refused, { onNone: () => null, onSome: (message) => <FieldError>{message}</FieldError> })}
+            {O.match(refused, {
+              onNone: () => null,
+              onSome: (said) => (
+                <FieldError>
+                  {said.sentence}
+                  <ReferenceLine reference={said.reference} />
+                </FieldError>
+              )
+            })}
             <Field>
-              <Button type="submit" disabled={result.waiting}>
-                {result.waiting && <Spinner />}
-                Create organization
-              </Button>
+              {reloadOffered(result) ? (
+                <Button type="button" onClick={reloadAction.onClick}>
+                  {reloadAction.label}
+                </Button>
+              ) : (
+                <Button type="submit" disabled={result.waiting}>
+                  {result.waiting && <Spinner />}
+                  Create organization
+                </Button>
+              )}
               <Button type="button" variant="ghost" onClick={props.onSignOut}>
                 Sign out
               </Button>
