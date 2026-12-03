@@ -8,8 +8,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-
-import { overBound } from "../../src/Draft/DraftHolds.data.ts"
+import { overBound } from "@inventory/catalog-web/Draft/DraftHolds.data"
 
 /** True when a save naming that many decisions a row may be written over is one the contract takes. */
 const carried = (count: number): boolean =>

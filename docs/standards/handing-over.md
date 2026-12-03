@@ -4,6 +4,7 @@ title: Handing work to me
 description: Put working pieces where I can try them and read the code, say exactly what was looked at, and keep open questions, defaults and findings in front of me.
 tags: [evidence]
 status: draft
+reach: kit
 ---
 
 - **Apply it early.** When a piece works and its checks pass, commit it where my dev server runs and tell me what to

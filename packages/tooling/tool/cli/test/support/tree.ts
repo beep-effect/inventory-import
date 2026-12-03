@@ -1,6 +1,7 @@
 /**
  * A rule run on a small repository written to a real temporary folder (decision T8): the files a test names, a root
- * package.json with workspaces unless the test writes its own, and the Repo service pointed at one of its folders.
+ * package.json with workspaces unless the test writes its own, the Repo service pointed at one of its folders, and a
+ * fixed host for a check's widths (`testHost`).
  * A test builds its repository per case, so its services are built here, for that case, and not once per file.
  *
  * @packageDocumentation
@@ -25,6 +26,20 @@ import * as Digest from "effect/crypto/Digest"
 
 import type { RepoError } from "../../src/Cli.errors.ts"
 import { Repo } from "../../src/Repo.service.ts"
+import { HostReadings } from "../../src/commands/Check/HostBudget.schema.ts"
+import { HostBudget } from "../../src/commands/Check/HostBudget.service.ts"
+
+/**
+ * The host every test's check runs on, whatever machine runs the test: four CPUs, 16 GiB, no variable and no budget
+ * file, so a turbo run is two tasks at once with one vitest worker each. A test of the widths provides its own.
+ */
+export const testHost = HostReadings.make({
+  turboVariable: O.none(),
+  vitestVariable: O.none(),
+  file: O.none(),
+  cpus: 4,
+  memoryBytes: 16 * 1024 ** 3
+})
 
 /** File contents by path from the repository's root. */
 export type Tree = Readonly<Record<string, string>>
@@ -42,7 +57,7 @@ type Rule<A, E, R> = Effect.Effect<A, E, R>
 export type TreeResult<A, E, R> = Effect.Effect<
   A,
   E | RepoError,
-  Exclude<Exclude<R, Repo | NodeServices.NodeServices>, Scope.Scope>
+  Exclude<Exclude<R, Repo | HostBudget | NodeServices.NodeServices>, Scope.Scope>
 >
 
 /**
@@ -58,7 +73,7 @@ export const inTree: {
     tree: Tree,
     rule: Rule<A, E, R>,
     cwd = "."
-  ): Effect.fn.Return<A, E | RepoError, Scope.Scope | Exclude<R, Repo | NodeServices.NodeServices>> {
+  ): Effect.fn.Return<A, E | RepoError, Scope.Scope | Exclude<R, Repo | HostBudget | NodeServices.NodeServices>> {
     const platform = yield* Layer.build(NodeServices.layer)
     const fs = Context.get(platform, FileSystem.FileSystem)
     const path = Context.get(platform, Path.Path)
@@ -75,7 +90,8 @@ export const inTree: {
     const repository = yield* Layer.build(
       Repo.layer({ cwd: path.join(root, cwd) }).pipe(Layer.provide(Digest.layerWebCrypto))
     ).pipe(Effect.provideContext(platform))
-    return yield* Effect.provideContext(rule, Context.merge(platform, repository))
+    const host = yield* Layer.build(HostBudget.layerOf(testHost))
+    return yield* Effect.provideContext(rule, Context.mergeAll(platform, repository, host))
   }, Effect.scoped)
 )
 

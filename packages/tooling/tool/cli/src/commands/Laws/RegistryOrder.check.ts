@@ -1,9 +1,9 @@
 /**
  * The two registries of the root stay in name order, the scripts of the root `package.json` and the tasks of
- * `turbo.json` (goals/merge-conflicts, step 5), and so do the tooling package's two, where the laws are written since
- * they left the root (goals/root-scripts). Two lanes that each add a law then add their lines at two places of the file, each
- * where its name sorts, instead of both at its end, so git merges them without a conflict; and `check run --tier`
- * reads the laws from the `turbo.json` they are in, so no list names them a second time.
+ * `turbo.json`, and so do the tooling package's two, where the laws are written since they left the root. Two lanes
+ * that each add a law then add their lines at two places of the file, each where its name sorts, instead of both at its
+ * end, so git merges them without a conflict; and `check run --tier` reads the laws from the `turbo.json` they are in,
+ * so no list names them a second time.
  *
  * @packageDocumentation
  */

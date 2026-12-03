@@ -4,6 +4,7 @@ title: Reading the file
 description: A .csv or .xlsx is read as it is, what the reader noticed reaches the person, and a refused file says what to do.
 tags: [import]
 status: draft
+reach: kit
 ---
 
 The reader exists ([patterns](../patterns.md), section 7). These are the rules it keeps; code added around it keeps

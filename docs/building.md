@@ -225,21 +225,30 @@ answer, as the table assistant does (`packages/catalog/domain/src/Assistant/Assi
 
 ## Comments and documentation
 
-Comments are for the next person who has to change this, not for the compiler.
+Comments are for the next person who has to change this, not for the compiler. Every rule is in
+[standards/documentation.md](standards/documentation.md) (DOC-1 to DOC-20), each with its check; the
+`documentation` skill teaches the layout with worked examples. In short:
 
-- **Every export in a contract, domain or host package, `src/api` and `src/server` has a JSDoc block.** First sentence: what it is for, in
-  the business's words. Then the rule it protects or the decision it records, and why. Never restate the type.
+- **Every export has a doc block**, except a schema's type or namespace twin. Its lead says what the export is for,
+  in the business's words, and never restates the type. Then **When to use**, **Details** (what a parameter means
+  goes here) and **Gotchas**, each at most once and only when it says something.
+- **An example is a titled heading over a `ts` fence**, spelled `**Example** (Title)` (DOC-6), which the test tier type-checks and runs, with `// =>` lines as its assertions; a fence that needs a
+  service a test cannot give (D1, a session) is `ts check`, type-checked only.
+- **The tags are `@see`, `@deprecated`, `@default` and `@category`** (in any order, DOC-4). No
+  `@example`, `@param`, `@returns`, `@typeParam`, `@since`, `@stability` or `@author`. A link is
+  `@see {@link X} for <purpose>`.
+- **Every export has one `@category`** of the thirteen; where the declaration decides it, it is generated. A dual has
+  one shared block and a short block on each overload naming its form, with one example in it.
 - **Every exported schema has `.annotate({ description })`**, and an API payload field a person can leave out, or
   whose name is unclear, has `annotateKey` (with `messageMissingKey`): the same text is the code's doc, the OpenAPI
-  document's and the model's. Required on every new schema.
-- **`@example` on exported pure helpers** whose use is not obvious, showing a real value from the sample data.
+  document's and the model's. The description is the lead of the schema's doc block. Required on every new schema.
 - **Every source module opens with a JSDoc header, never a `//` comment**: two or three lines on the file's role and
-  the one thing a reader must not break, then `@packageDocumentation`, with no `@since` (see
+  the one thing a reader must not break, then `@packageDocumentation` (see
   `packages/access/host/src/PeopleStore.adapter.ts`). A test, a configuration file or a vendored ui component may go
   without one; if it has one, it is JSDoc. Only a hashbang or a tool's directive comment comes before it, and a
   `"use client"` after it (`docs/standards/idioms.md`, ID-2; `module-headers:check`).
 - **React components**: one line on what the person does with it. Document a prop only when its name is not enough.
-- Explain *why*, and what was rejected. No commented-out code, no `TODO` without a name and a reason, no
-  `@author` tag. `@category` and `@since` are written on every export of a model's block files (an event, a
-  command, a state, a transition, a union, an aggregate, a decision and the rest of the kinds a model holds) and
-  nowhere else: his answer of 2026-11-28 (`explorations/module-taxonomy/DECISIONS.md`, decision 18).
+- **A comment explains why**, and what was rejected. It carries no date, no person's name, no goal, step or pull
+  request number and no repository path: code is named in backticks or linked. A comment that rests on a decision
+  names it as `decision: <slug>`, the name of a file of a `decisions/` folder. A warning in a body starts
+  `// hazard:`; on a declaration it is **Gotchas**. No commented-out code, and no `TODO` without its reason.

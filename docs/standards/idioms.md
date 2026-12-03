@@ -4,6 +4,7 @@ title: Emptiness tests, module headers and list methods
 description: Every emptiness test that is not a rule on data is a predicate of effect/Array or effect/String, every module opens with a JSDoc header, never a // comment, and every list method the type-check misses is an effect/Array call; each held by a law that refuses every place outside a named exception.
 tags: [effect, engineering]
 status: draft
+reach: offered to beep-effect
 ---
 
 My rules, 2026-11-29 (goals/idiom-rules, I2 and I3; the first rule, I1, is SF-10 in
@@ -54,8 +55,8 @@ Check: `bun run beep laws empty-checks`
 ## ID-2. A module opens with a JSDoc header, never a `//` comment
 
 The header follows beep-effect's form (`.patterns/jsdoc-documentation.md` there): a lead paragraph that says what the
-module is for and the one thing a reader must not break, then `@packageDocumentation`. It carries no `@since`
-(`explorations/module-taxonomy`, decision 18, keeps `@since` to the exports of a model's block files).
+module is for and the one thing a reader must not break, then `@packageDocumentation`. It carries no `@since`: no
+doc block does while no package is versioned ([documentation.md](documentation.md), DOC-5).
 
 ```ts
 /**
