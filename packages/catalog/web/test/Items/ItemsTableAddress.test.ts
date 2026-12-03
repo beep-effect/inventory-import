@@ -24,7 +24,7 @@ import { location } from "@inventory/ui/Route.atoms"
 import type { ColumnFilterItem } from "@inventory/ui/components/data-table/data-table-types"
 import { dataTableAtoms, dataTableStore } from "@inventory/ui/hooks/use-data-table"
 
-import { registryOnTestClock, registryStart } from "./support/catalog.ts"
+import { registryOnTestClock, registryStart } from "../support/catalog.ts"
 
 // The browser's address and history, as the app's navigation uses them.
 const browser = vi.hoisted(() => {

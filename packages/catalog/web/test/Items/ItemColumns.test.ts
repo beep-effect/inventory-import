@@ -27,7 +27,7 @@ import { settle } from "@inventory/client/TestWorld"
 import { applyColumnConfig } from "@inventory/ui/components/data-table/data-table-config"
 import type { UseDataTableProps } from "@inventory/ui/hooks/use-data-table"
 
-import { emptyFacets, registryOnTestClock, registryStart } from "./support/catalog.ts"
+import { emptyFacets, registryOnTestClock, registryStart } from "../support/catalog.ts"
 
 // The page's module asks how wide the window is when it is first read, and its toasts want a document: a desk-wide
 // page with no sidebar cookie, and toasts that say nothing.

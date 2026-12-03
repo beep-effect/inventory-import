@@ -10,7 +10,6 @@
   "packages/catalog/web/src/Draft/DraftSends.rules.ts": 2,
   "packages/catalog/web/src/Draft/DraftTransition.rules.ts": 1,
   "packages/catalog/web/src/Draft/LeftOver.rules.ts": 2,
-  "packages/catalog/web/src/ItemEditor.atoms.ts": 2,
   "packages/catalog/web/src/Upload/Upload.atoms.ts": 3,
   "packages/catalog/web/src/Upload/Upload.state.ts": 5,
   "packages/catalog/web/test/Draft/ConfirmDraft.test.ts": 1,

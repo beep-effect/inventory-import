@@ -21,7 +21,7 @@ import { DataTableColumnHeader } from "@inventory/ui/components/data-table/data-
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
 import { wholeNumber } from "../Import/ImportWords.rules.ts"
-import { ItemEditor } from "../ItemEditor.screen.tsx"
+import { ItemEditor } from "./ItemEditor.component.tsx"
 import { costOf, dimensionsText, vendorsText } from "./ItemText.rules.ts"
 
 const yesNo = (value: boolean) => (value ? "Yes" : "No")

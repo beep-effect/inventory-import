@@ -303,7 +303,7 @@ sign-in secret into `.dev.vars` the first time).
   (`packages/catalog/host/src/ItemStore.adapter.ts`), one search box that finds every word in any order and forgives one wrong letter (a
   full-text index in the migration, `packages/catalog/domain/src/Item/ItemSearch.rules.ts`), the table assistant (a request in words becomes a
   checked change to the view: `packages/catalog/web/src/Assistant/TableAssistant.component.tsx`, `packages/catalog/domain/src/Assistant/Assistant.handler.ts`), and an
-  editor for one item (`ItemEditor.screen.tsx`, editors and admins). With no key the assistant's fixed rules answer and
+  editor for one item (`Items/ItemEditor.component.tsx`, editors and admins). With no key the assistant's fixed rules answer and
   it says so.
 - **Activity** (`src/web/pages/ActivityPage.screen.tsx`): every value an import wrote that differs from its file, who decided
   it, and the audit trail of uploads, imports, take-backs and changes of role. A confirm or take-back that failed on our
@@ -645,12 +645,11 @@ rules, data and state the same way (`exportedBy`), and value and browser since s
 once the app reads a file of it. The eight kinds open in `packages/catalog/web` are screen, component, atoms,
 runtime, rules, data, state and value. For example, `"./*.component": "./src/*.component.tsx"` lets readers
 import `@inventory/catalog-web/Notices/KeptNotices.component`. Activity reads data for its imports table.
-The value key lets the preload and workspace read `@inventory/catalog-web/Import/values/ImportStep.value`. Each other exported file keeps its exact key until its last reader moves.
+The value key lets the preload and workspace read `@inventory/catalog-web/Import/values/ImportStep.value`. Catalog’s two shared test fixtures retain their exact keys, `./CsvCorpus` and `./XlsxParityCases`.
 `packages/access/web` opens seven, screen, component, atoms, runtime, data, value and browser, and since step 11 names
 no file by an exact key and holds no ledger of the law.
 `bun run beep laws pattern-keys` reads every UI package's keys against the registry as `laws boundaries` reads a
-domain's; the exact keys the UI packages keep today (`@inventory/catalog-web/ItemsPage`) are each
-package's `ledgers/pattern-keys.json`, which shrinks package by package (`goals/ui-grammar`, steps 8 to 13). A host, a
+domain's. The catalog web package’s pattern-keys ledger is empty. A host, a
 driver and a foundation package keep a key for each file they export, which no law reads.
 
 A package with screens is named in two lists, or its classes are missing from the stylesheet and only the look is
