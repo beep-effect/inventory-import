@@ -11,7 +11,7 @@ import * as S from "effect/Schema"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { OrganizationId } from "@inventory/kernel/Ids"
 
-import { reasonForPerson } from "../internal/Described.ts"
+import { reasonForPerson } from "../internal/described.ts"
 import { StaleAccept } from "./values/StaleAccept.value.ts"
 
 /**
