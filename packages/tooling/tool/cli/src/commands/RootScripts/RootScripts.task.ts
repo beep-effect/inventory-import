@@ -1,6 +1,7 @@
 /**
  * `scripts rewrite`: each file it is given read, its mentions of removed root scripts rewritten, and with `--write`
- * the file written. The run is a sweep's codemod (`docs/standards/sweeps.md`): its output alone is the sweep's commit.
+ * the file written. The run is a sweep's codemod: its output alone is the sweep's commit, as the standard on sweeps
+ * asks.
  *
  * @packageDocumentation
  */

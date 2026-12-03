@@ -1,8 +1,8 @@
 /**
- * The 97 root scripts that go in goals/root-scripts' step 8, each with the line that runs its command from the root,
- * read from the table of the root's scripts in `docs/commands.md` at the step's start (each row says the command its
- * line runs). `preview` is not among them: `start` takes its place in that step. The list is a record of what each
- * name ran, kept after the names leave `package.json`, for `scripts rewrite` and the Bash hook's answer.
+ * The 97 root scripts that leave the root `package.json`, each with the line that runs its command from the root, as
+ * the Commands page's table of the root's scripts said before they left (each row names the command its line runs).
+ * `preview` is not among them: `start` takes its place. The list is a record of what each name ran, kept after the
+ * names leave, for `scripts rewrite` and the Bash hook's answer.
  *
  * @packageDocumentation
  */

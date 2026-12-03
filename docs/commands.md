@@ -555,7 +555,7 @@ The root scripts that go, and the commands that take their place
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep scripts rewrite` | Make each mention of a root script that goes (`bun run docs:check`) the line that runs its command from the root (`bun run beep docs check`), in the files given, from the repository's root. The 97 names and their commands are `RemovedScripts.data.ts`. A `--` that handed the script its words goes, and one its command hands on to turbo stays; where a text named the command again in brackets beside the mention, the brackets go. Without `--write` it names each file and how many mentions it holds; with it, it writes them. It is the codemod of goals/root-scripts' step 7: a sweep is its output alone (`docs/standards/sweeps.md`). |
+| `bun run beep scripts rewrite` | Make each mention of a root script that goes (`bun run docs:check`) the line that runs its command from the root (`bun run beep docs check`), in the files given, from the repository's root. The 97 names and their commands are `RemovedScripts.data.ts`. A `--` that handed the script its words goes, and one its command hands on to turbo stays; where a text named the command again in brackets beside the mention, the brackets go. Without `--write` it names each file and how many mentions it holds; with it, it writes them. It is the codemod of the sweeps that rename them: a sweep is its output alone (`docs/standards/sweeps.md`). |
 
 ### `bun run beep vendor`
 

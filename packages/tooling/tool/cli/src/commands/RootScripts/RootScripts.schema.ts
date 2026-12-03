@@ -1,5 +1,5 @@
 /**
- * The root scripts that go (goals/root-scripts, step 8) and the command each one ran, as data: what `scripts rewrite`
+ * The root scripts that leave the root `package.json` and the command each one ran, as data: what `scripts rewrite`
  * writes in place of a mention of one, and what the Bash hook answers a removed name with. What a rewrite of a file
  * finds is a finding of its own.
  *
