@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
@@ -43,6 +44,32 @@ describe("the check runner", () => {
           path: "sh",
           message: expect.stringMatching(/^sh ended without an exit code, stopped by a signal: /)
         })
+      })
+    )
+  )
+
+  it.effect("takes as its own the one of two records that appeared whose command names the tasks it asked for", () =>
+    inTree(
+      { ".turbo/runs/.keep": "" },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const record = (command: string) =>
+          `{"execution":{"exitCode":0,"attempted":1,"failed":0,"command":"${command}"},"tasks":[]}`
+        // Two runs end side by side, as `check laws` runs its longest laws beside the rest: this one asked for `lawA`.
+        // `sh -c` gives the words after the script as $0, $1, …: $4 is the runner's own `--log-file=<path>`.
+        const script = A.join(
+          [
+            `printf '%s' '${record("turbo run lawA --continue=always")}' > .turbo/runs/a.json`,
+            `printf '%s' '${record("turbo run lawB --continue=always")}' > .turbo/runs/b.json`,
+            `printf 'own log' > "\${4#--log-file=}"`
+          ],
+          "; "
+        )
+        yield* checkRun(["sh", "-c", script, "run", "lawA"])
+        const own = yield* repo.text(repo.join(repo.root, ".turbo/runs/a.log"))
+        expect(own).toBe("own log")
+        const other = yield* repo.exists(repo.join(repo.root, ".turbo/runs/b.log"))
+        expect(other).toBe(false)
       })
     )
   )
