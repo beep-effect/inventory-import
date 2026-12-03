@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
@@ -39,38 +40,48 @@ const CutText = S.Literals([CUT, "cut"])
  */
 export const isCut = S.is(CutText)
 
-/**
- * Whether the sealed histories agree, treating the old spelling of the terminal sentinel as the same history.
- *
- * **Details**
- *
- * The rest of the lock text must match byte for byte. Walk the length-prefixed frames to confirm the final
- * three characters stand alone as the sentinel and do not belong to a level's flags, label, step or author.
- *
- * @category predicates
- */
-export const sameSealedHistory = ({ left, right }: { readonly left: string; readonly right: string }): boolean => {
-  if (left === right) return true
-  const cutAt = left.length - CUT.length
-  if (
-    cutAt < 0 ||
-    left.length !== right.length ||
-    !isCut(Str.slice(cutAt)(left)) ||
-    !isCut(Str.slice(cutAt)(right)) ||
-    Str.slice(0, cutAt)(left) !== Str.slice(0, cutAt)(right)
-  )
-    return false
+const earlierCut = "cut"
+
+const canonicalHistory = (text: string): string => {
+  if (!Str.endsWith(earlierCut)(text)) return text
+  const cutAt = text.length - CUT.length
   const header = /-?[0-9]+:-?[0-9]+:([0-9]+):([0-9]+):([0-9]+):([0-9]+):/y
   let at = 0
   while (at < cutAt) {
     header.lastIndex = at
-    const parts = header.exec(left)
-    if (parts === null) return false
-    const next = header.lastIndex + Number(parts[1]) + Number(parts[2]) + Number(parts[3]) + Number(parts[4])
-    if (!Number.isSafeInteger(next) || next > cutAt) return false
+    const parts = O.fromNullOr(header.exec(text))
+    if (O.isNone(parts)) return text
+    const [, by, step, label, flags] = parts.value
+    const next = header.lastIndex + Number(by) + Number(step) + Number(label) + Number(flags)
+    if (!Number.isSafeInteger(next) || next > cutAt) return text
     at = next
   }
-  return at === cutAt
+  return at === cutAt ? Str.slice(0, cutAt)(text) + CUT : text
+}
+
+/**
+ * History text as read from a row, an undo, or an earlier snapshot.
+ *
+ * **Details**
+ *
+ * A length-prefixed frame is copied byte for byte. Only a lowercase terminal sentinel after all complete frames
+ * is rewritten, so the lock compares the same text if the two sides were written with different sentinel spellings.
+ *
+ * @category models
+ */
+export const SealedHistoryText = S.String.pipe(
+  S.decodeTo(S.String, {
+    decode: SchemaGetter.transform(canonicalHistory),
+    encode: SchemaGetter.transform(canonicalHistory)
+  }),
+  S.annotate({
+    identifier: "SealedHistoryText",
+    description: "History text as read from a row, an undo, or an earlier snapshot."
+  })
+)
+export type SealedHistoryText = typeof SealedHistoryText.Type
+export declare namespace SealedHistoryText {
+  export type Encoded = string
 }
 
 /**
@@ -82,7 +93,7 @@ export const sameSealedHistory = ({ left, right }: { readonly left: string; read
  * @category models
  * @since 0.0.0
  */
-export const Below = S.String.check(S.isMaxLength(MOST_BELOW)).annotate({
+export const Below = SealedHistoryText.check(S.isMaxLength(MOST_BELOW)).annotate({
   description: "A sealed history as a command brings it: at most MOST_BELOW characters"
 })
 export type Below = typeof Below.Type
@@ -197,7 +208,7 @@ export const BelowStateFromText = S.Union([
       encode: SchemaGetter.transform((): typeof CUT => CUT)
     })
   ),
-  S.String.check(S.isPattern(/^-?[0-9]/, { expected: "a seal, which starts with a number" })).pipe(
+  SealedHistoryText.check(S.isPattern(/^-?[0-9]/, { expected: "a seal, which starts with a number" })).pipe(
     S.decodeTo(SealedBelow, {
       decode: SchemaGetter.transform((seal: string) => ({ kind: "Sealed" as const, seal })),
       encode: SchemaGetter.transform(({ seal }: SealedBelow.Encoded) => seal)

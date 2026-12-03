@@ -3202,7 +3202,7 @@
       "kind": "Check",
       "file": "src/Review/commands/UndoGroup.command.ts",
       "anchors": ["Effect.fn(\"UndoingGroup.decide\")"],
-      "old": "    if (\n      group.state.by !== actor.memberId ||\n      group.state.change !== cmd.undo ||\n      ActStanding.guards.undone(group.state.standing)\n    ) {\n      return yield* NotYourStep.make({})\n    }\n",
+      "old": "    if (\n      group.state.by !== actor.memberId ||\n      group.state.change !== cmd.undo ||\n      ActStanding.guards.Undone(group.state.standing)\n    ) {\n      return yield* NotYourStep.make({})\n    }\n",
       "new": "",
       "proof": "test/UndoingGroup.prove.test.ts",
       "expect": "Rule",
