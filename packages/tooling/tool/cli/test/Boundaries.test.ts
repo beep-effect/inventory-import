@@ -1469,6 +1469,48 @@ describe("laws boundaries", () => {
       })
     )
 
+    // TB-4, "Not built yet": the law reads what a file writes, not what it loads through another file of its own
+    // package, and a driver's browser half binds a web package only. Both pass in the app's browser code today; the
+    // rule that closes them waits on Benjamin, and this test turns red when it is built.
+    it.effect(
+      "does not yet refuse a host's adapter or a driver's server half in the app's browser code",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const report = yield* inTree(
+          {
+            ...base,
+            "package.json": root,
+            "packages/catalog/host/package.json": json({
+              name: "@x/catalog-host",
+              beep: { family: "context", context: "catalog", layer: "host" },
+              exports: { "./ItemStore.adapter": "./src/ItemStore.adapter.ts" }
+            }),
+            "packages/drivers/d1/package.json": json({
+              name: "@beep/d1",
+              beep: { family: "drivers" },
+              exports: { "./Drizzle": "./src/Drizzle.service.ts" }
+            }),
+            "packages/drivers/better-auth/package.json": json({
+              name: "@beep/better-auth",
+              beep: { family: "drivers" },
+              exports: { "./Drizzle": "./src/Drizzle.service.ts" }
+            }),
+            "apps/shop/package.json": json({
+              name: "@x/shop",
+              dependencies: {
+                "@x/catalog-host": "workspace:*",
+                "@beep/d1": "workspace:*",
+                "@beep/better-auth": "workspace:*"
+              }
+            }),
+            "apps/shop/src/web/Preload.browser.ts":
+              'import "@x/catalog-host/ItemStore.adapter"\nimport "@beep/d1/Drizzle"\nimport "@beep/better-auth/Drizzle"\n'
+          },
+          checked
+        )
+        expect(printed(report)).toEqual(["out: check-boundaries OK  7 workspaces"])
+      })
+    )
+
     // Benjamin, by dialog, 2026-12-03: the app's server tests (step 8's parity test) and the model Worker's source (step
     // 9's Alchemy Better Auth layer) may import Drizzle and a host's tables, and no wider.
     it.effect(

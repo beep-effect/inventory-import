@@ -21,5 +21,10 @@ option first, and chose it.
   (`Catalog.host.ts`, `ModelServices.layer.ts`, `SignIn.layer.ts`) and 1 in `apps/model/test/support/signIn.ts`.
   The answer's three places would refuse all 28, and no product code is moved to reach a law, so where else the app
   may import a host is asked of him before the law is built.
+- Not covered by this answer: a file of `@beep/d1` or `@beep/better-auth` other than the browser half
+  (`@beep/better-auth/Client`, `/ClientSchema`), such as `@beep/d1/Drizzle`, loads Drizzle through another file of
+  its own package too. The law keeps it out of a web package, not out of the app's browser code, so refusing host
+  imports alone leaves it open; whether the app's browser code is held to the browser half as well is asked of him
+  with the places.
 - Lands with: [goals/drizzle](../../../goals/drizzle/PLAN.md), once the places are answered.
 - Reverse: keep the law at tables and relations (`TableOutside` in `laws boundaries`).

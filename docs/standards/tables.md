@@ -102,7 +102,9 @@ write instead. Outside those places the app imports no host's `.table.ts` or `.r
 imports only `@beep/better-auth/Client` and `/ClientSchema` of those two drivers. It starts at zero. Not built yet:
 the rule that the app imports no other file of a host outside its server side, so a host's adapter, which loads
 Drizzle through another file of its own package, is not refused in the app's browser code; it waits on the places
-above.
+above. Nor is a file of `@beep/d1` or `@beep/better-auth` that loads Drizzle the same way, such as
+`@beep/d1/Drizzle`: the rule of a driver's browser half holds for a web package, not for an app, and refusing host
+imports does not close it.
 
 ### TB-5. Stored names stay, and a migration folder is named
 
