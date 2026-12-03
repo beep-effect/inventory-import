@@ -931,3 +931,514 @@ the headless browser at 1440 px on a dev server of this branch (port 5177, plain
 Not seen on screen: the Match step (both sample files go straight to Review), the Items sort and filter menus as
 chunks of their own, the Reload button pressed, phone width, a build. Whether Items kept a typed search across pages
 on `main` was not compared; the search is an atom's, and the page was a different component before this change too.
+
+## Pull request C: `Activity/` and `Assistant/`
+
+On `ui-grammar/step-12-c-activity-assistant`, cut at `db565eec` (pull request A's head, with `main` merged in, while
+A waited on its checks). Built by several sessions in four commits, each described below: C1 (`3f1bac988`, the
+Activity page's two lists into the `Activity/` module), C2 (`3a1cf898c`, the table view's values and rules and
+`AnsweredBy.rules`), C3 (`9dd5bb2d0`, `Conversation.state`) and C4 (`9ed5a46ce`, `TableAssistant`, `askAssistant` and
+`useTableView`). A last commit holds the fixes the two reviews asked for ("Review fixes", at the end).
+
+### The build before anything moved
+
+`bun run build` in `apps/inventory` at `db565eec`, exit 0: 65 JavaScript chunks. The two this part touches:
+`ActivityPage.screen` 6.50 kB and `PastImports.screen` 2.30 kB (the list's own chunk, shared by the Activity page and
+the import's first screen).
+
+### What was built (C1)
+
+One commit. Each list became a component, the cells it draws as JSX, a table of constants, its atoms and, for the
+decisions, its rules, in the shape step 11 gave `AuditEvents/` in access-web.
+
+| Was | Is now | Git |
+| --- | --- | --- |
+| `src/PastImports.screen.tsx` | `src/Activity/PastImports.data.ts` (`pastImportStatusWords`, was `statusWords`; `pastImportColumns`, `pastImportColumnsShort`, `pastImportsCaption`) | rename (`git mv`, then rewritten) |
+| | `src/Activity/PastImportsTable.component.tsx` (`PastImportsTableFile`, `PastImportsTableStatus`, `PastImportsTableWhen`, each with its Props; private `PastImportsTableDate`, was `ConfirmedDate`) | added |
+| | `src/Activity/PastImports.atoms.ts` (`pastImportRows`; `pastImportColumnList`, was the private `pastImportColumnsAtom`; `pastImportShortColumnList`, was `pastImportColumnsShortAtom`) | added |
+| | `src/Activity/PastImports.component.tsx` (`PastImports`, was `PastImportsList`, and `PastImportsProps`) | added |
+| `src/ImportDecisions.screen.tsx` | `src/Activity/ImportDecisionsTable.data.ts` (`importDecisionColumns`) | added (git sees the old file deleted: the header and the cells left it) |
+| | `src/Activity/ImportDecisionsTable.component.tsx` (`ImportDecisionsTableSku`, `...Change`, `...Source`, `...File`, `...When`, each with its Props; private `ImportDecisionsTableDate`, was `DecisionDate`) | added |
+| | `src/Activity/ImportDecisions.data.ts` (`importDecisionSourceWords`, was `sourceWords`; `importDecisionsCaption`) | added |
+| | `src/Activity/ImportDecisions.rules.ts` (`proposedBy`, `decidedBy`, `confidenceOf`, each private before) | added |
+| | `src/Activity/ImportDecisions.atoms.ts` (`importDecisions`; `importDecisionRows`, private before; `importDecisionColumnList`, was the private `importDecisionColumnsAtom`) | added |
+| | `src/Activity/ImportDecisions.component.tsx` (`ImportDecisions`) | added |
+
+Importers rewritten, each once, to its final path:
+
+- `apps/inventory/src/web/pages/ActivityPage.screen.tsx` (the one reader outside the package): six imports from
+  `Activity/*.atoms`, `*.component` and `*.data`, `<PastImportsList>` drawn as `<PastImports>`, and its header's
+  pointer to the decisions list.
+- `src/UploadStep.screen.tsx`: `pastImportRows` and `pastImportShortColumnList` from `./Activity/PastImports.atoms.ts`.
+  Its own local `PastImports` (the first screen's short list) stays for pull request E.
+- No test, document, skill reference (`rg --hidden`), `vi.mock`, `vi.doMock`, dynamic import or vite config named the
+  two files or their keys. `goals/contexts/PLAN.md` and the explorations name the old files as history and were left.
+
+The keys:
+
+- `./PastImports` and `./ImportDecisions` go, in the same commit that rewrote their one reader.
+- `./*.data` is opened: the app's Activity page reads both lists' columns and captions for its skeletons. With it open,
+  `test/Draft/DraftHolds.test.ts` had to read `@inventory/catalog-web/Draft/DraftHolds.data` instead of a relative path
+  (IM-4).
+- `beep.modules` gains `Activity`. `bun run beep laws encoded --write` was run after the keys changed.
+
+New tests, `test/Activity/PastImports.test.ts` and `test/Activity/ImportDecisions.test.ts`: no test read either list
+before. They were written first, against the old files and their old keys, and passed there; then the files were split
+and the tests' imports re-pointed, and they passed unchanged. They pin every column's id, label, width, alignment,
+facet, search and sort, each value, cell (as markup) and title for an import of each status and for a value a rule
+applied, a proposal accepted and a value typed; the status pill's tone; the first screen's four columns; the "N older
+imports are not listed" line; the props each list hands `ListTable`; the decisions' row keys; and the rows read from
+the server (none until the answer comes).
+
+### The ledger lines (C1)
+
+| Ledger | Before | After |
+| --- | --- | --- |
+| `atom-builds` | 10 lines, 49 places | 8, 44 |
+| `block-files` | 57 lines, 107 places | 55, 99 |
+| `component-names` | 8 lines, 40 places | 6, 37 |
+| `fast-refresh` | 8 lines, 31 places | 6, 23 |
+| `module-folders` | 51 lines | 49 |
+| `pattern-keys` | 22 lines | 20 |
+| `props-types` | 12 lines, 15 places | 11, 14 |
+| `words` | 10 lines, 17 places | 8, 15 |
+
+- Fell: `PastImports.screen.tsx` (atom-builds 3, block-files 5, component-names 2, fast-refresh 5, module-folders 1,
+  pattern-keys 1, props-types 1, words 1) and `ImportDecisions.screen.tsx` (atom-builds 2, block-files 3,
+  component-names 1, fast-refresh 3, module-folders 1, pattern-keys 1, words 1). The new files break none of these
+  laws.
+- The defaults baseline, carried with `from` (`defaults-baseline.json`), each place where it landed:
+  - `PastImports.screen.tsx` `[1, 0, 0, 0]` (the rows' `O.match` that gives the imports back) went to
+    `Activity/PastImports.atoms.ts`, carried `[1, 0, 0, 0]`. Git sees the screen renamed to `PastImports.data.ts`,
+    which holds none.
+  - `ImportDecisions.screen.tsx` `[3, 0, 0, 0]` went to three files, each carried `[1, 0, 0, 0]`: `decidedBy`'s name
+    or "Not recorded" to `Activity/ImportDecisions.rules.ts`, the basis column's basis or how-words to
+    `Activity/ImportDecisionsTable.data.ts`, and the rows' `O.match` to `Activity/ImportDecisions.atoms.ts`.
+  - No place was respelled: each `O.match` is the line it was.
+
+### What was proven (C1)
+
+Each change below was made once on the moved code, run, seen to fail, and undone:
+
+- Taken back's pill given the success tone: "gives the status pill the tone of each status" failed.
+- The first screen's columns without the status: "keeps the first screen's few columns" failed.
+- The older-imports line saying "import is" for 2 instead of 1: the list's props test failed.
+- The past rows always empty, and the decisions' rows always empty: each list's rows test failed.
+- The file link pointing at the review step: the columns test failed.
+- `decidedBy` saying "Person" for a rule's value; `importDecisionSourceWords` saying "AI" for the model; "taken back"
+  respelled; the basis of a typed value left empty: the decisions' columns test failed each time.
+- An empty "was" drawn as "(empty)": the columns test failed once it read the struck-through value whole (its first
+  version only looked for the word "empty", and passed; it was tightened before the commit).
+- A decision's row key without its part: the props test failed.
+
+`bun run check:changed` passed before the commit: catalog-web 624 tests in 73 files, the app 246 in 48.
+`bun run beep check laws` passed (74 tasks) once `DraftHolds.test.ts` read the data key. `bunx fallow architecture
+--cycles` found no cycle. `tsrs` passed for catalog-web (source and tests) and the app.
+
+### The build after (C1)
+
+`bun run build` in `apps/inventory` after C1, exit 0: 65 chunks, the before list but for two lines.
+`PastImports.screen` 2.30 kB is now `PastImports.atoms` 1.87 kB (the list's table, words and atoms, still shared by the
+Activity page and the import's first screen), and `ActivityPage.screen` grew from 6.50 to 7.03 kB, since
+`PastImports.component` is read by the Activity page alone and Rollup put it there. Together 8.80 kB became 8.90 kB.
+No chunk appeared or went, and every other chunk kept its size.
+
+### Not checked (C1)
+
+- Not seen on screen: this session started no dev server.
+- `bun run check` (the full check) was not run.
+- The first screen's short list of past imports is not drawn by a test; its atoms are the ones the new test reads.
+
+### What differs from the plan (C1)
+
+- The decisions' columns are in `ImportDecisionsTable.data.ts`, not `ImportDecisions.data.ts`. The rules read the
+  source words from the data file, and the columns read the rules, so one data file would have made an import cycle
+  (data, rules, data). `ImportDecisions.data.ts` keeps the words and the caption; the Activity page reads the columns
+  from the table's data file.
+- `PastImportsTableStatus` takes the status's words and tone (`{ words, tone }`), not the row, for the same reason:
+  read from the row it would import the data file that names it.
+- The decisions' row cell ("14 · 2") stays an arrow in the columns: it draws text, not JSX, so it is no component.
+  The plan named `ImportDecisionsTableRow`.
+- `ImportDecisions` takes no props, so it has no `ImportDecisionsProps`; `importDecisionAnswer` stays private, as
+  `pastImportsAnswer` does.
+- The cells' `when` is read from `@inventory/ui/Dates.rules`, which `internal/format.tsx` only handed on.
+- `DraftHolds.test.ts` changed: opening `./*.data` made its relative import one the imports law refuses.
+
+### What was built (C2)
+
+One commit: the table view's shapes and rules, and the line that says who answered, into the `Assistant/` module.
+
+| Was | Is now | Git |
+| --- | --- | --- |
+| `src/internal/view.ts` | `src/Assistant/ViewPatch.rules.ts` (`describe`, `applyChange`, `revert`, `applyAll`, `revertAll`, `overtaken`, `takeBack`, type `Kept`; private `labelOf`, `valueSentence` (was `valueWords`), the in-memory `Target` and its readers) | rename (`git mv`, then the shapes and the words taken out) |
+| | `src/Assistant/values/Sort.value.ts` (`Sort`) | added |
+| | `src/Assistant/values/ViewFilter.value.ts` (`ViewFilter`) | added |
+| | `src/Assistant/values/ViewState.value.ts` (`ViewState`) | added |
+| | `src/Assistant/values/FilterRestore.value.ts` (`FilterRestore`, private before, with its type and `Encoded`) | added |
+| | `src/Assistant/values/Patch.value.ts` (`Patch`; `StoredPatch` and `PatchModel` stay private) | added |
+| | `src/Assistant/ViewPatch.data.ts` (`operatorWords`, private before) | added |
+| `src/internal/answeredBy.ts` | `src/Assistant/AnsweredBy.rules.ts` (`answeredByLine`); the hand-on of the contract's `modelSentences` and `ModelTrouble` is dropped | `git mv`; git sees a rename (`git show --stat -M 3a1cf898c`: `src/{internal/answeredBy.ts => Assistant/AnsweredBy.rules.ts}`, 14 lines changed) |
+| `test/tableView.test.ts` | `test/Assistant/tableView.test.ts` | rename |
+
+Every schema was moved as it was written: no identifier, annotation or encoded field changed. The stored `Patch` text
+is pinned by `tableView.test.ts` (the old filter patches, the `isBetween` filter, the JSON schema's descriptions) and
+`StoredConversation.test.ts` (the whole conversation as text), both of which passed before and after.
+
+Importers rewritten, each once, to its final path:
+
+- `apps/inventory/src/web/web.main.tsx`: `modelSentences` from `@inventory/catalog-contract/Answer/AiUnavailable.rejection`,
+  the contract's own file, which `internal/answeredBy.ts` only handed on (the same object).
+- `src/TableAssistant.screen.tsx` (4 lines: the rules and three values), `src/ItemsPage.screen.tsx` (`ViewState`),
+  `src/Conversation.state.ts` (the rules, `Patch`, `ViewState`): relative paths into `./Assistant/`.
+- Tests: `test/Conversation.test.ts` (`answeredByLine` through `./*.rules`, `Patch` by relative path),
+  `test/StoredConversation.test.ts` (four values by relative path), `test/TableAssistant.test.ts` (`ViewFilter` by
+  relative path), `test/Assistant/tableView.test.ts` (the rules through `./*.rules`, four values by relative path).
+  The values are read by relative path because `./*.value` stays closed: nothing outside the package reads one.
+- `docs/kit.md` lines 27 and 267 name the new files. `docs/standards/errors.md` names `answeredByLine` without a path
+  and was left. No `vi.mock`, `vi.doMock`, dynamic import, vite config or skill reference (`rg --hidden`) named the
+  files or keys.
+
+The keys `./TableViewState` (4 readers, all tests) and `./AnsweredByWords` (the app's `web.main.tsx` and one test) go
+in the same commit. `beep.modules` gains `Assistant`. `bun run beep laws encoded --write` was run.
+
+### The ledger lines (C2)
+
+| Ledger | Before | After |
+| --- | --- | --- |
+| `block-files` | 55 lines, 99 places | 53, 97 |
+| `module-folders` | 49 lines | 48 |
+| `pattern-keys` | 20 lines | 18 |
+| `words` | 8 lines, 15 places | 7, 13 |
+
+- Fell: `internal/view.ts` (block-files 1, pattern-keys 1, words 2), `internal/answeredBy.ts` (block-files 1,
+  pattern-keys 1), `test/tableView.test.ts` (module-folders 1). The new files break none of these laws.
+- The defaults baseline: `internal/view.ts` `[4, 0, 0, 0]` goes, carried with `from` to
+  `Assistant/values/Patch.value.ts` `[1, 0, 0, 0]` (the decode's `O.match(columnFilters, { onNone: A.empty, ... })`)
+  and `Assistant/ViewPatch.rules.ts` `[3, 0, 0, 0]` (the three `O.match` lines of `applyChange` and `revert`). No
+  place was respelled.
+- `bun run beep laws defaults` says four files hold fewer places than their lines; none is a file of this pull request
+  (`Workspace.component.tsx`, access-web's `Session.atoms.ts` and `SignIn.rules.ts`, the host's `importRows.ts`), so
+  they were left for their owners.
+
+### What was proven (C2)
+
+A new test came first: "each change in the past tense" in `tableView.test.ts`, every operator in its words with its
+values, a yes-or-no column's Yes and No, a column the catalog does not name, no value, each order, search, column and
+clear. It was written against `internal/view.ts` through the old key and passed there, then moved with the file. A
+second new test, "a filter on a column the table does not describe" (a text filter of the first value, an empty one
+when none is given), was written after the move: breaking `ViewFilter`'s two constructor defaults showed no test held
+them.
+
+Each change below was made once on the moved code, run, seen to fail, and undone:
+
+- `operatorWords` saying "is under" for `lt`: the operator test failed.
+- `valueSentence` giving No for "true", and "and" for "or" in a list: the two new words tests failed.
+- `Patch` encoding an all-columns restore as `columnFilters`: the old-filter-patches test failed.
+- `answeredByLine` spelling "Openrouter": `Conversation.test.ts` "who answered, in a line" failed.
+- `ViewFilter`'s default variant "number", and its default value "x": the new unknown-column test failed each time.
+
+`bun run check:changed` passed: catalog-web 627 tests in 73 files, the app 246 in 48, every root law.
+`bunx fallow architecture --cycles` found no cycle. `tsrs` passed for catalog-web's source and tests.
+
+### The build after (C2)
+
+`bun run build` in `apps/inventory` after C1 and after C2, exit 0 both times: 66 lines of JavaScript each (65 chunks
+and the Worker's bundle), the same names. Two sizes moved by 0.01 kB: `ItemsPage.screen` 51.40 to 51.39 kB and
+`ReviewDraft.atoms` 48.51 to 48.50 kB. The table view's rules sit in the Items page's chunk, as before.
+
+### Not checked (C2)
+
+- Not seen on screen: this session started no dev server.
+- `bun run check` (the full check) was not run.
+- No test reads `web.main.tsx`'s `modelSentences`; the type-check holds the import, and it is the object the old file
+  handed on.
+
+### What differs from the plan (C2)
+
+- `FilterRestore` has a value file of its own (`values/FilterRestore.value.ts`). It was private to `view.ts`, but both
+  `Patch` and the rules (`applyChange`, `revert`) build and read it, so it is a shape another file imports. The plan
+  listed four value files, not five.
+- `valueSentence` stays private: nothing outside the rules file reads it. `operatorWords` is exported, since the rules
+  read it from the data file.
+- The defaults line of `view.ts` was carried with `from` to both files rather than followed by the rename, as C1 did
+  for its screen.
+
+### What was built (C3)
+
+One commit: the assistant's kept conversation into `Assistant/`. `Conversation.state.ts` was no machine (it read and
+wrote the browser's storage), so by the decision of 2026-11-29 ("a web state file has one shape", its finding on this
+file) it becomes values, rules and a browser file, and no `.state.ts` is left of it. Nothing of it needed the five
+names (`State`, `Message`, `Intent`, `initial`, `update`) or the decisions of 2026-12-03 on `update` and guards:
+there is no transition, and its one predicate, `lastAnsweredByRules`, reads a list of entries, not a state, so it
+went to the rules with the other two functions.
+
+| Was | Is now | Git |
+| --- | --- | --- |
+| `src/Conversation.state.ts` | `src/Assistant/Conversation.browser.ts` (`readConversation`, `writeConversation`; the private decoders and the storage holder) | `git mv`, then the shapes and the rules taken out; the commit shows a delete and an add, since most of the file left |
+| `src/TableAssistant.screen.tsx` (`keptVisibility` only) | `src/Assistant/Conversation.browser.ts` (`keptVisibility`: the columns a kept conversation left, read from storage for the Items table's first state) | moved |
+| | `src/Assistant/values/Applied.value.ts` (`Applied`) | added |
+| | `src/Assistant/values/Entry.value.ts` (`Entry`, with its static `undo`) | added |
+| | `src/Assistant/values/Conversation.value.ts` (`Conversation`, `emptyConversation`) | added |
+| | `src/Assistant/values/ConversationFromV1.value.ts` (`ConversationFromV1`; `EntryV1`, `ConversationV1`, `LegacyRules`, `answeredByV1` and `fromV1` private) | added |
+| | `src/Assistant/Conversation.rules.ts` (`answererName`, `lastAnsweredByRules`, `conversationKey`) | added |
+| `test/Conversation.test.ts` | `test/Assistant/Conversation.test.ts` | rename |
+| `test/StoredConversation.test.ts` | `test/Assistant/StoredConversation.test.ts` | rename |
+
+The stored key (`progressKey({ ...scope, screen: \`assistant:${table}\` })`), the version tag 2, every field and
+annotation, and the version 1 reading are moved as they were written. `StoredConversation.test.ts` pins the key and
+the whole record as text, and `Conversation.test.ts` the version 1 reading; both passed before and after.
+
+Importers rewritten, each once, to its final path:
+
+- `src/TableAssistant.screen.tsx`: its two named picks from the state file became six imports from
+  `./Assistant/Conversation.browser.ts`, `Conversation.rules.ts` and three values; it no longer exports
+  `keptVisibility`, nor imports `ProgressScope`.
+- `src/ItemsPage.screen.tsx`: `keptVisibility` from `./Assistant/Conversation.browser.ts`.
+- Tests: `test/Assistant/Conversation.test.ts` and `StoredConversation.test.ts` (the rules through `./*.rules`; the
+  browser file and the values by relative path, since `./*.browser` and `./*.value` stay closed: nothing outside the
+  package reads them), `test/TableAssistant.test.ts` (left in place for C4; `conversationKey` through `./*.rules`,
+  `writeConversation` and `emptyConversation` by relative path), `test/Draft/RefusedStorage.test.ts` (it read the
+  state file whole as `ConversationState`; now three names by relative path).
+- `docs/kit.md` line 267 and `.claude/agents/domain.md` line 318 name the browser file. No `vi.mock`, `vi.doMock`,
+  dynamic import, vite config or skill reference under `.agents/` named the file or the key.
+
+The key `./Conversation` (4 test readers) goes in the same commit. `./*.state` stays open for `Upload.state.ts` and
+`Draft/Draft.state.ts`. `bun run beep laws encoded --write` was run.
+
+### The ledger lines (C3)
+
+| Ledger | Before | After |
+| --- | --- | --- |
+| `block-files` | 53 lines, 97 places | 49, 86 |
+| `fast-refresh` | 6 lines, 23 places | 6, 22 |
+| `module-folders` | 48 lines | 45 |
+| `pattern-keys` | 18 lines | 17 |
+
+- Fell: `Conversation.state.ts` (block-files 5, module-folders 1, pattern-keys 1), `test/Conversation.test.ts` and
+  `test/StoredConversation.test.ts` (block-files 1 and module-folders 1 each), `test/TableAssistant.test.ts`
+  (block-files 1: it named picks from the state file). `TableAssistant.screen.tsx` was lowered from 9 to 6 in
+  block-files (the two picks, and `keptVisibility`, a function a screen file may not export) and from 7 to 6 in
+  fast-refresh (`keptVisibility` again); its other lines wait for C4. The new files break none of these laws.
+- The defaults baseline: `Conversation.state.ts` `[1, 0, 0, 0]` (the `O.match` that gives back an empty conversation
+  when none can be read) went to `Assistant/Conversation.browser.ts`, carried `[1, 0, 0, 0]` with `from`. No place was
+  respelled.
+
+### What was proven (C3)
+
+A new test, "undoing a request" in `Conversation.test.ts`: a change the person removed is not taken back again when
+its request is undone, even after the person changed the same part of the table by hand. Breaking `Entry.undo` so that
+it took back removed changes showed no test held this; the test was written after the move, on code moved line for
+line, and it failed on the break.
+
+Each change below was made once on the moved code, run, seen to fail, and undone:
+
+- The key's screen `assistants:` for `assistant:`: "is kept under the person's scope and the table's name" failed.
+- `answererName` saying "rules", and `lastAnsweredByRules` reading the model's case: the two "who answered the
+  assistant" tests failed.
+- A conversation that cannot be read not erased: "starts empty and is erased" failed.
+- Version 1 not read, and a version 1 "Rules" not told from a model: "a conversation kept as version 1" failed.
+- The version tag 3: the version 1 test and two stored-text tests failed.
+- `Applied`'s `removed` defaulting to true: "undoes a request in reverse and keeps ... the saved removal flags"
+  failed.
+- `keptVisibility` reading another table's key: `TableAssistant.test.ts` "hides and shows columns for the person in
+  the organization it was asked in, and for nobody else" failed.
+
+`bun run check:changed` passed before the commit: catalog-web 629 tests in 73 files, the app 246 in 48, every root
+law. `bunx fallow architecture --cycles` found no cycle;
+`Entry.value.ts` reads `ViewPatch.rules.ts`, which reads only the view's values, so the imports run one way. `tsrs`
+passed for catalog-web's source and tests.
+
+### The build after (C3)
+
+`bun run build` in `apps/inventory`, exit 0: the same 66 lines as after C1 and C2, the same names. Against C1,
+`ItemsPage.screen` is 51.39 kB (was 51.40) and `ReviewDraft.atoms` 48.50 kB (was 48.51); every other chunk kept its
+size. The conversation's code sits in the Items page's chunk, as before.
+
+### Not checked (C3)
+
+- Not seen on screen: this session started no dev server.
+- `bun run check` (the full check) was not run.
+
+### What differs from the plan (C3)
+
+- The version 1 reading is its own value file, `ConversationFromV1.value.ts`, not private to `Conversation.value.ts`:
+  the browser file decodes with it, so it is a shape another file imports.
+- `keptVisibility` moved here, in C3, with the browser file it reads through, not in C4 with the screen. The plan
+  gives it the browser file too; only the part differs.
+
+### What was built (C4)
+
+One commit: the table assistant's screen into the `Assistant/` module, its one request out of `Items.atoms`, and
+`useTableView` renamed `tableView`.
+
+| Was | Is now | Git |
+| --- | --- | --- |
+| `src/TableAssistant.screen.tsx` | `src/Assistant/TableAssistant.component.tsx` (`TableAssistant` and `TableAssistantProps`, which was an inline type; private `TablePrompt`, `readPrompt` and `bringNewest`) | rename (`git mv`, then the rest taken out) |
+| | `src/Assistant/TableAssistant.atoms.ts` (`conversationOf`, `noConversation`, `assistantOf`, `assistantPendingOf` (was the private `assistantPending`), `noPending`, `assistantScreenOf` (was `assistantScreen`), `assistantPresentOf` (was `assistantPresent`), `lastLineOf` (was the private `lastLine`), `noLine`, type `LastLine`, and `askAssistant`; `drawings` and `AssistantUi` stay private) | added |
+| | `src/Assistant/TableAssistant.runtime.ts` (`askingFrom`, `stillAsked`: each reads the registry) | added |
+| | `src/Assistant/TableView.rules.ts` (`tableView`, was `useTableView`; `whoAnswered`, `suggestionsFor`, type `AssistedTable`; the three equivalences and type `TableView` private) | added |
+| | `src/Assistant/values/AssistantScreen.value.ts` (`AssistantScreen`, identifier `"AssistantScreen"`) | added |
+| | `src/Assistant/values/AskedFrom.value.ts` (`AskedFrom`, identifier `"AskedFrom"`) | added |
+| `src/Items.atoms.ts` (`askAssistant` only) | `src/Assistant/TableAssistant.atoms.ts` | moved; `Items.atoms.ts` keeps the rest for pull request I |
+| `test/TableAssistant.test.ts` | `test/Assistant/TableAssistant.test.ts` | rename |
+
+The perKey atoms take the `Of` names the atom-names law asks of an atoms file's exports. Every schema, identifier,
+description and text a person reads was moved as it was written. `askAssistant` is the same `apiRuntime.fn`; it reads
+`ViewRequest` as a type now, and the component still reads it as a value, so nothing new is loaded at import.
+
+Importers rewritten, each once, to its final path or key:
+
+- `src/ItemsPage.screen.tsx` (1 line): `TableAssistant` from `./Assistant/TableAssistant.component.tsx`.
+- `apps/inventory/test/web/session.test.ts` (1 line, a dynamic `import()`): `@inventory/catalog-web/Assistant/TableAssistant.atoms`
+  for `assistantOf`.
+- `test/Assistant/TableAssistant.test.ts`: the atoms, the runtime and the rules through `./*.atoms`, `./*.runtime` and
+  `./*.rules`; the values and the browser file by relative path (`./*.value` and `./*.browser` stay closed).
+- `useTableView` had no reader in the app: its one reader outside the file was this test. The plan's "1 app line" was
+  written before the app stopped reading it.
+- `docs/kit.md:267`, `docs/architecture.md:301` and `.claude/agents/frontend.md:46` name the component file. No `vi.mock`,
+  `vi.doMock`, vite config or skill reference under `.agents/` (`rg --hidden`) named the file, its key or the moved
+  names. `docs/architecture.md:241` names `TableAssistant` as the server's service in a diagram and was left.
+
+The key `./TableAssistant` (2 readers: the test and `session.test.ts`) goes in the same commit. No key is opened:
+`./*.atoms`, `./*.runtime` and `./*.rules` were already open, and `./*.data` since C1. `Assistant` was already in
+`beep.modules` (C2). `bun run beep laws encoded --write` was run.
+
+### The ledger lines (C4)
+
+| Ledger | Before | After |
+| --- | --- | --- |
+| `atom-builds` | 8 lines, 44 places | 7, 35 |
+| `block-files` | 49 lines, 86 places | 48, 80 |
+| `fast-refresh` | 6 lines, 22 places | 5, 16 |
+| `module-folders` | 45 lines | 43 |
+| `pattern-keys` | 17 lines | 16 |
+| `props-types` | 11 lines, 14 places | 10, 13 |
+| `unchecked` | 22 lines, 100 places | 22, 100 |
+| `test-asserts` | 32 lines, 119 places | 32, 119 |
+
+- Fell: `TableAssistant.screen.tsx` (atom-builds 9, block-files 6, fast-refresh 6, module-folders 1, pattern-keys 1,
+  props-types 1) and `test/TableAssistant.test.ts` (module-folders 1). The new files break none of these laws.
+- Re-keyed by the rename git sees, with no `from`: `unchecked` `TableAssistant.screen.tsx` 5 is now
+  `Assistant/TableAssistant.component.tsx` 5 (the `ViewRequest.make` and the four `Entry.make` of the component's
+  `send`, all still there); `test-asserts` `test/TableAssistant.test.ts` 1 is now `test/Assistant/TableAssistant.test.ts` 1.
+- `Items.atoms.ts` stays at 3 in `unchecked`. The plan said `askAssistant` held one of its places and would carry it
+  as `{ places: 6, from: [TableAssistant.screen.tsx, Items.atoms.ts] }`; on this tree it holds none (its three are
+  `ItemQueryParams.make`, `ItemSort.make` and `ItemFilter.make` in `itemsPage`, and the request is built in the
+  component), so nothing is carried and no line changed.
+- The defaults baseline: `TableAssistant.screen.tsx` `[2, 0, 0, 0]` went to `Assistant/TableAssistant.component.tsx`,
+  carried `[2, 0, 0, 0]` with `from`, as C1 to C3 wrote theirs: both places (the `O.match` of `record`'s visibility and
+  the header's `O.match` of the last request) stayed in the component. `laws defaults --write`, run and undone, lowers
+  only the four files of other packages C2 named.
+
+### What was proven (C4)
+
+New tests in `test/Assistant/TableAssistant.test.ts`, written after the move (the shapes were not exported before,
+and `whoAnswered` and `suggestionsFor` were private): a view written only where it changed, and the search only on a
+table that has one; the suggestions for a table's columns, and none but "Clear" when nothing fits; who answered, with
+the rules' reason or the model's note; the identifiers, descriptions and encoded shapes of `AssistantScreen` and
+`AskedFrom`.
+
+Each change below was made once on the moved code, run, seen to fail, and undone:
+
+- `tableView` writing the search on a table with none; writing the sort when it had not changed: the write test failed.
+- "Only" respelled "Just"; a column that cannot be hidden offered to hide: the suggestions test failed.
+- The rules' reason dropped for the model's note: the who-answered test failed.
+- The identifier `"AssistantScreens"`, and `"Asked"` for `"AskedFrom"`: the shapes test failed.
+- `stillAsked` not comparing the drawing: "is not applied once the person has left the table" failed.
+- `assistantPresentOf` not taking its drawing back when it leaves: the same test failed.
+- `assistantOf` made a plain atom, not one member's: the app's `session.test.ts` "is one member's ... gone in another
+  organization" failed, so its dynamic import of the new key is live.
+
+`bun run check:changed` passed before the commit: catalog-web 633 tests in 73 files, the app 246 in 48, every root law.
+`bunx fallow architecture --cycles` found no cycle: the component reads the atoms, the runtime and the rules; the
+runtime reads the atoms and a value; the atoms read the browser file and the values; the rules read the values only.
+`tsrs` passed for catalog-web's source and tests. No package's `mutants/` names a file this part moved.
+
+### The build after (C4)
+
+`bun run build` in `apps/inventory` before and after C4, exit 0 both times: 66 lines of JavaScript each, the same
+names but one. The 3.09 kB chunk Rollup named `collapsible` is now named `CatalogForms.runtime`, the same size: Rollup
+names a shared chunk after one of its modules, and the order it met them in moved. Five chunks grew by 0.01 or 0.02 kB
+(`index` 1,414.01 to 1,414.02, `ImportPage.screen` 58.34 to 58.35, `ReviewStep.screen` 259.07 to 259.08,
+`Workspace.component` 18.59 to 18.60, `ItemsPage.screen` 51.39 to 51.41): each names that chunk, and the new name is
+nine letters longer. The assistant's code stays in the `ItemsPage.screen` chunk, which is lazy as before; it was never
+a chunk of its own, since the Items page imports it statically.
+
+### Not checked (C4)
+
+- Not seen on screen: this session started no dev server.
+- `bun run check` (the full check) was not run.
+- The component itself (the panel drawn, a request sent and applied) is drawn by no test, before or after; the type
+  check holds its imports, and its body moved line for line but for the three renamed atoms and `tableView`.
+
+### What differs from the plan (C4)
+
+- No unchecked place was carried, and `Items.atoms.ts` was not lowered: `askAssistant` holds none on this tree (above).
+- `useTableView` had no app line to rename; only the test read it.
+- `drawings` stays private: only `assistantPresentOf` reads it. `lastLineOf`'s type `LastLine` is exported, since the
+  component's `bringNewest` takes it.
+- `assistantPendingOf`, `assistantScreenOf`, `assistantPresentOf` and `lastLineOf` are the names the plan gave; the
+  old names were the screen's.
+
+### Review fixes
+
+Two reviewers read C1 to C4. What each finding came to:
+
+- The C2 table said the `answeredBy.ts` move showed as a delete and an add. It shows as a rename (above, corrected).
+  Only `ImportDecisions.screen.tsx` (C1, 214 lines deleted) and `Conversation.state.ts` (C3, 225 lines deleted) show
+  as a delete and an add.
+- `Conversation.state.ts` is not a rename git can follow: `git log --follow` and blame on `Conversation.browser.ts`
+  start at `9dd5bb2d0`. No ledger number is touched by it (its lines fell, and the defaults line was carried with
+  `from`), and the moved bodies of `readConversation` and `writeConversation` are the old text. Left as it is; a later
+  split like this one keeps enough of the old text in the renamed file for git's 50% similarity to hold.
+- The pins of `AssistantScreen` and `AskedFrom` were written after the move: both classes were private to the screen,
+  so no test could reach them before. Their text was compared with `db565eec:TableAssistant.screen.tsx` by diff: the
+  fields, the identifiers, the descriptions and the encoded namespaces are the same; only `export` was added.
+- The two tests written after the move, "a filter on a column the table does not describe" (`tableView.test.ts`)
+  and "undoing a request" (`Conversation.test.ts`), were run against `db565eec` in a scratch worktree (removed after),
+  with the old paths (`@inventory/catalog-web/TableViewState`, `@inventory/catalog-web/Conversation`) and their own
+  fixtures: both passed, and both failed once when an expected value was changed.
+- `answeredByLine` has no reader in any source file, before this pull request or after; only
+  `test/Assistant/Conversation.test.ts` reads it, and `docs/kit.md` lists it. The "Answered by the rules" words on the
+  review come from `internal/WhyFlagged.tsx`. Left as it is: this pull request did not make it so, and whether the
+  line comes back on a screen or goes is the kit list's question, not this step's.
+- `Activity/ImportDecisions.data.ts`: the docblock's stray apostrophe is gone, and it reads "The columns are in
+  `ImportDecisionsTable.data.ts`".
+- `test/Activity/PastImports.test.ts` imports the component as `PastImports`; the contract's answer of the same name is
+  now `PastImportsRead` in that test, so the old name `PastImportsList` is gone.
+- No screen was seen by either reviewer or by this commit; the orchestrator's walk is still to do.
+
+### After the merge of main, and the screen check of pull request C
+
+Done by the orchestrating session after the review.
+
+`main` brought the comment-paths law (a comment names code by its identifier, never by a repository path). Three
+comments of this pull request broke it and were rewritten: `Assistant/AnsweredBy.rules.ts` (now "`modelSentences`,
+beside its `AiUnavailable`"), `Assistant/values/Patch.value.ts` (the two tests named in words) and `Items.atoms.ts`
+(the new sentence names `askAssistant`). The ledger line of the moved `internal/answeredBy.ts` (3) is gone: the file
+names no path any more. `Items.atoms.ts` stays at its 1.
+
+Seen in the headless browser at 1440 px on a dev server of this branch (port 5177, plain Vite, a fresh local
+database, no AI key):
+
+- The import's first screen, after one import: "Imported before" with File, Status, Items, When; "items_clean.csv |
+  Imported | 25 | Dec 3, 7:49 AM", the file a link to `?import=<id>&step=result`.
+- Activity, Imports, after two imports: File, Status, Items, Not imported, Rows, Confirmed by, When;
+  "items_messy.csv | Imported | 155 | 45 | 200 | Dana Whitfield" and "items_clean.csv | Imported | 25 | 0 | 25 |
+  Dana Whitfield", each file a link to its result.
+- Activity, Decisions (20): Item, Row, Field, Was, now, Proposed by, Decided by, Basis, File, When; "YYE-9806 | 8 |
+  First received | was Jun 19, 2024 | now 2024-06-19 | Rule · high | Rule | "Jun 19, 2024" on 1 row is 2024-06-19
+  written another way; it has no other reading. | items_messy.csv", the file a link to its result.
+- Items, "Ask the table assistant": "Say what you want to see in Items" and the suggestions "Sort by Name", "Only
+  components", "Hide SKU", "Clear". "Sort by Name" sent: the address read `/items?sort=name.asc`, the first row
+  "Aluminum Box 12x12x8", and the panel "Answered by Rules | No AI key is set, so the rules answered. | Applied
+  changes | Undo | Sorted by Name, A to Z" with the line of what the rules read under it.
+- A refresh kept the sort and the conversation; the browser held `progress:v1:org_prairie:mem_dana:assistant%3AItems`.
+  Undo after the refresh: the address read `/items` and the first row "Brass Washer M6", as before the request.
+- No page error. The console's errors were the failed WebSocket of the live read.
+
+Not seen on screen: the pills "Taken back" and "Opened again", "taken back" on a decision, the line of older imports
+not listed, an answer by a model, the sentence for an answer that came after leaving Items, a hidden column kept
+over a refresh, phone width, a build. On the review, "Accept for the 2 ticked" was pressed and three seconds later
+the button still read "Import 155, skip 45"; the review is not this pull request's, and it was not compared with
+`main`.

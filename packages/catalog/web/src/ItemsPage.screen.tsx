@@ -64,6 +64,9 @@ import { DataTablePagination } from "@inventory/ui/components/data-table/data-ta
 import { DataTableToolbar } from "@inventory/ui/components/data-table/data-table-toolbar"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 
+import { keptVisibility } from "./Assistant/Conversation.browser.ts"
+import { TableAssistant } from "./Assistant/TableAssistant.component.tsx"
+import { ViewState } from "./Assistant/values/ViewState.value.ts"
 import { catalogKeys } from "./Catalog.data.ts"
 import { catalogApi } from "./Catalog.runtime.ts"
 import { resultOf } from "./Catalog/Drawn.rules.ts"
@@ -71,11 +74,9 @@ import { LazyScreen } from "./Catalog/LazyScreen.component.tsx"
 import { ItemEditor } from "./ItemEditor.screen.tsx"
 import { itemsPage, itemsQuestion, itemsTable } from "./Items.atoms.ts"
 import { filterTooLongSentence, searchTooLongSentence } from "./Items/ItemsAsked.rules.ts"
-import { TableAssistant, keptVisibility } from "./TableAssistant.screen.tsx"
 import { VendoredTable } from "./internal/dataTable.adapter.ts"
 import { day, when } from "./internal/format.tsx"
 import { costOf, dimensionsText, vendorsText } from "./internal/itemText.ts"
-import { ViewState } from "./internal/view.ts"
 // The sort and filter menus carry a calendar, a date library and drag-and-drop for reordering: more code than the
 // rest of the page. They are fetched after the table is drawn; until then each is its own button, the same size and
 // words, switched off, so nothing moves when it arrives.

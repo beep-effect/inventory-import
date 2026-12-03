@@ -12,6 +12,9 @@
  *
  * The one thing not to break: nothing here names who acts from a header or a payload. The member comes from the
  * session, and every span and log line inside the call carries the member's ids and role, never a name or an email.
+ * One header narrows the member and names nobody: on the catalog's server Api alone, which only the site's Worker
+ * reaches, the site may name one of the server's own agents acting for the member (`ActingAgent`), and the session
+ * then puts that agent's run, as the model declares it, on the member it found (`asCatalogServerCall`).
  *
  * @packageDocumentation
  */
@@ -21,7 +24,8 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import type * as Headers from "effect/http/Headers"
+import * as S from "effect/Schema"
+import * as Headers from "effect/http/Headers"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -29,7 +33,10 @@ import * as Span from "@beep/observability/Span"
 
 import * as CatalogActor from "@inventory/catalog-domain/Actor/Actor.context"
 import * as CatalogSessionMiddleware from "@inventory/catalog-domain/Actor/Session.middleware"
+import { ActingAgent, actingAgentHeader } from "@inventory/catalog-domain/Actor/values/ActingAgent.value"
+import { asSuggester } from "@inventory/catalog-domain/Suggestion/Suggestions.handler"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
@@ -165,6 +172,61 @@ export const CatalogSession = Layer.effect(
     const sessions = yield* SessionLookup
     return CatalogSessionMiddleware.Session.of((effect, { headers }) =>
       asCatalogMember(effect, headers).pipe(Effect.provideService(SessionLookup, sessions))
+    )
+  })
+)
+
+/**
+ * `self` run as `asCatalogMember` runs it, for a call to the catalog's server Api: when the site's Worker names one of
+ * the server's agents in `actingAgentHeader`, the member the session found acts with that agent's run in their
+ * `CurrentActor` (`Suggestions`: `asSuggester`), so the command's `decide` holds the agent to its cap and its event
+ * names it. With no header the member acts alone. A header that names no agent of the server is a defect of the
+ * site's own code, never a refusal a person reads.
+ *
+ * @category behaviour
+ */
+export const asCatalogServerCall: {
+  (
+    headers: Headers.Headers
+  ): <A, E, R>(
+    self: Effect.Effect<A, E, R>
+  ) => Effect.Effect<A, E | NotSignedIn | StorageUnavailable, Exclude<R, CatalogActor.CurrentActor> | SessionLookup>
+  <A, E, R>(
+    self: Effect.Effect<A, E, R>,
+    headers: Headers.Headers
+  ): Effect.Effect<A, E | NotSignedIn | StorageUnavailable, Exclude<R, CatalogActor.CurrentActor> | SessionLookup>
+} = dual(
+  2,
+  Effect.fn("Catalog.ServerSession")(function* <A, E, R>(
+    self: Effect.Effect<A, E, R>,
+    headers: Headers.Headers
+  ): Effect.fn.Return<A, E | NotSignedIn | StorageUnavailable, SessionLookup | Exclude<R, CatalogActor.CurrentActor>> {
+    const named = Headers.get(headers, actingAgentHeader)
+    if (O.isNone(named)) return yield* asCatalogMember(self, headers)
+    const agent = yield* S.decodeUnknownEffect(ActingAgent)(named.value).pipe(
+      Effect.catchTag("SchemaError", () =>
+        Effect.die(Invariant.make({ message: "A call to the catalog's server Api named an agent the server has not" }))
+      )
+    )
+    const acting = (actor: CatalogActor.Actor): CatalogActor.Actor =>
+      ActingAgent.match(agent, { Suggestions: () => asSuggester(actor) })
+    return yield* asCatalogMember(Effect.updateService(self, CatalogActor.CurrentActor, acting), headers)
+  })
+)
+
+/**
+ * The catalog's `Session` for its server Api: each call run `asCatalogServerCall` of its own headers, so the site's
+ * Worker may name the agent acting for the member. The member Api keeps `CatalogSession`, which reads no agent, so a
+ * page never names one.
+ *
+ * @category layers
+ */
+export const CatalogServerSession = Layer.effect(
+  CatalogSessionMiddleware.Session,
+  Effect.gen(function* () {
+    const sessions = yield* SessionLookup
+    return CatalogSessionMiddleware.Session.of((effect, { headers }) =>
+      asCatalogServerCall(effect, headers).pipe(Effect.provideService(SessionLookup, sessions))
     )
   })
 )

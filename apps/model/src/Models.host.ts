@@ -19,6 +19,8 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import type { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import type { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
@@ -28,10 +30,10 @@ import type { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import type { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 
-import { CatalogHosted, catalogServed } from "./Catalog.host.ts"
+import { CatalogHosted } from "./Catalog.host.ts"
 import type { HostedApis } from "./Model.route.ts"
 import { routeByModel } from "./Model.route.ts"
-import { CatalogSession, UsageSession } from "./Session.layer.ts"
+import { CatalogServerSession, CatalogSession, UsageSession } from "./Session.layer.ts"
 import { UsageHosted, usageServed } from "./Usage.host.ts"
 
 /** The usage model with the Worker's session in front of it. */
@@ -51,6 +53,11 @@ export interface HostedModelsShape {
   readonly usage: Context.Context<Layer.Success<typeof usageModel>>
   /** The catalog's model, its session and its internals. */
   readonly catalog: Context.Context<Layer.Success<typeof catalogModel>>
+  /**
+   * The same catalog model behind the server Api's session (`CatalogServerSession`), which reads the agent the site's
+   * Worker names: what the server Api is resolved in, and what an in-process client of it is given.
+   */
+  readonly catalogServer: Context.Context<Layer.Success<typeof catalogModel>>
 }
 
 /**
@@ -91,7 +98,10 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3>(host: {
       const shared = yield* Layer.build(Layer.mergeAll(host.platform, host.sessions, host.catalogStores))
       const usage: HostedModelsShape["usage"] = yield* Layer.build(usageModel).pipe(Effect.provideContext(shared))
       const catalog: HostedModelsShape["catalog"] = yield* Layer.build(catalogModel).pipe(Effect.provideContext(shared))
-      return HostedModels.of({ usage, catalog })
+      // The built model, with the server Api's session in place of the member's: one model, two sessions.
+      const serverSession = yield* Layer.build(CatalogServerSession).pipe(Effect.provideContext(shared))
+      const catalogServer: HostedModelsShape["catalogServer"] = Context.merge(catalog, serverSession)
+      return HostedModels.of({ usage, catalog, catalogServer })
     })
   )
 
@@ -104,7 +114,10 @@ export const modelsWorker = Effect.gen(function* () {
   const models = yield* HostedModels
   const hosted: HostedApis = {
     usage: yield* Effect.provideContext(usageServed, models.usage),
-    catalog: yield* Effect.provideContext(catalogServed, models.catalog)
+    catalog: {
+      member: yield* Effect.provideContext(CatalogMemberApi, models.catalog),
+      server: yield* Effect.provideContext(CatalogServerApi, models.catalogServer)
+    }
   }
   return { fetch: routeByModel(hosted) }
 })
