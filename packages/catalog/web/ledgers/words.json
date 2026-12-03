@@ -1,9 +1,7 @@
 {
   "packages/catalog/web/src/ImportReview.rules.ts": 1,
-  "packages/catalog/web/src/MatchStep.screen.tsx": 1,
   "packages/catalog/web/src/ReviewDraft.atoms.ts": 3,
   "packages/catalog/web/src/Vendors.form.ts": 3,
   "packages/catalog/web/src/internal/CellForms.tsx": 1,
-  "packages/catalog/web/src/internal/WhyFlagged.tsx": 1,
-  "packages/catalog/web/src/internal/format.tsx": 3
+  "packages/catalog/web/src/internal/WhyFlagged.tsx": 1
 }

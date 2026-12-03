@@ -1,14 +1,13 @@
 /**
- * The imports as atoms: one import's view and its staged rows, the open and past imports, and removing one. The rule
- * this file protects: what one screen learned (a staged file's view and rows, a draft's new revision) is put in place
- * for the next screen, which then does not wait on a request; and a staged file's rows, which never change, are asked
- * for once and kept for the page.
+ * The imports as atoms: the open and past imports, removing one, its column match and the review the model projects,
+ * and the requests that change an import (reopen, take back, suggestions). The rule this file protects: what one screen
+ * learned (a card's view, a request's answer) is put in place for the next screen, which then does not wait on a
+ * request; and nothing of a removed import is kept in the tab.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -25,7 +24,6 @@ import { toast } from "sonner"
 import { perKey } from "@beep/browser/PerKey.runtime"
 
 import type { ImportView, OpenImports, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
-import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { RemoveRequest, TakeBackRequest, pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
@@ -44,120 +42,19 @@ import { optimisticChange } from "@inventory/client/Optimistic.rules"
 import { Commit } from "@inventory/client/Receipt.schema"
 import { navigate } from "@inventory/ui/Route.browser"
 
-import { catalogKeys } from "./Catalog.data.ts"
-import type { CatalogClient, Client } from "./Catalog.runtime.ts"
-import { catalogApi, catalogModel } from "./Catalog.runtime.ts"
-import { forgetDraft, removedHere } from "./Draft/Draft.runtime.ts"
-import { BrowserFile } from "./Reading/values/BrowserFile.value.ts"
-import { WorkbookDetails } from "./Reading/values/WorkbookDetails.value.ts"
+import { catalogKeys } from "../Catalog.data.ts"
+import type { CatalogClient, Client } from "../Catalog.runtime.ts"
+import { catalogApi, catalogModel } from "../Catalog.runtime.ts"
+import { forgetDraft } from "../Draft/Draft.runtime.ts"
+import { importTableOf, importViewOf, openWorkbookOf } from "./ImportView.atoms.ts"
+import { viewWith } from "./ImportView.rules.ts"
+import { afterImportChange } from "./Imports.data.ts"
+import { changeView, putView } from "./Imports.runtime.ts"
 
 /** What an import's request can fail with: the endpoint's refusals, and a write not sent after a switch of organization. */
 type ImportEndpointError<K extends keyof Client["imports"]> =
   | Effect.Error<ReturnType<Client["imports"][K]>>
   | NotSentElsewhere
-
-/**
- * One import as the server has it now: status, decisions, what is already stored, the result once confirmed. Asked
- * again whenever the person comes back to the tab, however fresh, so decisions made on another screen show up.
- */
-export const importView = perKey((id: ImportId) =>
-  catalogApi.query((api) => api.imports.get({ params: { id } }), {
-    keep: "unwatched",
-    reactivityKeys: O.some(catalogKeys.import(id))
-  })
-)
-
-/** `importView`, asked again when the tab regains focus: what the import's screens read. */
-export const importViewShown = perKey((id: ImportId) => Atom.refreshOnWindowFocus(importView(id)))
-
-/**
- * Mounted by the import page, whatever it draws: an import opened by its address and found removed has no step to
- * follow its draft, and what the person's closed tabs kept for it is let go and named here all the same.
- */
-export const followRemoval = perKey((id: ImportId) =>
-  Atom.setIdleTTL(
-    Atom.readable((get) => {
-      const registry = get.registry
-      get.subscribe(
-        importViewShown(id),
-        (result) => {
-          if (!AsyncResult.isFailure(result) || result.waiting) return
-          const gone = result.cause.pipe(Cause.findErrorOption, O.filter(S.is(ImportNotFound)))
-          if (O.isSome(gone)) removedHere({ registry, id, error: gone.value })
-        },
-        { immediate: true }
-      )
-    }),
-    0
-  )
-)
-
-/** One staged file's rows. They never change once staged: asked for once and kept for the page. */
-export const importTable = perKey((id: ImportId) =>
-  catalogApi.query((api) => api.imports.table({ params: { id } }), { keep: "page", reactivityKeys: O.none() })
-)
-
-/**
- * A view with some of its parts replaced: a copy of the same class, not decoded again. The view was decoded when it
- * arrived and the parts come typed from another answer; a view can hold thousands of stored items.
- */
-export const viewWith: {
-  (parts: Partial<ImportView>): (held: ImportView) => ImportView
-  (held: ImportView, parts: Partial<ImportView>): ImportView
-} = dual(2, (held: ImportView, parts: Partial<ImportView>): ImportView => {
-  const copy: ImportView = Object.create(Object.getPrototypeOf(held))
-  return Object.assign(copy, held, parts)
-})
-
-/**
- * Changes the view held for an import, worked out from the view as it is held at this moment: an answer that took
- * its time (suggestions, a saved decision) changes only its own part, and never takes back what landed meanwhile.
- * With no view held there is nothing to change: the next screen asks the server.
- */
-export const changeView = (input: {
-  readonly registry: AtomRegistry.AtomRegistry
-  readonly id: ImportId
-  readonly change: (held: ImportView) => ImportView
-}): void => {
-  const read = importView(input.id)
-  // Looked at without asking: with no view held there is nothing to change.
-  O.map(read.peek(input.registry), (now) => {
-    const next = input.change(now)
-    if (next !== now) input.registry.set(read, next)
-  })
-}
-
-/**
- * Puts a view the server answered with in place, unless the one held is of a later revision: two requests can answer
- * in the other order, and the earlier answer must not replace the later one.
- */
-export const putView = (input: { readonly registry: AtomRegistry.AtomRegistry; readonly view: ImportView }): void => {
-  const read = importView(input.view.id)
-  // Looked at without asking: a card's Continue must not start a request for the view it is about to give.
-  if (O.exists(read.peek(input.registry), (now) => now.revision > input.view.revision)) return
-  input.registry.set(read, input.view)
-}
-
-/** A workbook chosen in this tab, kept so the person can read another of its sheets without choosing it again. */
-export class OpenWorkbook extends S.Opaque<OpenWorkbook, { readonly brand: unique symbol }>()(
-  S.Struct({
-    file: BrowserFile.annotateKey({ description: "The original browser file" }),
-    ...WorkbookDetails.fields
-  }).annotate({ description: "A chosen workbook and its sheets, held in this tab" })
-) {}
-export declare namespace OpenWorkbook {
-  export interface Encoded extends WorkbookDetails.Encoded {
-    readonly file: File
-  }
-}
-
-/**
- * The workbook behind an import, when it was chosen in this tab: kept for the page so the person can read another of
- * its sheets without choosing it again. Gone after a reload: a browser cannot keep the file.
- */
-export const openWorkbook = perKey((_importId: string) =>
-  Atom.make<O.Option<OpenWorkbook>>(O.none()).pipe(Atom.keepAlive)
-)
 
 /**
  * The imports nobody has confirmed yet, newest first, each a file of its own: the first screen offers to continue or
@@ -190,7 +87,7 @@ const leaveIfNamed = (id: ImportId): void => {
  * request went again) is what the person asked for: it counts as removed. Afterwards the tab keeps nothing of it: its
  * view and its staged rows are let go, its draft is emptied and the workbook it was read from is forgotten.
  */
-export const removeImport = Atom.family((id: ImportId) =>
+export const removeImportOf = perKey((id: ImportId) =>
   optimisticWrite({
     // The address may still name it (its own Upload step): the page leaves it first, or it would go on asking for
     // an import that is gone.
@@ -218,12 +115,12 @@ export const removeImport = Atom.family((id: ImportId) =>
     onAnswer: dual(3, (_answer: void, view: ImportView, registry: AtomRegistry.AtomRegistry): void => {
       // Said when the server answers, not after the list has been read again: that read can take seconds.
       toast(`Removed ${view.fileName}`)
-      importView(id).letGo(registry)
-      importTable(id).letGo(registry)
+      importViewOf(id).letGo(registry)
+      importTableOf(id).letGo(registry)
       // The draft goes too, with the rows kept for it by this tab, by tabs that are gone and by an older page; a tab
       // still open erases its own when it finds the import gone.
       forgetDraft({ registry, id })
-      registry.set(openWorkbook(id), O.none())
+      registry.set(openWorkbookOf(id), O.none())
     }),
     readAgainAfterRefusal: true,
     settled: O.some(catalogKeys.activity)
@@ -341,9 +238,6 @@ export const sendColumnMatchOf = perKey((id: ImportId) =>
   )
 )
 
-/** What a confirm, a reopen or a take-back changes besides the import itself: what lists it and what it wrote. */
-const afterImportChange = [...catalogKeys.openImports, ...catalogKeys.pastImports, ...catalogKeys.activity] as const
-
 /**
  * Opens a confirmed import's review again (to fix what was not imported): its new view is put in place at once, and
  * the lists of open and past imports and the audit trail are asked again.
@@ -354,7 +248,7 @@ export const reopenImport = apiRuntime.fn<ImportId>()(
   ): Effect.fn.Return<ImportView, ImportEndpointError<"reopen">, AtomRegistry.AtomRegistry | CatalogClient> {
     const opened = yield* catalogApi.ask((api) => outlivesThePage(api.imports.reopen({ params: { id } })))
     const registry = yield* AtomRegistry.AtomRegistry
-    registry.set(importView(id), opened)
+    registry.set(importViewOf(id), opened)
     invalidate(afterImportChange)
     return opened
   }),
@@ -373,7 +267,7 @@ export const takeBackImport = apiRuntime.fn<ImportView>()(
       catalogApi.ask((api) => api.imports.takeBack({ params: { id: view.id }, payload }))
     )
     const registry = yield* AtomRegistry.AtomRegistry
-    registry.set(importView(view.id), done)
+    registry.set(importViewOf(view.id), done)
     invalidate([...afterImportChange, ...catalogKeys.items, ...catalogKeys.itemFacets, ...catalogKeys.changes])
     return done
   }),
@@ -396,15 +290,3 @@ export const suggestFixes = apiRuntime.fn<ImportId>()(
   }),
   { concurrent: true }
 )
-
-/**
- * A confirm the server made (the review's draft sends it: `ReviewDraft.atoms.ts`): the import's new view, with the
- * result, is put in place at once, and what the confirm wrote is asked for again.
- */
-export const putConfirmed = (input: {
-  readonly registry: AtomRegistry.AtomRegistry
-  readonly view: ImportView
-}): void => {
-  input.registry.set(importView(input.view.id), input.view)
-  invalidate([...afterImportChange, ...catalogKeys.items, ...catalogKeys.itemFacets, ...catalogKeys.changes])
-}
