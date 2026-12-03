@@ -426,7 +426,7 @@ layer(here)("on this repository", (it) => {
       const text = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
       for (const job of ["rest", "web", "slow", "two-reviewers", "reason"] as const)
         expect(Str.includes(`beep check profile ${job} "$BASE"`)(text), job).toBe(true)
-      expect(Str.includes("beep check profile ${{ matrix.part }}")(text)).toBe(true)
+      expect(Str.includes("beep check profile ${{ matrix.profile }}")(text)).toBe(true)
       expect(Str.includes("beep check affects")(text)).toBe(false)
       expect(Str.includes("steps.affects")(text)).toBe(false)
     })
@@ -447,7 +447,7 @@ layer(here)("on this repository", (it) => {
     })
   )
   it.effect(
-    "each job a workflow asks a profile for is one the command knows, the proofs' three parts among them",
+    "each job a workflow asks a profile for is one the command knows, the proofs' four parts among them",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const text = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
@@ -460,9 +460,14 @@ layer(here)("on this repository", (it) => {
       const parts = A.flatMap(lines, (line) =>
         A.flatMap(O.toArray(O.fromNullishOr(/^\s+- part: (\S+)$/.exec(line))), (found) => O.toArray(A.get(found, 1)))
       )
-      const words = A.flatMap(asked, (word): ReadonlyArray<string> => (word === "${{" ? parts : A.of(word)))
+      const profiles = A.flatMap(lines, (line) =>
+        A.flatMap(O.toArray(O.fromNullishOr(/^\s+profile: (\S+)$/.exec(line))), (found) => O.toArray(A.get(found, 1)))
+      )
+      const words = A.flatMap(asked, (word): ReadonlyArray<string> => (word === "${{" ? profiles : A.of(word)))
       expect(asked.length).toBeGreaterThanOrEqual(5)
-      expect(parts).toEqual(["prove", "verify", "fold"])
+      // The fold and the sample of mutants each on a runner, both asking the fold's profile (goals/ci-speed, step 20).
+      expect(parts).toEqual(["prove", "verify", "fold", "mutants"])
+      expect(profiles).toEqual(["prove", "verify", "fold", "fold"])
       for (const word of words) expect(S.is(ProfileJob)(word), word).toBe(true)
     })
   )
