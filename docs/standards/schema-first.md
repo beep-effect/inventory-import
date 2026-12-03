@@ -357,7 +357,7 @@ Amended 2026-11-29 by my shape rules (goals/shape-rules, R4 to R6):
 - **A written-out `Encoded` cannot drift.** Each package whose schemas write it out holds a generated
   `test/Encoded.types.test.ts` that compares each with the schema's own (`expectTypeOf<X.Encoded>().toEqualTypeOf<typeof X.Encoded>()`,
   the one other place `typeof X.Encoded` is written), so a field changed on one side fails the package's type-check.
-  Git ignores it: turbo's `//#encoded:write` (`bun run beep laws encoded --write`) writes it before every type-check
+  Git ignores it: turbo's `@beep/repo-cli#encoded:write` (`bun run beep laws encoded --write`) writes it before every type-check
   and test, so it is never edited by hand and never committed (goals/merge-conflicts, step 3).
 
 Check: `rg -n 'S\.Opaque<\w+>\(\)|S\.Class<\w+>\(' <package>/src` finds none without the brand.

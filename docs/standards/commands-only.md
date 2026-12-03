@@ -40,11 +40,11 @@ A `package.json` line names a command and nothing more: `bun <path>/bin.main.ts 
 
 A command's row on [the Commands page](../commands.md) is written beside it, never on the page: the command carries
 it as an annotation, `Command.annotate(CommandsRows, [CommandsRow.make({ table, command, does })])`, and a law adds
-its row to the table of root tasks of `bun run check` (`table: "check"`) the same way. A `package.json` line that runs
+its row to the table of the laws of `bun run check` (`table: "check"`) the same way. A `package.json` line that runs
 a tool and no command of `@beep/repo-cli`, and a command of the app's or a package's own CLI, which `@beep/repo-cli`
 does not import, has its row in `packages/tooling/tool/cli/src/commands/Docs/CommandsPage.data.ts`. Then
 `bun run beep docs commands --write` writes the page; `bun run docs:check` refuses a page that is out of date and a
-root task of `turbo.json` with no row (Benjamin, 2026-12-01:
+law with no row (Benjamin, 2026-12-01:
 [the page is generated](../../explorations/merge-conflicts/decisions/2026-12-01-commands-page-generated.md)).
 
 A module that other code imports is not a command: what `vite.config.ts` or a test reads is an ordinary `.ts`

@@ -17,18 +17,12 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
-import { everyTaskOf, rootTaskOf } from "../../Turbo.schema.ts"
+import { lawPackage, lawPackageDir, lawsOf, rootTaskOf } from "../../Turbo.schema.ts"
 import { TurboFile } from "../ConfigSync/ConfigSync.task.ts"
 import { checkRun } from "./CheckRunner.task.ts"
 import type { CheckRunFailed } from "./CheckSummary.schema.ts"
 import type { CheckTier } from "./CheckTier.schema.ts"
 import { tierTasks } from "./CheckTier.schema.ts"
-
-/** The package whose `turbo.json` declares the laws that left the root (goals/root-scripts). */
-export const lawPackage = "@beep/repo-cli"
-
-/** That package's folder, from the root. */
-export const lawPackageDir = "packages/tooling/tool/cli"
 
 /**
  * Every law of the check, each as turbo runs it: a root task of `turbo.json` (`//#name`), and a task the tooling
@@ -51,15 +45,8 @@ export const rootLaws = Effect.fn("Check.rootLaws")(function* (): Effect.fn.Retu
   // A repository built by a test may have no such file: it then has no law of the package.
   const ownThere = yield* repo.exists(repo.join(repo.root, ownFile))
   const ownTasks = ownThere ? R.keys((yield* read(ownFile)).tasks) : A.empty<string>()
-  const shared = A.flatMap(R.keys(root.tasks), (key) => O.toArray(everyTaskOf(key)))
   const atRoot = A.filter(R.keys(root.tasks), (key) => O.isSome(rootTaskOf(key)))
-  const inPackage = A.map(
-    A.filter(
-      A.flatMap(ownTasks, (key) => O.toArray(everyTaskOf(key))),
-      (task) => !A.contains(shared, task)
-    ),
-    (task) => `${lawPackage}#${task}`
-  )
+  const inPackage = A.map(lawsOf({ root: R.keys(root.tasks), own: ownTasks }), (task) => `${lawPackage}#${task}`)
   return A.appendAll(atRoot, inPackage)
 })
 

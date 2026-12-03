@@ -14,7 +14,7 @@
     // `bun run beep laws model-inputs` holds each list against every file the mutants file names. The CLI's
     // `transit` brings the runner's source.
     "mutants:sample": {
-      "dependsOn": ["//#patches:installed", "transit", "@beep/repo-cli#transit"],
+      "dependsOn": ["@beep/repo-cli#patches:installed", "transit", "@beep/repo-cli#transit"],
       "inputs": [
         "package.json",
         "turbo.json",
@@ -30,7 +30,7 @@
       "outputs": []
     },
     "mutants": {
-      "dependsOn": ["//#patches:installed", "transit", "@beep/repo-cli#transit"],
+      "dependsOn": ["@beep/repo-cli#patches:installed", "transit", "@beep/repo-cli#transit"],
       "inputs": [
         "package.json",
         "turbo.json",

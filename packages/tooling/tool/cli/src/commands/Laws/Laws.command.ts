@@ -818,7 +818,7 @@ export const registryOrderCommand = Command.make("registry-order", {}, () =>
     CommandsRow.make({
       table: "check",
       command: "`registry-order:check`",
-      does: "The root's scripts and `turbo.json`'s tasks in name order"
+      does: "The scripts and `turbo.json` tasks of the root and of the tooling package, each in name order"
     })
   ])
 )

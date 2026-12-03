@@ -51,7 +51,7 @@ export const checkRunCommand = Command.make(
     CommandsRow.make({
       table: "root",
       command: "`bun run check`",
-      does: "The loop check through turbo (`beep check run --tier loop`: the package tasks the CLI's table gives the tier, and every root task `turbo.json` defines): type-check with Effect diagnostics, lint (with the two design lints), the fast tests, the proofs of the review's model (`prove`: half a minute when they run, replayed by turbo until the model's own files or the pinned library change), and every root task, each a row of the table of root tasks below. Before every push"
+      does: "The loop check through turbo (`beep check run --tier loop`: the package tasks the CLI's table gives the tier, and every law, each a task of the tooling package's `turbo.json`): type-check with Effect diagnostics, lint (with the two design lints), the fast tests, the proofs of the review's model (`prove`: half a minute when they run, replayed by turbo until the model's own files or the pinned library change), and every law, each a row of the table of laws below. Before every push"
     }),
     CommandsRow.make({
       table: "root",
