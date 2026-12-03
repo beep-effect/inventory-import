@@ -170,9 +170,9 @@ layer(fixture)("D1 draft comparison", (it) => {
       const secondJson = yield* S.encodeEffect(S.fromJsonString(DraftFact))(second)
       const actJson = yield* S.encodeEffect(S.fromJsonString(HistoryRow))(act)
       expect(journal).toEqual([
-        { kind: "fact", payload: firstJson },
-        { kind: "fact", payload: secondJson },
-        { kind: "act", payload: actJson }
+        { kind: "Fact", payload: firstJson },
+        { kind: "Fact", payload: secondJson },
+        { kind: "Act", payload: actJson }
       ])
       const facts = yield* drafts.facts(importId)
       expect(facts).toEqual([first, second])

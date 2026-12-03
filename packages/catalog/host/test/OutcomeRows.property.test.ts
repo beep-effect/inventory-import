@@ -125,8 +125,8 @@ describe("the outcome rows a confirm stores", () => {
       const row = yield* S.encodeEffect(OutcomeInsert)(outcomeInsertOf(plan))
       expect([row.rowNumber, row.part, row.sku, row.name]).toEqual([plan.rowNumber, plan.part, plan.sku, plan.name])
       PlannedRow.match(plan, {
-        Ready: () => expect([row.status, row.reason, row.decidedBy]).toEqual(["ready", "", null]),
-        Update: () => expect([row.status, row.reason, row.decidedBy]).toEqual(["update", "", null]),
+        Ready: () => expect([row.status, row.reason, row.decidedBy]).toEqual(["Ready", "", null]),
+        Update: () => expect([row.status, row.reason, row.decidedBy]).toEqual(["Update", "", null]),
         Already: (already) =>
           expect([row.status, row.reason, row.decidedBy]).toEqual(["Already", already.reason, null]),
         NotImported: (out) => {

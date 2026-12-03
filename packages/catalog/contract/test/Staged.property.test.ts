@@ -112,7 +112,7 @@ describe("a staged head", () => {
     ([head]) => {
       for (const note of head.notes) {
         expect(note.message.length).toBeGreaterThan(0)
-        expect(note.kind).toMatch(/^[a-z][A-Za-z0-9]*$/)
+        expect(note.kind).toMatch(/^[A-Za-z][A-Za-z0-9]*$/)
       }
     },
     runs

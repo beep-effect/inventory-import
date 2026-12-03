@@ -130,11 +130,11 @@ layer(stores)("D1 take-back", (it) => {
       yield* store.reopen(confirmed.value, editor, { audit: true })
       const reopened = yield* store.find(replacement, editor.organizationId)
       assertTrue(O.isSome(reopened), "the reopened replacement must exist")
-      expect(reopened.value.status).toBe("open")
+      expect(reopened.value.status).toBe("Open")
       const removed = yield* store.remove(reopened.value, editor)
       expect(removed).toBe(false)
       const removalLines = yield* sql`SELECT id FROM activity WHERE organizationId = ${editor.organizationId}
-        AND action = 'Removed an import'`
+        AND action = 'RemovedAnImport'`
       expect(removalLines).toEqual([])
 
       const takeBack = yield* random.uuidV4()

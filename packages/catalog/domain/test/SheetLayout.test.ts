@@ -151,7 +151,7 @@ describe("describeWorkbook", () => {
         { rowNumber: 2, cells: [t("BRK-040"), n(12)] },
         { rowNumber: 3, cells: [t("FW-M8"), n(3)] }
       ])
-      expect(A.filter(table.notes, (note) => note.kind === "hiddenSheets")).toMatchObject([
+      expect(A.filter(table.notes, (note) => note.kind === "HiddenSheets")).toMatchObject([
         {
           level: "warning",
           message:
@@ -198,7 +198,7 @@ describe("describeWorkbook", () => {
         notes: []
       })
       const kinds = A.map(table.notes, (note) => note.kind)
-      expect(kinds).toEqual(["formulaWithoutResult", "hiddenColumns", "mergedCells"])
+      expect(kinds).toEqual(["FormulaWithoutResult", "HiddenColumns", "MergedCells"])
       expect(table.notes[0]?.message).toBe(
         "1 formula has no saved result (C2), so it reads as empty. Open the file in Excel, save it, and choose it again."
       )

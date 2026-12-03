@@ -151,7 +151,7 @@ const stored: StoredSuggestionRow = {
 
 describe("a stored suggestion", () => {
   it("reads when it keeps every rule", () => {
-    expect(O.map(suggestionFromStored(stored), (suggestion) => suggestion.kind)).toStrictEqual(O.some("name"))
+    expect(O.map(suggestionFromStored(stored), (suggestion) => suggestion.kind)).toStrictEqual(O.some("Name"))
   })
 
   it.each([
