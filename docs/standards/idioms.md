@@ -52,8 +52,8 @@ cannot pass.
 ## ID-2. A module opens with a JSDoc header, never a `//` comment
 
 The header follows beep-effect's form (`.patterns/jsdoc-documentation.md` there): a lead paragraph that says what the
-module is for and the one thing a reader must not break, then `@packageDocumentation`. It carries no `@since`
-(`explorations/module-taxonomy`, decision 18, keeps `@since` to the exports of a model's block files).
+module is for and the one thing a reader must not break, then `@packageDocumentation`. It carries no `@since`: no
+doc block does while no package is versioned ([documentation.md](documentation.md), DOC-5).
 
 ```ts
 /**
