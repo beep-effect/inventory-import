@@ -15,9 +15,11 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -46,7 +48,15 @@ const reviewOf: {
     table: StagedTable,
     decisions: Readonly<Record<string, RowDecisionFlags.Encoded>>,
     storedItems: ReadonlyArray<ItemFields>
-  ): Review => review({ ...noHistory, table, choices: [], decisions: R.map(decisions, decisionFromFlags), storedItems })
+  ): Review =>
+    review({
+      formatters: englishReviewFormatters,
+      ...noHistory,
+      table,
+      choices: [],
+      decisions: R.map(decisions, decisionFromFlags),
+      storedItems
+    })
 )
 
 const rowOf: {
@@ -140,8 +150,8 @@ describe("items_messy.csv", () => {
         return expectedSome4.value
       }
       expect(head(49)).toMatchObject({ kind: "missing", field: O.some("sku"), tone: "blocker", proposal: O.none() })
-      expect(head(25)?.message).toBe('Unit cost "-2.44" is below zero. A cost is 0 or more.')
-      expect(head(91)?.message).toContain("Dimensions has no height")
+      expect(head(25)?.reason).toEqual(RowReason.cases.NegativeCost.make({ cell: "-2.44" }))
+      expect(head(91)?.reason).toEqual(RowReason.cases.MissingMeasurements.make({ missing: ["height"] }))
       // A decimal comma and a thousands comma are proposals with their evidence, never applied.
       expect(proposalOf(55)).toMatchObject({ to: "35.82", confidence: "medium", lossless: false, by: "rule" })
       expect(proposalOf(85)).toMatchObject({ to: "1200", confidence: "medium", lossless: false })

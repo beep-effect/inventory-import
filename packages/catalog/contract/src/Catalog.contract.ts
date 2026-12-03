@@ -38,6 +38,7 @@ import {
 import { RemoveRequest, TakeBackRequest } from "./Import/Press.payload.ts"
 import { ChangeRecord } from "./Import/values/ChangeRecord.value.ts"
 import { DecidedSince } from "./Import/values/DecidedSince.value.ts"
+import { RowReason } from "./Import/values/RowReason.value.ts"
 import { StaleAccept } from "./Import/values/StaleAccept.value.ts"
 import { ItemEdit } from "./Item/Item.read.ts"
 import { ItemFacets, ItemPage } from "./Item/ItemQuery.payload.ts"
@@ -50,6 +51,7 @@ import { Field } from "./values/Field.value.ts"
 import { ImportId } from "./values/ImportId.id.ts"
 import { ItemId } from "./values/ItemId.id.ts"
 import { ReasonForPerson } from "./values/ReasonForPerson.value.ts"
+import { RowId } from "./values/RowId.id.ts"
 
 const importId = {
   id: ImportId.annotateKey({
@@ -138,6 +140,18 @@ export class ImportsApi extends HttpApiGroup.make("imports")
       .annotate(
         OpenApi.Description,
         "The import without its rows: which column fills each field, the saved decisions, the progress, and, once confirmed, its result, its history and what a take-back would do. Any member may read it."
+      ),
+    HttpApiEndpoint.get("rowReasons", "/:id/rows/:row/reasons", {
+      params: { ...importId, row: RowId },
+      success: S.Array(RowReason).pipe(
+        nullAsNone({ description: "Reasons in review order, or null when the file has no such row" })
+      ),
+      error: ImportNotFound
+    })
+      .annotate(OpenApi.Summary, "The current review reasons for one item of a staged file")
+      .annotate(
+        OpenApi.Description,
+        "Uses the same saved decisions and rules as the preview. An empty list means the row has no reason. A missing row returns null."
       ),
     HttpApiEndpoint.get("table", "/:id/table", {
       params: importId,

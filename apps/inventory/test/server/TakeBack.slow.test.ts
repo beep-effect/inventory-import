@@ -31,8 +31,10 @@ import type {
   RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -145,15 +147,21 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
     "a row with two problems names both: row 56 has two preferred vendors and shares its SKU with row 151",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const table = yield* stage(new File([messy], "items_messy.csv"))
-      const rows = review({ ...noHistory, table, choices: [], decisions: {}, storedItems: [] }).rows
+      const rows = review({
+        formatters: englishReviewFormatters,
+        ...noHistory,
+        table,
+        choices: [],
+        decisions: {},
+        storedItems: []
+      }).rows
       const leftOutOption = A.findFirst(rows, (row) => row.rowNumber === 56)
       assertTrue(O.isSome(leftOutOption), "expected leftOut to be present")
       const leftOut = leftOutOption.value
-      const reason = A.join(leftOut.reasons, " ")
-      expect([
-        Str.includes("vendors are marked preferred")(reason),
-        Str.includes("is also on row 151")(reason)
-      ]).toEqual([true, true])
+      expect(A.filter(leftOut.reasons, RowReason.guards.PreferredVendors)).toHaveLength(1)
+      expect(A.map(A.filter(leftOut.reasons, RowReason.guards.ClashingRows), (reason) => reason.rivals)).toEqual([
+        { places: ["151"], remaining: 0 }
+      ])
     })
   )
 })

@@ -10,6 +10,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
+import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { Problem, StoredDifference } from "@inventory/catalog-domain/Review/Review.rules"
 import { toRegionProblem } from "@inventory/catalog-web/ImportReview"
 import { Choice } from "@inventory/review/Region/values/Choice.value"
@@ -18,7 +19,7 @@ const changed = Problem.make({
   kind: "changed",
   tone: "decision",
   field: O.some("sku"),
-  message: "SKU SHH-9574 is already there with other values.",
+  reason: RowReason.cases.StoredDiffers.make({ sku: "SHH-9574", differences: [] }),
   ask: O.none(),
   choices: ["keep", "replace"]
 })

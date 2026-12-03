@@ -10,7 +10,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /**
  * The kinds of problem a row can have. The label is the tag on screen: one or two words, because every kind with
- * rows is a filter above the table and the screen has a budget of words. The full sentence is `Problem.message`.
+ * rows is a filter above the table and the screen has a budget of words. The catalog words `Problem.reason` in full.
  * `tone` is the kind's usual one; each problem carries its own (`Problem.tone`), since a SKU in lower case is a
  * decision and a SKU "ab-12" is a blocker.
  *

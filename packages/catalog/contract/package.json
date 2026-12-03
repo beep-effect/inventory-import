@@ -8,6 +8,7 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
+    "./*.catalog": "./src/*.catalog.ts",
     "./*.contract": "./src/*.contract.ts",
     "./*.id": "./src/*.id.ts",
     "./*.payload": "./src/*.payload.ts",
@@ -26,6 +27,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@beep/locale": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/xlsx": "workspace:*",
     "@inventory/kernel": "workspace:*",

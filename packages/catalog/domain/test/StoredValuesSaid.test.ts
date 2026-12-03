@@ -6,13 +6,18 @@
  * @packageDocumentation
  */
 
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { expect, it } from "vitest"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import { ComparedValue } from "@inventory/catalog-contract/Import/values/ComparedValue.value"
+import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import {
@@ -32,6 +37,7 @@ const reviewOf = (input: {
   readonly storedItems: ReadonlyArray<StoredItem>
 }) =>
   review({
+    formatters: englishReviewFormatters,
     table: stagedTableOf({ fileName: "stored.csv", headings, lines: input.lines }),
     itemsOf: itemsOfRow,
     choices: [],
@@ -51,14 +57,23 @@ const storedAs = (line: Readonly<Record<string, string>>): StoredItem =>
     createdBy: "Member ana"
   })
 
-const questionOf = (current: ReturnType<typeof reviewOf>): string =>
-  O.getOrThrow(A.findFirst(A.getUnsafe(current.rows, 0).problems, (problem) => problem.kind === "changed")).message
+const questionOf = (current: ReturnType<typeof reviewOf>) =>
+  O.getOrThrow(A.findFirst(A.getUnsafe(current.rows, 0).problems, (problem) => problem.kind === "changed")).reason
 
 it("names one field that differs as Items holds it and as the file has it", () => {
   const file = { SKU: "SHH-9574", Name: "Oak Foam Insert XL", Category: "packaging", Unit: "EA", Cost: "12.33" }
   const current = reviewOf({ lines: [file], storedItems: [storedAs({ ...file, Name: "Oak Foam Insert, edited" })] })
-  expect(questionOf(current)).toBe(
-    "SKU SHH-9574 is already there with other values: Name is “Oak Foam Insert, edited” in Items, “Oak Foam Insert XL” in this file. Keep the stored item, or replace it with this row."
+  expect(questionOf(current)).toMatchObject(
+    RowReason.cases.StoredDiffers.make({
+      sku: "SHH-9574",
+      differences: [
+        {
+          field: "name",
+          stored: ComparedValue.cases.Text.make({ text: "Oak Foam Insert, edited" }),
+          file: ComparedValue.cases.Text.make({ text: "Oak Foam Insert XL" })
+        }
+      ]
+    })
   )
 })
 
@@ -70,12 +85,15 @@ it("names every field that differs, however many, each with both values", () => 
   })
   const differences = A.getUnsafe(current.rows, 0).stored
   expect(differences.length).toBeGreaterThanOrEqual(4)
-  expect(questionOf(current)).toBe(
-    `SKU BBB-0001 is already there with other values: ${A.join(A.map(shownDifferences(differences, "EA"), differenceLine), "; ")}. Keep the stored item, or replace it with this row.`
+  const reason = questionOf(current)
+  assertTrue(RowReason.guards.StoredDiffers(reason), "expected a stored item comparison")
+  expect(A.map(reason.differences, (diff) => diff.field)).toEqual(A.map(differences, (diff) => diff.field))
+  expect(A.findFirst(reason.differences, (diff) => diff.field === "unitCost")).toMatchObject(
+    O.some({
+      stored: ComparedValue.cases.Dollars.make({ amount: BigDecimal.make(3n, 0) }),
+      file: ComparedValue.cases.Dollars.make({ amount: BigDecimal.make(2n, 0) })
+    })
   )
-  expect(questionOf(current)).toContain("Name is “Pine Crate” in Items, “Oak Crate” in this file")
-  // Money reads as Items shows it, not as the review compares it.
-  expect(questionOf(current)).toContain("Unit cost is “$3.00” in Items, “$2.00” in this file")
 })
 
 it("says an empty value as empty, and a long one by its start and its length", () => {

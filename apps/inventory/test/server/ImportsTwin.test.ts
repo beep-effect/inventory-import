@@ -49,8 +49,10 @@ import type {
   RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
@@ -138,6 +140,13 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
           rows: 200
         })
         const params = { id: staged.id }
+        const reasons = yield* client.imports.rowReasons({
+          params: { ...params, row: RowId.make("row-25") },
+          responseMode: "response-only"
+        })
+        expect(reasons.status).toBe(200)
+        const body = yield* reasons.json
+        expect(body).toEqual([RowReason.cases.NegativeCost.make({ cell: "-2.44" })])
         const saved = yield* client.imports.decide({
           params,
           payload: SaveRequest.make({
@@ -347,7 +356,13 @@ it.effect(
         ...state,
         compared: HashMap.set(state.compared, input.importId, compared)
       }))
-      const initial = review({ ...compared, itemsOf: itemsOfRow, choices: [], decisions: {} })
+      const initial = review({
+        formatters: englishReviewFormatters,
+        ...compared,
+        itemsOf: itemsOfRow,
+        choices: [],
+        decisions: {}
+      })
       const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(initial.mapping)).pipe(Effect.orDie)
       const staged = yield* server
         .StageImport({ importId: input.importId, fileName: table.fileName, rows: table.rows.length, columns })
@@ -367,6 +382,7 @@ it.effect(
       readonly storedItems: ReadonlyArray<StoredItem>
     }): Effect.fn.Return<{ readonly said: Counts; readonly result: ResultCounts }> {
       const current = review({
+        formatters: englishReviewFormatters,
         table,
         storedItems: A.map(input.storedItems, fieldsOf),
         createdIds: [],

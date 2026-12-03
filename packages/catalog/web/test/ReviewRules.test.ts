@@ -16,6 +16,8 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { discontinued, inactive, stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
@@ -58,7 +60,7 @@ const reviewed: {
   (rows: ReadonlyArray<string>, storedItems: ReadonlyArray<ItemFields>): Effect.Effect<Review>
 } = dual(2, (rows: ReadonlyArray<string>, storedItems: ReadonlyArray<ItemFields>): Effect.Effect<Review> =>
   Effect.map(stage(textFile(A.join([head, ...rows], "\n"))), (table) =>
-    review({ ...noHistory, table, choices: [], decisions: {}, storedItems })
+    review({ formatters: englishReviewFormatters, ...noHistory, table, choices: [], decisions: {}, storedItems })
   )
 )
 
@@ -89,11 +91,11 @@ describe("a second import", () => {
       expect([again.counts.already, again.counts.decision, again.counts.cannot]).toEqual([1, 1, 0])
       const expectedSome2 = rowOf(again, 2).reason
       assertTrue(O.isSome(expectedSome2), "expected rowOf(again, 2).reason")
-      expect(expectedSome2.value).toContain("awp-1853")
+      expect(expectedSome2.value).toEqual(RowReason.cases.InvalidSku.make({ cell: "awp-1853" }))
       // The item is stored: the row adds nothing, and its unread cost is not asked for.
       expect([rowOf(again, 3).status, rowOf(again, 3).reason, rowOf(again, 3).item]).toEqual([
         "already",
-        O.some("SKU TBD-0002 is already there. It is skipped, not changed."),
+        O.some(RowReason.cases.AlreadyThere.make({ sku: "TBD-0002" })),
         O.none()
       ])
     })
@@ -126,7 +128,7 @@ describe("a date whose year has two digits", () => {
       expect([row.problems[0]?.proposal, row.proposals]).toEqual([O.none(), []])
       const expectedSome4 = row.reason
       assertTrue(O.isSome(expectedSome4), "expected row.reason")
-      expect(expectedSome4.value).toBe("First received “13/04/98” has a two-digit year; type it as year-month-day.")
+      expect(expectedSome4.value).toEqual(RowReason.cases.ShortYear.make({ field: "firstReceivedOn", raw: "13/04/98" }))
     })
   )
 })

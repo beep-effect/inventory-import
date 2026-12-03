@@ -25,6 +25,7 @@ import { Story } from "@alchemy.run/domain/Story"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -1852,7 +1853,7 @@ export const flagsOf = (decisions: Readonly<Record<string, ReviewDecision>>) => 
 /** The rows the Review step gives the region for decisions, and its recheck: the app's own wiring. */
 const messy = (table: StagedTable) => {
   const input = { ...noHistory, table, choices: [], storedItems: [] }
-  const check = recheckRow(input)
+  const check = recheckRow({ ...input, formatters: englishReviewFormatters })
   const recheck = (asked: { readonly row: ReviewRow; readonly cells: Readonly<Record<string, string>> }) => {
     const problem = check({ id: asked.row.id, values: asked.cells })
     const answered = asked.cells[storedChoice] === "keep" || asked.cells[storedChoice] === "replace"
@@ -1861,7 +1862,7 @@ const messy = (table: StagedTable) => {
   }
   const rows = (decisions: Readonly<Record<string, ReviewDecision>>) => {
     const server = toServerDecisions(decisions)
-    return toRegionRows(review({ ...input, decisions: server }), server)
+    return toRegionRows(review({ formatters: englishReviewFormatters, ...input, decisions: server }), server)
   }
   return {
     rows,

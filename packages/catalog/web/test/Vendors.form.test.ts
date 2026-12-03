@@ -20,6 +20,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { FieldApi, FormApi } from "@tanstack/react-form"
 
+import { englishReason } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { Read, readVendors } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { VendorDraft, emptyVendor, vendorsCell } from "@inventory/catalog-web/CellDrafts"
 import type { Problems } from "@inventory/form/values/Problems.value"
@@ -37,7 +38,9 @@ const acme = line({ name: "Acme", cost: "7" })
 
 /** What the reader says of the cell the popover writes from these lines: before this step, Save's own check. */
 const readerSaid = (lines: ReadonlyArray<VendorDraft.Encoded>): O.Option<string> =>
-  Read.$match({ ok: () => O.none<string>(), bad: ({ message }) => O.some(message) })(readVendors(vendorsCell(lines)))
+  Read.$match({ ok: () => O.none<string>(), bad: ({ reason }) => O.some(englishReason(reason)) })(
+    readVendors(vendorsCell(lines))
+  )
 
 const typed = (lines: ReadonlyArray<VendorDraft.Encoded>): VendorsValues => ({ vendors: lines })
 

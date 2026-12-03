@@ -12,6 +12,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import { englishReason } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -215,7 +216,7 @@ export const toRegionProblem: {
     return RegionProblem.make({
       kind: problem.kind,
       tone: O.some(problem.tone),
-      reason: O.some(problem.message),
+      reason: O.some(englishReason(problem.reason)),
       answer,
       ask: O.orElse(
         O.map(pick, (pick) => pick.ask),
@@ -277,7 +278,7 @@ const toRegionRow: {
       const message = A.findFirst(row.problems, (problem) => O.contains(problem.field, proposal.field))
       return toFix(
         proposal,
-        O.map(message, (problem) => reasonShown(problem.message, row.reasons.length))
+        O.map(message, (problem) => reasonShown(englishReason(problem.reason), row.reasons.length))
       )
     }
   )
@@ -294,7 +295,7 @@ const toRegionRow: {
     O.map(open, (open) =>
       RegionProblem.make({
         ...toRegionProblem(open, { withoutRivals: stricter, stored: shownDifferences(row.stored, row.values.uom) }),
-        reason: O.some(reasonShown(open.message, row.reasons.length))
+        reason: O.some(reasonShown(englishReason(open.reason), row.reasons.length))
       })
     ),
     // What such a row still offers (Benjamin, 2026-11-29: "Type another SKU, see row N"): the kept row side by
@@ -305,7 +306,7 @@ const toRegionRow: {
     // Left out because another row with its SKU was kept: the review's own sentence, which names the kept row.
     O.flatMap(row.leftOutFor, () => row.reason),
     {
-      onSome: (reason): RowStanding => ({ kind: "leftOut", reason, problem }),
+      onSome: (reason): RowStanding => ({ kind: "leftOut", reason: englishReason(reason), problem }),
       onNone: () =>
         O.match(problem, {
           onNone: (): RowStanding => ({ kind: "open" }),

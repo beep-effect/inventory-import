@@ -427,6 +427,7 @@ export const KindEnding = LiteralKit([
   "schema",
   "read",
   "payload",
+  "catalog",
   "contract",
   "rejection",
   "command",
@@ -508,6 +509,7 @@ export declare namespace KindEnding {
     | "schema"
     | "read"
     | "payload"
+    | "catalog"
     | "contract"
     | "rejection"
     | "command"
@@ -608,6 +610,12 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
   }),
   payload: Kind.make({
     declares: "what an endpoint takes",
+    heldBy: ["contract"],
+    importedBy: everyone,
+    exportedBy: ["contract"]
+  }),
+  catalog: Kind.make({
+    declares: "the words of a context for the cases of a schema",
     heldBy: ["contract"],
     importedBy: everyone,
     exportedBy: ["contract"]

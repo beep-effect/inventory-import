@@ -160,7 +160,7 @@ describe("docs check, whole", () => {
         A.zipWith(A.take(out, said.length), said, (line, start) => (Str.startsWith(start)(line) ? start : line))
       ).toEqual(said)
       expect(A.takeRight(out, 3)).toEqual([
-        "docs:check OK  the frontmatter of 13 documents is a YAML mapping or absent, and their 61 links into the repository each name a path that is there",
+        "docs:check OK  the frontmatter of 13 documents is a YAML mapping or absent, and their 62 links into the repository each name a path that is there",
         "docs:check  note: goals/, explorations/ and decisions/ have no index.md at the root declaring okf_version, which OKF 0.3 asks of each bundle (a SHOULD, §8.1); not refused",
         "docs:check OK  13 documents held to OKF 0.3: 8 in docs/, 2 in goals/, 2 in explorations/, 1 in decisions/; 2 of them an index.md or a log.md, held to the format's rule for one"
       ])

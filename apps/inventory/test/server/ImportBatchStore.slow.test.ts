@@ -26,6 +26,7 @@ import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -574,7 +575,14 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
           againPlan: ConfirmId.make(SecureRandom.uuidV4Unsafe())
         }))
         const table = yield* stage(new File([messy], "items_messy.csv"))
-        const reviewed = review({ ...noHistory, table, choices: [], decisions: {}, storedItems: [] })
+        const reviewed = review({
+          formatters: englishReviewFormatters,
+          ...noHistory,
+          table,
+          choices: [],
+          decisions: {},
+          storedItems: []
+        })
         const stagedFor: {
           (commandId: ConfirmId): (importId: ImportId) => StagedConfirmPlan
           (importId: ImportId, commandId: ConfirmId): StagedConfirmPlan

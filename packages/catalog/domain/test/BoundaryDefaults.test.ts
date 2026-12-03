@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { maxPart } from "@inventory/catalog-contract/Staging/Staged.read"
 import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
 import { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
@@ -207,7 +208,7 @@ it.effect(
       kind: "missing",
       tone: "blocker",
       field: O.some("name" as const),
-      message: "Name is empty.",
+      reason: RowReason.cases.Missing.make({ field: "name" }),
       ask: O.none()
     } as const
     const options = { choices: [], note: O.none(), proposal: O.none(), rivals: [] }

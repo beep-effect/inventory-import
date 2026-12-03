@@ -20,6 +20,7 @@ import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
@@ -62,6 +63,7 @@ const sourceOf: {
     Effect.map(stage(new File([messy], "items_messy.csv")), (table): SuggestSource => ({
       table,
       review: review({
+        formatters: englishReviewFormatters,
         ...noHistory,
         table,
         choices: [],

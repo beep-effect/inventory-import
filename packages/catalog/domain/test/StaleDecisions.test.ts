@@ -36,6 +36,7 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { AcceptsTakenBack } from "@inventory/catalog-contract/Import/Import.rejection"
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -266,6 +267,7 @@ const decided: {
 /** What row 6's unit reads, and the fix it is offered, as the screen draws the import's review from this view. */
 const unitOfRow6 = (view: ImportView) => {
   const drawn = review({
+    formatters: englishReviewFormatters,
     table: reviewed,
     choices: view.choices,
     decisions: view.decisions,

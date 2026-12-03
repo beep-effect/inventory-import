@@ -1,8 +1,7 @@
 /**
  * "Why flagged?" for the rows on screen: each row named, with every reason it has (not only the first the table
  * shows), and what is proposed for it with its evidence. Answered by the same rules the review and the confirm run,
- * so it works with no model, and says so. The one thing not to break: every sentence here is the domain's own
- * (`Problem.message`, `Proposal.basis`); nothing is reworded or guessed.
+ * so it works with no model. The row reason catalog words each Problem.reason. Proposal.basis supplies its evidence.
  *
  * @packageDocumentation
  */
@@ -13,6 +12,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import { englishReason } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import type { Proposal, Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
 import type { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
@@ -113,7 +113,7 @@ export function WhyFlagged(props: { readonly rows: ReadonlyArray<ReviewRow>; rea
                   className="list-disc"
                 >
                   <span className="text-muted-foreground">{kindLabel(problem.kind)}: </span>
-                  {problem.message}
+                  {englishReason(problem.reason)}
                   {O.match(problem.proposal, {
                     onNone: () => null,
                     onSome: (proposal) => (

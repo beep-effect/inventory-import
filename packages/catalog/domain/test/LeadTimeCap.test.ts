@@ -10,6 +10,8 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { maxCount } from "@inventory/catalog-contract/Item/values/Count.value"
 import { readVendors } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
@@ -28,6 +30,7 @@ const line = (input: { readonly sku: string; readonly lead: string }) => ({
 })
 
 const reviewed = review({
+  formatters: englishReviewFormatters,
   table: stagedTableOf({
     fileName: "vendors.csv",
     headings: ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand", "vendors"],
@@ -56,13 +59,13 @@ describe("a vendor lead time over the cap", () => {
 
   it("names the column, the value and the cap in the reason", () => {
     expect(reviewed.rows[2]?.reasons).toEqual([
-      "Vendors: Vendor 1 (Acme) has the lead time 1000000000000 days. A lead time is at most 999999999999 days."
+      RowReason.cases.VendorLeadTooLong.make({ position: 1, name: "Acme", days: maxCount + 1, maximum: maxCount })
     ])
   })
 
   it("keeps the sentence for a lead time that is not a whole number of days", () => {
     expect(readVendors(vendors("2.5"))).toMatchObject({
-      message: "Vendor 1 (Acme) has the lead time 2.5, not a whole number of days."
+      reason: RowReason.cases.VendorLeadInvalid.make({ position: 1, name: "Acme", days: 2.5 })
     })
   })
 })

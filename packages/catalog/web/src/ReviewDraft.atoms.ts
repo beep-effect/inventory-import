@@ -36,6 +36,7 @@ import {
   ImportNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
@@ -164,6 +165,7 @@ export const reviewInput = perKey((id: ImportId) =>
     if (O.isNone(view) || O.isNone(table)) return O.none()
     const held = O.flatten(get.self<O.Option<ReviewInput>>())
     const next: ReviewInput = {
+      formatters: englishReviewFormatters,
       table: table.value,
       choices: view.value.choices,
       storedItems: view.value.storedItems,
@@ -178,6 +180,7 @@ export const reviewInput = perKey((id: ImportId) =>
       held,
       (before) =>
         before.table === next.table &&
+        before.formatters === next.formatters &&
         sameValues(before.choices, next.choices) &&
         sameValues(before.storedItems, next.storedItems) &&
         sameValues(before.createdIds, next.createdIds) &&

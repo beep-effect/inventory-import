@@ -233,6 +233,7 @@
       "name": "@inventory/catalog-contract",
       "version": "0.0.0",
       "dependencies": {
+        "@beep/locale": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/xlsx": "workspace:*",
         "@inventory/kernel": "workspace:*",
@@ -250,6 +251,7 @@
       "dependencies": {
         "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
         "@beep/csv": "workspace:*",
+        "@beep/locale": "workspace:*",
         "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/xlsx": "workspace:*",

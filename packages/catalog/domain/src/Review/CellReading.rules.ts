@@ -16,6 +16,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { Count, maxCount } from "@inventory/catalog-contract/Item/values/Count.value"
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { IsoDate, isoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
@@ -203,7 +204,7 @@ const encodeVendors = S.encodeOption(VendorsCell)
 
 export type Read<A> = Data.TaggedEnum<{
   readonly ok: { readonly value: A }
-  readonly bad: { readonly message: string }
+  readonly bad: { readonly reason: RowReason }
 }>
 
 /**
@@ -228,7 +229,7 @@ export const Read = Data.taggedEnum<ReadOfAny>()
 const { bad: makeBad, ok: makeOk } = Read
 const isOk = Read.$is("ok")
 const ok = <A>(value: A): Read<A> => makeOk({ value })
-const bad = <A>(message: string): Read<A> => makeBad({ message })
+const bad = <A>(reason: RowReason): Read<A> => makeBad({ reason })
 
 /**
  * True when a cell was read: its value is there, and no sentence. Read by its case, so the review and the forms tell
@@ -313,23 +314,23 @@ export const named = (value: string): string => {
  * sentence that names the missing measurement.
  *
  * @category converting
- * @example readDimensions('{"length":31.2,"width":41.4,"unit":"cm"}') // bad: "Dimensions has no height. ..."
+ * @example readDimensions('{"length":31.2,"width":41.4,"unit":"cm"}') // bad: RowReason.cases.MissingMeasurements.make({ missing })
  */
 export const readDimensions = (text: string): Read<O.Option<Dimensions>> => {
   if (Str.isEmpty(Str.trim(text))) return ok(O.none())
   const cell = decodeDimensions(text)
   if (O.isNone(cell)) {
-    return bad("Dimensions cannot be read: the cell is cut off or is not length, width, height and unit.")
+    return bad(RowReason.cases.UnreadableDimensions.make({}))
   }
   const { length, width, height, unit } = cell.value
   const measured = O.all({ length, width, height })
   if (O.isNone(measured)) {
     const missing = A.filter(["length", "width", "height"] as const, (key) => O.isNone(cell.value[key]))
-    return bad(`Dimensions has no ${A.join(missing, " and no ")}. Give all three measurements together, or none.`)
+    return bad(RowReason.cases.MissingMeasurements.make({ missing }))
   }
   const sizes = measured.value
   if (sizes.length <= 0 || sizes.width <= 0 || sizes.height <= 0) {
-    return bad("Dimensions has a measurement that is not above zero.")
+    return bad(RowReason.cases.NonpositiveMeasurement.make({}))
   }
   // A cell that names no unit is read in centimetres, as before the unit was a column of its own.
   return O.match(unit, {
@@ -337,7 +338,7 @@ export const readDimensions = (text: string): Read<O.Option<Dimensions>> => {
     onSome: (written) =>
       written === "cm" || written === "in"
         ? ok(O.some(Dimensions.make({ ...sizes, unit: written })))
-        : bad(`Dimensions has the unit ${said(written)}, not cm or in.`)
+        : bad(RowReason.cases.InvalidDimensionUnit.make({ cell: written }))
   })
 }
 
@@ -350,31 +351,29 @@ export const readDimensions = (text: string): Read<O.Option<Dimensions>> => {
 export const readVendors = (text: string): Read<ReadonlyArray<Vendor>> => {
   if (Str.isEmpty(Str.trim(text))) return ok([])
   const cell = decodeVendors(text)
-  if (O.isNone(cell)) return bad("Vendors cannot be read: the cell is cut off or is not a list of vendors.")
-  if (cell.value.length > 3) return bad(`Vendors lists ${cell.value.length} vendors. An item has at most 3.`)
-  const read = Iterable.map(cell.value, (vendor, index): Result.Result<Vendor, string> => {
-    const place = `Vendor ${index + 1}`
+  if (O.isNone(cell)) return bad(RowReason.cases.UnreadableVendors.make({}))
+  if (cell.value.length > 3) return bad(RowReason.cases.TooManyVendors.make({ count: cell.value.length }))
+  const read = Iterable.map(cell.value, (vendor, index): Result.Result<Vendor, RowReason> => {
+    const position = index + 1
     const given = O.filter(O.map(vendor.vendor_name, Str.trim), Str.isNonEmpty)
-    if (O.isNone(given)) return Result.fail(`${place} has no name.`)
+    if (O.isNone(given)) return Result.fail(RowReason.cases.VendorNameMissing.make({ position }))
     const name = given.value
     const written = vendor.unit_cost
-    if (O.isNone(written)) return Result.fail(`${place} (${named(name)}) has no unit cost.`)
+    if (O.isNone(written)) return Result.fail(RowReason.cases.VendorCostMissing.make({ position, name }))
     const cost = readUnitCost(`${written.value}`)
     if (O.isNone(cost)) {
-      return Result.fail(
-        `${place} (${named(name)}) has the unit cost ${named(`${written.value}`)}, not 0 or more with up to 4 decimals.`
-      )
+      return Result.fail(RowReason.cases.VendorCostInvalid.make({ position, name, written: String(written.value) }))
     }
     const lead = O.flatMap(vendor.lead_time_days, O.fromNullOr)
     const wrongLead = O.filter(lead, (days) => !Number.isInteger(days) || days < 0)
     if (O.isSome(wrongLead)) {
-      return Result.fail(`${place} (${named(name)}) has the lead time ${wrongLead.value}, not a whole number of days.`)
+      return Result.fail(RowReason.cases.VendorLeadInvalid.make({ position, name, days: wrongLead.value }))
     }
     // The stored item's `Count` caps a lead time too: a row past it cannot be stored, so it is refused here, in review.
     const overCap = O.filter(lead, (days) => !S.is(Count)(days))
     if (O.isSome(overCap)) {
       return Result.fail(
-        `Vendors: ${place} (${named(name)}) has the lead time ${overCap.value} days. A lead time is at most ${maxCount} days.`
+        RowReason.cases.VendorLeadTooLong.make({ position, name, days: overCap.value, maximum: maxCount })
       )
     }
     return Result.succeed(

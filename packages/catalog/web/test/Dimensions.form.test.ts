@@ -19,6 +19,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { FormApi } from "@tanstack/react-form"
 
+import { englishReason } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { Read, readDimensions } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { dimensionsCell } from "@inventory/catalog-web/CellDrafts"
@@ -39,7 +40,7 @@ const good: DimensionsForm.Encoded = { length: "31.2", width: "41.4", height: "2
 
 /** What the reader says of the cell the popover writes from these boxes: before this step, Save's own check. */
 const readerSaid = (boxes: DimensionsForm.Encoded): O.Option<string> =>
-  Read.$match({ ok: () => O.none<string>(), bad: ({ message }) => O.some(message) })(
+  Read.$match({ ok: () => O.none<string>(), bad: ({ reason }) => O.some(englishReason(reason)) })(
     readDimensions(dimensionsCell(boxes))
   )
 

@@ -48,6 +48,7 @@ import {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { PressPicture, RemoveRequest, TakeBackRequest } from "@inventory/catalog-contract/Import/Press.payload"
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import type { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
@@ -58,6 +59,7 @@ import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/Ma
 import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import type { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
@@ -494,7 +496,15 @@ export const importsEndpoints = Effect.gen(function* () {
       { readonly keys: ReadonlyArray<string>; readonly found: ReadonlyArray<StoredItem> },
       StorageUnavailable
     > {
-      const blank = review({ ...noHistory, table, choices, decisions: {}, storedItems: [], itemsOf })
+      const blank = review({
+        formatters: englishReviewFormatters,
+        ...noHistory,
+        table,
+        choices,
+        decisions: {},
+        storedItems: [],
+        itemsOf
+      })
       const typed = A.getSomes(A.map(decisions, (decision) => R.get(decision.edits, "sku")))
       const keys = A.dedupe(
         A.filter(
@@ -741,7 +751,16 @@ export const importsEndpoints = Effect.gen(function* () {
           // What is stored, before the rules' own fixes are held back: the rows that have a decision of their own.
           saved: stored.decisions,
           authors: stored.authors,
-          current: review({ table, choices, decisions, storedItems, createdIds, itemsOf, suggestions })
+          current: review({
+            formatters: englishReviewFormatters,
+            table,
+            choices,
+            decisions,
+            storedItems,
+            createdIds,
+            itemsOf,
+            suggestions
+          })
         }
       },
       <E, R>(effect: Effect.Effect<ServerReview, E, R>, _actor: Member, draft: Draft) =>
@@ -1301,6 +1320,21 @@ export const importsEndpoints = Effect.gen(function* () {
     return yield* viewOf(actor, draft)
   })
 
+  const rowReasons = Effect.fn("imports.rowReasons")(function* ({
+    params
+  }: {
+    readonly params: { readonly id: ImportId; readonly row: RowId }
+  }): Effect.fn.Return<O.Option<ReadonlyArray<RowReason>>, ImportNotFound | StorageUnavailable, CurrentActor> {
+    const actor = yield* CurrentActor
+    const draft = yield* find(actor, params.id)
+    const staged = yield* imports.table(draft, actor.organizationId)
+    const { current } = yield* reviewOf(actor, draft, staged, O.none())
+    return O.map(
+      A.findFirst(current.rows, (row) => row.id === params.row),
+      (row) => row.reasons
+    )
+  })
+
   const table = Effect.fn("imports.table")(function* ({
     params
   }: {
@@ -1716,6 +1750,7 @@ export const importsEndpoints = Effect.gen(function* () {
     discardUpload,
     match,
     get,
+    rowReasons,
     table,
     open,
     past,
