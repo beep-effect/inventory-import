@@ -25,7 +25,9 @@ import { memberAc, ownerAc } from "better-auth/plugins/organization/access"
 
 import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
 import { HookRefused, hook } from "@beep/better-auth/Hooks"
+import { Shipped } from "@beep/locale/LocaleTag"
 
+import { ZoneName } from "@inventory/access-contract/Session/values/ReaderSettings.value"
 import { signUpClosedMessage } from "@inventory/access-domain/Session/SignUp.rules"
 import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
@@ -243,6 +245,12 @@ export const authRules = (input: AuthRulesInput) => {
   const window = Duration.toSeconds(rateLimitWindow)
   return {
     appName: "Inventory",
+    user: {
+      additionalFields: {
+        language: { type: [...Shipped.literals], required: false, validator: { input: S.toStandardSchemaV1(Shipped) } },
+        timeZone: { type: "string", required: false, validator: { input: S.toStandardSchemaV1(ZoneName) } }
+      }
+    },
     // Unset locally: Better Auth then takes the origin of each request, so any dev or preview port works.
     ...addressOptions,
     basePath: "/api/auth",
@@ -374,6 +382,15 @@ export const authRules = (input: AuthRulesInput) => {
         allowUserToCreateOrganization: true,
         organizationLimit: 5,
         schema: {
+          organization: {
+            additionalFields: {
+              defaultLanguage: {
+                type: [...Shipped.literals],
+                required: false,
+                validator: { input: S.toStandardSchemaV1(Shipped) }
+              }
+            }
+          },
           // The app's `member.name` is NOT NULL; the hook below fills it. Reads prefer the user's current name.
           member: { additionalFields: { name: { type: "string", required: false, input: false } } }
         },

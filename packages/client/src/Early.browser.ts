@@ -16,6 +16,7 @@ import * as O from "effect/Option"
 import * as HttpClientError from "effect/http/HttpClientError"
 
 import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { browserZoneHeaders } from "@beep/locale/ReaderRequest"
 
 import { request } from "./Http.browser.ts"
 
@@ -30,7 +31,13 @@ let started: ReadonlyArray<Started> = []
  */
 export const early = (path: string): void => {
   if (A.some(started, (entry) => entry.path === path)) return
-  started = [...started, { path, response: pageRuntime().runFork(request(path, { credentials: "same-origin" })) }]
+  started = [
+    ...started,
+    {
+      path,
+      response: pageRuntime().runFork(request(path, { credentials: "same-origin", headers: browserZoneHeaders(false) }))
+    }
+  ]
 }
 
 /** Aborts a pending request or cancels the native body after the HTTP client has handed it over. */

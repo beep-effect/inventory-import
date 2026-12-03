@@ -59,7 +59,7 @@ the file's locale are the later goals of the brief's Map.
       Activity hold a case and its parameters; a row stored before this goal still reads as written, in English
       (a test with both kinds of row).
 - [ ] Each Confirm and download records the locale and the catalog's hash.
-- [ ] A person's language is stored on the user, the organization's default on the organization, and the order
+- [x] A person's language is stored on the user, the organization's default on the organization, and the order
       person, organization, `Accept-Language` is shown by a test of the middleware; the user menu has the switch and
       `html lang` follows it.
 - [ ] `bun run beep i18n fill --locale es` writes missing and stale entries, refuses an answer that does not parse,

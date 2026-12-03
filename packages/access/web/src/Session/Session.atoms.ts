@@ -24,6 +24,8 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
+import type { LocaleTag, Shipped } from "@beep/locale/LocaleTag"
+
 import { SessionState, actorOfSession } from "@inventory/access-contract/Session/SessionState.read"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { answeredFor, askedOfAnswer, memberOfAnswer } from "@inventory/client/Member.rules"
@@ -98,7 +100,10 @@ const isChosen = (input: {
 export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFailure>> = Atom.make((get) => {
   const before = O.flatMap(get.self<AsyncResult.AsyncResult<SessionState, SessionFailure>>(), AsyncResult.value)
   const had = O.flatMap(before, actorOfSession)
-  return askSession.pipe(
+  let language: Shipped = "en"
+  return askSession((resolved) => {
+    language = resolved
+  }).pipe(
     Effect.flatMap((answer) => {
       const leave = () => {
         if (SessionState.guards["signed-out"](answer)) rememberEnded(had)
@@ -145,12 +150,31 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
           switchingTo,
           O.filter(get.registry.get(switchingTo), (pending) => !SwitchStep.is.answered(pending.step))
         )
+        if (!get.registry.get(pseudoLanguage)) showLanguage({ registry: get.registry, tag: language })
         settled(answer)
       })
     ),
     withPageContext
   )
 }).pipe(Atom.keepAlive)
+
+/** The language this page's reader sees. */
+export const readerLanguage = Atom.make<LocaleTag>("en").pipe(Atom.keepAlive)
+
+/** The development preview lasts for this page. */
+export const pseudoLanguage = Atom.make(false).pipe(Atom.keepAlive)
+
+/** Applies the same tag to the language selector and the document. */
+export const showLanguage = ({
+  registry,
+  tag
+}: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly tag: LocaleTag
+}): void => {
+  registry.set(readerLanguage, tag)
+  if (P.isNotNullish(globalThis.document?.documentElement)) document.documentElement.lang = tag
+}
 
 /**
  * The member this page is for: the session's, kept while the session is asked again and when it could not be read;

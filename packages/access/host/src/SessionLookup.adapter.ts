@@ -29,7 +29,7 @@ import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { signedIn, webHeadersOf } from "./internal/signedIn.ts"
+import { requestSession, signedIn, webHeadersOf } from "./internal/signedIn.ts"
 import { sessionRefused } from "./internal/storage.ts"
 
 /**
@@ -47,7 +47,7 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
       headers: Headers.Headers
     ): Effect.fn.Return<SessionVerdict, NotSignedIn | StorageUnavailable> {
       // Better Auth reads the session's row: its failing is the records not reached, as the member directory's is.
-      const session = yield* auth.session(webHeadersOf(headers)).pipe(sessionRefused)
+      const session = yield* requestSession({ auth, headers: webHeadersOf(headers) }).pipe(sessionRefused)
       const user = yield* signedIn(session)
       const member = yield* accessHandlers.actorOf(user).pipe(Effect.provideService(MemberDirectory, directory))
       // The page that sent it is another member's (somebody signed in, out or switched in another tab of the same

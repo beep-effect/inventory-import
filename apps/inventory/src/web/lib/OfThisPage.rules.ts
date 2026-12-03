@@ -16,6 +16,8 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
+import { browserZoneHeaders } from "@beep/locale/ReaderRequest"
+
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { serverAnswered } from "@inventory/client/Connection.browser"
 import { memberKey, whoIsSignedInAsked } from "@inventory/client/Member.atoms"
@@ -65,6 +67,12 @@ const named = (request: HttpClientRequest.HttpClientRequest) =>
 export const ofThisPage = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
   client.pipe(
     HttpClient.mapRequestEffect(named),
+    HttpClient.mapRequest((request) =>
+      HttpClientRequest.setHeaders(
+        request,
+        browserZoneHeaders(import.meta.env.DEV && globalThis.document?.documentElement?.lang === "en-XA")
+      )
+    ),
     HttpClient.transform((response, request) => {
       const send = Effect.tap(response, (answer) => Effect.sync(() => serverAnswered(answer.status)))
       return Effect.flatMap(send, (answer) =>
