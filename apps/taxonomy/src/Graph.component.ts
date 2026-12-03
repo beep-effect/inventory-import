@@ -301,7 +301,40 @@ interface GraphViewProps {
 
 /** Mount the class graph at the selected term. */
 export const graphView: {
+  /**
+   * Data-first, render the selected class with the current HTML builder.
+   *
+   * **Example** (Render the selected class)
+   *
+   * ```ts check
+   * import type { Term } from "@beep/vocabulary/Taxonomy"
+   * import type * as Html from "effect/ui/html/Html"
+   * import { graphView } from "./Graph.component.ts"
+   *
+   * declare const term: Term
+   * declare const h: Html.H<never>
+   * const props = { term, terms: [term], href: (id: string) => "#" + id }
+   * graphView(h, props)
+   * ```
+   */
   <Msg>(h: Html.H<Msg>, props: GraphViewProps): View.Child<Msg>
+  /**
+   * Data-last, bind the selected class and its links before supplying the HTML builder.
+   *
+   * **Example** (Prepare a graph for a view)
+   *
+   * ```ts check
+   * import type { Term } from "@beep/vocabulary/Taxonomy"
+   * import type * as Html from "effect/ui/html/Html"
+   * import { graphView } from "./Graph.component.ts"
+   *
+   * declare const term: Term
+   * declare const h: Html.H<never>
+   * const props = { term, terms: [term], href: (id: string) => "#" + id }
+   * const renderGraph = graphView(props)
+   * renderGraph(h)
+   * ```
+   */
   (props: GraphViewProps): <Msg>(h: Html.H<Msg>) => View.Child<Msg>
 } = dual(2, <Msg>(h: Html.H<Msg>, { term, terms, href }: GraphViewProps) =>
   Graph(h, {
