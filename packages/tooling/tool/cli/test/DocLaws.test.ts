@@ -129,6 +129,8 @@ describe("documentation laws", () => {
       /** Count rows. */
       export const count: ${forms("count(1)(2)")(call)} = dual(2, (a: number, b: number) => a + b)`
     expect(docOverloads(modelOf(exported("count(1, 2)")))).toEqual([])
+    expect(docOverloads(modelOf(exported('import { count } from "./Rows.ts"; count(1, 2)')))).toEqual([])
+    expect(docOverloads(modelOf(exported('import { count } from "./Other.ts"; count(1, 2)')))).toHaveLength(1)
     expect(docOverloads(modelOf(exported("count(1)(2)")))).toHaveLength(1)
     const tagged = Str.replace(
       "Data-first. Count both arguments.",

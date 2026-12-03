@@ -1,8 +1,8 @@
 /**
- * The review's draft for one import: what it holds, the events that can happen to it and what it asks for, as the one
- * pure transition (`update`) reads and writes them. The transition says what to send and what to ask;
- * it sends and asks nothing itself, so every ordering of what can happen is tested without a server. The model it is
- * built on:
+ * The review draft for one import. The pure transition `update` takes an event and returns the new draft and the
+ * actions its caller should perform, so every event ordering can be tested without a server.
+ *
+ * **Details**
  *
  * 1. What is sent is what the person did. A save and a confirm carry the rows the person changed here and nothing else;
  *    the server's picture is something the screen follows, never the base a difference is worked out from. A confirm
@@ -47,7 +47,26 @@ import { Said } from "./values/Said.value.ts"
 import { State } from "./values/State.value.ts"
 import { Stepped } from "./values/Stepped.value.ts"
 
-export { State, Message, Intent }
+/**
+ * The draft held by one screen for an import.
+ *
+ * @category models
+ */
+export { State }
+
+/**
+ * The page and server events that can advance a draft.
+ *
+ * @category models
+ */
+export { Message }
+
+/**
+ * The actions a draft transition asks its caller to perform.
+ *
+ * @category models
+ */
+export { Intent }
 
 /** A draft of an import nobody has opened. */
 export const initial = State.make({})
@@ -64,12 +83,51 @@ const sameShown: {
 )
 
 /**
- * What one event does to a draft, and what to do about it.
+ * Applies one event to the review draft and returns the new state and the intents to perform.
  *
- * @example update(initial, Message.cases.ViewArrived.make({waiting: false, matches: [], takenBack: [],  revision: 4, decisions: {}, open: true, confirms: 0 })).state.held // some: revision 4
+ * @category getters
  */
 export const update: {
+  /**
+   * Data-last: supply the event for use in a pipe.
+   *
+   * **Example** (A match start records progress without asking for work)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { initial, Message, update } from "@inventory/catalog-web/Draft/Draft.state"
+   *
+   * const next = pipe(initial, update(Message.cases.MatchStarted.make({})))
+   * const observed = [next.state.matching, next.intents.length]
+   * observed
+   * // => [true, 0]
+   * ```
+   */
   (event: Message): (draft: State) => Stepped
+  /**
+   * Data-first: advance the draft you already hold with a new event.
+   *
+   * **Example** (Holding the revision from the first server view)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   *
+   * import { initial, Message, update } from "@inventory/catalog-web/Draft/Draft.state"
+   *
+   * const view = Message.cases.ViewArrived.make({
+   *   revision: 4,
+   *   decisions: {},
+   *   open: true,
+   *   confirms: 0,
+   *   waiting: false,
+   *   matches: [],
+   *   takenBack: []
+   * })
+   * O.getOrElse(O.map(update(initial, view).state.held, (held) => held.revision), () => 0)
+   * // => 4
+   * ```
+   */
   (draft: State, event: Message): Stepped
 } = dual(2, (draft: State, event: Message): Stepped => {
   const stepped = transition(draft, event)

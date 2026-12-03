@@ -17,6 +17,13 @@ export const tools = {
   formatCheck: ToolRun.make({ tool: "oxfmt", args: ["--check"], folder: ".", env: {} }),
   /** `format`, after a fix: every file written as oxfmt writes it. */
   format: ToolRun.make({ tool: "oxfmt", args: [], folder: ".", env: {} }),
+  /** Check the module graph once across workspaces, including the root configuration modules. */
+  cyclesCheck: ToolRun.make({
+    tool: "oxlint",
+    args: ["--disable-nested-config", "-c", ".oxlintrc.cycles.jsonc", "."],
+    folder: ".",
+    env: {}
+  }),
   /** `laws sort-imports`: the imports in order (`.oxlintrc.sort-imports.jsonc`). */
   sortImportsCheck: ToolRun.make({
     tool: "oxlint",

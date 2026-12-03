@@ -75,6 +75,7 @@
         "@inventory/model-app#doc-findings",
         "@inventory/ontology#doc-findings",
         "@inventory/review#doc-findings",
+        "@inventory/taxonomy#doc-findings",
         "@inventory/ui#doc-findings",
         "@inventory/usage-contract#doc-findings",
         "@inventory/usage-domain#doc-findings"
@@ -214,6 +215,7 @@
         "@inventory/model-app#docs:model",
         "@inventory/ontology#docs:model",
         "@inventory/review#docs:model",
+        "@inventory/taxonomy#docs:model",
         "@inventory/ui#docs:model",
         "@inventory/usage-contract#docs:model",
         "@inventory/usage-domain#docs:model"

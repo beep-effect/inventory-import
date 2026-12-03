@@ -15,5 +15,10 @@ export const ReturnedRows = S.Record(S.String, S.Option(RowDecision))
 export type ReturnedRows = typeof ReturnedRows.Type
 /** The row map on the wire. */
 export declare namespace ReturnedRows {
+  /**
+   * A row map whose empty option clears that row's decision and whose present option carries its decision flags.
+   *
+   * @category models
+   */
   export type Encoded = Readonly<Record<string, O.Option<RowDecision.Encoded>>>
 }

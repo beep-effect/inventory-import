@@ -11,7 +11,6 @@
   "packages/catalog/web/src/Assistant/values/ViewFilter.value.ts": 1,
   "packages/catalog/web/src/Assistant/values/ViewState.value.ts": 1,
   "packages/catalog/web/src/Catalog.runtime.ts": 1,
-  "packages/catalog/web/src/Draft/Draft.state.ts": 82,
   "packages/catalog/web/src/Draft/DraftHolds.rules.ts": 1,
   "packages/catalog/web/src/Draft/DraftPictures.rules.ts": 1,
   "packages/catalog/web/src/Draft/DraftTransition.rules.ts": 1,

@@ -13,9 +13,7 @@ import { check, integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
 import { D1Instant } from "@beep/d1/D1Instant"
 import { bigint, date } from "@beep/d1/DrizzleColumn"
 
-import { $D1Id } from "../../src/internal/identity.ts"
-
-const $I = $D1Id.create("D1TestFixtures")
+import { $I } from "../../src/internal/identity.ts"
 
 /** The `checked` table, as `checked migrations/0001_checked.sql` makes it: each default and check the migration has, named as it names them. */
 export const checked = sqliteTable(
@@ -43,7 +41,7 @@ export class Checked extends S.Opaque<Checked, { readonly brand: unique symbol }
     lastAt: S.OptionFromNullOr(S.Int).pipe(
       S.annotateKey({ description: "Milliseconds since 1970, stored as a number, or none" })
     )
-  }).pipe($I.annoteSchema("Checked", { description: "A row of the fixture table with named checks" }))
+  }).pipe($I.annotate("Checked", { description: "A row of the fixture table with named checks" }))
 ) {}
 
 /** The `checked` row as SQL answers it. */
@@ -63,7 +61,7 @@ export class CheckedInput extends S.Opaque<CheckedInput, { readonly brand: uniqu
     id: S.String.pipe(S.annotateKey({ description: "The key to write, possibly too long for its check" })),
     body: S.String.pipe(S.annotateKey({ description: "The text to write, possibly empty" })),
     count: S.Finite.pipe(S.annotateKey({ description: "The count to write, possibly not an integer" }))
-  }).pipe($I.annoteSchema("CheckedInput", { description: "A row to write that the table's checks may refuse" }))
+  }).pipe($I.annotate("CheckedInput", { description: "A row to write that the table's checks may refuse" }))
 ) {}
 
 /** `CheckedInput` as it is bound. */
