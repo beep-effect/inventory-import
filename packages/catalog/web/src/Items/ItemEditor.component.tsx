@@ -30,20 +30,13 @@ import {
 import { FieldGroup } from "@inventory/ui/components/field"
 
 import { itemEditForm } from "./ItemEdit.form.ts"
-import type { OpenEditor } from "./ItemEditor.atoms.ts"
-import {
-  EditorState,
-  closedEditor,
-  itemEditor,
-  keepDraft,
-  openEditor,
-  saveEditor,
-  saveOut
-} from "./ItemEditor.atoms.ts"
-import { costOf, dimensionsText } from "./internal/itemText.ts"
+import { itemEditorOf, keepDraftOf, openEditorOf, saveEditorOf, saveOutOf } from "./ItemEditor.atoms.ts"
+import { closedEditor } from "./ItemEditor.atoms.ts"
+import { costOf, dimensionsText } from "./ItemText.rules.ts"
+import { EditorState } from "./values/EditorState.value.ts"
 
 /** What only an import writes, shown and not changed here: the tags, the dimensions and every vendor. */
-function FromTheFile(props: { readonly item: StoredItem }) {
+function ItemEditorFromTheFile(props: { readonly item: StoredItem }) {
   const { item } = props
   return (
     <dl className="flex flex-col gap-2 text-sm">
@@ -92,9 +85,9 @@ function FromTheFile(props: { readonly item: StoredItem }) {
 }
 
 /** The editor's boxes, opened on a stored item or on what the person typed before a refusal. */
-function EditDialog({ base, initial, problems, notice }: OpenEditor) {
-  const save = useAtomSet(saveEditor(base.id))
-  const remember = useAtomSet(keepDraft(base.id))
+function ItemEditorDialog({ base, initial, problems, notice }: EditorState.Open) {
+  const save = useAtomSet(saveEditorOf(base.id))
+  const remember = useAtomSet(keepDraftOf(base.id))
   const form = itemEditForm.useForm({ initial, problems, onDone: save, onChange: remember })
   const onSubmit = itemEditForm.useSave(form)
   const waiting = useAtomValue(itemEditForm.submitOf(form), (state) => state.waiting)
@@ -159,7 +152,7 @@ function EditDialog({ base, initial, problems, notice }: OpenEditor) {
           <form.AppField name="description">
             {(field) => <field.LongTextField label="Description" rows={2} />}
           </form.AppField>
-          <FromTheFile item={base} />
+          <ItemEditorFromTheFile item={base} />
           <form.FormProblem title="Not saved" />
         </FieldGroup>
         <DialogFooter>
@@ -171,12 +164,14 @@ function EditDialog({ base, initial, problems, notice }: OpenEditor) {
 }
 
 /** Changes an item from a pencil in its row or an Edit button on its phone card. */
-export function ItemEditor(props: { readonly item: StoredItem; readonly trigger: "Icon" | "Button" }) {
+export type ItemEditorProps = { readonly item: StoredItem; readonly trigger: "Icon" | "Button" }
+
+export function ItemEditor(props: ItemEditorProps) {
   const itemId = props.item.id
-  const editor = useAtomValue(itemEditor(itemId))
-  const setEditor = useAtomSet(itemEditor(itemId))
-  const open = useAtomSet(openEditor(itemId))
-  const saving = useAtomValue(saveOut(itemId))
+  const editor = useAtomValue(itemEditorOf(itemId))
+  const setEditor = useAtomSet(itemEditorOf(itemId))
+  const open = useAtomSet(openEditorOf(itemId))
+  const saving = useAtomValue(saveOutOf(itemId))
 
   return (
     <Dialog
@@ -209,7 +204,7 @@ export function ItemEditor(props: { readonly item: StoredItem; readonly trigger:
         Closed: () => null,
         Open: (open) => (
           <DialogContent className="max-h-screen overflow-y-auto">
-            <EditDialog {...open} />
+            <ItemEditorDialog {...open} />
           </DialogContent>
         )
       })}

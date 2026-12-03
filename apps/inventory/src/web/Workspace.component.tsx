@@ -80,7 +80,7 @@ const importPageScreen = loadChunk(importPage).pipe(Effect.map((module) => modul
 // A signed-in person most likely lands on the import page: its code is fetched with this chunk, not after it. An
 // import the address names is already on its way (`Preload.browser.ts` asks for its view and rows early).
 if (window.location.pathname === "/") prefetchChunk(importPage)
-const itemsPageScreen = loadChunk(() => import("@inventory/catalog-web/ItemsPage")).pipe(
+const itemsPageScreen = loadChunk(() => import("@inventory/catalog-web/Items/ItemsPage.screen")).pipe(
   Effect.map((module) => module.ItemsPage)
 )
 const activityPageScreen = loadChunk(() => import("@/pages/ActivityPage.screen")).pipe(

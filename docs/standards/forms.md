@@ -15,7 +15,7 @@ an Effect for the submit. The screen opens the definition with `<form>.useForm(.
 An independent one-box action, an edit in a cell or a search box can keep its existing atoms.
 
 Read the definition, the context's `<Context>Forms.runtime.ts` and the screen together. Compare their wiring
-with the [item editor](../../packages/catalog/web/src/ItemEdit.form.ts).
+with the [item editor](../../packages/catalog/web/src/Items/ItemEdit.form.ts).
 [Form layer decision](../../explorations/ideal-architecture/decisions/2026-11-29-forms-tanstack-form-replaces-react-hook-form-a4-in-part.md)
 
 Judged: the reviewer (`.claude/agents/reviewer.md`)

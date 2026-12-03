@@ -25,6 +25,8 @@ import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.v
 import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { categories } from "@inventory/catalog-contract/values/Category.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import { Problems } from "@inventory/form/values/Problems.value"
+
 import {
   ItemBoxes,
   activeAndDiscontinued,
@@ -35,11 +37,9 @@ import {
   keepChangedBoxes,
   nameEmpty,
   quantityEmpty
-} from "@inventory/catalog-web/ItemEdit"
-import { Problems } from "@inventory/form/values/Problems.value"
-
-import type { DigestFailed } from "./support/promised.ts"
-import { sha256 } from "./support/promised.ts"
+} from "../../src/Items/ItemEdit.form.ts"
+import type { DigestFailed } from "../support/promised.ts"
+import { sha256 } from "../support/promised.ts"
 
 /** Records the old verdicts in case order, with the field names sorted independently of the reader. */
 const fingerprint = Effect.fnUntraced(function* (

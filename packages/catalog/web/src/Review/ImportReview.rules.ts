@@ -46,7 +46,7 @@ import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import type { RowStanding } from "@inventory/review/Region/values/RowStanding.value"
 
-import { dimensionsCellText, tagsCellText, vendorsCellText } from "../internal/itemText.ts"
+import { dimensionsCellText, tagsCellText, vendorsCellText } from "../Items/ItemText.rules.ts"
 import { storedChoice, storedWords } from "./ImportReview.data.ts"
 import { StoredAnswer, isStoredAnswer } from "./values/StoredAnswer.value.ts"
 
