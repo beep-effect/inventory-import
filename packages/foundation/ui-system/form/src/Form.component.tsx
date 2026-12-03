@@ -242,9 +242,9 @@ export type FormSubmitButtonProps = {
 
 /**
  * The form's one filled button. It says what it does, and waits while the form checks what was typed and, given
- * `waiting` (the definition's submit atom's own, `useAtomValue(form.submit).waiting`), while the submit runs. Given
- * `spinner`, it draws the kit's spinner before its words: for a button whose wait is the person's own press, where
- * another press on the screen (a test account's one-click sign-in) can also make it wait.
+ * `waiting` (the form's own submit atom's, `useAtomValue(definition.submitOf(form)).waiting`), while the submit
+ * runs. Given `spinner`, it draws the kit's spinner before its words: for a button whose wait is the person's own
+ * press, where another press on the screen (a test account's one-click sign-in) can also make it wait.
  */
 export const FormSubmitButton = ({ children, waiting = false, spinner = false }: FormSubmitButtonProps) => {
   const form = useFormContext()

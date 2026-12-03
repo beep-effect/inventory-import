@@ -12,7 +12,7 @@
  * @packageDocumentation
  */
 
-import { useAtomSet } from "@effect/atom-react"
+import { useAtomMount, useAtomSet } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -31,10 +31,13 @@ import type { StandardSchemaV1, ValidationLogicFn } from "@tanstack/react-form"
 import { formOptions, revalidateLogic } from "@tanstack/react-form"
 import type * as React from "react"
 
+import { perKey } from "@beep/browser/PerKey.runtime"
+
 import type {
   Across,
   ErrorsHolder,
   FormSpec,
+  OpenedForm,
   Opening,
   PathIssue,
   Pressable,
@@ -279,23 +282,40 @@ const define =
      * its `onSubmit` slot on any check but a submit's, a blur among them, so a box's reason went as the person left
      * the box, and what stood below it moved under their pointer. A cancelled submit writes nothing to the form.
      *
-     * One atom for the definition: a second write lets go of the first's run, as `Atom.Reset` does, which a screen uses
-     * to let go of an attempt. Each form's own atom is row 37's (goals/quality-shortlist-build/decisions, "the shared
-     * form submit stays one run at a time").
+     * One atom for each opened form (`submitOf(form)`, kept by the id TanStack gave the form, made with `perKey`): two forms
+     * of one definition saved at once each end with their own result, and neither interrupts the other. A second
+     * write to one form's atom lets go of that form's first run, as `Atom.Reset` does, which a screen uses to let go of
+     * that form's attempt only. Never `{ concurrent: true }`: it would keep a run going past Reset
+     * (goals/quality-shortlist-build/decisions, "the shared form submit stays one run at a time"). The atom lives while
+     * the form is mounted; unmounted, its run is let go.
      */
-    const submit = Atom.fn<Submission<Values, A>>()((submission) =>
-      run(submission.values).pipe(
-        Effect.tapCauseIf(failedOrBroke, (cause) =>
-          Effect.sync(() => putProblems(submission.form, "onServer", refusal(cause)))
-        ),
-        Effect.tap((result) => done(submission, result))
+    const submitById = perKey((_formId: OpenedForm["formId"]) =>
+      Atom.fn<Submission<Values, A>>()((submission) =>
+        run(submission.values).pipe(
+          Effect.tapCauseIf(failedOrBroke, (cause) =>
+            Effect.sync(() => putProblems(submission.form, "onServer", refusal(cause)))
+          ),
+          Effect.tap((result) => done(submission, result))
+        )
       )
+    )
+    const submitOf = (form: OpenedForm) => submitById(form.formId)
+
+    /**
+     * What `useForm` writes a Save to: the submission, handed on to the submit atom of the form it names. A screen
+     * reads no registry, so the form's own atom is reached through this one.
+     */
+    const send = Atom.writable(
+      () => undefined,
+      (ctx, sent: { readonly to: OpenedForm; readonly submission: Submission<Values, A> }) =>
+        ctx.set(submitOf(sent.to), sent.submission)
     )
 
     /**
-     * TanStack Form's `onSubmit`, over whatever writes the submit atom: `useAtomSet(form.submit)` from a screen,
-     * `registry.set(form.submit, submission)` from a test. It hands the atom what was typed and the form, and
-     * returns: the atom's `waiting` says the submit runs, and its Effect puts a refusal back on the form.
+     * TanStack Form's `onSubmit`, over whatever writes the form's own submit atom:
+     * `useAtomSet(definition.submitOf(form))` from a screen, `registry.set(definition.submitOf(form), submission)` from
+     * a test. It hands the atom what was typed and the form, and returns: the atom's `waiting` says the submit runs,
+     * and its Effect puts a refusal back on the form.
      */
     const onSubmit =
       (send: (submission: Submission<Values, A>) => void) =>
@@ -303,19 +323,24 @@ const define =
         send({ values: props.value, form: props.formApi })
 
     /**
-     * Save pressed on a mounted form: TanStack checks what was typed, marks every problem, and hands what reads to the
-     * submit atom. An atom, so a screen presses it with `useAtomSet` (`useSave`) and leaves no promise of TanStack's
-     * unanswered. A Save that itself fails (TanStack's submit rejected) dies with `SaveStopped`, and the app's
-     * sentence for it is said of the form, so a failed Save never passes in silence.
+     * Save pressed on a mounted form (`pressOf(form)`, one atom for each form, kept by its id and written with the form
+     * itself, so it holds nothing of the form between presses): TanStack checks what was typed, marks every problem,
+     * and hands what reads to that form's submit atom. An atom, so a screen presses it with `useAtomSet` (`useSave`)
+     * and leaves no promise of TanStack's unanswered. A Save that itself fails (TanStack's
+     * submit rejected) dies with `SaveStopped`, and the app's sentence for it is said of the form, so a failed Save
+     * never passes in silence.
      */
-    const press = Atom.fn<Pressable>()((form) =>
-      Effect.tryPromise({ try: () => form.handleSubmit(), catch: (cause) => SaveStopped.make({ cause }) }).pipe(
-        Effect.catchTag("SaveStopped", (stopped) => Effect.die(stopped)),
-        Effect.tapCauseIf(failedOrBroke, (cause) =>
-          Effect.sync(() => putProblems(form, "onServer", saidOfCause(cause)))
+    const pressById = perKey((_formId: OpenedForm["formId"]) =>
+      Atom.fn<Pressable>()((form) =>
+        Effect.tryPromise({ try: () => form.handleSubmit(), catch: (cause) => SaveStopped.make({ cause }) }).pipe(
+          Effect.catchTag("SaveStopped", (stopped) => Effect.die(stopped)),
+          Effect.tapCauseIf(failedOrBroke, (cause) =>
+            Effect.sync(() => putProblems(form, "onServer", saidOfCause(cause)))
+          )
         )
       )
     )
+    const pressOf = (form: OpenedForm) => pressById(form.formId)
 
     /**
      * TanStack Form's options for this form: the values it opens with, and the house rule for when a field shows its
@@ -328,7 +353,7 @@ const define =
         validators: { onDynamic: validator }
       })
 
-    return { spec, blank, read, refusal, run, submit, press, onSubmit, options, validator, put: putProblems }
+    return { spec, blank, read, refusal, run, submitOf, send, pressOf, onSubmit, options, validator, put: putProblems }
   }
 
 /** A defined form: everything about it that is not drawn. */
@@ -404,7 +429,8 @@ export const makeForms = (words: Words) => ({
     /**
      * Opens the form on a screen: `initial` is what differs from its blanks, `problems` what it opens marked with
      * (`noProblems` for a form opened fresh).
-     * The submit runs through the definition's atom, so its `waiting` and its failure are read from atoms; a form
+     * The submit runs through the form's own atom (`submitOf(form)`, mounted for as long as the form is), so its
+     * `waiting` and its failure are read from it, and closing the form lets go of its attempt; a form
      * opened on a refusal shows each reason on its field from the first draw. `onDone` is handed what the submit
      * returned once it succeeded: a panel's `save`, for a form whose save is a callback it was given. `onChange`
      * hands over the complete typed draft for an editor whose row can leave the table while it is open.
@@ -420,30 +446,34 @@ export const makeForms = (words: Words) => ({
       readonly onDone?: (result: A) => void
       readonly onChange?: (values: Schema["Encoded"]) => void
     }) => {
-      const send = useAtomSet(definition.submit)
-      return useAppForm({
+      const send = useAtomSet(definition.send)
+      const form = useAppForm({
         ...definition.options(initial),
+        // The submit is the opened form's own atom, kept by the id TanStack gave it.
         ...saving((submission) =>
-          send(
-            O.match(O.fromUndefinedOr(onDone), {
+          send({
+            to: form,
+            submission: O.match(O.fromUndefinedOr(onDone), {
               onNone: () => submission,
               onSome: (done) => ({ ...submission, onDone: done })
             })
-          )
+          })
         ),
         listeners: {
           ...opening(problems),
           onChange: ({ formApi }) => onChange?.(formApi.state.values)
         }
       })
+      useAtomMount(definition.submitOf(form))
+      return form
     }
     /**
      * The `onSubmit` of the form element a form is drawn in: the browser's own submit stopped, and Save pressed
-     * through the definition's atom (`press`), so Enter in a box and the Save button do the one same thing. It runs
-     * TanStack's own submit, so the `saving` handlers `useForm` gave still move focus on a refusal.
+     * through the form's own atom (`pressOf(form)`), so Enter in a box and the Save button do the one same thing. It
+     * runs TanStack's own submit, so the `saving` handlers `useForm` gave still move focus on a refusal.
      */
     const useSave = (form: Pressable): React.SubmitEventHandler<HTMLFormElement> => {
-      const press = useAtomSet(definition.press)
+      const press = useAtomSet(definition.pressOf(form))
       return (event) => {
         event.preventDefault()
         press(form)

@@ -493,22 +493,22 @@ describe("the form's button", () => {
         Effect.sync(() => AtomRegistry.make()),
         (registry) => Effect.sync(() => registry.dispose())
       )
-      yield* AtomRegistry.mount(registry, definition.submit)
       const form = new FormApi({
         ...definition.options(base),
         onSubmitMeta: {},
-        ...definition.saving((submission) => registry.set(definition.submit, submission))
+        ...definition.saving((submission) => registry.set(definition.submitOf(form), submission))
       })
+      yield* AtomRegistry.mount(registry, definition.submitOf(form))
       yield* mount(() => form.mount())
 
       yield* Effect.promise(() => form.handleSubmit())
       yield* Deferred.await(entered)
       expect(form.state.isSubmitting).toBe(false)
-      expect(button({ form, waiting: registry.get(definition.submit).waiting })).toMatch(disabledAttribute)
+      expect(button({ form, waiting: registry.get(definition.submitOf(form)).waiting })).toMatch(disabledAttribute)
 
       yield* Deferred.succeed(release, undefined)
-      yield* Effect.orDie(AtomRegistry.getResult(registry, definition.submit, { suspendOnWaiting: true }))
-      expect(button({ form, waiting: registry.get(definition.submit).waiting })).not.toMatch(disabledAttribute)
+      yield* Effect.orDie(AtomRegistry.getResult(registry, definition.submitOf(form), { suspendOnWaiting: true }))
+      expect(button({ form, waiting: registry.get(definition.submitOf(form)).waiting })).not.toMatch(disabledAttribute)
     })
   )
 
@@ -541,12 +541,12 @@ const drawnForm = Effect.fn("drawnForm")(function* (drawing: {
     Effect.sync(() => AtomRegistry.make()),
     (registry) => Effect.sync(() => registry.dispose())
   )
-  yield* AtomRegistry.mount(registry, supplierForm.submit)
   const form = new FormApi({
     ...supplierForm.options(drawing.values),
     onSubmitMeta: {},
-    ...supplierForm.saving((submission) => registry.set(supplierForm.submit, submission))
+    ...supplierForm.saving((submission) => registry.set(supplierForm.submitOf(form), submission))
   })
+  yield* AtomRegistry.mount(registry, supplierForm.submitOf(form))
   yield* mount(() => form.mount())
   yield* Effect.forEach(drawing.order, (name) => mount(() => new FieldApi({ form, name }).mount()), {
     concurrency: 1,
@@ -570,7 +570,7 @@ const pressed = Effect.fnUntraced(function* ({
   registry
 }: Drawn): Effect.fn.Return<Exit.Exit<void, NameTaken | Offline | Unreadable>> {
   yield* Effect.promise(() => form.handleSubmit())
-  return yield* Effect.exit(AtomRegistry.getResult(registry, supplierForm.submit, { suspendOnWaiting: true }))
+  return yield* Effect.exit(AtomRegistry.getResult(registry, supplierForm.submitOf(form), { suspendOnWaiting: true }))
 })
 
 const base = { revision: 3, name: "Acme Foam", country: "US", leadDays: "14" } as const

@@ -25,6 +25,7 @@ import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
 import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
+import { drawnFormOf } from "@inventory/access-web/People/AddPerson.atoms"
 import { addOpen, changeRole, people, peopleRows, remove, setRole } from "@inventory/access-web/People/People.atoms"
 import { PeoplePage } from "@inventory/access-web/People/PeoplePage.screen"
 import type { PersonRow } from "@inventory/access-web/People/values/PersonRow.value"
@@ -346,7 +347,6 @@ it.effect(
     )
     const registry = yield* accessRegistry({ network, initialValues: [[signedIn, O.some(admin)]] })
     yield* AtomRegistry.mount(registry, addOpen)
-    yield* AtomRegistry.mount(registry, addPersonForm.submit)
     const originalDialog = Dialogs.Dialog
     const dialog = vi
       .spyOn(Dialogs, "Dialog")
@@ -372,19 +372,23 @@ it.effect(
     drawPeople(registry)
     const first = form.mock.results[0]?.value
     assertDefined(first)
+    // A page drawn to a string runs no effect, so what the drawn form mounts is mounted here: its own submit, and its
+    // name as the form the dialog draws, which closing lets go of.
+    yield* AtomRegistry.mount(registry, addPersonForm.submitOf(first))
+    yield* AtomRegistry.mount(registry, drawnFormOf(first.formId))
     yield* mount(first.mount)
     first.setFieldValue("email", "sam@example.test")
     first.setFieldValue("role", "viewer")
     yield* submitForm(() => first.handleSubmit())
     const keptAlive = yield* Deferred.await(arrived)
     expect(keptAlive).toBe(true)
-    expect(registry.get(addPersonForm.submit).waiting).toBe(true)
+    expect(registry.get(addPersonForm.submitOf(first)).waiting).toBe(true)
 
     const close = dialog.mock.lastCall?.[0].onOpenChange
     assertDefined(close)
     close(false)
     expect(registry.get(addOpen)).toBe(false)
-    expect(registry.get(addPersonForm.submit).waiting).toBe(false)
+    expect(registry.get(addPersonForm.submitOf(first)).waiting).toBe(false)
     form.mockClear()
     drawPeople(registry)
     expect(form).not.toHaveBeenCalled()

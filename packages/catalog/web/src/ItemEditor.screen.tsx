@@ -97,7 +97,7 @@ function EditDialog({ base, initial, problems, notice }: OpenEditor) {
   const remember = useAtomSet(keepDraft(base.id))
   const form = itemEditForm.useForm({ initial, problems, onDone: save, onChange: remember })
   const onSubmit = itemEditForm.useSave(form)
-  const waiting = useAtomValue(itemEditForm.submit, (state) => state.waiting)
+  const waiting = useAtomValue(itemEditForm.submitOf(form), (state) => state.waiting)
 
   return (
     <form noValidate onSubmit={onSubmit}>

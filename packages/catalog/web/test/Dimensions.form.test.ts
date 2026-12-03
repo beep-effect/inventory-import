@@ -134,14 +134,14 @@ describe("the dimensions form's sentences", () => {
 const opened = (boxes: DimensionsForm.Encoded) => {
   const saved: Array<string> = []
   const registry = AtomRegistry.make()
-  registry.mount(dimensionsForm.submit)
   const form = new FormApi({
     ...dimensionsForm.options(boxes),
     onSubmit: dimensionsForm.onSubmit((submission) =>
-      registry.set(dimensionsForm.submit, { ...submission, onDone: (cell) => saved.push(cell) })
+      registry.set(dimensionsForm.submitOf(form), { ...submission, onDone: (cell) => saved.push(cell) })
     )
   })
   form.mount()
+  registry.mount(dimensionsForm.submitOf(form))
   return { form, saved }
 }
 
