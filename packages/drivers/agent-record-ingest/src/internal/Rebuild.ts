@@ -8,11 +8,13 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 
 import { IngestApi } from "@beep/agent-record-model/IngestApi"
+import { CommitId, Merge } from "@beep/agent-record-model/Outcome"
 import { EvidencePage, WitnessGeneration } from "@beep/agent-record-model/RebuildApi"
 
 import type { IngestBindings } from "../Bucket.service.ts"
@@ -35,8 +37,75 @@ export const rebuildHandlers = (env: IngestBindings) => {
     })
   })
   const bucket = env.EVIDENCE
+  // Capture the ETag before any dependent write. The returned effect advances only that version.
+  const prepareAdvance = Effect.fn("rebuild.prepareAdvance")(function* (input: {
+    readonly key: string
+    readonly previous: string | undefined
+  }): Effect.fn.Return<
+    (value: string) => Effect.Effect<void, HttpApiError.InternalServerError | HttpApiError.Conflict>,
+    HttpApiError.InternalServerError | HttpApiError.Conflict
+  > {
+    const object = yield* Effect.tryPromise({ try: () => bucket.get(input.key), catch: failed }).pipe(
+      Effect.map(O.fromNullOr)
+    )
+    const previous = O.isNone(object)
+      ? undefined
+      : yield* Effect.tryPromise({ try: () => object.value.text(), catch: failed })
+    if (input.previous !== previous) return yield* HttpApiError.Conflict.make({})
+    return Effect.fnUntraced(function* (
+      value: string
+    ): Effect.fn.Return<void, HttpApiError.InternalServerError | HttpApiError.Conflict> {
+      const onlyIf = O.isNone(object) ? { etagDoesNotMatch: "*" } : { etagMatches: object.value.etag }
+      const stored = yield* Effect.tryPromise({
+        try: () => bucket.put(input.key, value, { onlyIf }),
+        catch: failed
+      })
+      if (O.isNone(O.fromNullOr(stored))) return yield* HttpApiError.Conflict.make({})
+    })
+  })
   return HttpApiBuilder.group(IngestApi, "rebuild", (handlers) =>
     handlers
+      .handle("checkpoint", ({ query, request }) =>
+        authorize(request.headers.authorization).pipe(
+          Effect.andThen(
+            Effect.tryPromise({ try: () => bucket.get(`outcomes/${query.repository}/checkpoint`), catch: failed }).pipe(
+              Effect.map(O.fromNullOr)
+            )
+          ),
+          Effect.flatMap((object) =>
+            O.isNone(object)
+              ? Effect.succeed(null)
+              : Effect.tryPromise({ try: () => object.value.text(), catch: failed }).pipe(
+                  Effect.flatMap(S.decodeEffect(CommitId)),
+                  Effect.mapError(failed)
+                )
+          )
+        )
+      )
+      .handle(
+        "record",
+        Effect.fnUntraced(function* ({
+          query,
+          payload,
+          request
+        }): Effect.fn.Return<
+          boolean,
+          HttpApiError.Unauthorized | HttpApiError.InternalServerError | HttpApiError.Conflict
+        > {
+          yield* authorize(request.headers.authorization)
+          const root = `outcomes/${payload.repository}`
+          const key = `${root}/checkpoint`
+          const advance = yield* prepareAdvance({ key, previous: query.previous })
+          const text = yield* S.encodeEffect(S.fromJsonString(Merge))(payload).pipe(Effect.mapError(failed))
+          // A retry after a lost checkpoint write keeps the first observation for this commit.
+          const created = yield* Effect.tryPromise({
+            try: () => bucket.put(`${root}/merges/${payload.merge}.json`, text, { onlyIf: { etagDoesNotMatch: "*" } }),
+            catch: failed
+          })
+          yield* advance(payload.merge)
+          return O.isSome(O.fromNullOr(created))
+        })
+      )
       .handle("list", ({ query, request }) =>
         authorize(request.headers.authorization).pipe(
           Effect.andThen(
@@ -110,19 +179,8 @@ export const rebuildHandlers = (env: IngestBindings) => {
           HttpApiError.Unauthorized | HttpApiError.InternalServerError | HttpApiError.Conflict
         > {
           yield* authorize(request.headers.authorization)
-          const object = yield* Effect.tryPromise({ try: () => bucket.get(pointer), catch: failed }).pipe(
-            Effect.map(O.fromNullOr)
-          )
-          const previous = O.isNone(object)
-            ? undefined
-            : yield* Effect.tryPromise({ try: () => object.value.text(), catch: failed })
-          if (query.previous !== previous) return yield* HttpApiError.Conflict.make({})
-          const onlyIf = O.isNone(object) ? { etagDoesNotMatch: "*" } : { etagMatches: object.value.etag }
-          const stored = yield* Effect.tryPromise({
-            try: () => bucket.put(pointer, query.generation, { onlyIf }),
-            catch: failed
-          })
-          if (O.isNone(O.fromNullOr(stored))) return yield* HttpApiError.Conflict.make({})
+          const advance = yield* prepareAdvance({ key: pointer, previous: query.previous })
+          yield* advance(query.generation)
         })
       )
   )

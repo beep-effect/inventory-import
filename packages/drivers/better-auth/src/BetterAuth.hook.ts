@@ -15,9 +15,7 @@ import * as S from "effect/Schema"
 import type { BetterAuthOptions } from "better-auth"
 import { APIError } from "better-auth/api"
 
-import { $BetterAuthId } from "./internal/identity.ts"
-
-const $I = $BetterAuthId.create("BetterAuthHooks")
+import { $I } from "./internal/identity.ts"
 
 /**
  * A hook refused what Better Auth was about to do (make an account for an email nobody invited). `message` is what
@@ -25,12 +23,12 @@ const $I = $BetterAuthId.create("BetterAuthHooks")
  *
  * @category errors
  */
-export class HookRefused extends S.TaggedError<HookRefused, { readonly brand: unique symbol }>($I`HookRefused`)(
+export class HookRefused extends S.TaggedError<HookRefused, { readonly brand: unique symbol }>($I.id("HookRefused"))(
   "HookRefused",
   {
     message: S.String.pipe(S.annotateKey({ description: "What the person reads, in the app's own words" }))
   },
-  $I.annoteError<HookRefused>("HookRefused", { description: "A hook refused what Better Auth was about to do" })
+  { description: "A hook refused what Better Auth was about to do" }
 ) {}
 
 /**

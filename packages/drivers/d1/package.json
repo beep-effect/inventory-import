@@ -7,6 +7,7 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
+    "./ViolationRules": "./src/ViolationRules.rules.ts",
     "./package.json": "./package.json",
     "./CheckRule": "./src/CheckRule.schema.ts",
     "./D1": "./src/D1.service.ts",

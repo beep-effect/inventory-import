@@ -4,16 +4,20 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 
 import type { DuckDBConnection } from "@duckdb/node-api"
 import { DuckDBInstance } from "@duckdb/node-api"
 
 import type { WitnessTable } from "@beep/agent-record-model/Witness"
+import { WitnessRow } from "@beep/agent-record-model/Witness"
 
-import { RebuildStopped } from "./AgentRecordTool.errors.ts"
+import { RebuildStopped, ViewStopped } from "./AgentRecordTool.errors.ts"
 
 const string = "VARCHAR"
 const number = "BIGINT"
@@ -59,8 +63,8 @@ const columns = {
 const failed = (where: string) => (error: unknown) =>
   RebuildStopped.make({ reason: `Could not write ${where}: ${String(error)}` })
 
-/** One connection writes all of a rebuild's files before its scope closes. */
-export const openWriter = Effect.fn("Witness.openWriter")(function* (): Effect.fn.Return<
+/** Open a private connection for reading or writing local Witness tables. */
+export const openParquet = Effect.fn("Witness.openParquet")(function* (): Effect.fn.Return<
   DuckDBConnection,
   RebuildStopped,
   Scope.Scope
@@ -95,3 +99,54 @@ export const writePartition = (args: {
     ),
     Effect.asVoid
   )
+
+const decodeRow = S.decodeUnknownEffect(S.fromJsonString(WitnessRow))
+
+/** Read the four tables the viewer needs, filtering by exact session ID in DuckDB. */
+export const readSessionWitness = Effect.fn("Witness.readSession")(function* (input: {
+  readonly tables: string
+  readonly sessionId: string
+}): Effect.fn.Return<ReadonlyArray<WitnessRow>, ViewStopped, Scope.Scope> {
+  const unavailable = () =>
+    ViewStopped.make({
+      reason: "Could not read the local Witness tables. If a rebuild is running, wait for it to finish and retry."
+    })
+  const connection = yield* openParquet().pipe(Effect.mapError(unavailable))
+  const directory = pipe(input.tables, Str.replace(/\[/g, "[[]"), Str.replace(/\?/g, "[?]"), Str.replace(/\*/g, "[*]"))
+  const parts = yield* Effect.forEach(
+    ["session", "turn", "modelCall", "toolCall"] as const,
+    (table) => {
+      const glob = `${directory}/${table}/date=*/*.parquet`
+      return Effect.tryPromise({
+        try: () => connection.runAndReadAll("SELECT file FROM glob(?) LIMIT 1", [glob]),
+        catch: unavailable
+      }).pipe(
+        Effect.flatMap((files) =>
+          files.currentRowCount === 0
+            ? Effect.succeed([])
+            : Effect.tryPromise({
+                try: () =>
+                  connection.runAndReadAll(
+                    "SELECT to_json(p)::VARCHAR FROM read_parquet(?, union_by_name=true, filename=true, file_row_number=true) p WHERE p.session.sessionId = ? ORDER BY filename, file_row_number",
+                    [glob, input.sessionId]
+                  ),
+                catch: unavailable
+              }).pipe(Effect.map((result) => result.getRows()))
+        ),
+        Effect.flatMap((rows) =>
+          Effect.forEach(
+            rows,
+            (row) =>
+              decodeRow(row[0]).pipe(
+                Effect.mapError(unavailable),
+                Effect.filterOrFail((decoded) => decoded.kind === table, unavailable)
+              ),
+            { concurrency: 1 }
+          )
+        )
+      )
+    },
+    { concurrency: 1 }
+  )
+  return A.flatten(parts)
+})
