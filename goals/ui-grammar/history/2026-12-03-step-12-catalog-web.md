@@ -659,3 +659,113 @@ follow the second tab's undo until a refresh, on plain Vite, which has no Worker
 Not seen on screen: the question before leaving with work not saved, the "Show more of the N rows left" line (no
 import here had more than ten lines waiting), an accepted fix (the button was not found by the name tried, so
 nothing was pressed), phone width.
+
+## Pull request A: the notices' sentence and `Catalog/`
+
+On `ui-grammar/step-12-a-catalog`, cut at `2d0f341b` (pull request G's head, which was waiting on its checks). Built
+in two parts by two sessions. This first part holds A1 (`fe1c4eb8`) and the first half of A2 (`88f063d0`): the
+`Catalog/` module with the forms runtime, `Drawn.rules` and `NewerVersion`. `LazyScreen` (its component, its atoms
+with `screenOf`, its call sites keyed, its test) is the second part's, and so is the key `./LazyScreen`.
+
+### The build before anything moved
+
+`bun run build` in `apps/inventory` at `2d0f341b`, exit 0. Its browser chunks are pull request G's list with these
+sizes: `Csv.rules` 27.05, `Xlsx.rules` 108.11, `Reader.main` 245.99, `result` 0.34, `ImportPage.screen` 58.27,
+`ItemsPage.screen` 51.36, `Imports.atoms` 70.90, `ReviewDraft.atoms` 48.51, `ReviewStep.screen` 259.07,
+`ResultStep.screen` 9.66, `Workspace.component` 18.49, `index` 1,413.10 kB. (The chunk G's list calls
+`SavedProgress.rules`, 11.12 kB, is named `Catalog.data` in this build: the same size, Rollup named it for another of
+its modules.)
+
+### What was built
+
+A1, `noticeWords` becomes `noticeSentence` (the decision of 2026-11-30): it builds a notice's title and text, so it
+is a sentence builder in a rules file. Its readers, each rewritten once: `Notices/KeptNotices.component.tsx` and the
+tests `Draft/TabRows`, `Draft/KeptRows`, `Draft/DraftPicks`, `Notices/StoredNotices` (6 files with the rules file).
+In the tooling: `Words.test.ts`'s case on the Notices folder now expects no finding, `Words.check.ts`'s header says
+the new name, and `docs/laws.md` says it was renamed. `Findings.test.ts` keeps `noticeWords` in its printed example of
+a finding: it is a made-up finding the printer's test formats, not a reading of the file.
+
+A2, first half: catalog-web's package-wide files go to `Catalog/` (the decision of 2026-12-03). Every move is a
+`git mv`, and git sees each as a rename.
+
+| Was | Is now | Git | Importers rewritten |
+| --- | --- | --- | --- |
+| `src/Forms.runtime.ts` | `src/Catalog/CatalogForms.runtime.ts` | rename, 100% | 3: `Dimensions.form`, `Vendors.form`, `ItemEdit.form`; and `docs/standards/forms.md` |
+| `src/internal/result.ts` | `src/Catalog/Drawn.rules.ts` | rename, 100% | 4: `ImportPage.screen`, `ItemsPage.screen`, `UploadStep.screen`, `test/Draft/SessionAsked` |
+| `src/NewerVersion.screen.tsx` | `src/Catalog/NewerVersion.component.tsx` | rename, 100% | 2: `UploadStep.screen`, `LazyScreen.atoms` |
+| `test/CatalogUnbound.test.ts` | `test/Catalog/CatalogUnbound.test.ts` | rename, 92% | none |
+| `test/SessionStandIn.test.ts` | `test/Catalog/SessionStandIn.test.ts` | rename, 96% | none |
+
+The keys:
+
+- `./Catalog` goes; its readers read `@inventory/catalog-web/Catalog.runtime` through `./*.runtime`: the app's
+  `src/web/lib/Api.runtime.ts`, two dynamic imports in `apps/inventory/test/web/session.test.ts`, and the package's
+  tests `Catalog/CatalogUnbound`, `Draft/SessionAsked`, `Draft/DraftModel`, `ModelColumnMatch`, `UploadOwner` and
+  `support/catalog.ts` (9 files, 11 lines). The plan named five of them; pull requests B and G had added the rest.
+- `./Keys` and `./NewerVersion` go: nothing read them.
+- `beep.modules` gains `Catalog`. No `vi.mock` or `vi.doMock` named any moved path or removed key (`rg`).
+- `bun run beep laws encoded --write` was run after the keys went.
+
+New: `test/Catalog/Drawn.test.ts` pins what `resultOf` and `openedOf` answer, since no test read `openedOf`'s
+`behind` before.
+
+### The ledger lines
+
+| Ledger | Before | After A1 | After A2's first half |
+| --- | --- | --- | --- |
+| `words` | 11 lines, 18 places | 10, 17 | 10, 17 |
+| `module-folders` | 57 lines | 57 | 53 |
+| `pattern-keys` | 26 lines | 26 | 23 |
+| `block-files` | 58 lines, 108 places | 58, 108 | 57, 107 |
+
+- `words`: `Notices/Notices.rules.ts` 1 fell.
+- `module-folders`: `Forms.runtime.ts`, `NewerVersion.screen.tsx`, `test/CatalogUnbound.test.ts` and
+  `test/SessionStandIn.test.ts` fell.
+- `pattern-keys`: `Catalog.data.ts` (`./Keys`), `Catalog.runtime.ts` (`./Catalog`) and `NewerVersion.screen.tsx`
+  fell.
+- `block-files`: `internal/result.ts` 1 fell.
+- Nothing was carried with `from`, and no other ledger or the defaults baseline named a moved file.
+  `Catalog.runtime.ts`'s line of the defaults baseline stays where it is.
+
+### What was proven
+
+Each change below was made once, run, seen to fail, and undone:
+
+- `noticeSentence` named `noticeWords` again: `Words.test.ts`' case on the Notices folder failed, and `laws words`
+  refused `Notices.rules.ts:91`.
+- `NewerVersion`'s title given the sentence's words: `LazyScreen.test` failed on "draws the newer-version words and
+  the Reload button where its chunk did not load, and never reloads".
+- `catalogForms` given no reader of a refused request's issues: `ItemEditor.test` failed on "rolls back the pending
+  row, reopens on the typed values and a refused box, then keeps the corrected edit". (`Dimensions.form`,
+  `Vendors.form` and `CellFormsFocus` did not catch it.)
+- `Drawn.rules`: `behind` always none, `updating` always false, a gone read's `data` kept, and a failure shown while
+  it is asked again: each failed `Drawn.test`. The file is the old `internal/result.ts` byte for byte (a 100% rename),
+  so the pin holds of both.
+- A dynamic import in `session.test.ts` given the removed key `@inventory/catalog-web/Catalog` again (once at line
+  1198, once at 1337): the file failed to load with `"./Catalog" is not exported`. So the rewritten dynamic imports
+  are live, and the old key is gone.
+
+Before each commit `bun run check:changed` passed (catalog-web 614 tests in 70 files at A1, 616 in 71 at A2's half;
+the app 238 in 48; the tooling 2,099 in 144). At A1 `laws words` and `laws defaults` passed; at A2's half
+`bun run beep check laws` passed (74 tasks) and `bunx fallow architecture --cycles` found none.
+
+### The build after
+
+`bun run build` in `apps/inventory` at A2's half, exit 0: the same chunks by name but `result` 0.34, now
+`Drawn.rules` 0.34 kB. Sizes moved by 0.01 kB in four (`ImportPage.screen` 58.28, `ItemsPage.screen` 51.37,
+`Workspace.component` 18.50, `index` 1,413.11), the longer import paths. No chunk appeared or went; `NewerVersion`
+and the forms runtime are inside the chunks they were in before.
+
+### Not checked
+
+- Not seen on screen: no dev server was started by this session.
+- `bun run check` (the full check) was not run; `check:changed` was, before each commit.
+- The second part of A2 (`LazyScreen`) is not built here.
+
+### What differs from the plan
+
+- A2 is two commits, not one: this part leaves `LazyScreen` to the next session, so its call sites, its key and its
+  test move together in one commit of their own.
+- `./Catalog` had nine reading files, not the plan's five: pull requests B and G had made more tests read it.
+- `test/Catalog/Drawn.test.ts` is new: the plan had no test for `Drawn.rules`, and breaking `openedOf`'s `behind`
+  failed no test before it.
