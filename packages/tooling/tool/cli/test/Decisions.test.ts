@@ -52,7 +52,7 @@ describe("docs check, the decisions", () => {
   )
 
   it.effect("accepts the two ruled verdicts hashes before the sweep and only the migrated bytes afterwards", () =>
-    inTree(
+    inGitTree(
       {},
       Effect.gen(function* () {
         const repo = yield* Repo
