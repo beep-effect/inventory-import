@@ -35,6 +35,7 @@ export const packages: ReadonlyArray<KitPackage> = [
 export const entries: ReadonlyArray<string> = [
   "@beep/identity/packages",
   "@beep/schema/LiteralKit",
+  "@beep/schema/LocalDate",
   "@beep/schema/SchemaUtils/index",
   "@beep/schema/SchemaUtils/defectDiagnostics",
   "@beep/schema/SchemaUtils/optionalDefect",
@@ -57,6 +58,7 @@ export const tests: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
   "@beep/schema": [
     "LiteralKit.test.ts",
+    "LocalDate.calendarDay.test.ts",
     "collectAnnotationsAt.test.ts",
     "withKeyDefaults.test.ts",
     "SchemaUtils/defectDiagnostics.test.ts",
@@ -144,6 +146,22 @@ export const sourcePatches: ReadonlyArray<{
     to: `${statement} * as A from "@beep/utils/Array";\n${statement} * as R from "@beep/utils/Record";`,
     reason:
       "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check. Unnecessary once beep-effect's builders.ts imports @beep/utils/Array and @beep/utils/Record itself."
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/LocalDate/LocalDate.schema.ts",
+    from: `${statement} { Str } from "@beep/utils";`,
+    to: `${statement} * as Str from "@beep/utils/Str";`,
+    reason:
+      "As LiteralKit.schema.ts: the @beep/utils root brings Node types into the type-check of the screens and the Worker, which reach LocalDate through catalog-contract's IsoDate. Unnecessary once beep-effect's LocalDate.schema.ts imports @beep/utils/Str itself."
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/SchemaUtils/withLiteralKitStatics.ts",
+    from: `${statement} type { A } from "@beep/utils";`,
+    to: `${statement} type * as A from "@beep/utils/Array";`,
+    reason:
+      "As LocalDate.schema.ts, which reaches this file through SchemaUtils/index.ts: a type import of the @beep/utils root still brings its Node types into the screens' type-check. Unnecessary once beep-effect's withLiteralKitStatics.ts imports @beep/utils/Array itself."
   },
   {
     pkg: "@beep/utils",

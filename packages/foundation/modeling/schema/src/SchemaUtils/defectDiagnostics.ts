@@ -1,4 +1,4 @@
-// Vendored from beep-effect 27cb31276e38:packages/foundation/modeling/schema/src/SchemaUtils/defectDiagnostics.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/schema/src/SchemaUtils/defectDiagnostics.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Diagnostics extracted from an unknown failure for errors that carry an
  * optional `cause` and an optional `message`.
