@@ -29,15 +29,25 @@ Rationale:
 why the chosen rule preserves modularity, optionality, or boundary clarity.}
 ```
 
-When revising older doctrine, update the old entry too:
+When revising older doctrine, never edit the old entry: once `main` holds a
+decision as answered, `bun run docs:check` refuses a change to it (a link's
+target may still be repaired). Write the change of mind as a new decision file
+whose frontmatter names what it replaces, whole or one part of it, by its path
+without `.md`:
 
 ```md
-- **Status:** Superseded
-- **Superseded-by:** [YYYY-MM-DD: New Decision Title](#yyyy-mm-dd-new-decision-title)
+supersedes:
+  - "explorations/<packet>/decisions/YYYY-MM-DD-old-decision"
+  - "decisions/YYYY-MM-DD-other-decision#the part it replaces, in your words"
 ```
 
-For retirements, follow `11-evolution-and-deprecation.md`: mark the original
-entry superseded when applicable and append the new retirement decision.
+Then run `bun run beep decisions supersede <new file>`: it marks each old
+decision with `superseded_by:`, and sets its `state: superseded` only when the
+whole of it is replaced.
+
+For retirements, follow `11-evolution-and-deprecation.md`: write the new
+retirement decision with `supersedes:` naming the original, and let the command
+mark the original.
 
 ## When to add a DECISIONS entry
 

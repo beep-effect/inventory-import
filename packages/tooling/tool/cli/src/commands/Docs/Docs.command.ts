@@ -17,6 +17,7 @@ import * as Flag from "effect/cli/Flag"
 import { example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { decisions, decisionsSentence } from "../Decisions/Decisions.check.ts"
+import { freeze, freezeSentence } from "../Decisions/Freeze.check.ts"
 import { commandsPage, commandsPageSentence } from "./CommandsPage.check.ts"
 import { CommandsRow, CommandsRows } from "./CommandsPage.schema.ts"
 import { CorpusLive } from "./Corpus.service.ts"
@@ -38,7 +39,9 @@ const write = Flag.Boolean("write").pipe(
 )
 
 /**
- * `docs check`: the frozen logs are unchanged and each decision file is whole, a plan's status cells are one word
+ * `docs check`: the frozen logs are unchanged and each decision file is whole, its `supersedes:` and the old file's
+ * `superseded_by:` agree, a decision main holds as answered is unchanged but for a link's target, a new key and the
+ * marks of `decisions supersede`, a plan's status cells are one word
  * and a plan main holds changes only in them and new rows, `docs/commands.md` is current, every command, flag and
  * argument of the three CLIs has a description and every command an example, `docs/laws.md`'s lists are in name
  * order, then `docs/`, `explorations/` and `goals/` are each a conformant OKF bundle.
@@ -49,6 +52,7 @@ const write = Flag.Boolean("write").pipe(
 const docsCheckCommand = (root: () => Command.Command.Any) =>
   Command.make("check", { verbose }, (flags) =>
     Effect.flatMap(decisions(), emit(decisionsSentence)).pipe(
+      Effect.andThen(Effect.flatMap(freeze(), emit(freezeSentence))),
       Effect.andThen(Effect.flatMap(planStatus(), emit(planStatusSentence))),
       Effect.andThen(Effect.flatMap(planChanges(), emit(planChangesSentence))),
       Effect.andThen(Effect.flatMap(commandsPage({ root: root(), write: false }), emit(commandsPageSentence))),
@@ -68,7 +72,7 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
       CommandsRow.make({
         table: "root",
         command: "`bun run docs:check`",
-        does: "Checks that `docs/`, `explorations/` and `goals/` are Open Knowledge Format bundles (the OKF skill's validator), that the frozen decision logs are unchanged and each decision file is named and says its state, and that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, and that this page is what `bun run beep docs commands --write` writes from the commands' own words. Needs bash"
+        does: "Checks that `docs/`, `explorations/` and `goals/` are Open Knowledge Format bundles (the OKF skill's validator), that the frozen decision logs are unchanged and each decision file is named and says its state, that a decision `main` holds as answered changes on a branch only in a link's target, a key `main` lacks and the marks `bun run beep decisions supersede` writes (a branch of Markdown alone is compared too; goals/decisions-frozen, step 1), that each entry of a decision's `supersedes:` names a decision file, whole or `#<part>`, and is answered by that decision's `superseded_by:` and the other way round, with `state: superseded` exactly where the whole is replaced, and that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, and that this page is what `bun run beep docs commands --write` writes from the commands' own words. Needs bash"
       }),
       CommandsRow.make({
         table: "check",

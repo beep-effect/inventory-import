@@ -31,6 +31,20 @@ copied tests included, with no override.
 
 **What fails the check.** Write to these from the start (in name order, which `docs:check` holds):
 
+- **A decision is frozen once answered** (Benjamin, 2026-12-03,
+  `explorations/knowledge-format/decisions/2026-12-03-a-decision-is-frozen-once-answered.md`; goals/decisions-frozen,
+  step 1; `docs:check`): on a branch, a decision file `main` holds as answered (or superseded), in the root's
+  `decisions/`, an exploration's or a goal's, keeps its body and every value of its frontmatter as `main` has them,
+  compared with where the branch left `main` as the plan law is, on a branch of Markdown alone too. Three edits pass:
+  a key `main` lacks added, a link's target repaired (its text and every other character kept), and the marks
+  `bun run beep decisions supersede` writes. A change of mind is a new decision whose `supersedes:` lists what it
+  replaces by identifier, its path without `.md`, a part after `#` (`decisions/2026-11-29-a#the second clause`); each
+  entry must name a decision file, and the command writes the answering entry into the old file's `superseded_by:`,
+  with `state: superseded` only when the whole is replaced. The check holds the pair equal both ways, and
+  `state: superseded` exactly where a mark names the whole. The values written before the freeze stay, each named
+  with its day in `legacyValues` (`Decisions/Decisions.data.ts`); adding one is Benjamin's decision. The frozen logs
+  stay held by their hash. Its tests are `packages/tooling/tool/cli/test/DecisionsFrozen.test.ts`, the nine edits
+  made to decisions on `main` after they landed among them.
 - **A defect is named at its place** (decided for Benjamin by the orchestrator, 2026-12-01;
   `docs/standards/errors.md`; goals/reference-grade, step 6): no `Effect.orDie` or `Effect.orDieWith` in any code file
   under `apps/` and `packages/` that is not a test (`or-die:check`, `bun run beep laws or-die`). A failure a person can

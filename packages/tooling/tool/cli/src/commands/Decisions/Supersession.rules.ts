@@ -1,0 +1,342 @@
+/**
+ * Supersession, held at both ends (goals/decisions-frozen, step 1): a new decision names what it replaces in
+ * `supersedes:` (a decision whole, `<id>`, or one part of it, `<id>#<part>`), and `bun run beep decisions supersede`
+ * writes the answering entry into the old decision's `superseded_by:`, with `state: superseded` when the whole of it
+ * is replaced (explorations/knowledge-format/decisions/2026-12-03-a-superseded-decisions-state.md). The writer writes
+ * one end and the command the other, so the check holds them equal both ways: an entry of `supersedes:` names a
+ * decision and is answered on it, a mark is answered by a `supersedes:`, and `state: superseded` stands exactly where a
+ * mark names the whole decision. The values written before the freeze stay (`Decisions.data.ts`).
+ *
+ * The one thing not to break: nothing here reads the disk. The frontmatter is the corpus reader's YAML
+ * (`Docs/Corpus.rules.ts`), so a list under a key is a list, and the mark is written by editing only the lines of
+ * `state:` and `superseded_by:`, every other byte of the file kept.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import { pipe } from "effect/Function"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { frontmatterOf, typeOf } from "../Docs/Corpus.rules.ts"
+import { Frontmatter } from "../Docs/Corpus.schema.ts"
+import { legacyValues } from "./Decisions.data.ts"
+import type { DecisionReference, LegacyKey, LinkKey } from "./Decisions.schema.ts"
+import { DecisionReferences, DecisionsFinding, SupersedeFinding } from "./Decisions.schema.ts"
+
+/**
+ * A decision file's identifier: its path without `.md`.
+ *
+ * @example idOf("decisions/2026-11-29-a.md") // "decisions/2026-11-29-a"
+ * @category rules
+ */
+export const idOf = (file: string): string => Str.replace(/\.md$/, "")(file)
+
+/**
+ * A reference as a link field writes it: `<id>`, or `<id>#<part>`.
+ *
+ * @category rules
+ */
+export const entryOf = (reference: DecisionReference): string =>
+  O.match(reference.part, {
+    onNone: () => reference.decision,
+    onSome: (part) => `${reference.decision}#${part}`
+  })
+
+/**
+ * Whether a value of a key of a file is one written before the freeze and kept (`Decisions.data.ts`).
+ *
+ * @category rules
+ */
+export const isLegacy = (input: { readonly file: string; readonly key: LegacyKey; readonly value: unknown }): boolean =>
+  A.some(legacyValues, (kept) => kept.file === input.file && kept.key === input.key && kept.value === input.value)
+
+/** A schema's words for a value it refused, on one line. */
+const saidOf = (error: S.SchemaError): string => Str.replace(/\s*\n\s*/g, "; ")(error.message)
+
+/**
+ * The decisions a link field names: none when the key is absent, and the schema's words when its value is no list of
+ * decisions named.
+ *
+ * @category rules
+ */
+export const referencesOf = (input: {
+  readonly fields: { readonly [key: string]: unknown }
+  readonly key: LinkKey
+}): Result.Result<ReadonlyArray<DecisionReference>, string> =>
+  O.match(R.get(input.fields, input.key), {
+    onNone: () => Result.succeed(A.empty<DecisionReference>()),
+    onSome: (value) => Result.mapError(S.decodeUnknownResult(DecisionReferences)(value), saidOf)
+  })
+
+/** A decision file read for its links: its frontmatter's fields and the line of each key, and its type. */
+interface Linked {
+  readonly file: string
+  readonly fields: { readonly [key: string]: unknown }
+  readonly keys: { readonly [key: string]: number }
+  readonly type: O.Option<string>
+}
+
+/** An entry of a link field, with the line of its key. */
+interface Entry {
+  readonly reference: DecisionReference
+  readonly line: number
+}
+
+/** One end of a supersession: the old decision, the entry its `superseded_by:` holds or should hold, and the new one. */
+interface End {
+  readonly old: string
+  readonly entry: string
+  readonly whole: boolean
+  readonly by: string
+  readonly line: number
+}
+
+/** The line of a key, the frontmatter's first when the key is not there. */
+const lineOf = (input: { readonly linked: Linked; readonly key: string }): number =>
+  pipe(
+    R.get(input.linked.keys, input.key),
+    O.getOrElse(() => 2)
+  )
+
+/** The decision files that read as a YAML mapping, each with its fields. */
+const linkedOf = (files: ReadonlyArray<{ readonly file: string; readonly text: string }>): ReadonlyArray<Linked> =>
+  A.flatMap(files, ({ file, text }) => {
+    const frontmatter = frontmatterOf(text)
+    return Frontmatter.guards.Mapping(frontmatter)
+      ? [{ file, fields: frontmatter.fields, keys: frontmatter.keys, type: typeOf(frontmatter) }]
+      : []
+  })
+
+/** The entries of one link field of a decision, or the finding that its value is no list; nothing for a kept value. */
+const entriesOf = (input: {
+  readonly linked: Linked
+  readonly key: LinkKey
+}): Result.Result<ReadonlyArray<Entry>, DecisionsFinding> => {
+  const { linked, key } = input
+  const line = lineOf({ linked, key })
+  const kept =
+    key === "supersedes" &&
+    O.exists(R.get(linked.fields, key), (value) => isLegacy({ file: linked.file, key: "supersedes", value }))
+  if (kept) return Result.succeed(A.empty())
+  return Result.match(referencesOf({ fields: linked.fields, key }), {
+    onFailure: (said) => Result.fail(DecisionsFinding.cases.LinkUnread.make({ file: linked.file, line, key, said })),
+    onSuccess: (references) => Result.succeed(A.map(references, (reference) => ({ reference, line })))
+  })
+}
+
+/** The key of one end, by which the two ends of a supersession meet. */
+const keyOf = (end: { readonly old: string; readonly entry: string }): string => `${end.old}\u0000${end.entry}`
+
+/** Both ends of every supersession the decision files write, and what cannot be read as either. */
+interface Ends {
+  readonly linked: ReadonlyArray<Linked>
+  readonly unread: ReadonlyArray<DecisionsFinding>
+  readonly notDecisions: ReadonlyArray<DecisionsFinding>
+  readonly claims: ReadonlyArray<End>
+  readonly marks: ReadonlyArray<End>
+}
+
+/** Every entry of `supersedes:` as the end the writer wrote, and every entry of `superseded_by:` as the command's. */
+const endsOf = (files: ReadonlyArray<{ readonly file: string; readonly text: string }>): Ends => {
+  const linked = linkedOf(files)
+  const decisions = HashSet.fromIterable(
+    A.filterMap(linked, (one) => (O.contains(one.type, "Decision") ? Result.succeed(one.file) : Result.failVoid))
+  )
+  const read = A.map(linked, (one) => ({
+    linked: one,
+    claims: entriesOf({ linked: one, key: "supersedes" }),
+    marks: entriesOf({ linked: one, key: "superseded_by" })
+  }))
+  const unread = A.flatMap(read, ({ claims, marks }) =>
+    A.flatMap([claims, marks], (said) => (Result.isFailure(said) ? [said.failure] : []))
+  )
+  const claimed = A.flatMap(read, ({ linked: one, claims }) =>
+    Result.isSuccess(claims) ? A.map(claims.success, ({ reference, line }) => ({ one, reference, line })) : A.empty()
+  )
+  const notDecisions = A.flatMap(claimed, ({ one, reference, line }) =>
+    HashSet.has(decisions, `${reference.decision}.md`)
+      ? []
+      : [DecisionsFinding.cases.NotADecision.make({ file: one.file, line, named: entryOf(reference) })]
+  )
+  const claims: ReadonlyArray<End> = A.flatMap(claimed, ({ one, reference, line }) =>
+    HashSet.has(decisions, `${reference.decision}.md`)
+      ? [
+          {
+            old: `${reference.decision}.md`,
+            entry: entryOf({ ...reference, decision: idOf(one.file) }),
+            whole: O.isNone(reference.part),
+            by: one.file,
+            line
+          }
+        ]
+      : []
+  )
+  const marks: ReadonlyArray<End> = A.flatMap(read, ({ linked: one, marks: said }) =>
+    Result.isSuccess(said)
+      ? A.map(said.success, ({ reference, line }) => ({
+          old: one.file,
+          entry: entryOf(reference),
+          whole: O.isNone(reference.part),
+          by: `${reference.decision}.md`,
+          line
+        }))
+      : A.empty()
+  )
+  return { linked, unread, notDecisions, claims, marks }
+}
+
+/**
+ * What the check finds of supersession across every decision file: each entry of `supersedes:` that is no list or
+ * names no decision, each one the old decision's `superseded_by:` does not answer, each mark no `supersedes:` answers,
+ * and each `state:` that disagrees with the marks; with the count of entries answered at both ends.
+ *
+ * @category rules
+ */
+export const supersession = (
+  files: ReadonlyArray<{ readonly file: string; readonly text: string }>
+): { readonly findings: ReadonlyArray<DecisionsFinding>; readonly answered: number } => {
+  const { linked, unread, notDecisions, claims, marks } = endsOf(files)
+  const markKeys = HashSet.fromIterable(A.map(marks, keyOf))
+  const claimKeys = HashSet.fromIterable(A.map(claims, keyOf))
+  const unmarked = A.flatMap(claims, (claim) =>
+    HashSet.has(markKeys, keyOf(claim))
+      ? []
+      : [DecisionsFinding.cases.Unmarked.make({ file: claim.old, by: claim.by, entry: claim.entry })]
+  )
+  const unclaimed = A.flatMap(marks, (mark) =>
+    HashSet.has(claimKeys, keyOf(mark))
+      ? []
+      : [DecisionsFinding.cases.Unclaimed.make({ file: mark.old, line: mark.line, entry: mark.entry })]
+  )
+  const states = A.flatMap(linked, (one): ReadonlyArray<DecisionsFinding> => {
+    const state = R.get(one.fields, "state")
+    const superseded = O.contains(state, "superseded")
+    const wholly = A.some(marks, (mark) => mark.old === one.file && mark.whole)
+    const line = lineOf({ linked: one, key: "state" })
+    if (wholly && !superseded) return [DecisionsFinding.cases.StateStale.make({ file: one.file, line })]
+    if (superseded && !wholly && !isLegacy({ file: one.file, key: "state", value: "superseded" }))
+      return [DecisionsFinding.cases.StateUnmarked.make({ file: one.file, line })]
+    return []
+  })
+  return {
+    findings: A.flatten([unread, notDecisions, unmarked, unclaimed, states]),
+    answered: A.length(A.filter(claims, (claim) => HashSet.has(markKeys, keyOf(claim))))
+  }
+}
+
+/** The marks one old decision is to carry: the entries of `superseded_by:`, and whether one names it whole. */
+export interface Wanted {
+  readonly old: string
+  readonly entries: ReadonlyArray<string>
+  readonly whole: boolean
+}
+
+/**
+ * The marks `decisions supersede` writes for the new decisions named (every decision when none is): for each old
+ * decision their `supersedes:` names, the entries its `superseded_by:` must hold; or, when an entry of a named
+ * decision's `supersedes:` is no list or names no decision, each such entry, and nothing to write.
+ *
+ * @category rules
+ */
+export const wantedMarks = (input: {
+  readonly files: ReadonlyArray<{ readonly file: string; readonly text: string }>
+  readonly from: ReadonlyArray<string>
+}): Result.Result<ReadonlyArray<Wanted>, ReadonlyArray<SupersedeFinding>> => {
+  const ends = endsOf(input.files)
+  const named = (file: string): boolean => A.isReadonlyArrayEmpty(input.from) || A.contains(input.from, file)
+  const refused = A.flatMap(A.appendAll(ends.unread, ends.notDecisions), (finding) =>
+    DecisionsFinding.guards.LinkUnread(finding) && finding.key === "supersedes" && named(finding.file)
+      ? [SupersedeFinding.cases.Refused.make({ file: finding.file, line: finding.line, said: finding.said })]
+      : DecisionsFinding.guards.NotADecision(finding) && named(finding.file)
+        ? [
+            SupersedeFinding.cases.Refused.make({
+              file: finding.file,
+              line: finding.line,
+              said: `${finding.named} names no decision file`
+            })
+          ]
+        : []
+  )
+  if (A.isReadonlyArrayNonEmpty(refused)) return Result.fail(refused)
+  const claims = A.filter(ends.claims, (claim) => named(claim.by))
+  const olds = A.dedupe(A.map(claims, (claim) => claim.old))
+  return Result.succeed(
+    A.map(olds, (old) => {
+      const own = A.filter(claims, (claim) => claim.old === old)
+      return { old, entries: A.map(own, (claim) => claim.entry), whole: A.some(own, (claim) => claim.whole) }
+    })
+  )
+}
+
+/** A frontmatter fence: `---`, white space after it allowed. */
+const isFence = (line: string): boolean => /^---[ \t]*$/.test(line)
+
+/** A line that carries on the value of the key above it: indented, or an item of a list written at the key's column. */
+const continues = (line: string): boolean => /^[ \t]/.test(line) || /^-([ \t]|$)/.test(line)
+
+/** A text written as a YAML string in double quotes. */
+const quoted = (text: string): string => `"${pipe(text, Str.replaceAll("\\", "\\\\"), Str.replaceAll('"', '\\"'))}"`
+
+/**
+ * An old decision's text with entries added to its `superseded_by:` (the key added before the closing fence when the
+ * file has none) and, when one names the whole decision, its `state:` set to `superseded`. Every other line is kept
+ * byte for byte, so the freeze sees only the mark. None when nothing changes; the reason when the frontmatter cannot be
+ * edited.
+ *
+ * @category rules
+ */
+export const markedText = (input: {
+  readonly file: string
+  readonly text: string
+  readonly entries: ReadonlyArray<string>
+  readonly whole: boolean
+}): Result.Result<O.Option<string>, SupersedeFinding> => {
+  const { file, text } = input
+  const refuse = (said: string) => Result.fail(SupersedeFinding.cases.Unmarkable.make({ file, said }))
+  const frontmatter = frontmatterOf(text)
+  if (!Frontmatter.guards.Mapping(frontmatter)) return refuse("its frontmatter is no YAML mapping")
+  const lines = Str.split("\n")(text)
+  const closing = A.findFirstIndex(lines, (line, index) => index > 0 && isFence(line))
+  if (O.isNone(closing)) return refuse("its frontmatter has no closing ---")
+  const existing = referencesOf({ fields: frontmatter.fields, key: "superseded_by" })
+  if (Result.isFailure(existing)) return refuse(`its superseded_by: is no list of decisions named: ${existing.failure}`)
+  const held = A.map(existing.success, entryOf)
+  const all = A.dedupe(A.appendAll(held, input.entries))
+  const state = R.get(frontmatter.fields, "state")
+  const stateLine = R.get(frontmatter.keys, "state")
+  const restate = input.whole && !O.contains(state, "superseded")
+  if (restate && O.isNone(stateLine)) return refuse("it has no state:")
+  if (A.length(all) === A.length(held) && !restate) return Result.succeed(O.none())
+  const stated = restate
+    ? pipe(
+        stateLine,
+        O.flatMap((line) => A.replace(lines, line - 1, "state: superseded")),
+        O.getOrElse(() => lines)
+      )
+    : lines
+  const written = A.prepend(
+    A.map(all, (entry) => `  - ${quoted(entry)}`),
+    "superseded_by:"
+  )
+  const marked = O.match(R.get(frontmatter.keys, "superseded_by"), {
+    onNone: () => A.appendAll(A.appendAll(A.take(stated, closing.value), written), A.drop(stated, closing.value)),
+    onSome: (line) => {
+      const start = line - 1
+      const after = A.takeWhile(
+        A.drop(stated, start + 1),
+        (each, index) => start + 1 + index < closing.value && continues(each)
+      )
+      return A.appendAll(A.appendAll(A.take(stated, start), written), A.drop(stated, start + 1 + A.length(after)))
+    }
+  })
+  return Result.succeed(O.some(A.join(marked, "\n")))
+}
+
+/** The decision a path or an identifier names, as a file from the root: `.md` added when it has none. */
+export const decisionFileOf = (named: string): string => (Str.endsWith(".md")(named) ? named : `${named}.md`)

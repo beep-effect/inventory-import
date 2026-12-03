@@ -1,12 +1,18 @@
 /**
  * A decision as one file (`decisions/<date>-<slug>.md`), the logs frozen in its favour, and what `docs check`,
- * `decisions list` and `decisions move` say of them (goals/merge-conflicts, step 1).
+ * `decisions list` and `decisions move` say of them (goals/merge-conflicts, step 1). Since goals/decisions-frozen,
+ * step 1: a decision names the decisions it supersedes (`supersedes:`, whole or a part), the old one carries the mark
+ * the command writes (`superseded_by:`), and a decision `main` holds as answered is frozen; what the freeze and
+ * `decisions supersede` say.
  *
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -15,6 +21,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 const $I = $RepoCliId.create("commands/Decisions/Decisions.schema")
 
 const fileKey = S.String.pipe(S.annotateKey({ description: "The file, from the repository's root" }))
+const lineKey = S.Int.pipe(S.annotateKey({ description: "The line, counted from 1, in the file as it is now" }))
 
 /**
  * The file name of a log: a packet's decisions, and a goal's field verdicts.
@@ -81,7 +88,126 @@ export declare namespace DecisionState {
 }
 
 /**
- * What a decision's frontmatter says of it.
+ * A decision's identifier: its path from the repository's root without `.md`
+ * (explorations/knowledge-format/decisions/2026-12-03-a-decision-is-named-by-its-path-without-md.md). The check
+ * resolves it by adding `.md`; that a decision is there is the check's, not the schema's.
+ *
+ * @example S.is(DecisionId)("explorations/merge-conflicts/decisions/2026-11-29-no-law-registry") // true
+ * @example S.is(DecisionId)("explorations/merge-conflicts/decisions/2026-11-29-no-law-registry.md") // false
+ * @category schemas
+ */
+export const DecisionId = S.String.check(
+  S.isPattern(/^(?![./])(?!.*\.md$)[^\s#]+$/, {
+    expected: "a decision's path from the root without .md, as decisions/2026-11-29-a-choice"
+  })
+).pipe($I.annoteSchema("DecisionId", { description: "A decision's path from the repository's root, without .md" }))
+
+/** The decoded value of `DecisionId`. */
+export type DecisionId = typeof DecisionId.Type
+
+/** The encoded value of `DecisionId`, written out. */
+export declare namespace DecisionId {
+  export type Encoded = string
+}
+
+/**
+ * A decision named in a link field, whole or one part of it: `<id>` or `<id>#<part>`. A decision has no anchors, so a
+ * part's name is the writer's words; it is not empty.
+ *
+ * @category schemas
+ */
+export class DecisionReference extends S.Opaque<DecisionReference, { readonly brand: unique symbol }>()(
+  S.Struct({
+    decision: DecisionId.pipe(S.annotateKey({ description: "The decision named, by its identifier" })),
+    part: S.Option(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "The part of it named, in the writer's words; none for the whole decision" })
+    )
+  }).pipe($I.annoteSchema("DecisionReference", { description: "A decision named whole, or one part of it" }))
+) {}
+
+/** The encoded value of `DecisionReference`, written out. */
+export declare namespace DecisionReference {
+  export interface Encoded {
+    readonly decision: string
+    readonly part: O.Option<string>
+  }
+}
+
+/**
+ * A `DecisionReference` as a link field writes it: `<id>`, or `<id>#<part>`. What follows the first `#` is the part,
+ * so `<id>#` names an empty part and is refused.
+ *
+ * @example S.decodeUnknownSync(DecisionReferenceFromString)("decisions/2026-11-29-a#the second clause")
+ * // { decision: "decisions/2026-11-29-a", part: some("the second clause") }
+ * @category schemas
+ */
+export const DecisionReferenceFromString = S.String.pipe(
+  S.decodeTo(
+    DecisionReference,
+    SchemaTransformation.transform({
+      decode: (written: string): DecisionReference.Encoded =>
+        O.match(Str.indexOf("#")(written), {
+          onNone: () => ({ decision: written, part: O.none() }),
+          onSome: (at) => ({ decision: Str.slice(0, at)(written), part: O.some(Str.slice(at + 1)(written)) })
+        }),
+      encode: (reference: DecisionReference.Encoded): string =>
+        O.match(reference.part, {
+          onNone: () => reference.decision,
+          onSome: (part) => `${reference.decision}#${part}`
+        })
+    })
+  ),
+  $I.annoteSchema("DecisionReferenceFromString", { description: "A decision named as <id> or <id>#<part>" })
+)
+
+/** The decoded value of `DecisionReferenceFromString`. */
+export type DecisionReferenceFromString = typeof DecisionReferenceFromString.Type
+
+/** The encoded value of `DecisionReferenceFromString`, written out. */
+export declare namespace DecisionReferenceFromString {
+  export type Encoded = string
+}
+
+/**
+ * The value of `supersedes:` or `superseded_by:`: a YAML list of one decision named or more, each whole or a part.
+ *
+ * @category schemas
+ */
+export const DecisionReferences = S.NonEmptyArray(
+  DecisionReferenceFromString.pipe(S.annotateKey({ description: "One decision named, whole or a part of it" }))
+).pipe($I.annoteSchema("DecisionReferences", { description: "A list of one decision named or more" }))
+
+/** The decoded value of `DecisionReferences`. */
+export type DecisionReferences = typeof DecisionReferences.Type
+
+/** The encoded value of `DecisionReferences`, written out. */
+export declare namespace DecisionReferences {
+  export type Encoded = readonly [string, ...ReadonlyArray<string>]
+}
+
+/**
+ * The two link fields of a decision: `supersedes:`, which the writer of a new decision writes, and `superseded_by:`,
+ * which `decisions supersede` writes into the old one. Open Knowledge Format 0.3 names `superseded_by` and gives it
+ * one path; ours is a list, since a decision may be superseded in parts by several
+ * (explorations/knowledge-format/decisions/2026-12-03-a-decision-is-compared-with-main.md).
+ *
+ * @category schemas
+ */
+export const LinkKey = LiteralKit(["supersedes", "superseded_by"]).pipe(
+  $I.annoteSchema("LinkKey", { description: "A decision's link field: supersedes or superseded_by" })
+)
+
+/** The decoded value of `LinkKey`. */
+export type LinkKey = typeof LinkKey.Type
+
+/** The encoded value of `LinkKey`, written out. */
+export declare namespace LinkKey {
+  export type Encoded = "supersedes" | "superseded_by"
+}
+
+/**
+ * What a decision's frontmatter says of it: its title, date and state, and the decisions it supersedes and is
+ * superseded by, none when it names none.
  *
  * @category schemas
  */
@@ -90,9 +216,21 @@ export class Decision extends S.Class<Decision, { readonly brand: unique symbol 
     file: fileKey,
     title: S.String.pipe(S.annotateKey({ description: "The decision in one line" })),
     date: S.String.pipe(S.annotateKey({ description: "The day it was asked, as YYYY-MM-DD" })),
-    state: DecisionState.pipe(S.annotateKey({ description: "Where it stands" }))
+    state: DecisionState.pipe(S.annotateKey({ description: "Where it stands" })),
+    supersedes: S.Array(DecisionReference).pipe(
+      S.annotateKey({ description: "The decisions, or parts of them, this one replaces" }),
+      S.withConstructorDefault(Effect.succeed([])),
+      S.withDecodingDefaultTypeKey(Effect.succeed([]))
+    ),
+    supersededBy: S.Array(DecisionReference).pipe(
+      S.annotateKey({ description: "The decisions that replace this one, or a part of it, as the command marked it" }),
+      S.withConstructorDefault(Effect.succeed([])),
+      S.withDecodingDefaultTypeKey(Effect.succeed([]))
+    )
   },
-  $I.annote("Decision", { description: "One decision file: its title, date and state" })
+  $I.annote("Decision", {
+    description: "One decision file: its title, date and state, and what it supersedes and is superseded by"
+  })
 ) {}
 
 /**
@@ -106,6 +244,53 @@ export declare namespace Decision {
     readonly title: string
     readonly date: string
     readonly state: "open" | "answered" | "superseded"
+    readonly supersedes?: ReadonlyArray<DecisionReference.Encoded>
+    readonly supersededBy?: ReadonlyArray<DecisionReference.Encoded>
+  }
+}
+
+/**
+ * A key whose value written before the freeze is kept: `supersedes`, or `state`.
+ *
+ * @category schemas
+ */
+export const LegacyKey = LiteralKit(["supersedes", "state"]).pipe(
+  $I.annoteSchema("LegacyKey", { description: "A key whose value written before the freeze is kept" })
+)
+
+/** The decoded value of `LegacyKey`. */
+export type LegacyKey = typeof LegacyKey.Type
+
+/** The encoded value of `LegacyKey`, written out. */
+export declare namespace LegacyKey {
+  export type Encoded = "supersedes" | "state"
+}
+
+/**
+ * A value of a decision's frontmatter written before the freeze, kept as it was though the check would refuse it now:
+ * named by its file, its key and its value, with the day it was written and why it stays. Any other value of that key
+ * in that file is checked as every value is.
+ *
+ * @category schemas
+ */
+export class LegacyValue extends S.Opaque<LegacyValue, { readonly brand: unique symbol }>()(
+  S.Struct({
+    file: fileKey,
+    key: LegacyKey.pipe(S.annotateKey({ description: "The key whose value is kept" })),
+    value: S.NonEmptyString.pipe(S.annotateKey({ description: "The value as the file writes it" })),
+    written: S.String.pipe(S.annotateKey({ description: "The day it was written, as YYYY-MM-DD" })),
+    why: S.NonEmptyString.pipe(S.annotateKey({ description: "Why it stays" }))
+  }).pipe($I.annoteSchema("LegacyValue", { description: "A value written before the freeze, kept as it was" }))
+) {}
+
+/** The encoded value of `LegacyValue`, written out. */
+export declare namespace LegacyValue {
+  export interface Encoded {
+    readonly file: string
+    readonly key: "supersedes" | "state"
+    readonly value: string
+    readonly written: string
+    readonly why: string
   }
 }
 
@@ -124,9 +309,35 @@ export const DecisionsFinding = S.TaggedUnion({
     file: fileKey,
     field: S.String.pipe(S.annotateKey({ description: "The frontmatter field that is missing or wrong" }))
   },
+  LinkUnread: {
+    file: fileKey,
+    line: lineKey,
+    key: LinkKey.pipe(S.annotateKey({ description: "The link field" })),
+    said: S.String.pipe(S.annotateKey({ description: "Why its value is no list of decisions named" }))
+  },
+  NotADecision: {
+    file: fileKey,
+    line: lineKey,
+    named: S.String.pipe(S.annotateKey({ description: "The entry of supersedes: as written" }))
+  },
+  Unmarked: {
+    file: fileKey,
+    by: S.String.pipe(S.annotateKey({ description: "The decision whose supersedes: names this one, from the root" })),
+    entry: S.String.pipe(S.annotateKey({ description: "The entry of superseded_by: the command would write" }))
+  },
+  Unclaimed: {
+    file: fileKey,
+    line: lineKey,
+    entry: S.String.pipe(S.annotateKey({ description: "The entry of superseded_by: no supersedes: answers" }))
+  },
+  StateStale: { file: fileKey, line: lineKey },
+  StateUnmarked: { file: fileKey, line: lineKey },
   Held: {
     frozen: S.Int.pipe(S.annotateKey({ description: "How many frozen logs are as they were frozen" })),
-    decisions: S.Int.pipe(S.annotateKey({ description: "How many decision files there are" }))
+    decisions: S.Int.pipe(S.annotateKey({ description: "How many decision files there are" })),
+    supersessions: S.Int.pipe(
+      S.annotateKey({ description: "How many entries of supersedes: name a decision whose superseded_by: answers" })
+    )
   }
 }).pipe($I.annoteSchema("DecisionsFinding", { description: "What docs check finds of the decisions and the logs" }))
 
@@ -149,7 +360,124 @@ export declare namespace DecisionsFinding {
     | { readonly _tag: "NewLog"; readonly file: string }
     | { readonly _tag: "Misnamed"; readonly file: string }
     | { readonly _tag: "Unreadable"; readonly file: string; readonly field: string }
-    | { readonly _tag: "Held"; readonly frozen: number; readonly decisions: number }
+    | {
+        readonly _tag: "LinkUnread"
+        readonly file: string
+        readonly line: number
+        readonly key: "supersedes" | "superseded_by"
+        readonly said: string
+      }
+    | { readonly _tag: "NotADecision"; readonly file: string; readonly line: number; readonly named: string }
+    | { readonly _tag: "Unmarked"; readonly file: string; readonly by: string; readonly entry: string }
+    | { readonly _tag: "Unclaimed"; readonly file: string; readonly line: number; readonly entry: string }
+    | { readonly _tag: "StateStale"; readonly file: string; readonly line: number }
+    | { readonly _tag: "StateUnmarked"; readonly file: string; readonly line: number }
+    | { readonly _tag: "Held"; readonly frozen: number; readonly decisions: number; readonly supersessions: number }
+}
+
+/**
+ * What the freeze finds of a decision `main` holds as answered (or superseded): its body changed, a value of its
+ * frontmatter changed or its frontmatter no longer read, the file gone; or why nothing was compared; or every such
+ * decision held.
+ *
+ * @category schemas
+ */
+export const FreezeFinding = S.TaggedUnion({
+  BodyChanged: {
+    file: fileKey,
+    line: lineKey,
+    text: S.String.pipe(S.annotateKey({ description: "The line as the branch writes it, or main's when it is gone" }))
+  },
+  ValueChanged: {
+    file: fileKey,
+    line: lineKey,
+    key: S.String.pipe(
+      S.annotateKey({ description: "The frontmatter key whose value main holds and the branch changed" })
+    )
+  },
+  FrontmatterLost: { file: fileKey },
+  Removed: { file: fileKey },
+  Uncompared: {
+    problem: S.String.pipe(S.annotateKey({ description: "Why the decisions could not be compared with main" }))
+  },
+  NotCompared: {
+    why: S.String.pipe(S.annotateKey({ description: "Why nothing needed comparing" }))
+  },
+  Held: {
+    decisions: S.Int.pipe(S.annotateKey({ description: "How many answered decisions this branch changes, each held" }))
+  }
+}).pipe($I.annoteSchema("FreezeFinding", { description: "What the freeze finds of the decisions main holds" }))
+
+/**
+ * The decoded value of `FreezeFinding`.
+ *
+ * @category models
+ */
+export type FreezeFinding = typeof FreezeFinding.Type
+
+/**
+ * `FreezeFinding` as it is written.
+ *
+ * @category models
+ */
+export declare namespace FreezeFinding {
+  export type Encoded =
+    | { readonly _tag: "BodyChanged"; readonly file: string; readonly line: number; readonly text: string }
+    | { readonly _tag: "ValueChanged"; readonly file: string; readonly line: number; readonly key: string }
+    | { readonly _tag: "FrontmatterLost"; readonly file: string }
+    | { readonly _tag: "Removed"; readonly file: string }
+    | { readonly _tag: "Uncompared"; readonly problem: string }
+    | { readonly _tag: "NotCompared"; readonly why: string }
+    | { readonly _tag: "Held"; readonly decisions: number }
+}
+
+/**
+ * What `decisions supersede` did: an old decision marked, an entry of `supersedes:` it cannot follow, an old decision
+ * whose frontmatter it cannot edit, or nothing to mark.
+ *
+ * @category schemas
+ */
+export const SupersedeFinding = S.TaggedUnion({
+  Marked: {
+    file: fileKey,
+    entry: S.String.pipe(S.annotateKey({ description: "The entry of superseded_by: written" })),
+    state: S.String.pipe(S.annotateKey({ description: "The old decision's state after the mark, as its file says it" }))
+  },
+  Refused: {
+    file: fileKey,
+    line: lineKey,
+    said: S.String.pipe(S.annotateKey({ description: "Why the entry of supersedes: cannot be followed" }))
+  },
+  Unmarkable: {
+    file: fileKey,
+    said: S.String.pipe(S.annotateKey({ description: "Why the old decision's frontmatter cannot be edited" }))
+  },
+  Nothing: {}
+}).pipe($I.annoteSchema("SupersedeFinding", { description: "What decisions supersede did" }))
+
+/**
+ * The decoded value of `SupersedeFinding`.
+ *
+ * @category models
+ */
+export type SupersedeFinding = typeof SupersedeFinding.Type
+
+/**
+ * `SupersedeFinding` as it is written.
+ *
+ * @category models
+ */
+export declare namespace SupersedeFinding {
+  export type Encoded =
+    | {
+        readonly _tag: "Marked"
+        readonly file: string
+        readonly entry: string
+        readonly state: string
+      }
+    | { readonly _tag: "Refused"; readonly file: string; readonly line: number; readonly said: string }
+    | { readonly _tag: "Unmarkable"; readonly file: string; readonly said: string }
+    | { readonly _tag: "Nothing" }
 }
 
 /**
