@@ -52,9 +52,15 @@ const cases: ReadonlyArray<Case> = [
     label: "context contract",
     request: { name: "pricing", family: "context", layer: "contract" },
     sibling: "packages/catalog/contract",
-    siblingFiles: {},
+    siblingFiles: {
+      "mutants/": "the mutation run's settings and notes come with its first rules worth mutating",
+      "turbo.json": "the mutants' tasks and their inputs come with mutants/"
+    },
     shellFiles: {},
-    siblingKeys: {}
+    siblingKeys: {
+      "scripts.mutants": "comes with mutants/",
+      "scripts.mutants:sample": "comes with mutants/"
+    }
   },
   {
     label: "context domain",
@@ -152,9 +158,15 @@ const cases: ReadonlyArray<Case> = [
     label: "ui-system review",
     request: { name: "charts", family: "ui-system", layer: "review", module: "Charts" },
     sibling: "packages/review",
-    siblingFiles: {},
+    siblingFiles: {
+      "mutants/": "the mutation run's settings and notes come with its first rules worth mutating",
+      "turbo.json": "the mutants' tasks and their inputs come with mutants/"
+    },
     shellFiles: {},
-    siblingKeys: {}
+    siblingKeys: {
+      "scripts.mutants": "comes with mutants/",
+      "scripts.mutants:sample": "comes with mutants/"
+    }
   },
   {
     label: "ui-system library",
