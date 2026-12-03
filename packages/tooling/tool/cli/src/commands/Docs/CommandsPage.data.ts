@@ -1,19 +1,18 @@
 /**
- * The words of `docs/commands.md` that belong to no command of this CLI: the page's start and end, each table's
- * headings and lead-in, and the rows of the `package.json` lines that run a tool and no command of this CLI (`turbo`,
- * `oxfmt`, `oxlint`, `tsrs`, `vite`, `vitest`, `alchemy dev`), with the app's and the model Worker's commands and the
- * ontology's `write`, whose CLIs this one does not import (`docs/standards/commands-only.md`). A row of a command of
- * this CLI is kept beside the command, never here (`CommandsRows`).
+ * The words of `docs/commands.md` that are no command's: the page's start and end, the laws' section's words, and the
+ * `package.json` files it tables, each with what its lines that run a tool do, said as prose
+ * (explorations/ideal-architecture/decisions/2026-12-03-a-tool-lines-words-are-prose-on-the-commands-page.md). What a
+ * command does is its own `--help`, kept beside the command, never here.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 
-import { CommandsPageTable, CommandsRow } from "./CommandsPage.schema.ts"
+import { ScriptsSource } from "./CommandsPage.schema.ts"
 
 /**
- * The page before its first table: its front matter, its heading and the words on where commands run.
+ * The page before its first section: its front matter, its heading and the words on where commands run.
  *
  * @category data
  */
@@ -22,12 +21,12 @@ export const pageStart: string = A.join(
     "---",
     "type: Reference",
     'title: "Commands"',
-    'description: "Which runner, where commands run, every root and app command and what it does, adding a dependency, a second dev server, and running with AI turned off."',
+    'description: "Which runner, where commands run, every command of the three CLIs and every package.json line and what each does, the laws of bun run check, adding a dependency, a second dev server, and running with AI turned off."',
     "---",
     "",
     "# Commands",
     "",
-    "Written by `bun run beep docs commands --write` from the commands' own words, each kept beside its command (explorations/merge-conflicts/decisions/2026-12-01-commands-page-generated.md). Never edit this page by hand: change the command's row where the command is defined, or, for a `package.json` line that runs a tool, in `packages/tooling/tool/cli/src/commands/Docs/CommandsPage.data.ts`, then run the command. `bun run docs:check` refuses a page that is out of date.",
+    "Written by `bun run beep docs commands --write` from the three CLIs' own `--help` (explorations/ideal-architecture/decisions/2026-12-03-help-is-the-source-of-the-commands-documentation.md) and the `package.json` files it tables. Never edit this page by hand: change a command's description or example where the command is defined, or the page's own words in `packages/tooling/tool/cli/src/commands/Docs/CommandsPage.data.ts`, then run the command. `bun run docs:check` refuses a page that is out of date.",
     "",
     "Moved here from `CLAUDE.md` word for word on 2026-11-26 (goals/focus-and-friction, step 4); `CLAUDE.md` keeps a line that links each section.",
     "",
@@ -37,16 +36,20 @@ export const pageStart: string = A.join(
     "and one-off tools with `bunx`. Vitest, the dev server and Wrangler always run on Node, never under Bun's runtime: no `bunx --bun`, and never",
     "`bun test`, Bun's own runner (`bun run test` runs Vitest on Node, where the sign-in, database and Worker tests pass).",
     "",
-    "**Where commands run.** The repository is a bun workspace driven by Turborepo. Root scripts (below, the first table) run",
+    '**Where commands run.** The repository is a bun workspace driven by Turborepo. Root scripts (below, "The root\'s scripts") run',
     "from the repository root; `check`, `check:full`, `build`, `lint` and `test` go through `turbo`, which caches each",
-    "package's task and replays it when nothing it reads has changed. The app's own scripts (the third table) run with",
-    "`bun run --cwd apps/inventory <script>`, or plain `bun run <script>` inside `apps/inventory`."
+    "package's task and replays it when nothing it reads has changed. The app's own scripts (\"`apps/inventory`'s scripts\", below) run with",
+    "`bun run --cwd apps/inventory <script>`, or plain `bun run <script>` inside `apps/inventory`.",
+    "",
+    "Every command of the three CLIs is reached from the root: `bun run beep <group> <command>`, `bun run beep app <group>",
+    "<command>` and `bun run beep ontology <command>`. Each CLI's section below lists its commands; `--help` on any of them",
+    "says the same, with its flags and an example."
   ],
   "\n"
 )
 
 /**
- * The page after its last table: hosting, dependencies, a second dev server and running with AI turned off.
+ * The page after its last section: hosting, dependencies, a second dev server and running with AI turned off.
  *
  * @category data
  */
@@ -86,170 +89,99 @@ export const pageEnd: string = A.join(
 )
 
 /**
- * The page's tables, in order: the root's commands, the root tasks of `bun run check`, the app's and the model
- * Worker's.
+ * The heading of the laws' section.
  *
  * @category data
  */
-export const pageTables: ReadonlyArray<CommandsPageTable> = [
-  CommandsPageTable.make({ table: "root", heading: ["Root command", "What it does"], before: "" }),
-  CommandsPageTable.make({
-    table: "check",
-    heading: ["Law of `bun run check`", "What it holds"],
-    before: A.join(
+export const lawsHeading = "## The laws of `bun run check`"
+
+/**
+ * The words before the laws' table.
+ *
+ * @category data
+ */
+export const lawsBefore: string = A.join(
+  [
+    "The laws of `bun run check`, each a row of its own and a task of the tooling package's `turbo.json`. A law with a ledger holds today's files, whose numbers only",
+    "fall, compared with the ledger at the branch's base: where it left main, or on a push the last push whose run passed",
+    "(`ledgers/<law>.json` in each package, the root's own for a file of no package), rising only once, in the change that",
+    'adds a rule to a law of several, whose `ledgers/<law>.reads.json` names the rules it counts (`docs/laws.md`, "How a',
+    'ledger rises once for a new rule").'
+  ],
+  "\n"
+)
+
+/**
+ * The root's `package.json`, whose section comes first.
+ *
+ * @category data
+ */
+export const rootScripts = ScriptsSource.make({
+  folder: "",
+  heading: "## The root's scripts",
+  run: "bun run",
+  before: "",
+  after: A.join(
+    [
+      "More on these lines:",
+      "",
+      "- **`bun run dev`**: Writes the sign-in secret into `apps/inventory/.dev.vars` if it has none, then starts the app's own stack on Alchemy's local providers (`alchemy dev`, `packages/infra/src/InventoryLocal.stack.ts`): the site and API on http://localhost:1337, signed in by itself as the first test account, and the model's Worker (`apps/model`) beside it on http://localhost:1338, bound as `MODEL`, so two tabs see each other's changes live. About 16 seconds to start. It keeps its data across restarts: the database's record in `.alchemy/state` and the Durable Objects' under `.alchemy/local`, both git-ignored; to start empty, stop it and delete those two folders at the root. It reads the sign-in secret and the settings in `.dev.vars.example` (`localSettingNames` in `packages/infra/src/StagePlan.rules.ts`) from `apps/inventory/.dev.vars` and holds them in memory, never in `.alchemy/state`. Either address moves to the next free port when it is taken; the log names the one used. A linked worktree's two Workers carry a mark of that worktree in their names (`localWorkerName` in `packages/infra/src/StagePlan.rules.ts`), since Alchemy finds the model's Worker by name in one registry for the whole machine: two checkouts running `bun run dev` at once never share a model, and the primary clone keeps the plain names and its kept data. It reaches no account (Benjamin, 2026-11-30: \"dev starts Alchemy's stack\", \"Keep data across restarts\")",
+      "- **`bun run --cwd apps/inventory dev`**: Plain Vite on http://localhost:5173, the site's Worker alone: the models run in its memory, inside the request that calls them, so a change made in one tab reaches another only after a reload. Its own database under `apps/inventory/.wrangler/state`, which `bun run db:reset` empties",
+      "- **`bun run build`**: The production build through turbo",
+      "- **`bun run test`**: Every test: fast, the proofs, the search, slow and live (Vitest, Node). Not the fold or the mutants: `bun run proofs`",
+      "- **`bun run format`**: oxfmt, writes files: `bun run format -- <files>` for only yours, since a bare run rewrites every file. `format:check` only reports. It also holds the order of imports (IM-1) and of Tailwind class names, and in a domain's `*.rules.ts` and `*.transition.ts` a wrapped `&&` or `||` starts its line; the scripts of each `package.json` are in order by name",
+      "- **`bun run ontology:write`**: Writes the three files under `packages/ontology/generated/` (the OWL and SKOS Turtle and the thread's graph) from the vocabulary module. They are committed: after a change to the vocabulary, run it and commit what it wrote, or `bun run check` fails and names the first line that differs. A second run changes nothing",
+      "- **`bun run db:reset`**: Deletes plain Vite's local database (`apps/inventory/.wrangler/state`) and re-applies migrations. `bun run dev`'s data is under `.alchemy/` at the root: stop it, delete `.alchemy/state` and `.alchemy/local`, start it again",
+      "- **`bun run preview`**: Builds and serves the production build on http://localhost:4173, with security headers, compressed (brotli, else gzip) as Cloudflare serves it; `PREVIEW_COMPRESSION=off` for the raw bytes",
+      "- **`bun run telemetry`**: Optional, Benjamin's to start (needs Docker): Grafana's LGTM stack, then `OTEL_EXPORTER_OTLP_ENDPOINT` in `apps/inventory/.dev.vars` sends the Worker's and the browser's traces, metrics and logs to it. Never part of `bun run dev`; `telemetry:down` stops it",
+      "- **`bun run --cwd apps/inventory test test/server/Telemetry.test.ts`**: Site Worker OTLP tests against a stand-in collector, including all three signals' authorization, the trace rate and the background flush deadline"
+    ],
+    "\n"
+  )
+})
+
+/**
+ * The app's and the model Worker's `package.json`, whose sections come after the CLIs'.
+ *
+ * @category data
+ */
+export const packageScripts: ReadonlyArray<ScriptsSource> = [
+  ScriptsSource.make({
+    folder: "apps/inventory",
+    heading: "## `apps/inventory`'s scripts",
+    run: "bun run --cwd apps/inventory",
+    before: "",
+    after: A.join(
       [
-        "The laws of `bun run check`, each a row of its own and a task of the tooling package's `turbo.json`. A law with a ledger holds today's files, whose numbers only",
-        "fall, compared with the ledger at the branch's base: where it left main, or on a push the last push whose run passed",
-        "(`ledgers/<law>.json` in each package, the root's own for a file of no package), rising only once, in the change that",
-        'adds a rule to a law of several, whose `ledgers/<law>.reads.json` names the rules it counts (`docs/laws.md`, "How a',
-        'ledger rises once for a new rule").'
+        "More on these lines:",
+        "",
+        "- **`check`**: Type-check with tsrs plus the Effect diagnostics (`typecheck` is the same)",
+        '- **`lint`, `lint:shadcn`**: oxlint and the design-system lint; `lint:shadcn` alone. Fixes: `docs/kit.md` "The two design lints"',
+        "- **`test`, `test:slow`, `test:live`, `test:all`**: The fast tests, the slow ones, the one that calls a real service, all three",
+        "- **`dev:https`**: Optional. The dev server over HTTPS with a local certificate (mkcert), so an `https:` origin, Secure cookies and HSTS behave as deployed",
+        "- **`build:report`**: The browser's build, then each chunk's makeup by package, largest first (`-- index` for one chunk); the treemap is `.scratch/bundle/client.html`",
+        "- **`lighthouse`**: Lighthouse on the production build, mobile and desktop. `-- /path` for another page. Prints the scores and every audit that scored below 100",
+        "- **`auth:schema`**: After a change to Better Auth's options, prints the migration it still needs",
+        "- **`grid:keys`**: Types on every data grid editor in Chromium and reads what is stored (needs `CHROME_PATH`); by hand, after a change to the grid. The app CLI's `journey grid-keys`",
+        "- **`two-reviewers`**: Two reviewers on one draft in Chromium, judged on both screens after a reload (needs `CHROME_PATH`); `-- --expect chosen` runs the model-backed group undo on a fresh local Alchemy stack, as CI runs it. `-- --expect former` exercises the pre-cutover expectation on plain Vite (`bun run --cwd apps/inventory dev`). The app CLI's `journey two-reviewers`"
       ],
       "\n"
     )
   }),
-  CommandsPageTable.make({ table: "app", heading: ["App command (`apps/inventory`)", "What it does"], before: "" }),
-  CommandsPageTable.make({
-    table: "model",
-    heading: ["Model Worker command (`apps/model`, `bun run --cwd apps/model <script>`)", "What it does"],
-    before: ""
-  })
-]
-
-/**
- * The rows of the `package.json` lines that run a tool and no command of this CLI, one each.
- *
- * @category data
- */
-export const scriptRows: ReadonlyArray<CommandsRow> = [
-  CommandsRow.make({
-    table: "root",
-    command: "`bun run dev`",
-    does: "Writes the sign-in secret into `apps/inventory/.dev.vars` if it has none, then starts the app's own stack on Alchemy's local providers (`alchemy dev`, `packages/infra/src/InventoryLocal.stack.ts`): the site and API on http://localhost:1337, signed in by itself as the first test account, and the model's Worker (`apps/model`) beside it on http://localhost:1338, bound as `MODEL`, so two tabs see each other's changes live. About 16 seconds to start. It keeps its data across restarts: the database's record in `.alchemy/state` and the Durable Objects' under `.alchemy/local`, both git-ignored; to start empty, stop it and delete those two folders at the root. It reads the sign-in secret and the settings in `.dev.vars.example` (`localSettingNames` in `packages/infra/src/StagePlan.rules.ts`) from `apps/inventory/.dev.vars` and holds them in memory, never in `.alchemy/state`. Either address moves to the next free port when it is taken; the log names the one used. A linked worktree's two Workers carry a mark of that worktree in their names (`localWorkerName` in `packages/infra/src/StagePlan.rules.ts`), since Alchemy finds the model's Worker by name in one registry for the whole machine: two checkouts running `bun run dev` at once never share a model, and the primary clone keeps the plain names and its kept data. It reaches no account (Benjamin, 2026-11-30: \"dev starts Alchemy's stack\", \"Keep data across restarts\")"
-  }),
-
-  CommandsRow.make({
-    table: "root",
-    command: "`bun run --cwd apps/inventory dev`",
-    does: "Plain Vite on http://localhost:5173, the site's Worker alone: the models run in its memory, inside the request that calls them, so a change made in one tab reaches another only after a reload. Its own database under `apps/inventory/.wrangler/state`, which `bun run db:reset` empties"
-  }),
-
-  CommandsRow.make({
-    table: "root",
-    command: "`bun run build`",
-    does: "The production build through turbo"
-  }),
-
-  CommandsRow.make({
-    table: "root",
-    command: "`bun run test`",
-    does: "Every test: fast, the proofs, the search, slow and live (Vitest, Node). Not the fold or the mutants: `bun run proofs`"
-  }),
-
-  CommandsRow.make({
-    table: "root",
-    command: "`bun run format`",
-    does: "oxfmt, writes files: `bun run format -- <files>` for only yours, since a bare run rewrites every file. `format:check` only reports. It also holds the order of imports (IM-1) and of Tailwind class names, and in a domain's `*.rules.ts` and `*.transition.ts` a wrapped `&&` or `||` starts its line; the scripts of each `package.json` are in order by name"
-  }),
-
-  CommandsRow.make({
-    table: "root",
-    command: "`bun run ontology:write`",
-    does: "Writes the three files under `packages/ontology/generated/` (the OWL and SKOS Turtle and the thread's graph) from the vocabulary module. They are committed: after a change to the vocabulary, run it and commit what it wrote, or `bun run check` fails and names the first line that differs. A second run changes nothing"
-  }),
-
-  CommandsRow.make({
-    table: "root",
-    command: "`bun run db:reset`",
-    does: "Deletes plain Vite's local database (`apps/inventory/.wrangler/state`) and re-applies migrations. `bun run dev`'s data is under `.alchemy/` at the root: stop it, delete `.alchemy/state` and `.alchemy/local`, start it again"
-  }),
-
-  CommandsRow.make({
-    table: "root",
-    command: "`bun run preview`",
-    does: "Builds and serves the production build on http://localhost:4173, with security headers, compressed (brotli, else gzip) as Cloudflare serves it; `PREVIEW_COMPRESSION=off` for the raw bytes"
-  }),
-
-  CommandsRow.make({
-    table: "root",
-    command: "`bun run telemetry`",
-    does: "Optional, Benjamin's to start (needs Docker): Grafana's LGTM stack, then `OTEL_EXPORTER_OTLP_ENDPOINT` in `apps/inventory/.dev.vars` sends the Worker's and the browser's traces, metrics and logs to it. Never part of `bun run dev`; `telemetry:down` stops it"
-  }),
-
-  CommandsRow.make({
-    table: "root",
-    command: "`bun run --cwd apps/inventory test test/server/Telemetry.test.ts`",
-    does: "Site Worker OTLP tests against a stand-in collector, including all three signals' authorization, the trace rate and the background flush deadline"
-  }),
-
-  CommandsRow.make({
-    table: "app",
-    command: "`check`",
-    does: "Type-check with tsrs plus the Effect diagnostics (`typecheck` is the same)"
-  }),
-
-  CommandsRow.make({
-    table: "app",
-    command: "`lint`, `lint:shadcn`",
-    does: 'oxlint and the design-system lint; `lint:shadcn` alone. Fixes: `docs/kit.md` "The two design lints"'
-  }),
-
-  CommandsRow.make({
-    table: "app",
-    command: "`test`, `test:slow`, `test:live`, `test:all`",
-    does: "The fast tests, the slow ones, the one that calls a real service, all three"
-  }),
-
-  CommandsRow.make({
-    table: "app",
-    command: "`dev:https`",
-    does: "Optional. The dev server over HTTPS with a local certificate (mkcert), so an `https:` origin, Secure cookies and HSTS behave as deployed"
-  }),
-
-  CommandsRow.make({
-    table: "app",
-    command: "`build:report`",
-    does: "The browser's build, then each chunk's makeup by package, largest first (`-- index` for one chunk); the treemap is `.scratch/bundle/client.html`"
-  }),
-
-  CommandsRow.make({
-    table: "app",
-    command: "`lighthouse`",
-    does: "Lighthouse on the production build, mobile and desktop. `-- /path` for another page. Prints the scores and every audit that scored below 100"
-  }),
-
-  CommandsRow.make({
-    table: "app",
-    command: "`auth:schema`",
-    does: "After a change to Better Auth's options, prints the migration it still needs"
-  }),
-
-  CommandsRow.make({
-    table: "app",
-    command: "`grid:keys`",
-    does: "Types on every data grid editor in Chromium and reads what is stored (needs `CHROME_PATH`); by hand, after a change to the grid. The app CLI's `journey grid-keys`"
-  }),
-
-  CommandsRow.make({
-    table: "app",
-    command: "`two-reviewers`",
-    does: "Two reviewers on one draft in Chromium, judged on both screens after a reload (needs `CHROME_PATH`); `-- --expect chosen` runs the model-backed group undo on a fresh local Alchemy stack, as CI runs it. `-- --expect former` exercises the pre-cutover expectation on plain Vite (`bun run --cwd apps/inventory dev`). The app CLI's `journey two-reviewers`"
-  }),
-
-  CommandsRow.make({
-    table: "model",
-    command: "`check`",
-    does: "Type-check with tsrs plus the Effect diagnostics, the code and the tests"
-  }),
-
-  CommandsRow.make({
-    table: "model",
-    command: "`lint`",
-    does: "oxlint on `src` and `test`"
-  }),
-
-  CommandsRow.make({
-    table: "model",
-    command: "`test`, `test:slow`",
-    does: "The fast tests (the Worker's `fetch` called in process, on the memory host), and the slow ones (the D1 client on a test database)"
+  ScriptsSource.make({
+    folder: "apps/model",
+    heading: "## `apps/model`'s scripts",
+    run: "bun run --cwd apps/model",
+    before: "",
+    after: A.join(
+      [
+        "More on these lines:",
+        "",
+        "- **`check`**: Type-check with tsrs plus the Effect diagnostics, the code and the tests",
+        "- **`lint`**: oxlint on `src` and `test`",
+        "- **`test`, `test:slow`**: The fast tests (the Worker's `fetch` called in process, on the memory host), and the slow ones (the D1 client on a test database)"
+      ],
+      "\n"
+    )
   })
 ]

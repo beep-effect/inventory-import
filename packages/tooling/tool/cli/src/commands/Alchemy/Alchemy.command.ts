@@ -22,7 +22,6 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import type { RepoError } from "../../Cli.errors.ts"
 import { example, examples } from "../../Door.data.ts"
 import type { Repo } from "../../Repo.service.ts"
-import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { alchemyCheck, readPin } from "./AlchemyCheck.check.ts"
 import { installWithoutRegistry } from "./AlchemyInstall.task.ts"
 import { alchemyRepin } from "./AlchemyRepin.task.ts"
@@ -49,19 +48,15 @@ export const alchemyCheckCommand = Command.make(
     if (flags.install) yield* installWithoutRegistry(pin)
   })
 ).pipe(
-  Command.withDescription(
+  Command.withShortDescription(
     "Check that the Alchemy files kept match sources.json, and the overrides, workspaces, lockfile and README agree"
+  ),
+  Command.withDescription(
+    "Check that the Alchemy packages kept as files match their hashes recorded in sources.json, and that the overrides, workspaces, lockfile and README agree"
   ),
   examples([
     { does: "Checks the kept Alchemy files against sources.json, and that the rest agrees with them" },
     { words: "--install", does: "The same, then installs a copy with an empty cache, refused the library's registry" }
-  ]),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "check",
-      command: "`alchemy:check`",
-      does: "The Alchemy packages kept as files against their recorded hashes (`beep vendor alchemy check`)"
-    })
   ])
 )
 
@@ -77,18 +72,14 @@ const noFullCheck = Flag.Boolean("no-full-check").pipe(
 export const alchemyRepinCommand = Command.make("repin", { commit, noFullCheck }, (flags) =>
   alchemyRepin({ commit: flags.commit, fullCheck: !flags.noFullCheck })
 ).pipe(
-  Command.withDescription("Move the Alchemy packages kept as files to another commit of the library's main"),
+  Command.withShortDescription("Move the Alchemy packages kept as files to another commit of the library's main"),
+  Command.withDescription(
+    "Move the Alchemy packages kept as files in `vendor/alchemy` to another commit of the library's `main`: the files, the root `overrides`, the lockfile's hashes, the repository's patches to them carried to the new files (it stops on one that no longer applies, or is no longer needed), an install that is refused the library's registry, then `check:full` with nothing replayed from the cache (`vendor/alchemy/README.md`). Benjamin asks for it; it commits nothing. The root runs it as `bun run alchemy:repin -- <commit>`; `bun run alchemy:check` (`beep vendor alchemy check [--install]`) checks the pin as it stands."
+  ),
   example({
     words: "main",
     does: "Moves the kept Alchemy packages to the library's current main, then runs check:full"
-  }),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "root",
-      command: "`bun run alchemy:repin -- <commit>`",
-      does: "Moves the Alchemy packages kept as files in `vendor/alchemy` to another commit of the library's `main`: the files, the root `overrides`, the lockfile's hashes, the repository's patches to them carried to the new files (it stops on one that no longer applies, or is no longer needed), an install that is refused the library's registry, then `check:full` with nothing replayed from the cache (`vendor/alchemy/README.md`). Benjamin asks for it; it commits nothing. It is `beep vendor alchemy repin <commit> [--no-full-check]`; `bun run alchemy:check` (`beep vendor alchemy check [--install]`) checks the pin as it stands"
-    })
-  ])
+  })
 )
 
 /** The `vendor alchemy` group. */
