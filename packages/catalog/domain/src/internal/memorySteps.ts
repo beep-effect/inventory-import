@@ -92,21 +92,15 @@ export const commitStep: {
         ? items
         : A.append(
             items,
-            MemItem.make(
-              {
-                organizationId: org,
-                item: StoredItem.make(
-                  { id, ...row.item, createdAt: at, createdBy: audit.actorName, revision: 1 },
-                  { disableChecks: true }
-                ),
-                importId: write.draft,
-                confirm: write.confirm,
-                rowNumber: row.rowNumber,
-                part: row.part,
-                updated: O.none()
-              },
-              { disableChecks: true }
-            )
+            MemItem.make({
+              organizationId: org,
+              item: StoredItem.make({ id, ...row.item, createdAt: at, createdBy: audit.actorName, revision: 1 }),
+              importId: write.draft,
+              confirm: write.confirm,
+              rowNumber: row.rowNumber,
+              part: row.part,
+              updated: O.none()
+            })
           )
     )
     // The copies first, one per item, then the replaces.
@@ -123,20 +117,17 @@ export const commitStep: {
               ? replaced
               : A.append(
                   replaced,
-                  MemReplaced.make(
-                    {
-                      organizationId: org,
-                      importId: write.draft,
-                      confirm: write.confirm,
-                      itemId: stored.item.id,
-                      rowNumber: row.rowNumber,
-                      part: row.part,
-                      before: stored,
-                      revisionAfter: stored.item.revision + 1,
-                      restored: false
-                    },
-                    { disableChecks: true }
-                  )
+                  MemReplaced.make({
+                    organizationId: org,
+                    importId: write.draft,
+                    confirm: write.confirm,
+                    itemId: stored.item.id,
+                    rowNumber: row.rowNumber,
+                    part: row.part,
+                    before: stored,
+                    revisionAfter: stored.item.revision + 1,
+                    restored: false
+                  })
                 )
         }
       )
@@ -240,20 +231,17 @@ export const commitStep: {
           ? all
           : A.append(
               all,
-              MemChange.make(
-                {
-                  organizationId: org,
-                  importId: write.draft,
-                  confirm: write.confirm,
-                  rowNumber: row.rowNumber,
-                  part: row.part,
-                  sku: row.sku,
-                  change: entry.change,
-                  decidedByName: entry.decidedByName,
-                  createdAt: at
-                },
-                { disableChecks: true }
-              )
+              MemChange.make({
+                organizationId: org,
+                importId: write.draft,
+                confirm: write.confirm,
+                rowNumber: row.rowNumber,
+                part: row.part,
+                sku: row.sku,
+                change: entry.change,
+                decidedByName: entry.decidedByName,
+                createdAt: at
+              })
             )
       )
     })

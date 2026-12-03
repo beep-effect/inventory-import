@@ -219,22 +219,18 @@ export const memoryConfirms = ({
         )
       const changed = changedOf(false)
       const kept = changedOf(true)
-      const answer: TakeBackState = TakeBackState.make(
-        {
-          confirms: A.map(confirms, (confirm) => confirm.id),
-          removable: A.filter(mine, (entry) => entry.item.revision === 1 && live(entry.confirm)).length,
-          restorable: A.filter(
-            copies,
-            (copy) =>
-              live(copy.confirm) && O.exists(itemOf(copy), (entry) => entry.item.revision === copy.revisionAfter)
-          ).length,
-          changed: named(changed),
-          changedCount: changed.length,
-          kept: named(kept),
-          keptCount: kept.length
-        },
-        { disableChecks: true }
-      )
+      const answer: TakeBackState = TakeBackState.make({
+        confirms: A.map(confirms, (confirm) => confirm.id),
+        removable: A.filter(mine, (entry) => entry.item.revision === 1 && live(entry.confirm)).length,
+        restorable: A.filter(
+          copies,
+          (copy) => live(copy.confirm) && O.exists(itemOf(copy), (entry) => entry.item.revision === copy.revisionAfter)
+        ).length,
+        changed: named(changed),
+        changedCount: changed.length,
+        kept: named(kept),
+        keptCount: kept.length
+      })
       return answer
     })
   )
@@ -269,22 +265,19 @@ export const memoryConfirms = ({
       )
     )
     const imports = A.map(A.take(newest, limit), ({ entry, last }): PastImport =>
-      PastImport.make(
-        {
-          id: entry.draft.id,
-          fileName: entry.draft.fileName,
-          rowCount: entry.draft.rowCount,
-          status: entry.draft.status,
-          confirmedByName: last.byName,
-          confirmedAt: last.at,
-          items: A.filter(
-            state.items,
-            (item) => item.organizationId === organizationId && item.importId === entry.draft.id
-          ).length,
-          notImported: last.notImported
-        },
-        { disableChecks: true }
-      )
+      PastImport.make({
+        id: entry.draft.id,
+        fileName: entry.draft.fileName,
+        rowCount: entry.draft.rowCount,
+        status: entry.draft.status,
+        confirmedByName: last.byName,
+        confirmedAt: last.at,
+        items: A.filter(
+          state.items,
+          (item) => item.organizationId === organizationId && item.importId === entry.draft.id
+        ).length,
+        notImported: last.notImported
+      })
     )
     return { imports, total: past.length }
   })
@@ -326,39 +319,36 @@ export const memoryConfirms = ({
     return A.getSomes(
       A.map(A.reverse(mine), (entry): O.Option<ChangeRecord> =>
         O.map(A.findFirst(state.drafts, sameDraft(organizationId, entry.importId)), (draft) =>
-          ChangeRecord.make(
-            {
-              importId: entry.importId,
-              fileName: draft.draft.fileName,
-              rowNumber: entry.rowNumber,
-              part: splitPartOf(entry.part),
-              sku: entry.sku,
-              change: entry.change,
-              decidedByName: entry.decidedByName,
-              createdAt: entry.createdAt,
-              // Taken back when its confirm was and the item it went into is gone, or was put back as it was.
-              takenBack:
-                A.some(state.confirms, (confirm) => confirm.id === entry.confirm && !inForce(confirm)) &&
-                !A.some(
-                  state.items,
-                  (item) =>
-                    item.organizationId === organizationId &&
-                    item.confirm === entry.confirm &&
-                    item.rowNumber === entry.rowNumber &&
-                    item.part === entry.part
-                ) &&
-                !A.some(
-                  state.replaced,
-                  (copy) =>
-                    copy.organizationId === organizationId &&
-                    copy.confirm === entry.confirm &&
-                    copy.rowNumber === entry.rowNumber &&
-                    copy.part === entry.part &&
-                    !copy.restored
-                )
-            },
-            { disableChecks: true }
-          )
+          ChangeRecord.make({
+            importId: entry.importId,
+            fileName: draft.draft.fileName,
+            rowNumber: entry.rowNumber,
+            part: splitPartOf(entry.part),
+            sku: entry.sku,
+            change: entry.change,
+            decidedByName: entry.decidedByName,
+            createdAt: entry.createdAt,
+            // Taken back when its confirm was and the item it went into is gone, or was put back as it was.
+            takenBack:
+              A.some(state.confirms, (confirm) => confirm.id === entry.confirm && !inForce(confirm)) &&
+              !A.some(
+                state.items,
+                (item) =>
+                  item.organizationId === organizationId &&
+                  item.confirm === entry.confirm &&
+                  item.rowNumber === entry.rowNumber &&
+                  item.part === entry.part
+              ) &&
+              !A.some(
+                state.replaced,
+                (copy) =>
+                  copy.organizationId === organizationId &&
+                  copy.confirm === entry.confirm &&
+                  copy.rowNumber === entry.rowNumber &&
+                  copy.part === entry.part &&
+                  !copy.restored
+              )
+          })
         )
       )
     )

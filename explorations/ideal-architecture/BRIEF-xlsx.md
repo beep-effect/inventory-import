@@ -10,6 +10,9 @@ Status, 2026-11-29: signed; the goal [beep-xlsx](../../goals/beep-xlsx/SPEC.md) 
 ([DECISIONS.md](DECISIONS.md), "graduation"; "the briefs signed as written"). Its Map has no NET-NEW marks or first-slice sentence and stands as
 signed; the goal is the proof. The text below is as signed, "The goal is open" included.
 
+Note, 2026-12-03: the `src/index.ts` barrels this brief lists were removed by module-taxonomy decision 33, and
+[the public-surface standard](../../docs/standards/internals.md) (PS-5) has no barrel at all. The text is as signed.
+
 Step 8 of the order of work in [README.md](README.md). It rests on the answered decisions "CSV scope", "CSV default",
 "file naming", "shared kit", "strictness", "schema form" and "next goal" in [DECISIONS.md](DECISIONS.md), on section 3
 of [research/04-beep-direction.md](research/04-beep-direction.md), on [BRIEF.md](BRIEF.md) (the `beep-csv` brief,
