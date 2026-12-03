@@ -40,7 +40,7 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import type { ImportStoreKit } from "../ImportStore.adapter.ts"
+import type { ImportStoreKit } from "./importKit.ts"
 import type { ImportLists } from "./importLists.ts"
 import type { ImportReads } from "./importReads.ts"
 import { Acting } from "./importRows.ts"

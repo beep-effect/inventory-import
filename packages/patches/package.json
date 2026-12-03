@@ -6,6 +6,7 @@
   "license": "MIT",
   "type": "module",
   "sideEffects": [],
+  "exports": {},
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
     "lint": "oxlint --quiet test",

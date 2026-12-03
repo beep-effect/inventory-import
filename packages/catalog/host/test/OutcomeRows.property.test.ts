@@ -25,6 +25,8 @@ import { RowOutcome, maxReason, outcomeReasonOf } from "@inventory/catalog-contr
 import { maxSaid } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { optionalPart } from "@inventory/catalog-domain/values/SplitPart.value"
+import { DisplayName } from "@inventory/kernel/Text"
+
 import {
   OutcomeInsert,
   OutcomeRead,
@@ -33,9 +35,7 @@ import {
   RowNumber,
   StoredReason,
   outcomeInsertOf
-} from "@inventory/catalog-host/ImportRows"
-import { DisplayName } from "@inventory/kernel/Text"
-
+} from "../src/internal/importRows.ts"
 import { cutByHand, firstUnits } from "./support/clipping.ts"
 
 const runs = { arbitrary: { runs: 300 } }

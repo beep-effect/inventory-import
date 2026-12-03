@@ -11,7 +11,7 @@ import * as S from "effect/Schema"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { OrganizationId } from "@inventory/kernel/Ids"
 
-import { reasonForPerson } from "../internal/Described.ts"
+import { ReasonForPerson } from "../values/ReasonForPerson.value.ts"
 import { StaleAccept } from "./values/StaleAccept.value.ts"
 
 /**
@@ -22,7 +22,7 @@ import { StaleAccept } from "./values/StaleAccept.value.ts"
 export class ImportNotFound extends S.TaggedError<ImportNotFound, { readonly brand: unique symbol }>()(
   "ImportNotFound",
   {
-    reason: reasonForPerson,
+    reason: ReasonForPerson,
     organizationId: OrganizationId.annotateKey({ description: "The organization the server looked in: the caller's" })
   },
   { description: "The import id in the address matches nothing in the caller's organization", httpApiStatus: 404 }
@@ -47,7 +47,7 @@ export declare namespace ImportNotFound {
  */
 export class ColumnNotFound extends S.TaggedError<ColumnNotFound, { readonly brand: unique symbol }>()(
   "ColumnNotFound",
-  { reason: reasonForPerson },
+  { reason: ReasonForPerson },
   { description: "The column position in a match is not a column of the import's file", httpApiStatus: 404 }
 ) {
   /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
@@ -66,7 +66,7 @@ export declare namespace ColumnNotFound {
 /** The import was already confirmed. A second confirm is refused instead of running again. */
 export class AlreadyImported extends S.TaggedError<AlreadyImported, { readonly brand: unique symbol }>()(
   "AlreadyImported",
-  { reason: reasonForPerson },
+  { reason: ReasonForPerson },
   { description: "The import was already confirmed: nothing was written", httpApiStatus: 409 }
 ) {
   /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
@@ -91,7 +91,7 @@ export declare namespace AlreadyImported {
 export class DraftMoved extends S.TaggedError<DraftMoved, { readonly brand: unique symbol }>()(
   "DraftMoved",
   {
-    reason: reasonForPerson,
+    reason: ReasonForPerson,
     revision: S.Int.annotateKey({ description: "The draft's revision now: later than the one the confirm named" })
   },
   {
@@ -122,7 +122,7 @@ export declare namespace DraftMoved {
 export class RevisionAhead extends S.TaggedError<RevisionAhead, { readonly brand: unique symbol }>()(
   "RevisionAhead",
   {
-    reason: reasonForPerson,
+    reason: ReasonForPerson,
     revision: S.Int.annotateKey({ description: "The draft's revision now: the latest a request may name" })
   },
   {
@@ -154,7 +154,7 @@ export declare namespace RevisionAhead {
  */
 export class DraftBusy extends S.TaggedError<DraftBusy, { readonly brand: unique symbol }>()(
   "DraftBusy",
-  { reason: reasonForPerson },
+  { reason: ReasonForPerson },
   {
     description:
       "What the request was worked out against kept changing under every try: the import (a column matched, or, for a match and a save of rows that waited, any save), or the stored items, created rows or suggestions its judgement read. Nothing was written; `reason` says which",
@@ -185,7 +185,7 @@ export declare namespace DraftBusy {
 export class AcceptsTakenBack extends S.TaggedError<AcceptsTakenBack, { readonly brand: unique symbol }>()(
   "AcceptsTakenBack",
   {
-    reason: reasonForPerson,
+    reason: ReasonForPerson,
     accepts: S.Array(StaleAccept).annotateKey({
       description:
         "The decisions that would not be applied, each by row, field and kind (accept, stored, twin, undo), not only accepts"
@@ -218,7 +218,7 @@ export declare namespace AcceptsTakenBack {
  */
 export class ImportKept extends S.TaggedError<ImportKept, { readonly brand: unique symbol }>()(
   "ImportKept",
-  { reason: reasonForPerson },
+  { reason: ReasonForPerson },
   {
     description:
       "The import cannot be removed because it has already created items: it is confirmed, or it was confirmed once and opened again to finish the rows it left out",
@@ -244,7 +244,7 @@ export declare namespace ImportKept {
  */
 export class UploadNotFound extends S.TaggedError<UploadNotFound, { readonly brand: unique symbol }>()(
   "UploadNotFound",
-  { reason: reasonForPerson },
+  { reason: ReasonForPerson },
   {
     description:
       "The upload id matches no unfinished upload of the caller: it was cancelled, it finished already, or it was left for over an hour and deleted",

@@ -170,6 +170,7 @@
   "packageManager": "bun@1.4.4",
   "catalog": {
     "@base-ui/react": "^1.9.0",
+    "@better-auth/drizzle-adapter": "1.7.29",
     "@cloudflare/workers-types": "^5.20261201.1",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/modifiers": "^9.0.0",
@@ -194,6 +195,8 @@
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
     "cn": "^0.5.2",
+    "drizzle-kit": "1.0.0-rc.6",
+    "drizzle-orm": "1.0.0-rc.6",
     "effect": "4.2.0",
     "embla-carousel-react": "^8.6.0",
     "fallow": "3.52.0",

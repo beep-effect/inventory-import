@@ -49,6 +49,17 @@ import { ModelAllowance } from "./Answer/ModelAllowance.port.ts"
 import type { AssistantLogShape } from "./Assistant/AssistantLog.port.ts"
 import { AssistantLog } from "./Assistant/AssistantLog.port.ts"
 import type { CatalogPorts } from "./Catalog.ports.ts"
+import {
+  MemChange,
+  MemConfirm,
+  MemDraft,
+  MemItem,
+  MemOutcome,
+  MemReplaced,
+  MemSuggestion,
+  MemUpdate,
+  MemUpload
+} from "./CatalogRows.memory.ts"
 import type { ImportStoreShape } from "./Import/ImportStore.port.ts"
 import { ImportStore } from "./Import/ImportStore.port.ts"
 import { searchWords } from "./Item/ItemSearch.rules.ts"
@@ -61,17 +72,6 @@ import { SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
 import type { StoreSuggestions } from "./Suggestion/values/StoreSuggestions.value.ts"
 import { memoryConfirms } from "./internal/memoryConfirms.ts"
 import { memoryDrafts } from "./internal/memoryDrafts.ts"
-import {
-  MemChange,
-  MemConfirm,
-  MemDraft,
-  MemItem,
-  MemOutcome,
-  MemReplaced,
-  MemSuggestion,
-  MemUpdate,
-  MemUpload
-} from "./internal/memoryRows.ts"
 import { isOpen, line } from "./internal/memoryState.ts"
 import { memoryUploads } from "./internal/memoryUploads.ts"
 

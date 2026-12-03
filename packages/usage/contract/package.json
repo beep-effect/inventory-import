@@ -10,7 +10,8 @@
     "./package.json": "./package.json",
     "./*.payload": "./src/*.payload.ts",
     "./*.port": "./src/*.port.ts",
-    "./*.value": "./src/*.value.ts"
+    "./*.value": "./src/*.value.ts",
+    "./internal/*": null
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

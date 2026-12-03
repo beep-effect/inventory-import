@@ -24,8 +24,9 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { active, discontinued, inactive } from "@inventory/catalog-contract/Item/values/Stocking.value"
-import { ItemInsert, ItemsPiece } from "@inventory/catalog-host/ImportRows"
-import { jsonPieces, pieceBytes } from "@inventory/catalog-host/Pieces"
+
+import { ItemInsert, ItemsPiece } from "../src/internal/importRows.ts"
+import { jsonPieces, pieceBytes } from "../src/internal/pieces.ts"
 
 const runs = { arbitrary: { runs: 200 } }
 
