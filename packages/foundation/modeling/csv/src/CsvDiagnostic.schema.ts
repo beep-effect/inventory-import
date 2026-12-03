@@ -13,7 +13,7 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { CsvByteOffset, CsvIndex, CsvRecordEnd, CsvTextSpan } from "./CsvPosition.schema.ts"
+import { CsvByteOffset, CsvIndex, CsvRecordEnd, CsvTextSpan, recordEndName } from "./CsvPosition.schema.ts"
 import { CsvCell, MAX_FIELDS } from "./CsvTable.schema.ts"
 import { $CsvId } from "./internal/identity.ts"
 
@@ -228,7 +228,7 @@ export declare namespace DuplicateHeader {
  *
  * @category schemas
  */
-export const CsvTextLimit = LiteralKit(["records", "fieldsPerRecord", "fieldLength", "recordLength"]).pipe(
+export const CsvTextLimit = LiteralKit(["Records", "FieldsPerRecord", "FieldLength", "RecordLength"]).pipe(
   $I.annoteSchema("CsvTextLimit", { description: "Which text cap a read ran into" })
 )
 
@@ -241,8 +241,20 @@ export type CsvTextLimit = typeof CsvTextLimit.Type
 
 /** `CsvTextLimit` on the wire. */
 export declare namespace CsvTextLimit {
-  export type Encoded = "records" | "fieldsPerRecord" | "fieldLength" | "recordLength"
+  export type Encoded = "Records" | "FieldsPerRecord" | "FieldLength" | "RecordLength"
 }
+
+/**
+ * The name a person reads for each text cap, as the read options spell it ("the fieldLength cap of 2").
+ *
+ * @category utilities
+ */
+export const textLimitName = CsvTextLimit.match({
+  Records: () => "records",
+  FieldsPerRecord: () => "fieldsPerRecord",
+  FieldLength: () => "fieldLength",
+  RecordLength: () => "recordLength"
+})
 
 /**
  * The text went past one of its caps. Always fatal: a cap keeps a hostile file in the typed channel.
@@ -380,7 +392,7 @@ export declare namespace CsvFatalFinding {
  */
 export class CsvWarning extends S.Opaque<CsvWarning, { readonly brand: unique symbol }>()(
   S.Struct({
-    severity: S.tag("warning"),
+    severity: S.tag("Warning"),
     finding: CsvWarningFinding.pipe(S.annotateKey({ description: "What was read past" }))
   }).pipe($I.annoteSchema("CsvWarning", { description: "An oddity the read went past" }))
 ) {}
@@ -388,7 +400,7 @@ export class CsvWarning extends S.Opaque<CsvWarning, { readonly brand: unique sy
 /** `CsvWarning` on the wire. */
 export declare namespace CsvWarning {
   export interface Encoded {
-    readonly severity: "warning"
+    readonly severity: "Warning"
     readonly finding: CsvWarningFinding.Encoded
   }
 }
@@ -400,7 +412,7 @@ export declare namespace CsvWarning {
  */
 export class CsvFatal extends S.Opaque<CsvFatal, { readonly brand: unique symbol }>()(
   S.Struct({
-    severity: S.tag("fatal"),
+    severity: S.tag("Fatal"),
     finding: CsvFatalFinding.pipe(S.annotateKey({ description: "What stopped the read" }))
   }).pipe($I.annoteSchema("CsvFatal", { description: "A problem that stopped the read" }))
 ) {}
@@ -408,7 +420,7 @@ export class CsvFatal extends S.Opaque<CsvFatal, { readonly brand: unique symbol
 /** `CsvFatal` on the wire. */
 export declare namespace CsvFatal {
   export interface Encoded {
-    readonly severity: "fatal"
+    readonly severity: "Fatal"
     readonly finding: CsvFatalFinding.Encoded
   }
 }
@@ -423,13 +435,13 @@ export declare namespace CsvFatal {
  * import { CsvTextSpan } from "@beep/csv/CsvPosition"
  *
  * const finding = StrayQuote.make({ at: CsvTextSpan.locate('a,b"c', 3, 1), record: 0, field: 1 })
- * const warning = CsvDiagnostic.cases.warning.make({ finding })
+ * const warning = CsvDiagnostic.cases.Warning.make({ finding })
  * describeFinding(warning.finding) // => 'a quote (") inside a field that did not start with one, at 1:4'
  * ```
  *
  * @category schemas
  */
-export const CsvDiagnostic = LiteralKit(["warning", "fatal"])
+export const CsvDiagnostic = LiteralKit(["Warning", "Fatal"])
   .mapMembers(() => Tuple.make(CsvWarning, CsvFatal))
   .pipe(S.toTaggedUnion("severity"), $I.annoteSchema("CsvDiagnostic", { description: "One finding and how serious" }))
 
@@ -513,10 +525,11 @@ export const describeFinding = (finding: CsvFinding): string =>
     TextAfterClosingQuote: (f) => `text after a closing quote (") at ${CsvTextSpan.render(f.at)}`,
     RaggedRecord: (f) =>
       `record ${f.record + 1} has ${f.actual} cells where the first has ${f.expected}, at ${CsvTextSpan.render(f.at)}`,
-    MixedTerminators: (f) => `records end with ${f.first} and also with ${f.other}, from ${CsvTextSpan.render(f.at)}`,
+    MixedTerminators: (f) =>
+      `records end with ${recordEndName(f.first)} and also with ${recordEndName(f.other)}, from ${CsvTextSpan.render(f.at)}`,
     InvalidUtf8: (f) => `the bytes are not UTF-8 from byte ${f.byteOffset}`,
     EmptyHeader: (f) => `heading ${f.field + 1} is empty`,
     DuplicateHeader: (f) => `heading ${f.field + 1} repeats "${f.name}" from heading ${f.firstField + 1}`,
-    LimitExceeded: (f) => `the ${f.limit} cap of ${f.maximum} was passed at ${CsvTextSpan.render(f.at)}`,
+    LimitExceeded: (f) => `the ${textLimitName(f.limit)} cap of ${f.maximum} was passed at ${CsvTextSpan.render(f.at)}`,
     TooManyBytes: (f) => `the input has ${f.actual} bytes, over the cap of ${f.maximum}`
   })

@@ -23,7 +23,7 @@ import { rowPlace } from "./Review.rules.ts"
  * and a byte-order mark so a spreadsheet reads it as UTF-8. No formula guard: every cell is the text the file had
  * (Benjamin, 2026-11-29).
  */
-const downloadCsvOptions: CsvWriteOptions = CsvWriteOptions.make({ bom: true, formulaGuard: "none" })
+const downloadCsvOptions: CsvWriteOptions = CsvWriteOptions.make({ bom: true, formulaGuard: "None" })
 
 /**
  * The rows that are not in the system, with the reason for each, as a CSV the person can open: the file's own

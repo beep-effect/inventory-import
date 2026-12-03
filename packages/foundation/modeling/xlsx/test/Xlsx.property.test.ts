@@ -70,7 +70,7 @@ describe("a workbook written and read back", () => {
       void,
       XlsxParseError | XlsxStringifyError | S.SchemaError
     > {
-      const stored = yield* Xlsx.stringify(workbook, XlsxWriteOptions.make({ compression: "store" }))
+      const stored = yield* Xlsx.stringify(workbook, XlsxWriteOptions.make({ compression: "Store" }))
       const read = yield* Xlsx.parse(stored, XlsxReadOptions.default)
       expect(read.workbook).toEqual(XlsxWorkbook.canonical(workbook))
     }),
@@ -100,7 +100,7 @@ describe("a workbook written and read back", () => {
     "writes the selected ZIP method in the local entry header",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, XlsxStringifyError> {
       const tiny = XlsxWorkbook.make({ sheets: [XlsxWorksheet.make({ info: XlsxSheetInfo.make({ name: "S" }) })] })
-      const stored = yield* Xlsx.stringify(tiny, XlsxWriteOptions.make({ compression: "store" }))
+      const stored = yield* Xlsx.stringify(tiny, XlsxWriteOptions.make({ compression: "Store" }))
       const deflated = yield* Xlsx.stringify(tiny, XlsxWriteOptions.default)
       for (const [bytes, method] of [
         [stored, 0],
@@ -129,7 +129,7 @@ describe("a workbook written and read back", () => {
       const numbers = [0, -0, 0.1 + 0.2, 1e21, -1.5e-7, 5e-324, Number.MAX_VALUE, 123_456_789_012_345_680]
       const format = XlsxNumberFormat.make({ id: 7, code: '"a ""quoted"" <code>"0.00\n' })
       const workbook = XlsxWorkbook.make({
-        dateSystem: "1904",
+        dateSystem: "Date1904",
         sheets: [
           XlsxWorksheet.make({
             info: XlsxSheetInfo.make({
@@ -296,7 +296,7 @@ describe("the codecs", () => {
         Xlsx.fromBytes(
           XlsxCodecOptions.make({
             read: XlsxReadOptions.make({ sheets: XlsxFirstSheet.make({}) }),
-            write: XlsxWriteOptions.make({ compression: "store" })
+            write: XlsxWriteOptions.make({ compression: "Store" })
           })
         )
       )
@@ -321,7 +321,7 @@ describe("the codecs", () => {
           input,
           XlsxCodecOptions.make({
             read: XlsxReadOptions.make({ limits: XlsxLimits.make({ maxRows: 1 }) }),
-            write: XlsxWriteOptions.make({ compression: "store" })
+            write: XlsxWriteOptions.make({ compression: "Store" })
           })
         )
       )

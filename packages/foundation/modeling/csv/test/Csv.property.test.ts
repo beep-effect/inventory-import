@@ -131,7 +131,7 @@ describe("progress", () => {
     const progress = {
       options: CsvReadOptions.make({
         delimiter: CsvFixedDelimiter.make({ delimiter: "," }),
-        quotes: "strict",
+        quotes: "Strict",
         encoding: CsvFixedEncoding.make({ encoding: "utf-8" })
       }),
       pieceChars: 4,

@@ -34,6 +34,7 @@ const $I = $XlsxId.create("XlsxWorkbook")
  *
  * @category schemas
  */
+// literal-case: SpreadsheetML ST_SheetState, read from and written to the sheet's state attribute as written
 export const XlsxSheetState = LiteralKit(["visible", "hidden", "veryHidden"]).pipe(
   $I.annoteSchema("XlsxSheetState", { description: "Whether a sheet is shown, hidden, or hidden from the menus too" })
 )
@@ -47,6 +48,7 @@ export type XlsxSheetState = typeof XlsxSheetState.Type
 
 /** `XlsxSheetState` on the wire. */
 export declare namespace XlsxSheetState {
+  // literal-case: SpreadsheetML ST_SheetState (the sheet's state attribute)
   export type Encoded = "visible" | "hidden" | "veryHidden"
 }
 
@@ -427,17 +429,17 @@ export declare namespace XlsxWorksheet {
  * @category schemas
  */
 export const XlsxDroppedKind = LiteralKit([
-  "theme",
-  "styles",
-  "drawing",
-  "chart",
-  "comments",
-  "table",
-  "pivot",
-  "macros",
-  "externalLink",
-  "properties",
-  "other"
+  "Theme",
+  "Styles",
+  "Drawing",
+  "Chart",
+  "Comments",
+  "Table",
+  "Pivot",
+  "Macros",
+  "ExternalLink",
+  "Properties",
+  "Other"
 ]).pipe($I.annoteSchema("XlsxDroppedKind", { description: "What kind of part was read past" }))
 
 /**
@@ -450,17 +452,17 @@ export type XlsxDroppedKind = typeof XlsxDroppedKind.Type
 /** `XlsxDroppedKind` on the wire. */
 export declare namespace XlsxDroppedKind {
   export type Encoded =
-    | "theme"
-    | "styles"
-    | "drawing"
-    | "chart"
-    | "comments"
-    | "table"
-    | "pivot"
-    | "macros"
-    | "externalLink"
-    | "properties"
-    | "other"
+    | "Theme"
+    | "Styles"
+    | "Drawing"
+    | "Chart"
+    | "Comments"
+    | "Table"
+    | "Pivot"
+    | "Macros"
+    | "ExternalLink"
+    | "Properties"
+    | "Other"
 }
 
 /**
@@ -492,8 +494,8 @@ export class XlsxWorkbook extends S.Opaque<XlsxWorkbook, { readonly brand: uniqu
   S.Struct({
     dateSystem: XlsxDateSystem.pipe(
       S.annotateKey({ description: "The day the workbook's date serials count from" }),
-      S.withConstructorDefault(Effect.succeed("1900" as const)),
-      S.withDecodingDefaultTypeKey(Effect.succeed("1900" as const))
+      S.withConstructorDefault(Effect.succeed("Date1900" as const)),
+      S.withDecodingDefaultTypeKey(Effect.succeed("Date1900" as const))
     ),
     sheets: S.NonEmptyArray(XlsxWorksheet.annotateKey({ description: "One sheet" }))
       .check(

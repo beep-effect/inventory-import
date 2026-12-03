@@ -68,7 +68,7 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
   }))
   const delimiter = read.delimiter.delimiter
   const encoding =
-    read.source.input === "bytes" && read.source.encoding.encoding === "windows-1252" ? "windows-1252" : "utf-8"
+    read.source.input === "Bytes" && read.source.encoding.encoding === "windows-1252" ? "windows-1252" : "utf-8"
 
   const notes: Array<Note> = [...input.notes]
   if (delimiter !== ",") {

@@ -91,7 +91,7 @@ const readerOf: {
       path: entry.path,
       styles: opened.styles,
       strings: opened.strings,
-      date1904: opened.dateSystem === "1904",
+      date1904: opened.dateSystem === "Date1904",
       limits: opened.limits
     })
 )
@@ -134,7 +134,7 @@ const readSheets = Effect.fnUntraced(function* (input: {
     // a selected alias sheet is refused as malformed).
     if (MutableHashMap.has(reads, entry.path)) {
       return yield* Effect.fail(
-        alone(stop(MalformedPart.make({ path: Str.slice(0, 1024)(entry.path), problem: "sharedBySheets" })))
+        alone(stop(MalformedPart.make({ path: Str.slice(0, 1024)(entry.path), problem: "SharedBySheets" })))
       )
     }
     const read: SheetRead = {
@@ -275,7 +275,7 @@ const deflates = (method: "Deflate" | "Store"): Effect.Effect<void, NoDeflate> =
           try: () => new CompressionStream("deflate-raw"),
           catch: () =>
             NoDeflate.make({
-              message: "this runtime cannot deflate (no deflate-raw CompressionStream): write with compression store"
+              message: "this runtime cannot deflate (no deflate-raw CompressionStream): write with compression Store"
             })
         })
       )
@@ -307,7 +307,7 @@ const write: {
           })
         )
       }
-      const method = options.compression === "store" ? "Store" : "Deflate"
+      const method = options.compression
       return Effect.mapError(
         Effect.flatMap(deflates(method), () =>
           Effect.flatMap(Effect.fromResult(partsOf(XlsxWorkbook.canonical(workbook))), (parts) =>
