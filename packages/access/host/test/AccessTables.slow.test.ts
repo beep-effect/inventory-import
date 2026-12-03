@@ -1,0 +1,397 @@
+/**
+ * Access's table files against the database the migrations build, on local D1: each table declares exactly what is
+ * stored (columns with their types, NOT NULL, defaults and primary key; foreign keys with their actions; indexes with
+ * their parts, order and collation; unique constraints; checks), read from SQLite itself; a declaration that says
+ * anything else is told apart; and one row of each table goes in through a Drizzle-built write and comes back through
+ * a Drizzle-built read, decoded by its row schema, its `date` and `bigint` columns included.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
+import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
+import * as SqlSchema from "effect/sql/SqlSchema"
+
+import { eq } from "drizzle-orm"
+import type { AnySQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core"
+import { index, sqliteTable, text } from "drizzle-orm/sqlite-core"
+
+import { D1, NoRows } from "@beep/d1/D1"
+import type { D1Error } from "@beep/d1/D1Error"
+import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
+import { Drizzle } from "@beep/d1/Drizzle"
+import { declaredShape } from "@beep/d1/DrizzleShape"
+import { IndexPart } from "@beep/d1/StoredTable"
+
+import { account } from "@inventory/access-host/Account.table"
+import { activity } from "@inventory/access-host/Activity.table"
+import { invitation } from "@inventory/access-host/Invitation.table"
+import { member } from "@inventory/access-host/Member.table"
+import { organization } from "@inventory/access-host/Organization.table"
+import { rateLimit } from "@inventory/access-host/RateLimit.table"
+import { session } from "@inventory/access-host/Session.table"
+import { user } from "@inventory/access-host/User.table"
+import { verification } from "@inventory/access-host/Verification.table"
+import { Activity } from "@inventory/kernel/Activity"
+import { ActivityId, MemberId, OrganizationId, TraceId, UserId } from "@inventory/kernel/Ids"
+
+import {
+  AuthAccountRow,
+  InvitationRow,
+  MemberRow,
+  OrganizationRow,
+  RateLimitRow,
+  SessionRow,
+  UserRow,
+  VerificationRow
+} from "../src/internal/authRows.ts"
+
+const app = new URL("../../../../apps/inventory/", import.meta.url)
+const Database = D1Test.layer(D1TestOptions.make({ migrations: new URL("migrations/", app) }))
+
+/** Every table access owns in the database, in the order a row of each can be written. */
+const accessTables: ReadonlyArray<SQLiteTable> = [
+  organization,
+  user,
+  member,
+  session,
+  account,
+  verification,
+  invitation,
+  rateLimit,
+  activity
+]
+
+layer(Database, { timeout: "60 seconds" })("access's tables on the database the migrations build", (it) => {
+  it.effect(
+    "each declares exactly what is stored",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, D1Error | S.SchemaError, SqlClient.SqlClient> {
+      yield* Effect.forEach(
+        accessTables,
+        Effect.fnUntraced(function* (table): Effect.fn.Return<void, D1Error | S.SchemaError, SqlClient.SqlClient> {
+          const declared = yield* declaredShape(table)
+          const stored = yield* D1Test.storedShape(declared.table)
+          expect(declared.table).toBe(stored.table)
+          expect(declared.columns).toEqual(stored.columns)
+          expect(declared.foreignKeys).toEqual(stored.foreignKeys)
+          expect(declared.indexes).toEqual(stored.indexes)
+          expect(declared.uniques).toEqual(stored.uniques)
+          expect(declared.withoutRowid).toBe(stored.withoutRowid)
+          // The migrations store every check unnamed and a table file names each, so the condition is compared here
+          // and the name is the table file's own test.
+          expect(A.map(declared.checks, (check) => check.sql)).toEqual(A.map(stored.checks, (check) => check.sql))
+          expect(A.filter(stored.checks, (check) => O.isSome(check.name))).toEqual([])
+        }),
+        { concurrency: 1, discard: true }
+      )
+    })
+  )
+
+  it.effect(
+    "reads the stored parts a declaration could get wrong",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, D1Error, SqlClient.SqlClient> {
+      const users = yield* D1Test.storedShape("user")
+      expect(
+        A.map(users.indexes, (found) => [
+          found.name,
+          found.unique,
+          A.map(
+            found.parts,
+            IndexPart.match({
+              Column: (part) => ["column", part.name],
+              Expression: (part) => ["expression", part.sql]
+            })
+          )
+        ])
+      ).toEqual([["user_email_lower_idx", false, [["expression", "lower(email)"]]]])
+      const activities = yield* D1Test.storedShape("activity")
+      expect(A.map(activities.columns, (column) => [column.name, column.primaryKey])).toEqual([
+        ["id", 2],
+        ["organizationId", 1],
+        ["actorId", 0],
+        ["actorName", 0],
+        ["action", 0],
+        ["detail", 0],
+        ["agent", 0],
+        ["createdAt", 0],
+        ["reference", 0]
+      ])
+      expect(A.map(activities.checks, (check) => [check.name, check.sql])).toEqual([
+        [O.none(), "reference IS NULL OR (length(reference) = 32 AND reference NOT GLOB '*[^0-9a-f]*')"]
+      ])
+      const members = yield* D1Test.storedShape("member")
+      expect(A.map(members.uniques, (unique) => unique.columns)).toEqual([["organizationId", "id"]])
+      expect(
+        A.map(members.foreignKeys, (key) => [key.columns, key.foreignTable, key.foreignColumns, key.onDelete])
+      ).toEqual([
+        [["organizationId"], "organization", ["id"], "NO ACTION"],
+        [["userId"], "user", ["id"], "CASCADE"]
+      ])
+    })
+  )
+
+  it.effect(
+    "tells apart a declaration that leaves out an index, changes a type or drops NOT NULL",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, D1Error | S.SchemaError, SqlClient.SqlClient> {
+      const stored = yield* D1Test.storedShape("verification")
+      const noIndex = sqliteTable("verification", {
+        id: text("id").primaryKey(),
+        identifier: text("identifier").notNull(),
+        value: text("value").notNull(),
+        expiresAt: text("expiresAt").notNull(),
+        createdAt: text("createdAt").notNull(),
+        updatedAt: text("updatedAt")
+      })
+      const declared = yield* declaredShape(noIndex)
+      expect(declared).not.toEqual(stored)
+      expect(declared.indexes).toEqual([])
+      expect(A.map(declared.columns, (column) => [column.type, column.notNull])).not.toEqual(
+        A.map(stored.columns, (column) => [column.type, column.notNull])
+      )
+      const renamedIndex = sqliteTable(
+        "verification",
+        {
+          id: text("id").primaryKey(),
+          identifier: text("identifier").notNull(),
+          value: text("value").notNull(),
+          expiresAt: text("expiresAt").notNull(),
+          createdAt: text("createdAt").notNull(),
+          updatedAt: text("updatedAt").notNull()
+        },
+        (t) => [index("verification_identifier").on(t.identifier)]
+      )
+      expect(A.map((yield* declaredShape(renamedIndex)).indexes, (found) => found.name)).toEqual([
+        "verification_identifier"
+      ])
+    })
+  )
+})
+
+/** The moments every row of the round trip holds. */
+const at = "2026-11-13T00:00:00.000Z"
+const later = "2026-11-20T00:00:00.000Z"
+
+const organizationRow = OrganizationRow.make({
+  id: OrganizationId.make("org_round"),
+  name: "Round Trip Co.",
+  slug: "round-trip",
+  logo: O.none(),
+  createdAt: DateTime.makeUnsafe(at),
+  metadata: O.some('{"plan":"test"}')
+})
+const userRow = UserRow.make({
+  id: UserId.make("usr_round"),
+  name: "Rhea Round",
+  email: Redacted.make("rhea@round.test"),
+  emailVerified: true,
+  image: O.none(),
+  createdAt: DateTime.makeUnsafe(at),
+  updatedAt: DateTime.makeUnsafe(later)
+})
+const memberRow = MemberRow.make({
+  id: MemberId.make("mem_round"),
+  organizationId: organizationRow.id,
+  userId: O.some(userRow.id),
+  name: "Rhea Round",
+  role: "admin",
+  createdAt: DateTime.makeUnsafe(at),
+  removedAt: O.none()
+})
+const sessionRow = SessionRow.make({
+  id: "ses_round",
+  expiresAt: DateTime.makeUnsafe(later),
+  token: Redacted.make("token-round"),
+  createdAt: DateTime.makeUnsafe(at),
+  updatedAt: DateTime.makeUnsafe(at),
+  ipAddress: O.some("203.0.113.7"),
+  userAgent: O.none(),
+  userId: userRow.id,
+  activeOrganizationId: O.some(organizationRow.id)
+})
+const accountRow = AuthAccountRow.make({
+  id: "acc_round",
+  accountId: "usr_round",
+  providerId: "credential",
+  userId: userRow.id,
+  accessToken: O.none(),
+  refreshToken: O.none(),
+  idToken: O.none(),
+  accessTokenExpiresAt: O.some(DateTime.makeUnsafe(later)),
+  refreshTokenExpiresAt: O.none(),
+  scope: O.none(),
+  password: O.some(Redacted.make("salt:hash")),
+  createdAt: DateTime.makeUnsafe(at),
+  updatedAt: DateTime.makeUnsafe(at)
+})
+const verificationRow = VerificationRow.make({
+  id: "ver_round",
+  identifier: Redacted.make("reset-password:rhea"),
+  value: Redacted.make("a-value"),
+  expiresAt: DateTime.makeUnsafe(later),
+  createdAt: DateTime.makeUnsafe(at),
+  updatedAt: DateTime.makeUnsafe(at)
+})
+const invitationRow = InvitationRow.make({
+  id: "inv_round",
+  organizationId: organizationRow.id,
+  email: Redacted.make("new@round.test"),
+  role: O.some("viewer"),
+  status: "pending",
+  expiresAt: DateTime.makeUnsafe(later),
+  createdAt: DateTime.makeUnsafe(at),
+  inviterId: userRow.id
+})
+const rateLimitRow = RateLimitRow.make({
+  id: "rl_round",
+  key: "203.0.113.7/sign-in/email",
+  count: 3,
+  lastRequest: DateTime.makeUnsafe(1_763_000_000_123)
+})
+const activityRow = Activity.make({
+  id: ActivityId.make("5f0c8a52-1b7e-4c11-9a1f-0d6c2e9b7a31"),
+  organizationId: organizationRow.id,
+  actorId: memberRow.id,
+  actorName: "Rhea Round",
+  action: "Changed a role",
+  detail: "Made Rhea an admin",
+  agent: O.none(),
+  reference: O.some(TraceId.make("0123456789abcdef0123456789abcdef")),
+  createdAt: DateTime.makeUnsafe(at)
+})
+
+/**
+ * One row through Drizzle and back: written by a Drizzle-built insert in `D1.run`, read by a Drizzle-built select of
+ * its id, each decoded by `Row`.
+ */
+const roundTrip = Effect.fnUntraced(function* <
+  Row extends S.Top & { readonly Encoded: Record<string, unknown> }
+>(trip: {
+  readonly Row: Row
+  readonly table: SQLiteTable
+  readonly key: AnySQLiteColumn
+  readonly row: Row["Type"]
+  readonly id: string
+}): Effect.fn.Return<
+  ReadonlyArray<Row["Type"]>,
+  D1Error | S.SchemaError,
+  D1 | Drizzle | Row["EncodingServices"] | Row["DecodingServices"]
+> {
+  const d1 = yield* D1
+  const insert = yield* Drizzle.statement({
+    Request: trip.Row,
+    Result: NoRows,
+    build: ({ request, db }) => db.insert(trip.table).values(request)
+  })
+  yield* d1.run(insert(trip.row))
+  const read = SqlSchema.findAll({
+    Request: S.String,
+    Result: trip.Row,
+    execute: (id) => Drizzle.query((db) => db.select().from(trip.table).where(eq(trip.key, id)))
+  })
+  return yield* read(trip.id)
+})
+
+layer(Database, { timeout: "60 seconds" })("one row of each access table through Drizzle", (it) => {
+  it.effect(
+    "goes in and comes back decoded as it went in, its dates as ISO text and its bigint as a number",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      D1Error | S.SchemaError | SqlError.SqlError,
+      D1 | Drizzle | SqlClient.SqlClient
+    > {
+      const back = yield* Effect.all(
+        {
+          organization: roundTrip({
+            Row: OrganizationRow,
+            table: organization,
+            key: organization.id,
+            row: organizationRow,
+            id: "org_round"
+          }),
+          user: roundTrip({ Row: UserRow, table: user, key: user.id, row: userRow, id: "usr_round" }),
+          member: roundTrip({ Row: MemberRow, table: member, key: member.id, row: memberRow, id: "mem_round" }),
+          session: roundTrip({ Row: SessionRow, table: session, key: session.id, row: sessionRow, id: "ses_round" }),
+          account: roundTrip({
+            Row: AuthAccountRow,
+            table: account,
+            key: account.id,
+            row: accountRow,
+            id: "acc_round"
+          }),
+          verification: roundTrip({
+            Row: VerificationRow,
+            table: verification,
+            key: verification.id,
+            row: verificationRow,
+            id: "ver_round"
+          }),
+          invitation: roundTrip({
+            Row: InvitationRow,
+            table: invitation,
+            key: invitation.id,
+            row: invitationRow,
+            id: "inv_round"
+          }),
+          rateLimit: roundTrip({
+            Row: RateLimitRow,
+            table: rateLimit,
+            key: rateLimit.id,
+            row: rateLimitRow,
+            id: "rl_round"
+          }),
+          activity: roundTrip({
+            Row: Activity,
+            table: activity,
+            key: activity.id,
+            row: activityRow,
+            id: activityRow.id
+          })
+        },
+        { concurrency: 1 }
+      )
+      expect(back).toEqual({
+        organization: [organizationRow],
+        user: [userRow],
+        member: [memberRow],
+        session: [sessionRow],
+        account: [accountRow],
+        verification: [verificationRow],
+        invitation: [invitationRow],
+        rateLimit: [rateLimitRow],
+        activity: [activityRow]
+      })
+      // `toEqual` passes on any two Redacted values, so each secret and email is compared opened.
+      const opened = (value: Redacted.Redacted<string>) => Redacted.value(value)
+      expect([
+        A.map(back.user, (row) => opened(row.email)),
+        A.map(back.session, (row) => opened(row.token)),
+        A.map(back.account, (row) => O.map(row.password, opened)),
+        A.map(back.verification, (row) => [opened(row.identifier), opened(row.value)]),
+        A.map(back.invitation, (row) => opened(row.email)),
+        A.map(back.rateLimit, (row) => DateTime.toEpochMillis(row.lastRequest))
+      ]).toEqual([
+        ["rhea@round.test"],
+        ["token-round"],
+        [O.some("salt:hash")],
+        [["reset-password:rhea", "a-value"]],
+        ["new@round.test"],
+        [1_763_000_000_123]
+      ])
+      const sql = yield* SqlClient.SqlClient
+      const stored =
+        yield* sql`SELECT typeof(createdAt) AS createdAt, createdAt AS text FROM "user" WHERE id = 'usr_round'
+        UNION ALL SELECT typeof(lastRequest), lastRequest FROM rateLimit WHERE id = 'rl_round'`
+      expect(stored).toEqual([
+        { createdAt: "text", text: at },
+        { createdAt: "integer", text: 1_763_000_000_123 }
+      ])
+    })
+  )
+})

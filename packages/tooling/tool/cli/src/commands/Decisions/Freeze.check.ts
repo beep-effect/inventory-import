@@ -4,7 +4,7 @@
  * exploration's and a goal's. A change of mind is a new decision whose `supersedes:` names the old one, and each
  * refusal says how.
  *
- * Four edits pass. A key `main` lacks may be added. `governs:` may change, be added or be taken away (`UnfrozenKey`):
+ * Four edits pass. A key `main` lacks may be added unless it records the choice. `governs:` may change, be added or be taken away (`UnfrozenKey`):
  * it says where the code cites the decision, which moves with the code, not what was decided. A link's destination may
  * change, its text and every other character of the body kept: the Markdown reader (`writtenLinks`) finds each link's
  * destination in both texts, takes it out of its line, and what is left must be the same. And the marks
@@ -43,7 +43,7 @@ import { bodyOf, frontmatterOf } from "../Docs/Corpus.rules.ts"
 import { Frontmatter } from "../Docs/Corpus.schema.ts"
 import { writtenLinks } from "../Docs/Markdown.rules.ts"
 import { isDecisionFile } from "./Decisions.rules.ts"
-import { DecisionState, FreezeFinding, LinkKey, MaskedBody, UnfrozenKey } from "./Decisions.schema.ts"
+import { ChoiceKey, DecisionState, FreezeFinding, LinkKey, MaskedBody, UnfrozenKey } from "./Decisions.schema.ts"
 import { entryOf, idOf, referencesOf, stateOf } from "./Supersession.rules.ts"
 
 /** How a frozen decision is changed instead, said after every refusal: put back as it was where the branch left main. */
@@ -58,7 +58,7 @@ const instead = (input: { readonly file: string; readonly base: string }): strin
     `        - "${idOf(file)}"\n` +
     `        - "${idOf(file)}#<the part, in your words>"\n` +
     "    then run `bun run beep decisions supersede <new file>`, which marks this one. In a frozen decision a link's target\n" +
-    "    may be repaired, a key main lacks may be added and governs: may follow the code; nothing else changes."
+    "    may be repaired, a new key outside the who-chose fields may be added and governs: may follow the code; nothing else changes."
   )
 }
 
@@ -82,6 +82,10 @@ export const freezeSentence: (finding: FreezeFinding) => Line = FreezeFinding.ma
         ? `${file}:${line} changes a decision main holds as answered: a blank line here was added or taken away.`
         : `${file}:${line} changes a decision main holds as answered: '${quoted(text)}'.`
     }),
+  ChoiceAdded: ({ file, line, key }) =>
+    err(
+      `docs:check FAIL  ${file}:${line}: remove ${key}:; no old decision is given the who-chose fields; it reads unknown (2026-12-03-no-old-decision-is-given-the-who-chose-fields.md).`
+    ),
   ValueChanged: ({ file, base, line, key }) =>
     refused({ file, base, said: `${file}:${line} changes '${key}:', a value of a decision main holds as answered.` }),
   FrontmatterLost: ({ file, base }) =>
@@ -271,7 +275,12 @@ export const decisionAgainstMain = (input: {
       ]
     }
   })
-  return A.appendAll(values, body)
+  const added = A.flatMap(ChoiceKey.literals, (key) =>
+    !R.has(before.value.fields, key) && R.has(after.value.fields, key)
+      ? [FreezeFinding.cases.ChoiceAdded.make({ file, line: O.getOrElse(R.get(after.value.keys, key), () => 1), key })]
+      : []
+  )
+  return A.flatten([values, added, body])
 }
 
 /**
