@@ -11,6 +11,8 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { emit } from "../../Report.schema.ts"
+import { runTool } from "../../Tool.task.ts"
+import { tools } from "../../Tools.data.ts"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import {
   bunFiles,
@@ -99,6 +101,18 @@ export const scratchDropCommand = Command.make("drop", { name, learned }, (flags
   )
 ).pipe(Command.withDescription("End an experiment that is not pursued: delete its folder and log what it taught"))
 
+/** `scratch serve`: the scratchpad's own Vite server, for an experiment with a page. */
+export const scratchServeCommand = Command.make("serve", {}, () => runTool(tools.scratchServe)).pipe(
+  Command.withDescription("Serve the scratchpad's pages with its own Vite server (scratchpad/vite.config.ts)"),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep scratch serve`",
+      does: "The scratchpad's own Vite server, for an experiment with a page; the scratchpad is no workspace and no check reads it"
+    })
+  ])
+)
+
 /** The `scratch` group. */
 export const scratchCommand = Command.make("scratch").pipe(
   Command.withDescription(
@@ -110,6 +124,7 @@ export const scratchCommand = Command.make("scratch").pipe(
     scratchGraduateCommand,
     scratchListCommand,
     scratchNewCommand,
+    scratchServeCommand,
     scratchTestCommand
   ])
 )

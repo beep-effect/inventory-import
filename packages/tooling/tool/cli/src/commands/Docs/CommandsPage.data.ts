@@ -129,12 +129,6 @@ export const scriptRows: ReadonlyArray<CommandsRow> = [
 
   CommandsRow.make({
     table: "root",
-    command: "`bun run dev:alchemy`",
-    does: "The same stack, empty on every start: its state is in memory and it reads no `.dev.vars`. `bun run two-reviewers -- --expect chosen` starts it. What its trial showed is in `goals/alchemy-uptake/PLAN.md`"
-  }),
-
-  CommandsRow.make({
-    table: "root",
     command: "`bun run --cwd apps/inventory dev`",
     does: "Plain Vite on http://localhost:5173, the site's Worker alone: the models run in its memory, inside the request that calls them, so a change made in one tab reaches another only after a reload. Its own database under `apps/inventory/.wrangler/state`, which `bun run db:reset` empties"
   }),
@@ -257,29 +251,5 @@ export const scriptRows: ReadonlyArray<CommandsRow> = [
     table: "model",
     command: "`test`, `test:slow`",
     does: "The fast tests (the Worker's `fetch` called in process, on the memory host), and the slow ones (the D1 client on a test database)"
-  }),
-
-  CommandsRow.make({
-    table: "check",
-    command: "`format:check`",
-    does: "The format check (oxfmt `--check`)"
-  }),
-
-  CommandsRow.make({
-    table: "check",
-    command: "`type-imports:check`",
-    does: "Every type-only import its own `import type` statement, never `import { type A }` (`type-imports:fix` repairs code)"
-  }),
-
-  CommandsRow.make({
-    table: "check",
-    command: "`sort-imports:check`",
-    does: "The names in an import's braces sorted, case first (`sort-imports:fix` repairs code)"
-  }),
-
-  CommandsRow.make({
-    table: "check",
-    command: "`configs:check`",
-    does: "The root's own configuration files type-check"
   })
 ]

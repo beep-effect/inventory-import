@@ -9,6 +9,8 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { emit } from "../../Report.schema.ts"
+import { runTool } from "../../Tool.task.ts"
+import { tools } from "../../Tools.data.ts"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { bun, depsSentence, depsUpdate } from "./Deps.task.ts"
 import { depsLockfile, lockfileSentence } from "./DepsLockfile.task.ts"
@@ -50,8 +52,36 @@ export const depsLockfileCommand = Command.make("lockfile", {}, () =>
   ])
 )
 
+/** `deps lint`: syncpack's lint of every package's dependencies. */
+export const depsLintCommand = Command.make("lint", {}, () => runTool(tools.depsLint)).pipe(
+  Command.withDescription(
+    "Every shared dependency's version once, in the root's catalog, and none written as a version (syncpack lint)"
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep deps lint`",
+      does: "syncpack's lint: a dependency more than one package uses has its version once, in the root's catalog, and each package.json says `\"catalog:\"` (`docs/sync-commands.md`)"
+    })
+  ])
+)
+
+/** `deps outdated`: which dependencies have a newer version; nothing is written. */
+export const depsOutdatedCommand = Command.make("outdated", {}, () => runTool(tools.depsOutdated)).pipe(
+  Command.withDescription(
+    "Which dependencies have a newer version on the registry (syncpack update --check); nothing is written"
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep deps outdated`",
+      does: "Which dependencies have a newer version on the registry, read by syncpack against the same held list as `deps update`; nothing is written"
+    })
+  ])
+)
+
 /** The `deps` group. */
 export const depsCommand = Command.make("deps").pipe(
   Command.withDescription("The dependencies of every package"),
-  Command.withSubcommands([depsUpdateCommand, depsLockfileCommand])
+  Command.withSubcommands([depsUpdateCommand, depsLockfileCommand, depsLintCommand, depsOutdatedCommand])
 )
