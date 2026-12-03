@@ -223,10 +223,8 @@ const DecisionParts = S.declareConstructor<RowDecisionParts, (typeof RowDecision
     toCodecArbitrary: () =>
       S.link<RowDecisionParts>()(DrawnDecision, {
         decode: SchemaGetter.transform((drawn: DrawnDecision) =>
-          RowDecisionParts.make(
-            { ...drawn, reverted: undoneOnly(drawn.reverted, drawn.accepted) },
-            { disableChecks: true }
-          )
+          // Checked: no field is both accepted and undone once the undone are only the drawn ones not accepted.
+          RowDecisionParts.make({ ...drawn, reverted: undoneOnly(drawn.reverted, drawn.accepted) })
         ),
         encode: SchemaGetter.forbiddenEncoding
       })
