@@ -210,6 +210,28 @@ it.each([
   )
 })
 
+it("drops a filter typed on one page when the person moves to another before the typing pause", () => {
+  // DECISIONS.md, "Known wrong or missing", line 5: Items' name filter, then a click on Activity within the pause.
+  vi.useFakeTimers()
+  const { store, address, dispose } = table(startAddress, config)
+  Effect.runSync(
+    Effect.sync(() => {
+      store.onColumnFiltersChange([
+        filterFixture({ id: "name", value: "brass", variant: "text", operator: "iLike", filterId: "name-0" })
+      ])
+      vi.advanceTimersByTime(100)
+      navigate("/activity", { replace: false })
+      vi.advanceTimersByTime(300)
+      expect(address()).toBe("https://inventory.test/activity")
+      window.history.back()
+      expect(address()).toBe(startAddress)
+      expect(store.now().columnFilters).toEqual([])
+      vi.advanceTimersByTime(300)
+      expect(address()).toBe(startAddress)
+    }).pipe(Effect.ensuring(Effect.sync(dispose)))
+  )
+})
+
 it("writes one filter whose value holds the delimiter over two filters of the same column", () => {
   vi.useFakeTimers()
   const { store, dispose } = table("https://inventory.test/items?name=brass&name=steel", config)
