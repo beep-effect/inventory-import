@@ -170,7 +170,7 @@
       "file": "src/People/values/EmailToFind.value.ts",
       "anchors": ["export const EmailToFind = "],
       "old": "  S.decode(SchemaTransformation.toLowerCase()),\n",
-      "new": "",
+      "new": "  S.decodeTo(S.String.check(S.isLowercased())),\n",
       "expect": "story",
       "trialRules": [],
       "trialStories": ["AccessContract: trims and lower-cases a padded mixed-case address"]
@@ -197,10 +197,10 @@
       "file": "src/values/AccountEmail.value.ts",
       "anchors": ["export const AccountEmail = "],
       "old": "S.isMaxLength(254)",
-      "new": "S.isMaxLength(255)",
+      "new": "S.isMaxLength(253)",
       "expect": "story",
       "trialRules": [],
-      "trialStories": ["AccessContract: refuses an address with 255 characters after trimming"]
+      "trialStories": ["AccessContract: accepts a padded address with 254 characters after trimming"]
     },
     {
       "key": "email-space",
