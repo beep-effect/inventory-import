@@ -42,7 +42,6 @@ import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.mode
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import type { DraftRowsState } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DraftRowsMemory, draftRowsMemory, writeOnce } from "@inventory/catalog-domain/Draft/DraftStore.memory"
-import type { DraftCompared } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { matchedLineId } from "@inventory/catalog-domain/Draft/ImportActivity.rules"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
@@ -536,7 +535,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
   describe("a match that moves a field", () => {
     // The file the review compares against: the columns `columnTexts.ts` names, unit cost in "unit_cost" and then in
     // "List price".
-    const file: DraftCompared = {
+    const file = {
       table: stagedTableOf({
         fileName: "items.csv",
         headings: ["name", "unit_cost", "sku", "uom", "tags", "List price", "Unit", "UoM", "Unit of measure"],

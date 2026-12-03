@@ -425,7 +425,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       yield* d1.write([start])
       const own = yield* d1.compared({ importId: id })
       const other = yield* d1.compared({ importId: otherId })
-      expect(own.table).toEqual(table)
+      expect(own.table).toEqual(O.some(table))
       expect(A.map(own.storedItems, (item) => item.name)).toEqual(["Prairie bracket"])
       expect(own.createdIds).toEqual(["row-2.1"])
       expect(A.map(own.suggestions, (line) => line.id)).toEqual([suggestion])
@@ -463,7 +463,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       }
       const staged = O.some({ organizationId: org, by: dana })
       const before = yield* d1.compared({ importId: id, staging: staged })
-      expect(before.table).toEqual(table)
+      expect(before.table).toEqual(O.some(table))
       const { begun, start } = scenario(id)
       const detail = `Upload ${id}: 2 rows staged, nothing imported yet`
       const transfer = DraftWrite.make({
@@ -475,7 +475,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       })
       yield* d1.write([transfer, transfer])
       const after = yield* d1.compared({ importId: id })
-      expect(after.table).toEqual(table)
+      expect(after.table).toEqual(O.some(table))
       const drafts = yield* sql`SELECT fileName, rowCount, status, needsAtStart FROM importDraft
         WHERE organizationId = ${org} AND id = ${id}`
       expect(drafts).toEqual([{ fileName, rowCount: 2, status: "open", needsAtStart: 1 }])

@@ -45,7 +45,7 @@ import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import type { DraftRowsMemoryShape } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DraftRowsMemory, DraftStoreMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
-import type { DraftCompared, DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
@@ -121,7 +121,7 @@ const leaveOutPatch = '[{"kind":"leaveOut"}]'
 const rowsThreeAndFour = '[["row-3","row-4"]]'
 
 /** What the import's review is compared against: a file of its own, and a row an earlier confirm created. */
-const compared: DraftCompared = {
+const compared = {
   table: StagedTable.make({
     fileName: "items.csv",
     kind: "csv",

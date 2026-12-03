@@ -51,12 +51,11 @@ import { ImportStatus } from "../Import/ImportStatus.view.ts"
 import * as ImportStaged from "../Import/events/ImportStaged.event.ts"
 import { ColumnsAt } from "../Import/values/ColumnsAt.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
-import { itemsOfRow, needsAtStart } from "../Review/Review.rules.ts"
 import { Part } from "../Review/values/Part.value.ts"
 import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { Step } from "../values/Step.value.ts"
-import { reviewDraft } from "./DraftReview.rules.ts"
+import { needsAtStartOf, reviewDraft } from "./DraftReview.rules.ts"
 import { DraftRows, reviewFoldAt } from "./DraftRows.projection.ts"
 import { DraftStore } from "./DraftStore.port.ts"
 import { DecisionRow } from "./values/DecisionRow.value.ts"
@@ -295,14 +294,16 @@ export const ImportReviewLive = ImportReview.toLayer(
         })
       })
       const compared = yield* store.compared({ importId, staging: staged })
-      const { table } = compared
-      const fileName = O.match(written.start, {
-        onSome: (start) => start.fileName,
-        onNone: () => O.match(staged, { onSome: (event) => event.fileName, onNone: () => table.fileName })
-      })
+      // `staged` is read exactly when nothing is written of the start, so the start or the staging names the file.
+      const named = O.orElse(
+        O.map(written.start, (start) => start.fileName),
+        () => O.map(staged, (event) => event.fileName)
+      )
+      if (O.isNone(named)) return yield* notThere
+      const fileName = named.value
       const neededAtStart = O.match(written.start, {
         onSome: (start) => start.needsAtStart,
-        onNone: () => needsAtStart({ table, itemsOf: itemsOfRow })
+        onNone: () => needsAtStartOf(compared.table)
       })
       const { current, columnsAt, choices } = reviewDraft({ written, facts, compared })
       return ImportReviewRead.make({

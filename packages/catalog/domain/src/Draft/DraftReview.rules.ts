@@ -12,11 +12,14 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import { unitsToDecimal } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 
 import { ColumnsAt, MatchingColumns } from "../Import/values/ColumnsAt.value.ts"
 import { ColumnsText } from "../Import/values/FieldColumns.value.ts"
-import { carryDecisions, itemsOfRow, review, ruleFixes } from "../Review/Review.rules.ts"
+import { Review, carryDecisions, itemsOfRow, needsAtStart, review, ruleFixes } from "../Review/Review.rules.ts"
 import type { DraftCompared } from "./DraftStore.port.ts"
 import { choicesAt } from "./ReviewChoices.rules.ts"
 import { DraftFact } from "./values/DraftFact.value.ts"
@@ -58,19 +61,46 @@ export const reviewDraft = (input: {
   readonly compared: DraftCompared
 }) => {
   const { compared, written } = input
-  const { table } = compared
   const columnsAt = columnsUpTo(input)
-  // A file of no columns is what the memory twin answers for an import it holds no file for (`noFile`): no column
-  // to choose, so no choices, and no head built, since a staged head has one column at least.
-  const choices = A.isReadonlyArrayNonEmpty(table.columns) ? choicesAt({ head: StagedHead.make(table), columnsAt }) : []
-  // Each row's decision, carried as every review carries the stored ones: a lossless fix nobody took held back.
-  const decisions = carryDecisions({
-    table,
-    choices,
-    decisions: R.fromEntries(A.map(written.decisions, (row) => [row.row, row.decision] as const)),
-    mode: ruleFixes,
-    itemsOf: itemsOfRow
+  return O.match(compared.table, {
+    // No file held for the import: no column to choose, so no choices, and no row to review.
+    onNone: () => ({ current: nothingReviewed, choices: A.empty<MappingChoice>(), columnsAt }),
+    onSome: (table) => {
+      const choices = choicesAt({ head: StagedHead.make(table), columnsAt })
+      // Each row's decision, carried as every review carries the stored ones: a lossless fix nobody took held back.
+      const decisions = carryDecisions({
+        table,
+        choices,
+        decisions: R.fromEntries(A.map(written.decisions, (row) => [row.row, row.decision] as const)),
+        mode: ruleFixes,
+        itemsOf: itemsOfRow
+      })
+      const current = review({ ...compared, table, choices, decisions, itemsOf: itemsOfRow })
+      return { current, choices, columnsAt }
+    }
   })
-  const current = review({ ...compared, choices, decisions, itemsOf: itemsOfRow })
-  return { current, choices, columnsAt }
 }
+
+/** The review of no file: no column matched, no row, every count none and every sum nothing. */
+const nothingReviewed = Review.make({
+  mapping: [],
+  unusedColumns: [],
+  rows: [],
+  totalRows: [],
+  counts: { rows: 0, fileRows: 0, ready: 0, needs: 0, decision: 0, cannot: 0, out: 0, already: 0, updates: 0 },
+  fixed: { rows: 0, cells: 0 },
+  sums: { fileStockValue: unitsToDecimal(0n), readyStockValue: unitsToDecimal(0n), readyQuantities: [] }
+})
+
+/**
+ * How many rows needed the person when the file was staged, before any decision: `needsAtStart` over the file, and
+ * the review of no file's count when the store holds none.
+ *
+ * @category rules
+ * @since 0.0.0
+ */
+export const needsAtStartOf = (table: O.Option<StagedTable>): number =>
+  O.match(table, {
+    onNone: () => nothingReviewed.counts.needs,
+    onSome: (file) => needsAtStart({ table: file, itemsOf: itemsOfRow })
+  })

@@ -84,9 +84,9 @@ layer(fixture)("D1 draft comparison", (it) => {
         importId: upload.id,
         staging: O.some({ organizationId, by: MemberId.make("mem_dana") })
       })
-      expect(own.table).toEqual(StagedTable.make({ ...heading, rows: [first, second] }))
+      expect(own.table).toEqual(O.some(StagedTable.make({ ...heading, rows: [first, second] })))
       expect(other).toEqual({
-        table: { fileName: "", kind: "csv", sheet: O.none(), headerRowNumber: 1, columns: [], rows: [], notes: [] },
+        table: O.none(),
         storedItems: [],
         createdIds: [],
         suggestions: []

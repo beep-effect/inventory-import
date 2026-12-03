@@ -36,13 +36,14 @@ import * as Tuple from "effect/Tuple"
 import * as Domain from "@alchemy.run/domain"
 import type * as Projection from "@alchemy.run/domain/Projection"
 
+import type { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Group } from "../Group/Group.aggregate.ts"
 import * as GroupDecided from "../Group/events/GroupDecided.event.ts"
 import { Import } from "../Import/Import.aggregate.ts"
-import { outOfForce } from "../Import/Rematch.rules.ts"
+import { outOfForce, outOfForceWithoutFile } from "../Import/Rematch.rules.ts"
 import * as ActCounted from "../Import/events/ActCounted.event.ts"
 import * as ColumnMatched from "../Import/events/ColumnMatched.event.ts"
 import * as GroupCounted from "../Import/events/GroupCounted.event.ts"
@@ -58,7 +59,7 @@ import { DecisionsMade } from "../Import/values/DecisionsMade.value.ts"
 import { ColumnsText } from "../Import/values/FieldColumns.value.ts"
 import type { OutOfForce } from "../Import/values/OutOfForce.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
-import { itemsOfRow, needsAtStart } from "../Review/Review.rules.ts"
+import { itemsOfRow } from "../Review/Review.rules.ts"
 import { GroupPatches } from "../Review/values/GroupPatches.value.ts"
 import { GroupRows } from "../Review/values/GroupRows.value.ts"
 import { Part } from "../Review/values/Part.value.ts"
@@ -68,6 +69,7 @@ import { storageInBackground } from "../internal/storageInBackground.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
 import { RowKey } from "../values/RowKey.id.ts"
 import { decisionHistoryOf } from "./DecisionHistory.rules.ts"
+import { needsAtStartOf } from "./DraftReview.rules.ts"
 import type { DraftCompared } from "./DraftStore.port.ts"
 import { DraftStore } from "./DraftStore.port.ts"
 import { matchedLine, matchedLineId, removedLine, reopenedLine } from "./ImportActivity.rules.ts"
@@ -284,26 +286,40 @@ const foldAt = (facts: ReadonlyArray<DraftFact>) => {
   }
 }
 
-/** What the matches of the import put out of force, and what each row then reads as, by `outOfForce`. */
+/**
+ * What the matches of the import put out of force, and what each row then reads as, by `outOfForce`; with no file
+ * held, by `outOfForceWithoutFile`.
+ */
 const foundOf: {
   (compared: DraftCompared): (known: Known) => OutOfForce
   (known: Known, compared: DraftCompared): OutOfForce
-} = dual(2, (known: Known, compared: DraftCompared): OutOfForce =>
-  outOfForce({
-    ...compared,
-    itemsOf: itemsOfRow,
-    columnsAt: known.columnsAt,
-    made: DecisionsMade.make({
-      own: R.map(known.own, (own) => own.made),
-      groups: A.map(known.groups, (group) => ({
-        change: group.change,
-        undoneAt: group.undoneAt,
-        madeOn: group.madeOn,
-        parts: group.parts
-      }))
-    })
+} = dual(2, (known: Known, compared: DraftCompared): OutOfForce => {
+  const made = DecisionsMade.make({
+    own: R.map(known.own, (own) => own.made),
+    groups: A.map(known.groups, (group) => ({
+      change: group.change,
+      undoneAt: group.undoneAt,
+      madeOn: group.madeOn,
+      parts: group.parts
+    }))
   })
-)
+  return O.match(compared.table, {
+    onNone: () => outOfForceWithoutFile(made),
+    onSome: (table) => outOfForce({ ...compared, table, itemsOf: itemsOfRow, columnsAt: known.columnsAt, made })
+  })
+})
+
+/**
+ * What an Activity line says of the import's file: its name, its rows and its columns. With no file held, the line
+ * names "no file", of no rows and no columns.
+ */
+const fileSays = (
+  compared: DraftCompared
+): { readonly fileName: string; readonly rowCount: number; readonly columns: ReadonlyArray<StagedColumn> } =>
+  O.match(compared.table, {
+    onNone: () => ({ fileName: "no file", rowCount: 0, columns: [] }),
+    onSome: (table) => ({ fileName: table.fileName, rowCount: table.rows.length, columns: table.columns })
+  })
 
 /**
  * The import's place: the last change it counted, unless an act on a group it counted has not brought its rows yet;
@@ -502,8 +518,8 @@ const matchedLineOf = (input: {
         }
       )
       const line = matchedLine({
-        fileName: input.compared.table.fileName,
-        columns: input.compared.table.columns,
+        fileName: fileSays(input.compared).fileName,
+        columns: fileSays(input.compared).columns,
         before,
         after,
         takenBack: input.takenBack
@@ -561,14 +577,13 @@ export const writesOf = (input: {
         )
       )
       const event = one.event
-      const { table } = input.compared
       // Which input this is, with what that kind alone carries: a staging's start, a reopen's or a removal's line.
       const kind: DraftWriteKind = eventGuards.ImportStaged(event)
         ? StagedWrite.make({
             start: DraftStart.make({
               organizationId: event.organizationId,
               fileName: event.fileName,
-              needsAtStart: needsAtStart({ table: input.compared.table, itemsOf: itemsOfRow }),
+              needsAtStart: needsAtStartOf(input.compared.table),
               activity: DraftUploadActivity.make({
                 by: event.by,
                 ...uploadedLine({ fileName: event.fileName, rowCount: event.rows })
@@ -581,7 +596,7 @@ export const writesOf = (input: {
               activity: DraftActivity.make({
                 by: event.by,
                 ...reopenedLine({
-                  fileName: table.fileName,
+                  fileName: fileSays(input.compared).fileName,
                   takenBack: standingAt(facts, event.change - 1) === "takenBack"
                 })
               })
@@ -591,8 +606,8 @@ export const writesOf = (input: {
                 activity: DraftActivity.make({
                   by: event.by,
                   ...removedLine({
-                    fileName: table.fileName,
-                    rowCount: table.rows.length,
+                    fileName: fileSays(input.compared).fileName,
+                    rowCount: fileSays(input.compared).rowCount,
                     imported: A.some(
                       stoodOf(facts),
                       (fact) => fact.change < event.change && fact.standing === "imported"
