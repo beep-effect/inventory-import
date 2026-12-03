@@ -17,8 +17,8 @@ import { IngestApi } from "@beep/agent-record-model/IngestApi"
 import { CommitId, Merge } from "@beep/agent-record-model/Outcome"
 import { EvidencePage, WitnessGeneration } from "@beep/agent-record-model/RebuildApi"
 
-import type { IngestBindings } from "../Bucket.service.ts"
-import { authorizeCredential } from "../Bucket.service.ts"
+import type { IngestBindings } from "./bucket.ts"
+import { authorizeCredential } from "./bucket.ts"
 
 const failed = () => HttpApiError.InternalServerError.make({})
 const pointer = "witness/current"
