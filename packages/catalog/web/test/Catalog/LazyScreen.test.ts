@@ -1,7 +1,8 @@
 /**
- * A screen whose code is its own chunk (`LazyScreen`, its code fetched through `screenOf`). The claims that would hurt most if wrong: a chunk a deploy
- * replaced blanks the page (no words, no way on), and the page reloads by itself, losing what the browser would not
- * keep. Each screen is drawn as React draws it on a page, `Suspense` and all, and what it drew is read as text.
+ * A screen whose code is its own chunk (`LazyScreen`, its code fetched through `screenOf`). The claims that would
+ * hurt most if wrong: a chunk a deploy replaced blanks the page (no words, no way on), and the page reloads by itself,
+ * losing what the browser would not keep. Each screen is drawn as React draws it on a page, `Suspense` and all, and
+ * what it drew is read as text.
  *
  * @packageDocumentation
  */

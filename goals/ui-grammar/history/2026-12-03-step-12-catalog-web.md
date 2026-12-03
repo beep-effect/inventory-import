@@ -799,10 +799,13 @@ A2's first half, with the same sizes (`ImportPage.screen` 58.28, `ItemsPage.scre
   Workspace has 4 pages (`importPageScreen`, `itemsPageScreen`, `activityPageScreen`, `peoplePageScreen`) in its one
   slot, each keyed by its path. App has 3: the workspace, and the review and grid galleries (development only, keyed
   by their path). The test has 2.
-- The key `./LazyScreen` was removed at `c1fb0b70`, in the commit that rewrote its 5 readers. `bun run beep laws
+- The key `./LazyScreen` was removed at `c1fb0b70`, in the commit that rewrote 5 of its 6 readers; the sixth, the
+  skill reference `.agents/skills/effect-first-development/references/observability-here.md`, was missed (a plain `rg`
+  skips dot-folders) and is rewritten in the review's fix-up (below). `bun run beep laws
   encoded --write` ran after it.
 - `docs/standards/errors.md` gives the new form and the test's new path. `docs/laws.md` (component-names) no longer
-  says the app holds `lazyScreen` constants. The comment in `packages/client/src/Chunk.browser.ts` names `LazyScreen`.
+  says the app holds `lazyScreen` constants (the law's own header in `componentNamesCode.ts` still did, until the
+  review's fix-up). The comment in `packages/client/src/Chunk.browser.ts` names `LazyScreen`.
   The tooling's law tests keep `lazyScreen(…)` in the made-up sources they read: the law still refuses such a
   constant. `ModuleFolders.test.ts` and `moduleFoldersCode.ts` keep `src/LazyScreen.atoms.ts` as an example path: it
   is a string the law places, not the file.
@@ -868,3 +871,36 @@ and keys: `ImportPage.screen` 58.28 to 58.34, `ItemsPage.screen` 51.37 to 51.40,
 - ImportPage's steps are keyed too, though each sits in a `StepperContent` of its own and so never shares a slot. A
   key there changes nothing, and it matches the plan. App's workspace is not keyed: it never shares its place.
 - The examples in the JSDoc no longer write `import(…)`, because of the build's walk (above).
+
+### Pull request A, the review's fix-up
+
+Two reviewers read the branch at `152152ba`. What each finding was, and what was done:
+
+- **The skill reference still taught the removed key** (both reviewers). Real: `rg --hidden 'catalog-web/LazyScreen'`
+  found `.agents/skills/effect-first-development/references/observability-here.md` alone (it is also what
+  `.claude/skills/effect-first-development` links to). Its block now declares `matchStep` once at the top of the
+  module, draws `<LazyScreen key="match" screen={matchStep} props={{ … }} />` from
+  `@inventory/catalog-web/Catalog/LazyScreen.component`, says why a `key` is given where one slot swaps screens, and
+  names `screenOf` as the kept atom that logs at Warn. It adds that a capitalised constant drawn as JSX is refused.
+  The example keeps a literal `import("./MatchStep.screen.tsx")` inside `loadChunk`, as `docs/standards/errors.md`
+  does: the build's walk over sources reads the app's and packages' code, not `.agents/`, so the reason the JSDoc
+  examples avoid it does not apply here. After the change `rg --hidden 'catalog-web/LazyScreen|lazyScreen\('` outside
+  the explorations, the history and the law tests' made-up sources finds only comments of the laws' code (below).
+- **The component-names law's header still named the app's `lazyScreen` constants** (both reviewers). Real:
+  `componentNamesCode.ts` dropped the clause, as `docs/laws.md` had, and its member-access example is now a made-up
+  `<Gallery.value />` of an `O.some(Component)`. Its opening list of counted constants says `React.lazy(…)`, a
+  factory's result or an alias, as the two documents below now do.
+- **`docs/laws.md` and `docs/standards/building-screens.md` gave `lazyScreen(…)` as an example of a counted
+  constant.** Real: both now list `React.lazy(…)`, a factory's result, or an alias. The ruling's title "a lazyScreen
+  constant is a second component" stays as it is quoted. `moduleFoldersCode.ts` and `ModuleFolders.test.ts` keep
+  `src/LazyScreen.atoms.ts` as a path the law places: it is a string, not the file, and the test asserts on it.
+  The comments of `uiComponentsCode.ts` and `propsTypesCode.ts` that say `lazyScreen(…)` describe what the law reads
+  in any source, and were left.
+- **The moved test's header ran to 151 characters.** Real: re-wrapped at 120.
+- **No test draws a swap from one keyed screen to another.** Held as a note, not built: the static renderer the
+  tests use draws one tree, so a swap is seen on screen or not at all. It is the first item of the screen check.
+
+Nothing here changes code that runs: comments, one test's header, two documents and the skill reference. No ledger
+line moved. The build's chunk list was not rebuilt for this fix-up, since no source a chunk holds changed except
+comments.
+

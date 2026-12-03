@@ -352,7 +352,7 @@ ledger part, so a base from before the marker is still a base.
   tests and the kit's vendored folders left out; a `.tsx` of no such ending is not read (its ending is
   `laws block-files`'). A screen declares one component, named for its stem (`ItemsPage.screen.tsx` declares
   `ItemsPage`): every other component it declares at its top, exported or not, is refused, a capitalised function that
-  returns text and a constant it draws as JSX (`lazyScreen(…)`, `React.lazy(…)`, an alias) among them, and so is a screen whose
+  returns text and a constant it draws as JSX (`React.lazy(…)`, a factory's result, an alias) among them, and so is a screen whose
   one component is named otherwise or leaves under another name, and one with none. A screen is read at every depth:
   a function component declared inside one of its functions (a declaration, an arrow or function expression bound to a
   capitalised name, `memo`, `forwardRef`, `memo(Inner)` around another component it draws) is a second one too, and its
