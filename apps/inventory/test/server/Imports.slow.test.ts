@@ -84,7 +84,7 @@ layer(TypedApp)("an import of items", (it) => {
 
       const staged = yield* upload({ client, table }).pipe(marcus)
       expect([staged.status, staged.progress]).toEqual([
-        "open",
+        "Open",
         {
           needsAtStart: 45,
           needs: 45,

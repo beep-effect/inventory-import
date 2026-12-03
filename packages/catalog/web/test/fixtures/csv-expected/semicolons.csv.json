@@ -1,7 +1,7 @@
 {
   "table": {
     "fileName": "semicolons.csv",
-    "kind": "csv",
+    "kind": "Csv",
     "format": { "_tag": "csv", "delimiter": ";", "encoding": "utf-8" },
     "headerRowNumber": 1,
     "columns": [
@@ -1410,6 +1410,6 @@
         ]
       }
     ],
-    "notes": [{ "kind": "delimiter", "level": "info", "message": "Columns are separated by semicolons.", "rows": [] }]
+    "notes": [{ "kind": "Delimiter", "level": "Info", "message": "Columns are separated by semicolons.", "rows": [] }]
   }
 }

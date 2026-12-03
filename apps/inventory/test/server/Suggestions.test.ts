@@ -151,7 +151,7 @@ describe("a stored suggestion", () => {
       )
       const waiting = yield* sourceOf(stored, {})
       const row = rowOf(waiting, 7)
-      expect([row.outcome, row.values.name, row.item, row.changes]).toEqual(["cannot", "", O.none(), []])
+      expect([row.outcome, row.values.name, row.item, row.changes]).toEqual(["Cannot", "", O.none(), []])
       const proposalOption = O.flatMap(A.head(row.problems), (problem) => problem.proposal)
       assertTrue(O.isSome(proposalOption), "expected proposal to be present")
       const proposal = proposalOption.value

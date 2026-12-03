@@ -1,7 +1,7 @@
 {
   "table": {
     "fileName": "tab.csv",
-    "kind": "csv",
+    "kind": "Csv",
     "format": { "_tag": "csv", "delimiter": "\t", "encoding": "utf-8" },
     "headerRowNumber": 1,
     "columns": [
@@ -43,6 +43,6 @@
         ]
       }
     ],
-    "notes": [{ "kind": "delimiter", "level": "info", "message": "Columns are separated by tabs.", "rows": [] }]
+    "notes": [{ "kind": "Delimiter", "level": "Info", "message": "Columns are separated by tabs.", "rows": [] }]
   }
 }
