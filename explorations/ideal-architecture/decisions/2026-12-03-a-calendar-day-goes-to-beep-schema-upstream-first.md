@@ -24,6 +24,13 @@ is accepted and its generated values include days that do not exist; its years r
   and makes `LocalDate`'s day check use it: 31 February refused, the failure in words. `bun run beep vendor sync`
   brings it here, and catalog-contract imports it from `@beep/schema`. The stored value stays a string. I chose; the
   agent recommended the same.
+- Second question, the same day: what years does the upstream day accept? `LocalDate` runs from year 1, and
+  beep-effect's `drivers/m365` and `agents/use-cases` use it; `IsoDate` refuses a year before 1000, so a file's
+  `0024-03-04` is held as a typo. Answer: "1–9999 upstream, 1000 floor here (Recommended)". Upstream gets the general
+  day, 0001 to 9999 with each month's real length, so `LocalDate`'s users see only the 31 February fix.
+  catalog-contract keeps a year-1000 check on top, and imported rows read exactly as today. I chose; the agent
+  recommended the same. Rejected: 1000–9999 upstream (it would change `LocalDate` for its users); a second schema
+  upstream beside `LocalDate` (two days that disagree about years).
 - Rejected: a `local` file in the vendored copy (it would drift from upstream `LocalDate`, the two disagreeing on which
   days exist); leave it in catalog-contract until a second context needs a day.
 - Unlike [Wire](2026-12-01-wire-moves-to-beep-schema-as-a-local-file.md), which went in as a local file first,
