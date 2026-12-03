@@ -76,14 +76,18 @@ export const deciding: {
       // that showed what the server holds, it stands over that too: she saw it.
       // A decision of hers that is out may be on the server by the time this one goes. What this tab sent of the row
       // before, and may be on the server, is carried over whatever this one rests on (a closed tab's taken up included):
-      // it is let go below, and her earlier write is never said as somebody else's.
+      // it is let go below, and her earlier write is never said as somebody else's. So is what a save the draft no
+      // longer waits for carried of the row (it went out before the import closed, and may land once it is reopened).
       seen: eachDecision([
         ...O.match(rests, {
           onNone: () => [theirs, ...A.flatMap(replaced, (one) => one.seen)],
           onSome: (one) => [...one.seen, ...(sameDecision(R.get(shown(draft), rowId), theirs) ? [theirs] : [])]
         }),
         ...O.match(R.get(book.sentBefore, rowId), { onNone: A.empty, onSome: identity }),
-        ...A.map(A.fromOption(out), (one) => one.decision)
+        ...A.map(A.fromOption(out), (one) => one.decision),
+        ...A.flatMap(R.values(draft.strays), (stray) =>
+          A.map(A.fromOption(R.get(stray.rows, rowId)), (one) => one.decision)
+        )
       ]),
       // Made over one of hers that waited, it waited too.
       live: O.match(rests, {
