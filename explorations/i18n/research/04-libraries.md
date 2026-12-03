@@ -2,7 +2,6 @@
 type: Research
 title: "i18n libraries for a Vite, React and Effect application on Cloudflare Workers, late 2026"
 description: "Reads the npm registry, GitHub and each library's own documentation for fourteen i18n libraries and the MessageFormat 2 standard, and holds a comparison table, a judgement of each against this repository's shape, and the choices left for Benjamin."
-from: explorations/i18n
 ---
 
 # i18n libraries for a Vite, React and Effect application on Cloudflare Workers, late 2026

@@ -2,7 +2,6 @@
 type: History
 title: "Step 6, create-package-module: create-package names the first module of a new web or review package"
 description: How bun run beep create-package takes --module for a package with module folders, asking the code laws module-folders asks; what the shell writes and why, the module's data file among it (Benjamin's answer of 2026-11-30); the slow test's 35 laws with nothing set aside; what was proven by breaking it, and what was not checked.
-from: goals/ui-grammar
 ---
 
 # create-package names a first module, 2026-11-30

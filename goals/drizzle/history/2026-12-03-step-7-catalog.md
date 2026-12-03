@@ -2,7 +2,6 @@
 type: History
 title: "Step 7: catalog's tables as stored"
 description: "The catalog declarations against migrations 0001 through 0014, their owners, SQLite-only details, and the local D1 checks."
-from: goals/drizzle
 ---
 
 # Catalog after migration 0014

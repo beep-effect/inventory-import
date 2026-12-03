@@ -2,7 +2,6 @@
 type: Research
 title: "TestClock, TestConsole and TestSchema: what they do and how to spot a place for them"
 description: "The API and behaviour of effect/testing/TestClock, TestConsole and TestSchema as installed here (effect and @effect/vitest 4.1.7), checked against the Effect reference checkout at ddc5b589c6, with the code patterns that signal an opportunity and the cases where each is the wrong tool. The briefing the inventory agents read."
-from: explorations/effect-test-services
 ---
 
 # The three modules

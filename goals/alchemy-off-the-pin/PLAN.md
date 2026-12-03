@@ -2,7 +2,6 @@
 type: Plan
 title: "alchemy-off-the-pin, plan"
 description: The steps of the alchemy-off-the-pin goal, the five of vendor/alchemy/README.md's way out, run after reference-grade's open steps.
-from: goals/alchemy-off-the-pin
 ---
 
 # Plan

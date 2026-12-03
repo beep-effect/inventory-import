@@ -2,7 +2,6 @@
 type: History
 title: "Pull request 3, the catalog's screens on TestClock: each row, done or left"
 description: What pull request 3's status cell would say beyond its word, row by row, kept here since the cell is one word.
-from: goals/test-services
 ---
 
 # The catalog's screens on TestClock, 2026-11-29

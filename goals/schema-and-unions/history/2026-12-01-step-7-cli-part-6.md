@@ -2,7 +2,6 @@
 type: History
 title: "Step 7, part 6: the rest of C04"
 description: The last of the CLI's C04 path places, moved onto checked strings and codecs or kept with the orchestrator's reasons; 419 waits for the vendor-sync fix.
-from: goals/schema-and-unions
 ---
 
 # Step 7, part 6, 2026-12-01

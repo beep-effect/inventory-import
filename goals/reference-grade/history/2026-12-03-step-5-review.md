@@ -2,7 +2,6 @@
 type: History
 title: "Step 5, the review package's unchecked ledger emptied"
 description: How the review package's two unchecked places took their checks back in step 5 of reference-grade.
-from: goals/reference-grade
 ---
 
 # Step 5: review, 2026-12-03

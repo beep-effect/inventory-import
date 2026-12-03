@@ -2,7 +2,6 @@
 type: Plan
 title: "tooling-cli, plan"
 description: The steps of the tooling-cli goal, their status, each port's proof, the current blocker and the choices made along the way.
-from: explorations/ideal-architecture
 ---
 
 # Plan

@@ -2,7 +2,6 @@
 type: Research
 title: "The review region and the kit placed under the UI grammar"
 description: "Every source file of packages/review and every house file of the kit given a place under the UI grammar decided on 2026-11-29: seven module folders for the review region, what its two re-export files become, the kit's PageHeader and Skeletons, and the rulings and risks found."
-from: explorations/module-taxonomy
 ---
 
 # The review region and the kit placed under the UI grammar

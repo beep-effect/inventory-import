@@ -2,7 +2,6 @@
 type: Research
 title: "The census: every code file by layer and kind"
 description: "Every code file of the workspace's 31 packages counted by layer and kind at 760ef4d8, the 74 .rules.ts files read one by one for what each declares, each ending the registry does not know with the kind it is or the row it asks for, and each file with no ending outside a library with the kind it would take. Also, for decision 25, what each kind outside a model must declare and the tests that pick a block by name. Step 3 of module-kinds-everywhere; step 4 puts its proposals to Benjamin."
-from: explorations/module-taxonomy
 ---
 
 # The census: every code file by layer and kind

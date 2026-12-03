@@ -2,7 +2,6 @@
 type: Research
 title: "Where a name is written by hand instead of through the composer"
 description: "A census of every site in the repository's own source that names a schema, error, service, span, endpoint or key, classified as minted by an identity composer, a hand-written literal, or absent."
-from: explorations/identity
 ---
 
 # Where a name is written by hand instead of through the composer

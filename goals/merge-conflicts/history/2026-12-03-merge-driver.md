@@ -2,7 +2,6 @@
 type: History
 title: "Step 14: the merge driver, and the count through it"
 description: What `beep conflicts merge` does with a plan and a generated page, how a clone registers it, how the census counts through it, and the count again.
-from: goals/merge-conflicts
 ---
 
 # Step 14, 2026-12-03

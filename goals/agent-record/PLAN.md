@@ -2,7 +2,6 @@
 type: Plan
 title: "agent-record, plan"
 description: The nine steps of the agent-record goal, a pull request each, and their status.
-from: explorations/agent-metrics
 ---
 
 # Plan

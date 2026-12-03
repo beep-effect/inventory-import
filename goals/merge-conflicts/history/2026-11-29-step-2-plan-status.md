@@ -2,7 +2,6 @@
 type: History
 title: "Step 2: a plan's status cell is one word"
 description: What step 2 of the merge-conflicts goal built, how the 103 longer cells were shortened, and what was done by hand.
-from: goals/merge-conflicts
 ---
 
 # Step 2, 2026-11-29

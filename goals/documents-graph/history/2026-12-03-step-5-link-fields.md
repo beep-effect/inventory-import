@@ -2,7 +2,6 @@
 type: History
 title: Document link fields and their targets
 description: The field definitions, findings, checks and fresh timings for the document graph.
-from: goals/documents-graph
 ---
 
 # Document link fields

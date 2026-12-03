@@ -2,7 +2,6 @@
 type: History
 title: "Step 1: the thirteen categories on catalog-domain, 2026-12-03"
 description: What step 1 of doc-standard placed on packages/catalog/domain, where its findings are written, and what it leaves for the later steps.
-from: goals/doc-standard
 ---
 
 # Step 1: the thirteen categories on catalog-domain, 2026-12-03

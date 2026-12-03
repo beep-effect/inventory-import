@@ -2,7 +2,6 @@
 type: Research
 title: "How beep-effect documents its code: its docgen, its JSDoc law and what is worth porting"
 description: "Where beep-effect's docgen lives and what it adds over Effect's @effect/docgen 4.2.0, how it is run and gated, the JSDoc law, lint rules, skill and agent that sit around it, a census of its @category values and of how its dual functions are documented, and what porting each part to inventory-import would take. Read at beep-effect aaed3defc1a and Effect 07c9262e73."
-from: explorations/documentation
 ---
 
 # How beep-effect documents its code

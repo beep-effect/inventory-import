@@ -2,7 +2,6 @@
 type: History
 title: "Step 6, catalog-web's last orDie named"
 description: How the last seven Effect.orDie, in catalog-web's upload, became named defects in step 6 of reference-grade (#704), and what was seen on screen.
-from: goals/reference-grade
 ---
 
 # Step 6: catalog/web, 2026-12-03

@@ -2,7 +2,6 @@
 type: History
 title: "Step 6, component-names: a screen declares one component named for its stem; a component file's exports start with its stem"
 description: "The component-names law built in step 6, what it reads (the .screen.tsx and .component.tsx of the UI packages' source, through the one finder: at the top of the module, and in a screen at every depth) and leaves out, the choices the decisions left to it, its first run's 64 places in 15 files by package with real examples, every place listed, what was proven by breaking it, and what was not checked."
-from: goals/ui-grammar
 ---
 
 # component-names, 2026-11-30

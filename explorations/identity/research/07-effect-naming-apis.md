@@ -2,7 +2,6 @@
 type: Research
 title: "Effect 4 APIs that take a name, read from source"
 description: "Every Effect 4.2.0 API this repository calls with a name, its exact signature, what the string does at run time, how collisions behave, and what a redesigned identity composer must output to write each name once."
-from: explorations/identity
 ---
 
 # Effect 4 APIs that take a name, read from source

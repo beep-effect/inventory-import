@@ -2,7 +2,6 @@
 type: Plan
 title: "Identity, plan"
 description: The steps of the identity goal, from the package and the law to a sweep for each workspace and the close, with their status.
-from: explorations/identity
 ---
 
 # Plan

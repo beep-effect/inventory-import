@@ -2,7 +2,6 @@
 type: Capture
 title: "Documentation: Benjamin's words"
 description: "What Benjamin asked for when he opened the documentation exploration, verbatim and append-only."
-from: explorations/documentation
 ---
 
 # Capture

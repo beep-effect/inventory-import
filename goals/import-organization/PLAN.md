@@ -2,7 +2,6 @@
 type: Plan
 title: Import organization, plan
 description: The order of the import-organization work, from the standard and its checks to the formatter's reformat, each step's owner and where it stands.
-from: explorations/ideal-architecture
 ---
 
 # Plan

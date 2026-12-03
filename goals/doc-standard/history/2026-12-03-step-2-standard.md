@@ -2,7 +2,6 @@
 type: History
 title: "Step 2: the documentation standard and its skill, 2026-12-03"
 description: What step 2 of doc-standard wrote (docs/standards/documentation.md, the changed lines of building, engineering, idioms and the schema-first prompt, the documentation skill and the agent files that name it), how it was checked, and what it leaves.
-from: goals/doc-standard
 ---
 
 # Step 2: the documentation standard and its skill, 2026-12-03

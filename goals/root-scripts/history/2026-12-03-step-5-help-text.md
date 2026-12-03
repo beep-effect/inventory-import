@@ -2,7 +2,6 @@
 type: History
 title: "Step 5, help text: every command, flag and argument of the three CLIs described, every command with an example"
 description: The help of the three CLIs is read as data through @beep/cli-help; docs check refuses a command, flag or argument with no description and a command with no example; the check group and its children got their words, and every command its example.
-from: goals/root-scripts
 ---
 
 # Step 5, 2026-12-03
