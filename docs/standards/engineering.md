@@ -130,7 +130,7 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   `DECISIONS.md`, 2026-11-22).
 - **Off CI, a check is as wide as its host allows, never a fixed count.** Every check that starts turbo goes through
   the check's runner (`check changed`, `check laws`, `check packages`, `check types`, `check proofs`, and the tiers
-  `bun run check`, `check:ci` and `check:full`), which gives each turbo run two widths: the tasks turbo starts at once
+  `bun run check`, `bun run beep check run --tier ci` and `bun run check:full`), which gives each turbo run two widths: the tasks turbo starts at once
   (`--concurrency`) and the workers each vitest run starts (`VITEST_MAX_WORKERS`, set for every task; vitest reads no percentage from it, so `50%` there is passed over). Each is taken,
   first found: a width the caller gave (`-- --concurrency=<n>`, and CI's above), the environment (`TURBO_CONCURRENCY`,
   `VITEST_MAX_WORKERS`, each on its own), the host's budget file (`~/.config/beep/host-budget.json`,
