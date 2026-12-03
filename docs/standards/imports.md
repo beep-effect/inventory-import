@@ -49,7 +49,7 @@ import { columnsOf } from "./internal/importColumns.ts"
 The layers read top to bottom are the dependency direction `laws boundaries` holds. oxfmt is pinned exactly in the
 root catalog (`"oxfmt": "0.80.0"`), so the order changes only in a pull request that upgrades it, and the Edit/Write
 hook (`bun run beep laws format-hook`) formats each file an agent writes. The layers are `sortImports` in `.oxfmtrc.json`.
-The check is part of `bun run check` (`bun run format:check`); `bun run format` repairs it.
+The check is part of `bun run check` (`bun run beep laws format`); `bun run format` repairs it.
 
 Check: `bun run beep laws format`
 
@@ -65,7 +65,7 @@ Check: `bun run beep laws module-headers`
 
 `import { MemberId, OrganizationId } from "@inventory/kernel/Ids"`, case first, as the lines are. oxlint's
 `sort-imports` (`ignoreDeclarationSort`: the lines are IM-1's) in `.oxlintrc.sort-imports.jsonc` holds it
-(`bun run sort-imports:check`; `bun run sort-imports:fix` repairs it), part of `bun run check`. A comment inside the
+(`bun run beep laws sort-imports`; `bun run beep laws sort-imports --fix` repairs it), part of `bun run check`. A comment inside the
 braces stops `--fix`, which then leaves the import for a person. oxfmt's `sortImports` orders the lines and leaves the names in braces alone.
 `test/SortImports.test.ts` of the repository's CLI runs the profile on `{ OrganizationId, MemberId }`.
 
@@ -82,7 +82,7 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 A file the package does not export (`src/**/internal/`, and in a UI package any file its `exports` leaves out: there
 `src/internal/` holds `identity.ts` and nothing else, and `laws block-files` refuses any other file there) is imported by its relative path,
 and so is an app's `src`, which exports nothing; `apps/model` alone keeps the keys another workspace reads
-([internals.md](internals.md) PS-1). `bun run imports:fix` writes the name.
+([internals.md](internals.md) PS-1). `bun run beep laws imports --write` writes the name.
 
 Check: `bun run beep laws imports`
 
@@ -90,7 +90,7 @@ Check: `bun run beep laws imports`
 
 A file of a package's `src` reaches another file of the same package by a relative path, never by the package's own
 name; the name is for its consumers and its tests. The shadcn registry components of `@inventory/ui`
-(`src/components/`, `src/hooks/`) keep the aliases `components.json` writes. `bun run imports:fix` writes the path.
+(`src/components/`, `src/hooks/`) keep the aliases `components.json` writes. `bun run beep laws imports --write` writes the path.
 
 Check: `bun run beep laws imports`
 
@@ -115,7 +115,7 @@ import * as ReactDOMStatic from "react-dom/static"
 ```
 
 written `React.lazy`, `React.ReactNode`, `ReactDOMClient.createRoot`: one module, one name, as EI-1 holds for Effect and as the shadcn components
-write it. `bun run imports:fix` writes each use through the module's name. The hooks the
+write it. `bun run beep laws imports --write` writes each use through the module's name. The hooks the
 atoms rule refuses are refused where they are used, `React.useEffect` and a hook taken out of `React` by
 destructuring, by `no-restricted-properties` in `.oxlintrc.atoms.jsonc` (round seven); an exception says why on the
 line above the use.
@@ -127,7 +127,7 @@ Check: `bun run beep laws imports`
 In the app's web code (`apps/inventory/src/web`), an import that leaves its own folder is written from `@/`, as shadcn
 writes it (`apps/inventory/components.json`), with no extension, as a package path is written (`@/lib/Api.runtime`);
 a file beside it is `./`, with its extension. A path below its folder may be written either way.
-`bun run imports:fix` writes the path.
+`bun run beep laws imports --write` writes the path.
 
 Check: `bun run beep laws imports`
 

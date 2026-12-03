@@ -64,7 +64,7 @@ bun run beep mutants packages/review --sample     # the seven of the sample, und
 bun run beep mutants packages/review --all --jobs 2
 ```
 
-From this folder the same is `beep-cli mutants . --sample` (the `mutants:sample` script, which `bun run proofs` runs)
+From this folder the same is `beep-cli mutants . --sample` (the `mutants:sample` script, which `bun run beep check proofs` runs)
 and `beep-cli mutants . --all` (`mutants`). Run them with the Node the repository pins (22, `.tool-versions`), for
 example through mise's shims (`PATH="$HOME/.local/share/mise/shims:$PATH"`). The model-inputs law
 (`bun run beep laws model-inputs`) walks only packages whose `beep.layer` is `domain`, so it does not hold this

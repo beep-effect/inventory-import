@@ -13,13 +13,13 @@ tree and changes nothing) and only then writes, so a check, a dry run and a writ
 
 | Command | What it does | In `bun run check` |
 | --- | --- | --- |
-| `bun run deps:update` | Moves every dependency of every package to the registry's newest version, except the ones held back; runs `version-sync --write`; then installs once. `-- --dry-run` lists the moves and the held, and writes nothing: what `version-sync` would then bring along is not listed | no: it asks the registry |
+| `bun run beep deps update` | Moves every dependency of every package to the registry's newest version, except the ones held back; runs `version-sync --write`; then installs once. `-- --dry-run` lists the moves and the held, and writes nothing: what `version-sync` would then bring along is not listed | no: it asks the registry |
 | `bun run version-sync` | Names every place where a version or a date differs from its one source, and fails. `-- --write` rewrites them, `-- --dry-run` lists what would be written | yes |
 | `bun run config-sync` | Writes the lists and paths that follow from the workspaces. `-- --dry-run` lists what would be written | as `config-sync:check` |
-| `bun run config-sync:check` | Names what `config-sync` would write, and fails | yes |
-| `bun run lockfile:check` | `bun.lock` holds what every package.json asks for, so a fresh `bun install` changes nothing: a copy of the manifests resolved again from bun's cache, never the network, and compared with `bun.lock` byte for byte, writing nothing in the working tree | yes |
-| `bun run deps:lint` | syncpack: one version of a dependency across the packages, Effect's pinned exactly, and every dependency of the catalog asked for as `catalog:`. The exact pins of the root's catalog are held in `bun run check` by `config-sync:check` (its rule pins) | no |
-| `bun run deps:outdated` | syncpack: what has a newer version, the held dependencies left out | no: it asks the registry |
+| `bun run beep config-sync --check` | Names what `config-sync` would write, and fails | yes |
+| `bun run beep deps lockfile` | `bun.lock` holds what every package.json asks for, so a fresh `bun install` changes nothing: a copy of the manifests resolved again from bun's cache, never the network, and compared with `bun.lock` byte for byte, writing nothing in the working tree | yes |
+| `bun run beep deps lint` | syncpack: one version of a dependency across the packages, Effect's pinned exactly, and every dependency of the catalog asked for as `catalog:`. The exact pins of the root's catalog are held in `bun run check` by `config-sync:check` (its rule pins) | no |
+| `bun run beep deps outdated` | syncpack: what has a newer version, the held dependencies left out | no: it asks the registry |
 
 What a command cannot repair it says as a problem, in a sentence naming the file, and fails in every mode: a root
 with a catalog and no version group in `.syncpackrc.json` that holds it, a package no `workspaces` pattern covers, a
@@ -74,10 +74,10 @@ where it is.
   finally say. The command says what moved from which version to which. Run `bun run check:full` before committing: a
   new formatter or type-checker can find new things.
 - **If the install fails**, every file the command wrote is put back as it was, `bun.lock` included, and it says so.
-  `node_modules` may be half installed: `bun install` puts it back. Fix what bun said and run `bun run deps:update`
+  `node_modules` may be half installed: `bun install` puts it back. Fix what bun said and run `bun run beep deps update`
   again: it finds the same moves.
 - **`config-sync` installs too** when it writes a package.json (a package's scripts),
-  so `bun.lock` follows at once. `bun run lockfile:check`, in `bun run check`, refuses a package.json that asks for a
+  so `bun.lock` follows at once. `bun run beep deps lockfile`, in `bun run check`, refuses a package.json that asks for a
   version `bun.lock` does not hold, which is what CI's frozen install refuses, and also one whose `workspace:*`
   dependency `bun.lock` lacks, which bun's `--frozen-lockfile` lets through (5183962b reached main that way). It
   resolves a copy and prints the lines a `bun install` would change; run `bun install` and commit `bun.lock`
@@ -89,9 +89,9 @@ where it is.
 | --- | --- |
 | `@effect/tsgo` | A new Effect language service adds diagnostics the profile in `tsconfig.base.json` must name (every diagnostic is an error there), and it patches only the typescript, tsrs and oxlint versions it lists. It moves by hand, with them |
 | `typescript`, `tsrs`, `oxlint`, `oxlint-tsgolint` | `@effect/tsgo` patches them at install (the root's `prepare` script) and stops on a version it does not list. They move only with it |
-| `alchemy`, `@alchemy.run/*`, `@distilled.cloud/*` | A beta pinned as one set to one commit of its library and kept as files (`vendor/alchemy`). `bun run alchemy:repin -- main` moves the pin (a commit in place of `main` for that commit), and `deps:update` prints that command beside them |
+| `alchemy`, `@alchemy.run/*`, `@distilled.cloud/*` | A beta pinned as one set to one commit of its library and kept as files (`vendor/alchemy`). `bun run beep vendor alchemy repin main` moves the pin (a commit in place of `main` for that commit), and `deps:update` prints that command beside them |
 | `@types/node` | Held at the Node that CI runs and `engines.node` names (22), so a type for an API the runner does not have fails the type-check. `version-sync` names an `@types/node` of another major, and the workflows |
-| `better-auth` | Its tables are a migration written by hand ([Sign-in](auth.md)), and a new version can want a table or a column they do not make. `bun run check` fails then (`apps/inventory/test/server/AuthSchema.slow.test.ts`); `bun run auth:schema` prints the migration to add |
+| `better-auth` | Its tables are a migration written by hand ([Sign-in](auth.md)), and a new version can want a table or a column they do not make. `bun run check` fails then (`apps/inventory/test/server/AuthSchema.slow.test.ts`); `bun run beep app auth schema` prints the migration to add |
 | `@better-auth/drizzle-adapter` | The adapter `better-auth` itself depends on, held at its exact version and moved with it, never alone |
 | `drizzle-orm`, `drizzle-kit` | A release candidate pinned exactly at 1.0.0-rc.6, moved by hand as one pair after reading what changed: drizzle-kit writes the migrations and snapshot that drizzle-orm's tables are compared with ([Tables](standards/tables.md), TB-1). `config-sync:check`, in `bun run check`, refuses either written as a range whatever `.syncpackrc.json` says, the two at different versions, `drizzle-kit` in the catalog without `drizzle-orm`, either declared by a package while the catalog does not name it, and the adapter at another version than `better-auth` |
 | `cloudflare` | The Cloudflare SDK that wrangler pins (5.2.0), named by `@inventory/patches` so its patch is tested on the build wrangler installs. It moves when wrangler asks for another version, with its patch re-made or dropped ([Patching a dependency](patches.md)) |
@@ -193,10 +193,10 @@ list (the install's files, a workflow, the check commands' own rules) and the do
 (`packages/tooling/tool/cli/src/commands/Check/CheckTier.schema.ts`); its laws are every task of the tooling package's
 `turbo.json` that no package shares (`packages/tooling/tool/cli/turbo.json`, goals/root-scripts), read from there, so
 a new law is one task in that `turbo.json` and one script in that package's `package.json`, each where its name sorts
-(`bun run registry-order:check`), and no list names it a second time (goals/merge-conflicts, step 5). Its command
+(`bun run beep laws registry-order`), and no list names it a second time (goals/merge-conflicts, step 5). Its command
 goes in `lawsCommand` where its name sorts, with its reach (`withReach("own")`, or one of the other three words of
 [the map](map.md#laws)); `bun run docs:check` refuses a law with none. The words
-after `--` go to turbo (`bun run check:ci -- --filter=…`). `check run -- <command>`, without `--tier`, runs the
+after `--` go to turbo (`bun run beep check run --tier ci -- --filter=…`). `check run -- <command>`, without `--tier`, runs the
 command as it is written. The runner
 passes the task list and flags to turbo, adds `--continue --summarize` and a structured `--log-file`, and
 inherits the terminal streams. Every task can finish, even when another fails. A successful run prints only

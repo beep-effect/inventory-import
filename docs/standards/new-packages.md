@@ -44,7 +44,7 @@ or odd name is written as given. A refused run writes nothing.
 
 - **The shell:** the licence, `package.json`, `tsconfig.json` and `tsconfig.test.json`, `vitest.config.ts`, the
   identity composer `src/internal/identity.ts` and one test that it composes; in a UI package it is the one file
-  `internal/` holds (`bun run block-files:check`). The test is `test/Identity.test.ts`; a package with module folders
+  `internal/` holds (`bun run beep laws block-files`). The test is `test/Identity.test.ts`; a package with module folders
   lists its first module in `package.json` (`"beep": { …, "modules": ["<Module>"] }`), writes the module's data
   file `src/<Module>/<Module>.data.ts` (a header and one constant, `export const moduleName = "<Module>"`, the
   module's name under a name that is an identifier whatever the module is called) and puts the test at
@@ -92,7 +92,7 @@ family the command does not offer is a design question for Benjamin, not a copy.
   writing nothing.
 
 A package with module folders lists its modules and every test sits in a module's test folder, so the command names
-the first module of a web or review package and puts its test there (`bun run module-folders:check`). The law also
+the first module of a web or review package and puts its test there (`bun run beep laws module-folders`). The law also
 refuses a listed module whose `src/<Module>/` holds no file, so the shell writes the module's data file there, the
 smallest file of a kind both the web and the review layer hold, which invents no UI. There is no exception: no shell
 the command makes needs an edit by hand, and the slow test runs its laws over the web and review shells with nothing

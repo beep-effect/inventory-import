@@ -36,7 +36,7 @@ reach: kit
   component is named in lower case (Benjamin, 2026-11-30:
   `explorations/module-taxonomy/decisions/2026-11-30-every-capitalised-function-at-the-top-of-a-ui-tsx-is-a-component.md`; the
   finder is `internal/uiComponentsCode.ts`). Check:
-  `bun run props-types:check`, whose ledgers (`ledgers/props-types.json` in each UI package) list today's files and
+  `bun run beep laws props-types`, whose ledgers (`ledgers/props-types.json` in each UI package) list today's files and
   only shrink.
 - **A screen declares one component, named for its file; a component file's exports start with its stem.**
   `ItemsPage.screen.tsx` declares `ItemsPage` and nothing else: its pieces are components in `.component.tsx` files of
@@ -53,13 +53,13 @@ reach: kit
   capitalised function at the top of a UI .tsx is a component", "a skeleton is held by its name, not a slot", "a
   component declared inside a screen's component is a second component", "a screen's skeleton is a component file
   named for the screen").
-  Check: `bun run component-names:check`, whose ledgers (`ledgers/component-names.json` in each UI
+  Check: `bun run beep laws component-names`, whose ledgers (`ledgers/component-names.json` in each UI
   package) list today's files and only shrink.
 - **A registry component's features go onto the screen's own components.** Sorting, filters, column view and search
   belong on the table the screen already uses, not in a second table. Check: one table component per screen.
 - **A prop named `on<X>` is a function**, one the component calls when something happens (`onSave`, `onRetry`); a prop
   that takes an atom is named for the atom, never `on<X>` (my rule, 2026-11-29, explorations/module-taxonomy, "four
-  smaller conventions join the ui-grammar goal"). Check: `bun run event-props:check` (`bun run beep laws event-props`)
+  smaller conventions join the ui-grammar goal"). Check: `bun run beep laws event-props`
   refuses, in the UI packages' source, a prop named `on<X>` whose declared type is an atom or anything else that is not
   a function. No file is set aside: step 10 of goals/ui-grammar renamed the review region's `onState` and `onAct` to
   `keepState` and `keepAct` (2026-12-01).
