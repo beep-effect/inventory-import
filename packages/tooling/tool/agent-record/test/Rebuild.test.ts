@@ -1,0 +1,117 @@
+/**
+ * Use invented evidence for every row kind, including a result captured after its question.
+ *
+ * @packageDocumentation
+ */
+
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { layer } from "@effect/vitest"
+import { assertEquals, assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Digest from "effect/crypto/Digest"
+
+import { KnownText } from "@beep/agent-record-model/Common"
+import { Segment } from "@beep/agent-record-model/Evidence"
+import { WitnessRow, WitnessTable } from "@beep/agent-record-model/Witness"
+import { parseTranscript } from "@beep/agent-record/ClaudeWitness"
+
+type Needs = Digest.Digest
+type Fails = S.SchemaError
+const writer = { person: "invented", machine: "sample", account: { kind: "unknown" } } as const
+const lines = [
+  '{"type":"user","sessionId":"sample","timestamp":"2031-01-01T23:59:00Z","cwd":"/made/up","message":{"content":"invented"}}',
+  '{"type":"assistant","requestedModel":"sample-request","gitBranch":"","timestamp":"2031-01-01T23:59:55Z","message":{"id":"m","model":"sample-model","usage":{"input_tokens":13,"output_tokens":7,"cache_read_input_tokens":3,"cache_creation_input_tokens":5},"content":[{"type":"tool_use","name":"Skill","id":"s","input":{"skill":"made-up"}},{"type":"tool_use","name":"AskUserQuestion","id":"q"},{"type":"tool_use","name":"Agent","id":"a","input":{"subagent_type":"tester"}},{"type":"tool_use","name":"Workflow","id":"w"}]}}',
+  '{"type":"user","timestamp":"2031-01-02T00:00:05Z","message":{"content":[{"type":"tool_result","tool_use_id":"q","is_error":false}]}}',
+  '{"type":"user","timestamp":"2031-01-02T00:00:06Z","message":{"content":[{"type":"tool_result","tool_use_id":"a"}]},"toolUseResult":{"agentId":"child-a"}}',
+  '{"type":"progress","parentToolUseID":"w","timestamp":"2031-01-02T00:00:07Z","data":{"type":"workflow_agent","agentId":"child-w","agentType":"tester","state":"start"}}',
+  '{"type":"progress","parentToolUseID":"w","timestamp":"2031-01-02T00:00:08Z","data":{"type":"workflow_agent","agentId":"child-w","state":"done"}}',
+  '{"type":"progress","parentToolUseID":"w","timestamp":"2031-01-02T00:00:08Z","data":{"type":"workflow_agent","agentId":"child-x","state":"start"}}',
+  '{"type":"system","subtype":"compact_boundary","timestamp":"2031-01-02T00:00:08Z"}',
+  "{broken"
+]
+const part = Effect.fnUntraced(function* (input: {
+  readonly file: string
+  readonly text: string
+  readonly from: number
+}): Effect.fn.Return<{ readonly segment: Segment; readonly bytes: Uint8Array }, S.SchemaError, Digest.Digest> {
+  const digest = yield* Digest.Digest
+  const bytes = new TextEncoder().encode(input.text)
+  const sha256 = yield* digest.digestHex(Digest.sha256, bytes)
+  const segment = yield* S.decodeEffect(Segment)({
+    source: {
+      harness: "claude-code",
+      repository: "invented/widgets",
+      root: "/sample",
+      capture: { kind: "appendOnly" }
+    },
+    writer,
+    file: input.file,
+    cursor: { kind: "bytes", from: input.from, to: input.from + bytes.length },
+    sha256,
+    size: bytes.length,
+    capturedAt: "2031-01-03T00:00:00Z"
+  })
+  return { segment, bytes }
+})
+const services = Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto)
+layer(services)("Witness rebuild", (it) => {
+  it.effect(
+    "keeps unread evidence and ignores cached child progress on a transcript with no turns",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const cached =
+        '{"type":"progress","parentToolUseID":"w","timestamp":"2031-01-02T00:00:07Z","data":{"type":"workflow_agent","agentId":"child","cached":true}}'
+      const { segment, bytes } = yield* part({ file: "empty.jsonl", text: cached, from: 0 })
+      const batch = parseTranscript([
+        { segment, bytes: O.none() },
+        { segment, bytes: O.some(Uint8Array.of(255, 10, ...bytes)) }
+      ])
+      assertEquals(batch.day, "2031-01-03")
+      assertEquals(
+        A.map(A.filter(batch.rows, WitnessRow.guards.unread), (row) => row.reason),
+        ["segment missing, unreadable or inconsistent with its digest", "line 1: invalid UTF-8"]
+      )
+      assertEquals(batch.rows.length, 2)
+    })
+  )
+  it.effect(
+    "parses every Witness kind and reports the broken line without its contents",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { segment, bytes } = yield* part({ file: "sample.jsonl", text: A.join(lines, "\n"), from: 0 })
+      const { day, rows } = parseTranscript([{ segment, bytes: O.some(bytes) }])
+      assertEquals(day, "2031-01-01")
+      assertTrue(A.every(rows, (row) => row.parsedBy === "claude-code@1"))
+      for (const kind of WitnessTable.literals)
+        assertTrue(
+          A.some(rows, (row) => row.kind === kind),
+          kind
+        )
+      const sessions = A.filter(rows, WitnessRow.guards.session)
+      assertEquals(
+        A.map(sessions, (row) => row.settings.modelAsked),
+        [KnownText.make({ value: "sample-request" })]
+      )
+      const calls = A.filter(rows, WitnessRow.guards.modelCall)
+      assertEquals(
+        A.map(calls, (c) => c.usage.output),
+        [7]
+      )
+      assertEquals(
+        A.map(A.filter(rows, WitnessRow.guards.wait), (w) => Duration.toMillis(w.waited)),
+        [10000]
+      )
+      assertEquals(
+        A.map(A.filter(rows, WitnessRow.guards.spawn), (s) => s.child),
+        ["child-a", "child-w", "child-x"]
+      )
+      assertEquals(
+        A.map(A.filter(rows, WitnessRow.guards.unread), (u) => [u.file, u.reason]),
+        [["sample.jsonl", "line 9: invalid or unsupported Claude Code record"]]
+      )
+    })
+  )
+})
