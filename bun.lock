@@ -472,7 +472,7 @@
       "name": "@beep/identity-next",
       "version": "0.0.0",
       "dependencies": {
-        "@beep/identity": "workspace:*",
+        "@beep/unsafe-assert": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {

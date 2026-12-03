@@ -1,0 +1,5 @@
+{
+  "packages/foundation/modeling/identity-next/src/Identity.ts": {
+    "annotate copied the source schema's statics onto Effect's rebuilt schema; a copy of property descriptors is not visible to the type-checker.": 1
+  }
+}

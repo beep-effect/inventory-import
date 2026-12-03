@@ -2,12 +2,13 @@
   "name": "@beep/identity-next",
   "version": "0.0.0",
   "private": true,
-  "description": "the identity-next library (modeling): what it holds is said here once it holds something",
+  "description": "The names a package gives its declarations: one composer per package with three verbs, id, annotate and named, each name a PascalCase literal under the package's npm name",
   "license": "MIT",
   "type": "module",
   "sideEffects": [],
   "exports": {
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./Identity": "./src/Identity.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
@@ -16,7 +17,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@beep/identity": "workspace:*",
+    "@beep/unsafe-assert": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
