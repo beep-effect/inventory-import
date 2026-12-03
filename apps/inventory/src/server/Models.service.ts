@@ -273,7 +273,8 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
    * holds, so a call is
    * judged here as it is there. Built once for the Worker's life, so the day's count lasts until the dev server
    * restarts. A live read does not work here: the memory host answers an upgrade with the runtime's own WebSocket
-   * pair, which a request Effect's web adapter does not give it; no screen reads one at move 2.
+   * pair, which a request Effect's web adapter does not give it. The Match step waits on one, so its column selects
+   * and its Review button stay disabled under plain Vite; an import's Match and Review are run under `bun run dev`.
    */
   static readonly inMemoryOn = <A, E, R, E2, R2>(host: {
     readonly platform: Layer.Layer<A, E, R>
