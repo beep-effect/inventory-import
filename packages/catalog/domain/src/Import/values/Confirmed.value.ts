@@ -14,25 +14,25 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  *
  * @category models
  */
-export const ConfirmedKind = LiteralKit(["confirmed", "closed", "moved", "itemsChanged"]).annotate({
+export const ConfirmedKind = LiteralKit(["Confirmed", "Closed", "Moved", "ItemsChanged"]).annotate({
   identifier: "ConfirmedKind",
   description:
     "The confirm was written; or nothing was, because the import was no longer open, because its draft had moved on from the revision the confirm was made on, or because a stored item its judgement read changed since"
 })
 export type ConfirmedKind = typeof ConfirmedKind.Type
 export declare namespace ConfirmedKind {
-  export type Encoded = "confirmed" | "closed" | "moved" | "itemsChanged"
+  export type Encoded = "Confirmed" | "Closed" | "Moved" | "ItemsChanged"
 }
 
 class ConfirmWritten extends S.Opaque<ConfirmWritten, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("confirmed") }).annotate({
+  S.Struct({ kind: S.tag("Confirmed") }).annotate({
     identifier: "ConfirmWritten",
     description: "This write confirmed the import"
   })
 ) {}
 
 class ConfirmClosed extends S.Opaque<ConfirmClosed, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("closed") }).annotate({
+  S.Struct({ kind: S.tag("Closed") }).annotate({
     identifier: "ConfirmClosed",
     description: "Another confirm won, or the import was not open: nothing was written"
   })
@@ -40,7 +40,7 @@ class ConfirmClosed extends S.Opaque<ConfirmClosed, { readonly brand: unique sym
 
 class ConfirmMoved extends S.Opaque<ConfirmMoved, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("moved"),
+    kind: S.tag("Moved"),
     revision: S.Int.pipe(S.annotateKey({ description: "The draft's revision now" }))
   }).annotate({
     identifier: "ConfirmMoved",
@@ -49,7 +49,7 @@ class ConfirmMoved extends S.Opaque<ConfirmMoved, { readonly brand: unique symbo
 ) {}
 
 class ConfirmItemsChanged extends S.Opaque<ConfirmItemsChanged, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("itemsChanged") }).annotate({
+  S.Struct({ kind: S.tag("ItemsChanged") }).annotate({
     identifier: "ConfirmItemsChanged",
     description:
       "A stored item the confirm's judgement read was edited, replaced, created or taken back since, or the import's created rows or suggestions changed: nothing was written, and the confirm is judged again"
@@ -71,8 +71,8 @@ export const Confirmed = ConfirmedKind.mapMembers(() =>
 export type Confirmed = typeof Confirmed.Type
 export declare namespace Confirmed {
   export type Encoded =
-    | { readonly kind: "confirmed" }
-    | { readonly kind: "closed" }
-    | { readonly kind: "moved"; readonly revision: number }
-    | { readonly kind: "itemsChanged" }
+    | { readonly kind: "Confirmed" }
+    | { readonly kind: "Closed" }
+    | { readonly kind: "Moved"; readonly revision: number }
+    | { readonly kind: "ItemsChanged" }
 }

@@ -56,35 +56,35 @@ export declare namespace OutcomeReason {
 }
 
 class RowCreated extends S.Opaque<RowCreated, { readonly brand: unique symbol }>()(
-  S.Struct({ outcome: S.tag("created"), ...outcomeRow }).annotate({
+  S.Struct({ outcome: S.tag("Created"), ...outcomeRow }).annotate({
     identifier: "RowCreated",
     description: "The row created an item, which the organization still has"
   })
 ) {}
 
 class RowUpdated extends S.Opaque<RowUpdated, { readonly brand: unique symbol }>()(
-  S.Struct({ outcome: S.tag("updated"), ...outcomeRow }).annotate({
+  S.Struct({ outcome: S.tag("Updated"), ...outcomeRow }).annotate({
     identifier: "RowUpdated",
     description: "The row replaced a stored item with the same SKU, as the person chose"
   })
 ) {}
 
 class RowAlready extends S.Opaque<RowAlready, { readonly brand: unique symbol }>()(
-  S.Struct({ outcome: S.tag("already"), ...outcomeRow, reason: OutcomeReason }).annotate({
+  S.Struct({ outcome: S.tag("Already"), ...outcomeRow, reason: OutcomeReason }).annotate({
     identifier: "RowAlready",
     description: "The row's SKU was already there: nothing was written for it"
   })
 ) {}
 
 class RowNotImported extends S.Opaque<RowNotImported, { readonly brand: unique symbol }>()(
-  S.Struct({ outcome: S.tag("notImported"), ...outcomeRow, reason: OutcomeReason, decidedBy: DecidedBy }).annotate({
+  S.Struct({ outcome: S.tag("NotImported"), ...outcomeRow, reason: OutcomeReason, decidedBy: DecidedBy }).annotate({
     identifier: "RowNotImported",
     description: "The row was not imported: a person left it out, or nobody had settled it"
   })
 ) {}
 
 class RowTakenBack extends S.Opaque<RowTakenBack, { readonly brand: unique symbol }>()(
-  S.Struct({ outcome: S.tag("takenBack"), ...outcomeRow }).annotate({
+  S.Struct({ outcome: S.tag("TakenBack"), ...outcomeRow }).annotate({
     identifier: "RowTakenBack",
     description: "A take-back removed the item the row created, or put back as it was the stored item the row replaced"
   })
@@ -104,7 +104,7 @@ export const RowOutcome = OutcomeKind.mapMembers(() =>
       type Cases = typeof Cases.Type
       return {
         outcomeReasonOf: (row: Cases): O.Option<string> =>
-          Cases.guards.already(row) || Cases.guards.notImported(row) ? O.some(englishFailure(row.reason)) : O.none()
+          Cases.guards.Already(row) || Cases.guards.NotImported(row) ? O.some(englishFailure(row.reason)) : O.none()
       }
     })
   )
@@ -122,30 +122,30 @@ export declare namespace RowOutcome {
   }
   export namespace Created {
     export interface Encoded extends Row {
-      readonly outcome: "created"
+      readonly outcome: "Created"
     }
   }
   export namespace Updated {
     export interface Encoded extends Row {
-      readonly outcome: "updated"
+      readonly outcome: "Updated"
     }
   }
   export namespace Already {
     export interface Encoded extends Row {
-      readonly outcome: "already"
+      readonly outcome: "Already"
       readonly reason: OutcomeReason.Encoded
     }
   }
   export namespace NotImported {
     export interface Encoded extends Row {
-      readonly outcome: "notImported"
+      readonly outcome: "NotImported"
       readonly reason: OutcomeReason.Encoded
       readonly decidedBy: DecidedBy.Encoded
     }
   }
   export namespace TakenBack {
     export interface Encoded extends Row {
-      readonly outcome: "takenBack"
+      readonly outcome: "TakenBack"
     }
   }
 }
@@ -168,12 +168,12 @@ export const outcomeOf = (stored: {
 }): RowOutcome => {
   const row = { rowNumber: stored.rowNumber, part: stored.part, sku: stored.sku, name: stored.name }
   return OutcomeKind.match(stored.outcome, {
-    created: (): RowOutcome => RowCreated.make(row),
-    updated: (): RowOutcome => RowUpdated.make(row),
-    takenBack: (): RowOutcome => RowTakenBack.make(row),
-    already: (): RowOutcome =>
+    Created: (): RowOutcome => RowCreated.make(row),
+    Updated: (): RowOutcome => RowUpdated.make(row),
+    TakenBack: (): RowOutcome => RowTakenBack.make(row),
+    Already: (): RowOutcome =>
       RowAlready.make({ ...row, reason: OutcomeReason.cases.AsWritten.make({ text: stored.reason }) }),
-    notImported: (): RowOutcome =>
+    NotImported: (): RowOutcome =>
       RowNotImported.make({
         ...row,
         reason: OutcomeReason.cases.AsWritten.make({ text: stored.reason }),

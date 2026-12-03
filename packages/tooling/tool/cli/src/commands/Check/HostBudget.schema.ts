@@ -166,6 +166,7 @@ const widthSource: (width: Width) => string = Width.match({
  */
 export class HostBudgetFile extends S.Opaque<HostBudgetFile, { readonly brand: unique symbol }>()(
   S.Struct({
+    // literal-case: the fleet host budget file's format name, written by the fleet's tool
     schema: S.Literal("fleet-host-budget/v1").pipe(S.annotateKey({ description: "The file's format" })),
     budget: S.Struct({
       turbo_concurrency: Count.pipe(S.annotateKey({ description: "How many tasks turbo starts at once" })),

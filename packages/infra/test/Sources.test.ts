@@ -21,9 +21,9 @@ describe("a plan's source of a setting", () => {
     "is nowhere or one variable, and every plan's three sources are of it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const asserts = new TestSchema.Asserts(PlanSource)
-      yield* asserts.decoding().succeedEffect({ from: "nowhere" })
-      yield* asserts.decoding().succeedEffect({ from: "environment", variable: "SIGN_UP" })
-      assertFalse(S.is(PlanSource)({ from: "environment", variable: "sign up" }))
+      yield* asserts.decoding().succeedEffect({ from: "Nowhere" })
+      yield* asserts.decoding().succeedEffect({ from: "Environment", variable: "SIGN_UP" })
+      assertFalse(S.is(PlanSource)({ from: "Environment", variable: "sign up" }))
       new TestSchema.Asserts(PlanSource).arbitrary().verifyGeneration()
       for (const stage of ["prod", "staging", "pr-42", "test_ben", "dev_ben"]) {
         const plan = planOf(stage)

@@ -244,12 +244,12 @@ describe("what the assistant offers and keeps", () => {
   it("offers a sort, a filter and a hidden column the table allows, then Clear", () => {
     expect(
       suggestionsFor([
-        CatalogColumn.make({ ...start, id: "price", label: "Price", type: "number", operators: ["lt"] }),
+        CatalogColumn.make({ ...start, id: "price", label: "Price", type: "Number", operators: ["lt"] }),
         CatalogColumn.make({
           ...start,
           id: "name",
           label: "Name",
-          type: "text",
+          type: "Text",
           hideable: false,
           operators: ["iLike"]
         }),
@@ -257,22 +257,22 @@ describe("what the assistant offers and keeps", () => {
           ...start,
           id: "unit",
           label: "Unit",
-          type: "select",
+          type: "Select",
           operators: ["inArray"],
           values: ["Each", "Box"]
         }),
-        CatalogColumn.make({ ...start, id: "note", label: "Note", type: "text", sortable: false, operators: ["iLike"] })
+        CatalogColumn.make({ ...start, id: "note", label: "Note", type: "Text", sortable: false, operators: ["iLike"] })
       ])
     ).toEqual(["Sort by Name", "Only Each", "Hide Note", "Clear"])
     expect(
-      suggestionsFor([CatalogColumn.make({ ...start, id: "price", label: "Price", type: "number", operators: ["lt"] })])
+      suggestionsFor([CatalogColumn.make({ ...start, id: "price", label: "Price", type: "Number", operators: ["lt"] })])
     ).toEqual(["Clear"])
   })
 
   it("keeps who answered, with the reason the rules answered or what the model noted", () => {
     const rules = AnsweredBy.cases.Rules.make({ reason: "No AI key is set up." })
     const model = AnsweredBy.cases.Model.make({
-      provider: "openrouter",
+      provider: "OpenRouter",
       model: "anthropic/claude-haiku",
       fallback: false
     })

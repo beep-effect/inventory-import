@@ -223,13 +223,13 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
         const existing = yield* findMembership({ org, userId: write.account.userId }).pipe(
           readRefused("People.membership")
         )
-        return AddWrite.cases.alreadyMember.make({ existing })
+        return AddWrite.cases.AlreadyMember.make({ existing })
       }
       const person = yield* find({ organization: org, member: write.member })
       // Removed again between the write and the read: reported as a member who is no longer there.
       return O.match(person, {
-        onNone: (): AddWrite => AddWrite.cases.alreadyMember.make({ existing: O.none() }),
-        onSome: (added): AddWrite => AddWrite.cases.added.make({ person: added })
+        onNone: (): AddWrite => AddWrite.cases.AlreadyMember.make({ existing: O.none() }),
+        onSome: (added): AddWrite => AddWrite.cases.Added.make({ person: added })
       })
     })
     const setRole: PeopleStoreShape["setRole"] = Effect.fn("People.setRole")(function* (write): Effect.fn.Return<
@@ -243,10 +243,10 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
         updateRole(change)
       ]).pipe(writeRefused("People.setRole"))
       const person = yield* find({ organization: org, member: write.member })
-      if (O.isNone(person)) return RoleWrite.cases.missing.make({})
+      if (O.isNone(person)) return RoleWrite.cases.Missing.make({})
       return A.isReadonlyArrayEmpty(updated)
-        ? RoleWrite.cases.lastAdmin.make({})
-        : RoleWrite.cases.changed.make({ person: person.value })
+        ? RoleWrite.cases.LastAdmin.make({})
+        : RoleWrite.cases.Changed.make({ person: person.value })
     })
     const remove: PeopleStoreShape["remove"] = Effect.fn("People.remove")(function* (write): Effect.fn.Return<
       RemoveWrite,
@@ -260,9 +260,9 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
         // ends their access at once; the stamp keeps them out of every list.
         unlinkMember({ org, member: write.member, at: write.audit.createdAt })
       ]).pipe(writeRefused("People.remove"))
-      if (A.isReadonlyArrayNonEmpty(unlinked)) return RemoveWrite.cases.removed.make({})
+      if (A.isReadonlyArrayNonEmpty(unlinked)) return RemoveWrite.cases.Removed.make({})
       const still = yield* find({ organization: org, member: write.member })
-      return O.isSome(still) ? RemoveWrite.cases.lastAdmin.make({}) : RemoveWrite.cases.missing.make({})
+      return O.isSome(still) ? RemoveWrite.cases.LastAdmin.make({}) : RemoveWrite.cases.Missing.make({})
     })
     return PeopleStore.of({ find, list, accountByEmail, add, setRole, remove })
   })

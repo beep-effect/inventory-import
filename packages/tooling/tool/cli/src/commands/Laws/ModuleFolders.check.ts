@@ -161,14 +161,14 @@ const atWords = (at: {
     ? `once you make that module's folder and list it in beep.modules of ${at.manifest}, which lists none yet`
     : `one of ${listedIn}`
   return ModuleFault.match(at.fault, {
-    root: () =>
+    Root: () =>
       `sits at the root of its package's source, where only the context's own files sit (a stem that is the package's context, as Catalog.runtime.ts, and the app's entry): move it ${at.goes}, ${among}; see ${standard}`,
-    stray: () =>
+    Stray: () =>
       `sits in a folder that is not one of ${listedIn}: move it ${at.goes}, or list its module there; see ${standard}`,
-    deep: () => `sits below its module's folder, where only values/ sits: move it ${at.goes}; see ${standard}`,
-    "loose-value": () => `is a value outside values/: move it ${at.goes}; see ${standard}`,
-    "not-a-value": () => `sits in values/, which holds .value.ts files only: move it ${at.goes}; see ${standard}`,
-    test: () => `is a test outside the test folder of a listed module: move it ${at.goes}, ${among}; see ${standard}`
+    Deep: () => `sits below its module's folder, where only values/ sits: move it ${at.goes}; see ${standard}`,
+    LooseValue: () => `is a value outside values/: move it ${at.goes}; see ${standard}`,
+    NotAValue: () => `sits in values/, which holds .value.ts files only: move it ${at.goes}; see ${standard}`,
+    Test: () => `is a test outside the test folder of a listed module: move it ${at.goes}, ${among}; see ${standard}`
   })
 }
 

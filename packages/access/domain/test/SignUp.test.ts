@@ -28,7 +28,7 @@ it.effect(
       const rule = yield* S.decodeEffect(SignUpSetting)(setting)
       const opens = setting === "open" || setting === " OPEN "
       expect([setting, mayCreateAccount(rule, email)]).toEqual([setting, opens])
-      expect([setting, signUpOfferOf(rule)]).toEqual([setting, opens ? "open" : "closed"])
+      expect([setting, signUpOfferOf(rule)]).toEqual([setting, opens ? "Open" : "Closed"])
     }
     for (const text of ["opne", "true", "no", "open,open", "open ada@example.com"]) {
       const refused = S.decodeResult(SignUpSetting)(text)
@@ -49,7 +49,7 @@ it.effect(
   "admits only named emails after the boundary trims and folds case",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const rule = yield* S.decodeEffect(SignUpSetting)("Ada@Example.com,bo@example.com\n cy@example.com")
-    expect(signUpOfferOf(rule)).toBe("invited")
+    expect(signUpOfferOf(rule)).toBe("Invited")
     for (const text of ["ada@example.com", " ADA@EXAMPLE.COM ", "bo@example.com", "cy@example.com"]) {
       const key = yield* S.decodeEffect(SignUpEmail)(text)
       expect(mayCreateAccount(rule, key)).toBe(true)
@@ -92,7 +92,7 @@ it.effect(
       ]
     })
     yield* setting.decoding().succeedEffect(" OPEN ", open)
-    yield* setting.decoding().succeedEffect("closed", closed)
+    yield* setting.decoding().succeedEffect("Closed", closed)
     yield* setting.decoding().succeedEffect("Ada@Example.com, ADA@example.com BO@example.com", invited)
     yield* setting.encoding().succeedEffect(open, "open")
     yield* setting.encoding().succeedEffect(closed, "")
@@ -107,7 +107,7 @@ it("refuses an admission key that is not an email", () => {
 it.effect(
   "an invitation written in upper case or with spaces is read as its key and admits the person it names",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    const rule = yield* S.decodeEffect(SignUpInvited)({ kind: "invited", emails: [" Ada@Example.COM "] })
+    const rule = yield* S.decodeEffect(SignUpInvited)({ kind: "Invited", emails: [" Ada@Example.COM "] })
     expect(A.map(rule.emails, Redacted.value)).toEqual(["ada@example.com"])
     const typed = yield* S.decodeEffect(SignUpEmail)("ada@example.com")
     expect(mayCreateAccount(rule, typed)).toBe(true)

@@ -45,7 +45,7 @@ const noFields = { empty: [], isEmpty: A.isReadonlyArrayEmpty }
 export const noEdits = { empty: {}, isEmpty: R.isEmptyRecord }
 
 // What the stored `stored` flag can say. Left out, the person has not said (`undecided`).
-const StoredFlag = StoredChoiceKind.pick(["keep", "replace"])
+const StoredFlag = StoredChoiceKind.pick(["Keep", "Replace"])
 const isStoredFlag = S.is(StoredFlag)
 const storedFlag = S.optionalKey(
   StoredFlag.annotateKey({
@@ -54,10 +54,10 @@ const storedFlag = S.optionalKey(
   })
 ).pipe(
   S.decodeTo(StoredChoiceKind.pick(StoredChoiceKind.literals), {
-    decode: SchemaGetter.withDefault<StoredChoiceKind>(Effect.succeed("undecided")),
+    decode: SchemaGetter.withDefault<StoredChoiceKind>(Effect.succeed("Undecided")),
     encode: SchemaGetter.transformOptional(O.filter(isStoredFlag))
   }),
-  S.withConstructorDefault(Effect.succeed<StoredChoiceKind>("undecided"))
+  S.withConstructorDefault(Effect.succeed<StoredChoiceKind>("Undecided"))
 )
 
 /**
@@ -121,7 +121,7 @@ export declare namespace RowDecisionFlags {
     readonly accepted?: ReadonlyArray<string>
     readonly reverted?: ReadonlyArray<string>
     readonly edits?: { readonly [field: string]: string }
-    readonly stored?: "keep" | "replace"
+    readonly stored?: "Keep" | "Replace"
   }
 }
 
@@ -145,7 +145,7 @@ export const editsInFieldOrder = (edits: {
  */
 const flagsOf = (parts: S.Struct.Encoded<typeof RowDecisionParts.fields>): RowDecisionFlags =>
   RowDecisionFlags.make({
-    out: RowPlaceKind.is.leftOut(parts.place.kind),
+    out: RowPlaceKind.is.LeftOut(parts.place.kind),
     kept: hasKeep(parts),
     accepted: parts.accepted,
     reverted: parts.reverted,
@@ -173,14 +173,14 @@ const undoneOnly: {
  */
 const partsOfFlags = (flags: RowDecisionFlags) => ({
   place: flags.out
-    ? RowPlace.cases.leftOut.make({ wasKept: flags.kept })
+    ? RowPlace.cases.LeftOut.make({ wasKept: flags.kept })
     : flags.kept
-      ? RowPlace.cases.kept.make({})
-      : RowPlace.cases.open.make({}),
+      ? RowPlace.cases.Kept.make({})
+      : RowPlace.cases.Open.make({}),
   stored: StoredChoiceKind.match(flags.stored, {
-    undecided: (): StoredChoice => StoredChoice.cases.undecided.make({}),
-    keep: (): StoredChoice => StoredChoice.cases.keep.make({}),
-    replace: (): StoredChoice => StoredChoice.cases.replace.make({})
+    Undecided: (): StoredChoice => StoredChoice.cases.Undecided.make({}),
+    Keep: (): StoredChoice => StoredChoice.cases.Keep.make({}),
+    Replace: (): StoredChoice => StoredChoice.cases.Replace.make({})
   }),
   accepted: flags.accepted,
   reverted: undoneOnly(flags.reverted, flags.accepted),
@@ -192,8 +192,8 @@ const partsOfFlags = (flags: RowDecisionFlags) => ({
 // A decision made in code starts with nothing said: open, the stored item undecided, nothing accepted, undone or typed.
 class RowDecisionParts extends S.Opaque<RowDecisionParts, { readonly brand: unique symbol }>()(
   S.Struct({
-    place: RowPlace.pipe(S.withConstructorDefault(Effect.succeed(RowPlace.cases.open.make({})))),
-    stored: StoredChoice.pipe(S.withConstructorDefault(Effect.succeed(StoredChoice.cases.undecided.make({})))),
+    place: RowPlace.pipe(S.withConstructorDefault(Effect.succeed(RowPlace.cases.Open.make({})))),
+    stored: StoredChoice.pipe(S.withConstructorDefault(Effect.succeed(StoredChoice.cases.Undecided.make({})))),
     accepted: fieldList.pipe(S.withConstructorDefault(Effect.succeed([]))),
     reverted: fieldList.pipe(S.withConstructorDefault(Effect.succeed([]))),
     edits: editsByField.pipe(S.withConstructorDefault(Effect.succeed({})))
@@ -259,7 +259,7 @@ export declare namespace RowDecision {
 /**
  * A decision from the parts that say something; the rest start empty.
  *
- * @example decisionOf({ accepted: ["uom"] }).place.kind // "open"
+ * @example decisionOf({ accepted: ["uom"] }).place.kind // "Open"
  */
 export const decisionOf = (parts: (typeof RowDecisionParts)["~type.make.in"]): RowDecision =>
   RowDecisionParts.make(parts)
@@ -278,7 +278,7 @@ export const decisionToFlags = (decision: RowDecision): RowDecisionFlags => flag
  * The decision the flags say, read as the wire's are (`partsOfFlags`): for the browser's code that builds a decision
  * in the wire's form, and for tests. A flag left out starts empty.
  *
- * @example decisionFromFlags({ out: true, kept: true }).place // { kind: "leftOut", wasKept: true }
+ * @example decisionFromFlags({ out: true, Kept: true }).place // { kind: "LeftOut", wasKept: true }
  */
 export const decisionFromFlags = (flags: (typeof RowDecisionFlags)["~type.make.in"]): RowDecision =>
   RowDecisionParts.make(partsOfFlags(RowDecisionFlags.make(flags)))

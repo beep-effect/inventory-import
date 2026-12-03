@@ -209,13 +209,13 @@ describe("gate 4, vocabulary coherence", () => {
         ...vocabulary,
         classes: {
           ...vocabulary.classes,
-          Grant: { ...vocabulary.classes.Grant, parent: { kind: "none", reason: "A planted parentless class." } }
+          Grant: { ...vocabulary.classes.Grant, parent: { kind: "None", reason: "A planted parentless class." } }
         }
       }
       const decoded = yield* decodeVocabulary(planted)
       const exceptions = yield* decodeExceptions(exceptionFile)
       expect(named(coherenceFindings({ vocabulary: decoded, exceptions, decisions }))).toEqual([
-        ["C4", "class", "Grant"]
+        ["C4", "Class", "Grant"]
       ])
     })
   )
@@ -234,7 +234,7 @@ describe("gate 4, vocabulary coherence", () => {
       const decoded = yield* decodeVocabulary(unanswered)
       const exceptions = yield* decodeExceptions(exceptionFile)
       expect(named(coherenceFindings({ vocabulary: decoded, exceptions, decisions }))).toEqual([
-        ["C12", "class", "Member"]
+        ["C12", "Class", "Member"]
       ])
     })
   )
@@ -252,10 +252,10 @@ describe("gate 4, vocabulary coherence", () => {
       })
       const unlisted = yield* decodeVocabulary({ ...vocabulary, gist: { ...vocabulary.gist, properties: others } })
       expect(named(coherenceFindings({ vocabulary: ranged, exceptions, decisions }))).toEqual([
-        ["C9", "datatypeProperty", "eventTime"]
+        ["C9", "DatatypeProperty", "eventTime"]
       ])
       expect(named(coherenceFindings({ vocabulary: unlisted, exceptions, decisions }))).toEqual([
-        ["C9", "datatypeProperty", "eventTime"]
+        ["C9", "DatatypeProperty", "eventTime"]
       ])
     })
   )
@@ -274,9 +274,9 @@ describe("gate 4, vocabulary coherence", () => {
       })
       const unlisted = yield* decodeVocabulary({ ...vocabulary, gist: { ...vocabulary.gist, properties: others } })
       const links = [
-        ["C9", "objectProperty", "hasPostalAddress"],
-        ["C9", "objectProperty", "hasContactPoint"],
-        ["C9", "objectProperty", "memberContactPoint"]
+        ["C9", "ObjectProperty", "hasPostalAddress"],
+        ["C9", "ObjectProperty", "hasContactPoint"],
+        ["C9", "ObjectProperty", "memberContactPoint"]
       ]
       expect(named(coherenceFindings({ vocabulary: ranged, exceptions, decisions }))).toEqual(links)
       expect(named(coherenceFindings({ vocabulary: unlisted, exceptions, decisions }))).toEqual(links)
@@ -301,7 +301,7 @@ describe("gate 4, vocabulary coherence", () => {
       const decoded = yield* decodeVocabulary(constructsVocabulary)
       const exceptions = yield* decodeExceptions(exceptionFile)
       expect(named(coherenceFindings({ vocabulary: decoded, exceptions, decisions }))).toEqual([
-        ["C4", "class", "Party"]
+        ["C4", "Class", "Party"]
       ])
     })
   )
@@ -315,12 +315,12 @@ describe("gate 4, vocabulary coherence", () => {
           ...constructsVocabulary.classes,
           Party: {
             ...constructsVocabulary.classes.Party,
-            identity: { kind: "stated", criterion: "the person or the organization it is." }
+            identity: { kind: "Stated", criterion: "the person or the organization it is." }
           }
         }
       }
       const found = yield* findingsOfCopy(planted)
-      expect(found).toEqual([["C7", "class", "Party"]])
+      expect(found).toEqual([["C7", "Class", "Party"]])
     })
   )
 
@@ -335,7 +335,7 @@ describe("gate 4, vocabulary coherence", () => {
         }
       }
       const found = yield* findingsOfCopy(planted)
-      expect(found).toEqual([["C14", "class", "Person"]])
+      expect(found).toEqual([["C14", "Class", "Person"]])
     })
   )
 
@@ -348,12 +348,12 @@ describe("gate 4, vocabulary coherence", () => {
           ...constructsVocabulary.classes,
           Workspace: {
             ...constructsVocabulary.classes.Workspace,
-            deprecation: { kind: "replaced", replacedBy: "membershipIn", since: vocabulary.version }
+            deprecation: { kind: "Replaced", replacedBy: "membershipIn", since: vocabulary.version }
           }
         }
       }
       const found = yield* findingsOfCopy(planted)
-      expect(found).toEqual([["C15", "class", "Workspace"]])
+      expect(found).toEqual([["C15", "Class", "Workspace"]])
     })
   )
 
@@ -378,17 +378,17 @@ describe("gate 4, vocabulary coherence", () => {
       // accountStatus sit under isCategorizedBy too, and name under gist's name (decision 176); eventTime keeps
       // atDateTime on the list, and the three address links hasAddress.
       expect(found).toEqual([
-        ["C9", "objectProperty", "grantScope"],
-        ["C9", "objectProperty", "identityOutcome"],
-        ["C9", "objectProperty", "membershipStatus"],
-        ["C9", "objectProperty", "callPurpose"],
-        ["C9", "objectProperty", "addressPurpose"],
-        ["C9", "objectProperty", "contactPointKind"],
-        ["C9", "objectProperty", "servesPurpose"],
-        ["C9", "objectProperty", "contactType"],
-        ["C9", "objectProperty", "accountStatus"],
-        ["C9", "objectProperty", "workspaceMembership"],
-        ["C9", "datatypeProperty", "name"]
+        ["C9", "ObjectProperty", "grantScope"],
+        ["C9", "ObjectProperty", "identityOutcome"],
+        ["C9", "ObjectProperty", "membershipStatus"],
+        ["C9", "ObjectProperty", "callPurpose"],
+        ["C9", "ObjectProperty", "addressPurpose"],
+        ["C9", "ObjectProperty", "contactPointKind"],
+        ["C9", "ObjectProperty", "servesPurpose"],
+        ["C9", "ObjectProperty", "contactType"],
+        ["C9", "ObjectProperty", "accountStatus"],
+        ["C9", "ObjectProperty", "workspaceMembership"],
+        ["C9", "DatatypeProperty", "name"]
       ])
     })
   )
@@ -431,7 +431,7 @@ describe("gate 4, what a criterion rests on (CQ-I08, V18)", () => {
         }
       }
       const found = yield* findingsOfCopy(planted)
-      expect(found).toEqual([["C16", "class", "Organization"]])
+      expect(found).toEqual([["C16", "Class", "Organization"]])
     })
   )
 })

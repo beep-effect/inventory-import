@@ -217,7 +217,7 @@ const seededLines = (at: DateTime.Utc): ReadonlyArray<Activity> =>
       organizationId: OrganizationId.make(org),
       actorId: MemberId.make(org === "org_prairie" ? "mem_dana" : "mem_elena"),
       actorName: "Seeded",
-      action: "Uploaded a file",
+      action: "UploadedAFile",
       detail: "items.csv: 13 rows staged, nothing imported yet",
       agent: O.none(),
       createdAt: at
@@ -401,7 +401,7 @@ const handlersOn = <E, R, ME, MR>({ ai, around, models }: HandlersOptions<E, R, 
 }
 
 /** No AI key: the state the app must be complete in. */
-const noAi = OpenRouterTest.off("noKey", ModelId.make(testSettings.AI_MODEL))
+const noAi = OpenRouterTest.off("NoKey", ModelId.make(testSettings.AI_MODEL))
 
 /**
  * The handlers on a fresh test database with the real services and the given model (none, unless the test scripts
@@ -694,6 +694,7 @@ export const signInApp = (options: {
   )
 
 interface BrowserRequest {
+  // literal-case: HTTP method names.
   readonly method: "GET" | "POST" | "PUT" | "DELETE"
   readonly body: O.Option<unknown>
   readonly extra: Record<string, string>

@@ -15,6 +15,6 @@ export const storedChoice = "storedItem"
 
 // Read by any choice's value (`Problem.choices`), so keyed by text; each answer has its words.
 export const storedWords: Readonly<Record<string, string>> = {
-  keep: "Keep the stored item",
-  replace: "Replace it with this row"
+  Keep: "Keep the stored item",
+  Replace: "Replace it with this row"
 } satisfies Record<StoredAnswer, string>

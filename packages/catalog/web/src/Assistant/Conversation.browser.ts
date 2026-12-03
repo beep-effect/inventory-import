@@ -8,8 +8,11 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { browserStorage, storageText } from "@beep/browser/Storage.browser"
@@ -20,10 +23,75 @@ import { conversationKey } from "./Conversation.rules.ts"
 import { Conversation, emptyConversation } from "./values/Conversation.value.ts"
 import { ConversationFromV1 } from "./values/ConversationFromV1.value.ts"
 
-const decodeV2 = S.decodeUnknownOption(S.fromJsonString(Conversation))
-const decodeV1 = S.decodeUnknownOption(S.fromJsonString(ConversationFromV1))
-// Version 2 first, then version 1 converted: both read as version 2, so no union of the two can tell them apart.
-const decode = (text: string): O.Option<Conversation> => O.orElse(decodeV2(text), () => decodeV1(text))
+const decodeJson = S.decodeUnknownOption(S.fromJsonString(S.Unknown))
+const decodeV2 = S.decodeUnknownOption(Conversation)
+const decodeV1 = S.decodeUnknownOption(ConversationFromV1)
+const changes: Readonly<Record<string, string>> = {
+  sort: "Sort",
+  filter: "Filter",
+  search: "Search",
+  show: "Show",
+  hide: "Hide",
+  clear: "Clear"
+}
+const directions: Readonly<Record<string, string>> = { asc: "Asc", desc: "Desc" }
+const parts: Readonly<Record<string, string>> = {
+  everything: "Everything",
+  filters: "Filters",
+  sorting: "Sorting",
+  search: "Search",
+  columns: "Columns"
+}
+const outcomes: Readonly<Record<string, string>> = { applied: "Applied", refused: "Refused", failed: "Failed" }
+const word =
+  (words: Readonly<Record<string, string>>) =>
+  (value: unknown): unknown => {
+    if (typeof value !== "string") return value
+    const found = R.get(words, value)
+    return O.isSome(found) ? found.value : value
+  }
+
+// Both stored versions used the original vocabulary. Only their discriminants change; prompts, notes, filters,
+// search text and Undo's previous view keep their bytes.
+const normalizeStoredConversation = (value: unknown): unknown =>
+  P.isReadonlyObject(value) && A.isArray(value.entries)
+    ? {
+        ...value,
+        entries: A.map(value.entries, (entry) => {
+          if (!P.isReadonlyObject(entry)) return entry
+          const { answeredBy, applied } = entry
+          return {
+            ...entry,
+            outcome: word(outcomes)(entry.outcome),
+            answeredBy:
+              P.isReadonlyObject(answeredBy) && answeredBy.provider === "openrouter"
+                ? { ...answeredBy, provider: "OpenRouter" }
+                : answeredBy,
+            applied: A.isArray(applied)
+              ? A.map(applied, (one) => {
+                  if (!P.isReadonlyObject(one) || !P.isReadonlyObject(one.change)) return one
+                  const { change } = one
+                  const kind = word(changes)(change.kind)
+                  return {
+                    ...one,
+                    change:
+                      kind === "Sort"
+                        ? { ...change, kind, direction: word(directions)(change.direction) }
+                        : kind === "Clear"
+                          ? { ...change, kind, what: word(parts)(change.what) }
+                          : { ...change, kind }
+                  }
+                })
+              : applied
+          }
+        })
+      }
+    : value
+
+const decode = (text: string): O.Option<Conversation> =>
+  O.flatMap(O.map(decodeJson(text), normalizeStoredConversation), (saved) =>
+    O.orElse(decodeV2(saved), () => decodeV1(saved))
+  )
 const encode = S.encodeOption(S.fromJsonString(Conversation))
 
 // The global `localStorage`, as this module has always read it (the same storage as `window.localStorage`).

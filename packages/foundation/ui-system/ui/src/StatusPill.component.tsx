@@ -9,13 +9,13 @@ import { cn } from "cn"
 import type * as React from "react"
 
 const tones = {
-  success: "bg-success text-success-foreground",
-  warning: "bg-warning text-warning-foreground",
-  danger: "bg-danger text-danger-foreground",
-  info: "bg-info text-info-foreground",
-  neutral: "bg-secondary text-secondary-foreground",
+  Success: "bg-success text-success-foreground",
+  Warning: "bg-warning text-warning-foreground",
+  Danger: "bg-danger text-danger-foreground",
+  Info: "bg-info text-info-foreground",
+  Neutral: "bg-secondary text-secondary-foreground",
   // For "Draft" and anything not yet decided: outlined, no fill.
-  outline: "border border-input bg-transparent text-foreground"
+  Outline: "border border-input bg-transparent text-foreground"
 } as const
 
 export type Tone = keyof typeof tones

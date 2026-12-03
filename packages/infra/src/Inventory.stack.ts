@@ -68,8 +68,8 @@ const settingFrom =
   <A>(read: (variable: string) => Config.Config<O.Option<A>>) =>
   (source: PlanSource) =>
     PlanSource.match(source, {
-      nowhere: () => Config.succeed(O.none<A>()),
-      environment: ({ variable }) => read(variable)
+      Nowhere: () => Config.succeed(O.none<A>()),
+      Environment: ({ variable }) => read(variable)
     })
 
 const signUpFrom = settingFrom(signUpListOf)
@@ -153,7 +153,7 @@ export const inventory = Effect.gen(function* () {
   // Decision I3: minted once and kept in Alchemy's state. Losing the state signs every person out. A personal stage
   // takes the one it is given (`GivenSignInSecret`), so its state, kept in memory but for the database's record, never
   // has to keep one; a deployed stage never takes one given.
-  const givenSecret = StagePlan.guards.personal(plan) ? yield* GivenSignInSecret : O.none()
+  const givenSecret = StagePlan.guards.Personal(plan) ? yield* GivenSignInSecret : O.none()
   const signInSecret = O.isSome(givenSecret)
     ? givenSecret.value
     : (yield* Alchemy.Random("SignInSecret", { bytes: 32 })).text
@@ -178,8 +178,8 @@ export const inventory = Effect.gen(function* () {
   // collector their environment names; with no address, and on every other stage, no destination is declared. The
   // site and model Workers export their own spans, logs and metrics to the same collector by the same rule.
   const [collectorAddress, collectorHeader] = yield* TelemetrySource.match(plan.telemetry, {
-    nowhere: () => Config.succeed([O.none<string>(), O.none<Redacted.Redacted<string>>()] as const),
-    collector: ({ address, authorization }) => Config.all([textOf(address), secretOf(authorization)] as const)
+    Nowhere: () => Config.succeed([O.none<string>(), O.none<Redacted.Redacted<string>>()] as const),
+    Collector: ({ address, authorization }) => Config.all([textOf(address), secretOf(authorization)] as const)
   })
   const sendsTo = yield* Effect.fromResult(
     telemetryFor({
@@ -223,8 +223,8 @@ export const inventory = Effect.gen(function* () {
     readonly secret: O.Option<Output.Output<Redacted.Redacted<string>, never> | Redacted.Redacted<string>>
     readonly shown: string | Output.Output<string, never>
   } = yield* TestPassword.match(testPasswordOf(plan), {
-    none: () => Effect.succeed({ secret: O.none(), shown: "none: this stage has no test account" }),
-    minted: () =>
+    None: () => Effect.succeed({ secret: O.none(), shown: "none: this stage has no test account" }),
+    Minted: () =>
       Alchemy.Random("TestAccountPassword", { bytes: 12 }).pipe(
         Effect.map((minted) => ({
           secret: O.some(minted.text),
@@ -235,7 +235,7 @@ export const inventory = Effect.gen(function* () {
               : Output.map(minted.text, Redacted.value)
         }))
       ),
-    given: () =>
+    Given: () =>
       secretOf(previewPasswordVariable).pipe(
         Effect.flatMap((given) => Effect.fromResult(givenTestPassword({ stage: plan.stage, given }))),
         Effect.map((password) => ({ secret: O.some(password), shown: "the one every preview shares; never shown" }))
@@ -258,7 +258,7 @@ export const inventory = Effect.gen(function* () {
   // A personal stage that keeps its data names its two Workers itself, so a restart of `bun run dev` finds the
   // Durable Objects' records on disk where the last start left them (their folders are named after the Worker); any
   // other stage keeps the names Alchemy makes.
-  const personal = StagePlan.guards.personal(plan)
+  const personal = StagePlan.guards.Personal(plan)
   const previewBuild = personal && dev && (yield* ServeProductionBuild)
   const kept = personal ? yield* KeptAcrossRestarts : false
   const localSettings = personal ? yield* GivenLocalSettings : {}
@@ -291,8 +291,8 @@ export const inventory = Effect.gen(function* () {
         logs: { enabled: true, invocationLogs: true, headSamplingRate, destinations: [to.logs] }
       })
     }),
-    workersDev: plan.address.at === "workersDev",
-    ...(plan.address.at === "hostname" ? { domain: { name: plan.address.hostname, zoneName: plan.address.zone } } : {}),
+    workersDev: plan.address.at === "WorkersDev",
+    ...(plan.address.at === "Hostname" ? { domain: { name: plan.address.hostname, zoneName: plan.address.zone } } : {}),
     // One Access application of the Worker's own, made and removed with it: the address and its version previews
     // ask for a login first, and only the named emails pass.
     ...O.match(mayOpen, {

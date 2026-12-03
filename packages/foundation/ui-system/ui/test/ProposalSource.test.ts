@@ -35,8 +35,8 @@ describe("proposal attribution", () => {
 
   it.each([
     [{}, "Suggested"],
-    [{ by: "rule" }, "Rule"],
-    [{ by: "model", confidence: "low" }, "Model · Low"]
+    [{ by: "Rule" }, "Rule"],
+    [{ by: "Model", confidence: "Low" }, "Model · Low"]
   ] satisfies ReadonlyArray<readonly [ProposalAttribution.Encoded, string]>)(
     "formats the reason from %j",
     (input, expected) => {
@@ -46,13 +46,13 @@ describe("proposal attribution", () => {
 
   it.each([
     [{}, "Suggestion"],
-    [{ confidence: "high" }, "Suggestion, high confidence"],
-    [{ by: "rule" }, "Rule"],
-    [{ by: "rule", confidence: "high" }, "Rule"],
-    [{ by: "rule", confidence: "low" }, "Rule, low confidence"],
-    [{ by: "person", confidence: "low" }, "You"],
-    [{ by: "model" }, "Model's suggestion"],
-    [{ by: "model", confidence: "medium" }, "Model's suggestion, medium confidence"]
+    [{ confidence: "High" }, "Suggestion, high confidence"],
+    [{ by: "Rule" }, "Rule"],
+    [{ by: "Rule", confidence: "High" }, "Rule"],
+    [{ by: "Rule", confidence: "Low" }, "Rule, low confidence"],
+    [{ by: "Person", confidence: "Low" }, "You"],
+    [{ by: "Model" }, "Model's suggestion"],
+    [{ by: "Model", confidence: "Medium" }, "Model's suggestion, medium confidence"]
   ] satisfies ReadonlyArray<readonly [ProposalAttribution.Encoded, string]>)(
     "leads the Why answer from %j",
     (input, expected) => {

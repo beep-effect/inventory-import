@@ -184,7 +184,7 @@ describe("saying a failure", () => {
   it("says who is not signed in by its cause: another member in this browser reads as such, no session as before", () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined)
     expect(
-      sayError(NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}), cause: "another member" }), {
+      sayError(NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}), cause: "AnotherMember" }), {
         fields: {}
       })
     ).toEqual({
@@ -200,13 +200,13 @@ describe("saying a failure", () => {
 
   it("says the records not reached by the step that failed: nothing loaded for a read, nothing saved for a write", () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined)
-    expect(sayError(StorageUnavailable.make({ during: "read" }), { fields: {} })).toEqual({
+    expect(sayError(StorageUnavailable.make({ during: "Read" }), { fields: {} })).toEqual({
       title: "The records could not be reached",
       sentence: "Nothing could be loaded just now. Try again in a moment.",
       problems: [],
       reference: O.none()
     })
-    expect(sayError(StorageUnavailable.make({ during: "write" }), { fields: {} })).toEqual({
+    expect(sayError(StorageUnavailable.make({ during: "Write" }), { fields: {} })).toEqual({
       title: "The records could not be reached",
       sentence: "Nothing was saved. Try again in a moment.",
       problems: [],

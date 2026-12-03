@@ -34,40 +34,57 @@ export declare namespace IdentityRule {
  * @category schemas
  */
 export const DeclarationKind = LiteralKit([
-  "class",
-  "tagged-class",
-  "error",
-  "opaque",
-  "schema-export",
-  "schema-local",
-  "service",
-  "reference",
-  "request-context",
-  "middleware",
-  "block",
-  "check",
-  "factory"
+  "Class",
+  "TaggedClass",
+  "Error",
+  "Opaque",
+  "SchemaExport",
+  "SchemaLocal",
+  "Service",
+  "Reference",
+  "RequestContext",
+  "Middleware",
+  "Block",
+  "Check",
+  "Factory"
 ]).pipe($I.annoteSchema("DeclarationKind", { description: "What declares a name: a class, a schema, a key, a block" }))
 
 /** One kind of declaration. */
 export type DeclarationKind = typeof DeclarationKind.Type
 
+/** The names the identity law uses in its diagnostics. */
+export const declarationLabel: Readonly<Record<DeclarationKind, string>> = {
+  Class: "class",
+  TaggedClass: "tagged-class",
+  Error: "error",
+  Opaque: "opaque",
+  SchemaExport: "schema-export",
+  SchemaLocal: "schema-local",
+  Service: "service",
+  Reference: "reference",
+  RequestContext: "request-context",
+  Middleware: "middleware",
+  Block: "block",
+  Check: "check",
+  Factory: "factory"
+}
+
 /** `DeclarationKind` as it is written. */
 export declare namespace DeclarationKind {
   export type Encoded =
-    | "class"
-    | "tagged-class"
-    | "error"
-    | "opaque"
-    | "schema-export"
-    | "schema-local"
-    | "service"
-    | "request-context"
-    | "reference"
-    | "middleware"
-    | "block"
-    | "check"
-    | "factory"
+    | "Class"
+    | "TaggedClass"
+    | "Error"
+    | "Opaque"
+    | "SchemaExport"
+    | "SchemaLocal"
+    | "Service"
+    | "RequestContext"
+    | "Reference"
+    | "Middleware"
+    | "Block"
+    | "Check"
+    | "Factory"
 }
 
 /**
@@ -76,7 +93,7 @@ export declare namespace DeclarationKind {
  *
  * @category schemas
  */
-export const Naming = LiteralKit(["composer", "old-composer", "literal", "none"]).pipe(
+export const Naming = LiteralKit(["Composer", "OldComposer", "Literal", "None"]).pipe(
   $I.annoteSchema("Naming", { description: "Where a declaration's name comes from" })
 )
 
@@ -85,7 +102,7 @@ export type Naming = typeof Naming.Type
 
 /** `Naming` as it is written. */
 export declare namespace Naming {
-  export type Encoded = "composer" | "old-composer" | "literal" | "none"
+  export type Encoded = "Composer" | "OldComposer" | "Literal" | "None"
 }
 
 /**
@@ -93,7 +110,7 @@ export declare namespace Naming {
  *
  * @category schemas
  */
-export const Described = LiteralKit(["literal", "computed", "missing"]).pipe(
+export const Described = LiteralKit(["Literal", "Computed", "Missing"]).pipe(
   $I.annoteSchema("Described", { description: "Whether a declaration carries a description, and how it is written" })
 )
 
@@ -102,7 +119,7 @@ export type Described = typeof Described.Type
 
 /** `Described` as it is written. */
 export declare namespace Described {
-  export type Encoded = "literal" | "computed" | "missing"
+  export type Encoded = "Literal" | "Computed" | "Missing"
 }
 
 /** One declaration the file makes, as the census counts it. */

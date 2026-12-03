@@ -29,7 +29,7 @@ export const confirmPlanPiece = sqliteTable(
       columns: [t.organizationId, t.commandId],
       foreignColumns: [confirmPlan.organizationId, confirmPlan.commandId]
     }).onDelete("cascade"),
-    check("confirmPlanPiece_kind_known", sql`${t.kind} IN ('rows', 'replacements')`),
+    check("confirmPlanPiece_kind_known", sql`${t.kind} IN ('Rows', 'Replacements')`),
     check("confirmPlanPiece_position_count", sql`${t.position} >= 0`)
   ]
 )

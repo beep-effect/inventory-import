@@ -30,35 +30,35 @@ export const problemKinds: ReadonlyArray<ProblemKind> = [
   ProblemKind.make({
     id: "unit",
     label: "Unknown unit",
-    tone: "decision",
+    tone: "Decision",
     help: O.some("The unit is not on your unit list."),
     fixable: true
   }),
   ProblemKind.make({
     id: "cost",
     label: "No cost",
-    tone: "blocker",
+    tone: "Blocker",
     help: O.some("Each needs a cost before it can be imported."),
     fixable: true
   }),
   ProblemKind.make({
     id: "copy",
     label: "Same SKU",
-    tone: "decision",
+    tone: "Decision",
     help: O.some("Two different rows share a SKU. Give one a new SKU, or leave one out."),
     fixable: true
   }),
   ProblemKind.make({
     id: "below",
     label: "Below zero",
-    tone: "blocker",
+    tone: "Blocker",
     help: O.some("Stock cannot be below zero. Type the count."),
     fixable: true
   }),
   ProblemKind.make({
     id: "name",
     label: "No name",
-    tone: "blocker",
+    tone: "Blocker",
     help: O.some("No name in the file. The SKU is offered as the name."),
     fixable: true
   })
@@ -67,10 +67,10 @@ export const problemKinds: ReadonlyArray<ProblemKind> = [
 const units = ["pcs", "kg", "m", "L"] as const
 
 const matched: {
-  (samples: ReadonlyArray<string>, by: "name" | "model"): (source: string) => ColumnMatch.Matched
-  (source: string, samples: ReadonlyArray<string>, by: "name" | "model"): ColumnMatch.Matched
-} = dual(3, (source: string, samples: ReadonlyArray<string>, by: "name" | "model"): ColumnMatch.Matched =>
-  ColumnMatch.cases.matched.make({ source, by, samples })
+  (samples: ReadonlyArray<string>, by: "Name" | "Model"): (source: string) => ColumnMatch.Matched
+  (source: string, samples: ReadonlyArray<string>, by: "Name" | "Model"): ColumnMatch.Matched
+} = dual(3, (source: string, samples: ReadonlyArray<string>, by: "Name" | "Model"): ColumnMatch.Matched =>
+  ColumnMatch.cases.Matched.make({ source, by, samples })
 )
 
 export const columns: ReadonlyArray<ReviewColumn> = [
@@ -78,10 +78,10 @@ export const columns: ReadonlyArray<ReviewColumn> = [
     display: identity,
     id: "name",
     label: "Item",
-    size: "fill",
+    size: "Fill",
     width: O.some(200),
     core: true,
-    match: O.some(matched("Item name", ["Flat bar 40 × 5", "Hex bolt M8 × 30", "Weld wire 0.9 mm"], "name"))
+    match: O.some(matched("Item name", ["Flat bar 40 × 5", "Hex bolt M8 × 30", "Weld wire 0.9 mm"], "Name"))
   }),
   ReviewColumn.make({
     display: identity,
@@ -92,14 +92,14 @@ export const columns: ReadonlyArray<ReviewColumn> = [
     label: "SKU",
     core: true,
     under: true,
-    match: O.some(matched("SKU", ["FB-40-5", "HB-M8-30", "WW-09"], "name"))
+    match: O.some(matched("SKU", ["FB-40-5", "HB-M8-30", "WW-09"], "Name"))
   }),
   ReviewColumn.make({
     display: identity,
     id: "category",
     facet: true,
     label: "Category",
-    match: O.some(matched("Group", ["Bar", "Fasteners", "Welding"], "model"))
+    match: O.some(matched("Group", ["Bar", "Fasteners", "Welding"], "Model"))
   }),
   ReviewColumn.make({
     display: identity,
@@ -107,7 +107,7 @@ export const columns: ReadonlyArray<ReviewColumn> = [
     label: "Unit",
     core: true,
     priority: O.some(2),
-    match: O.some(matched("UOM", ["m", "PCS", "kg"], "name"))
+    match: O.some(matched("UOM", ["m", "PCS", "kg"], "Name"))
   }),
   ReviewColumn.make({
     display: identity,
@@ -116,7 +116,7 @@ export const columns: ReadonlyArray<ReviewColumn> = [
     label: "On hand",
     align: O.some("right"),
     core: true,
-    match: O.some(matched("Qty on hand", ["120", "1,200", "45"], "name"))
+    match: O.some(matched("Qty on hand", ["120", "1,200", "45"], "Name"))
   }),
   ReviewColumn.make({
     display: identity,
@@ -124,14 +124,14 @@ export const columns: ReadonlyArray<ReviewColumn> = [
     hidden: true,
     label: "Reorder at",
     align: O.some("right"),
-    match: O.some(matched("Reorder point", ["20", "200", "10"], "name"))
+    match: O.some(matched("Reorder point", ["20", "200", "10"], "Name"))
   }),
   ReviewColumn.make({
     display: identity,
     id: "cost",
     label: "Cost",
     align: O.some("right"),
-    match: O.some(matched("Unit cost", ["$4.85", "$0.18", "$3.40"], "name"))
+    match: O.some(matched("Unit cost", ["$4.85", "$0.18", "$3.40"], "Name"))
   }),
   ReviewColumn.make({
     display: identity,
@@ -139,7 +139,7 @@ export const columns: ReadonlyArray<ReviewColumn> = [
     facet: true,
     context: true,
     label: "Supplier",
-    match: O.some(matched("Vendor", ["Harlow Steel", "Tri-County Fasteners", "Weldcraft Supply"], "model"))
+    match: O.some(matched("Vendor", ["Harlow Steel", "Tri-County Fasteners", "Weldcraft Supply"], "Model"))
   }),
   ReviewColumn.make({
     display: identity,
@@ -147,7 +147,7 @@ export const columns: ReadonlyArray<ReviewColumn> = [
     code: true,
     hidden: true,
     label: "Bin",
-    match: O.some(matched("Bin", ["A-04", "C-11", "D-02"], "name"))
+    match: O.some(matched("Bin", ["A-04", "C-11", "D-02"], "Name"))
   }),
   ReviewColumn.make({
     display: identity,
@@ -156,7 +156,7 @@ export const columns: ReadonlyArray<ReviewColumn> = [
     label: "Lead time",
     unit: O.some("days"),
     align: O.some("right"),
-    match: O.some(matched("Lead time (days)", ["5", "3", "7"], "name"))
+    match: O.some(matched("Lead time (days)", ["5", "3", "7"], "Name"))
   })
 ]
 
@@ -166,7 +166,7 @@ export const columnsUnmatched: ReadonlyArray<ReviewColumn> = A.map(columns, (col
     ? {
         ...column,
         match: O.some(
-          ColumnMatch.cases.unmatched.make({
+          ColumnMatch.cases.Unmatched.make({
             candidates: [
               ColumnCandidate.make({ source: "UOM", samples: ["m", "PCS", "kg"] }),
               ColumnCandidate.make({ source: "Pack", samples: ["bundle", "box 100", "spool"] })
@@ -474,21 +474,21 @@ const rankOf = (position: number): number => (position * 7) % block
 
 /** What a row of the block is: clean, or the one kind of mess it carries. */
 const $I = $ReviewId.create("fabricationFixture")
-const Role = LiteralKit(["each", "length", "cost", "copyA", "copyB", "below", "name", "kg", "pcs", "clean"]).pipe(
+const Role = LiteralKit(["Each", "Length", "Cost", "CopyA", "CopyB", "Below", "Name", "Kg", "Pcs", "Clean"]).pipe(
   $I.annoteSchema("Role", { description: "The row roles used to assign examples of clean stock, fixes, and problems" })
 )
 type Role = typeof Role.Type
 
 const roleOf = (rank: number): Role => {
-  if (rank < 9) return "each"
-  if (rank < 12) return "length"
-  if (rank < 21) return "cost"
-  if (rank < 29) return rank % 2 === 1 ? "copyA" : "copyB"
-  if (rank < 36) return "below"
-  if (rank < 42) return "name"
-  if (rank < 50) return "kg"
-  if (rank < 59) return "pcs"
-  return "clean"
+  if (rank < 9) return "Each"
+  if (rank < 12) return "Length"
+  if (rank < 21) return "Cost"
+  if (rank < 29) return rank % 2 === 1 ? "CopyA" : "CopyB"
+  if (rank < 36) return "Below"
+  if (rank < 42) return "Name"
+  if (rank < 50) return "Kg"
+  if (rank < 59) return "Pcs"
+  return "Clean"
 }
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" })
@@ -498,8 +498,8 @@ const eachFix = (from: string): Fix =>
   Fix.make({
     column: "unit",
     to: "pcs",
-    by: O.some("rule"),
-    confidence: O.some("high"),
+    by: O.some("Rule"),
+    confidence: O.some("High"),
     kind: "unit",
     group: O.some("unit:each"),
     why: { basis: `"${from}" means each: one piece.`, detail: O.some("Matched against your unit list: pcs, kg, m, L.") }
@@ -508,8 +508,8 @@ const eachFix = (from: string): Fix =>
 const lengthFix: Fix = Fix.make({
   column: "unit",
   to: "pcs",
-  by: O.some("model"),
-  confidence: O.some("low"),
+  by: O.some("Model"),
+  confidence: O.some("Low"),
   kind: "unit",
   group: O.some("unit:length"),
   why: {
@@ -523,8 +523,8 @@ const caseFix = (to: "kg" | "pcs"): Fix =>
   Fix.make({
     column: "unit",
     to,
-    by: O.some("rule"),
-    confidence: O.some("high"),
+    by: O.some("Rule"),
+    confidence: O.some("High"),
     kind: "unit",
     group: O.some(`unit:case:${to}`),
     why: { basis: `The same unit as ${to}, spelled another way.` }
@@ -549,14 +549,14 @@ export function makeRows(input: {
   for (let position = 0; position < input.size; position += 1) {
     const rank = rankOf(position % block)
     const lot = Math.floor(position / block)
-    const role: Role = input.clean === true ? "clean" : roleOf(rank)
+    const role: Role = input.clean === true ? "Clean" : roleOf(rank)
     // The role picks the kind of item so the mess is believable: bolts counted "each", bar bought in "lengths".
     const pool =
-      role === "each" || role === "pcs"
+      role === "Each" || role === "Pcs"
         ? A.filter(cycling, (family) => family.unit === "pcs")
-        : role === "length"
+        : role === "Length"
           ? A.filter(cycling, (family) => family.unit === "m")
-          : role === "kg"
+          : role === "Kg"
             ? A.filter(cycling, (family) => family.unit === "kg")
             : cycling
     const family = A.match(pool, {
@@ -589,58 +589,58 @@ export function makeRows(input: {
     let applied: ReadonlyArray<Fix> = []
     // Ranks pair up (21 with 22, 23 with 24, ...): the later row repeats the earlier row's SKU.
     const copy = (): void => {
-      const otherRank = role === "copyA" ? rank + 1 : rank - 1
+      const otherRank = role === "CopyA" ? rank + 1 : rank - 1
       const otherPosition = lot * block + ((otherRank * 51) % block)
       if (otherPosition >= input.size) return
       problem = Problem.makeOption({
         kind: "copy",
-        answer: { kind: "type", column: "sku" },
+        answer: { kind: "Type", column: "sku" },
         ask: O.some("Type a new SKU"),
         rivals: O.some([`r${otherPosition + 1}`])
       })
     }
     Role.match(role, {
-      each: () => {
+      Each: () => {
         cells.unit = rank < 6 ? "ea" : "each"
         problem = Problem.makeOption({
           kind: "unit",
-          answer: { kind: "fix", column: O.some("unit"), fix: eachFix(cells.unit) }
+          answer: { kind: "Fix", column: O.some("unit"), fix: eachFix(cells.unit) }
         })
       },
-      length: () => {
+      Length: () => {
         cells.unit = "length"
-        problem = Problem.makeOption({ kind: "unit", answer: { kind: "fix", column: O.some("unit"), fix: lengthFix } })
+        problem = Problem.makeOption({ kind: "unit", answer: { kind: "Fix", column: O.some("unit"), fix: lengthFix } })
       },
-      cost: () => {
+      Cost: () => {
         cells.cost = ""
         problem = Problem.makeOption({
           kind: "cost",
-          answer: { kind: "type", column: "cost" },
+          answer: { kind: "Type", column: "cost" },
           ask: O.some("Type a cost")
         })
       },
-      copyA: copy,
-      copyB: copy,
-      below: () => {
+      CopyA: copy,
+      CopyB: copy,
+      Below: () => {
         cells.onHand = `-${(position % 9) + 3}`
         problem = Problem.makeOption({
           kind: "below",
-          answer: { kind: "type", column: "onHand" },
+          answer: { kind: "Type", column: "onHand" },
           ask: O.some("Type the count")
         })
       },
-      name: () => {
+      Name: () => {
         cells.name = ""
         problem = Problem.makeOption({
           kind: "name",
           answer: {
-            kind: "fix",
+            kind: "Fix",
             column: O.some("name"),
             fix: Fix.make({
               column: "name",
               to: cells.sku,
-              by: O.some("rule"),
-              confidence: O.some("medium"),
+              by: O.some("Rule"),
+              confidence: O.some("Medium"),
               kind: "name",
               why: {
                 basis: "The file has no name for this row.",
@@ -650,15 +650,15 @@ export function makeRows(input: {
           }
         })
       },
-      kg: () => {
+      Kg: () => {
         cells.unit = rank < 47 ? "KG" : "Kgs"
         applied = [caseFix("kg")]
       },
-      pcs: () => {
+      Pcs: () => {
         cells.unit = rank < 56 ? "PCS" : "Pcs."
         applied = [caseFix("pcs")]
       },
-      clean: () => undefined
+      Clean: () => undefined
     })
     if (input.withoutUnit === true) {
       cells.unit = ""
@@ -704,7 +704,7 @@ export function makeRows(input: {
         ? ReviewRow.withProblem(
             row,
             O.map(ReviewRow.problemOf(row), (problem) =>
-              Problem.make({ ...problem, answer: { kind: "fix", column: Problem.columnOf(problem), fix } })
+              Problem.make({ ...problem, answer: { kind: "Fix", column: Problem.columnOf(problem), fix } })
             )
           )
         : row
@@ -733,8 +733,8 @@ const weakNameFix = (input: { readonly line: number; readonly to: string; readon
   Fix.make({
     column: "name",
     to: input.to,
-    by: O.some("model"),
-    confidence: O.some("low"),
+    by: O.some("Model"),
+    confidence: O.some("Low"),
     kind: "name",
     why: {
       basis: `Name is empty on row ${input.line}; its description says "${input.description}", and the name uses words that are not in it.`
@@ -745,7 +745,7 @@ const weakNameFix = (input: { readonly line: number; readonly to: string; readon
 export const guessedNameKind: ProblemKind = ProblemKind.make({
   id: "guessedName",
   label: "No name",
-  tone: "blocker",
+  tone: "Blocker",
   help: O.some("No name in the file. The model's guess is not backed by the description: type the name."),
   fixable: true
 })
@@ -768,7 +768,7 @@ export const weakNameRows: ReadonlyArray<ReviewRow> = A.map(
       standing: ReviewRow.standingOf(
         Problem.makeOption({
           kind: guessedNameKind.id,
-          answer: { kind: "fix", column: O.some("name"), fix: weakNameFix({ line, to, description }) }
+          answer: { kind: "Fix", column: O.some("name"), fix: weakNameFix({ line, to, description }) }
         })
       )
     })
@@ -781,13 +781,13 @@ export function recheck(input: {
 }): O.Option<Problem> {
   const { cells } = input
   if (O.match(R.get(cells, "name"), { onNone: () => true, onSome: (name) => Str.isEmpty(ReviewText.comparison(name)) }))
-    return Problem.makeOption({ kind: "name", answer: { kind: "type", column: "name" } })
+    return Problem.makeOption({ kind: "name", answer: { kind: "Type", column: "name" } })
   if (!O.exists(R.get(cells, "unit"), (unit) => A.some(units, (known) => known === unit)))
-    return Problem.makeOption({ kind: "unit", answer: { kind: "type", column: "unit" } })
+    return Problem.makeOption({ kind: "unit", answer: { kind: "Type", column: "unit" } })
   if (!O.exists(R.get(cells, "cost"), (cost) => /^\$?\d[\d,]*(\.\d+)?$/.test(ReviewText.comparison(cost))))
-    return Problem.makeOption({ kind: "cost", answer: { kind: "type", column: "cost" } })
+    return Problem.makeOption({ kind: "cost", answer: { kind: "Type", column: "cost" } })
   if (O.exists(R.get(cells, "onHand"), (onHand) => Str.startsWith("-")(ReviewText.comparison(onHand))))
-    return Problem.makeOption({ kind: "below", answer: { kind: "type", column: "onHand" } })
+    return Problem.makeOption({ kind: "below", answer: { kind: "Type", column: "onHand" } })
   return O.none()
 }
 
@@ -796,32 +796,32 @@ export const activity = (rows: number): Activity =>
     steps: [
       {
         id: "read",
-        by: "read",
+        by: "Read",
         label: `Read ${whole.format(rows)} rows and 10 columns`,
         detail: O.some("items.csv, first sheet, header on line 1")
       },
       {
         id: "match",
-        by: "rule",
+        by: "Rule",
         label: "Matched 8 columns by name",
         detail: O.some("Exact after trimming case and spaces")
       },
       {
         id: "match-model",
-        by: "model",
+        by: "Model",
         label: "Matched 2 columns by meaning",
         detail: O.some("Group → Category, Vendor → Supplier")
       },
-      { id: "fix", by: "rule", label: "Applied 17 spelling fixes", detail: O.some("KG, Kgs → kg · PCS, Pcs. → pcs") },
+      { id: "fix", by: "Rule", label: "Applied 17 spelling fixes", detail: O.some("KG, Kgs → kg · PCS, Pcs. → pcs") },
       {
         id: "flag",
-        by: "rule",
+        by: "Rule",
         label: "Flagged 42 rows",
         detail: O.some("Unit, cost, SKU, stock level and name checks")
       },
       {
         id: "propose",
-        by: "model",
+        by: "Model",
         label: "Guessed a unit for 3 rows",
         detail: O.some("length → pcs or m, low confidence: left for you to choose")
       }

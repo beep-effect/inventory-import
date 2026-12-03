@@ -13,7 +13,7 @@ import { $ReviewId } from "../../internal/identity.ts"
 const $I = $ReviewId.create("ReviewRegion")
 
 /** The views of the rows a person can pick: each status, the rows the rules fixed, and all of them. */
-export const FilterId = LiteralKit([...RowStatus.literals, "auto", "all"]).pipe(
+export const FilterId = LiteralKit([...RowStatus.literals, "Auto", "All"]).pipe(
   $I.annoteSchema("FilterId", { description: "A view of the rows: a status, the rows the rules fixed, or all" })
 )
 
@@ -21,5 +21,5 @@ export const FilterId = LiteralKit([...RowStatus.literals, "auto", "all"]).pipe(
 export type FilterId = typeof FilterId.Type
 /** The encoded value of `FilterId`, written out. */
 export declare namespace FilterId {
-  export type Encoded = "needs" | "cannot" | "ready" | "out" | "stored" | "auto" | "all"
+  export type Encoded = "Needs" | "Cannot" | "Ready" | "Out" | "Stored" | "Auto" | "All"
 }

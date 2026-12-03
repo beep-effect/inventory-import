@@ -30,6 +30,7 @@ import {
   rootOf,
   textOf
 } from "./identitySyntax.ts"
+import { syntaxNodeTypes } from "./tryCode.ts"
 
 /** Resolves the operation that follows a naming annotation to its defining module. */
 export const preservesName = (at: {
@@ -89,12 +90,12 @@ export const blockMakers: ReadonlyArray<string> = [
 
 /** The schema class makers whose first call takes the identifier, and where the second call keeps the record. */
 export const classMakers: Readonly<Record<string, { readonly kind: DeclarationKind; readonly record: number }>> = {
-  Class: { kind: "class", record: 1 },
-  Error: { kind: "error", record: 1 },
-  ErrorClass: { kind: "class", record: 1 },
-  TaggedClass: { kind: "tagged-class", record: 2 },
-  TaggedError: { kind: "error", record: 2 },
-  TaggedErrorClass: { kind: "error", record: 2 }
+  Class: { kind: "Class", record: 1 },
+  Error: { kind: "Error", record: 1 },
+  ErrorClass: { kind: "Class", record: 1 },
+  TaggedClass: { kind: "TaggedClass", record: 2 },
+  TaggedError: { kind: "Error", record: 2 },
+  TaggedErrorClass: { kind: "Error", record: 2 }
 }
 
 /** The checks that take an annotation record as their last argument. */
@@ -167,11 +168,11 @@ export interface Slot {
 }
 
 export const unnamed: Slot = {
-  naming: "none",
+  naming: "None",
   given: O.none(),
   node: O.none(),
   nameNode: O.none(),
-  described: "missing"
+  described: "Missing"
 }
 
 /** The last segment of a hand-written identifier or key: `Answerer` of `@inventory/catalog-domain/Answer/Answerer`. */
@@ -181,17 +182,17 @@ export const lastSegment = (text: string): string =>
 /** Whether a record says what it is. */
 export const describedIn = (record: O.Option<Node>): Described =>
   O.match(record, {
-    onNone: () => "missing",
+    onNone: () => "Missing",
     onSome: (node) => {
-      if (node.type !== "ObjectExpression") return "computed"
+      if (node.type !== "ObjectExpression") return "Computed"
       const last = A.findLast(list(node, "properties"), (property) => {
         const name = propertyName(property)
         return O.isNone(name) || name.value === "description"
       })
-      if (O.isNone(last)) return "missing"
-      if (!O.contains(propertyName(last.value), "description")) return "computed"
+      if (O.isNone(last)) return "Missing"
+      if (!O.contains(propertyName(last.value), "description")) return "Computed"
       const literal = O.flatMap(bareAt(last.value, "value"), textOf)
-      return O.exists(literal, (text) => Str.isNonEmpty(Str.trim(text))) ? "literal" : "computed"
+      return O.exists(literal, (text) => Str.isNonEmpty(Str.trim(text))) ? "Literal" : "Computed"
     }
   })
 
@@ -200,7 +201,7 @@ export const recordSlot = (record: Node): Slot =>
   O.match(O.flatMap(O.flatMap(propertyIn(record, "identifier"), bareAt("value")), textOf), {
     onNone: () => ({ ...unnamed, described: describedIn(O.some(record)) }),
     onSome: (text) => ({
-      naming: "literal",
+      naming: "Literal",
       given: O.some(lastSegment(text)),
       node: O.some(record),
       nameNode: O.flatMap(propertyIn(record, "identifier"), bareAt("value")),
@@ -281,7 +282,7 @@ export const slotOf: {
   if (O.isSome(application)) {
     const nameNode = argumentAt(at, 0)
     return {
-      naming: "composer",
+      naming: "Composer",
       given: O.flatMap(nameNode, textOf),
       node: O.some(at),
       nameNode,
@@ -292,16 +293,16 @@ export const slotOf: {
   if (O.isSome(verb)) {
     const nameNode = nameArgumentOf({ call: at, verb: verb.value })
     return {
-      naming: "composer",
+      naming: "Composer",
       given: O.flatMap(nameNode, textOf),
       node: O.some(at),
       nameNode,
-      described: verb.value === "id" ? "missing" : describedIn(recordArgumentOf({ call: at, verb: verb.value }))
+      described: verb.value === "id" ? "Missing" : describedIn(recordArgumentOf({ call: at, verb: verb.value }))
     }
   }
   if (at.type === "TaggedTemplateExpression" && O.exists(rootOf(at), isOldComposer)) {
     const quasi = O.flatMap(field(at, "quasi"), textOf)
-    return { naming: "old-composer", given: quasi, node: O.some(at), nameNode: O.none(), described: "missing" }
+    return { naming: "OldComposer", given: quasi, node: O.some(at), nameNode: O.none(), described: "Missing" }
   }
   if (at.type === "CallExpression" && O.exists(rootOf(at), isOldComposer)) {
     const verbName = O.flatMap(bareAt(at, "callee"), (callee) =>
@@ -309,7 +310,7 @@ export const slotOf: {
     )
     if (O.exists(verbName, (name) => A.contains(oldVerbs, name)))
       return {
-        naming: "old-composer",
+        naming: "OldComposer",
         given: O.flatMap(argumentAt(at, 0), textOf),
         node: O.some(at),
         nameNode: argumentAt(at, 0),
@@ -319,11 +320,11 @@ export const slotOf: {
   const text = textOf(at)
   if (O.isSome(text))
     return {
-      naming: "literal",
+      naming: "Literal",
       given: O.some(lastSegment(text.value)),
       node: O.some(at),
       nameNode: O.some(at),
-      described: "missing"
+      described: "Missing"
     }
   if (at.type === "ObjectExpression") return recordSlot(at)
   return unnamed
@@ -419,7 +420,7 @@ export const chainOf: {
       O.exists(HashMap.get(context.imports, name), (imported) => imported.namespace) || isComposer(name, context)
   )
   if (onModule) return { base: at, steps: [] }
-  const inner = object.type === "Identifier" ? { base: object, steps: [] } : chainOf(object, context)
+  const inner = object.type === syntaxNodeTypes.Identifier ? { base: object, steps: [] } : chainOf(object, context)
   if (O.contains(method, "pipe"))
     return { base: inner.base, steps: A.appendAll(inner.steps, A.map(args, stepOf(context))) }
   return {
@@ -449,7 +450,7 @@ export const isSchemaValue: {
   const literalKit =
     chain.base.type === "CallExpression" &&
     O.exists(O.flatMap(bareAt(chain.base, "callee"), identifierOf), (name) => name === "LiteralKit")
-  const named = A.some(chain.steps, (step) => step.slot.naming !== "none")
+  const named = A.some(chain.steps, (step) => step.slot.naming !== "None")
   const schemaStep = A.some(chain.steps, (step) =>
     O.exists(
       O.flatMap(
@@ -504,7 +505,7 @@ export const schemaMethods: ReadonlyArray<string> = [
 
 /** The naming of a chain: its outermost named step, and the steps after it. */
 export const namedIn = (chain: Chain): { readonly slot: Slot; readonly after: ReadonlyArray<Step> } => {
-  const index = A.findLastIndex(chain.steps, (step) => step.slot.naming !== "none")
+  const index = A.findLastIndex(chain.steps, (step) => step.slot.naming !== "None")
   return O.match(index, {
     onNone: () => ({
       slot: { ...unnamed, described: describedFromSteps(chain.steps) },
@@ -522,11 +523,11 @@ export const namedIn = (chain: Chain): { readonly slot: Slot; readonly after: Re
 
 /** A chain with no name may still say what it is: `.annotate({ description })`. */
 const describedFromSteps = (steps: ReadonlyArray<Step>): Described =>
-  A.some(steps, (step) => step.name === "annotate" && step.slot.described === "literal")
-    ? "literal"
-    : A.some(steps, (step) => step.name === "annotate" && step.slot.described === "computed")
-      ? "computed"
-      : "missing"
+  A.some(steps, (step) => step.name === "annotate" && step.slot.described === "Literal")
+    ? "Literal"
+    : A.some(steps, (step) => step.name === "annotate" && step.slot.described === "Computed")
+      ? "Computed"
+      : "Missing"
 
 /**
  * The relative path from a file to another, as IM-5 writes it inside a package: `./` or `../`, with the extension.

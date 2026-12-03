@@ -108,18 +108,18 @@ const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.
   )
   // The server refuses a chunk or a head over this size with the same words; saying it here sends nothing.
   if (stringify(head).length > maxChunkChars) {
-    return refuse(fileProblem.tooLong({ fileName: head.fileName, part: "headings" }))
+    return refuse(fileProblem.tooLong({ fileName: head.fileName, part: "Headings" }))
   }
   if (A.some(chunks, (chunk) => stringify(chunk).length > maxChunkChars)) {
-    return refuse(fileProblem.tooLong({ fileName: head.fileName, part: "cells" }))
+    return refuse(fileProblem.tooLong({ fileName: head.fileName, part: "Cells" }))
   }
   post(
     ReadMessage.Head({
       head,
       chunkSizes: A.map(chunks, (chunk) => chunk.length),
       workbook: Match.valueTags(table.format, {
-        xlsx: (format) => ({ sheets: format.sheets, chosen: format.chosen }),
-        csv: () => null
+        Xlsx: (format) => ({ sheets: format.sheets, chosen: format.chosen }),
+        Csv: () => null
       })
     })
   )

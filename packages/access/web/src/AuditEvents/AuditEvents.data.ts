@@ -9,6 +9,7 @@ import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 
 import type { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
+import { activityActionWord } from "@inventory/kernel/Activity"
 import { when } from "@inventory/ui/Dates.rules"
 import type { ListColumn } from "@inventory/ui/ListTable.component"
 
@@ -22,7 +23,7 @@ export const auditEventColumns: ReadonlyArray<ListColumn<AuditTrail[number]>> = 
     id: "action",
     label: "What",
     width: O.some(260),
-    value: O.some((event) => event.action),
+    value: O.some((event) => activityActionWord(event.action)),
     facet: true
   },
   {

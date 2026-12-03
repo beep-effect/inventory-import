@@ -69,17 +69,17 @@ const at = "2026-11-17T00:00:00.000Z"
 const org = "org_prairie"
 const upload = {
   by: dana,
-  action: "Uploaded a file",
+  action: "UploadedAFile",
   detail: "draft-rows.csv: 2 rows staged, nothing imported yet"
 } as const
 const reopened = {
   by: marcus,
-  action: "Reopened an import",
+  action: "ReopenedAnImport",
   detail: "draft-rows.csv: to fix the rows that were not imported"
 } as const
 const removed = {
   by: dana,
-  action: "Removed an import",
+  action: "RemovedAnImport",
   detail: "draft-rows.csv: 2 rows, every item it created had been taken back"
 } as const
 
@@ -119,7 +119,7 @@ const undoneStep = DecisionHistory.make({
   entry: DecisionStep.cases.Row.make({ ...firstStep, inForce: false, undone: true, undoneAt: 3, redo: true }),
   under: O.none()
 })
-const part = TakenBack.make({ rowId: rowThree, field: "uom", kind: "accept", matching: 1, group: O.some(2) })
+const part = TakenBack.make({ rowId: rowThree, field: "uom", kind: "Accept", matching: 1, group: O.some(2) })
 
 const scenario = (importId: ImportId) => {
   const draft: {
@@ -129,7 +129,7 @@ const scenario = (importId: ImportId) => {
     DraftWrite.make({
       importId,
       place: InputPlace.make({ stream: `Import/${importId}`, seq }),
-      at: DraftPlace.make({ change, standing: "open" }),
+      at: DraftPlace.make({ change, standing: "Open" }),
       kind: ActedWrite.make({}),
       facts: [],
       decisions: [],
@@ -215,13 +215,13 @@ const scenario = (importId: ImportId) => {
       decisionHistory: [undoneStep, groupStep]
     }),
     close: draft(6, 5, {
-      facts: [DraftFact.cases.Stood.make({ change: 5, standing: "imported" })],
-      at: DraftPlace.make({ change: 5, standing: "imported" })
+      facts: [DraftFact.cases.Stood.make({ change: 5, standing: "Imported" })],
+      at: DraftPlace.make({ change: 5, standing: "Imported" })
     }),
     reopen: draft(7, 6, { kind: ReopenedWrite.make({ activity: DraftActivity.make(reopened) }) }),
     remove: draft(8, 7, {
       kind: RemovedWrite.make({ activity: DraftActivity.make(removed) }),
-      at: DraftPlace.make({ change: 7, standing: "removed" })
+      at: DraftPlace.make({ change: 7, standing: "Removed" })
     })
   }
 }
@@ -306,7 +306,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         yield* sql`INSERT INTO importChunk (organizationId, importId, seq, rowsJson)
           VALUES (${org}, ${generated}, 0, ${rowsJson})`
         yield* sql`INSERT INTO importOutcome (organizationId, importId, rowNumber, part, sku, name, outcome, reason)
-          VALUES (${org}, ${generated}, 2, 0, 'ABC-1234', 'Bracket', 'created', '')`
+          VALUES (${org}, ${generated}, 2, 0, 'ABC-1234', 'Bracket', 'Created', '')`
         yield* Ref.update(ref, (s) => ({
           ...s,
           compared: HashMap.set(s.compared, generated, {
@@ -321,12 +321,12 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         const countFirst = order === "count-first"
         const group = DraftWrite.make({
           ...writes.group,
-          at: DraftPlace.make({ change: countFirst ? 2 : 1, standing: "open" }),
+          at: DraftPlace.make({ change: countFirst ? 2 : 1, standing: "Open" }),
           decisionHistory: countFirst ? [ownStep, groupStep] : [ownStep]
         })
         const counted = DraftWrite.make({
           ...writes.counted,
-          at: DraftPlace.make({ change: countFirst ? 1 : 2, standing: "open" }),
+          at: DraftPlace.make({ change: countFirst ? 1 : 2, standing: "Open" }),
           decisionHistory: countFirst ? [ownStep] : [ownStep, groupStep]
         })
         const cases = [
@@ -404,23 +404,23 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         const itemId = yield* newId
         yield* sql`INSERT INTO importDraft
           (organizationId, id, actorId, actorName, fileName, headJson, rowCount, status, createdAt)
-          VALUES (${organization}, ${id}, ${member}, ${name}, ${fileName}, ${headJson}, 1, 'open', ${at})`
+          VALUES (${organization}, ${id}, ${member}, ${name}, ${fileName}, ${headJson}, 1, 'Open', ${at})`
         yield* sql`INSERT INTO importChunk (organizationId, importId, seq, rowsJson)
           VALUES (${organization}, ${id}, 0, ${rowsJson})`
         yield* sql`INSERT INTO importBatch (organizationId, id, importId, confirmedById, confirmedByName, confirmedAt)
           VALUES (${organization}, ${batchId}, ${id}, ${member}, ${name}, ${at})`
         yield* sql`INSERT INTO item (organizationId, id, sku, skuKey, name, category, uom, unitCost, importId, batchId,
             sourceRow, createdById, createdBy, createdAt)
-          VALUES (${organization}, ${itemId}, 'ABC-1234', 'ABC-1234', ${item}, 'components', 'EA', '1.20',
+          VALUES (${organization}, ${itemId}, 'ABC-1234', 'ABC-1234', ${item}, 'Components', 'EA', '1.20',
             ${id}, ${batchId}, 2, ${member}, ${name}, ${at})`
       }
       yield* sql`INSERT INTO importOutcome (organizationId, importId, rowNumber, part, sku, name, outcome, reason)
-        VALUES (${org}, ${id}, 2, 1, 'ABC-1234', 'Prairie bracket', 'created', '')`
+        VALUES (${org}, ${id}, 2, 1, 'ABC-1234', 'Prairie bracket', 'Created', '')`
       const suggestion = yield* newId
       yield* sql`INSERT INTO importSuggestion (organizationId, id, importId, kind, rowId, rowNumber, field,
           fromValue, toValue, madeBy, confidence, basis, askedById, createdAt)
-        VALUES (${org}, ${suggestion}, ${id}, 'name', 'row-2', 2, 'name', '', 'Bracket',
-          'model', 'medium', 'From the file', ${dana}, ${at})`
+        VALUES (${org}, ${suggestion}, ${id}, 'Name', 'row-2', 2, 'name', '', 'Bracket',
+          'Model', 'Medium', 'From the file', ${dana}, ${at})`
       const { start } = scenario(id)
       yield* d1.write([start])
       const own = yield* d1.compared({ importId: id })
@@ -478,7 +478,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       expect(after.table).toEqual(O.some(table))
       const drafts = yield* sql`SELECT fileName, rowCount, status, needsAtStart FROM importDraft
         WHERE organizationId = ${org} AND id = ${id}`
-      expect(drafts).toEqual([{ fileName, rowCount: 2, status: "open", needsAtStart: 1 }])
+      expect(drafts).toEqual([{ fileName, rowCount: 2, status: "Open", needsAtStart: 1 }])
       const uploads = yield* sql`SELECT id FROM importUpload WHERE organizationId = ${org} AND id = ${id}`
       const pieces = yield* sql`SELECT seq FROM importUploadChunk WHERE organizationId = ${org} AND uploadId = ${id}`
       const lines = yield* sql`SELECT actorName FROM activity WHERE organizationId = ${org} AND detail = ${detail}`
@@ -517,7 +517,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       // A row created later under the same key is not part of the earlier removal.
       yield* sql`INSERT INTO importDraft
         (organizationId, id, actorId, actorName, fileName, headJson, rowCount, status, createdAt)
-        VALUES (${org}, ${id}, ${dana}, 'Dana at removal', 'replacement.csv', '', 0, 'open', ${at})`
+        VALUES (${org}, ${id}, ${dana}, 'Dana at removal', 'replacement.csv', '', 0, 'Open', ${at})`
       yield* sql`INSERT INTO importChunk (organizationId, importId, seq, rowsJson) VALUES (${org}, ${id}, 0, '[]')`
       yield* d1.write([remove])
       const drafts = yield* sql`SELECT id FROM importDraft WHERE organizationId = ${org} AND id = ${id}`
@@ -551,7 +551,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         id: O.getOrThrow(matchedLineId({ importId: id, matching: 1 })),
         by: dana,
         byName: "Dana at the press",
-        action: "Matched a column",
+        action: "MatchedAColumn",
         detail
       })
       // A match that recorded no name, by a member the record no longer held when DraftRows named it.
@@ -559,7 +559,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         id: O.getOrThrow(matchedLineId({ importId: id, matching: 2 })),
         by: marcus,
         byName: "A former member",
-        action: "Matched a column",
+        action: "MatchedAColumn",
         detail: `Unit cost reads column E "Unit Cost" in ${id}-again.csv`
       })
       const withLine = DraftWrite.make({ ...match, matched: [recorded] })
@@ -571,7 +571,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       const recent = yield* trail.recent(OrganizationId.make(org))
       const lines = A.filter(
         recent,
-        (line) => line.action === "Matched a column" && A.contains([recorded.detail, nameless.detail], line.detail)
+        (line) => line.action === "MatchedAColumn" && A.contains([recorded.detail, nameless.detail], line.detail)
       )
       expect(
         A.map(

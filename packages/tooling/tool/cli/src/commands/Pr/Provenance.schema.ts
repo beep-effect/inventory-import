@@ -343,7 +343,7 @@ export declare namespace PrNumber {
  *
  * @category schemas
  */
-export const Harness = LiteralKit(["claude-code", "codex", "unknown"]).pipe(
+export const Harness = LiteralKit(["ClaudeCode", "Codex", "Unknown"]).pipe(
   $I.annoteSchema("Harness", { description: "The tool that ran a session" })
 )
 
@@ -360,8 +360,47 @@ export type Harness = typeof Harness.Type
  * @category models
  */
 export declare namespace Harness {
-  export type Encoded = "claude-code" | "codex" | "unknown"
+  export type Encoded = "ClaudeCode" | "Codex" | "Unknown"
 }
+
+/**
+ * What a footer line says for a harness.
+ *
+ * @category models
+ */
+export const harnessWords: (harness: Harness) => string = Harness.match({
+  ClaudeCode: () => "claude-code",
+  Codex: () => "codex",
+  Unknown: () => "unknown"
+})
+
+/** The words a footer twin written before the members were PascalCase holds for a harness. */
+// literal-case: the words of footer twins already in pull request bodies on GitHub, read back as the members
+const HarnessWritten = LiteralKit(["claude-code", "codex", "unknown"])
+type HarnessWritten = typeof HarnessWritten.Type
+
+/** A harness as a footer twin holds it: the member, or the word an older footer wrote, read as the member. */
+const HarnessRead = S.Union([
+  Harness,
+  HarnessWritten.pipe(
+    S.decodeTo(Harness, {
+      decode: SchemaGetter.transform(
+        HarnessWritten.match({
+          "claude-code": (): Harness => "ClaudeCode",
+          codex: (): Harness => "Codex",
+          unknown: (): Harness => "Unknown"
+        })
+      ),
+      encode: SchemaGetter.transform(
+        Harness.match({
+          ClaudeCode: (): HarnessWritten => "claude-code",
+          Codex: (): HarnessWritten => "codex",
+          Unknown: (): HarnessWritten => "unknown"
+        })
+      )
+    })
+  )
+])
 
 /**
  * What a harness calls its own session, in a footer line.
@@ -369,9 +408,9 @@ export declare namespace Harness {
  * @category models
  */
 export const harnessOwnName: (harness: Harness) => string = Harness.match({
-  "claude-code": () => "Claude session",
-  codex: () => "Codex thread",
-  unknown: () => "Session"
+  ClaudeCode: () => "Claude session",
+  Codex: () => "Codex thread",
+  Unknown: () => "Session"
 })
 
 /**
@@ -379,7 +418,7 @@ export const harnessOwnName: (harness: Harness) => string = Harness.match({
  *
  * @category schemas
  */
-export const Role = LiteralKit(["opened", "pushed"]).pipe(
+export const Role = LiteralKit(["Opened", "Pushed"]).pipe(
   $I.annoteSchema("Role", { description: "Whether a session opened the pull request or pushed to it after" })
 )
 
@@ -396,14 +435,43 @@ export type Role = typeof Role.Type
  * @category models
  */
 export declare namespace Role {
-  export type Encoded = "opened" | "pushed"
+  export type Encoded = "Opened" | "Pushed"
 }
+
+/**
+ * What a footer line says for a session's part.
+ *
+ * @category models
+ */
+export const roleWords: (role: Role) => string = Role.match({ Opened: () => "opened", Pushed: () => "pushed" })
+
+/** The words a footer twin written before the members were PascalCase holds for a session's part. */
+// literal-case: the words of footer twins already in pull request bodies on GitHub, read back as the members
+const RoleWritten = LiteralKit(["opened", "pushed"])
+type RoleWritten = typeof RoleWritten.Type
+
+/** A session's part as a footer twin holds it: the member, or the word an older footer wrote, read as the member. */
+const RoleRead = S.Union([
+  Role,
+  RoleWritten.pipe(
+    S.decodeTo(Role, {
+      decode: SchemaGetter.transform(RoleWritten.match({ opened: (): Role => "Opened", pushed: (): Role => "Pushed" })),
+      encode: SchemaGetter.transform(
+        Role.match({
+          Opened: (): RoleWritten => "opened",
+          Pushed: (): RoleWritten => "pushed"
+        })
+      )
+    })
+  )
+])
 
 /**
  * The folder a packet lives in.
  *
  * @category schemas
  */
+// literal-case: the names of the goals and explorations folders
 export const PacketRoot = LiteralKit(["goals", "explorations"]).pipe(
   $I.annoteSchema("PacketRoot", { description: "goals or explorations" })
 )
@@ -512,7 +580,7 @@ const sessionFacts = {
     S.annotateKey({ description: "The harness's own name for the session" }),
     S.OptionFromOptionalKey
   ),
-  harness: Harness.pipe(S.annotateKey({ description: "The tool that ran the session" })),
+  harness: HarnessRead.pipe(S.annotateKey({ description: "The tool that ran the session" })),
   entrypoint: KnownSlug.pipe(S.annotateKey({ description: "How the session was started (t3-code, cli, codex-exec…)" })),
   model: KnownSlug.pipe(S.annotateKey({ description: "The model the session ran last, or unknown" }))
 }
@@ -539,7 +607,7 @@ export declare namespace SessionFacts {
     readonly sessionId?: string
     readonly threadTitle?: string
     readonly sessionName?: string
-    readonly harness: Harness.Encoded
+    readonly harness: Harness.Encoded | HarnessWritten
     readonly entrypoint: string
     readonly model: string
   }
@@ -553,7 +621,7 @@ export declare namespace SessionFacts {
 export class Session extends S.Opaque<Session, { readonly brand: unique symbol }>()(
   S.Struct({
     ...sessionFacts,
-    role: Role.pipe(S.annotateKey({ description: "Whether the session opened the pull request or pushed to it" })),
+    role: RoleRead.pipe(S.annotateKey({ description: "Whether the session opened the pull request or pushed to it" })),
     stampedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When this line last changed" }))
   }).pipe($I.annoteSchema("Session", { description: "One session that opened or pushed the pull request" }))
 ) {}
@@ -569,10 +637,10 @@ export declare namespace Session {
     readonly sessionId?: string
     readonly threadTitle?: string
     readonly sessionName?: string
-    readonly harness: Harness.Encoded
+    readonly harness: Harness.Encoded | HarnessWritten
     readonly entrypoint: string
     readonly model: string
-    readonly role: Role.Encoded
+    readonly role: Role.Encoded | RoleWritten
     readonly stampedAt: string
   }
 }

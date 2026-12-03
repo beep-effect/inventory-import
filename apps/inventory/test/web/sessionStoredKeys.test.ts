@@ -75,7 +75,7 @@ const sessionOf = Effect.fnUntraced(function* (stores: {
 /** The address the page is at. */
 const here = () => `${window.location.pathname}${window.location.search}`
 
-const dana = signedInAs({ who: "dana", organization: "prairie" })
+const dana = signedInAs({ who: "Dana", organization: "Prairie" })
 const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
 describe("signed-in, in the storage every tab shares", () => {

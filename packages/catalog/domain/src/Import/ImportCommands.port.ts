@@ -122,7 +122,7 @@ export interface ImportCommandsShape {
     readonly seen: number
   }) => Effect.Effect<void, RemoveRefused | StorageUnavailable>
   /**
-   * Sends `RecordSuggestion` once a request for suggestions has written its "Asked for suggestions" line, under the
+   * Sends `RecordSuggestion` once a request for suggestions has written its "AskedForSuggestions" line, under the
    * line's own id, as the person with the `Suggestions` agent acting for them; a resend under that id is answered with
    * the first receipt. The suggestions are stored before it is sent, so a refusal of the model, or a model that cannot
    * be reached, is logged and loses nothing: D1's write goes ahead, as the other sends' bridges let it.

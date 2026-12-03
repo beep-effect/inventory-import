@@ -30,7 +30,7 @@ import {
   theApp
 } from "./InfraSetup.rules.ts"
 import type { Account, Found, SetupOptions, SetupStopped, Step } from "./InfraSetup.schema.ts"
-import { PreviewAccount, Provider, Role, updateFound } from "./InfraSetup.schema.ts"
+import { PreviewAccount, Provider, Role, roleWords, updateFound } from "./InfraSetup.schema.ts"
 import { accountOf, accountSaid, profileOf } from "./InfraSetupSteps.rules.ts"
 import { Workstation } from "./Workstation.service.ts"
 
@@ -57,7 +57,7 @@ const providerPick: (picked: { readonly account: string; readonly role: Role }) 
   role
 }) =>
   Provider.match({
-    Cloudflare: () => `, and if Alchemy asks which account, pick${account} (the ${role} account)`,
+    Cloudflare: () => `, and if Alchemy asks which account, pick${account} (the ${roleWords(role)} account)`,
     GitHub: () => "; for GitHub pick gh-cli",
     "1Password": () =>
       '; for 1Password pick the desktop app and your account (in the app, Settings, Developer, "Integrate with other apps" must be on)'
@@ -114,7 +114,7 @@ const profileConnected: {
       )
       return found
     }
-    const byToken = Role.is.preview(role) && PreviewAccount.guards.ByToken(found.preview)
+    const byToken = Role.is.Preview(role) && PreviewAccount.guards.ByToken(found.preview)
     if (byToken && A.contains(toConnect, Provider.Enum.Cloudflare)) {
       yield* workstation.say(
         `Alchemy: connecting profile "${name}" to the previews' account with the token and id ${localEnvFile} names. 1Password fills them for that one command; Alchemy then keeps the token in its profile store on this machine.`
@@ -213,7 +213,7 @@ const profileAccountChecked: {
         `Could not read which Cloudflare account profile "${name}" deploys into (\`bunx alchemy profile show --profile ${name}\`), so nothing is made with it.`
       )
     }
-    const byToken = Role.is.preview(role) && PreviewAccount.guards.ByToken(found.preview)
+    const byToken = Role.is.Preview(role) && PreviewAccount.guards.ByToken(found.preview)
     // The id is compared inside the one process 1Password fills it for: this command never holds it. Alchemy keeps an
     // id trimmed and in lower case, so the field is compared the same way. Exit 3 is "they differ"; anything else is
     // the comparison itself failing (1Password locked or declined), which is not a wrong account.
@@ -250,7 +250,7 @@ const profileAccountChecked: {
     const namedAccount = byToken ? O.none<Account>() : accountOf(found, role)
     if (O.isSome(namedAccount) && namedAccount.value.id !== held.value) {
       return yield* stop(
-        `Profile "${name}" deploys into the account ${held.value}, not "${namedAccount.value.name}" (${namedAccount.value.id}), the one named for ${role}: a yes to the questions would be about one account and the deploy would go into the other. ${reconnect}`
+        `Profile "${name}" deploys into the account ${held.value}, not "${namedAccount.value.name}" (${namedAccount.value.id}), the one named for ${roleWords(role)}: a yes to the questions would be about one account and the deploy would go into the other. ${reconnect}`
       )
     }
     const strict = has(options.sizes, "staging") || has(options.sizes, "production")
@@ -258,13 +258,13 @@ const profileAccountChecked: {
       "Production and the previews are two Cloudflare accounts (decision I4): a preview's deploy token covers its whole account."
     // A run with `--staging` or `--production` has production's account already, the one that holds the zone (the
     // Cloudflare step stops when cf cannot name it), so the previews' profile is held against that account.
-    if (strict && Role.is.preview(role) && O.exists(found.production, (production) => production.id === held.value)) {
+    if (strict && Role.is.Preview(role) && O.exists(found.production, (production) => production.id === held.value)) {
       return yield* stop(
         `Profile "${name}" deploys into the account ${held.value}, which is production's: it holds the zone ${productionZone}. ${twoAccounts} Give the previews an account of their own, then run this again.`
       )
     }
     // By his token nothing asked cf about this account, so it is asked here whether it is production's.
-    if (Role.is.preview(role) && O.exists(found.zoneHolder, (holder) => holder.id === held.value)) {
+    if (Role.is.Preview(role) && O.exists(found.zoneHolder, (holder) => holder.id === held.value)) {
       if (byToken) {
         const yes = yield* workstation.confirm(
           `The previews' account by your token is ${held.value}. It holds the zone ${productionZone}, so it is production's account: a test stage here shares it. Use it?`
@@ -277,7 +277,7 @@ const profileAccountChecked: {
         `Cloudflare: nothing here could say whether the account ${held.value} holds the zone ${productionZone}. If it is production's account, stop at the next question.`
       )
     }
-    const otherName = profileOf(options, Role.is.preview(role) ? "production" : "preview")
+    const otherName = profileOf(options, Role.is.Preview(role) ? "Production" : "Preview")
     if (strict) {
       const listing = yield* workstation.ask("bunx", ["alchemy", "profile", "list"])
       if (listing.code !== 0) {
@@ -293,7 +293,7 @@ const profileAccountChecked: {
       // names instead: the previews' profile may be under another name, or not made yet.
       if (
         !otherThere &&
-        role === "production" &&
+        role === "Production" &&
         PreviewAccount.guards.ByToken(found.preview) &&
         (yield* tokenAccountIs(held.value))
       ) {
@@ -301,7 +301,7 @@ const profileAccountChecked: {
           `Profile "${name}" deploys into the account ${held.value}, the one ${localEnvFile} names for the previews. ${twoAccounts} ${reconnect}`
         )
       }
-      if (!otherThere && role === "production" && !PreviewAccount.guards.ByToken(found.preview)) {
+      if (!otherThere && role === "Production" && !PreviewAccount.guards.ByToken(found.preview)) {
         yield* workstation.say(
           `Alchemy: no profile "${otherName}" is connected to Cloudflare and ${localEnvFile} names no previews' account, so production's account is held against no previews' account here.`
         )
@@ -319,10 +319,10 @@ const profileAccountChecked: {
       }
     }
     const checked = updateFound(found, {
-      held: Role.is.preview(role) ? { ...found.held, preview: held } : { ...found.held, production: held }
+      held: Role.is.Preview(role) ? { ...found.held, preview: held } : { ...found.held, production: held }
     })
     yield* workstation.say(
-      `Alchemy: profile "${name}" deploys into ${accountSaid(checked, role)}, the account named for ${Role.is.preview(role) ? "the previews" : "production"}.`
+      `Alchemy: profile "${name}" deploys into ${accountSaid(checked, role)}, the account named for ${Role.is.Preview(role) ? "the previews" : "production"}.`
     )
     return checked
   })

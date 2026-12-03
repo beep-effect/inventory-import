@@ -19,7 +19,7 @@ import { RowStanding } from "./RowStanding.value.ts"
 
 const $I = $ReviewId.create("ReviewRegion")
 
-const openStanding: RowStanding = { kind: "open" }
+const openStanding: RowStanding = { kind: "Open" }
 
 /** One row of the file as the review shows it: its cells, the fixes the rules made, and why it needs the person. */
 export class ReviewRow extends S.Opaque<ReviewRow, { readonly brand: unique symbol }>()(
@@ -76,24 +76,24 @@ export class ReviewRow extends S.Opaque<ReviewRow, { readonly brand: unique symb
   /** The problem the caller handed in with the row: the one it needs the person for, or what a left-out row offers. */
   static readonly problemOf = (row: ReviewRow): O.Option<Problem> =>
     RowStanding.match(row.standing, {
-      open: () => O.none(),
-      problem: (standing) => O.some(standing.problem),
-      leftOut: (standing) => standing.problem,
-      stored: () => O.none()
+      Open: () => O.none(),
+      Problem: (standing) => O.some(standing.problem),
+      LeftOut: (standing) => standing.problem,
+      Stored: () => O.none()
     })
 
   /** The caller's sentence for a row its rule leaves out. */
   static readonly leftOutOf = (row: ReviewRow): O.Option<string> =>
-    RowStanding.matchOrElse(row.standing, { leftOut: (standing) => O.some(standing.reason) }, () => O.none())
+    RowStanding.matchOrElse(row.standing, { LeftOut: (standing) => O.some(standing.reason) }, () => O.none())
 
   /** True when the row's record is already stored. */
-  static readonly isStored = (row: ReviewRow): boolean => RowStanding.guards.stored(row.standing)
+  static readonly isStored = (row: ReviewRow): boolean => RowStanding.guards.Stored(row.standing)
 
   /** The standing of a row with this problem, or of an open row with none; the caller says nothing of its tone. */
   static readonly standingOf = (problem: O.Option<Problem>): RowStanding =>
     O.match(problem, {
       onNone: () => openStanding,
-      onSome: (problem): RowStanding => ({ kind: "problem", problem, blocked: O.none() })
+      onSome: (problem): RowStanding => ({ kind: "Problem", problem, blocked: O.none() })
     })
 
   /** The row with its problem replaced: an open row when there is none. */

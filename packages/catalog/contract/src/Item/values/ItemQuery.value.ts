@@ -22,6 +22,7 @@ export class ItemQuery extends S.Opaque<ItemQuery, { readonly brand: unique symb
       description: "First entry first. Empty means by SKU, as the full list is, or best match first while searching"
     }),
     filters: S.Array(ItemFilter).check(S.isMaxLength(20)),
+    // literal-case: tablecn logical operator used in the Items URL
     joinOperator: S.Literals(["and", "or"]).annotateKey({
       description: "Whether a row must pass every filter or any one of them"
     }),

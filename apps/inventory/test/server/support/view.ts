@@ -11,6 +11,6 @@ import type { ViewRequest } from "@inventory/catalog-contract/Assistant/View.pay
 export const viewRequest = (prompt: string): ViewRequest.Encoded => ({
   prompt,
   table: "Items",
-  columns: [{ id: "name", label: "Name", type: "text", sortable: true, hideable: false, operators: [], values: [] }],
+  columns: [{ id: "name", label: "Name", type: "Text", sortable: true, hideable: false, operators: [], values: [] }],
   searchable: false
 })

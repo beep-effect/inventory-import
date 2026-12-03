@@ -50,7 +50,7 @@ const answeredView = {
 
 class LoadingView extends S.Opaque<LoadingView, { readonly brand: unique symbol }>()(
   S.Struct({
-    status: S.tag("loading"),
+    status: S.tag("Loading"),
     probablySignedOut: S.Boolean.pipe(
       S.annotateKey({ description: "While loading, the browser has no record of being signed in" })
     ),
@@ -107,7 +107,7 @@ export type SessionView = typeof SessionView.Type
 export declare namespace SessionView {
   export type Encoded =
     | {
-        readonly status: "loading"
+        readonly status: "Loading"
         readonly actor: null
         readonly email: null
         readonly organizations: readonly []
@@ -116,7 +116,7 @@ export declare namespace SessionView {
         readonly error: unknown
       }
     | {
-        readonly status: "signed-out"
+        readonly status: "SignedOut"
         readonly actor: null
         readonly email: null
         readonly organizations: readonly []
@@ -125,7 +125,7 @@ export declare namespace SessionView {
         readonly error: unknown
       }
     | {
-        readonly status: "no-organization"
+        readonly status: "NoOrganization"
         readonly actor: null
         readonly email: AccountEmail.Encoded | null
         readonly organizations: ReadonlyArray<OrganizationChoice.Encoded>
@@ -134,7 +134,7 @@ export declare namespace SessionView {
         readonly error: unknown
       }
     | {
-        readonly status: "ready"
+        readonly status: "Ready"
         readonly actor: Member.Encoded | null
         readonly email: AccountEmail.Encoded | null
         readonly organizations: ReadonlyArray<OrganizationChoice.Encoded>

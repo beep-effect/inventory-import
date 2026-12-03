@@ -109,8 +109,8 @@ describe("laws event-props", () => {
 
   it("refuses an atom named on<X> in a props type of a .ts file, and passes one named for its atom", () => {
     expect(atIn({ file: "packages/x/src/internal/props.ts", source: atomProps })).toEqual([
-      "4 onState atom",
-      "5 onAct atom"
+      "4 onState Atom",
+      "5 onAct Atom"
     ])
   })
 
@@ -134,17 +134,17 @@ interface ListProps {
 }
 `
     expect(at(source)).toEqual([
-      "6 onA atom",
-      "7 onB atom",
-      "8 onC atom",
-      "9 onD atom",
-      "10 onE atom",
-      "11 onF atom",
-      "12 onG atom",
-      "13 onH atom",
-      "14 onI atom",
-      "15 onJ atom",
-      "16 onK atom"
+      "6 onA Atom",
+      "7 onB Atom",
+      "8 onC Atom",
+      "9 onD Atom",
+      "10 onE Atom",
+      "11 onF Atom",
+      "12 onG Atom",
+      "13 onH Atom",
+      "14 onI Atom",
+      "15 onJ Atom",
+      "16 onK Atom"
     ])
   })
 
@@ -165,17 +165,17 @@ interface ListProps {
 interface Shape { readonly at: number }
 `
     expect(at(source)).toEqual([
-      "2 onA not-function",
-      "3 onB not-function",
-      "4 onC not-function",
-      "5 onD not-function",
-      "6 onE not-function",
-      "7 onF not-function",
-      "8 onG not-function",
-      "9 onH not-function",
-      "10 onI not-function",
-      "11 onJ not-function",
-      "12 onK not-function"
+      "2 onA NotFunction",
+      "3 onB NotFunction",
+      "4 onC NotFunction",
+      "5 onD NotFunction",
+      "6 onE NotFunction",
+      "7 onF NotFunction",
+      "8 onG NotFunction",
+      "9 onH NotFunction",
+      "10 onI NotFunction",
+      "11 onJ NotFunction",
+      "12 onK NotFunction"
     ])
   })
 
@@ -198,15 +198,15 @@ interface Ready { (): void }
 interface Box { readonly at: number }
 `
     expect(at(source)).toEqual([
-      "3 onA not-function",
-      "4 onB not-function",
-      "5 onC not-function",
-      "6 onD not-function",
-      "7 onE not-function",
-      "8 onF not-function",
-      "9 onG atom",
-      "10 onH not-function",
-      "13 onK not-function"
+      "3 onA NotFunction",
+      "4 onB NotFunction",
+      "5 onC NotFunction",
+      "6 onD NotFunction",
+      "7 onE NotFunction",
+      "8 onF NotFunction",
+      "9 onG Atom",
+      "10 onH NotFunction",
+      "13 onK NotFunction"
     ])
     expect(at("interface Record { (): void }\ntype ItemProps = { onA: Record }\n")).toEqual([])
   })
@@ -221,11 +221,11 @@ type DProps = Partial<{ onD: boolean }>
 type EProps = Required<Readonly<{ onE: string }>>
 `
     expect(at(source)).toEqual([
-      "3 onA not-function",
-      "4 onB not-function",
-      "5 onC not-function",
-      "6 onD not-function",
-      "7 onE not-function"
+      "3 onA NotFunction",
+      "4 onB NotFunction",
+      "5 onC NotFunction",
+      "6 onD NotFunction",
+      "7 onE NotFunction"
     ])
   })
 
@@ -272,10 +272,10 @@ export const Joined = (props: Shared & { onJoin: number }) => <div />
 export function Named(props: Extra) { return <div /> }
 `
     expect(at(source)).toEqual([
-      "1 onShared not-function",
-      "2 onExtra not-function",
-      "3 onOpen not-function",
-      "4 onJoin not-function"
+      "1 onShared NotFunction",
+      "2 onExtra NotFunction",
+      "3 onOpen NotFunction",
+      "4 onJoin NotFunction"
     ])
   })
 
@@ -298,7 +298,7 @@ function render(props: { onX: boolean }) { return props }
 export function Panel(props: PanelProps) { return <div /> }
 export function Other(props: PanelProps) { return <div /> }
 `
-    expect(at(source)).toEqual(["1 onOpen not-function"])
+    expect(at(source)).toEqual(["1 onOpen NotFunction"])
   })
 
   it("hands a component's first parameter's type node beside what the finder gives, and none where it has no type", () => {

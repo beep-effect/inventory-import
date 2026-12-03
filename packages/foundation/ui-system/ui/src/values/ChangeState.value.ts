@@ -8,7 +8,7 @@
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** How a change shown in place stands. */
-export const ChangeState = LiteralKit(["proposed", "applied", "accepted"]).annotate({
+export const ChangeState = LiteralKit(["Proposed", "Applied", "Accepted"]).annotate({
   identifier: "ChangeState",
   description: "How a change shown in place stands: proposed, applied by a rule, or accepted by the person."
 })
@@ -18,5 +18,5 @@ export type ChangeState = typeof ChangeState.Type
 
 export declare namespace ChangeState {
   /** A change's state, written as itself. */
-  export type Encoded = "proposed" | "applied" | "accepted"
+  export type Encoded = "Proposed" | "Applied" | "Accepted"
 }

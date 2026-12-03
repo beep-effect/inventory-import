@@ -11,12 +11,12 @@ import { RowNumber, maxRowNumber } from "../../values/RowNumber.value.ts"
 /** Something the reader did, skipped or noticed, as the sentence it wrote. */
 export class StagedNote extends S.Opaque<StagedNote, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.String.check(S.isPattern(/^[a-z][A-Za-z0-9]{0,39}$/)).annotateKey({
+    kind: S.String.check(S.isPattern(/^[A-Za-z][A-Za-z0-9]{0,39}$/)).annotateKey({
       description:
-        "What kind of note it is, as the reader names it: one word in camel case (blankRows). Not a closed list, so a note a later reader writes still stages",
-      examples: ["blankRows"]
+        "What kind of note it is, as the reader names it: one word with an initial letter (BlankRows). Not a closed list, so a note a later reader writes still stages",
+      examples: ["BlankRows"]
     }),
-    level: S.Literals(["info", "warning"]).annotateKey({ description: "warning: something the person should look at" }),
+    level: S.Literals(["Info", "Warning"]).annotateKey({ description: "warning: something the person should look at" }),
     message: S.String.check(S.isMinLength(1), S.isMaxLength(4000)).annotateKey({
       description: "The sentence the reader wrote: never empty"
     }),
@@ -36,7 +36,7 @@ export class StagedNote extends S.Opaque<StagedNote, { readonly brand: unique sy
 export declare namespace StagedNote {
   export interface Encoded {
     readonly kind: string
-    readonly level: "info" | "warning"
+    readonly level: "Info" | "Warning"
     readonly message: string
     readonly rows: ReadonlyArray<RowNumber.Encoded>
   }

@@ -19,11 +19,11 @@ import { typedMark } from "@inventory/review/Draft/values/CellMark.value"
 import { ImportChange, changeFromMark } from "@inventory/review/Region/values/ImportChange.value"
 
 const groupAct: Act.Encoded = {
-  type: "group",
+  type: "Group",
   step: "step-1",
   parts: [
-    { patch: { kind: "keep" }, rows: ["a"] },
-    { patch: { kind: "leaveOut" }, rows: ["b", "c"] }
+    { patch: { kind: "Keep" }, rows: ["a"] },
+    { patch: { kind: "LeaveOut" }, rows: ["b", "c"] }
   ],
   label: "3 rows",
   count: 3
@@ -48,15 +48,15 @@ describe("a group act names each row once (answer 19)", () => {
     S.decodeEffect(Act)({
       ...groupAct,
       parts: [
-        { patch: { kind: "keep" }, rows: ["a"] },
-        { patch: { kind: "leaveOut" }, rows: ["a"] }
+        { patch: { kind: "Keep" }, rows: ["a"] },
+        { patch: { kind: "LeaveOut" }, rows: ["a"] }
       ],
       count: 2
     }).pipe(Effect.flip)
   )
 
   it.effect("refuses a part that names one row twice", () =>
-    S.decodeEffect(Act)({ ...groupAct, parts: [{ patch: { kind: "leaveOut" }, rows: ["a", "a"] }], count: 2 }).pipe(
+    S.decodeEffect(Act)({ ...groupAct, parts: [{ patch: { kind: "LeaveOut" }, rows: ["a", "a"] }], count: 2 }).pipe(
       Effect.flip
     )
   )
@@ -69,10 +69,10 @@ describe("a changed value's source and decider follow how it came into force (an
     "decodes each combination the review builds",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       for (const valid of [
-        change({ how: "typed or chose a value", source: "person", decidedBy: "person" }),
-        change({ how: "accepted a proposal", source: "model", decidedBy: "person" }),
-        change({ how: "accepted a proposal", source: "unknown", decidedBy: "person" }),
-        change({ how: "applied by a rule", source: "rule", decidedBy: "rule" })
+        change({ how: "Typed", source: "Person", decidedBy: "Person" }),
+        change({ how: "AcceptedProposal", source: "Model", decidedBy: "Person" }),
+        change({ how: "AcceptedProposal", source: "Unknown", decidedBy: "Person" }),
+        change({ how: "AppliedByRule", source: "Rule", decidedBy: "Rule" })
       ]) {
         const decoded = yield* S.decodeUnknownEffect(ImportChange)(valid)
         expect(decoded.how).toBe(valid.how)
@@ -81,10 +81,10 @@ describe("a changed value's source and decider follow how it came into force (an
   )
 
   it("refuses provenance its how rules out", () => {
-    assertNone(decode(change({ how: "typed or chose a value", source: "rule", decidedBy: "rule" })))
-    assertNone(decode(change({ how: "accepted a proposal", source: "person", decidedBy: "person" })))
-    assertNone(decode(change({ how: "accepted a proposal", source: "rule", decidedBy: "rule" })))
-    assertNone(decode(change({ how: "applied by a rule", source: "model", decidedBy: "person" })))
+    assertNone(decode(change({ how: "Typed", source: "Rule", decidedBy: "Rule" })))
+    assertNone(decode(change({ how: "AcceptedProposal", source: "Person", decidedBy: "Person" })))
+    assertNone(decode(change({ how: "AcceptedProposal", source: "Rule", decidedBy: "Rule" })))
+    assertNone(decode(change({ how: "AppliedByRule", source: "Model", decidedBy: "Person" })))
   })
 
   it.effect(
@@ -96,9 +96,9 @@ describe("a changed value's source and decider follow how it came into force (an
         column: "unit",
         from: "PCS",
         to: "pcs",
-        how: "typed or chose a value",
-        source: "person",
-        decidedBy: "person",
+        how: "Typed",
+        source: "Person",
+        decidedBy: "Person",
         confidence: O.none()
       })
       assertNone(changeFromMark("unit", typedMark("pcs", "pcs")))

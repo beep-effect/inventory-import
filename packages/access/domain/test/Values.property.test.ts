@@ -37,16 +37,16 @@ it.each([
   ["SignUpInvited", SignUpInvited],
   ["SignUpSetting", SignUpSetting],
   ["AddWrite", AddWrite],
-  ["AddWrite.added", AddWrite.cases.added],
-  ["AddWrite.alreadyMember", AddWrite.cases.alreadyMember],
+  ["AddWrite.added", AddWrite.cases.Added],
+  ["AddWrite.alreadyMember", AddWrite.cases.AlreadyMember],
   ["RoleWrite", RoleWrite],
-  ["RoleWrite.changed", RoleWrite.cases.changed],
-  ["RoleWrite.lastAdmin", RoleWrite.cases.lastAdmin],
-  ["RoleWrite.missing", RoleWrite.cases.missing],
+  ["RoleWrite.changed", RoleWrite.cases.Changed],
+  ["RoleWrite.lastAdmin", RoleWrite.cases.LastAdmin],
+  ["RoleWrite.missing", RoleWrite.cases.Missing],
   ["RemoveWrite", RemoveWrite],
-  ["RemoveWrite.removed", RemoveWrite.cases.removed],
-  ["RemoveWrite.lastAdmin", RemoveWrite.cases.lastAdmin],
-  ["RemoveWrite.missing", RemoveWrite.cases.missing]
+  ["RemoveWrite.removed", RemoveWrite.cases.Removed],
+  ["RemoveWrite.lastAdmin", RemoveWrite.cases.LastAdmin],
+  ["RemoveWrite.missing", RemoveWrite.cases.Missing]
 ] as const)("%s generates only valid values", (_name, schema) => {
   new TestSchema.Asserts(schema).arbitrary().verifyGeneration()
 })

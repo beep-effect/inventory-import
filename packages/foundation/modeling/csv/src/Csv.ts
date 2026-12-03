@@ -74,9 +74,9 @@ import { writeTable } from "./internal/writer.ts"
 
 // ── reading ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const isFixedDelimiter = CsvDelimiterChoice.isAnyOf(["fixed"])
-const isDetectDelimiter = CsvDelimiterChoice.isAnyOf(["detect"])
-const isFixedEncoding = CsvEncodingChoice.isAnyOf(["fixed"])
+const isFixedDelimiter = CsvDelimiterChoice.isAnyOf(["Fixed"])
+const isDetectDelimiter = CsvDelimiterChoice.isAnyOf(["Detect"])
+const isFixedEncoding = CsvEncodingChoice.isAnyOf(["Fixed"])
 
 /** Strips a BOM, honours a `sep=` line when asked, and settles the delimiter. */
 const prepare: {
@@ -154,8 +154,8 @@ const run: {
   }
 )
 
-const isFatal = CsvDiagnostic.isAnyOf(["fatal"])
-const isWarning = CsvDiagnostic.isAnyOf(["warning"])
+const isFatal = CsvDiagnostic.isAnyOf(["Fatal"])
+const isWarning = CsvDiagnostic.isAnyOf(["Warning"])
 
 const fatalsOf = (diagnostics: ReadonlyArray<CsvDiagnostic>): ReadonlyArray<CsvFatal> => A.filter(diagnostics, isFatal)
 

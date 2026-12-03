@@ -421,7 +421,7 @@ describe("the waiting rows this browser keeps", () => {
       t.decide("row-3")
       yield* settle
       // Somebody else confirmed it: the view this tab reads next says so.
-      t.registry.set(importViewOf(id), viewAt({ id, revision: 6, status: "imported", decisions: { "row-2": out } }))
+      t.registry.set(importViewOf(id), viewAt({ id, revision: 6, status: "Imported", decisions: { "row-2": out } }))
       yield* settle
       expect(t.saves.length).toBe(2)
       expect(t.registry.get(rowsLeftOverOf(id))).toEqual(
@@ -478,7 +478,7 @@ describe("the question before the page is left", () => {
       t.decide("row-2")
       yield* settle
       expect(leaving()).toBe(true)
-      t.registry.set(importViewOf(id), viewAt({ id, revision: 5, status: "imported" }))
+      t.registry.set(importViewOf(id), viewAt({ id, revision: 5, status: "Imported" }))
       yield* settle
       expect([O.isSome(t.registry.get(rowsLeftOverOf(id))), leaving()]).toEqual([true, false])
       expect(A.length(t.saves)).toBe(1)
@@ -587,7 +587,7 @@ const taken = [
     revision: 5,
     by: "Marcus",
     field: "sku",
-    kind: "stored",
+    kind: "Stored",
     count: 2,
     rows: [RowId.make("row-4"), RowId.make("row-9")]
   }),
@@ -598,7 +598,7 @@ const taken = [
     revision: 5,
     by: "Marcus",
     field: "sku",
-    kind: "twin",
+    kind: "Twin",
     count: 1,
     rows: [RowId.make("row-10")]
   })

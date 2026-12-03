@@ -156,19 +156,19 @@ const insteadOf = ({
   // A type built on <Component>Props cannot be aliased as <Component>Props: the alias would refer to itself.
   const folded = `${component} takes ${quoted(written)}, a type built on ${name}: write what it adds in the declaration of ${name} in this file (or give the base type another name), so its first parameter is ${name} alone; see ${standard}`
   return PropsFault.match(fault, {
-    inline: () =>
+    Inline: () =>
       `${component} takes its props as an inline type: declare type ${name} = { ... } (or interface ${name}) in this file, exported or not, ${write}`,
-    written: () =>
+    Written: () =>
       mentions({ name, written })
         ? folded
         : `${component} takes its props as ${quoted(written)}: declare type ${name} = ${quoted(written)} in this file, exported or not, ${write}`,
-    misnamed: () =>
+    Misnamed: () =>
       mentions({ name, written })
         ? folded
         : `${component} takes ${quoted(written)}, a type of another name: its props type is named for it, ${name}, declared in this file (type ${name} = ${quoted(written)} where a type is shared), ${write}`,
-    elsewhere: () =>
+    Elsewhere: () =>
       `${component} takes ${name}, which another file declares: declare ${name} in this file, exported or not, and import nothing for it; see ${standard}`,
-    anonymous: () =>
+    Anonymous: () =>
       `the default export is a component with no name, so its props type ${quoted(written)} has none to take: name it and its props (export default function Panel(props: PanelProps), with type PanelProps declared in this file); see ${standard}`
   })
 }

@@ -17,7 +17,7 @@ import { cstKey, messageFromCST, parseCST } from "messageformat/cst"
 
 import type { ListedSource, ListedSpec } from "./listed.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, nodesIn, specifierName, stringValueOf } from "./tryCode.ts"
+import { child, isNode, nameOf, nodes, nodesIn, specifierName, stringValueOf, syntaxNodeTypes } from "./tryCode.ts"
 
 /** Run a reader on every node, collecting its offsets, including repeated places on a line. */
 const offsetsIn =
@@ -93,13 +93,13 @@ const intlCalls = (declarations: ReadonlyArray<Node>) => {
     const id = decl["id"]
     if (!isNode(value) || !isNode(id)) continue
     if (
-      id.type === "Identifier" &&
+      id.type === syntaxNodeTypes.Identifier &&
       intlConstructor.test(member(unwrapped(value))) &&
       O.exists(child(unwrapped(value), "object"), intlObject)
     )
       MutableHashSet.add(constructors, nameOf(id))
     if (intlObject(unwrapped(value))) {
-      if (id.type === "Identifier") MutableHashSet.add(owners, nameOf(id))
+      if (id.type === syntaxNodeTypes.Identifier) MutableHashSet.add(owners, nameOf(id))
       for (const field of nodes(id["properties"]))
         if (intlConstructor.test(property(field)))
           MutableHashSet.add(constructors, specifierName(child(field, "value")))
@@ -269,7 +269,7 @@ const catalogPlaces = (program: Node) => (read: ListedSource) => {
         if (isNode(value))
           places.push(
             ...offsetsIn(value)((n) =>
-              n.type === "Literal" || n.type === "TemplateElement"
+              n.type === syntaxNodeTypes.Literal || n.type === "TemplateElement"
                 ? A.map(moneyOffsets(names)(literalText(n)), (off) => n.start + off + 1)
                 : []
             )
@@ -301,7 +301,7 @@ const catalogPlaces = (program: Node) => (read: ListedSource) => {
       if (!isNode(value)) continue
       const table = literal(value)
       if (O.isNone(table)) continue
-      if (unwrapped(value).type === "Identifier" && !MutableHashMap.has(checked, table.value.start))
+      if (unwrapped(value).type === syntaxNodeTypes.Identifier && !MutableHashMap.has(checked, table.value.start))
         places.push(table.value.start)
       inspect({
         table: table.value,
@@ -330,12 +330,12 @@ export const formatOffsets: ListedSpec["offsets"] = dual(2, (program: Node, read
       return [node.start]
     if (
       !MutableHashSet.has(books.languageKeys, node.start) &&
-      (node.type === "Literal" || node.type === "TemplateElement") &&
+      (node.type === syntaxNodeTypes.Literal || node.type === "TemplateElement") &&
       knownTag(literalText(node))
     )
       return [node.start]
     if (
-      node.type === "Property" &&
+      node.type === syntaxNodeTypes.Property &&
       /(?:^|\/)vite\.config\.[cm]?[jt]s$/.test(read.file) &&
       property(node) === "format" &&
       O.exists(child(node, "value"), (v) => /^es$/.test(textOf(v)))
@@ -560,7 +560,7 @@ const physicalUtility = (token: string) => {
 export const directionOffsets: ListedSpec["offsets"] = dual(2, (program: Node, _read: ListedSource) => {
   const resolve = localValues(constants(program))
   const inLiteral = (part: Node) => {
-    if (part.type !== "Literal" && part.type !== "TemplateElement") return []
+    if (part.type !== syntaxNodeTypes.Literal && part.type !== "TemplateElement") return []
     return A.map(
       A.filter(A.fromIterable(Str.matchAll(literalText(part), /\S+/g)), (match) => physicalUtility(match[0])),
       (match) => part.start + (match.index ?? 0)
@@ -584,7 +584,7 @@ export const directionOffsets: ListedSpec["offsets"] = dual(2, (program: Node, _
       return A.flatMap(values, (value) =>
         offsetsIn(value)((part) => {
           const reference = part.type === "MemberExpression" ? part["object"] : part
-          if (isNode(reference) && reference.type === "Identifier") {
+          if (isNode(reference) && reference.type === syntaxNodeTypes.Identifier) {
             const bound = resolve(reference)
             if (
               bound !== reference &&

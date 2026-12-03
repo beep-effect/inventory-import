@@ -16,12 +16,12 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  * @category models
  * @since 0.0.0
  */
-export const BatchAction = LiteralKit(["Imported items", "Took back an import"]).annotate({
+export const BatchAction = LiteralKit(["ImportedItems", "TookBackAnImport"]).annotate({
   description: "The title of a confirm's or a take-back's line in Activity"
 })
 export type BatchAction = typeof BatchAction.Type
 export declare namespace BatchAction {
-  export type Encoded = "Imported items" | "Took back an import"
+  export type Encoded = "ImportedItems" | "TookBackAnImport"
 }
 
 /**

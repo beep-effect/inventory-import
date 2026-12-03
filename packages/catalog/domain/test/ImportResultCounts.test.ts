@@ -231,8 +231,8 @@ describe("ImportResultCounts and ImportOutcomes, read after ImportBatches has ru
       expect(pending.pollUnsafe()).toBeUndefined()
       yield* host.drain
       const read = yield* Fiber.join(pending)
-      expect(ResultCounts.guards.writing(read)).toBe(true)
-      expect(read).toMatchObject({ kind: "writing", importedBy: "Member ana" })
+      expect(ResultCounts.guards.Writing(read)).toBe(true)
+      expect(read).toMatchObject({ kind: "Writing", importedBy: "Member ana" })
       expect(read).not.toHaveProperty("created")
       // No row is handed out while the items are being written: an empty last page.
       const page = yield* asAna.ImportOutcomes({ importId }, { atLeast: confirm })
@@ -258,7 +258,7 @@ describe("ImportResultCounts and ImportOutcomes, read after ImportBatches has ru
       const read = yield* Fiber.join(pending)
       const first = yield* Fiber.join(firstPage)
       expect(first.entries.length).toBe(fileRows)
-      if (!ResultCounts.guards.written(read)) return expect.fail(`expected the counts, read ${read.kind}`)
+      if (!ResultCounts.guards.Written(read)) return expect.fail(`expected the counts, read ${read.kind}`)
       expect({
         created: read.created,
         updated: read.updated,
@@ -274,11 +274,11 @@ describe("ImportResultCounts and ImportOutcomes, read after ImportBatches has ru
       expect(A.map(rows, (row) => row.rowNumber)).toEqual([2, 3, 4, 5])
       const tally = (outcome: RowOutcome["outcome"]) => A.countBy(rows, (row) => row.outcome === outcome)
       expect({
-        created: tally("created"),
-        updated: tally("updated"),
-        already: tally("already"),
-        notImported: tally("notImported"),
-        takenBack: tally("takenBack")
+        created: tally("Created"),
+        updated: tally("Updated"),
+        already: tally("Already"),
+        notImported: tally("NotImported"),
+        takenBack: tally("TakenBack")
       }).toEqual({
         created: read.created,
         updated: read.updated,
@@ -298,7 +298,7 @@ describe("ImportResultCounts and ImportOutcomes, read after ImportBatches has ru
       const stage = yield* host.record(stagedEvent)
       yield* host.drain
       const read = yield* asAna.ImportResultCounts({ importId }, { atLeast: stage })
-      expect(read.kind).toBe("notConfirmed")
+      expect(read.kind).toBe("NotConfirmed")
       const page = yield* asAna.ImportOutcomes({ importId })
       expect(page).toEqual({ entries: [], cursor: null })
     }, Effect.scoped),
@@ -360,7 +360,7 @@ describe("ImportResultCounts, when ImportBatches does not come", () => {
 describe("the Result step's rules", () => {
   it("a written answer whose counts do not add up to its rows is refused", () => {
     const decoded = S.decodeExit(ResultCounts)({
-      kind: "written",
+      kind: "Written",
       importedBy: "Ana",
       importedAt: "2026-11-30T12:00:00.000Z",
       created: 1,
@@ -382,9 +382,9 @@ describe("the Result step's rules", () => {
         part: O.none(),
         sku: `AAA-000${rowNumber}`,
         name: "Crate",
-        outcome: "created",
+        outcome: "Created",
         reason: "",
-        decidedBy: DecidedBy.cases.nobody.make({})
+        decidedBy: DecidedBy.cases.Nobody.make({})
       })
     )
     const first = outcomesPageOf({ rows, after: undefined, take: 2 })

@@ -12,11 +12,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  *
  * @category models
  */
-export const DraftStatus = LiteralKit(["open", "imported", "takenBack"]).annotate({
+export const DraftStatus = LiteralKit(["Open", "Imported", "TakenBack"]).annotate({
   identifier: "DraftStatus",
   description: "Where a stored import stands: open, imported, or taken back"
 })
 export type DraftStatus = typeof DraftStatus.Type
 export declare namespace DraftStatus {
-  export type Encoded = "open" | "imported" | "takenBack"
+  export type Encoded = "Open" | "Imported" | "TakenBack"
 }

@@ -51,20 +51,20 @@ const oleMagic = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]
 /** What a file is, from its first bytes and the names inside. Reads no part. */
 export const sniffContainer = (bytes: Uint8Array): XlsxContainer => {
   const zip = startsWith(bytes, zipMagic)
-  if (!zip && !startsWith(bytes, oleMagic)) return "notAnArchive"
+  if (!zip && !startsWith(bytes, oleMagic)) return "NotAnArchive"
   // The names inside are searched for in the bytes read as one-byte characters, which the engine does natively.
   const text = new TextDecoder("latin1").decode(bytes)
   const holds = (name: string): boolean => Str.includes(name)(text)
   if (zip) {
-    if (holds("xl/workbook.xml")) return holds("vbaProject.bin") ? "macroWorkbook" : "workbook"
-    if (holds("xl/workbook.bin")) return "binaryWorkbook"
-    if (holds("opendocument.spreadsheet")) return "openDocument"
-    if (holds("word/document.xml")) return "word"
-    return "otherZip"
+    if (holds("xl/workbook.xml")) return holds("vbaProject.bin") ? "MacroWorkbook" : "Workbook"
+    if (holds("xl/workbook.bin")) return "BinaryWorkbook"
+    if (holds("opendocument.spreadsheet")) return "OpenDocument"
+    if (holds("word/document.xml")) return "Word"
+    return "OtherZip"
   }
-  if (holds(wide("EncryptedPackage"))) return "encrypted"
-  if (holds(wide("Workbook")) || holds(wide("Book"))) return "legacyXls"
-  return "otherOle"
+  if (holds(wide("EncryptedPackage"))) return "Encrypted"
+  if (holds(wide("Workbook")) || holds(wide("Book"))) return "LegacyXls"
+  return "OtherOle"
 }
 
 const damaged = (error: Zip.ZipError): XlsxFatal =>
@@ -113,7 +113,7 @@ export const census = Effect.fnUntraced(function* (input: {
         return Effect.fail(stop(DuplicatePart.make({ path: Str.slice(0, 1024)(path) })))
       MutableHashSet.add(seen, path)
       paths.push(path)
-      if (paths.length > limits.maxParts) return Effect.fail(stop(LimitExceeded.make({ limit: "parts", path: "" })))
+      if (paths.length > limits.maxParts) return Effect.fail(stop(LimitExceeded.make({ limit: "Parts", path: "" })))
       const held: Array<Uint8Array> = []
       const wanted = keep(path)
       let size = 0
@@ -123,10 +123,10 @@ export const census = Effect.fnUntraced(function* (input: {
           size += chunk.length
           inflated += chunk.length
           if (size > maxPartBytes) {
-            return Effect.fail(stop(LimitExceeded.make({ limit: "partBytes", path: Str.slice(0, 1024)(path) })))
+            return Effect.fail(stop(LimitExceeded.make({ limit: "PartBytes", path: Str.slice(0, 1024)(path) })))
           }
           if (inflated > maxInflatedBytes) {
-            return Effect.fail(stop(LimitExceeded.make({ limit: "inflatedBytes", path: Str.slice(0, 1024)(path) })))
+            return Effect.fail(stop(LimitExceeded.make({ limit: "InflatedBytes", path: Str.slice(0, 1024)(path) })))
           }
           if (wanted) held.push(chunk)
           return Effect.void

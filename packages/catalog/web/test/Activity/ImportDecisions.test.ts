@@ -44,12 +44,12 @@ const byRule: ChangeRecord.Encoded = {
   rowNumber: 12,
   sku: "SHH-9574",
   change: {
-    how: "appliedByRule",
+    how: "AppliedByRule",
     field: "uom",
     from: "",
     to: "EA",
     basis: ProposalEvidence.cases.Legacy.make({ text: "The file says each" }),
-    confidence: "high"
+    confidence: "High"
   },
   decidedByName: null,
   createdAt,
@@ -64,13 +64,13 @@ const accepted: ChangeRecord.Encoded = {
   part: 2,
   sku: "SHH-9575",
   change: {
-    how: "acceptedProposal",
+    how: "AcceptedProposal",
     field: "category",
     from: "hardwear",
     to: "Hardware",
-    source: "model",
+    source: "Model",
     basis: ProposalEvidence.cases.Legacy.make({ text: "Spelling" }),
-    confidence: "medium"
+    confidence: "Medium"
   },
   decidedByName: "Dana Whitfield",
   createdAt,
@@ -83,7 +83,7 @@ const typed: ChangeRecord.Encoded = {
   fileName: "items_clean.csv",
   rowNumber: 3,
   sku: "SHH-0001",
-  change: { how: "typed", field: "quantityOnHand", from: "21.5", to: "21" },
+  change: { how: "Typed", field: "quantityOnHand", from: "21.5", to: "21" },
   decidedByName: null,
   createdAt,
   takenBack: false

@@ -50,6 +50,7 @@ const DEPTH = 3
  */
 const story = Story.make(Usage, { layer: AllowanceTodayAnyone })
 
+// literal-case: rule kinds in Alchemy Verify lockfiles.
 const RuleKind = LiteralKit([
   "invariant",
   "transition",

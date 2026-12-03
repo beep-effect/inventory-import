@@ -70,7 +70,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 sec
         NodeServices.NodeServices | Scope.Scope
       > {
         const { run, fs, app } = yield* fixture
-        const name = "20261203151250_0015_reader_settings"
+        const name = "20261203181724_0016_pascal_case_literals"
         const file = app.file("migrations", name, "migration.sql")
         const original = yield* fs.readFileString(file)
         for (const [addition, reason] of [
@@ -87,7 +87,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 sec
           expect(result.code).toBe(1)
         }
         yield* fs.writeFileString(file, original)
-        const fkFile = app.file("migrations", "20261130044507_0012_confirm_plans", "migration.sql")
+        const fkFile = file
         const fk = yield* fs.readFileString(fkFile)
         yield* fs.writeFileString(fkFile, Str.replace("DEFERRABLE INITIALLY DEFERRED", "")(fk))
         expect((yield* run("make-migrations", "--check")).stderr).toContain("DEFERRABLE INITIALLY DEFERRED")
@@ -96,7 +96,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 sec
         const json = yield* fs.readFileString(snapshot)
         yield* fs.writeFileString(
           snapshot,
-          Str.replace("c4b8eaa4-4a67-4e8a-a071-56062d08775b", "ffffffff-ffff-4fff-8fff-ffffffffffff")(json)
+          Str.replace("98070c8c-8504-4d5c-a6e8-ecb47e49a9ac", "ffffffff-ffff-4fff-8fff-ffffffffffff")(json)
         )
         expect((yield* run("make-migrations", "--check")).stderr).toContain("parent")
       })

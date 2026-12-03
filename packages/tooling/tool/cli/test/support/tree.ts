@@ -26,6 +26,7 @@ import * as Digest from "effect/crypto/Digest"
 
 import type { RepoError } from "../../src/Cli.errors.ts"
 import { Repo } from "../../src/Repo.service.ts"
+import { Stream } from "../../src/Report.schema.ts"
 import { HostReadings } from "../../src/commands/Check/HostBudget.schema.ts"
 import { HostBudget } from "../../src/commands/Check/HostBudget.service.ts"
 
@@ -109,9 +110,12 @@ export const repoRunLayer = (
     )
   )
 
+/** The word a test writes before a line for the stream it goes to. */
+export const streamWord: (to: Stream) => string = Stream.match({ Out: () => "out", Err: () => "err" })
+
 /** A report's lines as plain text, each with the stream it goes to. */
-export const printed = (report: { readonly lines: ReadonlyArray<{ readonly to: string; readonly text: string }> }) =>
-  A.map(report.lines, (line) => `${line.to}: ${line.text}`)
+export const printed = (report: { readonly lines: ReadonlyArray<{ readonly to: Stream; readonly text: string }> }) =>
+  A.map(report.lines, (line) => `${streamWord(line.to)}: ${line.text}`)
 
 /**
  * Makes the repository a git repository whose `main` holds everything written so far, and moves to a branch of its

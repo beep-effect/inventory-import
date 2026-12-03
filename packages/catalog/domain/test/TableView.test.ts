@@ -37,18 +37,18 @@ const column = (input: Partial<CatalogColumn> & Pick<CatalogColumn, "id" | "labe
 
 /** The Items table's columns, as the page hands them over. */
 const items: ColumnCatalog = [
-  column({ id: "name", label: "Name", type: "text", hideable: false, operators: ["iLike", "notILike"] }),
-  column({ id: "code", label: "Code", type: "text", operators: ["iLike"] }),
+  column({ id: "name", label: "Name", type: "Text", hideable: false, operators: ["iLike", "notILike"] }),
+  column({ id: "code", label: "Code", type: "Text", operators: ["iLike"] }),
   column({
     id: "unit",
     label: "Unit",
-    type: "select",
+    type: "Select",
     operators: ["inArray", "notInArray"],
     values: ["Each", "Box", "kg"]
   }),
-  column({ id: "counted", label: "Count", type: "boolean", operators: ["eq"] }),
-  column({ id: "price", label: "Price", type: "number", operators: ["lt", "gt", "isEmpty"] }),
-  column({ id: "note", label: "Note", type: "text", sortable: false, operators: ["iLike"] })
+  column({ id: "counted", label: "Count", type: "Boolean", operators: ["eq"] }),
+  column({ id: "price", label: "Price", type: "Number", operators: ["lt", "gt", "isEmpty"] }),
+  column({ id: "note", label: "Note", type: "Text", sortable: false, operators: ["iLike"] })
 ]
 
 const check = (changes: ReadonlyArray<ViewChange>) => checkCommand({ changes, columns: items, searchable: false })
@@ -57,10 +57,10 @@ describe("the command a model may answer", () => {
   it("decodes the shape the model is asked for, and refuses a kind of change it is not", () => {
     const decode = S.decodeUnknownResult(ViewCommand)
     expect(
-      Result.isSuccess(decode({ changes: [{ kind: "sort", column: "name", direction: "desc" }], cannot: "" }))
+      Result.isSuccess(decode({ changes: [{ kind: "Sort", column: "name", direction: "Desc" }], cannot: "" }))
     ).toBe(true)
     expect(Result.isFailure(decode({ changes: [{ kind: "group", column: "unit" }], cannot: "" }))).toBe(true)
-    expect(Result.isFailure(decode({ changes: [{ kind: "sort", column: "name", direction: "up" }], cannot: "" }))).toBe(
+    expect(Result.isFailure(decode({ changes: [{ kind: "Sort", column: "name", direction: "up" }], cannot: "" }))).toBe(
       true
     )
     expect(Result.isFailure(decode({ changes: [], cannot: Str.repeat(301)("x") }))).toBe(true)
@@ -68,8 +68,8 @@ describe("the command a model may answer", () => {
 
   it("refuses a column the table does not have, with a sentence, and changes nothing", () => {
     const outcome = check([
-      FilterChange.make({ kind: "filter", column: "counted", operator: "eq", values: ["true"] }),
-      FilterChange.make({ kind: "filter", column: "vendor", operator: "isEmpty", values: [] })
+      FilterChange.make({ kind: "Filter", column: "counted", operator: "eq", values: ["true"] }),
+      FilterChange.make({ kind: "Filter", column: "vendor", operator: "isEmpty", values: [] })
     ])
     expect(outcome).toEqual(
       Result.fail("The answer named a column this table does not have (“vendor”), so nothing was changed.")
@@ -78,22 +78,22 @@ describe("the command a model may answer", () => {
 
   it("refuses an operator the column does not allow, a value not in its list and a yes-or-no that is neither", () => {
     expect(
-      Result.isFailure(check([FilterChange.make({ kind: "filter", column: "unit", operator: "lt", values: ["Each"] })]))
+      Result.isFailure(check([FilterChange.make({ kind: "Filter", column: "unit", operator: "lt", values: ["Each"] })]))
     ).toBe(true)
     expect(
-      check([FilterChange.make({ kind: "filter", column: "unit", operator: "inArray", values: ["Pallet"] })])
+      check([FilterChange.make({ kind: "Filter", column: "unit", operator: "inArray", values: ["Pallet"] })])
     ).toEqual(Result.fail("“Pallet” is not one of the values of Unit, so nothing was changed."))
     expect(
       Result.isFailure(
-        check([FilterChange.make({ kind: "filter", column: "counted", operator: "eq", values: ["maybe"] })])
+        check([FilterChange.make({ kind: "Filter", column: "counted", operator: "eq", values: ["maybe"] })])
       )
     ).toBe(true)
     expect(
-      Result.isFailure(check([FilterChange.make({ kind: "filter", column: "price", operator: "gt", values: ["ten"] })]))
+      Result.isFailure(check([FilterChange.make({ kind: "Filter", column: "price", operator: "gt", values: ["ten"] })]))
     ).toBe(true)
-    expect(Result.isFailure(check([HideChange.make({ kind: "hide", column: "name" })]))).toBe(true)
-    expect(Result.isFailure(check([SortChange.make({ kind: "sort", column: "note", direction: "asc" })]))).toBe(true)
-    expect(Result.isFailure(check([SearchChange.make({ kind: "search", text: "bolt" })]))).toBe(true)
+    expect(Result.isFailure(check([HideChange.make({ kind: "Hide", column: "name" })]))).toBe(true)
+    expect(Result.isFailure(check([SortChange.make({ kind: "Sort", column: "note", direction: "Asc" })]))).toBe(true)
+    expect(Result.isFailure(check([SearchChange.make({ kind: "Search", text: "bolt" })]))).toBe(true)
   })
 
   it("discards an operand supplied to an emptiness filter on Price", () => {
@@ -103,7 +103,7 @@ describe("the command a model may answer", () => {
 
   it("refuses a Price comparison with no operand, even after a valid sort", () => {
     const filter = FilterChange.make({ column: "price", operator: "gt", values: [] })
-    const sort = SortChange.make({ column: "price", direction: "asc" })
+    const sort = SortChange.make({ column: "price", direction: "Asc" })
     const refusal = Result.fail("The filter on Price had nothing to compare with, so nothing was changed.")
     expect(check([filter])).toEqual(refusal)
     expect(check([sort, filter])).toEqual(refusal)
@@ -111,8 +111,8 @@ describe("the command a model may answer", () => {
 
   it("spells a list value as the table does", () => {
     expect(
-      check([FilterChange.make({ kind: "filter", column: "unit", operator: "inArray", values: ["box", "BOX"] })])
-    ).toEqual(Result.succeed([{ kind: "filter", column: "unit", operator: "inArray", values: ["Box"] }]))
+      check([FilterChange.make({ kind: "Filter", column: "unit", operator: "inArray", values: ["box", "BOX"] })])
+    ).toEqual(Result.succeed([{ kind: "Filter", column: "unit", operator: "inArray", values: ["Box"] }]))
   })
 
   // Whatever a model answers, a change that passes names a column of the catalog, with an operator that column
@@ -126,12 +126,12 @@ describe("the command a model may answer", () => {
         onFailure: (sentence) => expect(sentence.length).toBeGreaterThan(0),
         onSuccess: (changes) => {
           for (const passed of changes) {
-            if (ViewChange.isAnyOf(["clear", "search"])(passed)) continue
+            if (ViewChange.isAnyOf(["Clear", "Search"])(passed)) continue
             const found = A.findFirst(items, (c) => c.id === passed.column)
             assertTrue(O.isSome(found), "expected the tested value to be present")
-            if (ViewChange.guards.filter(passed)) {
+            if (ViewChange.guards.Filter(passed)) {
               expect(found.value.operators).toContain(passed.operator)
-              if (found.value.type === "select") {
+              if (found.value.type === "Select") {
                 for (const value of passed.values) expect(found.value.values).toContain(value)
               }
             }
@@ -148,32 +148,32 @@ describe("the fixed rules", () => {
   it("read sort, hide, show, only and clear, joined by and", () => {
     expect(read("Sort by name descending and hide the note")).toEqual(
       Result.succeed([
-        { kind: "sort", column: "name", direction: "desc" },
-        { kind: "hide", column: "note" }
+        { kind: "Sort", column: "name", direction: "Desc" },
+        { kind: "Hide", column: "note" }
       ])
     )
-    expect(read("sort by price")).toEqual(Result.succeed([{ kind: "sort", column: "price", direction: "asc" }]))
+    expect(read("sort by price")).toEqual(Result.succeed([{ kind: "Sort", column: "price", direction: "Asc" }]))
     expect(read("only box")).toEqual(
-      Result.succeed([{ kind: "filter", column: "unit", operator: "inArray", values: ["Box"] }])
+      Result.succeed([{ kind: "Filter", column: "unit", operator: "inArray", values: ["Box"] }])
     )
     expect(read("show items we count")).toEqual(
-      Result.succeed([{ kind: "filter", column: "counted", operator: "eq", values: ["true"] }])
+      Result.succeed([{ kind: "Filter", column: "counted", operator: "eq", values: ["true"] }])
     )
-    expect(read("Show code.")).toEqual(Result.succeed([{ kind: "show", column: "code" }]))
-    expect(read("clear")).toEqual(Result.succeed([{ kind: "clear", what: "everything" }]))
-    expect(read("clear filters")).toEqual(Result.succeed([{ kind: "clear", what: "filters" }]))
+    expect(read("Show code.")).toEqual(Result.succeed([{ kind: "Show", column: "code" }]))
+    expect(read("clear")).toEqual(Result.succeed([{ kind: "Clear", what: "Everything" }]))
+    expect(read("clear filters")).toEqual(Result.succeed([{ kind: "Clear", what: "Filters" }]))
   })
 
   it("read find, search for and look for as words for the search box, which only a searchable table takes", () => {
-    expect(read("Find the M8 washers")).toEqual(Result.succeed([{ kind: "search", text: "m8 washers" }]))
+    expect(read("Find the M8 washers")).toEqual(Result.succeed([{ kind: "Search", text: "m8 washers" }]))
     expect(read("search for AL-FB then sort by name")).toEqual(
       Result.succeed([
-        { kind: "search", text: "al-fb" },
-        { kind: "sort", column: "name", direction: "asc" }
+        { kind: "Search", text: "al-fb" },
+        { kind: "Sort", column: "name", direction: "Asc" }
       ])
     )
-    expect(read("look for all the gaskets")).toEqual(Result.succeed([{ kind: "search", text: "gaskets" }]))
-    expect(read("clear the search")).toEqual(Result.succeed([{ kind: "clear", what: "search" }]))
+    expect(read("look for all the gaskets")).toEqual(Result.succeed([{ kind: "Search", text: "gaskets" }]))
+    expect(read("clear the search")).toEqual(Result.succeed([{ kind: "Clear", what: "Search" }]))
     const searched = [SearchChange.make({ text: "m8 washers" })]
     expect(checkCommand({ changes: searched, columns: items, searchable: true })).toEqual(Result.succeed(searched))
     expect(Result.isFailure(checkCommand({ changes: searched, columns: items, searchable: false }))).toBe(true)
@@ -226,11 +226,11 @@ describe("the fixed rules", () => {
   it("read 'only' and a yes-or-no column by its heading, its first words, or after 'not'", () => {
     const flagged: ColumnCatalog = [
       ...items,
-      column({ id: "preferred", label: "Preferred vendor", type: "boolean", operators: ["eq"] }),
-      column({ id: "active", label: "Active?", type: "select", operators: ["inArray"], values: ["Yes", "No"] })
+      column({ id: "preferred", label: "Preferred vendor", type: "Boolean", operators: ["eq"] }),
+      column({ id: "active", label: "Active?", type: "Select", operators: ["inArray"], values: ["Yes", "No"] })
     ]
     const readFlag = (prompt: string) => readByRules({ prompt, columns: flagged, searchable: true })
-    const yes = [{ kind: "filter", column: "preferred", operator: "eq", values: ["true"] }]
+    const yes = [{ kind: "Filter", column: "preferred", operator: "eq", values: ["true"] }]
     for (const prompt of [
       "only preferred",
       "Only the preferred ones",
@@ -239,13 +239,13 @@ describe("the fixed rules", () => {
     ])
       expect(readFlag(prompt)).toEqual(Result.succeed(yes))
     expect(readFlag("only not preferred")).toEqual(
-      Result.succeed([{ kind: "filter", column: "preferred", operator: "eq", values: ["false"] }])
+      Result.succeed([{ kind: "Filter", column: "preferred", operator: "eq", values: ["false"] }])
     )
     expect(readFlag("only preferred, sort by price descending")).toEqual(
-      Result.succeed([...yes, { kind: "sort", column: "price", direction: "desc" }])
+      Result.succeed([...yes, { kind: "Sort", column: "price", direction: "Desc" }])
     )
     expect(readFlag("only active")).toEqual(
-      Result.succeed([{ kind: "filter", column: "active", operator: "inArray", values: ["Yes"] }])
+      Result.succeed([{ kind: "Filter", column: "active", operator: "inArray", values: ["Yes"] }])
     )
     // Every answer the rules give passes the same check a model's does.
     const answer = readFlag("only preferred")
@@ -257,18 +257,18 @@ describe("the fixed rules", () => {
     const select = column({
       id: "select",
       label: "Active links",
-      type: "select",
+      type: "Select",
       operators: ["inArray"],
       values: ["Yes", "No"]
     })
-    const flag = column({ id: "flag", label: "Active", type: "boolean", operators: ["eq"] })
-    const exactFlag = column({ id: "exact", label: "Active links", type: "boolean", operators: ["eq"] })
+    const flag = column({ id: "flag", label: "Active", type: "Boolean", operators: ["eq"] })
+    const exactFlag = column({ id: "exact", label: "Active links", type: "Boolean", operators: ["eq"] })
     const prompt = "only active links"
     expect(readByRules({ prompt, columns: [flag, select], searchable: true })).toEqual(
-      Result.succeed([{ kind: "filter", column: "select", operator: "inArray", values: ["Yes"] }])
+      Result.succeed([{ kind: "Filter", column: "select", operator: "inArray", values: ["Yes"] }])
     )
     expect(readByRules({ prompt, columns: [select, exactFlag], searchable: true })).toEqual(
-      Result.succeed([{ kind: "filter", column: "exact", operator: "eq", values: ["true"] }])
+      Result.succeed([{ kind: "Filter", column: "exact", operator: "eq", values: ["true"] }])
     )
   })
 
@@ -290,7 +290,7 @@ describe("the fixed rules", () => {
     ]
     const withQuantity: ColumnCatalog = [
       ...withKilogram,
-      column({ id: "quantity", label: "Quantity", type: "number", operators: ["lt", "gt"] })
+      column({ id: "quantity", label: "Quantity", type: "Number", operators: ["lt", "gt"] })
     ]
     for (const prompt of offered) {
       const answer = readByRules({ prompt, columns: withQuantity, searchable: true })

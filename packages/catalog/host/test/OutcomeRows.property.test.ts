@@ -51,9 +51,11 @@ class StoredByAnyVersion extends S.Opaque<StoredByAnyVersion, { readonly brand: 
     part: Part,
     sku: S.String,
     name: S.String,
-    outcome: S.Literals(["created", "updated", "already", "notImported", "takenBack"]),
+    outcome: S.Literals(["Created", "Updated", "Already", "NotImported", "TakenBack"]),
+    // literal-case: the historical reader accepts an empty or whitespace-only stored reason
     reason: S.Union([S.Literal(""), S.Literal("  "), S.String.check(S.isMaxLength(maxReason))]),
-    decidedBy: S.OptionFromNullOr(S.Literals(["person", "nobody"])),
+    decidedBy: S.OptionFromNullOr(S.Literals(["Person", "Nobody"])),
+    // literal-case: historical rows may carry a blank attribution
     decidedByName: S.OptionFromNullOr(S.Union([DisplayName, S.Literal(""), S.Literal(" "), S.String]))
   })
 ) {}
@@ -84,7 +86,7 @@ describe("the SQL part sentinel", () => {
 describe("the outcome rows a confirm stores", () => {
   const outcome = new TestSchema.Asserts(OutcomeInsert)
   const columns = {
-    status: "notImported",
+    status: "NotImported",
     rowNumber: 2,
     part: 0,
     sku: "ABC-1234",
@@ -94,25 +96,25 @@ describe("the outcome rows a confirm stores", () => {
 
   it.effect.each([
     {
-      decidedBy: DecidedBy.cases.person.make({ name: DisplayName.makeOption("Dana Whitfield") }),
-      attribution: { decidedBy: "person", decidedByName: "Dana Whitfield" }
+      decidedBy: DecidedBy.cases.Person.make({ name: DisplayName.makeOption("Dana Whitfield") }),
+      attribution: { decidedBy: "Person", decidedByName: "Dana Whitfield" }
     },
     {
-      decidedBy: DecidedBy.cases.person.make({ name: O.none() }),
-      attribution: { decidedBy: "person", decidedByName: null }
+      decidedBy: DecidedBy.cases.Person.make({ name: O.none() }),
+      attribution: { decidedBy: "Person", decidedByName: null }
     },
-    { decidedBy: DecidedBy.cases.nobody.make({}), attribution: { decidedBy: "nobody", decidedByName: null } }
+    { decidedBy: DecidedBy.cases.Nobody.make({}), attribution: { decidedBy: "Nobody", decidedByName: null } }
   ] as const)(
     "preserves flat attribution for $attribution.decidedBy / $attribution.decidedByName",
     ({ decidedBy, attribution }) =>
-      outcome.encoding().succeedEffect(outcomeInsertOf(PlannedRow.cases.notImported.make({ ...columns, decidedBy })), {
+      outcome.encoding().succeedEffect(outcomeInsertOf(PlannedRow.cases.NotImported.make({ ...columns, decidedBy })), {
         ...columns,
         ...attribution
       })
   )
 
   it.effect("refuses a name when nobody decided", () =>
-    S.decodeUnknownEffect(OutcomeInsert)({ ...columns, decidedBy: "nobody", decidedByName: "Dana Whitfield" }).pipe(
+    S.decodeUnknownEffect(OutcomeInsert)({ ...columns, decidedBy: "Nobody", decidedByName: "Dana Whitfield" }).pipe(
       Effect.flip,
       Effect.asVoid
     )
@@ -125,15 +127,15 @@ describe("the outcome rows a confirm stores", () => {
       const row = yield* S.encodeEffect(OutcomeInsert)(outcomeInsertOf(plan))
       expect([row.rowNumber, row.part, row.sku, row.name]).toEqual([plan.rowNumber, plan.part, plan.sku, plan.name])
       PlannedRow.match(plan, {
-        ready: () => expect([row.status, row.reason, row.decidedBy]).toEqual(["ready", "", null]),
-        update: () => expect([row.status, row.reason, row.decidedBy]).toEqual(["update", "", null]),
-        already: (already) =>
-          expect([row.status, row.reason, row.decidedBy]).toEqual(["already", already.reason, null]),
-        notImported: (out) => {
-          expect([row.status, row.reason, row.decidedBy]).toEqual(["notImported", out.reason, out.decidedBy.kind])
+        Ready: () => expect([row.status, row.reason, row.decidedBy]).toEqual(["Ready", "", null]),
+        Update: () => expect([row.status, row.reason, row.decidedBy]).toEqual(["Update", "", null]),
+        Already: (already) =>
+          expect([row.status, row.reason, row.decidedBy]).toEqual(["Already", already.reason, null]),
+        NotImported: (out) => {
+          expect([row.status, row.reason, row.decidedBy]).toEqual(["NotImported", out.reason, out.decidedBy.kind])
           // A person with no recorded name is stored as a person and no name: never as someone else's.
           expect(O.fromNullOr(row.decidedByName)).toEqual(
-            DecidedBy.guards.person(out.decidedBy) ? out.decidedBy.name : O.none()
+            DecidedBy.guards.Person(out.decidedBy) ? out.decidedBy.name : O.none()
           )
         }
       })
@@ -156,13 +158,13 @@ describe("the outcome rows a confirm stores", () => {
         stored.name
       ])
       expect(shown.part).toEqual(stored.part === 0 ? O.none() : O.some(stored.part))
-      const hasReason = stored.outcome === "already" || stored.outcome === "notImported"
+      const hasReason = stored.outcome === "Already" || stored.outcome === "NotImported"
       expect(outcomeReasonOf(shown)).toEqual(hasReason ? O.some(stored.reason) : O.none())
-      if (RowOutcome.guards.notImported(shown)) {
-        const named = DecidedBy.guards.person(shown.decidedBy) ? shown.decidedBy.name : O.none()
-        const byAPerson = O.filter(stored.decidedBy, (who) => who === "person")
+      if (RowOutcome.guards.NotImported(shown)) {
+        const named = DecidedBy.guards.Person(shown.decidedBy) ? shown.decidedBy.name : O.none()
+        const byAPerson = O.filter(stored.decidedBy, (who) => who === "Person")
         // A row a person left out stays a person's, with or without a name: it never reads as nobody's.
-        expect(DecidedBy.guards.person(shown.decidedBy)).toBe(O.isSome(byAPerson))
+        expect(DecidedBy.guards.Person(shown.decidedBy)).toBe(O.isSome(byAPerson))
         expect(named).toEqual(O.flatMap(byAPerson, () => O.filter(stored.decidedByName, readable)))
       }
     }),
@@ -196,77 +198,78 @@ const quotingPieces = [
   '. SKU " '
 ] as const
 const pastSentences = {
-  skuSpaces: ["SKU", " has spaces around it."],
-  skuForm: ["SKU", " is not three capital letters, a hyphen and four digits, like BLT-0042."],
-  nameSpaces: ["Name", " has spaces around it."],
-  category: ["Category", " is not one of the 5 categories."],
-  unit: ["Unit of measure", " is not one of EA, KG, M."],
-  costBelowZero: ["Unit cost", " is below zero. A cost is 0 or more."],
-  costDecimals: ["Unit cost", " has more than 4 decimals."],
-  costDigits: ["Unit cost", " is not an amount in dollars written as digits."],
-  quantityWhole: ["Quantity on hand", " is not a whole number."],
-  quantityDigits: ["Quantity on hand", " is not a whole number written as digits."],
-  reorderBelowZero: ["Reorder point", " is below zero."],
-  active: ["Active", " is not true or false."],
-  lotTracked: ["Lot tracked", " is not true or false."],
-  tags: ["Tags", " are not lower case, each once."],
-  receivedDay: ["First received", " is not a day on the calendar."],
-  receivedDayWritten: ["First received", " is not a day on the calendar, written year-month-day."],
-  discontinuedWritten: ["Discontinued on", " is not written as year-month-day."],
-  dimensions: ["Dimensions has the unit", ", not cm or in."],
-  unknown: ["Category", " is not a known category."]
+  SkuSpaces: ["SKU", " has spaces around it."],
+  SkuForm: ["SKU", " is not three capital letters, a hyphen and four digits, like BLT-0042."],
+  NameSpaces: ["Name", " has spaces around it."],
+  Category: ["Category", " is not one of the 5 categories."],
+  Unit: ["Unit of measure", " is not one of EA, KG, M."],
+  CostBelowZero: ["Unit cost", " is below zero. A cost is 0 or more."],
+  CostDecimals: ["Unit cost", " has more than 4 decimals."],
+  CostDigits: ["Unit cost", " is not an amount in dollars written as digits."],
+  QuantityWhole: ["Quantity on hand", " is not a whole number."],
+  QuantityDigits: ["Quantity on hand", " is not a whole number written as digits."],
+  ReorderBelowZero: ["Reorder point", " is below zero."],
+  Active: ["Active", " is not true or false."],
+  LotTracked: ["Lot tracked", " is not true or false."],
+  Tags: ["Tags", " are not lower case, each once."],
+  ReceivedDay: ["First received", " is not a day on the calendar."],
+  ReceivedDayWritten: ["First received", " is not a day on the calendar, written year-month-day."],
+  DiscontinuedWritten: ["Discontinued on", " is not written as year-month-day."],
+  Dimensions: ["Dimensions has the unit", ", not cm or in."],
+  Unknown: ["Category", " is not a known category."]
 } as const
 const knownSentences = [
-  "skuSpaces",
-  "skuForm",
-  "nameSpaces",
-  "category",
-  "unit",
-  "costBelowZero",
-  "costDecimals",
-  "costDigits",
-  "quantityWhole",
-  "quantityDigits",
-  "reorderBelowZero",
-  "active",
-  "lotTracked",
-  "tags",
-  "receivedDay",
-  "receivedDayWritten",
-  "discontinuedWritten",
-  "dimensions"
+  "SkuSpaces",
+  "SkuForm",
+  "NameSpaces",
+  "Category",
+  "Unit",
+  "CostBelowZero",
+  "CostDecimals",
+  "CostDigits",
+  "QuantityWhole",
+  "QuantityDigits",
+  "ReorderBelowZero",
+  "Active",
+  "LotTracked",
+  "Tags",
+  "ReceivedDay",
+  "ReceivedDayWritten",
+  "DiscontinuedWritten",
+  "Dimensions"
 ] as const
 const plainVendors = ["Acme", "Beta. Ltd", "Steel. Name"] as const
 const quotingVendors = ['Acme "Big" Co', 'O"Neil. Grey "x'] as const
 const vendorSentences = {
-  noCost: ") has no unit cost.",
-  belowZero: ") has the unit cost -1, not 0 or more with up to 4 decimals.",
-  twoPreferred: ", Beta). An item has at most one."
+  NoCost: ") has no unit cost.",
+  BelowZero: ") has the unit cost -1, not 0 or more with up to 4 decimals.",
+  TwoPreferred: ", Beta). An item has at most one."
 } as const
 
 const cellOf = <P extends string>(pieces: ReadonlyArray<P>) =>
   S.Array(
     S.Struct({ piece: S.Literals(pieces), times: S.Int.check(S.isBetween({ minimum: 1, maximum: 2000 })) })
   ).check(S.isMinLength(1), S.isMaxLength(3))
-const vendorSentence = S.Literals(["noCost", "belowZero", "twoPreferred"])
+const vendorSentence = S.Literals(["NoCost", "BelowZero", "TwoPreferred"])
 /** Past reasons whose only quotes are their cells': each opens a cell after a label or closes it before its words. */
 const PlainProblem = S.Union([
-  S.Struct({ kind: S.tag("quoted"), sentence: S.Literals(knownSentences), cell: cellOf(plainPieces) }),
-  S.Struct({ kind: S.tag("named"), vendor: S.Literals(plainVendors), sentence: vendorSentence })
+  S.Struct({ kind: S.tag("Quoted"), sentence: S.Literals(knownSentences), cell: cellOf(plainPieces) }),
+  S.Struct({ kind: S.tag("Named"), vendor: S.Literals(plainVendors), sentence: vendorSentence })
 ]).pipe(S.toTaggedUnion("kind"))
 /** Past reasons of any form: quotes inside cells and in vendors' names, and a sentence no version wrote. */
 const AnyProblem = S.Union([
   S.Struct({
-    kind: S.tag("quoted"),
-    sentence: S.Literals([...knownSentences, "unknown"]),
+    kind: S.tag("Quoted"),
+    sentence: S.Literals([...knownSentences, "Unknown"]),
     cell: cellOf([...plainPieces, ...quotingPieces])
   }),
-  S.Struct({ kind: S.tag("named"), vendor: S.Literals([...plainVendors, ...quotingVendors]), sentence: vendorSentence })
+  S.Struct({ kind: S.tag("Named"), vendor: S.Literals([...plainVendors, ...quotingVendors]), sentence: vendorSentence })
 ]).pipe(S.toTaggedUnion("kind"))
 type AnyProblem = typeof AnyProblem.Type
 
 class Unquoted extends S.Opaque<Unquoted, { readonly brand: unique symbol }>()(
   S.Struct({
+    // literal-case: exact Unicode characters exercise clipping of stored prose
     character: S.Literals(["x", "é", "😀"]),
     times: S.Int.check(S.isBetween({ minimum: 4001, maximum: 6000 }))
   })
@@ -291,7 +294,7 @@ const written: {
   (problem: AnyProblem, cut: boolean): string
 } = dual(2, (problem: AnyProblem, cut: boolean): string =>
   AnyProblem.match(problem, {
-    quoted: (quoted) => {
+    Quoted: (quoted) => {
       const cell = A.join(
         A.map(quoted.cell, (part) => Str.repeat(part.times)(part.piece)),
         ""
@@ -299,10 +302,10 @@ const written: {
       const [label, after] = pastSentences[quoted.sentence]
       return `${label} ${cut ? saidByHand(cell) : `"${cell}"`}${after}`
     },
-    named: (named) =>
-      named.sentence === "twoPreferred"
+    Named: (named) =>
+      named.sentence === "TwoPreferred"
         ? `2 vendors are marked preferred (${named.vendor}${vendorSentences[named.sentence]}`
-        : `Vendor ${named.sentence === "noCost" ? 1 : 2} (${named.vendor}${vendorSentences[named.sentence]}`
+        : `Vendor ${named.sentence === "NoCost" ? 1 : 2} (${named.vendor}${vendorSentences[named.sentence]}`
   })
 )
 const reasonOf: {
@@ -368,12 +371,12 @@ const shownAt: {
 const eachFieldOnce = (problems: ReadonlyArray<AnyProblem>): ReadonlyArray<AnyProblem> =>
   A.dedupeWith(problems, (one, other) =>
     AnyProblem.match(one, {
-      quoted: (first) =>
+      Quoted: (first) =>
         AnyProblem.match(other, {
-          quoted: (second) => pastSentences[first.sentence][0] === pastSentences[second.sentence][0],
-          named: () => false
+          Quoted: (second) => pastSentences[first.sentence][0] === pastSentences[second.sentence][0],
+          Named: () => false
         }),
-      named: () => false
+      Named: () => false
     })
   )
 

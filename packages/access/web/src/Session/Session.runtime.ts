@@ -175,7 +175,7 @@ export const askSession = (received: (language: Shipped) => void): Effect.Effect
       Effect.flatMap((text) =>
         Effect.flatMap(Fiber.join(reader), ({ decodeSession }) => Effect.mapError(decodeSession(text), sessionFailure))
       ),
-      Effect.tap((answer) => Effect.sync(() => rememberSignedIn(!SessionState.guards["signed-out"](answer))))
+      Effect.tap((answer) => Effect.sync(() => rememberSignedIn(!SessionState.guards.SignedOut(answer))))
     )
   })
 
@@ -185,7 +185,7 @@ export const askSession = (received: (language: Shipped) => void): Effect.Effect
  */
 export const settled = (answer: SessionState): void => {
   // Not signed in: whatever the hint asked for was asked for the wrong person, and no screen may take it.
-  if (!SessionState.guards.ready(answer)) return forgetEarly()
+  if (!SessionState.guards.Ready(answer)) return forgetEarly()
   O.map(takeEnded(actorOfSession(answer)), (at) => navigate(at, { replace: true }))
   // Signed in: the workspace's code and the first screen's data, if the hint did not start them.
   setup.onSignedIn()

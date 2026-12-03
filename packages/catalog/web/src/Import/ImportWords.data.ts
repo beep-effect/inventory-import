@@ -12,11 +12,11 @@ import type { ReviewWords } from "@inventory/review/Region/values/ReviewWords.va
  * here. The outcomes before the confirm (Ready, Needs a decision, Cannot import) are the review's own words.
  */
 export const importWords = {
-  created: "Imported",
-  updated: "Updated",
-  already: "Already there",
-  notImported: "Not imported",
-  takenBack: "Taken back",
+  Created: "Imported",
+  Updated: "Updated",
+  Already: "Already there",
+  NotImported: "Not imported",
+  TakenBack: "Taken back",
   all: "All",
   // Who decided, where no name is recorded for the decision. Never the person who confirmed.
   notRecorded: "Not recorded"
@@ -26,4 +26,4 @@ export const importWords = {
  * The review's words for this import (`words` on the region): the ones it shares with the result come from
  * `importWords`; the rest keep the region's own defaults.
  */
-export const reviewStepWords: Partial<ReviewWords> = { stored: importWords.already, all: importWords.all }
+export const reviewStepWords: Partial<ReviewWords> = { stored: importWords.Already, all: importWords.all }

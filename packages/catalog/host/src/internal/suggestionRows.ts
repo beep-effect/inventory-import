@@ -22,4 +22,4 @@ export const wholeSuggestion = (sql: SqlClient.SqlClient): Statement.Fragment =>
   // bind, and a fixed number needs no binding.
   sql`(CASE WHEN kind = 'column' THEN columnIndex IS NOT NULL AND columnIndex >= 0
         ELSE rowId <> '' AND rowNumber IS NOT NULL END)
-      AND (madeBy <> 'model' OR model IS NULL OR length(model) <= ${sql.literal(String(maxModelLength))})`
+      AND (madeBy <> 'Model' OR model IS NULL OR length(model) <= ${sql.literal(String(maxModelLength))})`

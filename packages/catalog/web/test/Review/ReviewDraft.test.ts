@@ -217,14 +217,14 @@ describe("a saved decision", () => {
       expect(t.deltas()).toEqual([{ set: { "row-1": out }, clear: [] }])
       // Suggestions arrive while the save is out.
       const suggestions = [
-        Suggestion.cases.name.make({
+        Suggestion.cases.Name.make({
           id: SuggestionId.make("00000000-0000-4000-8000-000000000003"),
           rowId: RowId.make("row-3"),
           rowNumber: 3,
           from: "",
           to: "Bolt",
           by: suggestedByRule,
-          confidence: "low",
+          confidence: "Low",
           basis: ProposalEvidence.cases.Legacy.make({ text: "Description names a bolt" })
         })
       ]
@@ -295,7 +295,7 @@ describe("a saved decision", () => {
           sku: "ABC-1001",
           name: "Bolt",
           description: O.none(),
-          category: "components",
+          category: "Components",
           uom: "EA",
           unitCost: BigDecimal.make(1n, 0),
           quantityOnHand: 1,
@@ -582,7 +582,7 @@ describe("the review's input", () => {
       const t = yield* world(id)
       const table = StagedTable.make({
         fileName: "items.csv",
-        kind: "csv",
+        kind: "Csv",
         sheet: O.none(),
         headerRowNumber: 1,
         columns: [{ index: 0, letter: "A", label: "SKU" }],
@@ -664,7 +664,7 @@ describe("the region's decisions for one import", () => {
         columns: reviewColumns,
         rows,
         state: before,
-        action: { type: "leaveOut" as const, rowIds: ["row-2"] },
+        action: { type: "LeaveOut" as const, rowIds: ["row-2"] },
         recheck: O.none(),
         fixable: () => false,
         rejects: false
@@ -681,7 +681,7 @@ describe("the region's decisions for one import", () => {
         columns: reviewColumns,
         rows,
         state: left,
-        action: { type: "undo" as const },
+        action: { type: "Undo" as const },
         recheck: O.none(),
         fixable: () => false,
         rejects: false
@@ -729,7 +729,7 @@ describe("the region's decisions for one import", () => {
         columns: reviewColumns,
         rows: rowsOf,
         state: t.registry.get(mine),
-        action: { type: "leaveOut" as const, rowIds: ["row-2"] },
+        action: { type: "LeaveOut" as const, rowIds: ["row-2"] },
         recheck: O.none(),
         fixable: () => false,
         rejects: false

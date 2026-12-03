@@ -93,9 +93,9 @@ describe("the fences of a doc block", () => {
       code: fence.code
     }))
     expect(found).toEqual([
-      { line: 7, title: O.some("Add one"), mode: "run", code: "addOne(1) // => 2" },
-      { line: 13, title: O.some("Needs a database"), mode: "check", code: "const rows = yield* sql`select 1`" },
-      { line: 17, title: O.none(), mode: "broken", code: "nothing()" }
+      { line: 7, title: O.some("Add one"), mode: "Run", code: "addOne(1) // => 2" },
+      { line: 13, title: O.some("Needs a database"), mode: "Check", code: "const rows = yield* sql`select 1`" },
+      { line: 17, title: O.none(), mode: "Broken", code: "nothing()" }
     ])
     expect(A.map(fences(source), ({ fence }) => testName(fence))).toEqual([
       "Add one (line 7)",

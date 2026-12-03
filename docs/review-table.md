@@ -25,11 +25,11 @@ month its own row of the region, labelled "3 · Feb").
 | Prop | What it is |
 | --- | --- |
 | `title`, `noun` | Required. The `h1` ("Review items_messy.csv") and what a row is called, `["record", "records"]`, for the button |
-| `columns` | Our fields in order. The first is the record's own column, pinned when the table scrolls sideways. `size`: `"fit"` (the default: as wide as its longest value and its header, measured from the rows in view, never cut; a code, a unit, a price, a short choice) or `"fill"` (shares what is left and ends in an ellipsis, the whole text in a hover card; a name, a description). `width` is the least width (a `fill` column's default is 160). `priority`: short of room the lowest `fit` column moves into the row's detail first (higher stays longer; `core` counts as 1, others 0; ties go from the right). `unit` is a second header line ("$", "days"). `align: "right"` for numbers, `under` to show it under the name when it gives way, `hidden` to start it hidden (the Columns menu shows it), `facet` for a filter by its values, `search` to search it with the name, `context` for the phone card's one line, `code` for an identifier compared character by character (a SKU, part number, barcode, lot or serial: set in the monospace face), `match` to say which file column fed it, `display` for how a value is shown when not as the file has it (money: "1.2" as "$1.20"; only what is drawn changes, the edit, the checks and the result keep the file's text) |
+| `columns` | Our fields in order. The first is the record's own column, pinned when the table scrolls sideways. `size`: `"Fit"` (the default: as wide as its longest value and its header, measured from the rows in view, never cut; a code, a unit, a price, a short choice) or `"Fill"` (shares what is left and ends in an ellipsis, the whole text in a hover card; a name, a description). `width` is the least width (a `Fill` column's default is 160). `priority`: short of room the lowest `Fit` column moves into the row's detail first (higher stays longer; `core` counts as 1, others 0; ties go from the right). `unit` is a second header line ("$", "days"). `align: "right"` for numbers, `under` to show it under the name when it gives way, `hidden` to start it hidden (the Columns menu shows it), `facet` for a filter by its values, `search` to search it with the name, `context` for the phone card's one line, `code` for an identifier compared character by character (a SKU, part number, barcode, lot or serial: set in the monospace face), `match` to say which file column fed it, `display` for how a value is shown when not as the file has it (money: "1.2" as "$1.20"; only what is drawn changes, the edit, the checks and the result keep the file's text) |
 | `rows` | One per file line, or one per record when a line holds several (`id` its own, `line` shared, `label` "8 · Feb" for the region's sentences: [patterns](patterns.md) section 16): `{ id, line, label?, cells: { [columnId]: text }, problem?, applied?, stored? }`. `label` names the row in "Leave row 8 · Feb out", "Keep row 8 · Feb", the "row 8 · Feb" link and the download; the Row column keeps `line`. Cells are already formatted text. A row with no `problem` is ready. `stored: true` is a record already in the system: it counts apart (Already there), shows under All with its tag, and offers nothing, not even "Leave out" |
-| `problemKinds` | An atom of `{ id, label, tone, help?, fixable? }`, in the order the work list shows them: the tag in the Problem column, three words at most. `decision` is amber, `blocker` is red. `help` is one line under the kind's heading. `fixable: false` is a kind nothing on this screen can settle (the item it names is not in the system yet): its rows are counted under Can't fix here, offer no answer and never hold the import back |
+| `problemKinds` | An atom of `{ id, label, tone, help?, fixable? }`, in the order the work list shows them: the tag in the Problem column, three words at most. `Decision` is amber, `Blocker` is red. `help` is one line under the kind's heading. `fixable: false` is a kind nothing on this screen can settle (the item it names is not in the system yet): its rows are counted under Can't fix here, offer no answer and never hold the import back |
 | `problem` | `{ kind, reason?, column?, ask?, note?, fix?, rivals?, choices? }`: `kind` is a `problemKinds` id; `reason` is the row's sentence, naming the column and the value ("Code is empty."), shown on every row whatever its kind, a fix or none, and in `result.held` and the download (without it the kind's `help`, then its label, stand in); `column` the cell it is in, `note` a few words beside the tag ("row 31") |
-| `problem.fix` | A proposal: `{ column, to, by?: "rule" \| "model", kind, group?, label?, reason?, confidence, why: { basis, detail?, alternatives? } }` (`confidence` is an `Option` the caller always gives: `O.some("high")`, or `O.none()` when nothing rated it). Shown struck-old, green new value, button "Use pcs". `by` names who prepared it ("Rule", a sparkle for a model); left out, the change is called a suggestion and names nobody. `reason` is what is wrong with the value, the row's sentence while the fix waits (a rule's lossless fix has no `problem` of its own). Same `group` on identical changes gives a heading above those rows with "Use pcs for 9". `confidence: "low"` makes it a question: the person picks `to` or one of `why.alternatives`, and there is no accept for the group |
+| `problem.fix` | A proposal: `{ column, to, by?: "Rule" \| "Model", kind, group?, label?, reason?, confidence, why: { basis, detail?, alternatives? } }` (`confidence` is an `Option` the caller always gives: `O.some("High")`, or `O.none()` when nothing rated it). Shown struck-old, green new value, button "Use pcs". `by` names who prepared it ("Rule", a sparkle for a model); left out, the change is called a suggestion and names nobody. `reason` is what is wrong with the value, the row's sentence while the fix waits (a rule's lossless fix has no `problem` of its own). Same `group` on identical changes gives a heading above those rows with "Use pcs for 9". `confidence: "Low"` makes it a question: the person picks `to` or one of `why.alternatives`, and there is no accept for the group |
 | `fix.label` | What a group's heading and button call the change when its rows end in different values: one reading of a column, `label: "a decimal point"` for 1,5 → 1.5 and 2,25 → 2.25. The heading reads "1,5 (1) · 2,25 (1) → a decimal point" and the button "Use a decimal point for the 2 ticked"; each row still shows its own old and new value, and an accept gives each row its own `to` |
 | `problem.choices` | A pick with no default: `[{ value, label, note?, suggested? }]`, with a `column` and no `fix`. Equal outline buttons, nothing proposed in the cell; one choice is its own button, several open from one (`problem.ask`, or "Choose"). A pick is the person's own value for `column` (your `recheck` sees it) and the row then says "Chosen". `suggested: true` with the reason in `note` reads "40 L, as 6 of 7 lines say (suggested)": said in words only, never picked for the person, never the filled button |
 | `problem.rivals` | Ids of rows that cannot all go in (the same code). The row gets "Keep row 5" and a "row 56" link that shows the two side by side. A keep is the kept row's decision alone: nothing is written on a rival. A rival nobody kept or gave a value (typed, or picked from its choices: a pick is the person's own value) is then left out by rule, counted under Left out with the reason "Row 5 was kept, so this row is left out." in the Left out view's Reason column and no "Put back": it offers "see row 5" and the question's own typing button, and a value typed there makes it its own row again; the toast counts them ("Row kept, 2 other rows left out"). A rival someone kept or gave a value keeps its decision, and it and the kept row both wait, the kept row's question then naming only the rivals that still contend. A rival whose own row shows another problem first, with no `rivals` on it, is left out by the keep all the same. Take the keep back, or leave the kept row out, and each rival reads from its own decision again. A kept row reads "Kept" only while a row is left out for it: once every rival has its own value, or was left out by the person, it reads Ready like any other row |
@@ -40,7 +40,7 @@ month its own row of the region, labelled "3 · Feb").
 | `summary`, `activity` | Extra past-tense chips, and the Activity drawer: steps tagged Read, Rule or Model, what it was allowed, facts |
 | `state`, `onMatchColumn`, `emptyAction`, `importing` | `"loading" \| "error" \| "ready"`; a column the file did not answer |
 | `readOnly` | An atom of a boolean: true while the person may look but not decide. The region's buttons, its keys and the width of its answers follow it |
-| `ruleFixes` | An atom of `"propose"` (the default) or `"apply"`: see "Asking first" below |
+| `ruleFixes` | An atom of `"Propose"` (the default) or `"Apply"`: see "Asking first" below |
 | `embedded` | Inside a page with its own heading, counts and import button: the title is an `h2`, the toolbar keeps Undo and Redo, and the region shows neither its own tally nor its import button, so `onImport` is never called. See "When records have a parent" |
 | `words` | An atom of the task's own words for the tabs and the statuses, each set once and used on every tab, tag, count, sentence and downloaded file; what is left out keeps its default (`defaultReviewWords` in `packages/review/src/Region/ReviewWords.data.ts`). The tabs: `needs` (Needs you), `cannot` (Can't fix here), `ready`, `out` (Left out), `all`; a row's tag: `stored` (Already there), `auto` (Auto-fixed), `accepted`, `kept`, `edited`, `chosen`; and `nothingNew` ("Nothing new: this file is already in") and `nothingToImport` ("Nothing here can be imported") in place of the import button. `{ needs: "Waiting on you" }`. The table's caption follows them |
 | `totals` | `[{ label, value }]`: the sums that matter, worked out by you from the rows you will import ("Purchase $3,771.18"), shown in the footer. Never add different units or currencies in one |
@@ -80,7 +80,7 @@ export const toReviewRows = (table: SpreadsheetTable): ReadonlyArray<ReviewRow> 
 // The reader's notes are sentences, so they go in the Activity drawer, not in a chip.
 export const toActivity = (table: SpreadsheetTable): Activity =>
   Activity.make({
-    steps: table.notes.map((note, index) => ({ id: String(index), by: "read" as const, label: note.message })),
+    steps: table.notes.map((note, index) => ({ id: String(index), by: "Read" as const, label: note.message })),
     allowed: ["Read the uploaded file"],
     facts: [{ label: "File", value: table.fileName }]
   })
@@ -91,7 +91,7 @@ What you hand the region (a row, a column, a problem kind, a problem, a fix, the
 is enough. A row id or a column id is 1 to 64 characters.
 
 `line` is Excel's row number, so the Row column and every "row 56" match what the person sees in the file. A header the
-file does not have is a `match: { state: "unmatched", candidates }` on that column (below), not a guess. Then
+file does not have is a `match: { state: "Unmatched", candidates }` on that column (below), not a guess. Then
 `<ReviewRegion rows={toReviewRows(table)} activity={toActivity(table)} summary={[`${table.rows.length} rows read`]} …
 />`. 
 
@@ -113,8 +113,8 @@ const columns: ReadonlyArray<ReviewColumn> = [
   ReviewColumn.make({ id: "qty", label: "On hand", width: 90, align: "right", core: true })
 ]
 const kinds: ReadonlyArray<ProblemKind> = [
-  ProblemKind.make({ id: "unit", label: "Unknown unit", tone: "decision" }),
-  ProblemKind.make({ id: "qty", label: "Below zero", tone: "blocker" })
+  ProblemKind.make({ id: "unit", label: "Unknown unit", tone: "Decision" }),
+  ProblemKind.make({ id: "qty", label: "Below zero", tone: "Blocker" })
 ]
 const kindsAtom = Atom.make(kinds) // what the region works from is an atom of the caller's
 const spellings: Record<string, string> = { ea: "pcs", each: "pcs" } // your rule table; Record.get in the domain package
@@ -125,7 +125,7 @@ const check = (cells: Readonly<Record<string, string>>): Problem | undefined => 
   const to = Object.hasOwn(spellings, unit) ? spellings[unit] : undefined
   if (to !== undefined) {
     const why = { basis: `Fixed rule: "${unit}" means ${to}.` }
-    const fix = { column: "unit", to, by: "rule" as const, kind: "unit", group: `unit:${to}`, confidence: O.none(), why }
+    const fix = { column: "unit", to, by: "Rule" as const, kind: "unit", group: `unit:${to}`, confidence: O.none(), why }
     return Problem.make({ kind: "unit", column: "unit", fix })
   }
   if (!["pcs", "kg", "m"].includes(unit)) return Problem.make({ kind: "unit", column: "unit" })
@@ -155,7 +155,7 @@ export function ReviewStep(props: { file: ReadonlyArray<Record<string, string>>;
   (`const rowsAtom = Atom.map(fileAtom, review)`, `const columnsAtom = Atom.make(columns)`,
   `const recheckAtom = Atom.make(O.some(({ cells }) => check(cells)))`,
   `const decisionsAtom = Atom.make(emptyState)`): the region derives everything from them, once per change.
-- A model's proposals are the same `fix` with `by: "model"`; they get a sparkle. Merge them into `rows` when they
+- A model's proposals are the same `fix` with `by: "Model"`; they get a sparkle. Merge them into `rows` when they
   arrive. A row the person already decided keeps the person's decision. Give the region a new `key` for a new file.
 - The server still decides: send `result.ready` to an endpoint that runs the same `check` and refuses what it refuses.
 
@@ -220,15 +220,15 @@ choice suggested), a decimal comma under one labelled group, a SKU not in stock,
   "5 rows to settle one at a time" says where the last group ends.
 - "Why?" gives the reason in 25 words (`why.basis` + `why.detail`) and "here" or "all 9". It opens after a short
   pause on hover as well as on click, Enter and tap; it is a popover, so a screen reader meets it as a dialog.
-- Widths (`Grid/ColumnPlan.rules.ts`, `planColumns`, tested): every `fit` column is as wide as its header and the widest value it
+- Widths (`Grid/ColumnPlan.rules.ts`, `planColumns`, tested): every `Fit` column is as wide as its header and the widest value it
   shows in the rows in view, a proposed change included ("ea.", an arrow, the new value in a chip, its "Why?"),
-  measured on a canvas by `@inventory/ui/TextWidth.browser`, never on an element; the `fill` columns share the rest. The Status
-  column is as wide as its widest tag. Short of room the lowest-priority `fit` column moves into the row's detail,
+  measured on a canvas by `@inventory/ui/TextWidth.browser`, never on an element; the `Fill` columns share the rest. The Status
+  column is as wide as its widest tag. Short of room the lowest-priority `Fit` column moves into the row's detail,
   opened by a button before the row number (an `under` column moves under the name instead), before any value is cut.
   A column the person turned on in the Columns menu and the column the kind on screen is about never move: when they
   do not fit, the table scrolls sideways under its pinned first column. A header is as wide as its column, its sort
   mark beside its own label (before it in a column of numbers); numbers are right-aligned.
-- A value that ends in an ellipsis (a `fill` cell, a struck-through old value cut short, a group's spellings) shows its
+- A value that ends in an ellipsis (a `Fill` cell, a struck-through old value cut short, a group's spellings) shows its
   whole text in a hover card on hover, on keyboard focus and on a tap; such a cell joins the tab order, one that fits
   does not. Nothing in the region uses a native `title`: a short hint is the app's Tooltip.
 - A change with nothing a person could see struck through shows the new value alone, in its chip: an empty cell
@@ -248,7 +248,7 @@ choice suggested), a decimal comma under one labelled group, a SKU not in stock,
 - The download icon gives the rows that will not be imported as a CSV with a reason on every line, written as the
   Result step's file is ([patterns](patterns.md), "The downloads").
 - "Import 136 records" opens a confirm when rows are held: what will be imported and what will not.
-- A column with `match: { state: "unmatched", candidates }` turns the Columns icon amber, puts a select in that
+- A column with `match: { state: "Unmatched", candidates }` turns the Columns icon amber, puts a select in that
   column's header and changes the button to "Match Unit to import".
 - Widths are the page's own room, not the window's: the window less a sidebar beside the page, which the shell
   reports with `setContentInset` (`@inventory/ui/ContentWidth.atoms`; without one it is the window), less the card's margins and
@@ -267,13 +267,14 @@ choice suggested), a decimal comma under one labelled group, a SKU not in stock,
 
 ## Asking first, who decided, and not losing work (the standards)
 
-- **Nothing changes until the person accepts** (`ruleFixes`, default `"propose"`): the rules' lossless fixes
+- **Nothing changes until the person accepts** (`ruleFixes`, default `"Propose"`): the rules' lossless fixes
   (`row.applied`) wait as proposals under Needs you, with "Accept 17 safe fixes" on their kind's heading and one
-  heading per spelling. `ruleFixes={fixes}`, an atom of `"apply"` made in the page's `.atoms.ts`, puts them in force on arrival with a tick, "17 auto-fixed" and Undo.
+  heading per spelling. `ruleFixes={fixes}`, an atom of `"Apply"` made in the page's `.atoms.ts`, puts them in force on arrival with a tick, "17 auto-fixed" and Undo.
 - **Who decided each thing** is in `onImport`'s result, ready for an Activity row per change:
-  `result.ready[i].changes` is `{ column, from, to, source: "rule" | "model" | "person", decidedBy: "person" | "rule",
-  how, basis?, confidence }` (`basis` and `confidence` are the fix's `why.basis` and `confidence`, the latter an `Option`), `kept` marks a row
-  kept over another, and `result.held[i].decidedBy` is `"person"` for a row left out, `"nobody"` for one still open.
+  `result.ready[i].changes` is `{ column, from, to, source: "Rule" | "Model" | "Person", decidedBy: "Person" | "Rule",
+  how, basis?, confidence }` (`basis` and `confidence` are the fix's `why.basis` and `confidence`, the latter an `Option`; `how` is `"AcceptedProposal"`, `"Typed"` or `"AppliedByRule"`, and
+  `changeHowWords[how]`, from `@inventory/review/Region/ImportChange.data`, says it in an Activity row's words), `kept` marks a row
+  kept over another, and `result.held[i].decidedBy` is `"Person"` for a row left out, `"Nobody"` for one still open.
 - **A refresh does not lose work**: decisions are plain data. Keep them with their history (`toDraft(state)`) and
   start again from them (`fromDraft(draft)`); kept as `saved(state)` alone they come back with a new history:
 

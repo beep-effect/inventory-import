@@ -14,6 +14,7 @@ export type ToolButtonProps = Omit<React.ComponentProps<typeof Button>, "variant
   /** The tooltip, when it says more than the label (a shortcut, the step it would undo). */
   readonly tip?: string
   readonly narrow: boolean
+  // literal-case: the installed button's own variant words
   readonly variant?: "ghost" | "attention"
 }
 

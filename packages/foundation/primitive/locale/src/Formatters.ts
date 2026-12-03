@@ -26,6 +26,7 @@ const $I = $LocaleId.create("Formatters")
  *
  * @category models
  */
+// literal-case: ISO currency code
 export const Currency = LiteralKit(["USD"]).pipe(
   $I.annoteSchema("Currency", { description: "A currency money is shown in" })
 )
@@ -39,6 +40,7 @@ export declare namespace Currency {
  *
  * @category models
  */
+// literal-case: plural categories returned by Intl.PluralRules
 export const PluralCategory = LiteralKit(["zero", "one", "two", "few", "many", "other"]).pipe(
   $I.annoteSchema("PluralCategory", { description: "The plural category a language puts a number in" })
 )

@@ -55,29 +55,29 @@ const Words = S.String.check(S.isPattern(/^[ -~]{0,40}$/))
 const Decimal = S.Int.check(S.isBetween({ minimum: -99_999_999, maximum: 99_999_999 }))
 const Value = S.Union([
   S.Struct({
-    kind: S.tag("text"),
+    kind: S.tag("Text"),
     text: Words.annotateKey({ description: "Printable cell text kept by both workbook readers" })
   }).annotate({ description: "A text cell" }),
   S.Struct({
-    kind: S.tag("number"),
+    kind: S.tag("Number"),
     hundredths: Decimal.annotateKey({ description: "The numeric value multiplied by 100" })
   }).annotate({ description: "A numeric cell" }),
   S.Struct({
-    kind: S.tag("boolean"),
+    kind: S.tag("Boolean"),
     value: S.Boolean.annotateKey({ description: "The logical value in the cell" })
   }).annotate({ description: "A Boolean cell" }),
   S.Struct({
-    kind: S.tag("error"),
+    kind: S.tag("Error"),
     code: XlsxErrorCode.annotateKey({ description: "Excel error literal mapped to the SheetJS error number" })
   }).annotate({ description: "An Excel error cell" }),
   S.Struct({
-    kind: S.tag("date"),
+    kind: S.tag("Date"),
     day: S.Int.check(S.isBetween({ minimum: 1, maximum: 80_000 })).annotateKey({
       description: "Whole Excel date serial in the generated workbook's date system"
     })
   }).annotate({ description: "A date cell with a calendar number format" }),
   S.Struct({
-    kind: S.tag("formula"),
+    kind: S.tag("Formula"),
     hundredths: Decimal.annotateKey({ description: "Formula numerator and cached result multiplied by 100" })
   }).annotate({ description: "A formula cell with a cached numeric result" })
 ]).pipe(
@@ -102,7 +102,7 @@ const markedTable: {
   (name: string): (book: Book) => A.NonEmptyArray<Book["table"][number]>
   (book: Book, name: string): A.NonEmptyArray<Book["table"][number]>
 } = dual(2, (book: Book, name: string): A.NonEmptyArray<Book["table"][number]> =>
-  A.append(book.table, [Value.cases.text.make({ text: `Sheet ${name}` })])
+  A.append(book.table, [Value.cases.Text.make({ text: `Sheet ${name}` })])
 )
 
 const dateFormat = XlsxNumberFormat.make({ id: 164, code: "yyyy-mm-dd" })
@@ -121,14 +121,14 @@ const ours = (book: Book): XlsxWorkbook =>
               cells: A.map(cells, (cell, index) => {
                 const column = index * 2
                 return Value.match(cell, {
-                  text: ({ text }) => XlsxCell.make({ column, value: XlsxText.make({ text }) }),
-                  number: ({ hundredths }) =>
+                  Text: ({ text }) => XlsxCell.make({ column, value: XlsxText.make({ text }) }),
+                  Number: ({ hundredths }) =>
                     XlsxCell.make({ column, value: XlsxNumber.make({ value: hundredths / 100 }) }),
-                  boolean: ({ value }) => XlsxCell.make({ column, value: XlsxBoolean.make({ value }) }),
-                  error: ({ code }) => XlsxCell.make({ column, value: XlsxError.make({ code }) }),
-                  date: ({ day }) =>
+                  Boolean: ({ value }) => XlsxCell.make({ column, value: XlsxBoolean.make({ value }) }),
+                  Error: ({ code }) => XlsxCell.make({ column, value: XlsxError.make({ code }) }),
+                  Date: ({ day }) =>
                     XlsxCell.make({ column, value: XlsxDate.make({ serial: day }), format: dateFormat }),
-                  formula: ({ hundredths }) =>
+                  Formula: ({ hundredths }) =>
                     XlsxCell.make({
                       column,
                       value: XlsxNumber.make({ value: hundredths / 100 }),
@@ -271,7 +271,7 @@ describe("SheetJS reads what the package writes", () => {
       const bytes = yield* Xlsx.stringify(workbook, XlsxWriteOptions.default)
       const theirs = read(bytes, { type: "array", dense: true, cellFormula: true, cellNF: true, cellStyles: true })
       expect(theirs.SheetNames).toEqual(A.map(workbook.sheets, (sheet) => sheet.info.name))
-      expect(theirs.Workbook?.WBProps?.date1904 === true).toBe(book.dateSystem === "1904")
+      expect(theirs.Workbook?.WBProps?.date1904 === true).toBe(book.dateSystem === "Date1904")
       assertDefined(theirs.Workbook)
       assertDefined(theirs.Workbook.Sheets)
       expect(
@@ -303,19 +303,19 @@ describe("the package reads what SheetJS writes", () => {
         const rows = A.map(markedTable(book, name), (cells) =>
           A.map(cells, (cell) =>
             Value.match(cell, {
-              text: ({ text }): CellObject => ({ t: "s", v: text }),
-              number: ({ hundredths }): CellObject => ({ t: "n", v: hundredths / 100 }),
-              boolean: ({ value }): CellObject => ({ t: "b", v: value }),
-              error: ({ code }): CellObject => ({ t: "e", v: errorNumbers[code] }),
-              date: ({ day }): CellObject => ({ t: "n", v: day, z: "yyyy-mm-dd" }),
-              formula: ({ hundredths }): CellObject => ({ t: "n", v: hundredths / 100, f: `${hundredths}/100` })
+              Text: ({ text }): CellObject => ({ t: "s", v: text }),
+              Number: ({ hundredths }): CellObject => ({ t: "n", v: hundredths / 100 }),
+              Boolean: ({ value }): CellObject => ({ t: "b", v: value }),
+              Error: ({ code }): CellObject => ({ t: "e", v: errorNumbers[code] }),
+              Date: ({ day }): CellObject => ({ t: "n", v: day, z: "yyyy-mm-dd" }),
+              Formula: ({ hundredths }): CellObject => ({ t: "n", v: hundredths / 100, f: `${hundredths}/100` })
             })
           )
         )
         utils.book_append_sheet(theirs, utils.aoa_to_sheet(rows, { dense: true }), name)
       }
       theirs.Workbook = {
-        WBProps: { date1904: book.dateSystem === "1904" },
+        WBProps: { date1904: book.dateSystem === "Date1904" },
         Sheets: A.map(book.names, (_, index) => ({
           Hidden: index === 0 || book.state === "visible" ? 0 : book.state === "hidden" ? 1 : 2
         }))
@@ -335,7 +335,7 @@ describe("the package reads what SheetJS writes", () => {
         expect(workbookCells(sheet)).toEqual(sheetJsCells(again.Sheets[sheet.info.name]))
         A.forEach(book.table, (cells, r) => {
           A.forEach(cells, (cell, column) => {
-            if (cell.kind !== "date") return
+            if (cell.kind !== "Date") return
             const row = A.findFirst(sheet.rows, (row) => row.number === r + 1)
             const value = O.map(
               O.flatMap(row, ({ cells }) => A.findFirst(cells, (cell) => cell.column === column)),
@@ -354,7 +354,7 @@ const number: {
   (code: string): (value: number) => O.Option<string>
   (value: number, code: string): O.Option<string>
 } = dual(2, (value: number, code: string): O.Option<string> =>
-  XlsxCell.shown({ value: XlsxNumber.make({ value }), format: XlsxNumberFormat.make({ id: 164, code }) }, "1900")
+  XlsxCell.shown({ value: XlsxNumber.make({ value }), format: XlsxNumberFormat.make({ id: 164, code }) }, "Date1900")
 )
 
 describe("displayed text is what SheetJS displayed", () => {
@@ -441,7 +441,7 @@ describe("displayed text is what SheetJS displayed", () => {
       const serial = day + seconds / 86_400
       for (const code of dates) {
         const cell = { value: XlsxDate.make({ serial }), format: XlsxNumberFormat.make({ id: 164, code }) }
-        expect([code, XlsxCell.shown(cell, system)]).toEqual([code, formatted(serial, code, system === "1904")])
+        expect([code, XlsxCell.shown(cell, system)]).toEqual([code, formatted(serial, code, system === "Date1904")])
       }
     },
     { arbitrary: { runs: 500 } }

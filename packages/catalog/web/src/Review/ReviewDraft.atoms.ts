@@ -173,7 +173,7 @@ const isLocal = DraftState.DraftEffect.match({
 
 /** True when every decision taken back was an accept: said in the words an accept always had. */
 const onlyAccepts = (accepts: ReadonlyArray<StaleAccept>): boolean =>
-  A.every(accepts, (taken) => TakenBackKind.is.accept(taken.kind))
+  A.every(accepts, (taken) => TakenBackKind.is.Accept(taken.kind))
 
 /** The scope this browser keeps one import's review under, for the person signed in; none while nobody is. */
 const scopeFor: {
@@ -501,7 +501,7 @@ const arrivedFrom: {
     {
       revision: view.revision,
       decisions: view.decisions,
-      open: ImportStatus.is.open(view.status),
+      open: ImportStatus.is.Open(view.status),
       // How many times it was confirmed: one more than the person's waiting rows knew means they outlived one.
       confirms: A.filter(view.history, ImportEvent.guards.Confirmed).length,
       waiting,
@@ -675,7 +675,7 @@ export const dismissTakeBackOf = perKey((id: ImportId) =>
 export const confirmingImportOf = perKey((id: ImportId) =>
   Atom.map(
     draftOf(id),
-    (draft) => draft.confirm !== ConfirmPhase.Enum.idle || O.exists(draft.heldBack, (why) => !why.read)
+    (draft) => draft.confirm !== ConfirmPhase.Enum.Idle || O.exists(draft.heldBack, (why) => !why.read)
   )
 )
 

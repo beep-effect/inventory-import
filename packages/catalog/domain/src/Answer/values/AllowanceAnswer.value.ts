@@ -1,6 +1,6 @@
 /**
  * Whether a model call was taken from the day's allowance, as the catalog reads it, with its makers. The one thing not
- * to break: a call is taken before a model is asked, so the model is asked only on `taken`; on `usedUp` and
+ * to break: a call is taken before a model is asked, so the model is asked only on `Taken`; on `usedUp` and
  * `uncounted` the rules answer.
  *
  * @packageDocumentation
@@ -17,17 +17,17 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  *
  * @category models
  */
-export const AllowanceAnswerKind = LiteralKit(["taken", "usedUp", "uncounted"]).annotate({
+export const AllowanceAnswerKind = LiteralKit(["Taken", "UsedUp", "Uncounted"]).annotate({
   identifier: "CatalogAllowanceAnswerKind",
   description: "A call was taken, the day's calls are used, or they could not be counted"
 })
 export type AllowanceAnswerKind = typeof AllowanceAnswerKind.Type
 export declare namespace AllowanceAnswerKind {
-  export type Encoded = "taken" | "usedUp" | "uncounted"
+  export type Encoded = "Taken" | "UsedUp" | "Uncounted"
 }
 
 class Taken extends S.Opaque<Taken, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("taken") }).annotate({
+  S.Struct({ kind: S.tag("Taken") }).annotate({
     identifier: "CatalogAllowanceTaken",
     description: "One call was taken from the day's allowance"
   })
@@ -35,7 +35,7 @@ class Taken extends S.Opaque<Taken, { readonly brand: unique symbol }>()(
 
 class UsedUp extends S.Opaque<UsedUp, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("usedUp"),
+    kind: S.tag("UsedUp"),
     dailyCalls: S.OptionFromOptionalKey(S.Natural.check(S.isGreaterThan(0))).annotateKey({
       description: "The daily call limit, when the allowance reports it"
     }),
@@ -47,7 +47,7 @@ class UsedUp extends S.Opaque<UsedUp, { readonly brand: unique symbol }>()(
 
 class Uncounted extends S.Opaque<Uncounted, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("uncounted"),
+    kind: S.tag("Uncounted"),
     reason: S.String.pipe(S.annotateKey({ description: "That the calls could not be counted, as a whole sentence" }))
   }).annotate({
     identifier: "CatalogAllowanceUncounted",
@@ -67,9 +67,9 @@ export const AllowanceAnswer = AllowanceAnswerKind.mapMembers(() => Tuple.make(T
 export type AllowanceAnswer = typeof AllowanceAnswer.Type
 export declare namespace AllowanceAnswer {
   export type Encoded =
-    | { readonly kind: "taken" }
-    | { readonly kind: "usedUp"; readonly reason: string; readonly dailyCalls?: number }
-    | { readonly kind: "uncounted"; readonly reason: string }
+    | { readonly kind: "Taken" }
+    | { readonly kind: "UsedUp"; readonly reason: string; readonly dailyCalls?: number }
+    | { readonly kind: "Uncounted"; readonly reason: string }
 }
 
 /**

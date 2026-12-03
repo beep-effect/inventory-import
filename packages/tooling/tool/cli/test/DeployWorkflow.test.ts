@@ -95,6 +95,7 @@ const each: {
 } = dual(2, <T>(jobs: Readonly<Record<string, Job>>, read: (job: Job) => T): Record<string, T> => R.map(jobs, read))
 
 /** The three jobs that deploy, each of which waits for the model's new views to be filled. */
+// literal-case: job names of the deploy workflow
 const deploys = ["preview", "staging", "production"] as const
 
 /**

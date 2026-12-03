@@ -22,6 +22,7 @@ const $I = $RepoCliId.create("commands/EffectIdioms/EffectIdioms.schema")
 /**
  * @category models
  */
+// literal-case: typed on the command line (`beep effect-idioms lookup <need>`) and the names of the generated slice files
 export const EffectNeed = LiteralKit([
   "time",
   "resilience",

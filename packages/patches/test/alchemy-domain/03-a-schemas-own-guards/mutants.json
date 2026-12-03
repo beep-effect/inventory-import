@@ -46,14 +46,14 @@
     {
       "key": "isanyof-always",
       "file": "lib/Prove/internal/Library.js",
-      "old": "Compare.fromTruth(Compare.any(parts) ?? false)",
+      "old": "Compare.fromTruth(Compare.any(parts))",
       "new": "Value.bool(true)",
       "why": "isAnyOf that says yes to every case"
     },
     {
       "key": "isanyof-never",
       "file": "lib/Prove/internal/Library.js",
-      "old": "Compare.fromTruth(Compare.any(parts) ?? false)",
+      "old": "Compare.fromTruth(Compare.any(parts))",
       "new": "Value.bool(false)",
       "why": "isAnyOf that says yes to no case"
     },

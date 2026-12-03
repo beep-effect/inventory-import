@@ -121,8 +121,8 @@ export const mergeDriver = Effect.fn("Driver.merge")(function* (
   input: DriverInput
 ): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
   return yield* DriverKind.match(driverKindOf(input.path), {
-    generated: () => Effect.succeed([out(`conflicts merge: deferring ${input.path} until the merge commit`)]),
-    plan: () => mergePlanFile(input)
+    Generated: () => Effect.succeed([out(`conflicts merge: deferring ${input.path} until the merge commit`)]),
+    Plan: () => mergePlanFile(input)
   })
 })
 
@@ -131,7 +131,7 @@ export const mergeDriver = Effect.fn("Driver.merge")(function* (
  *
  * @category rules
  */
-export const failsTheMerge = (line: Line): boolean => line.to === "err"
+export const failsTheMerge = (line: Line): boolean => line.to === "Err"
 
 /** Worktrees on earlier commits share the config but do not have the command. */
 const regenerate =

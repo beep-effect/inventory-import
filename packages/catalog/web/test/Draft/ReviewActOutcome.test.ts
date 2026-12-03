@@ -22,21 +22,21 @@ it("distinguishes a row press from an undo after an undo, a match, or a group", 
   const undone = UndoneSince.make({ by: "member-1", change: 2 })
   const matched = MatchedSince.make({ matching: 2 })
   const grouped = GroupedSince.make({})
-  expect(outcomeOf("row", undone)).toBe("Held")
-  expect(outcomeOf("rowUndo", undone)).toBe("HeldThenSentAgain")
-  expect(outcomeOf("row", matched)).toBe("SentAgainWithout")
-  expect(outcomeOf("rowUndo", matched)).toBe("HeldThenSentAgain")
-  expect(outcomeOf("row", grouped)).toBe("ByTheGroupsRows")
-  expect(outcomeOf("rowUndo", grouped)).toBe("ByTheGroupsRows")
+  expect(outcomeOf("Row", undone)).toBe("Held")
+  expect(outcomeOf("RowUndo", undone)).toBe("HeldThenSentAgain")
+  expect(outcomeOf("Row", matched)).toBe("SentAgainWithout")
+  expect(outcomeOf("RowUndo", matched)).toBe("HeldThenSentAgain")
+  expect(outcomeOf("Row", grouped)).toBe("ByTheGroupsRows")
+  expect(outcomeOf("RowUndo", grouped)).toBe("ByTheGroupsRows")
 })
 
 it("asks for a fresh group press and retains an undo when a later act is still in force", () => {
   const moved = ReviewMovedOn.make({ last: 5 })
   const covered = GroupedAfter.make({ last: 5 })
-  expect(outcomeOf("group", moved)).toBe("PressAgain")
-  expect(outcomeOf("groupUndo", moved)).toBe("HeldThenSentAgain")
-  expect(outcomeOf("groupUndo", covered)).toBe("StaysUntil")
-  expect(outcomeOf("rowUndo", covered)).toBe("StaysUntil")
+  expect(outcomeOf("Group", moved)).toBe("PressAgain")
+  expect(outcomeOf("GroupUndo", moved)).toBe("HeldThenSentAgain")
+  expect(outcomeOf("GroupUndo", covered)).toBe("StaysUntil")
+  expect(outcomeOf("RowUndo", covered)).toBe("StaysUntil")
 })
 
 const sample = <R extends S.Constraint>(rejections: ReadonlyArray<R>) =>
@@ -53,7 +53,7 @@ it.effect(
     const rowUndos = yield* sample(UndoRowStep.Command.rejects)
     const groups = yield* sample(DecideGroup.Command.rejects)
     const groupUndos = yield* sample(UndoGroup.Command.rejects)
-    expect(A.map(rows, (refusal) => outcomeOf("row", refusal))).toEqual([
+    expect(A.map(rows, (refusal) => outcomeOf("Row", refusal))).toEqual([
       "NotSaved",
       "NotSaved",
       "NamedAndDropped",
@@ -65,7 +65,7 @@ it.effect(
       "SentAgainWithout",
       "Held"
     ])
-    expect(A.map(rowUndos, (refusal) => outcomeOf("rowUndo", refusal))).toEqual([
+    expect(A.map(rowUndos, (refusal) => outcomeOf("RowUndo", refusal))).toEqual([
       "NotSaved",
       "NotSaved",
       "NamedAndDropped",
@@ -79,7 +79,7 @@ it.effect(
       "NotSaved",
       "NotSaved"
     ])
-    expect(A.map(groups, (refusal) => outcomeOf("group", refusal))).toEqual([
+    expect(A.map(groups, (refusal) => outcomeOf("Group", refusal))).toEqual([
       "NotSaved",
       "NotSaved",
       "NamedAndDropped",
@@ -88,7 +88,7 @@ it.effect(
       "PressAgain",
       "PressAgain"
     ])
-    expect(A.map(groupUndos, (refusal) => outcomeOf("groupUndo", refusal))).toEqual([
+    expect(A.map(groupUndos, (refusal) => outcomeOf("GroupUndo", refusal))).toEqual([
       "NotSaved",
       "NotSaved",
       "NamedAndDropped",

@@ -17,6 +17,7 @@ import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Invariant } from "@inventory/kernel/Invariant"
 
@@ -36,7 +37,7 @@ const pictureEnd = {
 class ReadyPictureRow extends S.Opaque<ReadyPictureRow, { readonly brand: unique symbol }>()(
   S.Struct({
     ...pictureStart,
-    outcome: S.tag("ready"),
+    outcome: S.tag("Ready"),
     ...pictureIdentity,
     update: S.Boolean,
     item: S.OptionFromNullOr(ItemFields).pipe(S.refine(O.isSome<ItemFields>)),
@@ -44,7 +45,7 @@ class ReadyPictureRow extends S.Opaque<ReadyPictureRow, { readonly brand: unique
   }).annotate({ description: "A ready row and the item to write in the confirm digest." })
 ) {}
 
-const withoutItem = <Outcome extends Exclude<RowOutcome, "ready">>(outcome: Outcome) =>
+const withoutItem = <Outcome extends Exclude<RowOutcome, "Ready">>(outcome: Outcome) =>
   S.Struct({
     ...pictureStart,
     outcome: S.tag(outcome),
@@ -55,19 +56,19 @@ const withoutItem = <Outcome extends Exclude<RowOutcome, "ready">>(outcome: Outc
   })
 
 class DecisionPictureRow extends S.Opaque<DecisionPictureRow, { readonly brand: unique symbol }>()(
-  withoutItem("decision").annotate({ description: "A reviewed row with the decision outcome in the confirm digest." })
+  withoutItem("Decision").annotate({ description: "A reviewed row with the decision outcome in the confirm digest." })
 ) {}
 
 class CannotPictureRow extends S.Opaque<CannotPictureRow, { readonly brand: unique symbol }>()(
-  withoutItem("cannot").annotate({ description: "A reviewed row with the cannot outcome in the confirm digest." })
+  withoutItem("Cannot").annotate({ description: "A reviewed row with the cannot outcome in the confirm digest." })
 ) {}
 
 class OutPictureRow extends S.Opaque<OutPictureRow, { readonly brand: unique symbol }>()(
-  withoutItem("out").annotate({ description: "A reviewed row with the out outcome in the confirm digest." })
+  withoutItem("Out").annotate({ description: "A reviewed row with the out outcome in the confirm digest." })
 ) {}
 
 class AlreadyPictureRow extends S.Opaque<AlreadyPictureRow, { readonly brand: unique symbol }>()(
-  withoutItem("already").annotate({ description: "A reviewed row with the already outcome in the confirm digest." })
+  withoutItem("Already").annotate({ description: "A reviewed row with the already outcome in the confirm digest." })
 ) {}
 
 /**
@@ -96,16 +97,38 @@ export declare namespace ConfirmPictureRow {
     readonly leftOutFor: RowId.Encoded | null
   }
   export type Encoded =
-    | Row<"ready", boolean>
-    | Row<"decision", false>
-    | Row<"cannot", false>
-    | Row<"out", false>
-    | Row<"already", false>
+    | Row<"Ready", boolean>
+    | Row<"Decision", false>
+    | Row<"Cannot", false>
+    | Row<"Out", false>
+    | Row<"Already", false>
 }
 
 type ConfirmPicture = ReadonlyArray<ConfirmPictureRow>
 const byRow = Order.mapInput(Order.String, (entry: ConfirmPictureRow) => entry.row)
-const encodePicture = S.encodeEffect(ConfirmPictureRow.pipe(S.Array, S.fromJsonString))
+const encodePicture = S.encodeEffect(S.Array(ConfirmPictureRow))
+const encodeJson = S.encodeEffect(S.fromJsonString(S.Unknown))
+
+// Active tabs and staged plans already hold this hash. Keep the exact v1 words
+// at the hash boundary so the same picture keeps the same digest across releases.
+const digestOutcome: Record<RowOutcome, string> = {
+  Ready: "ready",
+  Decision: "decision",
+  Cannot: "cannot",
+  Out: "out",
+  Already: "already"
+}
+const digestStocking: Record<ItemFields.Encoded["stocking"]["kind"], string> = {
+  Active: "active",
+  Inactive: "inactive",
+  Discontinued: "discontinued"
+}
+const absentFromDigest = (): null => null
+const digestItem = (item: ItemFields.Encoded) => ({
+  ...item,
+  category: categoryWords[item.category],
+  stocking: { ...item.stocking, kind: digestStocking[item.stocking.kind] }
+})
 const encodeHex = S.encodeEffect(S.Uint8ArrayFromHex)
 
 /**
@@ -127,7 +150,7 @@ export const confirmPicture = (input: {
       // showed, so an edit of it on the Items page since then must change what the press names (decisions/2026-12-01-
       // confirm-asks-again-when-an-item-it-would-replace-changed-since-the-preview.md).
       compared:
-        row.update || ReviewedRow.guards.already(row) || ReviewedRow.guards.decision(row)
+        row.update || ReviewedRow.guards.Already(row) || ReviewedRow.guards.Decision(row)
           ? O.map(
               O.flatMap(row.comparedSku, (key) => HashMap.get(stored, key)),
               (item) =>
@@ -142,11 +165,11 @@ export const confirmPicture = (input: {
       leftOutFor: row.leftOutFor
     }
     return ReviewedRow.match(row, {
-      ready: ({ item, update }) => ReadyPictureRow.make({ ...fields, item, update }),
-      decision: ({ item }) => DecisionPictureRow.make({ ...fields, item }),
-      cannot: ({ item }) => CannotPictureRow.make({ ...fields, item }),
-      out: ({ item }) => OutPictureRow.make({ ...fields, item }),
-      already: ({ item }) => AlreadyPictureRow.make({ ...fields, item })
+      Ready: ({ item, update }) => ReadyPictureRow.make({ ...fields, item, update }),
+      Decision: ({ item }) => DecisionPictureRow.make({ ...fields, item }),
+      Cannot: ({ item }) => CannotPictureRow.make({ ...fields, item }),
+      Out: ({ item }) => OutPictureRow.make({ ...fields, item }),
+      Already: ({ item }) => AlreadyPictureRow.make({ ...fields, item })
     })
   })
 }
@@ -163,7 +186,19 @@ export const confirmPicture = (input: {
 export const digestOf = Effect.fn("Confirm.digestOf")(function* (plan: ConfirmPicture): Effect.fn.Return<Digest> {
   // Each stage fails only when our own code is wrong: the picture is ours, and SHA-256 over bytes cannot refuse. No
   // caller can recover, so each is a defect named at its place, never an error a caller is asked to handle.
-  const json = yield* encodePicture(A.sort(plan, byRow)).pipe(
+  const picture = yield* encodePicture(A.sort(plan, byRow)).pipe(
+    ownValue("Confirm.digestOf: the confirm picture could not be encoded")
+  )
+  const legacyPicture = A.map(picture, (row) => ({
+    ...row,
+    outcome: digestOutcome[row.outcome],
+    item: O.match(O.fromNullOr(row.item), { onNone: absentFromDigest, onSome: digestItem }),
+    compared: O.match(O.fromNullOr(row.compared), {
+      onNone: absentFromDigest,
+      onSome: ([replacement, item]) => [replacement, digestItem(item)]
+    })
+  }))
+  const json = yield* encodeJson(legacyPicture).pipe(
     ownValue("Confirm.digestOf: the confirm picture could not be encoded")
   )
   const bytes = yield* Effect.tryPromise({

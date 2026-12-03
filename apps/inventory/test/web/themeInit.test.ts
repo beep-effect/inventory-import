@@ -51,6 +51,7 @@ const browserWith = (input: { readonly kept: Record<string, string>; readonly de
 const paintedBy = Effect.fnUntraced(function* (input: {
   readonly kept: Record<string, string>
   readonly deviceDark: boolean
+  // literal-case: the theme classes written on the document.
 }): Effect.fn.Return<"dark" | "light"> {
   const classes = browserWith(input)
   vi.resetModules()
@@ -60,10 +61,11 @@ const paintedBy = Effect.fnUntraced(function* (input: {
   return A.contains(classes, "dark") ? "dark" : "light"
 })
 
-/** The theme the kit shows, in a browser that keeps `kept`. */
+/** The theme the kit shows, in a browser that keeps `kept`, as the class it puts on <html>. */
 const shownBy = Effect.fnUntraced(function* (input: {
   readonly kept: Record<string, string>
   readonly deviceDark: boolean
+  // literal-case: the theme classes written on the document.
 }): Effect.fn.Return<"dark" | "light"> {
   browserWith(input)
   vi.resetModules()
@@ -71,7 +73,7 @@ const shownBy = Effect.fnUntraced(function* (input: {
   const registry = AtomRegistry.make()
   const shown = registry.get(resolvedTheme)
   registry.dispose()
-  return shown
+  return shown === "Dark" ? "dark" : "light"
 })
 
 afterEach(() => {
@@ -94,13 +96,18 @@ it("publishes the shipped languages for the pre-paint script", () => {
 })
 
 const stored = [
+  ["Dark", false, "dark"],
+  ["Dark", true, "dark"],
+  ["Light", true, "light"],
+  ["System", true, "dark"],
+  ["System", false, "light"],
   ["dark", false, "dark"],
   ["dark", true, "dark"],
   ["light", true, "light"],
   ["system", true, "dark"],
   ["system", false, "light"],
-  ['"dark"', true, "light"],
-  ["Dark", true, "light"],
+  ['"Dark"', true, "light"],
+  ["DARK", true, "light"],
   ["", true, "light"]
 ] as const
 
@@ -119,7 +126,7 @@ describe("the theme kept under theme in localStorage", () => {
   it.live(
     "is light for both when nothing is kept under that key, whatever is kept under another",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const kept = { "inventory:theme": "dark", Theme: "dark" }
+      const kept = { "inventory:theme": "Dark", Theme: "Dark" }
       expect([yield* paintedBy({ kept, deviceDark: true }), yield* shownBy({ kept, deviceDark: true })]).toEqual([
         "light",
         "light"

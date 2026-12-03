@@ -30,8 +30,8 @@ export const SCHEMA_PRIMITIVE_HEADS: ReadonlyArray<SchemaPrimitiveHead> = [
  *
  * **Details**
  *
- * `instant` precedes `duration` so `startedAtMs` reads as an instant, not a
- * duration. The `network-address` row reads `host`, `hostname`, `ip` and
+ * `Instant` precedes `Duration` so `startedAtMs` reads as an instant, not a
+ * duration. The `NetworkAddress` row reads `host`, `hostname`, `ip` and
  * `ipAddress` alone or as a suffix, and `Address` only after a network word
  * (`hostAddress`, `socketAddress`, `peerAddress`, `bindAddress`,
  * `listenAddress`, `remoteAddress`, `serverAddress`, `clientAddress`). A bare
@@ -43,14 +43,14 @@ export const SCHEMA_PRIMITIVE_HEADS: ReadonlyArray<SchemaPrimitiveHead> = [
  */
 export const SCHEMA_IDIOM_TELLS: ReadonlyArray<SchemaIdiomTell> = [
   SchemaIdiomTell.make({
-    kind: "instant",
+    kind: "Instant",
     readsAs: "an instant",
     namePattern: /^(?:timestamp|until|since)(?:Ms|Millis)?$|[a-z0-9](?:At|Timestamp|Until|Since)(?:Ms|Millis)?$/,
     decodes: ["string", "number", "date"],
     shipped: ["DateTimeUtcFromString", "DateTimeUtcFromMillis", "DateTimeUtcFromDate"]
   }),
   SchemaIdiomTell.make({
-    kind: "duration",
+    kind: "Duration",
     readsAs: "a duration",
     namePattern:
       /^(?:ms|millis|seconds|secs|timeout|ttl|duration|interval|delay)$|[a-z0-9](?:Ms|Millis|Seconds|Secs|Timeout|Ttl|Duration|Interval|Delay)$/,
@@ -58,21 +58,21 @@ export const SCHEMA_IDIOM_TELLS: ReadonlyArray<SchemaIdiomTell> = [
     shipped: ["DurationFromMillis", "DurationFromNanos", "DurationFromString"]
   }),
   SchemaIdiomTell.make({
-    kind: "byte-size",
+    kind: "ByteSize",
     readsAs: "a byte size",
     namePattern: /^(?:bytes|byteSize)$|[a-z0-9](?:Bytes|ByteSize)$/,
     decodes: ["number"],
     shipped: ["ByteSizeFromNumber", "ByteSizeFromBigInt", "ByteSizeFromString"]
   }),
   SchemaIdiomTell.make({
-    kind: "url",
+    kind: "Url",
     readsAs: "a URL",
     namePattern: /^(?:url|uri|href)$|[a-z0-9](?:Url|Uri|Href|URL|URI)$/,
     decodes: ["string"],
     shipped: ["URLFromString"]
   }),
   SchemaIdiomTell.make({
-    kind: "network-address",
+    kind: "NetworkAddress",
     readsAs: "a network address",
     namePattern:
       /^(?:host|hostname|ip|ipAddress)$|[a-z0-9](?:Host|Hostname|Ip|IpAddress|IPAddress)$|^(?:host|socket|peer|bind|listen|remote|server|client)Address$|[a-z0-9](?:Host|Socket|Peer|Bind|Listen|Remote|Server|Client)Address$/,
@@ -80,14 +80,14 @@ export const SCHEMA_IDIOM_TELLS: ReadonlyArray<SchemaIdiomTell> = [
     shipped: ["IpAddressFromString", "HostFromString", "HostPortFromString"]
   }),
   SchemaIdiomTell.make({
-    kind: "port",
+    kind: "Port",
     readsAs: "a port",
     namePattern: /^port$|[a-z0-9]Port$/,
     decodes: ["number"],
     shipped: ["Port"]
   }),
   SchemaIdiomTell.make({
-    kind: "version",
+    kind: "Version",
     readsAs: "a version",
     namePattern: /^version$|[a-z0-9]Version$/,
     decodes: ["string"],

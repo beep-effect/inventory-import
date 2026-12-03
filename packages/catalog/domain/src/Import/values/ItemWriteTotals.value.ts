@@ -16,12 +16,12 @@ import { RowKey } from "../../values/RowKey.id.ts"
  *
  * @category models
  */
-export const ItemWriteSkipReason = LiteralKit(["changedSince", "alreadyThere"]).annotate({
+export const ItemWriteSkipReason = LiteralKit(["ChangedSince", "AlreadyThere"]).annotate({
   description: "The stored item changed, or another import had already created the item"
 })
 export type ItemWriteSkipReason = typeof ItemWriteSkipReason.Type
 export declare namespace ItemWriteSkipReason {
-  export type Encoded = "changedSince" | "alreadyThere"
+  export type Encoded = "ChangedSince" | "AlreadyThere"
 }
 
 /**
@@ -69,6 +69,6 @@ export declare namespace ItemWriteTotals {
  * @category getters
  */
 export const skippedWrites = (input: Pick<ItemWriteTotals, "skipped">) => {
-  const alreadyThere = A.filter(input.skipped, (row) => row.why === "alreadyThere").length
+  const alreadyThere = A.filter(input.skipped, (row) => row.why === "AlreadyThere").length
   return { alreadyThere, changedSince: input.skipped.length - alreadyThere }
 }

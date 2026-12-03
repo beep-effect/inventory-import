@@ -71,20 +71,20 @@ export const commitStep: {
     const org = audit.organizationId
     const open = A.findFirst(
       state.drafts,
-      (entry) => sameDraft(org, write.draft)(entry) && DraftStatus.is.open(entry.draft.status)
+      (entry) => sameDraft(org, write.draft)(entry) && DraftStatus.is.Open(entry.draft.status)
     )
-    if (O.isNone(open)) return [Confirmed.cases.closed.make({}), state]
+    if (O.isNone(open)) return [Confirmed.cases.Closed.make({}), state]
     // Made on another revision than the draft is at: nothing is written.
     if (open.value.draft.revision !== write.expected)
-      return [Confirmed.cases.moved.make({ revision: open.value.draft.revision }), state]
+      return [Confirmed.cases.Moved.make({ revision: open.value.draft.revision }), state]
     // A stored item, created row or suggestion the confirm's judgement read changed since: nothing is written, and the
     // confirm is judged again.
     if (!stillAsRead(write.read)(readNow(state, org, write.draft)))
-      return [Confirmed.cases.itemsChanged.make({}), state]
+      return [Confirmed.cases.ItemsChanged.make({}), state]
     const at = audit.createdAt
     const written = plannedItems(write.plan)
-    const ready = A.filter(written, PlannedRow.guards.ready)
-    const replacing = A.filter(written, PlannedRow.guards.update)
+    const ready = A.filter(written, PlannedRow.guards.Ready)
+    const replacing = A.filter(written, PlannedRow.guards.Update)
     const ownedKey = (entry: MemItem): string => skuKey(entry.item)
 
     // New items: a code the organization already has is left as it is.
@@ -163,31 +163,31 @@ export const commitStep: {
         sku: row.sku,
         name: row.name
       }
-      if (PlannedRow.guards.update(row))
-        return MemOutcome.make({ ...at, outcome: "updated", reason: "", decidedBy: DecidedBy.cases.nobody.make({}) })
+      if (PlannedRow.guards.Update(row))
+        return MemOutcome.make({ ...at, outcome: "Updated", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) })
       if (landed(row))
-        return MemOutcome.make({ ...at, outcome: "created", reason: "", decidedBy: DecidedBy.cases.nobody.make({}) })
+        return MemOutcome.make({ ...at, outcome: "Created", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) })
       return PlannedRow.match(row, {
-        ready: (): MemOutcome =>
+        Ready: (): MemOutcome =>
           MemOutcome.make({
             ...at,
-            outcome: "already",
+            outcome: "Already",
             reason: alreadyThere,
-            decidedBy: DecidedBy.cases.nobody.make({})
+            decidedBy: DecidedBy.cases.Nobody.make({})
           }),
-        update: (): MemOutcome =>
-          MemOutcome.make({ ...at, outcome: "updated", reason: "", decidedBy: DecidedBy.cases.nobody.make({}) }),
-        already: (skipped): MemOutcome =>
+        Update: (): MemOutcome =>
+          MemOutcome.make({ ...at, outcome: "Updated", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) }),
+        Already: (skipped): MemOutcome =>
           MemOutcome.make({
             ...at,
-            outcome: "already",
+            outcome: "Already",
             reason: skipped.reason,
-            decidedBy: DecidedBy.cases.nobody.make({})
+            decidedBy: DecidedBy.cases.Nobody.make({})
           }),
-        notImported: (left): MemOutcome =>
+        NotImported: (left): MemOutcome =>
           MemOutcome.make({
             ...at,
-            outcome: "notImported",
+            outcome: "NotImported",
             reason: left.reason,
             decidedBy: left.decidedBy
           })
@@ -209,7 +209,7 @@ export const commitStep: {
     // A changed value is recorded only for a row this confirm really wrote, and only once.
     const changes = A.reduce(written, state.changes, (list, row) => {
       const wrote =
-        PlannedRow.guards.update(row) ||
+        PlannedRow.guards.Update(row) ||
         A.some(
           items,
           (entry) =>
@@ -258,14 +258,14 @@ export const commitStep: {
       byName: audit.actorName,
       at,
       created: A.countBy(items, (entry) => entry.organizationId === org && entry.confirm === write.confirm),
-      updated: count("updated"),
-      already: count("already"),
-      notImported: count("notImported"),
+      updated: count("Updated"),
+      already: count("Already"),
+      notImported: count("NotImported"),
       takeBack: O.none()
     })
     const said = Activity.make({
       ...audit,
-      action: "Imported items",
+      action: "ImportedItems",
       detail: `Created ${confirm.created} items${confirm.updated === 0 ? "" : ` and replaced ${confirm.updated}`} from ${write.fileName}`
     })
     const next = mapDraft(
@@ -293,7 +293,7 @@ export const commitStep: {
         }),
         draft: {
           ...entry.draft,
-          status: "imported",
+          status: "Imported",
           // One revision on: a confirmed import is never taken for the open one of the same revision.
           revision: entry.draft.revision + 1,
           // What its matches took back is let go: there is nothing left to name, and from this revision on it is kept again.
@@ -303,7 +303,7 @@ export const commitStep: {
         }
       })
     )
-    return [Confirmed.cases.confirmed.make({}), next]
+    return [Confirmed.cases.Confirmed.make({}), next]
   }
 )
 
@@ -391,7 +391,7 @@ export const takeBackStep: {
     inForce(confirm) &&
     A.contains(write.confirms, confirm.id)
   const marked = A.map(A.filter(state.confirms, mine), (confirm) => confirm.id)
-  if (A.isReadonlyArrayEmpty(marked)) return [TookBack.cases.nothingInForce.make({}), state]
+  if (A.isReadonlyArrayEmpty(marked)) return [TookBack.cases.NothingInForce.make({}), state]
   const isMarked = (confirm: ConfirmId): boolean => A.contains(marked, confirm)
 
   // One pass marks the copies it will use, then writes them; a second pass reaches an item two confirms of this
@@ -475,7 +475,7 @@ export const takeBackStep: {
   )
   const said = Activity.make({
     ...audit,
-    action: "Took back an import",
+    action: "TookBackAnImport",
     detail: `${write.fileName}: removed ${removed}${removed === 1 ? " item" : " items"}${
       restored === 0
         ? ""
@@ -488,7 +488,7 @@ export const takeBackStep: {
   const outcomes = A.map(state.outcomes, (row): MemOutcome => {
     if (row.organizationId !== org || row.importId !== write.draft) return row
     const going =
-      OutcomeKind.is.created(row.outcome) &&
+      OutcomeKind.is.Created(row.outcome) &&
       A.some(
         put.items,
         (entry) =>
@@ -500,7 +500,7 @@ export const takeBackStep: {
           isMarked(entry.confirm)
       )
     const undone =
-      OutcomeKind.is.updated(row.outcome) &&
+      OutcomeKind.is.Updated(row.outcome) &&
       A.some(
         put.replaced,
         (copy) =>
@@ -512,7 +512,7 @@ export const takeBackStep: {
           isMarked(copy.confirm)
       )
     return going || undone
-      ? { ...row, outcome: "takenBack", reason: "", decidedBy: DecidedBy.cases.nobody.make({}) }
+      ? { ...row, outcome: "TakenBack", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) }
       : row
   })
   const items = A.filter(
@@ -532,9 +532,9 @@ export const takeBackStep: {
       draft: {
         ...entry.draft,
         revision: entry.draft.revision + 1,
-        status: DraftStatus.is.imported(entry.draft.status) && !anyInForce ? "takenBack" : entry.draft.status
+        status: DraftStatus.is.Imported(entry.draft.status) && !anyInForce ? "TakenBack" : entry.draft.status
       }
     })
   )
-  return [TookBack.cases.tookBack.make({}), next]
+  return [TookBack.cases.TookBack.make({}), next]
 })

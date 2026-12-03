@@ -44,7 +44,7 @@ const nothing = decisionFromFlags({})
 const accepted = decisionFromFlags({ accepted: ["unitCost"] })
 const acceptedOut = decisionFromFlags({ out: true, accepted: ["unitCost"] })
 const keptAccepted = decisionFromFlags({ kept: true, accepted: ["unitCost"] })
-const notApplied = [StaleAccept.make({ rowId: "a", field: "unitCost", kind: "accept" }, { disableChecks: true })]
+const notApplied = [StaleAccept.make({ rowId: "a", field: "unitCost", kind: "Accept" }, { disableChecks: true })]
 
 /** Events one after another, from a draft: the last draft, and every effect on the way. */
 const play: {
@@ -497,13 +497,13 @@ describe("the lines as they are said", () => {
     })
     expect(A.map(groups, (group) => [group.asked, A.map(group.all, (all) => [all.label, all.picks.length])])).toEqual([
       [
-        "since",
+        "Since",
         [
           ["Use mine for all 2", 2],
           ["Keep theirs for all 2", 2]
         ]
       ],
-      ["refused", []]
+      ["Refused", []]
     ])
     expect(linesAsk(groups)).toBe(
       "2 rows were decided since by someone else or another tab: pick whose decision stands. 1 row could not be saved: decide it again in the review, or dismiss the line."

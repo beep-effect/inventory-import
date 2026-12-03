@@ -151,7 +151,7 @@ export function TableAssistant(props: TableAssistantProps) {
                 {
                   id,
                   prompt: typed,
-                  outcome: "failed",
+                  outcome: "Failed",
                   answeredBy: O.none(),
                   note: O.none(),
                   reason: O.some(`The answer came after you left ${props.name}, so nothing was changed. Ask again.`)
@@ -171,7 +171,7 @@ export function TableAssistant(props: TableAssistantProps) {
                 {
                   id,
                   prompt: typed,
-                  outcome: "failed",
+                  outcome: "Failed",
                   answeredBy: O.none(),
                   note: O.none(),
                   reason: O.some(words.value.sentence)
@@ -191,7 +191,7 @@ export function TableAssistant(props: TableAssistantProps) {
                   {
                     id,
                     prompt: typed,
-                    outcome: "refused",
+                    outcome: "Refused",
                     ...whoAnswered(failure),
                     reason: O.some(failure.reason)
                   },
@@ -215,7 +215,7 @@ export function TableAssistant(props: TableAssistantProps) {
                 {
                   id,
                   prompt: typed,
-                  outcome: "applied",
+                  outcome: "Applied",
                   ...whoAnswered(answer),
                   reason: O.none(),
                   applied: A.map(after.applied, ({ change, patch }) =>

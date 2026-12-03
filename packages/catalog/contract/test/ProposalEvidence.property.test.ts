@@ -29,10 +29,10 @@ it.effect(
     const id = SuggestionId.make("00000000-0000-4000-8000-000000000003")
     const traits = {
       field: "name",
-      kind: "missing",
+      kind: "Missing",
       to: "Bolt",
-      by: "model",
-      confidence: "low",
+      by: "Model",
+      confidence: "Low",
       lossless: false,
       group: "suggested",
       basis: ProposalEvidence.cases.NameFirstWords.make({ row: 2, description: "Bolt 80mm" })

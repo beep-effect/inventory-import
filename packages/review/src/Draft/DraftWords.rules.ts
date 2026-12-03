@@ -17,6 +17,7 @@ import type { CsvRecord } from "@beep/csv/CsvTable"
 
 import { Choice } from "../Region/values/Choice.value.ts"
 import { Confidence } from "../Region/values/Confidence.value.ts"
+import { FilterId } from "../Region/values/FilterId.value.ts"
 import { Fix } from "../Region/values/Fix.value.ts"
 import { Problem } from "../Region/values/Problem.value.ts"
 import { ProblemAnswer } from "../Region/values/ProblemAnswer.value.ts"
@@ -30,21 +31,59 @@ import { ReviewText } from "./ReviewText.rules.ts"
 import { AppliedHow } from "./values/AppliedHow.value.ts"
 import { CellMark } from "./values/CellMark.value.ts"
 import { CellText } from "./values/CellText.value.ts"
+import { Decided } from "./values/Decided.value.ts"
 import type { FixGroup } from "./values/FixGroup.value.ts"
 import { GroupHeading } from "./values/GroupHeading.value.ts"
 import { RowView } from "./values/RowView.value.ts"
 import { TotalCells } from "./values/TotalCells.value.ts"
 
+/**
+ * The word the region shows for a filter, from the words it was given.
+ *
+ * @example filterWord(defaultReviewWords, FilterId.Enum.Needs) // "Needs a decision"
+ */
+export const filterWord: {
+  (filter: FilterId): (words: ReviewWords) => string
+  (words: ReviewWords, filter: FilterId): string
+} = dual(2, (words: ReviewWords, filter: FilterId): string =>
+  FilterId.match(filter, {
+    Needs: () => words.needs,
+    Cannot: () => words.cannot,
+    Ready: () => words.ready,
+    Out: () => words.out,
+    Stored: () => words.stored,
+    Auto: () => words.auto,
+    All: () => words.all
+  })
+)
+
+/**
+ * The word the region shows for how a ready row was decided, from the words it was given.
+ *
+ * @example decidedWord(defaultReviewWords, Decided.Enum.Kept) // "Kept"
+ */
+export const decidedWord: {
+  (decided: Decided): (words: ReviewWords) => string
+  (words: ReviewWords, decided: Decided): string
+} = dual(2, (words: ReviewWords, decided: Decided): string =>
+  Decided.match(decided, {
+    Auto: () => words.auto,
+    Accepted: () => words.accepted,
+    Kept: () => words.kept,
+    Edited: () => words.edited
+  })
+)
+
 /** What the import will carry, by how each row got ready: the lines of the confirm step. */
 export function importSummary(
   views: ReadonlyArray<RowView>
 ): ReadonlyArray<{ readonly label: string; readonly count: number }> {
-  const tally = { accepted: 0, kept: 0, edited: 0, auto: 0, plain: 0 }
+  const tally = { Accepted: 0, Kept: 0, Edited: 0, Auto: 0, Plain: 0 }
   for (const view of views)
-    if (RowView.guards.ready(view))
+    if (RowView.guards.Ready(view))
       O.match(view.decided, {
         onNone: () => {
-          tally.plain += 1
+          tally.Plain += 1
         },
         onSome: (decided) => {
           tally[decided] += 1
@@ -52,11 +91,11 @@ export function importSummary(
       })
   return A.filter(
     [
-      { label: "With a fix you accepted", count: tally.accepted },
-      { label: "Kept over a row with the same key", count: tally.kept },
-      { label: "With a value you typed or chose", count: tally.edited },
-      { label: "Fixed by a rule", count: tally.auto },
-      { label: "Unchanged from the file", count: tally.plain }
+      { label: "With a fix you accepted", count: tally.Accepted },
+      { label: "Kept over a row with the same key", count: tally.Kept },
+      { label: "With a value you typed or chose", count: tally.Edited },
+      { label: "Fixed by a rule", count: tally.Auto },
+      { label: "Unchanged from the file", count: tally.Plain }
     ],
     (line) => line.count > 0
   )
@@ -93,11 +132,11 @@ export const reasonOf = (input: {
   return RowView.match(input.view, {
     // A blank sentence from the caller's rule is absent: the status word says it, so no Reason cell is empty
     // (Benjamin, 2026-12-01). The row stays left out either way.
-    out: (view) => O.match(O.filter(view.leftOut, isSaid), { onNone: () => words.out, onSome: (why) => why }),
-    stored: () => words.stored,
-    ready: () => "",
-    needs: problemReason,
-    cannot: problemReason
+    Out: (view) => O.match(O.filter(view.leftOut, isSaid), { onNone: () => words.out, onSome: (why) => why }),
+    Stored: () => words.stored,
+    Ready: () => "",
+    Needs: problemReason,
+    Cannot: problemReason
   })
 }
 
@@ -115,7 +154,7 @@ export function heldLines(input: {
   const header: CsvRecord = ["Row", "Reason", ...A.map(input.columns, (column) => column.label)]
   return A.prepend(
     A.flatMap(input.views, (view): ReadonlyArray<CsvRecord> =>
-      RowView.guards.ready(view)
+      RowView.guards.Ready(view)
         ? []
         : [
             [
@@ -147,7 +186,7 @@ export const choicesOf = (fix: {
   readonly why: { readonly alternatives: ReadonlyArray<string> }
 }): O.Option<ReadonlyArray<string>> =>
   O.map(
-    O.liftPredicate(fix, (fix) => O.match(fix.confidence, { onNone: () => true, onSome: Confidence.is.low })),
+    O.liftPredicate(fix, (fix) => O.match(fix.confidence, { onNone: () => true, onSome: Confidence.is.Low })),
     (fix) => [fix.to, ...A.filter(fix.why.alternatives, S.is(CellText))]
   )
 
@@ -288,10 +327,10 @@ export const pickedChoice = (view: RowView): O.Option<Choice> =>
   O.flatMap(
     O.filter(
       O.map(ReviewRow.problemOf(view.row), (problem) => problem.answer),
-      ProblemAnswer.guards.pick
+      ProblemAnswer.guards.Pick
     ),
     ({ column, choices }) =>
-      O.exists(R.get(view.marks, column), (mark) => CellMark.guards.applied(mark) && AppliedHow.guards.typed(mark.how))
+      O.exists(R.get(view.marks, column), (mark) => CellMark.guards.Applied(mark) && AppliedHow.guards.Typed(mark.how))
         ? O.match(TotalCells.text(view.cells, column), {
             onNone: () => A.findFirst(choices, (choice) => Str.isEmpty(choice.value)),
             onSome: (text) => A.findFirst(choices, (choice) => choice.value === text)
@@ -306,9 +345,9 @@ export const pickedChoice = (view: RowView): O.Option<Choice> =>
 export const groupUse = (input: { readonly group: FixGroup; readonly n: number; readonly ticks: boolean }): string => {
   const { group } = input
   const change = GroupHeading.match(group.heading, {
-    value: () => `Use ${valueText(group, group.to)}`,
-    labelled: ({ label }) => `Use ${label}`,
-    mixed: () => "Accept"
+    Value: () => `Use ${valueText(group, group.to)}`,
+    Labelled: ({ label }) => `Use ${label}`,
+    Mixed: () => "Accept"
   })
   return `${change} ${input.ticks ? `for the ${input.n} ticked` : `for all ${input.n}`}`
 }

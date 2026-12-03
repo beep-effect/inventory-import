@@ -51,11 +51,13 @@ import { vendoredFolders } from "./internal/uiPackages.ts"
 /** The standard shows wrong imports on purpose. */
 const standard = "docs/standards/effect-imports.md"
 
+// literal-case: repository folder names
 const codeRoots = ["apps", "packages", "scripts", "test"] as const
 /** The folder the app's `@/` names. */
 const web = "apps/inventory/src/web"
 /** The shadcn components of `@inventory/ui`, which keep the aliases `components.json` writes (IM-5). */
 const aliased = vendoredFolders
+// literal-case: file extensions
 const extensions = ["ts", "tsx", "mts", "mjs"] as const
 
 /**

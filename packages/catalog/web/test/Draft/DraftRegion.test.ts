@@ -150,7 +150,7 @@ const worldOn = (options: {
               columns: reviewColumns,
               rows,
               state: registry.get(reviewStateOf(id)),
-              action: { type: "leaveOut" as const, rowIds: [rowId] },
+              action: { type: "LeaveOut" as const, rowIds: [rowId] },
               recheck: O.none(),
               fixable: () => false,
               rejects: false

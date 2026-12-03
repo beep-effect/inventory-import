@@ -105,8 +105,8 @@ const dana = MemberId.make("mem_dana")
 /** The refusal an effect fails with: what it would have answered is of no interest here. */
 const refusal = <A, E, R>(effect: Effect.Effect<A, E, R>) => effect.pipe(Effect.asVoid, Effect.flip)
 
-const read = StorageUnavailable.make({ during: "read" })
-const write = StorageUnavailable.make({ during: "write" })
+const read = StorageUnavailable.make({ during: "Read" })
+const write = StorageUnavailable.make({ during: "Write" })
 
 const audit = Activity.make({
   id: ActivityId.make("00000000-0000-4000-8000-000000000001"),
@@ -187,7 +187,7 @@ layer(stores)("the access stores when the database cannot be reached", (it) => {
 
 /** A Better Auth that cannot read the session's row. */
 const unreadSessions = Layer.sync(BetterAuth, () => {
-  const fails = BetterAuthError.make({ operation: "session", cause: down })
+  const fails = BetterAuthError.make({ operation: "Session", cause: down })
   const handle: BetterAuthShape["handle"] = () => Effect.fail(fails)
   const session: BetterAuthShape["session"] = () => Effect.fail(fails)
   const publicOrigin: BetterAuthShape["publicOrigin"] = O.none()

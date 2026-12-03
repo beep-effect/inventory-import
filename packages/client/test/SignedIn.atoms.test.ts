@@ -260,7 +260,7 @@ describe("a session's answer, as a page takes it", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const taking = yield* Effect.all(
         [
-          take(dana, marcus, false, "another member"),
+          take(dana, marcus, false, "AnotherMember"),
           take(dana, someone("mem_dana", "org_northline"), false, "another organization"),
           take(dana, O.none(), false, "signed out")
         ],

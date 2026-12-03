@@ -21,13 +21,13 @@ import { Instant } from "@inventory/kernel/Text"
  * @category models
  * @since 0.0.0
  */
-export const ResultCountsKind = LiteralKit(["notConfirmed", "writing", "written"]).annotate({
+export const ResultCountsKind = LiteralKit(["NotConfirmed", "Writing", "Written"]).annotate({
   identifier: "ResultCountsKind",
   description: "No confirm is recorded yet, the confirm's items are being written, or they are written and counted"
 })
 export type ResultCountsKind = typeof ResultCountsKind.Type
 export declare namespace ResultCountsKind {
-  export type Encoded = "notConfirmed" | "writing" | "written"
+  export type Encoded = "NotConfirmed" | "Writing" | "Written"
 }
 
 const importedBy = S.String.check(S.isMinLength(1)).pipe(
@@ -36,14 +36,14 @@ const importedBy = S.String.check(S.isMinLength(1)).pipe(
 const importedAt = Instant.pipe(S.annotateKey({ description: "When the confirm was recorded" }))
 
 class NotConfirmed extends S.Opaque<NotConfirmed, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("notConfirmed") }).annotate({
+  S.Struct({ kind: S.tag("NotConfirmed") }).annotate({
     identifier: "ResultNotConfirmed",
     description: "No confirm of the import is recorded: there is no result to show"
   })
 ) {}
 
 class Writing extends S.Opaque<Writing, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("writing"), importedBy, importedAt }).annotate({
+  S.Struct({ kind: S.tag("Writing"), importedBy, importedAt }).annotate({
     identifier: "ResultWriting",
     description: "The confirm is recorded and its items are being written: who and when, and no count until they are"
   })
@@ -53,7 +53,7 @@ const count = (description: string) => S.Natural.pipe(S.annotateKey({ descriptio
 
 class Written extends S.Opaque<Written, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("written"),
+    kind: S.tag("Written"),
     importedBy,
     importedAt,
     created: count("Rows whose item this import created and still has"),
@@ -99,10 +99,10 @@ export const ResultCounts = ResultCountsKind.mapMembers(() => Tuple.make(NotConf
 export type ResultCounts = typeof ResultCounts.Type
 export declare namespace ResultCounts {
   export type Encoded =
-    | { readonly kind: "notConfirmed" }
-    | { readonly kind: "writing"; readonly importedBy: string; readonly importedAt: string }
+    | { readonly kind: "NotConfirmed" }
+    | { readonly kind: "Writing"; readonly importedBy: string; readonly importedAt: string }
     | {
-        readonly kind: "written"
+        readonly kind: "Written"
         readonly importedBy: string
         readonly importedAt: string
         readonly created: number

@@ -162,8 +162,8 @@ const browserTsconfig = (input: { readonly up: string; readonly test: boolean })
 
 const tsconfigs = (input: { readonly up: string; readonly runs: PackageRuns }): ReadonlyArray<PackageFile> =>
   PackageRuns.match(input.runs, {
-    browser: () => [browserTsconfig({ up: input.up, test: false }), browserTsconfig({ up: input.up, test: true })],
-    screens: () => [
+    Browser: () => [browserTsconfig({ up: input.up, test: false }), browserTsconfig({ up: input.up, test: true })],
+    Screens: () => [
       {
         path: "tsconfig.json",
         text: lines([
@@ -192,7 +192,7 @@ const tsconfigs = (input: { readonly up: string; readonly runs: PackageRuns }): 
         ])
       }
     ],
-    node: () => [
+    Node: () => [
       {
         path: "tsconfig.json",
         text: lines([
@@ -506,8 +506,8 @@ export const filesOf = (target: PackageTarget): ReadonlyArray<PackageFile> => {
     tsconfigs({ up, runs }),
     [vitestConfig({ up, domain })],
     domain ? [turboJson(up)] : [],
-    runs === "screens" ? screenFiles({ folder, up }) : [],
-    runs === "browser" ? [browserLint(up)] : [],
+    runs === "Screens" ? screenFiles({ folder, up }) : [],
+    runs === "Browser" ? [browserLint(up)] : [],
     [identity(target)],
     moduleData(target),
     [smokeTest(target)]

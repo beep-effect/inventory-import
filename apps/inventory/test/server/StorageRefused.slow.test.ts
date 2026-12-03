@@ -69,7 +69,7 @@ layer(App)("a catalog endpoint when the records cannot be reached", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, OpenImports, TestApiNeeds<"imports">> {
       const client = yield* HttpApiTest.groups(Api, ["imports"])
       const refused = yield* client.imports.open().pipe(as("mem_dana"), Effect.flip)
-      expect(refused).toEqual(StorageUnavailable.make({ during: "read" }))
+      expect(refused).toEqual(StorageUnavailable.make({ during: "Read" }))
     })
   )
 })

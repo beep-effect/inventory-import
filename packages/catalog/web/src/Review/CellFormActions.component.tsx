@@ -6,8 +6,10 @@
 
 import { Button } from "@inventory/ui/components/button"
 
+const subjectLabel = { Dimensions: "dimensions", Vendors: "vendors" }
+
 export type CellFormActionsProps = {
-  readonly subject: "dimensions" | "vendors"
+  readonly subject: keyof typeof subjectLabel
   readonly onSave: (cell: string) => void
 }
 
@@ -15,10 +17,10 @@ export function CellFormActions(props: CellFormActionsProps) {
   return (
     <div className="flex flex-wrap gap-2">
       <Button type="submit" variant="secondary" size="sm" className="max-md:h-11">
-        {"Save " + props.subject}
+        {"Save " + subjectLabel[props.subject]}
       </Button>
       <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={() => props.onSave("")}>
-        {"Remove " + props.subject}
+        {"Remove " + subjectLabel[props.subject]}
       </Button>
     </div>
   )

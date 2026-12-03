@@ -61,13 +61,13 @@ const idBoundary = Effect.fnUntraced(function* <T, Encoded extends object>({
 describe("the usage model's ids", () => {
   it("refuses an empty organization id on a command, an event and an actor", () => {
     // A case's own `make` checks its fields: an id it refuses is never built.
-    expect(() => TakeCall.Command.make({ organizationId: "", purpose: "view" })).toThrow()
-    expect(() => CallTaken.Event.make({ organizationId: "", day: 0, by: "ana", purpose: "view" })).toThrow()
+    expect(() => TakeCall.Command.make({ organizationId: "", purpose: "View" })).toThrow()
+    expect(() => CallTaken.Event.make({ organizationId: "", day: 0, by: "ana", purpose: "View" })).toThrow()
     expect(S.is(Actor)({ organizationId: "", memberId: "ana", role: "editor" })).toBe(false)
   })
 
   it("refuses an empty member id", () => {
-    expect(() => CallTaken.Event.make({ organizationId: "org_prairie", day: 0, by: "", purpose: "view" })).toThrow()
+    expect(() => CallTaken.Event.make({ organizationId: "org_prairie", day: 0, by: "", purpose: "View" })).toThrow()
     expect(S.is(Actor)({ organizationId: "org_prairie", memberId: "", role: "editor" })).toBe(false)
   })
 
@@ -80,7 +80,7 @@ describe("the usage model's ids", () => {
         make: (id) =>
           TakeCall.Command.make({
             organizationId: id,
-            purpose: "view"
+            purpose: "View"
           })
       })
     },
@@ -94,7 +94,7 @@ describe("the usage model's ids", () => {
             organizationId: id,
             day: 0,
             by: ana.memberId,
-            purpose: "view"
+            purpose: "View"
           })
       })
     },
@@ -108,7 +108,7 @@ describe("the usage model's ids", () => {
             organizationId: ana.organizationId,
             day: 0,
             by: id,
-            purpose: "view"
+            purpose: "View"
           })
       })
     },
@@ -157,6 +157,28 @@ describe("the usage data schemas", () => {
     new TestSchema.Asserts(TakeCall.NotPermitted).arbitrary().verifyGeneration()
     new TestSchema.Asserts(AllowanceNotFound).arbitrary().verifyGeneration()
   })
+
+  it.effect(
+    "reads historical call purposes and writes them in the current vocabulary",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const fields = yield* S.encodeEffect(CallTaken.Event)(
+        CallTaken.Event.make({ organizationId: ana.organizationId, day: 0, by: ana.memberId, purpose: "View" })
+      )
+      const decode = S.decodeUnknownEffect(CallTaken.Event)
+      const encode = S.encodeEffect(CallTaken.Event)
+      // literal-case: these are the three historical event encodings
+      for (const [previous, current] of [
+        ["view", "View"],
+        ["check", "Check"],
+        ["suggest", "Suggest"]
+      ]) {
+        const event = yield* decode({ ...fields, purpose: previous })
+        const encoded = yield* encode(event)
+        expect(event.purpose).toBe(current)
+        expect(encoded).toEqual({ ...fields, purpose: current })
+      }
+    })
+  )
 
   it.effect("the allowance state codec round-trips its values", () =>
     new TestSchema.Asserts(AllowanceState.State).verifyRoundTripEffect()

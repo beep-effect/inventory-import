@@ -350,7 +350,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
             })
           )
         },
-        storageRefused({ step: "ImportBatchStore.staged", during: "write" })
+        storageRefused({ step: "ImportBatchStore.staged", during: "Write" })
       )
 
       const confirmed: ImportBatchStoreShape["confirmed"] = Effect.fn("ImportBatchStore.confirmed")(
@@ -374,7 +374,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
             })
           )
         },
-        storageRefused({ step: "ImportBatchStore.confirmed", during: "write" })
+        storageRefused({ step: "ImportBatchStore.confirmed", during: "Write" })
       )
 
       const written: ImportBatchStoreShape["written"] = Effect.fn("ImportBatchStore.written")(
@@ -393,7 +393,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
           // A plan id that is not a confirm's id was never staged (a story's own ids), and a confirm or a staging not
           // recorded has nothing to count against: only the mark, as the twin writes.
           const plan = write.plan
-          if (O.isNone(confirmer) || O.isNone(file) || BatchPlan.guards.story(plan)) return yield* onlyMark
+          if (O.isNone(confirmer) || O.isNone(file) || BatchPlan.guards.Story(plan)) return yield* onlyMark
           const staged = yield* plans.get({ organizationId, commandId: plan.id })
           if (O.isNone(staged)) {
             return yield* Effect.die(Invariant.make({ message: "a confirm's plan is not staged under its key" }))
@@ -446,7 +446,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
             })
           )
         },
-        storageRefused({ step: "ImportBatchStore.written", during: "write" })
+        storageRefused({ step: "ImportBatchStore.written", during: "Write" })
       )
 
       const tookBack: ImportBatchStoreShape["tookBack"] = Effect.fn("ImportBatchStore.tookBack")(
@@ -478,7 +478,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
             })
           )
         },
-        storageRefused({ step: "ImportBatchStore.tookBack", during: "write" })
+        storageRefused({ step: "ImportBatchStore.tookBack", during: "Write" })
       )
 
       const walked: ImportBatchStoreShape["walked"] = Effect.fn("ImportBatchStore.walked")(
@@ -532,7 +532,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
             })
           )
         },
-        storageRefused({ step: "ImportBatchStore.walked", during: "write" })
+        storageRefused({ step: "ImportBatchStore.walked", during: "Write" })
       )
 
       return ImportBatchStore.of({ staged, confirmed, written, tookBack, walked })

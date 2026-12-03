@@ -94,7 +94,7 @@ const lookupSeeing = (seen: MutableRef.MutableRef<ReadonlyArray<Seen>>) =>
         if (O.exists(pageMember, (page) => page !== `${ana.id}/${ana.organizationId}`)) {
           return yield* NotSignedIn.make({
             detail: AccessReason.cases.AnotherMember.make({}),
-            cause: "another member"
+            cause: "AnotherMember"
           })
         }
         return SessionVerdict.judged({ member: ana, at: yield* DateTime.now, sessionEnds: O.none() })
@@ -152,7 +152,7 @@ const answering = (headers: Record<string, string>) =>
   )
 
 /** One take for Ana's organization, as the table assistant asks it. */
-const take = Effect.flatMap(Effect.service(ModelAllowanceGateway), (gateway) => gateway.take("view")).pipe(
+const take = Effect.flatMap(Effect.service(ModelAllowanceGateway), (gateway) => gateway.take("View")).pipe(
   Effect.provideService(CurrentActor, ana)
 )
 
@@ -268,7 +268,7 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
           upload: Upload.make({ id: importId, fileName: "items.csv", headJson: "{}", rowCount: 0, chunkCount: 0 }),
           table: StagedTable.make({
             fileName: "items.csv",
-            kind: "csv",
+            kind: "Csv",
             sheet: O.none(),
             headerRowNumber: 1,
             columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })],
@@ -279,7 +279,7 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
         })
         .pipe(answering({}), Effect.exit)
       const lines = yield* TestConsole.logLines
-      expect(Exit.findErrorOption(exit)).toEqual(O.some(StorageUnavailable.make({ during: "write" })))
+      expect(Exit.findErrorOption(exit)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
       expect(A.some(lines, (line) => line === "The catalog model's Worker failed")).toBe(true)
     }, Effect.scoped)
   )

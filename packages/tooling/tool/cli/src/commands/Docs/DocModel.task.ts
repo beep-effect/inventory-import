@@ -157,7 +157,7 @@ export const unresolvedFindings = Effect.fn("Docs.model.unresolved")(function* (
           O.some({
             file,
             link,
-            reason: reason === "ambiguous" ? `ambiguous: ${A.join(candidates, ", ")}` : "no record of that name"
+            reason: reason === "Ambiguous" ? `ambiguous: ${A.join(candidates, ", ")}` : "no record of that name"
           })
       })
     )

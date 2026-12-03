@@ -9,6 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { fileNameOf, storedFromText, toStored, toWaiting } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
@@ -185,7 +186,19 @@ describe("waiting rows as an older page kept them", () => {
         leftOver: O.none()
       })
     )
-    expect(encoded(storedFromText(O.some(text)))).toEqual(O.some(text))
+    expect(encoded(storedFromText(O.some(text)))).toEqual(
+      O.some(
+        Str.replaceAll(
+          '"kind":"othertab"',
+          '"kind":"OtherTab"'
+        )(
+          Str.replaceAll(
+            '"kind":"elsewhere"',
+            '"kind":"Elsewhere"'
+          )(Str.replaceAll('"kind":"refused"', '"kind":"Refused"')(text))
+        )
+      )
+    )
   })
 
   it("a hold of a kind it does not know makes the whole entry read as none", () => {

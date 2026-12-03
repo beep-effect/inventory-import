@@ -23,6 +23,7 @@ const $I = $RepoCliId.create("commands/Laws/Reach.schema")
  *
  * @category schemas
  */
+// literal-case: the word people write by hand as `reach:` in a standard's frontmatter
 export const Reach = LiteralKit(["kit", "offered to the kit", "offered to beep-effect", "own"]).pipe(
   $I.annoteSchema("Reach", { description: "What another project can take of a law or a standard" })
 )

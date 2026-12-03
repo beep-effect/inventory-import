@@ -28,9 +28,9 @@ describe("identity: the scenarios that need the kit or the domain library", () =
   it("5. a LiteralKit keeps its statics", () => {
     expect(idOf(Zone)).toBe("@inventory/probe/Zone")
     expect(descriptionOf(Zone)).toBe("Where a shelf stands in the store")
-    expect(Zone.literals).toEqual(["front", "back", "cold"])
-    expect(Zone.Enum.cold).toBe("cold")
-    expect(Zone.is.front("front")).toBe(true)
+    expect(Zone.literals).toEqual(["Front", "Back", "Cold"])
+    expect(Zone.Enum.Cold).toBe("Cold")
+    expect(Zone.is.Front("Front")).toBe(true)
   })
 
   it("7. @alchemy.run/domain blocks keep their literal names and take the record", () => {
@@ -92,9 +92,9 @@ describe("identity: a step after $I.annotate", () => {
   })
 
   it("a LiteralKit's statics survive, and so does the union its static builds", () => {
-    const Kind = LiteralKit(["a", "b"]).pipe($I.annotate("Kind", { description: "a or b" }))
-    const Tagged = Kind.toTaggedUnion("kind")({ a: {}, b: {} }).pipe($I.annotate("Tagged", { description: "t" }))
-    expect([Kind.Enum.a, Kind.is.b("b"), idOf(Tagged)]).toEqual(["a", true, "@inventory/probe/Tagged"])
-    expect(R.keys(Tagged.cases)).toEqual(["a", "b"])
+    const Kind = LiteralKit(["A", "B"]).pipe($I.annotate("Kind", { description: "a or b" }))
+    const Tagged = Kind.toTaggedUnion("kind")({ A: {}, B: {} }).pipe($I.annotate("Tagged", { description: "t" }))
+    expect([Kind.Enum.A, Kind.is.B("B"), idOf(Tagged)]).toEqual(["A", true, "@inventory/probe/Tagged"])
+    expect(R.keys(Tagged.cases)).toEqual(["A", "B"])
   })
 })

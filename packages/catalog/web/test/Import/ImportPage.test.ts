@@ -170,7 +170,7 @@ describe("the import page", () => {
         fixed: { cells: 0, rows: 0 },
         rows: []
       })
-      const t = yield* world(Effect.succeed(viewAt({ id, revision: 4, status: "imported", result: O.some(result) })))
+      const t = yield* world(Effect.succeed(viewAt({ id, revision: 4, status: "Imported", result: O.some(result) })))
       yield* readsAnswer
       const html = yield* drawn(t.registry)
       expect(html).toContain("THE RESULT")

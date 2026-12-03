@@ -136,8 +136,8 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
         ? A.map(held, (folder) => path.join(options.projects, folder))
         : A.map(A.take(clones, 1), (clone) => path.join(options.projects, projectFolder(clone)))
       return A.flatMap(roots, (root) => [
-        Source.make({ harness: "claude-code", repository, root, capture: AppendOnly.make({}) }),
-        Source.make({ harness: "claude-code", repository, root, capture: Rewritten.make({}) })
+        Source.make({ harness: "ClaudeCode", repository, root, capture: AppendOnly.make({}) }),
+        Source.make({ harness: "ClaudeCode", repository, root, capture: Rewritten.make({}) })
       ])
     })
   })
@@ -196,7 +196,7 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
         ),
       { concurrency: 1 }
     )
-    const transcriptsOnly = CaptureMethod.guards.appendOnly(source.capture)
+    const transcriptsOnly = CaptureMethod.guards.AppendOnly(source.capture)
     const kept = A.filter(A.flatten(all), (file) => (transcriptsOnly ? isTranscript(file) : !isTranscript(file)))
     // The unjudged sessions are counted once, by the source of the transcripts.
     return SourceFiles.make({ files: kept, unjudged: transcriptsOnly ? unjudged : 0 })
@@ -239,8 +239,8 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
     request: ReadRequest
   ): Effect.fn.Return<O.Option<Chunk>, SourceUnreadable> {
     const file = path.join(request.source.root, request.file)
-    if (CaptureMethod.guards.appendOnly(request.source.capture)) {
-      const from = O.match(O.filter(request.after, Cursor.guards.bytes), {
+    if (CaptureMethod.guards.AppendOnly(request.source.capture)) {
+      const from = O.match(O.filter(request.after, Cursor.guards.Bytes), {
         onNone: () => 0,
         onSome: (cursor) => cursor.to
       })

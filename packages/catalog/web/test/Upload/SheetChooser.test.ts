@@ -11,7 +11,7 @@ it("offers another sheet only when at least two sheets hold rows", () => {
     name: "Items",
     position: 1,
     sheetCount: 3,
-    reason: "mostData",
+    reason: "MostData",
     explanation: "Items has the most rows."
   })
   const items = SheetSummary.make({ name: "Items", position: 1, visibility: "visible", rowCount: 2 })

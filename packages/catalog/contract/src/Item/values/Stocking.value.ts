@@ -15,7 +15,7 @@ import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { IsoDate } from "./IsoDate.value.ts"
 
 /** The three ways an item stands in the stock list. */
-export const StockingKind = LiteralKit(["active", "inactive", "discontinued"]).annotate({
+export const StockingKind = LiteralKit(["Active", "Inactive", "Discontinued"]).annotate({
   identifier: "StockingKind",
   description: "In use, not in use, or no longer stocked since a day"
 })
@@ -23,15 +23,15 @@ export const StockingKind = LiteralKit(["active", "inactive", "discontinued"]).a
 export type StockingKind = typeof StockingKind.Type
 /** The encoded value of `StockingKind`, written out. */
 export declare namespace StockingKind {
-  export type Encoded = "active" | "inactive" | "discontinued"
+  export type Encoded = "Active" | "Inactive" | "Discontinued"
 }
 
 class Active extends S.Opaque<Active, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("active") }).annotate({ identifier: "Active", description: "The item is in use" })
+  S.Struct({ kind: S.tag("Active") }).annotate({ identifier: "Active", description: "The item is in use" })
 ) {}
 
 class Inactive extends S.Opaque<Inactive, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("inactive") }).annotate({
+  S.Struct({ kind: S.tag("Inactive") }).annotate({
     identifier: "Inactive",
     description: "The item is not in use, and nobody said it was discontinued"
   })
@@ -39,7 +39,7 @@ class Inactive extends S.Opaque<Inactive, { readonly brand: unique symbol }>()(
 
 class Discontinued extends S.Opaque<Discontinued, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("discontinued"),
+    kind: S.tag("Discontinued"),
     on: IsoDate.annotate({ description: "ISO date discontinued", examples: ["2024-06-19"] }).pipe(
       S.annotateKey({ description: "The day the item stopped being stocked, as year-month-day" })
     )
@@ -59,7 +59,7 @@ export const Stocking = StockingKind.mapMembers(() => Tuple.make(Active, Inactiv
       type Cases = typeof Cases.Type
       return {
         discontinuedOn: (stocking: Cases): O.Option<string> =>
-          Cases.guards.discontinued(stocking) ? O.some(stocking.on) : O.none()
+          Cases.guards.Discontinued(stocking) ? O.some(stocking.on) : O.none()
       }
     })
   )
@@ -68,9 +68,9 @@ export type Stocking = typeof Stocking.Type
 /** `Stocking` on the wire. */
 export declare namespace Stocking {
   export type Encoded =
-    | { readonly kind: "active" }
-    | { readonly kind: "inactive" }
-    | { readonly kind: "discontinued"; readonly on: string }
+    | { readonly kind: "Active" }
+    | { readonly kind: "Inactive" }
+    | { readonly kind: "Discontinued"; readonly on: string }
 }
 
 /** In use. */
@@ -83,7 +83,7 @@ export const discontinued = (on: string): Stocking => Discontinued.make({ on })
 /**
  * The stocking the two stored values say: discontinued when there is a date, else active or not as the flag says.
  *
- * @example stockingOf({ isActive: false, discontinuedOn: O.some("2024-06-19") }).kind // "discontinued"
+ * @example stockingOf({ isActive: false, discontinuedOn: O.some("2024-06-19") }).kind // "Discontinued"
  */
 export const stockingOf = (stored: {
   readonly isActive: boolean
@@ -95,7 +95,7 @@ export const stockingOf = (stored: {
   })
 
 /** True when the item is in use. */
-export const isActive = Stocking.guards.active
+export const isActive = Stocking.guards.Active
 
 /** The day the item stopped being stocked, when it did. */
 export const discontinuedOn = Stocking.discontinuedOn

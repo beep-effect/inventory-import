@@ -37,7 +37,7 @@ export function DimensionsForm(props: DimensionsFormProps) {
           {(field) => <field.ChoiceField label="Unit" choices={Dimensions.fields.unit.literals} touch />}
         </form.AppField>
       </div>
-      <CellFormActions subject="dimensions" onSave={props.onSave} />
+      <CellFormActions subject="Dimensions" onSave={props.onSave} />
     </form>
   )
 }

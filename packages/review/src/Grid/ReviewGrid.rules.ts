@@ -23,10 +23,10 @@ export type Line = Entry | Opened
 
 /** What `lineMatch` does with each kind of line. */
 type LineCases<R> = {
-  readonly Row: (line: Extract<Entry, { readonly type: "row" }>) => R
-  readonly Group: (line: Extract<Entry, { readonly type: "group" }>) => R
-  readonly Kind: (line: Extract<Entry, { readonly type: "kind" }>) => R
-  readonly Rest: (line: Extract<Entry, { readonly type: "rest" }>) => R
+  readonly Row: (line: Extract<Entry, { readonly type: "Row" }>) => R
+  readonly Group: (line: Extract<Entry, { readonly type: "Group" }>) => R
+  readonly Kind: (line: Extract<Entry, { readonly type: "Kind" }>) => R
+  readonly Rest: (line: Extract<Entry, { readonly type: "Rest" }>) => R
   readonly Detail: (line: Extract<Opened, { readonly _tag: "Detail" }>) => R
 }
 
@@ -37,5 +37,5 @@ export const lineMatch: {
 } = dual(2, <R>(line: Line, cases: LineCases<R>): R | Unify.Unify<R> =>
   isOpenedDetail(line)
     ? Opened.$match(line, { Detail: cases.Detail })
-    : Entry.match(line, { row: cases.Row, group: cases.Group, kind: cases.Kind, rest: cases.Rest })
+    : Entry.match(line, { Row: cases.Row, Group: cases.Group, Kind: cases.Kind, Rest: cases.Rest })
 )

@@ -14,28 +14,28 @@ import { englishWords, excerpt } from "./RowReason.catalog.ts"
 import { ProposalEvidence } from "./values/ProposalEvidence.value.ts"
 
 const Quantity = S.TaggedUnion({
-  rows: { count: S.Natural },
-  agreeing: { count: S.Natural },
-  writing: { count: S.Natural },
-  rivals: { count: S.Natural },
-  costs: { count: S.Natural },
-  dates: { count: S.Natural },
-  peers: { count: S.Natural }
+  Rows: { count: S.Natural },
+  Agreeing: { count: S.Natural },
+  Writing: { count: S.Natural },
+  Rivals: { count: S.Natural },
+  Costs: { count: S.Natural },
+  Dates: { count: S.Natural },
+  Peers: { count: S.Natural }
 })
 const quantities = {
   cases: Quantity,
   en: {
-    rows: ".input {$count :integer useGrouping=never}\n.match $count\none {{{$count} row}}\n* {{{$count} rows}}",
-    agreeing:
+    Rows: ".input {$count :integer useGrouping=never}\n.match $count\none {{{$count} row}}\n* {{{$count} rows}}",
+    Agreeing:
       ".input {$count :integer useGrouping=never}\n.match $count\none {{{$count} row says}}\n* {{{$count} rows say}}",
-    writing:
+    Writing:
       ".input {$count :integer useGrouping=never}\n.match $count\none {{{$count} row writes}}\n* {{{$count} rows write}}",
-    rivals:
+    Rivals:
       ".input {$count :integer useGrouping=never}\n.match $count\none {{{$count} other row already has}}\n* {{{$count} other rows already have}}",
-    costs: ".input {$count :integer useGrouping=never}\n.match $count\none {{{$count} cost}}\n* {{{$count} costs}}",
-    dates:
+    Costs: ".input {$count :integer useGrouping=never}\n.match $count\none {{{$count} cost}}\n* {{{$count} costs}}",
+    Dates:
       ".input {$count :integer useGrouping=never}\n.match $count\none {{{$count} date in this column can}}\n* {{{$count} dates in this column can}}",
-    peers:
+    Peers:
       ".input {$count :integer useGrouping=never}\n.match $count\none {{{$count} other row}}\n* {{{$count} other rows}}"
   },
   es: {},
@@ -96,13 +96,13 @@ export const proposalEvidence = {
   es: {},
   "es-MX": {},
   parameters: {
-    rows: ({ value, say }) => say(Quantity.cases.rows.make({ count: value }), quantities),
-    agreeing: ({ value, say }) => say(Quantity.cases.agreeing.make({ count: value }), quantities),
-    writing: ({ value, say }) => say(Quantity.cases.writing.make({ count: value }), quantities),
-    rivals: ({ value, say }) => say(Quantity.cases.rivals.make({ count: value }), quantities),
-    costs: ({ value, say }) => say(Quantity.cases.costs.make({ count: value }), quantities),
-    dates: ({ value, say }) => say(Quantity.cases.dates.make({ count: value }), quantities),
-    peers: ({ value, say }) => say(Quantity.cases.peers.make({ count: value }), quantities),
+    rows: ({ value, say }) => say(Quantity.cases.Rows.make({ count: value }), quantities),
+    agreeing: ({ value, say }) => say(Quantity.cases.Agreeing.make({ count: value }), quantities),
+    writing: ({ value, say }) => say(Quantity.cases.Writing.make({ count: value }), quantities),
+    rivals: ({ value, say }) => say(Quantity.cases.Rivals.make({ count: value }), quantities),
+    costs: ({ value, say }) => say(Quantity.cases.Costs.make({ count: value }), quantities),
+    dates: ({ value, say }) => say(Quantity.cases.Dates.make({ count: value }), quantities),
+    peers: ({ value, say }) => say(Quantity.cases.Peers.make({ count: value }), quantities),
     cell: (given) => excerpt({ ...given, quotes: ['"', '"'] }),
     quotedTo: (given) => excerpt({ ...given, quotes: ['"', '"'] }),
     clippedDigits: (given) => excerpt({ ...given, quotes: ["", ""] }),
