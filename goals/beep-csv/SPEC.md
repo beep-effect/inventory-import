@@ -67,3 +67,5 @@ files in the app; no Windows-1252 writing, no delimiters beyond the four, no quo
 
 In [the exploration's DECISIONS.md](../../explorations/ideal-architecture/DECISIONS.md): "CSV scope", "CSV default",
 "file naming", "shared kit", "strictness", "csv brief", "schema form", "kit licence".
+
+Opened from step 4, [BRIEF.md](../../explorations/ideal-architecture/BRIEF.md).

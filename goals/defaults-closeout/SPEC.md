@@ -66,3 +66,5 @@ Recorded in the root `DECISIONS.md` (product) and in
 [the exploration's](../../explorations/ideal-architecture/DECISIONS.md) (architecture). None is open. The last,
 answered on 2026-11-26: a fix with no confidence in the review region follows the ruling on stored proposals, asked
 and never applied, as a `low` one is.
+
+Opened from the work defaults-at-boundaries left. [Opening record](../defaults-at-boundaries/SPEC.md).

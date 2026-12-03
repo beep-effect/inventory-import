@@ -105,3 +105,5 @@ Answered on 2026-11-26 ("Alchemy uptake: the four open decisions" in the same fi
   unset, the stack declares no destination. Previews and test stages never send. No collector is named yet.
 - **Dumps**: only Benjamin, at his terminal, to a file outside the repository that only he can read; nothing is
   uploaded and nothing deletes it for him.
+
+Opened from his request, from [research 05](../../explorations/ideal-architecture/research/05-alchemy-unused.md).

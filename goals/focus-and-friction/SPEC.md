@@ -93,3 +93,5 @@ All seven were answered on 2026-11-26, each as recommended:
 [the exploration's decisions](../../explorations/ideal-architecture/DECISIONS.md), "2026-11-26 — focus and friction".
 [PLAN.md](PLAN.md), "Decided 2026-11-26", says what each changes. Questions that come up later are logged there too. The last, on 2026-11-27, moved the person's session to its own
 goal: the exploration's decisions, "2026-11-27 — focus and friction closes; the person's session is its own goal".
+
+Opened from his request of 2026-11-26. [Opening record](../../explorations/ideal-architecture/DECISIONS.md).

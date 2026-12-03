@@ -85,3 +85,5 @@ Checked item by item on 2026-11-29 at `d037dbbe` (the close, PLAN "The kit's clo
 
 [DECISIONS.md](../../explorations/ideal-architecture/DECISIONS.md): "client state, reversed", "atoms A1" to "atoms A5",
 "atoms brief" and "atoms A6".
+
+Opened from [BRIEF-atoms.md](../../explorations/ideal-architecture/BRIEF-atoms.md), after infra.

@@ -5,7 +5,6 @@ description: Where this repository's tests and code should use effect/testing/Te
 status: graduated
 stage: graduated
 next: nothing; the goal `test-services` is built from its PLAN, pull request 1 first
-goals: [test-services]
 ---
 
 # Effect's test services
@@ -26,3 +25,7 @@ to the goal [test-services](../../goals/test-services/SPEC.md).
   errors (wrong lines, a row in the wrong class, a round trip that fails by design, a ledger that could not reach
   zero). All applied; two needed Benjamin and are decisions (the law's named exceptions; three commands left out).
   The inventory is now 31 places for TestClock, 17 for TestConsole and 39 for TestSchema.
+
+## Goals
+
+List this packet’s goals and their status with `bun run beep docs links explorations/effect-test-services`, or find their specifications with `rg -lUP '\A\x{FEFF}?---\h*\R(?:(?!^---\h*\r?$).*\n)*?^[\x22\x27]?from[\x22\x27]?\h*:\h*[\x22\x27]?explorations/effect-test-services[\x22\x27]?\h*(?:#[^\r\n]*)?\r?$' goals/*/SPEC.md`.
