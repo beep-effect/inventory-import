@@ -224,7 +224,7 @@ annotation's `description` is the only summary written by hand. A fixer writes i
 hover still shows it, and a law refuses a lead that has drifted from it. The doc block keeps **When to use**,
 **Details**, **Gotchas** and the examples. Every exported schema has `.annotate({ description })`, and an API field a
 person can leave out, or whose name is unclear, has `annotateKey`. Functions, types and services have a doc block
-only. The law and its fixer are planned (step 7). That the annotation is there on a schema of the API: the OpenAPI
+only. Use `bun run beep docs fix leads` to preview the edits. That the annotation is there on a schema of the API: the OpenAPI
 document has a description on each schema.
 
 ```ts
@@ -244,7 +244,7 @@ export class ConfirmStillSaving extends Domain.Rejection(
 ) {}
 ```
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
+Check: `bun run beep laws doc-annotation-leads`
 
 ## Categories
 
@@ -274,9 +274,9 @@ The line between `getters` and `converting` is on the output: text a getter answ
 input; text written, spelled or chosen from the input for code to read back is `converting`. What the function takes
 does not decide it.
 
-The closed list is planned (step 7). Whether a written value passes its test, the loop reads.
+The law checks the closed list. Whether a written value passes its test, the loop reads.
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), and the documentation loop once it runs
+Check: `bun run beep laws doc-categories`
 
 ### DOC-13. Where the declaration decides the category, the category is generated
 
@@ -284,9 +284,9 @@ Judged: the reviewer (`.claude/agents/reviewer.md`), and the documentation loop 
 for a `Command.make`, and `constants` for a `Metric.*`. A fixer writes these, and the law refuses a written value
 that disagrees. The rest are written by hand on functions. A property typed as a plain `(state) => boolean` is given
 the type the kit's invariants and relations take, so its category can be generated; until then its tag is written by
-hand. The law and its fixer are planned (step 7).
+hand. Use `bun run beep docs fix categories` to preview the edits.
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
+Check: `bun run beep laws doc-categories`
 
 ## Comments
 

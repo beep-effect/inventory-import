@@ -87,6 +87,36 @@
       "outputs": []
     },
     "dev": { "dependsOn": ["@beep/repo-cli#patches:installed"], "cache": false, "persistent": true },
+    "doc-annotation-leads:check": {
+      "dependsOn": ["docs:model", "@beep/repo-cli#doc-ledgers:check"],
+      "env": ["LEDGER_BASE"],
+      "inputs": ["ledgers/doc-annotation-leads.json", "$TURBO_ROOT$/ledgers/doc-annotation-leads.json"],
+      "outputs": []
+    },
+    "doc-categories:check": {
+      "dependsOn": ["docs:model", "@beep/repo-cli#doc-ledgers:check"],
+      "env": ["LEDGER_BASE"],
+      "inputs": ["ledgers/doc-categories*.json", "$TURBO_ROOT$/ledgers/doc-categories*.json"],
+      "outputs": []
+    },
+    "doc-ledgers:check": {
+      "dependsOn": ["@beep/repo-cli#patches:installed"],
+      "cache": false,
+      "env": ["LEDGER_BASE"],
+      "inputs": ["src/commands/Docs/**", "src/commands/Laws/internal/ledger.ts"],
+      "outputs": []
+    },
+    "docs:model": {
+      "dependsOn": ["transit", "@beep/repo-cli#transit"],
+      "inputs": [
+        "src/**",
+        "tsconfig*.json",
+        "package.json",
+        "$TURBO_ROOT$/tsconfig*.json",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json"
+      ],
+      "outputs": [".data/docs/model.json"]
+    },
     // Writes the package's drift test of its written-out Encoded types (`beep laws encoded --write --package .`), or
     // removes it when the package no longer needs one. Git ignores the file (goals/merge-conflicts, step 3); its
     // `check`, `test` and `build` wait for this task, and its output is the file, so a replay puts it back. The task

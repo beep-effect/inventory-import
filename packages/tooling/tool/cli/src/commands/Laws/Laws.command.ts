@@ -15,6 +15,7 @@ import type { Line } from "../../Report.schema.ts"
 import { emit } from "../../Report.schema.ts"
 import { runTool } from "../../Tool.task.ts"
 import { tools } from "../../Tools.data.ts"
+import { docAnnotationLeadsCommand, docCategoriesCommand } from "../Docs/DocMaintenance.command.ts"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
 import { assertions, assertionsLedger, assertionsSentence } from "./Assertions.check.ts"
 import { atomBuilds, atomBuildsSentence } from "./AtomBuilds.check.ts"
@@ -1074,6 +1075,8 @@ export const lawsCommand = Command.make("laws").pipe(
     deprecatedApisCommand.pipe(withReach("offered to beep-effect")),
     diagnosticsCommand.pipe(withReach("offered to beep-effect")),
     dieCommand.pipe(withReach("offered to beep-effect")),
+    docAnnotationLeadsCommand.pipe(withReach("offered to beep-effect")),
+    docCategoriesCommand.pipe(withReach("offered to beep-effect")),
     dualCommand.pipe(withReach("offered to beep-effect")),
     emptyChecksCommand.pipe(withReach("offered to beep-effect")),
     encodedCommand.pipe(withReach("offered to beep-effect")),

@@ -1,0 +1,7 @@
+{
+  "packages/drivers/better-auth/src/BetterAuth.config.ts": 1,
+  "packages/drivers/better-auth/src/BetterAuth.errors.ts": 4,
+  "packages/drivers/better-auth/src/BetterAuth.hook.ts": 1,
+  "packages/drivers/better-auth/src/BetterAuth.schema.ts": 8,
+  "packages/drivers/better-auth/src/BetterAuthClient.schema.ts": 6
+}

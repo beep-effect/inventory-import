@@ -670,7 +670,10 @@ export declare namespace DocSeeTag {
  */
 export class DocTags extends S.Opaque<DocTags, { readonly brand: unique symbol }>()(
   S.Struct({
-    category: S.NonEmptyString.pipe(
+    extraCategories: S.optionalKey(S.Array(S.String)).pipe(
+      S.annotateKey({ description: "Any category tags after the first, in source order" })
+    ),
+    category: S.String.pipe(
       S.annotateKey({ description: "The @category value as written, in or out of the closed list" }),
       S.OptionFromNullOr
     ),
@@ -689,6 +692,7 @@ export class DocTags extends S.Opaque<DocTags, { readonly brand: unique symbol }
  */
 export declare namespace DocTags {
   export interface Encoded {
+    readonly extraCategories?: ReadonlyArray<string>
     readonly category: string | null
     readonly deprecated: string | null
     readonly default: string | null

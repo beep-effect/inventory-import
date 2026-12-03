@@ -1,0 +1,15 @@
+{
+  "packages/kernel/src/AccessError.errors.ts": 5,
+  "packages/kernel/src/AgentRun.schema.ts": 1,
+  "packages/kernel/src/Ids.id.ts": 6,
+  "packages/kernel/src/Invariant.errors.ts": 1,
+  "packages/kernel/src/Member.schema.ts": 3,
+  "packages/kernel/src/Role.schema.ts": 1,
+  "packages/kernel/src/SameOrigin.middleware.ts": 1,
+  "packages/kernel/src/SessionLookup.port.ts": 1,
+  "packages/kernel/src/Storage.errors.ts": 3,
+  "packages/kernel/src/Terms.rules.ts": 5,
+  "packages/kernel/src/Terms.vocab.ts": 5,
+  "packages/kernel/src/Text.schema.ts": 3,
+  "packages/kernel/src/internal/identity.ts": 1
+}

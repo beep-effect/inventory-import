@@ -22,7 +22,7 @@ import * as Flag from "effect/cli/Flag"
 import { helpTreeOf } from "@beep/cli-help/Walk"
 
 import { door, example, examples } from "../../Door.data.ts"
-import { emit } from "../../Report.schema.ts"
+import { emit, out } from "../../Report.schema.ts"
 import { choiceSentence, choices } from "../Decisions/Choice.check.ts"
 import { decisions, decisionsSentence } from "../Decisions/Decisions.check.ts"
 import { freeze, freezeSentence } from "../Decisions/Freeze.check.ts"
@@ -30,7 +30,9 @@ import { commandsPage, commandsPageSentence } from "./CommandsPage.check.ts"
 import { corpusCheck, corpusSentence } from "./Corpus.check.ts"
 import type { Corpus } from "./Corpus.service.ts"
 import { CorpusLive } from "./Corpus.service.ts"
-import { DocExtractorLive } from "./DocExtract.service.ts"
+import { DocExtractor, DocExtractorLive } from "./DocExtract.service.ts"
+import { docsFixCommand } from "./DocMaintenance.command.ts"
+import { packagesFor } from "./DocMaintenance.task.ts"
 import { docsModel, modelSentence } from "./DocModel.task.ts"
 import { docsGraph, graphSentence } from "./Graph.task.ts"
 import { helpFindings, helpSentence, helpTargets } from "./Help.check.ts"
@@ -225,6 +227,10 @@ const docsModelCommand = Command.make(
       ),
       Flag.optional
     ),
+    packageCache: Flag.Boolean("package-cache").pipe(
+      Flag.withDescription("Prepare the package model shared by documentation laws"),
+      Flag.withDefault(false)
+    ),
     force: Flag.Boolean("force").pipe(
       Flag.withDescription("Write the model even when its sources are unchanged since it was last written"),
       Flag.withDefault(false)
@@ -233,7 +239,15 @@ const docsModelCommand = Command.make(
   (flags) =>
     Effect.flatMap(Layer.build(DocExtractorLive), (extractor) =>
       Effect.provideContext(
-        Effect.flatMap(docsModel({ package: flags.package, force: flags.force }), emit(modelSentence)),
+        flags.packageCache
+          ? Effect.gen(function* () {
+              const { selected } = yield* packagesFor(flags.package)
+              const service = yield* DocExtractor
+              const read = yield* service.packageReader
+              for (const pkg of selected) yield* read(pkg)
+              return yield* emit(out)(["Documentation package models are current"])
+            })
+          : Effect.flatMap(docsModel({ package: flags.package, force: flags.force }), emit(modelSentence)),
         extractor
       )
     )
@@ -267,6 +281,7 @@ export const docsCommand = (root: () => Command.Command.Any) =>
     Command.withSubcommands([
       docsCheckCommand(root),
       docsCommandsCommand(root),
+      docsFixCommand,
       docsGraphCommand,
       docsMapCommand(root),
       docsModelCommand

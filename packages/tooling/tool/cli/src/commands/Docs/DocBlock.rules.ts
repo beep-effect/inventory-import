@@ -517,12 +517,16 @@ export const readBlock = (raw: string): BlockReading => {
     problems = A.append(problems, problem("trailing-blank")("JSDoc description must not end with a blank line"))
   }
   const read = descriptionOf(withoutTagBlank)
-  const category = firstValue(tags)("category")
+  const categories = A.map(
+    A.filter(tags, (tag) => tag.name === "category"),
+    (tag) => tag.value
+  )
   return {
     description: read.description,
     examples: read.examples,
     tags: {
-      category: O.getOrNull(O.filter(category, Str.isNonEmpty)),
+      category: O.getOrNull(A.head(categories)),
+      ...(categories.length > 1 ? { extraCategories: A.drop(categories, 1) } : {}),
       deprecated: O.getOrNull(firstValue(tags)("deprecated")),
       default: O.getOrNull(O.filter(firstValue(tags)("default"), Str.isNonEmpty))
     },

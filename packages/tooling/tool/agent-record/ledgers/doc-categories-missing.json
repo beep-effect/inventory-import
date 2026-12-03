@@ -1,0 +1,9 @@
+{
+  "packages/tooling/tool/agent-record/src/AgentRecordTool.errors.ts": 5,
+  "packages/tooling/tool/agent-record/src/Agents.command.ts": 2,
+  "packages/tooling/tool/agent-record/src/Capture.task.ts": 1,
+  "packages/tooling/tool/agent-record/src/CaptureLedger.schema.ts": 3,
+  "packages/tooling/tool/agent-record/src/Door.data.ts": 1,
+  "packages/tooling/tool/agent-record/src/LocalEnrollment.schema.ts": 3,
+  "packages/tooling/tool/agent-record/src/internal/identity.ts": 1
+}

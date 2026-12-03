@@ -1,0 +1,13 @@
+{
+  "packages/foundation/ui-system/ui/src/Theme.atoms.ts": 1,
+  "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-utils.ts": 1,
+  "packages/foundation/ui-system/ui/src/values/ChangeState.value.ts": 1,
+  "packages/foundation/ui-system/ui/src/values/Confidence.value.ts": 1,
+  "packages/foundation/ui-system/ui/src/values/ProposalAttribution.value.ts": 1,
+  "packages/foundation/ui-system/ui/src/values/ProposalSource.value.ts": 1,
+  "packages/foundation/ui-system/ui/src/values/RunStatus.value.ts": 1,
+  "packages/foundation/ui-system/ui/src/values/SearchText.value.ts": 1,
+  "packages/foundation/ui-system/ui/src/values/SkeletonColumn.value.ts": 1,
+  "packages/foundation/ui-system/ui/src/values/SourceWords.value.ts": 1,
+  "packages/foundation/ui-system/ui/src/values/Theme.value.ts": 1
+}

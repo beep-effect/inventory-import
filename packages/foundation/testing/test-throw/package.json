@@ -12,6 +12,9 @@
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json",
+    "doc-annotation-leads:check": "beep-cli laws doc-annotation-leads --package .",
+    "doc-categories:check": "beep-cli laws doc-categories --package .",
+    "docs:model": "beep-cli docs model --package . --package-cache",
     "encoded:write": "beep-cli laws encoded --write --package .",
     "lint": "oxlint --quiet src"
   },

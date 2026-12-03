@@ -151,6 +151,7 @@ const cases: ReadonlyArray<Case> = [
     shellFiles: {},
     siblingKeys: {
       bin: "the `beep` command",
+      "scripts.doc-ledgers:check": "the repository CLI compares every documentation ledger with its Git base",
       "scripts.test:slow": "comes with the first slow test"
     }
   },

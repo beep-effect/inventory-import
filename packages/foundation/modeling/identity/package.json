@@ -27,6 +27,9 @@
     "./packages": "./src/packages.ts"
   },
   "scripts": {
+    "doc-annotation-leads:check": "beep-cli laws doc-annotation-leads --package .",
+    "doc-categories:check": "beep-cli laws doc-categories --package .",
+    "docs:model": "beep-cli docs model --package . --package-cache",
     "encoded:write": "beep-cli laws encoded --write --package .",
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
     "test": "vitest run"

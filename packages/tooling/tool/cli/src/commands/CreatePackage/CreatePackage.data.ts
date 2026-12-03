@@ -116,6 +116,9 @@ export const manifestOf = (input: {
     exports: { "./package.json": "./package.json" },
     scripts: {
       check: "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+      "doc-annotation-leads:check": "beep-cli laws doc-annotation-leads --package .",
+      "doc-categories:check": "beep-cli laws doc-categories --package .",
+      "docs:model": "beep-cli docs model --package . --package-cache",
       "encoded:write": encodedWriteScript,
       lint,
       test: isDomain(input.target) ? "vitest run --project fast" : "vitest run"

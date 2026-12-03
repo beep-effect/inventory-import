@@ -44,7 +44,14 @@ export declare namespace CheckTier {
  * @example tierTasks("ci") // ["check", "lint", "test", "build"]
  */
 export const tierTasks = CheckTier.match({
-  loop: (): ReadonlyArray<string> => ["check", "lint", "test", "prove"],
+  loop: (): ReadonlyArray<string> => [
+    "check",
+    "lint",
+    "test",
+    "prove",
+    "doc-categories:check",
+    "doc-annotation-leads:check"
+  ],
   ci: (): ReadonlyArray<string> => ["check", "lint", "test", "build"],
   full: (): ReadonlyArray<string> => [
     "check",
@@ -54,6 +61,8 @@ export const tierTasks = CheckTier.match({
     "verify",
     "fold",
     "mutants:sample",
+    "doc-categories:check",
+    "doc-annotation-leads:check",
     "test:slow",
     "test:live",
     "reason",

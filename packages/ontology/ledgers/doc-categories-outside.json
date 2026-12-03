@@ -1,0 +1,7 @@
+{
+  "packages/ontology/src/Door.data.ts": 1,
+  "packages/ontology/src/Ending.rules.ts": 2,
+  "packages/ontology/src/Root.command.ts": 1,
+  "packages/ontology/src/commands/Reason.command.ts": 2,
+  "packages/ontology/src/commands/Write.command.ts": 2
+}

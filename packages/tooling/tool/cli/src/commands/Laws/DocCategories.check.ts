@@ -1,0 +1,45 @@
+/**
+ * Checks each export's written categories against the role in its documentation record.
+ * A member belongs to its owner and a folded twin has no record of its own.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import type { DocApi } from "../Docs/DocModel.schema.ts"
+import { DocCategory } from "../Docs/DocModel.schema.ts"
+
+/**
+ * The separately held counts for the category of an export.
+ *
+ * @category constants
+ */
+export const categoryRules = ["missing", "outside", "different", "duplicate"] as const
+
+/**
+ * Each category finding on an export, including repeated and empty tags.
+ *
+ * @category getters
+ */
+export const categoryFindings = (api: DocApi) => {
+  if (api.scope === "member") return []
+  const tags = [...O.toArray(api.tags.category), ...(api.tags.extraCategories ?? [])]
+  const found: Array<{ readonly rule: (typeof categoryRules)[number]; readonly message: string }> = []
+  if (A.isReadonlyArrayEmpty(tags)) found.push({ rule: "missing", message: "Public JSDoc must include @category" })
+  if (tags.length > 1) found.push({ rule: "duplicate", message: "JSDoc blocks may contain at most one @category tag" })
+  A.forEach(tags, (tag) => {
+    if (!S.is(DocCategory)(tag))
+      found.push({
+        rule: "outside",
+        message: Str.isEmpty(tag) ? "@category must include a value" : `@category ${tag} is outside the thirteen roles`
+      })
+    if (O.isSome(api.category) && api.category.value.from === "generated" && api.category.value.role !== tag) {
+      found.push({ rule: "different", message: `Write @category ${api.category.value.role} for this declaration` })
+    }
+  })
+  return found
+}

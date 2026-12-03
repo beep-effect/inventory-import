@@ -94,6 +94,13 @@ export const changedCheckPlan = (input: ChangedCheckInput): ChangedCheckPlan => 
       (script) => `${pkg.name}#${script}`
     )
   )
+  const affectedPackages = A.filter(input.packages, (pkg: CheckPackage) => A.contains(affected, pkg.name))
+  const documentation = A.flatMap(affectedPackages, (pkg: CheckPackage) =>
+    A.map(
+      A.filter(["doc-categories:check", "doc-annotation-leads:check"], (task) => A.contains(pkg.scripts, task)),
+      (task) => `${pkg.name}#${task}`
+    )
+  )
   const shortBase = Str.slice(0, 8)(input.base)
   const scope: ChangedScope = input.globalChange ? "global" : A.isReadonlyArrayEmpty(changed) ? "none" : "some"
   const said = ChangedScope.match(scope, {
@@ -113,6 +120,7 @@ export const changedCheckPlan = (input: ChangedCheckInput): ChangedCheckPlan => 
       ...(A.isReadonlyArrayEmpty(changed) ? [] : ["check", "lint"]),
       ...input.rootTasks,
       ...tests,
+      ...documentation,
       ...(ChangedScope.is.some(scope) ? [`--filter=...[${input.base}]`] : [])
     ],
     sentence: `check:changed: ${said}`

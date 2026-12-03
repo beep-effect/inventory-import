@@ -1,0 +1,101 @@
+/**
+ * Exercises the laws and their repairs on source with a value, its twins and a written category.
+ * The second repair must leave every byte of the first intact.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+
+import { Repo } from "../src/Repo.service.ts"
+import { DocExtractor, DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
+import { fixDocRecords } from "../src/commands/Docs/DocMaintenance.task.ts"
+import { leadFindings } from "../src/commands/Laws/DocAnnotationLeads.check.ts"
+import { categoryFindings } from "../src/commands/Laws/DocCategories.check.ts"
+import { inTree, json } from "./support/tree.ts"
+
+const file = "packages/sample/src/Reading.ts"
+const source = [
+  'import * as Domain from "@alchemy.run/domain"',
+  "/**",
+  " * Old summary.",
+  " *",
+  " * **Details**",
+  " *",
+  " * Kept verbatim.",
+  " *",
+  " * @category schemas",
+  " * @category constants",
+  " */",
+  'export class Reading extends Domain.Event("Reading", {}, { description: "A recorded reading" }) {}',
+  "/** Extra words on the twin. */",
+  "export declare namespace Reading {}",
+  'export class Refusal extends Domain.Rejection("Refusal", {}, { description: "A refused reading" }) {}',
+  "/** The first reading. */",
+  "export interface ReadingShape {}",
+  "/** @category converting */",
+  "export type Written = string",
+  ""
+].join("\r\n")
+
+describe("documentation record maintenance", () => {
+  it.effect(
+    "holds missing, repeated, invalid and differing tags and repairs only generated roles and leads",
+    () =>
+      inTree(
+        {
+          "packages/sample/package.json": json({ name: "@fixture/sample" }),
+          "packages/sample/tsconfig.json": json({ include: ["src"] }),
+          [file]: source
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* repo.run("git", ["init", "-q"])
+          const path = repo.join(repo.root, file)
+          const pkg = O.some("@fixture/sample")
+          const extractor = yield* DocExtractor
+          const check = Effect.gen(function* () {
+            const [sample] = yield* extractor.packages
+            const read = yield* extractor.packageReader
+            const apis = sample ? (yield* read(sample)).apis : []
+            return { categories: A.flatMap(apis, categoryFindings), leads: A.flatMap(apis, leadFindings) }
+          })
+          const before = yield* check
+          expect(A.map(before.categories, (finding) => finding.rule)).toEqual([
+            "duplicate",
+            "outside",
+            "different",
+            "different",
+            "missing",
+            "missing"
+          ])
+          expect(before.leads).toHaveLength(2)
+          const fix = (kind: "leads" | "categories") => (write: boolean) => fixDocRecords({ kind, asked: pkg, write })
+          for (const kind of ["categories", "leads"] as const) {
+            yield* fix(kind)(false)
+          }
+          expect(yield* repo.text(path)).toBe(source)
+          const category = yield* fix("categories")(true)
+          expect(category[0]?.text).toContain("1 twin blocks have words absent")
+          const afterCategories = yield* repo.text(path)
+          expect((yield* fix("categories")(true))[0]?.text).toContain("0 places changed")
+          expect(yield* repo.text(path)).toBe(afterCategories)
+          yield* fix("leads")(true)
+          const repaired = yield* repo.text(path)
+          expect(repaired).toContain(" * A recorded reading\r\n *\r\n * **Details**\r\n *\r\n * Kept verbatim.")
+          expect(repaired).toContain("/** @category converting */\r\nexport type Written")
+          expect(repaired).toContain("@category errors")
+          expect(repaired).not.toContain("Extra words")
+          for (const kind of ["categories", "leads"] as const) {
+            expect((yield* check)[kind]).toEqual([])
+            expect((yield* fix(kind)(true))[0]?.text).toContain("0 places changed")
+          }
+          expect(yield* repo.text(path)).toBe(repaired)
+        }).pipe(Effect.provide(DocExtractorLive))
+      ),
+    60_000
+  )
+})

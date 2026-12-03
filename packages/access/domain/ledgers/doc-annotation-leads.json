@@ -1,0 +1,15 @@
+{
+  "packages/access/domain/src/Access.memory.ts": 5,
+  "packages/access/domain/src/AccessState.memory.ts": 4,
+  "packages/access/domain/src/People/LastAdmin.rules.ts": 1,
+  "packages/access/domain/src/People/PeopleStore.port.ts": 4,
+  "packages/access/domain/src/People/values/Account.value.ts": 1,
+  "packages/access/domain/src/People/values/AddWrite.value.ts": 1,
+  "packages/access/domain/src/People/values/RemoveWrite.value.ts": 1,
+  "packages/access/domain/src/People/values/RoleWrite.value.ts": 1,
+  "packages/access/domain/src/Session/values/SignUpEmail.value.ts": 1,
+  "packages/access/domain/src/Session/values/SignUpRule.value.ts": 2,
+  "packages/access/domain/src/Session/values/SignUpSetting.value.ts": 1,
+  "packages/access/domain/src/Session/values/SignedInUser.value.ts": 1,
+  "packages/access/domain/src/internal/peopleAudit.ts": 3
+}
