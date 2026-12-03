@@ -46,7 +46,7 @@ describe("docs check, the decisions", () => {
         Effect.andThen(freeze([log]), checked)
       )
       expect(printed(report)).toEqual([
-        "out: docs:check OK  1 frozen logs are as they were frozen; 1 decision files are named and say their state"
+        "out: docs:check OK  1 frozen logs are as they were frozen; 1 decision files are named and say their state; 0 entries of supersedes: are answered by superseded_by:"
       ])
     })
   )
@@ -107,6 +107,22 @@ describe("docs check, the decisions", () => {
         "err: docs:check FAIL  goals/b/decisions/2026-11-29-decided.md has no usable 'state' in its frontm",
         "err: docs:check FAIL  goals/b/decisions/36-a-number.md is not named <date>-<slug>.md (2026-11-29-"
       ])
+    })
+  )
+
+  it.effect(
+    "reports a decision file whose frontmatter is never closed as unreadable, and reads no field from its body",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const file = "goals/b/decisions/2026-11-29-unclosed.md"
+      const report = yield* inTree(
+        { [file]: '---\ntype: Decision\ntitle: "One thing"\ndate: 2026-11-29\nstate: answered\n\nAnswer: yes.\n' },
+        checked
+      )
+      expect(printed(report)).toEqual(
+        A.map(["type", "title", "date", "state"], (name) =>
+          expect.stringContaining(`docs:check FAIL  ${file} has no usable '${name}' in its frontmatter.`)
+        )
+      )
     })
   )
 })

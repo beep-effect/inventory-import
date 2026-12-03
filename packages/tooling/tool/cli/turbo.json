@@ -374,7 +374,6 @@
         "$TURBO_ROOT$/goals/**",
         "src/**",
         "$TURBO_ROOT$/turbo.json",
-        "$TURBO_ROOT$/.agents/skills/okf-open-knowledge-format/**",
         "$TURBO_ROOT$/package.json"
       ],
       "outputs": []

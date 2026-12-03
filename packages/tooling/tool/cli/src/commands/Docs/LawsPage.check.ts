@@ -4,9 +4,8 @@
  * backticks left out.
  *
  * Each new law adds its item to one of these lists. Added at the end, or after the last law someone wrote, two lanes
- * that each add one meet on the same lines (`docs/laws.md` conflicted so in step 7's count of goals/merge-conflicts);
- * in name order, two new laws land in two places unless their names sit side by side
- * (explorations/merge-conflicts/decisions/2026-12-03-laws-page-sorted-and-no-tracked-ignored-file.md).
+ * that each add one meet on the same lines; in name order, two new laws land in two places unless their names sit
+ * side by side.
  *
  * A list is a run of items with nothing between them but blank lines and the indented lines of an item. An item whose
  * first line holds no bold name is read by its first line's text.

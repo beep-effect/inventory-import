@@ -1,7 +1,7 @@
 /**
  * A tagged value's case is told by what its type gives, never by its `_tag` by hand: `Option.isSome` and
  * `Option.match`, `AsyncResult.isFailure`, a tagged enum's `$is` and `$match`, a schema union's `guards`, `isAnyOf` and
- * `match`, `Schema.is` of one member (Benjamin's standing rule; goals/atoms). And a case is built by its own
+ * `match`, `Schema.is` of one member. And a case is built by its own
  * constructor (`Union.cases.A.make`, a tagged enum's `A(…)`, an error's `.make`), never as an object with a `_tag` key.
  * A hand-written tag names a case as a string the compiler checks only where it narrows; a `switch` over tags that
  * misses a new case draws nothing for it, without a word; and an object built by hand skips what the constructor
@@ -33,7 +33,7 @@
  * copies from beep-effect) keeps its own. No file is excepted, and none is held to a count: a count lets one
  * hand-written tag be swapped for another and pass. One folder is left out by name, the scratchpad (`scratchpad/`):
  * an experiment is tried there under the type-checker only, and this law applies to it when its code graduates into
- * a package (decision "the scratchpad", 2026-11-22).
+ * a package.
  *
  * "Every file git would commit" is git's answer to give, so this asks git, and fails when git does not answer.
  *

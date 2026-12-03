@@ -1,0 +1,157 @@
+/**
+ * The Link layer: a session belongs to a merge or to a unit of work, with the evidence for it and a confidence. A
+ * pull request's word about itself is one piece of evidence, never the link.
+ *
+ * @packageDocumentation
+ */
+
+import type * as A from "effect/Array"
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { Rule } from "./Claim.schema.ts"
+import { RepositoryName } from "./Common.schema.ts"
+import { CommitId } from "./Outcome.schema.ts"
+import { SessionKey } from "./Witness.schema.ts"
+import { $AgentRecordModelId } from "./internal/identity.ts"
+
+const $I = $AgentRecordModelId.create("Link")
+
+const TargetKind = LiteralKit(["merge", "unit"]).pipe(
+  $I.annoteSchema("TargetKind", { description: "What a session is linked to" })
+)
+
+/**
+ * A merge, by its commit.
+ *
+ * @category models
+ */
+export class ToMerge extends S.Opaque<ToMerge, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag(TargetKind.Enum.merge),
+    repository: RepositoryName.pipe(S.annotateKey({ description: "The repository" })),
+    merge: CommitId.pipe(S.annotateKey({ description: "The merge commit" }))
+  }).pipe($I.annoteSchema("ToMerge", { description: "A link to a merge" }))
+) {}
+
+/** `ToMerge` on the wire. */
+export declare namespace ToMerge {
+  export interface Encoded {
+    readonly kind: "merge"
+    readonly repository: string
+    readonly merge: string
+  }
+}
+
+/**
+ * A unit of work, by the kind and id the repository gives it.
+ *
+ * @category models
+ */
+export class ToUnit extends S.Opaque<ToUnit, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag(TargetKind.Enum.unit),
+    repository: RepositoryName.pipe(S.annotateKey({ description: "The repository" })),
+    unitKind: S.NonEmptyString.pipe(S.annotateKey({ description: "The unit's kind" })),
+    id: S.NonEmptyString.pipe(S.annotateKey({ description: "The unit's id" }))
+  }).pipe($I.annoteSchema("ToUnit", { description: "A link to a unit of work" }))
+) {}
+
+/** `ToUnit` on the wire. */
+export declare namespace ToUnit {
+  export interface Encoded {
+    readonly kind: "unit"
+    readonly repository: string
+    readonly unitKind: string
+    readonly id: string
+  }
+}
+
+/**
+ * What a session is linked to.
+ *
+ * @category models
+ */
+export const LinkTarget = TargetKind.mapMembers(() => Tuple.make(ToMerge, ToUnit)).pipe(
+  S.toTaggedUnion("kind"),
+  $I.annoteSchema("LinkTarget", { description: "What a session is linked to" })
+)
+export type LinkTarget = typeof LinkTarget.Type
+export declare namespace LinkTarget {
+  export type Encoded = ToMerge.Encoded | ToUnit.Encoded
+}
+
+/**
+ * Where a piece of evidence for a link came from: the session's own git facts, the pull request's footer, or another
+ * harness's crosswalk.
+ *
+ * @category models
+ */
+export const EvidenceKind = LiteralKit(["gitFact", "footer", "crosswalk"]).pipe(
+  $I.annoteSchema("EvidenceKind", { description: "Where a piece of evidence for a link came from" })
+)
+export type EvidenceKind = typeof EvidenceKind.Type
+export declare namespace EvidenceKind {
+  export type Encoded = EvidenceKind
+}
+
+/**
+ * One piece of evidence for a link, said in words.
+ *
+ * @category models
+ */
+export class LinkEvidence extends S.Opaque<LinkEvidence, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: EvidenceKind.pipe(S.annotateKey({ description: "Where it came from" })),
+    detail: S.NonEmptyString.pipe(S.annotateKey({ description: "What it says, in words" }))
+  }).pipe($I.annoteSchema("LinkEvidence", { description: "One piece of evidence for a link" }))
+) {}
+
+/** `LinkEvidence` on the wire. */
+export declare namespace LinkEvidence {
+  export interface Encoded {
+    readonly kind: EvidenceKind.Encoded
+    readonly detail: string
+  }
+}
+
+/**
+ * A confidence from 0 to 1.
+ *
+ * @category models
+ */
+export const Confidence = S.Finite.check(
+  S.isBetween({ minimum: 0, maximum: 1 }, { expected: "a confidence from 0 to 1" })
+).pipe(S.brand("Confidence"), $I.annoteSchema("Confidence", { description: "A confidence from 0 to 1" }))
+export type Confidence = typeof Confidence.Type
+export declare namespace Confidence {
+  export type Encoded = number
+}
+
+/**
+ * A session belongs to a merge or a unit of work, by the evidence listed, with a confidence the rule gave it.
+ *
+ * @category models
+ */
+export class Link extends S.Opaque<Link, { readonly brand: unique symbol }>()(
+  S.Struct({
+    session: SessionKey.pipe(S.annotateKey({ description: "The session" })),
+    target: LinkTarget.pipe(S.annotateKey({ description: "What it belongs to" })),
+    evidence: S.NonEmptyArray(LinkEvidence).pipe(S.annotateKey({ description: "The evidence for the link" })),
+    confidence: Confidence.pipe(S.annotateKey({ description: "How sure the rule is" })),
+    rule: Rule.pipe(S.annotateKey({ description: "The rule that made the link" }))
+  }).pipe($I.annoteSchema("Link", { description: "A session belongs to a merge or a unit of work" }))
+) {}
+
+/** `Link` on the wire. */
+export declare namespace Link {
+  export interface Encoded {
+    readonly session: SessionKey.Encoded
+    readonly target: LinkTarget.Encoded
+    readonly evidence: A.NonEmptyReadonlyArray<LinkEvidence.Encoded>
+    readonly confidence: number
+    readonly rule: Rule.Encoded
+  }
+}

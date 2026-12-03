@@ -206,6 +206,55 @@ export declare namespace WrittenLink {
 }
 
 /**
+ * A heading as a body writes it, outside code, a quote and a list item: an ATX heading (`#` to `######`) or a setext one
+ * (words underlined with `=` or `-`), its level, its words with any closing run of `#` taken off, and the line it starts
+ * on. OKF 0.3 reads a reserved file by its headings: an `index.md` has a section under one, a `log.md` a date for each.
+ *
+ * @category schemas
+ */
+export class WrittenHeading extends S.Opaque<WrittenHeading, { readonly brand: unique symbol }>()(
+  S.Struct({
+    line: lineKey,
+    level: S.Int.check(S.isBetween({ minimum: 1, maximum: 6 })).pipe(
+      S.annotateKey({ description: "How many # open it, from 1 to 6" })
+    ),
+    text: S.String.pipe(S.annotateKey({ description: "Its words, trimmed, a closing run of # taken off" }))
+  }).pipe($I.annoteSchema("WrittenHeading", { description: "A heading of a body, outside code" }))
+) {}
+
+/** The encoded value of `WrittenHeading`, written out. */
+export declare namespace WrittenHeading {
+  export interface Encoded {
+    readonly line: number
+    readonly level: number
+    readonly text: string
+  }
+}
+
+/**
+ * What a body writes outside code: every link, each with the line its destination is on, and every heading of the
+ * body's own, each with the line it starts on, both in the order written.
+ *
+ * @category schemas
+ */
+export class ReadBody extends S.Opaque<ReadBody, { readonly brand: unique symbol }>()(
+  S.Struct({
+    links: S.Array(WrittenLink).pipe(S.annotateKey({ description: "Its links outside code, in the order written" })),
+    headings: S.Array(WrittenHeading).pipe(
+      S.annotateKey({ description: "Its headings outside code, a quote and a list item, in the order written" })
+    )
+  }).pipe($I.annoteSchema("ReadBody", { description: "The links and the headings a body writes outside code" }))
+) {}
+
+/** The encoded value of `ReadBody`, written out. */
+export declare namespace ReadBody {
+  export interface Encoded {
+    readonly links: ReadonlyArray<WrittenLink.Encoded>
+    readonly headings: ReadonlyArray<WrittenHeading.Encoded>
+  }
+}
+
+/**
  * The paths a link may name: every file git would commit and every folder above one, and the documents of the corpus
  * among the files.
  *
@@ -323,7 +372,7 @@ export declare namespace BodyLink {
 
 /**
  * One document of the corpus: its path, its folder, its `type` when its frontmatter names one in words, its
- * frontmatter and the links of its body.
+ * frontmatter, and the links and headings of its body.
  *
  * @category schemas
  */
@@ -335,7 +384,10 @@ export class Document extends S.Opaque<Document, { readonly brand: unique symbol
       S.annotateKey({ description: "Its frontmatter's `type`, when that is a mapping whose `type` is text in words" })
     ),
     frontmatter: Frontmatter.pipe(S.annotateKey({ description: "Its frontmatter as YAML reads it" })),
-    links: S.Array(BodyLink).pipe(S.annotateKey({ description: "The links of its body, in the order written" }))
+    links: S.Array(BodyLink).pipe(S.annotateKey({ description: "The links of its body, in the order written" })),
+    headings: S.Array(WrittenHeading).pipe(
+      S.annotateKey({ description: "The headings of its body, outside code, in the order written" })
+    )
   }).pipe($I.annoteSchema("Document", { description: "One document of the corpus, read" }))
 ) {}
 
@@ -347,6 +399,7 @@ export declare namespace Document {
     readonly type: O.Option<string>
     readonly frontmatter: Frontmatter.Encoded
     readonly links: ReadonlyArray<BodyLink.Encoded>
+    readonly headings: ReadonlyArray<WrittenHeading.Encoded>
   }
 }
 
