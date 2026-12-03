@@ -33,19 +33,23 @@ import { Patch } from "./values/Patch.value.ts"
  * times, are the same text. The order of a group's patches is not touched: a row two of them name gets them in that
  * order.
  *
+ * @category combinators
  * @example rowsOf(["row-9", "row-12", "row-9"]) // ["row-12", "row-9"]
  */
 export const rowsOf = (rows: ReadonlyArray<string>): ReadonlyArray<string> =>
   A.dedupeAdjacent(A.sort(rows, Order.String))
 
-/** A row's own decision and the change that recorded it. */
+/**
+ * A row's own decision and the change that recorded it.
+ *
+ * @category models
+ */
 export class Own extends S.Opaque<Own, { readonly brand: unique symbol }>()(
   S.Struct({
     change: S.Int.annotateKey({ description: "The change that recorded the decision" }),
     decision: RowDecision.annotateKey({ description: "The row's own decision, as its instance holds it" })
   }).annotate({ description: "A row's own decision and the change that recorded it" })
 ) {}
-/** `Own` on the wire. */
 export declare namespace Own {
   export interface Encoded {
     readonly change: number
@@ -53,7 +57,11 @@ export declare namespace Own {
   }
 }
 
-/** One group act: its number, the change that took it back (0 while in force), and its parts. */
+/**
+ * One group act: its number, the change that took it back (0 while in force), and its parts.
+ *
+ * @category models
+ */
 export class GroupUnit extends S.Opaque<GroupUnit, { readonly brand: unique symbol }>()(
   S.Struct({
     change: S.Int.annotateKey({ description: "The group act's own change number" }),
@@ -66,7 +74,6 @@ export class GroupUnit extends S.Opaque<GroupUnit, { readonly brand: unique symb
       })
   }).annotate({ description: "One group act, as its instance holds it" })
 ) {}
-/** `GroupUnit` on the wire. */
 export declare namespace GroupUnit {
   export interface Encoded {
     readonly change: number
@@ -75,7 +82,11 @@ export declare namespace GroupUnit {
   }
 }
 
-/** The model's instances, decoded: each decided row's own decision, and every group act. */
+/**
+ * The model's instances, decoded: each decided row's own decision, and every group act.
+ *
+ * @category models
+ */
 export class Instances extends S.Opaque<Instances, { readonly brand: unique symbol }>()(
   S.Struct({
     // `annotateKey` rebuilds a class into its plain struct; `S.Opaque` gives the annotated schema the class's type back.
@@ -90,7 +101,6 @@ export class Instances extends S.Opaque<Instances, { readonly brand: unique symb
     })
   }).annotate({ description: "The review's instances of one import, as the fold reads them" })
 ) {}
-/** `Instances` on the wire. */
 export declare namespace Instances {
   export interface Encoded {
     readonly own: { readonly [x: string]: Own.Encoded }
@@ -117,6 +127,7 @@ const putBack: (place: RowPlace) => RowPlace = RowPlace.match({
  * accepted or as undone, so an `accept` takes its field out of the undone ones whatever `lift` says: `lift` is for the
  * screen, which draws an undone rule fix apart from a proposal.
  *
+ * @category combinators
  * @example applyPatch(O.none(), Patch.cases.keep.make({})).place.kind // "kept"
  */
 export const applyPatch: {
@@ -147,7 +158,11 @@ const decidedSince: {
   O.exists(R.get(instances.own, row), (own) => group.change <= own.change)
 )
 
-/** The patches a row reads through: of the groups in force that name it and came after its own decision. */
+/**
+ * The patches a row reads through: of the groups in force that name it and came after its own decision.
+ *
+ * @category getters
+ */
 export const patchesOver: {
   (row: string): (instances: Instances) => ReadonlyArray<Patch>
   (instances: Instances, row: string): ReadonlyArray<Patch>
@@ -162,7 +177,11 @@ export const patchesOver: {
   )
 )
 
-/** What one row reads as: its own decision, then each group in force over it, oldest first. None: nothing said. */
+/**
+ * What one row reads as: its own decision, then each group in force over it, oldest first. None: nothing said.
+ *
+ * @category getters
+ */
 export const foldRow: {
   (row: string): (instances: Instances) => O.Option<RowDecision>
   (instances: Instances, row: string): O.Option<RowDecision>
@@ -174,7 +193,11 @@ export const foldRow: {
   )
 )
 
-/** A group in force over the row came after its own decision: the row is not as its own instance has it. */
+/**
+ * A group in force over the row came after its own decision: the row is not as its own instance has it.
+ *
+ * @category predicates
+ */
 export const coveredIn: {
   (row: string): (instances: Instances) => boolean
   (instances: Instances, row: string): boolean
@@ -183,6 +206,8 @@ export const coveredIn: {
 /**
  * Every row's decision, read through its groups: what `foldRow` gives each row an instance names, with the groups
  * walked once, so a file's 50,000 rows are not each asked of every group.
+ *
+ * @category getters
  */
 export const fold = (instances: Instances): SavedDecisions => {
   const decisions = MutableHashMap.fromIterable(

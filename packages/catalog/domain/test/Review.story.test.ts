@@ -88,6 +88,7 @@ import { AgentRun } from "@inventory/kernel/AgentRun"
 
 import { ImportOutcomes } from "../src/Draft/ImportOutcomes.query.ts"
 import { ImportResultCounts } from "../src/Draft/ImportResultCounts.query.ts"
+import { TakeBackPreview } from "../src/Import/TakeBackPreview.query.ts"
 import { columnsByHand, columnsByHeading, skuInA, skuInB, tagsNone, unitCostListPrice, uomUnit } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 
@@ -1810,6 +1811,23 @@ it.effect("a confirm reads as being written, with no count and no row; another o
     Story.query(ImportResultCounts, { importId: id }),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
     Story.query(ImportOutcomes, { importId: id }),
+    Story.rejected(ImportNotFound.make({ reason: NoImportThere }))
+  )
+)
+// What a take-back would do now, asked of the model after a confirm. A story's store of it reads a state of today's
+// tables that nothing here writes, so every number is 0; `TakeBackPreview.test.ts` and the D1 slow test hold the
+// numbers once today's tables hold the confirm's items. What a story holds is who may ask.
+it.effect("a member reads what a take-back would do now; another organization reads no such import", () =>
+  story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, ana),
+    Story.when(confirm({ seen: 0, planAt: 0 })),
+    Story.then(life, confirmed(1)),
+    Story.query(TakeBackPreview, { importId: id }, (read) => {
+      expect([read.removable, read.restorable, read.changedCount, read.keptCount]).toEqual([0, 0, 0, 0])
+    }),
+    Story.provide(CurrentActor, oli),
+    Story.query(TakeBackPreview, { importId: id }),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere }))
   )
 )

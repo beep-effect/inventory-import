@@ -30,7 +30,6 @@ import type { Repo } from "../../Repo.service.ts"
 import { emit } from "../../Report.schema.ts"
 import { runTool } from "../../Tool.task.ts"
 import { tools } from "../../Tools.data.ts"
-import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import type { DumpStopped } from "./DatabaseDump.task.ts"
 import { databaseDump } from "./DatabaseDump.task.ts"
 import type { SetupStopped } from "./InfraSetup.schema.ts"
@@ -129,17 +128,13 @@ export const infraSetupCommand = Command.make(
     })
   )
 ).pipe(
-  Command.withDescription(
+  Command.withShortDescription(
     "Set up what a deploy needs, on the owner's workstation: 1Password reference, Cloudflare accounts, Alchemy profiles and state store, then a plan he reads and a deploy he approves. Never run by CI, and by an agent only with --dry-run"
   ),
-  example({ words: "--dry-run", does: "Prints the setup's steps and the commands it would start, and starts nothing" }),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "root",
-      command: "`bun run beep infra setup --test-stage`",
-      does: "Benjamin's to run at his own terminal, never an agent's: what a first deploy needs (the Cloudflare account, an Alchemy profile, the state store), then a plan he reads and a deploy on his yes. `--staging` sets up what GitHub must hold, `--production` deploys production. An agent may run it only with `--dry-run`, which prints the steps and starts nothing (`goals/infra/PLAN.md`)"
-    })
-  ])
+  Command.withDescription(
+    "Set up what a first deploy needs, on the owner's workstation: Benjamin's to run at his own terminal, never an agent's. 1Password reference, Cloudflare accounts, Alchemy profiles and state store, then a plan he reads and a deploy on his yes. `--test-stage` deploys his own test stage, `--staging` sets up what GitHub must hold, `--production` deploys production. Never run by CI; an agent may run it only with `--dry-run`, which prints the steps and starts nothing (`goals/infra/PLAN.md`)"
+  ),
+  example({ words: "--dry-run", does: "Prints the setup's steps and the commands it would start, and starts nothing" })
 )
 
 const planFile = Argument.String("file").pipe(
@@ -191,35 +186,27 @@ export const infraExportCommand = Command.make(
     })
   )
 ).pipe(
-  Command.withDescription(
+  Command.withShortDescription(
     "A dump of one stage's database, on the owner's workstation, into ~/inventory-dumps readable by him alone. Never run by CI, and by an agent only with --dry-run"
+  ),
+  Command.withDescription(
+    "A dump of one stage's rows, on the owner's workstation, into `~/inventory-dumps`, readable by him alone, which he deletes when it has served: Benjamin's to run at his own terminal, never an agent's. Never run by CI; an agent may run it only with `--dry-run` (`docs/operations.md`, \"A dump of a stage's database\")"
   ),
   example({
     words: "--stage staging --dry-run",
     does: "Prints the steps that would dump staging's database, and starts nothing"
-  }),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "root",
-      command: "`bun run beep infra export --stage <name>`",
-      does: "Benjamin's to run at his own terminal, never an agent's: a dump of one stage's rows into `~/inventory-dumps`, readable by him alone, which he deletes when it has served. An agent may run it only with `--dry-run` (`docs/operations.md`, \"A dump of a stage's database\")"
-    })
-  ])
+  })
 )
 
 /** `infra dev`: the Dev stack on Alchemy's local providers, empty on every start. */
 export const infraDevCommand = Command.make("dev", {}, () => runTool(tools.infraDev)).pipe(
-  Command.withDescription(
+  Command.withShortDescription(
     "The app's Dev stack on Alchemy's local providers (packages/infra/src/InventoryDev.stack.ts), empty on every start; it reaches no account"
   ),
-  example({ does: "Runs the app's Dev stack on Alchemy's local providers, empty, reaching no account" }),
-  Command.annotate(CommandsRows, [
-    CommandsRow.make({
-      table: "root",
-      command: "`bun run beep infra dev`",
-      does: "The same stack as `bun run dev`, empty on every start: its state is in memory and it reads no `.dev.vars`. `bun run two-reviewers -- --expect chosen` starts it. What its trial showed is in `goals/alchemy-uptake/PLAN.md`"
-    })
-  ])
+  Command.withDescription(
+    "The app's Dev stack on Alchemy's local providers (packages/infra/src/InventoryDev.stack.ts), the same stack as `bun run dev`, empty on every start: its state is in memory and it reads no `.dev.vars`; it reaches no account. `bun run two-reviewers -- --expect chosen` starts it. What its trial showed is in `goals/alchemy-uptake/PLAN.md`"
+  ),
+  example({ does: "Runs the app's Dev stack on Alchemy's local providers, empty, reaching no account" })
 )
 
 /** The `infra` group. */

@@ -57,14 +57,7 @@ export const ImportCommand = S.Union([
 ])
   .annotate({ description: "A command the import itself decides" })
   .pipe(S.toTaggedUnion("_tag"))
-/**
- * A command the import decides, as `ImportCommand` decodes it.
- *
- * @category models
- * @since 0.0.0
- */
 export type ImportCommand = typeof ImportCommand.Type
-/** `ImportCommand` on the wire. */
 export declare namespace ImportCommand {
   export type Encoded =
     | {

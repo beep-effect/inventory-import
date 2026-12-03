@@ -9,11 +9,13 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
-/** A change named by its number, or 0 for none. */
+/**
+ * A change named by its number, or 0 for none.
+ *
+ * @category models
+ */
 export const Change = S.Int.annotate({ description: "A change of an import's review, named by its number; 0 for none" })
-/** The decoded value of `Change`. */
 export type Change = typeof Change.Type
-/** `Change` on the wire. */
 export declare namespace Change {
   export type Encoded = number
 }
@@ -29,6 +31,8 @@ const ChangeFromOne = Change.check(S.isGreaterThanOrEqualTo(1))
  *
  * A change is numbered from 1, so 0 can only mean that the row holds no decision. The stored and sent `holds` keeps
  * its number; the decoded side is an `Option` (step 9 of schema-and-unions, family D).
+ *
+ * @category models
  */
 export const HeldChange = S.Union([
   // 0 reads as none: only `None` is an `Option` of nothing, so encoding writes 0 for it and for nothing else.
@@ -45,9 +49,7 @@ export const HeldChange = S.Union([
     })
   )
 ]).annotate({ description: "The change of the decision a row holds, or none: 0 on the wire" })
-/** The decoded value of `HeldChange`. */
 export type HeldChange = typeof HeldChange.Type
-/** `HeldChange` on the wire: the change's number, 0 for none. */
 export declare namespace HeldChange {
   export type Encoded = number
 }

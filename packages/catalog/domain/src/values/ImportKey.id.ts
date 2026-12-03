@@ -11,13 +11,13 @@ import * as S from "effect/Schema"
  * contract checks that an id is a UUID where a request arrives. The prover does not read that check: it tries values
  * the check refuses, and a counterexample that needs one is reported as "not proved" with no state to look at. So the
  * model bounds the text, which the prover reads, and a broken rule comes back with the state and the command.
+ *
+ * @category models
  */
 export const ImportKey = S.String.check(S.isMinLength(1), S.isMaxLength(64))
   .pipe(S.brand("ImportId"))
   .annotate({ description: "An import's id, as the model's commands take it" })
-/** The decoded value of `ImportKey`: the contract's `ImportId`. */
 export type ImportKey = typeof ImportKey.Type
-/** `ImportKey` on the wire. */
 export declare namespace ImportKey {
   export type Encoded = string
 }

@@ -57,19 +57,7 @@ export const ItemRowWrite = S.TaggedUnion({
     item: ItemInstance.pipe(S.annotateKey({ description: "The item removed" }))
   }
 }).annotate({ description: "What one event of an item writes where its rows are stored" })
-/**
- * The decoded value of `ItemRowWrite`. Branch with `ItemRowWrite.match`.
- *
- * @category models
- * @since 0.0.0
- */
 export type ItemRowWrite = typeof ItemRowWrite.Type
-/**
- * The cases of `ItemRowWrite`, each under its tag, and each one's encoded side.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace ItemRowWrite {
   export type Created = Extract<ItemRowWrite, { readonly _tag: "Created" }>
   export namespace Created {
@@ -114,7 +102,7 @@ export declare namespace ItemRowWrite {
 /**
  * The item a write is of.
  *
- * @category behavior
+ * @category getters
  * @since 0.0.0
  */
 export const itemOfWrite = (write: ItemRowWrite): ItemInstance =>
@@ -129,7 +117,7 @@ export const itemOfWrite = (write: ItemRowWrite): ItemInstance =>
  * Whether a write is the organization's: its item's instance names it, and a create's row names it too. A store
  * handed one organization's writes makes none that is not.
  *
- * @category behavior
+ * @category predicates
  * @since 0.0.0
  */
 export const isOfOrganization: {

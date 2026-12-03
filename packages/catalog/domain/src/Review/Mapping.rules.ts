@@ -23,7 +23,11 @@ import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.va
 import { NoteKind } from "../Reading/values/NoteKind.value.ts"
 import { filledAt, isTotalCell } from "./CellRules.rules.ts"
 
-/** Maps and keeps the values that exist. Effect 4's `A.filterMap` takes a Result, not an Option. */
+/**
+ * Maps and keeps the values that exist. Effect 4's `A.filterMap` takes a Result, not an Option.
+ *
+ * @category combinators
+ */
 export const keepSome: {
   <A, B>(f: (a: A, index: number) => O.Option<B>): (list: ReadonlyArray<A>) => Array<B>
   <A, B>(list: ReadonlyArray<A>, f: (a: A, index: number) => O.Option<B>): Array<B>
@@ -33,7 +37,11 @@ export const keepSome: {
 
 const headingKey = (heading: string): string => Str.toLowerCase(Str.replace(/[^a-z0-9]/gi, "")(heading))
 
-/** The headings each field answers to, compared without case, spaces or punctuation ("Unit Cost ($)" is "unitcost"). */
+/**
+ * The headings each field answers to, compared without case, spaces or punctuation ("Unit Cost ($)" is "unitcost").
+ *
+ * @category constants
+ */
 export const headingWords: Record<Field, ReadonlyArray<string>> = {
   sku: ["sku", "code", "itemcode", "itemsku", "partnumber", "partno"],
   name: ["name", "itemname", "item", "title"],
@@ -56,6 +64,8 @@ export const headingWords: Record<Field, ReadonlyArray<string>> = {
  * The rows that add the file up: the ones the reader named, and any row with a cell that says only "Total", and of
  * those only the rows with no SKU. A row with a SKU is an item, whatever its name: an item called "Total" is counted.
  * `skuColumn` is the column the SKU is read from; with none, no row has a SKU.
+ *
+ * @category getters
  */
 export const totalRowNumbers = (input: {
   readonly table: StagedTable
@@ -90,6 +100,8 @@ const pickedColumn = Picked.$match({
  * Which file column fills which field. Headings are matched by name, ignoring case, spaces and punctuation; a
  * choice the person made overrides that. A field with no column stays empty and its rows say so, instead of the app
  * guessing from the data.
+ *
+ * @category getters
  */
 export const matchColumns = (input: {
   readonly table: StagedTable

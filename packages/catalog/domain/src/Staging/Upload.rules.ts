@@ -18,16 +18,23 @@ import type { StagedRow } from "@inventory/catalog-contract/Staging/values/Stage
 /**
  * The most characters of JSON one stored chunk may hold. D1 refuses a value over 2 MB; past this the person is told
  * which cells are too long instead.
+ *
+ * @category constants
  */
 export const maxChunkChars = 1_500_000
 
-/** An upload that started this long ago and never finished is deleted by the next upload of its organization. */
+/**
+ * An upload that started this long ago and never finished is deleted by the next upload of its organization.
+ *
+ * @category constants
+ */
 export const abandonedAfterMinutes = 60
 
 /**
  * How many rows a CSV probably has, from how far its text has been read: never fewer than the rows already read, and
  * exactly those rows once all the text has been read.
  *
+ * @category getters
  * @example rowsAbout({ rowsRead: 12400, charsRead: 1_100_000, charsTotal: 4_400_000 }) // 49600
  */
 export const rowsAbout = (input: {
@@ -43,6 +50,7 @@ export const rowsAbout = (input: {
  * Rows the server holds: the pieces it acknowledged, each counted once however often it was sent, so a piece sent
  * again after a lost answer never counts twice.
  *
+ * @category getters
  * @example savedRows({ chunkSizes: [500, 500, 200], acknowledged: [0, 0, 2] }) // 700
  */
 export const savedRows = (input: {
@@ -53,6 +61,7 @@ export const savedRows = (input: {
 /**
  * The rows of a staged file in the pieces they travel and are stored in, in order.
  *
+ * @category getters
  * @example
  * uploadChunks({ rows }) // 1,200 rows: pieces of 500, 500 and 200, in file order
  */
@@ -65,6 +74,7 @@ export const uploadChunks = (input: {
  * 0 to `chunkCount - 1` once, the rows adding up to `rowCount`, and row numbers rising from one piece to the next (a
  * row sent twice, in two pieces, would otherwise become two rows).
  *
+ * @category getters
  * @example
  * chunkProblem({ fileName: "items.csv", rowCount: 2, chunkCount: 1, chunks: [{ seq: 0, rows: [{ rowNumber: 2 }, { rowNumber: 3 }] }] }) // O.none()
  * chunkProblem({ fileName: "items.csv", rowCount: 2, chunkCount: 2, chunks: [{ seq: 0, rows: [{ rowNumber: 2 }] }] })

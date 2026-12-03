@@ -20,7 +20,11 @@ import { RowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
 
 import { Sentence } from "../Confirm/values/Sentence.value.ts"
 
-/** A value of a ready row that differs from its file, and who decided it when a person did. */
+/**
+ * A value of a ready row that differs from its file, and who decided it when a person did.
+ *
+ * @category models
+ */
 export class PlannedChange extends S.Opaque<PlannedChange, { readonly brand: unique symbol }>()(
   S.Struct({
     change: Change,
@@ -31,7 +35,6 @@ export class PlannedChange extends S.Opaque<PlannedChange, { readonly brand: uni
     )
   }).annotate({ identifier: "PlannedChange", description: "A changed value a confirm will record" })
 ) {}
-/** `PlannedChange` on the wire. */
 export declare namespace PlannedChange {
   export interface Encoded {
     readonly change: Change.Encoded
@@ -39,14 +42,16 @@ export declare namespace PlannedChange {
   }
 }
 
-/** The four things a confirm does with an item of the file. */
+/**
+ * The four things a confirm does with an item of the file.
+ *
+ * @category models
+ */
 export const PlannedStatus = LiteralKit(["ready", "update", "already", "notImported"]).annotate({
   identifier: "PlannedStatus",
   description: "Create the item, replace the stored one, skip it as already there, or leave it out"
 })
-/** The decoded value of `PlannedStatus`. */
 export type PlannedStatus = typeof PlannedStatus.Type
-/** `PlannedStatus` on the wire. */
 export declare namespace PlannedStatus {
   export type Encoded = "ready" | "update" | "already" | "notImported"
 }
@@ -61,7 +66,11 @@ const place = {
   sku: S.String.pipe(S.annotateKey({ description: "The row's SKU as the review reads it" })),
   name: S.String.pipe(S.annotateKey({ description: "The row's name as the review reads it" }))
 }
-/** The part a planned row of one item is written with: 0, the stored form's word for no part (`place.part`). */
+/**
+ * The part a planned row of one item is written with: 0, the stored form's word for no part (`place.part`).
+ *
+ * @category constants
+ */
 export const oneItemPart = 0
 
 const written = {
@@ -77,13 +86,13 @@ const reason = Sentence.check(S.isMaxLength(maxReason)).pipe(
   S.annotateKey({ description: "Every reason the row is not imported, joined: what the not-imported rows store" })
 )
 
+/** @category models */
 export class PlannedReady extends S.Opaque<PlannedReady, { readonly brand: unique symbol }>()(
   S.Struct({ status: S.tag("ready"), ...written }).annotate({
     identifier: "PlannedReady",
     description: "The row becomes a new item"
   })
 ) {}
-/** `PlannedReady` on the wire. */
 export declare namespace PlannedReady {
   export interface Encoded {
     readonly status: "ready"
@@ -96,13 +105,13 @@ export declare namespace PlannedReady {
   }
 }
 
+/** @category models */
 export class PlannedUpdate extends S.Opaque<PlannedUpdate, { readonly brand: unique symbol }>()(
   S.Struct({ status: S.tag("update"), ...written }).annotate({
     identifier: "PlannedUpdate",
     description: "The row replaces the stored item with its SKU, as the person chose"
   })
 ) {}
-/** `PlannedUpdate` on the wire. */
 export declare namespace PlannedUpdate {
   export interface Encoded {
     readonly status: "update"
@@ -115,13 +124,13 @@ export declare namespace PlannedUpdate {
   }
 }
 
+/** @category models */
 export class PlannedAlready extends S.Opaque<PlannedAlready, { readonly brand: unique symbol }>()(
   S.Struct({ status: S.tag("already"), ...place, reason }).annotate({
     identifier: "PlannedAlready",
     description: "The row says what is stored already: nothing is written for it"
   })
 ) {}
-/** `PlannedAlready` on the wire. */
 export declare namespace PlannedAlready {
   export interface Encoded {
     readonly status: "already"
@@ -133,13 +142,13 @@ export declare namespace PlannedAlready {
   }
 }
 
+/** @category models */
 export class PlannedNotImported extends S.Opaque<PlannedNotImported, { readonly brand: unique symbol }>()(
   S.Struct({ status: S.tag("notImported"), ...place, reason, decidedBy: DecidedBy }).annotate({
     identifier: "PlannedNotImported",
     description: "The row is left out: by the person, or because nobody settled it"
   })
 ) {}
-/** `PlannedNotImported` on the wire. */
 export declare namespace PlannedNotImported {
   export interface Encoded {
     readonly status: "notImported"
@@ -152,16 +161,18 @@ export declare namespace PlannedNotImported {
   }
 }
 
-/** What a confirm does with one item of the file, by `status`. */
+/**
+ * What a confirm does with one item of the file, by `status`.
+ *
+ * @category models
+ */
 export const PlannedRow = PlannedStatus.mapMembers(() =>
   Tuple.make(PlannedReady, PlannedUpdate, PlannedAlready, PlannedNotImported)
 ).pipe(
   S.annotate({ identifier: "PlannedRow", description: "What a confirm does with one item of the file" }),
   S.toTaggedUnion("status")
 )
-/** The decoded value of `PlannedRow`. */
 export type PlannedRow = typeof PlannedRow.Type
-/** `PlannedRow` on the wire. */
 export declare namespace PlannedRow {
   export type Encoded =
     | PlannedReady.Encoded

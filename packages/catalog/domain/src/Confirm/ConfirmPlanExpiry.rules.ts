@@ -19,7 +19,11 @@ import * as AuthorizeConfirmPlanExpiry from "../Import/commands/AuthorizeConfirm
 import { ConfirmPlanStore } from "./ConfirmPlanStore.port.ts"
 import type { ExpiringConfirmPlan } from "./values/ExpiringConfirmPlan.value.ts"
 
-/** Ask the import before deleting. A failed lookup leaves the plan for the next attempt. */
+/**
+ * Ask the import before deleting. A failed lookup leaves the plan for the next attempt.
+ *
+ * @category programs
+ */
 export const sweepConfirmPlan = Effect.fn("ConfirmPlanSweep.remove")(function* (
   candidate: ExpiringConfirmPlan
 ): Effect.fn.Return<

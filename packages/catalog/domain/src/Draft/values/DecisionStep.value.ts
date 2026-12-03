@@ -22,7 +22,11 @@ const fields = {
   redo: S.Boolean.annotateKey({ description: "Whether the actor can redo this decision in this review" })
 }
 
-/** A decision on a single row or a group. A group entry identifies the group by its step and change. */
+/**
+ * A decision on a single row or a group. A group entry identifies the group by its step and change.
+ *
+ * @category models
+ */
 export const DecisionStep = S.TaggedUnion({
   Row: {
     ...fields,
@@ -35,10 +39,8 @@ export const DecisionStep = S.TaggedUnion({
   }
 }).annotate({ description: "One decision in a person's review history" })
 
-/** A decoded entry in a person's history. */
 export type DecisionStep = typeof DecisionStep.Type
 
-/** A history entry on the wire. */
 export declare namespace DecisionStep {
   export type Row = Extract<DecisionStep, { readonly _tag: "Row" }>
   export namespace Row {
@@ -72,5 +74,9 @@ export declare namespace DecisionStep {
   export type Encoded = Row.Encoded | Group.Encoded
 }
 
-/** The change that most recently moved the step on either stack. */
+/**
+ * The change that most recently moved the step on either stack.
+ *
+ * @category getters
+ */
 export const latestChange = (step: DecisionStep): number => (step.undone ? step.undoneAt : step.change)

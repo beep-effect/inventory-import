@@ -34,7 +34,7 @@ import { Digest } from "../values/Digest.value.ts"
  *
  * `last` is the import's last change: the handler builds the plan again from rows written up to it.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class PlanBehind extends Domain.Rejection(
@@ -48,7 +48,7 @@ export class PlanBehind extends Domain.Rejection(
  *
  * The plan's digest is not the screen's: the stored items changed, with no change of this import between.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class NotWhatWasShown extends Domain.Rejection(
@@ -62,7 +62,7 @@ export class NotWhatWasShown extends Domain.Rejection(
  *
  * A confirm also gets it when what it would create, with what is in force already, is more than the file has rows.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class CountsDoNotAddUp extends Domain.Rejection(
@@ -71,7 +71,11 @@ export class CountsDoNotAddUp extends Domain.Rejection(
   { description: "The confirm's outcomes do not add up to the rows in the file" }
 ) {}
 
-/** An unused plan's old command id is fenced. A fresh press stages under a new id. */
+/**
+ * An unused plan's old command id is fenced. A fresh press stages under a new id.
+ *
+ * @category errors
+ */
 export class ConfirmPlanExpired extends Domain.Rejection(
   "ConfirmPlanExpired",
   {},
@@ -86,7 +90,7 @@ export class ConfirmPlanExpired extends Domain.Rejection(
  * the screen had it and as the plan has it. `planId` names the staged plan. `created`, `updated`, `already` and `notImported` are the four outcomes,
  * and add up to the rows in the file.
  *
- * @category commands
+ * @category models
  * @since 0.0.0
  */
 export class Command extends Domain.Command(
@@ -121,10 +125,18 @@ export class Command extends Domain.Command(
   { description: "Confirm the import, naming the last change the screen received and what its button said" }
 ) {}
 
-/** Events returned by `ConfirmImport`. */
+/**
+ * Events returned by `ConfirmImport`.
+ *
+ * @category models
+ */
 export type Decided = ReadonlyArray<ImportConfirmed.Event>
 
-/** Refusals returned by `ConfirmImport`. */
+/**
+ * Refusals returned by `ConfirmImport`.
+ *
+ * @category errors
+ */
 export type Refusal =
   | OpenImportRefusal
   | ConfirmPlanExpired
@@ -146,7 +158,7 @@ export type Refusal =
  * not all back; `ConfirmPlanExpired` when its plan was fenced as expired; `PlanBehind` when `planAt` is not; `NotWhatWasShown` when `plan` is not `shown`; `CountsDoNotAddUp` when the
  * outcomes do not add up to the rows, or when what it creates would put more items in force than the file has rows.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const decide: {

@@ -60,6 +60,7 @@ const isSearch = ViewChange.isAnyOf(["search"])
  * spelled as the table spells it. One unknown column, operator or value refuses the whole command with a sentence:
  * a view changed in part without saying so would be worse than one not changed.
  *
+ * @category getters
  * @example
  * checkCommand({ changes: [{ kind: "hide", column: "vendor" }], columns, searchable: false })
  * // Result.fail("The answer named a column this table does not have (“vendor”), so nothing was changed.")
@@ -134,7 +135,11 @@ export const checkCommand = (input: {
 // "hide the note", "show Added", "only Each", "only items we count" and "only preferred" (a yes-or-no column), "clear".
 // Anything else is refused with a sentence that says what they read, so the person knows what to type without the model.
 
-/** What the rules read, said to the person when they cannot read a request. */
+/**
+ * What the rules read, said to the person when they cannot read a request.
+ *
+ * @category constants
+ */
 export const rulesRead =
   "Without the model the assistant reads “find …”, “sort by …”, “hide …”, “show …”, “only …” and “clear”, joined by “and”."
 
@@ -307,6 +312,7 @@ const readClause: {
  * Reads a request with the fixed rules: each part joined by "and", a comma or "then" must be one they read, or the
  * whole request is refused with the part they could not read. The answer goes through `checkCommand` like a model's.
  *
+ * @category converting
  * @example
  * readByRules({ prompt: "Sort by name descending and hide note", columns })
  * // Result.succeed([{ kind: "sort", column: "name", direction: "desc" }, { kind: "hide", column: "note" }])

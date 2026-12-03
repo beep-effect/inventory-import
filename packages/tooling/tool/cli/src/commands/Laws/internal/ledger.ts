@@ -856,7 +856,8 @@ const lineText = Effect.fnUntraced(function* (at: {
 
 /**
  * Writes the ledger `shard` as each package's part: a file in the part of its own package, in name order, a file at
- * no place left out, and a part left with no file removed, each in the formatter's layout. A carried line keeps its
+ * no place left out, and a part left with no file removed, each in the formatter's layout; a ledger with no file left
+ * is its root part alone, `{}`, so main holds it at nothing. A carried line keeps its
  * `from` until main lists its file; then the `from` has done its work and the line is written as its number alone. What
  * it says is each part it wrote or removed.
  *
@@ -880,7 +881,9 @@ export const writeLedger = Effect.fn("ledger.writeLedger")(function* (at: {
     (_, file: string) => !O.exists(onMain, (lines) => R.has(lines, file))
   )
   const files = A.filter(ledgerFiles(at.ledger), (file) => O.exists(R.get(at.ledger, file), (n) => n > 0))
-  const wanted = A.dedupe(A.map(files, partOf))
+  // A ledger worked down to nothing keeps its root part, `{}`: main then holds it at nothing, where a ledger with no
+  // part would let the next change's ledger come in whole.
+  const wanted = A.isReadonlyArrayEmpty(files) ? [at.shard] : A.dedupe(A.map(files, partOf))
   const written = yield* Effect.forEach(
     wanted,
     Effect.fnUntraced(function* (part: string): Effect.fn.Return<string, RepoError> {
@@ -898,7 +901,7 @@ export const writeLedger = Effect.fn("ledger.writeLedger")(function* (at: {
         },
         { concurrency: 1 }
       )
-      const text = `{\n${A.join(lines, ",\n")}\n}\n`
+      const text = A.isReadonlyArrayEmpty(lines) ? "{}\n" : `{\n${A.join(lines, ",\n")}\n}\n`
       const full = repo.join(repo.root, part)
       const now = yield* repo.exists(full)
       if (now && (yield* repo.text(full)) === text) return ""
@@ -1197,6 +1200,21 @@ const linesOnMain = Effect.fn("ledger.linesOnMain")(function* (
   if (O.isNone(left)) return O.none<LedgerLines>()
   const joined = yield* joinedAt(decodeLines)({ commit: left.value, shard })
   return Result.getOrElse(joined, () => O.none<LedgerLines>())
+})
+
+/**
+ * Whether main holds any part of the ledger `shard` where HEAD left it, an empty one too: then the ledger is written
+ * and only falls.
+ *
+ * @category rules
+ */
+export const ledgerOnMain = Effect.fn("ledger.ledgerOnMain")(function* (
+  shard: string
+): Effect.fn.Return<boolean, RepoError, Repo> {
+  const left = yield* leftMain()
+  if (O.isNone(left)) return false
+  const parts = yield* ledgerPartsAt({ commit: left.value, shard })
+  return A.isReadonlyArrayNonEmpty(parts)
 })
 
 /** Where HEAD left main: their merge base, HEAD itself on main once it is there; none when main is not here. */

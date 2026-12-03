@@ -42,7 +42,7 @@ import { replyToGroup } from "../ReviewReply.rules.ts"
  * confirmed when the undo was made; `seen`: the screen has received every change of the import up to this number, as a
  * group's act says.
  *
- * @category commands
+ * @category models
  * @since 0.0.0
  */
 export class Command extends Domain.Command(
@@ -70,7 +70,6 @@ export class Command extends Domain.Command(
   { description: "Take back the sender's own act on a group of rows, while it is the last group in force" }
 ) {}
 
-/** The group undo command stored by a tab and sent to the model. */
 export declare namespace Command {
   export interface Encoded {
     readonly _tag: "UndoGroup"
@@ -88,12 +87,20 @@ type Reads = {
   readonly group: Domain.Decision.Read<typeof Group>
 }
 
-/** Decisions recorded by `UndoGroup`. */
+/**
+ * Decisions recorded by `UndoGroup`.
+ *
+ * @category models
+ */
 export type Decided = ReadonlyArray<
   Domain.Decision.Recorded<GroupUndone.Event> | Domain.Decision.Recorded<GroupCounted.Event>
 >
 
-/** Refusals returned by `UndoGroup`. */
+/**
+ * Refusals returned by `UndoGroup`.
+ *
+ * @category errors
+ */
 export type Refusal = ReviewRefusal | DecidedBeforeTheConfirm | GroupedAfter | NotYourStep | ReviewMovedOn
 
 /**
@@ -109,7 +116,7 @@ export type Refusal = ReviewRefusal | DecidedBeforeTheConfirm | GroupedAfter | N
  * screen that has not received every change (`ReviewMovedOn`). Otherwise the import's event names the group that was
  * under this one as the last in force.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const decide: {
@@ -171,7 +178,7 @@ export const decide: {
  * A client's receipt holds no events, and names every instance the decision read whether or not it recorded on it,
  * so this is the one place a sender reads that nothing was recorded.
  *
- * @category behavior
+ * @category getters
  * @since 0.0.0
  */
 export const reply = replyToGroup

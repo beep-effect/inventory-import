@@ -25,19 +25,7 @@ export const DraftActivityKind = LiteralKit(["upload", "import", "match"]).annot
   identifier: "DraftActivityKind",
   description: "An upload's Activity line, a reopen's or a removal's, or a match's"
 })
-/**
- * The decoded value of `DraftActivityKind`.
- *
- * @category models
- * @since 0.0.0
- */
 export type DraftActivityKind = typeof DraftActivityKind.Type
-/**
- * `DraftActivityKind` in memory.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace DraftActivityKind {
   export type Encoded = "upload" | "import" | "match"
 }
@@ -51,19 +39,7 @@ export declare namespace DraftActivityKind {
 export const DraftActivityLine = DraftActivityKind.mapMembers(() =>
   Tuple.make(DraftUploadActivity, DraftActivity, DraftMatchActivity)
 ).pipe(S.toTaggedUnion("kind"))
-/**
- * The decoded value of `DraftActivityLine`.
- *
- * @category models
- * @since 0.0.0
- */
 export type DraftActivityLine = typeof DraftActivityLine.Type
-/**
- * `DraftActivityLine` in memory.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace DraftActivityLine {
   export type Encoded = DraftUploadActivity.Encoded | DraftActivity.Encoded | DraftMatchActivity.Encoded
 }

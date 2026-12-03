@@ -40,14 +40,7 @@ export const CUT = "cut"
 export const Below = S.String.check(S.isMaxLength(MOST_BELOW)).annotate({
   description: "A sealed history as a command brings it: at most MOST_BELOW characters"
 })
-/**
- * The decoded value of `Below`: a text of at most `MOST_BELOW` characters.
- *
- * @category models
- * @since 0.0.0
- */
 export type Below = typeof Below.Type
-/** `Below` on the wire. */
 export declare namespace Below {
   export type Encoded = string
 }
@@ -63,14 +56,7 @@ export const BelowKind = LiteralKit(["nothing", "cut", "sealed"]).annotate({
   identifier: "BelowKind",
   description: "What a row keeps below its decisions: nothing, a history let go, or a sealed history"
 })
-/**
- * The decoded value of `BelowKind`.
- *
- * @category models
- * @since 0.0.0
- */
 export type BelowKind = typeof BelowKind.Type
-/** `BelowKind` on the wire. */
 export declare namespace BelowKind {
   export type Encoded = "nothing" | "cut" | "sealed"
 }
@@ -87,7 +73,6 @@ export class NothingBelow extends S.Opaque<NothingBelow, { readonly brand: uniqu
     description: "Nothing below a row's decisions"
   })
 ) {}
-/** `NothingBelow` in memory. */
 export declare namespace NothingBelow {
   export interface Encoded {
     readonly kind: "nothing"
@@ -106,7 +91,6 @@ export class CutBelow extends S.Opaque<CutBelow, { readonly brand: unique symbol
     description: "A history below a row that was let go"
   })
 ) {}
-/** `CutBelow` in memory. */
 export declare namespace CutBelow {
   export interface Encoded {
     readonly kind: "cut"
@@ -127,7 +111,6 @@ export class SealedBelow extends S.Opaque<SealedBelow, { readonly brand: unique 
     )
   }).annotate({ identifier: "SealedBelow", description: "A sealed history below a row's decisions" })
 ) {}
-/** `SealedBelow` in memory. */
 export declare namespace SealedBelow {
   export interface Encoded {
     readonly kind: "sealed"
@@ -144,14 +127,7 @@ export declare namespace SealedBelow {
 export const BelowState = BelowKind.mapMembers(() => Tuple.make(NothingBelow, CutBelow, SealedBelow)).pipe(
   S.toTaggedUnion("kind")
 )
-/**
- * The decoded value of `BelowState`.
- *
- * @category models
- * @since 0.0.0
- */
 export type BelowState = typeof BelowState.Type
-/** `BelowState` in memory. */
 export declare namespace BelowState {
   export type Encoded = NothingBelow.Encoded | CutBelow.Encoded | SealedBelow.Encoded
 }
@@ -191,14 +167,7 @@ export const BelowStateFromText = S.Union([
   identifier: "BelowStateFromText",
   description: "A row's below text read as nothing, a history let go, or a sealed history"
 })
-/**
- * The decoded value of `BelowStateFromText`.
- *
- * @category models
- * @since 0.0.0
- */
 export type BelowStateFromText = typeof BelowStateFromText.Type
-/** `BelowStateFromText` on the wire: the row's `below` text. */
 export declare namespace BelowStateFromText {
   export type Encoded = string
 }

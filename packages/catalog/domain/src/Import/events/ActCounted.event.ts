@@ -24,7 +24,7 @@ import * as ImportState from "../Import.state.ts"
  * and its flags.
  * `actor` is who acted; after an undo the decision the row then holds can be another person's.
  *
- * @category events
+ * @category models
  * @since 0.0.0
  */
 export class Event extends Domain.Event(
@@ -48,7 +48,6 @@ export class Event extends Domain.Event(
   { description: "One act on one row was taken: what the row now holds, whose it is, and who acted" }
 ) {}
 
-/** The encoded ActCounted event, including the optional Redo marker. */
 export declare namespace Event {
   export interface Encoded {
     readonly _tag: "ActCounted"
@@ -101,7 +100,7 @@ export declare namespace Event {
  * ActCounted.evolve(ImportState.Unstaged.make({}), act).status // => "Unstaged"
  * ```
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const evolve: {

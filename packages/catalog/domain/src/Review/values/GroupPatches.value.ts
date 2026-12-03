@@ -9,13 +9,15 @@ import * as S from "effect/Schema"
 
 import { Patch } from "./Patch.value.ts"
 
-/** A group's `patch` text: its distinct patches, as JSON. */
+/**
+ * A group's `patch` text: its distinct patches, as JSON.
+ *
+ * @category models
+ */
 export const GroupPatches = Patch.pipe(S.Array, S.fromJsonString).annotate({
   description: "A group's distinct patches, as the text the group holds"
 })
-/** The decoded value of `GroupPatches`. */
 export type GroupPatches = typeof GroupPatches.Type
-/** `GroupPatches` on the wire. */
 export declare namespace GroupPatches {
   export type Encoded = string
 }

@@ -2,7 +2,8 @@
  * What a member's browser may send to the catalog's model: the acts of the Review and Match steps, each on one
  * import, and what it may read: one import's status and place (`ImportStatus`), its recorded acts (`ImportActs`),
  * the review its Review step opens on (`ImportReview`), its steps (`MySteps`, `MyStepUnder`), and its Result step's
- * numbers and rows (`ImportResultCounts`, `ImportOutcomes`), which the Result step does not read yet.
+ * numbers and rows (`ImportResultCounts`, `ImportOutcomes`) and what a take-back would do now (`TakeBackPreview`),
+ * which the Result step does not read yet.
  * Confirm, Take back and Remove are not here: each stays an `/api/v1` endpoint of the site whose handler reads D1
  * first and then sends the command through `CatalogServerApi` (Benjamin, 2026-11-29). Every kind is listed, since a
  * kind left out is served whole (`@alchemy.run/domain/src/Api.ts:74-93`). The one thing not to break: no command whose
@@ -16,7 +17,11 @@ import * as Domain from "@alchemy.run/domain"
 
 import { Catalog } from "./Catalog.model.ts"
 
-/** A member's Api over the catalog's model: the review's acts, a column's match, a reopening, and an import's status. */
+/**
+ * A member's Api over the catalog's model: the review's acts, a column's match, a reopening, and an import's status.
+ *
+ * @category models
+ */
 export class CatalogMemberApi extends Domain.Api(
   "CatalogMemberApi",
   {
@@ -24,7 +29,7 @@ export class CatalogMemberApi extends Domain.Api(
     commands: ["MatchColumn", "ReopenImport", "DecideRow", "UndoRowStep", "DecideGroup", "UndoGroup"],
     views: ["ImportStatus"],
     streams: ["ImportActs"],
-    queries: ["ImportReview", "MySteps", "MyStepUnder", "ImportResultCounts", "ImportOutcomes"]
+    queries: ["ImportReview", "MySteps", "MyStepUnder", "ImportResultCounts", "ImportOutcomes", "TakeBackPreview"]
   },
   {
     description:

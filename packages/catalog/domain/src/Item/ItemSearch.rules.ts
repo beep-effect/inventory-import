@@ -34,6 +34,7 @@ const everyWord = (text: string): ReadonlyArray<string> => {
  * The words of a search, as the database compares them: lower case, accents taken off ("Écrou" is "ecrou"), control
  * characters read as spaces, commas and semicolons around a word dropped, each word once, at most `maxSearchWords`.
  *
+ * @category converting
  * @example searchWords("  Split  LOCK, washer m8 lock ") // ["split", "lock", "washer", "m8"]
  */
 export const searchWords = (text: string): ReadonlyArray<string> => A.take(everyWord(text), maxSearchWords)
@@ -41,11 +42,16 @@ export const searchWords = (text: string): ReadonlyArray<string> => A.take(every
 /**
  * How many words of a search are left out because it has more than `maxSearchWords`.
  *
+ * @category getters
  * @example wordsLeftOut("one two three four five six seven eight nine ten") // 2
  */
 export const wordsLeftOut = (text: string): number => Math.max(0, everyWord(text).length - maxSearchWords)
 
-/** A word's length in characters, as the index and LIKE count them (an accented letter is one). */
+/**
+ * A word's length in characters, as the index and LIKE count them (an accented letter is one).
+ *
+ * @category getters
+ */
 export const characters = (word: string): number => A.fromIterable(word).length
 
 /** A LIKE pattern's length as the database counts it against `likeBytes`: bytes of UTF-8. */
@@ -55,6 +61,7 @@ const bytes = (pattern: string): number => new TextEncoder().encode(pattern).byt
  * A word as one FTS5 string: in double quotes, a double quote inside doubled. Whatever the word holds (`*`, `^`,
  * `:`, `(`, `NEAR`, `AND`, `-`) is then text to find, never query syntax.
  *
+ * @category converting
  * @example phrase('1/8"') // "\"1/8\"\"\""
  */
 export const phrase = (word: string): string => `"${Str.replaceAll('"', '""')(word)}"`
@@ -65,6 +72,7 @@ const literal = (text: string): string => Str.replace(/[\\%_]/g, "\\$&")(text)
 /**
  * A LIKE pattern that finds the word anywhere in a value, its own `%`, `_` and `\` escaped.
  *
+ * @category converting
  * @example contains("50%") // "%50\\%%"
  */
 export const contains = (word: string): string => `%${literal(word)}%`
@@ -75,6 +83,7 @@ export const contains = (word: string): string => `%${literal(word)}%`
  * finds "swivel"). A difference at either end is covered by dropping that letter, because the pattern finds the
  * word inside a longer one. Each pattern once.
  *
+ * @category converting
  * @example closeMatches("nutt") // ["%utt%", "%ntt%", "%nut%", "%n_tt%", "%nu_t%", "%n_utt%", ...]
  */
 export const closeMatches = (word: string): ReadonlyArray<string> => {
@@ -103,15 +112,15 @@ export const closeMatches = (word: string): ReadonlyArray<string> => {
  * How one word of a search is compared. `Indexed`: looked up in the full-text index as typed. `Contains`: too short
  * for the index, compared as text. `Close`: not in the organization's items as typed, so compared with one letter
  * different.
+ *
+ * @category models
  */
 export const WordMatch = S.TaggedUnion({
   Indexed: { word: S.String, phrase: S.String },
   Contains: { word: S.String, patterns: S.Array(S.String) },
   Close: { word: S.String, patterns: S.Array(S.String) }
 }).pipe(S.annotate({ identifier: "WordMatch", description: "How a search compares one word with stored items." }))
-/** The comparison for one word. */
 export type WordMatch = typeof WordMatch.Type
-/** The comparison on the wire. */
 export declare namespace WordMatch {
   export type Indexed = Extract<WordMatch, { readonly _tag: "Indexed" }>
   export namespace Indexed {
@@ -133,6 +142,8 @@ const { Close, Contains, Indexed } = WordMatch.cases
 /**
  * The words that need asking first whether the organization's items contain them as typed: those long enough to be
  * read with one letter different if they do not.
+ *
+ * @category getters
  */
 export const wordsToCheck = (words: ReadonlyArray<string>): ReadonlyArray<string> =>
   A.filter(words, (word) => characters(word) >= closeFrom)
@@ -143,6 +154,7 @@ export const wordsToCheck = (words: ReadonlyArray<string>): ReadonlyArray<string
  * A word whose near spellings would not fit in `likeBytes` is looked up as typed: it finds what holds it, or nothing,
  * and never fails the search.
  *
+ * @category getters
  * @example
  * plan({ words: ["m8", "washr"], found: [] })
  * // [WordMatch.Contains.make({ word: "m8", patterns: ["%m8%"] }), WordMatch.Close.make({ word: "washr", patterns: [...] })]

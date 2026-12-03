@@ -39,7 +39,7 @@ import { ImportResultStore } from "./ImportResultStore.port.ts"
  *
  * At most 500 rows a page, 200 when the caller does not say; a file of 50,000 rows is 100 reads to its end.
  *
- * @category queries
+ * @category models
  * @since 0.0.0
  */
 export class ImportOutcomes extends Domain.Query(

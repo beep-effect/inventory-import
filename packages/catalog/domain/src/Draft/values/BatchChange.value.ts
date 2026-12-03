@@ -38,12 +38,6 @@ export class BatchChange extends S.Opaque<BatchChange, { readonly brand: unique 
     at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the items were written" }))
   }).annotate({ description: "One value a confirm wrote that differs from the file" })
 ) {}
-/**
- * The encoded side of `BatchChange`.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace BatchChange {
   export interface Encoded {
     readonly importId: string

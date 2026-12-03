@@ -76,7 +76,7 @@ here.
 
 - [ ] **The four laws refuse.** `bun run beep laws <law>` refuses a new place of each rule and prints the fix. Each
       law's test refuses each spelling of its rule and passes the correct one (`packages/tooling/tool/cli/test/`).
-      `docs/laws.md` and `docs/commands.md` name the four laws: `bun run docs:check`.
+      `docs/laws.md` and `docs/commands.md` name the four laws: `bun run beep docs check`.
 - [ ] **A slow test's cached result is keyed on its property runs.** `turbo.json` lists `PROPERTY_RUNS` in the `env`
       of `test:slow` and `test:live`, and `slowLimits` provides `propertyRuns`. A dry run (`turbo run test:slow
       --dry=json`) gives a different hash for each of `PROPERTY_RUNS=short` and `PROPERTY_RUNS=full`.

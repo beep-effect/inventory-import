@@ -24,7 +24,7 @@ import * as ImportTakenBack from "../events/ImportTakenBack.event.ts"
  * There is nothing to take back. An import that is neither confirmed nor open gets it, and so does one with no
  * confirm standing.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class NotImported extends Domain.Rejection(
@@ -36,7 +36,7 @@ export class NotImported extends Domain.Rejection(
 /**
  * The last standing confirm has yet to finish writing its items.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class ItemsStillBeingWritten extends Domain.Rejection(
@@ -50,7 +50,7 @@ export class ItemsStillBeingWritten extends Domain.Rejection(
  *
  * A take-back also gets it when it says it keeps more replacements than its confirms made.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class MoreKeptThanInForce extends Domain.Rejection(
@@ -65,7 +65,7 @@ export class MoreKeptThanInForce extends Domain.Rejection(
  * `kept` is how many of the items its confirms created are kept, because someone changed them; `keptReplaced` is
  * the same count of the replacements they made. `seen` is the last change the sender's screen received.
  *
- * @category commands
+ * @category models
  * @since 0.0.0
  */
 export class Command extends Domain.Command(
@@ -94,7 +94,7 @@ export class Command extends Domain.Command(
  * The event names the import's take-back before this one (`since`, 0 for none), so the walk of this one's items leaves
  * alone the replacements an earlier take-back already walked.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const decide: {

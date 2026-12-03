@@ -50,7 +50,21 @@ export const rootLaws = Effect.fn("Check.rootLaws")(function* (): Effect.fn.Retu
   return A.appendAll(atRoot, inPackage)
 })
 
-/** Runs the root laws alone; the words after `--` go to turbo. */
+/**
+ * The laws that take longest, longest first, with their times in CI's laws job (ten laws at once on four cores).
+ * Turbo starts the laws it is given in an order of its own, so `promises:check` started 11 to 55 s in and ended the
+ * job alone: `check laws` runs these in a turbo run of their own, beside the rest. A name that is no longer a law is
+ * passed over.
+ */
+export const longestLaws: ReadonlyArray<string> = [
+  `${lawPackage}#promises:check`, // 182 to 192 s
+  `${lawPackage}#dual:check` // 105 to 164 s
+]
+
+/**
+ * Runs the root laws alone; the words after `--` go to each turbo run. The longest laws (`longestLaws`) start at once
+ * in a run of their own, beside one of the rest, so the longest no longer starts last; the job fails if either does.
+ */
 export const checkLaws = Effect.fn("Check.laws")(function* (
   args: ReadonlyArray<string>
 ): Effect.fn.Return<
@@ -59,7 +73,13 @@ export const checkLaws = Effect.fn("Check.laws")(function* (
   Repo | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
   const laws = yield* rootLaws()
-  yield* checkRun(["turbo", "run", ...laws, ...args])
+  const first = A.filter(laws, (law) => A.contains(longestLaws, law))
+  const rest = A.filter(laws, (law) => !A.contains(longestLaws, law))
+  const runs = A.filter([first, rest], A.isReadonlyArrayNonEmpty)
+  const ended = yield* Effect.forEach(runs, (group) => Effect.result(checkRun(["turbo", "run", ...group, ...args])), {
+    concurrency: "unbounded"
+  })
+  yield* Effect.forEach(ended, (result) => Effect.fromResult(result), { concurrency: 1, discard: true })
 })
 
 /**

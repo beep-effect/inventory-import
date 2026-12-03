@@ -15,7 +15,11 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { StoreSuggestions } from "./values/StoreSuggestions.value.ts"
 
-/** What the suggestion store does, member by member. */
+/**
+ * What the suggestion store does, member by member.
+ *
+ * @category services
+ */
 export interface SuggestionStoreShape {
   /** Every suggestion stored for the import, oldest first: what the review is given, on the server and the screen. */
   readonly list: {
@@ -29,7 +33,11 @@ export interface SuggestionStoreShape {
   readonly store: (write: StoreSuggestions) => Effect.Effect<ReadonlyArray<Suggestion>, StorageUnavailable>
 }
 
-/** The suggestions of an import, as stored. */
+/**
+ * The suggestions of an import, as stored.
+ *
+ * @category services
+ */
 export class SuggestionStore extends Context.Service<SuggestionStore, SuggestionStoreShape>()(
   "@inventory/catalog-domain/Suggestion/SuggestionStore.port/SuggestionStore"
 ) {}

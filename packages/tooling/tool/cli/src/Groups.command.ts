@@ -278,6 +278,13 @@ const groups = {
         ({ scratchCommand }) => alone(scratchCommand)(call)
       )
     ),
+  scripts: (call: Call) =>
+    withRepo(
+      Effect.flatMap(
+        Effect.promise(() => import("./commands/RootScripts/RootScripts.command.ts")),
+        ({ scriptsCommand }) => alone(scriptsCommand)(call)
+      )
+    ),
   vendor: (call: Call) =>
     Effect.flatMap(
       Effect.all(

@@ -21,14 +21,7 @@ export const ActStandingKind = LiteralKit(["inForce", "undone"]).annotate({
   identifier: "ActStandingKind",
   description: "Whether an act still gives its rows what it decided, or was undone"
 })
-/**
- * The decoded value of `ActStandingKind`.
- *
- * @category models
- * @since 0.0.0
- */
 export type ActStandingKind = typeof ActStandingKind.Type
-/** `ActStandingKind` on the wire. */
 export declare namespace ActStandingKind {
   export type Encoded = "inForce" | "undone"
 }
@@ -45,7 +38,6 @@ export class InForce extends S.Opaque<InForce, { readonly brand: unique symbol }
     description: "An act that still gives its rows what it decided"
   })
 ) {}
-/** `InForce` in memory. */
 export declare namespace InForce {
   export interface Encoded {
     readonly kind: "inForce"
@@ -66,7 +58,6 @@ export class Undone extends S.Opaque<Undone, { readonly brand: unique symbol }>(
     )
   }).annotate({ identifier: "Undone", description: "An act that was undone, and the change that undid it" })
 ) {}
-/** `Undone` in memory. */
 export declare namespace Undone {
   export interface Encoded {
     readonly kind: "undone"
@@ -81,14 +72,7 @@ export declare namespace Undone {
  * @since 0.0.0
  */
 export const ActStanding = ActStandingKind.mapMembers(() => Tuple.make(InForce, Undone)).pipe(S.toTaggedUnion("kind"))
-/**
- * The decoded value of `ActStanding`.
- *
- * @category models
- * @since 0.0.0
- */
 export type ActStanding = typeof ActStanding.Type
-/** `ActStanding` in memory. */
 export declare namespace ActStanding {
   export type Encoded = InForce.Encoded | Undone.Encoded
 }
@@ -122,14 +106,7 @@ export const ActStandingFromUndoneAt = S.Union([
   identifier: "ActStandingFromUndoneAt",
   description: "An act's undoneAt read as in force (0) or undone at a change"
 })
-/**
- * The decoded value of `ActStandingFromUndoneAt`.
- *
- * @category models
- * @since 0.0.0
- */
 export type ActStandingFromUndoneAt = typeof ActStandingFromUndoneAt.Type
-/** `ActStandingFromUndoneAt` on the wire: the act's `undoneAt`. */
 export declare namespace ActStandingFromUndoneAt {
   export type Encoded = number
 }

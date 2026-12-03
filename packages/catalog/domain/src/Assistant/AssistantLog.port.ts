@@ -11,13 +11,21 @@ import type * as Effect from "effect/Effect"
 import type { Activity } from "@inventory/kernel/Activity"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-/** What the table assistant's log does: record one audit line. */
+/**
+ * What the table assistant's log does: record one audit line.
+ *
+ * @category services
+ */
 export interface AssistantLogShape {
   /** Records that a model answered a request for a view. An answer from the rules is a read and leaves no line. */
   readonly record: (line: Activity) => Effect.Effect<void, StorageUnavailable>
 }
 
-/** Where the table assistant's audit line goes. */
+/**
+ * Where the table assistant's audit line goes.
+ *
+ * @category services
+ */
 export class AssistantLog extends Context.Service<AssistantLog, AssistantLogShape>()(
   "@inventory/catalog-domain/Assistant/AssistantLog.port/AssistantLog"
 ) {}

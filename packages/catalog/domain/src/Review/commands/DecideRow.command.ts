@@ -37,7 +37,7 @@ import { replyToRow } from "../ReviewReply.rules.ts"
  *
  * The row holds a decision its sender did not see: `by` is whose it is and `change` is the change that recorded it.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class DecidedSince extends Domain.Rejection("DecidedSince", whose, {
@@ -50,7 +50,7 @@ export class DecidedSince extends Domain.Rejection("DecidedSince", whose, {
  * `by` is whose the older decision is and `change` is the change that recorded it. Nobody decided the row since; the
  * one who made the decision the sender saw took it back.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class PutBackSince extends Domain.Rejection("PutBackSince", whose, {
@@ -62,7 +62,7 @@ export class PutBackSince extends Domain.Rejection("PutBackSince", whose, {
  *
  * The row has no decision now.
  *
- * @category rejections
+ * @category errors
  * @since 0.0.0
  */
 export class NoLongerThere extends Domain.Rejection(
@@ -82,7 +82,7 @@ export class NoLongerThere extends Domain.Rejection(
  * change the row's last undo took back, as the sender's screen has it, or 0 for none. `madeOn`: the import's matching
  * the act was made on, whatever it decides.
  *
- * @category commands
+ * @category models
  * @since 0.0.0
  */
 export class Command extends Domain.Command(
@@ -126,7 +126,6 @@ export class Command extends Domain.Command(
   { description: "Decide one row of an import's review, naming the decision the sender saw there" }
 ) {}
 
-/** The encoded DecideRow command, including the optional Redo marker. */
 export declare namespace Command {
   export interface Encoded {
     readonly _tag: "DecideRow"
@@ -183,7 +182,7 @@ export declare namespace Command {
  * DecideRow.changesNothing(act('{"kept":false}', true, true)) // => true
  * ```
  *
- * @category behavior
+ * @category predicates
  * @since 0.0.0
  */
 export const changesNothing = (act: {
@@ -205,12 +204,20 @@ type Reads = {
   readonly row: Domain.Decision.Read<typeof Row>
 }
 
-/** Decisions recorded by `DecideRow`. */
+/**
+ * Decisions recorded by `DecideRow`.
+ *
+ * @category models
+ */
 export type Decided = ReadonlyArray<
   Domain.Decision.Recorded<RowDecided.Event> | Domain.Decision.Recorded<ActCounted.Event>
 >
 
-/** Refusals returned by `DecideRow`. */
+/**
+ * Refusals returned by `DecideRow`.
+ *
+ * @category errors
+ */
 export type Refusal = RowReviewRefusal | DecidedSince | NoLongerThere | PutBackSince
 
 /**
@@ -222,7 +229,7 @@ export type Refusal = RowReviewRefusal | DecidedSince | NoLongerThere | PutBackS
  * whatever landed on the import between the two sendings. A recorded act is written on both with the import's next
  * change number.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const decide: {
@@ -360,7 +367,7 @@ export const decide: {
  * A client's receipt holds no events, and names every instance the decision read whether or not it recorded on it,
  * so this is the one place a sender reads that nothing was recorded.
  *
- * @category behavior
+ * @category getters
  * @since 0.0.0
  */
 export const reply = replyToRow

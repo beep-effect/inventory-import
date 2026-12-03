@@ -90,7 +90,13 @@ export class TurboRunExecution extends S.Class<TurboRunExecution, { readonly bra
   {
     exitCode: S.Int.pipe(S.annotateKey({ description: "turbo's own exit code for the run" })),
     attempted: S.Int.pipe(S.annotateKey({ description: "How many tasks turbo started or replayed" })),
-    failed: S.Int.pipe(S.annotateKey({ description: "How many of them failed" }))
+    failed: S.Int.pipe(S.annotateKey({ description: "How many of them failed" })),
+    command: S.OptionFromOptionalKey(S.String).pipe(
+      S.annotateKey({
+        description:
+          "The command turbo ran, as it writes it back (`turbo run <task>… --continue=always`): what tells two runs that ended side by side apart"
+      })
+    )
   },
   $I.annote("TurboRunExecution", { description: "How a turbo run ended, counted" })
 ) {}
@@ -100,6 +106,7 @@ export declare namespace TurboRunExecution {
     readonly exitCode: number
     readonly attempted: number
     readonly failed: number
+    readonly command?: string
   }
 }
 

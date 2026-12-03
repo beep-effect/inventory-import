@@ -36,12 +36,6 @@ export class BatchCounts extends S.Opaque<BatchCounts, { readonly brand: unique 
     )
   }).annotate({ description: "What a confirm did, counted from what is stored" })
 ) {}
-/**
- * The encoded side of `BatchCounts`: the same fields.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace BatchCounts {
   export interface Encoded {
     readonly created: number
@@ -70,12 +64,6 @@ export class TakeBackCounts extends S.Opaque<TakeBackCounts, { readonly brand: u
     )
   }).annotate({ description: "What a take-back did, counted from what is stored" })
 ) {}
-/**
- * The encoded side of `TakeBackCounts`: the same fields.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace TakeBackCounts {
   export interface Encoded {
     readonly removed: number
@@ -114,12 +102,6 @@ export class BatchTakeBack extends S.Opaque<BatchTakeBack, { readonly brand: uni
     )
   }).annotate({ description: "The take-back that reversed a confirm" })
 ) {}
-/**
- * The encoded side of `BatchTakeBack`.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace BatchTakeBack {
   export interface Encoded {
     readonly id: string
@@ -161,12 +143,6 @@ export class ImportBatch extends S.Opaque<ImportBatch, { readonly brand: unique 
     )
   }).annotate({ description: "One confirm of an import: who, when, what it did, and its take-back" })
 ) {}
-/**
- * The encoded side of `ImportBatch`.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace ImportBatch {
   export interface Encoded {
     readonly id: string

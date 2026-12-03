@@ -2,16 +2,21 @@
   "name": "@beep/d1",
   "version": "0.0.0",
   "private": true,
-  "description": "Cloudflare D1 through Effect SQL: every statement encoded and decoded by Schemas, atomic batches, and a fresh in-memory database for tests",
+  "description": "Cloudflare D1 through Effect SQL: every statement encoded and decoded by Schemas, atomic batches, Drizzle's Effect integration for reads and for writes built into those batches, and a fresh in-memory database for tests",
   "license": "MIT",
   "type": "module",
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
+    "./CheckRule": "./src/CheckRule.schema.ts",
     "./D1": "./src/D1.service.ts",
+    "./D1Check": "./src/D1Check.schema.ts",
     "./D1Error": "./src/D1.errors.ts",
     "./D1Test": "./src/D1.test-layer.ts",
-    "./D1Instant": "./src/D1Instant.schema.ts"
+    "./D1Instant": "./src/D1Instant.schema.ts",
+    "./Drizzle": "./src/Drizzle.service.ts",
+    "./DrizzleCheck": "./src/DrizzleCheck.rules.ts",
+    "./DrizzleColumn": "./src/DrizzleColumn.rules.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
@@ -26,6 +31,7 @@
     "@beep/schema": "workspace:*",
     "@cloudflare/workers-types": "catalog:",
     "@effect/sql-d1": "catalog:",
+    "drizzle-orm": "catalog:",
     "effect": "catalog:"
   },
   "devDependencies": {

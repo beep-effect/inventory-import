@@ -40,12 +40,6 @@ export class StagedReplacement extends S.Opaque<StagedReplacement, { readonly br
   }).annotate({ description: "A replacement in the staged plan, with the item's version when it was staged" })
 ) {}
 
-/**
- * The encoded side of `StagedReplacement`: an absent version can be omitted or `null`.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace StagedReplacement {
   export interface Encoded {
     readonly row: RowId.Encoded

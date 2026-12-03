@@ -28,7 +28,7 @@
     "test": "vitest run --project fast",
     "test:all": "vitest run",
     "test:live": "vitest run --project live",
-    "test:slow": "vitest run --project slow",
+    "test:slow": "vitest run --config vitest.slow.config.ts --project slow",
     "test:watch": "vitest",
     "two-reviewers": "bun cli/src/bin.main.ts journey two-reviewers",
     "typecheck": "tsrs -b --fast",

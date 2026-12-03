@@ -43,7 +43,6 @@ export class Untouched extends S.Opaque<Untouched, { readonly brand: unique symb
     undone: Undone
   }).annotate({ description: "A row no act has reached" })
 ) {}
-/** `Untouched` on the wire. */
 export declare namespace Untouched {
   export interface Encoded {
     readonly status: "Untouched"
@@ -62,7 +61,6 @@ export class Undecided extends S.Opaque<Undecided, { readonly brand: unique symb
     undone: Undone
   }).annotate({ description: "A row whose only decision was taken back" })
 ) {}
-/** `Undecided` on the wire. */
 export declare namespace Undecided {
   export interface Encoded {
     readonly status: "Undecided"
@@ -105,7 +103,6 @@ export class Decided extends S.Opaque<Decided, { readonly brand: unique symbol }
     S.annotate({ description: "A row that holds a decision" })
   )
 ) {}
-/** `Decided` on the wire. */
 export declare namespace Decided {
   export interface Encoded {
     readonly status: "Decided"
@@ -138,24 +135,31 @@ export const State = S.Union([Untouched, Undecided, Decided]).pipe(
   S.annotate({ description: "What one row of an import's review holds" }),
   S.toTaggedUnion("status")
 )
-/**
- * The decoded value of `State`: `Untouched`, `Undecided` or `Decided`, told apart by `status`.
- *
- * @category models
- * @since 0.0.0
- */
 export type State = typeof State.Type
-/** `State` on the wire. */
 export declare namespace State {
   export type Encoded = Untouched.Encoded | Undecided.Encoded | Decided.Encoded
 }
 /**
- * The guards, the cases and `isAnyOf` of `State`: the file read as a namespace reads as the state does.
+ * The guards of `State`, one per case: the file read as a namespace reads as the state does.
+ *
+ * @category predicates
+ * @since 0.0.0
+ */
+export const guards = State.guards
+/**
+ * The schemas of `State`'s cases, by status.
  *
  * @category models
  * @since 0.0.0
  */
-export const { guards, cases, isAnyOf } = State
+export const cases = State.cases
+/**
+ * Whether a state is any of the cases named.
+ *
+ * @category predicates
+ * @since 0.0.0
+ */
+export const isAnyOf = State.isAnyOf
 
 /**
  * A decision's text with the matching it was made on, as one text: the matching's number ends at the first colon, so
@@ -171,7 +175,7 @@ export const { guards, cases, isAnyOf } = State
  * RowState.onItsMatching({ flags: '{"kept":true}', madeOn: 2 }) // => '2:{"kept":true}'
  * ```
  *
- * @category behavior
+ * @category converting
  * @since 0.0.0
  */
 export const onItsMatching = (decision: { readonly flags: string; readonly madeOn: number }): string =>
@@ -212,7 +216,7 @@ export const onItsMatching = (decision: { readonly flags: string; readonly madeO
  * RowState.leavesAsItIs({ row: decided, flags: '{"kept":true}', madeOn: 2 }) // => false
  * ```
  *
- * @category behavior
+ * @category predicates
  * @since 0.0.0
  */
 export const leavesAsItIs = (act: { readonly row: State; readonly flags: string; readonly madeOn: number }): boolean =>
@@ -250,7 +254,7 @@ export const leavesAsItIs = (act: { readonly row: State; readonly flags: string;
  * RowState.sawIt({ row: untouched, command: { saw: 0 } }) // => true
  * ```
  *
- * @category behavior
+ * @category predicates
  * @since 0.0.0
  */
 export const sawIt = (act: { readonly row: State; readonly command: { readonly saw: number } }): boolean =>
@@ -288,7 +292,7 @@ export const sawIt = (act: { readonly row: State; readonly command: { readonly s
  * RowState.holdsThisAct({ row, step: "s-1", by: "ana", flags: '{"kept":true}', madeOn: 1 }) // => false
  * ```
  *
- * @category behavior
+ * @category predicates
  * @since 0.0.0
  */
 export const holdsThisAct = (act: {
@@ -324,7 +328,7 @@ export const holdsThisAct = (act: {
  * RowState.tookThisUndo({ row, undo: 4, step: "s-5", by: "dana" }) // => false
  * ```
  *
- * @category behavior
+ * @category predicates
  * @since 0.0.0
  */
 export const tookThisUndo = (act: {
@@ -338,7 +342,7 @@ export const tookThisUndo = (act: {
 /**
  * On a decided row, the size of `by` that the decision under the current one keeps is that text's length.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const TheSizeOfByIsTrue = (s: State): boolean => !State.guards.Decided(s) || s.under.bySize === s.under.by.length
@@ -346,7 +350,7 @@ export const TheSizeOfByIsTrue = (s: State): boolean => !State.guards.Decided(s)
 /**
  * On a decided row, the size of `step` that the decision under the current one keeps is that text's length.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const TheSizeOfStepIsTrue = (s: State): boolean =>
@@ -355,7 +359,7 @@ export const TheSizeOfStepIsTrue = (s: State): boolean =>
 /**
  * On a decided row, the size of `flags` that the decision under the current one keeps is that text's length.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const TheSizeOfFlagsIsTrue = (s: State): boolean =>
@@ -364,7 +368,7 @@ export const TheSizeOfFlagsIsTrue = (s: State): boolean =>
 /**
  * On a decided row, the size of `label` that the decision under the current one keeps is that text's length.
  *
- * @category rules
+ * @category properties
  * @since 0.0.0
  */
 export const TheSizeOfLabelIsTrue = (s: State): boolean =>

@@ -46,7 +46,7 @@ import { WritePlace } from "./values/WritePlace.value.ts"
  * an instance that names no organization (`itemKeyOf` makes none) is routed under its own text, and the store dies on
  * its write with nothing written.
  *
- * @category projections
+ * @category models
  * @since 0.0.0
  */
 export class ItemRows extends Domain.Projection(
@@ -71,7 +71,7 @@ export type ItemRowsInput = Projection.InputOf<typeof ItemRows>
 /**
  * What one input writes: the event read as it says, with the item from its source and the place from the envelope.
  *
- * @category behavior
+ * @category getters
  * @since 0.0.0
  */
 export const writeOf = (input: ItemRowsInput): ItemRowWrite => {

@@ -12,7 +12,7 @@ families. [IDIOMS.md](IDIOMS.md) has the names Effect 4.1.7 gives. Copy a house 
 sheet's own examples.
 
 Your lane is done when your package's `ledgers/unions.json` lists none of its files (delete the file once it is
-empty), `bun run unions:check` passes, and your census file has no `open` line.
+empty), `bun run beep laws unions` passes, and your census file has no `open` line.
 
 ## The order, for each census line
 
@@ -68,7 +68,7 @@ The brief above did not say these, and each cost the worked example a round:
 - Touch a file the defaults law exempts for `normalise`, a vendored component or hook, or a hashed kit file.
 - Clear the law by another route: `Match.value` over the tag, a lookup record, a renamed helper, a cast.
 - Add an exception to a law, or raise a ledger. A file's number in `ledgers/unions.json` falls, or its line comes
-  off, in the commit that removes its places: `bun run unions:check` says the number to write.
+  off, in the commit that removes its places: `bun run beep laws unions` says the number to write.
 - Use a name Effect 4.1.7 does not have. Read the source in `node_modules/effect/src` when unsure.
 - Pass a plain array to `mapMembers`. Use `Tuple.make`, or `.match` stops being exhaustive.
 

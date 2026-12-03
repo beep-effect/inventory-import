@@ -41,6 +41,8 @@ import { SqlClient } from "effect/sql"
 import { D1Client } from "@effect/sql-d1"
 ```
 
+Check: `bun run beep laws imports`
+
 ## EI-2. A module has one name
 
 | Module | Import line | Name |
@@ -79,6 +81,8 @@ import * as Schema from "effect/Schema"
 import * as Equal from "effect/Equal"
 ```
 
+Check: `bun run beep laws imports`
+
 ## EI-3. Only functions are picked by name
 
 `pipe`, `flow`, `identity`, `dual`, `constant` and the other flat functions come by name from `effect/Function`.
@@ -101,6 +105,8 @@ The test runner is the one package whose root is read by name, as beep-effect do
 import { describe, expect, it, layer } from "@effect/vitest"
 ```
 
+Check: `bun run beep laws imports`
+
 ## EI-4. A module used only in types is a type import
 
 ```ts
@@ -109,7 +115,10 @@ import type * as HttpApiClient from "effect/http-api/HttpApiClient"
 ```
 
 A file that needs the module as a value as well imports it once, as a value. A single type may be picked by name from
-its module (`import type { PlatformError } from "effect/PlatformError"`); beep-effect does both.
+its module (`import type { PlatformError } from "effect/PlatformError"`); beep-effect does both. No law reads whether a
+module is used only in types: `bun run beep laws imports` holds the path, the name and the pick by name.
+
+Judged: the reviewer (`.claude/agents/reviewer.md`)
 
 ## EI-5. The kit
 
@@ -118,11 +127,13 @@ A kit module is imported by its own path: by name when it exports one thing of t
 and whole, under its own name, when the module is a namespace of operations (`import * as Csv from "@beep/csv/Csv"`,
 [format facades](../../explorations/ideal-architecture/decisions/2026-11-30-format-facades-are-module-namespaces.md)). The names in EI-2
 always mean the Effect module: a kit helper never takes `A`, `O`, `R`, `P`, `S` or `Str` in this repository's own
-code. Not checked.
+code. No law reads it.
+
+Judged: the reviewer (`.claude/agents/reviewer.md`)
 
 ## The check
 
-`bun run imports:check` (`bun run beep laws imports`, which holds [imports.md](imports.md)'s paths too), part of
+`bun run beep laws imports` (which holds [imports.md](imports.md)'s paths too), part of
 `bun run check`. It parses every `.ts`, `.tsx` and `.mjs` file under `apps`, `packages` and `scripts`, reads the
 examples in their comments, and reads the import
 lines in `CLAUDE.md`, `AGENTS.md`, `README.md`, `DECISIONS.md`, `docs/` and `.claude/agents/` (this page excepted:
@@ -139,7 +150,7 @@ src/Rows.ts:4  named-import: some from "effect/Option". Write: import * as O fro
 src/Rows.ts:5  unknown-path: "effect/Strings" is not a path of the installed effect
 ```
 
-`bun run imports:fix` (`--write`) repairs code: it splits a barrel import into its modules, gives each namespace its
+`bun run beep laws imports --write` (`--write`) repairs code: it splits a barrel import into its modules, gives each namespace its
 name, and renames the identifiers that follow from a changed name, in code and in the file's comments. It leaves what
 it cannot be sure of (a name declared again inside the file, a value picked by name) and says so. Documents are
 checked, never rewritten. Run `bun run format -- <files>` after it.

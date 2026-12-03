@@ -38,19 +38,30 @@ import { ownValue } from "../internal/ownValue.ts"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import { AssistantLog } from "./AssistantLog.port.ts"
 import { checkCommand, readByRules } from "./TableView.rules.ts"
+/** @category constants */
 export const noKey = "No AI key is set, so the rules answered."
 
-/** What an answer says when AI is turned off, with a key set or not (the orchestrator's words, 2026-12-01). */
+/**
+ * What an answer says when AI is turned off, with a key set or not (the orchestrator's words, 2026-12-01).
+ *
+ * @category constants
+ */
 export const turnedOff = "AI is turned off, so the rules answered."
 
 /**
  * What an answer says when the table's columns and their values are too long to send to the model. The request is
  * refused before the day's allowance is touched, so it costs nothing (Benjamin, 2026-11-30).
+ *
+ * @category constants
  */
 export const tooLarge =
   "This table's columns and their values are too long to send to the model, so the rules answered."
 
-/** What an answer says when the organization has used the day's model calls; the rules answer until some come back. */
+/**
+ * What an answer says when the organization has used the day's model calls; the rules answer until some come back.
+ *
+ * @category formatting
+ */
 export const usedUpSentence = (words: string): string => `${words}, so the rules answered.`
 
 /**
@@ -63,6 +74,7 @@ const answeredByRules = (reason: string): AnsweredBy => AnsweredBy.cases.Rules.m
 /** What the assistant says when the model changed nothing and gave no words of its own for why. */
 const nothingToChange = "The model found nothing in that request to change in the view."
 
+/** @category getters */
 export const answerByRules = (input: { readonly request: ViewRequest; readonly why: string }): ViewOutcome => {
   const { request, why } = input
   const read = readByRules({ prompt: request.prompt, columns: request.columns, searchable: request.searchable })
@@ -74,7 +86,11 @@ export const answerByRules = (input: { readonly request: ViewRequest; readonly w
     : Result.fail(ViewRefusal.make({ reason: checked.failure, answeredBy: answeredByRules(why), note: O.none() }))
 }
 
-/** The agent that reads table requests. It changes a person's view only, so it never acts above a viewer. */
+/**
+ * The agent that reads table requests. It changes a person's view only, so it never acts above a viewer.
+ *
+ * @category constructors
+ */
 export const viewReader = AgentRun.make({ agent: "Table assistant", maxRole: "viewer" })
 
 class PromptCatalog extends S.Opaque<PromptCatalog, { readonly brand: unique symbol }>()(
@@ -106,6 +122,8 @@ const system = A.join(
  * the rules answer otherwise and the answer says why. A model's answer leaves one audit line naming the model; an
  * answer from the rules is a read and leaves none. Answers are data (`ViewOutcome`), so a refusal is a sentence the
  * screen shows, never a request error.
+ *
+ * @category programs
  */
 export const answerView = Effect.fn("TableAssistant.view")(function* (
   request: ViewRequest
@@ -194,7 +212,11 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
   return Result.succeed(ViewAnswer.make({ changes: checked.success, answeredBy, note: cannot }))
 })
 
-/** What the assistant group's one endpoint does. Any member may ask, because it changes only their own view. */
+/**
+ * What the assistant group's one endpoint does. Any member may ask, because it changes only their own view.
+ *
+ * @category programs
+ */
 export const assistantEndpoints = Effect.gen(function* () {
   const ports = yield* Effect.context<Answerer | ModelAllowance | AssistantLog | SecureRandom.SecureRandom>().pipe(
     Effect.map(Context.pick(Answerer, ModelAllowance, AssistantLog, SecureRandom.SecureRandom))

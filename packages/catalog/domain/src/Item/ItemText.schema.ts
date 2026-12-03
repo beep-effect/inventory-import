@@ -21,19 +21,7 @@ import * as S from "effect/Schema"
 export const SkuKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).annotate({
   description: "The key a SKU is compared by: the SKU with no spaces, in upper case"
 })
-/**
- * The decoded value of `SkuKey`.
- *
- * @category models
- * @since 0.0.0
- */
 export type SkuKey = typeof SkuKey.Type
-/**
- * The encoded side of `SkuKey`: the same text.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace SkuKey {
   export type Encoded = string
 }
@@ -48,19 +36,7 @@ export declare namespace SkuKey {
 export const OrganizationKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).annotate({
   description: "The text of an organization's id: one to 64 characters"
 })
-/**
- * The decoded value of `OrganizationKey`.
- *
- * @category models
- * @since 0.0.0
- */
 export type OrganizationKey = typeof OrganizationKey.Type
-/**
- * The encoded side of `OrganizationKey`: the same text.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace OrganizationKey {
   export type Encoded = string
 }
@@ -73,7 +49,7 @@ export declare namespace OrganizationKey {
  * "One item per SKU" holds because the SKU's key is the instance: two commands that name the same organization and
  * the same key reach the same item, and are decided one after the other.
  *
- * @category behavior
+ * @category converting
  * @since 0.0.0
  */
 export const itemKeyOf = (item: { readonly organizationId: string; readonly sku: string }): string =>
@@ -95,19 +71,7 @@ export const itemKeyOf = (item: { readonly organizationId: string; readonly sku:
 export const Version = S.String.check(S.isMinLength(1), S.isMaxLength(64)).annotate({
   description: "The id of the change that made an item's record what it is; never a counter"
 })
-/**
- * The decoded value of `Version`.
- *
- * @category models
- * @since 0.0.0
- */
 export type Version = typeof Version.Type
-/**
- * The encoded side of `Version`: the same text.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace Version {
   export type Encoded = string
 }
@@ -128,19 +92,7 @@ export declare namespace Version {
 export const Fields = S.String.check(S.isMaxLength(600_000)).annotate({
   description: "An item's whole record, as one text"
 })
-/**
- * The decoded value of `Fields`.
- *
- * @category models
- * @since 0.0.0
- */
 export type Fields = typeof Fields.Type
-/**
- * The encoded side of `Fields`: the same text.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace Fields {
   export type Encoded = string
 }
@@ -154,19 +106,7 @@ export declare namespace Fields {
 export const ConfirmKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).annotate({
   description: "One confirm of an import, as its sender names it"
 })
-/**
- * The decoded value of `ConfirmKey`.
- *
- * @category models
- * @since 0.0.0
- */
 export type ConfirmKey = typeof ConfirmKey.Type
-/**
- * The encoded side of `ConfirmKey`: the same text.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace ConfirmKey {
   export type Encoded = string
 }
@@ -180,19 +120,7 @@ export declare namespace ConfirmKey {
 export const SourceRow = S.Int.check(S.isGreaterThanOrEqualTo(1)).annotate({
   description: "The number of the file's row an item came from"
 })
-/**
- * The decoded value of `SourceRow`.
- *
- * @category models
- * @since 0.0.0
- */
 export type SourceRow = typeof SourceRow.Type
-/**
- * The encoded side of `SourceRow`: the same number.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace SourceRow {
   export type Encoded = number
 }
@@ -206,19 +134,7 @@ export declare namespace SourceRow {
 export const SourcePart = S.Int.check(S.isGreaterThanOrEqualTo(0)).annotate({
   description: "Which item of its row this is; 0 when the row holds one"
 })
-/**
- * The decoded value of `SourcePart`.
- *
- * @category models
- * @since 0.0.0
- */
 export type SourcePart = typeof SourcePart.Type
-/**
- * The encoded side of `SourcePart`: the same number.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace SourcePart {
   export type Encoded = number
 }

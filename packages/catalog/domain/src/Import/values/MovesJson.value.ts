@@ -19,14 +19,7 @@ export const MovesJson = ColumnMove.pipe(S.Array, S.fromJsonString).annotate({
   identifier: "MovesJson",
   description: "Moves recorded by a match, stored as JSON text."
 })
-/**
- * The decoded value of `MovesJson`.
- *
- * @category models
- * @since 0.0.0
- */
 export type MovesJson = typeof MovesJson.Type
-/** `MovesJson` as stored: its JSON text. */
 export declare namespace MovesJson {
   export type Encoded = string
 }
