@@ -18,14 +18,18 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { emit, err, out } from "../../Report.schema.ts"
 import { frozenLogs } from "../Decisions/Decisions.check.ts"
+import { FieldTarget, Frontmatter } from "./Corpus.schema.ts"
 import { Corpus } from "./Corpus.service.ts"
 import { DocumentIdentifier } from "./DocumentType.schema.ts"
+import { resolveIdentifier } from "./FieldLinks.rules.ts"
 import {
   invalidDecides,
   packetPaths,
   packetProblems,
   productCitations,
-  supersededDependencies
+  supersededDependencies,
+  termUsers,
+  unusedTerms
 } from "./Questions.rules.ts"
 import { KnowledgeQuestion } from "./Questions.schema.ts"
 
@@ -53,6 +57,14 @@ const questions = [
       expectEmpty: false
     }),
     answer: productCitations
+  },
+  {
+    definition: KnowledgeQuestion.make({
+      id: "unused-terms",
+      wording: "Which terms have no incoming typed relation?",
+      expectEmpty: false
+    }),
+    answer: unusedTerms
   }
 ]
 
@@ -106,4 +118,26 @@ export const docsPacket = Effect.fn("Docs.packet")(function* (
   const failures = A.getFailures(checked)
   if (A.isReadonlyArrayNonEmpty(failures)) return yield* print(failures)
   return yield* print(A.map(paths, out))
+})
+
+/** Print the documents using a term and its narrower terms. */
+export const docsTermLinks = Effect.fn("Docs.termLinks")(function* (
+  identifier: string
+): Effect.fn.Return<number, RepoError | CheckFailed, Corpus> {
+  const graph = yield* (yield* Corpus).graph
+  const print = emit(identity<Line>)
+  if (!O.exists(S.decodeOption(DocumentIdentifier)(identifier), DocumentIdentifier.guards.Term))
+    return yield* print([err(`docs links: ${identifier} is not a term identifier; use terms/<slug>`)])
+  const unread = A.map(graph.unread, ({ path, reason }) => `${path}: ${reason}`)
+  const unparsed = A.flatMap(graph.documents.pipe(HashMap.values, A.fromIterable), ({ path, frontmatter }) =>
+    Frontmatter.guards.Unparsed(frontmatter) ? [`${path}:${frontmatter.line}: ${frontmatter.reason}`] : []
+  )
+  const incomplete = A.appendAll(unread, unparsed)
+  if (A.isReadonlyArrayNonEmpty(incomplete))
+    return yield* print(A.map(incomplete, (problem) => err("docs links incomplete: " + problem)))
+  const target = resolveIdentifier({ value: identifier, byPath: graph.documents, targets: ["Term"] })
+  if (!FieldTarget.guards.Resolved(target))
+    return yield* print([err(`docs links: ${identifier} — ${target.reason}; use terms/<slug>`)])
+  const users = O.getOrElse(R.get(termUsers(graph), target.path), () => A.empty<string>())
+  return yield* print(A.isReadonlyArrayEmpty(users) ? [out(`No document points at ${identifier}.`)] : A.map(users, out))
 })
