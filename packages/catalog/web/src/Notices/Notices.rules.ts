@@ -12,18 +12,19 @@ import * as O from "effect/Option"
 
 import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
-import * as DraftState from "../Draft.state.ts"
-import { eachOnce } from "../internal/draftNaming.ts"
-import { namedWords, rowsWords } from "../internal/leftOver.ts"
+import { eachOnce } from "../Draft/DraftNaming.rules.ts"
+import { namedSentence, rowsSentence } from "../Draft/LeftOver.rules.ts"
+import { MemberRef } from "../Draft/values/MemberRef.value.ts"
+import { Named } from "../Draft/values/Named.value.ts"
 import { keptFor } from "./Notices.data.ts"
 import { Notice } from "./values/Notice.value.ts"
 import type { NoticesKept } from "./values/NoticesKept.value.ts"
 
 /** Where one tab's notices for a member are kept in this browser. */
 export const keyOf: {
-  (tab: string): (of: DraftState.MemberRef) => string
-  (of: DraftState.MemberRef, tab: string): string
-} = dual(2, (of: DraftState.MemberRef, tab: string): string =>
+  (tab: string): (of: MemberRef) => string
+  (of: MemberRef, tab: string): string
+} = dual(2, (of: MemberRef, tab: string): string =>
   progressKey({ organizationId: of.organizationId, memberId: of.id, screen: `notices:${tab}` })
 )
 
@@ -47,8 +48,7 @@ export const sameNotice: {
 )
 
 /** A removed import's complete naming, supplying older missing comparisons through the Named maker. */
-export const namedIn = ({ beside, rows, theirs }: Notice.Removed): DraftState.Named =>
-  DraftState.Named.make({ rows, beside, theirs })
+export const namedIn = ({ beside, rows, theirs }: Notice.Removed): Named => Named.make({ rows, beside, theirs })
 
 /** Two notices of the same thing as one: the rows of both, and the file's name where either knows it. */
 const together: {
@@ -97,11 +97,11 @@ export const noticeWords = (notice: Notice): { readonly title: string; readonly 
         : `another tab of yours has your ${one ? "decision" : "decisions"} now, and this tab no longer does`
       return {
         title: `Your ${one ? "decision was" : "decisions were"} taken up by another tab`,
-        text: `${rowsWords(rows)} of ${O.match(fileName, { onNone: () => "an import", onSome: (name) => name })}: ${what}.`
+        text: `${rowsSentence(rows)} of ${O.match(fileName, { onNone: () => "an import", onSome: (name) => name })}: ${what}.`
       }
     },
     Removed: (gone) => ({
       title: `${O.match(gone.fileName, { onNone: () => "An import", onSome: (name) => name })} was removed`,
-      text: `Your decisions on it that were not saved went with it. ${namedWords(namedIn(gone))}.`
+      text: `Your decisions on it that were not saved went with it. ${namedSentence(namedIn(gone))}.`
     })
   })

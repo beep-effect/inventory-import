@@ -1,0 +1,93 @@
+/**
+ * One entry of a tab's queue of review acts: the act, and where it is in sending and settlement.
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { QueuedActRefused } from "../SendQueuedReviewAct.rules.ts"
+import { QueuedReviewAct } from "./QueuedReviewAct.value.ts"
+
+/** A queued act's progress through sending and settlement. */
+export const ReviewActState = LiteralKit(["waiting", "sent", "held", "notSaved"]).annotate({
+  description: "The progress of a review act through its tab's queue"
+})
+export type ReviewActState = typeof ReviewActState.Type
+export declare namespace ReviewActState {
+  export type Encoded = "waiting" | "sent" | "held" | "notSaved"
+}
+
+const refusalKey = QueuedActRefused.pipe(
+  S.annotateKey({ description: "Why the model is holding this act" }),
+  S.OptionFromOptionalKey,
+  S.withConstructorDefault(Effect.succeedNone)
+)
+
+/** An act waiting its turn to be sent. */
+export class ActWaiting extends S.Opaque<ActWaiting, { readonly brand: unique symbol }>()(
+  S.Struct({ act: QueuedReviewAct, state: S.tag(ReviewActState.Enum.waiting) }).annotate({
+    description: "A review act waiting its turn to be sent"
+  })
+) {}
+export declare namespace ActWaiting {
+  export interface Encoded {
+    readonly act: QueuedReviewAct.Encoded
+    readonly state: "waiting"
+  }
+}
+
+/** An act sent, its answer not yet back. */
+export class ActSent extends S.Opaque<ActSent, { readonly brand: unique symbol }>()(
+  S.Struct({ act: QueuedReviewAct, state: S.tag(ReviewActState.Enum.sent) }).annotate({
+    description: "A review act sent to the model, its answer not yet back"
+  })
+) {}
+export declare namespace ActSent {
+  export interface Encoded {
+    readonly act: QueuedReviewAct.Encoded
+    readonly state: "sent"
+  }
+}
+
+/** An act the model holds for the person's choice. An entry kept before refusals were kept may lack its refusal. */
+export class ActHeld extends S.Opaque<ActHeld, { readonly brand: unique symbol }>()(
+  S.Struct({ act: QueuedReviewAct, refusal: refusalKey, state: S.tag(ReviewActState.Enum.held) }).annotate({
+    description: "A review act the model holds for a choice"
+  })
+) {}
+export declare namespace ActHeld {
+  export interface Encoded {
+    readonly act: QueuedReviewAct.Encoded
+    readonly refusal?: QueuedActRefused.Encoded
+    readonly state: "held"
+  }
+}
+
+/** An act the model could not save. An entry kept before refusals were kept may lack its refusal. */
+export class ActNotSaved extends S.Opaque<ActNotSaved, { readonly brand: unique symbol }>()(
+  S.Struct({ act: QueuedReviewAct, refusal: refusalKey, state: S.tag(ReviewActState.Enum.notSaved) }).annotate({
+    description: "A review act the model could not save"
+  })
+) {}
+export declare namespace ActNotSaved {
+  export interface Encoded {
+    readonly act: QueuedReviewAct.Encoded
+    readonly refusal?: QueuedActRefused.Encoded
+    readonly state: "notSaved"
+  }
+}
+
+/** An act and its place in the tab's sending and settlement. */
+export const ReviewActEntry = ReviewActState.mapMembers(() =>
+  Tuple.make(ActWaiting, ActSent, ActHeld, ActNotSaved)
+).pipe(S.annotate({ description: "One entry of the tab's review queue" }), S.toTaggedUnion("state"))
+/** The decoded value of `ReviewActEntry`. */
+export type ReviewActEntry = typeof ReviewActEntry.Type
+export declare namespace ReviewActEntry {
+  export type Encoded = ActWaiting.Encoded | ActSent.Encoded | ActHeld.Encoded | ActNotSaved.Encoded
+}

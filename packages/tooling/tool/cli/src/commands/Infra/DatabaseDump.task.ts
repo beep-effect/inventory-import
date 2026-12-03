@@ -170,20 +170,27 @@ export const tablesQuery = "select name, sql from sqlite_master where type = 'ta
 const TableKind = LiteralKit(["app", "searchIndex", "system", "ledger"])
 type TableKind = typeof TableKind.Type
 
+/**
+ * The migrations' ledgers: wrangler's, which a plain-Vite local database keeps, and Alchemy's, which every deployed
+ * stage and `bun run dev` keep.
+ */
+const ledgers: ReadonlyArray<string> = ["d1_migrations", "__alchemy_migrations"]
+
 const madeVirtual = (table: ListedTable) => O.exists(table.sql, (sql) => Str.startsWith("CREATE VIRTUAL TABLE")(sql))
 
 /**
  * The tables a dump names: every table that holds the app's rows. Left out are a full-text index and the tables
  * SQLite keeps for it (`itemSearch`, `itemSearch_data`, …), which D1 refuses to export and the item table's
- * triggers rebuild; SQLite's and Cloudflare's own (`sqlite_…`, `_cf_…`); and the migrations' ledger, which a new
- * database already has.
+ * triggers rebuild; SQLite's and Cloudflare's own (`sqlite_…`, `_cf_…`); and the migrations' ledger (wrangler's
+ * `d1_migrations` or Alchemy's `__alchemy_migrations`), which a new database already has.
  *
  * @example
  * dumpTables([
  *   { name: "item", sql: O.some('CREATE TABLE "item" (…)') },
  *   { name: "itemSearch", sql: O.some("CREATE VIRTUAL TABLE itemSearch USING fts5(…)") },
  *   { name: "itemSearch_data", sql: O.some("CREATE TABLE 'itemSearch_data'(…)") },
- *   { name: "d1_migrations", sql: O.some("CREATE TABLE d1_migrations(…)") }
+ *   { name: "d1_migrations", sql: O.some("CREATE TABLE d1_migrations(…)") },
+ *   { name: "__alchemy_migrations", sql: O.some('CREATE TABLE "__alchemy_migrations" (…)') }
  * ]) // ["item"]
  *
  * @category rules
@@ -195,7 +202,7 @@ export const dumpTables = (listed: ReadonlyArray<ListedTable>): ReadonlyArray<st
       ? "searchIndex"
       : Str.startsWith("sqlite_")(name) || Str.startsWith("_cf_")(name)
         ? "system"
-        : name === "d1_migrations"
+        : A.contains(ledgers, name)
           ? "ledger"
           : "app"
   return A.filter(

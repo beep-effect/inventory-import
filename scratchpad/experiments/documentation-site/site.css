@@ -1,0 +1,3 @@
+/* The repository's theme: its tokens, light and dark (`.dark` on <html>), and the files Tailwind reads classes from. */
+@import "@inventory/ui/theme.css";
+@source "./";

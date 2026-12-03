@@ -17,12 +17,12 @@ import * as TestClock from "effect/testing/TestClock"
 import { vi } from "vitest"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import * as DraftState from "@inventory/catalog-web/Draft.state"
 import { noticeWords, withNotice } from "@inventory/catalog-web/Notices/Notices.rules"
 import { leaveTakenUp } from "@inventory/catalog-web/Notices/Notices.runtime"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
+import { MemberRef } from "../../src/Draft/values/MemberRef.value.ts"
 import { Notice } from "../../src/Notices/values/Notice.value.ts"
 import { noticesFromText, noticesText } from "../../src/Notices/values/NoticesKept.value.ts"
 import { importId, registryOnTestClock, registryStart } from "../support/catalog.ts"
@@ -154,7 +154,7 @@ describe("a notice left for another tab", () => {
       })
       leaveTakenUp({
         registry,
-        of: DraftState.MemberRef.make({
+        of: MemberRef.make({
           organizationId: OrganizationId.make("org_prairie"),
           id: MemberId.make("mem_dana")
         }),

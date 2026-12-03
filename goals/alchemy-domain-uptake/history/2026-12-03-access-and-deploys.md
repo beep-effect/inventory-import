@@ -14,7 +14,13 @@ deployed for this note.
 
 - **Cloudflare Access is on** for the previews' account since 2026-11-29 (`goals/infra/PLAN.md`, "Not on the list").
   A pull request's "Deploy" run has passed since; six passed between 09:43 and 09:47 UTC today.
-- **Staging deploys from `main`.** The "Deploy" runs 47070837098 and 47074165529 passed on `main` today.
+- **Staging is on yesterday's code.** Corrected the same day: this note first said staging had deployed from `main`
+  today. It had not. Its last real deploy was 2026-12-02 09:36 UTC, commit e5202eb9 (run 46852768006). Each "Deploy"
+  run on `main` since then passed with its step "Deploy staging" skipped ("Not deploying …: main is at … now"),
+  because `main` had moved on before that commit's CI finished. So staging has none of 2026-12-03's work, the
+  `ItemRows` rekey (#723) included, and gets it only when a commit's CI finishes while it is still `main`'s head.
+  Staging answers at `https://inventory-website-staging-udqx6w33wfxvivtb.elpresidank.workers.dev`, for anyone, with
+  sign-in as the lock; the previews' shared test password signs the seeded accounts in there (checked 2026-12-03).
 - **Production** answers at `https://inventory.beep-effect.com`, still release v0.7.0 of 2026-11-25. It has none of
   this goal's work: the model's Worker and the Durable Objects arrive with the next release.
 
@@ -22,7 +28,7 @@ deployed for this note.
 
 Each step below is Benjamin's, or is done by an agent only after his yes for that one step.
 
-1. **Measure on staging.** The brief asks for the group act and one confirm measured on a deployed stage before the
+1. **Measure on staging** again once it has deployed a commit with #723; the baseline, on the old key, is below. The brief asks for the group act and one confirm measured on a deployed stage before the
    Review step moves. Sign in on staging with a test account, load `items_messy.csv`, accept one fix for a group of
    rows and note the time to the saved state, then confirm the 155 items and note the time from the press to the
    Result step. Do it once on a stage with no items (cold) and once again (warm).
@@ -36,6 +42,31 @@ Each step below is Benjamin's, or is done by an agent only after his yes for tha
    production has no model key).
 4. **A runner on a preview** is not wanted now: tests-21 runs on the local stack
    ([decision](../../../explorations/alchemy-domain/decisions/2026-12-03-the-whole-flow-test-runs-on-the-local-stack-only.md)).
+
+## The baseline on staging, measured 2026-12-03
+
+Measured by lane 1 in a headless browser, signed in as elena@sample-supply.test, whose organization held 0 items.
+Staging ran commit e5202eb9: `ItemRows` keyed by the item, before #723. Each time is from the press to the words on
+the screen, read once; no request answered 400 or above during any of them.
+
+| Step | What was pressed | What the screen read | Time |
+| --- | --- | --- | --- |
+| Review of the file | "Use items_messy.csv" | "200 rows read", Ready 155, Needs a decision 24, Cannot import 21 | about 13 s |
+| A group act | "Leave out 2" on the SKU group | Left out 2, Ready 157, Needs a decision 20 | not timed |
+| A group act | "Use finished-goods for the 2 ticked" | "2 fixes accepted", Ready 159, Needs a decision 18 | under 0.1 s on screen |
+| Cold confirm | "Import 159 items" | Result: Imported 159, Not imported 41, Already there 0, All 200 | 12.3 s |
+| The same file again | "Use items_messy.csv" | Ready 0, Already there 159, "No items ready yet" | 11.4 s to the review |
+| Take back | "Take back 159 items" | "Took back items_messy.csv … removed 159 items"; Items read "0 items" | 6.9 s |
+
+- **The cold confirm wrote 159 items, not 155**: the two group acts made four more rows Ready before it.
+- **The group acts held after a reload**: the review read Ready 159 again. A notice with "Save again" showed for a
+  moment about 2.5 s after the second act and was gone when read again; its words were not captured.
+- **On Cloudflare the old key is not slow.** The same cold confirm took 235 to 276 s on `bun run dev` before #723
+  and a median of 40.6 s after. The slowness #723 mends is the local stack's (alchemy-run/alchemy#4029), so the
+  second measurement on staging checks that #723 holds there (step 2's D1 batch), not that it is faster.
+- **Not checked:** the model Worker's log, a confirm while another person reviews, and the time of the first group
+  act. Staging was left as found but for its history: Sample Supply Co. has 0 items and one import marked "Taken
+  back".
 
 ## Reported upstream today
 
