@@ -23,4 +23,7 @@ kit makes and are not in it: `conflict-markers`, `keys`, `tracked-ignored`, `fas
   `create-beep-app`. Rejected: "kit means it belongs in the kit" (it would claim what the kit does not do) and "the
   eight are offered to beep-effect" (the starter's checks do not live there).
 - Lands with: [goals/reference-grade](../../../goals/reference-grade/PLAN.md), step 11.
+- Confirmed (2026-12-03, by dialog, "Keep: offered to beep-effect"): five laws arrived after the question was asked:
+  `comment-ledgers`, `comment-paths`, `decision-pointers`, `hazards` and `provenance`. The agent sorted them
+  `offered to beep-effect`, and he kept that sort.
 - Reverse: fold `offered to the kit` into `kit`.

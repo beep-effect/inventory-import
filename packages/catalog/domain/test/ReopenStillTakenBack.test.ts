@@ -48,7 +48,8 @@ const confirm: ImportCommandsShape["confirm"] = () => Effect.void
 const takeBack: ImportCommandsShape["takeBack"] = () => Effect.void
 const reopen: ImportCommandsShape["reopen"] = () => Effect.fail(StillBeingTakenBack.make({}))
 const remove: ImportCommandsShape["remove"] = () => Effect.void
-const stillWalking = ImportCommands.of({ press, confirm, takeBack, reopen, remove })
+const recordSuggestion: ImportCommandsShape["recordSuggestion"] = () => Effect.void
+const stillWalking = ImportCommands.of({ press, confirm, takeBack, reopen, remove, recordSuggestion })
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
 

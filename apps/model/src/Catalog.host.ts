@@ -1,19 +1,18 @@
 /**
  * The catalog's model as the model's Worker hosts it (host-14): the model's Layer with every handler it asks for
  * (`CatalogHandlers`: the validators of `ImportStatus` and `ImportActs`, the projections `ItemRows`, `DraftRows` and
- * `ImportBatches`, the queries `ImportReview`, `MySteps`, `MyStepUnder`, `ImportResultCounts`, `ImportOutcomes` and
- * `TakeBackPreview`, the confirm's policy and item writer, and the take-back's policy and walk), and its two Apis,
- * which the Worker's `fetch` serves at the catalog's two addresses, `/catalog/member` and `/catalog/server`
- * (`Model.route.ts`). Like the usage model's, it is written against whatever platform, session and stores it is given:
- * the Worker gives it Durable Objects, its session and the two stores on D1 (`catalogStoresOn`), a test gives it
- * `Domain.InMemory`, a test session and either the D1 stores on a test database or their twins. The one thing not to
- * break: a hosted path writes the projections through the D1 adapters, never through a twin, and `ConfirmImport` and
- * the other server commands are served at the server address only.
+ * `ImportBatches`, the queries `ImportReview`, `MySteps`, `MyStepUnder`, `ImportResultCounts`, `ImportOutcomes` and `TakeBackPreview`, the confirm's policy and item writer, and the take-back's
+ * policy and walk). Its two Apis, which the Worker's `fetch` serves at the catalog's two addresses, `/catalog/member`
+ * and `/catalog/server` (`Model.route.ts`), are resolved in `Models.host.ts`, each behind its own session. Like the usage model's, it is
+ * written against whatever platform, session and stores it is given: the Worker gives it Durable Objects, its session
+ * and the two stores on D1 (`catalogStoresOn`), a test gives it `Domain.InMemory`, a test session and either the D1
+ * stores on a test database or their twins. The one thing not to break: a hosted path writes the projections through
+ * the D1 adapters, never through a twin, and `ConfirmImport` and the other server commands are served at the server
+ * address only.
  *
  * @packageDocumentation
  */
 
-import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import type * as SqlClient from "effect/sql/SqlClient"
@@ -21,8 +20,6 @@ import type * as SqlClient from "effect/sql/SqlClient"
 import type { D1 } from "@beep/d1/D1"
 
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
-import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
-import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ConfirmPlanStoreD1 } from "@inventory/catalog-host/ConfirmPlanStoreD1"
 import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
 import { HeldItemsD1 } from "@inventory/catalog-host/HeldItemsD1"
@@ -30,8 +27,6 @@ import { ImportBatchStoreD1 } from "@inventory/catalog-host/ImportBatchStoreD1"
 import { ImportResultStoreD1 } from "@inventory/catalog-host/ImportResultStoreD1"
 import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
 import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewStoreD1"
-
-import type { ServedApis } from "./Model.route.ts"
 
 /**
  * How the Worker hosts the catalog's model, apart from its handlers:
@@ -84,15 +79,3 @@ export const CatalogStoresD1 = Layer.mergeAll(
  */
 export const catalogStoresOn = <E, R>(database: Layer.Layer<D1 | SqlClient.SqlClient, E, R>) =>
   CatalogStoresD1.pipe(Layer.provide(database))
-
-/**
- * The catalog's two Apis as the Worker serves them: the member's (the acts a page may send, `ImportStatus`,
- * `ImportActs` and the six reads) at `/catalog/member` and the server's (`StageImport`, `ConfirmImport`,
- * `MarkItemsWritten`, `TakeBackImport`, `RemoveImport`, `RecordSuggestion`) at `/catalog/server`. Resolved once at startup.
- */
-export const catalogServed = Effect.gen(function* () {
-  const member = yield* CatalogMemberApi
-  const server = yield* CatalogServerApi
-  const served: ServedApis = { member, server }
-  return served
-})

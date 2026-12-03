@@ -12,12 +12,18 @@ import * as O from "effect/Option"
 
 import { onTestFinished, vi } from "vitest"
 
-import { HideChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
+import { HideChange, SortChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { answeredByLine } from "@inventory/catalog-web/AnsweredByWords"
-import { Entry, answererName, lastAnsweredByRules, readConversation } from "@inventory/catalog-web/Conversation"
-import { Patch } from "@inventory/catalog-web/TableViewState"
+import { answeredByLine } from "@inventory/catalog-web/Assistant/AnsweredBy.rules"
+import { answererName, lastAnsweredByRules } from "@inventory/catalog-web/Assistant/Conversation.rules"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
+
+import { readConversation } from "../../src/Assistant/Conversation.browser.ts"
+import { Applied } from "../../src/Assistant/values/Applied.value.ts"
+import { Entry } from "../../src/Assistant/values/Entry.value.ts"
+import { Patch } from "../../src/Assistant/values/Patch.value.ts"
+import { Sort } from "../../src/Assistant/values/Sort.value.ts"
+import { ViewState } from "../../src/Assistant/values/ViewState.value.ts"
 
 const entry = (answeredBy: AnsweredBy | null): Entry =>
   Entry.make({
@@ -128,5 +134,45 @@ describe("who answered, in a line", () => {
         AnsweredBy.cases.Model.make({ provider: "openrouter", model: "anthropic/claude", fallback: false })
       )
     ).toBe("Answered by anthropic/claude through OpenRouter")
+  })
+})
+
+// Undoing a request takes back only what still shows: a change the person removed is not taken back a second time.
+describe("undoing a request", () => {
+  it("leaves alone a change the person removed, and marks every change removed", () => {
+    const byName = SortChange.make({ kind: "sort", column: "name", direction: "asc" })
+    const hideCode = HideChange.make({ kind: "hide", column: "code" })
+    const asked = Entry.make({
+      ...entry(rules),
+      applied: [
+        Applied.make({
+          change: byName,
+          label: "Sorted by Name, A to Z",
+          patch: Patch.make({ sorting: O.some([Sort.make({ id: "code", desc: false })]) }),
+          removed: true
+        }),
+        Applied.make({
+          change: hideCode,
+          label: "Hid Code",
+          patch: Patch.make({ visibility: O.some({ code: true }) })
+        })
+      ]
+    })
+    // Since removing the sort, the person sorted by price in the table itself.
+    const now = ViewState.make({
+      sorting: [Sort.make({ id: "price", desc: true })],
+      filters: [],
+      visibility: { code: false },
+      search: ""
+    })
+    const undone = Entry.undo({ entry: asked, now, before: [], after: [] })
+    expect(undone.next).toEqual({
+      sorting: [{ id: "price", desc: true }],
+      filters: [],
+      visibility: { code: true },
+      search: ""
+    })
+    expect(undone.entry.undone).toBe(true)
+    expect(A.map(undone.entry.applied, (one) => one.removed)).toEqual([true, true])
   })
 })
