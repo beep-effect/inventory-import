@@ -6,6 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
@@ -19,8 +20,8 @@ const write = Flag.Boolean("write").pipe(Flag.withDescription("Apply the source 
 const fix = (kind: "categories" | "leads") => (description: string) =>
   Command.make(kind, { package: one, write }, (flags) =>
     fixDocRecords({ kind, asked: flags.package, write: flags.write }).pipe(
-      Effect.flatMap(emit(identity)),
-      Effect.provide(DocExtractorLive)
+      (fix) => Effect.flatMap(Layer.build(DocExtractorLive), (extractor) => Effect.provideContext(fix, extractor)),
+      Effect.flatMap(emit(identity))
     )
   ).pipe(
     Command.withShortDescription(description),

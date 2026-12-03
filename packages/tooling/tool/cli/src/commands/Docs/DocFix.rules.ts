@@ -70,7 +70,10 @@ interface Layout {
 const block =
   ({ indent, nl }: Layout) =>
   (lines: ReadonlyArray<string>) =>
-    ["/**", ...A.map(lines, (line) => `${indent} *${Str.isNonEmpty(line) ? ` ${line}` : ""}`), `${indent} */`].join(nl)
+    A.join(
+      ["/**", ...A.map(lines, (line) => `${indent} *${Str.isNonEmpty(line) ? ` ${line}` : ""}`), `${indent} */`],
+      nl
+    )
 
 const withCategory =
   ({ indent, nl }: Layout) =>
@@ -78,23 +81,22 @@ const withCategory =
   (raw: string) => {
     const tags = readBlock(raw).tags
     if (tags.category === role && tags.extraCategories === undefined) return raw
-    if (!raw) return role === null ? "" : `/** @category ${role} */`
+    if (Str.isEmpty(raw)) return role === null ? "" : `/** @category ${role} */`
     // A line in a fenced example can itself begin with a tag.
-    const lines = raw.split(/\r?\n/)
+    const lines = Str.split(raw, /\r?\n/)
     let fenced = false
     let seen = false
     let continuation = false
     const kept: Array<string> = []
     for (const line of lines) {
       const closes = Str.endsWith("*/")(line)
-      const content = line
-        .replace(/\s*\*\/$/, "")
-        .replace(/^\s*(?:\/\*\*|\*)\s?/, "")
-        .trim()
-      if (content.startsWith("```")) fenced = !fenced
+      const withoutClose = Str.replace(/\s*\*\/$/, "")(line)
+      const content = Str.trim(Str.replace(/^\s*(?:\/\*\*|\*)\s?/, "")(withoutClose))
+      const opensFence = Str.startsWith("```")(content)
+      if (opensFence) fenced = !fenced
       if (!fenced && /^@category(?:\s|$)/.test(content)) {
         if (lines.length === 1) return role === null ? "" : `/** @category ${role} */`
-        if (role !== null && !seen) kept.push(line.replace(/@category.*?(?=\s*\*\/|\s*$)/, `@category ${role}`))
+        if (role !== null && !seen) kept.push(Str.replace(/@category.*?(?=\s*\*\/|\s*$)/, `@category ${role}`)(line))
         else if (Str.includes("/**")(line)) kept.push("/**")
         else if (closes) kept.push(`${indent} */`)
         seen = true
@@ -103,9 +105,9 @@ const withCategory =
       }
       if (
         continuation &&
-        content &&
+        Str.isNonEmpty(content) &&
         !/^@[A-Za-z][\w-]*(?:\s|$)/.test(content) &&
-        !content.startsWith("```") &&
+        !opensFence &&
         !fenced
       ) {
         if (closes) kept.push(`${indent} */`)
@@ -115,13 +117,14 @@ const withCategory =
       kept.push(line)
     }
     if (seen) {
-      const edited = kept.join(nl)
+      const edited = A.join(kept, nl)
       return role === null && A.every(blockLines(edited), (line) => Str.isEmpty(Str.trim(line))) ? "" : edited
     }
     if (role === null) return raw
-    if (lines.length > 1 && /^\s*\*\/$/.test(lines[lines.length - 1] ?? "")) {
+    const closing = lines[lines.length - 1] ?? ""
+    if (lines.length > 1 && /^\s*\*\/$/.test(closing)) {
       const gap = /^\s*\*\s*@/.test(lines[lines.length - 2] ?? "") ? [] : [`${indent} *`]
-      return [...A.dropRight(lines, 1), ...gap, `${indent} * @category ${role}`, lines[lines.length - 1]].join(nl)
+      return A.join([...A.dropRight(lines, 1), ...gap, `${indent} * @category ${role}`, closing], nl)
     }
     return block({ indent, nl })([...blockLines(raw), "", `@category ${role}`])
   }
@@ -130,7 +133,7 @@ const withLead =
   ({ indent, nl }: Layout) =>
   (lead: string) =>
   (raw: string) => {
-    if (!raw) return `/** ${lead} */`
+    if (Str.isEmpty(raw)) return `/** ${lead} */`
     const old = readBlock(raw).description.lead
     const body = Str.slice(3, -2)(raw)
     const first = /[^\s*]/.exec(body)
@@ -141,10 +144,11 @@ const withLead =
     if (old === null)
       return Str.slice(0, start)(raw) + lead + nl + indent + " *" + nl + indent + " * " + Str.slice(start)(raw)
     let last = start
-    for (const [index, line] of old.split("\n").entries()) {
+    for (const [index, line] of Str.split(old, "\n").entries()) {
       if (index > 0) last += /^\r?\n[ \t]*\* ?/.exec(Str.slice(last)(raw))?.[0].length ?? 0
-      const offset = O.getOrElse(Str.indexOf(line.trim(), last)(raw), () => -1)
-      if (offset >= 0) last = offset + line.trim().length
+      const trimmed = Str.trim(line)
+      const offset = O.getOrElse(Str.indexOf(trimmed, last)(raw), () => -1)
+      if (offset >= 0) last = offset + trimmed.length
     }
     return Str.slice(0, start)(raw) + lead + Str.slice(last)(raw)
   }
@@ -214,10 +218,11 @@ export const fixSource = (input: {
           return refused(`Cannot locate the block of the ${twin.form} twin of ${api.apiFqn}`)
         for (const block of blocks) {
           const raw = Str.slice(block.pos, block.end)(source)
-          if (!next) {
-            next = O.exists(api.category, (facet) => facet.from === "Generated")
+          if (Str.isEmpty(next)) {
+            const retained = O.exists(api.category, (facet) => facet.from === "Generated")
               ? raw
-              : withCategory({ indent: site.indent, nl })(null)(raw) || "/** */"
+              : withCategory({ indent: site.indent, nl })(null)(raw)
+            next = Str.isEmpty(retained) ? "/** */" : retained
           } else if (twinHasAdditionalWords({ twin: raw, value: next })) {
             leftTwins.push({
               offset: block.pos,

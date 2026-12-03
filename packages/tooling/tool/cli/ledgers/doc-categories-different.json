@@ -92,7 +92,7 @@
   "packages/tooling/tool/cli/src/commands/Laws/Sweep.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/Tags.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/Throw.check.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Laws/ToolLaws.command.ts": 4,
+  "packages/tooling/tool/cli/src/commands/Laws/ToolLaws.command.ts": 5,
   "packages/tooling/tool/cli/src/commands/Laws/TrackedIgnored.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/Try.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/Unchecked.check.ts": 1,

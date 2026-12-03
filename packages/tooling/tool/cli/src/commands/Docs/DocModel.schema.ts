@@ -688,7 +688,9 @@ export declare namespace DocSeeTag {
  */
 export class DocTags extends S.Opaque<DocTags, { readonly brand: unique symbol }>()(
   S.Struct({
-    extraCategories: S.optionalKey(S.Array(S.String)).pipe(
+    extraCategories: S.String.pipe(
+      S.Array,
+      S.optionalKey,
       S.annotateKey({ description: "Any category tags after the first, in source order" })
     ),
     category: S.String.pipe(

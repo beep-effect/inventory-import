@@ -273,7 +273,7 @@ copied tests included, with no override.
   fixer copies the first documented twin's block to an undocumented value and removes only twin blocks
   whose words already appear in the retained block. Additional twin prose stays in place and counts in
   the twin-words ledger. Preview the category edits with `bun run beep docs fix categories`.
-- **Annotation leads** (`bun run beep laws doc-annotation-leads`). A schema or domain block with an
+- **Documentation leads** (`bun run beep laws doc-annotation-leads`). A schema or domain block with an
   annotation description uses it as the lead of its block. Wrapping may differ and punctuation must
   match. Preview the edits with `bun run beep docs fix leads`.
 - **Effect 4 only**: an API that Effect 4 removed or renamed is an error.

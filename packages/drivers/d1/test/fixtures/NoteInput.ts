@@ -6,14 +6,12 @@
 
 import * as S from "effect/Schema"
 
-import { $D1Id } from "../../src/internal/identity.ts"
-
-const $I = $D1Id.create("D1TestFixtures")
+import { $I } from "../../src/internal/identity.ts"
 
 /** The nonempty identifier of a fixture note. */
 export const NoteId = S.NonEmptyString.pipe(
   S.brand("NoteId"),
-  $I.annoteSchema("NoteId", { description: "The nonempty identifier of a fixture note" })
+  $I.annotate("NoteId", { description: "The nonempty identifier of a fixture note" })
 )
 /** The decoded fixture identifier. */
 export type NoteId = typeof NoteId.Type
@@ -24,7 +22,7 @@ export declare namespace NoteId {
 }
 
 const Body = S.String.check(S.isMaxLength(200)).pipe(
-  $I.annoteSchema("Body", { description: "The note text bound to a statement, limited to 200 characters" })
+  $I.annotate("Body", { description: "The note text bound to a statement, limited to 200 characters" })
 )
 
 /** The input fields for a fixture note insert. */
@@ -32,7 +30,7 @@ export class NoteInput extends S.Opaque<NoteInput, { readonly brand: unique symb
   S.Struct({
     id: NoteId.pipe(S.annotateKey({ description: "The note identifier" })),
     body: Body.pipe(S.annotateKey({ description: "The note text to bind, limited to 200 characters" }))
-  }).pipe($I.annoteSchema("NoteInput", { description: "A note to insert from the JSON input" }))
+  }).pipe($I.annotate("NoteInput", { description: "A note to insert from the JSON input" }))
 ) {}
 /** The note represented inside the bound JSON text. */
 export declare namespace NoteInput {
@@ -51,7 +49,7 @@ export class JsonBatchRequest extends S.Opaque<JsonBatchRequest, { readonly bran
       S.fromJsonString,
       S.annotateKey({ description: "The notes bound as JSON" })
     )
-  }).pipe($I.annoteSchema("JsonBatchRequest", { description: "The notes a batch statement writes from JSON" }))
+  }).pipe($I.annotate("JsonBatchRequest", { description: "The notes a batch statement writes from JSON" }))
 ) {}
 
 /** The batch request as bound to SQL. */

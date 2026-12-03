@@ -131,7 +131,13 @@ import { silenced, silencedSentence } from "./Silenced.check.ts"
 import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
 import { tags, tagsSentence } from "./Tags.check.ts"
 import { throwSentence, throwStatements } from "./Throw.check.ts"
-import { configsCommand, formatCommand, sortImportsCommand, typeImportsCommand } from "./ToolLaws.command.ts"
+import {
+  configsCommand,
+  cyclesCommand,
+  formatCommand,
+  sortImportsCommand,
+  typeImportsCommand
+} from "./ToolLaws.command.ts"
 import { trackedIgnored, trackedIgnoredSentence } from "./TrackedIgnored.check.ts"
 import { trySentence, tryStatements } from "./Try.check.ts"
 import { unchecked, uncheckedSentence } from "./Unchecked.check.ts"
@@ -1303,6 +1309,7 @@ export const lawsCommand = Command.make("laws").pipe(
     componentNamesCommand.pipe(withReach("own")),
     configsCommand.pipe(withReach("own")),
     conflictMarkersCommand.pipe(withReach("offered to the kit")),
+    cyclesCommand.pipe(withReach("offered to beep-effect")),
     decisionPointersCommand.pipe(withReach("offered to beep-effect")),
     defaultsCommand.pipe(withReach("offered to beep-effect")),
     deprecatedApisCommand.pipe(withReach("offered to beep-effect")),

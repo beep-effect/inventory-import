@@ -99,6 +99,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `component-names` | A .screen.tsx declares one component named for its stem; every component a .component.tsx exports starts with its stem | own |
 | `configs` | The root's own configuration files type-check (tsrs -p tsconfig.config.json) | own |
 | `conflict-markers` | No line of a merge conflict is left in any file git would commit | offered to the kit |
+| `cycles` | Check for circular imports with Oxlint | offered to beep-effect |
 | `decision-pointers` | Each decision: <slug> line names one decision file whose governs list names it back, and every governs entry resolves | offered to beep-effect |
 | `defaults` | Absence, starting values and clean-ups are a schema's: no file holds more than its baseline | offered to beep-effect |
 | `deprecated-apis` | No deprecated API is used, in any code file git would commit outside .agents | offered to beep-effect |

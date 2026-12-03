@@ -65,7 +65,7 @@ export const fixDocRecords = Effect.fn("Docs.fixRecords")(function* (input: {
     let left = 0
     for (const module of model.modules) {
       const records = byFile[module.file]
-      if (!records) continue
+      if (records === undefined) continue
       const path = repo.join(repo.root, module.file)
       const source = yield* repo.text(path)
       const hash = yield* repo.sha256(new TextEncoder().encode(source))

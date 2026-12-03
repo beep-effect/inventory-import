@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -41,34 +42,40 @@ const extractFindings = Effect.fn("DocMaintenanceTest.extractFindings")(function
   yield* documentationLaw(law)({ local: true, list: false, write: false })
   return yield* repo.json(DocPackageFindings)(repo.join(repo.cwd, `.data/docs/${law}.json`))
 })
-const source = [
-  'import * as Domain from "@alchemy.run/domain"',
-  "/**",
-  " * Old summary.",
-  " *",
-  " * **Details**",
-  " *",
-  " * Kept verbatim.",
-  " *",
-  " * @category schemas",
-  " * @category constants",
-  " */",
-  'export class Reading extends Domain.Event("Reading", {}, { description: "A recorded reading" }) {}',
-  "/** Kept   verbatim. */",
-  "export interface Reading {}",
-  "/** Extra words on the twin. */",
-  "export declare namespace Reading {}",
-  'export class Refusal extends Domain.Rejection("Refusal", {}, { description: "A refused reading" }) {}',
-  "/** Taken from the interface. */",
-  "export interface Refusal {}",
-  "/** Unique namespace words. */",
-  "export declare namespace Refusal {}",
-  "/** The first reading. */",
-  "export interface ReadingShape {}",
-  "/** @category converting */",
-  "export type Written = string",
-  ""
-].join("\r\n")
+const withExtractor = <Value, Error, Services>(test: Effect.Effect<Value, Error, Services>) =>
+  Effect.flatMap(Layer.build(DocExtractorLive), (extractor) => Effect.provideContext(test, extractor))
+
+const source = A.join(
+  [
+    'import * as Domain from "@alchemy.run/domain"',
+    "/**",
+    " * Old summary.",
+    " *",
+    " * **Details**",
+    " *",
+    " * Kept verbatim.",
+    " *",
+    " * @category schemas",
+    " * @category constants",
+    " */",
+    'export class Reading extends Domain.Event("Reading", {}, { description: "A recorded reading" }) {}',
+    "/** Kept   verbatim. */",
+    "export interface Reading {}",
+    "/** Extra words on the twin. */",
+    "export declare namespace Reading {}",
+    'export class Refusal extends Domain.Rejection("Refusal", {}, { description: "A refused reading" }) {}',
+    "/** Taken from the interface. */",
+    "export interface Refusal {}",
+    "/** Unique namespace words. */",
+    "export declare namespace Refusal {}",
+    "/** The first reading. */",
+    "export interface ReadingShape {}",
+    "/** @category converting */",
+    "export type Written = string",
+    ""
+  ],
+  "\r\n"
+)
 
 describe("documentation record maintenance", () => {
   it.effect(
@@ -78,14 +85,17 @@ describe("documentation record maintenance", () => {
         {
           "packages/sample/package.json": json({ name: "@fixture/sample", scripts: { "docs:model": "model" } }),
           "packages/sample/tsconfig.json": json({ include: ["src"] }),
-          [file]: [
-            'import * as Domain from "@alchemy.run/domain"',
-            "/** The first reading. */",
-            'export class First extends Domain.Event("First", {}, { description: "The first reading" }) {}',
-            "/** The second",
-            " *   reading. */",
-            'export class Second extends Domain.Event("Second", {}, { description: "The second reading." }) {}'
-          ].join("\n")
+          [file]: A.join(
+            [
+              'import * as Domain from "@alchemy.run/domain"',
+              "/** The first reading. */",
+              'export class First extends Domain.Event("First", {}, { description: "The first reading" }) {}',
+              "/** The second",
+              " *   reading. */",
+              'export class Second extends Domain.Event("Second", {}, { description: "The second reading." }) {}'
+            ],
+            "\n"
+          )
         },
         Effect.gen(function* () {
           const repo = yield* Repo
@@ -96,11 +106,13 @@ describe("documentation record maintenance", () => {
           expect((yield* extractFindings("doc-annotation-leads")).places).toHaveLength(1)
           const fix = fixDocRecords({ kind: "leads", asked, write: true })
           expect((yield* fix)[0]?.text).toContain("1 places changed")
-          const repaired = original.replace("/** The first reading. */", "/** The first reading */")
-          expect(yield* repo.text(path)).toBe(repaired)
+          const repaired = Str.replace("/** The first reading. */", "/** The first reading */")(original)
+          const afterFirst = yield* repo.text(path)
+          expect(afterFirst).toBe(repaired)
           expect((yield* fix)[0]?.text).toContain("0 places changed")
-          expect(yield* repo.text(path)).toBe(repaired)
-        }).pipe(Effect.provide(DocExtractorLive)),
+          const afterSecond = yield* repo.text(path)
+          expect(afterSecond).toBe(repaired)
+        }).pipe(withExtractor),
         pkgDir
       ),
     60_000
@@ -276,13 +288,17 @@ describe("documentation record maintenance", () => {
             A.filter(places, ({ key }) => rule === "lead" || Str.endsWith(`#@${rule}`)(key))
           )
           const fix = fixDocRecords({ kind, asked, write: true })
-          expect(yield* check).toHaveLength(before)
+          const initial = yield* check
+          expect(initial).toHaveLength(before)
           yield* fix
-          expect(yield* repo.text(path)).toBe(A.join(expected, "\n"))
-          expect(yield* check).toHaveLength(after)
+          const afterFirst = yield* repo.text(path)
+          expect(afterFirst).toBe(A.join(expected, "\n"))
+          const remaining = yield* check
+          expect(remaining).toHaveLength(after)
           expect((yield* fix)[0]?.text).toContain("0 places changed")
-          expect(yield* repo.text(path)).toBe(A.join(expected, "\n"))
-        }).pipe(Effect.provide(DocExtractorLive)),
+          const afterSecond = yield* repo.text(path)
+          expect(afterSecond).toBe(afterFirst)
+        }).pipe(withExtractor),
         pkgDir
       ),
     60_000
@@ -304,7 +320,8 @@ describe("documentation record maintenance", () => {
           const extractor = yield* DocExtractor
           const check = Effect.gen(function* () {
             const [sample] = yield* extractor.packages
-            const apis = sample ? (yield* extractor.model({ packages: [sample], generatedAt: O.none() })).apis : []
+            const apis =
+              sample !== undefined ? (yield* extractor.model({ packages: [sample], generatedAt: O.none() })).apis : []
             return { categories: A.flatMap(apis, categoryFindings), leads: A.flatMap(apis, leadFindings) }
           })
           const before = yield* check
@@ -322,17 +339,20 @@ describe("documentation record maintenance", () => {
           yield* documentationLedgers({ law: O.some("doc-categories"), write: true, list: false })
           yield* documentationLedgers({ law: O.some("doc-categories"), write: false, list: false })
           const ledger = repo.join(repo.root, "packages/sample/ledgers/doc-categories-twin-words.json")
-          expect(yield* repo.text(ledger)).toContain(`"${file}": 2`)
+          const held = yield* repo.text(ledger)
+          expect(held).toContain(`"${file}": 2`)
           const fix = (kind: "leads" | "categories") => (write: boolean) => fixDocRecords({ kind, asked: pkg, write })
           for (const kind of ["categories", "leads"] as const) {
             yield* fix(kind)(false)
           }
-          expect(yield* repo.text(path)).toBe(source)
+          const previewed = yield* repo.text(path)
+          expect(previewed).toBe(source)
           const category = yield* fix("categories")(true)
           expect(category[0]?.text).toContain("2 twin blocks removed; 2 twin blocks left")
           const afterCategories = yield* repo.text(path)
           expect((yield* fix("categories")(true))[0]?.text).toContain("0 places changed")
-          expect(yield* repo.text(path)).toBe(afterCategories)
+          const categoriesAgain = yield* repo.text(path)
+          expect(categoriesAgain).toBe(afterCategories)
           yield* fix("leads")(true)
           const repaired = yield* repo.text(path)
           expect(repaired).toContain(" * A recorded reading\r\n *\r\n * **Details**\r\n *\r\n * Kept verbatim.")
@@ -349,8 +369,9 @@ describe("documentation record maintenance", () => {
             expect((yield* check)[kind]).toEqual([])
             expect((yield* fix(kind)(true))[0]?.text).toContain("0 places changed")
           }
-          expect(yield* repo.text(path)).toBe(repaired)
-        }).pipe(Effect.provide(DocExtractorLive)),
+          const afterSecond = yield* repo.text(path)
+          expect(afterSecond).toBe(repaired)
+        }).pipe(withExtractor),
         pkgDir
       ),
     60_000

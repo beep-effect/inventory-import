@@ -1,11 +1,10 @@
 /**
- * The package's identity composer. The vendored `@beep/identity/packages` has no `d1` entry, so it is composed here
- * from the same root and yields the same `@beep/d1/...` identifiers it would.
+ * The names of declarations in the D1 driver.
  *
  * @packageDocumentation
  */
 
-import { $I } from "@beep/identity/packages"
+import * as Identity from "@beep/identity-next/Identity"
 
 /** Identity composer for `@beep/d1`. */
-export const $D1Id = $I.compose("d1").$D1Id
+export const $I = Identity.make("@beep/d1")
