@@ -20,43 +20,42 @@
  *   is not there for its code (`@tanstack/store`, kept for one test of the review package, once came back into its
  *   `src` this way and passed).
  *
- * And nothing reaches the scratchpad (`scratchpad/`, decision "the scratchpad", 2026-11-22): neither the root's
+ * And nothing reaches the scratchpad (`scratchpad/`): neither the root's
  * package.json nor a workspace's declares its package or maps a `#` import into it, and no file imports it, by its
  * name, by a path into its folder or by an alias that climbs into it (`@/../../scratchpad/...`), nor pulls it in
  * through `import.meta.glob` or a stylesheet's `@import` or `@source`. For this one rule a workspace's `scripts`
  * folder, the files at its root (a build's configuration), its stylesheets and the files at the repository's root
- * (`alchemy.run.ts`, what a deploy runs) are read too. A path written some other way, built at run time, is not seen. The scratchpad
- * imports every package; if a package could import it back, an experiment would be part of the app.
+ * (`alchemy.run.ts`, what a deploy runs) are read too. A path written some other way, built at run time, is not seen.
+ * The scratchpad imports every package; if a package could import it back, an experiment would be part of the app.
  *
- * And a file of a context's package is loaded only by who its kind is for (goals/module-kinds, step 4;
- * explorations/module-taxonomy, decisions 3 and 5). The row above says a screen may import its context's domain; the
- * registry of kinds (`Kinds.schema.ts`) says which files of it. Each import of a context's package from the `src` of
- * another context package or of an app is resolved through that package's `exports` to a file, by the key as written
- * or by a pattern key as node reads one (`resolveExport`), and the file's ending names its kind: a port, a handler, an in-memory twin, a policy or a saga is never loaded by a screen. `import type`
- * loads nothing and is not asked, nor is a test, nor an entry whose file has no ending the registry knows
- * (`laws block-files` refuses that file where it sits).
+ * And a file of a context's package is loaded only by who its kind is for. The row above says a screen may import its
+ * context's domain; the registry of kinds (`Kinds.schema.ts`) says which files of it. Each import of a context's
+ * package from the `src` of another context package or of an app is resolved through that package's `exports` to a
+ * file, by the key as written or by a pattern key as node reads one (`resolveExport`), and the file's ending names its
+ * kind: a port, a handler, an in-memory twin, a policy or a saga is never loaded by a screen. `import type` loads
+ * nothing and is not asked, nor is a test, nor an entry whose file has no ending the registry knows (`laws block-files`
+ * refuses that file where it sits).
  *
  * A host may declare another context's host and import from it the entries whose file is a `.table.ts`, and nothing
- * else of it, a type and a test's import included, so a foreign key across contexts is typed (`tablesOnly`;
- * explorations/ideal-architecture, decisions of 2026-12-03: tables live in each context's host). A `.table.ts`
+ * else of it, a type and a test's import included, so a foreign key across contexts is typed (`tablesOnly`: tables live
+ * in each context's host). A `.table.ts`
  * re-exports nothing but another `.table.ts`, so the exception hands on nothing else of its host.
  *
- * And Drizzle stays where the tables and their driver are (`drizzlePackages`, `drizzleEntries`; the decision of
- * 2026-12-03, a law keeps drizzle out of contract, domain, kernel and web): `drizzle-orm`, `drizzle-kit` and Better
- * Auth's Drizzle adapter are declared, or mapped by a package.json's `imports`, only by `@beep/d1`, `@beep/better-auth`,
- * a host and an app, never by the root; they and the entries that load them (`better-auth/adapters/drizzle`,
- * `@alchemy.run/better-auth/Drizzle`) are imported, a type and a `#` alias included, only in those two drivers, a host,
- * an app's `src/server/` and `cli/`, its `drizzle.config.ts`, and two places named by the decision of 2026-12-03,
- * Drizzle is allowed in the app's server tests and the model Worker (`drizzleAppPlaces`: `apps/inventory/test/server/`
- * and `apps/model/src/`). Every other code file of a workspace (any folder but
+ * And Drizzle stays where the tables and their driver are (`drizzlePackages`, `drizzleEntries`; out of contract,
+ * domain, kernel and web): `drizzle-orm`, `drizzle-kit` and Better
+ * Auth's Drizzle adapter are declared, or mapped by a package.json's `imports`, only by `@beep/d1`,
+ * `@beep/better-auth`, a host and an app, never by the root; they and the entries that load them
+ * (`better-auth/adapters/drizzle`, `@alchemy.run/better-auth/Drizzle`) are imported, a type and a `#` alias included,
+ * only in those two drivers, a host, an app's `src/server/` and `cli/`, its `drizzle.config.ts`, and two places named
+ * on their own, Drizzle is allowed in the app's server tests and the model Worker (`drizzleAppPlaces`:
+ * `apps/inventory/test/server/` and `apps/model/src/`). Every other code file of a workspace (any folder but
  * `node_modules`, a hidden one, `dist` and `coverage`) and of the repository's root is refused with what to write
  * instead. The app loads a host's `.table.ts` or `.relations.ts` only where it may import Drizzle, and a web package
  * imports only a driver's browser half of those two drivers (`webDriverEntries`). What a file loads through another
  * file of its own package is not followed: the law reads what each file writes. So the app imports a host, any entry
  * and a type included, only on its server side (`hostAppPlaces`: its `src/server/`, `cli/` and `drizzle.config.ts`,
  * `apps/inventory/test/server/` and all of `apps/model/`), and its browser code, the rest of it, imports only a
- * driver's browser half too (decisions of 2026-12-03, the app imports a host only on its server side, and the app's
- * browser code takes only a driver's browser half).
+ * driver's browser half too.
  *
  * Every form of import is read: `import`, `export … from`, `import x = require(…)`, `require(…)` and `import(…)`.
  *

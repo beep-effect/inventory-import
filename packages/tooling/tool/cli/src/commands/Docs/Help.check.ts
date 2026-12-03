@@ -1,8 +1,8 @@
 /**
  * The help law of `docs check`: `beep`'s own help, read in its own process, and the app's and the ontology's, each
  * printed by the CLI's `help-tree` command, hold a description for every command, flag and argument and an example
- * for every command. `beep` starts the other two and never imports them
- * (explorations/ideal-architecture/decisions/2026-12-03-a-clis-help-is-read-through-a-shared-package.md).
+ * for every command. `beep` starts the other two and never imports them: a CLI's help is read through a shared
+ * package.
  *
  * @packageDocumentation
  */

@@ -21,8 +21,9 @@
  * It reads code under `apps`, `packages`, `scripts` and `test`, the examples in their comments, and the standing
  * documents. The vendored kit packages (a `vendor.json` at their root) are not this repository's to change and are
  * skipped. The scratchpad (`scratchpad/`) is left out by name: an experiment is tried there under the type-checker
- * only, and this law applies to its code when it graduates into a package (decision "the scratchpad", 2026-11-22). With `write`, code that can be repaired mechanically is repaired first; documents are checked, never
- * rewritten: a sentence around an import has to be reworded by a person.
+ * only, and this law applies to its code when it graduates into a package. With `write`, code that can be repaired
+ * mechanically is repaired first; documents are checked, never rewritten: a sentence around an import has to be
+ * reworded by a person.
  *
  * @packageDocumentation
  */
