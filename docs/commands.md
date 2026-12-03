@@ -173,6 +173,7 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 | `bun run beep deps` | The dependencies of every package |
 | `bun run beep docs` | The repository's documents |
 | `bun run beep hook` | The checks Claude Code's hooks run around a tool call, as commands |
+| `bun run beep i18n` | Translations of the inventory application's messages |
 | `bun run beep infra` | What is deployed: the owner's setup before a first deploy, the guard on a plan, a dump of a stage's database, and the Dev stack run locally |
 | `bun run beep laws` | The repository's rules over its own source |
 | `bun run beep lint` | The lint's fixers |
@@ -285,6 +286,14 @@ The checks Claude Code's hooks run around a tool call, as commands
 | `bun run beep hook shapes` | After an edit: read a Claude Code PostToolUse payload for an edit on standard input and run the dual and shape-rules laws, and `unions:check` for a new break, on the one .ts or .tsx file edited, in its own checkout, and refuse with exit 2 when one refuses. A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program. |
 | `bun run beep hook idioms` | After an edit: read a Claude Code PostToolUse payload for an edit on standard input and run the seven idiom and failure laws on the one code file edited, in its own checkout, and refuse with exit 2 when one refuses. A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program. |
 | `bun run beep hook schema-idiom` | The advisory hook after an edit: name a schema field just written whose name reads as a richer value than its schema decodes to, once for a field in a session. It never refuses, and always exits 0 |
+
+### `bun run beep i18n`
+
+Translations of the inventory application's messages
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep i18n fill` | Fill missing or stale Spanish catalog entries and check their message variables and approved vocabulary |
 
 ### `bun run beep infra`
 
@@ -528,6 +537,7 @@ The app's own commands: its database, its dev server, its build, its checks and 
 | `bun run beep app build` | What runs after the build |
 | `bun run beep app parity` | The spreadsheet readers' snapshots |
 | `bun run beep app lighthouse` | Run Lighthouse on the production build, mobile then desktop, and print what scored below 90 |
+| `bun run beep app i18n` | Translations of the inventory application's messages |
 | `bun run beep app journey` | The app played in a real browser |
 
 ### `bun run beep app db`
@@ -587,6 +597,14 @@ The spreadsheet readers' snapshots
 | `bun run beep app parity record` | Record the snapshots again with the current reader, for a change you mean to make |
 | `bun run beep app parity record csv` | Record csv-expected/ from every CSV input of the corpus |
 | `bun run beep app parity record xlsx` | Record xlsx-expected/ from every workbook and sheet case |
+
+### `bun run beep app i18n`
+
+Translations of the inventory application's messages
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep app i18n fill` | Fill missing or stale Spanish catalog entries and check their message variables and approved vocabulary |
 
 ### `bun run beep app journey`
 

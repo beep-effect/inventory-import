@@ -120,3 +120,17 @@ export declare namespace Entry {
     readonly reviewed: boolean
   }
 }
+
+/** An entry produced by the fill command, including the reviewer's current decision. */
+export const modelEntry = (input: {
+  readonly text: string
+  readonly sourceHash: string
+  readonly model: string
+  readonly on: string
+  readonly reviewed: boolean
+}): Entry.Encoded => ({
+  text: input.text,
+  sourceHash: input.sourceHash,
+  made: Made.cases.Model.make({ model: input.model, on: CalendarDay.make(input.on) }),
+  reviewed: input.reviewed
+})

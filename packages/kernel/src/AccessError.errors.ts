@@ -12,6 +12,7 @@ import * as S from "effect/Schema"
 
 import type { Book } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
+import { modelEntry } from "@beep/locale/Entry"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Role } from "./Role.schema.ts"
@@ -56,7 +57,7 @@ export declare namespace AccessReason {
     | { readonly _tag: "NeedsEditor"; readonly organization: string }
     | { readonly _tag: "FinishUpload"; readonly organization: string }
 }
-const accessReasons = {
+export const accessReasons = {
   cases: AccessReason,
   en: {
     SignIn: "Sign in to continue.",
@@ -72,7 +73,85 @@ const accessReasons = {
     NeedsEditor: "Your role does not allow this in {$organization}. This needs the editor role: ask an admin there.",
     FinishUpload: "Finishing an upload in {$organization} needs the editor role: ask an admin there."
   },
-  es: {},
+  es: {
+    SignIn: modelEntry({
+      text: "Inicie sesión para continuar.",
+      sourceHash: "73c27c81d39848a002a19d217154ffdae0b3ee7736c2087a70e191f9366712e7",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    NoOrganization: modelEntry({
+      text: "Ha iniciado sesión, pero todavía no forma parte de ninguna organización.",
+      sourceHash: "845358c5ef5eeb17d6ed0b881d90b4d06026596d0b0e51155c40ad51040f552f",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    MembershipChanged: modelEntry({
+      text: "Su pertenencia ha cambiado. Vuelva a cargar esta página.",
+      sourceHash: "d13e7d2ef91d7789842daf0ac3c9367ce45450c53e3fc41162df423235b42d84",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    MembershipEnded: modelEntry({
+      text: "Ya no es miembro de esa organización.",
+      sourceHash: "542b0fa0a30342d66862a8ca0e89ad1547598278ff477d4450f094a7786a00b9",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    AnotherMember: modelEntry({
+      text: "Esta página se abrió para otra persona distinta de la que ha iniciado sesión ahora. Vuelva a cargar la página.",
+      sourceHash: "df4276f998ac403e48f27d319d9eb32fefc31b2f1462f2c6bc7747613ca1a8d9",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    CrossSite: modelEntry({
+      text: "Esta solicitud llegó desde otro sitio, así que se rechazó. Abra la propia aplicación e inténtelo de nuevo allí.",
+      sourceHash: "af568948fca7aece56e0996c9dadbcd4cd9757a0d7b54de72493ac469cbf4679",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    TooOften: modelEntry({
+      text: "Demasiados intentos desde esta dirección. Espere un minuto y vuelva a intentarlo.",
+      sourceHash: "3825c7cf97b4836997897a4a9d033da7dae63a66da800721810fe52dd09af252",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    MemberRole: modelEntry({
+      text: "Tiene el rol de {$role} en {$organization}. Esto requiere el rol de {$required}: pida ayuda a un administrador de allí.",
+      sourceHash: "e243769c5430c0e2764f87e1b21a7547889e4bdc03ba0679f3f59c4ff4585e41",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    AgentRole: modelEntry({
+      text: "{$agent} actúa en su nombre con un rol máximo de {$maxRole}. Esto requiere el rol de {$required}. Hágalo usted mismo para continuar.",
+      sourceHash: "5a2b741b4164d53a53bc75ed5727707e17e7272ac1a96e15f66ddc38aebe9fdc",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    NeedsEditor: modelEntry({
+      text: "Su rol no permite esto en {$organization}. Esto requiere el rol de editor: pida ayuda a un administrador de allí.",
+      sourceHash: "0a5f4c3323687705966cd5c08d6f72079226bf0afe231a4a2cba69a5a95ac340",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    FinishUpload: modelEntry({
+      text: "Finalizar una carga en {$organization} requiere el rol de editor: pida ayuda a un administrador de allí.",
+      sourceHash: "6e79c1970311f53df5fec0b2613303c59878d92feae59dde0d2c2b1691c73668",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    })
+  },
   "es-MX": {}
 } satisfies Book<typeof AccessReason>
 export const sayAccessReason = English.words.say(accessReasons)

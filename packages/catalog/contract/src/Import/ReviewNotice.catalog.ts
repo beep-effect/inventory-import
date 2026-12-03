@@ -8,6 +8,7 @@ import * as S from "effect/Schema"
 
 import type { Book } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
+import { modelEntry } from "@beep/locale/Entry"
 
 export const ReviewNotice = S.TaggedUnion({
   DownloadRow: {},
@@ -108,7 +109,183 @@ export const reviewNotices = {
     Twin: "the row kept of two on {$row} ({$field} matched again)",
     Undo: "the undone fix of {$field} on {$row}"
   },
-  es: {},
+  es: {
+    NotSaved: modelEntry({
+      text: "Aún no guardado",
+      sourceHash: "35c5fe43950d9ac1fce4a866345f834f82d67c4c95098f76df0660c42366df1a",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Wait: modelEntry({
+      text: "Tu última decisión se mantiene en este navegador, y el servidor no la aceptó. Guardar de nuevo la envía ahora; si alguien decidió esa fila mientras tanto, la revisión te pregunta cuál prevalece.",
+      sourceHash: "bfe4164ba1f1150a25f4acb3b8fc30df679d702e5914351b9f9339fcc9eb5df3",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    SaveAgain: modelEntry({
+      text: "Guardar de nuevo",
+      sourceHash: "27f55b968fcd83667b57567566fc6ad99cd9e1ff2909d03415bb0fa55311790f",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Another: modelEntry({
+      text: "No guardado: otra persona tiene la sesión iniciada",
+      sourceHash: "57d9bba6f89545d721bd8a597747132c8bf4afaf2446b7888192fdb64529c59a",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Nobody: modelEntry({
+      text: "No guardado: cerraste sesión",
+      sourceHash: "8050718632f7367271739045605294446aea261ac7c2d72478fe09c04c587b86",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    HeldForYou: modelEntry({
+      text: "Tu última decisión se mantiene en este navegador para ti, y no se envió como ellos. Inicia sesión de nuevo como tú en esta pestaña; después, Guardar de nuevo la envía.",
+      sourceHash: "a9488234a7fa522c3094a4b32876f095e97673573a19880032f7f51ef87cf803",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    HeldHere: modelEntry({
+      text: "Tu última decisión se mantiene en este navegador. Inicia sesión de nuevo como tú en esta pestaña; después, Guardar de nuevo la envía.",
+      sourceHash: "1c150caa8f37411f27f4a28dd5263d2036c4355b4f8cd9e403e053b04d10434a",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Refused: modelEntry({
+      text: "Tu última decisión no se guardó",
+      sourceHash: "2866c7ccf6b99b835ce85c5aa0ece39e6956d8ca8ad2ee1e0f4e781edb8bfe65",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    RefusedRows: modelEntry({
+      text: "{$reason} Aparece encima de la revisión hasta que decidas esa fila de nuevo o la descartes; la revisión muestra lo que se guardó.",
+      sourceHash: "8c315af65d4ac913ddd64c7a20b0b99490ed246fb628aaab535a22c7c288ad6a",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Decided: modelEntry({
+      text: "Otra persona u otra pestaña decidió {$rows} mientras su decisión esperaba, así que no se guardó encima de la suya. La revisión de la importación le pregunta cuál se mantiene.",
+      sourceHash: "db363136ef7b162154277e7d50255a39adf706e07564bc4f5cff04a96a16aa30",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    SavedOtherwise: modelEntry({
+      text: "Lo que está guardado de {$rows} no es lo último que decidió, así que su decisión no se guardó encima. La revisión de la importación le pregunta cuál se mantiene.",
+      sourceHash: "b0c9557473d376d027d973959fe0bf257063f17fccebea780ae92ccae03b3272",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Accepted: modelEntry({
+      text: "Se volvió a emparejar la columna después de que aceptara: {$accepts}. Cada fila vuelve a mostrar su propuesta.",
+      sourceHash: "d3a03747657026a5726ce9589863f6aec3296cb7532256b3bbf1a63f320ca72b",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Decisions: modelEntry({
+      text: "Se volvió a emparejar una columna después de que decidiera: {$accepts}. Cada fila muestra lo que lee ahora, para que vuelva a decidir.",
+      sourceHash: "2f78274f2d2aed2ab02768fa5731d91f99bad49b3a15bcbe11abf0577ff1726f",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    DecidedTitle: modelEntry({
+      text: ".input {$count :integer useGrouping=never}\n.match $count\n1 {{Se decidió 1 fila desde entonces}}\n* {{Se decidieron {$count} filas desde entonces}}",
+      sourceHash: "e759e1bd1a9d2caed3055e6a008a884a6d175c020bc659e875e01a5fea8b874c",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    SavedTitle: modelEntry({
+      text: ".input {$count :integer useGrouping=never}\n.match $count\n1 {{1 fila no se guardó}}\n* {{{$count} filas no se guardaron}}",
+      sourceHash: "05964f183e1308403cdf25648d8adb9a6eb65b291fad074225e0f81b58bc6267",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    AcceptTitle: modelEntry({
+      text: ".input {$count :integer useGrouping=never}\n.match $count\n1 {{Se revocó una aceptación}}\n* {{Se revocaron {$count} aceptaciones}}",
+      sourceHash: "7a6641d214c8a6adf2354f78fe4748d0f36ce677b0aadd3ff23a669ff5686b76",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    DecisionTitle: modelEntry({
+      text: ".input {$count :integer useGrouping=never}\n.match $count\n1 {{Se revocó una decisión}}\n* {{Se revocaron {$count} decisiones}}",
+      sourceHash: "61f4ec536645e5af97e0de0d3544d021c95394cd2a82b333f209441bd5e2c4f8",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    OutlivedTitle: modelEntry({
+      text: ".input {$count :integer useGrouping=never}\n.match $count\n1 {{1 decisión suya no formaba parte de esta importación}}\n* {{{$count} decisiones suyas no formaban parte de esta importación}}",
+      sourceHash: "e3e5183f7dfd3ac2b322c5c4290a820fff12bbecb3d21ef4aead3c59743c5df9",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Outlived: modelEntry({
+      text: ".input {$count :integer useGrouping=never}\n.match $count\n1 {{La importación se confirmó y se volvió a abrir antes de guardarse, así que no se envió: {$named}. La revisión muestra la importación tal como está ahora.}}\n* {{Las importaciones se confirmaron y se volvieron a abrir antes de guardarse, así que no se enviaron: {$named}. La revisión muestra la importación tal como está ahora.}}",
+      sourceHash: "8c9f00a99018e304c974ecde1affa95f54c621825e01878c7ece1b0a4900c707",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Accept: modelEntry({
+      text: "{$field} en {$row}",
+      sourceHash: "6766709de80debf5fd5b2f259a12e192d4a6d0a1d539b7c74a56062e674c546c",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Stored: modelEntry({
+      text: "la decisión de conservar o reemplazar en {$row} ({$field} se emparejó de nuevo)",
+      sourceHash: "8cc8a91adcde7a4cf504bc35687de23989d2154cca6486bbd89016c9d10f95d2",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Twin: modelEntry({
+      text: "la fila que se conservó de dos en {$row} ({$field} volvió a coincidir)",
+      sourceHash: "ec9bc2177d644b39ee60044780ed02197edba37115aa3df05e69cae8d88edf95",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Undo: modelEntry({
+      text: "la corrección deshecha de {$field} en {$row}",
+      sourceHash: "3470e06a768e64370a42d025700e543889a3d3cfce0627d1b5032ecd700f4b8a",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    DownloadRow: modelEntry({
+      text: "Fila",
+      sourceHash: "95110d74c4c009126c967cac38ab0454d73e337c4fdafc280c04f67e66e5fe95",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    DownloadReason: modelEntry({
+      text: "Por qué no se importó",
+      sourceHash: "3c9cc121c7c8f726404a3e402c5437616bc7cc997df2b42e9731fa6b20cfff77",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    })
+  },
   "es-MX": {}
 } satisfies Book<typeof ReviewNotice>
 

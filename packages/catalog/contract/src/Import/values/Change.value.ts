@@ -12,6 +12,7 @@ import * as Tuple from "effect/Tuple"
 
 import type { Book, Catalog } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
+import { modelEntry } from "@beep/locale/Entry"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
@@ -163,9 +164,34 @@ export declare namespace ChangeHowWords {
 }
 
 /** The wording shared by the activity view and the stored change. */
-export const changeHowBook = { cases: ChangeHow, en: changeHowWords, es: {}, "es-MX": {} } satisfies Book<
-  typeof ChangeHow
->
+export const changeHowBook = {
+  cases: ChangeHow,
+  en: changeHowWords,
+  es: {
+    AppliedByRule: modelEntry({
+      text: "aplicado por una regla",
+      sourceHash: "d1c923e2bbb1f229312db3236417f3b8137144c2f5f8a10d84d68406d8709f80",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    AcceptedProposal: modelEntry({
+      text: "aceptó una propuesta",
+      sourceHash: "86e88be1987754de134cd0986097d49a80588d9b253e47f76161fd96f03d909b",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Typed: modelEntry({
+      text: "escribió o eligió un valor",
+      sourceHash: "f53c26e351740d2eb3c93f85957c625c2a3c82c151686f49e90a7401516c1d12",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    })
+  },
+  "es-MX": {}
+} satisfies Book<typeof ChangeHow>
 export const sayChangeHow = English.words.say(changeHowBook)
 
 /** A change as the columns of `importChange` store it; `basis` and `confidence` are null for a typed value. */

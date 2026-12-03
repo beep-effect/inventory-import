@@ -182,6 +182,13 @@ const groups = {
       Effect.promise(() => import("./commands/Hook/Hook.command.ts")),
       ({ hookCommand }) => alone(hookCommand)(call)
     ),
+  i18n: (call: Call) =>
+    withRepo(
+      Effect.flatMap(
+        Effect.promise(() => import("./commands/I18n/I18n.command.ts")),
+        ({ i18nCommand }) => alone(i18nCommand)(call)
+      )
+    ),
   infra: (call: Call) =>
     Effect.flatMap(
       Effect.all(

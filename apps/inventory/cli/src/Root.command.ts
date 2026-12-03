@@ -15,6 +15,7 @@ import { authCommand } from "./commands/Auth/Auth.command.ts"
 import { buildCommand } from "./commands/Build/Build.command.ts"
 import { dbCommand } from "./commands/Db/Db.command.ts"
 import { devCommand } from "./commands/Dev/Dev.command.ts"
+import { i18nCommand } from "./commands/I18n/I18n.command.ts"
 import { journeyCommand } from "./commands/Journey/Journey.command.ts"
 import { lighthouseCommand } from "./commands/Lighthouse/Lighthouse.command.ts"
 import { parityCommand } from "./commands/Parity/Record.command.ts"
@@ -38,6 +39,7 @@ export const rootCommand = Command.make("inventory").pipe(
     buildCommand,
     parityCommand,
     lighthouseCommand,
+    i18nCommand,
     journeyCommand,
     helpTreeCommand({ root: (): Command.Command.Any => rootCommand, door })
   ])
