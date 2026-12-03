@@ -1021,29 +1021,6 @@
       ],
       "outputs": []
     },
-    // No `throw` statement is written (`beep laws throw`), read as `try:check` reads: every code file git would
-    // commit is an input, with `.gitignore`, `bun.lock` (the parser's version) and the law's own source, which names
-    // the vendored kit's folders. Left out by name: what the law does not read (`.agents`, the scratchpad, the kit's
-    // components and hooks, beep-effect's four packages and the helper's file), what is installed or built, and
-    // `.claude/worktrees`.
-    "//#throw:check": {
-      "inputs": [
-        ".gitignore",
-        "bun.lock",
-        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
-        "!**/node_modules/**",
-        "!apps/**/{dist,.wrangler,.turbo}/**",
-        "!packages/**/{dist,.turbo}/**",
-        "!.claude/worktrees/**",
-        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "!packages/foundation/ui-system/ui/src/{components,hooks}/**",
-        "!packages/foundation/primitive/types/**",
-        "!packages/foundation/modeling/{identity,schema,utils}/**",
-        "!packages/foundation/testing/test-throw/src/throwInTest.ts",
-        "packages/tooling/tool/cli/src/**"
-      ],
-      "outputs": []
-    },
     // No tracked file is one `.gitignore` names (`beep laws tracked-ignored`). What is tracked lives in git's index, not
     // in a file turbo hashes (`git rm --cached` changes nothing on disk), so the task is never cached.
     "//#tracked-ignored:check": { "cache": false },
@@ -1175,12 +1152,6 @@
         "packages/tooling/tool/cli/src/**"
       ],
       "outputs": []
-    },
-    // Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts
-    // (`beep laws words`), but in the files its ledger names.
-    "//#words:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false
     },
     // Its tests run that law with the root's own profile and the installed packages, whose deprecation notes they
     // expect word for word: the same installed manifests are inputs here. One of its tests reads the workflows GitHub

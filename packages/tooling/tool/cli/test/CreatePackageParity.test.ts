@@ -136,11 +136,16 @@ const cases: ReadonlyArray<Case> = [
     sibling: "packages/tooling/tool/cli",
     siblingFiles: {
       ".oxlintrc.json": "the CLI's own lint settings",
-      "turbo.json": "the files across the repository the CLI's own tests read, named as inputs",
+      "turbo.json": "the files across the repository the CLI's own tests read, and the laws' tasks, named as inputs",
       "vitest.slow.config.ts": "comes with the first slow test"
     },
     shellFiles: {},
-    siblingKeys: { bin: "the `beep` command", "scripts.test:slow": "comes with the first slow test" }
+    siblingKeys: {
+      bin: "the `beep` command",
+      "scripts.test:slow": "comes with the first slow test",
+      "scripts.throw:check": "a law of the check, a task of the repository CLI alone (goals/root-scripts)",
+      "scripts.words:check": "a law of the check, a task of the repository CLI alone (goals/root-scripts)"
+    }
   },
   {
     label: "ui-system review",

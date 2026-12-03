@@ -65,7 +65,7 @@ const nothingToChange = "The model found nothing in that request to change in th
 
 export const answerByRules = (input: { readonly request: ViewRequest; readonly why: string }): ViewOutcome => {
   const { request, why } = input
-  const read = readByRules({ prompt: request.prompt, columns: request.columns })
+  const read = readByRules({ prompt: request.prompt, columns: request.columns, searchable: request.searchable })
   const checked = Result.isSuccess(read)
     ? checkCommand({ changes: read.success, columns: request.columns, searchable: request.searchable })
     : read

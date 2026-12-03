@@ -125,6 +125,41 @@ export class BetterAuthRefused extends S.TaggedError<BetterAuthRefused, { readon
 ) {}
 
 /**
+ * Better Auth's browser client could not be fetched: after a deploy, the page asks for a chunk of its code that is no
+ * longer served. Not a refusal and not a bug: a screen says that a newer version is out, with Reload (decision
+ * 2026-12-01, every failure in the app's words, and a missing chunk offers Reload). `cause` is what the browser rejected
+ * the import with, kept whole for the log; it stays in the page.
+ *
+ * @category errors
+ */
+export class BetterAuthClientNotLoaded extends S.TaggedError<
+  BetterAuthClientNotLoaded,
+  { readonly brand: unique symbol }
+>($I`BetterAuthClientNotLoaded`)(
+  "BetterAuthClientNotLoaded",
+  {
+    cause: S.Defect({ includeStack: true }).pipe(
+      S.annotateKey({ description: "What the browser rejected the import of the client with" })
+    )
+  },
+  $I.annoteError<BetterAuthClientNotLoaded>("BetterAuthClientNotLoaded", {
+    description: "Better Auth's browser client could not be fetched"
+  })
+) {}
+
+/**
+ * `BetterAuthClientNotLoaded` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace BetterAuthClientNotLoaded {
+  export interface Encoded {
+    readonly _tag: "BetterAuthClientNotLoaded"
+    readonly cause: S.Json
+  }
+}
+
+/**
  * `BetterAuthRefused` on the wire.
  *
  * @category errors

@@ -263,15 +263,11 @@ const pageOf: {
   })
   const sorted = A.sort(narrowed, Order.make(compareBy(query.sorting)))
   const from = (query.page - 1) * query.perPage
-  // Stored items, already checked: not checked again.
-  return ItemPage.make(
-    {
-      data: A.take(A.drop(sorted, from), query.perPage),
-      pageCount: Math.ceil(sorted.length / query.perPage),
-      total: sorted.length
-    },
-    { disableChecks: true }
-  )
+  return ItemPage.make({
+    data: A.take(A.drop(sorted, from), query.perPage),
+    pageCount: Math.ceil(sorted.length / query.perPage),
+    total: sorted.length
+  })
 })
 
 const facetsOf = (items: ReadonlyArray<StoredItem>): ItemFacets => {

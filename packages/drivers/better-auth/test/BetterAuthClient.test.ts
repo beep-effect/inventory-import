@@ -45,13 +45,13 @@ describe("Better Auth's browser client requests", () => {
     {
       operation: "sign-in",
       path: "/sign-in/email",
-      send: (client: BetterAuthClient) => client.signIn(credentials),
+      send: (client: BetterAuthClient<never>) => client.signIn(credentials),
       decode: S.decodeEffect(S.fromJsonString(Credentials))
     },
     {
       operation: "sign-up",
       path: "/sign-up/email",
-      send: (client: BetterAuthClient) => client.signUp(account),
+      send: (client: BetterAuthClient<never>) => client.signUp(account),
       decode: S.decodeEffect(S.fromJsonString(NewAccount))
     }
   ])(

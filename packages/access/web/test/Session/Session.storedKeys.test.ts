@@ -62,6 +62,8 @@ import {
 import { changedKey } from "@inventory/access-web/Session/Session.data"
 import type { SessionFailure } from "@inventory/access-web/Session/Session.runtime"
 import { SessionUnreadable } from "@inventory/access-web/Session/Session.runtime"
+import { SessionRefused } from "@inventory/access-web/Session/values/SessionRefused.value"
+import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { beforeOwnSwitch } from "@inventory/client/Member.atoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -79,6 +81,8 @@ const auth = vi.hoisted(() => ({
   refuseSignIn: false
 }))
 const refused = BetterAuthRefused.make({ status: O.none(), sentence: O.some("Refused") })
+/** What the app says of `refused`, which came with no answer: never Better Auth's "Refused". */
+const unreached = "The server could not be reached. Check the connection and try again."
 vi.mock("@beep/better-auth/Client", () => ({
   betterAuthClient: {
     preload: Effect.void,
@@ -362,7 +366,7 @@ describe("who is signed in changed, said under inventory:signed-in-changed in th
 
   it.effect(
     "a sign-out forgets signed-in, keeps signed-out-here as yes, and says a new UUID v4 as plain text",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthRefused> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionRefused | ChunkNotLoaded> {
       const shared: Record<string, string> = { "signed-in": "yes" }
       const tab: Record<string, string> = {}
       openPage({ shared, tab })
@@ -376,7 +380,7 @@ describe("who is signed in changed, said under inventory:signed-in-changed in th
 
   it.effect(
     "signing in as another account forgets signed-out-here, and says a new value each time",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthRefused> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionRefused | ChunkNotLoaded> {
       const shared: Record<string, string> = {}
       const tab: Record<string, string> = { "signed-out-here": "yes" }
       openPage({ shared, tab })
@@ -436,7 +440,7 @@ it.effect(
 
 it.effect(
   "replaces the account even when the preliminary sign-out is refused",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthRefused> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthRefused | SessionRefused | ChunkNotLoaded> {
     openPage({ shared: {}, tab: { "signed-out-here": "yes" } })
     auth.refuseSignOut = true
     const account = { email: "dana@example.com", password: "a password" }
@@ -461,7 +465,7 @@ it.effect.each(["replacement sign-in", "sign-out"])(
     const result = yield* Effect.result(
       action === "sign-out" ? signOut : signInAs({ email: "dana@example.com", password: "a password" })
     )
-    assertFailure(result, refused)
+    assertFailure(result, SessionRefused.make({ reason: unreached }))
     expect(auth.calls).toEqual(action === "sign-out" ? ["sign-out"] : ["sign-out", "sign-in"])
     expect(shared).toEqual({ "signed-in": "yes" })
     expect(tab).toEqual({ "signed-out-here": "yes" })
@@ -471,7 +475,7 @@ it.effect.each(["replacement sign-in", "sign-out"])(
 
 it.effect(
   "a sign-in as another account refused after the sign-out went through lands signed out, and says so to the other tabs",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthRefused> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionRefused | ChunkNotLoaded> {
     const shared: Record<string, string> = { "signed-in": "yes" }
     const tab: Record<string, string> = {}
     openPage({ shared, tab })
@@ -558,7 +562,7 @@ describe("a switch of organization locks until the session answers", () => {
       const result = yield* Effect.result(
         AtomRegistry.getResult(registry, switchOrganization, { suspendOnWaiting: true })
       )
-      assertFailure(result, SwitchRefused.make({ message: "Refused" }))
+      assertFailure(result, SwitchRefused.make({ reason: unreached }))
       expect([registry.get(switching), registry.get(signedInAsked)]).toEqual([false, false])
     })
   )

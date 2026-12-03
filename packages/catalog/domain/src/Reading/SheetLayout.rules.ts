@@ -161,7 +161,7 @@ const shownInList = 3
 /** `listUpTo` with the usual three named. */
 const listOf = (items: ReadonlyArray<string>): string => listUpTo(items, shownInList)
 
-const note = (input: Parameters<typeof Note.make>[0]): Note => Note.make(input, { disableChecks: true })
+const note = (input: Parameters<typeof Note.make>[0]): Note => Note.make(input)
 
 /** How much of a cell a message quotes before it cuts the text. */
 const quotedLength = 60
@@ -247,7 +247,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
       }
     }
     const label = unnamedColumn ? `Column ${letter}` : O.isSome(before) ? `${trimmed} (column ${letter})` : trimmed
-    return Column.make({ index: offset, letter, header: text, label }, { disableChecks: true })
+    return Column.make({ index: offset, letter, header: text, label })
   })
   if (A.isReadonlyArrayNonEmpty(duplicates)) {
     notes.push(
@@ -372,7 +372,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
     const extra: Array<ExtraCell> = []
     A.forEach(row.cells, (cell, c) => {
       if ((c < firstColumn || c > lastColumn) && !CellType.is.empty(cell.type)) {
-        extra.push(ExtraCell.make({ letter: columnLetter(c), cell }, { disableChecks: true }))
+        extra.push(ExtraCell.make({ letter: columnLetter(c), cell }))
       }
     })
     if (row.cells.length < lastColumn + 1) short.push(row.rowNumber)
@@ -597,18 +597,15 @@ export const describeCsv = Effect.fn("SheetLayout.describeCsv")(function* (input
   readonly notes: ReadonlyArray<Note>
 }): Effect.fn.Return<SpreadsheetTable, FileProblem> {
   const layout = yield* layoutSheet({ fileName: input.fileName, sheetName: O.none(), grid: input.grid })
-  return SpreadsheetTable.make(
-    {
-      fileName: input.fileName,
-      kind: "csv",
-      format: CsvFormat.make({ delimiter: input.delimiter, encoding: input.encoding }),
-      headerRowNumber: layout.headerRowNumber,
-      columns: layout.columns,
-      rows: layout.rows,
-      notes: [...input.notes, ...layout.notes]
-    },
-    { disableChecks: true }
-  )
+  return SpreadsheetTable.make({
+    fileName: input.fileName,
+    kind: "csv",
+    format: CsvFormat.make({ delimiter: input.delimiter, encoding: input.encoding }),
+    headerRowNumber: layout.headerRowNumber,
+    columns: layout.columns,
+    rows: layout.rows,
+    notes: [...input.notes, ...layout.notes]
+  })
 })
 
 const filledCells = (grid: SheetGrid): number => A.reduce(grid.rows, 0, (n, row) => n + filledCount(row))
@@ -639,15 +636,12 @@ export const describeSheets = Effect.fn("SheetLayout.describeSheets")(function* 
   const entries = A.map(input.sheets, (sheet, index) => ({
     index,
     sheet,
-    summary: SheetSummary.make(
-      {
-        name: sheet.name,
-        position: index + 1,
-        visibility: sheet.visibility,
-        rowCount: sheet.rowCount
-      },
-      { disableChecks: true }
-    )
+    summary: SheetSummary.make({
+      name: sheet.name,
+      position: index + 1,
+      visibility: sheet.visibility,
+      rowCount: sheet.rowCount
+    })
   }))
   type Entry = (typeof entries)[number]
   const summaries: Array<SheetSummary> = A.map(entries, (entry) => entry.summary)
@@ -703,27 +697,24 @@ export const describeSheets = Effect.fn("SheetLayout.describeSheets")(function* 
       })
     )
   }
-  return SpreadsheetTable.make(
-    {
-      fileName: input.fileName,
-      kind: "xlsx",
-      format: WorkbookFormat.fromSheets({
-        sheets: summaries,
-        chosen: SheetChoice.make({
-          name: sheet.name,
-          position: index + 1,
-          sheetCount: input.sheets.length,
-          reason,
-          explanation
-        })
-      }),
-      headerRowNumber: layout.headerRowNumber,
-      columns: layout.columns,
-      rows: layout.rows,
-      notes: [...notes, ...layout.notes]
-    },
-    { disableChecks: true }
-  )
+  return SpreadsheetTable.make({
+    fileName: input.fileName,
+    kind: "xlsx",
+    format: WorkbookFormat.fromSheets({
+      sheets: summaries,
+      chosen: SheetChoice.make({
+        name: sheet.name,
+        position: index + 1,
+        sheetCount: input.sheets.length,
+        reason,
+        explanation
+      })
+    }),
+    headerRowNumber: layout.headerRowNumber,
+    columns: layout.columns,
+    rows: layout.rows,
+    notes: [...notes, ...layout.notes]
+  })
 })
 
 /**

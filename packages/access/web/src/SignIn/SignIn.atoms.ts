@@ -6,28 +6,30 @@
  */
 
 import * as Effect from "effect/Effect"
+import { flow } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
-import { betterAuthClient } from "@beep/better-auth/Client"
-import { BetterAuthRefused, NewOrganization } from "@beep/better-auth/ClientSchema"
+import { NewOrganization } from "@beep/better-auth/ClientSchema"
 
+import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import type { Pressable } from "@inventory/form/Form.rules"
 
 import { reportFormPress } from "../Access/AccessForms.runtime.ts"
+import { auth } from "../Access/Auth.browser.ts"
 import { withPageContext } from "../Access/PageContext.runtime.ts"
 import { organizationSlug } from "./OrganizationSlug.browser.ts"
-import { OrganizationNameField, organizationMissing } from "./SignIn.form.ts"
+import type { SignInRefused } from "./SignIn.form.ts"
+import { OrganizationNameField, organizationMissing, refusedOf } from "./SignIn.form.ts"
 import { OrganizationNameRefused } from "./values/OrganizationNameRefused.value.ts"
 import type { ShownForm } from "./values/ShownForm.value.ts"
 
-/** Fetches Better Auth's client as soon as the person reaches for the page, so the press itself does not wait. */
-export const preloadAuth = Atom.fn((_: void) =>
-  withPageContext(
-    betterAuthClient.preload.pipe(Effect.catchDefect(() => Effect.logDebug("Better Auth preload failed")))
-  )
-)
+/**
+ * Fetches Better Auth's client as soon as the person reaches for the page, so the press itself does not wait. A client
+ * that does not come is logged at Debug; the press that needs it says so, with Reload.
+ */
+export const preloadAuth = Atom.fn((_: void) => withPageContext(auth.preload))
 
 /** Which of the page's two forms is shown. */
 export const shownForm = Atom.make<ShownForm>("sign-in")
@@ -54,17 +56,20 @@ const readName = S.decodeEffect(OrganizationNameField)
 
 /**
  * Creates the first organization under the name typed, read as sign-up reads it: trimmed, and refused with "Give the
- * organization a name." when nothing is left, before anything is sent.
+ * organization a name." when nothing is left, before anything is sent. Better Auth's refusal is said in the app's
+ * sentence for its code, as sign-up's is.
  */
 const createFirstOrganization = Effect.fn("SignIn.createOrganization")(function* (sent: {
   readonly name: string
   readonly onCreated: () => void
-}): Effect.fn.Return<void, BetterAuthRefused | OrganizationNameRefused> {
+}): Effect.fn.Return<void, SignInRefused | OrganizationNameRefused | ChunkNotLoaded> {
   const name = yield* readName(sent.name).pipe(
     Effect.mapError(() => OrganizationNameRefused.make({ message: organizationMissing }))
   )
   const slug = yield* organizationSlug(name)
-  yield* betterAuthClient.createOrganization(NewOrganization.make({ name, slug }))
+  yield* auth
+    .createOrganization(NewOrganization.make({ name, slug }))
+    .pipe(Effect.catchTag("BetterAuthRefused", flow(refusedOf("create-organization"), Effect.fail)))
   yield* Effect.sync(sent.onCreated)
 })
 

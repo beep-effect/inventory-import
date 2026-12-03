@@ -14,6 +14,7 @@ import * as Atom from "effect/reactivity/Atom"
 
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import { reloadAction } from "@inventory/client/Toast.browser"
 import { noProblems } from "@inventory/form/values/Problems.value"
 import { Button } from "@inventory/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@inventory/ui/components/card"
@@ -23,7 +24,7 @@ import { Spinner } from "@inventory/ui/components/spinner"
 
 import { accountPressed, formPressed, preloadAuth, shownForm } from "./SignIn.atoms.ts"
 import { shortestPassword, signInForm, signUpForm } from "./SignIn.form.ts"
-import { membershipsOf } from "./SignIn.rules.ts"
+import { membershipsOf, reloadOffered } from "./SignIn.rules.ts"
 import { ShownForm } from "./values/ShownForm.value.ts"
 
 /** What the page takes: what the server offers on it (test accounts, sign-up), once known. */
@@ -39,6 +40,9 @@ export function SignIn(props: SignInProps) {
   const signUpBoxes = signUpForm.useForm({ initial: {}, problems: noProblems })
   const signingIn = useAtomValue(signInForm.submit, (result) => result.waiting)
   const signingUp = useAtomValue(signUpForm.submit, (result) => result.waiting)
+  // Better Auth's client did not load (a deploy replaced it): only a reload brings it, so Reload takes the button's place.
+  const reloadSignIn = useAtomValue(signInForm.submit, reloadOffered)
+  const reloadSignUp = useAtomValue(signUpForm.submit, reloadOffered)
   const sendSignIn = useAtomSet(signInForm.submit)
   const resetSignUp = useAtomSet(signUpForm.submit)
   const [pressed, setPressed] = useAtom(accountPressed)
@@ -169,9 +173,15 @@ export function SignIn(props: SignInProps) {
                     </signUpBoxes.AppField>
                     <signUpBoxes.FormProblem />
                     <Field>
-                      <signUpBoxes.SubmitButton waiting={pending} spinner={ownPress}>
-                        Create account
-                      </signUpBoxes.SubmitButton>
+                      {reloadSignUp ? (
+                        <Button type="button" onClick={reloadAction.onClick}>
+                          {reloadAction.label}
+                        </Button>
+                      ) : (
+                        <signUpBoxes.SubmitButton waiting={pending} spinner={ownPress}>
+                          Create account
+                        </signUpBoxes.SubmitButton>
+                      )}
                       {switchButton}
                     </Field>
                   </FieldGroup>
@@ -196,9 +206,15 @@ export function SignIn(props: SignInProps) {
                     </signInBoxes.AppField>
                     <signInBoxes.FormProblem />
                     <Field>
-                      <signInBoxes.SubmitButton waiting={pending} spinner={ownPress}>
-                        Sign in
-                      </signInBoxes.SubmitButton>
+                      {reloadSignIn ? (
+                        <Button type="button" onClick={reloadAction.onClick}>
+                          {reloadAction.label}
+                        </Button>
+                      ) : (
+                        <signInBoxes.SubmitButton waiting={pending} spinner={ownPress}>
+                          Sign in
+                        </signInBoxes.SubmitButton>
+                      )}
                       {switchButton}
                     </Field>
                   </FieldGroup>
