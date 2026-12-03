@@ -1,8 +1,8 @@
 ---
 type: Decision
-title: "whether the tests of services, combinators and predicates take in what catalog-domain put under them"
+title: "the tests of services, combinators and predicates take in what catalog-domain put under them"
 date: 2026-12-03
-state: open
+state: answered
 ---
 
 Raised by research [12](../research/12-the-list-on-catalog-domain.md), the first step of `doc-standard`. The
@@ -35,5 +35,11 @@ step 7's fixer, and changes no code.
     go on", and a reader looks for them beside the boolean checks; the tags as placed.
   - `programs` by the Effect form: the test stays as written, and all 8 move (`openImport` and `mayRead` fit
     `programs`' test outright; the other six do no work with a service, so `programs` takes them in instead).
-- Rationale: to be given by Benjamin's answer.
+- Answer: he was asked by dialog, with the recommended option first, and chose it each time. Question 1: "The
+  declaration decides (Recommended)". Questions 2 and 3, asked as one: "Widen both tests (Recommended)", so
+  `combinators` takes in an Effect wrapped into an Effect, and `predicates` takes in a check written as an Effect
+  that fails with a refusal. The tags as placed stand.
+- Rationale: the form decides `services`, so the tag is generated; a reader finds a wrapped Effect beside the other
+  combinators and a refusing check beside the boolean ones. Rejected: "Whatever is asked for with yield*"; "Only
+  combinators widens"; "Both go to programs".
 - Reverse: each question is a re-tag of the exports it names; the list stays thirteen values.
