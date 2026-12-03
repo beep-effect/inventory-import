@@ -29,7 +29,7 @@ A goal is work with a definition of done. Each lives in `goals/<slug>/`:
 
 A goal is created when its exploration graduates (see [explorations](../explorations/README.md)), or when Benjamin
 asks for it by name or a logged decision opens it; such a goal needs no brief, and its SPEC cites the request or the
-decision (ideal-architecture DECISIONS.md, "goals without a brief", 2026-11-29). `from:` names the exploration whose
+decision (ideal-architecture DECISIONS.md, "goals without a brief", 2026-11-29). `from:` holds a document identifier. `goals/<slug>` resolves to the goal’s SPEC and `explorations/<slug>` to the exploration’s README. `from:` names the exploration whose
 decisions the goal logs; a goal carried on from another goal may name that goal instead (`package-quality-loop`,
 `from: goals/quality`). A goal links to the exploration's research and decisions and never copies them. `rg '^status:' goals` lists where every goal stands;
 git history is the archive.

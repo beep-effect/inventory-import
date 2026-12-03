@@ -13,13 +13,14 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { DecisionFrontmatter } from "../Decisions/Decisions.schema.ts"
+import { DecisionFrontmatter, DecisionReferenceFromString } from "../Decisions/Decisions.schema.ts"
 import { Reach } from "../Laws/Reach.schema.ts"
 import {
   DocumentDay,
@@ -31,6 +32,7 @@ import {
   GoalStatus,
   PageStatus,
   Tags,
+  TextOrList,
   WordList,
   choicesSaid,
   closedFields
@@ -84,6 +86,65 @@ export declare namespace DocumentTypeName {
     | "Glossary"
 }
 
+/** The settled packet and step spellings, together with the decision reference codec. */
+export const DocumentIdentifier = S.Union([
+  S.String.check(S.isPattern(/^goals\/[a-z0-9]+(?:-[a-z0-9]+)*$/)).pipe(S.annotateKey({ description: "A goal" })),
+  S.String.check(S.isPattern(/^explorations\/[a-z0-9]+(?:-[a-z0-9]+)*$/)).pipe(
+    S.annotateKey({ description: "An exploration" })
+  ),
+  S.String.check(S.isPattern(/^goals\/[a-z0-9]+(?:-[a-z0-9]+)*#(?:0|[1-9]\d*)$/)).pipe(
+    S.annotateKey({ description: "A numbered step" })
+  ),
+  S.String.check(S.isPattern(/^(?:(?:goals|explorations)\/[^/#]+\/)?decisions\//)).pipe(
+    S.decodeTo(DecisionReferenceFromString),
+    S.annotateKey({ description: "A decision or a named part" })
+  )
+]).pipe($I.annoteSchema("DocumentIdentifier", { description: "A goal, exploration, numbered step or decision" }))
+
+/** The decoded value of `DocumentIdentifier`. */
+export type DocumentIdentifier = typeof DocumentIdentifier.Type
+
+/** The written identifier. */
+export declare namespace DocumentIdentifier {
+  export type Encoded = string
+}
+
+/** Field definitions shared by graph construction and both reports. */
+export const linkFields = [
+  {
+    name: "from",
+    schema: DocumentPath,
+    kind: "opened-from",
+    targets: ["Goal", "Exploration"],
+    inverse: "goals",
+    property: O.some("prov:wasDerivedFrom")
+  },
+  {
+    name: "goals",
+    schema: WordList,
+    kind: "goals",
+    targets: ["Goal"],
+    inverse: "opened-from",
+    property: O.none<string>()
+  },
+  {
+    name: "supersedes",
+    schema: TextOrList,
+    kind: "supersedes",
+    targets: ["Decision"],
+    inverse: "superseded_by",
+    property: O.some("dcterms:replaces")
+  },
+  {
+    name: "superseded_by",
+    schema: TextOrList,
+    kind: "superseded_by",
+    targets: ["Decision"],
+    inverse: "supersedes",
+    property: O.none<string>()
+  }
+] as const
+
 const verified = Generated.pipe(
   S.annotate({ expected: "a mapping of by (the reviewer) and at (an ISO 8601 time)" }),
   S.annotateKey({ description: "Who reviewed the page and when" }),
@@ -98,7 +159,7 @@ const tags = Tags.pipe(
   S.withConstructorDefault(Effect.succeedNone)
 )
 const from = DocumentPath.pipe(
-  S.annotateKey({ description: "The packet or goal it comes from, until links are typed" }),
+  S.annotateKey({ description: "The identifier of its exploration or goal" }),
   S.OptionFromOptionalKey,
   S.withConstructorDefault(Effect.succeedNone)
 )

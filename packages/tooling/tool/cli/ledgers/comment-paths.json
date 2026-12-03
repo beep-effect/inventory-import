@@ -47,7 +47,7 @@
   "packages/tooling/tool/cli/src/commands/Docs/CommandsPage.data.ts": 2,
   "packages/tooling/tool/cli/src/commands/Docs/CommandsPage.rules.ts": 1,
   "packages/tooling/tool/cli/src/commands/Docs/CommandsPage.schema.ts": 3,
-  "packages/tooling/tool/cli/src/commands/Docs/Corpus.schema.ts": 3,
+  "packages/tooling/tool/cli/src/commands/Docs/Corpus.schema.ts": 2,
   "packages/tooling/tool/cli/src/commands/Docs/Corpus.service.ts": 1,
   "packages/tooling/tool/cli/src/commands/Docs/Docs.command.ts": 5,
   "packages/tooling/tool/cli/src/commands/Docs/Help.schema.ts": 1,

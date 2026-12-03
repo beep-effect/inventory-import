@@ -31,8 +31,10 @@ import {
   typeOf
 } from "../src/commands/Docs/Corpus.rules.ts"
 import type { Document } from "../src/commands/Docs/Corpus.schema.ts"
-import { Frontmatter, LinkTarget } from "../src/commands/Docs/Corpus.schema.ts"
+import { Edge, FieldTarget, Frontmatter, LinkTarget } from "../src/commands/Docs/Corpus.schema.ts"
 import { CorpusLive } from "../src/commands/Docs/Corpus.service.ts"
+import { linkFields } from "../src/commands/Docs/DocumentType.schema.ts"
+import { resolveIdentifier } from "../src/commands/Docs/FieldLinks.rules.ts"
 import { docsGraph, graphFindings, graphSentence } from "../src/commands/Docs/Graph.task.ts"
 import { readBody, writtenLinks } from "../src/commands/Docs/Markdown.rules.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
@@ -456,6 +458,63 @@ describe("the corpus reader, the graph", () => {
   const read = (input: { readonly path: string; readonly text: string }): ReadonlyArray<Document> =>
     A.fromOption(documentOf({ ...input, known }))
 
+  it("keeps the kind, the packet and the first cell in the identity of a target", () => {
+    const packets = ["fallow", "merge-conflicts", "repository-acceptance"]
+    const ids = A.flatMap(packets, (slug) => [
+      { value: `goals/${slug}`, path: `goals/${slug}/SPEC.md`, type: "Goal" },
+      { value: `explorations/${slug}`, path: `explorations/${slug}/README.md`, type: "Exploration" }
+    ])
+    const decisions = A.map(["merge-conflicts", "observability"], (packet) => {
+      const value = `explorations/${packet}/decisions/2026-11-29-packet-home`
+      return { value, path: `${value}.md`, type: "Decision" }
+    })
+    const files = A.append(A.appendAll(ids, decisions), {
+      value: "goals/forms",
+      path: "goals/forms/SPEC.md",
+      type: "Goal"
+    })
+    const plan = "goals/forms/PLAN.md"
+    const documents = A.appendAll(
+      A.flatMap(files, ({ path, type }) => read({ path, text: `---\ntype: ${type}\n---\n` })),
+      read({
+        path: plan,
+        text: "---\ntype: Plan\n---\n# 8\n| # | Status |\n| --- | --- |\n| 7. The kit form | todo |\n| 0 | todo |\n| 7a. Another step | todo |\n"
+      })
+    )
+    const byPath = graphOf({ documents, unread: [] }).documents
+    const targets = ["Goal", "Exploration", "Decision", "Step"]
+    const resolve = (value: string) => resolveIdentifier({ value, byPath, targets })
+    for (const { value, path } of files)
+      expect(resolve(value)).toEqual(FieldTarget.cases.Resolved.make({ path, part: O.none(), line: O.none() }))
+    expect(resolve("goals/forms#7")).toEqual(
+      FieldTarget.cases.Resolved.make({ path: plan, part: O.some("7"), line: O.some(7) })
+    )
+    expect(resolve("goals/forms#0")).toEqual(
+      FieldTarget.cases.Resolved.make({ path: plan, part: O.some("0"), line: O.some(8) })
+    )
+    expect(resolve("goals/forms#8")).toEqual(
+      FieldTarget.cases.Missing.make({
+        reason: "goal exists but has no step 8 in goals/forms/PLAN.md"
+      })
+    )
+    expect(resolve("decisions/missing")).toEqual(
+      FieldTarget.cases.Missing.make({
+        reason: "no such decision at decisions/missing.md"
+      })
+    )
+  })
+
+  it("declares each link kind, target, inverse and published mapping", () => {
+    expect(
+      A.map(linkFields, (field) => [field.name, field.kind, field.targets, field.inverse, field.property])
+    ).toEqual([
+      ["from", "opened-from", ["Goal", "Exploration"], "goals", O.some("prov:wasDerivedFrom")],
+      ["goals", "goals", ["Goal"], "opened-from", O.none()],
+      ["supersedes", "supersedes", ["Decision"], "superseded_by", O.some("dcterms:replaces")],
+      ["superseded_by", "superseded_by", ["Decision"], "supersedes", O.none()]
+    ])
+  })
+
   it("reads a document's type, leaves a path outside the four folders out, and makes an edge of a link to a document", () => {
     const documents = A.flatten([
       read({
@@ -473,7 +532,7 @@ describe("the corpus reader, the graph", () => {
     expect(HashMap.size(graph.documents)).toBe(2)
     expect(
       A.map(
-        graph.edges,
+        A.filter(graph.edges, Edge.guards.Body),
         (edge) =>
           `${edge.from}:${edge.line} -> ${edge.to}${O.getOrElse(
             O.map(edge.anchor, (anchor) => `#${anchor}`),

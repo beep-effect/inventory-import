@@ -28,6 +28,8 @@ import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -278,6 +280,19 @@ const keyOf = (row: Row): string =>
   pipe(
     A.head(row.cells),
     O.getOrElse(() => "")
+  )
+
+/** Numbered steps in status tables, keyed by their first cell. */
+export const planSteps = (text: string): Readonly<Record<string, number>> =>
+  R.fromEntries(
+    A.flatMap(readPlan(text).tables, (table) =>
+      O.isNone(table.status)
+        ? []
+        : A.filterMap(table.rows, (row) => {
+            const number = /^(0|[1-9]\d*)(?:$|[.:](?:\s|$))/.exec(keyOf(row))?.[1]
+            return number === undefined ? Result.failVoid : Result.succeed([number, row.line] as const)
+          })
+    )
   )
 
 /** A row's cells but its status cell. */

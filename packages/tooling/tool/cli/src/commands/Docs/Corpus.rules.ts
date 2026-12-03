@@ -36,7 +36,9 @@ import {
   LinkTarget,
   UnreadDocument
 } from "./Corpus.schema.ts"
+import { fieldEdges } from "./FieldLinks.rules.ts"
 import { readBody } from "./Markdown.rules.ts"
+import { planSteps } from "./PlanChanges.check.ts"
 
 /**
  * The folder of the corpus a path is a document of: a Markdown file under `docs/`, `goals/`, `explorations/` or the
@@ -328,6 +330,7 @@ export const documentOf = (input: {
       folder,
       type: typeOf(frontmatter),
       frontmatter,
+      steps: Str.endsWith("/PLAN.md")(path) ? planSteps(text) : {},
       headings: body.headings,
       links: A.map(body.links, (link) =>
         BodyLink.make({
@@ -355,10 +358,12 @@ export const graphOf = (input: {
     documents,
     Order.mapInput(Order.String, (document: Document) => document.path)
   )
+  const byPath = HashMap.fromIterable(A.map(ordered, (document) => [document.path, document] as const))
   return DocumentGraph.make({
-    documents: HashMap.fromIterable(A.map(ordered, (document) => [document.path, document] as const)),
-    edges: A.flatMap(ordered, (document) =>
-      A.filterMap(document.links, (link) =>
+    documents: byPath,
+    edges: A.flatMap(ordered, (document): ReadonlyArray<Edge> => [
+      ...fieldEdges({ byPath, document }),
+      ...A.filterMap(document.links, (link) =>
         LinkTarget.guards.Document(link.target)
           ? Result.succeed(
               Edge.cases.Body.make({
@@ -370,7 +375,7 @@ export const graphOf = (input: {
             )
           : Result.failVoid
       )
-    ),
+    ]),
     unread: A.sort(
       input.unread,
       Order.mapInput(Order.String, (document: UnreadDocument) => document.path)

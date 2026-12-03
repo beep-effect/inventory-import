@@ -177,12 +177,37 @@ describe("docs check, whole", () => {
       expect(
         A.zipWith(A.take(out, said.length), said, (line, start) => (Str.startsWith(start)(line) ? start : line))
       ).toEqual(said)
-      expect(A.takeRight(out, 3)).toEqual([
+      expect(A.takeRight(out, 7)).toEqual([
         "docs:check OK  the frontmatter of 16 documents is a YAML mapping or absent, and their 63 links into the repository each name a path that is there",
         "docs:check OK  16 documents held to OKF 0.3: 8 in docs/, 3 in goals/, 3 in explorations/, 2 in decisions/; 5 of them an index.md or a log.md, held to the format's rule for one",
+        "field links  from: 1 value, 1 resolved",
+        "field links  goals: 0 values, 0 resolved",
+        "field links  supersedes: 0 values, 0 resolved",
+        "field links  superseded_by: 0 values, 0 resolved",
         "docs:check OK  11 documents held to the schema of their type: 1 Decision, 0 History, 3 Reference, 0 Research, 0 Plan, 1 Goal, 2 Standard, 0 Brief, 1 Exploration, 0 Capture, 0 Decisions, 2 Index, 0 Guide, 1 Note, 0 Glossary"
       ])
     })
+  )
+
+  it.effect("refuses a goal pointing at a missing exploration", () =>
+    Effect.map(run({ "goals/g/SPEC.md": Str.replace("explorations/e", "explorations/gone") }), ({ passed, err }) => {
+      expect(passed).toBe(false)
+      expect(err).toEqual([
+        "goals/g/SPEC.md:6  from: explorations/gone — no such exploration at explorations/gone/README.md; takes Goal or Exploration"
+      ])
+    })
+  )
+
+  it.effect("refuses a goal pointing at a decision", () =>
+    Effect.map(
+      run({ "goals/g/SPEC.md": Str.replace("explorations/e", "decisions/2026-12-03-a") }),
+      ({ passed, err }) => {
+        expect(passed).toBe(false)
+        expect(err).toEqual([
+          "goals/g/SPEC.md:6  from: decisions/2026-12-03-a — names a Decision; takes Goal or Exploration"
+        ])
+      }
+    )
   )
 
   it.effect("prints both diagnostics for a type typo on the generated commands page", () =>
