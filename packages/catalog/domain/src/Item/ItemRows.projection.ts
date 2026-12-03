@@ -42,8 +42,9 @@ import { WritePlace } from "./values/WritePlace.value.ts"
  *
  * **Gotchas**
  *
- * The key is read from the item's instance (`organizationOfItem`), never from the store. An instance that does not
- * read as an organization's id and a SKU's key reaches no key; `Item` is keyed by `itemKeyOf`, which makes none.
+ * The key is read from the item's instance (`organizationOfItem`), never from the store. Every event reaches a key:
+ * an instance that names no organization (`itemKeyOf` makes none) is routed under its own text, and the store dies on
+ * its write with nothing written.
  *
  * @category projections
  * @since 0.0.0
@@ -53,7 +54,7 @@ export class ItemRows extends Domain.Projection(
   {
     from: [Item],
     key: OrganizationKey,
-    keyOf: { Item: ({ source }) => O.getOrUndefined(organizationOfItem(source.id)) },
+    keyOf: { Item: ({ source }) => organizationOfItem(source.id) },
     on: [ItemCreated.Event, ItemReplaced.Event, ItemRestored.Event, ItemRemoved.Event]
   },
   { description: "Every item's stored row and the copies its replaces put aside, written from the item's events" }

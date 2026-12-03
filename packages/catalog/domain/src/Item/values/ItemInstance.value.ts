@@ -5,8 +5,9 @@
  * @packageDocumentation
  */
 
-import * as O from "effect/Option"
+import * as A from "effect/Array"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { OrganizationKey, SkuKey } from "../ItemText.schema.ts"
 
@@ -68,14 +69,13 @@ export declare namespace ItemInstanceId {
   export type Encoded = `${string}/${string}`
 }
 
-const readInstance = S.decodeUnknownOption(ItemInstanceId)
-
 /**
- * The organization an item's instance names: the text before its first `/`, read by `ItemInstanceId`. An instance
- * that does not read as an organization's id and a SKU's key names none; `itemKeyOf` never makes one.
+ * The organization an item's instance names: its text before the first `/`. The organization's id holds no `/`
+ * (`ItemInstanceId`), so for every instance `itemKeyOf` makes it is the organization `ItemInstanceId` reads. It is
+ * total, so `ItemRows` routes every event to a key: an instance with no `/` names itself, and the store, which checks
+ * that a write's item is the organization's, dies on it with nothing written.
  *
  * @category behavior
  * @since 0.0.0
  */
-export const organizationOfItem = (item: ItemInstance): O.Option<ItemInstanceId[0]> =>
-  O.map(readInstance(item), ([organizationId]) => organizationId)
+export const organizationOfItem = (item: ItemInstance): string => A.headNonEmpty(Str.split(item, "/"))

@@ -6,7 +6,6 @@
  */
 
 import { dual } from "effect/Function"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { ImportKey } from "../../values/ImportKey.id.ts"
@@ -139,6 +138,6 @@ export const isOfOrganization: {
 } = dual(
   2,
   (self: ItemRowWrite, organizationId: string): boolean =>
-    O.contains(organizationOfItem(itemOfWrite(self)), organizationId) &&
+    organizationOfItem(itemOfWrite(self)) === organizationId &&
     (!ItemRowWrite.guards.Created(self) || self.row.organizationId === organizationId)
 )
