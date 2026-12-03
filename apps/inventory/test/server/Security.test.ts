@@ -306,7 +306,8 @@ layer(App)("the API over HTTP", (it) => {
       expect(A.filter(refs, (name) => !R.has(spec.components.schemas, name))).toEqual([])
       expect(A.filter(R.keys(spec.components.schemas), Str.endsWith("Encoded"))).toEqual([])
       // Nor a numbered second copy of a schema, nor one named by its whole path: each shape is in the document once.
-      expect(A.filter(R.keys(spec.components.schemas), (name) => /_\d+$|^_beep_/.test(name))).toEqual([])
+      expect(A.filter(R.keys(spec.components.schemas), (name) => /_\d+$/.test(name))).toEqual([])
+      expect(A.filter(R.keys(spec.components.schemas), Str.startsWith("_"))).toEqual([])
       expect(
         (yield* send({ method: "GET", body: O.none(), actingAs: O.none(), headers: {}, path: "/api/v1/docs" })).status
       ).toBe(404)
