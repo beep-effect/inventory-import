@@ -19,6 +19,7 @@ import * as O from "effect/Option"
 import type { Scope } from "effect/Scope"
 
 import type { ConsistencyTimeout } from "@alchemy.run/domain"
+import type { CommandIdReused } from "@alchemy.run/domain/Command"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -120,7 +121,8 @@ describe("A column's match, through CatalogMemberApi", () => {
       | NotOpen
       | ConfirmedSince
       | MatchedSince
-      | StatusReadError,
+      | StatusReadError
+      | CommandIdReused,
       Scope
     > {
       const { asAna, asBen, commits, status } = yield* staged
@@ -160,7 +162,8 @@ describe("A column's match, through CatalogMemberApi", () => {
           readonly version: number
           readonly commits: readonly { readonly stream: string; readonly version: number }[]
         }
-      | StatusReadError,
+      | StatusReadError
+      | CommandIdReused,
       Scope
     > {
       const { asAna, asBen, commits, status } = yield* staged
@@ -193,7 +196,8 @@ describe("A column's match, through CatalogMemberApi", () => {
       | NotOpen
       | ConfirmedSince
       | MatchedSince
-      | StatusReadError,
+      | StatusReadError
+      | CommandIdReused,
       Scope
     > {
       const { asAna, commits, status } = yield* staged
@@ -224,7 +228,7 @@ describe("A column's match, through CatalogMemberApi", () => {
     "a hand pick of every column its heading already gave records nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      AlreadyStaged | ConsistencyTimeout | NotOpen | ConfirmedSince | MatchedSince | StatusReadError,
+      AlreadyStaged | ConsistencyTimeout | NotOpen | ConfirmedSince | MatchedSince | StatusReadError | CommandIdReused,
       Scope
     > {
       const { asAna, commits, status } = yield* staged

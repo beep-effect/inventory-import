@@ -9,6 +9,7 @@ import * as O from "effect/Option"
 
 import type { Identifier } from "@alchemy.run/domain/Aggregate"
 
+import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Actor, CurrentActor } from "../Actor/Actor.context.ts"
@@ -39,7 +40,13 @@ export const sweepConfirmPlan = Effect.fn("ConfirmPlanSweep.remove")(function* (
     .send(AuthorizeConfirmPlanExpiry.Command.make({ importId: candidate.importId, plan: candidate.commandId }), {
       commandId: `authorize-expiry/${candidate.commandId}`
     })
-    .pipe(Effect.provideService(CurrentActor, actor))
+    .pipe(
+      // The id is the plan's own and the command is made from the same plan, so one id never carries two inputs.
+      Effect.catchTag("CommandIdReused", () =>
+        Effect.die(Invariant.make({ message: "authorize-expiry: one plan's id was sent with two inputs" }))
+      ),
+      Effect.provideService(CurrentActor, actor)
+    )
   const { outcome } = receipt.reply
   if (AuthorizeConfirmPlanExpiry.Outcome.guards.FencedUnused(outcome)) {
     yield* plans.removeExpired(candidate)

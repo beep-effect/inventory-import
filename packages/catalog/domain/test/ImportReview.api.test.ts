@@ -26,6 +26,7 @@ import type * as Scope from "effect/Scope"
 import type { RpcClientError } from "effect/rpc/RpcClientError"
 
 import type { QueryError } from "@alchemy.run/domain/Api"
+import type { CommandIdReused } from "@alchemy.run/domain/Command"
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { vi } from "vitest"
 
@@ -401,7 +402,7 @@ describe("ImportReview, read right after the act it follows", () => {
     "a fresh import: no row decided, change 0, the staging's columns, and what it is compared against",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      AlreadyStaged | S.SchemaError | QueryError<typeof ImportReview>,
+      AlreadyStaged | S.SchemaError | QueryError<typeof ImportReview> | CommandIdReused,
       Scope.Scope
     > {
       const { asAna, receipt } = yield* staged
@@ -440,7 +441,8 @@ describe("ImportReview, read right after the act it follows", () => {
       | PutBackSince
       | NoLongerThere
       | UndoneSince
-      | QueryError<typeof ImportReview>,
+      | QueryError<typeof ImportReview>
+      | CommandIdReused,
       Scope.Scope
     > {
       const { asAna } = yield* staged
@@ -472,7 +474,8 @@ describe("ImportReview, read right after the act it follows", () => {
       | NoLongerThere
       | UndoneSince
       | StepTaken
-      | QueryError<typeof ImportReview>,
+      | QueryError<typeof ImportReview>
+      | CommandIdReused,
       Scope.Scope
     > {
       const { asAna } = yield* staged
@@ -519,7 +522,13 @@ describe("ImportReview, read right after the act it follows", () => {
     "a match: the columns at the staging and at the new matching, the place at the match",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      AlreadyStaged | NotOpen | ConfirmedSince | MatchedSince | S.SchemaError | QueryError<typeof ImportReview>,
+      | AlreadyStaged
+      | NotOpen
+      | ConfirmedSince
+      | MatchedSince
+      | S.SchemaError
+      | QueryError<typeof ImportReview>
+      | CommandIdReused,
       Scope.Scope
     > {
       const { asAna } = yield* staged
@@ -542,7 +551,7 @@ describe("ImportReview, the review it runs", () => {
     "a hand match: the choices read back from the columns, each with its matching, and the mapping",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      AlreadyStaged | NotOpen | ConfirmedSince | MatchedSince | QueryError<typeof ImportReview>,
+      AlreadyStaged | NotOpen | ConfirmedSince | MatchedSince | QueryError<typeof ImportReview> | CommandIdReused,
       Scope.Scope
     > {
       const { asAna } = yield* staged
@@ -577,7 +586,7 @@ describe("ImportReview, when a fact is past the place", () => {
     "a match and group past the place stay out of the first read",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      AlreadyStaged | S.SchemaError | QueryError<typeof ImportReview>,
+      AlreadyStaged | S.SchemaError | QueryError<typeof ImportReview> | CommandIdReused,
       Scope.Scope
     > {
       const { asAna, receipt, written } = yield* staged
@@ -611,7 +620,7 @@ describe("ImportReview, on an import the twin holds no file for", () => {
     "reads as a file of no columns: no choices, nothing to count, and no defect",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      AlreadyStaged | QueryError<typeof ImportReview>,
+      AlreadyStaged | QueryError<typeof ImportReview> | CommandIdReused,
       Scope.Scope
     > {
       const { asAna } = yield* staged
@@ -634,7 +643,7 @@ describe("ImportReview, who may read it", () => {
     "a viewer of the import's organization reads it",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      AlreadyStaged | QueryError<typeof ImportReview>,
+      AlreadyStaged | QueryError<typeof ImportReview> | CommandIdReused,
       Scope.Scope
     > {
       const { clientsAs, receipt } = yield* staged
@@ -654,7 +663,8 @@ describe("ImportReview, who may read it", () => {
       | AlreadyStaged
       | ConsistencyTimeout
       | RpcClientError
-      | StorageUnavailable,
+      | StorageUnavailable
+      | CommandIdReused,
       Scope.Scope
     > {
       const { asAna, clientsAs, remove, receipt } = yield* staged
@@ -679,7 +689,8 @@ describe("ImportReview, who may read it", () => {
       | AlreadyStaged
       | ConsistencyTimeout
       | RpcClientError
-      | StorageUnavailable,
+      | StorageUnavailable
+      | CommandIdReused,
       Scope.Scope
     > {
       const { clientsAs } = yield* staged
@@ -713,7 +724,7 @@ describe("ImportReview, when the rows do not come", () => {
     "a read after a staging the projection never handles fails ConsistencyTimeout, the staging still committed",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      AlreadyStaged | QueryError<typeof ImportReview>,
+      AlreadyStaged | QueryError<typeof ImportReview> | CommandIdReused,
       Scope.Scope
     > {
       const host = yield* hostedOn(stalled)
