@@ -1,5 +1,5 @@
 /**
- * `laws internals`, the reader of goals/public-surface: one case of each rule of docs/standards/internals.md it
+ * `laws internals`, the reader of goals/public-surface (an app's `cli/` folder is read too): one case of each rule of docs/standards/internals.md it
  * reads, what a `null` entry closes, and what it prints of a workspace and a file. It reports only, so no case fails
  * the command.
  *
@@ -46,7 +46,8 @@ const tree: Tree = {
       '    "./Secret": "./src/internal/secret.ts",',
       '    "./Gone": "./src/Gone.ts",',
       '    "./*.value": "./src/*.value.ts",',
-      '    "./index": "./src/index.ts"',
+      '    "./index": "./src/index.ts",',
+      '    "./Folder": "./src/Folder/index.ts"',
       "  }",
       "}",
       ""
@@ -69,6 +70,9 @@ const tree: Tree = {
   ),
   "packages/host/src/Loose.ts": "export const loose = 1\n",
   "packages/host/src/index.ts": 'export * from "./Thing.ts"\n',
+  "packages/host/src/Folder/index.ts": "export const folder = 1\n",
+  "packages/host/cli/src/Run.ts": 'import { closed } from "@t/lib/Closed"\nexport const run = closed\n',
+  "packages/host/cli/test/Run.test.ts": "export const ran = 1\n",
   "packages/host/src/internal/identity.ts": identity,
   "packages/host/src/internal/secret.ts": "export const secret = 1\n",
   "packages/host/src/internal/Hidden.value.ts": "export type Hidden = string\n",
@@ -86,19 +90,19 @@ describe("laws internals", () => {
       const said = yield* inTree(tree, report(everything))
       expect(said.failed).toBe(false)
       expect(printed(said)).toEqual([
-        "out: internals:check  read 3 workspaces, 12 files: 5 public, 6 internal, 1 test, 0 vendored, 0 generated",
+        "out: internals:check  read 3 workspaces, 15 files: 7 public, 6 internal, 2 test, 0 vendored, 0 generated",
         "out: internals:check  no-exports: 1",
         "out: internals:check  exported-internal: 1",
         "out: internals:check  reachable-internal: 1",
         "out: internals:check  undenied-internal: 2",
         "out: internals:check  dead-key: 1",
         "out: internals:check  stray-wildcard: 1",
-        "out: internals:check  index-key: 1",
-        "out: internals:check  barrel: 1",
+        "out: internals:check  index-key: 2",
+        "out: internals:check  barrel: 2",
         "out: internals:check  reexported-internal: 1",
         "out: internals:check  internal-type-import: 1",
         "out: internals:check  internal-cycle: 1",
-        "out: internals:check  unexported-import: 1",
+        "out: internals:check  unexported-import: 2",
         "out: internals:check  self-import: 1",
         "out: internals:check  internal-name: 1",
         "out: internals:check  nested-internal: 1",
@@ -112,10 +116,13 @@ describe("laws internals", () => {
         `out: dead-key  ${host}  ${host}/package.json:6  ./Gone names no file: ./src/Gone.ts`,
         `out: stray-wildcard  ${host}  ${host}/package.json:7  ./*.value is a pattern key, and no law reads this package's keys`,
         `out: index-key  ${host}  ${host}/package.json:8  ./index opens ./src/index.ts`,
+        `out: index-key  ${host}  ${host}/package.json:9  ./Folder opens ./src/Folder/index.ts`,
+        `out: barrel  ${host}  ${host}/src/Folder/index.ts:1  an index file`,
         `out: barrel  ${host}  ${host}/src/index.ts:1  an index file`,
         `out: reexported-internal  ${host}  ${host}/src/Thing.ts:6  re-exports from "./internal/secret.ts"`,
         `out: internal-type-import  ${host}  ${host}/src/Thing.ts:1  the type Hidden from "./internal/Hidden.value.ts"`,
         `out: internal-cycle  ${host}  ${host}/src/internal/loop.ts:1  "../Thing.ts" imports this file back`,
+        `out: unexported-import  ${host}  ${host}/cli/src/Run.ts:1  "@t/lib/Closed" is not exported`,
         `out: unexported-import  ${host}  ${host}/src/Thing.ts:4  "@t/lib/Closed" is not exported`,
         `out: self-import  ${host}  ${host}/src/Thing.ts:3  "@t/host/Thing"`,
         `out: internal-name  ${host}  ${host}/src/internal/Hidden.value.ts:1  a kind ending (.value)`,

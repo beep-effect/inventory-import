@@ -304,11 +304,11 @@ const keyLine = (input: { readonly manifest: string; readonly key: string }): nu
     onSome: (at) => linesOf(input.manifest)(at)
   })
 
-/** Whether a key opens an index: `./index`, a folder's `/index`, or `.` on an index file. */
+/** Whether a key opens an index: `./index`, a folder's `/index`, or any key whose target is an index file. */
 const isIndexKey = (input: { readonly key: string; readonly targets: ReadonlyArray<string> }): boolean =>
   input.key === "./index" || Str.endsWith("/index")(input.key)
     ? A.isReadonlyArrayNonEmpty(input.targets)
-    : input.key === "." && A.some(input.targets, (target) => stemOf(target) === "index")
+    : A.some(input.targets, (target) => stemOf(target) === "index")
 
 /** The breaks of the rules read from a workspace's `exports`. */
 const keyBreaks = (pkg: PackageRead): ReadonlyArray<Break> => {

@@ -1,6 +1,6 @@
 /**
  * `laws internals`: the reader of goals/public-surface. It reads every workspace's `exports`, every file under its
- * `src/` and `test/` and what each imports, and reports each place that breaks a rule of
+ * `src/` and `test/` (and an app's `cli/src/` and `cli/test/`) and what each imports, and reports each place that breaks a rule of
  * docs/standards/internals.md (PS-1 to PS-14) by rule, package, file and line, vendored files included: their
  * breaks go into the upstream note. It reports and refuses nothing until that goal's step 13, so every line goes to
  * standard output and the command ends well whatever it finds.
@@ -66,7 +66,11 @@ export interface InternalsOptions {
 
 const isCode = (file: string): boolean => /\.[cm]?[jt]sx?$/.test(file)
 
-const isTest = (within: string): boolean => Str.startsWith("test/")(within) || /\.test\.[cm]?tsx?$/.test(within)
+const isTest = (within: string): boolean =>
+  A.contains(Str.split("/")(within), "test") || /\.test\.[cm]?tsx?$/.test(within)
+
+/** The folders of a workspace that hold its code: its own, and those of the CLI an app keeps beside them. */
+const codeFolders = ["src", "test", "cli/src", "cli/test"]
 
 /** What a file is to its package: the first of test, generated, vendored, internal, public that fits. */
 const classOf = (input: { readonly within: string; readonly vendored: boolean }): FileClass =>
@@ -91,7 +95,7 @@ const readPackage = Effect.fn("Internals.readPackage")(function* (
   const family = O.flatMap(workspace.manifest.beep, (block) => block.family)
   const declared = O.flatMap(workspace.manifest.beep, (block) => block.layer)
   const layer = layerOf({ dir, family, layer: declared })
-  const listed = yield* Effect.forEach(["src", "test"], (folder) => repo.files(repo.join(workspace.dir, folder)), {
+  const listed = yield* Effect.forEach(codeFolders, (folder) => repo.files(repo.join(workspace.dir, folder)), {
     concurrency: 1
   })
   const files = yield* Effect.forEach(
