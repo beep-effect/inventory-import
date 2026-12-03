@@ -1006,7 +1006,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
                 // S.Class, S.TaggedClass, S.TaggedError, Model.Class, X.extend: the identifier in the first call.
                 const schemaMaker =
                   isModule(object, [schemaModule], context) && R.has(classMakers, property)
-                    ? O.some(classMakers[property])
+                    ? R.get(classMakers, property)
                     : isModule(object, [modelModule], context) && property === "Class"
                       ? O.some({ kind: "class" as const, record: 1 })
                       : property === "extend" && !isModule(object, [schemaModule], context)

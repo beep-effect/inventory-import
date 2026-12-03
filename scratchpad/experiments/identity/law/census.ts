@@ -10,6 +10,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 
 import type { DeclarationKind, Naming } from "./identityCode.ts"
 import type { FiledDeclaration, FiledFinding, PackageRead, SourceFile } from "./identityPackage.ts"
@@ -63,7 +64,7 @@ const header = (cells: ReadonlyArray<string>): ReadonlyArray<string> => [
 ]
 
 /** Whether a package is one research 02 read: a product package, `@inventory/*`. */
-const inResearchScope = (name: string): boolean => name.startsWith("@inventory/") && name !== "@inventory/patches"
+const inResearchScope = (name: string): boolean => Str.startsWith("@inventory/")(name) && name !== "@inventory/patches"
 
 /** What one run gives: each package's read, and the tables. */
 export interface Census {
