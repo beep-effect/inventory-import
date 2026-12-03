@@ -255,6 +255,21 @@
       ],
       "outputs": []
     },
+    // One graph for every package lint. Source, resolver settings and workspace exports can all change a cycle.
+    "cycles:check": {
+      "inputs": [
+        "$TURBO_ROOT$/.oxlintrc.cycles.jsonc",
+        "$TURBO_ROOT$/**/.gitignore",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,vue,svelte,astro}",
+        "$TURBO_ROOT$/**/tsconfig*.{json,jsonc}",
+        "$TURBO_ROOT$/**/package.json",
+        "!$TURBO_ROOT$/**/{node_modules,dist,.wrangler,.turbo,.scratch,.alchemy,.mutants}/**",
+        "!$TURBO_ROOT$/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        "!$TURBO_ROOT$/{.agents,.codex,.claude,scratchpad,vendor}/**"
+      ],
+      "outputs": []
+    },
     // Each `decision: <slug>` line names one decision file whose `governs:` list names it, and every `governs:`
     // entry resolves (`beep laws decision-pointers`): the decision files are inputs too.
     "decision-pointers:check": {

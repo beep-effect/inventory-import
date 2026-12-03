@@ -29,6 +29,7 @@
     "config-sync:check": "bun src/bin.main.ts config-sync --check",
     "configs:check": "bun src/bin.main.ts laws configs",
     "conflict-markers:check": "bun src/bin.main.ts laws conflict-markers",
+    "cycles:check": "bun src/bin.main.ts laws cycles",
     "decision-pointers:check": "bun src/bin.main.ts laws decision-pointers",
     "defaults:check": "bun src/bin.main.ts laws defaults",
     "deprecated:check": "bun src/bin.main.ts laws deprecated-apis",
