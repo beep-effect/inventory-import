@@ -133,7 +133,7 @@ layer(fixture, { buildPerTest: true })("D1 column match retries", (it) => {
       expect(afterBusy.value.choicesJson).toBe(readAlways.value.choicesJson)
       expect(afterFailure.value.choicesJson).toBe(readFail.value.choicesJson)
       const activity = yield* sql`SELECT detail FROM activity
-        WHERE organizationId = ${editor.organizationId} AND action = 'Matched a column'`
+        WHERE organizationId = ${editor.organizationId} AND action = 'MatchedAColumn'`
       expect(activity).toEqual([{ detail: "Matched once" }])
     })
   )

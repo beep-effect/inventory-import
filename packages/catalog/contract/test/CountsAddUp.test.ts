@@ -98,7 +98,7 @@ const facetsOfOne = (ends: {
 }) =>
   ({
     total: 1,
-    category: [{ value: "components", count: 1 }],
+    category: [{ value: "Components", count: 1 }],
     uom: [{ value: "EA", count: 1 }],
     isActive: [{ value: "true", count: 1 }],
     lotTracked: [{ value: "false", count: 1 }],

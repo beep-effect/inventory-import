@@ -122,6 +122,7 @@ const digestStocking: Record<ItemFields.Encoded["stocking"]["kind"], string> = {
   Inactive: "inactive",
   Discontinued: "discontinued"
 }
+const absentFromDigest = (): null => null
 const digestItem = (item: ItemFields.Encoded) => ({
   ...item,
   category: categoryWords[item.category],
@@ -189,8 +190,11 @@ export const digestOf = Effect.fn("Confirm.digestOf")(function* (plan: ConfirmPi
   const legacyPicture = A.map(picture, (row) => ({
     ...row,
     outcome: digestOutcome[row.outcome],
-    item: O.getOrNull(O.map(O.fromNullOr(row.item), digestItem)),
-    compared: O.getOrNull(O.map(O.fromNullOr(row.compared), ([replacement, item]) => [replacement, digestItem(item)]))
+    item: O.match(O.fromNullOr(row.item), { onNone: absentFromDigest, onSome: digestItem }),
+    compared: O.match(O.fromNullOr(row.compared), {
+      onNone: absentFromDigest,
+      onSome: ([replacement, item]) => [replacement, digestItem(item)]
+    })
   }))
   const json = yield* encodeJson(legacyPicture).pipe(
     ownValue("Confirm.digestOf: the confirm picture could not be encoded")

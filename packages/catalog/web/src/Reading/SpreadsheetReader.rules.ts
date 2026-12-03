@@ -273,7 +273,7 @@ export const readSpreadsheet = Effect.fn("Spreadsheet.read")(function* (
     ? archiveKind(bytes, fileName, (yield* loadChunk(() => import("./Xlsx.rules.ts"))).containerOf(bytes))
     : first
   const format = yield* formatOf(sniffed, fileName)
-  const limit = maxFileBytes[Str.toLowerCase(format)]
+  const limit = FileKind.match(format, { Csv: () => maxFileBytes.csv, Xlsx: () => maxFileBytes.xlsx })
   if (ByteSize.isGreaterThan(size, ByteSize.bytes(limit))) {
     const what = FileKind.match(format, { Csv: () => "CSV files", Xlsx: () => "workbooks" })
     return yield* Effect.fail(

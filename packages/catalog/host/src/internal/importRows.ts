@@ -575,7 +575,7 @@ const outcomeWithPart = (row: OutcomeRow): RowOutcome =>
     name: row.name,
     outcome: row.outcome,
     reason: row.reason,
-    decidedBy: O.contains(row.decidedBy, "person")
+    decidedBy: O.contains(row.decidedBy, DecidedByKind.Enum.Person)
       ? DecidedBy.cases.Person.make({ name: O.flatMap(row.decidedByName, S.decodeOption(DisplayName)) })
       : DecidedBy.cases.Nobody.make({})
   })

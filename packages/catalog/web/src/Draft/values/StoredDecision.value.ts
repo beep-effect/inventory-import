@@ -13,11 +13,11 @@ import { RowDecision, RowDecisionFlags } from "@inventory/catalog-contract/Impor
 
 const persisted = RowDecisionFlags.fields
 const browserFlags = S.Struct({
-  out: S.optionalKey(S.toEncoded(persisted.out)),
-  kept: S.optionalKey(S.toEncoded(persisted.kept)),
-  accepted: S.optionalKey(S.toEncoded(persisted.accepted)),
-  reverted: S.optionalKey(S.toEncoded(persisted.reverted)),
-  edits: S.optionalKey(S.toEncoded(persisted.edits)),
+  out: persisted.out.pipe(S.toEncoded, S.optionalKey),
+  kept: persisted.kept.pipe(S.toEncoded, S.optionalKey),
+  accepted: persisted.accepted.pipe(S.toEncoded, S.optionalKey),
+  reverted: persisted.reverted.pipe(S.toEncoded, S.optionalKey),
+  edits: persisted.edits.pipe(S.toEncoded, S.optionalKey),
   // literal-case: read stored flags left by the earlier browser vocabulary
   stored: S.optionalKey(S.Literals(["Keep", "Replace", "keep", "replace"]))
 })
@@ -43,10 +43,13 @@ export const StoredDecision = browserFlags.pipe(
 /** The decoded value of `StoredDecision`. */
 export type StoredDecision = typeof StoredDecision.Type
 export declare namespace StoredDecision {
-  export type Encoded =
-    | (Omit<RowDecision.Encoded, "stored"> & {
-        // literal-case: read stored flags left by the earlier browser vocabulary
-        readonly stored?: "Keep" | "Replace" | "keep" | "replace"
-      })
-    | null
+  export type Encoded = {
+    readonly out?: boolean
+    readonly kept?: boolean
+    readonly accepted?: ReadonlyArray<string>
+    readonly reverted?: ReadonlyArray<string>
+    readonly edits?: { readonly [field: string]: string }
+    // literal-case: read stored flags left by the earlier browser vocabulary
+    readonly stored?: "Keep" | "Replace" | "keep" | "replace"
+  } | null
 }

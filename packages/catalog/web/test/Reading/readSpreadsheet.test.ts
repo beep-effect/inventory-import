@@ -98,7 +98,7 @@ describe("CSV", () => {
       expect(table.format).toEqual(CsvFormat.make({ delimiter: ",", encoding: "windows-1252" }))
       expect(texts(rowAt(table, 5))[1]).toBe("Round bar Ø 12 mm")
       expect(texts(rowAt(table, 6))[1]).toBe("Washer ½ inch")
-      const note = noteOf(table, "notUtf8")
+      const note = noteOf(table, "NotUtf8")
       expect(O.map(note, (n) => [n.level, n.rows])).toEqual(O.some(["warning", [5, 6]]))
     })
   )
@@ -113,7 +113,7 @@ describe("CSV", () => {
       })
       expect(table.format).toEqual(CsvFormat.make({ delimiter: ";", encoding: "utf-8" }))
       expect(texts(rowAt(table, 2))).toEqual(["BRK-040", "Steel bracket 40 mm", "Each", "120", "2,35"])
-      const delimiter = noteOf(table, "delimiter")
+      const delimiter = noteOf(table, "Delimiter")
       assertTrue(O.isSome(delimiter))
     })
   )
@@ -192,15 +192,15 @@ describe("CSV", () => {
       ])
       const kinds = A.map(table.notes, (n) => n.kind)
       expect(kinds).toEqual([
-        "duplicateHeader",
-        "emptyHeader",
-        "headerSpaces",
-        "blankRows",
-        "shortRows",
-        "extraCells",
-        "cellSpaces"
+        "DuplicateHeader",
+        "EmptyHeader",
+        "HeaderSpaces",
+        "BlankRows",
+        "ShortRows",
+        "ExtraCells",
+        "CellSpaces"
       ])
-      expect(O.map(noteOf(table, "blankRows"), (n) => n.rows)).toEqual(O.some([4]))
+      expect(O.map(noteOf(table, "BlankRows"), (n) => n.rows)).toEqual(O.some([4]))
     })
   )
 
@@ -268,7 +268,7 @@ describe("Workbook", () => {
       ])
       expect(table.format.chosen).toMatchObject({ name: "Items", position: 3, sheetCount: 6, reason: "mostData" })
       expect(table.format.chosen.explanation).toContain('"Bay 2" (3 rows)')
-      expect(O.map(noteOf(table, "hiddenSheets"), (n) => n.message)).toEqual(
+      expect(O.map(noteOf(table, "HiddenSheets"), (n) => n.message)).toEqual(
         O.some(
           'Hidden sheets hold data that was not read: "Lookup" (hidden, 8 rows) and "Old prices" (hidden so that only a macro can show it, 2 rows). Choose one if it holds what you meant to import.'
         )
@@ -310,13 +310,13 @@ describe("Workbook", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* messy
       expect(table.headerRowNumber).toBe(4)
-      const above = noteOf(table, "rowsAboveHeader")
+      const above = noteOf(table, "RowsAboveHeader")
       expect(O.map(above, (n) => n.message)).toEqual(
         O.some(
           'Rows 1 and 2, above the column names, were not read as data: "Stock count - Bay 4" and "Counted 4 March 2026 by the night shift".'
         )
       )
-      expect(O.map(noteOf(table, "mergedCells"), (n) => n.message)).toEqual(
+      expect(O.map(noteOf(table, "MergedCells"), (n) => n.message)).toEqual(
         O.some("Merged cells: A1:H1. Nothing was filled in.")
       )
     })
@@ -353,7 +353,7 @@ describe("Workbook", () => {
       expect(rowAt(table, 7).cells[2]).toEqual({ type: "text", text: "2000" })
       expect(rowAt(table, 7).cells[7]).toEqual({ type: "text", text: "4006381333931" })
       expect(rowAt(table, 6).cells[7]).toEqual({ type: "number", text: "123", shown: "00123" })
-      expect(O.map(noteOf(table, "leadingZeros"), (n) => n.rows)).toEqual(O.some([6]))
+      expect(O.map(noteOf(table, "LeadingZeros"), (n) => n.rows)).toEqual(O.some([6]))
     })
   )
 
@@ -365,7 +365,7 @@ describe("Workbook", () => {
       expect(rowAt(table, 6).cells[3]).toEqual({ type: "number", text: "0.3", formula: "=0.1+0.2" })
       expect(rowAt(table, 6).cells[4]).toEqual({ type: "number", text: "450", shown: "$450.00", formula: "=C6*D6" })
       expect(rowAt(table, 7).cells[4]).toEqual({ type: "number", text: "123456789012346000", shown: "1.23457E+17" })
-      expect(O.map(noteOf(table, "longNumbers"), (n) => n.rows)).toEqual(O.some([7]))
+      expect(O.map(noteOf(table, "LongNumbers"), (n) => n.rows)).toEqual(O.some([7]))
     })
   )
 
@@ -374,7 +374,7 @@ describe("Workbook", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* messy
       expect(rowAt(table, 5).cells[4]).toEqual({ type: "number", text: "1500", shown: "$1,500.00", formula: "=C5*D5" })
-      expect(O.map(noteOf(table, "formulas"), (n) => n.message)).toEqual(
+      expect(O.map(noteOf(table, "Formulas"), (n) => n.message)).toEqual(
         O.some("9 cells hold formulas (columns C, D and E); the result saved in the file was read.")
       )
     })
@@ -386,7 +386,7 @@ describe("Workbook", () => {
       const table = yield* messy
       expect(rowAt(table, 8).cells[2]).toEqual({ type: "error", text: "#N/A", formula: "=NA()" })
       expect(rowAt(table, 8).cells[4]).toEqual({ type: "error", text: "#DIV/0!", formula: "=C8/0" })
-      expect(O.map(noteOf(table, "errorCells"), (n) => [n.level, n.rows])).toEqual(O.some(["warning", [8]]))
+      expect(O.map(noteOf(table, "ErrorCells"), (n) => [n.level, n.rows])).toEqual(O.some(["warning", [8]]))
     })
   )
 
@@ -395,7 +395,7 @@ describe("Workbook", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* messy
       expect(rowNumbers(table)).toEqual([5, 6, 7, 8, 10, 11, 12])
-      expect(O.map(noteOf(table, "blankRows"), (n) => n.rows)).toEqual(O.some([9]))
+      expect(O.map(noteOf(table, "BlankRows"), (n) => n.rows)).toEqual(O.some([9]))
     })
   )
 
@@ -404,7 +404,7 @@ describe("Workbook", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* messy
       expect(rowAt(table, 10).hidden).toBe(true)
-      expect(O.map(noteOf(table, "hiddenRows"), (n) => n.rows)).toEqual(O.some([10]))
+      expect(O.map(noteOf(table, "HiddenRows"), (n) => n.rows)).toEqual(O.some([10]))
     })
   )
 
@@ -413,8 +413,8 @@ describe("Workbook", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* messy
       expect(texts(rowAt(table, 12))[0]).toBe("Total")
-      expect(O.map(noteOf(table, "totalRow"), (n) => n.rows)).toEqual(O.some([12]))
-      expect(O.map(noteOf(table, "secondTable"), (n) => [n.level, n.rows])).toEqual(O.some(["warning", [15, 16, 17]]))
+      expect(O.map(noteOf(table, "TotalRow"), (n) => n.rows)).toEqual(O.some([12]))
+      expect(O.map(noteOf(table, "SecondTable"), (n) => [n.level, n.rows])).toEqual(O.some(["warning", [15, 16, 17]]))
     })
   )
 
@@ -585,7 +585,7 @@ describe("A file whose name lies about its content", () => {
         file: fixture("sheets.xlsx", "items.csv")
       })
       expect(table.kind).toBe("xlsx")
-      expect(O.map(noteOf(table, "wrongExtension"), (n) => n.message)).toEqual(
+      expect(O.map(noteOf(table, "WrongExtension"), (n) => n.message)).toEqual(
         O.some('The file is named ".csv" but holds an Excel workbook; it was read as .xlsx.')
       )
     })
@@ -600,7 +600,7 @@ describe("A file whose name lies about its content", () => {
         file: fixture("utf8-bom.csv", "items.xlsx")
       })
       expect(table.kind).toBe("csv")
-      const wrongExtension = noteOf(table, "wrongExtension")
+      const wrongExtension = noteOf(table, "WrongExtension")
       assertTrue(O.isSome(wrongExtension))
     })
   )

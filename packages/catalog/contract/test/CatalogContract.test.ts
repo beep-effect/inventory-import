@@ -291,7 +291,7 @@ describe("a stored suggestion", () => {
 
     const category = {
       kind: "Category",
-      to: "components",
+      to: "Components",
       file: FileCells.make({ ...file, category: "coils" })
     } as const
     expect(suggestionFits(category)).toBe(true)
@@ -357,8 +357,8 @@ describe("stored change provenance", () => {
     const typedRow = changeToStored(typed)
     expect(typedRow).toMatchObject({
       how: "Typed",
-      source: "person",
-      decidedBy: "person",
+      source: "Person",
+      decidedBy: "Person",
       basis: O.none(),
       confidence: O.none()
     })
@@ -368,8 +368,8 @@ describe("stored change provenance", () => {
     const modelRow = changeToStored(model)
     const evidence = { basis: O.some("The unit is written as BX."), confidence: O.some("High") }
     expect(appliedRow).toMatchObject({ ...evidence, how: "AppliedByRule", source: "Rule", decidedBy: "Rule" })
-    expect(ruleRow).toMatchObject({ ...evidence, how: "AcceptedProposal", source: "Rule", decidedBy: "person" })
-    expect(modelRow).toMatchObject({ ...evidence, how: "AcceptedProposal", source: "Model", decidedBy: "person" })
+    expect(ruleRow).toMatchObject({ ...evidence, how: "AcceptedProposal", source: "Rule", decidedBy: "Person" })
+    expect(modelRow).toMatchObject({ ...evidence, how: "AcceptedProposal", source: "Model", decidedBy: "Person" })
     expect(changeFromStored(appliedRow)).toEqual(applied)
     expect(changeFromStored(ruleRow)).toEqual(rule)
     expect(changeFromStored(modelRow)).toEqual(model)

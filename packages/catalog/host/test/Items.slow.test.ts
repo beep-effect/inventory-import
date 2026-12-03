@@ -394,8 +394,8 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       expect(stored).toEqual({
         total: 4,
         category: [
-          { value: "components", count: 2 },
-          { value: "supplies", count: 2 }
+          { value: "Components", count: 2 },
+          { value: "Supplies", count: 2 }
         ],
         uom: [
           { value: "BX", count: 1 },
@@ -456,7 +456,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       const stored = A.findFirst(final, (item) => item.id === original.id)
       expect(stored).toEqual(O.some(edited))
       const activity = yield* sql`SELECT detail FROM activity WHERE organizationId = ${editor.organizationId}
-       AND action = 'Edited an item'`
+       AND action = 'EditedAnItem'`
       expect(activity).toEqual([{ detail: "ABC-0002 Steel Bracket, checked" }])
     })
   )
@@ -508,7 +508,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       const after = yield* items.list()
       assertNone(A.findFirst(after, (item) => item.id === id))
       const edits = yield* sql`SELECT detail FROM activity WHERE organizationId = ${editor.organizationId}
-        AND action = 'Edited an item' AND detail LIKE 'ABC-0005 %'`
+        AND action = 'EditedAnItem' AND detail LIKE 'ABC-0005 %'`
       expect(edits).toEqual([])
     })
   )

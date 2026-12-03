@@ -161,7 +161,7 @@ const batchColumns = {
   id: ConfirmId,
   confirmedByName: S.String,
   confirmedAt: Instant,
-  Created: S.Int,
+  created: S.Int,
   updated: S.Int,
   already: S.Int,
   notImported: S.Int,
@@ -193,7 +193,7 @@ class BatchRow extends S.Opaque<BatchRow, { readonly brand: unique symbol }>()(
             batchId: row.id,
             by: row.confirmedByName,
             at: row.confirmedAt,
-            created: row.Created,
+            created: row.created,
             updated: row.updated,
             already: row.already,
             notImported: row.notImported
