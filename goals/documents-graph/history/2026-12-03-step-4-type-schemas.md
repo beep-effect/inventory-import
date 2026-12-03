@@ -309,3 +309,10 @@ Answer and frontmatter are intact pending the owner's resolution.
 Main then incorporated the who-chose branch in `3ae21d4f68e1b4b6827897a00aaf070bedd6c797`.
 After merging that revision, both generated pages were current (434 command rows and 65 module kinds).
 At 16:15:04 UTC the real-tree check repeated the same census and the same single who-chose refusal.
+
+The changed-workspace run passed 79 of 82 tasks, including all 2,505 CLI tests in 167 files.
+The dual-function and tagged-constructor laws found two issues in the new test fixtures. Both laws
+passed individually after the corrections. The third failure was the protected decision above.
+Main advanced during that run to `8c7c423de17e965490fbcf2db9d9bc3be67cdf49`, sharing the CLI ending.
+Its merge added no corpus documents. At 16:25:01 UTC the real-tree command again held all 1,296 typed
+documents and refused only the branch-only decision's missing fields.
