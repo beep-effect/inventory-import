@@ -28,7 +28,7 @@ A step's own census corrects them.
 | 7. The shared browser package | `create-package` learns the foundation kind `browser`; the package is made, `@beep/browser`; the DOM and storage helpers, the page runtime and `perKey` move in; the three `browser.ts` copies and the kit's `PageRuntime.ts` go | The app installs one page runtime. Seen on screen: the app loads, a table sorts, a theme change is kept after a reload | done [the package](history/2026-11-30-step-7-the-shared-browser-package.md) |
 | 8. The kit's house files, and the form package | 24 files: 7 move, 7 split, the endings of the batch; `Skeletons` splits, the review's and the upload's skeletons leave the kit; 4 hooks nothing calls are deleted; pattern keys | Seen on screen: the loading page of each screen, with the network held | done [the kit and the form](history/2026-12-01-step-8-the-kit-and-the-form.md) |
 | 9. The client | 18 files, flat: 7 split, the factories to `.runtime.ts`, `SayError` in three files; about 152 import lines elsewhere change | The tests; seen on screen: a refused save says its words | done [the client](history/2026-12-01-step-9-the-client.md) |
-| 10. The review region | 45 files into seven module folders; the two re-export files become values and rules files; `parts.tsx` splits; `onState` and `onAct` renamed | The tests; seen on screen: the review at desk and phone width, a decision, undo | todo |
+| 10. The review region | 45 files into seven module folders; the two re-export files become values and rules files; `parts.tsx` splits; `onState` and `onAct` renamed | The tests; seen on screen: the review at desk and phone width, a decision, undo | done [the review region](history/2026-12-01-step-10-the-review-region.md) |
 | 11. `packages/access/web` | Five module folders; People and Session split. After step 4 of the forms goal | Seen on screen: sign in, the People page, add a person | todo |
 | 12. `packages/catalog/web` | Eleven module folders in the thirteen steps of research 05, the reader first; the draft machine a rename, the upload and the item editor rewritten to `update`. After steps 5 and 6 of the forms goal | Each step seen on screen as research 05 says; an upload on a cold dev server and in a build | todo |
 | 13. The app's web folder | `Shell/`, `Activity/`, `Gallery/` and the rest; `lib/`, `components/` and `pages/` go | Seen on screen: every page reached from the sidebar | todo |
@@ -64,9 +64,14 @@ side by side: each adds its script, its turbo task and its command where its nam
 
 ## Current blocker
 
-Step 10 (the review region) is being built: step 4 of `goals/schema-and-unions` has merged and no open pull request
-touches `packages/review`. Step 12 (`packages/catalog/web`) waits on the Alchemy domain uptake, which is moving its
-write side. A step that needs a screen check asks Benjamin for a dev server.
+Step 11 (`packages/access/web`) is being built: pull request 530 has merged and no open pull request touches the
+package. Step 12 (`packages/catalog/web`) waits on the Alchemy domain uptake, which is moving its write side. A step
+that needs a screen check asks Benjamin for a dev server.
+
+Step 10 is done, with pull request 655: the review region is seven module folders and keeps four ledgers (`test-asserts`,
+`test-bodies`, `unchecked`, `unsafe-asserts`). Seen on its dev server and the same on `main`, left for Benjamin: every press on the review
+shows the toast "Updated with what changed on another screen" with one screen open, and on plain Vite an import made
+before the dev server restarts stays on the review's loading skeleton.
 
 Steps 8 and 9 are done, with pull requests 487 and 551: the kit and the form package have no ledger left, and the
 client keeps only its two test ledgers. Four answers of the night of 2026-12-01 wait for Benjamin to confirm, each
