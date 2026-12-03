@@ -2,10 +2,10 @@
 type: Exploration
 title: Knowledge format
 description: Which standard the repository's documents follow (Open Knowledge Format today), whether goals and explorations join docs as connected data, and how the repository gets a structured glossary and taxonomy.
-status: active
-stage: shape
-next: The fourth round goes to Benjamin (what from means, the defects on main, how the work is cut into goals); then the brief.
-goals: []
+status: graduated
+stage: graduated
+next: A session starts documents-graph at its step 1, the corpus reader, which changes no document; decisions-frozen and terms wait on its steps 1 and 5.
+goals: [documents-graph, decisions-frozen, terms]
 ---
 
 # Knowledge format
@@ -41,9 +41,22 @@ count and how it was made.
 - Under `packages/` and `apps/`, 266 files cite a `goals/` or `explorations/` path 582 times, mostly a comment
   naming the decision a line follows.
 
+## Goals
+
+Graduated on 2026-12-03 from [the brief](BRIEF.md), which Benjamin signed that day
+([decision](decisions/2026-12-03-the-brief-matches.md)). All three came from the brief.
+
+| Goal | What it is | Waits on |
+| --- | --- | --- |
+| [documents-graph](../../goals/documents-graph/SPEC.md) | The four folders read as one checked graph: a schema per type, typed links, identifiers, questions | nothing |
+| [decisions-frozen](../../goals/decisions-frozen/SPEC.md) | A decision cannot change once answered; supersession and confirmation are new files | `documents-graph` 1 |
+| [terms](../../goals/terms/SPEC.md) | One file a term, the glossary page generated | `documents-graph` 5 |
+
+The defects the research found on `main` are fixed apart from this packet, in pull request 799.
+
 ## What is decided
 
-Twelve answers, 2026-12-03, each a file in `decisions/`:
+Seventeen answers, 2026-12-03, each a file in `decisions/`:
 
 - The standard must give a shape per type, typed checked links, terms with identifiers, and questions over the
   graph.
@@ -63,21 +76,21 @@ Twelve answers, 2026-12-03, each a file in `decisions/`:
   old one with `superseded_by:`.
 - The bundles move to OKF 0.3 with plain key names; the conformance check becomes our own, with a real YAML parse,
   and the vendored Bash validator goes.
+- The work is three goals in order: `documents-graph`, `decisions-frozen`, `terms`.
+- `from:` is a typed link on goals only; a carried goal adds `carriedFrom:`; elsewhere it is dropped or becomes
+  `about:`.
+- A packet's goals are printed by a command; its hand-written `goals:` list and Goals table go, which amends
+  "goals without a brief".
+- The defects on `main` are fixed now, in a pull request of their own.
+- The brief matches.
 
 ## Open questions
 
-For the fourth round, before the brief:
-
-- What `from:` means on a file that is not a goal, how a carried goal records its origin, and what a reader on
-  GitHub sees in place of a packet's hand-written `goals:` list.
-- What happens to the defects found on `main` (six broken links, eleven goals missing from one packet's list;
-  the twelve frontmatter blocks are fixed by the OKF 0.3 decision), and whether they wait for the goal.
-- How the work is cut into goals and in what order, and whether a trial comes first.
-
-Left to the goals, each Benjamin's when a goal reaches it: whether the root `decisions/` fall under the freeze; how
-his confirmation of a delegated choice is recorded; whether who chose and what was recommended become fields;
-whether a root decision must say what it decides; the fields of a `Term`; whether our statuses change for OKF
-0.3's three.
+None blocks the first goal. Deferred, each Benjamin's when its step is reached, and listed with its step in
+[the brief matches](decisions/2026-12-03-the-brief-matches.md): which of the 27 types stay; the frozen log whose
+frontmatter does not parse; the exploration each carried goal names; what a root decision may decide; our statuses
+under OKF 0.3; whether the root `decisions/` are frozen; who-chose fields and confirmations; the fields of a
+`Term` and the wording of each working word.
 
 ## Trail
 
@@ -93,3 +106,6 @@ whether a root decision must say what it decides; the fields of a `Term`; whethe
   the identifier.
 - 2026-12-03: four more answered in a third round: a term is a file, no RDF until needed, a decision is frozen
   once answered, OKF 0.3 with plain key names and a check of our own.
+- 2026-12-03: a fourth round answered (three goals, `from:` on goals only, a packet's goals printed, the defects
+  fixed now in pull request 799). The brief written and signed; graduated to `documents-graph`,
+  `decisions-frozen` and `terms`.

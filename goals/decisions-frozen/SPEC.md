@@ -1,0 +1,71 @@
+---
+type: Goal
+title: "decisions-frozen"
+description: "A decision cannot change once main holds it as answered: a change of mind is a new file with supersedes, a command marks the old one, and who chose and who confirmed are said in fields."
+status: active
+from: explorations/knowledge-format
+---
+
+# `decisions-frozen`
+
+Graduated from [the knowledge-format exploration](../../explorations/knowledge-format/README.md) on 2026-12-03. The
+plan is its [brief](../../explorations/knowledge-format/BRIEF.md); the sketch and what a sceptic found wrong in it
+are [research 06](../../explorations/knowledge-format/research/06-the-adhd-run.md), idea 2.
+
+## Objective
+
+A decision file says what was decided on its date and never anything else. What happened to it later (it was
+superseded, in whole or in part; Benjamin confirmed it) is a new file that points back, and the old file shows
+that it is dead to anyone who opens it.
+
+## Non-goals
+
+No hash of an Answer pinned into a citation. No decision that fails the check because a date passed or because
+another decision superseded what it cites. The eight frozen logs stay as they are, held by their hash. No backfill
+that invents an answer or a recommendation for an old file. The typed links between other documents are
+`documents-graph`'s.
+
+## Constraints
+
+- Each step is its own pull request, and `bun run check` passes on each.
+- Step 1 lands whole: the refusal, the `supersedes:` it points a writer at, the command that marks the old file
+  and the changed instructions arrive together, so no decision is ever unable to say it is dead.
+- The freeze compares with `main` where the frozen logs compare with a hash; the pull request that does it records
+  why as a decision.
+- The two values written before the freeze stay as they are: the sentence under `supersedes:` in
+  `explorations/merge-conflicts/decisions/2026-11-29-no-law-registry.md`, and the `state: superseded` of
+  `explorations/ideal-architecture/decisions/2026-11-30-plain-vite-runs-the-model-worker-beside-the-site.md`.
+- A link's target inside a frozen decision may be repaired.
+- Frontmatter is read with the YAML reader of `documents-graph` step 1; a list under a key is a list.
+
+## Acceptance
+
+- [ ] On a branch, changing the Answer of a decision `main` holds as answered fails `bun run docs:check` with the
+      file, the line and the way to supersede it; adding a key `main` lacks does not; correcting a link's target
+      does not.
+- [ ] A new decision's `supersedes:` naming a file that is not a decision fails the check; naming one part of a
+      decision is accepted.
+- [ ] `bun run beep decisions supersede` (or the name step 1 gives it) writes `superseded_by:` into the old file,
+      and the check fails when that key and the new file's `supersedes:` disagree.
+- [ ] `rg '^superseded_by:'` finds every superseded decision without running a command.
+- [ ] The test of the freeze holds fixtures for the nine edits made to decisions on `main` after they landed, and
+      refuses each.
+- [ ] Both copies of `ADR-FORMAT.md`, `explorations/README.md` and `CLAUDE.md` no longer tell a writer to edit an
+      old decision.
+- [ ] `bun run beep decisions list --against <packet>` (or the name step 2 gives it) prints the decisions taken
+      against the recommendation, with those it cannot tell listed as unknown.
+- [ ] The choices made under delegation that Benjamin has not confirmed can be printed by one command.
+
+## Open, Benjamin's
+
+Deferred by [the brief matches](../../explorations/knowledge-format/decisions/2026-12-03-the-brief-matches.md):
+whether the 80 product decisions of the root `decisions/` fall under the freeze, and what the old file's `state`
+reads once it is marked (step 1); whether who chose and what was recommended become fields (step 2); how his
+confirmation of a delegated choice is recorded (step 3).
+
+## Decisions
+
+All in [the packet's decisions](../../explorations/knowledge-format/decisions/), one file each. This goal stands on
+[a decision is frozen once answered](../../explorations/knowledge-format/decisions/2026-12-03-a-decision-is-frozen-once-answered.md)
+and [a link is written once](../../explorations/knowledge-format/decisions/2026-12-03-a-link-is-written-once-at-the-end-that-asserts-it.md).
+A step that meets a new question writes it there.
