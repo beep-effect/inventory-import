@@ -540,3 +540,17 @@ export declare namespace ModelAnswered {
     readonly usage: ModelUsage.Encoded
   }
 }
+
+/**
+ * A schema a model can answer with: an object on the wire, decoded with no services.
+ *
+ * @category models
+ */
+export type AnswerSchema = S.Codec<unknown, Record<string, unknown>, never, never>
+
+/**
+ * A structured answer and who gave it.
+ *
+ * @category models
+ */
+export type ModelAnswer<A> = { readonly value: A; readonly answered: ModelAnswered }

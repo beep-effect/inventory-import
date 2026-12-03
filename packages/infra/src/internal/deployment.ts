@@ -13,8 +13,8 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import { NonBlankSecret } from "./Secret.ts"
 import { $InfraId } from "./identity.ts"
+import { NonBlankSecret } from "./secret.ts"
 
 const $I = $InfraId.create("Deployment")
 
