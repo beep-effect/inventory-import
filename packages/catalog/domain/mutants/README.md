@@ -15,7 +15,9 @@ a helper of a row's state in `src/Row/Row.state.ts`). A check that every `decide
 `src/Import/Import.rejection.ts` (`requireOwnedImport`, `requireOpenImport`, `openImport`, `openSeenImport`) or
 `src/Review/Review.rejection.ts` (`requireRowOfImport`, `openRowReview`); its mutant is written there once for each
 command that opens through it, under that command's key and proof. A change that moves code a mutant names moves the
-mutant with it: only the nightly run applies every mutant, and one that no longer applies fails it. Each runs against its proof
+mutant with it: every run applies every mutant of the file to the package's text, the sample on each pull request
+(`mutants:sample`) included, and one that no longer applies fails the run unrun (on 2026-11-30, 26 did, and only the
+night's run of every mutant applied them). Each runs against its proof
 (`test/Import.prove.test.ts` or the decision's `test/*.prove.test.ts`) and the story files `mutants.json` names in
 `stories`: the three story files (`test/Review.story.test.ts`, `test/Group.story.test.ts`,
 `test/Item.story.test.ts`) and the Api's test

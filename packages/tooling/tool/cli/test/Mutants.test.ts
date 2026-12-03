@@ -98,10 +98,11 @@ const listed = [
   sellNegative,
   sellLabel,
   // A change no test reads: the stand-in's vitest passes it, as a gap in the tests would.
-  mutant({ key: "sell-unread", old: "count: cmd.count, label", new: "count: cmd.count + 0, label", expect: "story" }),
-  // Written against code that has changed since: its old text is no longer in the file.
-  mutant({ key: "sell-stale", old: "      if (cmd.count <= 0) return\n", new: "", expect: "rule" })
+  mutant({ key: "sell-unread", old: "count: cmd.count, label", new: "count: cmd.count + 0, label", expect: "story" })
 ]
+// Written against code that has changed since: its old text is no longer in the file. Only the files of the tests
+// about it hold it, since every run applies every mutant of its file.
+const sellStale = mutant({ key: "sell-stale", old: "      if (cmd.count <= 0) return\n", new: "", expect: "rule" })
 
 const mutantsJson = (config: MutantsFile) => {
   const encoded = S.encodeResult(S.fromJsonString(MutantsFile))(config)
@@ -135,6 +136,21 @@ const tree = {
   "vitest.shared.ts": "export const limits = {}\n",
   "tsconfig.base.json": "{}\n",
   "node_modules/vitest/vitest.mjs": "\n"
+}
+
+/** The tree, its mutants file also holding `sell-stale`, the mutant that no longer applies. */
+const withStale = {
+  ...tree,
+  "packages/shop/domain/mutants/mutants.json": mutantsJson(
+    MutantsFile.make({
+      stories: ["test/Shop.story.test.ts"],
+      sample: [
+        SampleEntry.make({ key: "sell-negative", why: "check, rule" }),
+        SampleEntry.make({ key: "sell-label", why: "field, story" })
+      ],
+      mutants: [...listed, sellStale]
+    })
+  )
 }
 
 const flags = (given: Partial<MutantsFlags>): MutantsFlags => ({
@@ -423,8 +439,7 @@ mutantTests("beep mutants <package>", (it) => {
       expect(result.said).toEqual(["out: left out, to be run apart: sell-unread"])
       expect(printed(result.report)).toEqual([
         "out: sell-negative                        Shop         check    rule   src/Shop.aggregate.ts",
-        "out: sell-label                           Shop         check    story  src/Shop.aggregate.ts",
-        "out: sell-stale                           Shop         check    rule   src/Shop.aggregate.ts"
+        "out: sell-label                           Shop         check    story  src/Shop.aggregate.ts"
       ])
       expect(result.copies).toEqual([])
     })
@@ -475,7 +490,7 @@ mutantTests("beep mutants <package>", (it) => {
   it.effect(
     "a mutant whose old text is not in the file is not run, and fails the run",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
-      const result = yield* run({ only: O.some("sell-stale") }, {})
+      const result = yield* run({ only: O.some("sell-stale") }, { files: withStale })
       expect(A.filter(result.said, Str.startsWith("out: NOT RUN"))).toEqual([
         'out: NOT RUN sell-stale: old text found 0 times after the anchors, where it must be once: "      if (cmd.count <= 0) return\\n"'
       ])
@@ -486,6 +501,20 @@ mutantTests("beep mutants <package>", (it) => {
       expect(result.tsv).toContain(
         'sell-stale\tShop\tcheck\trule\tnotapplied\tnotapplied\t#\t-\t-\told text found 0 times after the anchors, where it must be once: "      if (cmd.count <= 0) return\\n"\n'
       )
+    })
+  )
+
+  it.effect(
+    "--sample also applies every mutant it does not take: one that no longer applies fails the run unrun, and one left out to be run apart is its own run's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const sampled = yield* run({ sample: true, jobs: 1 }, { files: withStale })
+      expect(sampled.report.failed).toBe(true)
+      expect(A.filter(printed(sampled.report), Str.startsWith("err:"))).toEqual([
+        'err: FAIL sell-stale: does not apply, and this run does not take it. Change in src/Shop.aggregate.ts: "      if (cmd.count <= 0) return\\n" -> "". Ran test/Shop.prove.test.ts and the stories: old text found 0 times after the anchors, where it must be once: " if (cmd.count <= 0) return\\n"'
+      ])
+      expect(A.filter(sampled.copies, Str.includes("sell-stale"))).toEqual([])
+      const apart = yield* run({ sample: true, jobs: 1, except: "sell-stale" }, { files: withStale })
+      expect(A.filter(printed(apart.report), Str.startsWith("err:"))).toEqual([])
     })
   )
 

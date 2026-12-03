@@ -44,7 +44,7 @@ import {
   stackProviders
 } from "./Inventory.stack.ts"
 import { localSettingNames } from "./StagePlan.rules.ts"
-import { refusalsAsConfig, secretOf } from "./internal/Deployment.config.ts"
+import { refusalsAsConfig, secretOf } from "./internal/deployment.ts"
 
 /**
  * The resource whose record is kept on disk: the local database, named so in the stack (`Inventory.stack.ts`).

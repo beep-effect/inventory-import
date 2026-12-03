@@ -14,10 +14,10 @@ import * as O from "effect/Option"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as TestClock from "effect/testing/TestClock"
 
-import type { AnswerSchema, OpenRouterShape } from "@beep/openrouter/OpenRouter"
+import type { OpenRouterShape } from "@beep/openrouter/OpenRouter"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
-import type { ModelPrompt } from "@beep/openrouter/OpenRouterModel"
+import type { AnswerSchema, ModelPrompt } from "@beep/openrouter/OpenRouterModel"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 

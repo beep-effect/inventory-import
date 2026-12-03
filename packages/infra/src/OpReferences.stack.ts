@@ -27,7 +27,7 @@ import type * as Secrets from "alchemy/Secrets"
 import { Stage } from "alchemy/Stage"
 
 import { opEnvFile, ownEnvFile, referencesIn } from "./OpReferences.rules.ts"
-import { inWorkflow } from "./internal/Deployment.config.ts"
+import { inWorkflow } from "./internal/deployment.ts"
 import { $InfraId } from "./internal/identity.ts"
 
 const $I = $InfraId.create("OpReferences")

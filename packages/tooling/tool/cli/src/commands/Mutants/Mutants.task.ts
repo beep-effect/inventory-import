@@ -15,7 +15,8 @@
  *
  * A run fails (exit 1) when a mutant is held by neither, when all that is known of one is a test out of time, when
  * one is held by less than its first run found (`weaker`), when one does not apply (its old text is not found exactly
- * once after its anchors and before its end), when a run gives no result, or when the unchanged copy does not pass
+ * once after its anchors and before its end; every mutant of the file is applied, the ones the run does not take too,
+ * so a sample run fails on one that moved code left behind), when a run gives no result, or when the unchanged copy does not pass
  * (`baseline`), since every mutant would then look held.
  *
  * @packageDocumentation
@@ -1002,6 +1003,24 @@ export const mutants: {
       discard: true
     })
     const ready = A.filter(chosen, (m) => !A.some(problems, (p) => p.mutant.key === m.key))
+    // The mutants this run does not take must still apply, so a change that moves code a mutant names fails the pull
+    // request's sample, not the night's run of every mutant (on 2026-11-30, 26 of the catalog's no longer applied).
+    // One left out to be run apart is checked by its own run.
+    const aside = A.filter(file.mutants, (m) => !A.some(chosen, (c) => c.key === m.key) && !A.contains(leftOut, m.key))
+    const appliedAside = yield* Effect.forEach(
+      aside,
+      Effect.fnUntraced(function* (
+        m: Mutant
+      ): Effect.fn.Return<O.Option<{ readonly mutant: Mutant; readonly reason: string }>, RepoError> {
+        const source = yield* repo.text(repo.join(packageFolder, m.file))
+        return Result.match(applyMutant(source, m), {
+          onFailure: (reason) => O.some({ mutant: m, reason }),
+          onSuccess: () => O.none()
+        })
+      }),
+      { concurrency: 1 }
+    )
+    const strays = A.getSomes(appliedAside)
 
     const home = yield* copiesFolder(packageFolder)
     const sources = yield* copiedFiles(packageFolder)
@@ -1243,7 +1262,18 @@ export const mutants: {
       ...perTarget,
       cases.Wall.make({ took: Duration.millis(finished - started), before: loadBefore, after: loadAfter }),
       ...(A.isReadonlyArrayNonEmpty(improved) ? [cases.Improved.make({ keys: improved })] : []),
-      ...failed
+      ...failed,
+      ...A.map(strays, ({ mutant: m, reason }) =>
+        cases.Failed.make({
+          key: m.key,
+          what: "does not apply, and this run does not take it",
+          file: m.file,
+          old: m.old,
+          new: m.new,
+          proof: m.proof,
+          said: reason
+        })
+      )
     ] satisfies ReadonlyArray<MutantsFinding>
   })
 )
