@@ -26,7 +26,7 @@ import { reader } from "../../src/Reading/Reader.browser.ts"
 const entries = A.map(R.keys(import.meta.glob("../../src/**/*.main.ts")), (path) => new URL(path, import.meta.url).href)
 
 /** What a worker is told by the page: its messages, as the browser hands them. */
-type Told = (event: { readonly data: ReadMessage }) => void
+type Told = (event: { readonly data: unknown }) => void
 
 /** A worker the page started, as the browser would build it: what it was handed, asked and told, and its ends. */
 class StandInWorker {
@@ -56,6 +56,39 @@ class StandInWorker {
 const started: Array<StandInWorker> = []
 
 describe("the reader worker, started from the page", () => {
+  it.effect(
+    "keeps reading through bad progress and closes once on an invalid reply",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      Object.assign(globalThis, { Worker: StandInWorker })
+      started.length = 0
+      const file = new File(["a"], "sample.csv")
+      const reading = yield* Stream.runCollect(reader(ReadRequest.make({ file, sheet: O.none() }))).pipe(
+        Effect.forkChild({ startImmediately: true })
+      )
+      yield* Effect.repeat(Effect.yieldNow, { until: () => A.isReadonlyArrayNonEmpty(started), times: 100 })
+      const [worker] = started
+      assertDefined(worker)
+      const sent = O.map(MutableRef.get(worker.told), (tell) => {
+        tell({ data: ReadMessage.Progress({ rowsRead: 3, rowsAbout: 12, exact: false }) })
+        tell({ data: ReadMessage.Progress({ rowsRead: -1, rowsAbout: null, exact: true }) })
+        tell({ data: ReadMessage.Progress({ rowsRead: 4, rowsAbout: 10, exact: true }) })
+        tell({ data: R.remove(ReadMessage.Chunk({ seq: 0, rows: [] }), "rows") })
+        return true
+      })
+      assertSome(sent, true)
+      const messages = yield* Fiber.join(reading)
+      expect(messages).toEqual([
+        ReadMessage.Progress({ rowsRead: 3, rowsAbout: 12, exact: false }),
+        ReadMessage.Progress({ rowsRead: 3, rowsAbout: null, exact: false }),
+        ReadMessage.Progress({ rowsRead: 4, rowsAbout: 10, exact: true }),
+        ReadMessage.Crashed({
+          message: "The file reader returned an invalid response. Choose the file again.",
+          cause: []
+        })
+      ])
+      expect(MutableRef.get(worker.terminations)).toBe(1)
+    })
+  )
   it.effect(
     "is the module worker at the entry beside it, asked once, and ended with the stream on its last word",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {

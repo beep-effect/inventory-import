@@ -21,7 +21,8 @@ import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewF
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { draftOf } from "@inventory/catalog-web/Draft/Draft.atoms"
-import { Draft, emptyDraft, startAgain } from "@inventory/catalog-web/Draft/Draft.state"
+import { startAgain } from "@inventory/catalog-web/Draft/Draft.rules"
+import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
 import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
 import { importTableOf, openWorkbookOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { openImports, removeImportOf } from "@inventory/catalog-web/Import/Imports.atoms"
@@ -196,7 +197,7 @@ describe("removing an open import", () => {
         overtaken: false,
         refused: O.none()
       })
-      const waits = Draft.make({ ...emptyDraft, unsent: { "row-2": side } })
+      const waits = DraftState.State.make({ ...DraftState.initial, unsent: { "row-2": side } })
       const book = O.some(
         OpenWorkbook.make({
           file: new File([], "a.xlsx"),

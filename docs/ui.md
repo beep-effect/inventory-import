@@ -92,8 +92,7 @@ only where it means something.
 - **An atom is named for what it is**, never for being one (explorations/module-taxonomy, decisions of 2026-11-29 on
   how an atom is named and on `perKey`): no `...Atom` suffix, since the file's ending says it; a read is a noun
   (`notices`), a write an imperative verb (`dismissNotice`); a keyed atom, made with `perKey`, ends in `Of`
-  (`noticesOf(key)`), and a scoped one, made with `ScopedAtom.make`, in `Scope` (`RegionScope`). Check: `bun run
-  atom-names:check` (`bun run beep laws atom-names`) reads the exported names of every `.atoms.ts` file of the UI
+  (`noticesOf(key)`), and a scoped one, made with `ScopedAtom.make`, in `Scope` (`RegionScope`). Check: `bun run beep laws atom-names` reads the exported names of every `.atoms.ts` file of the UI
   packages and refuses a name ending in `Atom`, a `perKey` or `Atom.family` export not ending in `Of` and a
   `ScopedAtom.make` export not ending in `Scope`; review holds what it cannot read: noun against verb, and a name
   ending in `Of` that is a plain function (`lockOf`).

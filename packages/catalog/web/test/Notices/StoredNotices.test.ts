@@ -7,10 +7,13 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -30,7 +33,8 @@ import { memberOf, memberStart } from "../support/session.ts"
 
 const out = decisionFromFlags({ out: true })
 const kept = decisionFromFlags({ kept: true })
-const at = 1764400000000
+const millis = 1764400000000
+const at = DateTime.makeUnsafe(millis)
 
 // Each case, with the fields that may be left out both there and left out. Made inside each test, so a stored shape
 // that changes fails there and not where the file is loaded.
@@ -84,6 +88,13 @@ describe("a tab's notices as this browser keeps them", () => {
     expect(noticesFromText(O.some(olderFixture))).toEqual(O.some(notices()))
   })
 
+  it("keeps a fractional timestamp as whole milliseconds and drops only an unrepresentable date", () => {
+    const stored = Str.replace(noticesFixture, "1764400000000", "1764400000000.9")
+    expect(noticesText(noticesFromText(O.some(stored)))).toEqual(O.some(noticesFixture))
+    const expiredDate = Str.replace(stored, "1764400000000.9", "1e20")
+    expect(noticesFromText(O.some(expiredDate))).toEqual(O.some(A.drop(notices(), 1)))
+  })
+
   it("none is null, and reads as none", () => {
     expect(noticesText(O.none())).toEqual(O.some("null"))
     expect(noticesFromText(O.some("null"))).toEqual(O.none())
@@ -103,7 +114,7 @@ describe("a notice left for another tab", () => {
   it.effect(
     "is written under that tab's key as this text",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      yield* TestClock.setTime(at)
+      yield* TestClock.setTime(millis)
       yield* Effect.addFinalizer(() =>
         Effect.sync(() => {
           vi.unstubAllGlobals()
@@ -183,7 +194,7 @@ it("merges overlapping take-up notices in row order with the earlier filename, a
     importId: first.importId,
     fileName: O.none(),
     rows: ["row-2", "row-3"],
-    at: at + 1
+    at: DateTime.add(at, { milliseconds: 1 })
   })
   const saved = withNotice(withNotice(O.none(), first), later)
   const merged = Notice.cases.TakenUp.make({ ...later, fileName: first.fileName, rows: ["row-1", "row-2", "row-3"] })

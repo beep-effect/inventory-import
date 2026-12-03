@@ -1,10 +1,12 @@
 /**
- * The draft runtime's constants: how long a claim on a gone tab's kept rows is held.
+ * Constants used when moving a draft forward and taking up a closed tab’s rows.
  *
  * @packageDocumentation
  */
 
 import type * as Duration from "effect/Duration"
+
+import type { Intent } from "./values/Intent.value.ts"
 
 /**
  * How long a claim is kept after this tab has read and erased the entry it took. An assumption, not a guarantee: that
@@ -15,3 +17,6 @@ import type * as Duration from "effect/Duration"
  * is soon taken up again.
  */
 export const claimKept: Duration.Input = "500 millis"
+
+/** Nothing to send, refresh or announce for this part of the transition. */
+export const noIntents: ReadonlyArray<Intent> = []

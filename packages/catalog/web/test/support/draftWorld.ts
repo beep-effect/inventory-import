@@ -20,10 +20,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import type { Draft, MadeOn, RowChanges, Several } from "@inventory/catalog-web/Draft/Draft.state"
-import { DraftEvent, emptyDraft, sameDecision } from "@inventory/catalog-web/Draft/Draft.state"
+import { sameDecision } from "@inventory/catalog-web/Draft/Draft.rules"
+import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
 import { shown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
 import type { Picture } from "@inventory/catalog-web/Draft/values/Picture.value"
+import type { MadeOn, RowChanges, Several } from "@inventory/catalog-web/Draft/values/State.value"
 import type { TakenBackAt } from "@inventory/catalog-web/Draft/values/TakenBackAt.value"
 import type { Waiting } from "@inventory/catalog-web/Draft/values/Waiting.value"
 
@@ -352,7 +353,7 @@ export interface Save {
   readonly over: Several
   /** The rows that had not waited when it was sent, as the world itself recorded it (`waited`): its live presses. */
   readonly live: ReadonlyArray<string>
-  readonly answer: O.Option<Omit<Extract<DraftEvent, { readonly notApplied: unknown }>, "_tag" | "id">>
+  readonly answer: O.Option<Omit<Extract<DraftState.Message, { readonly notApplied: unknown }>, "_tag" | "id">>
 }
 
 /** One decision the person made that must be somewhere. */
@@ -364,7 +365,7 @@ interface Fact {
 
 /** The screen, the server, and what is on its way between them. */
 export interface WorldState {
-  readonly draft: Draft
+  readonly draft: DraftState.State
   readonly server: Snapshot
   /** Every state the server has been in, by revision. */
   readonly history: Record<number, Snapshot>
@@ -477,7 +478,7 @@ export const updateWorld: {
 export const start = (decisions: SavedDecisions): World => {
   const server: Snapshot = { revision: 1, decisions, open: true, confirms: 0, matchedAt: 0, takenBack: [] }
   return MutableRef.make<WorldState>({
-    draft: emptyDraft,
+    draft: DraftState.initial,
     server,
     history: { 1: server },
     everHeld: { A: [R.get(decisions, "A")], B: [R.get(decisions, "B")], C: [R.get(decisions, "C")] },

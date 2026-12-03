@@ -12,6 +12,8 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
+import { toast } from "sonner"
+
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ColumnMatch, matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -94,12 +96,15 @@ export function MatchStep(props: MatchStepProps) {
           aria-label={`File column for ${fieldLabels[entry.field]}`}
           value={O.match(matchedColumn(entry), { onNone: () => "", onSome: (column) => `${column.index}` })}
           disabled={!props.canImport || O.isNone(open) || matching}
-          onChange={(event) =>
-            match({
-              field: entry.field,
-              column: Str.isEmpty(event.target.value) ? O.none() : O.some(Number(event.target.value))
+          onChange={(event) => {
+            const selected = event.target.value
+            if (Str.isEmpty(selected)) return match({ field: entry.field, column: O.none() })
+            const column = A.findFirst(table.columns, (candidate) => String(candidate.index) === selected)
+            O.match(column, {
+              onNone: () => toast.error("Choose a column displayed in the list."),
+              onSome: (found) => match({ field: entry.field, column: O.some(found.index) })
             })
-          }
+          }}
         >
           <NativeSelectOption value="">None</NativeSelectOption>
           {A.map(table.columns, (column) => (

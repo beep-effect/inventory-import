@@ -20,9 +20,8 @@ import { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedS
 import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
-import { step } from "@inventory/catalog-web/Draft/Draft.rules"
-import type { Draft, RowChanges } from "@inventory/catalog-web/Draft/Draft.state"
-import { DraftEffect, DraftEvent, over, sameDecision } from "@inventory/catalog-web/Draft/Draft.state"
+import { over, sameDecision } from "@inventory/catalog-web/Draft/Draft.rules"
+import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
 import { linesShown, shown } from "@inventory/catalog-web/Draft/DraftHolds.rules"
 import { waiting } from "@inventory/catalog-web/Draft/DraftSends.rules"
 import { lineGroups, lineSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
@@ -31,6 +30,7 @@ import { LinePick } from "@inventory/catalog-web/Draft/values/LinePick.value"
 import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
 import { Said } from "@inventory/catalog-web/Draft/values/Said.value"
 import type { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+import type { RowChanges } from "@inventory/catalog-web/Draft/values/State.value"
 
 import type { Save, Snapshot, Value, World, WorldState, Writer } from "./draftWorld.ts"
 import { updateWorld } from "./draftWorld.ts"
@@ -299,7 +299,7 @@ export const arrive: {
   sees(world, view.decisions)
   dispatchIn(
     world,
-    DraftEvent.cases.ViewArrived.make(
+    DraftState.Message.cases.ViewArrived.make(
       {
         revision: view.revision,
         decisions: view.decisions,
@@ -382,10 +382,10 @@ const ownRows: {
 })
 
 const perform: {
-  (effect: DraftEffect): (world: World) => void
-  (world: World, effect: DraftEffect): void
-} = dual(2, (world: World, effect: DraftEffect): void =>
-  DraftEffect.match(effect, {
+  (effect: DraftState.Intent): (world: World) => void
+  (world: World, effect: DraftState.Intent): void
+} = dual(2, (world: World, effect: DraftState.Intent): void =>
+  DraftState.Intent.match(effect, {
     Say: ({ what }) => {
       updateWorld(world, { said: world.current.said + 1 })
       if (Said.guards.Outlived(what)) names(world, Named.make(what))
@@ -482,7 +482,7 @@ export const names: {
   })
 })
 
-export const elsewhere = DraftEvent.match({
+export const elsewhere = DraftState.Message.match({
   Opened: () => false,
   Left: () => false,
   TakenUp: () => true,
@@ -505,24 +505,24 @@ export const elsewhere = DraftEvent.match({
 })
 
 export const dispatchIn: {
-  (event: DraftEvent): (world: World) => void
-  (world: World, event: DraftEvent): void
-} = dual(2, (world: World, event: DraftEvent): void => {
+  (event: DraftState.Message): (world: World) => void
+  (world: World, event: DraftState.Message): void
+} = dual(2, (world: World, event: DraftState.Message): void => {
   const before = world.current.draft
-  const stepped = step(before, event)
+  const stepped = DraftState.update(before, event)
   // Whenever what the screen shows changes and the person did not do it, the region is told to start again: its own
   // state would otherwise go on saying what it said. (The first view of a visit starts the region itself.)
-  O.match(O.all([before.held, stepped.draft.held]), {
+  O.match(O.all([before.held, stepped.state.held]), {
     onNone: () => {},
     onSome: () => {
       if (
-        !DraftEvent.guards.Decided(event) &&
+        !DraftState.Message.guards.Decided(event) &&
         before.onScreen &&
-        stepped.draft.onScreen &&
-        !Eq.equals(shown(before), shown(stepped.draft))
+        stepped.state.onScreen &&
+        !Eq.equals(shown(before), shown(stepped.state))
       ) {
         expect(
-          A.some(stepped.effects, DraftEffect.guards.Restart),
+          A.some(stepped.intents, DraftState.Intent.guards.Restart),
           `what the screen shows changed without the person (${Formatter.format(event)}), and the region was not told`
         ).toBe(true)
       }
@@ -530,18 +530,18 @@ export const dispatchIn: {
   })
   // "Updated with what changed on another screen" is said only of another's change: never of a refusal, a close, the
   // person's own pick or confirm, or a draft let go while nobody looked.
-  for (const effect of stepped.effects) {
-    if (DraftEffect.guards.Restart(effect) && effect.announce) {
-      expect(elsewhere(event) && O.isSome(stepped.draft.held), `${Formatter.format(event)} was said as elsewhere`).toBe(
+  for (const effect of stepped.intents) {
+    if (DraftState.Intent.guards.Restart(effect) && effect.announce) {
+      expect(elsewhere(event) && O.isSome(stepped.state.held), `${Formatter.format(event)} was said as elsewhere`).toBe(
         true
       )
     }
   }
-  expect(stepped.draft.lastId, "an id was used twice").toBeGreaterThanOrEqual(before.lastId)
+  expect(stepped.state.lastId, "an id was used twice").toBeGreaterThanOrEqual(before.lastId)
   // The import was confirmed since the person's picks: what they promised outlived it, and is named or was part of it.
-  if (O.exists(before.confirms, (was) => O.exists(stepped.draft.confirms, (now) => now > was)))
+  if (O.exists(before.confirms, (was) => O.exists(stepped.state.confirms, (now) => now > was)))
     updateWorld(world, { promised: {} })
-  updateWorld(world, { draft: stepped.draft })
+  updateWorld(world, { draft: stepped.state })
   // A pick of a decision of hers is kept once the screen reads the server holding it, with nothing of the row waiting:
   // what anybody decides of the row after that picture is theirs to say.
   for (const [row, promise] of R.toEntries(world.current.promised)) {
@@ -576,13 +576,13 @@ export const dispatchIn: {
       })
     })
   }
-  for (const effect of stepped.effects) perform(world, effect)
+  for (const effect of stepped.intents) perform(world, effect)
   // What waits is kept in the browser as it changes, so a reload finds it.
   updateWorld(world, { kept: waiting(world.current.draft) })
 })
 
 /** The rows of the person's that wait, or are on their way. */
-export const pending = (draft: Draft): ReadonlyArray<string> => [
+export const pending = (draft: DraftState.State): ReadonlyArray<string> => [
   ...R.keys(draft.unsent),
   ...O.match(draft.flight, { onNone: A.empty, onSome: (flight) => R.keys(flight.rows) })
 ]
@@ -624,7 +624,7 @@ export const presses: {
 })
 
 /** Where the person's decisions are now: waiting, on their way, on a line, or left over to be named. */
-export const placed = (draft: Draft): ReadonlyArray<{ readonly row: string; readonly value: Value }> => {
+export const placed = (draft: DraftState.State): ReadonlyArray<{ readonly row: string; readonly value: Value }> => {
   const inRows = (rows: Readonly<Record<string, Side>>) =>
     A.map(R.toEntries(rows), ([row, side]) => ({ row, value: side.decision }))
   const leftOver = O.match(draft.leftOver, {
@@ -704,7 +704,7 @@ export const isCurrent: {
  * the view the tab holds at once).
  */
 export const comeBack = (world: World): void => {
-  dispatchIn(world, DraftEvent.cases.Opened.make({ kept: O.none() }))
+  dispatchIn(world, DraftState.Message.cases.Opened.make({ kept: O.none() }))
   O.map(world.current.view, (view) => arrive(world, view, O.isSome(world.current.read)))
 }
 
@@ -799,7 +799,7 @@ export const settles: {
       })
     }
   })
-  dispatchIn(world, DraftEvent.cases.Settled.make({ picks }))
+  dispatchIn(world, DraftState.Message.cases.Settled.make({ picks }))
 })
 
 /** What the draft knows the server to hold. */

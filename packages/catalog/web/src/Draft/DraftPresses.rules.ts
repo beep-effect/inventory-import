@@ -11,8 +11,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { RowDecision } from "./Draft.state.ts"
-import { Draft, DraftEffect, Stepped, eachDecision, hasDecision, only, sameDecision } from "./Draft.state.ts"
+import { eachDecision, flying, hasDecision, heldAt, known, only, sameDecision } from "./Draft.rules.ts"
 import { overBound } from "./DraftHolds.data.ts"
 import type { Book } from "./DraftHolds.rules.ts"
 import { editing, isHeld, knownOf, latest, putLine, putUnsent, shown, shownSide, sidesOf } from "./DraftHolds.rules.ts"
@@ -20,11 +19,15 @@ import { withSides } from "./DraftLines.rules.ts"
 import { againstImport, decisionsIn, joined, leaving, saidByImport } from "./DraftNaming.rules.ts"
 import { datesOf } from "./DraftParts.rules.ts"
 import { sending } from "./DraftSends.rules.ts"
+import { Intent } from "./values/Intent.value.ts"
 import { Keep } from "./values/Keep.value.ts"
 import { Line } from "./values/Line.value.ts"
 import type { LinePick } from "./values/LinePick.value.ts"
 import { Said } from "./values/Said.value.ts"
 import { Side } from "./values/Side.value.ts"
+import type { RowDecision } from "./values/State.value.ts"
+import { State } from "./values/State.value.ts"
+import { Stepped } from "./values/Stepped.value.ts"
 import type { Waiting } from "./values/Waiting.value.ts"
 
 // -- The person's own presses ----------------------------------------------------------------------------------------
@@ -36,12 +39,12 @@ const earlierSends: {
 
 /** The person decided one row: it waits, or it is this tab's side of the row's line where a closed tab's still asks. */
 export const deciding: {
-  (draft: Draft, book: Book, rowId: string, decision: O.Option<RowDecision>): void
-  (book: Book, rowId: string, decision: O.Option<RowDecision>): (draft: Draft) => void
-} = dual(4, (draft: Draft, book: Book, rowId: string, decision: O.Option<RowDecision>): void => {
-  const at = Draft.heldAt(draft)
+  (draft: State, book: Book, rowId: string, decision: O.Option<RowDecision>): void
+  (book: Book, rowId: string, decision: O.Option<RowDecision>): (draft: State) => void
+} = dual(4, (draft: State, book: Book, rowId: string, decision: O.Option<RowDecision>): void => {
+  const at = heldAt(draft)
   const theirs = knownOf(draft, rowId)
-  const out = R.get(Draft.flying(draft), rowId)
+  const out = R.get(flying(draft), rowId)
   const waits = R.get(book.unsent, rowId)
   // The decision this one rests on: the one the screen showed, where it is hers and not on the server yet.
   const rests = O.orElse(
@@ -112,12 +115,12 @@ export const deciding: {
  * row is on its way.
  */
 export const picking: {
-  (draft: Draft, book: Book, pick: LinePick): void
-  (book: Book, pick: LinePick): (draft: Draft) => void
-} = dual(3, (draft: Draft, book: Book, { keep, rowId }: LinePick): void => {
+  (draft: State, book: Book, pick: LinePick): void
+  (book: Book, pick: LinePick): (draft: State) => void
+} = dual(3, (draft: State, book: Book, { keep, rowId }: LinePick): void => {
   // This tab's decision of the row is on its way: its answer may change what the server holds, and a pick made now
   // could be undone by it. The line's picks wait for that answer (`lineSentence`), and a press made anyway does nothing.
-  if (R.has(Draft.flying(draft), rowId)) return
+  if (R.has(flying(draft), rowId)) return
   const line = R.get(book.lines, rowId)
   const sides = sidesOf(book, rowId)
   // What the sides let go may have put on the server: this tab's, and what a closed tab sent whose fate is not known.
@@ -175,14 +178,14 @@ export const picking: {
  * unless it is the same decision.
  */
 const takingUp: {
-  (draft: Draft, row: { readonly rowId: string; readonly kept: Waiting; readonly here: boolean }): (book: Book) => void
-  (book: Book, draft: Draft, row: { readonly rowId: string; readonly kept: Waiting; readonly here: boolean }): void
+  (draft: State, row: { readonly rowId: string; readonly kept: Waiting; readonly here: boolean }): (book: Book) => void
+  (book: Book, draft: State, row: { readonly rowId: string; readonly kept: Waiting; readonly here: boolean }): void
 } = dual(
   3,
-  (book: Book, draft: Draft, row: { readonly rowId: string; readonly kept: Waiting; readonly here: boolean }): void => {
+  (book: Book, draft: State, row: { readonly rowId: string; readonly kept: Waiting; readonly here: boolean }): void => {
     const { here, kept, rowId } = row
     const own = latest(book, rowId)
-    const out = R.get(Draft.flying(draft), rowId)
+    const out = R.get(flying(draft), rowId)
     const line = sidesOf(book, rowId)
     const asHere = (side: Side): Side => Side.make({ ...side, here: here && side.here && O.isNone(own), live: false })
     const waits = A.map(A.fromOption(R.get(kept.rows, rowId)), asHere)
@@ -200,9 +203,9 @@ const takingUp: {
 
 /** What a tab kept, taken up: never dropped without a word. */
 export const takingUpAll: {
-  (draft: Draft, kept: Waiting, here: boolean): Stepped
-  (kept: Waiting, here: boolean): (draft: Draft) => Stepped
-} = dual(3, (draft: Draft, kept: Waiting, here: boolean): Stepped => {
+  (draft: State, kept: Waiting, here: boolean): Stepped
+  (kept: Waiting, here: boolean): (draft: State) => Stepped
+} = dual(3, (draft: State, kept: Waiting, here: boolean): Stepped => {
   const theirs = decisionsIn(kept)
   // Into a draft that ended, the rows its closed picture does not hold are left over, named by the result.
   if (draft.ended) {
@@ -218,9 +221,9 @@ export const takingUpAll: {
   if (outlived) {
     return Stepped.make(
       {
-        draft,
-        effects: A.map(A.fromOption(againstImport(theirs, Draft.known(draft))), (what) =>
-          DraftEffect.cases.Say.make({ what: Said.cases.Outlived.make(what) })
+        state: draft,
+        intents: A.map(A.fromOption(againstImport(theirs, known(draft))), (what) =>
+          Intent.cases.Say.make({ what: Said.cases.Outlived.make(what) })
         )
       },
       { disableChecks: true }

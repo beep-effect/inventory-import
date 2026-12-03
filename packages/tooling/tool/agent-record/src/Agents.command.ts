@@ -31,6 +31,7 @@ import { CaptureStopped, EnrollmentUnreadable, RebuildStopped } from "./AgentRec
 import { capture, captureSentence } from "./Capture.task.ts"
 import { makeClaudeCodeReader } from "./ClaudeCodeReader.service.ts"
 import { door, example, examples } from "./Door.data.ts"
+import { eraseCommand } from "./Erase.command.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { LocalEnrollmentFromJson } from "./LocalEnrollment.schema.ts"
 import { sweep } from "./Outcomes.task.ts"
@@ -39,6 +40,7 @@ import { machineSecrets, makeRedactor } from "./Redaction.service.ts"
 import { scheduleCommand } from "./Schedule.command.ts"
 import { sharedRebuild } from "./SharedRebuild.task.ts"
 import { enrollCommand, sendCommand, urlOf } from "./Transfer.command.ts"
+import { viewCommand } from "./View.command.ts"
 
 /** The folders the record uses on this machine, each from its flag or from the home folder. */
 const folders = Effect.fn("agents.folders")(function* (given: {
@@ -195,6 +197,8 @@ export const agentsCommand = Command.make("agents").pipe(
       enrollCommand,
       sendCommand,
       rebuildCommand,
+      eraseCommand,
+      viewCommand,
       scheduleCommand,
       outcomesCommand,
       helpTreeCommand({ root: (): Command.Command.Any => agentsCommand, door })

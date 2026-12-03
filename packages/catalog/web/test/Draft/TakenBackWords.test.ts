@@ -31,7 +31,7 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/S
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
+import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
 import { takeBackSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
 import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { heldBackSentence } from "@inventory/catalog-web/Import/ImportWords.rules"
@@ -92,7 +92,7 @@ type World = {
   readonly registry: AtomRegistry.AtomRegistry
   readonly saves: ReadonlyArray<Deferred.Deferred<Saved, HttpApiError.InternalServerErrorProblem>>
   readonly confirms: ReadonlyArray<Deferred.Deferred<ImportView, AcceptsTakenBack>>
-  readonly happened: (event: DraftEvent) => void
+  readonly happened: (event: DraftState.Message) => void
   readonly shownHere: () => SavedDecisions
 }
 
@@ -129,7 +129,7 @@ const worldOn = (options: {
       registry.mount(importViewShownOf(id))
       registry.mount(reviewLocalOf(id))
       registry.mount(followDraftOf(id))
-      const happened = (event: DraftEvent) => registry.set(draftEventsOf(id), event)
+      const happened = (event: DraftState.Message) => registry.set(draftEventsOf(id), event)
       const shownHere = (): SavedDecisions => {
         const expectedSome1 = registry.get(shownDecisionsOf(id))
         assertTrue(O.isSome(expectedSome1), "expected registry.get(shownDecisionsOf(id))")
@@ -158,7 +158,9 @@ const takenBack = [
   })
 ]
 
-const decides = DraftEvent.cases.Decided.make({ changes: { "row-7": O.some(replaced), "row-9": O.some(keepStored) } })
+const decides = DraftState.Message.cases.Decided.make({
+  changes: { "row-7": O.some(replaced), "row-9": O.some(keepStored) }
+})
 
 describe("a Replace and a Keep-stored taken back because another column than the SKU was matched again", () => {
   it.effect(
@@ -200,7 +202,7 @@ describe("a Replace and a Keep-stored taken back because another column than the
       yield* Deferred.fail(requiredEntry2.value, HttpApiError.InternalServerErrorProblem.make({}))
       yield* settle
       page.said.length = 0
-      t.happened(DraftEvent.cases.ConfirmPressed.make({}))
+      t.happened(DraftState.Message.cases.ConfirmPressed.make({}))
       yield* settle
       const requiredEntry3 = A.get(t.confirms, 0)
       assertTrue(O.isSome(requiredEntry3), "expected t.confirms[0]")

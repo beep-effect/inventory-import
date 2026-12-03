@@ -1,0 +1,5 @@
+{
+  "packages/foundation/primitive/observability/src/Logging.ts": 9,
+  "packages/foundation/primitive/observability/src/Meter.rules.ts": 2,
+  "packages/foundation/primitive/observability/src/Span.rules.ts": 9
+}
