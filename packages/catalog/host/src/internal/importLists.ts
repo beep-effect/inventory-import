@@ -187,16 +187,13 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
     (read: ItemsAsRead): (write: string) => ItemsGuard
     (write: string, read: ItemsAsRead): ItemsGuard
   } = dual(2, (write: string, read: ItemsAsRead): ItemsGuard =>
-    ItemsGuard.make(
-      {
-        write,
-        asked: read.asked,
-        found: read.items.length,
-        createdCount: read.created.length,
-        suggestionCount: read.suggestions.length
-      },
-      { disableChecks: true }
-    )
+    ItemsGuard.make({
+      write,
+      asked: read.asked,
+      found: read.items.length,
+      createdCount: read.created.length,
+      suggestionCount: read.suggestions.length
+    })
   )
   // The statements that put what a judgement read where the guard below reads it, at whatever revision the draft is.
   const putRead: {
@@ -221,10 +218,8 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
       // What a judgement read is put whatever the draft's revision: the guard that reads it is what holds the save.
       const atAnyRevision = { expected: O.none<number>(), expectedSaves: O.none<number>() }
       const keys = yield* textPieces(read.keys)
-      const items = yield* itemReadPieces(A.map(read.items, (item) => ItemRead.make(item, { disableChecks: true })))
-      const created = yield* createdReadPieces(
-        A.map(read.created, (row) => CreatedRead.make(row, { disableChecks: true }))
-      )
+      const items = yield* itemReadPieces(A.map(read.items, (item) => ItemRead.make(item)))
+      const created = yield* createdReadPieces(A.map(read.created, (row) => CreatedRead.make(row)))
       const suggestions = yield* textPieces(read.suggestions)
       return [
         ...A.map(keys, (piece, seq) => putKeys({ ...scope, seq, piece, ...atAnyRevision })),
@@ -391,7 +386,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
         const movedOn = (draftNow: { readonly revision: number; readonly saves: number }): boolean =>
           O.exists(expected, (compared) => compared.revision !== draftNow.revision || compared.saves !== draftNow.saves)
         if (sets.length + cleared.length === 0) {
-          const open = yield* run(openRevision(Scope.make({ org, id: draft.id }, { disableChecks: true })))
+          const open = yield* run(openRevision(Scope.make({ org, id: draft.id })))
           return O.match(A.head(open), {
             onNone: () => Decided.cases.closed.make({}),
             onSome: (row) =>
@@ -402,7 +397,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
         }
         const write = yield* random.uuidV4()
         const scope = { org, id: draft.id, write }
-        const save = SaveWrite.make({ ...scope, choices, ...guardOf(write, read) }, { disableChecks: true })
+        const save = SaveWrite.make({ ...scope, choices, ...guardOf(write, read) })
         const put = {
           ...scope,
           expected: O.map(expected, (at) => at.revision),
@@ -471,10 +466,8 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
         const detail = DraftStatus.is.takenBack(draft.status)
           ? `${draft.fileName}: to review again after it was taken back`
           : `${draft.fileName}: to fix the rows that were not imported`
-        const line = reopenedLine(
-          ReopenRequest.make({ ...Acting.ofMember(actor), id: draft.id, activity, detail, at }, { disableChecks: true })
-        )
-        const open = reopenDraft(Scope.make({ org: actor.organizationId, id: draft.id }, { disableChecks: true }))
+        const line = reopenedLine(ReopenRequest.make({ ...Acting.ofMember(actor), id: draft.id, activity, detail, at }))
+        const open = reopenDraft(Scope.make({ org: actor.organizationId, id: draft.id }))
         yield* batch(options.audit ? [line, open] : [open])
       },
       storageRefused({ step: "Imports.reopen", during: "write" })

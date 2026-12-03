@@ -78,7 +78,7 @@ export declare namespace ItemRow {
 export const storedItem = (row: ItemRow): StoredItem => {
   const { discontinuedOn, isActive, ...rest } = row
   // Decoded from the row: not checked again.
-  return StoredItem.make({ ...rest, stocking: stockingOf({ isActive, discontinuedOn }) }, { disableChecks: true })
+  return StoredItem.make({ ...rest, stocking: stockingOf({ isActive, discontinuedOn }) })
 }
 
 /**

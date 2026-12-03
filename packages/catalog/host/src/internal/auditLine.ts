@@ -48,20 +48,17 @@ export declare namespace Line {
 
 /** The audit line's columns, from the `Activity` a handler made. */
 const lineOf = (activity: Activity): Line =>
-  Line.make(
-    {
-      id: activity.id,
-      org: activity.organizationId,
-      actor: activity.actorId,
-      name: activity.actorName,
-      action: activity.action,
-      detail: activity.detail,
-      agent: activity.agent,
-      reference: activity.reference,
-      at: activity.createdAt
-    },
-    { disableChecks: true }
-  )
+  Line.make({
+    id: activity.id,
+    org: activity.organizationId,
+    actor: activity.actorId,
+    name: activity.actorName,
+    action: activity.action,
+    detail: activity.detail,
+    agent: activity.agent,
+    reference: activity.reference,
+    at: activity.createdAt
+  })
 
 /** The `Activity` an audit line records: its columns under the record's own names. */
 const activityOf = (line: Line): Activity =>
