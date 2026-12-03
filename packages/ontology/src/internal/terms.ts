@@ -8,9 +8,10 @@
 
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import type * as SchemaAST from "effect/SchemaAST"
+import * as SchemaAST from "effect/SchemaAST"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
@@ -154,6 +155,15 @@ export const schemeOf: {
 } = dual(2, (vocabulary: Vocabulary, local: string): O.Option<string> =>
   R.has(vocabulary.schemes, local) ? O.some(local) : O.none()
 )
+
+/** Reads a schema's concept notation for a literal, defaulting to the literal's exact spelling. */
+export const notationOf: {
+  (ast: SchemaAST.AST): (literal: string) => string
+  (literal: string, ast: SchemaAST.AST): string
+} = dual(2, (literal: string, ast: SchemaAST.AST): string => {
+  const notations = SchemaAST.resolve(ast)?.["conceptNotations"]
+  return P.hasProperty(notations, literal) && P.isString(notations[literal]) ? notations[literal] : literal
+})
 
 /** The property of that local name, object or datatype, when the vocabulary has one. */
 export const propertyOf: {

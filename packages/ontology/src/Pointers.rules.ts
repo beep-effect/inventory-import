@@ -44,7 +44,16 @@ import {
 
 import { projectFields } from "./Project.rules.ts"
 import { $OntologyId } from "./internal/identity.ts"
-import { Property, classOf, localOf, propertyOf, schemaTermOf, schemeOf, storesNoId } from "./internal/terms.ts"
+import {
+  Property,
+  classOf,
+  localOf,
+  notationOf,
+  propertyOf,
+  schemaTermOf,
+  schemeOf,
+  storesNoId
+} from "./internal/terms.ts"
 
 const $I = $OntologyId.create("Pointers")
 
@@ -504,6 +513,7 @@ type Context = PointerInput & {
 const schemeNotationFindings: {
   (
     local: string,
+    ast: SchemaAST.AST,
     literals: O.Option<ReadonlyArray<string>>,
     entry: string,
     field: O.Option<string>
@@ -511,15 +521,17 @@ const schemeNotationFindings: {
   (
     scheme: ConceptScheme,
     local: string,
+    ast: SchemaAST.AST,
     literals: O.Option<ReadonlyArray<string>>,
     entry: string,
     field: O.Option<string>
   ): ReadonlyArray<PointerFinding>
 } = dual(
-  5,
+  6,
   (
     scheme: ConceptScheme,
     local: string,
+    ast: SchemaAST.AST,
     literals: O.Option<ReadonlyArray<string>>,
     entry: string,
     field: O.Option<string>
@@ -529,7 +541,7 @@ const schemeNotationFindings: {
       onNone: () => [finding(entry, "P8", field, `${local} is pointed at by a schema that is no union of literals`)],
       onSome: (values) =>
         A.map(
-          A.filter(values, (literal) => !R.has(scheme.concepts, literal)),
+          A.filter(values, (literal) => !R.has(scheme.concepts, notationOf(literal, ast))),
           (literal) => finding(entry, "P8", field, `"${literal}" is no notation of ${local}`)
         )
     })
@@ -547,7 +559,7 @@ const notationFindings: {
       onSome: (local) =>
         O.match(R.get(context.vocabulary.schemes, local), {
           onNone: () => [],
-          onSome: (scheme) => schemeNotationFindings(scheme, local, literalsOf(ast), entry, field)
+          onSome: (scheme) => schemeNotationFindings(scheme, local, ast, literalsOf(ast), entry, field)
         })
     })
 )
@@ -661,7 +673,9 @@ const pathFindings: {
         O.isSome(literals) &&
         A.every(literals.value, (literal) =>
           O.match(
-            O.flatMap(R.get(vocabulary.schemes, pointed.value), (scheme) => R.get(scheme.concepts, literal)),
+            O.flatMap(R.get(vocabulary.schemes, pointed.value), (scheme) =>
+              R.get(scheme.concepts, notationOf(literal, field.ast))
+            ),
             {
               onNone: () => false,
               onSome: (concept) => O.isSome(concept.alsoInstanceOf) && concept.alsoInstanceOf.value === range.key
@@ -1081,7 +1095,7 @@ export const pointerFindings: {
                 return [finding(key, "P2", O.none(), "the schema is no union of literals pointing at a scheme")]
               }
               const [name, scheme] = pointed.value
-              return schemeNotationFindings(scheme, name, literals, key, O.none())
+              return schemeNotationFindings(scheme, name, schema.ast, literals, key, O.none())
             },
             collection: (collection) => collectionFindings(schema, context, collection),
             noTerm: () => noTermFindings(schema, context, key)

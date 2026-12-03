@@ -41,7 +41,16 @@ import type { ProjectContext } from "./Project.rules.ts"
 import { conceptIri, datatypeIri, projectFields } from "./Project.rules.ts"
 import { BooleanText, misread } from "./Write.rules.ts"
 import { $OntologyId } from "./internal/identity.ts"
-import { Property, classOf, localOf, propertyOf, schemaTermOf, schemeOf, storesNoId } from "./internal/terms.ts"
+import {
+  Property,
+  classOf,
+  localOf,
+  notationOf,
+  propertyOf,
+  schemaTermOf,
+  schemeOf,
+  storesNoId
+} from "./internal/terms.ts"
 
 const isIri = S.is(Iri)
 
@@ -172,7 +181,7 @@ const objectOf: {
     }
     // Cases (b) and (c): the scheme is read from the field's own schema, and the value is one of its notations.
     const scheme = pointed.value
-    const notation = O.filter(value, P.isString)
+    const notation = O.map(O.filter(value, P.isString), notationOf(field.ast))
     const concept = O.flatMap(notation, (code) =>
       O.flatMap(R.get(vocabulary.schemes, scheme), (term) => R.get(term.concepts, code))
     )

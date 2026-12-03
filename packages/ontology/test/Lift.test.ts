@@ -339,6 +339,48 @@ describe("the lift", () => {
   )
 
   it.effect(
+    "lifts PascalCase call purposes to their existing concept IRIs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused> {
+      const context = yield* threadContext
+      const { inv, data } = yield* names
+      const organization = "test_ExampleWorks"
+      const id = "test-call"
+      const subject = data(organization, "ModelCall", id)
+      const purposes = ["View", "Check", "Suggest"] as const
+      const notations = { View: "view", Check: "check", Suggest: "suggest" } satisfies Readonly<
+        Record<(typeof purposes)[number], string>
+      >
+      const purposeSchema = S.Literals(purposes).annotate({
+        ...aboutScheme("inv:ModelCallPurposeScheme"),
+        conceptNotations: notations
+      })
+      class PurposeCall extends S.Opaque<PurposeCall, { readonly brand: unique symbol }>()(
+        S.Struct({
+          id: S.NonEmptyString.annotateKey(aboutClass("inv:ModelCall")),
+          purpose: purposeSchema.annotateKey(aboutProperty("inv:callPurpose"))
+        }).annotate({
+          description: "A model call with a purpose that maps to an ontology notation",
+          ...aboutClass("inv:ModelCall")
+        })
+      ) {}
+      const withinTenant = LiftContext.make({ ...context, organization: O.some(organization) })
+      yield* Effect.forEach(
+        purposes,
+        Effect.fnUntraced(function* (
+          purpose: (typeof purposes)[number]
+        ): Effect.fn.Return<void, S.SchemaError | LiftRefused> {
+          const record = PurposeCall.make({ id, purpose })
+          const triples = yield* lift(withinTenant, PurposeCall, record)
+          expect(triples).toContainEqual(
+            link(subject, inv("callPurpose"), inv(`ModelCallPurposeScheme-${notations[purpose]}`))
+          )
+        }),
+        { concurrency: 1 }
+      )
+    })
+  )
+
+  it.effect(
     "refuses a path whose field's name cannot end a node's IRI, naming the field",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const context = yield* threadContext

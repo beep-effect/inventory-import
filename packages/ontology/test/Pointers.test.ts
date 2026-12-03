@@ -253,6 +253,18 @@ describe("gate 5, record pointers", () => {
 
 describe("gate 5's negatives, one rule each", () => {
   it.effect(
+    "P8: an explicit concept notation still has to name a concept in the scheme",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const misplacedPurpose = S.Literals(["View", "Check"]).annotate({
+        ...aboutScheme("inv:ModelCallPurposeScheme"),
+        conceptNotations: { View: "unknown", Check: "check" }
+      })
+      const found = yield* gate({ enrolled: { ...enrolled, [modelCallPurpose]: misplacedPurpose } })
+      expect(found).toEqual([["P8", modelCallPurpose, ""]])
+    })
+  )
+
+  it.effect(
     "P1: Enrolled.data.ts leaves out an export enrolment.json lists",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       // OrganizationChoice, whose terms other records name too: left out, it is missed by P1 alone. Person is the only
