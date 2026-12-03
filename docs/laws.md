@@ -39,6 +39,14 @@ copied tests included, with no override.
   in a comment or a string are no place; the kit's hashed files and every test are left out. What it does not see is
   in the header of `Laws/internal/orDieCode.ts`. Its ledger (`ledgers/or-die.json`, in each package) held 158 places
   in 56 files on 2026-12-01, compared with main's as the bans' ledgers are, and only falls.
+- **A document's frontmatter is a YAML mapping, and its links lead somewhere** (Benjamin, 2026-12-03,
+  explorations/knowledge-format/decisions/2026-12-03-the-bundles-move-to-okf-0-3-with-plain-key-names.md;
+  goals/documents-graph, step 2; `docs:check`): every Markdown file git would commit under `docs/`, `goals/`,
+  `explorations/` and the root `decisions/` has frontmatter that YAML reads as a mapping whose keys are text, or no
+  frontmatter block at all (a `---` on the first line that no later `---` line closes is a block, and refused), and
+  no link of its body outside code (a fence, an indented block, a code span, a comment) names a path where git holds nothing (a file git ignores is nothing, as on CI). Each refusal names the file and the
+  line; `bun run beep docs graph` prints the same lists and fails nothing. A link's anchor is not checked, nor a link
+  written as an HTML tag; a Markdown link inside an HTML block is checked, though GitHub shows it as text.
 - **A typed value is decoded or proved** (Benjamin, 2026-11-30 and 2026-12-01; `docs/standards/schema-first.md`,
   SF-11; goals/reference-grade, step 5): no property named `disableChecks` outside a schema's decode, that is the
   `decode` of `S.decodeTo`, `S.decode` or a `SchemaTransformation`, in any code file under `apps/` and `packages/`

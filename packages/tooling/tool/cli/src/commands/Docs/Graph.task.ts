@@ -1,10 +1,10 @@
 /**
  * `docs graph`: what the corpus reader finds in the documents of `docs/`, `goals/`, `explorations/` and the root
- * `decisions/`, read as one (goals/documents-graph, step 1). It counts the documents, their types and their links, and
+ * `decisions/`, read as one. It counts the documents, their types and their links, and
  * lists each frontmatter block that is no YAML mapping and each link whose target is not there.
  *
  * The one thing not to break: it fails nothing. Every line goes to standard output and the command exits 0 whatever it
- * finds; refusing the two lists is step 2's, in `docs check`, once `main` is clean of them.
+ * finds; `docs check` refuses the two lists (`corpusCheck`), from this same function, so the two say the same.
  *
  * @packageDocumentation
  */
