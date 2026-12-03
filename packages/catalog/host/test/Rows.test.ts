@@ -21,7 +21,8 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
-import { ItemRow, storedItem } from "@inventory/catalog-host/ItemRow"
+
+import { ItemRow, storedItem } from "../src/internal/itemRow.ts"
 
 const stored: ItemRow.Encoded = {
   id: "bd396c6e-2445-4c71-a4da-fbf509369ee5",

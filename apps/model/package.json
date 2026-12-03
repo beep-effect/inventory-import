@@ -10,10 +10,7 @@
     "./Worker": "./src/ModelWorker.main.ts",
     "./HostedModel": "./src/HostedModel.schema.ts",
     "./Models": "./src/Models.host.ts",
-    "./ModelRoutes": "./src/Model.route.ts",
     "./TraceSampling": "./src/TraceSampling.config.ts",
-    "./Session": "./src/Session.layer.ts",
-    "./UsageHost": "./src/Usage.host.ts",
     "./CatalogHost": "./src/Catalog.host.ts"
   },
   "scripts": {

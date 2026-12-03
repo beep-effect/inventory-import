@@ -15,7 +15,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { AbandonedBefore, UploadInsert } from "@inventory/catalog-host/ImportRows"
+import { AbandonedBefore, UploadInsert } from "../src/internal/importRows.ts"
 
 const runs = { arbitrary: { runs: 300 } }
 

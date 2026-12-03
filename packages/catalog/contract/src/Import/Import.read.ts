@@ -14,7 +14,7 @@ import { Instant } from "@inventory/kernel/Text"
 
 import { ItemFields } from "../Item/values/ItemFields.value.ts"
 import { Suggestion } from "../Suggestion/values/Suggestion.value.ts"
-import { personName } from "../internal/Described.ts"
+import { personName } from "../internal/described.ts"
 import { AnsweredBy } from "../values/AnsweredBy.value.ts"
 import { ImportId } from "../values/ImportId.id.ts"
 import { RowId } from "../values/RowId.id.ts"

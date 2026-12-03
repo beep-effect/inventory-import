@@ -4,7 +4,7 @@ title: Traits
 description: Whether Traits (reusable agent preferences stored as Markdown and checked by a decision model through MCP) is set up here, and how it sits beside the laws, the standards and the effect-first, schema-first and crispen skills.
 status: active
 stage: shape
-next: Benjamin reads the trial's report and says what follows a bar that was not met
+next: Benjamin says whether the brief matches; then the goal `traits` is seeded
 goals: []
 ---
 
@@ -12,21 +12,16 @@ goals: []
 
 Benjamin's request is in [CAPTURE.md](CAPTURE.md). What Traits is, read from its source at `76bb715` (traits 0.5.17),
 and how it meets this repository is [research/01-traits-survey.md](research/01-traits-survey.md). The trial is
-[research/02-traits-trial.md](research/02-traits-trial.md). Decisions are one
+[research/02-traits-trial.md](research/02-traits-trial.md), and why it missed its bar is
+[research/03-why-the-trial-missed.md](research/03-why-the-trial-missed.md). The five traits as approved are
+[research/04-the-five-traits.md](research/04-the-five-traits.md), and the plan is [BRIEF.md](BRIEF.md). Decisions are one
 file each in `decisions/`.
 
 ## Open questions
 
-The trial did not meet the pass bar (research/02): what follows is Benjamin's. Deferred behind that, because each
-matters only if Traits is adopted:
-
-1. Who owns a rule that is both a crispen rung and a trait: the skill, the trait, or one generated from the other.
-2. Who may save a trait, and whether a saved trait needs a decision file: `derive_trait` asks in its own form, and
-   here a standing rule is Benjamin's, asked through the ask tool.
-3. Which agents get the server and the skill (Claude Code, Codex), and whether sub-agents check.
-4. Whether a check ever runs outside an agent's session (a command of ours, since Traits has none).
-5. A standing key and its spend.
-6. The judgement rules of `effect-first-development` and `schema-first-development` as the next traits.
+One: whether the [brief](BRIEF.md) matches. Deferred, each with its reason in the brief's last section: the
+launcher's install at session start, a larger corpus with Benjamin reading a sample, and `derive_trait` as an
+overlap test.
 
 ## Trail
 
@@ -36,3 +31,9 @@ matters only if Traits is adopted:
 - 2026-12-03: the trial run twice on 24 files: 9 of 12 known violations found, 28 % and 25 % of findings wrong, the
   runs agreeing on 66 % of chunks; about one cent and 1.5 s a run. The bar is not met; four of the six traits did
   well and rung 2 failed.
+- 2026-12-03: Benjamin asked why and whether it is ours to control. It is: the default model answers differently on
+  each call; seven others are the same on every call, and with Perplexity's or Liquid's the six traits meet the bar
+  (6 % and 11 % of findings wrong). Rung 2 needs worked examples, not a list of names.
+- 2026-12-03: twelve more decisions in three rounds: `perplexity/pplx-decider-v1.2`, rung 2 not a trait, rungs 1
+  and 5 reworded (30 of 32 findings true), the trait file as the rule with one standard, traits saved by dialog,
+  checks advisory before a commit, both agents, the existing key, setup only. The brief written.

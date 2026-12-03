@@ -735,9 +735,22 @@ export const resolveExport = ({
 const patterned: ReadonlyArray<Layer> = ["domain", "contract"]
 
 /**
+ * Whether a key shuts an `internal/` folder, as Effect writes it: `"./internal/*": null`, or one for a folder nested
+ * in a module (`"./Review/internal/*": null`). Its prefix is longer than any `./*.<kind>` key's, so Node takes it
+ * first and opens nothing (Benjamin, 2026-12-03, answer A1; `laws internals`, rule `undenied-internal`).
+ *
+ * @example shutsInternal({ key: "./Review/internal/*", target: null }) // true
+ */
+const shutsInternal = ({ key, target }: { readonly key: string; readonly target: unknown }): boolean =>
+  P.isNull(target) &&
+  (key === "./internal/*" || (Str.startsWith("./")(key) && Str.endsWith("/internal/*")(key))) &&
+  !Str.includes("*")(Str.slice(0, -1)(key))
+
+/**
  * What a domain's or a contract's `exports` holds that decision 25b does not: a key that names one file, or a pattern
  * that is not the registry's for a kind the layer opens (`patternKey`, `exportedBy`; read by `readPatternKey`, which
- * `laws pattern-keys` reads a UI package's keys by too). `./package.json` is the one key a pattern cannot say. A UI
+ * `laws pattern-keys` reads a UI package's keys by too). `./package.json` is the one key a pattern cannot say, and a
+ * key that shuts an `internal/` folder (`shutsInternal`) opens no kind. A UI
  * package's keys are `laws pattern-keys`', and the kit's vendored keys `laws exports`'.
  *
  * @category rules
@@ -754,6 +767,7 @@ export const keysAgainstKinds = ({
   A.contains(patterned, layer)
     ? A.flatMap(R.toEntries(exports), ([key, target]) => {
         if (key === "./package.json" && target === "./package.json") return A.empty<BoundariesFinding>()
+        if (shutsInternal({ key, target })) return A.empty<BoundariesFinding>()
         if (!Str.includes("*")(key)) return A.of(BoundariesFinding.cases.OneFileKey.make({ where, key, layer }))
         return PatternReading.guards.Opened(readPatternKey({ key, target, layer }))
           ? A.empty<BoundariesFinding>()

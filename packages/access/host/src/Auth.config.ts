@@ -17,7 +17,7 @@ import { PublicUrl } from "@beep/better-auth/BetterAuthConfig"
 import { SignUpInvited, SignUpOpen } from "@inventory/access-domain/Session/values/SignUpRule.value"
 import { SignUpSetting } from "@inventory/access-domain/Session/values/SignUpSetting.value"
 
-import { testAccountPassword } from "./internal/TestAccounts.ts"
+import { testAccountPassword } from "./TestAccounts.config.ts"
 import { $AccessHostId } from "./internal/identity.ts"
 
 const $I = $AccessHostId.create("AuthConfig")

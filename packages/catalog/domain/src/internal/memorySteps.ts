@@ -19,6 +19,17 @@ import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { Activity } from "@inventory/kernel/Activity"
 
 import type { CatalogState } from "../Catalog.memory.ts"
+import type { MemSet } from "../CatalogRows.memory.ts"
+import {
+  MemChange,
+  MemConfirm,
+  MemDecision,
+  MemItem,
+  MemOutcome,
+  MemReplaced,
+  MemTakeBack,
+  MemUpdate
+} from "../CatalogRows.memory.ts"
 import { plannedItems } from "../Confirm/Confirm.rules.ts"
 import { stillAsRead } from "../Import/Rematch.rules.ts"
 import { takeBackCounts } from "../Import/TakeBackHistory.rules.ts"
@@ -29,17 +40,6 @@ import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
 import { TookBack } from "../Import/values/TookBack.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
-import type { MemSet } from "./memoryRows.ts"
-import {
-  MemChange,
-  MemConfirm,
-  MemDecision,
-  MemItem,
-  MemOutcome,
-  MemReplaced,
-  MemTakeBack,
-  MemUpdate
-} from "./memoryRows.ts"
 import { inForce, mapDraft, readNow, sameDraft } from "./memoryState.ts"
 
 // The fields a replace writes over and a take-back puts back: every value of `ItemFields` but the SKU, over the item's

@@ -1,7 +1,8 @@
 /**
- * Three kinds of field the contract has many of, each described once: a moment, the name of who did something, and
- * the sentence an error carries. Annotation only: all three are plain strings on the wire and nothing is checked
- * beyond that, so a stored value written before a rule existed still decodes.
+ * Two kinds of field the contract has many of, each described once: a moment and the name of who did something. The
+ * sentence an error carries is public, in `values/ReasonForPerson.value.ts`, since the rejections' signatures name it.
+ * Annotation only: both are plain strings on the wire and nothing is checked beyond that, so a stored value written
+ * before a rule existed still decodes.
  *
  * @packageDocumentation
  */
@@ -32,17 +33,3 @@ export const personName = (what: string) =>
     description: `${what}: the member's name as it was then, for the screen. Not an id`,
     examples: ["Marcus Oyelaran"]
   })
-
-/**
- * The sentence every error of the contract carries. Written for the person, so a screen can show it as it is; it
- * never repeats what the request sent.
- */
-export const reasonForPerson = S.String.annotate({
-  description: "What happened and what to do, in words for the person. A screen can show it as it is"
-})
-/** The decoded value of `reasonForPerson`. */
-export type reasonForPerson = typeof reasonForPerson.Type
-/** `reasonForPerson` on the wire. */
-export declare namespace reasonForPerson {
-  export type Encoded = string
-}
