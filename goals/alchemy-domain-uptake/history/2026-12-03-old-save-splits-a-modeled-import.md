@@ -29,4 +29,6 @@ reads the site's numbers on Result, Activity and Items; only the model's own rea
 **What was done.** tests-21's case sends its decisions as the Review step does, and fails on the model's own
 `ItemsWritten` when row 55's accept is left out. Nothing in the app was changed.
 
-**Open.** What the old save does on a modeled import until it is retired with the catalog's screens (layer 5).
+**Decided** (Benjamin, 2026-12-03): the old save is left as it is until it is retired with the catalog's screens,
+and the gap must be closed before the Result step reads the model
+(`explorations/alchemy-domain/decisions/2026-12-03-the-old-save-stays-until-retired-and-gates-the-result-move.md`).
