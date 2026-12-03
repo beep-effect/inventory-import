@@ -45,3 +45,19 @@ The two-people test already pinned every count, so the two passing together mean
 On four pinned cores (`CI=true taskset -c 4-7`, three workers), `vitest run --project fold` passed all four files and
 19 tests in 232.36 s. The single file of main (`git show origin/main:...`, run under another name on the same cores) passed
 the same 19 tests in 515.49 s. After the files moved under `test/Review/`, the split passed again in 178.07 s.
+
+## Seen on CI
+
+#735 merged as e9bd694a (2026-12-03 08:17 UTC). Its own run, 47064500912 at c05870b4, read with `gh run view
+--json jobs` and the `turbo-runs-fold` artifact:
+
+| | Before (23 runs to 2026-12-03 06:31) | 47064500912 |
+| --- | --- | ---: |
+| `@inventory/catalog-web#fold` | 928 s in run 47050687871 | 330 s |
+| "The model against the review region, and a sample of its mutants" | 454 to 1,007 s (median 717) | 384 s |
+
+`@inventory/catalog-domain#mutants:sample` ran beside it in 354 s, so the job now lasts about as long as its longer
+task. In that run the search (662 s) and the slow job (665 s) were the longest; the fold no longer sets a run.
+
+One hosted run, beside the workstation's 515 s before and 178 s after on four pinned cores. The fold runs only when a
+change reaches the catalog's screens or model, so later runs add readings as they come.
