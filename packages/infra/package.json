@@ -14,6 +14,7 @@
     "./OpReferencesSecrets": "./src/OpReferences.stack.ts",
     "./Inventory": "./src/Inventory.stack.ts",
     "./InventoryDev": "./src/InventoryDev.stack.ts",
+    "./InventoryLocal": "./src/InventoryLocal.stack.ts",
     "./Stage": "./src/Stage.schema.ts",
     "./StagePlan": "./src/StagePlan.rules.ts",
     "./TurboCache": "./src/TurboCache.rules.ts"
