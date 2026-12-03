@@ -22,6 +22,7 @@ import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
@@ -29,9 +30,13 @@ import * as HttpClient from "effect/http/HttpClient"
 import { $RepoCliId } from "@beep/identity/packages"
 
 import { RepoError } from "../../Cli.errors.ts"
+import { NpmPackument } from "./AlchemyCeiling.schema.ts"
 import { addressSha256, registry } from "./AlchemyPin.rules.ts"
 
 const $I = $RepoCliId.create("commands/Alchemy/AlchemyRegistry.service")
+
+/** npm's registry, where the library publishes its releases. */
+export const npmRegistry = "https://registry.npmjs.org"
 
 /** The statuses worth asking again: the server's own failure, or a gateway in front of it. */
 const passing = [500, 502, 503, 504]
@@ -127,6 +132,8 @@ export interface AlchemyRegistryShape {
     readonly address: string
     readonly name: string
   }) => Effect.Effect<Uint8Array, RepoError>
+  /** What npm's registry lists of a package, where the library publishes its releases (`vendor alchemy ceiling`). */
+  readonly packument: (name: string) => Effect.Effect<NpmPackument, RepoError>
 }
 
 const stopped = ({ address, message }: { readonly address: string; readonly message: string }) =>
@@ -232,7 +239,22 @@ export class AlchemyRegistry extends Context.Service<AlchemyRegistry, AlchemyReg
         return yield* stopped({ address, message: `${name}: ${address} answered ${statusText(statusOf(answer))}` })
       })
 
-      return AlchemyRegistry.of({ tarballAddress, download })
+      const packument: AlchemyRegistryShape["packument"] = Effect.fn("AlchemyRegistry.packument")(
+        function* (name): Effect.fn.Return<NpmPackument, RepoError> {
+          const address = `${npmRegistry}/${name}`
+          const body = yield* download({ address, name })
+          return yield* S.decodeEffect(S.fromJsonString(NpmPackument))(new TextDecoder().decode(body)).pipe(
+            Effect.mapError((issue) =>
+              stopped({
+                address,
+                message: `${name}: npm's answer is not a package's listing: ${Formatter.format(issue)}`
+              })
+            )
+          )
+        }
+      )
+
+      return AlchemyRegistry.of({ tarballAddress, download, packument })
     })
   )
 }
