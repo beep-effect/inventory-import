@@ -410,3 +410,34 @@ Left for step 13 (the app's web folder), not built here:
 
 Not done in the fix round either: nothing was seen on screen (no dev server was assigned), the full `bun run check`
 was not run, and the app's slow and live test projects were not run.
+
+## The screen check
+
+Done by the orchestrating session after the fix round, so the three "not seen on screen" lines above are of the
+builders only. Seen in the headless browser at 1440 px on a dev server of this branch (port 5177, plain Vite, a fresh
+local database), after `main` was merged in.
+
+- Sign out, from the account menu: the card read "Sign in", "Use your email and password.", with the five test
+  accounts under it ("Dana Whitfield: Admin, Example Works (test); Viewer, Sample Supply Co. (test)").
+- Pressed Sign in with both boxes empty: "Give your email." and "Give your password.".
+- Typed dana@example-works.test, pressed "Create an account": the card read "Create an account" and the email box
+  still held the address. "I already have an account" went back.
+- A wrong password: "Invalid email or password". The test password: the workspace opened as Dana Whitfield, Admin.
+- A reload stayed signed in, and `AppShell.component.tsx` and `Workspace.component.tsx` were asked for as it loaded.
+- People, as the admin: "Example Works (test) · 3 people"; "Dana Whitfield (you)"; each role box offers "Viewer:
+  can look", "Editor: can import", "Admin: can manage people". Priya Raman set to Editor: the box read Editor.
+- Remove on Marcus Oyelaran: "Remove Marcus Oyelaran? They lose access to Example Works (test) at once. Their
+  account and what they imported stay." Pressed Keep.
+- Add a person, pressed Add with nothing typed: "Give the email the person signed up with.". Typed
+  nobody@nowhere.test: "Nobody has signed up with nobody@nowhere.test yet. Ask them to create an account, then add
+  them here.". Typed tom@sample-supply.test as Viewer: the toast "Tom Becker added as viewer", the line "4 people"
+  and a row for Tom Becker.
+- Activity: "Events 2": "Added a person, Dana Whitfield, Tom Becker as viewer" and "Changed a role, Dana Whitfield,
+  Priya Raman: viewer to editor", each with its time.
+- The organization menu: Sample Supply Co. (test) opened with Dana as Viewer; back to Example Works (test) as Admin.
+- As Marcus Oyelaran (an editor), from the account menu: People shows "Marcus Oyelaran (you)", the roles as plain
+  words, no "Add a person" and no Remove.
+- No page error in any of it.
+
+Not seen on screen: phone width, the dark theme, a Remove carried through, creating an account and an organization,
+the stale-page notice when another tab signs out, a second browser.
