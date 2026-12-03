@@ -3,8 +3,11 @@
  * `bun run scratch:check`, never run.
  */
 import * as Context from "effect/Context"
+import * as Equivalence from "effect/Equivalence"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import type * as SchemaAST from "effect/SchemaAST"
 import { expectTypeOf } from "vitest"
 
 import * as Identity from "./Identity.ts"
@@ -100,6 +103,40 @@ $I.annotate(S.String, "Word", { description: "d", examples: [1] })
 $I.annotate(S.String, "Word", { description: "d", exmaples: ["x"] })
 // @ts-expect-error the same in a pipe
 S.String.pipe($I.annotate("Word", { description: "d", exmaples: ["x"] }))
+
+// The codec keys Effect reads from any schema's AST (`toCodecArbitrary`, `toEquivalence`, `toFormatter`) are known,
+// each typed by the schema's own type and type parameters: an `S.declare` is named with `annotate` like any schema.
+const isWord = (input: unknown): input is string => typeof input === "string"
+declare const drawWord: SchemaAST.Link
+S.declare(isWord).pipe($I.annotate("Word", { description: "d", toCodecArbitrary: () => drawWord }))
+S.declare(isWord).pipe($I.annotate("Word", { description: "d", toEquivalence: () => Equivalence.String }))
+S.declare(isWord).pipe($I.annotate("Word", { description: "d", toFormatter: () => (word: string) => word }))
+$I.annotate(S.declare(isWord), "Word", { description: "d", toCodecArbitrary: () => drawWord })
+// A declaration's type parameters reach the hook: `S.Option` declares its value's schema.
+S.Option(S.String).pipe(
+  $I.annotate("MaybeWord", { description: "d", toEquivalence: ([word]) => O.makeEquivalence(word) })
+)
+$I.annotate(S.Option(S.String), "MaybeWord", { description: "d", toEquivalence: ([word]) => O.makeEquivalence(word) })
+// A record whose hook is typed from the schema is still read key by key: a stray key and an empty description.
+$I.annotate(S.Option(S.String), "MaybeWord", {
+  description: "d",
+  // @ts-expect-error a misspelt key beside a hook typed from the schema
+  exmaples: [],
+  toEquivalence: ([word]) => O.makeEquivalence(word)
+})
+$I.annotate(S.Option(S.String), "MaybeWord", {
+  // @ts-expect-error an empty description beside a hook typed from the schema
+  description: "",
+  toEquivalence: ([word]) => O.makeEquivalence(word)
+})
+// @ts-expect-error a hook typed for another type: the schema is a word, the formatter takes a number
+S.declare(isWord).pipe($I.annotate("Word", { description: "d", toFormatter: () => (n: number) => `${n}` }))
+// @ts-expect-error a misspelt codec key
+S.declare(isWord).pipe($I.annotate("Word", { description: "d", toCodecArbitary: () => drawWord }))
+// @ts-expect-error `jsonSchema`, a key of Effect 3 that Effect 4 never reads
+S.declare(isWord).pipe($I.annotate("Word", { description: "d", jsonSchema: {} }))
+// @ts-expect-error `arbitrary`, a key of Effect 3 that Effect 4 never reads
+S.declare(isWord).pipe($I.annotate("Word", { description: "d", arbitrary: () => drawWord }))
 
 // A class is refused by `annotate`: it takes its name from `id`, and Effect would hand back a schema that is no
 // longer the class.

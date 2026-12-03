@@ -19,3 +19,7 @@ chose it.
   swept package until the end) and "One pull request" (about 3,000 changed call sites in one branch against a `main`
   that moves many times a day).
 - Reverse: delete the list early and fix what the law then finds in one pull request.
+
+Superseded in part, the same day:
+[the law covers a package by its identity.ts](2026-12-03-the-law-covers-a-package-by-its-identity-ts.md) replaces the
+list of covered packages. Package by package, the law first, and the goal's end stand.

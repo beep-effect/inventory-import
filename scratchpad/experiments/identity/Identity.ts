@@ -200,12 +200,16 @@ export type Annotation = {
 }
 
 /**
- * What a schema takes from `annotate`: Effect's own annotations for that schema (so `examples` and `default` are
- * checked against its type), with a `description` and no `identifier`.
+ * What a schema takes from `annotate`: Effect's annotations for that schema, a declaration's codec keys included
+ * (`toCodecArbitrary`, `toEquivalence`, `toFormatter`, which Effect reads from any schema), each checked against the
+ * schema's own type and type parameters, with a `description` and no `identifier`.
  *
  * @category models
  */
-export type SchemaExtras<Schema extends S.Top> = S.Annotations.Bottom<Schema["Type"], Schema["~type.parameters"]> &
+export type SchemaExtras<Schema extends S.Top> = S.Annotations.Declaration<
+  Schema["Type"],
+  Schema["~type.parameters"]
+> &
   Described
 
 /**
@@ -231,11 +235,13 @@ type KnownKeys<T> = keyof { [K in keyof T as string extends K ? never : number e
 
 // Nothing when every key of `Extras` is one `Target` names; otherwise each stray key must hold a refusal, so the
 // compiler stops at the stray property and prints the reason. A record, not a text: a text would meet the literal
-// the caller wrote and collapse to `never`, and the message would lose its reason.
-type OnlyKnown<Extras, Target> = [Exclude<keyof Extras, KnownKeys<Target>>] extends [never]
+// the caller wrote and collapse to `never`, and the message would lose its reason. The written keys of `Extras` are
+// read, not `keyof`: a record with a hook whose parameters come from the schema (`toEquivalence: ([value]) => ...`)
+// is typed in a second pass, where `Extras` is still its bound, whose index signature would refuse every key.
+type OnlyKnown<Extras, Target> = [Exclude<KnownKeys<Extras>, KnownKeys<Target>>] extends [never]
   ? unknown
   : {
-      readonly [K in Exclude<keyof Extras, KnownKeys<Target>>]: Refused<"identity: not an annotation Effect or the domain library knows (a typo?)">
+      readonly [K in Exclude<KnownKeys<Extras>, KnownKeys<Target>>]: Refused<"identity: not an annotation Effect or the domain library knows (a typo?)">
     }
 
 // A description is text and is not empty.

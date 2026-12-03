@@ -23,3 +23,7 @@ the law and the migration). He was asked by dialog, with the recommended option 
   wrong `Self` compiles silently through a maker, the brand check goes quiet, six law matchers stop reading the
   declarations they hold, and the makers restate Effect's overloads; ranked last under every lens).
 - Reverse: add makers beside the verbs, with a law that re-checks `Self` and the brand.
+
+Superseded in part, the same day:
+[a check carries a plain record and no name](2026-12-03-a-check-carries-a-plain-record-and-no-name.md) takes checks
+from `named`. The three verbs and their call shapes stand.
