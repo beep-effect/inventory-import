@@ -11,6 +11,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
@@ -83,7 +84,7 @@ layer(TypedApp)("people", (it) => {
 
       // Everyone in the organization can see who is in it; only an admin can change it.
       const seen = yield* client.people.list().pipe(as("mem_priya"))
-      expect(A.map(seen, (person) => [person.name, person.role, person.email])).toEqual([
+      expect(A.map(seen, (person) => [person.name, person.role, O.map(person.email, Redacted.value)])).toEqual([
         ["Dana Whitfield", "admin", O.some("dana@example-works.test")],
         ["Marcus Oyelaran", "editor", O.some("marcus@example-works.test")],
         ["Priya Raman", "viewer", O.none()]
@@ -99,7 +100,11 @@ layer(TypedApp)("people", (it) => {
 
       // The email is matched whatever its case. An email nobody signed up with is refused in a sentence.
       const sam = yield* client.people.add(add).pipe(dana, Effect.flatMap(Effect.fromResult))
-      expect([sam.name, sam.role, sam.email]).toEqual(["Sam Okafor", "editor", O.some("Sam@Example.test")])
+      expect([sam.name, sam.role, O.map(sam.email, Redacted.value)]).toEqual([
+        "Sam Okafor",
+        "editor",
+        O.some("sam@example.test")
+      ])
       // Adding them again with the same role is the same add (a second press); with another role it is the email's
       // problem, answered as data the form shows.
       const again = yield* client.people.add(add).pipe(dana, Effect.flatMap(Effect.fromResult))
@@ -111,7 +116,7 @@ layer(TypedApp)("people", (it) => {
         })
       }
       const refused = yield* client.people.add(otherRole).pipe(dana, Effect.flatMap(Effect.fromResult), Effect.flip)
-      expect(refused).toMatchObject({
+      expect({ ...refused, problem: Redacted.value(refused.problem) }).toMatchObject({
         kind: "alreadyMember",
         problem: "Sam Okafor is already in Example Works (test) as an editor.",
         todo: "Change their role in the list instead."
@@ -122,7 +127,7 @@ layer(TypedApp)("people", (it) => {
       const unknown = yield* client.people
         .add({ payload: typed })
         .pipe(dana, Effect.flatMap(Effect.fromResult), Effect.flip)
-      expect(unknown).toMatchObject({
+      expect({ ...unknown, problem: Redacted.value(unknown.problem) }).toMatchObject({
         kind: "noAccount",
         problem: "Nobody has signed up with nobody@example.test yet.",
         todo: "Ask them to create an account, then add them here."
