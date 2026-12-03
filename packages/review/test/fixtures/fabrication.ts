@@ -725,6 +725,55 @@ export function makeRows(input: {
   })
 }
 
+/**
+ * A name a model guessed for a row with none, from the row's description, where the name uses words the description
+ * lacks: the guard rates such a guess low (`Suggest.rules.ts` in the catalog's domain), with the basis it writes.
+ */
+const weakNameFix = (input: { readonly line: number; readonly to: string; readonly description: string }): Fix =>
+  Fix.make({
+    column: "name",
+    to: input.to,
+    by: O.some("model"),
+    confidence: O.some("low"),
+    kind: "name",
+    why: {
+      basis: `Name is empty on row ${input.line}; its description says "${input.description}", and the name uses words that are not in it.`
+    }
+  })
+
+/** The kind of the rows below: no name in the file, and a model's guess for it that the person checks. */
+export const guessedNameKind: ProblemKind = ProblemKind.make({
+  id: "guessedName",
+  label: "No name",
+  tone: "blocker",
+  help: O.some("No name in the file. The model's guess is not backed by the description: type the name."),
+  fixable: true
+})
+
+/**
+ * Two rows with no name, each with a model's weak name guess (`Fix.weakGuess`): the row asks the person to type the
+ * name and offers the guess beside the box, never as its one-press answer. Lines 14 and 15, after twelve clean rows
+ * (`makeRows({ size: 12, clean: true })`), as the gallery's "A weak name guess" shows them.
+ */
+export const weakNameRows: ReadonlyArray<ReviewRow> = A.map(
+  [
+    { line: 14, sku: "HB-M10-40", to: "Hex bolt M10 × 40", description: "M10 x 40 zinc plated, box of 100" },
+    { line: 15, sku: "FW-M10", to: "Flat washer M10", description: "M10 washer, zinc" }
+  ],
+  ({ line, sku, to, description }) =>
+    ReviewRow.make({
+      id: `weak-${line}`,
+      line,
+      cells: { name: "", sku, category: "Fasteners", unit: "pcs", onHand: "250" },
+      standing: ReviewRow.standingOf(
+        Problem.makeOption({
+          kind: guessedNameKind.id,
+          answer: { kind: "fix", column: O.some("name"), fix: weakNameFix({ line, to, description }) }
+        })
+      )
+    })
+)
+
 /** The gallery's pure check of one row after the person typed a value. Copies need the whole file, so not here. */
 export function recheck(input: {
   readonly row: ReviewRow
