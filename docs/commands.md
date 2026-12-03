@@ -1,12 +1,12 @@
 ---
 type: Reference
 title: "Commands"
-description: "Which runner, where commands run, every root and app command and what it does, adding a dependency, a second dev server, and running with AI turned off."
+description: "Which runner, where commands run, every command of the three CLIs and every package.json line and what each does, the laws of bun run check, adding a dependency, a second dev server, and running with AI turned off."
 ---
 
 # Commands
 
-Written by `bun run beep docs commands --write` from the commands' own words, each kept beside its command (explorations/merge-conflicts/decisions/2026-12-01-commands-page-generated.md). Never edit this page by hand: change the command's row where the command is defined, or, for a `package.json` line that runs a tool, in `packages/tooling/tool/cli/src/commands/Docs/CommandsPage.data.ts`, then run the command. `bun run docs:check` refuses a page that is out of date.
+Written by `bun run beep docs commands --write` from the three CLIs' own `--help` (explorations/ideal-architecture/decisions/2026-12-03-help-is-the-source-of-the-commands-documentation.md) and the `package.json` files it tables. Never edit this page by hand: change a command's description or example where the command is defined, or the page's own words in `packages/tooling/tool/cli/src/commands/Docs/CommandsPage.data.ts`, then run the command. `bun run docs:check` refuses a page that is out of date.
 
 Moved here from `CLAUDE.md` word for word on 2026-11-26 (goals/focus-and-friction, step 4); `CLAUDE.md` keeps a line that links each section.
 
@@ -16,76 +16,146 @@ Moved here from `CLAUDE.md` word for word on 2026-11-26 (goals/focus-and-frictio
 and one-off tools with `bunx`. Vitest, the dev server and Wrangler always run on Node, never under Bun's runtime: no `bunx --bun`, and never
 `bun test`, Bun's own runner (`bun run test` runs Vitest on Node, where the sign-in, database and Worker tests pass).
 
-**Where commands run.** The repository is a bun workspace driven by Turborepo. Root scripts (below, the first table) run
+**Where commands run.** The repository is a bun workspace driven by Turborepo. Root scripts (below, "The root's scripts") run
 from the repository root; `check`, `check:full`, `build`, `lint` and `test` go through `turbo`, which caches each
-package's task and replays it when nothing it reads has changed. The app's own scripts (the third table) run with
+package's task and replays it when nothing it reads has changed. The app's own scripts ("`apps/inventory`'s scripts", below) run with
 `bun run --cwd apps/inventory <script>`, or plain `bun run <script>` inside `apps/inventory`.
 
-| Root command | What it does |
+Every command of the three CLIs is reached from the root: `bun run beep <group> <command>`, `bun run beep app <group>
+<command>` and `bun run beep ontology <command>`. Each CLI's section below lists its commands; `--help` on any of them
+says the same, with its flags and an example.
+
+## The root's scripts
+
+| Script | What it does |
 | --- | --- |
-| `bun run --cwd apps/inventory dev` | Plain Vite on http://localhost:5173, the site's Worker alone: the models run in its memory, inside the request that calls them, so a change made in one tab reaches another only after a reload. Its own database under `apps/inventory/.wrangler/state`, which `bun run db:reset` empties |
-| `bun run --cwd apps/inventory test test/server/Telemetry.test.ts` | Site Worker OTLP tests against a stand-in collector, including all three signals' authorization, the trace rate and the background flush deadline |
-| `bun run alchemy:repin -- <commit>` | Moves the Alchemy packages kept as files in `vendor/alchemy` to another commit of the library's `main`: the files, the root `overrides`, the lockfile's hashes, the repository's patches to them carried to the new files (it stops on one that no longer applies, or is no longer needed), an install that is refused the library's registry, then `check:full` with nothing replayed from the cache (`vendor/alchemy/README.md`). Benjamin asks for it; it commits nothing. It is `beep vendor alchemy repin <commit> [--no-full-check]`; `bun run alchemy:check` (`beep vendor alchemy check [--install]`) checks the pin as it stands |
-| `bun run beep <group> <command>` | One of the repository's own rules by hand: `bun run beep laws boundaries`, `bun run beep quality ceilings`, `bun run beep vendor check`; `--help` on any of them lists its flags. `bun run check` runs them all under their root script names (`boundaries:check`, `vendor:check` and the rest) |
-| `bun run beep app <group> <command>` | The app's own CLI from the root, every word after `app` handed to it: `bun run beep app db reset`, `bun run beep app --help` for its groups |
-| `bun run beep check laws` | The root laws of `bun run check` and no package task: what CI's `laws` job runs on every change, documents included |
-| `bun run beep check packages` | The package tasks of `bun run check:ci` and no root law: what CI's `rest` job runs, without the catalog's screens. With `check laws` it is the whole of `check:ci` (`test/CheckPackages.test.ts`) |
-| `bun run beep check profile <job> <base>` | What CI asks before a job's work on a pull request (`goals/change-classification`): whether the change since `<base>` is documents only, and whether it reaches what `<job>` runs (`rest`, `web`, `slow`, `prove`, `verify`, `fold`, `reason`, `two-reviewers`, `preview`, `fallow`). It prints one sentence naming the first file that decided it, then `documents=true` or `false`, then `run=true` or `false`. A change it cannot read, a change to the install, to a workflow or to its own rules, and a file it does not know all run the job |
-| `bun run beep check proofs` | The models' proofs, Verify's search, the fold and a sample of each model's mutants through turbo, replayed until what they read changes; with `--nightly`, also the walks over the whole model (`explore`) and every mutant, with nothing replayed (`docs/verify.md`) |
-| `bun run beep check replay` | Every commit of every merged pull request, classified and set beside how each job ended on it: for each job, how many runs the profile would have skipped and which of those were red. About 2,000 requests to GitHub; run it before a rule that skips is changed |
-| `bun run beep check types` | The type-check alone, through turbo: each package's `check` task (tsrs with the Effect diagnostics), replayed until what it reads changes |
-| `bun run beep ci <step>` | The workflows' steps that were inline shell or script (`goals/commands-only`, step 6), each run by its step as one line with the `env:` it gave the shell. Each appends to the runner's `GITHUB_OUTPUT`, `GITHUB_ENV` and `GITHUB_STEP_SUMMARY`, and prints those lines on standard output where a variable is not set, so each runs on a workstation too (a secret shows as `<redacted>`). The steps are the rows below |
-| `bun run beep ci ledger-base` | `ci.yml`, job `rest`, on a push: the base the bans' ledgers are compared with, as the step's `ledger_base`. The candidates are the branch's last passing push (`gh run list`) and, on main, the push's `BEFORE`; the first that holds every ledger and that HEAD holds is taken, else where one meets HEAD when that holds them, else none, and the laws take their own base. A `gh` that fails is a `::warning::`, not a failure |
-| `bun run beep ci nightly-failed <sentence>` | `proofs-nightly.yml`, each job after a failure: comments `<sentence>: <the run's address>` on the open issue labelled `proofs-nightly`, or opens "The nightly proofs failed" with it, through `gh api` (`GH_TOKEN`). The address is built from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_RUN_ID`, which the runner sets; one unset is a failure that names it |
-| `bun run beep ci reference <commit>` | `reference.yml`, after CI's push run of `main` passed: moves the reference point, the branch `reference` ([reference.md](reference.md)), forward to the commit, by a push never forced; makes it the first time; leaves it where it is when it already holds the commit (an older run that passed second); exit 1 when `main`'s history does not hold the commit, when the branch was moved off `main`'s history, or when git refuses the push |
-| `bun run beep ci release-head <branch> <tag> <commit>` | `deploy.yml`, job `production`, after the approval: exit 0 only while the commit is still the head of its release branch on origin and still carries the tag, exit 1 with a sentence otherwise, or when git cannot say |
-| `bun run beep ci robot-pin` | `ci.yml`, job `reason`: reads `packages/ontology/robot.lock.json` with a schema of its own, refuses a `release`, `sha256` or `javaMajor` that is not plain letters, digits and dots, and writes `XDG_CACHE_HOME` for the job and `java`, `sha256` and `folder` for the steps that set up Java and keep the jar |
-| `bun run beep ci security <base> [<pr>]` | `fallow.yml`, job `audit`: `fallow security --changed-since <base>` as a Markdown table in the run's summary and, with a pull request, in its sticky comment (the one that starts `<!-- fallow-security -->`, edited, or added). Advisory: a finding never fails it |
-| `bun run beep ci shared-cache` | `ci.yml`, five jobs (`rest`, `laws`, `web`, `slow`, `model`): turbo's shared cache from `API`, `TEAM`, `TOKEN` and `MODE`, written as `TURBO_API`, `TURBO_TEAM`, `TURBO_TOKEN` and `TURBO_CACHE` for the job's later steps, or the sentence that turbo keeps its local cache when one is empty |
-| `bun run beep ci staging-turn <commit>` | `deploy.yml`, job `staging`: `deploy=true` when the commit is the head of main's last passing push run (`gh run list`, `GH_TOKEN`) or newer than it, `deploy=false` with a sentence when that head is a newer commit, whose own run deploys it. Main is fetched by name to compare the two. Exit 1 when GitHub lists no passing run, when `gh` or the fetch fails, or when neither commit's history holds the other |
-| `bun run beep ci tested-main` | `ci.yml`, job `rest`, on a pull request: the `main` the run merged the head with, the checkout's first parent (`HEAD^1`), as the step's `main`; the next step's name, "The main this run tested, <sha>", is where `pr merge` reads it. A checkout with no first parent stops the job |
-| `bun run beep conflicts census` | Every merge reachable from `origin/main` (`--at <rev>`) replayed with `git merge-tree`, its conflicted files counted by kind: logs, status documents, generated files, root registries, source (goals/merge-conflicts, step 7). `--after <rev> [--limit 50]` is the goal's count: it fails on each of the first 50 merges after that commit that conflicted in bookkeeping only. Writes nothing |
-| `bun run beep create-package <name> --family <family>` | Makes an empty package of an offered family (context with `--layer contract\|domain\|host\|web`, drivers, foundation with `--kind browser\|modeling\|primitive\|testing\|typing`, tooling, ui-system with `--layer review\|library`; a context's web layer and a review package also take `--module <Module>`, their first module, listed in `beep.modules` with its data file `src/<Module>/<Module>.data.ts` and the first test in `test/<Module>/`, and no other package takes it): the files its siblings have, its place in the workspaces, `.fallowrc.jsonc` and, with screens, the app's two lists, then the formatter, `config-sync` and the install, and the steps left to a person. `--dry-run` says it all and writes nothing; a refused run writes nothing. `docs/standards/new-packages.md` |
-| `bun run beep deps lint` | syncpack's lint: a dependency more than one package uses has its version once, in the root's catalog, and each package.json says `"catalog:"` (`docs/sync-commands.md`) |
-| `bun run beep deps outdated` | Which dependencies have a newer version on the registry, read by syncpack against the same held list as `deps update`; nothing is written |
-| `bun run beep docs commands --write` | Writes this page, `docs/commands.md`, from the commands' own words: each row is kept beside its command, an annotation of it (`CommandsRows` in `packages/tooling/tool/cli/src/commands/Docs/CommandsPage.schema.ts`), and a `package.json` line that runs a tool and no command of this CLI has its row in `CommandsPage.data.ts` beside it. Each table is sorted by its first cell. Without `--write` it says whether the page is current; `bun run docs:check` refuses a page that is not, and a root task of `turbo.json` with no row in the table of root tasks (explorations/merge-conflicts/decisions/2026-12-01-commands-page-generated.md). Never edit the page by hand |
-| `bun run beep docs graph` | Reads every Markdown file git would commit under `docs/`, `goals/`, `explorations/` and the root `decisions/` as one corpus: the frontmatter parsed as YAML, every link of the body outside code (a fence, an indented block, a code span, a comment, in a quote or not) resolved against its file, the whole a graph of documents and links (goals/documents-graph, step 1). Prints the count of documents, of each `type` and of links (to a file that is there, to a path where nothing is, outside the repository), then each document that could not be read, each frontmatter block that is no YAML mapping and each link to a path where nothing is, with the file and the line. Fails nothing: it exits 0 whatever it finds in the documents |
-| `bun run beep effect-idioms` | `index` summarizes installed Effect modules by need, `index --write` regenerates the index, and `index --check` checks for drift. `lookup <need>` prints one slice, and an unknown need lists the 22 choices |
-| `bun run beep hook bash` | Reads a Claude Code PreToolUse payload for Bash on standard input and prints the refusal for its command, if it has one: `gh pr create`, `gh pr edit` with a body, a force push, a push of every branch or tag, a push to `main`, a `release/*` branch or a tag, and a push that names no destination when the branch it would send is `main` or cannot be named. It prints the refusal on standard error and exits 2, and prints nothing otherwise. `.claude/settings.json` calls it before every Bash call; it loads the guard only for a payload that names `gh` and `pr` or `git` and `push` (DECISIONS, "the push guard") |
-| `bun run beep hook defaults`, `hook shapes`, `hook idioms` | Each reads a Claude Code PostToolUse payload for an edit on standard input and runs its laws on the one file edited (`defaults`: the defaults law; `shapes`: dual, the shape rules and a new break of `unions:check`; `idioms`: the seven idiom and failure laws). A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program |
-| `bun run beep hook schema-idiom` | The advisory hook after an edit: names a schema field just written whose name reads as a richer value, once for a field in a session. It never refuses |
-| `bun run beep infra dev` | The same stack as `bun run dev`, empty on every start: its state is in memory and it reads no `.dev.vars`. `bun run two-reviewers -- --expect chosen` starts it. What its trial showed is in `goals/alchemy-uptake/PLAN.md` |
-| `bun run beep infra export --stage <name>` | Benjamin's to run at his own terminal, never an agent's: a dump of one stage's rows into `~/inventory-dumps`, readable by him alone, which he deletes when it has served. An agent may run it only with `--dry-run` (`docs/operations.md`, "A dump of a stage's database") |
-| `bun run beep infra setup --test-stage` | Benjamin's to run at his own terminal, never an agent's: what a first deploy needs (the Cloudflare account, an Alchemy profile, the state store), then a plan he reads and a deploy on his yes. `--staging` sets up what GitHub must hold, `--production` deploys production. An agent may run it only with `--dry-run`, which prints the steps and starts nothing (`goals/infra/PLAN.md`) |
-| `bun run beep laws encoded` | Each written-out `Encoded` compared with its schema's by a generated type test (`docs/standards/schema-first.md`, SF-9). `--write` writes every package's; each package's turbo task `encoded:write` runs `--write --package .` before its own type-check, tests and build |
-| `bun run beep mutants <package>` | A domain package's mutants, from its `mutants/mutants.json`: `--all`, `--sample`, `--list` (nothing run), `--only <keys>`, `--except <keys>`, `--jobs <n>`, `--keep`; `--help` lists the rest. Inside a domain package, its `mutants` and `mutants:sample` scripts run `beep-cli mutants . --all` and `--sample` (`packages/catalog/domain/mutants/README.md` says how a run works) |
-| `bun run beep mutants patches` | The mutants of the patches that teach the prover something (`packages/patches`, [docs/patches.md](patches.md)): each wrong reading in its `mutants.json`, run against its patch's test in a copy of the installed package; `--only <keys>`, `--list`. The package's `mutants` line runs it (`bun run --cwd packages/patches mutants`). Exit 1 when one is not held, 2 when an unchanged copy does not pass |
-| `bun run beep ontology <command>` | The ontology's own CLI from the root, every word after `ontology` handed to it: `bun run beep ontology write`, `bun run beep ontology --help` for its commands |
-| `bun run beep pr body <n> --body-file <md>` | Replaces pull request `<n>`'s body with the file's, keeping its provenance footer, stamped for this session, and any text a bot added after it. The hook refuses `gh pr edit` with `--body`, `--body-file`, `-b` or `-F` and suggests this line; `gh pr edit` with no body flag (a title, a label) still runs |
-| `bun run beep pr footer` | The footer this session would write for the branch checked out, printed, with a sentence for each lookup that failed; it reaches no GitHub. `--pr <n>` names the pull request in its JSON, `--base <branch>` is the diff its packets are read from. `git config beep.provenance.titles off` keeps every title out of a clone's footers |
-| `bun run beep pr merge <n>` | Merges pull request `<n>` into `main` through the gate, now or not at all (explorations/ideal-architecture/decisions/2026-11-30-pull-requests-merge-through-a-check-at-merge.md). It reads `main`'s last finished push run of CI (a cancelled one passed over) and refuses while a job of it is red, unless the pull request's body names that job on a line `Mends main: <job>`; reads the pull request's own run of CI on its head and refuses while any job is red, every job and not only the two the rule requires; stops while the run is still running, or with `--wait` waits for it (`gh run watch`, which can outlast a tool call's time limit: start it in the background). When that run tested the `main` there is now (named in its step "The main this run tested, <sha>", `bun run beep ci tested-main`), it merges at once; otherwise it merges the head into the current `main` in a scratch worktree, `.claude/worktrees/pr-merge-<n>`, installs, runs `bun run beep check changed --base <the main the run tested>` there at `--concurrency=2`, removes the worktree, refuses a conflict or a red task, and reads `main` again: moved, it checks again (three times at most); unmoved, `gh pr merge <n> --merge --match-head-commit <head>`, never `--auto`. A draft, a closed pull request and one into another branch are refused first, and with `--head <sha>` so is one whose head is no longer the commit that was checked. The Bash hook refuses `gh pr merge` (all but `--disable-auto`) and suggests this line |
-| `bun run beep pr open --title <title> --body-file <md>` | Opens the branch's pull request into `main` (`--base <branch>` for another, `--draft` for a draft, `--sweep` for a sweep, labelled `sweep` and refused while another sweep is open: `docs/standards/sweeps.md`); refused when the branch holds a file as it was before a change `main` already has, which merging it would undo, naming the file and the change (`--revert` for a pull request that undoes it on purpose) with the file's body, then ends the body with the provenance footer naming the session that owns it: its T3 thread's title, its Claude or Codex session, its model. It pushes nothing and refuses `main`, a `release/*` branch, and a branch whose head origin lacks, naming `git push -u origin <branch>`. On a branch whose pull request is open it changes neither the title nor the body's text and stamps the footer again, so it is run again after every push; with nothing new it writes nothing. Claude Code's Bash hook (`bun run beep hook bash`) refuses `gh pr create` and suggests this line (DECISIONS, "pull request provenance"); it also refuses a force push and a push to `main`, a `release/*` branch or a tag, a bare `git push` from a checkout of `main` included, and lets every other push run without asking (DECISIONS, "the push guard") |
-| `bun run beep schema-idioms` | `index` summarizes the index of installed Effect schemas, `index --write` regenerates it, and `index --check` checks for drift. `lookup <topic>` prints a slice (string, number, bigint, date, other, collections, constructors, getters). `hint <file>` gives advisory hints for TypeScript schema fields whose names suggest a richer value |
-| `bun run beep scratch serve` | The scratchpad's own Vite server, for an experiment with a page; the scratchpad is no workspace and no check reads it |
-| `bun run build` | The production build through turbo |
-| `bun run check:changed` | Before every commit: all root laws, changed packages and dependents' type-check and lint, changed packages' own tests and proofs. The change is counted from where HEAD and `origin/main` meet, or from `--base <commit>` (`bun run beep check changed --base <commit> -- <turbo flags>`), which the merge gate gives it. |
-| `bun run check:ci` | What CI's check runs on one runner: `check:full` without the slow tests, the model's proofs, search, fold and mutants, and without the reasoner (`reason`: it needs Java and a jar no install brings, so CI runs it in the job `reason` of `ci.yml`). CI's check is jobs that start at once (`rest`, this script's package tasks without the catalog's screens, `bun run beep check packages`; `laws`, its root laws, `bun run beep check laws`; `web`, that package's check, lint and tests; `slow`, the slow tests and the data grid), and the job named "Check, test and build" waits for them. CI runs the model's four in three jobs of their own (`model` in `ci.yml`: the proofs, the search, and the fold beside the sample of mutants, the tasks of `bun run proofs`, turbo's results replayed from the shared cache that `main` and the workstation write (`goals/ci-speed`, step 9); the job named "Proofs and search of the model" waits for them), and every night with nothing replayed and every mutant (`.github/workflows/proofs-nightly.yml`; with them, 5,000 more walks over the whole model on a new seed each night (`explore`); `bun run proofs:nightly` runs the same five tasks by hand with nothing replayed, with two differences: turbo starts the five at once on one machine, so the first mutants share it with the proofs, Verify's search, the fold and the walks, where the nightly runs the first three in one job and the walks and the mutants on runners of their own; and every mutant runs in one task, two at a time, with `row-open` given 50 minutes beside another mutant where the nightly runs it alone with 100: `docs/verify.md`) |
-| `bun run check:full` | `check` plus Verify's search of the whole model (`verify`: two minutes when it runs), the property that holds the model against the review region (`fold`: a minute and a half), a sample of each model's mutants (`mutants:sample`, the catalog's and the usage model's, each the sample its `mutants/mutants.json` names: under a minute), the slow tests (`*.slow.test.ts`: workerd, D1, sign-in, and the stack test, which deploys the app's own stack on Alchemy's local providers and imports `items_clean.csv` over HTTP), the one test that calls a real service on the network (`*.live.test.ts`, the task `test:live`, never replayed), the reasoner on the vocabulary (`reason`, a task of `@inventory/ontology` that is never replayed: it needs Java 17 on the machine, and fetches the pinned ROBOT jar into the user's cache folder the first time) and the production build. The model's tasks are replayed by turbo until what they read changes |
-| `bun run check` | The loop check through turbo (`beep check run --tier loop`: the package tasks the CLI's table gives the tier, and every law, each a task of the tooling package's `turbo.json`): type-check with Effect diagnostics, lint (with the two design lints), the fast tests, the proofs of the review's model (`prove`: half a minute when they run, replayed by turbo until the model's own files or the pinned library change), and every law, each a row of the table of laws below. Before every push |
-| `bun run config-sync` | Writes what follows from the workspaces: syncpack's sources and its list of the catalog's names, tsconfig references, each package's scripts, the paths that depend on a package's depth, and says when a root task of `turbo.json` has no script, when an entry of the catalog that `.syncpackrc.json` pins exact is written as a range, and when `drizzle-kit` is not at `drizzle-orm`'s version or `@better-auth/drizzle-adapter` not at `better-auth`'s; installs when it wrote a package.json. `config-sync:check` only compares, `-- --dry-run` lists what would be written |
-| `bun run db:reset` | Deletes plain Vite's local database (`apps/inventory/.wrangler/state`) and re-applies migrations. `bun run dev`'s data is under `.alchemy/` at the root: stop it, delete `.alchemy/state` and `.alchemy/local`, start it again |
-| `bun run deps:update` | Moves every dependency of every package to its newest version, except the ones `.syncpackrc.json` holds back (each is named with its reason and how to move it), runs `version-sync -- --write`, then `bun install` once, and says what moved from which version to which; a failed install puts every file back. `-- --dry-run` lists the moves and writes nothing. `deps:lint` and `deps:outdated` (syncpack) read the same packages and the same held list |
-| `bun run dev` | Writes the sign-in secret into `apps/inventory/.dev.vars` if it has none, then starts the app's own stack on Alchemy's local providers (`alchemy dev`, `packages/infra/src/InventoryLocal.stack.ts`): the site and API on http://localhost:1337, signed in by itself as the first test account, and the model's Worker (`apps/model`) beside it on http://localhost:1338, bound as `MODEL`, so two tabs see each other's changes live. About 16 seconds to start. It keeps its data across restarts: the database's record in `.alchemy/state` and the Durable Objects' under `.alchemy/local`, both git-ignored; to start empty, stop it and delete those two folders at the root. It reads the sign-in secret and the settings in `.dev.vars.example` (`localSettingNames` in `packages/infra/src/StagePlan.rules.ts`) from `apps/inventory/.dev.vars` and holds them in memory, never in `.alchemy/state`. Either address moves to the next free port when it is taken; the log names the one used. A linked worktree's two Workers carry a mark of that worktree in their names (`localWorkerName` in `packages/infra/src/StagePlan.rules.ts`), since Alchemy finds the model's Worker by name in one registry for the whole machine: two checkouts running `bun run dev` at once never share a model, and the primary clone keeps the plain names and its kept data. It reaches no account (Benjamin, 2026-11-30: "dev starts Alchemy's stack", "Keep data across restarts") |
-| `bun run docs:check` | Checks that `docs/`, `explorations/` and `goals/` are Open Knowledge Format bundles (the OKF skill's validator), that the frozen decision logs are unchanged and each decision file is named and says its state, and that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, and that this page is what `bun run beep docs commands --write` writes from the commands' own words. Needs bash |
-| `bun run format` | oxfmt, writes files: `bun run format -- <files>` for only yours, since a bare run rewrites every file. `format:check` only reports. It also holds the order of imports (IM-1) and of Tailwind class names, and in a domain's `*.rules.ts` and `*.transition.ts` a wrapped `&&` or `\|\|` starts its line; the scripts of each `package.json` are in order by name |
-| `bun run lint:fix` | Repairs what the lint and the import laws can repair, then formats, over the files changed since `HEAD` (staged or not) and the untracked ones: oxlint `--fix` with each package's own config, then the `type-imports` and `sort-imports` configs, then oxfmt. With nothing changed it says so and does nothing; `-- --full` takes every file git knows. Every step runs even when one fails; what it cannot fix is printed and it exits 1. It is beep-effect's `lint:fix` (`biome check --write` on the changed files) for oxlint and oxfmt |
-| `bun run ontology:write` | Writes the three files under `packages/ontology/generated/` (the OWL and SKOS Turtle and the thread's graph) from the vocabulary module. They are committed: after a change to the vocabulary, run it and commit what it wrote, or `bun run check` fails and names the first line that differs. A second run changes nothing |
-| `bun run preview` | Builds and serves the production build on http://localhost:4173, with security headers, compressed (brotli, else gzip) as Cloudflare serves it; `PREVIEW_COMPRESSION=off` for the raw bytes |
-| `bun run release <major\|minor\|patch>` | Benjamin asks for it. Cuts a release: `major` or `minor` makes `release/<major>.<minor>` from `main`, `patch` tags the next patch on the release branch it is run on; it sets the app's version, writes the notes, runs `check:full`, commits and makes an annotated tag. It pushes nothing and prints the one push that sends branch and tag together (`docs/releasing.md`). `bun run beep release verify <tag>` says whether a tag may deploy |
-| `bun run scratch:new <name> --template <probe\|service\|screen\|verify\|served>` | Starts an experiment in `scratchpad/experiments/<name>` from a template whose test already passes. `scratch:test [name]` runs the experiments' tests, or one experiment's folder only (Vitest, Node); `scratch:check` holds the scratchpad's own rules (no install inside an experiment, a note for each) and runs the type-checker with the Effect diagnostics; `scratch:list` shows what is open with its age; `scratch:serve experiments/<name>` serves a screen on the first free port from 5273; `scratch:graduate <name> --to <path> --learned "<line>"` or `scratch:drop <name> --learned "<line>"` ends one. `bun run check`, the build and CI never read the scratchpad (`docs/scratchpad.md`) |
-| `bun run telemetry` | Optional, Benjamin's to start (needs Docker): Grafana's LGTM stack, then `OTEL_EXPORTER_OTLP_ENDPOINT` in `apps/inventory/.dev.vars` sends the Worker's and the browser's traces, metrics and logs to it. Never part of `bun run dev`; `telemetry:down` stops it |
-| `bun run test` | Every test: fast, the proofs, the search, slow and live (Vitest, Node). Not the fold or the mutants: `bun run proofs` |
-| `bun run version-sync` | Names every place where a version or a date differs from its one source (`.bun-version`, `engines.node`, the `effect` the packages state, the app's `wrangler.jsonc` and the rest) and fails. `-- --write` rewrites them, `-- --dry-run` lists what would be written. `docs/sync-commands.md` has every source and what is left alone |
+| `bun run alchemy:check` | `bun run beep vendor alchemy check`: Check that the Alchemy packages kept as files match their hashes recorded in sources.json, and that the overrides, workspaces, lockfile and README agree |
+| `bun run alchemy:repin` | `bun run beep vendor alchemy repin`: Move the Alchemy packages kept as files in `vendor/alchemy` to another commit of the library's `main`: the files, the root `overrides`, the lockfile's hashes, the repository's patches to them carried to the new files (it stops on one that no longer applies, or is no longer needed), an install that is refused the library's registry, then `check:full` with nothing replayed from the cache (`vendor/alchemy/README.md`). Benjamin asks for it; it commits nothing. The root runs it as `bun run alchemy:repin -- <commit>`; `bun run alchemy:check` (`beep vendor alchemy check [--install]`) checks the pin as it stands. |
+| `bun run assertions:check` | `bun run beep laws assertions`: No type assertion and no `x!` is written (oxlint, .oxlintrc.assertions.jsonc), and the ban's lists only shrink, and no comment turns its rule off |
+| `bun run atom-builds:check` | `bun run beep laws atom-builds`: No atom of a UI package's source is built outside a .atoms.ts or a .runtime.ts, and Atom.family is called only in the package whose source exports perKey (`docs/ui.md`, "State is atoms") |
+| `bun run atom-names:check` | `bun run beep laws atom-names`: No exported name of a UI package's .atoms.ts file ends in Atom: each is named for what it is, a keyed atom's ending in Of and a scoped one's in Scope (`docs/ui.md`, "State is atoms") |
+| `bun run auth:schema` | `bun run beep app auth schema`: Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
+| `bun run beep` | `bun run beep`: The repository's own rules, as commands, each run by hand: `bun run beep laws boundaries`, `bun run beep quality ceilings`, `bun run beep vendor check`; `--help` on any of them lists its flags. `bun run check` runs them all under their root script names (`boundaries:check`, `vendor:check` and the rest). |
+| `bun run block-files:check` | `bun run beep laws block-files`: Every kind of block of a model is in the file its ending names (a command with its events and rejections in `.command.ts` or in the file of the aggregate or decision that decides it, an event beside the view or stream that emits it, a rejection beside the saga that fails with it), and a file with a block's ending holds only what that ending keeps, with `.command.ts` and `.external.ts` kept for a `Domain.Command` and a `Domain.ExternalSystem`, and a contract declares no block of the library outside those two endings, and nothing in them but their block and a command's events and rejections, ports and middleware included; in a UI package `src/internal/` holds `identity.ts` and nothing else, against its ledger. Every web `.state.ts` is one machine, exporting `State`, `Message`, `Intent`, `initial` and `update`, and read whole as `<Stem>State` in source and tests (its rule `state`; `docs/ui.md`); every export of a UI file is one its kind's file holds, a tagged error and a type in any (its rule `holds`; `docs/architecture.md`, "What a UI file holds") |
+| `bun run boundaries:check` | `bun run beep laws boundaries`: Every workspace imports only what it declares and what its family and layer allow |
+| `bun run build` | Runs `turbo run build` |
+| `bun run cause-string:check` | `bun run beep laws cause-string`: No String(cause) or ${cause} outside a test: a cause is made text by Formatter.format (`docs/standards/errors.md`) |
+| `bun run ceilings:check` | `bun run beep quality ceilings`: The stage C ceilings of the packages with screens add up to at most the cap |
+| `bun run check:changed` | `bun run beep check changed`: Check what the change reaches, before every commit (`bun run check:changed`): all root laws, the type-check and lint of the changed packages and their dependents, and the changed packages' own tests and proofs. The change is counted from where HEAD and `origin/main` meet, or from `--base <commit>` (`bun run beep check changed --base <commit> -- <turbo flags>`), which the merge gate gives it. |
+| `bun run check:ci` | `bun run beep check run --tier ci`: Run a tier of the check through turbo (its package tasks and every law), or any command with turbo's failure summary. The loop tier (`bun run check`, before every push) runs the package tasks the CLI's table gives the tier and every law, each a task of the tooling package's `turbo.json`: type-check with Effect diagnostics, lint (with the two design lints), the fast tests, the proofs of the review's model (`prove`: half a minute when they run, replayed by turbo until the model's own files or the pinned library change), and every law (the laws are listed in `docs/commands.md`). The full tier (`bun run check:full`) is `check` plus Verify's search of the whole model (`verify`: two minutes when it runs), the property that holds the model against the review region (`fold`: a minute and a half), a sample of each model's mutants (`mutants:sample`, the catalog's and the usage model's, each the sample its `mutants/mutants.json` names: under a minute), the slow tests (`*.slow.test.ts`: workerd, D1, sign-in, and the stack test, which deploys the app's own stack on Alchemy's local providers and imports `items_clean.csv` over HTTP), the one test that calls a real service on the network (`*.live.test.ts`, the task `test:live`, never replayed), the reasoner on the vocabulary (`reason`, a task of `@inventory/ontology` that is never replayed: it needs Java 17 on the machine, and fetches the pinned ROBOT jar into the user's cache folder the first time) and the production build. The model's tasks are replayed by turbo until what they read changes. The ci tier (`bun run check:ci`) is what CI's check runs on one runner: `check:full` without the slow tests, the model's proofs, search, fold and mutants, and without the reasoner (`reason`: it needs Java and a jar no install brings, so CI runs it in the job `reason` of `ci.yml`). CI's check is jobs that start at once (`rest`, the ci tier's package tasks without the catalog's screens, `bun run beep check packages`; `laws`, its root laws, `bun run beep check laws`; `web`, that package's check, lint and tests; `slow`, the slow tests and the data grid), and the job named "Check, test and build" waits for them. CI runs the model's four in three jobs of their own (`model` in `ci.yml`: the proofs, the search, and the fold beside the sample of mutants, the tasks of `bun run proofs`, turbo's results replayed from the shared cache that `main` and the workstation write (`goals/ci-speed`, step 9); the job named "Proofs and search of the model" waits for them), and every night with nothing replayed and every mutant (`.github/workflows/proofs-nightly.yml`; with them, 5,000 more walks over the whole model on a new seed each night (`explore`); `bun run proofs:nightly` runs the same five tasks by hand with nothing replayed, with two differences: turbo starts the five at once on one machine, so the first mutants share it with the proofs, Verify's search, the fold and the walks, where the nightly runs the first three in one job and the walks and the mutants on runners of their own; and every mutant runs in one task, two at a time, with `row-open` given 50 minutes beside another mutant where the nightly runs it alone with 100: `docs/verify.md`). |
+| `bun run check:full` | `bun run beep check run --tier full`: Run a tier of the check through turbo (its package tasks and every law), or any command with turbo's failure summary. The loop tier (`bun run check`, before every push) runs the package tasks the CLI's table gives the tier and every law, each a task of the tooling package's `turbo.json`: type-check with Effect diagnostics, lint (with the two design lints), the fast tests, the proofs of the review's model (`prove`: half a minute when they run, replayed by turbo until the model's own files or the pinned library change), and every law (the laws are listed in `docs/commands.md`). The full tier (`bun run check:full`) is `check` plus Verify's search of the whole model (`verify`: two minutes when it runs), the property that holds the model against the review region (`fold`: a minute and a half), a sample of each model's mutants (`mutants:sample`, the catalog's and the usage model's, each the sample its `mutants/mutants.json` names: under a minute), the slow tests (`*.slow.test.ts`: workerd, D1, sign-in, and the stack test, which deploys the app's own stack on Alchemy's local providers and imports `items_clean.csv` over HTTP), the one test that calls a real service on the network (`*.live.test.ts`, the task `test:live`, never replayed), the reasoner on the vocabulary (`reason`, a task of `@inventory/ontology` that is never replayed: it needs Java 17 on the machine, and fetches the pinned ROBOT jar into the user's cache folder the first time) and the production build. The model's tasks are replayed by turbo until what they read changes. The ci tier (`bun run check:ci`) is what CI's check runs on one runner: `check:full` without the slow tests, the model's proofs, search, fold and mutants, and without the reasoner (`reason`: it needs Java and a jar no install brings, so CI runs it in the job `reason` of `ci.yml`). CI's check is jobs that start at once (`rest`, the ci tier's package tasks without the catalog's screens, `bun run beep check packages`; `laws`, its root laws, `bun run beep check laws`; `web`, that package's check, lint and tests; `slow`, the slow tests and the data grid), and the job named "Check, test and build" waits for them. CI runs the model's four in three jobs of their own (`model` in `ci.yml`: the proofs, the search, and the fold beside the sample of mutants, the tasks of `bun run proofs`, turbo's results replayed from the shared cache that `main` and the workstation write (`goals/ci-speed`, step 9); the job named "Proofs and search of the model" waits for them), and every night with nothing replayed and every mutant (`.github/workflows/proofs-nightly.yml`; with them, 5,000 more walks over the whole model on a new seed each night (`explore`); `bun run proofs:nightly` runs the same five tasks by hand with nothing replayed, with two differences: turbo starts the five at once on one machine, so the first mutants share it with the proofs, Verify's search, the fold and the walks, where the nightly runs the first three in one job and the walks and the mutants on runners of their own; and every mutant runs in one task, two at a time, with `row-open` given 50 minutes beside another mutant where the nightly runs it alone with 100: `docs/verify.md`). |
+| `bun run check` | `bun run beep check run --tier loop`: Run a tier of the check through turbo (its package tasks and every law), or any command with turbo's failure summary. The loop tier (`bun run check`, before every push) runs the package tasks the CLI's table gives the tier and every law, each a task of the tooling package's `turbo.json`: type-check with Effect diagnostics, lint (with the two design lints), the fast tests, the proofs of the review's model (`prove`: half a minute when they run, replayed by turbo until the model's own files or the pinned library change), and every law (the laws are listed in `docs/commands.md`). The full tier (`bun run check:full`) is `check` plus Verify's search of the whole model (`verify`: two minutes when it runs), the property that holds the model against the review region (`fold`: a minute and a half), a sample of each model's mutants (`mutants:sample`, the catalog's and the usage model's, each the sample its `mutants/mutants.json` names: under a minute), the slow tests (`*.slow.test.ts`: workerd, D1, sign-in, and the stack test, which deploys the app's own stack on Alchemy's local providers and imports `items_clean.csv` over HTTP), the one test that calls a real service on the network (`*.live.test.ts`, the task `test:live`, never replayed), the reasoner on the vocabulary (`reason`, a task of `@inventory/ontology` that is never replayed: it needs Java 17 on the machine, and fetches the pinned ROBOT jar into the user's cache folder the first time) and the production build. The model's tasks are replayed by turbo until what they read changes. The ci tier (`bun run check:ci`) is what CI's check runs on one runner: `check:full` without the slow tests, the model's proofs, search, fold and mutants, and without the reasoner (`reason`: it needs Java and a jar no install brings, so CI runs it in the job `reason` of `ci.yml`). CI's check is jobs that start at once (`rest`, the ci tier's package tasks without the catalog's screens, `bun run beep check packages`; `laws`, its root laws, `bun run beep check laws`; `web`, that package's check, lint and tests; `slow`, the slow tests and the data grid), and the job named "Check, test and build" waits for them. CI runs the model's four in three jobs of their own (`model` in `ci.yml`: the proofs, the search, and the fold beside the sample of mutants, the tasks of `bun run proofs`, turbo's results replayed from the shared cache that `main` and the workstation write (`goals/ci-speed`, step 9); the job named "Proofs and search of the model" waits for them), and every night with nothing replayed and every mutant (`.github/workflows/proofs-nightly.yml`; with them, 5,000 more walks over the whole model on a new seed each night (`explore`); `bun run proofs:nightly` runs the same five tasks by hand with nothing replayed, with two differences: turbo starts the five at once on one machine, so the first mutants share it with the proofs, Verify's search, the fold and the walks, where the nightly runs the first three in one job and the walks and the mutants on runners of their own; and every mutant runs in one task, two at a time, with `row-open` given 50 minutes beside another mutant where the nightly runs it alone with 100: `docs/verify.md`). |
+| `bun run collections:check` | `bun run beep laws collections`: Every collection is HashMap, HashSet, MutableHashMap or MutableHashSet, never the native Map or Set, as a value or as a type, in any code file |
+| `bun run component-names:check` | `bun run beep laws component-names`: A .screen.tsx declares one component named for its stem; every component a .component.tsx exports starts with its stem (`docs/standards/building-screens.md`) |
+| `bun run config-sync:check` | `bun run beep config-sync --check`: Write the configuration that follows from the workspaces: syncpack's sources and its list of the catalog's names, tsconfig references, each package's scripts, the paths that depend on a package's depth; say when a root task of `turbo.json` has no script, when an entry of the catalog that `.syncpackrc.json` pins exact is written as a range, and when `drizzle-kit` is not at `drizzle-orm`'s version or `@better-auth/drizzle-adapter` not at `better-auth`'s; and install when it wrote a package.json. `config-sync:check` (`--check`) only compares, `-- --dry-run` lists what would be written. |
+| `bun run config-sync` | `bun run beep config-sync`: Write the configuration that follows from the workspaces: syncpack's sources and its list of the catalog's names, tsconfig references, each package's scripts, the paths that depend on a package's depth; say when a root task of `turbo.json` has no script, when an entry of the catalog that `.syncpackrc.json` pins exact is written as a range, and when `drizzle-kit` is not at `drizzle-orm`'s version or `@better-auth/drizzle-adapter` not at `better-auth`'s; and install when it wrote a package.json. `config-sync:check` (`--check`) only compares, `-- --dry-run` lists what would be written. |
+| `bun run configs:check` | `bun run beep laws configs`: The root's own configuration files type-check (tsrs -p tsconfig.config.json) |
+| `bun run conflict-markers:check` | `bun run beep laws conflict-markers`: No line of a merge conflict is left in any file git would commit, a Markdown code block excepted |
+| `bun run db:reset` | `bun run beep app db reset`: Delete the local database and migrate an empty one |
+| `bun run defaults:check` | `bun run beep laws defaults`: Absence, starting values and clean-ups are a schema's: no file holds more than its baseline allows of fallbacks (including an `O.match` whose `onSome` gives its value back, zero-argument synchronous onNone expression arrows returning numbers, empty strings, empty arrays, empty objects, null or undefined in contract/domain/host, and Result.getOrThrow or Effect.runSync member calls in src outside tests), absence checks (including Option/Result/Exit if or ternary guards in tests and unwrapped S.optionalKey in contract/domain/host), Option unwraps or clean-ups outside a schema. The baseline is compared with main's so its numbers only fall, unless the law itself counts more than when main's was written, which the baseline's `reads` says |
+| `bun run deprecated:check` | `bun run beep laws deprecated-apis`: No deprecated API is used, in any code file git would commit outside .agents, read from every file's types (`docs/standards/deprecated-apis.md`) |
+| `bun run deps:lint` | `bun run beep deps lint`: syncpack's lint: a dependency more than one package uses has its version once, in the root's catalog, and each package.json says `"catalog:"`, never a version (`docs/sync-commands.md`) |
+| `bun run deps:outdated` | `bun run beep deps outdated`: Which dependencies have a newer version on the registry, read by syncpack (`syncpack update --check`) against the same held list as `deps update`; nothing is written |
+| `bun run deps:update` | `bun run beep deps update`: Move every dependency of every package to its newest version, except the ones `.syncpackrc.json` holds back (each is named with its reason and how to move it), run `version-sync -- --write`, then `bun install` once, and say what moved from which version to which; a failed install puts every file back. `-- --dry-run` lists the moves and writes nothing. `deps:lint` and `deps:outdated` (syncpack) read the same packages and the same held list. |
+| `bun run dev:alchemy` | `bun run beep infra dev`: The app's Dev stack on Alchemy's local providers (packages/infra/src/InventoryDev.stack.ts), the same stack as `bun run dev`, empty on every start: its state is in memory and it reads no `.dev.vars`; it reaches no account. `bun run two-reviewers -- --expect chosen` starts it. What its trial showed is in `goals/alchemy-uptake/PLAN.md` |
+| `bun run dev` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret; then `ALCHEMY_TELEMETRY_DISABLED=1 alchemy dev packages/infra/src/InventoryLocal.stack.ts` |
+| `bun run diagnostics:check` | `bun run beep laws diagnostics`: No @effect-diagnostics directive turns a rule off, in any code file git would commit |
+| `bun run die:check` | `bun run beep laws die`: No Effect.die of a string or a template: a defect is Invariant or a named tagged error |
+| `bun run docs:check` | `bun run beep docs check`: Check that `docs/`, `explorations/` and `goals/` are each a conformant Open Knowledge Format v0.2 bundle (the OKF skill's validator), that the frozen decision logs are unchanged and each decision file is named and says its state, that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, that every command, flag and argument of the three CLIs (`bun run beep`, `bun run beep app`, `bun run beep ontology`) has a description and every command an example, and that `docs/commands.md` is current: what `bun run beep docs commands --write` writes from that help and the `package.json` lines, with every law's line running a command of a CLI. Needs bash. |
+| `bun run dual:check` | `bun run beep laws dual`: Every helper that names the value it acts on takes it first and is dual, and so is every named generator of two values or more (its second ledger), but where an exception is named |
+| `bun run empty-checks:check` | `bun run beep laws empty-checks`: Every emptiness test is a predicate of effect/Array or effect/String, never .length against zero or "" |
+| `bun run event-props:check` | `bun run beep laws event-props`: Every prop named on<X> is a function, never an atom (`docs/standards/building-screens.md`) |
+| `bun run fallow-projects:check` | `bun run beep laws fallow-projects`: Every tsconfig git would commit that compiles files is named in typeAware.projects of .fallowrc.jsonc, and nothing else |
+| `bun run fast-refresh:check` | `bun run beep laws fast-refresh`: Every file of screens exports components only, so fast refresh keeps its state |
+| `bun run fn-return:check` | `bun run beep laws fn-return`: Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return<A, E, R>, and no function returns Effect.gen |
+| `bun run format:check` | `bun run beep laws format`: Every file is as oxfmt writes it (oxfmt --check); nothing is written |
+| `bun run format` | Runs `oxfmt` |
+| `bun run imports:check` | `bun run beep laws imports`: Every Effect import comes from its module's own path under its one name (`imports:fix` repairs code) |
+| `bun run imports:fix` | `bun run beep laws imports --write`: Every Effect import comes from its module's own path under its one name (`imports:fix` repairs code) |
+| `bun run keys:check` | `bun run beep laws keys`: No key-shaped string is in any file git would commit |
+| `bun run lint:fix` | `bun run beep lint fix`: Repair what the lint and the import laws can repair, then format, over the files changed since `HEAD` (staged or not) and the untracked ones: oxlint `--fix` with each package's own config, then the `type-imports` and `sort-imports` configs, then oxfmt. With nothing changed it says so and does nothing; `--full` (`bun run lint:fix -- --full`) takes every file git knows. Every step runs even when one fails; what it cannot fix is printed and it exits 1. It is beep-effect's `lint:fix` (`biome check --write` on the changed files) for oxlint and oxfmt |
+| `bun run lint` | Runs `turbo run lint` |
+| `bun run literal-aliases:check` | `bun run beep laws literal-aliases`: Every named set of words is a LiteralKit and its type, never a type alias that is a union of string literals, but in the files its ledger lists (`docs/laws.md`) |
+| `bun run lockfile:check` | `bun run beep deps lockfile`: Check that `bun.lock` holds what every package.json asks for: resolve a copy of every package.json offline and fail when the lockfile bun writes differs from `bun.lock`, compared byte for byte |
+| `bun run loggers:check` | `bun run beep laws loggers`: No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span |
+| `bun run metrics:check` | `bun run beep laws metrics`: No metric made outside a .metrics.ts file, and none labelled past the allowed subset |
+| `bun run model-inputs:check` | `bun run beep laws model-inputs`: Every file a model, an Api, an aggregate or a decision reaches through its relative imports is an input of each task that reads it (`verify`, the mutants, `prove`), the mutants' tasks also walking from each package's `mutants/mutants.json` and every file it names, and no relative import names no file |
+| `bun run module-folders:check` | `bun run beep laws module-folders`: Every file of a package with module folders sits in a module its `package.json` lists, the context's own root files excepted, and every test in test/<Module>/ (`docs/architecture.md`) |
+| `bun run module-headers:check` | `bun run beep laws module-headers`: Every module opens with a JSDoc header closed by @packageDocumentation, and every source module has one |
+| `bun run native-arrays:check` | `bun run beep laws native-arrays`: Every .includes, .slice, .at, .indexOf, .lastIndexOf, .sort, .reverse, .concat and Array.from is an effect/Array call: every list method the type-check's `preferEffectArray` leaves alone (`docs/standards/idioms.md`, ID-3) |
+| `bun run ontology-terms:check` | `bun run beep laws ontology-terms`: Every mark on a record is a typed helper's, where a gate reads it, and only the ontology package loads the vocabulary |
+| `bun run ontology:write` | `bun run beep ontology write`: Write the generated Turtle files into the package from the kernel's vocabulary |
+| `bun run opaque-structs:check` | `bun run beep laws opaque-structs`: Every named struct schema is an S.Opaque class |
+| `bun run option-identity:check` | `bun run beep laws option-identity`: Where the defaults law (`defaults:check`) does not read (packages/tooling, the kit's vendored folders, `apps/inventory/cli`), an Option with a fallback is O.getOrElse, never O.match with an identity onSome (one whose `onSome` gives its value back), but in the files its ledger lists (`docs/laws.md`) |
+| `bun run or-die:check` | `bun run beep laws or-die`: No Effect.orDie or Effect.orDieWith in code that is not a test: a failure a person can meet is typed, a defect is named at its place, with `Effect.die` and an `Invariant` (`docs/standards/errors.md`) |
+| `bun run patches:check` | `bun run beep patches check`: Every patch to a dependency has its header and a test of its own, is for what bun.lock holds, applies, and is what is installed (`docs/patches.md`) |
+| `bun run patches:installed` | `bun run beep patches installed`: What is in node_modules holds what every registered patch writes; every task that runs code waits until it does (`docs/patches.md`) |
+| `bun run patches:prove` | `bun run beep patches prove`: Every patch is needed: each patch's test fails when it is run beside the package with that one patch left out and the others applied (`docs/patches.md`) |
+| `bun run pattern-keys:check` | `bun run beep laws pattern-keys`: Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception |
+| `bun run prepare` | Runs `effect-tsgo patch --typescript --oxlint --tsrs` |
+| `bun run preview` | Runs `bun run --cwd apps/inventory preview` |
+| `bun run private-paths:check` | `bun run beep laws private-paths`: No home path or private folder is named in any file of the scratchpad |
+| `bun run promises:check` | `bun run beep laws promises`: No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain |
+| `bun run proofs:nightly` | `bun run beep check proofs --nightly`: The models' proofs, Verify's search, the fold and a sample of each model's mutants through turbo, replayed until what they read changes; with `--nightly`, also the walks over the whole model (`explore`) and every mutant, with nothing replayed (`docs/verify.md`). |
+| `bun run proofs` | `bun run beep check proofs`: The models' proofs, Verify's search, the fold and a sample of each model's mutants through turbo, replayed until what they read changes; with `--nightly`, also the walks over the whole model (`explore`) and every mutant, with nothing replayed (`docs/verify.md`). |
+| `bun run props-types:check` | `bun run beep laws props-types`: Every exported component takes its props as <Component>Props, a type declared in its own file (`docs/standards/building-screens.md`) |
+| `bun run readonly:check` | `bun run beep laws readonly`: Every property of an object type or an interface is readonly, but in the files listed |
+| `bun run refs:check` | `bun run beep laws ref-callbacks`: Every ref is a DOM ref or a callback that stays the same across draws |
+| `bun run registry-order:check` | `bun run beep laws registry-order`: The scripts and turbo.json tasks of the root and of the tooling package are each in name order |
+| `bun run release` | `bun run beep release cut`: Cut a release; Benjamin asks for it. `major` or `minor` makes `release/<major>.<minor>` from `main`, `patch` tags the next patch on the release branch it is run on; it sets the app's version, writes the notes, runs `check:full`, commits and makes an annotated tag. Nothing is pushed: it prints the one push that sends branch and tag together (`docs/releasing.md`). `bun run beep release verify <tag>` says whether a tag may deploy |
+| `bun run reporting:check` | `bun run beep laws reporting`: Every error class with a 4xx httpApiStatus declares [ErrorReporter.severity]: Warn for 409 and 429, Info else |
+| `bun run runs:check` | `bun run beep laws runs`: No Effect.runFork, runPromise or runSync on the default runtime in browser code: the page's runtime runs it |
+| `bun run schema-types:check` | `bun run beep laws schema-types`: Every exported schema exports its types under its own name, and no code writes typeof X.Type |
+| `bun run scopes:check` | `bun run beep laws scopes`: No scope opened by hand without the guard that closes it on every exit |
+| `bun run scratch:check` | `bun run beep scratch check`: No install inside an experiment, a note for each, and the type-checker with the Effect diagnostics over all of them |
+| `bun run scratch:drop` | `bun run beep scratch drop`: End an experiment that is not pursued: delete its folder and log what it taught |
+| `bun run scratch:graduate` | `bun run beep scratch graduate`: End an experiment whose code moved into a package: delete its folder and log it |
+| `bun run scratch:list` | `bun run beep scratch list`: The open experiments with their age and size, and the log of the ended ones |
+| `bun run scratch:new` | `bun run beep scratch new`: Start an experiment in its own folder of the scratchpad, `scratchpad/experiments/<name>`, from a template whose test already passes. `scratch:test [name]` runs the experiments' tests, or one experiment's folder only (Vitest, Node); `scratch:check` holds the scratchpad's own rules (no install inside an experiment, a note for each) and runs the type-checker with the Effect diagnostics; `scratch:list` shows what is open with its age; `scratch:serve experiments/<name>` serves a screen on the first free port from 5273; `scratch:graduate <name> --to <path> --learned "<line>"` or `scratch:drop <name> --learned "<line>"` ends one. `bun run check`, the build and CI never read the scratchpad (`docs/scratchpad.md`) |
+| `bun run scratch:serve` | `bun run beep scratch serve`: Serve the scratchpad's pages with its own Vite server (scratchpad/vite.config.ts), for an experiment with a page; the scratchpad is no workspace and no check reads it |
+| `bun run scratch:test` | `bun run beep scratch test`: Run every experiment's tests, or one experiment's only |
+| `bun run screens:check` | `bun run beep laws screens`: Every package with screens is in both lists the stylesheet is built from |
+| `bun run scripts:check` | `bun run beep laws scripts`: Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow (`docs/standards/commands-only.md`) |
+| `bun run service-shape:check` | `bun run beep laws service-shape`: Every service's shape is a named XShape interface and its layers name each member |
+| `bun run silenced:check` | `bun run beep laws silenced`: No comment turns a check off (a linter's disable directive, @ts-ignore, @ts-nocheck) under apps/ and packages/, tests included; the one exception is the components copied into `@inventory/ui` (`docs/laws.md`) |
+| `bun run sort-imports:check` | `bun run beep laws sort-imports`: The names in an import's braces are sorted, case first; --fix sorts them and formats |
+| `bun run sort-imports:fix` | `bun run beep laws sort-imports --fix`: The names in an import's braces are sorted, case first; --fix sorts them and formats |
+| `bun run span-keys:check` | `bun run beep laws span-keys`: No span attribute written by hand: the span helpers take the registry's keys alone |
+| `bun run squash:check` | `bun run beep laws squash`: No Cause.squash outside a test: a cause is said through failureOf, sayCause or toastCause (`docs/standards/errors.md`) |
+| `bun run swallow:check` | `bun run beep laws swallow`: No bare Effect.ignore, Effect.ignoreCause or .catch(() => {}) outside a test: each names a log level |
+| `bun run tags:check` | `bun run beep laws tags`: No _tag is told apart or built by hand in our own code and every test, with no file excepted |
+| `bun run telemetry:down` | `bun run beep app telemetry down`: Stop the telemetry stack and remove it |
+| `bun run telemetry` | `bun run beep app telemetry up`: Start the telemetry stack and wait until it answers |
+| `bun run test-asserts:check` | `bun run beep laws test-asserts`: A test narrows a Result, an Exit or an Option with the assert that names the value, never assertTrue(X.isY(x)) or expect(X.isY(x)).toBe(true), but in the files its ledger lists (`docs/laws.md`) |
+| `bun run test-bodies:check` | `bun run beep laws test-bodies`: A test body that runs a generator is Effect.fnUntraced(function* () { … }), never an arrow giving back Effect.gen(…), but in the files its ledger lists (`docs/laws.md`) |
+| `bun run test` | Runs `turbo run test prove verify test:slow test:live` |
+| `bun run throw:check` | `bun run beep laws throw`: No throw statement is written, in any code file git would commit or its doc comments' examples |
+| `bun run tracked-ignored:check` | `bun run beep laws tracked-ignored`: No tracked file is one .gitignore names (`git ls-files -ci --exclude-standard` prints nothing): a generated file stays out of git, so two lanes that each write it never meet there |
+| `bun run try:check` | `bun run beep laws try`: No try statement is written, in any code file git would commit or its doc comments' examples |
+| `bun run type-imports:check` | `bun run beep laws type-imports`: Every type-only import is its own import type statement, never import { type A }; --fix rewrites them and formats |
+| `bun run type-imports:fix` | `bun run beep laws type-imports --fix`: Every type-only import is its own import type statement, never import { type A }; --fix rewrites them and formats |
+| `bun run typecheck` | `bun run beep check types`: Type-check every package through turbo, and nothing else: each package's `check` task (tsrs with the Effect diagnostics), replayed until what it reads changes. |
+| `bun run unchecked:check` | `bun run beep laws unchecked`: No disableChecks, a constructor's checks turned off, outside a schema's decode in code that is not a test: a value typed as a schema's class is decoded or proved (`docs/standards/schema-first.md`, SF-11) |
+| `bun run unions:check` | `bun run beep laws unions`: No switch, no discriminator (`kind`, `type`, `status`, …) compared by hand with a word, and no S.Union of structs without S.toTaggedUnion, in code that is not a test (`docs/standards/schema-first.md`, SF-6) |
+| `bun run vendor:check` | `bun run beep vendor check`: Every vendored kit file still matches the hash recorded when it was copied |
+| `bun run version-sync` | `bun run beep version-sync`: Every version and date written in more than one place equals its one source: bun, Node, Effect, the tools, Alchemy, the compatibility date. It names every place where a version or a date differs from its one source (`.bun-version`, `engines.node`, the `effect` the packages state, the app's `wrangler.jsonc` and the rest) and fails. `--write` (`-- --write` from the root line) rewrites them, `--dry-run` lists what would be written. `docs/sync-commands.md` has every source and what is left alone |
+| `bun run waits:check` | `bun run beep laws waits`: No Effect.sleep or setTimeout in a test and no DateTime.nowUnsafe in source: time in a test is TestClock's (`docs/standards/engineering.md`, "Tests") |
+| `bun run words:check` | `bun run beep laws words`: Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts |
+
+More on these lines:
+
+- **`bun run dev`**: Writes the sign-in secret into `apps/inventory/.dev.vars` if it has none, then starts the app's own stack on Alchemy's local providers (`alchemy dev`, `packages/infra/src/InventoryLocal.stack.ts`): the site and API on http://localhost:1337, signed in by itself as the first test account, and the model's Worker (`apps/model`) beside it on http://localhost:1338, bound as `MODEL`, so two tabs see each other's changes live. About 16 seconds to start. It keeps its data across restarts: the database's record in `.alchemy/state` and the Durable Objects' under `.alchemy/local`, both git-ignored; to start empty, stop it and delete those two folders at the root. It reads the sign-in secret and the settings in `.dev.vars.example` (`localSettingNames` in `packages/infra/src/StagePlan.rules.ts`) from `apps/inventory/.dev.vars` and holds them in memory, never in `.alchemy/state`. Either address moves to the next free port when it is taken; the log names the one used. A linked worktree's two Workers carry a mark of that worktree in their names (`localWorkerName` in `packages/infra/src/StagePlan.rules.ts`), since Alchemy finds the model's Worker by name in one registry for the whole machine: two checkouts running `bun run dev` at once never share a model, and the primary clone keeps the plain names and its kept data. It reaches no account (Benjamin, 2026-11-30: "dev starts Alchemy's stack", "Keep data across restarts")
+- **`bun run --cwd apps/inventory dev`**: Plain Vite on http://localhost:5173, the site's Worker alone: the models run in its memory, inside the request that calls them, so a change made in one tab reaches another only after a reload. Its own database under `apps/inventory/.wrangler/state`, which `bun run db:reset` empties
+- **`bun run build`**: The production build through turbo
+- **`bun run test`**: Every test: fast, the proofs, the search, slow and live (Vitest, Node). Not the fold or the mutants: `bun run proofs`
+- **`bun run format`**: oxfmt, writes files: `bun run format -- <files>` for only yours, since a bare run rewrites every file. `format:check` only reports. It also holds the order of imports (IM-1) and of Tailwind class names, and in a domain's `*.rules.ts` and `*.transition.ts` a wrapped `&&` or `||` starts its line; the scripts of each `package.json` are in order by name
+- **`bun run ontology:write`**: Writes the three files under `packages/ontology/generated/` (the OWL and SKOS Turtle and the thread's graph) from the vocabulary module. They are committed: after a change to the vocabulary, run it and commit what it wrote, or `bun run check` fails and names the first line that differs. A second run changes nothing
+- **`bun run db:reset`**: Deletes plain Vite's local database (`apps/inventory/.wrangler/state`) and re-applies migrations. `bun run dev`'s data is under `.alchemy/` at the root: stop it, delete `.alchemy/state` and `.alchemy/local`, start it again
+- **`bun run preview`**: Builds and serves the production build on http://localhost:4173, with security headers, compressed (brotli, else gzip) as Cloudflare serves it; `PREVIEW_COMPRESSION=off` for the raw bytes
+- **`bun run telemetry`**: Optional, Benjamin's to start (needs Docker): Grafana's LGTM stack, then `OTEL_EXPORTER_OTLP_ENDPOINT` in `apps/inventory/.dev.vars` sends the Worker's and the browser's traces, metrics and logs to it. Never part of `bun run dev`; `telemetry:down` stops it
+- **`bun run --cwd apps/inventory test test/server/Telemetry.test.ts`**: Site Worker OTLP tests against a stand-in collector, including all three signals' authorization, the trace rate and the background flush deadline
+
+## The laws of `bun run check`
 
 The laws of `bun run check`, each a row of its own and a task of the tooling package's `turbo.json`. A law with a ledger holds today's files, whose numbers only
 fall, compared with the ledger at the branch's base: where it left main, or on a push the last push whose run passed
@@ -95,98 +165,536 @@ ledger rises once for a new rule").
 
 | Law of `bun run check` | What it holds |
 | --- | --- |
-| `alchemy:check` | The Alchemy packages kept as files against their recorded hashes (`beep vendor alchemy check`) |
-| `assertions:check` | No type assertion and no `x!` |
-| `atom-builds:check` | Every atom of a UI package's source built in a `.atoms.ts` or a `.runtime.ts`, and `Atom.family` called only in the package whose source exports `perKey` (`docs/ui.md`, "State is atoms") |
-| `atom-names:check` | Every exported name of a UI package's `.atoms.ts` named for what it is: none ending in `Atom`, a keyed atom's in `Of` and a scoped one's in `Scope` (`docs/ui.md`, "State is atoms") |
-| `block-files:check` | Every kind of block of a model in the file its ending names (a command with its events and rejections in `.command.ts` or in the file of the aggregate or decision that decides it, an event beside the view or stream that emits it, a rejection beside the saga that fails with it), a file with a block's ending holding only what that ending keeps, with `.command.ts` and `.external.ts` kept for a `Domain.Command` and a `Domain.ExternalSystem`, and a contract declaring no block of the library outside those two endings, and nothing in them but their block and a command's events and rejections, ports and middleware included, and in a UI package `src/internal/` holding `identity.ts` and nothing else, against its ledger; every web `.state.ts` one machine, exporting `State`, `Message`, `Intent`, `initial` and `update`, and read whole as `<Stem>State` in source and tests (its rule `state`; `docs/ui.md`); every export of a UI file one its kind's file holds, a tagged error and a type in any (its rule `holds`; `docs/architecture.md`, "What a UI file holds") |
-| `boundaries:check` | Which package may import which |
-| `cause-string:check` | No cause made text by `String` outside a test (`docs/standards/errors.md`) |
+| `alchemy:check` | Check that the Alchemy packages kept as files match their hashes recorded in sources.json, and that the overrides, workspaces, lockfile and README agree |
+| `assertions:check` | No type assertion and no `x!` is written (oxlint, .oxlintrc.assertions.jsonc), and the ban's lists only shrink, and no comment turns its rule off |
+| `atom-builds:check` | No atom of a UI package's source is built outside a .atoms.ts or a .runtime.ts, and Atom.family is called only in the package whose source exports perKey (`docs/ui.md`, "State is atoms") |
+| `atom-names:check` | No exported name of a UI package's .atoms.ts file ends in Atom: each is named for what it is, a keyed atom's ending in Of and a scoped one's in Scope (`docs/ui.md`, "State is atoms") |
+| `block-files:check` | Every kind of block of a model is in the file its ending names (a command with its events and rejections in `.command.ts` or in the file of the aggregate or decision that decides it, an event beside the view or stream that emits it, a rejection beside the saga that fails with it), and a file with a block's ending holds only what that ending keeps, with `.command.ts` and `.external.ts` kept for a `Domain.Command` and a `Domain.ExternalSystem`, and a contract declares no block of the library outside those two endings, and nothing in them but their block and a command's events and rejections, ports and middleware included; in a UI package `src/internal/` holds `identity.ts` and nothing else, against its ledger. Every web `.state.ts` is one machine, exporting `State`, `Message`, `Intent`, `initial` and `update`, and read whole as `<Stem>State` in source and tests (its rule `state`; `docs/ui.md`); every export of a UI file is one its kind's file holds, a tagged error and a type in any (its rule `holds`; `docs/architecture.md`, "What a UI file holds") |
+| `boundaries:check` | Every workspace imports only what it declares and what its family and layer allow |
+| `cause-string:check` | No String(cause) or ${cause} outside a test: a cause is made text by Formatter.format (`docs/standards/errors.md`) |
 | `ceilings:check` | The stage C ceilings of the packages with screens add up to at most the cap |
-| `collections:check` | No native `Map` or `Set`, as a value or as a type, in any code file |
-| `component-names:check` | Every `.screen.tsx` declaring one component, named for its stem, and every component a `.component.tsx` exports starting with its stem (`docs/standards/building-screens.md`) |
-| `config-sync:check` | The configuration that follows from the workspaces, and the exact pins of the root's catalog |
-| `configs:check` | The root's own configuration files type-check |
-| `conflict-markers:check` | No line of a merge conflict in any file git would commit, a Markdown code block excepted |
-| `defaults:check` | No file holding more fallbacks (including an `O.match` whose `onSome` gives its value back, zero-argument synchronous onNone expression arrows returning numbers, empty strings, empty arrays, empty objects, null or undefined in contract/domain/host, and Result.getOrThrow or Effect.runSync member calls in src outside tests), absence checks (including Option/Result/Exit if or ternary guards in tests and unwrapped S.optionalKey in contract/domain/host), Option unwraps or clean-ups outside a schema than its baseline allows, the baseline compared with main's so its numbers only fall, unless the law itself counts more than when main's was written, which the baseline's `reads` says |
-| `deprecated:check` | No deprecated API used, read from every file's types (`docs/standards/deprecated-apis.md`) |
-| `diagnostics:check` | No `@effect-diagnostics` comment |
-| `die:check` | No text given to `Effect.die`, which takes an `Invariant` |
-| `docs:check` | The documents, as the row of `bun run docs:check` says |
-| `dual:check` | Every helper that names the value it acts on taking it first and `dual`; every named generator of two values or more `dual` (its second ledger) |
-| `empty-checks:check` | Every emptiness test an `effect/Array` or `effect/String` predicate, never `.length` against zero or a comparison with `""` |
-| `event-props:check` | Every prop named `on<X>` a function, never an atom (`docs/standards/building-screens.md`) |
-| `fallow-projects:check` | Every tsconfig that compiles files named for fallow's type-aware pass in `.fallowrc.jsonc`, and nothing else |
-| `fast-refresh:check` | Every file of screens exporting components only |
-| `fn-return:check` | Every `Effect.fn` generator stating `Effect.fn.Return` |
-| `format:check` | The format check (oxfmt `--check`) |
-| `imports:check` | The Effect imports (`imports:fix` repairs code) |
-| `keys:check` | The key scan |
-| `literal-aliases:check` | A named set of words a `LiteralKit` and its type, never a type alias that is a union of string literals, but in the files its ledger lists (`docs/laws.md`) |
-| `lockfile:check` | `bun.lock` holding what every package.json asks for, a copy resolved again and compared byte for byte |
-| `loggers:check` | No `Logger.layer` on the server drops the tracer's logger |
-| `metrics:check` | No metric is made outside a `.metrics.ts` file or labelled past the allowed subset |
-| `model-inputs:check` | Every file a model, an Api, an aggregate or a decision reaches through its relative imports an input of each task that reads it (`verify`, the mutants, `prove`), the mutants' tasks also walking from each package's `mutants/mutants.json` and every file it names, and no relative import that names no file |
-| `module-folders:check` | Every file of a package with module folders in a module its `package.json` lists, the context's own root files excepted, and every test in `test/<Module>/` (`docs/architecture.md`) |
-| `module-headers:check` | Every module opening with a JSDoc header and every source module with one |
-| `native-arrays:check` | Every list method the type-check's `preferEffectArray` leaves alone written with `effect/Array` (`docs/standards/idioms.md`, ID-3) |
-| `ontology-terms:check` | Every mark on a record made by the vocabulary's typed helpers where a gate reads it, and only the ontology package loading the vocabulary |
-| `opaque-structs:check` | No named struct schema |
-| `option-identity:check` | Where `defaults:check` does not read (packages/tooling, the kit's vendored folders, `apps/inventory/cli`), an `Option` with a fallback `O.getOrElse`, never `O.match` whose `onSome` gives its value back, but in the files its ledger lists (`docs/laws.md`) |
-| `or-die:check` | No failure made a defect unnamed (`Effect.orDie`, `Effect.orDieWith`) in code that is not a test: a typed failure, or `Effect.die` with an `Invariant` (`docs/standards/errors.md`) |
-| `patches:check` | Every patch to a dependency with its header and a test of its own, for what is installed (`docs/patches.md`) |
-| `patches:installed` | Every task that runs code waits until what is installed holds the patches (`docs/patches.md`) |
-| `patches:prove` | Every patch needed: its test fails with that one patch left out (`docs/patches.md`) |
-| `pattern-keys:check` | Every export key of a UI package the pattern key of a kind its layer opens, or a named exception |
-| `private-paths:check` | No home path or private folder in the scratchpad |
-| `promises:check` | No Promise |
-| `props-types:check` | Every exported component taking its props as `<Component>Props` declared in its file (`docs/standards/building-screens.md`) |
-| `readonly:check` | Every property `readonly` |
-| `refs:check` | Every `ref` a DOM ref or a callback that stays the same across draws |
-| `registry-order:check` | The scripts and `turbo.json` tasks of the root and of the tooling package, each in name order |
-| `reporting:check` | Every error class with a 4xx status declaring the level its refusal is logged at |
-| `runs:check` | No global `Effect.run*` in browser code, which runs on the page's runtime |
-| `schema-types:check` | Every exported schema's types under its own name and no `typeof X.Type` in use |
-| `scopes:check` | No scope is opened by hand without the guard that closes it |
-| `screens:check` | The two stylesheet lists |
-| `scripts:check` | Every runnable thing a command on a CLI's `bin.main.ts`: no script file, interpreter line in a package.json or inline script in a workflow (`docs/standards/commands-only.md`) |
-| `service-shape:check` | Every service's shape a named `XShape` interface whose layers name each member |
-| `silenced:check` | No comment turns a linter's or the compiler's check off in `apps/` and `packages/`, tests included; the one exception is the components copied into `@inventory/ui` (`docs/laws.md`) |
-| `sort-imports:check` | The names in an import's braces sorted, case first (`bun run beep laws sort-imports --fix` repairs code) |
-| `span-keys:check` | No span attribute is written by hand, past the registry's keys |
-| `squash:check` | No cause squashed outside a test (`docs/standards/errors.md`) |
-| `swallow:check` | No failure dropped without a log level |
-| `tags:check` | No `_tag` compared or built by hand in any src or test folder |
-| `test-asserts:check` | A test narrows a `Result`, an `Exit` or an `Option` with the assert that names the value, never `assertTrue(X.isY(x))` or `expect(X.isY(x)).toBe(true)`, but in the files its ledger lists (`docs/laws.md`) |
-| `test-bodies:check` | A test body that runs a generator `Effect.fnUntraced(function* () { … })`, never an arrow that gives back `Effect.gen(…)`, but in the files its ledger lists (`docs/laws.md`) |
-| `throw:check` | No throw statement, in any code file git would commit or its doc comments' examples |
-| `tracked-ignored:check` | No tracked file is one `.gitignore` names (`git ls-files -ci --exclude-standard` prints nothing): a generated file stays out of git, so two lanes that each write it never meet there |
-| `try:check` | No try statement, in any code file git would commit or its doc comments' examples |
-| `type-imports:check` | Every type-only import its own `import type` statement, never `import { type A }` (`bun run beep laws type-imports --fix` repairs code) |
-| `unchecked:check` | No constructor's checks turned off (`disableChecks`) outside a schema's decode, in code that is not a test (`docs/standards/schema-first.md`, SF-11) |
-| `unions:check` | No `switch`, no discriminator (`kind`, `type`, `status`, …) compared by hand with a word, and no `S.Union` of structs left without `S.toTaggedUnion`, in code that is not a test (`docs/standards/schema-first.md`, SF-6) |
-| `vendor:check` | The vendored-kit hash check |
-| `version-sync` | Every version written in more than one place equal to its one source |
-| `waits:check` | No `Effect.sleep` or `setTimeout` in a test and no `DateTime.nowUnsafe` in source (`docs/standards/engineering.md`, "Tests") |
-| `words:check` | Every `...Words` value a table of constants in a `.data.ts` and every `...Sentence` function in a `.rules.ts` |
+| `collections:check` | Every collection is HashMap, HashSet, MutableHashMap or MutableHashSet, never the native Map or Set, as a value or as a type, in any code file |
+| `component-names:check` | A .screen.tsx declares one component named for its stem; every component a .component.tsx exports starts with its stem (`docs/standards/building-screens.md`) |
+| `config-sync:check` | Write the configuration that follows from the workspaces: syncpack's sources and its list of the catalog's names, tsconfig references, each package's scripts, the paths that depend on a package's depth; say when a root task of `turbo.json` has no script, when an entry of the catalog that `.syncpackrc.json` pins exact is written as a range, and when `drizzle-kit` is not at `drizzle-orm`'s version or `@better-auth/drizzle-adapter` not at `better-auth`'s; and install when it wrote a package.json. `config-sync:check` (`--check`) only compares, `-- --dry-run` lists what would be written. |
+| `configs:check` | The root's own configuration files type-check (tsrs -p tsconfig.config.json) |
+| `conflict-markers:check` | No line of a merge conflict is left in any file git would commit, a Markdown code block excepted |
+| `defaults:check` | Absence, starting values and clean-ups are a schema's: no file holds more than its baseline allows of fallbacks (including an `O.match` whose `onSome` gives its value back, zero-argument synchronous onNone expression arrows returning numbers, empty strings, empty arrays, empty objects, null or undefined in contract/domain/host, and Result.getOrThrow or Effect.runSync member calls in src outside tests), absence checks (including Option/Result/Exit if or ternary guards in tests and unwrapped S.optionalKey in contract/domain/host), Option unwraps or clean-ups outside a schema. The baseline is compared with main's so its numbers only fall, unless the law itself counts more than when main's was written, which the baseline's `reads` says |
+| `deprecated:check` | No deprecated API is used, in any code file git would commit outside .agents, read from every file's types (`docs/standards/deprecated-apis.md`) |
+| `diagnostics:check` | No @effect-diagnostics directive turns a rule off, in any code file git would commit |
+| `die:check` | No Effect.die of a string or a template: a defect is Invariant or a named tagged error |
+| `docs:check` | Check that `docs/`, `explorations/` and `goals/` are each a conformant Open Knowledge Format v0.2 bundle (the OKF skill's validator), that the frozen decision logs are unchanged and each decision file is named and says its state, that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, that every command, flag and argument of the three CLIs (`bun run beep`, `bun run beep app`, `bun run beep ontology`) has a description and every command an example, and that `docs/commands.md` is current: what `bun run beep docs commands --write` writes from that help and the `package.json` lines, with every law's line running a command of a CLI. Needs bash. |
+| `dual:check` | Every helper that names the value it acts on takes it first and is dual, and so is every named generator of two values or more (its second ledger), but where an exception is named |
+| `empty-checks:check` | Every emptiness test is a predicate of effect/Array or effect/String, never .length against zero or "" |
+| `event-props:check` | Every prop named on<X> is a function, never an atom (`docs/standards/building-screens.md`) |
+| `fallow-projects:check` | Every tsconfig git would commit that compiles files is named in typeAware.projects of .fallowrc.jsonc, and nothing else |
+| `fast-refresh:check` | Every file of screens exports components only, so fast refresh keeps its state |
+| `fn-return:check` | Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return<A, E, R>, and no function returns Effect.gen |
+| `format:check` | Every file is as oxfmt writes it (oxfmt --check); nothing is written |
+| `imports:check` | Every Effect import comes from its module's own path under its one name (`imports:fix` repairs code) |
+| `keys:check` | No key-shaped string is in any file git would commit |
+| `literal-aliases:check` | Every named set of words is a LiteralKit and its type, never a type alias that is a union of string literals, but in the files its ledger lists (`docs/laws.md`) |
+| `lockfile:check` | Check that `bun.lock` holds what every package.json asks for: resolve a copy of every package.json offline and fail when the lockfile bun writes differs from `bun.lock`, compared byte for byte |
+| `loggers:check` | No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span |
+| `metrics:check` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset |
+| `model-inputs:check` | Every file a model, an Api, an aggregate or a decision reaches through its relative imports is an input of each task that reads it (`verify`, the mutants, `prove`), the mutants' tasks also walking from each package's `mutants/mutants.json` and every file it names, and no relative import names no file |
+| `module-folders:check` | Every file of a package with module folders sits in a module its `package.json` lists, the context's own root files excepted, and every test in test/<Module>/ (`docs/architecture.md`) |
+| `module-headers:check` | Every module opens with a JSDoc header closed by @packageDocumentation, and every source module has one |
+| `native-arrays:check` | Every .includes, .slice, .at, .indexOf, .lastIndexOf, .sort, .reverse, .concat and Array.from is an effect/Array call: every list method the type-check's `preferEffectArray` leaves alone (`docs/standards/idioms.md`, ID-3) |
+| `ontology-terms:check` | Every mark on a record is a typed helper's, where a gate reads it, and only the ontology package loads the vocabulary |
+| `opaque-structs:check` | Every named struct schema is an S.Opaque class |
+| `option-identity:check` | Where the defaults law (`defaults:check`) does not read (packages/tooling, the kit's vendored folders, `apps/inventory/cli`), an Option with a fallback is O.getOrElse, never O.match with an identity onSome (one whose `onSome` gives its value back), but in the files its ledger lists (`docs/laws.md`) |
+| `or-die:check` | No Effect.orDie or Effect.orDieWith in code that is not a test: a failure a person can meet is typed, a defect is named at its place, with `Effect.die` and an `Invariant` (`docs/standards/errors.md`) |
+| `patches:check` | Every patch to a dependency has its header and a test of its own, is for what bun.lock holds, applies, and is what is installed (`docs/patches.md`) |
+| `patches:installed` | What is in node_modules holds what every registered patch writes; every task that runs code waits until it does (`docs/patches.md`) |
+| `patches:prove` | Every patch is needed: each patch's test fails when it is run beside the package with that one patch left out and the others applied (`docs/patches.md`) |
+| `pattern-keys:check` | Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception |
+| `private-paths:check` | No home path or private folder is named in any file of the scratchpad |
+| `promises:check` | No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain |
+| `props-types:check` | Every exported component takes its props as <Component>Props, a type declared in its own file (`docs/standards/building-screens.md`) |
+| `readonly:check` | Every property of an object type or an interface is readonly, but in the files listed |
+| `refs:check` | Every ref is a DOM ref or a callback that stays the same across draws |
+| `registry-order:check` | The scripts and turbo.json tasks of the root and of the tooling package are each in name order |
+| `reporting:check` | Every error class with a 4xx httpApiStatus declares [ErrorReporter.severity]: Warn for 409 and 429, Info else |
+| `runs:check` | No Effect.runFork, runPromise or runSync on the default runtime in browser code: the page's runtime runs it |
+| `schema-types:check` | Every exported schema exports its types under its own name, and no code writes typeof X.Type |
+| `scopes:check` | No scope opened by hand without the guard that closes it on every exit |
+| `screens:check` | Every package with screens is in both lists the stylesheet is built from |
+| `scripts:check` | Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow (`docs/standards/commands-only.md`) |
+| `service-shape:check` | Every service's shape is a named XShape interface and its layers name each member |
+| `silenced:check` | No comment turns a check off (a linter's disable directive, @ts-ignore, @ts-nocheck) under apps/ and packages/, tests included; the one exception is the components copied into `@inventory/ui` (`docs/laws.md`) |
+| `sort-imports:check` | The names in an import's braces are sorted, case first; --fix sorts them and formats |
+| `span-keys:check` | No span attribute written by hand: the span helpers take the registry's keys alone |
+| `squash:check` | No Cause.squash outside a test: a cause is said through failureOf, sayCause or toastCause (`docs/standards/errors.md`) |
+| `swallow:check` | No bare Effect.ignore, Effect.ignoreCause or .catch(() => {}) outside a test: each names a log level |
+| `tags:check` | No _tag is told apart or built by hand in our own code and every test, with no file excepted |
+| `test-asserts:check` | A test narrows a Result, an Exit or an Option with the assert that names the value, never assertTrue(X.isY(x)) or expect(X.isY(x)).toBe(true), but in the files its ledger lists (`docs/laws.md`) |
+| `test-bodies:check` | A test body that runs a generator is Effect.fnUntraced(function* () { … }), never an arrow giving back Effect.gen(…), but in the files its ledger lists (`docs/laws.md`) |
+| `throw:check` | No throw statement is written, in any code file git would commit or its doc comments' examples |
+| `tracked-ignored:check` | No tracked file is one .gitignore names (`git ls-files -ci --exclude-standard` prints nothing): a generated file stays out of git, so two lanes that each write it never meet there |
+| `try:check` | No try statement is written, in any code file git would commit or its doc comments' examples |
+| `type-imports:check` | Every type-only import is its own import type statement, never import { type A }; --fix rewrites them and formats |
+| `unchecked:check` | No disableChecks, a constructor's checks turned off, outside a schema's decode in code that is not a test: a value typed as a schema's class is decoded or proved (`docs/standards/schema-first.md`, SF-11) |
+| `unions:check` | No switch, no discriminator (`kind`, `type`, `status`, …) compared by hand with a word, and no S.Union of structs without S.toTaggedUnion, in code that is not a test (`docs/standards/schema-first.md`, SF-6) |
+| `vendor:check` | Every vendored kit file still matches the hash recorded when it was copied |
+| `version-sync` | Every version and date written in more than one place equals its one source: bun, Node, Effect, the tools, Alchemy, the compatibility date. It names every place where a version or a date differs from its one source (`.bun-version`, `engines.node`, the `effect` the packages state, the app's `wrangler.jsonc` and the rest) and fails. `--write` (`-- --write` from the root line) rewrites them, `--dry-run` lists what would be written. `docs/sync-commands.md` has every source and what is left alone |
+| `waits:check` | No Effect.sleep or setTimeout in a test and no DateTime.nowUnsafe in source: time in a test is TestClock's (`docs/standards/engineering.md`, "Tests") |
+| `words:check` | Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts |
 
-| App command (`apps/inventory`) | What it does |
-| --- | --- |
-| `auth:schema` | After a change to Better Auth's options, prints the migration it still needs |
-| `build:report` | The browser's build, then each chunk's makeup by package, largest first (`-- index` for one chunk); the treemap is `.scratch/bundle/client.html` |
-| `check` | Type-check with tsrs plus the Effect diagnostics (`typecheck` is the same) |
-| `dev:https` | Optional. The dev server over HTTPS with a local certificate (mkcert), so an `https:` origin, Secure cookies and HSTS behave as deployed |
-| `grid:keys` | Types on every data grid editor in Chromium and reads what is stored (needs `CHROME_PATH`); by hand, after a change to the grid. The app CLI's `journey grid-keys` |
-| `lighthouse` | Lighthouse on the production build, mobile and desktop. `-- /path` for another page. Prints the scores and every audit that scored below 100 |
-| `lint`, `lint:shadcn` | oxlint and the design-system lint; `lint:shadcn` alone. Fixes: `docs/kit.md` "The two design lints" |
-| `test`, `test:slow`, `test:live`, `test:all` | The fast tests, the slow ones, the one that calls a real service, all three |
-| `two-reviewers` | Two reviewers on one draft in Chromium, judged on both screens after a reload (needs `CHROME_PATH`); `-- --expect chosen` runs the model-backed group undo on a fresh local Alchemy stack, as CI runs it. `-- --expect former` exercises the pre-cutover expectation on plain Vite (`bun run --cwd apps/inventory dev`). The app CLI's `journey two-reviewers` |
+## `bun run beep`
 
-| Model Worker command (`apps/model`, `bun run --cwd apps/model <script>`) | What it does |
+The repository's own rules, as commands, each run by hand: `bun run beep laws boundaries`, `bun run beep quality ceilings`, `bun run beep vendor check`; `--help` on any of them lists its flags. `bun run check` runs them all under their root script names (`boundaries:check`, `vendor:check` and the rest).
+
+| Command | What it does |
 | --- | --- |
-| `check` | Type-check with tsrs plus the Effect diagnostics, the code and the tests |
-| `lint` | oxlint on `src` and `test` |
-| `test`, `test:slow` | The fast tests (the Worker's `fetch` called in process, on the memory host), and the slow ones (the D1 client on a test database) |
+| `bun run beep app` | The app's own CLI (apps/inventory/cli) from the root: its database, dev server, build, telemetry and journeys; every word after `app` is handed to it: `bun run beep app db reset`, `bun run beep app --help` for its groups. |
+| `bun run beep check` | Run the check, a tier or a part of it, through turbo, or read how the last one ended |
+| `bun run beep ci` | The workflows' steps that were inline shell or script, as commands (`goals/commands-only`, step 6), each run by its step as one line, `bun run beep ci <step>`, with the `env:` it gave the shell. Each appends to the runner's `GITHUB_OUTPUT`, `GITHUB_ENV` and `GITHUB_STEP_SUMMARY`, and prints those lines on standard output where a variable is not set, so each runs on a workstation too (a secret shows as `<redacted>`). |
+| `bun run beep config-sync` | Write the configuration that follows from the workspaces: syncpack's sources and its list of the catalog's names, tsconfig references, each package's scripts, the paths that depend on a package's depth; say when a root task of `turbo.json` has no script, when an entry of the catalog that `.syncpackrc.json` pins exact is written as a range, and when `drizzle-kit` is not at `drizzle-orm`'s version or `@better-auth/drizzle-adapter` not at `better-auth`'s; and install when it wrote a package.json. `config-sync:check` (`--check`) only compares, `-- --dry-run` lists what would be written. |
+| `bun run beep conflicts` | Where merges conflict, measured from git |
+| `bun run beep create-package` | Make an empty package of an offered family (context with `--layer contract\|domain\|host\|web`, drivers, foundation with `--kind browser\|modeling\|primitive\|testing\|typing`, tooling, ui-system with `--layer review\|library`; a context's web layer and a review package also take `--module <Module>`, their first module, listed in `beep.modules` with its data file `src/<Module>/<Module>.data.ts` and the first test in `test/<Module>/`, and no other package takes it): the files its siblings have, its place in the root's workspaces, fallow's projects (`.fallowrc.jsonc`) and, with screens, the app's two lists, then the formatter, `config-sync` and the install, and the steps left to a person. `--dry-run` says it all and writes nothing; a refused run writes nothing. `docs/standards/new-packages.md` |
+| `bun run beep decisions` | Decisions as one file each, and the logs frozen before them |
+| `bun run beep deps` | The dependencies of every package |
+| `bun run beep docs` | The repository's documents |
+| `bun run beep hook` | The checks Claude Code's hooks run around a tool call, as commands |
+| `bun run beep infra` | What is deployed: the owner's setup before a first deploy, the guard on a plan, a dump of a stage's database, and the Dev stack run locally |
+| `bun run beep laws` | The repository's rules over its own source |
+| `bun run beep lint` | The lint's fixers |
+| `bun run beep mutants` | Run a domain package's mutants, from its `mutants/mutants.json`, each one change to its source in a copy, against its proof and the stories: `--all`, `--sample`, `--list` (nothing run), `--only <keys>`, `--except <keys>`, `--jobs <n>`, `--keep`, and the flags below. Inside a domain package, its `mutants` and `mutants:sample` scripts run `beep-cli mutants . --all` and `--sample` (`packages/catalog/domain/mutants/README.md` says how a run works) |
+| `bun run beep ontology` | The ontology's own CLI (packages/ontology) from the root: writing and reasoning over the vocabulary; every word after `ontology` is handed to it: `bun run beep ontology write`, `bun run beep ontology --help` for its commands. |
+| `bun run beep patches` | The repository's patches to its dependencies |
+| `bun run beep pr` | Pull requests with a provenance footer naming the session that owns them |
+| `bun run beep quality` | What a package's strictness is measured against |
+| `bun run beep release` | Releases: cut one, and check the tag a production deploy starts from |
+| `bun run beep schema-idioms` | The generated effect/Schema index and advisory schema field hints: `index` summarizes the index of installed Effect schemas, `index --write` regenerates it, and `index --check` checks for drift. `lookup <topic>` prints a slice (string, number, bigint, date, other, collections, constructors, getters). `hint <file>` gives advisory hints for TypeScript schema fields whose names suggest a richer value |
+| `bun run beep effect-idioms` | The generated index of installed Effect modules grouped by need: `index` summarizes installed Effect modules by need, `index --write` regenerates the index, and `index --check` checks for drift. `lookup <need>` prints one slice, and an unknown need lists the 22 choices |
+| `bun run beep scratch` | The scratchpad: experiments tried against the repository's packages, apart from every check |
+| `bun run beep vendor` | The kit packages vendored from beep-effect, and the Alchemy packages kept as files |
+| `bun run beep version-sync` | Every version and date written in more than one place equals its one source: bun, Node, Effect, the tools, Alchemy, the compatibility date. It names every place where a version or a date differs from its one source (`.bun-version`, `engines.node`, the `effect` the packages state, the app's `wrangler.jsonc` and the rest) and fails. `--write` (`-- --write` from the root line) rewrites them, `--dry-run` lists what would be written. `docs/sync-commands.md` has every source and what is left alone |
+
+### `bun run beep check`
+
+Run the check, a tier or a part of it, through turbo, or read how the last one ended
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep check summary` | Say how turbo's last check ended, each failed task with its log, without running another |
+| `bun run beep check run` | Run a tier of the check through turbo (its package tasks and every law), or any command with turbo's failure summary. The loop tier (`bun run check`, before every push) runs the package tasks the CLI's table gives the tier and every law, each a task of the tooling package's `turbo.json`: type-check with Effect diagnostics, lint (with the two design lints), the fast tests, the proofs of the review's model (`prove`: half a minute when they run, replayed by turbo until the model's own files or the pinned library change), and every law (the laws are listed in `docs/commands.md`). The full tier (`bun run check:full`) is `check` plus Verify's search of the whole model (`verify`: two minutes when it runs), the property that holds the model against the review region (`fold`: a minute and a half), a sample of each model's mutants (`mutants:sample`, the catalog's and the usage model's, each the sample its `mutants/mutants.json` names: under a minute), the slow tests (`*.slow.test.ts`: workerd, D1, sign-in, and the stack test, which deploys the app's own stack on Alchemy's local providers and imports `items_clean.csv` over HTTP), the one test that calls a real service on the network (`*.live.test.ts`, the task `test:live`, never replayed), the reasoner on the vocabulary (`reason`, a task of `@inventory/ontology` that is never replayed: it needs Java 17 on the machine, and fetches the pinned ROBOT jar into the user's cache folder the first time) and the production build. The model's tasks are replayed by turbo until what they read changes. The ci tier (`bun run check:ci`) is what CI's check runs on one runner: `check:full` without the slow tests, the model's proofs, search, fold and mutants, and without the reasoner (`reason`: it needs Java and a jar no install brings, so CI runs it in the job `reason` of `ci.yml`). CI's check is jobs that start at once (`rest`, the ci tier's package tasks without the catalog's screens, `bun run beep check packages`; `laws`, its root laws, `bun run beep check laws`; `web`, that package's check, lint and tests; `slow`, the slow tests and the data grid), and the job named "Check, test and build" waits for them. CI runs the model's four in three jobs of their own (`model` in `ci.yml`: the proofs, the search, and the fold beside the sample of mutants, the tasks of `bun run proofs`, turbo's results replayed from the shared cache that `main` and the workstation write (`goals/ci-speed`, step 9); the job named "Proofs and search of the model" waits for them), and every night with nothing replayed and every mutant (`.github/workflows/proofs-nightly.yml`; with them, 5,000 more walks over the whole model on a new seed each night (`explore`); `bun run proofs:nightly` runs the same five tasks by hand with nothing replayed, with two differences: turbo starts the five at once on one machine, so the first mutants share it with the proofs, Verify's search, the fold and the walks, where the nightly runs the first three in one job and the walks and the mutants on runners of their own; and every mutant runs in one task, two at a time, with `row-open` given 50 minutes beside another mutant where the nightly runs it alone with 100: `docs/verify.md`). |
+| `bun run beep check changed` | Check what the change reaches, before every commit (`bun run check:changed`): all root laws, the type-check and lint of the changed packages and their dependents, and the changed packages' own tests and proofs. The change is counted from where HEAD and `origin/main` meet, or from `--base <commit>` (`bun run beep check changed --base <commit> -- <turbo flags>`), which the merge gate gives it. |
+| `bun run beep check affects` | Say whether the change since a commit reaches the named workspaces, ending with run=true or run=false |
+| `bun run beep check profile` | Say whether the change since a commit is documents only and whether it reaches what a CI job runs: what CI asks before a job's work on a pull request (`goals/change-classification`). The jobs are `rest`, `web`, `slow`, `prove`, `verify`, `fold`, `reason`, `two-reviewers`, `preview` and `fallow`. It prints one sentence naming the first file that decided it, then `documents=true` or `false`, then `run=true` or `false`. A change it cannot read, a change to the install, to a workflow or to its own rules, and a file it does not know all run the job. |
+| `bun run beep check replay` | Classify every commit of every merged pull request with today's change profile and set it beside how each CI job ended on it: for each job, how many runs the profile would have skipped and which of those were red. About 2,000 requests to GitHub; run it before a rule that skips is changed. |
+| `bun run beep check laws` | Run every law of bun run check through turbo, and no package task: what CI's `laws` job runs on every change, documents included. |
+| `bun run beep check packages` | Run the package tasks of `bun run check:ci` through turbo, and no root law: what CI's `rest` job runs, without the catalog's screens. With `check laws` it is the whole of `check:ci` (`test/CheckPackages.test.ts`). |
+| `bun run beep check types` | Type-check every package through turbo, and nothing else: each package's `check` task (tsrs with the Effect diagnostics), replayed until what it reads changes. |
+| `bun run beep check proofs` | The models' proofs, Verify's search, the fold and a sample of each model's mutants through turbo, replayed until what they read changes; with `--nightly`, also the walks over the whole model (`explore`) and every mutant, with nothing replayed (`docs/verify.md`). |
+
+### `bun run beep ci`
+
+The workflows' steps that were inline shell or script, as commands (`goals/commands-only`, step 6), each run by its step as one line, `bun run beep ci <step>`, with the `env:` it gave the shell. Each appends to the runner's `GITHUB_OUTPUT`, `GITHUB_ENV` and `GITHUB_STEP_SUMMARY`, and prints those lines on standard output where a variable is not set, so each runs on a workstation too (a secret shows as `<redacted>`).
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep ci ledger-base` | `ci.yml`, job `rest`, on a push: the base the bans' ledgers are compared with, as the step's `ledger_base`. The candidates are the branch's last passing push (`gh run list`) and, on main, the push's `BEFORE`; the first that holds every ledger and that HEAD holds is taken, else where one meets HEAD when that holds them, else none, and the laws take their own base. A `gh` that fails is a `::warning::`, not a failure. |
+| `bun run beep ci tested-main` | `ci.yml`, job `rest`, on a pull request: the `main` the run merged the head with, the checkout's first parent (`HEAD^1`), as the step's `main`; the next step's name, "The main this run tested, <sha>", is where the merge gate, `pr merge`, reads it. A checkout with no first parent stops the job. |
+| `bun run beep ci shared-cache` | `ci.yml`, five jobs (`rest`, `laws`, `web`, `slow`, `model`): turbo's shared cache from `API`, `TEAM`, `TOKEN` and `MODE`, written as `TURBO_API`, `TURBO_TEAM`, `TURBO_TOKEN` and `TURBO_CACHE` for the job's later steps, or the sentence that turbo keeps its local cache when one is empty. |
+| `bun run beep ci robot-pin` | `ci.yml`, job `reason`: reads the reasoner's pin, `packages/ontology/robot.lock.json`, with a schema of its own, refuses a `release`, `sha256` or `javaMajor` that is not plain letters, digits and dots, and writes `XDG_CACHE_HOME` for the job and `java`, `sha256` and `folder` as the step's outputs, for the steps that set up Java and keep the jar. |
+| `bun run beep ci staging-turn` | Staging's guard (`deploy.yml`, job `staging`): `deploy=true` when the commit is the head of main's last passing push run (`gh run list`, `GH_TOKEN`) or newer than it, `deploy=false` with a sentence when that head is a newer commit, whose own run deploys it. Main is fetched by name to compare the two. Exit 1 when GitHub lists no passing run, when `gh` or the fetch fails, or when neither commit's history holds the other. |
+| `bun run beep ci release-head` | Production's guard (`deploy.yml`, job `production`), after the approval: exit 0 only while the commit is still the head of its release branch on origin and still carries its tag, exit 1 with a sentence otherwise, or when git cannot say. |
+| `bun run beep ci reference` | `reference.yml`, after CI's push run of `main` passed: moves the reference point, the branch `reference` (`docs/reference.md`), forward to the commit, never back, by a push never forced; makes it the first time; leaves it where it is when it already holds the commit (an older run that passed second); exit 1 when `main`'s history does not hold the commit, when the branch was moved off `main`'s history, or when git refuses the push. |
+| `bun run beep ci security` | `fallow.yml`, job `audit`: fallow's security candidates on the lines changed since a commit (`fallow security --changed-since <base>`), as a Markdown table in the run's summary and, with a pull request, in its sticky comment (the one that starts `<!-- fallow-security -->`, edited, or added). Advisory: a finding never fails it. |
+| `bun run beep ci nightly-failed` | `proofs-nightly.yml`, each job after a failure: comments `<sentence>: <the run's address>` on the open issue labelled `proofs-nightly`, or opens "The nightly proofs failed" with it, through `gh api` (`GH_TOKEN`). The address is built from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_RUN_ID`, which the runner sets; one unset is a failure that names it. |
+
+### `bun run beep conflicts`
+
+Where merges conflict, measured from git
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep conflicts census` | Replay every merge reachable from `origin/main` (or `--at <rev>`) with `git merge-tree` and count its conflicted files by kind: logs, status documents, generated files, root registries, source (goals/merge-conflicts, step 7). `--after <rev> [--limit 50]` is the goal's count: it fails on each of the first 50 merges after that commit that conflicted in bookkeeping only. Writes nothing. |
+
+### `bun run beep decisions`
+
+Decisions as one file each, and the logs frozen before them
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep decisions list` | Each decision file's date, state and title, a folder at a time. Writes nothing |
+| `bun run beep decisions move` | Move the entries this branch added to a frozen DECISIONS.md or VERDICTS.md into files, and put the log back |
+
+### `bun run beep deps`
+
+The dependencies of every package
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep deps update` | Move every dependency of every package to its newest version, except the ones `.syncpackrc.json` holds back (each is named with its reason and how to move it), run `version-sync -- --write`, then `bun install` once, and say what moved from which version to which; a failed install puts every file back. `-- --dry-run` lists the moves and writes nothing. `deps:lint` and `deps:outdated` (syncpack) read the same packages and the same held list. |
+| `bun run beep deps lockfile` | Check that `bun.lock` holds what every package.json asks for: resolve a copy of every package.json offline and fail when the lockfile bun writes differs from `bun.lock`, compared byte for byte |
+| `bun run beep deps lint` | syncpack's lint: a dependency more than one package uses has its version once, in the root's catalog, and each package.json says `"catalog:"`, never a version (`docs/sync-commands.md`) |
+| `bun run beep deps outdated` | Which dependencies have a newer version on the registry, read by syncpack (`syncpack update --check`) against the same held list as `deps update`; nothing is written |
+
+### `bun run beep docs`
+
+The repository's documents
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep docs check` | Check that `docs/`, `explorations/` and `goals/` are each a conformant Open Knowledge Format v0.2 bundle (the OKF skill's validator), that the frozen decision logs are unchanged and each decision file is named and says its state, that a status cell of a `goals/*/PLAN.md` is one word (`todo`, `doing`, `done`, `dropped`) and at most one link, that a plan `main` holds changes on a branch only in its status cells and new rows (a branch of Markdown alone is not compared), that each list of `docs/laws.md` is in the order of its items' names, that every command, flag and argument of the three CLIs (`bun run beep`, `bun run beep app`, `bun run beep ontology`) has a description and every command an example, and that `docs/commands.md` is current: what `bun run beep docs commands --write` writes from that help and the `package.json` lines, with every law's line running a command of a CLI. Needs bash. |
+| `bun run beep docs commands` | docs/commands.md is what the CLIs' help and the package.json lines make of it; --write writes it. The page has a section for each CLI (its root's commands, then a table for each group, every command with its `--help` description), a table of the laws of `bun run check` (each with what the command its line runs holds), and a table for the scripts of the root, `apps/inventory` and `apps/model` (each line with what the command it runs does). A command's words change beside the command, the page's own words in `CommandsPage.data.ts`. Without `--write` it says whether the page is current, and `bun run docs:check` refuses a page that is not, and a law whose line runs no command of a CLI (explorations/merge-conflicts/decisions/2026-12-01-commands-page-generated.md, explorations/ideal-architecture/decisions/2026-12-03-help-is-the-source-of-the-commands-documentation.md). Never edit the page by hand. |
+| `bun run beep docs graph` | Read every Markdown file git would commit under `docs/`, `goals/`, `explorations/` and the root `decisions/` as one corpus: the frontmatter parsed as YAML, every link of the body outside code (a fence, an indented block, a code span, a comment, in a quote or not) resolved against its file, the whole a graph of documents and links (goals/documents-graph, step 1). Print the count of documents, of each `type` and of links (to a file that is there, to a path where nothing is, outside the repository), then each document that could not be read, each frontmatter block that is no YAML mapping and each link to a path where nothing is, with the file and the line. Fails nothing: it exits 0 whatever it finds in the documents. |
+
+### `bun run beep hook`
+
+The checks Claude Code's hooks run around a tool call, as commands
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep hook bash` | Before Bash: read a Claude Code PreToolUse payload for Bash on standard input and print the refusal for its command, if it has one: a pull request body without the footer (`gh pr create`, `gh pr edit` with a body) or a push kept for Benjamin (a force push, a push of every branch or tag, a push to `main`, a `release/*` branch or a tag, and a push that names no destination when the branch it would send is `main` or cannot be named). It prints the refusal on standard error and exits 2, and prints nothing otherwise. `.claude/settings.json` calls it before every Bash call; it loads the guard only for a payload that names `gh` and `pr` or `git` and `push` (DECISIONS, "the push guard") |
+| `bun run beep hook defaults` | After an edit: read a Claude Code PostToolUse payload for an edit on standard input and run the defaults law on the one .ts or .tsx file edited, in its own checkout, and refuse with exit 2 when it refuses. A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program. |
+| `bun run beep hook shapes` | After an edit: read a Claude Code PostToolUse payload for an edit on standard input and run the dual and shape-rules laws, and `unions:check` for a new break, on the one .ts or .tsx file edited, in its own checkout, and refuse with exit 2 when one refuses. A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program. |
+| `bun run beep hook idioms` | After an edit: read a Claude Code PostToolUse payload for an edit on standard input and run the seven idiom and failure laws on the one code file edited, in its own checkout, and refuse with exit 2 when one refuses. A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program. |
+| `bun run beep hook schema-idiom` | The advisory hook after an edit: name a schema field just written whose name reads as a richer value than its schema decodes to, once for a field in a session. It never refuses, and always exits 0 |
+
+### `bun run beep infra`
+
+What is deployed: the owner's setup before a first deploy, the guard on a plan, a dump of a stage's database, and the Dev stack run locally
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep infra setup` | Set up what a first deploy needs, on the owner's workstation: Benjamin's to run at his own terminal, never an agent's. 1Password reference, Cloudflare accounts, Alchemy profiles and state store, then a plan he reads and a deploy on his yes. `--test-stage` deploys his own test stage, `--staging` sets up what GitHub must hold, `--production` deploys production. Never run by CI; an agent may run it only with `--dry-run`, which prints the steps and starts nothing (`goals/infra/PLAN.md`) |
+| `bun run beep infra plan-check` | Whether a printed plan keeps the database's rows: a plan that deletes or replaces the database, or that cannot be read, is refused |
+| `bun run beep infra export` | A dump of one stage's rows, on the owner's workstation, into `~/inventory-dumps`, readable by him alone, which he deletes when it has served: Benjamin's to run at his own terminal, never an agent's. Never run by CI; an agent may run it only with `--dry-run` (`docs/operations.md`, "A dump of a stage's database") |
+| `bun run beep infra dev` | The app's Dev stack on Alchemy's local providers (packages/infra/src/InventoryDev.stack.ts), the same stack as `bun run dev`, empty on every start: its state is in memory and it reads no `.dev.vars`; it reaches no account. `bun run two-reviewers -- --expect chosen` starts it. What its trial showed is in `goals/alchemy-uptake/PLAN.md` |
+
+### `bun run beep laws`
+
+The repository's rules over its own source
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep laws assertions` | No type assertion and no `x!` is written (oxlint, .oxlintrc.assertions.jsonc), and the ban's lists only shrink, and no comment turns its rule off |
+| `bun run beep laws atom-builds` | No atom of a UI package's source is built outside a .atoms.ts or a .runtime.ts, and Atom.family is called only in the package whose source exports perKey (`docs/ui.md`, "State is atoms") |
+| `bun run beep laws atom-names` | No exported name of a UI package's .atoms.ts file ends in Atom: each is named for what it is, a keyed atom's ending in Of and a scoped one's in Scope (`docs/ui.md`, "State is atoms") |
+| `bun run beep laws block-files` | Every kind of block of a model is in the file its ending names (a command with its events and rejections in `.command.ts` or in the file of the aggregate or decision that decides it, an event beside the view or stream that emits it, a rejection beside the saga that fails with it), and a file with a block's ending holds only what that ending keeps, with `.command.ts` and `.external.ts` kept for a `Domain.Command` and a `Domain.ExternalSystem`, and a contract declares no block of the library outside those two endings, and nothing in them but their block and a command's events and rejections, ports and middleware included; in a UI package `src/internal/` holds `identity.ts` and nothing else, against its ledger. Every web `.state.ts` is one machine, exporting `State`, `Message`, `Intent`, `initial` and `update`, and read whole as `<Stem>State` in source and tests (its rule `state`; `docs/ui.md`); every export of a UI file is one its kind's file holds, a tagged error and a type in any (its rule `holds`; `docs/architecture.md`, "What a UI file holds") |
+| `bun run beep laws boundaries` | Every workspace imports only what it declares and what its family and layer allow |
+| `bun run beep laws cause-string` | No String(cause) or ${cause} outside a test: a cause is made text by Formatter.format (`docs/standards/errors.md`) |
+| `bun run beep laws collections` | Every collection is HashMap, HashSet, MutableHashMap or MutableHashSet, never the native Map or Set, as a value or as a type, in any code file |
+| `bun run beep laws component-names` | A .screen.tsx declares one component named for its stem; every component a .component.tsx exports starts with its stem (`docs/standards/building-screens.md`) |
+| `bun run beep laws configs` | The root's own configuration files type-check (tsrs -p tsconfig.config.json) |
+| `bun run beep laws conflict-markers` | No line of a merge conflict is left in any file git would commit, a Markdown code block excepted |
+| `bun run beep laws defaults` | Absence, starting values and clean-ups are a schema's: no file holds more than its baseline allows of fallbacks (including an `O.match` whose `onSome` gives its value back, zero-argument synchronous onNone expression arrows returning numbers, empty strings, empty arrays, empty objects, null or undefined in contract/domain/host, and Result.getOrThrow or Effect.runSync member calls in src outside tests), absence checks (including Option/Result/Exit if or ternary guards in tests and unwrapped S.optionalKey in contract/domain/host), Option unwraps or clean-ups outside a schema. The baseline is compared with main's so its numbers only fall, unless the law itself counts more than when main's was written, which the baseline's `reads` says |
+| `bun run beep laws deprecated-apis` | No deprecated API is used, in any code file git would commit outside .agents, read from every file's types (`docs/standards/deprecated-apis.md`) |
+| `bun run beep laws diagnostics` | No @effect-diagnostics directive turns a rule off, in any code file git would commit |
+| `bun run beep laws die` | No Effect.die of a string or a template: a defect is Invariant or a named tagged error |
+| `bun run beep laws dual` | Every helper that names the value it acts on takes it first and is dual, and so is every named generator of two values or more (its second ledger), but where an exception is named |
+| `bun run beep laws empty-checks` | Every emptiness test is a predicate of effect/Array or effect/String, never .length against zero or "" |
+| `bun run beep laws encoded` | Each schema's written-out Encoded is compared with its own by a generated type test (`docs/standards/schema-first.md`, SF-9). `--write` writes every package's; each package's turbo task `encoded:write` runs `--write --package .` before its own type-check, tests and build |
+| `bun run beep laws event-props` | Every prop named on<X> is a function, never an atom (`docs/standards/building-screens.md`) |
+| `bun run beep laws exports` | The package in this folder has exact exports, one for every component and hook |
+| `bun run beep laws fallow-projects` | Every tsconfig git would commit that compiles files is named in typeAware.projects of .fallowrc.jsonc, and nothing else |
+| `bun run beep laws fast-refresh` | Every file of screens exports components only, so fast refresh keeps its state |
+| `bun run beep laws fn-return` | Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return<A, E, R>, and no function returns Effect.gen |
+| `bun run beep laws format` | Every file is as oxfmt writes it (oxfmt --check); nothing is written |
+| `bun run beep laws format-hook` | The edit hook after Edit, Write and MultiEdit: formats the file Claude Code's payload names with its checkout's oxfmt |
+| `bun run beep laws imports` | Every Effect import comes from its module's own path under its one name (`imports:fix` repairs code) |
+| `bun run beep laws internals` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line; a report |
+| `bun run beep laws keys` | No key-shaped string is in any file git would commit |
+| `bun run beep laws literal-aliases` | Every named set of words is a LiteralKit and its type, never a type alias that is a union of string literals, but in the files its ledger lists (`docs/laws.md`) |
+| `bun run beep laws loggers` | No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span |
+| `bun run beep laws lower` | Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none |
+| `bun run beep laws metrics` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset |
+| `bun run beep laws model-inputs` | Every file a model, an Api, an aggregate or a decision reaches through its relative imports is an input of each task that reads it (`verify`, the mutants, `prove`), the mutants' tasks also walking from each package's `mutants/mutants.json` and every file it names, and no relative import names no file |
+| `bun run beep laws module-folders` | Every file of a package with module folders sits in a module its `package.json` lists, the context's own root files excepted, and every test in test/<Module>/ (`docs/architecture.md`) |
+| `bun run beep laws module-headers` | Every module opens with a JSDoc header closed by @packageDocumentation, and every source module has one |
+| `bun run beep laws native-arrays` | Every .includes, .slice, .at, .indexOf, .lastIndexOf, .sort, .reverse, .concat and Array.from is an effect/Array call: every list method the type-check's `preferEffectArray` leaves alone (`docs/standards/idioms.md`, ID-3) |
+| `bun run beep laws ontology-terms` | Every mark on a record is a typed helper's, where a gate reads it, and only the ontology package loads the vocabulary |
+| `bun run beep laws opaque-structs` | Every named struct schema is an S.Opaque class |
+| `bun run beep laws option-identity` | Where the defaults law (`defaults:check`) does not read (packages/tooling, the kit's vendored folders, `apps/inventory/cli`), an Option with a fallback is O.getOrElse, never O.match with an identity onSome (one whose `onSome` gives its value back), but in the files its ledger lists (`docs/laws.md`) |
+| `bun run beep laws or-die` | No Effect.orDie or Effect.orDieWith in code that is not a test: a failure a person can meet is typed, a defect is named at its place, with `Effect.die` and an `Invariant` (`docs/standards/errors.md`) |
+| `bun run beep laws pattern-keys` | Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception |
+| `bun run beep laws places` | Every place under a path that breaks the dual or a shape-rules law, excepted or not |
+| `bun run beep laws private-paths` | No home path or private folder is named in any file of the scratchpad |
+| `bun run beep laws promises` | No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain |
+| `bun run beep laws props-types` | Every exported component takes its props as <Component>Props, a type declared in its own file (`docs/standards/building-screens.md`) |
+| `bun run beep laws readonly` | Every property of an object type or an interface is readonly, but in the files listed |
+| `bun run beep laws ref-callbacks` | Every ref is a DOM ref or a callback that stays the same across draws |
+| `bun run beep laws registry-order` | The scripts and turbo.json tasks of the root and of the tooling package are each in name order |
+| `bun run beep laws reporting` | Every error class with a 4xx httpApiStatus declares [ErrorReporter.severity]: Warn for 409 and 429, Info else |
+| `bun run beep laws runs` | No Effect.runFork, runPromise or runSync on the default runtime in browser code: the page's runtime runs it |
+| `bun run beep laws schema-types` | Every exported schema exports its types under its own name, and no code writes typeof X.Type |
+| `bun run beep laws scopes` | No scope opened by hand without the guard that closes it on every exit |
+| `bun run beep laws screens` | Every package with screens is in both lists the stylesheet is built from |
+| `bun run beep laws scripts` | Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow (`docs/standards/commands-only.md`) |
+| `bun run beep laws scripts-hook` | The edit hook on Write: reads Claude Code's payload on standard input and refuses a new script file with exit 2 |
+| `bun run beep laws service-shape` | Every service's shape is a named XShape interface and its layers name each member |
+| `bun run beep laws shapes` | Each file that breaks a dual or shape-rules law more often than its exceptions allow |
+| `bun run beep laws silenced` | No comment turns a check off (a linter's disable directive, @ts-ignore, @ts-nocheck) under apps/ and packages/, tests included; the one exception is the components copied into `@inventory/ui` (`docs/laws.md`) |
+| `bun run beep laws sort-imports` | The names in an import's braces are sorted, case first; --fix sorts them and formats |
+| `bun run beep laws span-keys` | No span attribute written by hand: the span helpers take the registry's keys alone |
+| `bun run beep laws squash` | No Cause.squash outside a test: a cause is said through failureOf, sayCause or toastCause (`docs/standards/errors.md`) |
+| `bun run beep laws swallow` | No bare Effect.ignore, Effect.ignoreCause or .catch(() => {}) outside a test: each names a log level |
+| `bun run beep laws tags` | No _tag is told apart or built by hand in our own code and every test, with no file excepted |
+| `bun run beep laws test-asserts` | A test narrows a Result, an Exit or an Option with the assert that names the value, never assertTrue(X.isY(x)) or expect(X.isY(x)).toBe(true), but in the files its ledger lists (`docs/laws.md`) |
+| `bun run beep laws test-bodies` | A test body that runs a generator is Effect.fnUntraced(function* () { … }), never an arrow giving back Effect.gen(…), but in the files its ledger lists (`docs/laws.md`) |
+| `bun run beep laws throw` | No throw statement is written, in any code file git would commit or its doc comments' examples |
+| `bun run beep laws tracked-ignored` | No tracked file is one .gitignore names (`git ls-files -ci --exclude-standard` prints nothing): a generated file stays out of git, so two lanes that each write it never meet there |
+| `bun run beep laws try` | No try statement is written, in any code file git would commit or its doc comments' examples |
+| `bun run beep laws type-imports` | Every type-only import is its own import type statement, never import { type A }; --fix rewrites them and formats |
+| `bun run beep laws unchecked` | No disableChecks, a constructor's checks turned off, outside a schema's decode in code that is not a test: a value typed as a schema's class is decoded or proved (`docs/standards/schema-first.md`, SF-11) |
+| `bun run beep laws unions` | No switch, no discriminator (`kind`, `type`, `status`, …) compared by hand with a word, and no S.Union of structs without S.toTaggedUnion, in code that is not a test (`docs/standards/schema-first.md`, SF-6) |
+| `bun run beep laws waits` | No Effect.sleep or setTimeout in a test and no DateTime.nowUnsafe in source: time in a test is TestClock's (`docs/standards/engineering.md`, "Tests") |
+| `bun run beep laws words` | Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts |
+
+### `bun run beep lint`
+
+The lint's fixers
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep lint fix` | Repair what the lint and the import laws can repair, then format, over the files changed since `HEAD` (staged or not) and the untracked ones: oxlint `--fix` with each package's own config, then the `type-imports` and `sort-imports` configs, then oxfmt. With nothing changed it says so and does nothing; `--full` (`bun run lint:fix -- --full`) takes every file git knows. Every step runs even when one fails; what it cannot fix is printed and it exits 1. It is beep-effect's `lint:fix` (`biome check --write` on the changed files) for oxlint and oxfmt |
+
+### `bun run beep mutants`
+
+Run a domain package's mutants, from its `mutants/mutants.json`, each one change to its source in a copy, against its proof and the stories: `--all`, `--sample`, `--list` (nothing run), `--only <keys>`, `--except <keys>`, `--jobs <n>`, `--keep`, and the flags below. Inside a domain package, its `mutants` and `mutants:sample` scripts run `beep-cli mutants . --all` and `--sample` (`packages/catalog/domain/mutants/README.md` says how a run works)
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep mutants patches` | Run the mutants of the patches that teach the prover something (`packages/patches`, `docs/patches.md`): each wrong reading in its `mutants.json`, run against its patch's test in a copy of the installed package; `--only <keys>`, `--list`. The package's `mutants` line runs it (`bun run --cwd packages/patches mutants`). Exit 1 when one is not held, 2 when an unchanged copy does not pass |
+
+### `bun run beep patches`
+
+The repository's patches to its dependencies
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep patches build` | Write the file bun reads for each patched package from the package's patches |
+| `bun run beep patches carry` | Carry the patches of a kept package to the file it is now redirected to, or stop on one that does not apply |
+| `bun run beep patches check` | Every patch to a dependency has its header and a test of its own, is for what bun.lock holds, applies, and is what is installed (`docs/patches.md`) |
+| `bun run beep patches installed` | What is in node_modules holds what every registered patch writes; every task that runs code waits until it does (`docs/patches.md`) |
+| `bun run beep patches prove` | Every patch is needed: each patch's test fails when it is run beside the package with that one patch left out and the others applied (`docs/patches.md`) |
+
+### `bun run beep pr`
+
+Pull requests with a provenance footer naming the session that owns them
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep pr open` | Open the branch's pull request into `main` (`--base <branch>` for another, `--draft` for a draft, `--sweep` for a sweep, labelled `sweep` and refused while another sweep is open: `docs/standards/sweeps.md`), or stamp the open one again. It is refused when the branch holds a file as it was before a change `main` already has, which merging it would undo, naming the file and the change (`--revert` for a pull request that undoes it on purpose); otherwise it opens it with the file's body, then ends the body with the provenance footer naming the session that owns it: its T3 thread's title, its Claude or Codex session, its model. It never pushes, and refuses `main`, a `release/*` branch, and a branch whose head origin lacks, naming `git push -u origin <branch>`. On a branch whose pull request is open it changes neither the title nor the body's text and stamps the footer again, so it is run again after every push; with nothing new it writes nothing. Claude Code's Bash hook (`bun run beep hook bash`) refuses `gh pr create` and suggests this line (DECISIONS, "pull request provenance"); it also refuses a force push and a push to `main`, a `release/*` branch or a tag, a bare `git push` from a checkout of `main` included, and lets every other push run without asking (DECISIONS, "the push guard") |
+| `bun run beep pr body` | Replace pull request `<n>`'s body with the file's, keeping its provenance footer, stamped for this session, and any text a bot added after it. The Bash hook refuses `gh pr edit` with `--body`, `--body-file`, `-b` or `-F` and suggests this line; `gh pr edit` with no body flag (a title, a label) still runs |
+| `bun run beep pr footer` | Print the provenance footer this session would write for the branch checked out, with a sentence for each lookup that failed. Writes nothing, reaches no GitHub. `--pr <n>` names the pull request in its JSON, `--base <branch>` is the diff its packets are read from. `git config beep.provenance.titles off` keeps every title out of a clone's footers |
+| `bun run beep pr merge` | Merge pull request `<n>` into `main` through the gate, now or not at all (explorations/ideal-architecture/decisions/2026-11-30-pull-requests-merge-through-a-check-at-merge.md). It reads `main`'s last finished push run of CI (a cancelled one passed over) and refuses while a job of it is red, unless the pull request's body names that job on a line `Mends main: <job>`; reads the pull request's own run of CI on its head and refuses while any job is red, every job and not only the two the rule requires; stops while the run is still running, or with `--wait` waits for it (`gh run watch`, which can outlast a tool call's time limit: start it in the background). When that run tested the `main` there is now (named in its step "The main this run tested, <sha>", `bun run beep ci tested-main`), it merges at once; otherwise it merges the head into the current `main` in a scratch worktree, `.claude/worktrees/pr-merge-<n>`, installs, runs `bun run beep check changed --base <the main the run tested>` there at `--concurrency=2`, removes the worktree, refuses a conflict or a red task, and reads `main` again: moved, it checks again (three times at most); unmoved, `gh pr merge <n> --merge --match-head-commit <head>`, never `--auto`. A draft, a closed pull request and one into another branch are refused first, and with `--head <sha>` so is one whose head is no longer the commit that was checked. The Bash hook refuses `gh pr merge` (all but `--disable-auto`) and suggests this line |
+
+### `bun run beep quality`
+
+What a package's strictness is measured against
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep quality ceilings` | The stage C ceilings of the packages with screens add up to at most the cap |
+| `bun run beep quality strict` | The package in this folder has the root's plugin options, and exactly the style findings its ceiling records |
+
+### `bun run beep release`
+
+Releases: cut one, and check the tag a production deploy starts from
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep release cut` | Cut a release; Benjamin asks for it. `major` or `minor` makes `release/<major>.<minor>` from `main`, `patch` tags the next patch on the release branch it is run on; it sets the app's version, writes the notes, runs `check:full`, commits and makes an annotated tag. Nothing is pushed: it prints the one push that sends branch and tag together (`docs/releasing.md`). `bun run beep release verify <tag>` says whether a tag may deploy |
+| `bun run beep release verify` | Whether a tag may deploy production: an annotated v<major>.<minor>.<patch> on origin/release/<major>.<minor> |
+| `bun run beep release verify-head` | Whether the head of a release branch carries a release tag that may deploy production; none is not an error |
+
+### `bun run beep schema-idioms`
+
+The generated effect/Schema index and advisory schema field hints: `index` summarizes the index of installed Effect schemas, `index --write` regenerates it, and `index --check` checks for drift. `lookup <topic>` prints a slice (string, number, bigint, date, other, collections, constructors, getters). `hint <file>` gives advisory hints for TypeScript schema fields whose names suggest a richer value
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep schema-idioms index` | Summarise, regenerate (--write) or check (--check) the generated effect/Schema index under the schema-first skill |
+| `bun run beep schema-idioms lookup` | Print the effect/Schema index slice for a wire type or role |
+| `bun run beep schema-idioms hint` | Print advisory hints for schema fields whose name reads as a richer value; hints never fail the command |
+
+### `bun run beep effect-idioms`
+
+The generated index of installed Effect modules grouped by need: `index` summarizes installed Effect modules by need, `index --write` regenerates the index, and `index --check` checks for drift. `lookup <need>` prints one slice, and an unknown need lists the 22 choices
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep effect-idioms index` | Summarise, regenerate (--write) or check (--check) the generated Effect module index under the effect-first skill |
+| `bun run beep effect-idioms lookup` | Print the Effect module index slice for one need |
+
+### `bun run beep scratch`
+
+The scratchpad: experiments tried against the repository's packages, apart from every check
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep scratch check` | No install inside an experiment, a note for each, and the type-checker with the Effect diagnostics over all of them |
+| `bun run beep scratch drop` | End an experiment that is not pursued: delete its folder and log what it taught |
+| `bun run beep scratch graduate` | End an experiment whose code moved into a package: delete its folder and log it |
+| `bun run beep scratch list` | The open experiments with their age and size, and the log of the ended ones |
+| `bun run beep scratch new` | Start an experiment in its own folder of the scratchpad, `scratchpad/experiments/<name>`, from a template whose test already passes. `scratch:test [name]` runs the experiments' tests, or one experiment's folder only (Vitest, Node); `scratch:check` holds the scratchpad's own rules (no install inside an experiment, a note for each) and runs the type-checker with the Effect diagnostics; `scratch:list` shows what is open with its age; `scratch:serve experiments/<name>` serves a screen on the first free port from 5273; `scratch:graduate <name> --to <path> --learned "<line>"` or `scratch:drop <name> --learned "<line>"` ends one. `bun run check`, the build and CI never read the scratchpad (`docs/scratchpad.md`) |
+| `bun run beep scratch serve` | Serve the scratchpad's pages with its own Vite server (scratchpad/vite.config.ts), for an experiment with a page; the scratchpad is no workspace and no check reads it |
+| `bun run beep scratch test` | Run every experiment's tests, or one experiment's only |
+
+### `bun run beep vendor`
+
+The kit packages vendored from beep-effect, and the Alchemy packages kept as files
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep vendor check` | Every vendored kit file still matches the hash recorded when it was copied |
+| `bun run beep vendor sync` | Copy the used subset of beep-effect's kit packages from one commit, and record it |
+| `bun run beep vendor alchemy` | The Alchemy packages kept as files in vendor/alchemy |
+| `bun run beep vendor alchemy check` | Check that the Alchemy packages kept as files match their hashes recorded in sources.json, and that the overrides, workspaces, lockfile and README agree |
+| `bun run beep vendor alchemy repin` | Move the Alchemy packages kept as files in `vendor/alchemy` to another commit of the library's `main`: the files, the root `overrides`, the lockfile's hashes, the repository's patches to them carried to the new files (it stops on one that no longer applies, or is no longer needed), an install that is refused the library's registry, then `check:full` with nothing replayed from the cache (`vendor/alchemy/README.md`). Benjamin asks for it; it commits nothing. The root runs it as `bun run alchemy:repin -- <commit>`; `bun run alchemy:check` (`beep vendor alchemy check [--install]`) checks the pin as it stands. |
+| `bun run beep vendor alchemy ceiling` | Say whether npm's newest Alchemy releases hold every block the code imports, the day the pin in vendor/alchemy can go; fails while one is not held. A block is a name the code reads in a module of Alchemy (`Decision` of `Domain.Decision`, `probe` of `import { probe } from "@alchemy.run/domain/Story"`), read from each file's syntax tree; a release holds it when its declarations export it, or, for a module imported for nothing more, when its `exports` open it. Each block a release does not hold is named with the file that reads it. With `--installed` it reads the releases in the root's `node_modules` instead, with no network. |
+
+## `bun run beep app`
+
+The app's own commands: its database, its dev server, its build, its checks and its journeys
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep app db` | The local database |
+| `bun run beep app auth` | Sign-in's tables |
+| `bun run beep app dev` | The dev server |
+| `bun run beep app telemetry` | The optional telemetry stack, in Docker |
+| `bun run beep app build` | What runs after the build |
+| `bun run beep app parity` | The spreadsheet readers' snapshots |
+| `bun run beep app lighthouse` | Run Lighthouse on the production build, mobile then desktop, and print what scored below 90 |
+| `bun run beep app journey` | The app played in a real browser |
+
+### `bun run beep app db`
+
+The local database
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep app db migrate` | Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret |
+| `bun run beep app db reset` | Delete the local database and migrate an empty one |
+| `bun run beep app db accounts` | Print seeds/accounts.sql: sign-in accounts for the seeded people, for local development |
+
+### `bun run beep app auth`
+
+Sign-in's tables
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep app auth schema` | Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
+
+### `bun run beep app dev`
+
+The dev server
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep app dev https` | Start the dev server over HTTPS with a local certificate |
+
+### `bun run beep app telemetry`
+
+The optional telemetry stack, in Docker
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep app telemetry up` | Start the telemetry stack and wait until it answers |
+| `bun run beep app telemetry down` | Stop the telemetry stack and remove it |
+
+### `bun run beep app build`
+
+What runs after the build
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep app build identity` | Fail when the production Worker bundle carries the test identity or a test layer |
+| `bun run beep app build report` | Say what each chunk of the browser's build is made of, largest first |
+
+### `bun run beep app parity`
+
+The spreadsheet readers' snapshots
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep app parity record` | Record the snapshots again with the current reader, for a change you mean to make |
+| `bun run beep app parity record csv` | Record csv-expected/ from every CSV input of the corpus |
+| `bun run beep app parity record xlsx` | Record xlsx-expected/ from every workbook and sheet case |
+
+### `bun run beep app journey`
+
+The app played in a real browser
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep app journey grid-keys` | Type on every data grid editor in Chromium and read back what it stored (needs CHROME_PATH) |
+| `bun run beep app journey two-reviewers` | Play two reviewers on one draft in Chromium and judge both screens after a reload |
+| `bun run beep app journey item-editor` | Refuse an item edit, reopen its marked box, then save a correction |
+
+## `bun run beep ontology`
+
+The ontology's own commands: write its generated files, and run the reasoner on them
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep ontology write` | Write the generated Turtle files into the package from the kernel's vocabulary |
+| `bun run beep ontology reason` | Gate 9: run the reasoner on the generated ontology and each fixture, with the pinned ROBOT |
+
+## `apps/inventory`'s scripts
+
+| Script | What it does |
+| --- | --- |
+| `bun run --cwd apps/inventory auth:schema` | `bun run beep app auth schema`: Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
+| `bun run --cwd apps/inventory build:report` | `BUNDLE_REPORT=1 vite build`; then `bun run beep app build report`: Say what each chunk of the browser's build is made of, largest first |
+| `bun run --cwd apps/inventory build` | `tsc -b`; then `vite build`; then `bun run beep app build identity`: Fail when the production Worker bundle carries the test identity or a test layer |
+| `bun run --cwd apps/inventory check` | Runs `tsrs -b --fast` |
+| `bun run --cwd apps/inventory db:migrate` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret |
+| `bun run --cwd apps/inventory db:reset` | `bun run beep app db reset`: Delete the local database and migrate an empty one |
+| `bun run --cwd apps/inventory dev:https` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret; then `bun run beep app dev https`: Start the dev server over HTTPS with a local certificate |
+| `bun run --cwd apps/inventory dev:portless` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret; then `portless inventory vite` |
+| `bun run --cwd apps/inventory dev` | Runs `vite` |
+| `bun run --cwd apps/inventory encoded:write` | `bun run beep laws encoded --write --package .`: Each schema's written-out Encoded is compared with its own by a generated type test (`docs/standards/schema-first.md`, SF-9). `--write` writes every package's; each package's turbo task `encoded:write` runs `--write --package .` before its own type-check, tests and build |
+| `bun run --cwd apps/inventory grid:keys` | `bun run beep app journey grid-keys`: Type on every data grid editor in Chromium and read back what it stored (needs CHROME_PATH) |
+| `bun run --cwd apps/inventory lighthouse` | `bun run beep app lighthouse`: Run Lighthouse on the production build, mobile then desktop, and print what scored below 90 |
+| `bun run --cwd apps/inventory lint:shadcn` | Runs `oxlint --disable-nested-config --deny-warnings -c ../../.oxlintrc.shadcn.jsonc src/web` |
+| `bun run --cwd apps/inventory lint` | Runs `oxlint --quiet; lint=$?; oxlint --disable-nested-config --deny-warnings -c ../../.oxlintrc.shadcn.jsonc src/web && exit $lint` |
+| `bun run --cwd apps/inventory predev` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret |
+| `bun run --cwd apps/inventory pregrid:keys` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret |
+| `bun run --cwd apps/inventory preview` | `tsc -b`; then `vite build`; then `bun run beep app build identity`: Fail when the production Worker bundle carries the test identity or a test layer; then `vite preview` |
+| `bun run --cwd apps/inventory telemetry:down` | `bun run beep app telemetry down`: Stop the telemetry stack and remove it |
+| `bun run --cwd apps/inventory telemetry` | `bun run beep app telemetry up`: Start the telemetry stack and wait until it answers |
+| `bun run --cwd apps/inventory test:all` | Runs `vitest run` |
+| `bun run --cwd apps/inventory test:live` | Runs `vitest run --project live` |
+| `bun run --cwd apps/inventory test:slow` | Runs `vitest run --project slow` |
+| `bun run --cwd apps/inventory test:watch` | Runs `vitest` |
+| `bun run --cwd apps/inventory test` | Runs `vitest run --project fast` |
+| `bun run --cwd apps/inventory two-reviewers` | `bun run beep app journey two-reviewers`: Play two reviewers on one draft in Chromium and judge both screens after a reload |
+| `bun run --cwd apps/inventory typecheck:tsc` | Runs `effect-tsgo tsc -b` |
+| `bun run --cwd apps/inventory typecheck` | Runs `tsrs -b --fast` |
+
+More on these lines:
+
+- **`check`**: Type-check with tsrs plus the Effect diagnostics (`typecheck` is the same)
+- **`lint`, `lint:shadcn`**: oxlint and the design-system lint; `lint:shadcn` alone. Fixes: `docs/kit.md` "The two design lints"
+- **`test`, `test:slow`, `test:live`, `test:all`**: The fast tests, the slow ones, the one that calls a real service, all three
+- **`dev:https`**: Optional. The dev server over HTTPS with a local certificate (mkcert), so an `https:` origin, Secure cookies and HSTS behave as deployed
+- **`build:report`**: The browser's build, then each chunk's makeup by package, largest first (`-- index` for one chunk); the treemap is `.scratch/bundle/client.html`
+- **`lighthouse`**: Lighthouse on the production build, mobile and desktop. `-- /path` for another page. Prints the scores and every audit that scored below 100
+- **`auth:schema`**: After a change to Better Auth's options, prints the migration it still needs
+- **`grid:keys`**: Types on every data grid editor in Chromium and reads what is stored (needs `CHROME_PATH`); by hand, after a change to the grid. The app CLI's `journey grid-keys`
+- **`two-reviewers`**: Two reviewers on one draft in Chromium, judged on both screens after a reload (needs `CHROME_PATH`); `-- --expect chosen` runs the model-backed group undo on a fresh local Alchemy stack, as CI runs it. `-- --expect former` exercises the pre-cutover expectation on plain Vite (`bun run --cwd apps/inventory dev`). The app CLI's `journey two-reviewers`
+
+## `apps/model`'s scripts
+
+| Script | What it does |
+| --- | --- |
+| `bun run --cwd apps/model check` | Runs `tsrs -p tsconfig.json && tsrs -p tsconfig.test.json` |
+| `bun run --cwd apps/model encoded:write` | `bun run beep laws encoded --write --package .`: Each schema's written-out Encoded is compared with its own by a generated type test (`docs/standards/schema-first.md`, SF-9). `--write` writes every package's; each package's turbo task `encoded:write` runs `--write --package .` before its own type-check, tests and build |
+| `bun run --cwd apps/model lint` | Runs `oxlint --quiet src test` |
+| `bun run --cwd apps/model test:slow` | Runs `vitest run --project slow` |
+| `bun run --cwd apps/model test` | Runs `vitest run --project fast` |
+
+More on these lines:
+
+- **`check`**: Type-check with tsrs plus the Effect diagnostics, the code and the tests
+- **`lint`**: oxlint on `src` and `test`
+- **`test`, `test:slow`**: The fast tests (the Worker's `fetch` called in process, on the memory host), and the slow ones (the D1 client on a test database)
 
 Hosting is Benjamin's alone. `bunx alchemy deploy --stage <name>` from the root runs the stack in `packages/infra`, and
 `bun run beep infra setup` does what comes before a first deploy and then deploys on his yes. No agent runs either
