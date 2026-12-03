@@ -92,12 +92,13 @@ export declare namespace DocPackage {
 export interface DocExtractorShape {
   /** Every package the extractor can read, in the order of their folders. */
   readonly packages: Effect.Effect<ReadonlyArray<DocPackage>, RepoError>
-  /**
-   * The sha256 of what a model of these packages may read: the root's configs, and for every package of the workspace
-   * (a signature or a link may reach into any of them) its manifest, its configs with those they extend, and each of
-   * its files, each by its path and hash.
-   */
-  readonly inputHash: (packages: ReadonlyArray<DocPackage>) => Effect.Effect<string, RepoError>
+  /** Hashes the workspace files and configs that any package's model could read. */
+  readonly workspaceHash: (workspace: ReadonlyArray<DocPackage>) => Effect.Effect<string, RepoError>
+  /** Hashes the workspace fingerprint and the files the packages' compiler programs actually read. */
+  readonly inputHash: (input: {
+    readonly packages: ReadonlyArray<DocPackage>
+    readonly workspaceHash: string
+  }) => Effect.Effect<string, RepoError>
   /**
    * The model of these packages, decoded against its schema, stamped with the time given, or the clock's when none
    * is: a model of unchanged inputs keeps the time it was first taken, so writing it again writes the same bytes.
@@ -117,7 +118,7 @@ export interface DocExtractorShape {
 export class DocExtractor extends Context.Service<DocExtractor, DocExtractorShape>()($I`DocExtractor`) {}
 
 /** The model's version of the inputs' hash: raised with the model's version. */
-const hashVersion = "docs-model/3"
+const hashVersion = "docs-model/4"
 
 const isOwnSource = (file: string): boolean =>
   (Str.endsWith(".ts")(file) || Str.endsWith(".tsx")(file)) && !Str.endsWith(".d.ts")(file)
@@ -420,11 +421,10 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
     const hashOf = (file: string): Effect.Effect<string, RepoError> =>
       Effect.flatMap(repo.bytes(repo.join(repo.root, file)), repo.sha256)
 
-    const inputHash: DocExtractorShape["inputHash"] = Effect.fn("DocExtractor.inputHash")(function* (
-      chosen: ReadonlyArray<DocPackage>
+    const workspaceHash: DocExtractorShape["workspaceHash"] = Effect.fn("DocExtractor.workspaceHash")(function* (
+      workspace: ReadonlyArray<DocPackage>
     ): Effect.fn.Return<string, RepoError> {
       // Every package, not only those chosen: a package's signatures and links read the types of those it imports.
-      const workspace = yield* packages
       const rootConfigs = yield* listPresentFiles({
         keep: (file) => /^tsconfig[^/]*\.json$/.test(file) || file === "bun.lock",
         concurrency: 16
@@ -442,6 +442,13 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
         (file) => Effect.map(hashOf(file), (hash) => `${file}\u0000${hash}`),
         { concurrency: 16 }
       )
+      return yield* repo.sha256(encoder.encode(A.join(lines, "\n")))
+    })
+
+    const inputHash: DocExtractorShape["inputHash"] = Effect.fn("DocExtractor.inputHash")(function* ({
+      packages: chosen,
+      workspaceHash
+    }): Effect.fn.Return<string, RepoError> {
       // A signature can come from any file the compiler follows, including an ignored or installed declaration.
       const computed = MutableHashMap.empty<string, string>()
       const configs = HashSet.fromIterable(
@@ -480,7 +487,7 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
         Order.String
       )
       const asked = A.map(chosen, (pkg) => `package\u0000${pkg.dir}`)
-      return yield* repo.sha256(encoder.encode(A.join([hashVersion, ...asked, ...lines, ...program], "\n")))
+      return yield* repo.sha256(encoder.encode(A.join([hashVersion, workspaceHash, ...asked, ...program], "\n")))
     })
 
     const model: DocExtractorShape["model"] = Effect.fn("DocExtractor.model")(function* (input: {
@@ -504,7 +511,12 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
         }),
         { concurrency: 1 }
       )
-      const hash = input.inputHash ?? (yield* inputHash(chosen))
+      const hash =
+        input.inputHash ??
+        (yield* packages.pipe(
+          Effect.flatMap(workspaceHash),
+          Effect.flatMap((workspaceHash) => inputHash({ packages: chosen, workspaceHash }))
+        ))
       const now = O.isSome(input.generatedAt) ? input.generatedAt.value : yield* DateTime.now
       const encoded = modelOf({ modules: A.flatten(read), generatedAt: DateTime.formatIso(now), inputHash: hash })
       return yield* S.decodeEffect(DocModel)(encoded).pipe(
@@ -517,7 +529,7 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
       )
     })
 
-    return DocExtractor.of({ packages, inputHash, model })
+    return DocExtractor.of({ packages, workspaceHash, inputHash, model })
   })
 )
 

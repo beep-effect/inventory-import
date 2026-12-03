@@ -82,6 +82,12 @@
       "cache": false
     },
 
+    // Hash the workspace source and config bytes once before the package compilers discover their own inputs.
+    "@beep/repo-cli#doc-workspace-inputs": {
+      "dependsOn": ["@beep/repo-cli#patches:installed"],
+      "cache": false
+    },
+
     // Its tests run that law with the root's own profile and the installed packages, whose deprecation notes they
     // expect word for word: the same installed manifests are inputs here. One of its tests reads the workflows GitHub
     // runs (test/DeployWorkflow.test.ts), so a change to a workflow alone runs the tests again and is never replayed.
@@ -156,7 +162,7 @@
       "dependsOn": ["doc-blocks:check", "doc-layout:check", "doc-links:check", "doc-overloads:check", "doc-tags:check"]
     },
     "doc-inputs": {
-      "dependsOn": ["@beep/repo-cli#patches:installed"],
+      "dependsOn": ["@beep/repo-cli#doc-workspace-inputs"],
       "cache": false,
       "inputs": ["package.json"],
       "outputs": [".data/docs/model.sha256"]

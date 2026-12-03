@@ -14,6 +14,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
@@ -413,15 +414,31 @@ const docsModelCommand = Command.make(
       Flag.withDescription("Write the compiler input hash beside the model for the package cache"),
       Flag.withDefault(false)
     ),
+    workspaceInputsOnly: Flag.Boolean("workspace-inputs-only").pipe(
+      Flag.withDescription("Write the fingerprint shared by every package's documentation task"),
+      Flag.withDefault(false)
+    ),
+    usePreparedInputs: Flag.Boolean("use-prepared-inputs").pipe(
+      Flag.withDescription(
+        "Use the prerequisite fingerprint in a Turbo package task; direct package runs compute fresh inputs"
+      ),
+      Flag.withDefault(false)
+    ),
     force: Flag.Boolean("force").pipe(
       Flag.withDescription("Write the model even when its sources are unchanged since it was last written"),
       Flag.withDefault(false)
     )
   },
   (flags) =>
-    Effect.flatMap(Layer.build(DocExtractorLive), (extractor) =>
-      Effect.provideContext(Effect.flatMap(docsModel(flags), emit(modelSentence)), extractor)
-    )
+    Effect.gen(function* () {
+      const taskHash = yield* Config.option(Config.String("TURBO_HASH"))
+      const extractor = yield* Layer.build(DocExtractorLive)
+      const findings = yield* docsModel({
+        ...flags,
+        usePreparedInputs: flags.usePreparedInputs && O.isSome(taskHash)
+      }).pipe(Effect.provideContext(extractor))
+      return yield* emit(modelSentence)(findings)
+    })
 ).pipe(
   Command.withShortDescription(
     "The documentation model of every package, or of one: a record for each module and export, each link resolved; written to .data/docs/"
@@ -436,7 +453,8 @@ const docsModelCommand = Command.make(
       does: "Writes the model of one package, .data/docs/packages-catalog-domain.json"
     },
     { words: "--force", does: "Writes the model of every package even when its sources are unchanged" },
-    { words: "--package . --inputs-only", does: "Writes the current package’s compiler input hash" }
+    { words: "--package . --inputs-only", does: "Writes the current package's compiler input hash" },
+    { words: "--workspace-inputs-only", does: "Writes the input fingerprint shared by the package tasks" }
   ])
 )
 

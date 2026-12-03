@@ -98,6 +98,10 @@ layer(here)("turbo's results, shared between machines", (it) => {
       const files = yield* turboFiles
       const root = A.findFirst(files, (config) => config.file === "turbo.json").pipe(O.getOrThrow).decoded
       expect(root.tasks["doc-links:check"]?.dependsOn.pipe(O.getOrThrow)).toEqual(["docs:model", ...models])
+      expect(root.tasks["doc-inputs"]?.dependsOn.pipe(O.getOrThrow)).toEqual(["@beep/repo-cli#doc-workspace-inputs"])
+      expect(root.tasks["@beep/repo-cli#doc-workspace-inputs"]?.dependsOn.pipe(O.getOrThrow)).toEqual([
+        "@beep/repo-cli#patches:installed"
+      ])
       expect(root.tasks["docs:model"]?.inputs.pipe(O.getOrThrow)).toContainEqual({
         mode: "jit",
         globs: [".data/docs/model.sha256"]

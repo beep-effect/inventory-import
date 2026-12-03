@@ -208,8 +208,13 @@ export const unresolvedFindings = Effect.fn("Docs.model.unresolved")(function* (
 export interface ModelOptions {
   readonly package: O.Option<string>
   readonly inputsOnly?: boolean
+  readonly workspaceInputsOnly?: boolean
+  readonly usePreparedInputs?: boolean
   readonly force: boolean
 }
+
+const workspaceFingerprint = ".data/docs/workspace.sha256"
+const validFingerprint = S.is(S.String.check(S.isPattern(/^[a-f0-9]{64}$/)))
 
 /**
  * Reads the packages, and writes their model where it is not current.
@@ -223,6 +228,17 @@ export const docsModel = Effect.fn("Docs.model")(function* (
   const extractor = yield* DocExtractor
   const started = yield* Clock.currentTimeMillis
   const all = yield* extractor.packages
+  if (options.workspaceInputsOnly === true) {
+    if (O.isSome(options.package) || options.inputsOnly === true || options.usePreparedInputs === true) {
+      return yield* RepoError.make({
+        path: "docs model",
+        message: "--workspace-inputs-only is run without package or prepared-input options"
+      })
+    }
+    const hash = yield* extractor.workspaceHash(all)
+    yield* repo.write(repo.join(repo.root, workspaceFingerprint), hash)
+    return [ModelFinding.cases.Inputs.make({ output: workspaceFingerprint })]
+  }
   const asked = O.map(options.package, (written) => Str.replace(/\/+$/, "")(Str.replace(/^\.\//, "")(written)))
   const local = O.contains(asked, ".")
   const target = local ? O.some(repo.relative(repo.cwd, repo.root)) : asked
@@ -236,9 +252,31 @@ export const docsModel = Effect.fn("Docs.model")(function* (
   const chosen = O.match(one, { onNone: () => all, onSome: (pkg) => [pkg] })
   const output = local && O.isSome(one) ? `${one.value.dir}/.data/docs/model.json` : modelOutput(one)
   const path = repo.join(repo.root, output)
-  const hash = yield* extractor.inputHash(chosen)
-  if (options.inputsOnly === true) {
-    const fingerprint = Str.replace(/\.json$/, ".sha256")(output)
+  const prepared = options.usePreparedInputs === true
+  if (prepared && !local) {
+    return yield* RepoError.make({
+      path: output,
+      message: "--use-prepared-inputs is for the package task and needs --package ."
+    })
+  }
+  const readFingerprint = (file: string) =>
+    repo
+      .text(repo.join(repo.root, file))
+      .pipe(
+        Effect.filterOrElse(validFingerprint, () =>
+          RepoError.make({ path: file, message: "the prepared documentation fingerprint is not a SHA-256 digest" })
+        )
+      )
+  const fingerprint = Str.replace(/\.json$/, ".sha256")(output)
+  const inputsOnly = options.inputsOnly === true
+  const hash =
+    prepared && !inputsOnly
+      ? yield* readFingerprint(fingerprint)
+      : yield* Effect.flatMap(
+          prepared ? readFingerprint(workspaceFingerprint) : extractor.workspaceHash(all),
+          (workspaceHash) => extractor.inputHash({ packages: chosen, workspaceHash })
+        )
+  if (inputsOnly) {
     yield* repo.write(repo.join(repo.root, fingerprint), hash)
     return [ModelFinding.cases.Inputs.make({ output: fingerprint })]
   }

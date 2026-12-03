@@ -11,6 +11,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -294,6 +295,37 @@ const byName = (apis: ReadonlyArray<DocApi.Encoded>) => (apiName: string) =>
   O.getOrThrow(A.findFirst(apis, (api) => api.apiName === apiName && api.moduleName === "@fixture/docs/Shapes"))
 
 describe("docs model", () => {
+  it.effect(
+    "reuses the workspace and package fingerprints prepared by the model task graph",
+    Effect.fnUntraced(function* () {
+      const local = { package: O.some("."), force: true }
+      const workspaceInputs = { package: O.none<string>(), force: false, workspaceInputsOnly: true }
+      const prepared = { ...local, inputsOnly: true, usePreparedInputs: true }
+      const consume = { ...local, usePreparedInputs: true }
+      yield* inTree(
+        tree,
+        Effect.gen(function* () {
+          yield* onMain()
+          const repo = yield* Repo
+          const extractor = yield* Layer.build(DocExtractorLive)
+          const workspace = yield* docsModel(workspaceInputs).pipe(Effect.provideContext(extractor))
+          expect(A.map(workspace, ModelFinding.guards.Inputs)).toEqual([true])
+          yield* docsModel(prepared).pipe(Effect.provideContext(extractor))
+          const hash = yield* repo.text(repo.join(repo.cwd, ".data/docs/model.sha256"))
+          yield* docsModel(consume).pipe(Effect.provideContext(extractor))
+          const modelPath = repo.join(repo.cwd, ".data/docs/model.json")
+          const stagedText = yield* repo.text(modelPath)
+          const staged = yield* S.decodeEffect(S.fromJsonString(DocModel))(stagedText)
+          assertSome(staged.inputHash, hash)
+          yield* docsModel(local).pipe(Effect.provideContext(extractor))
+          const directText = yield* repo.text(modelPath)
+          expect(directText).toBe(stagedText)
+        }),
+        "packages/fixture"
+      )
+    })
+  )
+
   it.effect(
     "invalidates a package model when a dual's imported signature example outside src changes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {

@@ -260,13 +260,13 @@ export const taskNameOf = (key: string): string =>
 
 /** Package scripts for extracting and checking documentation in a TypeScript workspace. */
 export const docPackageScripts = {
-  "doc-inputs": "beep-cli docs model --package . --inputs-only",
+  "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
   "doc-blocks:check": "beep-cli laws doc-blocks --local",
   "doc-layout:check": "beep-cli laws doc-layout --local",
   "doc-links:check": "beep-cli laws doc-links --local",
   "doc-overloads:check": "beep-cli laws doc-overloads --local",
   "doc-tags:check": "beep-cli laws doc-tags --local",
-  "docs:model": "beep-cli docs model --package . --force"
+  "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs"
 }
 
 /** The package whose `turbo.json` declares the laws, which left the root (goals/root-scripts). */
