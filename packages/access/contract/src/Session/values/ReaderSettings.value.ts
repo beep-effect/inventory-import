@@ -14,8 +14,9 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import { Shipped } from "@beep/locale/LocaleTag"
+import { Shipped, readerTags } from "@beep/locale/LocaleTag"
 import { Reader } from "@beep/locale/Reader"
+import { canonicalTimeZone } from "@beep/locale/ReaderRequest"
 
 import { $AccessContractId } from "../../internal/identity.ts"
 
@@ -28,7 +29,7 @@ export const ZoneName = S.String.check(S.isMaxLength(64))
     S.decodeTo(S.TimeZoneNamedFromString, {
       decode: SchemaGetter.transformEffect((text) =>
         Effect.try({
-          try: () => new Intl.DateTimeFormat("en", { timeZone: text }).resolvedOptions().timeZone,
+          try: () => canonicalTimeZone(text),
           catch: () => new SchemaIssue.InvalidValue({ expected: "a named time zone" }, text)
         })
       ),
@@ -102,13 +103,12 @@ export declare namespace ReaderSettings {
   }
 }
 
+const normalizedRange = S.String.pipe(S.decode(SchemaTransformation.toLowerCase()))
+
 /** A language range and its preference weight. An omitted weight denotes the highest preference. */
 class LanguageRange extends S.Opaque<LanguageRange, { readonly brand: unique symbol }>()(
   S.Struct({
-    tag: S.String.pipe(
-      S.annotateKey({ description: "A requested language range" }),
-      S.decode(SchemaTransformation.toLowerCase())
-    ),
+    tag: normalizedRange.pipe(S.annotateKey({ description: "A requested language range" })),
     weight: S.FiniteFromString.pipe(
       S.annotateKey({ description: "The range preference weight" }),
       S.withDecodingDefaultKey(Effect.succeed("1"))
@@ -129,6 +129,7 @@ const rangePattern =
 
 /** Bound the ASCII header before splitting or decoding any ranges. */
 const withinLanguageBudget = S.is(S.String.check(S.isMaxLength(1024)))
+const mexicanRange = S.decodeOption(normalizedRange)(readerTags.mexicanSpanish)
 const negotiated = (header: string | undefined): O.Option<Shipped> => {
   if (!withinLanguageBudget(header)) return O.none()
   const parts = Str.split(header, ",")
@@ -154,8 +155,17 @@ const negotiated = (header: string | undefined): O.Option<Shipped> => {
     for (const [position, range] of ranges.entries()) {
       const tag = range.tag
       const base = Str.split(tag, "-")[0]
-      const target = tag === "es-mx" || Str.startsWith(tag, "es-mx-") ? "es-MX" : base
-      const match = target === shipped ? 2 : shipped === "es-MX" && tag === "es" ? 1 : tag === "*" ? 0 : -1
+      const target = O.exists(mexicanRange, (range) => tag === range || Str.startsWith(tag, `${range}-`))
+        ? readerTags.mexicanSpanish
+        : base
+      const match =
+        target === shipped
+          ? 2
+          : shipped === readerTags.mexicanSpanish && tag === readerTags.spanish
+            ? 1
+            : tag === "*"
+              ? 0
+              : -1
       if (match > specificity || (match >= 0 && match === specificity && range.weight > weight)) {
         specificity = match
         weight = range.weight
