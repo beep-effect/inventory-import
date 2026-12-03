@@ -552,7 +552,7 @@ describe("schema idiom hints", () => {
           'export const Wire = S.Struct({ timeoutMs: S.Number.pipe($I.annotate("Timeout", {description: "A timeout"})) });'
         )
       )
-    ).toEqual(["L3 timeoutMs duration number"])
+    ).toEqual(["L3 timeoutMs Duration number"])
   })
 
   it("reads the primitive of a data-first annotation and follows a later rewrite of an annotated struct", () => {
@@ -564,7 +564,7 @@ describe("schema idiom hints", () => {
           'export const Other = $I.annotate(S.Struct({ sizeBytes: S.Number }), "Other", {description: "A size"}).mapFields(rewrite);'
         )
       )
-    ).toEqual(["L3 timeoutMs duration number"])
+    ).toEqual(["L3 timeoutMs Duration number"])
   })
 
   it("a field overridden later in its object literal is not hinted", () => {
