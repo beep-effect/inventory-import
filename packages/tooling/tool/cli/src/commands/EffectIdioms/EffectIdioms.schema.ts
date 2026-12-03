@@ -7,7 +7,8 @@
  */
 
 import type * as A from "effect/Array"
-import type * as O from "effect/Option"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import type * as SemVer from "effect/SemVer"
@@ -250,12 +251,23 @@ export declare namespace EffectModuleTables {
 }
 
 /** The installed effect manifest fields that determine its public modules. */
+/**
+ * What package.json gives one export: a path, `null` for a blocked one, or an object of conditions (effect 4.2's
+ * types-only `./ui/html/*` exports), which names no runtime module and so has no target here.
+ */
+const ExportTarget = S.Union([S.String, S.Null, S.Record(S.String, S.String)]).pipe(
+  S.decodeTo(S.Option(S.String), {
+    decode: SchemaGetter.transform((target) => (P.isString(target) ? O.some(target) : O.none<string>())),
+    encode: SchemaGetter.transform(O.getOrNull)
+  })
+)
+
 export class EffectRootManifest extends S.Opaque<EffectRootManifest, { readonly brand: unique symbol }>()(
   S.Struct({
     version: S.SemVerFromString.annotateKey({ description: "The package version in package.json" }),
     exports: S.Record(
       S.String,
-      S.OptionFromNullOr(S.String).annotateKey({ description: "The target path, or no target for a blocked export" })
+      ExportTarget.annotateKey({ description: "The target path, or no target for a blocked or types-only export" })
     ).annotateKey({ description: "Public export targets keyed by subpath or pattern" })
   }).pipe(
     $I.annoteSchema("EffectRootManifest", {
@@ -266,7 +278,7 @@ export class EffectRootManifest extends S.Opaque<EffectRootManifest, { readonly 
 export declare namespace EffectRootManifest {
   export interface Encoded {
     readonly version: string
-    readonly exports: Readonly<Record<string, string | null>>
+    readonly exports: Readonly<Record<string, string | null | Readonly<Record<string, string>>>>
   }
 }
 
