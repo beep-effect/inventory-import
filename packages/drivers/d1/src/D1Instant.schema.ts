@@ -15,9 +15,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
-import { $D1Id } from "./internal/identity.ts"
-
-const $I = $D1Id.create("D1Instant")
+import { $I } from "./internal/identity.ts"
 
 /** The first and last moments whose ISO text has a four-digit year. */
 const earliest = DateTime.makeUnsafe("0000-01-01T00:00:00.000Z")
@@ -34,7 +32,6 @@ const isWrittenForm = (text: string): boolean =>
 
 const WrittenText = S.String.check(
   S.makeFilter(isWrittenForm, {
-    identifier: "D1InstantText",
     title: "The written form",
     description: "ISO 8601 text in UTC exactly as it is written: YYYY-MM-DDTHH:mm:ss.sssZ",
     expected: "an instant written as YYYY-MM-DDTHH:mm:ss.sssZ in UTC"
@@ -60,14 +57,13 @@ export const D1Instant = WrittenText.pipe(S.decodeTo(S.DateTimeUtc, SchemaTransf
     isBetweenMoments(
       { minimum: earliest, maximum: latest },
       {
-        identifier: "D1InstantYear",
         title: "A four-digit year",
         description: "Between 0000-01-01 and 9999-12-31 in UTC, where ISO text sorts as time"
       }
     )
   )
   .pipe(
-    $I.annoteSchema("D1Instant", {
+    $I.annotate("D1Instant", {
       description: "A moment as D1 stores it: ISO 8601 text in UTC with a four-digit year, which sorts as time"
     })
   )

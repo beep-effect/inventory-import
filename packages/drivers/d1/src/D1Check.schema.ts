@@ -14,14 +14,11 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
-import { $D1Id } from "./internal/identity.ts"
-
-const $I = $D1Id.create("D1Check")
+import { $I } from "./internal/identity.ts"
 
 /** One part of a check's name: a letter, then letters and digits, as a camelCase table or column name is written. */
 const Segment = S.String.check(
   S.isPattern(/^[A-Za-z][A-Za-z0-9]*$/, {
-    identifier: "CheckSegment",
     title: "A camelCase name",
     description: "A letter, then letters and digits",
     expected: "a letter, then letters and digits"
@@ -38,9 +35,7 @@ export class CheckParts extends S.Opaque<CheckParts, { readonly brand: unique sy
     table: Segment.pipe(S.annotateKey({ description: "The table the check is declared on, as stored" })),
     column: Segment.pipe(S.annotateKey({ description: "The column the check guards, or the first of several" })),
     rule: Segment.pipe(S.annotateKey({ description: "What the check holds: known, count, together, nonempty" }))
-  }).pipe(
-    $I.annoteSchema("CheckParts", { description: "The table, the column and the rule a check's name is made of" })
-  )
+  }).pipe($I.annotate("CheckParts", { description: "The table, the column and the rule a check's name is made of" }))
 ) {}
 
 /**
@@ -81,7 +76,7 @@ export const CheckName = WrittenName.pipe(
       encode: ({ table, column, rule }: CheckParts.Encoded): WrittenName => [table, "_", column, "_", rule]
     })
   ),
-  $I.annoteSchema("CheckName", {
+  $I.annotate("CheckName", {
     description: "A check's name, <table>_<column>_<rule>, as its table, column and rule"
   })
 )
