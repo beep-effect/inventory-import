@@ -1,0 +1,60 @@
+/**
+ * The Matched column tells how each field got its column, including a field with no match.
+ *
+ * @packageDocumentation
+ */
+
+import { RegistryContext } from "@effect/atom-react"
+import { expect, it } from "@effect/vitest"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+
+import * as React from "react"
+import { vi } from "vitest"
+
+import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
+import { MatchStep } from "@inventory/catalog-web/Match/MatchStep.screen"
+
+import { emptyTable, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
+import type { RenderBodyFailed, RenderFailed } from "../support/render.ts"
+import { rendered } from "../support/render.ts"
+
+vi.hoisted(() => {
+  vi.stubGlobal("document", { cookie: "" })
+  vi.stubGlobal(
+    "window",
+    Object.assign(new EventTarget(), { innerWidth: 1440, location: { pathname: "/", search: "" } })
+  )
+})
+
+vi.mock("sonner", () => ({ toast: vi.fn() }))
+
+it.effect(
+  "shows how the SKU, name and description were matched",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
+    const registry = yield* registryOnTestClock({ ...registryStart, endpoints: {} })
+    const view = viewAt({
+      revision: 1,
+      mapping: [
+        ColumnMatch.cases.heading.make({
+          field: "sku",
+          column: ColumnPick.make({ index: 0, header: "SKU", examples: ["A-1"] })
+        }),
+        ColumnMatch.cases.person.make({ field: "name", column: O.none() }),
+        ColumnMatch.cases.none.make({ field: "description" })
+      ]
+    })
+    const html = yield* rendered(
+      React.createElement(
+        RegistryContext,
+        { value: registry },
+        React.createElement(MatchStep, { view, table: emptyTable, canImport: true })
+      )
+    )
+    const labels = Str.match(/(?<=>)(?:By its heading|By a person|Not matched)(?=<)/g)(html)
+    expect(labels).toEqual(O.some(["By its heading", "By a person", "Not matched"]))
+  })
+)

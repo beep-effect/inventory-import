@@ -1778,3 +1778,140 @@ Exit 0, 69 lines, built once after D4 (not between D3 and D4). The lazy chunks a
 - Two pins were added that the plan did not list (`OpenWorkbook`, `afterImportChange`), since no test held them.
 - `test/ModelColumnMatch.test.ts` was re-pointed to `Import/Imports.atoms` here but not moved: `test/Match/` needs the
   `Match` module, which D5 makes.
+
+### D5. The Match screen, its words and the column picker
+
+Paths in the table start in `packages/catalog/web`. Counts are distinct code readers in this checkout.
+
+| Before | After | Readers |
+| --- | --- | --- |
+| `src/MatchStep.screen.tsx` | `src/Match/MatchStep.screen.tsx` | One production reader, the lazy import in `src/Import/ImportPage.screen.tsx`. The new render test also reads the screen. Its props now have the name `MatchStepProps`. |
+| The three branches of `howWords` in that screen | `src/Match/MatchStep.data.ts` | One, the screen. It looks up the same three labels by `entry.how`. The type requires a label for every case. |
+| `src/ColumnMatch.hook.ts` | `src/Match/ColumnMatch.hook.ts` | Two, the Match and Review screens. Only the hook import moved in `src/ReviewStep.screen.tsx`. |
+| `src/ColumnMatch.rules.ts` | `src/Match/ColumnMatch.rules.ts` | Three, the Match screen, the hook and the model test. The file is byte for byte the same. |
+| `test/ModelColumnMatch.test.ts` | `test/Match/ModelColumnMatch.test.ts` | No importers. Its support imports are one level deeper. |
+| New | `test/Match/MatchStep.test.ts` | No importers. It draws three rows through the actual screen and reads the visible labels in order. |
+
+Git sees four renames. In `package.json`, `Match` joins `beep.modules` and the exact key `./MatchStep` goes.
+A repository-wide hidden-file search found zero callers of the key and no other export target removed by D5.
+The Match, Review and Result slots keep their own keys. The live file lists in `docs/architecture.md` and
+`.claude/agents/frontend.md` now point to the screen. The lazy-loading example in
+`.agents/skills/effect-first-development/references/observability-here.md` gives both imports from the import page's
+folder. Earlier history and the tooling tests' self-contained examples keep their original spellings.
+
+#### Ledger lines
+
+| File | Line before | Line after |
+| --- | --- | --- |
+| `ledgers/module-folders.json` | `src/ColumnMatch.hook.ts`, `src/ColumnMatch.rules.ts`, `src/MatchStep.screen.tsx`, `test/ModelColumnMatch.test.ts`, each 1 | All four removed |
+| `ledgers/pattern-keys.json` | `src/MatchStep.screen.tsx` 1 | Removed with the exact key |
+| `ledgers/props-types.json` | `src/MatchStep.screen.tsx` 1 | Removed with the inline props type |
+| `ledgers/words.json` | `src/MatchStep.screen.tsx` 1 | Removed with the function that returned the labels |
+| Repository `defaults-baseline.json` | `src/MatchStep.screen.tsx` [1, 0, 0, 0] | `src/Match/MatchStep.screen.tsx` [1, 0, 0, 0] |
+| Repository `defaults-baseline.json` | `test/ModelColumnMatch.test.ts` [1, 0, 0, 0] | `test/Match/ModelColumnMatch.test.ts` [1, 0, 0, 0] |
+
+Both defaults follow the renames. The new files have no ledger line.
+
+#### Tests and builds
+
+All four Match tests passed, failed with the following deliberate edits, and passed again after restoration.
+
+- Changing “By its heading” to “By its name” failed the rendered-label test. The two other labels still appeared.
+- Drawing from an empty set of rows failed the model test that expects the examples “A-1” and “Chair”.
+- Sending a matching revision one higher failed the no-op test with 4 instead of 3. It also failed the in-memory
+  model test at its first send with `MatchedSince`.
+
+`bun run beep laws encoded --write` generated 1,733 drift tests. Both runs of `bun run --cwd apps/inventory build`
+passed their type check, Vite build and production identity check. Vite listed the same 57 client and 11 Worker
+JavaScript files in the same order. Match went from 3.38 to 3.35 kB. Every other size agreed to Vite's two decimal
+places. Both builds gave the existing warning about chunks larger than 500 kB.
+
+The two lists below share a row for each file. Paths start at `dist/`. The hash is part of the file name.
+
+| Before D5 | After D5 |
+| --- | --- |
+| `inventory/assets/kysely-adapter-BSKVzO7o.js` | `inventory/assets/kysely-adapter-BSKVzO7o.js` |
+| `inventory/assets/compiled-query-DzDs87o3.js` | `inventory/assets/compiled-query-DzDs87o3.js` |
+| `inventory/assets/sqlite-adapter-CEcQHYfO.js` | `inventory/assets/sqlite-adapter-CEcQHYfO.js` |
+| `inventory/assets/node-sqlite-dialect-CiKW5kGp.js` | `inventory/assets/node-sqlite-dialect-CiKW5kGp.js` |
+| `inventory/assets/bun-sqlite-dialect-C1xgdqho-qRWlwyoM.js` | `inventory/assets/bun-sqlite-dialect-C1xgdqho-qRWlwyoM.js` |
+| `inventory/assets/d1-sqlite-dialect-CFQyWgtB-YKgYcCfP.js` | `inventory/assets/d1-sqlite-dialect-CFQyWgtB-YKgYcCfP.js` |
+| `inventory/assets/dist-ClgusCZB.js` | `inventory/assets/dist-ClgusCZB.js` |
+| `inventory/assets/dist-DUu6ulqF.js` | `inventory/assets/dist-DUu6ulqF.js` |
+| `inventory/assets/sqlite-introspector-DeY-XxNH-CSCV4RaC.js` | `inventory/assets/sqlite-introspector-DeY-XxNH-CSCV4RaC.js` |
+| `inventory/assets/factory-DZhPgtO7.js` | `inventory/assets/factory-DZhPgtO7.js` |
+| `inventory/index.js` | `inventory/index.js` |
+| `client/assets/SheetLayout.rules-ii3tmgPa.js` | `client/assets/SheetLayout.rules-ii3tmgPa.js` |
+| `client/assets/Csv.rules-C8Dfo03J.js` | `client/assets/Csv.rules-C8Dfo03J.js` |
+| `client/assets/Xlsx.rules-BEQVmJF9.js` | `client/assets/Xlsx.rules-BEQVmJF9.js` |
+| `client/assets/Reader.main-BHJUQJnv.js` | `client/assets/Reader.main-BHJUQJnv.js` |
+| `client/assets/SessionDecode.rules-C45MV4zm.js` | `client/assets/SessionDecode.rules-B919Y2dO.js` |
+| `client/assets/NotSet.component-BiPLpFgF.js` | `client/assets/NotSet.component-ClBrJYgn.js` |
+| `client/assets/HeldCsv.rules-Choozss3.js` | `client/assets/HeldCsv.rules-CiRlo9s_.js` |
+| `client/assets/ImportWords.data-CWUHW9Oa.js` | `client/assets/ImportWords.data-CWUHW9Oa.js` |
+| `client/assets/rotate-ccw-clock-7NhxDbVs.js` | `client/assets/rotate-ccw-clock-CitLDO4P.js` |
+| `client/assets/Drawn.rules-BeWmkhvd.js` | `client/assets/Drawn.rules-AwmkPRVu.js` |
+| `client/assets/Views.component-mKL9bNn3.js` | `client/assets/Views.component-_FiNm0lY.js` |
+| `client/assets/NotImported.rules-D2UZb9au.js` | `client/assets/NotImported.rules-AkK0OVvI.js` |
+| `client/assets/sparkles-2KuchNuU.js` | `client/assets/sparkles-DQGc_44S.js` |
+| `client/assets/TablePageSkeleton.component-Bj7EERFR.js` | `client/assets/TablePageSkeleton.component-Cz-KL8gG.js` |
+| `client/assets/PageHeader.component-3GY_aqcP.js` | `client/assets/PageHeader.component-DdISyXBb.js` |
+| `client/assets/itemText-Dl8suHGo.js` | `client/assets/itemText-ClLiwg-7.js` |
+| `client/assets/badge-bdxq9PNN.js` | `client/assets/badge-1WWmQCLE.js` |
+| `client/assets/ColumnMatch.hook-CL2AwXhm.js` | `client/assets/ColumnMatch.hook-B-kd_vIC.js` |
+| `client/assets/ReviewStepSkeleton.component-DMDQQlzp.js` | `client/assets/ReviewStepSkeleton.component-CpNo8BlT.js` |
+| `client/assets/PastImports.atoms-BzPXf98a.js` | `client/assets/PastImports.atoms-B7neucNT.js` |
+| `client/assets/data-table-records-H1_W0VP-.js` | `client/assets/data-table-records-DIOZhvW3.js` |
+| `client/assets/progress-DFYu_c3t.js` | `client/assets/progress-CytEwV_j.js` |
+| `client/assets/dialog-GfQRaAJx.js` | `client/assets/dialog-a6_tSMpM.js` |
+| `client/assets/data-table-date-filter-DrtJb4gg.js` | `client/assets/data-table-date-filter-Bctt-K8y.js` |
+| `client/assets/CatalogForms.runtime-_OLlSWtM.js` | `client/assets/CatalogForms.runtime-xFSd5A3a.js` |
+| `client/assets/MatchStep.screen-CsolwM8J.js` | `client/assets/MatchStep.screen-CcTAwXk2.js` |
+| `client/assets/ImportWords.rules-CGUGcQrc.js` | `client/assets/ImportWords.rules-Be_rdG0M.js` |
+| `client/assets/StatusPill.component-D7lqsVaU.js` | `client/assets/StatusPill.component-DHaBVqXI.js` |
+| `client/assets/ProposedValue.component-BlwKochq.js` | `client/assets/ProposedValue.component-C_050MEL.js` |
+| `client/assets/alert-dialog-D-PeFyP4.js` | `client/assets/alert-dialog-DVWmelWV.js` |
+| `client/assets/ListTable.component-Dhg-s8K3.js` | `client/assets/ListTable.component-BARNCwhi.js` |
+| `client/assets/data-table-sort-menu-MjuvmVBx.js` | `client/assets/data-table-sort-menu-BoLeFHvt.js` |
+| `client/assets/ActivityPage.screen-CgCvy_yb.js` | `client/assets/ActivityPage.screen-BrjoCOQp.js` |
+| `client/assets/TableSkeleton.component-DhN4zc6E.js` | `client/assets/TableSkeleton.component-Cm23c8D8.js` |
+| `client/assets/PeoplePage.screen-CfdcT3qF.js` | `client/assets/PeoplePage.screen-DMtjadhJ.js` |
+| `client/assets/data-table-toolbar-4il4bw6h.js` | `client/assets/data-table-toolbar-0zVIAgkI.js` |
+| `client/assets/ResultStep.screen-DXmVqwoF.js` | `client/assets/ResultStep.screen-CCvbCUMP.js` |
+| `client/assets/Catalog.data-BrD1b0ke.js` | `client/assets/Catalog.data-CYIPSQ6S.js` |
+| `client/assets/data-table-filter-menu-HX4EZ6nz.js` | `client/assets/data-table-filter-menu-B0jFGiDJ.js` |
+| `client/assets/data-table-slider-filter-tg-nhxrt.js` | `client/assets/data-table-slider-filter-0FI_au2W.js` |
+| `client/assets/Otlp.layer-3gClT7fQ.js` | `client/assets/Otlp.layer-dKUsoWSz.js` |
+| `client/assets/Workspace.component-antTVQEB.js` | `client/assets/Workspace.component-5855Kp03.js` |
+| `client/assets/PhoneDrawer.component-BiL2UAnP.js` | `client/assets/PhoneDrawer.component-l6FH8aDc.js` |
+| `client/assets/data-table-BrWtt1EV.js` | `client/assets/data-table-D11NwWji.js` |
+| `client/assets/dropdown-menu-CuqDy6sw.js` | `client/assets/dropdown-menu-CSPdpvkW.js` |
+| `client/assets/data-table-view-options-Crqr_A1N.js` | `client/assets/data-table-view-options-Cx2SmfjD.js` |
+| `client/assets/Csv-EptVzXue.js` | `client/assets/Csv-M58_nOjY.js` |
+| `client/assets/browserClient-Crm_o_Up.js` | `client/assets/browserClient-Crm_o_Up.js` |
+| `client/assets/ImportView.atoms-DkIXd51T.js` | `client/assets/ImportView.atoms-DsZS59Vu.js` |
+| `client/assets/ReviewDraft.atoms-DZ8sVyFq.js` | `client/assets/ReviewDraft.atoms-DLuJ1_H1.js` |
+| `client/assets/ItemsPage.screen-DyxQ0fhJ.js` | `client/assets/ItemsPage.screen-DptaYISY.js` |
+| `client/assets/sortable-BOMoedfG.js` | `client/assets/sortable-DYhxmtL8.js` |
+| `client/assets/calendar-CczAmMC7.js` | `client/assets/calendar-evETkHt5.js` |
+| `client/assets/ImportPage.screen-BleJ8VGX.js` | `client/assets/ImportPage.screen-CL3EqjtC.js` |
+| `client/assets/Optimistic.rules-uLHMMKgl.js` | `client/assets/Optimistic.rules-CnTZwBB2.js` |
+| `client/assets/ReviewStep.screen-Qp2ENYE0.js` | `client/assets/ReviewStep.screen-DmiLfwiJ.js` |
+| `client/assets/index-DBOTdKMg.js` | `client/assets/index-TGpk1Bwz.js` |
+
+The client chunks have the same static and dynamic dependencies after stripping hashes. The only incoming edge to
+Match is the dynamic import from the import page. In the Match chunk the words rules and column hook exchange import
+positions. The page already imports the words rules before it opens Match. In the Review chunk the import words table
+now precedes the column hook. The former builds two constant objects and the latter defines functions. Neither reads
+the other or starts a request. No browser trace of module execution was taken.
+
+#### Differences and limits
+
+The added render test covers the lookup that changed representation. Only the model column match test needed moving.
+The similarly named notice tests cover notices after a match and the item column tests cover the Items table.
+The screen was not seen on a running server. The full repository check, hosted CI and the browser walk for D1–D5
+remain with the orchestrator.
+
+Before the D5 commit, `bun run check:changed` passed 89 of 90 tasks. Its only failure was the base branch's
+`dual:check` at `packages/tooling/tool/cli/src/commands/Check/HostBudget.service.ts:68`. That file has no diff
+from the base. All 648 catalog-web tests, 246 app tests and 2,308 tooling tests passed.

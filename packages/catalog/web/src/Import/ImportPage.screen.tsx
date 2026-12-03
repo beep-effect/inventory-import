@@ -55,7 +55,9 @@ import { ImportStep } from "./values/ImportStep.value.ts"
 // The steps after Upload are separate chunks: the first screen does not wait for the review table's code. While one
 // is on its way the person sees a skeleton of that step, in its own boxes.
 // A step whose code did not load (a deploy replaced it) reads "A newer version is out" in its place (LazyScreen).
-const matchStep = loadChunk(() => import("../MatchStep.screen.tsx")).pipe(Effect.map((module) => module.MatchStep))
+const matchStep = loadChunk(() => import("../Match/MatchStep.screen.tsx")).pipe(
+  Effect.map((module) => module.MatchStep)
+)
 const reviewStep = loadChunk(() => import("../ReviewStep.screen.tsx")).pipe(Effect.map((module) => module.ReviewStep))
 const resultStep = loadChunk(() => import("../ResultStep.screen.tsx")).pipe(Effect.map((module) => module.ResultStep))
 

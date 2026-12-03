@@ -55,7 +55,6 @@ import { Button } from "@inventory/ui/components/button"
 import { Spinner } from "@inventory/ui/components/spinner"
 
 import { catalogRuntime } from "./Catalog.runtime.ts"
-import { useColumnMatch } from "./ColumnMatch.hook.ts"
 import { DraftEvent } from "./Draft/Draft.state.ts"
 import { linesAtOnce } from "./Draft/LeftOver.data.ts"
 import { lineGroups, linesAsk, linesDrawn, linesTitle } from "./Draft/LeftOver.rules.ts"
@@ -90,6 +89,7 @@ import {
   retryLiveReview,
   settleLiveReview
 } from "./LiveReview.atoms.ts"
+import { useColumnMatch } from "./Match/ColumnMatch.hook.ts"
 import { dismissModelMatchNoticeOf, modelMatchNoticesOf } from "./MatchNotices.atoms.ts"
 import { replacingSentence } from "./Review/ReplacedItems.rules.ts"
 import { ReviewStepSkeleton } from "./Review/ReviewStepSkeleton.component.tsx"

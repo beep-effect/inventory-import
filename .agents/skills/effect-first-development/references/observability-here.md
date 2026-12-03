@@ -135,9 +135,9 @@ import { LazyScreen } from "@inventory/catalog-web/Catalog/LazyScreen.component"
 
 // Declared once, at the top of the module: `screenOf` is keyed by this Effect, so one made on every draw would fetch
 // again on every draw.
-const matchStep = loadChunk(() => import("./MatchStep.screen.tsx")).pipe(Effect.map((m) => m.MatchStep))
+const matchStep = loadChunk(() => import("../Match/MatchStep.screen.tsx")).pipe(Effect.map((m) => m.MatchStep))
 // Fetched ahead: a chunk that does not load is logged at Debug, never an unhandled rejection.
-prefetchChunk(() => import("./ReviewStep.screen.tsx"))
+prefetchChunk(() => import("../ReviewStep.screen.tsx"))
 
 // Drawn inside a Suspense as React.lazy is; where its chunk did not load, NewerVersion stands in its place. Where one
 // slot draws one screen or another, each LazyScreen there takes a `key` of its own, so a switch starts afresh.
