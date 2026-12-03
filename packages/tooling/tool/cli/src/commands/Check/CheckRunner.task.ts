@@ -21,6 +21,8 @@ import type { Entry } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import { CheckFinding, CheckRunFailed, TurboRun } from "./CheckSummary.schema.ts"
 import { checkRuns, checkSentence, checkSummary } from "./CheckSummary.task.ts"
+import { checkWidths, turboWidthArgs, vitestWidthEnv, widthsSentence } from "./HostBudget.schema.ts"
+import { HostBudget } from "./HostBudget.service.ts"
 
 /**
  * Where a run's log goes: a file of this run's own, which it removes after; the file `--log-file` names; or, for a
@@ -85,14 +87,27 @@ const ownRecord = Effect.fnUntraced(function* (input: {
   return named.length === 1 ? A.head(named) : O.none()
 })
 
-/** Runs turbo, retaining exactly its exit code even when the summary cannot be read. */
+/**
+ * Runs turbo, retaining exactly its exit code even when the summary cannot be read. A turbo run is given the host's
+ * widths (`HostBudget.schema.ts`): `--concurrency` unless the caller gave its own, and `VITEST_MAX_WORKERS` for every
+ * task unless the environment already sets it.
+ */
 export const checkRun = Effect.fn("Check.run")(function* (
   args: ReadonlyArray<string>
-): Effect.fn.Return<void, RepoError | CheckRunFailed, Repo | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope> {
+): Effect.fn.Return<
+  void,
+  RepoError | CheckRunFailed,
+  Repo | HostBudget | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+> {
   const repo = yield* Repo
   const command = A.head(args)
   if (O.isNone(command))
     return yield* RepoError.make({ path: "check run", message: "Supply a command, for example turbo run check" })
+  // Only turbo is given widths: any other command (`check run -- <command>`) runs as it is written.
+  const budget = yield* HostBudget
+  const host = command.value === "turbo" ? yield* Effect.asSome(budget.readings) : O.none()
+  const widths = O.map(host, (readings) => checkWidths({ args: A.drop(args, 1), host: readings }))
+  if (O.isSome(widths)) yield* Console.log(widthsSentence(widths.value))
   // A log of this run's own: two checks at once in one worktree never write, nor remove, each other's.
   const own = (yield* Random.nextIntBetween(0, 2_147_483_647)).toString(36)
   const choice = logChoiceOf({ args, own: `.turbo/check-output.${own}.json` })
@@ -124,6 +139,7 @@ export const checkRun = Effect.fn("Check.run")(function* (
           ),
           "--continue",
           "--summarize",
+          ...O.match(widths, { onNone: () => A.empty<string>(), onSome: turboWidthArgs }),
           ...(ownsLog ? [`--log-file=${structuredPath}`] : [])
         ],
         {
@@ -131,6 +147,7 @@ export const checkRun = Effect.fn("Check.run")(function* (
           stdin: "inherit",
           stdout: "inherit",
           stderr: "inherit",
+          env: O.match(widths, { onNone: () => ({}), onSome: vitestWidthEnv }),
           extendEnv: true
         }
       )
