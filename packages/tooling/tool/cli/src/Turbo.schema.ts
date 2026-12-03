@@ -10,6 +10,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -256,3 +257,28 @@ export const taskNameOf = (key: string): string =>
       Every: ({ task }) => task
     })
   })
+
+/** The package whose `turbo.json` declares the laws, which left the root (goals/root-scripts). */
+export const lawPackage = "@beep/repo-cli"
+
+/** That package's folder, from the root. */
+export const lawPackageDir = "packages/tooling/tool/cli"
+
+/**
+ * The laws a package's `turbo.json` declares: each task its keys name for every package (`name`) that the root's keys
+ * do not, so a task that only extends the root's (`test`) is not one. Both are given as the keys are written.
+ *
+ * @example lawsOf({ root: ["check", "test"], own: ["test", "words:check"] }) // ["words:check"]
+ *
+ * @category rules
+ */
+export const lawsOf = (keys: {
+  readonly root: ReadonlyArray<string>
+  readonly own: ReadonlyArray<string>
+}): ReadonlyArray<string> => {
+  const shared = A.flatMap(keys.root, (key) => O.toArray(everyTaskOf(key)))
+  return A.filter(
+    A.flatMap(keys.own, (key) => O.toArray(everyTaskOf(key))),
+    (task) => !A.contains(shared, task)
+  )
+}

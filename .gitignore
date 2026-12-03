@@ -50,6 +50,6 @@ packages/patches/.mutants/
 # What Python writes when a script of ours is imported (the mutant runner, the Alchemy re-pin): never committed
 __pycache__/
 *.pyc
-# Each package's drift test of its written-out Encoded types: written by `//#encoded:write` before the type-check
+# Each package's drift test of its written-out Encoded types: written by `@beep/repo-cli#encoded:write` before the type-check
 # (goals/merge-conflicts, step 3), never committed
 **/test/Encoded.types.test.ts

@@ -19,14 +19,14 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 const $I = $RepoCliId.create("commands/Docs/CommandsPage.schema")
 
 /**
- * The table a row is in: the root's commands, the root tasks of `bun run check`, the app's commands, or the model
+ * The table a row is in: the root's commands, the laws of `bun run check`, the app's commands, or the model
  * Worker's.
  *
  * @category schemas
  */
 export const CommandsTable = LiteralKit(["root", "check", "app", "model"]).pipe(
   $I.annoteSchema("CommandsTable", {
-    description: "The root's commands, the root tasks of bun run check, the app's commands or the model Worker's"
+    description: "The root's commands, the laws of bun run check, the app's commands or the model Worker's"
   })
 )
 
@@ -86,18 +86,18 @@ export const CommandsRows = Context.Reference<ReadonlyArray<CommandsRow>>($I`Com
 })
 
 /**
- * What `docs check` and `docs commands` find in the page: a root task of `turbo.json` with no row, a row of the check
- * table that names no root task, a page that differs from what is generated (and its first differing line), the page
+ * What `docs check` and `docs commands` find in the page: a law with no row, a row of the check
+ * table that names no law, a page that differs from what is generated (and its first differing line), the page
  * written, or the page as generated.
  *
  * @category schemas
  */
 export const CommandsPageFinding = S.TaggedUnion({
   TaskUndescribed: {
-    task: S.String.pipe(S.annotateKey({ description: "The root task of turbo.json the check table has no row for" }))
+    task: S.String.pipe(S.annotateKey({ description: "The law the check table has no row for" }))
   },
   RowWithoutTask: {
-    command: S.String.pipe(S.annotateKey({ description: "The check table's first cell, which names no root task" }))
+    command: S.String.pipe(S.annotateKey({ description: "The check table's first cell, which names no law" }))
   },
   Stale: {
     file: S.String.pipe(S.annotateKey({ description: "The page, from the repository's root" })),
@@ -113,7 +113,7 @@ export const CommandsPageFinding = S.TaggedUnion({
   }
 }).pipe(
   $I.annoteSchema("CommandsPageFinding", {
-    description: "A root task with no row, a row with no task, a stale page, the page written, or the page current"
+    description: "A law with no row, a row with no task, a stale page, the page written, or the page current"
   })
 )
 

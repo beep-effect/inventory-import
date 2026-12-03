@@ -128,7 +128,7 @@ export const firstDifferingLine: {
 })
 
 /**
- * The root tasks a row of the check table names: its first cell's text in backticks.
+ * The laws a row of the check table names: its first cell's text in backticks.
  *
  * @param row - A row of the check table.
  * @returns The task it names.

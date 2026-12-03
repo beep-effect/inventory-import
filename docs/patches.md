@@ -218,7 +218,7 @@ To give up on an edit instead: `rm -rf node_modules/@alchemy.run/domain && bun i
 | The file bun reads differing from the folder's files | bun would apply something else |
 | No line in `patchedDependencies` for it, a line for another resolution, or a patch file with no folder | bun applies only what is registered |
 | An installed package that does not hold what the patches write | The install is behind: `bun install` |
-| A task in a `turbo.json` that does not wait for `//#patches:installed` | It could run on an install that is behind (below) |
+| A task in a `turbo.json` that does not wait for `@beep/repo-cli#patches:installed` | It could run on an install that is behind (below) |
 
 `bun run beep patches prove` (`patches:prove` in `bun run check`) refuses a patch whose test passes, or does not run,
 beside the package with that one patch left out, and a test that fails for a later patch's sake.
