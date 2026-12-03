@@ -54,7 +54,7 @@ import { importAddress } from "../Import/ImportAddress.rules.ts"
 import { importWords } from "../Import/ImportWords.data.ts"
 import { notImportedColumn } from "../Import/ImportWords.rules.ts"
 import { reopenImport, takeBackImport } from "../Import/Imports.atoms.ts"
-import { followDraft, namingLeftOver, rowsLeftOver } from "../ReviewDraft.atoms.ts"
+import { followDraftOf, namingLeftOverOf, rowsLeftOverOf } from "../Review/ReviewDraft.atoms.ts"
 import { ChangedList } from "./ChangedList.component.tsx"
 import { chosenFilterOf, saveNotImported, shownRowsOf } from "./ResultStep.atoms.ts"
 import { eventLine, filterOf, items } from "./ResultStep.rules.ts"
@@ -137,9 +137,9 @@ export function ResultStep(props: ResultStepProps) {
 
   // The draft is followed here too: rows this browser kept, waiting, for an import somebody else then confirmed are
   // found by it, named below, and let go when this screen leaves.
-  useAtomMount(followDraft(view.id))
-  useAtomMount(namingLeftOver(view.id))
-  const leftOver = useAtomValue(rowsLeftOver(view.id))
+  useAtomMount(followDraftOf(view.id))
+  useAtomMount(namingLeftOverOf(view.id))
+  const leftOver = useAtomValue(rowsLeftOverOf(view.id))
 
   const { removable, restorable, changed, changedCount, kept, keptCount, confirms } = view.takeBack
   const takenBack = ImportStatus.is.takenBack(view.status)

@@ -24,17 +24,18 @@ import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { linesAtOnce } from "../Draft/LeftOver.data.ts"
 import { importViewOf } from "../Import/ImportView.atoms.ts"
 import { reviewStepWords } from "../Import/ImportWords.data.ts"
-import { liveReview, liveReviewDecisions, liveReviewReady } from "../LiveReview.atoms.ts"
-import { reviewInput, reviewStateAt, reviewUntickedAt, shownDecisions, whileCurrent } from "../ReviewDraft.atoms.ts"
+import { importReviewOf } from "../Import/Imports.atoms.ts"
 import { storedChoice } from "./ImportReview.data.ts"
 import { regionColumns, regionKinds, toRegionProblem, toRegionRows } from "./ImportReview.rules.ts"
+import { liveReviewDecisionsOf, liveReviewReadyOf } from "./LiveReview.atoms.ts"
+import { regionStateOf, reviewInputOf, reviewUntickedOf, shownDecisionsOf, whileCurrent } from "./ReviewDraft.atoms.ts"
 import { isStoredAnswer } from "./values/StoredAnswer.value.ts"
 
 /** The review of every row with the decisions shown: the same pure review the server runs at the confirm. */
 export const reviewFor = ({ id, modeled }: { readonly id: ImportId; readonly modeled: boolean }) =>
   Atom.readable((get) => {
-    const source = get(reviewInput(id))
-    const saved = modeled ? AsyncResult.value(get(liveReview(id))) : O.none()
+    const source = get(reviewInputOf(id))
+    const saved = modeled ? AsyncResult.value(get(importReviewOf(id))) : O.none()
     const input = modeled
       ? O.map(O.all({ input: source, at: saved }), ({ input, at }) => ({
           ...input,
@@ -44,7 +45,7 @@ export const reviewFor = ({ id, modeled }: { readonly id: ImportId; readonly mod
           suggestions: at.suggestions
         }))
       : source
-    const decisions = get(modeled ? liveReviewDecisions(id) : shownDecisions(id))
+    const decisions = get(modeled ? liveReviewDecisionsOf(id) : shownDecisionsOf(id))
     if (O.isNone(input) || O.isNone(decisions)) return O.none()
     const current = review({ ...input.value, decisions: decisions.value })
     const rows = toRegionRows(current, decisions.value)
@@ -108,12 +109,12 @@ export const noWaiting = Atom.make(0)
 
 /** The check the region runs on a row as the person types: the review's own, for one row. */
 export const modelLookingOnlyOf = perKey((id: ImportId) =>
-  Atom.readable((get) => get(lookingOnly) || !get(liveReviewReady(id)))
+  Atom.readable((get) => get(lookingOnly) || !get(liveReviewReadyOf(id)))
 )
 
 export const recheckOf = perKey((id: ImportId) =>
   Atom.readable((get) =>
-    O.map(get(reviewInput(id)), (input) => {
+    O.map(get(reviewInputOf(id)), (input) => {
       const check = recheckRow(input)
       return (asked: {
         readonly row: ReviewRow
@@ -141,8 +142,8 @@ export const regionGivenOf = perKey((id: ImportId) =>
     rows: whileCurrent({ id, epoch, source: rowsOf(id) }),
     columns: whileCurrent({ id, epoch, source: columnsOf(id) }),
     recheck: whileCurrent({ id, epoch, source: recheckOf(id) }),
-    decisions: reviewStateAt(id)(epoch),
-    unticked: reviewUntickedAt(id)(epoch)
+    decisions: regionStateOf(id)(epoch),
+    unticked: reviewUntickedOf(id)(epoch)
   }))
 )
 

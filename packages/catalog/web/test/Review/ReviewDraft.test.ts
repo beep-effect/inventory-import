@@ -17,6 +17,7 @@ import { dual } from "effect/Function"
 import type * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -39,30 +40,30 @@ import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/S
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
-import type { RowChanges } from "@inventory/catalog-web/Draft/Draft.state"
-import { DraftEvent, settled } from "@inventory/catalog-web/Draft/Draft.state"
+import { draftOf } from "@inventory/catalog-web/Draft/Draft.atoms"
+import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
 import { importTableOf, importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { giveView } from "@inventory/catalog-web/Import/Imports.atoms"
 import {
-  draftEvents,
-  draftOf,
-  followDraft,
-  regionEpoch,
-  reviewInput,
-  reviewLocal,
-  reviewState,
-  reviewStateAt,
-  shownDecisions,
+  draftEventsOf,
+  followDraftOf,
+  regionEpochOf,
+  regionStateOf,
+  reviewInputOf,
+  reviewLocalOf,
+  reviewStateOf,
+  shownDecisionsOf,
   whileCurrent
-} from "@inventory/catalog-web/ReviewDraft.atoms"
+} from "@inventory/catalog-web/Review/ReviewDraft.atoms"
+import { ReviewLocal } from "@inventory/catalog-web/Review/values/ReviewLocal.value"
 import { settle, testTime } from "@inventory/client/TestWorld"
 import { act } from "@inventory/review/Draft/Act.rules"
-import { saved } from "@inventory/review/Draft/DraftStart.rules"
+import { restored, saved } from "@inventory/review/Draft/DraftStart.rules"
 import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 
-import type { SaveAnswer } from "./support/catalog.ts"
-import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
+import type { SaveAnswer } from "../support/catalog.ts"
+import { importNo, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []
@@ -132,8 +133,8 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
         /** The Review step is drawn: the import's read and the follower are mounted, as the step mounts them. */
         open: () => {
           const stopShown = registry.mount(importViewShownOf(id))
-          const stopLocal = registry.mount(reviewLocal(id))
-          const stopFollow = registry.mount(followDraft(id))
+          const stopLocal = registry.mount(reviewLocalOf(id))
+          const stopFollow = registry.mount(followDraftOf(id))
           // Leaving lets the screen's own state go; the import's read stays, as the import page keeps it.
           return () => {
             stopFollow()
@@ -176,11 +177,11 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
         },
         draft: () => registry.get(draftOf(id)),
         shown: () => {
-          const expectedSome2 = registry.get(shownDecisions(id))
-          assertTrue(O.isSome(expectedSome2), "expected registry.get(shownDecisions(id))")
+          const expectedSome2 = registry.get(shownDecisionsOf(id))
+          assertTrue(O.isSome(expectedSome2), "expected registry.get(shownDecisionsOf(id))")
           return expectedSome2.value
         },
-        epoch: () => registry.get(regionEpoch(id))
+        epoch: () => registry.get(regionEpochOf(id))
       }
     })
   )
@@ -194,10 +195,10 @@ const secondTry = "480 millis"
 
 /** The person changes rows on the screen. */
 const decide: {
-  (id: ImportId, changes: RowChanges): (registry: AtomRegistry.AtomRegistry) => void
-  (registry: AtomRegistry.AtomRegistry, id: ImportId, changes: RowChanges): void
-} = dual(3, (registry: AtomRegistry.AtomRegistry, id: ImportId, changes: RowChanges): void =>
-  registry.set(draftEvents(id), DraftEvent.cases.Decided.make({ changes }))
+  (id: ImportId, changes: DraftState.RowChanges): (registry: AtomRegistry.AtomRegistry) => void
+  (registry: AtomRegistry.AtomRegistry, id: ImportId, changes: DraftState.RowChanges): void
+} = dual(3, (registry: AtomRegistry.AtomRegistry, id: ImportId, changes: DraftState.RowChanges): void =>
+  registry.set(draftEventsOf(id), DraftState.DraftEvent.cases.Decided.make({ changes }))
 )
 
 describe("a saved decision", () => {
@@ -236,7 +237,7 @@ describe("a saved decision", () => {
       ])
       // The next revision of this screen's own save: nothing to ask the server for.
       expect(t.gets()).toBe(0)
-      expect(settled(t.draft())).toBe(true)
+      expect(DraftState.settled(t.draft())).toBe(true)
     })
   )
 
@@ -372,7 +373,7 @@ describe("a saved decision", () => {
       t.registry.refresh(importViewOf(id))
       yield* settle
       expect(t.gets()).toBe(2)
-      t.registry.set(draftEvents(id), DraftEvent.cases.ConfirmPressed.make({}))
+      t.registry.set(draftEventsOf(id), DraftState.DraftEvent.cases.ConfirmPressed.make({}))
       yield* settle
       expect(t.draft().heldBack).toMatchObject(O.some({ read: false }))
       const theirs: SavedDecisions = { "row-1": out, "row-5": kept }
@@ -558,6 +559,19 @@ describe("a view put in place from a card's Continue", () => {
   )
 })
 
+describe("the review's local history", () => {
+  it.effect(
+    "keeps its encoded state and suggestions when the region has an empty undo history",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const codec = ReviewLocal.pipe(S.toCodecJson, S.fromJsonString)
+      const encoded = yield* S.encodeEffect(codec)(ReviewLocal.make({ state: O.some(restored({})) }))
+      expect(encoded).toBe(
+        '{"state":{"_tag":"Some","value":{"decisions":[],"undo":[],"redo":[]}},"suggested":{"_tag":"None"}}'
+      )
+    })
+  )
+})
+
 describe("the review's input", () => {
   it.effect(
     "stays the same object when the import is read again and only its draft moved",
@@ -577,14 +591,14 @@ describe("the review's input", () => {
       t.registry.mount(importTableOf(id))
       t.give(t.atRevision({ revision: 10 }))
       t.open()
-      t.registry.mount(reviewInput(id))
+      t.registry.mount(reviewInputOf(id))
       yield* settle
-      const first = t.registry.get(reviewInput(id))
+      const first = t.registry.get(reviewInputOf(id))
       assertTrue(O.isSome(first))
       // The same import decoded anew, one revision on: every part a new object with the same values.
       t.give(t.atRevision({ revision: 11, decisions: { "row-1": out }, suggestions: [], choices: [] }))
       yield* settle
-      expect(t.registry.get(reviewInput(id))).toBe(first)
+      expect(t.registry.get(reviewInputOf(id))).toBe(first)
     })
   )
 })
@@ -597,15 +611,15 @@ describe("the decisions the review is worked out from", () => {
       const t = yield* world(id)
       t.give(t.atRevision({ revision: 10, decisions: { "row-1": out } }))
       t.open()
-      t.registry.mount(shownDecisions(id))
+      t.registry.mount(shownDecisionsOf(id))
       yield* settle
-      const first = t.registry.get(shownDecisions(id))
+      const first = t.registry.get(shownDecisionsOf(id))
       // The view is read again and answers the same; a match starts and ends.
       t.give(t.atRevision({ revision: 10, decisions: { "row-1": out } }))
-      t.registry.set(draftEvents(id), DraftEvent.cases.MatchStarted.make({}))
-      t.registry.set(draftEvents(id), DraftEvent.cases.MatchEnded.make({}))
+      t.registry.set(draftEventsOf(id), DraftState.DraftEvent.cases.MatchStarted.make({}))
+      t.registry.set(draftEventsOf(id), DraftState.DraftEvent.cases.MatchEnded.make({}))
       yield* settle
-      expect(t.registry.get(shownDecisions(id))).toBe(first)
+      expect(t.registry.get(shownDecisionsOf(id))).toBe(first)
     })
   )
 })
@@ -619,16 +633,16 @@ describe("the region's decisions for one import", () => {
       t.give(t.atRevision({ revision: 10, decisions: { "row-1": out } }))
       t.open()
       let started = 0
-      t.registry.subscribe(reviewState(id), () => (started += 1))
+      t.registry.subscribe(reviewStateOf(id), () => (started += 1))
       yield* settle
-      const first = t.registry.get(reviewState(id))
+      const first = t.registry.get(reviewStateOf(id))
       expect(R.keys(saved(first))).toEqual(["row-1"])
 
       // What the screen changes while it is drawn again and again: none of it is the decisions.
-      t.registry.update(reviewLocal(id), (now) => ({ ...now, suggested: O.none() }))
-      t.registry.set(draftEvents(id), DraftEvent.cases.MatchStarted.make({}))
+      t.registry.update(reviewLocalOf(id), (now) => ({ ...now, suggested: O.none() }))
+      t.registry.set(draftEventsOf(id), DraftState.DraftEvent.cases.MatchStarted.make({}))
       yield* settle
-      expect(t.registry.get(reviewState(id))).toBe(first)
+      expect(t.registry.get(reviewStateOf(id))).toBe(first)
       expect(started).toBe(0)
     })
   )
@@ -640,9 +654,9 @@ describe("the region's decisions for one import", () => {
       const t = yield* world(id)
       t.give(t.atRevision({ revision: 10, decisions: { "row-7": kept } }))
       t.open()
-      t.registry.mount(reviewState(id))
+      t.registry.mount(reviewStateOf(id))
       yield* settle
-      const before = t.registry.get(reviewState(id))
+      const before = t.registry.get(reviewStateOf(id))
       const rows = [ReviewRow.make({ id: "row-2", line: 2, cells: {} })]
       const left = act({
         columns: reviewColumns,
@@ -654,9 +668,9 @@ describe("the region's decisions for one import", () => {
         rejects: false
       }).state
 
-      t.registry.set(reviewState(id), left)
+      t.registry.set(reviewStateOf(id), left)
       yield* settle
-      expect(t.registry.get(reviewState(id))).toBe(left)
+      expect(t.registry.get(reviewStateOf(id))).toBe(left)
       expect(t.shown()).toEqual({ "row-7": kept, "row-2": out })
       expect(t.deltas()).toEqual([{ set: { "row-2": out }, clear: [] }])
 
@@ -670,7 +684,7 @@ describe("the region's decisions for one import", () => {
         fixable: () => false,
         rejects: false
       })
-      t.registry.set(reviewState(id), undone.state)
+      t.registry.set(reviewStateOf(id), undone.state)
       yield* t.answerSave(0, 11, true)
       yield* settle
       expect(t.deltas()[1]).toEqual({ set: {}, clear: ["row-2"] })
@@ -689,8 +703,8 @@ describe("the region's decisions for one import", () => {
       const epoch = t.epoch()
       // What the region drawn at this epoch is given: its decisions, and something worked out from the draft (as
       // its rows are), each counted when it is worked out again.
-      const mine = reviewStateAt(id)(epoch)
-      const rows = whileCurrent({ id, epoch, source: shownDecisions(id) })
+      const mine = regionStateOf(id)(epoch)
+      const rows = whileCurrent({ id, epoch, source: shownDecisionsOf(id) })
       let worked = 0
       t.registry.subscribe(mine, () => (worked += 1))
       t.registry.subscribe(rows, () => (worked += 1))
@@ -705,7 +719,7 @@ describe("the region's decisions for one import", () => {
       expect(t.registry.get(mine)).toBe(before[0])
       expect(worked).toBe(0)
       // The region drawn at the new epoch starts from the newer draft.
-      expect(R.keys(saved(t.registry.get(reviewStateAt(id)(epoch + 1))))).toEqual(["row-1", "row-5"])
+      expect(R.keys(saved(t.registry.get(regionStateOf(id)(epoch + 1))))).toEqual(["row-1", "row-5"])
 
       // And a write the replaced region still makes reaches nobody.
       const rowsOf = [ReviewRow.make({ id: "row-2", line: 2, cells: {} })]

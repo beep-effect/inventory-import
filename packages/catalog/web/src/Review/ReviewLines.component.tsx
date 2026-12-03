@@ -18,8 +18,8 @@ import { Button } from "@inventory/ui/components/button"
 import { lineGroups, linesAsk, linesDrawn, linesTitle } from "../Draft/LeftOver.rules.ts"
 import type { LineGroup } from "../Draft/values/LineGroup.value.ts"
 import { LinePick } from "../Draft/values/LinePick.value.ts"
-import { liveReviewLines } from "../LiveReview.atoms.ts"
-import { importStopped, reviewLines } from "../ReviewDraft.atoms.ts"
+import { liveReviewLinesOf } from "./LiveReview.atoms.ts"
+import { importStoppedOf, reviewLinesOf } from "./ReviewDraft.atoms.ts"
 import { linesShownOf } from "./ReviewStep.atoms.ts"
 
 /**
@@ -38,8 +38,8 @@ export type ReviewLinesProps = {
 
 export function ReviewLines(props: ReviewLinesProps) {
   const narrow = useAtomValue(isNarrow)
-  const lines = useAtomValue(props.modeled ? liveReviewLines(props.id) : reviewLines(props.id))
-  const stopped = useAtomValue(importStopped(props.id))
+  const lines = useAtomValue(props.modeled ? liveReviewLinesOf(props.id) : reviewLinesOf(props.id))
+  const stopped = useAtomValue(importStoppedOf(props.id))
   const groups = lineGroups({ lines, canDecide: props.canDecide })
   if (!A.isReadonlyArrayNonEmpty(groups)) return null
   return (

@@ -2668,3 +2668,41 @@ The Result and Review screen chunks both import the renamed shared file. It cont
 yourself.” The entry chunk has no static import of either screen, the shared draft code or the CSV writer.
 The compiled Result chunk still imports `NotImported.rules` dynamically. The existing large-chunk warning
 appeared in both builds. No browser session, live import or hosted check was run for this part.
+
+### F4. The draft and the live review
+
+`src/ReviewDraft.atoms.ts` moved to `src/Review/ReviewDraft.atoms.ts`. Its 20 exported keyed
+atoms gained `Of` names, including `regionStateOf` for the old `reviewStateAt` and `reviewUntickedOf`
+for `reviewUntickedAt`. Its 14 source and test readers include the Result screen and the tab-reload test,
+whose dynamic import and failure message now name the same new path. Readers of `draftOf` import it
+from `Draft/Draft.atoms.ts`. The screen and the draft share the same `ReviewLocal` codec in
+`Review/values/ReviewLocal.value.ts`, including its state object's identity and its constructor defaults.
+`Review/ReviewDraft.rules.ts` holds `acceptsSentence` and its private row and field sentence builders.
+
+`src/LiveReview.atoms.ts` moved to `src/Review/LiveReview.atoms.ts`. Its 11 exported keyed atoms gained
+`Of` names, including the write atoms. The model's state is exported directly as `liveReviewStateOf`.
+The seven source and test readers now get the review read from `Import/Imports.atoms.ts` as `importReviewOf`
+where they used the old hand-on. The queue request schemas stay private. `test/ReviewDraft.test.ts`
+moved to `test/Review/ReviewDraft.test.ts`. The earlier F parts had already placed the item import test,
+closed all four exact keys and removed the LiveReview block-files entry that the plan called for.
+
+| Ledger | Change in F4 |
+| --- | --- |
+| atom-names | Removed 20 on ReviewDraft and 11 on LiveReview |
+| block-files | Removed 3 on ReviewDraft and 2 on its test. Both now read the draft state module whole |
+| module-folders | Removed one each for both atoms files and the test |
+| words | Removed all 3 on ReviewDraft. The package ledger is empty |
+| defaults | LiveReview keeps 4 fallback places. ReviewDraft keeps 3 and carries the fourth to its rules file for the field label |
+| provenance, unchecked, test-asserts | Both atoms files keep 1 provenance place each. ReviewDraft keeps its 5 unchecked places and its test keeps 7 test-asserts places at the new paths |
+
+Before the move, copying a region state instead of preserving its reference failed the region's write test.
+Changing the saved-progress screen name failed the stored-key and reload test. Skipping the field label
+lookup failed the tests for a save answer and a refused confirm. Changing the local codec's suggestions
+property failed the new encoded-shape test, which pins the empty decisions, undo and redo arrays as well
+as the absent suggestions. The tab-reload and model-queue tests ran with their new imports.
+
+The builds before and after F4 both passed build identity. The 57 browser and 11 Worker JavaScript chunks
+kept every name and reported size from the F3 list, apart from content hashes. The two lazy screen chunks
+still import the 48.53 kB shared draft code in `SaveFile.browser`. The 10.13 kB Result chunk still loads
+`NotImported.rules` (0.46 kB) on demand. The 259.13 kB Review chunk and the draft code remain outside
+the initial entry's static imports. Fallow found no import cycles. F4 had no browser walk or hosted run.

@@ -33,9 +33,14 @@ import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMa
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog.runtime"
-import { followMatchReviewOf, importMatching, sendColumnMatchOf } from "@inventory/catalog-web/Import/Imports.atoms"
-import { followLiveReview, liveReview } from "@inventory/catalog-web/LiveReview.atoms"
+import {
+  followMatchReviewOf,
+  importMatching,
+  importReviewOf,
+  sendColumnMatchOf
+} from "@inventory/catalog-web/Import/Imports.atoms"
 import { modelColumnMapping, modelColumnPick } from "@inventory/catalog-web/Match/ColumnMatch.rules"
+import { followLiveReviewOf } from "@inventory/catalog-web/Review/LiveReview.atoms"
 import { dismissModelMatchNoticeOf, modelMatchNoticesOf } from "@inventory/catalog-web/Review/MatchNotices.atoms"
 import { makeApi } from "@inventory/client/Call.runtime"
 import { settle } from "@inventory/client/TestWorld"
@@ -173,7 +178,7 @@ describe("a model column match", () => {
       registry.mount(send)
       registry.mount(notices)
       registry.mount(followMatchReviewOf(importId))
-      registry.mount(followLiveReview(importId))
+      registry.mount(followLiveReviewOf(importId))
       yield* settle
       const open = (state: unknown): state is Open => S.is(Open)(state)
       const shownState = () =>
@@ -247,7 +252,7 @@ describe("a model column match", () => {
       yield* settle
       const reopened = yield* world.registryAs(owner)
       reopened.mount(notices)
-      yield* AtomRegistry.getResult(reopened, liveReview(importId), { suspendOnWaiting: true })
+      yield* AtomRegistry.getResult(reopened, importReviewOf(importId), { suspendOnWaiting: true })
       yield* settle
       expect(reopened.get(notices)).toEqual([])
     })

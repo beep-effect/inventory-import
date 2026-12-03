@@ -14,15 +14,15 @@ import { isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import { Alert, AlertDescription } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 
-import { dismissLiveReviewRefusal, liveReviewRefusals } from "../LiveReview.atoms.ts"
+import { dismissLiveReviewRefusalOf, liveReviewRefusalsOf } from "./LiveReview.atoms.ts"
 
 /** A group or history press that is waiting on a refusal leaves its sentence at the review. */
 export type ReviewRefusalsProps = { readonly id: ImportId }
 
 export function ReviewRefusals(props: ReviewRefusalsProps) {
   const narrow = useAtomValue(isNarrow)
-  const refusals = useAtomValue(liveReviewRefusals(props.id))
-  const dismiss = useAtomSet(dismissLiveReviewRefusal(props.id))
+  const refusals = useAtomValue(liveReviewRefusalsOf(props.id))
+  const dismiss = useAtomSet(dismissLiveReviewRefusalOf(props.id))
   if (A.isReadonlyArrayEmpty(refusals)) return null
   return (
     <Alert role="status" className={narrow ? "mx-4 mt-3 w-auto" : "mx-6 mt-4 w-auto"}>

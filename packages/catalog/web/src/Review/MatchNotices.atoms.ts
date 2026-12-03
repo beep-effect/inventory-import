@@ -26,7 +26,7 @@ import { dismissalsKey } from "../Draft/Dismissals.rules.ts"
 import { takeBackDismissalsOf } from "../Draft/Draft.atoms.ts"
 import { decidedAgain, inFileOrder, matchSentence } from "../Draft/LeftOver.rules.ts"
 import { MemberRef } from "../Draft/values/MemberRef.value.ts"
-import { liveReview } from "../LiveReview.atoms.ts"
+import { importReviewOf } from "../Import/Imports.atoms.ts"
 import { takenPartsSentence } from "./TakeBack.rules.ts"
 
 /** One line per matching, field and kind of decision, until its rows are decided again or the line is dismissed. */
@@ -91,7 +91,7 @@ const matchNoticesOf = (input: {
 export const modelMatchNoticesOf = perKey((id: ImportId) =>
   Atom.readable((get) => {
     const actor = get(member)
-    const review = AsyncResult.value(get(liveReview(id)))
+    const review = AsyncResult.value(get(importReviewOf(id)))
     return O.match(O.all({ actor, review }), {
       onNone: A.empty,
       onSome: ({ actor, review }) =>

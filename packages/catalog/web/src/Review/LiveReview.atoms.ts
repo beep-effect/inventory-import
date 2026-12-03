@@ -52,12 +52,12 @@ import { HistoryStep } from "@inventory/review/Draft/values/HistoryStep.value"
 import { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.value"
 import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 
-import { catalogKeys } from "./Catalog.data.ts"
-import { catalogModel } from "./Catalog.runtime.ts"
-import { rememberReviewWaiting } from "./Draft/Draft.runtime.ts"
-import type { LineShown } from "./Draft/DraftHolds.rules.ts"
-import { retryQueuedReviewAct } from "./Draft/RetryQueuedReviewAct.rules.ts"
-import { acknowledgeAct, resumeActs } from "./Draft/ReviewActQueue.rules.ts"
+import { catalogKeys } from "../Catalog.data.ts"
+import { catalogModel } from "../Catalog.runtime.ts"
+import { rememberReviewWaiting } from "../Draft/Draft.runtime.ts"
+import type { LineShown } from "../Draft/DraftHolds.rules.ts"
+import { retryQueuedReviewAct } from "../Draft/RetryQueuedReviewAct.rules.ts"
+import { acknowledgeAct, resumeActs } from "../Draft/ReviewActQueue.rules.ts"
 import {
   ReviewQueueNotKept,
   claimReviewAct,
@@ -65,28 +65,28 @@ import {
   restoreReviewQueue,
   reviewQueueKey,
   saveReviewQueue
-} from "./Draft/ReviewActStorage.rules.ts"
-import { queueHistoryPress, readReviewHistory } from "./Draft/ReviewHistoryAct.rules.ts"
-import { queuePressOnReview } from "./Draft/ReviewPressAct.rules.ts"
-import { QueuedActRefused, attemptQueuedReviewAct } from "./Draft/SendQueuedReviewAct.rules.ts"
-import { staysAfterUndo } from "./Draft/UndoStays.rules.ts"
-import { Keep } from "./Draft/values/Keep.value.ts"
-import { LinePick } from "./Draft/values/LinePick.value.ts"
-import { Outcome } from "./Draft/values/Outcome.value.ts"
-import { QueuedCommand } from "./Draft/values/QueuedCommand.value.ts"
-import type { QueuedReviewAct } from "./Draft/values/QueuedReviewAct.value.ts"
-import { Retry } from "./Draft/values/Retry.value.ts"
+} from "../Draft/ReviewActStorage.rules.ts"
+import { queueHistoryPress, readReviewHistory } from "../Draft/ReviewHistoryAct.rules.ts"
+import { queuePressOnReview } from "../Draft/ReviewPressAct.rules.ts"
+import { QueuedActRefused, attemptQueuedReviewAct } from "../Draft/SendQueuedReviewAct.rules.ts"
+import { staysAfterUndo } from "../Draft/UndoStays.rules.ts"
+import { Keep } from "../Draft/values/Keep.value.ts"
+import { LinePick } from "../Draft/values/LinePick.value.ts"
+import { Outcome } from "../Draft/values/Outcome.value.ts"
+import { QueuedCommand } from "../Draft/values/QueuedCommand.value.ts"
+import type { QueuedReviewAct } from "../Draft/values/QueuedReviewAct.value.ts"
+import { Retry } from "../Draft/values/Retry.value.ts"
 import {
   ActHeld,
   ActNotSaved,
   ActWaiting,
   ReviewActEntry,
   ReviewActState
-} from "./Draft/values/ReviewActEntry.value.ts"
-import { Side } from "./Draft/values/Side.value.ts"
-import { importViewOf } from "./Import/ImportView.atoms.ts"
-import { importReviewOf as liveReview } from "./Import/Imports.atoms.ts"
-import { toRegionDecisions } from "./Review/ImportReview.rules.ts"
+} from "../Draft/values/ReviewActEntry.value.ts"
+import { Side } from "../Draft/values/Side.value.ts"
+import { importViewOf } from "../Import/ImportView.atoms.ts"
+import { importReviewOf } from "../Import/Imports.atoms.ts"
+import { toRegionDecisions } from "./ImportReview.rules.ts"
 
 type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
 type ReviewRead = Effect.Success<ReturnType<Client["ImportReview"]>>
@@ -99,9 +99,6 @@ type QueueFailure =
   | Effect.Error<ReturnType<typeof retryQueuedReviewAct>>
 
 const reads = (id: ImportId) => ({ keep: "page" as const, reactivityKeys: [catalogKeys.import(id)] })
-
-/** The review at the last place its projection wrote. */
-export { liveReview }
 
 const history = perKey((id: ImportId) =>
   catalogModel.queried((client) => readReviewHistory({ client, importId: id }), reads(id))
@@ -133,12 +130,12 @@ const keptQueue = perKey((id: ImportId) =>
 )
 
 /** The queue must be loaded under this member's tab before it can accept a press. */
-export const liveReviewReady = perKey((id: ImportId) =>
+export const liveReviewReadyOf = perKey((id: ImportId) =>
   Atom.readable((get) => O.exists(get(queueKey(id)), (key) => O.isSome(get(tabQueue(key)))))
 )
 
 /** A pending or refused act must be settled before the displayed review can be confirmed. */
-export const liveReviewWaiting = perKey((id: ImportId) => Atom.map(keptQueue(id), (queue) => queue.length))
+export const liveReviewWaitingOf = perKey((id: ImportId) => Atom.map(keptQueue(id), (queue) => queue.length))
 
 const shownWith = ({ read, queue }: { readonly read: ReviewRead; readonly queue: Queue }): SavedDecisions =>
   A.reduce(
@@ -177,18 +174,18 @@ const shownWith = ({ read, queue }: { readonly read: ReviewRead; readonly queue:
   )
 
 /** The decisions drawn in the active Review, including the presses still on this tab. */
-export const liveReviewDecisions = perKey((id: ImportId) =>
+export const liveReviewDecisionsOf = perKey((id: ImportId) =>
   Atom.readable((get) =>
-    O.map(AsyncResult.value(get(liveReview(id))), (read) => shownWith({ read, queue: get(keptQueue(id)) }))
+    O.map(AsyncResult.value(get(importReviewOf(id))), (read) => shownWith({ read, queue: get(keptQueue(id)) }))
   )
 )
 
 const isRow = QueuedCommand.guards.DecideRow
 
 /** A refused row stays visible with the saved decision and the tab's own side. */
-export const liveReviewLines = perKey((id: ImportId) =>
+export const liveReviewLinesOf = perKey((id: ImportId) =>
   Atom.readable((get): Readonly<Record<string, LineShown>> => {
-    const read = AsyncResult.value(get(liveReview(id)))
+    const read = AsyncResult.value(get(importReviewOf(id)))
     if (O.isNone(read)) return {}
     return A.reduce(get(keptQueue(id)), R.empty<string, LineShown>(), (lines, entry) => {
       const { command } = entry.act
@@ -224,7 +221,7 @@ export const liveReviewLines = perKey((id: ImportId) =>
 )
 
 /** Refusals that do not have a row to settle stay visible above the review. */
-export const liveReviewRefusals = perKey((id: ImportId) =>
+export const liveReviewRefusalsOf = perKey((id: ImportId) =>
   Atom.map(keptQueue(id), (queue) =>
     A.getSomes(
       A.map(queue, (entry) => {
@@ -239,19 +236,17 @@ export const liveReviewRefusals = perKey((id: ImportId) =>
   )
 )
 
-const stateOnModel = perKey((id: ImportId) =>
+/** The model's review state is read-only. The region sends acts through its separate press atoms. */
+export const liveReviewStateOf = perKey((id: ImportId) =>
   Atom.writable(
     (get): ReviewState =>
-      O.match(get(liveReviewDecisions(id)), {
+      O.match(get(liveReviewDecisionsOf(id)), {
         onNone: () => restored({}),
         onSome: (decisions) => restored(toRegionDecisions(decisions))
       }),
     (_ctx, _next: ReviewState) => undefined
   )
 )
-
-/** The model's review state is read-only. The region sends acts through its separate press atoms. */
-export const liveReviewState = stateOnModel
 
 /** What a run of the tab's queue was asked to do. */
 const RunKind = LiteralKit(["open", "press", "history", "retry", "settle", "dismiss"]).annotate({
@@ -428,7 +423,7 @@ const takeUp = Effect.fnUntraced(function* ({
 })
 
 const askAgain = ({ registry, id }: { readonly registry: Registry; readonly id: ImportId }): void => {
-  registry.refresh(liveReview(id))
+  registry.refresh(importReviewOf(id))
   registry.refresh(history(id))
   importViewOf(id).askAgain(registry, O.none())
 }
@@ -616,7 +611,7 @@ const runQueue = apiRuntime.fn<Input>()(
           return
         }
         // The groups as this screen held them when the act was sent: an undone group is gone from the read after it.
-        const before = AsyncResult.value(registry.get(liveReview(id)))
+        const before = AsyncResult.value(registry.get(importReviewOf(id)))
         const sent = yield* catalogModel
           .ask((client) =>
             attemptQueuedReviewAct({ client, act }).pipe(
@@ -625,7 +620,7 @@ const runQueue = apiRuntime.fn<Input>()(
           )
           .pipe(Effect.result)
         if (stillHere() && Result.isSuccess(sent)) {
-          registry.set(liveReview(id), sent.success)
+          registry.set(importReviewOf(id), sent.success)
           sayWhatStays({ registry, act, before, after: sent.success })
         }
         yield* lock.withPermit(
@@ -694,7 +689,7 @@ const dispatch = ({
         id,
         key,
         tab,
-        read: AsyncResult.value(registry.get(liveReview(id)))
+        read: AsyncResult.value(registry.get(importReviewOf(id)))
       },
       ended: () => undefined
     })
@@ -702,7 +697,7 @@ const dispatch = ({
 }
 
 /** Follow the import's model changes and resume the current tab's persisted queue. */
-export const followLiveReview = perKey((id: ImportId) =>
+export const followLiveReviewOf = perKey((id: ImportId) =>
   Atom.setIdleTTL(
     Atom.readable((get) => {
       const open = () => dispatch({ id, request: RunOpen.make({}), registry: get.registry })
@@ -710,7 +705,7 @@ export const followLiveReview = perKey((id: ImportId) =>
       get.subscribe(changes(id), (change) => {
         if (AsyncResult.isSuccess(change)) askAgain({ registry: get.registry, id })
       })
-      get.subscribe(liveReview(id), (read) => {
+      get.subscribe(importReviewOf(id), (read) => {
         if (
           AsyncResult.isSuccess(read) &&
           !read.waiting &&
@@ -718,7 +713,7 @@ export const followLiveReview = perKey((id: ImportId) =>
         )
           open()
       })
-      get.mount(liveReview(id).back)
+      get.mount(importReviewOf(id).back)
       get.mount(history(id).back)
     }),
     0
@@ -726,7 +721,7 @@ export const followLiveReview = perKey((id: ImportId) =>
 )
 
 /** Send the region's row and group presses through the model queue. */
-export const liveReviewPress = perKey((id: ImportId) =>
+export const liveReviewPressOf = perKey((id: ImportId) =>
   Atom.writable(
     () => undefined,
     (ctx, press: ReviewAct) => dispatch({ id, request: RunPress.make({ press }), registry: ctx.get(registryOf) })
@@ -734,7 +729,7 @@ export const liveReviewPress = perKey((id: ImportId) =>
 )
 
 /** The Review region reads and invokes history against the model. */
-export const liveReviewHistory = perKey((id: ImportId) => ({
+export const liveReviewHistoryOf = perKey((id: ImportId) => ({
   stacks: Atom.map(history(id), (answer) =>
     O.match(AsyncResult.value(answer), {
       onNone: () => ReviewHistory.make({ undo: [], redo: [] }),
@@ -748,7 +743,7 @@ export const liveReviewHistory = perKey((id: ImportId) => ({
 }))
 
 /** Try the tab's waiting acts again under their saved ids. */
-export const retryLiveReview = perKey((id: ImportId) =>
+export const retryLiveReviewOf = perKey((id: ImportId) =>
   Atom.writable(
     () => undefined,
     (ctx, _request: void) => dispatch({ id, request: RunRetry.make({}), registry: ctx.get(registryOf) })
@@ -756,7 +751,7 @@ export const retryLiveReview = perKey((id: ImportId) =>
 )
 
 /** Apply one of the explicit choices a person makes for a held row. */
-export const settleLiveReview = perKey((id: ImportId) =>
+export const settleLiveReviewOf = perKey((id: ImportId) =>
   Atom.writable(
     () => undefined,
     (ctx, picks: ReadonlyArray<LinePick>) =>
@@ -765,7 +760,7 @@ export const settleLiveReview = perKey((id: ImportId) =>
 )
 
 /** Forget a refused non-row act when the person dismisses its message. */
-export const dismissLiveReviewRefusal = perKey((id: ImportId) =>
+export const dismissLiveReviewRefusalOf = perKey((id: ImportId) =>
   Atom.writable(
     () => undefined,
     (ctx, dismissed: RequestId) =>

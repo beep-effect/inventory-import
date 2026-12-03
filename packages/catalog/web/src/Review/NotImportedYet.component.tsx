@@ -15,7 +15,7 @@ import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/al
 
 import type { HeldBack } from "../Draft/values/HeldBack.value.ts"
 import { heldBackSentence } from "../Import/ImportWords.rules.ts"
-import { acceptsWords } from "../ReviewDraft.atoms.ts"
+import { acceptsSentence } from "./ReviewDraft.rules.ts"
 
 /**
  * Said above the review when a confirm was not made because the import had changed on another screen: nothing was
@@ -33,7 +33,7 @@ export function NotImportedYet(props: NotImportedYetProps) {
       <TriangleAlertIcon aria-hidden />
       <AlertTitle>Nothing was imported</AlertTitle>
       <AlertDescription>
-        <p>{heldBackSentence({ why: props.why.value, accepts: acceptsWords(props.why.value.accepts) })}</p>
+        <p>{heldBackSentence({ why: props.why.value, accepts: acceptsSentence(props.why.value.accepts) })}</p>
         {A.isReadonlyArrayNonEmpty(replacing) ? (
           <>
             <p>Importing would replace:</p>

@@ -44,40 +44,38 @@ import * as DraftState from "../Draft/Draft.state.ts"
 import { importAddress } from "../Import/ImportAddress.rules.ts"
 import { importViewOf } from "../Import/ImportView.atoms.ts"
 import { notImportedColumn } from "../Import/ImportWords.rules.ts"
-import { followMatchReviewOf, suggestFixes } from "../Import/Imports.atoms.ts"
-import {
-  followLiveReview,
-  liveReview,
-  liveReviewHistory,
-  liveReviewPress,
-  liveReviewReady,
-  liveReviewState,
-  liveReviewWaiting,
-  retryLiveReview,
-  settleLiveReview
-} from "../LiveReview.atoms.ts"
+import { followMatchReviewOf, importReviewOf, suggestFixes } from "../Import/Imports.atoms.ts"
 import { useColumnMatch } from "../Match/ColumnMatch.hook.ts"
-import {
-  ReviewLocal,
-  confirmHeldBack,
-  confirmingImport,
-  dismissTakeBack,
-  draftEvents,
-  followDraft,
-  followModelDraft,
-  regionEpoch,
-  reviewLocal,
-  rowsNotSaved,
-  takeBackLines
-} from "../ReviewDraft.atoms.ts"
 import { AboveReview } from "./AboveReview.component.tsx"
 import { DimensionsForm } from "./DimensionsForm.component.tsx"
+import {
+  followLiveReviewOf,
+  liveReviewHistoryOf,
+  liveReviewPressOf,
+  liveReviewReadyOf,
+  liveReviewStateOf,
+  liveReviewWaitingOf,
+  retryLiveReviewOf,
+  settleLiveReviewOf
+} from "./LiveReview.atoms.ts"
 import { dismissModelMatchNoticeOf, modelMatchNoticesOf } from "./MatchNotices.atoms.ts"
 import { MatchTakeBacks } from "./MatchTakeBacks.component.tsx"
 import { NotImportedYet } from "./NotImportedYet.component.tsx"
 import { NotSavedYet } from "./NotSavedYet.component.tsx"
 import { ReaderWarnings } from "./ReaderWarnings.component.tsx"
 import { replacingSentence } from "./ReplacedItems.rules.ts"
+import {
+  confirmHeldBackOf,
+  confirmingImportOf,
+  dismissTakeBackOf,
+  draftEventsOf,
+  followDraftOf,
+  followModelDraftOf,
+  regionEpochOf,
+  reviewLocalOf,
+  rowsNotSavedOf,
+  takeBackLinesOf
+} from "./ReviewDraft.atoms.ts"
 import { ReviewLines } from "./ReviewLines.component.tsx"
 import { ReviewRefusals } from "./ReviewRefusals.component.tsx"
 import {
@@ -99,6 +97,7 @@ import {
 import { ReviewStepSkeleton } from "./ReviewStepSkeleton.component.tsx"
 import { VendorsForm } from "./VendorsForm.component.tsx"
 import { WhyFlagged } from "./WhyFlagged.component.tsx"
+import { ReviewLocal } from "./values/ReviewLocal.value.ts"
 
 const whole = new Intl.NumberFormat("en-US")
 
@@ -148,25 +147,25 @@ export type ReviewBodyProps = { readonly view: ImportView; readonly table: Stage
 export function ReviewBody(props: ReviewBodyProps) {
   const { view, table } = props
   const modeled = useAtomValue(modelBackedOf(view.id)) || O.isSome(view.press)
-  const [local, setLocal] = useAtom(reviewLocal(view.id))
-  const happened = useAtomSet(draftEvents(view.id))
-  const epoch = useAtomValue(regionEpoch(view.id))
+  const [local, setLocal] = useAtom(reviewLocalOf(view.id))
+  const happened = useAtomSet(draftEventsOf(view.id))
+  const epoch = useAtomValue(regionEpochOf(view.id))
   const worked = useAtomValue(modeled ? currentLiveReviewOf(view.id) : currentReviewOf(view.id))
   const recheckRead = useAtomValue(recheckOf(view.id))
   const given = regionGivenOf(view.id)(epoch)
 
-  // Follows the import's draft while this screen is open (`followDraft`): where it starts, and a newer draft.
-  useAtomMount(modeled ? followModelDraft(view.id) : followDraft(view.id))
-  useAtomMount(modeled ? followLiveReview(view.id) : noLiveReview)
+  // Follows the import's draft while this screen is open (`followDraftOf`): where it starts, and a newer draft.
+  useAtomMount(modeled ? followModelDraftOf(view.id) : followDraftOf(view.id))
+  useAtomMount(modeled ? followLiveReviewOf(view.id) : noLiveReview)
   useAtomMount(modeled ? followMatchReviewOf(view.id) : noLiveReview)
-  const modelWaiting = useAtomValue(modeled ? liveReviewWaiting(view.id) : noWaiting)
-  const modelReady = useAtomValue(liveReviewReady(view.id))
-  const retryModel = useAtomSet(retryLiveReview(view.id))
-  const settleModel = useAtomSet(settleLiveReview(view.id))
+  const modelWaiting = useAtomValue(modeled ? liveReviewWaitingOf(view.id) : noWaiting)
+  const modelReady = useAtomValue(liveReviewReadyOf(view.id))
+  const retryModel = useAtomSet(retryLiveReviewOf(view.id))
+  const settleModel = useAtomSet(settleLiveReviewOf(view.id))
 
   const registry = useAtomValue(registryOf)
   const { open, matching, match } = useColumnMatch({ id: view.id, table })
-  const reviewMatching = O.flatMap(AsyncResult.value(useAtomValue(liveReview(view.id))), (read) =>
+  const reviewMatching = O.flatMap(AsyncResult.value(useAtomValue(importReviewOf(view.id))), (read) =>
     A.last(read.columnsAt)
   )
   const canMatch =
@@ -191,15 +190,15 @@ export function ReviewBody(props: ReviewBodyProps) {
     })
   const suggested = local.suggested
 
-  // The confirm is the draft's to send (`draftEvents`): it names the picture this screen holds and carries
+  // The confirm is the draft's to send (`draftEventsOf`): it names the picture this screen holds and carries
   // the person's rows not saved yet. Made on a picture somebody has changed since, it is refused and nothing is
   // written; the screen then takes the newer picture and says so above the review, until the person confirms again.
-  const committing = useAtomValue(confirmingImport(view.id))
-  const heldBack = useAtomValue(confirmHeldBack(view.id))
-  const legacyNotSaved = useAtomValue(rowsNotSaved(view.id))
+  const committing = useAtomValue(confirmingImportOf(view.id))
+  const heldBack = useAtomValue(confirmHeldBackOf(view.id))
+  const legacyNotSaved = useAtomValue(rowsNotSavedOf(view.id))
   const notSaved = modeled ? modelWaiting : legacyNotSaved
-  const takenBack = useAtomValue(takeBackLines(view.id))
-  const dismiss = useAtomSet(dismissTakeBack(view.id))
+  const takenBack = useAtomValue(takeBackLinesOf(view.id))
+  const dismiss = useAtomSet(dismissTakeBackOf(view.id))
   const notices = useAtomValue(modelMatchNoticesOf(view.id))
   const dismissNotice = useAtomSet(dismissModelMatchNoticeOf(view.id))
   const matchNotices = modeled
@@ -211,9 +210,9 @@ export function ReviewBody(props: ReviewBodyProps) {
       }))
   const commit = () => {
     if (modeled) {
-      if (!registry.get(liveReviewReady(view.id)) || registry.get(liveReviewWaiting(view.id)) > 0) return
+      if (!registry.get(liveReviewReadyOf(view.id)) || registry.get(liveReviewWaitingOf(view.id)) > 0) return
       const aligned = O.all({
-        read: liveReview(view.id).peek(registry),
+        read: importReviewOf(view.id).peek(registry),
         press: O.flatMap(importViewOf(view.id).peek(registry), (view) => view.press)
       })
       if (!O.exists(aligned, ({ read, press }) => read.place.change === press.seen)) {
@@ -360,9 +359,9 @@ export function ReviewBody(props: ReviewBodyProps) {
         rows={modeled ? liveRowsOf(view.id) : given.rows}
         // The decisions with their undo are this import's own atom: the region hands it the state after every press,
         // and the write saves them.
-        decisions={modeled ? liveReviewState(view.id) : given.decisions}
-        keepState={modeled ? liveReviewState(view.id) : given.decisions}
-        {...(modeled ? { keepAct: liveReviewPress(view.id), history: liveReviewHistory(view.id) } : {})}
+        decisions={modeled ? liveReviewStateOf(view.id) : given.decisions}
+        keepState={modeled ? liveReviewStateOf(view.id) : given.decisions}
+        {...(modeled ? { keepAct: liveReviewPressOf(view.id), history: liveReviewHistoryOf(view.id) } : {})}
         unticked={given.unticked}
         problemKinds={kinds}
         words={words}

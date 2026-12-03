@@ -16,7 +16,6 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
@@ -28,7 +27,6 @@ import { perKey } from "@beep/browser/PerKey.runtime"
 
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
 import {
   AcceptsTakenBack,
   DraftBusy,
@@ -43,7 +41,6 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/S
 import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
-import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { review } from "@inventory/catalog-domain/Review/Review.rules"
 import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
@@ -59,7 +56,7 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 import { hasRole } from "@inventory/kernel/Role"
 import { restored, saved } from "@inventory/review/Draft/DraftStart.rules"
-import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
+import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import { dropFile } from "@inventory/review/SavedProgress/SavedFile.browser"
 import { progressOf, progressUnticked } from "@inventory/review/SavedProgress/SavedProgress.atoms"
 import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
@@ -68,10 +65,10 @@ import { progressWith } from "@inventory/review/SavedProgress/SavedProgress.rule
 import type { UntickedRows } from "@inventory/review/SavedProgress/values/UntickedRows.value"
 import { navigate } from "@inventory/ui/Route.browser"
 
-import { call, callWrite, catalogRuntime } from "./Catalog.runtime.ts"
-import { dismissalsKey } from "./Draft/Dismissals.rules.ts"
-import { draftOf, takeBackDismissalsOf } from "./Draft/Draft.atoms.ts"
-import { step } from "./Draft/Draft.rules.ts"
+import { call, callWrite, catalogRuntime } from "../Catalog.runtime.ts"
+import { dismissalsKey } from "../Draft/Dismissals.rules.ts"
+import { draftOf, takeBackDismissalsOf } from "../Draft/Draft.atoms.ts"
+import { step } from "../Draft/Draft.rules.ts"
 import {
   anotherThan,
   claimDraft,
@@ -84,55 +81,29 @@ import {
   signedInAs,
   takeUpGoneTabs,
   unreadKept
-} from "./Draft/Draft.runtime.ts"
-import type { RowChanges } from "./Draft/Draft.state.ts"
-import { DraftEffect, DraftEvent, changesBetween, notSaved } from "./Draft/Draft.state.ts"
-import { linesShown, shown } from "./Draft/DraftHolds.rules.ts"
-import { waiting } from "./Draft/DraftSends.rules.ts"
-import { leftOverLines, namedSentence, rowsSentence, takeBackLine } from "./Draft/LeftOver.rules.ts"
-import { ConfirmPhase } from "./Draft/values/ConfirmPhase.value.ts"
-import { MemberRef } from "./Draft/values/MemberRef.value.ts"
-import { Named } from "./Draft/values/Named.value.ts"
-import { Said } from "./Draft/values/Said.value.ts"
-import { TakenBackAt } from "./Draft/values/TakenBackAt.value.ts"
-import { importAddress } from "./Import/ImportAddress.rules.ts"
-import { importTableOf, importViewOf, importViewShownOf } from "./Import/ImportView.atoms.ts"
-import { viewWith } from "./Import/ImportView.rules.ts"
-import { importReviewOf } from "./Import/Imports.atoms.ts"
-import { changeView, putConfirmed } from "./Import/Imports.runtime.ts"
-import { toRegionDecisions, toServerDecisions } from "./Review/ImportReview.rules.ts"
-
-// The region and its atom share the exact state object. Keep its wire codec but preserve decoded identity in make.
-const HeldReviewState = ReviewState.pipe(
-  S.decodeTo(
-    S.declare(ReviewState.pipe(S.toType, S.is), {
-      description: "The region's current state with its object identity"
-    })
-  )
-)
+} from "../Draft/Draft.runtime.ts"
+import * as DraftState from "../Draft/Draft.state.ts"
+import { linesShown, shown } from "../Draft/DraftHolds.rules.ts"
+import { waiting } from "../Draft/DraftSends.rules.ts"
+import { leftOverLines, namedSentence, rowsSentence, takeBackLine } from "../Draft/LeftOver.rules.ts"
+import { ConfirmPhase } from "../Draft/values/ConfirmPhase.value.ts"
+import { MemberRef } from "../Draft/values/MemberRef.value.ts"
+import { Named } from "../Draft/values/Named.value.ts"
+import { Said } from "../Draft/values/Said.value.ts"
+import { TakenBackAt } from "../Draft/values/TakenBackAt.value.ts"
+import { importAddress } from "../Import/ImportAddress.rules.ts"
+import { importTableOf, importViewOf, importViewShownOf } from "../Import/ImportView.atoms.ts"
+import { viewWith } from "../Import/ImportView.rules.ts"
+import { importReviewOf } from "../Import/Imports.atoms.ts"
+import { changeView, putConfirmed } from "../Import/Imports.runtime.ts"
+import { toRegionDecisions, toServerDecisions } from "./ImportReview.rules.ts"
+import { acceptsSentence } from "./ReviewDraft.rules.ts"
+import { ReviewLocal } from "./values/ReviewLocal.value.ts"
 
 /** A confirm as the JSON text that goes on the wire, to weigh it before it is sent; none when it cannot be encoded. */
 const confirmOnTheWire = S.encodeOption(S.fromJsonString(S.toCodecJson(ConfirmRequest)))
 
-/**
- * What the Review step holds for one import besides its draft: the region's decisions with their undo history (none
- * until the person's first decision on this visit, and again whenever the region starts again) and the last
- * suggestions. Let go with the screen: the draft itself (`draftOf`) is what outlives it.
- */
-export class ReviewLocal extends S.Opaque<ReviewLocal, { readonly brand: unique symbol }>()(
-  S.Struct({
-    state: S.Option(HeldReviewState).pipe(S.withConstructorDefault(Effect.succeedNone)),
-    suggested: S.Option(SuggestOutcome).pipe(S.withConstructorDefault(Effect.succeedNone))
-  }).annotate({ description: "The review's local history and the last suggestions" })
-) {}
-export declare namespace ReviewLocal {
-  export interface Encoded {
-    readonly state: O.Option<ReviewState.Encoded>
-    readonly suggested: O.Option<SuggestOutcome.Encoded>
-  }
-}
-
-export const reviewLocal = perKey((_id: ImportId) => Atom.make(ReviewLocal.make({})))
+export const reviewLocalOf = perKey((_id: ImportId) => Atom.make(ReviewLocal.make({})))
 
 /** The view's answer, once there is one. */
 const viewOf: {
@@ -152,7 +123,7 @@ const sameValues: {
  * again. The parts are compared by value, not by object: an import read again comes back decoded anew, every part a
  * new object, though only its draft moved. The staged rows never change and are compared as the object they are.
  */
-export const reviewInput = perKey((id: ImportId) =>
+export const reviewInputOf = perKey((id: ImportId) =>
   Atom.readable((get): O.Option<ReviewInput> => {
     const view = viewOf(get, id)
     const table = AsyncResult.value(get(importTableOf(id)))
@@ -187,7 +158,7 @@ export type ReviewInput = Omit<Parameters<typeof review>[0], "decisions">
 const noValue = (): void => undefined
 
 /** True for what changes only what this tab holds; false for what goes to the server. */
-const isLocal = DraftEffect.match({
+const isLocal = DraftState.DraftEffect.match({
   Put: () => true,
   Restart: () => true,
   Send: () => false,
@@ -195,33 +166,6 @@ const isLocal = DraftEffect.match({
   Confirm: () => false,
   Say: () => false
 })
-
-/** A row as the person knows it: "row 55". */
-const rowWords = (rowId: string): string => Str.replace("-", " ")(rowId)
-
-/** A field as the person knows it: "Unit cost". */
-const fieldWords = (field: string): string =>
-  O.match(R.get<string, string>(fieldLabels, field), { onNone: () => field, onSome: (label) => label })
-
-/**
- * The decisions the server did not apply, in a sentence, each by what it was and its row: "Unit cost on row 55; the
- * Replace on row 7 (SKU matched again)". An accept is named by its field alone, as it always was.
- */
-export const acceptsWords = (accepts: ReadonlyArray<StaleAccept>): string =>
-  A.join(
-    A.map(accepts, (taken) => {
-      const row = rowWords(taken.rowId)
-      const field = fieldWords(taken.field)
-      const said: Record<TakenBackKind, string> = {
-        accept: `${field} on ${row}`,
-        stored: `the keep-or-replace on ${row} (${field} matched again)`,
-        twin: `the row kept of two on ${row} (${field} matched again)`,
-        undo: `the undone fix of ${field} on ${row}`
-      }
-      return said[taken.kind]
-    }),
-    "; "
-  )
 
 /** True when every decision taken back was an accept: said in the words an accept always had. */
 const onlyAccepts = (accepts: ReadonlyArray<StaleAccept>): boolean =>
@@ -276,12 +220,12 @@ const answered: {
 const perform = (input: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly id: ImportId
-  readonly effect: DraftEffect
+  readonly effect: DraftState.DraftEffect
   readonly owner: O.Option<MemberRef>
 }): void => {
   const { registry, id, owner } = input
-  const happened = (event: DraftEvent) => registry.set(draftEvents(id), event)
-  DraftEffect.match(input.effect, {
+  const happened = (event: DraftState.DraftEvent) => registry.set(draftEventsOf(id), event)
+  DraftState.DraftEffect.match(input.effect, {
     // A failure that may pass (the network, a server error) was sent again under the same rows already; if it
     // still fails the rows stay on screen and wait for "Save again": they are the person's work. A refusal (the
     // import was confirmed or removed meanwhile, the role was taken away) puts the screen back to what the server
@@ -294,7 +238,8 @@ const perform = (input: {
       catalogRuntime().runFork(
         Effect.gen(function* () {
           yield* onceSignedInKnown(registry)
-          if (!signedInAs({ registry, owner })) return happened(DraftEvent.cases.SaveSignedOut.make({ id: sent }))
+          if (!signedInAs({ registry, owner }))
+            return happened(DraftState.DraftEvent.cases.SaveSignedOut.make({ id: sent }))
           // Its bounds are checked as the save is encoded, as before.
           const payload = SaveRequest.make({ madeOn, over, ...delta }, { disableChecks: true })
           yield* callWrite((api) => api.imports.decide({ params: { id }, payload })).pipe(
@@ -303,7 +248,13 @@ const perform = (input: {
                 onSuccess: ({ changed, decidedSince, notApplied, revision }) => {
                   answered(registry, id)
                   happened(
-                    DraftEvent.cases.SaveAnswered.make({ id: sent, revision, changed, notApplied, decidedSince })
+                    DraftState.DraftEvent.cases.SaveAnswered.make({
+                      id: sent,
+                      revision,
+                      changed,
+                      notApplied,
+                      decidedSince
+                    })
                   )
                 },
                 onFailure: (cause) => {
@@ -315,15 +266,15 @@ const perform = (input: {
                   // moment): nothing was written, and the rows wait to be sent again, as after a failure that may
                   // pass. A save cut off (the page's runtime let go) is no refusal either: the rows wait, as then.
                   O.match(failureOf(cause), {
-                    onNone: () => happened(DraftEvent.cases.SaveFailed.make({ id: sent })),
+                    onNone: () => happened(DraftState.DraftEvent.cases.SaveFailed.make({ id: sent })),
                     onSome: (error) => {
                       if (S.is(NotSignedIn)(error)) askWhoIsSignedIn(registry)
                       happened(
                         S.is(NotSignedIn)(error)
-                          ? DraftEvent.cases.SaveSignedOut.make({ id: sent })
+                          ? DraftState.DraftEvent.cases.SaveSignedOut.make({ id: sent })
                           : isTransient(error) || S.is(DraftBusy)(error)
-                            ? DraftEvent.cases.SaveFailed.make({ id: sent })
-                            : DraftEvent.cases.SaveRefused.make({
+                            ? DraftState.DraftEvent.cases.SaveFailed.make({ id: sent })
+                            : DraftState.DraftEvent.cases.SaveRefused.make({
                                 id: sent,
                                 reason: sayError(error, { fields: {} }).sentence
                               })
@@ -346,7 +297,7 @@ const perform = (input: {
           void toast.error("Not saved yet", {
             description:
               "Your last decision is kept in this browser, and the server did not take it. Save again sends it now; where someone decided that row meanwhile, the review asks you which stands.",
-            action: { label: "Save again", onClick: () => happened(DraftEvent.cases.SaveAgain.make({})) }
+            action: { label: "Save again", onClick: () => happened(DraftState.DraftEvent.cases.SaveAgain.make({})) }
           }),
         // Said as it is: nobody is signed in, or somebody else is.
         SignedOut: () => {
@@ -355,7 +306,7 @@ const perform = (input: {
             description: another
               ? "Your last decision is kept in this browser for you, and was not sent as them. Sign in again as yourself in this tab, then Save again sends it."
               : "Your last decision is kept in this browser. Sign in again as yourself in this tab, then Save again sends it.",
-            action: { label: "Save again", onClick: () => happened(DraftEvent.cases.SaveAgain.make({})) }
+            action: { label: "Save again", onClick: () => happened(DraftState.DraftEvent.cases.SaveAgain.make({})) }
           })
         },
         Refused: ({ reason }) =>
@@ -383,8 +334,8 @@ const perform = (input: {
                 : `${accepts.length} decisions were taken back`,
             {
               description: onlyAccepts(accepts)
-                ? `The column was matched again after you accepted: ${acceptsWords(accepts)}. Each row shows its proposal again.`
-                : `A column was matched again after you decided: ${acceptsWords(accepts)}. Each row shows what it reads now, to decide again.`
+                ? `The column was matched again after you accepted: ${acceptsSentence(accepts)}. Each row shows its proposal again.`
+                : `A column was matched again after you decided: ${acceptsSentence(accepts)}. Each row shows what it reads now, to decide again.`
             }
           ),
         // Named once, and let go: the import was confirmed, and opened again, before these rows were sent.
@@ -421,7 +372,7 @@ const perform = (input: {
               Effect.andThen(
                 Effect.sync(() => {
                   const then = registry.get(draftOf(id))
-                  if (!then.onScreen && O.isNone(then.held)) registry.set(draftEvents(id), arrivedFrom(view, false))
+                  if (!then.onScreen && O.isNone(then.held)) registry.set(draftEventsOf(id), arrivedFrom(view, false))
                 })
               )
             )
@@ -439,7 +390,7 @@ const perform = (input: {
         change: (held) => (held.revision >= revision ? held : viewWith(held, { decisions, revision }))
       }),
     Restart: ({ announce }) => {
-      registry.update(reviewLocal(id), (now) => ReviewLocal.make({ ...now, state: O.none() }))
+      registry.update(reviewLocalOf(id), (now) => ReviewLocal.make({ ...now, state: O.none() }))
       if (announce) toast("Updated with what changed on another screen")
     },
     // Sent once. Made: the result is put in place and the person taken to it, if they are still on the review. Not
@@ -459,7 +410,7 @@ const perform = (input: {
               description:
                 "Nothing was confirmed. Your decisions are kept in this browser; confirm again once you are signed in as yourself."
             })
-            return happened(DraftEvent.cases.ConfirmFailed.make({ id: sent }))
+            return happened(DraftState.DraftEvent.cases.ConfirmFailed.make({ id: sent }))
           }
           // The press's own id, made once here and sent again with any retry of this request, and what the view the
           // screen holds names of the import (its last change, and what a confirm would do): the server sends both to
@@ -487,7 +438,7 @@ const perform = (input: {
                   putConfirmed({ registry, view })
                   // The picture the confirm answered with: rows decided while it was out are named on the result.
                   happened(
-                    DraftEvent.cases.ConfirmDone.make(
+                    DraftState.DraftEvent.cases.ConfirmDone.make(
                       { id: sent, revision: view.revision, decisions: view.decisions },
                       { disableChecks: true }
                     )
@@ -500,7 +451,7 @@ const perform = (input: {
                   // A confirm cut off (the page's runtime let go) says nothing: the machine asks for the import, whose
                   // picture says what was written.
                   O.match(failureOf(cause), {
-                    onNone: () => happened(DraftEvent.cases.ConfirmFailed.make({ id: sent })),
+                    onNone: () => happened(DraftState.DraftEvent.cases.ConfirmFailed.make({ id: sent })),
                     onSome: (error) => {
                       if (S.is(DraftMoved)(error)) {
                         // Refused because the import or a stored item it compares with changed since this screen read
@@ -511,7 +462,7 @@ const perform = (input: {
                         importViewOf(id).askAgain(registry, O.none())
                         if (registry.getNodes().has(importReviewOf(id))) registry.refresh(importReviewOf(id))
                         return happened(
-                          DraftEvent.cases.ConfirmMoved.make({
+                          DraftState.DraftEvent.cases.ConfirmMoved.make({
                             id: sent,
                             revision: error.revision,
                             reason: error.reason
@@ -519,12 +470,14 @@ const perform = (input: {
                         )
                       }
                       if (S.is(AcceptsTakenBack)(error)) {
-                        return happened(DraftEvent.cases.ConfirmStale.make({ id: sent, accepts: error.accepts }))
+                        return happened(
+                          DraftState.DraftEvent.cases.ConfirmStale.make({ id: sent, accepts: error.accepts })
+                        )
                       }
                       // Closed already, or the answer was lost: the machine sends nothing and asks for the import,
                       // whose picture says what was written.
                       toastError(error, { lead: O.none() })
-                      happened(DraftEvent.cases.ConfirmFailed.make({ id: sent }))
+                      happened(DraftState.DraftEvent.cases.ConfirmFailed.make({ id: sent }))
                     }
                   })
                 }
@@ -538,10 +491,10 @@ const perform = (input: {
 
 /** A view of the import as the machine reads it: a picture, whether it can be decided, its confirms and its matches. */
 const arrivedFrom: {
-  (waiting: boolean): (view: ImportView) => DraftEvent
-  (view: ImportView, waiting: boolean): DraftEvent
-} = dual(2, (view: ImportView, waiting: boolean): DraftEvent =>
-  DraftEvent.cases.ViewArrived.make(
+  (waiting: boolean): (view: ImportView) => DraftState.DraftEvent
+  (view: ImportView, waiting: boolean): DraftState.DraftEvent
+} = dual(2, (view: ImportView, waiting: boolean): DraftState.DraftEvent =>
+  DraftState.DraftEvent.cases.ViewArrived.make(
     {
       revision: view.revision,
       decisions: view.decisions,
@@ -569,17 +522,17 @@ const keeping = ({ id, registry }: { readonly registry: AtomRegistry.AtomRegistr
  * Everything that happens to one import's draft goes in here: the machine says what the draft becomes and what to
  * do, and this does it. Written to, never read.
  */
-export const draftEvents = perKey((id: ImportId) =>
-  Atom.writable(noValue, (ctx, event: DraftEvent) => {
+export const draftEventsOf = perKey((id: ImportId) =>
+  Atom.writable(noValue, (ctx, event: DraftState.DraftEvent) => {
     const registry = ctx.get(registryOf)
     // The person's own doing: the step opened, a row decided or a line settled, rows taken up from a tab of theirs that
     // is gone. The rows are then theirs, kept under their key.
     const pressed =
-      DraftEvent.guards.Opened(event) ||
-      DraftEvent.guards.Decided(event) ||
-      DraftEvent.guards.Settled(event) ||
-      DraftEvent.guards.TakenUp(event) ||
-      DraftEvent.guards.ConfirmPressed(event)
+      DraftState.DraftEvent.guards.Opened(event) ||
+      DraftState.DraftEvent.guards.Decided(event) ||
+      DraftState.DraftEvent.guards.Settled(event) ||
+      DraftState.DraftEvent.guards.TakenUp(event) ||
+      DraftState.DraftEvent.guards.ConfirmPressed(event)
     // The draft in memory is another member's (someone else signed in on this page) and the member signed in now acts
     // on the import: the draft is let go, and its rows stay kept in this browser for that member, never sent, confirmed
     // or kept as whoever is signed in now. An answer to the owner's own request is still the owner's. With the step
@@ -588,14 +541,17 @@ export const draftEvents = perKey((id: ImportId) =>
     if (pressed && ownedByAnother({ registry, id })) {
       const onScreen = registry.get(draftOf(id)).onScreen
       letAnothersDraftGo({ registry, id })
-      registry.update(reviewLocal(id), (now) => ReviewLocal.make({ ...now, state: O.none() }))
-      if (onScreen && !DraftEvent.guards.Opened(event)) {
-        registry.set(draftEvents(id), DraftEvent.cases.Opened.make({ kept: keptWaiting({ registry, id }) }))
-        O.map(importViewOf(id).peek(registry), (view) => registry.set(draftEvents(id), arrivedFrom(view, true)))
+      registry.update(reviewLocalOf(id), (now) => ReviewLocal.make({ ...now, state: O.none() }))
+      if (onScreen && !DraftState.DraftEvent.guards.Opened(event)) {
+        registry.set(
+          draftEventsOf(id),
+          DraftState.DraftEvent.cases.Opened.make({ kept: keptWaiting({ registry, id }) })
+        )
+        O.map(importViewOf(id).peek(registry), (view) => registry.set(draftEventsOf(id), arrivedFrom(view, true)))
       }
       // A confirm pressed on a screen that showed another member's decisions confirms nothing: the button said what
       // that screen showed, not what the import holds for the member signed in now. The screen is drawn again for them.
-      if (DraftEvent.guards.ConfirmPressed(event)) {
+      if (DraftState.DraftEvent.guards.ConfirmPressed(event)) {
         void toast.error("Nothing was imported", {
           description:
             "This review was showing decisions another person made in this browser, not saved yet. It now shows the import for you: check it, then import."
@@ -608,9 +564,9 @@ export const draftEvents = perKey((id: ImportId) =>
       // The member's own entry in this browser, not read into the draft this page holds (another member opened the
       // step here before them): taken in first, so writing their rows never erases what it kept, and their new rows are
       // kept under their key from the first one.
-      if (!DraftEvent.guards.Opened(event)) {
+      if (!DraftState.DraftEvent.guards.Opened(event)) {
         O.map(unreadKept({ registry, id }), (kept) =>
-          registry.set(draftEvents(id), DraftEvent.cases.TakenUp.make({ kept, here: true }))
+          registry.set(draftEventsOf(id), DraftState.DraftEvent.cases.TakenUp.make({ kept, here: true }))
         )
       }
     }
@@ -637,7 +593,7 @@ export const draftEvents = perKey((id: ImportId) =>
  * same object while the decisions are: the whole review is worked out from it, and a refresh of the view that answers
  * the same, or a change to something else the screen holds, must not work out 50,000 rows again.
  */
-export const shownDecisions = perKey((id: ImportId) =>
+export const shownDecisionsOf = perKey((id: ImportId) =>
   Atom.readable((get): O.Option<SavedDecisions> => {
     const draft = get(draftOf(id))
     const next = O.isSome(draft.held) ? O.some(shown(draft)) : O.map(viewOf(get, id), (view) => view.decisions)
@@ -663,7 +619,7 @@ const dismissedKey: {
  * screen reads its match's answer, every other screen the picture it reads next), until the person dismisses them.
  * A dismissal is kept per person and import in this browser.
  */
-export const takeBacksNamed = perKey((id: ImportId) =>
+export const takeBacksNamedOf = perKey((id: ImportId) =>
   Atom.readable((get): ReadonlyArray<MatchTakeBack> => {
     const dismissed = O.match(dismissedKey(get(member), id), {
       onNone: (): ReadonlyArray<string> => [],
@@ -680,7 +636,7 @@ export const takeBacksNamed = perKey((id: ImportId) =>
  * The take-backs named, each as the line above the review says it: for the rows not decided again since, and only
  * somebody who can decide is told to decide. A line with no such row left is gone.
  */
-export const takeBackLines = perKey((id: ImportId) =>
+export const takeBackLinesOf = perKey((id: ImportId) =>
   Atom.readable((get): ReadonlyArray<{ readonly taken: MatchTakeBack; readonly text: string }> => {
     const canDecide = O.exists(get(member), (actor) => hasRole(actor.role, "editor"))
     const decisions = O.match(viewOf(get, id), {
@@ -688,7 +644,7 @@ export const takeBackLines = perKey((id: ImportId) =>
       onSome: (view) => view.decisions
     })
     return A.getSomes(
-      A.map(get(takeBacksNamed(id)), (taken) =>
+      A.map(get(takeBacksNamedOf(id)), (taken) =>
         O.map(takeBackLine({ taken, decisions, canDecide }), (text) => ({ taken, text }))
       )
     )
@@ -696,7 +652,7 @@ export const takeBackLines = perKey((id: ImportId) =>
 )
 
 /** The person dismissed one named take-back: it is named no more to them for this import, in this browser. */
-export const dismissTakeBack = perKey((id: ImportId) =>
+export const dismissTakeBackOf = perKey((id: ImportId) =>
   Atom.writable(noValue, (ctx, taken: MatchTakeBack) => {
     O.map(dismissedKey(ctx.get(member), id), (key) =>
       ctx.set(
@@ -713,7 +669,7 @@ export const dismissTakeBack = perKey((id: ImportId) =>
 )
 
 /** True from the press of the confirm button until the server has answered it, or it is held back. */
-export const confirmingImport = perKey((id: ImportId) =>
+export const confirmingImportOf = perKey((id: ImportId) =>
   Atom.map(
     draftOf(id),
     (draft) => draft.confirm !== ConfirmPhase.Enum.idle || O.exists(draft.heldBack, (why) => !why.read)
@@ -721,16 +677,16 @@ export const confirmingImport = perKey((id: ImportId) =>
 )
 
 /** The lines above the review: the rows that wait for the person to say which decision stands, or let one go. */
-export const reviewLines = perKey((id: ImportId) => Atom.map(draftOf(id), linesShown))
+export const reviewLinesOf = perKey((id: ImportId) => Atom.map(draftOf(id), linesShown))
 
 /** How many of the person's rows wait after a save that failed, for the line that says so; 0 while none do. */
-export const rowsNotSaved = perKey((id: ImportId) => Atom.map(draftOf(id), notSaved))
+export const rowsNotSavedOf = perKey((id: ImportId) => Atom.map(draftOf(id), DraftState.notSaved))
 
 /**
  * The person's decisions that were not part of the confirm that closed the import (they were never saved), for the
  * result to name, each line whole: none while there are none, or while the import can still be decided.
  */
-export const rowsLeftOver = perKey((id: ImportId) =>
+export const rowsLeftOverOf = perKey((id: ImportId) =>
   Atom.map(draftOf(id), (draft): O.Option<Named> => (draft.ended ? draft.leftOver : O.none()))
 )
 
@@ -738,11 +694,11 @@ export const rowsLeftOver = perKey((id: ImportId) =>
  * Mounted by the screen that names the rows left over: when it leaves, they have been named, and nothing of them is
  * kept any more.
  */
-export const namingLeftOver = perKey((id: ImportId) =>
+export const namingLeftOverOf = perKey((id: ImportId) =>
   Atom.setIdleTTL(
     Atom.readable((get) => {
       const registry = get.registry
-      get.addFinalizer(() => registry.set(draftEvents(id), DraftEvent.cases.LeftOverNamed.make({})))
+      get.addFinalizer(() => registry.set(draftEventsOf(id), DraftState.DraftEvent.cases.LeftOverNamed.make({})))
     }),
     0
   )
@@ -752,16 +708,16 @@ export const namingLeftOver = perKey((id: ImportId) =>
  * The last confirm was not made because the import had changed since the picture it was pressed on: how many rows
  * the newer picture decides otherwise (none where it was a match or a suggestion), until the person confirms again.
  */
-export const confirmHeldBack = perKey((id: ImportId) => Atom.map(draftOf(id), (draft) => draft.heldBack))
+export const confirmHeldBackOf = perKey((id: ImportId) => Atom.map(draftOf(id), (draft) => draft.heldBack))
 
 /**
  * How many presses of Import the lines above the review have stopped: more at each press, so each takes the person to
  * the lines; 0 once no line is left.
  */
-export const importStopped = perKey((id: ImportId) => Atom.map(draftOf(id), (draft) => draft.stopped))
+export const importStoppedOf = perKey((id: ImportId) => Atom.map(draftOf(id), (draft) => draft.stopped))
 
 /** Goes up when the region must be drawn again from what is shown: the decisions under it changed elsewhere. */
-export const regionEpoch = perKey((id: ImportId) => Atom.map(draftOf(id), (draft) => draft.epoch))
+export const regionEpochOf = perKey((id: ImportId) => Atom.map(draftOf(id), (draft) => draft.epoch))
 
 /**
  * The organization an import was not found in when who is signed in was last asked because of it: none once the import
@@ -781,12 +737,13 @@ const followDraftIn = ({ id, modeled }: { readonly id: ImportId; readonly modele
         takeUpGoneTabs({
           registry,
           id,
-          take: (kept) => registry.set(draftEvents(id), DraftEvent.cases.TakenUp.make({ here: false, kept }))
+          take: (kept) =>
+            registry.set(draftEventsOf(id), DraftState.DraftEvent.cases.TakenUp.make({ here: false, kept }))
         })
       // What this browser kept of the person's waiting rows (from before a reload) comes back with the step.
       registry.set(
-        draftEvents(id),
-        DraftEvent.cases.Opened.make({ kept: modeled ? O.none() : keptWaiting({ registry, id }) })
+        draftEventsOf(id),
+        DraftState.DraftEvent.cases.Opened.make({ kept: modeled ? O.none() : keptWaiting({ registry, id }) })
       )
       // And what the person's tabs that are gone kept for it: taken up by this one (never from a tab still open).
       if (!modeled) takeUp()
@@ -798,14 +755,14 @@ const followDraftIn = ({ id, modeled }: { readonly id: ImportId; readonly modele
           if (read || O.isNone(tab)) return
           read = true
           O.map(keptWaiting({ registry, id }), (kept) =>
-            registry.set(draftEvents(id), DraftEvent.cases.TakenUp.make({ kept, here: true }))
+            registry.set(draftEventsOf(id), DraftState.DraftEvent.cases.TakenUp.make({ kept, here: true }))
           )
           // Rows decided here meanwhile could not be kept under an id the tab did not have yet: they are now.
           keeping({ registry, id })
           takeUp()
         })
       }
-      get.addFinalizer(() => registry.set(draftEvents(id), DraftEvent.cases.Left.make({})))
+      get.addFinalizer(() => registry.set(draftEventsOf(id), DraftState.DraftEvent.cases.Left.make({})))
       // (The browser asks before the page is left while rows wait wherever the person is: `askBeforeLeaving`.)
       let handed = O.none<AsyncResult.AsyncResult<ImportView, unknown>>()
       const hand = (result: AsyncResult.AsyncResult<ImportView, unknown>): void => {
@@ -829,7 +786,7 @@ const followDraftIn = ({ id, modeled }: { readonly id: ImportId; readonly modele
         // Found again, by an answer of the server's: the next not found is another matter.
         if (!result.waiting) registry.set(askedWhere(id), O.none())
         // The view held, given again while it is asked anew, is no answer: the machine is told so.
-        registry.set(draftEvents(id), arrivedFrom(result.value, result.waiting))
+        registry.set(draftEventsOf(id), arrivedFrom(result.value, result.waiting))
       }
       get.subscribe(importViewShownOf(id), hand, { immediate: true })
       // What the first view asked for may have answered while it was being handed over, before anything listened:
@@ -841,10 +798,10 @@ const followDraftIn = ({ id, modeled }: { readonly id: ImportId; readonly modele
   )
 
 /** Follow a draft whose review still uses the legacy HTTP saves. */
-export const followDraft = perKey((id: ImportId) => followDraftIn({ id, modeled: false }))
+export const followDraftOf = perKey((id: ImportId) => followDraftIn({ id, modeled: false }))
 
 /** Follow the endpoint's confirm state without restoring its previous local row-save queue. */
-export const followModelDraft = perKey((id: ImportId) => followDraftIn({ id, modeled: true }))
+export const followModelDraftOf = perKey((id: ImportId) => followDraftIn({ id, modeled: true }))
 
 /** Where this browser keeps one import's review for the person signed in: the undo history behind the decisions. */
 const progressFor: {
@@ -854,7 +811,7 @@ const progressFor: {
   progressOf(scopeFor(get(member), id))
 )
 
-const stateHeld = perKey((id: ImportId) => Atom.map(reviewLocal(id), (local) => local.state))
+const stateHeld = perKey((id: ImportId) => Atom.map(reviewLocalOf(id), (local) => local.state))
 
 /**
  * Where the region starts: the decisions the screen shows, with their undo history when this browser kept one that
@@ -864,7 +821,7 @@ const stateHeld = perKey((id: ImportId) => Atom.map(reviewLocal(id), (local) => 
  */
 const startState = perKey((id: ImportId) =>
   Atom.readable((get): ReviewState =>
-    O.match(get(shownDecisions(id)), {
+    O.match(get(shownDecisionsOf(id)), {
       onNone: () => restored({}),
       onSome: (decisions) => {
         // Read as it stands when the review starts: later decisions start nothing again.
@@ -887,15 +844,16 @@ const startState = perKey((id: ImportId) =>
  * action and after it, never a difference from the server's picture) go to the draft, which sends them; and the
  * decisions are kept in this browser with their undo history.
  */
-export const reviewState = perKey((id: ImportId) =>
+export const reviewStateOf = perKey((id: ImportId) =>
   Atom.writable(
     (get): ReviewState => O.match(get(stateHeld(id)), { onNone: () => get(startState(id)), onSome: (state) => state }),
     (ctx, next: ReviewState) => {
-      const before = toServerDecisions(saved(ctx.get(reviewState(id))))
+      const before = toServerDecisions(saved(ctx.get(reviewStateOf(id))))
       const decisions = saved(next)
-      const changes: RowChanges = changesBetween({ before, after: toServerDecisions(decisions) })
-      ctx.set(reviewLocal(id), ReviewLocal.make({ ...ctx.get(reviewLocal(id)), state: O.some(next) }))
-      if (!R.isEmptyReadonlyRecord(changes)) ctx.set(draftEvents(id), DraftEvent.cases.Decided.make({ changes }))
+      const changes: DraftState.RowChanges = DraftState.changesBetween({ before, after: toServerDecisions(decisions) })
+      ctx.set(reviewLocalOf(id), ReviewLocal.make({ ...ctx.get(reviewLocalOf(id)), state: O.some(next) }))
+      if (!R.isEmptyReadonlyRecord(changes))
+        ctx.set(draftEventsOf(id), DraftState.DraftEvent.cases.Decided.make({ changes }))
       const kept = progressFor((atom) => ctx.get(atom), id)
       ctx.set(
         kept,
@@ -914,7 +872,7 @@ export const reviewState = perKey((id: ImportId) =>
  * last value it had. When the draft changes on another screen the region is drawn again from the new one (a new
  * epoch); the one about to go is not handed the new draft first, where it would work every row out again only to leave.
  *
- * @example whileCurrent({ id, epoch: 3, source: reviewState(id) })
+ * @example whileCurrent({ id, epoch: 3, source: reviewStateOf(id) })
  */
 export const whileCurrent = <A>(input: {
   readonly id: ImportId
@@ -923,27 +881,27 @@ export const whileCurrent = <A>(input: {
 }): Atom.Atom<A> =>
   Atom.readable((get) => {
     const held = get.self<A>()
-    return O.isSome(held) && get(regionEpoch(input.id)) !== input.epoch ? held.value : get(input.source)
+    return O.isSome(held) && get(regionEpochOf(input.id)) !== input.epoch ? held.value : get(input.source)
   })
 
 /**
- * The decisions of the region drawn at one epoch of an import's draft: `reviewState` while that epoch is the
+ * The decisions of the region drawn at one epoch of an import's draft: `reviewStateOf` while that epoch is the
  * draft's. A region that has been replaced reads what it last had and writes nothing.
  */
-export const reviewStateAt = perKey((id: ImportId) =>
+export const regionStateOf = perKey((id: ImportId) =>
   perKey((epoch: number) => {
-    const read = whileCurrent({ id, epoch, source: reviewState(id) })
+    const read = whileCurrent({ id, epoch, source: reviewStateOf(id) })
     return Atom.writable(
       (get): ReviewState => get(read),
       (ctx, next: ReviewState) => {
-        if (ctx.get(regionEpoch(id)) === epoch) ctx.set(reviewState(id), next)
+        if (ctx.get(regionEpochOf(id)) === epoch) ctx.set(reviewStateOf(id), next)
       }
     )
   })
 )
 
 /** The current region keeps its fix-group ticks with the rest of this import's saved progress. */
-export const reviewUntickedAt = perKey((id: ImportId) => {
+export const reviewUntickedOf = perKey((id: ImportId) => {
   const source = progressUnticked(
     Atom.map(member, (signedIn) => scopeFor(signedIn, id)),
     apiNow
@@ -953,10 +911,8 @@ export const reviewUntickedAt = perKey((id: ImportId) => {
     return Atom.writable(
       (get) => get(read),
       (ctx, next: UntickedRows) => {
-        if (ctx.get(regionEpoch(id)) === epoch) ctx.set(source, next)
+        if (ctx.get(regionEpochOf(id)) === epoch) ctx.set(source, next)
       }
     )
   })
 })
-
-export { draftOf }
