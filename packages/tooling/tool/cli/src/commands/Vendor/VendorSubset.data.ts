@@ -34,6 +34,7 @@ export const packages: ReadonlyArray<KitPackage> = [
 /** What the format packages import. Everything these reach is vendored, nothing else. */
 export const entries: ReadonlyArray<string> = [
   "@beep/identity/packages",
+  "@beep/schema/Email",
   "@beep/schema/LiteralKit",
   "@beep/schema/LocalDate",
   "@beep/schema/SchemaUtils/index",
@@ -57,6 +58,7 @@ export const tests: Readonly<Record<string, ReadonlyArray<string>>> = {
     "shape-stable.test.ts"
   ],
   "@beep/schema": [
+    "Email.test.ts",
     "LiteralKit.test.ts",
     "LocalDate.calendarDay.test.ts",
     "collectAnnotationsAt.test.ts",
