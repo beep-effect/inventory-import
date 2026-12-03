@@ -35,12 +35,12 @@ const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provi
 
 layer(here)("on this repository", (it) => {
   it.effect(
-    "check:ci runs the ci tier, and the laws are every root task and the tooling package's own, each with its script",
+    "check runs the loop tier, and the laws are every root task and the tooling package's own, each with its script",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const root = yield* repo.json(Manifest)(repo.join(repo.root, "package.json"))
       const own = yield* repo.json(Manifest)(repo.join(repo.root, lawPackageDir, "package.json"))
-      expect(O.getOrElse(R.get(root.scripts, "check:ci"), () => "")).toMatch(/ check run --tier ci --$/)
+      expect(O.getOrElse(R.get(root.scripts, "check"), () => "")).toMatch(/ check run --tier loop --$/)
       const laws = yield* rootLaws()
       expect(A.isReadonlyArrayNonEmpty(laws)).toBe(true)
       const atRoot = A.filter(laws, Str.startsWith("//#"))

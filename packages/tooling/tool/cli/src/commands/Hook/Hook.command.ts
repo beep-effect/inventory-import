@@ -4,14 +4,14 @@
  * Claude Code's payload on standard input, says nothing and exits 0 when it has nothing to say or cannot read it, and
  * hands a refusal back to the agent on standard error with exit 2.
  *
- * - `hook bash`, before Bash: a pull request body written past the provenance footer, or a push CLAUDE.md keeps for
- *   Benjamin (DECISIONS, 2026-11-29, "the push guard").
+ * - `hook bash`, before Bash: a pull request body written past the provenance footer, a push CLAUDE.md keeps for
+ *   Benjamin, or a root script that has left `package.json`, answered with the command to run instead.
  * - `hook defaults`, `hook shapes`, `hook idioms`, after an edit: the defaults law, the dual and shape-rules laws with
  *   `unions:check`, and the seven idiom and failure laws, on the file edited, in its own checkout (`EditHook.task.ts`).
  * - `hook schema-idiom`, after an edit: hints only, and always exits 0.
  *
- * The one thing not to break: `hook bash` runs before every Bash call, so a payload that names neither `gh` and `pr`
- * nor `git` and `push` is let through before the guard is loaded, and every hook loads its laws only when it runs
+ * The one thing not to break: `hook bash` runs before every Bash call, so a payload that names neither `gh` and `pr`,
+ * `git` and `push`, nor `bun run` and a script name (`bashMayRefuse`) is let through before the guard is loaded, and every hook loads its laws only when it runs
  * (`bin.main.ts` loads only this group for `hook`). Another checkout's program is asked for a command by
  * `Command.make("<name>"` in this file, so each is made with its name written so.
  *
@@ -81,10 +81,10 @@ const schemaIdiomHook = Effect.fn("Hook.schemaIdiom")(function* (): Effect.fn.Re
 /** `hook bash`. */
 export const hookBashCommand = Command.make("bash", {}, () => bashHook()).pipe(
   Command.withShortDescription(
-    "Before Bash: read Claude Code's payload on standard input and refuse, with exit 2, a pull request body without the footer or a push kept for Benjamin. Says nothing otherwise"
+    "Before Bash: read Claude Code's payload on standard input and refuse, with exit 2, a pull request body without the footer, a push kept for Benjamin, or a root script that has left package.json, with the command to run instead. Says nothing otherwise"
   ),
   Command.withDescription(
-    'Before Bash: read a Claude Code PreToolUse payload for Bash on standard input and print the refusal for its command, if it has one: a pull request body without the footer (`gh pr create`, `gh pr edit` with a body) or a push kept for Benjamin (a force push, a push of every branch or tag, a push to `main`, a `release/*` branch or a tag, and a push that names no destination when the branch it would send is `main` or cannot be named). It prints the refusal on standard error and exits 2, and prints nothing otherwise. `.claude/settings.json` calls it before every Bash call; it loads the guard only for a payload that names `gh` and `pr` or `git` and `push` (DECISIONS, "the push guard")'
+    'Before Bash: read a Claude Code PreToolUse payload for Bash on standard input and print the refusal for its command, if it has one: a pull request body without the footer (`gh pr create`, `gh pr edit` with a body) or a push kept for Benjamin (a force push, a push of every branch or tag, a push to `main`, a `release/*` branch or a tag, and a push that names no destination when the branch it would send is `main` or cannot be named). At the root it also answers a root script that has left `package.json` (`bun run docs:check`) with the command to run instead (`bun run beep docs check`); the script of a package, run from its folder, passes. It prints the refusal on standard error and exits 2, and prints nothing otherwise. `.claude/settings.json` calls it before every Bash call; it loads the guard only for a payload that names `gh` and `pr`, `git` and `push`, or `bun run` and a script name (DECISIONS, "the push guard")'
   ),
   example({
     words: "< payload.json",
