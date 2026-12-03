@@ -24,12 +24,11 @@ import { LastAdmin } from "@inventory/access-contract/People/People.rejection"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
-import { addOpen, addPersonForm } from "@inventory/access-web/AddPerson"
 import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
-import { PeoplePage } from "@inventory/access-web/People"
+import { addOpen, changeRole, people, peopleRows, remove, setRole } from "@inventory/access-web/People/People.atoms"
+import { PeoplePage } from "@inventory/access-web/People/PeoplePage.screen"
+import type { PersonRow } from "@inventory/access-web/People/values/PersonRow.value"
 import { actor as signedIn } from "@inventory/access-web/Session/Session.atoms"
-import type { PersonRow } from "@inventory/access-web/internal/People.atoms"
-import { changeRole, people, peopleRows, remove, setRole } from "@inventory/access-web/internal/People.atoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
@@ -38,7 +37,8 @@ import type { ListTable } from "@inventory/ui/ListTable.component"
 import * as Dialogs from "@inventory/ui/components/dialog"
 import { NativeSelect } from "@inventory/ui/components/native-select"
 
-import { accessRegistry, mount } from "./Fixtures.ts"
+import { addPersonForm } from "../../src/People/AddPerson.form.ts"
+import { accessRegistry, mount } from "../Fixtures.ts"
 
 const toast = vi.hoisted(() => vi.fn())
 vi.mock("sonner", () => ({ toast: { error: toast } }))
@@ -75,6 +75,16 @@ const drawPeople = (registry: AtomRegistry.AtomRegistry) =>
   ReactDOMServer.renderToStaticMarkup(
     React.createElement(RegistryContext.Provider, { value: registry }, React.createElement(PeoplePage))
   )
+
+/** The words an element holds, read through its children without drawing a component (a closed dialog draws none). */
+const textOf = (node: unknown): string =>
+  typeof node === "string" || typeof node === "number"
+    ? String(node)
+    : A.isArray(node)
+      ? A.join(A.map(node, textOf), "")
+      : React.isValidElement<{ readonly children?: unknown }>(node)
+        ? textOf(node.props.children)
+        : ""
 
 const lastAdmin = LastAdmin.make({ reason: Sentence.make("This organization must have an admin.") })
 const encodeList = S.encodeEffect(S.toCodecJson(S.Array(Person)))
@@ -250,6 +260,21 @@ it.effect.each([
     assert(O.isSome(samRow), "Sam is listed")
     assert(O.isSome(emailLessRow), "The person without an email is listed")
     expect(roleCell.value(emailLessRow.value)).toBe("Viewer")
+    // The name and email cells, drawn for anyone: the signed-in person's own row says so, and no email says Not set.
+    const cellOf = (id: string) => {
+      const column = A.findFirst(columns, (entry) => entry.id === id)
+      assert(O.isSome(column), `The ${id} column is present`)
+      assert(O.isSome(column.value.cell), `The ${id} column has a cell`)
+      return column.value.cell.value
+    }
+    const danaRow = A.findFirst(rows, ({ person }) => person.memberId === dana.memberId)
+    assert(O.isSome(danaRow), "Dana is listed")
+    expect(ReactDOMServer.renderToStaticMarkup(cellOf("name")(danaRow.value))).toContain("Dana Whitfield <span")
+    expect(ReactDOMServer.renderToStaticMarkup(cellOf("name")(danaRow.value))).toContain("(you)")
+    expect(cellOf("name")(samRow.value)).toBe("Sam Okafor")
+    expect(ReactDOMServer.renderToStaticMarkup(cellOf("email")(emailLessRow.value))).toContain("Not set")
+    expect(cellOf("email")(samRow.value)).toBe("sam@example.test")
+    expect(ReactDOMServer.renderToStaticMarkup(cellOf("joined")(samRow.value))).toContain("Not set")
     const samRole = roleCell.value(samRow.value)
     const removeColumn = A.findFirst(columns, ({ id }) => id === "actions")
     if (canEdit) {
@@ -267,6 +292,10 @@ it.effect.each([
       assert(O.isSome(removeCell), "Remove column has a cell")
       const removeButton = ReactDOMServer.renderToStaticMarkup(removeCell.value(samRow.value))
       expect(removeButton).toContain("Remove")
+      // The question it asks, read from what it draws once opened: it names the organization the person leaves.
+      expect(textOf(removeCell.value(samRow.value))).toContain(
+        "They lose access to Prairie Tools at once. Their account and what they imported stay."
+      )
 
       const change = samRole.props.onChange
       assertDefined(change)

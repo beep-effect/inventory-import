@@ -546,7 +546,7 @@ describe("what is typed, chosen or open", () => {
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
       const [addPerson, activity, upload, uploading, assistant, machine] = yield* Effect.all(
         [
-          Effect.promise(() => import("@inventory/access-web/AddPerson")),
+          Effect.promise(() => import("@inventory/access-web/People/People.atoms")),
           Effect.promise(() => import("../../src/web/pages/ActivityPage.screen.tsx")),
           Effect.promise(() => import("@inventory/catalog-web/UploadStep")),
           Effect.promise(() => import("@inventory/catalog-web/Upload")),

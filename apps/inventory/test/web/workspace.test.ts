@@ -31,7 +31,7 @@ vi.mock("@effect/atom-react", { spy: true })
 // The pages, each by its name: this test is about what is above them.
 vi.mock("@inventory/catalog-web/ImportPage", () => ({ ImportPage: () => "THE IMPORT PAGE" }))
 vi.mock("@inventory/catalog-web/ItemsPage", () => ({ ItemsPage: () => "THE ITEMS PAGE" }))
-vi.mock("@inventory/access-web/People", () => ({ PeoplePage: () => "THE PEOPLE PAGE" }))
+vi.mock("@inventory/access-web/People/PeoplePage.screen", () => ({ PeoplePage: () => "THE PEOPLE PAGE" }))
 vi.mock("@/pages/ActivityPage.screen", () => ({ ActivityPage: () => "THE ACTIVITY PAGE" }))
 
 /** Where this tab's notices for Dana are kept, and one: an import of hers was removed while the tab was away. */

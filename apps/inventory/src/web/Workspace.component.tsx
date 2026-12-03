@@ -81,7 +81,9 @@ const ActivityPage = lazyScreen(
   loadChunk(() => import("@/pages/ActivityPage.screen")).pipe(Effect.map((module) => module.ActivityPage))
 )
 const PeoplePage = lazyScreen(
-  loadChunk(() => import("@inventory/access-web/People")).pipe(Effect.map((module) => module.PeoplePage))
+  loadChunk(() => import("@inventory/access-web/People/PeoplePage.screen")).pipe(
+    Effect.map((module) => module.PeoplePage)
+  )
 )
 
 /**

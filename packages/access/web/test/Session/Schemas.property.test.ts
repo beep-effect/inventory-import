@@ -18,7 +18,8 @@ import { AddPerson } from "@inventory/access-contract/People/People.payload"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { AccessClient } from "@inventory/access-web/Access.runtime"
-import { AddPersonForm } from "@inventory/access-web/AddPerson"
+import { PersonRow } from "@inventory/access-web/People/values/PersonRow.value"
+import { RoleChange } from "@inventory/access-web/People/values/RoleChange.value"
 import { SwitchRefused } from "@inventory/access-web/Session/Session.atoms"
 import { SessionUnreadable } from "@inventory/access-web/Session/Session.runtime"
 import { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
@@ -26,11 +27,11 @@ import { StaleAnotherMember } from "@inventory/access-web/Session/values/StaleAn
 import { StaleNoSession } from "@inventory/access-web/Session/values/StaleNoSession.value"
 import { StalePage } from "@inventory/access-web/Session/values/StalePage.value"
 import { ShownForm, SignInForm, SignInRefused, SignUpFieldRefused, SignUpForm } from "@inventory/access-web/SignInForm"
-import { RoleChange, Row } from "@inventory/access-web/internal/People.atoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
+import { AddPersonForm } from "../../src/People/AddPerson.form.ts"
 import { organizationSlugCodecs } from "../../src/internal/organizationSlug.ts"
 
 // The names of the schemas and of the client's key as each was made before any file moved: a moved or split file keeps
@@ -38,7 +39,7 @@ import { organizationSlugCodecs } from "../../src/internal/organizationSlug.ts"
 describe("the names of the access screens' schemas", () => {
   it("are those each was first made with", () => {
     const named = (schema: S.Top) => S.resolveAnnotations(schema)?.identifier
-    expect(named(Row)).toBe("@beep/inventory/access/web/People/PersonRow")
+    expect(named(PersonRow)).toBe("@beep/inventory/access/web/People/PersonRow")
     expect(named(RoleChange)).toBe("@beep/inventory/access/web/People/RoleChange")
     expect(named(AddPersonForm)).toBe("@beep/inventory/access/web/AddPerson/AddPersonForm")
     expect(named(ShownForm)).toBe("@beep/inventory/access/web/SignIn/ShownForm")
@@ -62,12 +63,14 @@ describe("the names of the access screens' schemas", () => {
 })
 
 it("generates valid People rows and role changes", () => {
-  new TestSchema.Asserts(Row).arbitrary().verifyGeneration()
+  new TestSchema.Asserts(PersonRow).arbitrary().verifyGeneration()
   new TestSchema.Asserts(RoleChange).arbitrary().verifyGeneration()
 })
 
 it("documents the pending role write and the selected role", () => {
-  expect(S.resolveAnnotationsKey(Row.fields.saving)?.description).toBe("Whether this row's role write is pending.")
+  expect(S.resolveAnnotationsKey(PersonRow.fields.saving)?.description).toBe(
+    "Whether this row's role write is pending."
+  )
   expect(S.resolveAnnotationsKey(RoleChange.fields.role)?.description).toBe("The new role selected for the write.")
 })
 

@@ -183,6 +183,64 @@ true of main today; what the last builder compares is that each of these stays w
 
    Run after the part: access-web's type-check and tests (196), the app's type-check and fast tests (48 files, then
    237 tests with the two new cases), `fallow architecture --cycles`, `check:changed` (83 tasks, the laws among them).
+5. **People/.** Git renames: `internal/People.atoms.ts` is `People/People.atoms.ts` (R073), `AddPerson.form.ts` is
+   `People/AddPerson.form.ts` (R092), and the tests `People.test.ts` and `AddPerson.form.test.ts` are under
+   `test/People/` (R097, R098). `People.screen.tsx` (344 lines) was moved to `People/PeoplePage.screen.tsx` and cut
+   down there; git counts it a deletion and an addition, so where each piece went:
+   - `People/PeoplePage.screen.tsx`: `PeoplePage` alone, as before (the app reads `module.PeoplePage`).
+   - `People/AddPerson.component.tsx`: `AddPersonDialog`, now exported (the screen is another file); `AddPersonFields`
+     and `pressAddPerson` private, as before.
+   - `People/PeopleTable.component.tsx`: the five cells, each an exported component with its own props type:
+     `PeopleTableNameCell` (`{ person, you }`), `PeopleTableEmailCell` and `PeopleTableJoinedCell` (each takes its
+     row), `PeopleTableRoleCell` (`{ person, saving, admin, onRole }`) and `PeopleTableRemoveCell`
+     (`{ person, actor, onRemove }`, `actor` an `Option<Member>`, its `O.match` unchanged, as the critic asked).
+     `roles` stays a private constant. The cells import nothing of the atoms: a role chosen and a removal confirmed are
+     callbacks.
+   - `People/PeopleTable.atoms.ts`: `peopleColumns`, the `Atom.readable` that reads the signed-in `actor`, and calls
+     each cell as a plain function (`PeopleTableRoleCell({ person, saving, admin, onRole })`,
+     `O.some(PeopleTableEmailCell)`), each returning what the inline cell returned before (an element, or a string).
+   - `People/People.rules.ts`: `roleChoice`.
+   - `People/People.atoms.ts`: `people`, `setRole`, `remove`, `changeRole`, `peopleRows`, and `addOpen`, which left the
+     form with its name and its `ofMember(() => false)` builder; `savingRoles` and `sendRoleChange` private. It imports
+     no Session file and no component, so the graphs of the form and its test keep their shape.
+   - `People/values/PersonRow.value.ts` (`PersonRow`, which was the class `Row` with an alias `PersonRow`; its
+     identifier was already `PersonRow`) and `People/values/RoleChange.value.ts`, both under `create("People")`.
+   - `People/AddPerson.form.ts` imports `addOpen` from `./People.atoms.ts`.
+
+   The `./People` and `./AddPerson` keys went; `beep.modules` is `["Access", "AuditEvents", "People", "Session"]`.
+   Readers rewritten: the app's `Preload.browser.ts:54` and `Workspace.component.tsx:84` (both dynamic imports, now
+   `@inventory/access-web/People/PeoplePage.screen`), the `vi.mock` of `workspace.test.ts:34` (the same key), and
+   `session.test.ts:549`, whose `addOpen` is now read from `@inventory/access-web/People/People.atoms`. Access tests:
+   `People.test.ts` (5 lines to 5: the atoms, the screen, the row by its value key, and the form by relative path,
+   the form kind being closed), `AddPerson.form.test.ts` (3 lines to 3) and `Schemas.property.test.ts` (`Row` is
+   `PersonRow`, read with `RoleChange` by their value keys; `AddPersonForm` by relative path). The CLI's test strings,
+   in the same commit: `test/support/rootSources.ts` (`peopleScreenSource` is `addPersonSource`, the dialog's file),
+   `UiComponents.test.ts` (the file now gives `AddPersonDialog`, exported, and `AddPersonFields`, private) and
+   `turbo.json`'s input. The generated drift test `test/Encoded.types.test.ts` (git-ignored) was written again with
+   `laws encoded --write`: the stale one named the old keys, and the type-check then read the primary clone's files.
+
+   Lines fallen: atom-builds `People.screen.tsx` 1 (7 to 6); block-files `internal/People.atoms.ts` 1 (4 to 3);
+   component-names `People.screen.tsx` 3 (4 to 1); module-folders 4 (`AddPerson.form.ts`, `People.screen.tsx` and
+   the two tests; 7 to 3); pattern-keys 2 (4 to 2). Carried in `defaults-baseline.json`, by hand: `People.screen.tsx`
+   `[3, 0, 0, 0]` is `People/PeopleTable.atoms.ts` `{ "held": [2, 0, 0, 0], "from": [...People.screen.tsx] }` (the
+   email column's value and title) and `People/PeopleTable.component.tsx` `{ "held": [1, 0, 0, 0], "from": [...] }`
+   (the email cell's `NotSet`); `internal/People.atoms.ts` `[1, 0, 0, 0]` follows the rename as a plain number to
+   `People/People.atoms.ts` (`peopleRows`' `O.match`).
+
+   Proven by breaking once:
+   - `workspace.test.ts`'s `vi.mock` naming `People/People.atoms` instead of `People/PeoplePage.screen`: 1 of 3 failed.
+   - `People.test.ts`'s `vi.mock` naming `Session/Session.runtime`: 3 of 7 failed (the columns' atom now reads the
+     mocked `actor`).
+   - The cells: only the role box's `disabled` was tested (1 failed when it was `false`). So `People.test.ts` now
+     draws the name cell ("Dana Whitfield (you)" on the signed-in admin's row, the bare name on another), the email
+     cell ("Not set", and the email), the joined cell ("Not set"), and reads the Remove question's words ("They lose
+     access to Prairie Tools at once. ..."). Each broken once: the organization's name for the member's name, 1
+     failed; "(you)" spelled "(me)", 2 failed; the `you` test turned round, 2 failed; the email cell's and the joined
+     cell's `NotSet` each drawn as empty text, 2 failed each.
+
+   Run after the part: the 15 laws, access-web's type-check, lint (both profiles) and tests (196), the app's tests
+   under `test/web` (89), the CLI's `UiComponents.test.ts`, `fallow architecture --cycles` (no cycle),
+   `check:changed`.
 
 ## Not checked, and what differs from the plan (parts 0 to 4)
 

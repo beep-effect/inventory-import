@@ -37,7 +37,15 @@
       "held": [1, 0, 0, 0],
       "from": ["packages/access/web/src/AuditEvents.screen.tsx"]
     },
-    "packages/access/web/src/People.screen.tsx": [3, 0, 0, 0],
+    "packages/access/web/src/People/People.atoms.ts": [1, 0, 0, 0],
+    "packages/access/web/src/People/PeopleTable.atoms.ts": {
+      "held": [2, 0, 0, 0],
+      "from": ["packages/access/web/src/People.screen.tsx"]
+    },
+    "packages/access/web/src/People/PeopleTable.component.tsx": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/access/web/src/People.screen.tsx"]
+    },
     "packages/access/web/src/Session/Session.atoms.ts": {
       "held": [1, 0, 0, 0],
       "from": ["packages/access/web/src/Session.atoms.ts"]
@@ -46,7 +54,6 @@
       "held": [2, 0, 0, 0],
       "from": ["packages/access/web/src/Session.atoms.ts"]
     },
-    "packages/access/web/src/internal/People.atoms.ts": [1, 0, 0, 0],
     "packages/access/web/src/internal/authWords.ts": [1, 0, 0, 0],
     "packages/access/web/test/Session/Session.storedKeys.test.ts": [2, 0, 0, 0],
     "packages/catalog/contract/src/Import/Press.payload.ts": [1, 0, 0, 0],

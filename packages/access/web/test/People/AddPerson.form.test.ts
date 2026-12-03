@@ -38,10 +38,8 @@ import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPe
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
-import type { AddPersonForm } from "@inventory/access-web/AddPerson"
-import { addOpen, addPersonForm, emailMissing, emailRefused, roleRefused } from "@inventory/access-web/AddPerson"
 import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
-import { people } from "@inventory/access-web/internal/People.atoms"
+import { addOpen, people } from "@inventory/access-web/People/People.atoms"
 import { notSentElsewhere } from "@inventory/client/Member.runtime"
 import { sayError } from "@inventory/client/SayError.rules"
 import { installFailureReporting } from "@inventory/client/SayError.runtime"
@@ -54,7 +52,9 @@ import { ActivityId, MemberId, OrganizationId, TraceId, referenceHeader } from "
 import { Invariant } from "@inventory/kernel/Invariant"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { accessRegistry, mount } from "./Fixtures.ts"
+import type { AddPersonForm } from "../../src/People/AddPerson.form.ts"
+import { addPersonForm, emailMissing, emailRefused, roleRefused } from "../../src/People/AddPerson.form.ts"
+import { accessRegistry, mount } from "../Fixtures.ts"
 
 const success = vi.hoisted(() => vi.fn())
 vi.mock("sonner", () => ({ toast: { success } }))

@@ -16,9 +16,7 @@
     "./*.value": "./src/*.value.ts",
     "./*.browser": "./src/*.browser.ts",
     "./SignIn": "./src/SignIn.screen.tsx",
-    "./SignInForm": "./src/SignIn.form.ts",
-    "./People": "./src/People.screen.tsx",
-    "./AddPerson": "./src/AddPerson.form.ts"
+    "./SignInForm": "./src/SignIn.form.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json",
@@ -60,6 +58,7 @@
     "modules": [
       "Access",
       "AuditEvents",
+      "People",
       "Session"
     ]
   }

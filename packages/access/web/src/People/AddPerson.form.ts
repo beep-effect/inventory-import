@@ -21,15 +21,15 @@ import type { AddPersonProblem } from "@inventory/access-contract/People/values/
 import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
 import { outlivesThePage } from "@inventory/client/Api.runtime"
-import { ofMember } from "@inventory/client/Member.atoms"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import { Role } from "@inventory/kernel/Role"
 
-import { accessKeys } from "./Access.data.ts"
-import type { AccessApiClient } from "./Access.runtime.ts"
-import { accessApi } from "./Access.runtime.ts"
-import { accessForms } from "./Access/AccessForms.runtime.ts"
-import { $AccessWebId } from "./internal/identity.ts"
+import { accessKeys } from "../Access.data.ts"
+import type { AccessApiClient } from "../Access.runtime.ts"
+import { accessApi } from "../Access.runtime.ts"
+import { accessForms } from "../Access/AccessForms.runtime.ts"
+import { $AccessWebId } from "../internal/identity.ts"
+import { addOpen } from "./People.atoms.ts"
 
 const $I = $AccessWebId.create("AddPerson")
 
@@ -88,9 +88,6 @@ export declare namespace AddPersonForm {
     readonly role: Role.Encoded
   }
 }
-
-/** Whether the Add person dialog is open: the signed-in member's, as everything they open is. */
-export const addOpen = ofMember(() => false)
 
 /**
  * Adding a person, as the people endpoint is asked. Who is in the organization and the audit trail change, so both

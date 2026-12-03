@@ -1,5 +1,6 @@
 /**
- * The People list and the optimistic role changes and removals it shows while the server answers.
+ * The People list, the optimistic role changes and removals it shows while the server answers, and whether the Add
+ * person dialog is open.
  *
  * @packageDocumentation
  */
@@ -9,7 +10,6 @@ import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -17,37 +17,18 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { outlivesThePage } from "@inventory/client/Api.runtime"
+import { ofMember } from "@inventory/client/Member.atoms"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import { optimisticWrite, shown } from "@inventory/client/Optimistic.atoms"
 import { optimisticChange } from "@inventory/client/Optimistic.rules"
 import type { MemberId } from "@inventory/kernel/Ids"
-import { Role } from "@inventory/kernel/Role"
+import type { Role } from "@inventory/kernel/Role"
 
 import { accessKeys } from "../Access.data.ts"
 import type { AccessApiClient, AccessClient } from "../Access.runtime.ts"
 import { accessApi } from "../Access.runtime.ts"
-import { $AccessWebId } from "./identity.ts"
-
-const $I = $AccessWebId.create("People")
-
-/** A person as the table shows them: with whether their role is being saved. */
-export class Row extends S.Opaque<Row, { readonly brand: unique symbol }>()(
-  S.Struct({
-    person: Person,
-    saving: S.Boolean.pipe(S.annotateKey({ description: "Whether this row's role write is pending." }))
-  }).pipe($I.annoteSchema("PersonRow", { description: "A person and whether their role is being saved." }))
-) {}
-
-/** The encoded table row. */
-export declare namespace Row {
-  export interface Encoded {
-    readonly person: Person.Encoded
-    readonly saving: boolean
-  }
-}
-
-/** A member and the saving state displayed beside their role. */
-export type PersonRow = Row
+import { PersonRow } from "./values/PersonRow.value.ts"
+import { RoleChange } from "./values/RoleChange.value.ts"
 
 /** The people of the organization, as the server has them, with each optimistic change on top while it is saved. */
 export const people = shown(
@@ -56,22 +37,6 @@ export const people = shown(
 
 /** The people whose role is on its way to the server: their row shows the new role, and waits for it. */
 const savingRoles = Atom.make(HashSet.empty<MemberId>())
-
-/** A role change the person made on one row. */
-export class RoleChange extends S.Opaque<RoleChange, { readonly brand: unique symbol }>()(
-  S.Struct({
-    person: Person,
-    role: Role.pipe(S.annotateKey({ description: "The new role selected for the write." }))
-  }).pipe($I.annoteSchema("RoleChange", { description: "The role chosen for one person." }))
-) {}
-
-/** The encoded selection of a new role. */
-export declare namespace RoleChange {
-  export interface Encoded {
-    readonly person: Person.Encoded
-    readonly role: Role.Encoded
-  }
-}
 
 /** What sending a role change can fail with: whatever the client's `setRole` fails with. */
 type RoleChangeFailure = Effect.Error<ReturnType<AccessApiClient["people"]["setRole"]>> | NotSentElsewhere
@@ -134,6 +99,9 @@ export const changeRole =
 export const peopleRows = Atom.readable((get): ReadonlyArray<PersonRow> => {
   const saving = get(savingRoles)
   return A.map(O.match(AsyncResult.value(get(people)), { onNone: A.empty<Person>, onSome: identity }), (person) =>
-    Row.make({ person, saving: HashSet.has(saving, person.memberId) })
+    PersonRow.make({ person, saving: HashSet.has(saving, person.memberId) })
   )
 })
+
+/** Whether the Add person dialog is open: the signed-in member's, as everything they open is. */
+export const addOpen = ofMember(() => false)
