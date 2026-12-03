@@ -3,6 +3,14 @@ type: Decision
 title: "A person's time zone is stored on the user, with the browser's zone as the fallback"
 date: 2026-12-03
 state: answered
+chose: benjamin
+asked: dialog
+options:
+  - "On the user, browser as fallback"
+  - "The organization's zone"
+  - "Optional, UTC when unknown"
+recommended: "On the user, browser as fallback"
+answer: "On the user, browser as fallback"
 reversal: "Make the reader's zone optional and show a date with no zone in UTC, the zone written out."
 ---
 

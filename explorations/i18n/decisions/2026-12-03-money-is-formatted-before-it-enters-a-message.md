@@ -3,6 +3,14 @@ type: Decision
 title: "Money is formatted by Formatters before it enters a message, never by a MessageFormat 2 function"
 date: 2026-12-03
 state: answered
+chose: benjamin
+asked: dialog
+options:
+  - "Formatted first, as text"
+  - "Our own `:money` function"
+  - "Keep `:currency`, round to cents"
+recommended: "Formatted first, as text"
+answer: "Formatted first, as text"
 supersedes:
   - "explorations/i18n/decisions/2026-12-03-catalogs-are-messageformat-2#plurals and money inside the message"
 reversal: "Register a custom `:money` function in Words, backed by Formatters.money, and let catalogs use it."
