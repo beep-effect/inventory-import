@@ -102,7 +102,7 @@ export const AGroupsUndoIsMadeOnEveryChange: Rule = ({ before, command }) =>
  * @since 0.0.0
  */
 export const AGroupIsTakenBackOnce: Rule = ({ before }) =>
-  GroupState.guards.Decided(before.group) && ActStanding.guards.inForce(before.group.standing)
+  GroupState.guards.Decided(before.group) && ActStanding.guards.InForce(before.group.standing)
 
 /**
  * A group's undo does not reach past a confirm that stands: the group was recorded after it.
@@ -135,7 +135,7 @@ export const AGroupsUndoIsOneChange: Rule = ({ before, after }) =>
 export const AndTheGroupSaysWhen: Rule = ({ after }) =>
   !ImportState.guards.Open(after.life)
   || !GroupState.guards.Decided(after.group)
-  || (ActStanding.guards.undone(after.group.standing) && after.group.standing.at === after.life.changes)
+  || (ActStanding.guards.Undone(after.group.standing) && after.group.standing.at === after.life.changes)
 
 /**
  * The import holds the undo as its last act on a group: `lastGroup` is the change it counted last.
@@ -171,9 +171,9 @@ export const NobodyUndoesAnotherPersonsGroup: Asked = Effect.fn("UndoingGroup.No
     if (
       !GroupState.guards.Decided(before.group)
       || !GroupState.guards.Decided(after.group)
-      || (ActStanding.guards.inForce(before.group.standing) && ActStanding.guards.inForce(after.group.standing))
-      || (ActStanding.guards.undone(before.group.standing)
-        && ActStanding.guards.undone(after.group.standing)
+      || (ActStanding.guards.InForce(before.group.standing) && ActStanding.guards.InForce(after.group.standing))
+      || (ActStanding.guards.Undone(before.group.standing)
+        && ActStanding.guards.Undone(after.group.standing)
         && after.group.standing.at === before.group.standing.at)
     ) {
       return true

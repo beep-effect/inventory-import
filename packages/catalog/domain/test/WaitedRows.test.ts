@@ -217,7 +217,7 @@ describe("a row that waited", () => {
         yield* marcusSaves({ set: { "row-4": { out: true } } })
         const saved = yield* danaSaves({
           on: view.revision,
-          set: { "row-4": { edits: { name: "Hemp Rope 10m" } }, "row-5": { out: true }, "row-2": { stored: "keep" } },
+          set: { "row-4": { edits: { name: "Hemp Rope 10m" } }, "row-5": { out: true }, "row-2": { stored: "Keep" } },
           over: { "row-4": [O.none()], "row-5": [O.none()] }
         })
         expect([named(saved.decidedSince), saved.changed, saved.revision]).toEqual([
@@ -226,7 +226,7 @@ describe("a row that waited", () => {
           view.revision + 2
         ])
         const now = yield* stored(["row-4", "row-5", "row-2"])
-        expect(now).toEqual([some({ out: true }), some({ out: true }), some({ stored: "keep" })])
+        expect(now).toEqual([some({ out: true }), some({ out: true }), some({ stored: "Keep" })])
       })
     )
 
@@ -361,7 +361,7 @@ describe("a row that waited", () => {
         const { view, danaSaves, stored } = yield* seeded
         const save: (typeof Save)["~type.make.in"] = {
           on: view.revision,
-          set: { "row-4": { out: true }, "row-2": { stored: "replace" } },
+          set: { "row-4": { out: true }, "row-2": { stored: "Replace" } },
           over: { "row-4": [O.none()], "row-2": [O.none()] }
         }
         const first = yield* danaSaves(save)
@@ -371,7 +371,7 @@ describe("a row that waited", () => {
           { revision: first.revision, changed: false, notApplied: [], decidedSince: [] }
         ])
         const now = yield* stored(["row-4", "row-2"])
-        expect(now).toEqual([some({ out: true }), some({ stored: "replace" })])
+        expect(now).toEqual([some({ out: true }), some({ stored: "Replace" })])
       })
     )
 
@@ -504,13 +504,13 @@ describe("a row that waited across a match", () => {
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { marcusSaves, danaSaves, matched, stored } = yield* seeded
-        const replaced = yield* marcusSaves({ set: { "row-2": { stored: "replace" } } })
+        const replaced = yield* marcusSaves({ set: { "row-2": { stored: "Replace" } } })
         yield* matched("sku", "Alt code")
         const before = yield* stored(["row-2"])
         expect(before).toEqual([some({})])
         const saved = yield* danaSaves({
           on: replaced.revision,
-          set: { "row-2": { stored: "replace", edits: { name: "Crate" } } },
+          set: { "row-2": { stored: "Replace", edits: { name: "Crate" } } },
           over: { "row-2": [O.some({ stored: "replace" })] }
         })
         expect([saved.decidedSince, saved.notApplied]).toEqual([[], [{ rowId: "row-2", field: "sku", kind: "stored" }]])
@@ -539,7 +539,7 @@ describe("a row that waited across a match", () => {
       > {
         const { marcusSaves, danaSaves, matched, stored } = yield* seeded
         const replaced = yield* marcusSaves({
-          set: { "row-2": { stored: "replace" }, "row-3": { stored: "replace", accepted: ["unitCost"] } }
+          set: { "row-2": { stored: "Replace" }, "row-3": { stored: "Replace", accepted: ["unitCost"] } }
         })
         yield* matched("unitCost", "Net cost")
         // Row 3 compares otherwise: the match took its Replace and its accept. Row 2 compares the same: its Replace
@@ -580,7 +580,7 @@ describe("a row that waited across a match", () => {
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { marcusSaves, danaSaves, matched, stored } = yield* seeded
-        const replaced = yield* marcusSaves({ set: { "row-3": { stored: "replace", edits: { name: "Bolt" } } } })
+        const replaced = yield* marcusSaves({ set: { "row-3": { stored: "Replace", edits: { name: "Bolt" } } } })
         yield* matched("unitCost", "Net cost")
         const saved = yield* danaSaves({
           on: replaced.revision,
@@ -656,9 +656,9 @@ const sackStock = tableOf(
   ],
   "sack-stock.csv"
 )
-const mine = { stored: "replace", edits: { name: "Sack" } } satisfies RowDecisionFlags.Encoded
+const mine = { stored: "Replace", edits: { name: "Sack" } } satisfies RowDecisionFlags.Encoded
 /** A Replace with an accept of the cost: a match of the cost takes the accept in any case, the Replace only on row 2. */
-const both = { stored: "replace", accepted: ["unitCost"] } satisfies RowDecisionFlags.Encoded
+const both = { stored: "Replace", accepted: ["unitCost"] } satisfies RowDecisionFlags.Encoded
 
 /** Another import that stocks the sack, confirmed by Marcus; `takeBack` takes it back again. */
 const stockSack = Effect.gen(function* () {
@@ -833,7 +833,7 @@ describe("a row that waited across a match, and the items since", () => {
     })
   )
 
-  const keepSack = { stored: "keep", edits: { name: "Sack" } } satisfies RowDecisionFlags.Encoded
+  const keepSack = { stored: "Keep", edits: { name: "Sack" } } satisfies RowDecisionFlags.Encoded
 
   alone(
     "a colleague's Keep-stored the match took back reads as hers did: named with his, not written",
@@ -1120,7 +1120,7 @@ describe("a row that waited across a match, and the items since", () => {
     yield* seeded.danaSaves({ on: seeded.view.revision, set: { "row-2": mine, "row-3": both } })
     yield* seeded.matched("unitCost", "Net cost")
     const left = yield* seeded.stored(["row-2", "row-3"])
-    expect(left).toEqual([some({ edits: { name: "Sack" } }), some({ stored: "replace" })])
+    expect(left).toEqual([some({ edits: { name: "Sack" } }), some({ stored: "Replace" })])
     return seeded
   })
   const waitedOver = (seeded: Effect.Success<typeof seededSacks>) =>
@@ -1190,10 +1190,10 @@ describe("a row that waited across a match, and the items since", () => {
       const saved = yield* waitedOver(seeded)
       expect(named(saved.decidedSince)).toEqual([
         ["row-2", some({ edits: { name: "Sack" } })],
-        ["row-3", some({ stored: "replace" })]
+        ["row-3", some({ stored: "Replace" })]
       ])
       const now = yield* seeded.stored(["row-2", "row-3"])
-      expect(now).toEqual([some({ edits: { name: "Sack" } }), some({ stored: "replace" })])
+      expect(now).toEqual([some({ edits: { name: "Sack" } }), some({ stored: "Replace" })])
     })
   )
 
@@ -1244,7 +1244,7 @@ describe("a row that waited across a match, and the items since", () => {
         }
       })
       const match = yield* matched("unitCost", "Net cost")
-      const entry = A.findFirst(match.takenBack, (one) => one.kind === "stored")
+      const entry = A.findFirst(match.takenBack, (one) => one.kind === "Stored")
       expect(O.map(entry, ({ count, rows }) => [count, rows.length, A.some(rows, (row) => row === last)])).toEqual(
         O.some([takenBackRowsNamed + 1, takenBackRowsNamed, false])
       )
@@ -1259,10 +1259,10 @@ describe("a row that waited across a match, and the items since", () => {
       })
       expect(named(saved.decidedSince)).toEqual([
         [last, O.none()],
-        [standing, some({ stored: "replace" })]
+        [standing, some({ stored: "Replace" })]
       ])
       const now = yield* stored(["row-2", last, standing])
-      expect(now).toEqual([some({ out: true }), some({}), some({ stored: "replace" })])
+      expect(now).toEqual([some({ out: true }), some({}), some({ stored: "Replace" })])
     })
   )
 })
@@ -1302,7 +1302,7 @@ describe("a row of hers past those a match's entry names by row: the known limit
         })
         const mine = yield* danaSaves({ on: view.revision + 1, set: { [hers]: accept } })
         const match = yield* matched("unitCost", "Net cost")
-        const entry = A.findFirst(match.takenBack, (one) => one.kind === "accept")
+        const entry = A.findFirst(match.takenBack, (one) => one.kind === "Accept")
         expect(
           O.map(entry, ({ count, rows }) => [
             count,
@@ -1475,11 +1475,11 @@ describe("what lands between a save's comparison and its write", () => {
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { params, marcusSaves, matched, stored } = yield* seeded
-        const replaced = yield* marcusSaves({ set: { "row-2": { stored: "replace" } } })
+        const replaced = yield* marcusSaves({ set: { "row-2": { stored: "Replace" } } })
         const { imports, tries } = yield* windowed(Effect.orDie(matched("sku", "Alt code")), 1)
         const saved = yield* people(imports, params.id).danaSaves({
           on: replaced.revision,
-          set: { "row-2": { stored: "replace", edits: { name: "Crate" } } },
+          set: { "row-2": { stored: "Replace", edits: { name: "Crate" } } },
           over: { "row-2": [O.some({ stored: "replace" })] }
         })
         expect([MutableRef.get(tries), saved.decidedSince, saved.notApplied]).toEqual([
@@ -1761,7 +1761,7 @@ describe("what a save with rows that waited costs", () => {
           const view = yield* stage(tableOf(lines, "costed.csv")).pipe(as(marcus))
           const ids = A.makeBy(rows, (index) => `row-${index + 2}`)
           const replaced = yield* people(plain, view.id).marcusSaves({
-            set: R.fromEntries(A.map(ids, (id) => [id, { stored: "replace" }] as const))
+            set: R.fromEntries(A.map(ids, (id) => [id, { stored: "Replace" }] as const))
           })
           yield* people(plain, view.id).matched("unitCost", "Net cost")
           // What every decision named below is as the match left it: each row's name, and nothing of the cost.
@@ -1797,7 +1797,7 @@ describe("what a save with rows that waited costs", () => {
             MutableRef.set(read, 0)
             yield* people(imports, view.id).danaSaves({
               on: replaced.revision,
-              set: R.fromEntries(A.map(ids, (id) => [id, { stored: "replace", edits: { name: "Sack" } }] as const)),
+              set: R.fromEntries(A.map(ids, (id) => [id, { stored: "Replace", edits: { name: "Sack" } }] as const)),
               over: R.fromEntries(A.map(ids, (id) => [id, A.map(A.take(variants, named), O.some)] as const))
             })
             return MutableRef.get(read) / rows

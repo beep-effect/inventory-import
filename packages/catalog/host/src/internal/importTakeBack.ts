@@ -119,7 +119,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
       const restored = sql`(SELECT COALESCE(SUM(restored), 0) FROM importBatch
           WHERE organizationId = ${r.org} AND takeBackId = ${r.takeBack})`
       return sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
-          SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'Took back an import',
+          SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'TookBackAnImport',
             ${r.fileName} || ': removed ' || ${removed} || CASE WHEN ${removed} = 1 THEN ' item' ELSE ' items' END
               || CASE WHEN ${restored} = 0 THEN ''
                 WHEN ${restored} = 1 THEN ', restored 1 item it had replaced'
@@ -188,7 +188,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
     ): Effect.Effect<TookBack, StorageUnavailable, R> => {
       const asked = { "import.id": write.draft, "import.take_back.confirms": write.confirms.length } as const
       return effect.pipe(
-        storageRefused({ step: "Imports.takeBack", during: "write" }),
+        storageRefused({ step: "Imports.takeBack", during: "Write" }),
         Span.before(asked),
         Span.after((done) => ({ "import.result": done.kind })),
         Effect.tap((done) =>
@@ -275,7 +275,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
           Order.mapInput(DateTime.Order, (event: ImportEvent) => event.at)
         )
       },
-      storageRefused({ step: "Imports.history", during: "read" })
+      storageRefused({ step: "Imports.history", during: "Read" })
     )
   )
 
@@ -395,7 +395,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
         ])
         return yield* stateOf({ confirms, removable, restorable, changed, kept })
       },
-      storageRefused({ step: "Imports.takeBackState", during: "read" })
+      storageRefused({ step: "Imports.takeBackState", during: "Read" })
     )
   )
 
@@ -410,7 +410,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
           onSome: Effect.succeed
         })
       },
-      storageRefused({ step: "Imports.takeBackCounts", during: "read" })
+      storageRefused({ step: "Imports.takeBackCounts", during: "Read" })
     )
   )
 
@@ -436,7 +436,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
         })
         return TakeBackPreviewRead.fromState({ state, counts: split })
       },
-      storageRefused({ step: "Imports.takeBackPreview", during: "read" })
+      storageRefused({ step: "Imports.takeBackPreview", during: "Read" })
     )
   )
 

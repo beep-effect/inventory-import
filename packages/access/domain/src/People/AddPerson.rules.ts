@@ -18,7 +18,7 @@ import type { DisplayName } from "@inventory/kernel/Text"
  */
 export const noAccount = (email: AccountEmail): AddPersonProblem =>
   AddPersonProblem.make({
-    kind: "noAccount",
+    kind: "NoAccount",
     problem: `Nobody has signed up with ${email} yet.`,
     todo: "Ask them to create an account, then add them here."
   })
@@ -34,7 +34,7 @@ export const alreadyMember = (found: {
   readonly organization: DisplayName
 }): AddPersonProblem =>
   AddPersonProblem.make({
-    kind: "alreadyMember",
+    kind: "AlreadyMember",
     problem: O.match(found.existing, {
       onNone: () => `${found.name} is already in ${found.organization}.`,
       onSome: (person) =>

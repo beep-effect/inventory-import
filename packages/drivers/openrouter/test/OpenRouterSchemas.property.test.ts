@@ -81,10 +81,10 @@ describe("a trouble", () => {
   it.effect(
     "is the kind and the retry that ModelUnavailable carries, on the same wire",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const busy = Trouble.make({ trouble: "busy", retryable: true })
-      yield* new TestSchema.Asserts(Trouble).decoding().succeedEffect({ trouble: "busy", retryable: true }, busy)
+      const busy = Trouble.make({ trouble: "Busy", retryable: true })
+      yield* new TestSchema.Asserts(Trouble).decoding().succeedEffect({ trouble: "Busy", retryable: true }, busy)
       const wire = yield* S.encodeEffect(ModelUnavailable)(ModelUnavailable.make(busy))
-      expect(wire).toMatchObject({ trouble: "busy", retryable: true })
+      expect(wire).toMatchObject({ trouble: "Busy", retryable: true })
     })
   )
 })
@@ -189,19 +189,19 @@ describe("answered model usage", () => {
 })
 
 it("describes the fallback list and its elements in each enabled case", () => {
-  for (const field of [ModelAccess.cases.on.fields.fallbackModels, ModelStatus.cases.on.fields.fallbackModels]) {
+  for (const field of [ModelAccess.cases.On.fields.fallbackModels, ModelStatus.cases.On.fields.fallbackModels]) {
     expect(S.resolveAnnotationsKey(field)?.description).toBe("OpenRouter's in-call fallback list")
     expect(S.resolveAnnotationsKey(field.value)?.description).toBe("One fallback vendor/model id")
   }
 })
 
 it("describes each access and status case as a union member", () => {
-  expect(S.resolveAnnotationsKey(ModelAccess.cases.on)?.description).toBe(
+  expect(S.resolveAnnotationsKey(ModelAccess.cases.On)?.description).toBe(
     "AI is on: the key, the model and its fallbacks"
   )
-  expect(S.resolveAnnotationsKey(ModelAccess.cases.off)?.description).toBe("AI is off, and why")
-  expect(S.resolveAnnotationsKey(ModelStatus.cases.on)?.description).toBe("AI is on: the model and its fallbacks")
-  expect(S.resolveAnnotationsKey(ModelStatus.cases.off)?.description).toBe("AI is off, and why")
+  expect(S.resolveAnnotationsKey(ModelAccess.cases.Off)?.description).toBe("AI is off, and why")
+  expect(S.resolveAnnotationsKey(ModelStatus.cases.On)?.description).toBe("AI is on: the model and its fallbacks")
+  expect(S.resolveAnnotationsKey(ModelStatus.cases.Off)?.description).toBe("AI is off, and why")
 })
 
 it("supplies each access and status discriminator on construction and requires it on the wire", () => {
@@ -209,15 +209,15 @@ it("supplies each access and status discriminator on construction and requires i
   const fallbackModels = ["test/fallback"]
   const apiKey = Redacted.make("test-key")
   const on = { model: ModelId.make(model), fallbackModels: [ModelId.make("test/fallback")] }
-  const off = { model: on.model, why: "noKey" } as const
-  expect(ModelAccess.cases.on.make({ ...on, apiKey }).kind).toBe("on")
-  expect(ModelAccess.cases.off.make(off).kind).toBe("off")
-  expect(ModelStatus.cases.on.make(on).kind).toBe("on")
-  expect(ModelStatus.cases.off.make(off).kind).toBe("off")
-  assertNone(S.decodeUnknownOption(ModelAccess.cases.on)({ model, fallbackModels, apiKey }))
-  assertNone(S.decodeUnknownOption(ModelAccess.cases.off)({ model, why: "noKey" }))
-  assertNone(S.decodeUnknownOption(ModelStatus.cases.on)({ model, fallbackModels }))
-  assertNone(S.decodeUnknownOption(ModelStatus.cases.off)({ model, why: "noKey" }))
+  const off = { model: on.model, why: "NoKey" } as const
+  expect(ModelAccess.cases.On.make({ ...on, apiKey }).kind).toBe("On")
+  expect(ModelAccess.cases.Off.make(off).kind).toBe("Off")
+  expect(ModelStatus.cases.On.make(on).kind).toBe("On")
+  expect(ModelStatus.cases.Off.make(off).kind).toBe("Off")
+  assertNone(S.decodeUnknownOption(ModelAccess.cases.On)({ model, fallbackModels, apiKey }))
+  assertNone(S.decodeUnknownOption(ModelAccess.cases.Off)({ model, why: "NoKey" }))
+  assertNone(S.decodeUnknownOption(ModelStatus.cases.On)({ model, fallbackModels }))
+  assertNone(S.decodeUnknownOption(ModelStatus.cases.Off)({ model, why: "NoKey" }))
 })
 
 it("decodes an empty or whitespace-only API key to no key, so AI is off, and never builds settings holding one", () => {
@@ -228,7 +228,7 @@ it("decodes an empty or whitespace-only API key to no key, so AI is off, and nev
     const decoded = S.decodeOption(OpenRouterSettings)({ model, apiKey })
     assertSome(decoded, OpenRouterSettings.make({ model }))
     expect(O.map(decoded, (settings) => modelStatusOf(modelAccessOf(settings)))).toEqual(
-      O.some({ kind: "off", model, why: "noKey" })
+      O.some({ kind: "Off", model, why: "NoKey" })
     )
   }
 })
@@ -246,14 +246,14 @@ it("projects access to status with the same models and off reasons", () => {
   const apiKey = O.some(Redacted.make("test-key"))
 
   const on = modelStatusOf(modelAccessOf(OpenRouterSettings.make({ model, fallbackModels, apiKey })))
-  expect(on).toEqual({ kind: "on", model, fallbackModels })
+  expect(on).toEqual({ kind: "On", model, fallbackModels })
   expect(on).not.toHaveProperty("apiKey")
 
   const noKey = modelStatusOf(modelAccessOf(OpenRouterSettings.make({ model })))
-  expect(noKey).toEqual({ kind: "off", model, why: "noKey" })
+  expect(noKey).toEqual({ kind: "Off", model, why: "NoKey" })
 
   const disabled = modelStatusOf(modelAccessOf(OpenRouterSettings.make({ model, apiKey, enabled: false })))
-  expect(disabled).toEqual({ kind: "off", model, why: "disabled" })
+  expect(disabled).toEqual({ kind: "Off", model, why: "Disabled" })
 })
 
 it("refuses an infinite attempt timeout or deadline, and the refusal names the setting", () => {

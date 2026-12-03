@@ -110,7 +110,7 @@ const changes = catalogModel.watched((client, id: ImportId) => client.ImportActs
 
 type Queue = ReadonlyArray<ReviewActEntry>
 /** An entry the model refused: held for a choice, or not saved. */
-const isRefused = ReviewActEntry.isAnyOf([ReviewActState.Enum.held, ReviewActState.Enum.notSaved])
+const isRefused = ReviewActEntry.isAnyOf([ReviewActState.Enum.Held, ReviewActState.Enum.NotSaved])
 const empty: Queue = []
 const tabQueue = perKey((_key: string) => Atom.make<O.Option<Queue>>(O.none()).pipe(Atom.keepAlive))
 const queueLock = perKey((_key: string) => Atom.make(Semaphore.makeUnsafe(1)).pipe(Atom.keepAlive))
@@ -198,10 +198,10 @@ export const liveReviewLines = perKey((id: ImportId) =>
         A.findFirst(read.value.decisions, (row) => row.row === command.row),
         (row) => row.decision
       )
-      const refused = ReviewActEntry.guards.notSaved(entry)
+      const refused = ReviewActEntry.guards.NotSaved(entry)
         ? O.map(entry.refusal, ({ rejection }) => sayError(rejection, { fields: {} }).sentence)
         : O.none()
-      const held = ReviewActEntry.guards.held(entry)
+      const held = ReviewActEntry.guards.Held(entry)
       const side = Side.make({
         decision,
         madeOn: command.madeOn,
@@ -232,7 +232,7 @@ export const liveReviewRefusals = perKey((id: ImportId) =>
         return O.map(entry.refusal, ({ rejection }) => ({
           commandId: entry.act.commandId,
           sentence: sayError(rejection, { fields: {} }).sentence,
-          dismiss: ReviewActEntry.guards.notSaved(entry)
+          dismiss: ReviewActEntry.guards.NotSaved(entry)
         }))
       })
     )
@@ -512,7 +512,7 @@ const runQueue = apiRuntime.fn<Input>()(
               key,
               queue: A.filter(
                 queueIn({ registry, key }),
-                (entry) => entry.act.commandId !== request.dismissed || !ReviewActEntry.guards.notSaved(entry)
+                (entry) => entry.act.commandId !== request.dismissed || !ReviewActEntry.guards.NotSaved(entry)
               )
             })
           )
@@ -567,7 +567,7 @@ const runQueue = apiRuntime.fn<Input>()(
       if (O.isSome(input.read) && RunRequest.isAnyOf([RunKind.Enum.open, RunKind.Enum.retry])(request)) {
         const read = input.read.value
         for (const entry of queueIn({ registry, key })) {
-          if (!ReviewActEntry.guards.held(entry)) continue
+          if (!ReviewActEntry.guards.Held(entry)) continue
           const { refusal } = entry
           if (O.isNone(refusal)) continue
           const retried = yield* retryQueuedReviewAct({ client, act: entry.act, refusal: refusal.value, read })
@@ -714,7 +714,7 @@ export const followLiveReview = perKey((id: ImportId) =>
         if (
           AsyncResult.isSuccess(read) &&
           !read.waiting &&
-          A.some(get.registry.get(keptQueue(id)), ReviewActEntry.guards.held)
+          A.some(get.registry.get(keptQueue(id)), ReviewActEntry.guards.Held)
         )
           open()
       })

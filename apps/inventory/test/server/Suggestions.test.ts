@@ -115,7 +115,7 @@ describe("the guard", () => {
         })
       })
       expect(
-        A.map(checked.suggestions, (s) => (s.kind === "column" ? [] : [s.rowNumber, s.kind, s.to, s.by.kind]))
+        A.map(checked.suggestions, (s) => (s.kind === "Column" ? [] : [s.rowNumber, s.kind, s.to, s.by.kind]))
       ).toEqual([
         [83, "name", "Copper Plate 1/4in", "model"],
         [116, "category", "packaging", "model"]
@@ -128,7 +128,7 @@ describe("the guard", () => {
         "That field already has a column, or is not a field."
       ])
       // The guard rates: never high, and the evidence is the file's own description.
-      expect(A.every(checked.suggestions, (s) => s.confidence === "medium" || s.confidence === "low")).toBe(true)
+      expect(A.every(checked.suggestions, (s) => s.confidence === "Medium" || s.confidence === "Low")).toBe(true)
       const first = checked.suggestions[0]
       assertDefined(first)
       expect(first.basis).toContain("Copper plate 1/4in for general use.")
@@ -169,13 +169,13 @@ describe("a stored suggestion", () => {
       const takenItem = takenItemOption.value
       expect([taken.status, takenItem.name]).toEqual(["ready", "Nylon Coil"])
       expect(taken.changes).toMatchObject([
-        { how: "acceptedProposal", field: "name", to: "Nylon Coil", source: "model" }
+        { how: "AcceptedProposal", field: "name", to: "Nylon Coil", source: "model" }
       ])
     })
   )
 })
 
-layer(AnswererOpenRouter.pipe(Layer.provide(OpenRouterTest.off("noKey", ModelId.make("test/model")))))(
+layer(AnswererOpenRouter.pipe(Layer.provide(OpenRouterTest.off("NoKey", ModelId.make("test/model")))))(
   "with no model",
   (it) => {
     it.effect(
@@ -195,7 +195,7 @@ layer(AnswererOpenRouter.pipe(Layer.provide(OpenRouterTest.off("noKey", ModelId.
         const calls = yield* Ref.get(taken)
         expect(calls).toBe(0)
         expect(
-          A.map(proposed.suggestions, (s) => (s.kind === "column" ? [] : [s.rowNumber, s.to, s.by.kind, s.confidence]))
+          A.map(proposed.suggestions, (s) => (s.kind === "Column" ? [] : [s.rowNumber, s.to, s.by.kind, s.confidence]))
         ).toEqual([
           [7, "Nylon Coil", "rule", "low"],
           [83, "Copper Plate 1/4in", "rule", "low"]
@@ -233,7 +233,7 @@ layer(AnswererOpenRouter.pipe(Layer.provide(scripted.layer)))("with a model", (i
       })
       expect([AnsweredBy.guards.Model(proposed.answeredBy), yield* Ref.get(taken)]).toEqual([true, 1])
       expect(
-        A.map(proposed.suggestions, (s) => (s.kind === "column" ? [] : [s.rowNumber, s.to, s.by.kind, s.confidence]))
+        A.map(proposed.suggestions, (s) => (s.kind === "Column" ? [] : [s.rowNumber, s.to, s.by.kind, s.confidence]))
       ).toEqual([
         [7, "Nylon Coil", "model", "medium"],
         [40, "finished-goods", "model", "low"]
@@ -251,7 +251,7 @@ layer(AnswererOpenRouter.pipe(Layer.provide(scripted.layer)))("with a model", (i
       expect(AnsweredBy.guards.Rules(usedUp.answeredBy) ? usedUp.answeredBy.reason : usedUp.answeredBy).toContain(
         "AI calls are used"
       )
-      expect(A.every(usedUp.suggestions, (s) => s.by.kind === "rule")).toBe(true)
+      expect(A.every(usedUp.suggestions, (s) => s.by.kind === "Rule")).toBe(true)
       // The calls could not be counted: the model is not asked, and the rules answer with the sentence that says so.
       const unreached = yield* propose({
         source,
@@ -261,7 +261,7 @@ layer(AnswererOpenRouter.pipe(Layer.provide(scripted.layer)))("with a model", (i
       expect(AnsweredBy.guards.Rules(unreached.answeredBy) ? unreached.answeredBy.reason : unreached.answeredBy).toBe(
         "The AI calls could not be counted just now, so the model was not asked. Try again in a moment."
       )
-      expect(A.every(unreached.suggestions, (s) => s.by.kind === "rule")).toBe(true)
+      expect(A.every(unreached.suggestions, (s) => s.by.kind === "Rule")).toBe(true)
     })
   )
 })

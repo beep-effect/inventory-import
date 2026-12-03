@@ -134,7 +134,7 @@ export const SuggestionStoreD1 = Layer.effect(
           const rows = yield* findAll({ org: organizationId, id: self })
           return A.getSomes(A.map(rows, suggestionFromStored))
         },
-        storageRefused({ step: "Suggestions.list", during: "read" })
+        storageRefused({ step: "Suggestions.list", during: "Read" })
       )
     )
 
@@ -160,7 +160,7 @@ export const SuggestionStoreD1 = Layer.effect(
         )
         return A.filter(write.suggestions, (suggestion) => HashSet.has(written, suggestion.id))
       },
-      storageRefused({ step: "Suggestions.store", during: "write" })
+      storageRefused({ step: "Suggestions.store", during: "Write" })
     )
 
     return SuggestionStore.of({

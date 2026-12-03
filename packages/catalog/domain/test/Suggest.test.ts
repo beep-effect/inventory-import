@@ -102,7 +102,7 @@ describe("Suggest fixes is offered", () => {
     expect(offersSuggestions({ cannot: 0, mapping: current.mapping, unusedColumns: current.unusedColumns })).toBe(true)
     // With every field filled, the notes column is all that is left over, and nothing can be suggested for it.
     const everyField = A.map(fields, (field, index) =>
-      ColumnMatch.cases.heading.make({ field, column: ColumnPick.make({ index, header: field, examples: [] }) })
+      ColumnMatch.cases.Heading.make({ field, column: ColumnPick.make({ index, header: field, examples: [] }) })
     )
     expect(offersSuggestions({ cannot: 0, mapping: everyField, unusedColumns: current.unusedColumns })).toBe(false)
   })
@@ -140,24 +140,24 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const lines = A.map(fiveLines, (line, index) => (index === 0 ? { ...line, category: "Other" } : line))
     const table = renamed(tableOf({ fileName: "questions.csv", lines }), "quantity_on_hand", "Stock now")
-    const earlier = Suggestion.cases.category.make({
+    const earlier = Suggestion.cases.Category.make({
       id: SuggestionId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
       rowId: RowId.make("row-2"),
       rowNumber: 2,
       from: "Other",
       to: "components",
       by: suggestedByRule,
-      confidence: "low",
+      confidence: "Low",
       basis: "Earlier suggestion"
     })
     const current = review({ ...noHistory, table, choices: [], decisions: {}, storedItems: [] })
-    const pendingColumn = Suggestion.cases.column.make({
+    const pendingColumn = Suggestion.cases.Column.make({
       id: SuggestionId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c56"),
       field: "reorderPoint",
-      column: 6,
+      Column: 6,
       heading: "Stock now",
       by: suggestedByRule,
-      confidence: "low",
+      confidence: "Low",
       basis: "Earlier column suggestion"
     })
     const source = { table, review: current, suggestions: [earlier, pendingColumn] }
@@ -188,7 +188,7 @@ it.effect(
         { rowNumber: 5, sku: "AAA-0004", description: "Copper plate for general use.", category: "raw-materials" }
       ],
       rowsWithoutCategory: [{ rowNumber: 6, written: "Misc", name: "Brass Hook", description: "" }],
-      categories: ["raw-materials", "components", "finished-goods", "packaging", "supplies"],
+      categories: ["RawMaterials", "Components", "FinishedGoods", "Packaging", "Supplies"],
       fieldsWithoutColumn: [
         { field: "quantityOnHand", label: "Quantity on hand" },
         { field: "isActive", label: "Active" },

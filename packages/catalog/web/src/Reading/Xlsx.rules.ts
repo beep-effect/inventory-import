@@ -104,13 +104,13 @@ const problemOf: {
     XlsxFatalFinding.guards.LimitExceeded(finding) &&
     (XlsxLimit.is.InflatedBytes(finding.limit) || XlsxLimit.is.PartBytes(finding.limit))
   ) {
-    return fileProblem.unreadable({
+    return fileProblem.Unreadable({
       fileName,
       why: `: it unpacks to more than ${Math.round(maxWorkbookInflatedBytes / (1024 * 1024))} MB`,
       todo: "Split it into smaller files, or delete sheets and columns that are not needed, and choose it again."
     })
   }
-  return fileProblem.unreadable({ fileName, why: ": it looks damaged or incomplete" })
+  return fileProblem.Unreadable({ fileName, why: ": it looks damaged or incomplete" })
 })
 
 /**

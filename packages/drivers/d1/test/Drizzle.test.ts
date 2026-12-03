@@ -42,7 +42,7 @@ const asSqlError = (message: string) => ({
 
 /** A failure as the driver holds one: `D1Error`, then `SqlError`, its `reason`, and the error D1 threw. */
 const asD1Error = (message: string): D1Error =>
-  D1Error.make({ stage: "execute", statement: 0, cause: asSqlError(message) })
+  D1Error.make({ stage: "Execute", statement: 0, cause: asSqlError(message) })
 
 /** The defects and the failures a Cause holds, in order. */
 const reasonsOf = <E>(cause: Cause.Cause<E>) => ({

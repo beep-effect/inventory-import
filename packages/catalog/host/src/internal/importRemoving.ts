@@ -52,7 +52,7 @@ export const removingOf = (
     Request: RemoveRequest,
     Result: NoRows,
     execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
-        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'Removed an import', ${r.detail}, ${r.at}
+        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'RemovedAnImport', ${r.detail}, ${r.at}
         WHERE ${removable(r.org, r.id)}`
   })
   // The children in the order their foreign keys need, each under the same condition, the import last.
@@ -103,7 +103,7 @@ export const removingOf = (
         // The last statement returns the import's id only when this batch was the one that removed it.
         return O.isSome(A.last(answers[8]))
       },
-      storageRefused({ step: "Imports.remove", during: "write" })
+      storageRefused({ step: "Imports.remove", during: "Write" })
     )
   )
 

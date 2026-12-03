@@ -42,7 +42,7 @@ const valueSentence: {
   (values: ReadonlyArray<string>): (column: O.Option<CatalogColumn>) => O.Option<string>
   (column: O.Option<CatalogColumn>, values: ReadonlyArray<string>): O.Option<string>
 } = dual(2, (column: O.Option<CatalogColumn>, values: ReadonlyArray<string>): O.Option<string> => {
-  if (O.exists(column, (column) => ColumnType.is.boolean(column.type)))
+  if (O.exists(column, (column) => ColumnType.is.Boolean(column.type)))
     return O.some(values[0] === "true" ? "Yes" : "No")
   if (values.length > 1) return O.some(`${A.join(A.dropRight(values, 1), ", ")} or ${values[values.length - 1]}`)
   return A.head(values)
@@ -58,18 +58,18 @@ export const describe: {
   (columns: ColumnCatalog, change: ViewChange): string
 } = dual(2, (columns: ColumnCatalog, change: ViewChange): string =>
   ViewChange.match(change, {
-    sort: (change) => {
+    Sort: (change) => {
       const column = A.findFirst(columns, (c) => c.id === change.column)
-      const words = O.exists(column, (column) => ColumnType.is.number(column.type))
-        ? change.direction === "desc"
+      const words = O.exists(column, (column) => ColumnType.is.Number(column.type))
+        ? change.direction === "Desc"
           ? "high to low"
           : "low to high"
-        : change.direction === "desc"
+        : change.direction === "Desc"
           ? "Z to A"
           : "A to Z"
       return `Sorted by ${labelOf(columns, change.column)}, ${words}`
     },
-    filter: (change) => {
+    Filter: (change) => {
       const column = A.findFirst(columns, (c) => c.id === change.column)
       const leading = `Filtered: ${labelOf(columns, change.column)} ${operatorWords[change.operator]}`
       if (ViewOperator.is.isEmpty(change.operator) || ViewOperator.is.isNotEmpty(change.operator)) return leading
@@ -78,7 +78,7 @@ export const describe: {
         onSome: (values) => `${leading} ${values}`
       })
     },
-    search: (change) => (Str.isEmpty(change.text) ? "Stopped searching" : `Searched for “${change.text}”`),
+    Search: (change) => (Str.isEmpty(change.text) ? "Stopped searching" : `Searched for “${change.text}”`),
     hide: (change) => `Hid ${labelOf(columns, change.column)}`,
     show: (change) => `Showed ${labelOf(columns, change.column)}`,
     clear: (change) =>
@@ -114,21 +114,21 @@ export const applyChange = (input: {
     })
   }))
   return ViewChange.match(input.change, {
-    sort: (change) => ({
+    Sort: (change) => ({
       state: ViewState.make({
         ...state,
-        sorting: [Sort.make({ id: change.column, desc: change.direction === "desc" })]
+        sorting: [Sort.make({ id: change.column, desc: change.direction === "Desc" })]
       }),
       patch: Patch.make({ sorting: O.some(state.sorting) })
     }),
-    filter: (change) => {
+    Filter: (change) => {
       const column = A.findFirst(columns, (c) => c.id === change.column)
       const initial = ViewFilter.make({ id: change.column, operator: change.operator, filterId: `${change.column}-0` })
       const typed = O.match(column, {
         onNone: () => initial,
         onSome: (column) => ViewFilter.make({ ...initial, variant: column.type })
       })
-      const filter = O.exists(column, (column) => ColumnType.is.select(column.type))
+      const filter = O.exists(column, (column) => ColumnType.is.Select(column.type))
         ? ViewFilter.make({ ...typed, value: change.values })
         : O.match(A.head(change.values), {
             onNone: () => typed,
@@ -145,7 +145,7 @@ export const applyChange = (input: {
         })
       }
     },
-    search: (change) => ({
+    Search: (change) => ({
       state: ViewState.make({ ...state, search: change.text }),
       patch: Patch.make({ search: O.some(state.search) })
     }),
@@ -231,22 +231,22 @@ type Target = Data.TaggedEnum<{
 const Target = Data.taggedEnum<Target>()
 
 const clearTargets: R.ReadonlyRecord<ClearChange["what"], ReadonlyArray<Target>> = {
-  everything: [
+  Everything: [
     Target.Sorting(),
     Target.Filter({ column: O.none() }),
     Target.Search(),
     Target.Column({ column: O.none() })
   ],
-  filters: [Target.Filter({ column: O.none() })],
-  sorting: [Target.Sorting()],
+  Filters: [Target.Filter({ column: O.none() })],
+  Sorting: [Target.Sorting()],
   search: [Target.Search()],
   columns: [Target.Column({ column: O.none() })]
 }
 
 const targets: (change: ViewChange) => ReadonlyArray<Target> = ViewChange.match({
-  sort: () => [Target.Sorting()],
-  filter: (change) => [Target.Filter({ column: O.some(change.column) })],
-  search: () => [Target.Search()],
+  Sort: () => [Target.Sorting()],
+  Filter: (change) => [Target.Filter({ column: O.some(change.column) })],
+  Search: () => [Target.Search()],
   hide: (change) => [Target.Column({ column: O.some(change.column) })],
   show: (change) => [Target.Column({ column: O.some(change.column) })],
   clear: (change) => clearTargets[change.what]

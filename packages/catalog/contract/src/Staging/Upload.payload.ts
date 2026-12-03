@@ -20,7 +20,7 @@ import { UploadHead } from "./values/UploadHead.value.ts"
 export const chunkRows = 500
 
 /** The two things cancelling an upload can come to. */
-export const UploadDiscardKind = LiteralKit(["discarded", "nothingToDiscard"]).annotate({
+export const UploadDiscardKind = LiteralKit(["Discarded", "NothingToDiscard"]).annotate({
   identifier: "UploadDiscardKind",
   description: "An unfinished upload was deleted, or there was none (it had finished, or was already gone)"
 })
@@ -28,18 +28,18 @@ export const UploadDiscardKind = LiteralKit(["discarded", "nothingToDiscard"]).a
 export type UploadDiscardKind = typeof UploadDiscardKind.Type
 /** `UploadDiscardKind` on the wire. */
 export declare namespace UploadDiscardKind {
-  export type Encoded = "discarded" | "nothingToDiscard"
+  export type Encoded = "Discarded" | "NothingToDiscard"
 }
 
 class UploadDiscarded extends S.Opaque<UploadDiscarded, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("discarded") }).annotate({
+  S.Struct({ kind: S.tag("Discarded") }).annotate({
     identifier: "UploadDiscarded",
     description: "The unfinished upload and every piece that arrived were deleted"
   })
 ) {}
 
 class NothingToDiscard extends S.Opaque<NothingToDiscard, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("nothingToDiscard") }).annotate({
+  S.Struct({ kind: S.tag("NothingToDiscard") }).annotate({
     identifier: "NothingToDiscard",
     description: "There was no unfinished upload: it had finished, or was already gone"
   })
@@ -54,7 +54,7 @@ export const UploadDiscard = UploadDiscardKind.mapMembers(() => Tuple.make(Uploa
 export type UploadDiscard = typeof UploadDiscard.Type
 /** `UploadDiscard` on the wire. */
 export declare namespace UploadDiscard {
-  export type Encoded = { readonly kind: "discarded" } | { readonly kind: "nothingToDiscard" }
+  export type Encoded = { readonly kind: "Discarded" } | { readonly kind: "NothingToDiscard" }
 }
 
 /** What cancelling an upload came to, from whether one was deleted. */

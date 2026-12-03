@@ -64,9 +64,9 @@ describe("confirmPlan", () => {
       expect(count("notImported")).toBe(reviewed("needs") + reviewed("out"))
       // A row the person left out says who; a row nobody settled says nobody.
       const deciders = A.map(A.filter(plan.rows, PlannedRow.guards.notImported), (row) => row.decidedBy)
-      expect(A.filter(deciders, DecidedBy.guards.person).length).toBe(reviewed("out"))
+      expect(A.filter(deciders, DecidedBy.guards.Person).length).toBe(reviewed("out"))
       // No author is recorded for any row here, so none is named: the person who confirms never stands in.
-      expect(A.every(A.filter(deciders, DecidedBy.guards.person), (person) => O.isNone(person.name))).toBe(true)
+      expect(A.every(A.filter(deciders, DecidedBy.guards.Person), (person) => O.isNone(person.name))).toBe(true)
       // A row that is written carries an item; nothing else does.
       expect(A.every(plan.rows, (row) => PlannedRow.isAnyOf(["ready", "update"])(row) === "item" in row)).toBe(true)
       // The plan is one a store can be handed with an id for each row it creates, and with one id short it is not.

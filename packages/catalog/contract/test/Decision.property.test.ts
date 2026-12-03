@@ -57,9 +57,9 @@ describe("a row's decision", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const asserts = new TestSchema.Asserts(RowDecision)
       for (const [wire, stored] of [
-        [{}, StoredChoice.cases.undecided.make({})],
-        [{ stored: "keep" }, StoredChoice.cases.keep.make({})],
-        [{ stored: "replace" }, StoredChoice.cases.replace.make({})]
+        [{}, StoredChoice.cases.Undecided.make({})],
+        [{ stored: "keep" }, StoredChoice.cases.Keep.make({})],
+        [{ stored: "replace" }, StoredChoice.cases.Replace.make({})]
       ] as const) {
         const decision = decisionOf({ stored })
         yield* asserts.decoding().succeedEffect(wire, decision)

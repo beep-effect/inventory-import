@@ -150,9 +150,9 @@ export const matchColumns = (input: {
     picked,
     Picked.$match({
       byPerson: ({ field, column }): ColumnMatch =>
-        ColumnMatch.cases.person.make({ field, column: O.some(pick(column)) }),
-      byHeading: ({ field, column }): ColumnMatch => ColumnMatch.cases.heading.make({ field, column: pick(column) }),
-      unmatched: ({ field }): ColumnMatch => ColumnMatch.cases.none.make({ field })
+        ColumnMatch.cases.Person.make({ field, column: O.some(pick(column)) }),
+      byHeading: ({ field, column }): ColumnMatch => ColumnMatch.cases.Heading.make({ field, column: pick(column) }),
+      unmatched: ({ field }): ColumnMatch => ColumnMatch.cases.None.make({ field })
     })
   )
 }

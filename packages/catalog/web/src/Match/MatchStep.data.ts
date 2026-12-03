@@ -8,7 +8,7 @@ import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/Colu
 
 /** The label for each way a field can be matched. */
 export const howWords: Readonly<Record<ColumnMatch["how"], string>> = {
-  heading: "By its heading",
-  person: "By a person",
-  none: "Not matched"
+  Heading: "By its heading",
+  Person: "By a person",
+  None: "Not matched"
 }

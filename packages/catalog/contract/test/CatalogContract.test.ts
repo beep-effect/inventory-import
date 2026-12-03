@@ -174,13 +174,13 @@ describe("the wire", () => {
       const suggestion = storedSuggestion({
         id,
         made: {
-          kind: "name",
+          kind: "Name",
           rowId,
           rowNumber: 7,
           from: "",
           to: "Nylon Coil",
           by: suggestedByModel("test/model"),
-          confidence: "medium",
+          confidence: "Medium",
           basis: "Name is empty on row 7."
         }
       })
@@ -193,7 +193,7 @@ describe("the wire", () => {
         O.none()
       ])
       assertSome(suggestionFromStored(stored), suggestion)
-      const change = yield* S.decodeEffect(Change)({ how: "typed", field: "name", from: "", to: "Nylon Coil" })
+      const change = yield* S.decodeEffect(Change)({ how: "Typed", field: "name", from: "", to: "Nylon Coil" })
       expect(changeFromStored(changeToStored(change))).toEqual(change)
     })
   )
@@ -240,12 +240,12 @@ describe("a stored suggestion", () => {
     assertSome(suggestionFromStored(categoryRow), category)
     assertNone(suggestionFromStored({ ...categoryRow, rowId: O.none() }))
     assertNone(suggestionFromStored({ ...categoryRow, rowNumber: O.none() }))
-    assertSome(suggestionFromStored({ ...categoryRow, by: "model" }), category)
-    assertSome(suggestionFromStored({ ...categoryRow, by: "model", model: O.some("") }), category)
+    assertSome(suggestionFromStored({ ...categoryRow, by: "Model" }), category)
+    assertSome(suggestionFromStored({ ...categoryRow, by: "Model", model: O.some("") }), category)
 
     const column = storedSuggestion({
       id,
-      made: { ...provenance, kind: "column", field: "sku", column: 0, heading: "Part code" }
+      made: { ...provenance, kind: "Column", field: "sku", Column: 0, heading: "Part code" }
     })
     const columnRow = suggestionToStored(column)
     expect(columnRow).toMatchObject({
@@ -297,7 +297,7 @@ describe("a stored suggestion", () => {
     expect(suggestionFits(category)).toBe(true)
     expect(suggestionFits({ ...category, to: "coils" })).toBe(false)
     expect(suggestionFits({ ...category, file: FileCells.make({ ...file, category: "supplies" }) })).toBe(false)
-    expect(suggestionFits({ ...name, kind: "column" })).toBe(false)
+    expect(suggestionFits({ ...name, kind: "Column" })).toBe(false)
   })
 })
 
@@ -305,7 +305,7 @@ describe("a table assistant command", () => {
   it.effect(
     "accepts 12 changes and refuses a thirteenth at changes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ViewCommand> {
-      const change = ViewChange.cases.search.make({ text: "steel" })
+      const change = ViewChange.cases.Search.make({ text: "steel" })
       const wire = { changes: A.replicate(change, 12), cannot: "" }
       const decoding = new TestSchema.Asserts(ViewCommand).decoding()
       yield* decoding.succeedEffect(wire, ViewCommand.make(wire))
@@ -323,16 +323,16 @@ describe("stored change provenance", () => {
     "accepts rule and model as proposal sources and refuses person at source",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Change> {
       const proposal = {
-        how: "acceptedProposal",
+        how: "AcceptedProposal",
         field: "uom",
         from: "bx",
         to: "BX",
         basis: "The unit is written as BX."
       } as const
-      const decoding = new TestSchema.Asserts(Change.cases.acceptedProposal).decoding()
+      const decoding = new TestSchema.Asserts(Change.cases.AcceptedProposal).decoding()
       for (const source of ["rule", "model"] as const) {
         const wire = { ...proposal, source }
-        yield* decoding.succeedEffect(wire, Change.cases.acceptedProposal.make({ ...wire, confidence: O.none() }))
+        yield* decoding.succeedEffect(wire, Change.cases.AcceptedProposal.make({ ...wire, confidence: O.none() }))
       }
 
       const issue = yield* Effect.flip(decoding.decodeUnknownEffect({ ...proposal, source: "person" }))
@@ -350,10 +350,10 @@ describe("stored change provenance", () => {
       basis: "The unit is written as BX.",
       confidence: O.some("high" as const)
     } as const
-    const applied = Change.cases.appliedByRule.make(fields)
-    const rule = Change.cases.acceptedProposal.make({ ...fields, source: "rule" })
-    const model = Change.cases.acceptedProposal.make({ ...fields, source: "model" })
-    const typed = Change.cases.typed.make({ field: fields.field, from: fields.from, to: fields.to })
+    const applied = Change.cases.AppliedByRule.make(fields)
+    const rule = Change.cases.AcceptedProposal.make({ ...fields, source: "Rule" })
+    const model = Change.cases.AcceptedProposal.make({ ...fields, source: "Model" })
+    const typed = Change.cases.Typed.make({ field: fields.field, from: fields.from, to: fields.to })
     const typedRow = changeToStored(typed)
     expect(typedRow).toMatchObject({
       how: "typed or chose a value",
@@ -374,7 +374,7 @@ describe("stored change provenance", () => {
     expect(changeFromStored(ruleRow)).toEqual(rule)
     expect(changeFromStored(modelRow)).toEqual(model)
     expect(changeFromStored({ ...modelRow, basis: O.none(), confidence: O.none() })).toEqual(
-      Change.cases.acceptedProposal.make({ ...fields, source: "model", basis: "", confidence: O.none() })
+      Change.cases.AcceptedProposal.make({ ...fields, source: "Model", basis: "", confidence: O.none() })
     )
   })
 })
@@ -414,7 +414,7 @@ describe("a decision invalidated by a rematch", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const decoding = new TestSchema.Asserts(StaleAccept).decoding()
       const legacy = { rowId: RowId.make("row-7"), field: Field.make("unitCost") }
-      yield* decoding.succeedEffect(legacy, StaleAccept.make({ ...legacy, kind: "accept" }))
+      yield* decoding.succeedEffect(legacy, StaleAccept.make({ ...legacy, kind: "Accept" }))
       const undo = { ...legacy, kind: "undo" } as const
       yield* decoding.succeedEffect(undo, StaleAccept.make(undo))
     })
@@ -433,7 +433,7 @@ describe("the table assistant request", () => {
           CatalogColumn.make({
             id: "name",
             label: "Name",
-            type: "text",
+            type: "Text",
             sortable: true,
             hideable: true,
             operators: ["iLike"],

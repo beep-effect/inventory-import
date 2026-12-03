@@ -169,9 +169,159 @@ const fromFlat = Effect.fnUntraced(function* (
   expect(again).toEqual(after)
 })
 
+const pascalMigration = "20261203181724_0016_pascal_case_literals"
+const beforePascal = [...folders, "20261203151250_0015_reader_settings"]
+
+/** Migrate populated pre-PascalCase rows with the same ledger and D1 executor as deploy. */
+const populatedPascalCutover = Effect.fnUntraced(function* (): Effect.fn.Return<
+  void,
+  never,
+  Scope.Scope | FileSystem.FileSystem | Path.Path
+> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const source = yield* path.fromFileUrl(migrations).pipe(Effect.orDie)
+  const prior = yield* fs.makeTempDirectoryScoped({ prefix: "inventory-before-pascal-" }).pipe(Effect.orDie)
+  for (const folder of beforePascal) {
+    const target = path.join(prior, folder)
+    yield* fs.makeDirectory(target).pipe(Effect.orDie)
+    yield* fs
+      .copyFile(path.join(source, folder, "migration.sql"), path.join(target, "migration.sql"))
+      .pipe(Effect.orDie)
+  }
+
+  const executor = yield* freshExecutor()
+  yield* appliedFrom({ executor, dir: prior })
+  const fixturePath = yield* path
+    .fromFileUrl(new URL("./fixtures/pascal-literals-before.sql", import.meta.url))
+    .pipe(Effect.orDie)
+  const fixture = yield* fs.readFileString(fixturePath).pipe(Effect.orDie)
+  yield* executor.batch([fixture]).pipe(Effect.orDie)
+
+  yield* appliedFrom({ executor, dir: source })
+  const applied = yield* ledger(executor)
+  expect(A.map(A.take(applied, beforePascal.length + 1), (row) => row.name)).toEqual([...beforePascal, pascalMigration])
+
+  const checks = yield* executor
+    .query(`
+    SELECT
+      (SELECT role FROM member) = 'editor' AS authRole,
+      (SELECT status = 'TakenBack' AND draftStanding = 'Removed'
+          AND json_extract(headJson, '$.kind') = 'Csv'
+          AND json_extract(headJson, '$.notes[0].kind') = 'BlankRows'
+          AND json_extract(headJson, '$.notes[0].level') = 'Warning'
+          AND json_extract(headJson, '$.notes[0].text') = 'low'
+          AND json_extract(choicesJson, '$[0].field') = 'name'
+          AND json_extract(choicesJson, '$[0].by') = 'Person'
+          AND json_extract(takenBackJson, '$[0].kind') = 'Undo'
+          AND json_extract(takenBackJson, '$[0].by') = 'person'
+          AND json_extract(draftUploadJson, '$.kind') = 'Upload'
+          AND json_extract(draftUploadJson, '$.action') = 'UploadedAFile'
+          AND json_extract(draftUploadJson, '$.detail') = 'Uploaded a file'
+        FROM importDraft) AS draft,
+      (SELECT json_extract(headJson, '$.kind') = 'Xlsx'
+          AND json_extract(headJson, '$.notes[0].kind') = 'NotesNotKept'
+          AND json_extract(headJson, '$.notes[0].level') = 'Info'
+        FROM importUpload) AS upload,
+      (SELECT json_extract(rowsJson, '$[0].cells[2]') = 'components' FROM importChunk) AS fileCells,
+      (SELECT json_extract(decisionJson, '$.stored') = 'Replace'
+          AND json_extract(decisionJson, '$.edits.name') = 'keep' FROM importDecision) AS decision,
+      (SELECT kind = 'Category' AND madeBy = 'Model' AND confidence = 'Medium'
+          AND fromValue = 'supplies' AND toValue = 'components' AND basis = 'low'
+        FROM importSuggestion) AS suggestion,
+      (SELECT outcome = 'NotImported' AND decidedBy = 'Nobody' AND reason = 'person' FROM importOutcome) AS outcome,
+      (SELECT outcome = 'TakenBack' AND json_extract(decidedBy, '$.kind') = 'Nobody' FROM importOutcomeRow) AS outcomeRow,
+      (SELECT source = 'Rule' AND decidedBy = 'Person' AND how = 'AcceptedProposal' AND confidence = 'Medium'
+          AND fromValue = 'low' AND toValue = 'rule' FROM importChange) AS change,
+      (SELECT how = 'Typed' AND json_extract(change, '$.how') = 'Typed' AND json_extract(change, '$.to') = 'person'
+        FROM importChangeRow) AS changeRow,
+      (SELECT list = 'Sets' AND json_type(piece, '$[0].json') = 'text'
+          AND json_extract(json_extract(piece, '$[0].json'), '$.stored') = 'Keep'
+        FROM importWriteList) AS writeList,
+      (SELECT count(*) = 5 FROM importDraftFact WHERE
+        (kind = 'Fact' AND seq = 1 AND json_extract(payload, '$.standing') = 'Removed')
+        OR (kind = 'Fact' AND seq = 2 AND json_extract(json_extract(payload, '$.flags'), '$.stored') = 'Keep')
+        OR (kind = 'Fact' AND seq = 3 AND json_extract(json_extract(payload, '$.columns'), '$.name.kind') = 'Column')
+        OR (kind = 'Fact' AND seq = 4 AND json_extract(json_extract(payload, '$.patch'), '$[0].kind') = 'Stored'
+          AND json_extract(json_extract(payload, '$.patch'), '$[0].choice') = 'Replace'
+          AND json_extract(json_extract(payload, '$.patch'), '$[1].value') = 'replace')
+        OR (kind = 'Act' AND seq = 2 AND json_extract(json_extract(payload, '$.flags'), '$.stored') = 'Replace')
+      ) AS journal,
+      (SELECT json_extract(json_extract(payload, '$.entry.flags'), '$.stored') = 'Keep'
+        FROM importDecisionHistory) AS history,
+      (SELECT json_extract(payload, '$.kind') = 'Stored' FROM importDraftTakenBack) AS takenBack,
+      (SELECT category = 'Components' AND rowid = 41 AND uom = 'EA' FROM item) AS item,
+      (SELECT category = 'RawMaterials' AND revisionAfter = 2 FROM importReplaced) AS replaced,
+      (SELECT json_extract(fields, '$.category') = 'Supplies' AND json_extract(fields, '$.stocking.kind') = 'Active'
+          AND json_extract(fields, '$.name') = 'components' FROM itemRow) AS itemRow,
+      (SELECT json_extract(fields, '$.category') = 'FinishedGoods'
+          AND json_extract(fields, '$.stocking.kind') = 'Discontinued' FROM itemRowCopy) AS itemCopy,
+      (SELECT json_extract(payload, '$[0].status') = 'Ready'
+          AND json_extract(payload, '$[0].name') = 'components'
+          AND json_extract(payload, '$[0].item.category') = 'Packaging'
+          AND json_extract(payload, '$[0].item.stocking.kind') = 'Inactive'
+          AND json_extract(payload, '$[0].changes[0].change.how') = 'AcceptedProposal'
+          AND json_extract(payload, '$[0].changes[0].change.source') = 'Model'
+          AND json_extract(payload, '$[0].changes[0].change.confidence') = 'Low'
+          AND json_extract(payload, '$[0].changes[0].change.to') = 'components'
+          AND json_extract(payload, '$[1].status') = 'NotImported'
+          AND json_extract(payload, '$[1].decidedBy.kind') = 'Person'
+        FROM confirmPlanPiece WHERE kind = 'Rows') AS plan,
+      (SELECT json_extract(payload, '$[0].itemId') = 'item' FROM confirmPlanPiece WHERE kind = 'Replacements')
+        AS replacements,
+      (SELECT count(*) = 1 FROM confirmPlan WHERE shown = 'shown' AND digest = 'digest') AS digest,
+      (SELECT kind = 'Suggest' FROM modelCall) AS modelCall,
+      (SELECT action = 'AddedPerson' AND detail = 'Added a person' FROM activity) AS activity,
+      (SELECT action = 'TookBackAnImport' AND detail = 'keep' FROM importLineRow) AS batchActivity
+  `)
+    .pipe(Effect.orDie)
+  expect(checks).toEqual([
+    {
+      authRole: 1,
+      draft: 1,
+      upload: 1,
+      fileCells: 1,
+      decision: 1,
+      suggestion: 1,
+      outcome: 1,
+      outcomeRow: 1,
+      change: 1,
+      changeRow: 1,
+      writeList: 1,
+      journal: 1,
+      history: 1,
+      takenBack: 1,
+      item: 1,
+      replaced: 1,
+      itemRow: 1,
+      itemCopy: 1,
+      plan: 1,
+      replacements: 1,
+      digest: 1,
+      modelCall: 1,
+      activity: 1,
+      batchActivity: 1
+    }
+  ])
+
+  const search = yield* executor
+    .query("SELECT rowid, itemId FROM itemSearch WHERE itemSearch MATCH 'Searchable'")
+    .pipe(Effect.orDie)
+  expect(search).toEqual([{ rowid: 41, itemId: "item" }])
+  const foreignKeys = yield* executor.query("PRAGMA foreign_key_check").pipe(Effect.orDie)
+  expect(foreignKeys).toEqual([])
+
+  const refused = yield* executor.batch(["UPDATE item SET category = 'components'"]).pipe(Effect.exit)
+  expect(refused._tag).toBe("Failure")
+  yield* appliedFrom({ executor, dir: source })
+  expect(yield* ledger(executor)).toEqual(applied)
+}, Effect.scoped)
+
 layer(NodeServices.layer, { timeout: "120 seconds" })(
   "the migrations re-housed into folders, on Alchemy's ledger",
   (it) => {
+    it.effect("migrates the legacy stored vocabulary and keeps the rows it describes", populatedPascalCutover, 120_000)
+
     it.effect(
       "hold the very files the flat folder held",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, never, FileSystem.FileSystem | Path.Path> {

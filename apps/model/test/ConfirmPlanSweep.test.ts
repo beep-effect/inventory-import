@@ -71,7 +71,7 @@ const attemptsAt =
 const noFault = (_call: StoreCall): O.Option<StorageUnavailable | Invariant> => O.none()
 
 /** D1 failing in SQL, as the D1 store refuses it. */
-const inSql = StorageUnavailable.make({ during: "write" })
+const inSql = StorageUnavailable.make({ during: "Write" })
 const isRefused = S.is(StorageUnavailable)
 
 /** The sweep and the observations collected at its boundaries. */

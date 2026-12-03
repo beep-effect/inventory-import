@@ -134,7 +134,7 @@ describe("saying a failure", () => {
   it("says who is not signed in by its cause: another member in this browser reads as such, no session as before", () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined)
     const reason = "This page was opened for somebody else than is signed in now. Load the page again."
-    expect(sayError(NotSignedIn.make({ reason, cause: "another member" }), { fields: {} })).toEqual({
+    expect(sayError(NotSignedIn.make({ reason, cause: "AnotherMember" }), { fields: {} })).toEqual({
       title: "We could not tell who you are",
       sentence: "You are signed in as someone else in this browser. Reload to carry on as them.",
       problems: [],
@@ -147,13 +147,13 @@ describe("saying a failure", () => {
 
   it("says the records not reached by the step that failed: nothing loaded for a read, nothing saved for a write", () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined)
-    expect(sayError(StorageUnavailable.make({ during: "read" }), { fields: {} })).toEqual({
+    expect(sayError(StorageUnavailable.make({ during: "Read" }), { fields: {} })).toEqual({
       title: "The records could not be reached",
       sentence: "Nothing could be loaded just now. Try again in a moment.",
       problems: [],
       reference: O.none()
     })
-    expect(sayError(StorageUnavailable.make({ during: "write" }), { fields: {} })).toEqual({
+    expect(sayError(StorageUnavailable.make({ during: "Write" }), { fields: {} })).toEqual({
       title: "The records could not be reached",
       sentence: "Nothing was saved. Try again in a moment.",
       problems: [],

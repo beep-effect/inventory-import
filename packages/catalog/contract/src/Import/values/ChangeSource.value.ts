@@ -7,7 +7,7 @@
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** Where a written value came from: a rule, a model's suggestion, or the person. */
-export const ChangeSource = LiteralKit(["rule", "model", "person"]).annotate({
+export const ChangeSource = LiteralKit(["Rule", "Model", "Person"]).annotate({
   identifier: "ChangeSource",
   description: "Where the new value came from: a rule, a model's suggestion the person accepted, or the person"
 })
@@ -15,5 +15,5 @@ export const ChangeSource = LiteralKit(["rule", "model", "person"]).annotate({
 export type ChangeSource = typeof ChangeSource.Type
 /** The encoded value of `ChangeSource`, written out. */
 export declare namespace ChangeSource {
-  export type Encoded = "rule" | "model" | "person"
+  export type Encoded = "Rule" | "Model" | "Person"
 }

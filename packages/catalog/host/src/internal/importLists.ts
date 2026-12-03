@@ -419,7 +419,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
                   : Decided.cases.saved.make({ revision: after.revision, changed: after.revision > before.revision })
         })
       },
-      storageRefused({ step: "Imports.decide", during: "write" })
+      storageRefused({ step: "Imports.decide", during: "Write" })
     )
   )
 
@@ -427,7 +427,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
     Request: ReopenRequest,
     Result: NoRows,
     execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
-        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'Reopened an import', ${r.detail}, ${r.at}
+        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'ReopenedAnImport', ${r.detail}, ${r.at}
         WHERE EXISTS (SELECT 1 FROM importDraft
           WHERE organizationId = ${r.org} AND id = ${r.id} AND status IN ('imported', 'takenBack'))`
   })
@@ -451,7 +451,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
         const open = reopenDraft(Scope.make({ org: actor.organizationId, id: draft.id }))
         yield* batch(options.audit ? [line, open] : [open])
       },
-      storageRefused({ step: "Imports.reopen", during: "write" })
+      storageRefused({ step: "Imports.reopen", during: "Write" })
     )
   )
 
@@ -467,7 +467,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
       const total = yield* countOpen(organizationId)
       return { drafts, total: total.n }
     },
-    storageRefused({ step: "Imports.listOpen", during: "read" })
+    storageRefused({ step: "Imports.listOpen", during: "Read" })
   )
 
   // Each import with at least one confirm, by its last one. Its items are counted from the item table, so a
@@ -503,7 +503,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
       const total = yield* countPast(organizationId)
       return { imports, total: total.n }
     },
-    storageRefused({ step: "Imports.listPast", during: "read" })
+    storageRefused({ step: "Imports.listPast", during: "Read" })
   )
 
   return { dropLists, guardOf, putRead, itemsAsRead, openRevision, decide, reopen, listOpen, listPast }

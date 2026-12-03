@@ -73,7 +73,7 @@ const developmentSignIn = Atom.make((get) => {
     O.flatMap(view.features, (features) => features.testAccounts),
     (offer) => O.map(A.head(offer.accounts), (account) => ({ email: account.email, password: offer.password }))
   )
-  if (!import.meta.env.DEV || !SessionView.guards["signed-out"](view) || O.isNone(first)) {
+  if (!import.meta.env.DEV || !SessionView.guards["SignedOut"](view) || O.isNone(first)) {
     return Effect.succeed(DevelopmentSignIn.Enum.idle)
   }
   if (signedOutHere()) return Effect.succeed(DevelopmentSignIn.Enum.idle)
@@ -153,7 +153,7 @@ export function SignedIn(props: { readonly title: string; readonly children: Rea
   const development =
     AsyncResult.isSuccess(signingIn) && !signingIn.waiting ? signingIn.value : DevelopmentSignIn.Enum["signing-in"]
   // Drawn anew for each member: keyed by the member's key, and by an empty key while the page has none yet.
-  if (SessionView.guards.ready(view))
+  if (SessionView.guards.Ready(view))
     return O.match(drawnFor, {
       onNone: () => <React.Fragment key="">{props.children}</React.Fragment>,
       onSome: (key) => <React.Fragment key={key}>{props.children}</React.Fragment>
@@ -197,10 +197,10 @@ export function SignedIn(props: { readonly title: string; readonly children: Rea
         <Waiting />
       ) : (
         SessionView.match(view, {
-          "signed-out": signInPage,
+          SignedOut: signInPage,
           // In development the first test account is about to sign in: the placeholder, not a form that vanishes.
           loading: () => (probablySignedOut && !(import.meta.env.DEV && !signedOutHere()) ? signInPage() : <Waiting />),
-          "no-organization": () => <CreateOrganization onCreated={() => refresh()} onSignOut={() => leave()} />,
+          NoOrganization: () => <CreateOrganization onCreated={() => refresh()} onSignOut={() => leave()} />,
           ready: () => <Waiting />
         })
       )}

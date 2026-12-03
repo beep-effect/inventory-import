@@ -282,7 +282,7 @@ const tab: {
               id,
               revision: browser.server.current.revision,
               decisions: browser.server.current.decisions,
-              status: browser.closed ? "imported" : "open",
+              status: browser.closed ? "Imported" : "Open",
               fileName: "items_messy.csv"
             })
           registry.mount(noticed.notices)

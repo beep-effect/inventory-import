@@ -112,7 +112,7 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, SqlClien
           ON o.organizationId = c.organizationId AND o.importId = c.importId AND o.rowNumber = c.rowNumber
             AND o.part = c.part
         WHERE c.organizationId = ${organizationId} AND c.importId = ${importId} AND c.batch = ${batch}
-          AND c.how = 'appliedByRule' AND o.outcome IN ('created', 'updated')`
+          AND c.how = 'AppliedByRule' AND o.outcome IN ('created', 'updated')`
     })
 
     const rowsOf = Effect.fn("ImportResultStore.rowsOf")(function* (
@@ -133,7 +133,7 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, SqlClien
         const fixed = yield* findFixed(InForce.make({ ...at, batch: id }))
         return WrittenResult.make({ ...stamp, outcomes, fixed })
       },
-      storageRefused({ step: "ImportResultStore.latest", during: "read" })
+      storageRefused({ step: "ImportResultStore.latest", during: "Read" })
     )
 
     const outcomes: ImportResultStoreShape["outcomes"] = Effect.fn("ImportResultStore.outcomes")(
@@ -145,7 +145,7 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, SqlClien
         const rows = written ? yield* rowsOf(at) : A.empty<RowOutcome>()
         return outcomesPageOf({ rows, after: asked.after, take: asked.take })
       },
-      storageRefused({ step: "ImportResultStore.outcomes", during: "read" })
+      storageRefused({ step: "ImportResultStore.outcomes", during: "Read" })
     )
 
     return ImportResultStore.of({ latest, outcomes })

@@ -60,7 +60,7 @@ const revision = 3
 
 const good: ItemBoxes.Encoded = itemEditForm.blank({
   name: "Steel Coil",
-  category: "raw-materials",
+  category: "RawMaterials",
   uom: "KG",
   unitCost: "15.47",
   quantityOnHand: "1952"
@@ -172,7 +172,7 @@ const stored = StoredItem.make({
   sku: "HXB-0616",
   name: "Hex bolt M6",
   description: O.none(),
-  category: "components",
+  category: "Components",
   uom: "BX",
   unitCost: BigDecimal.make(19n, 2),
   quantityOnHand: 500,

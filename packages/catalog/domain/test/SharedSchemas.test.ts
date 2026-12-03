@@ -102,8 +102,8 @@ describe("an act's undoneAt", () => {
   it("refuses a negative number and generates only standings it reads", () => {
     assertNone(S.decodeOption(ActStandingFromUndoneAt)(-1))
     new TestSchema.Asserts(ActStanding).arbitrary().verifyGeneration()
-    assertTrue(ActStanding.guards.inForce(InForce.make({})))
-    assertFalse(ActStanding.guards.inForce(Undone.make({ at: 2 })))
+    assertTrue(ActStanding.guards.InForce(InForce.make({})))
+    assertFalse(ActStanding.guards.InForce(Undone.make({ at: 2 })))
   })
 })
 

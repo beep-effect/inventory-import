@@ -39,7 +39,7 @@ class Reader {
       data: ReadMessage.Head({
         head: {
           fileName: "items.csv",
-          kind: "csv",
+          kind: "Csv",
           headerRowNumber: 1,
           sheet: null,
           columns: [{ index: 0, letter: "A", label: "SKU" }],

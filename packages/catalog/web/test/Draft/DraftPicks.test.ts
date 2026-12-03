@@ -243,7 +243,7 @@ describe("the confirm and a row that waits", () => {
       DraftEvent.cases.ConfirmStale.make({
         id: confirmed.draft.lastId,
         accepts: [
-          StaleAccept.make({ rowId: "row-1", field: "unitCost", kind: "accept" as const }, { disableChecks: true })
+          StaleAccept.make({ rowId: "row-1", field: "unitCost", kind: "Accept" as const }, { disableChecks: true })
         ]
       })
     )
@@ -259,7 +259,7 @@ describe("the line that names what a match took back", () => {
     revision: 7,
     by: "Marcus Oyelaran",
     field: "unitCost",
-    kind: "accept",
+    kind: "Accept",
     count: 3,
     rows: [RowId.make("row-4"), RowId.make("row-9"), RowId.make("row-12")]
   })

@@ -139,11 +139,11 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
     return Proposed.make({
       suggestions: checked.suggestions,
       answeredBy: AnsweredBy.cases.Rules.make({ reason }),
-      lines: suggestLines({ made: checked.suggestions, refused: checked.refused.length, asked, by: "rule" })
+      lines: suggestLines({ made: checked.suggestions, refused: checked.refused.length, asked, by: "Rule" })
     })
   }
-  if (AllowanceAnswer.guards.usedUp(call)) return byRules(usedUpSentence(call.reason))
-  if (AllowanceAnswer.guards.uncounted(call)) return byRules(call.reason)
+  if (AllowanceAnswer.guards.UsedUp(call)) return byRules(usedUpSentence(call.reason))
+  if (AllowanceAnswer.guards.Uncounted(call)) return byRules(call.reason)
   const sent = yield* toJson(asked).pipe(ownValue("Suggestions.propose: the question to the model did not encode"))
   const answer = yield* answerer
     .ask(
@@ -162,7 +162,7 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
   return Proposed.make({
     suggestions: checked.suggestions,
     answeredBy,
-    lines: suggestLines({ made: checked.suggestions, refused: checked.refused.length, asked, by: "model" })
+    lines: suggestLines({ made: checked.suggestions, refused: checked.refused.length, asked, by: "Model" })
   })
 })
 
@@ -175,7 +175,7 @@ class Suggested extends S.Opaque<Suggested, { readonly brand: unique symbol }>()
     audited: S.Option(ActivityId).pipe(
       S.annotateKey({
         description:
-          'The id of the "Asked for suggestions" line written with the suggestions; none when nothing was proposed'
+          'The id of the "AskedForSuggestions" line written with the suggestions; none when nothing was proposed'
       })
     )
   }).annotate({ identifier: "Suggested", description: "Suggestions stored after answering a request." })
@@ -236,7 +236,7 @@ export const suggest = Effect.fn("Suggestions.suggest")(function* (input: {
         organizationId: actor.organizationId,
         actorId: actor.id,
         actorName: actor.name,
-        action: "Asked for suggestions",
+        action: "AskedForSuggestions",
         detail: `${input.fileName}: ${n} ${n === 1 ? "suggestion" : "suggestions"} for the review, answered by ${who}; nothing was changed`,
         agent: O.some(suggester.agent),
         createdAt

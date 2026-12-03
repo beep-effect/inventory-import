@@ -12,9 +12,9 @@ import type { AnswerSchema, ModelAccess, ModelPrompt } from "../OpenRouter.schem
 import { ModelStatus, OffReason } from "../OpenRouter.schema.ts"
 import type { OpenRouterShape } from "../OpenRouter.service.ts"
 
-/** Builds the off status and the same traced failure for either call form: turned off is "off", no key is "noKey". */
+/** Builds the off status and the same traced failure for either call form: turned off is "Off", no key is "NoKey". */
 export const offService = ({ why, model }: Pick<ModelAccess.Off, "why" | "model">): OpenRouterShape => {
-  const status: OpenRouterShape["status"] = ModelStatus.cases.off.make({ why, model })
+  const status: OpenRouterShape["status"] = ModelStatus.cases.Off.make({ why, model })
   const generateObject: OpenRouterShape["generateObject"] = dual<
     OpenRouterShape["generateObject"],
     (self: ModelPrompt, schema: AnswerSchema) => Effect.Effect<never, ModelUnavailable>
@@ -22,7 +22,7 @@ export const offService = ({ why, model }: Pick<ModelAccess.Off, "why" | "model"
     2,
     Effect.fn("OpenRouter.generateObject")(function* (): Effect.fn.Return<never, ModelUnavailable> {
       return yield* ModelUnavailable.make({
-        trouble: OffReason.match(why, { noKey: () => "noKey" as const, disabled: () => "off" as const }),
+        trouble: OffReason.match(why, { NoKey: () => "NoKey" as const, Disabled: () => "Off" as const }),
         retryable: false
       })
     })

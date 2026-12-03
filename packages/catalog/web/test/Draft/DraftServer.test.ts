@@ -81,7 +81,7 @@ const as =
 const headings = ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand", "Net cost"] as const
 const table = StagedTable.make({
   fileName: "waited.csv",
-  kind: "csv",
+  kind: "Csv",
   sheet: O.none(),
   headerRowNumber: 1,
   columns: A.map(headings, (label, index) =>
@@ -110,7 +110,7 @@ const arrived = (view: ImportView): DraftEvent =>
       waiting: false,
       revision: view.revision,
       decisions: view.decisions,
-      open: view.status === "open",
+      open: view.status === "Open",
       confirms: A.filter(view.history, ImportEvent.guards.Confirmed).length,
       matches: A.map(view.choices, (choice) => choice.at),
       takenBack: A.map(view.takenBack, (taken) => ({ revision: taken.revision, rows: taken.rows }))

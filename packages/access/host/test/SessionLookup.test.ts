@@ -40,8 +40,8 @@ const membership: {
   MemoryMembership.make({
     member,
     link: removed
-      ? MembershipLink.cases.removed.make({})
-      : MembershipLink.cases.linked.make({ userId: UserId.make(`usr_${member.id}`) }),
+      ? MembershipLink.cases.Removed.make({})
+      : MembershipLink.cases.Linked.make({ userId: UserId.make(`usr_${member.id}`) }),
     joinedAt: O.none()
   })
 )
@@ -109,7 +109,7 @@ layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
       expect(refused).toEqual(
         NotSignedIn.make({
           reason: "This page was opened for somebody else than is signed in now. Load the page again.",
-          cause: "another member"
+          cause: "AnotherMember"
         })
       )
     })
@@ -124,7 +124,7 @@ layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
       expect(refused).toEqual(
         NotSignedIn.make({
           reason: "This page was opened for somebody else than is signed in now. Load the page again.",
-          cause: "another member"
+          cause: "AnotherMember"
         })
       )
     })
@@ -146,7 +146,7 @@ layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
         expect(refused).toEqual(
           NotSignedIn.make({
             reason: "This page was opened for somebody else than is signed in now. Load the page again.",
-            cause: "another member"
+            cause: "AnotherMember"
           })
         )
       })

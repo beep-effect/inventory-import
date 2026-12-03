@@ -200,7 +200,7 @@ const formatOf: {
     Csv: (): Effect.Effect<FileKind, FileProblem> => Effect.succeed(FileKind.Enum.csv),
     Xlsx: (): Effect.Effect<FileKind, FileProblem> => Effect.succeed(FileKind.Enum.xlsx),
     // Still an archive after the workbook reader looked inside: it could not tell what it is.
-    Archive: () => Effect.fail(fileProblem.unreadable({ fileName, why: ": it looks damaged or incomplete" })),
+    Archive: () => Effect.fail(fileProblem.Unreadable({ fileName, why: ": it looks damaged or incomplete" })),
     Refuse: ({ error }) => Effect.fail(error)
   })
 )

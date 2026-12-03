@@ -51,9 +51,9 @@ const searchTooLong = `A search can be at most ${maxSearchText} characters, ${no
 /** What a search on a table without a search box is refused with. */
 const noSearchBox = `This table has no search box; ask for a filter on a column instead, ${nothing}`
 
-// A search by its `kind` alone: `ViewChange.guards.search` checks the whole value, so a search past the length bound
+// A search by its `kind` alone: `ViewChange.guards.Search` checks the whole value, so a search past the length bound
 // failed it and was refused as a column named “undefined” instead of with the length sentence.
-const isSearch = ViewChange.isAnyOf(["search"])
+const isSearch = ViewChange.isAnyOf(["Search"])
 
 /**
  * Checks a command against the catalog the request carried and returns the changes to apply, with each list value
@@ -71,7 +71,7 @@ export const checkCommand = (input: {
   readonly searchable: boolean
 }): Result.Result<ReadonlyArray<ViewChange>, string> => {
   const check = (change: ViewChange): Result.Result<ViewChange, string> => {
-    if (ViewChange.guards.clear(change)) {
+    if (ViewChange.guards.Clear(change)) {
       return Result.succeed(change)
     }
     if (isSearch(change)) {
@@ -87,12 +87,12 @@ export const checkCommand = (input: {
       return Result.fail(`The answer named a column this table does not have (${quoted(change.column)}), ${nothing}`)
     }
     const column = found.value
-    if (ViewChange.guards.sort(change)) {
+    if (ViewChange.guards.Sort(change)) {
       if (!column.sortable) return Result.fail(`The table cannot be ordered by ${column.label}, ${nothing}`)
       return Result.succeed(change)
     }
-    if (!ViewChange.guards.filter(change)) {
-      if (ViewChange.guards.hide(change) && !column.hideable) {
+    if (!ViewChange.guards.Filter(change)) {
+      if (ViewChange.guards.Hide(change) && !column.hideable) {
         return Result.fail(`${column.label} is always shown, ${nothing}`)
       }
       return Result.succeed(change)
@@ -108,7 +108,7 @@ export const checkCommand = (input: {
     }
     const head = A.head(change.values)
     if (O.isNone(head)) return Result.fail(`The filter on ${column.label} had nothing to compare with, ${nothing}`)
-    if (ColumnType.is.select(column.type)) {
+    if (ColumnType.is.Select(column.type)) {
       const spelled = Result.all(
         Iterable.map(change.values, (value) =>
           Result.fromOption(
@@ -120,10 +120,10 @@ export const checkCommand = (input: {
       return Result.map(spelled, (values) => ({ ...change, values: A.dedupe(values) }))
     }
     const first = Str.trim(head.value)
-    if (ColumnType.is.boolean(column.type) && first !== "true" && first !== "false") {
+    if (ColumnType.is.Boolean(column.type) && first !== "true" && first !== "false") {
       return Result.fail(`${column.label} is yes or no, and the answer said ${quoted(first)}, ${nothing}`)
     }
-    if (ColumnType.is.number(column.type) && !isNumber(first)) {
+    if (ColumnType.is.Number(column.type) && !isNumber(first)) {
       return Result.fail(`${column.label} is a number, and the answer said ${quoted(first)}, ${nothing}`)
     }
     return Result.succeed({ ...change, values: [first] })
@@ -189,7 +189,7 @@ const flagNamed: {
     if (Str.isEmpty(name)) return O.none()
     const flag = A.findFirst(
       columns,
-      (column) => ColumnType.is.boolean(column.type) && A.contains(column.operators, "eq") && headedBy(column, name)
+      (column) => ColumnType.is.Boolean(column.type) && A.contains(column.operators, "eq") && headedBy(column, name)
     )
     if (O.isSome(flag)) {
       return O.some(
@@ -203,7 +203,7 @@ const flagNamed: {
     const listed = A.findFirst(
       columns,
       (column) =>
-        ColumnType.is.select(column.type)
+        ColumnType.is.Select(column.type)
         && A.contains(column.operators, "inArray")
         && headedBy(column, name)
         && A.some(column.values, (value) => A.contains(yesWords, Str.toLowerCase(value)))
@@ -245,7 +245,7 @@ const readClause: {
   (columns: ColumnCatalog): (clause: string) => O.Option<ViewChange>
 } = dual(2, (clause: string, columns: ColumnCatalog): O.Option<ViewChange> => {
   if (/^(clear|reset)( all| everything| the view| it)?$/.test(clause) || /^show (all|everything)$/.test(clause)) {
-    return O.some(ClearChange.make({ what: "everything" }))
+    return O.some(ClearChange.make({ what: "Everything" }))
   }
   const clearPart = groupOf(/^(?:clear|reset) (?:the )?(filters?|sort|sorting|order|search|columns)$/)(clause)
   if (O.isSome(clearPart)) {
@@ -269,7 +269,7 @@ const readClause: {
     const named = Str.replace(ascending, "")(Str.replace(descending, "")(rest))
     return O.map(
       O.filter(columnNamed(columns, named), (column) => column.sortable),
-      (column): ViewChange => SortChange.make({ column: column.id, direction: desc ? "desc" : "asc" })
+      (column): ViewChange => SortChange.make({ column: column.id, direction: desc ? "Desc" : "Asc" })
     )
   }
   const hide = groupOf(/^hide (.+)$/)(clause)
@@ -295,7 +295,7 @@ const readClause: {
   const valued = A.findFirst(
     columns,
     (column) =>
-      ColumnType.is.select(column.type)
+      ColumnType.is.Select(column.type)
       && A.contains(column.operators, "inArray")
       && A.some(column.values, (value) => Str.toLowerCase(value) === wanted)
   )

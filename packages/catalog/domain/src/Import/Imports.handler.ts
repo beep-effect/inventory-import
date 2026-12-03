@@ -248,9 +248,9 @@ const rowsWith =
   (counts: Review["counts"]) =>
   (outcome: ReviewOutcome): number =>
     ReviewOutcome.match(outcome, {
-      ready: () => counts.ready,
-      decision: () => counts.decision,
-      cannot: () => counts.cannot,
+      Ready: () => counts.ready,
+      Decision: () => counts.decision,
+      Cannot: () => counts.cannot,
       out: () => counts.out,
       already: () => counts.already
     })
@@ -405,7 +405,7 @@ export const importsEndpoints = Effect.gen(function* () {
     })
   )
 
-  // A confirm or take-back that fails on our side leaves its audit line ("Import failed, nothing was written"), so the
+  // A confirm or take-back that fails on our side leaves its audit line ("ImportFailed"), so the
   // person and their colleagues see in Activity that it was tried and that nothing changed. A defect does, and so does
   // the records not being reached (`StorageUnavailable`), which was a defect until it was typed: the other typed
   // failures are refusals the person reads (not allowed, the import gone or no longer open, busy, a row the review
@@ -820,11 +820,11 @@ export const importsEndpoints = Effect.gen(function* () {
         result: O.map(draft.confirmed, (stamp) => ({
           importedBy: stamp.by,
           importedAt: stamp.at,
-          created: A.countBy(outcomes, RowOutcome.guards.created),
-          updated: A.countBy(outcomes, RowOutcome.guards.updated),
-          already: A.countBy(outcomes, RowOutcome.guards.already),
-          notImported: A.countBy(outcomes, RowOutcome.guards.notImported),
-          takenBack: A.countBy(outcomes, RowOutcome.guards.takenBack),
+          created: A.countBy(outcomes, RowOutcome.guards.Created),
+          updated: A.countBy(outcomes, RowOutcome.guards.Updated),
+          already: A.countBy(outcomes, RowOutcome.guards.Already),
+          notImported: A.countBy(outcomes, RowOutcome.guards.NotImported),
+          takenBack: A.countBy(outcomes, RowOutcome.guards.TakenBack),
           fixed,
           rows: outcomes
         })),
@@ -1020,7 +1020,7 @@ export const importsEndpoints = Effect.gen(function* () {
           () => Effect.map(random.uuidV4(), (id) => ItemId.make(id)),
           { concurrency: 1 }
         )
-        const audit = yield* auditLine(actor, "Imported items")
+        const audit = yield* auditLine(actor, "ImportedItems")
         // Recorded in the catalog's model first, once every check of today's write has passed: refused there, nothing
         // is written here. Sent again on a later try, it is answered with the first receipt.
         yield* beforeWrite(itemsChangedReason({ rows: current.rows, storedItems }))
@@ -1173,7 +1173,7 @@ export const importsEndpoints = Effect.gen(function* () {
     const actor = yield* requireRole("editor")
     const upload = yield* findUpload(actor, params.id)
     if (payload.seq >= upload.chunkCount) {
-      return Result.fail(fileProblem.incomplete({ fileName: upload.fileName, how: "unsent" }))
+      return Result.fail(fileProblem.Incomplete({ fileName: upload.fileName, how: "Unsent" }))
     }
     const stored = yield* imports.putChunk(upload, actor, payload.seq, payload.rows)
     return Result.map(stored, () => ({ seq: payload.seq, rows: payload.rows.length }))
@@ -1587,7 +1587,7 @@ export const importsEndpoints = Effect.gen(function* () {
             })
           )
       }
-      const audit = yield* auditLine(actor, "Took back an import")
+      const audit = yield* auditLine(actor, "TookBackAnImport")
       yield* imports.takeBack(
         TakeBackWrite.make({ draft: draft.id, fileName: draft.fileName, takeBack, confirms: standing.confirms, audit })
       )

@@ -94,14 +94,14 @@ describe("the outcome rows a confirm stores", () => {
 
   it.effect.each([
     {
-      decidedBy: DecidedBy.cases.person.make({ name: DisplayName.makeOption("Dana Whitfield") }),
+      decidedBy: DecidedBy.cases.Person.make({ name: DisplayName.makeOption("Dana Whitfield") }),
       attribution: { decidedBy: "person", decidedByName: "Dana Whitfield" }
     },
     {
-      decidedBy: DecidedBy.cases.person.make({ name: O.none() }),
+      decidedBy: DecidedBy.cases.Person.make({ name: O.none() }),
       attribution: { decidedBy: "person", decidedByName: null }
     },
-    { decidedBy: DecidedBy.cases.nobody.make({}), attribution: { decidedBy: "nobody", decidedByName: null } }
+    { decidedBy: DecidedBy.cases.Nobody.make({}), attribution: { decidedBy: "nobody", decidedByName: null } }
   ] as const)(
     "preserves flat attribution for $attribution.decidedBy / $attribution.decidedByName",
     ({ decidedBy, attribution }) =>
@@ -133,7 +133,7 @@ describe("the outcome rows a confirm stores", () => {
           expect([row.status, row.reason, row.decidedBy]).toEqual(["notImported", out.reason, out.decidedBy.kind])
           // A person with no recorded name is stored as a person and no name: never as someone else's.
           expect(O.fromNullOr(row.decidedByName)).toEqual(
-            DecidedBy.guards.person(out.decidedBy) ? out.decidedBy.name : O.none()
+            DecidedBy.guards.Person(out.decidedBy) ? out.decidedBy.name : O.none()
           )
         }
       })
@@ -158,11 +158,11 @@ describe("the outcome rows a confirm stores", () => {
       expect(shown.part).toEqual(stored.part === 0 ? O.none() : O.some(stored.part))
       const hasReason = stored.outcome === "already" || stored.outcome === "notImported"
       expect(outcomeReasonOf(shown)).toEqual(hasReason ? O.some(stored.reason) : O.none())
-      if (RowOutcome.guards.notImported(shown)) {
-        const named = DecidedBy.guards.person(shown.decidedBy) ? shown.decidedBy.name : O.none()
+      if (RowOutcome.guards.NotImported(shown)) {
+        const named = DecidedBy.guards.Person(shown.decidedBy) ? shown.decidedBy.name : O.none()
         const byAPerson = O.filter(stored.decidedBy, (who) => who === "person")
         // A row a person left out stays a person's, with or without a name: it never reads as nobody's.
-        expect(DecidedBy.guards.person(shown.decidedBy)).toBe(O.isSome(byAPerson))
+        expect(DecidedBy.guards.Person(shown.decidedBy)).toBe(O.isSome(byAPerson))
         expect(named).toEqual(O.flatMap(byAPerson, () => O.filter(stored.decidedByName, readable)))
       }
     }),

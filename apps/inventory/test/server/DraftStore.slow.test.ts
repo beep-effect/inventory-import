@@ -119,7 +119,7 @@ const undoneStep = DecisionHistory.make({
   entry: DecisionStep.cases.Row.make({ ...firstStep, inForce: false, undone: true, undoneAt: 3, redo: true }),
   under: O.none()
 })
-const part = TakenBack.make({ rowId: rowThree, field: "uom", kind: "accept", matching: 1, group: O.some(2) })
+const part = TakenBack.make({ rowId: rowThree, field: "uom", kind: "Accept", matching: 1, group: O.some(2) })
 
 const scenario = (importId: ImportId) => {
   const draft: {

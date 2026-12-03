@@ -153,7 +153,7 @@ describe("a keep and its rivals", () => {
       A.map(A.filter(plan.rows, PlannedRow.guards.notImported), (row) => [
         row.rowNumber,
         row.reason,
-        DecidedBy.guards.person(row.decidedBy) ? row.decidedBy.name : O.none()
+        DecidedBy.guards.Person(row.decidedBy) ? row.decidedBy.name : O.none()
       ])
     ).toEqual([
       [3, copyOfRow2, O.some("Ana Ruiz")],

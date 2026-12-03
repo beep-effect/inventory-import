@@ -257,7 +257,7 @@ export const confirmOf = (
     Request: S.Struct({ ...CommitScope.fields, activity: S.String, fileName: S.String }),
     Result: NoRows,
     execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
-        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'Imported items',
+        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'ImportedItems',
           'Created ' || (SELECT created FROM importBatch WHERE organizationId = ${r.org} AND id = ${r.batch})
             || ' items'
             || CASE WHEN (SELECT updated FROM importBatch WHERE organizationId = ${r.org} AND id = ${r.batch}) = 0
@@ -295,7 +295,7 @@ export const confirmOf = (
         "import.rows.not_imported": A.countBy(rows, PlannedRow.guards.notImported)
       } as const
       return effect.pipe(
-        storageRefused({ step: "Imports.commit", during: "write" }),
+        storageRefused({ step: "Imports.commit", during: "Write" }),
         Span.before(asked),
         Span.after((done) => ({ "import.result": done.kind })),
         Effect.tap((done) =>

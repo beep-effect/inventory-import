@@ -27,9 +27,9 @@ export const takenPartsSentence = (taken: {
 }): string => {
   const one = taken.count === 1
   const kinds: Record<TakenBackKind, string> = {
-    accept: one ? "accepted proposal was" : "accepted proposals were",
-    stored: one ? "keep-or-replace answer was" : "keep-or-replace answers were",
-    twin: one ? "row kept over its twin was" : "rows kept over their twins were",
+    Accept: one ? "accepted proposal was" : "accepted proposals were",
+    Stored: one ? "keep-or-replace answer was" : "keep-or-replace answers were",
+    Twin: one ? "row kept over its twin was" : "rows kept over their twins were",
     undo: one ? "undone fix was" : "undone fixes were"
   }
   const numbers = A.map(A.take(taken.rows, rowsNamedInLine), (id) => Str.replace(/^row-/, "")(id))

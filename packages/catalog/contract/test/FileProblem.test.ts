@@ -73,7 +73,7 @@ const ImportsLive = HttpApiBuilder.group(UploadApi, "imports", (handlers) =>
     .handle("beginUpload", ({ payload }) =>
       Effect.succeed(
         payload.head.fileName === refusedFile
-          ? Result.fail(fileProblem.tooLong({ fileName: refusedFile, part: "headings" }))
+          ? Result.fail(fileProblem.tooLong({ fileName: refusedFile, part: "Headings" }))
           : Result.succeed({ id })
       )
     )
@@ -94,7 +94,7 @@ const ImportsLive = HttpApiBuilder.group(UploadApi, "imports", (handlers) =>
 class UploadTestError extends S.TaggedError<UploadTestError, { readonly brand: unique symbol }>()(
   "UploadTestError",
   {
-    operation: S.Literals(["handle request", "read JSON body", "dispose handler"]),
+    operation: S.Literals(["HandleRequest", "ReadJsonBody", "DisposeHandler"]),
     cause: S.Defect({ includeStack: true })
   },
   { description: "A rejected promise while exercising the upload routes" }
@@ -115,8 +115,8 @@ const acquireHandler = Effect.sync(() =>
 ).pipe(
   Effect.map(({ handler, dispose }) => ({
     handle: (request: Request) =>
-      Effect.tryPromise({ try: () => handler(request), catch: uploadFailure("handle request") }),
-    dispose: Effect.tryPromise({ try: dispose, catch: uploadFailure("dispose handler") })
+      Effect.tryPromise({ try: () => handler(request), catch: uploadFailure("HandleRequest") }),
+    dispose: Effect.tryPromise({ try: dispose, catch: uploadFailure("DisposeHandler") })
   }))
 )
 
@@ -129,7 +129,7 @@ const sendWith = (acquire: typeof acquireHandler) => (request: Request) =>
       const response = yield* handle(request)
       const json: unknown = yield* Effect.tryPromise({
         try: () => response.json(),
-        catch: uploadFailure("read JSON body")
+        catch: uploadFailure("ReadJsonBody")
       })
       return { status: response.status, json }
     }),
@@ -150,7 +150,7 @@ describe("the published upload routes", () => {
           key: UploadKey.make("items-upload"),
           head: UploadHead.make({
             fileName,
-            kind: "csv",
+            kind: "Csv",
             sheet: O.none(),
             headerRowNumber: 1,
             columns: [StagedColumn.make({ index: 0, letter: "A", label: "SKU" })],
@@ -174,7 +174,7 @@ describe("the published upload routes", () => {
       const refused = yield* send(new Request(uploadUrl, { method: "POST", headers, body: refusalBody }))
       expect(refused.status).toBe(200)
       const expected = yield* S.decodeEffect(JsonText)(
-        String.raw`{"_tag":"Failure","failure":{"_tag":"FileProblem","kind":"tooLarge","fileName":"${refusedFile}","problem":"\"long-headings.csv\" has notes or headings too long to store.","todo":"Shorten the column names and choose it again."}}`
+        String.raw`{"_tag":"Failure","failure":{"_tag":"FileProblem","kind":"TooLarge","fileName":"${refusedFile}","problem":"\"long-headings.csv\" has notes or headings too long to store.","todo":"Shorten the column names and choose it again."}}`
       )
       expect(refused.json).toEqual(expected)
 
@@ -183,7 +183,7 @@ describe("the published upload routes", () => {
       )
       const chunkBody = yield* S.encodeEffect(JsonText)(chunk)
       const problem = FileProblem.make({
-        kind: "empty",
+        kind: "Empty",
         fileName,
         problem: '"items.csv" has column names but no rows under them.',
         todo: "Choose the file that holds the rows to import."
@@ -223,7 +223,7 @@ describe("the published upload routes", () => {
       )
       const result = yield* Effect.result(sendBroken(new Request(uploadUrl)))
       expect(Result.isFailure(result)).toBe(true)
-      expect(result).toHaveProperty("failure.operation", "read JSON body")
+      expect(result).toHaveProperty("failure.operation", "ReadJsonBody")
       expect(result).toHaveProperty("failure.cause", expect.any(SyntaxError))
       const didDispose = yield* Ref.get(disposed)
       expect(didDispose).toBe(true)
@@ -233,7 +233,7 @@ describe("the published upload routes", () => {
   it.effect(
     "returns a disposal failure after reading a successful response",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const failure = uploadFailure("dispose handler")("Disposal rejected")
+      const failure = uploadFailure("DisposeHandler")("Disposal rejected")
       const sendBroken = sendWith(
         Effect.succeed({
           handle: () => Effect.succeed(new Response("{}")),
@@ -260,20 +260,20 @@ describe("a file problem", () => {
   )
 
   it("gives each kind its heading, using the screen's noun for an empty file", () => {
-    expect(fileProblemTitle("empty", "items")).toBe("This file has no items")
-    expect(fileProblemTitle("empty", "invoices")).toBe("This file has no invoices")
-    expect(fileProblemTitle("wrongType", "items")).toBe("This file is not a spreadsheet")
-    expect(fileProblemTitle("noHeaderRow", "items")).toBe("No column names found")
-    expect(fileProblemTitle("tooLarge", "items")).toBe("This file is too large")
-    expect(fileProblemTitle("unreadable", "items")).toBe("This file could not be read")
-    expect(fileProblemTitle("incomplete", "items")).toBe("The file did not arrive whole")
+    expect(fileProblemTitle("Empty", "items")).toBe("This file has no items")
+    expect(fileProblemTitle("Empty", "invoices")).toBe("This file has no invoices")
+    expect(fileProblemTitle("WrongType", "items")).toBe("This file is not a spreadsheet")
+    expect(fileProblemTitle("NoHeaderRow", "items")).toBe("No column names found")
+    expect(fileProblemTitle("TooLarge", "items")).toBe("This file is too large")
+    expect(fileProblemTitle("Unreadable", "items")).toBe("This file could not be read")
+    expect(fileProblemTitle("Incomplete", "items")).toBe("The file did not arrive whole")
   })
 
   it("reports 201 columns and tells the person which columns to delete", () => {
     const problem = fileProblem.tooManyColumns({ fileName, columns: 201 })
     expect(problem).toEqual(
       FileProblem.make({
-        kind: "tooLarge",
+        kind: "TooLarge",
         fileName,
         problem: '"items.csv" has 201 columns.',
         todo: "Delete the ones that are not about items and choose it again."
@@ -284,35 +284,35 @@ describe("a file problem", () => {
   it("tells the person which content to shorten and how to retry an incomplete upload", () => {
     for (const [problem, kind, title, text, todo] of [
       [
-        fileProblem.tooLong({ fileName, part: "cells" }),
-        "tooLarge",
+        fileProblem.tooLong({ fileName, part: "Cells" }),
+        "TooLarge",
         "This file is too large",
         '"items.csv" has cells too long to store.',
         "Shorten the longest descriptions and choose it again."
       ],
       [
-        fileProblem.tooLong({ fileName, part: "headings" }),
-        "tooLarge",
+        fileProblem.tooLong({ fileName, part: "Headings" }),
+        "TooLarge",
         "This file is too large",
         '"items.csv" has notes or headings too long to store.',
         "Shorten the column names and choose it again."
       ],
       [
-        fileProblem.incomplete({ fileName, how: "missing" }),
+        fileProblem.Incomplete({ fileName, how: "Missing" }),
         "incomplete",
         "The file did not arrive whole",
         'Part of "items.csv" did not reach the server.',
         "Choose the file again."
       ],
       [
-        fileProblem.incomplete({ fileName, how: "order" }),
+        fileProblem.Incomplete({ fileName, how: "Order" }),
         "incomplete",
         "The file did not arrive whole",
         'The rows of "items.csv" arrived out of order.',
         "Choose the file again."
       ],
       [
-        fileProblem.incomplete({ fileName, how: "unsent" }),
+        fileProblem.Incomplete({ fileName, how: "Unsent" }),
         "incomplete",
         "The file did not arrive whole",
         '"items.csv" could not be sent.',

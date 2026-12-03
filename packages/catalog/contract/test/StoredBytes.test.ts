@@ -37,7 +37,7 @@ describe("stored JSON", () => {
     "preserves a deliberate unmatch and its saved revision",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const stored = '[{"field":"reorderPoint","column":null,"by":"person","at":12}]'
-      const choice = MappingChoice.make({ field: "reorderPoint", column: O.none(), by: "person", at: 12 })
+      const choice = MappingChoice.make({ field: "reorderPoint", column: O.none(), by: "Person", at: 12 })
       const asserts = new TestSchema.Asserts(MappingChoice.pipe(S.Array, S.fromJsonString))
       yield* asserts.decoding().succeedEffect(stored, [choice])
       yield* asserts.encoding().succeedEffect([choice], stored)

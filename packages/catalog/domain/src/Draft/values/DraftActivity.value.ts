@@ -18,7 +18,7 @@ export class DraftActivity extends S.Opaque<DraftActivity, { readonly brand: uni
   S.Struct({
     kind: S.tag("import"),
     by: S.String.pipe(S.annotateKey({ description: "The id of the member who reopened or removed the import" })),
-    action: LiteralKit(["Reopened an import", "Removed an import"]).pipe(
+    action: LiteralKit(["ReopenedAnImport", "RemovedAnImport"]).pipe(
       S.annotateKey({ description: "The title shown in Activity" })
     ),
     detail: S.String.pipe(S.annotateKey({ description: "The file and what happened to it, as shown in Activity" }))
@@ -29,7 +29,7 @@ export declare namespace DraftActivity {
   export interface Encoded {
     readonly kind: "import"
     readonly by: string
-    readonly action: "Reopened an import" | "Removed an import"
+    readonly action: "ReopenedAnImport" | "RemovedAnImport"
     readonly detail: string
   }
 }

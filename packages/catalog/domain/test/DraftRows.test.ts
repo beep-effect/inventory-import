@@ -339,7 +339,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
           }),
           DraftActivity.make({
             by: "ben",
-            action: "Removed an import",
+            action: "RemovedAnImport",
             detail: "items.csv: 1 row, nothing had been imported"
           })
         ])
@@ -378,7 +378,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
           }),
           DraftActivity.make({
             by: "ben",
-            action: "Reopened an import",
+            action: "ReopenedAnImport",
             detail: "items.csv: to fix the rows that were not imported"
           })
         ])
@@ -571,21 +571,21 @@ describe("DraftRows, through the handler its Layer builds", () => {
       TakenBack.make({
         rowId: "row-2",
         field: "unitCost",
-        kind: "accept",
+        kind: "Accept",
         matching: 1,
         group: O.none()
       }),
       TakenBack.make({
         rowId: "row-3",
         field: "unitCost",
-        kind: "accept",
+        kind: "Accept",
         matching: 1,
         group: O.some(3)
       }),
       TakenBack.make({
         rowId: "row-4",
         field: "unitCost",
-        kind: "accept",
+        kind: "Accept",
         matching: 1,
         group: O.some(3)
       })

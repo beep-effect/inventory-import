@@ -129,7 +129,7 @@ export const readNow: {
   created: A.map(
     A.filter(
       state.outcomes,
-      (row) => row.organizationId === organizationId && row.importId === importId && OutcomeKind.is.created(row.outcome)
+      (row) => row.organizationId === organizationId && row.importId === importId && OutcomeKind.is.Created(row.outcome)
     ),
     (row) => ({ rowNumber: row.rowNumber, part: row.part })
   ),

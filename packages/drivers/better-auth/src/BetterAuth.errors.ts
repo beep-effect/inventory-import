@@ -18,7 +18,7 @@ const $I = $BetterAuthId.create("BetterAuthError")
  *
  * @category schemas
  */
-export const BetterAuthOperation = LiteralKit(["start", "handle", "session"]).pipe(
+export const BetterAuthOperation = LiteralKit(["Start", "Handle", "Session"]).pipe(
   $I.annoteSchema("BetterAuthOperation", {
     description:
       "Starting Better Auth (its database adapter and plugins), answering an /api/auth request, or looking a session up"
@@ -38,7 +38,7 @@ export type BetterAuthOperation = typeof BetterAuthOperation.Type
  * @category models
  */
 export declare namespace BetterAuthOperation {
-  export type Encoded = "start" | "handle" | "session"
+  export type Encoded = "Start" | "Handle" | "Session"
 }
 
 /**
@@ -46,7 +46,7 @@ export declare namespace BetterAuthOperation {
  *
  * @category schemas
  */
-export const BetterAuthConfigProblem = LiteralKit(["missingSecret", "shortSecret"]).pipe(
+export const BetterAuthConfigProblem = LiteralKit(["MissingSecret", "ShortSecret"]).pipe(
   $I.annoteSchema("BetterAuthConfigProblem", {
     description: `The secret is not set, or is shorter than ${minimumSecretLength} characters`
   })
@@ -65,7 +65,7 @@ export type BetterAuthConfigProblem = typeof BetterAuthConfigProblem.Type
  * @category models
  */
 export declare namespace BetterAuthConfigProblem {
-  export type Encoded = "missingSecret" | "shortSecret"
+  export type Encoded = "MissingSecret" | "ShortSecret"
 }
 
 /**
@@ -128,8 +128,8 @@ export class BetterAuthConfigError extends S.TaggedError<BetterAuthConfigError, 
   override get message(): string {
     return (
       `BETTER_AUTH_SECRET is ${BetterAuthConfigProblem.match(this.problem, {
-        missingSecret: () => "not set",
-        shortSecret: () => `shorter than ${minimumSecretLength} characters`
+        MissingSecret: () => "not set",
+        ShortSecret: () => `shorter than ${minimumSecretLength} characters`
       })}. ` + "Set it with `wrangler secret put BETTER_AUTH_SECRET` (a value from `openssl rand -base64 32`)."
     )
   }

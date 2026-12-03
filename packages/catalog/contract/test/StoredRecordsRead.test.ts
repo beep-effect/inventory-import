@@ -27,7 +27,7 @@ import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id
 
 const head: UploadHead.Encoded = {
   fileName: "items.csv",
-  kind: "csv",
+  kind: "Csv",
   sheet: null,
   headerRowNumber: 1,
   columns: [
@@ -35,7 +35,7 @@ const head: UploadHead.Encoded = {
     { index: 1, letter: "B", label: "Name" },
     { index: 27, letter: "AB", label: "Unit" }
   ],
-  notes: [{ kind: "blankRows", level: "info", message: "Two blank rows were skipped.", rows: [4, 9] }]
+  notes: [{ kind: "blankRows", level: "Info", message: "Two blank rows were skipped.", rows: [4, 9] }]
 }
 
 const twoAtOnePlace = {
@@ -104,7 +104,7 @@ const takeBack: MatchTakeBack.Encoded = {
   revision: 9,
   by: "Marcus Oyelaran",
   field: "unitCost",
-  kind: "accept",
+  kind: "Accept",
   count: 3,
   rows: ["row-4", "row-7"],
   saved: { "row-4": 6 }
@@ -136,16 +136,16 @@ describe("a match's take-back", () => {
 
 const stored: StoredSuggestionRow = {
   id: SuggestionId.make("30000000-0000-4000-8000-000000000021"),
-  kind: "name",
+  kind: "Name",
   rowId: O.some(RowId.make("row-3")),
   rowNumber: O.some(3),
   field: "name",
   from: "",
   to: "Nylon Coil",
   column: O.none(),
-  by: "model",
+  by: "Model",
   model: O.some("test/model"),
-  confidence: "medium",
+  confidence: "Medium",
   basis: "From the description."
 }
 
@@ -171,7 +171,7 @@ const change: ChangeRecord.Encoded = {
   rowNumber: 12,
   part: 2,
   sku: "SHH-9574",
-  change: { how: "appliedByRule", field: "uom", from: "bx", to: "BX", basis: "A unit spelled in lower case." },
+  change: { how: "AppliedByRule", field: "uom", from: "bx", to: "BX", basis: "A unit spelled in lower case." },
   decidedByName: null,
   createdAt: "2026-01-05T00:00:00.000Z",
   takenBack: false

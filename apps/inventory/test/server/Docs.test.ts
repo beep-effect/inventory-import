@@ -35,7 +35,7 @@ layer(
         http: noNetwork,
         settings: testSettings,
         member: dana,
-        ai: OpenRouterTest.off("noKey", ModelId.make("test/model")),
+        ai: OpenRouterTest.off("NoKey", ModelId.make("test/model")),
         docs: true
       })
     ),

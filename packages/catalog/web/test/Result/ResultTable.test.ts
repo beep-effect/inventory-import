@@ -35,11 +35,11 @@ describe("a value of the file in the result's table", () => {
 
 describe("where a row stands in the result's table", () => {
   const pills: ReadonlyArray<readonly [OutcomeKind, Tone, string]> = [
-    ["created", "Success", "Imported"],
-    ["updated", "Success", "Updated"],
-    ["already", "Neutral", "Already there"],
-    ["notImported", "Danger", "Not imported"],
-    ["takenBack", "Outline", "Taken back"]
+    ["Created", "Success", "Imported"],
+    ["Updated", "Success", "Updated"],
+    ["Already", "Neutral", "Already there"],
+    ["NotImported", "Danger", "Not imported"],
+    ["TakenBack", "Outline", "Taken back"]
   ]
 
   it("is the outcome's word in the outcome's tone", () => {

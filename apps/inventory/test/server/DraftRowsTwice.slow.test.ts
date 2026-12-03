@@ -282,7 +282,7 @@ const matchedWith = Effect.fn("test.matchedWith")(function* (input: {
     fieldColumnsOf(
       matchColumns({
         table,
-        choices: [MappingChoice.make({ field: "unitCost", column: O.some(7), by: "person", at: 1 })]
+        choices: [MappingChoice.make({ field: "unitCost", column: O.some(7), by: "Person", at: 1 })]
       })
     )
   )
@@ -356,9 +356,9 @@ layer(testAppOn(host.models))("DraftRows handed an import's acts again by the ho
       const handedOnce = (yield* host.draftWrites) - handedBefore
       // The match took back row 2's accept of unit cost, and the review reads unit cost from column 7 by a person.
       expect(once.takenBack).toEqual([
-        TakenBack.make({ rowId: "row-2", field: "unitCost", kind: "accept", matching: 1, group: O.none() })
+        TakenBack.make({ rowId: "row-2", field: "unitCost", kind: "Accept", matching: 1, group: O.none() })
       ])
-      expect(once.choices).toEqual([MappingChoice.make({ field: "unitCost", column: O.some(7), by: "person", at: 1 })])
+      expect(once.choices).toEqual([MappingChoice.make({ field: "unitCost", column: O.some(7), by: "Person", at: 1 })])
       expect(once.lines).toEqual([
         MatchLine.make({
           action: "Matched a column",

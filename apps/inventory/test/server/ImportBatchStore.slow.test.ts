@@ -262,8 +262,8 @@ const cases: ReadonlyArray<Case> = [
     },
     holds: (held) => {
       const outcomes = held.prairie.outcomes
-      expect(A.filter(outcomes, (row) => row.outcome === "takenBack").length).toBe(154)
-      expect(A.filter(outcomes, (row) => row.outcome === "created").length).toBe(1)
+      expect(A.filter(outcomes, (row) => row.outcome === "TakenBack").length).toBe(154)
+      expect(A.filter(outcomes, (row) => row.outcome === "Created").length).toBe(1)
       expect(A.map(held.prairie.batches, (batch) => O.flatMap(batch.takeBack, (back) => back.counts))).toEqual([
         O.some(TakeBackCounts.make({ removed: 154, restored: 0, kept: 1 }))
       ])
@@ -297,7 +297,7 @@ const cases: ReadonlyArray<Case> = [
       ]
     },
     holds: (held) => {
-      expect(A.filter(held.prairie.outcomes, (row) => row.outcome === "created").length).toBe(155)
+      expect(A.filter(held.prairie.outcomes, (row) => row.outcome === "Created").length).toBe(155)
       // The first confirm is taken back, the second stands.
       expect(
         A.sort(
@@ -328,8 +328,8 @@ const cases: ReadonlyArray<Case> = [
       ]
     },
     holds: (held) => {
-      expect(A.filter(held.prairie.outcomes, (row) => row.outcome === "created").length).toBe(155)
-      expect(A.filter(held.northline.outcomes, (row) => row.outcome === "takenBack").length).toBe(155)
+      expect(A.filter(held.prairie.outcomes, (row) => row.outcome === "Created").length).toBe(155)
+      expect(A.filter(held.northline.outcomes, (row) => row.outcome === "TakenBack").length).toBe(155)
       expect(A.map(held.prairie.batches, (batch) => batch.takeBack)).toEqual([O.none()])
     }
   }

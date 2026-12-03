@@ -166,7 +166,7 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
           })
         )
       },
-      storageRefused({ step: "ConfirmPlanStore.get", during: "read" })
+      storageRefused({ step: "ConfirmPlanStore.get", during: "Read" })
     )
 
     const stage: ConfirmPlanStoreShape["stage"] = Effect.fn("ConfirmPlanStore.stage")(
@@ -189,7 +189,7 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
           onSome: Effect.succeed
         })
       },
-      storageRefused({ step: "ConfirmPlanStore.stage", during: "write" })
+      storageRefused({ step: "ConfirmPlanStore.stage", during: "Write" })
     )
 
     const expired: ConfirmPlanStoreShape["expired"] = Effect.fn("ConfirmPlanStore.expired")(
@@ -197,19 +197,19 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
         const [rows] = yield* batch([listOld(page)])
         return rows
       },
-      storageRefused({ step: "ConfirmPlanStore.expired", during: "read" })
+      storageRefused({ step: "ConfirmPlanStore.expired", during: "Read" })
     )
     const keepAccepted: ConfirmPlanStoreShape["keepAccepted"] = Effect.fn("ConfirmPlanStore.keepAccepted")(
       function* (candidate): Effect.fn.Return<void, D1Error> {
         yield* batch([keepGeneration(candidate)])
       },
-      storageRefused({ step: "ConfirmPlanStore.keepAccepted", during: "write" })
+      storageRefused({ step: "ConfirmPlanStore.keepAccepted", during: "Write" })
     )
     const removeExpired: ConfirmPlanStoreShape["removeExpired"] = Effect.fn("ConfirmPlanStore.removeExpired")(
       function* (candidate): Effect.fn.Return<void, D1Error> {
         yield* batch([removeGeneration(candidate)])
       },
-      storageRefused({ step: "ConfirmPlanStore.removeExpired", during: "write" })
+      storageRefused({ step: "ConfirmPlanStore.removeExpired", during: "Write" })
     )
     return ConfirmPlanStore.of({ stage, get, expired, keepAccepted, removeExpired })
   })

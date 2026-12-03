@@ -170,7 +170,7 @@ describe("items_messy.csv", () => {
       const table = yield* messyTable
       const result = reviewOf(table, {}, [])
       expect(result.fixed).toEqual({ rows: 17, cells: 20 })
-      const fixed = A.filter(result.rows, (row) => A.some(row.changes, (c) => c.how === "appliedByRule"))
+      const fixed = A.filter(result.rows, (row) => A.some(row.changes, (c) => c.how === "AppliedByRule"))
       expect(A.map(fixed, (row) => row.rowNumber)).toEqual([
         8, 9, 18, 48, 60, 63, 69, 75, 111, 136, 173, 179, 182, 183, 190, 197, 198
       ])
@@ -178,12 +178,12 @@ describe("items_messy.csv", () => {
       expect(
         A.every(
           A.flatMap(fixed, (row) => row.changes),
-          (c) => c.how === "appliedByRule" && O.contains(c.confidence, "high")
+          (c) => c.how === "AppliedByRule" && O.contains(c.confidence, "high")
         )
       ).toBe(true)
       expect(rowOf(result, 18).changes).toEqual([
         {
-          how: "appliedByRule",
+          how: "AppliedByRule",
           field: "uom",
           from: "bx",
           to: "BX",
@@ -320,9 +320,9 @@ describe("a second import", () => {
         { field: "name", stored: "Oak Insert", file: "Oak Foam Insert" },
         { field: "unitCost", stored: "11", file: "12.33" }
       ])
-      const kept = reviewOf(table, { "row-2": { stored: "keep" } }, other)
+      const kept = reviewOf(table, { "row-2": { stored: "Keep" } }, other)
       expect([rowOf(kept, 2).status, rowOf(kept, 2).update, kept.counts.already]).toEqual(["already", false, 25])
-      const replaced = reviewOf(table, { "row-2": { stored: "replace" } }, other)
+      const replaced = reviewOf(table, { "row-2": { stored: "Replace" } }, other)
       expect([rowOf(replaced, 2).status, rowOf(replaced, 2).update, replaced.counts.updates]).toEqual([
         "ready",
         true,
@@ -343,7 +343,7 @@ describe("a second import", () => {
       // the same row is already there.
       const noCostText = Str.replace(",EA,12.33,", ",EA,TBD,")(clean)
       const noCost = yield* stage(new File([noCostText], "items_clean.csv"))
-      const replaceOnly = reviewOf(noCost, { "row-2": { stored: "replace" } }, other)
+      const replaceOnly = reviewOf(noCost, { "row-2": { stored: "Replace" } }, other)
       expect([rowOf(replaceOnly, 2).item, rowOf(replaceOnly, 2).status, replaceOnly.counts.already]).toEqual([
         O.none(),
         "needs",

@@ -95,8 +95,8 @@ it.effect(
     const json = yield* ConfirmPictureRow.pipe(S.Array, S.fromJsonString, S.encodeEffect)(sorted)
     expect(new TextEncoder().encode(json).byteLength).toBe(1786)
     const codec = new TestSchema.Asserts(ConfirmPictureRow).decoding()
-    const readyPicture = A.findFirst(plan, ConfirmPictureRow.guards.ready).pipe(O.getOrThrow)
-    const cannotPicture = A.findFirst(plan, ConfirmPictureRow.guards.cannot).pipe(O.getOrThrow)
+    const readyPicture = A.findFirst(plan, ConfirmPictureRow.guards.Ready).pipe(O.getOrThrow)
+    const cannotPicture = A.findFirst(plan, ConfirmPictureRow.guards.Cannot).pipe(O.getOrThrow)
     const wire = yield* S.encodeEffect(ConfirmPictureRow)(readyPicture)
     const cannot = yield* S.encodeEffect(ConfirmPictureRow)(cannotPicture)
     for (const input of [

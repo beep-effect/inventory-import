@@ -100,11 +100,11 @@ const columns: ReadonlyArray<RecordColumn<RowOutcome>> = [
     // Why, for a row that was already there or not imported; and who left it out, when someone did.
     cell: (row) => {
       const reason = O.match(outcomeReasonOf(row), { onNone: () => null, onSome: (said) => said })
-      return RowOutcome.guards.notImported(row)
+      return RowOutcome.guards.NotImported(row)
         ? DecidedBy.match(row.decidedBy, {
-            person: (person) =>
+            Person: (person) =>
               `${row.reason} (${O.match(person.name, { onNone: () => importWords.notRecorded, onSome: (name) => name })})`,
-            nobody: () => reason
+            Nobody: () => reason
           })
         : reason
     }
@@ -204,10 +204,10 @@ const filterOf = (input: {
   O.match(input.chosen, {
     onSome: (chosen) => chosen,
     onNone: () =>
-      ImportStatus.is.takenBack(input.view.status)
-        ? Filter.Enum.takenBack
+      ImportStatus.is.TakenBack(input.view.status)
+        ? Filter.Enum.TakenBack
         : input.result.notImported > 0
-          ? Filter.Enum.notImported
+          ? Filter.Enum.NotImported
           : Filter.Enum.all
   })
 
@@ -288,20 +288,20 @@ export function ResultStep(props: {
                 onNone: () => `${done.fileName} has nothing left to take back`
               })
             )
-            setFilter("takenBack")
+            setFilter("TakenBack")
           }
         })
     })
   const shown = useAtomValue(shownRows(view.id))
   const views: ReadonlyArray<readonly [Filter, string, number]> = [
-    ...(result.takenBack > 0 || filter === "takenBack"
+    ...(result.takenBack > 0 || filter === "TakenBack"
       ? [["takenBack", importWords.takenBack, result.takenBack] as const]
       : []),
-    ["notImported", importWords.notImported, result.notImported],
-    ["created", importWords.created, result.created],
+    ["NotImported", importWords.notImported, result.notImported],
+    ["Created", importWords.created, result.created],
     // Rows that replaced a stored item, as the person chose in the review: shown only when there are any.
-    ...(result.updated > 0 || filter === "updated" ? [["updated", importWords.updated, result.updated] as const] : []),
-    ["already", importWords.already, result.already],
+    ...(result.updated > 0 || filter === "Updated" ? [["Updated", importWords.updated, result.updated] as const] : []),
+    ["Already", importWords.already, result.already],
     ["all", importWords.all, result.rows.length]
   ]
 
@@ -312,7 +312,7 @@ export function ResultStep(props: {
   const leftOver = useAtomValue(rowsLeftOver(view.id))
 
   const { removable, restorable, changed, changedCount, kept, keptCount, confirms } = view.takeBack
-  const takenBack = ImportStatus.is.takenBack(view.status)
+  const takenBack = ImportStatus.is.TakenBack(view.status)
   const lastTakeBack = A.findLast(view.history, ImportEvent.guards.TakenBack)
   // A take-back is possible while a confirm is in force and one of its items is as it created or replaced it.
   const canTakeBack =
@@ -348,7 +348,7 @@ export function ResultStep(props: {
             fileName: `not-imported-${Str.replace(/\.[^.]+$/, "")(view.fileName)}.csv`,
             table,
             rows: A.flatMap(result.rows, (row) =>
-              RowOutcome.guards.notImported(row)
+              RowOutcome.guards.NotImported(row)
                 ? [
                     {
                       rowNumber: row.rowNumber,

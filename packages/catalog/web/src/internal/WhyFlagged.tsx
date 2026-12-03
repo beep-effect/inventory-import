@@ -28,11 +28,11 @@ const kindLabel = (id: string): string =>
   )
 
 const proposalWords = (proposal: Proposal): string => {
-  const who = proposal.by === "model" ? "The model" : "A rule"
+  const who = proposal.by === "Model" ? "The model" : "A rule"
   const values = A.map(A.prepend(proposal.alternatives, proposal.to), (value, at) =>
     O.match(A.get(proposal.labels, at), { onNone: () => value, onSome: (label) => label })
   )
-  return proposal.confidence === "low"
+  return proposal.confidence === "Low"
     ? `${who} asks: ${A.join(
         A.map(values, (value) => (Str.isEmpty(value) ? "empty" : value)),
         " or "

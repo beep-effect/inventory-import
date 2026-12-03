@@ -139,7 +139,7 @@ const partKey: {
   (field: string): (kind: MatchTakeBack["kind"]) => string
   (kind: MatchTakeBack["kind"], field: string): string
 } = dual(2, (kind: MatchTakeBack["kind"], field: string): string =>
-  TakenBackKind.is.accept(kind) || TakenBackKind.is.undo(kind) ? `${kind}:${field}` : kind
+  TakenBackKind.is.Accept(kind) || TakenBackKind.is.Undo(kind) ? `${kind}:${field}` : kind
 )
 
 /**
@@ -152,15 +152,15 @@ const partsTaken: {
 } = dual(2, (applied: RowDecision, left: RowDecision): ReadonlyArray<string> => [
   ...A.map(
     A.filter(applied.accepted, (field) => !A.contains(left.accepted, field)),
-    (field) => partKey("accept", field)
+    (field) => partKey("Accept", field)
   ),
   ...A.map(
     A.filter(applied.reverted, (field) => !A.contains(left.reverted, field)),
-    (field) => partKey("undo", field)
+    (field) => partKey("Undo", field)
   ),
-  ...(hasKeep(applied) && !hasKeep(left) ? [partKey("twin", "sku")] : []),
-  ...(!StoredChoice.guards.undecided(applied.stored) && StoredChoice.guards.undecided(left.stored)
-    ? [partKey("stored", "sku")]
+  ...(hasKeep(applied) && !hasKeep(left) ? [partKey("Twin", "sku")] : []),
+  ...(!StoredChoice.guards.Undecided(applied.stored) && StoredChoice.guards.Undecided(left.stored)
+    ? [partKey("Stored", "sku")]
     : [])
 ])
 
@@ -280,7 +280,7 @@ const leftByMatches: {
   ): O.Option<RowDecision> => {
     const { rowId, made, saved } = row
     const stale = matchedAfter(input)(made)
-    const asked = !StoredChoice.guards.undecided(decision.stored) && !stale("sku")
+    const asked = !StoredChoice.guards.Undecided(decision.stored) && !stale("sku")
     const moved: ReadonlyArray<Field> = asked ? A.filter(otherFields, (field) => stale(field)) : []
     const after = (field: Field): ReadonlyArray<Taken> =>
       // What the matches took of this field of the row, when they took any: read as none or one list.
@@ -375,7 +375,7 @@ const hiddenIn: {
 export const decidedSince = (
   input: Judging & { readonly left: (rowId: string) => O.Option<RowDecision> }
 ): ReadonlyArray<DecidedSince> => {
-  const kept = A.filter(input.takenBack, (entry) => TakenBackKind.is.stored(entry.kind) && entry.field !== "sku")
+  const kept = A.filter(input.takenBack, (entry) => TakenBackKind.is.Stored(entry.kind) && entry.field !== "sku")
   const record = {
     taken: takenByRow(kept),
     partial: A.filter(kept, (entry) => entry.count > entry.rows.length),

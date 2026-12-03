@@ -32,28 +32,28 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
     > {
       const store = yield* SuggestionStore
       const draft = yield* startDraft
-      const first = Suggestion.cases.name.make({
+      const first = Suggestion.cases.Name.make({
         id: SuggestionId.make("30000000-0000-4000-8000-000000000001"),
         rowId: RowId.make("row-2"),
         rowNumber: 2,
         from: "",
         to: "Winning name",
         by: suggestedByRule,
-        confidence: "medium",
+        confidence: "Medium",
         basis: "From the description."
       })
-      const losing = Suggestion.cases.name.make({
+      const losing = Suggestion.cases.Name.make({
         ...first,
         id: SuggestionId.make("30000000-0000-4000-8000-000000000002"),
         to: "Losing name"
       })
-      const newRow = Suggestion.cases.name.make({
+      const newRow = Suggestion.cases.Name.make({
         ...first,
         id: SuggestionId.make("30000000-0000-4000-8000-000000000003"),
         rowId: RowId.make("row-3"),
         rowNumber: 3,
         to: "New name",
-        confidence: "low"
+        confidence: "Low"
       })
       const firstAudit = yield* audit("Asked for suggestions")
       const mixedAudit = yield* audit("Asked for suggestions")
@@ -78,30 +78,30 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
       const store = yield* SuggestionStore
       const sql = yield* SqlClient.SqlClient
       const draft = yield* startDraft
-      const kept = Suggestion.cases.name.make({
+      const kept = Suggestion.cases.Name.make({
         id: SuggestionId.make("30000000-0000-4000-8000-000000000011"),
         rowId: RowId.make("row-2"),
         rowNumber: 2,
         from: "",
         to: "Kept name",
         by: suggestedByModel("test/model"),
-        confidence: "medium",
+        confidence: "Medium",
         basis: "From the description."
       })
-      const longModel = Suggestion.cases.name.make({
+      const longModel = Suggestion.cases.Name.make({
         ...kept,
         id: SuggestionId.make("30000000-0000-4000-8000-000000000012"),
         rowId: RowId.make("row-3"),
         rowNumber: 3,
         to: "Long model name"
       })
-      const column = Suggestion.cases.column.make({
+      const column = Suggestion.cases.Column.make({
         id: SuggestionId.make("30000000-0000-4000-8000-000000000013"),
         field: "unitCost",
-        column: 4,
+        Column: 4,
         heading: "Price",
         by: suggestedByRule,
-        confidence: "low",
+        confidence: "Low",
         basis: "Its values read as money."
       })
       const line = yield* audit("Asked for suggestions")
@@ -124,25 +124,25 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
       const store = yield* SuggestionStore
       const sql = yield* SqlClient.SqlClient
       const draft = yield* startDraft
-      const seed = Suggestion.cases.name.make({
+      const seed = Suggestion.cases.Name.make({
         id: SuggestionId.make("30000000-0000-4000-8000-000000000005"),
         rowId: RowId.make("row-2"),
         rowNumber: 2,
         from: "",
         to: "Seeded name",
         by: suggestedByRule,
-        confidence: "medium",
+        confidence: "Medium",
         basis: "From the description."
       })
-      const first = Suggestion.cases.name.make({
+      const first = Suggestion.cases.Name.make({
         ...seed,
         id: SuggestionId.make("30000000-0000-4000-8000-000000000006"),
         rowId: RowId.make("row-3"),
         rowNumber: 3
       })
-      const collision = Suggestion.cases.category.make({
+      const collision = Suggestion.cases.Category.make({
         ...seed,
-        kind: "category",
+        kind: "Category",
         rowId: RowId.make("row-4"),
         rowNumber: 4,
         to: "components"
@@ -157,7 +157,7 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
       // The failed batch is the person's refusal, a write: nothing of it was saved.
       const refused = Exit.findError(written)
       assertTrue(Result.isSuccess(refused), "the failed batch must be refused")
-      expect(refused.success).toEqual(StorageUnavailable.make({ during: "write" }))
+      expect(refused.success).toEqual(StorageUnavailable.make({ during: "Write" }))
       const activities =
         yield* sql`SELECT id FROM activity WHERE organizationId = ${editor.organizationId} AND id = ${line.id}`
       expect(activities).toEqual([])
@@ -176,14 +176,14 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
       const store = yield* SuggestionStore
       const draft = yield* startDraft
       yield* confirm({ draft, rows: [], itemIds: [] })
-      const late = Suggestion.cases.name.make({
+      const late = Suggestion.cases.Name.make({
         id: SuggestionId.make("30000000-0000-4000-8000-000000000004"),
         rowId: RowId.make("row-4"),
         rowNumber: 4,
         from: "",
         to: "Late name",
         by: suggestedByRule,
-        confidence: "medium",
+        confidence: "Medium",
         basis: "From the description."
       })
       const line = yield* audit("Asked for suggestions")

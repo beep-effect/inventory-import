@@ -162,7 +162,7 @@ afterAll(
 
 class Offer extends S.Opaque<Offer, { readonly brand: unique symbol }>()(
   S.Struct({
-    status: S.Literal("signed-out"),
+    status: S.Literal("SignedOut"),
     features: S.Struct({
       testAccounts: S.Struct({ password: S.String, accounts: S.Array(S.Struct({ email: S.String })) })
     })
@@ -586,14 +586,14 @@ test(
         [
           Effect.forEach(
             A.range(1, 40),
-            () => Effect.result(server.TakeCall({ organizationId: elena.organizationId, purpose: "view" }, as(admin))),
+            () => Effect.result(server.TakeCall({ organizationId: elena.organizationId, purpose: "View" }, as(admin))),
             { concurrency: 1 }
           ),
-          comparable(server.TakeCall({ organizationId: elena.organizationId, purpose: "view" }, as(admin))),
-          comparable(server.TakeCall({ organizationId: dana.organizationId, purpose: "check" }, as(viewer))),
-          comparable(server.TakeCall({ organizationId: dana.organizationId, purpose: "view" }, as(admin))),
-          comparable(server.TakeCall({ organizationId: dana.organizationId, purpose: "view" }, as(editor))),
-          comparable(server.TakeCall({ organizationId: dana.organizationId, purpose: "view" }))
+          comparable(server.TakeCall({ organizationId: elena.organizationId, purpose: "View" }, as(admin))),
+          comparable(server.TakeCall({ organizationId: dana.organizationId, purpose: "Check" }, as(viewer))),
+          comparable(server.TakeCall({ organizationId: dana.organizationId, purpose: "View" }, as(admin))),
+          comparable(server.TakeCall({ organizationId: dana.organizationId, purpose: "View" }, as(editor))),
+          comparable(server.TakeCall({ organizationId: dana.organizationId, purpose: "View" }))
         ],
         { concurrency: 1 }
       )
@@ -673,7 +673,7 @@ test(
       forSomebodyElse,
       NotSignedIn.make({
         reason: "This page was opened for somebody else than is signed in now. Load the page again.",
-        cause: "another member"
+        cause: "AnotherMember"
       })
     )
 
@@ -704,7 +704,7 @@ test(
     const actor = yield* memberOf(url, cookie)
     const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62")
     const columns = yield* S.encodeEffect(ColumnsText)(
-      fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.none.make({ field })))
+      fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.None.make({ field })))
     )
     const server = yield* CatalogServerApi.clientHttp(`${model}${serverPathOf("catalog")}`)
     const receipt = yield* server.StageImport(
@@ -792,7 +792,7 @@ test(
 
     // Decided as the member the cookie names: their organization's count goes up by the call.
     const before = yield* reader.AllowanceToday.get(member.organizationId, { ...withCookie, atLeast: [] })
-    const taken = yield* server.TakeCall({ organizationId: member.organizationId, purpose: "view" }, withCookie)
+    const taken = yield* server.TakeCall({ organizationId: member.organizationId, purpose: "View" }, withCookie)
     const after = yield* reader.AllowanceToday.get(member.organizationId, { ...withCookie, atLeast: [taken] })
     deepStrictEqual(
       O.map(O.fromNullOr(after), (count) => count.taken),
@@ -800,12 +800,12 @@ test(
     )
     // The organization comes from the session, never from the payload: another one is not found.
     const elsewhere = yield* server
-      .TakeCall({ organizationId: `${member.organizationId}-other`, purpose: "view" }, withCookie)
+      .TakeCall({ organizationId: `${member.organizationId}-other`, purpose: "View" }, withCookie)
       .pipe(answerOf)
     deepStrictEqual(S.is(AllowanceNotFound)(elsewhere), true)
 
     // No cookie: refused with the sentence to sign in, and nothing is taken.
-    const signedOut = yield* server.TakeCall({ organizationId: member.organizationId, purpose: "view" }).pipe(answerOf)
+    const signedOut = yield* server.TakeCall({ organizationId: member.organizationId, purpose: "View" }).pipe(answerOf)
     deepStrictEqual(signedOut, NotSignedIn.make({ reason: signInSentence }))
     const unchanged = yield* reader.AllowanceToday.get(member.organizationId, { ...withCookie, atLeast: [] })
     deepStrictEqual(unchanged?.taken, after?.taken)
@@ -824,7 +824,7 @@ test(
     const member = yield* memberOf(url, cookie)
     const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c64")
     const columns = yield* S.encodeEffect(ColumnsText)(
-      fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.none.make({ field })))
+      fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.None.make({ field })))
     )
     const server = yield* CatalogServerApi.clientHttp(`${model}${serverPathOf("catalog")}`)
     yield* server.StageImport(
@@ -867,7 +867,7 @@ test(
     const cookie = yield* signIn(url)
     const member = yield* memberOf(url, cookie)
     const server = yield* UsageServerApi.clientHttp(`${model}${serverPathOf("usage")}`)
-    yield* server.TakeCall({ organizationId: member.organizationId, purpose: "view" }, { headers: { cookie } })
+    yield* server.TakeCall({ organizationId: member.organizationId, purpose: "View" }, { headers: { cookie } })
     const sockets = yield* socketsWithCookie(cookie)
     const reader = yield* UsageMemberApi.clientWebSocket(`${model}${memberPathOf("usage")}/${member.id}`).pipe(
       Effect.provideService(Socket.WebSocketConstructor, sockets)

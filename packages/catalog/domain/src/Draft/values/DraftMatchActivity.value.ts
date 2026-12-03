@@ -1,5 +1,5 @@
 /**
- * The "Matched a column" Activity line `DraftRows` writes for a match, once its place has passed it.
+ * The "MatchedAColumn" Activity line `DraftRows` writes for a match, once its place has passed it.
  *
  * @packageDocumentation
  */
@@ -33,7 +33,7 @@ export class DraftMatchActivity extends S.Opaque<DraftMatchActivity, { readonly 
           'Who matched: the name the match recorded at the press; else the member record\'s when written, or "A former member"'
       })
     ),
-    action: LiteralKit(["Matched a column"]).pipe(S.annotateKey({ description: "The title shown in Activity" })),
+    action: LiteralKit(["MatchedAColumn"]).pipe(S.annotateKey({ description: "The title shown in Activity" })),
     detail: S.String.pipe(
       S.annotateKey({ description: "The field, its column and the file, and what the match took back" })
     )
@@ -46,7 +46,7 @@ export declare namespace DraftMatchActivity {
     readonly id: string
     readonly by: string
     readonly byName: string
-    readonly action: "Matched a column"
+    readonly action: "MatchedAColumn"
     readonly detail: string
   }
 }

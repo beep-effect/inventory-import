@@ -13,7 +13,7 @@
  * when the place passes it, from the facts made before it, so neither depends on which event came first.
  *
  * What a match took back is read by `outOfForce` (catalog-08), never by a second review: the rows read through it, and
- * the parts it names are its own. Once its place passes a match, its "Matched a column" Activity line is written, in the legacy
+ * the parts it names are its own. Once its place passes a match, its "MatchedAColumn" Activity line is written, in the legacy
  * batch's words, with the name the match recorded at the press and what it took back counted; the line is keyed by the
  * match, so a store handed it twice writes it once. A projection never sends a command, so running it again over the history (a new
  * `version`) acts on nothing but the store.
@@ -485,7 +485,7 @@ const namedAt = (input: {
   )
 
 /**
- * The "Matched a column" line of a match whose place has passed, with what it took back and who made it: the name the
+ * The "MatchedAColumn" line of a match whose place has passed, with what it took back and who made it: the name the
  * match recorded at the press; for a match that recorded none, the member record's name when the line is written, or
  * "A former member" (Benjamin, 2026-11-30). None for a match recorded before its fact kept who made it, or whose
  * columns, or those before it, do not read: no field can be named.

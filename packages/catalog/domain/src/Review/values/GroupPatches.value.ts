@@ -7,6 +7,7 @@
 
 import * as S from "effect/Schema"
 
+import { patchVocabulary } from "../../internal/pascalReviewText.ts"
 import { Patch } from "./Patch.value.ts"
 
 /**
@@ -14,7 +15,10 @@ import { Patch } from "./Patch.value.ts"
  *
  * @category models
  */
-export const GroupPatches = Patch.pipe(S.Array, S.fromJsonString).annotate({
+export const GroupPatches = S.String.pipe(
+  S.decodeTo(S.String, patchVocabulary),
+  S.decodeTo(S.fromJsonString(S.Array(Patch)))
+).annotate({
   description: "A group's distinct patches, as the text the group holds"
 })
 export type GroupPatches = typeof GroupPatches.Type

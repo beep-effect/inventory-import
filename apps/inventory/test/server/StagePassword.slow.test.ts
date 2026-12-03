@@ -59,7 +59,7 @@ layer(signInApp({ ...signInStart, production: true, settings: { TEST_ACCOUNT_PAS
       })
       expect(refused.status).toBe(403)
       const page = yield* stranger.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })
-      expect(page.json).toMatchObject({ status: "signed-out", features: { signUp: "closed" } })
+      expect(page.json).toMatchObject({ status: "SignedOut", features: { signUp: "closed" } })
       expect((yield* answerAs(page, SessionState)).features.testAccounts).toBeNull()
       // Not even when the setting that offers them is on: the page would have to hand out the password.
     })

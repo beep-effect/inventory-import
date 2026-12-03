@@ -67,10 +67,10 @@ it.effect("a call is taken: it counts one against today and keeps who asked and 
   story(
     Story.provide(CurrentActor, ana),
     Story.clock(morning),
-    Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "check" })),
+    Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "Check" })),
     Story.then(
       prairie,
-      CallTaken.Event.make({ organizationId: "org_prairie", day: thursday, by: "ana", purpose: "check" })
+      CallTaken.Event.make({ organizationId: "org_prairie", day: thursday, by: "ana", purpose: "Check" })
     ),
     Story.state(prairie, Counting.make({ organizationId: ana.organizationId, day: thursday, taken: 1 })),
     Story.view(AllowanceToday, prairie, AllowanceTodayState.make({ day: thursday, taken: 1 }))
@@ -81,11 +81,11 @@ it.effect("forty calls are taken in a day, and the forty-first is refused DayUse
   story(
     Story.provide(CurrentActor, ana),
     Story.clock(morning),
-    ...calls({ by: ana, n: 40, day: thursday, purpose: "suggest" }),
+    ...calls({ by: ana, n: 40, day: thursday, purpose: "Suggest" }),
     Story.state(prairie, { day: thursday, taken: 40 }),
     // The day's last minute is still the same day.
     Story.clock("2026-11-26T23:59:00.000Z"),
-    Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "suggest" })),
+    Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "Suggest" })),
     Story.rejected(TakeCall.DayUsedUp.make({ day: thursday })),
     Story.then(prairie),
     Story.state(prairie, { day: thursday, taken: 40 }),
@@ -97,10 +97,10 @@ it.effect("past midnight UTC the next call names the new day and counts 1, with 
   story(
     Story.provide(CurrentActor, ana),
     Story.clock(morning),
-    ...calls({ by: ana, n: 40, day: thursday, purpose: "suggest" }),
+    ...calls({ by: ana, n: 40, day: thursday, purpose: "Suggest" }),
     // 09:00 plus fifteen hours is 00:00 on Friday.
     Story.advance("15 hours"),
-    ...calls({ by: ana, n: 1, day: friday, purpose: "view" }),
+    ...calls({ by: ana, n: 1, day: friday, purpose: "View" }),
     Story.state(prairie, { day: friday, taken: 1 }),
     Story.view(AllowanceToday, prairie, AllowanceTodayState.make({ day: friday, taken: 1 }))
   )
@@ -112,9 +112,9 @@ it.effect(
     story(
       Story.provide(CurrentActor, ana),
       Story.clock(morning),
-      ...calls({ by: ana, n: 40, day: thursday, purpose: "suggest" }),
+      ...calls({ by: ana, n: 40, day: thursday, purpose: "Suggest" }),
       Story.provide(CurrentActor, hal),
-      ...calls({ by: hal, n: 1, day: thursday, purpose: "view" }),
+      ...calls({ by: hal, n: 1, day: thursday, purpose: "View" }),
       Story.state(harbor, Counting.make({ organizationId: hal.organizationId, day: thursday, taken: 1 })),
       Story.state(prairie, Counting.make({ organizationId: ana.organizationId, day: thursday, taken: 40 })),
       Story.view(AllowanceToday, harbor, AllowanceTodayState.make({ day: thursday, taken: 1 })),
@@ -126,8 +126,8 @@ it.effect("an administrator takes the check's and the suggestions' calls for the
   story(
     Story.provide(CurrentActor, hal),
     Story.clock(morning),
-    ...calls({ by: hal, n: 1, day: thursday, purpose: "check" }),
-    ...calls({ by: hal, n: 1, day: thursday, purpose: "suggest" }),
+    ...calls({ by: hal, n: 1, day: thursday, purpose: "Check" }),
+    ...calls({ by: hal, n: 1, day: thursday, purpose: "Suggest" }),
     Story.view(AllowanceToday, harbor, AllowanceTodayState.make({ day: thursday, taken: 2 }))
   )
 )
@@ -136,12 +136,12 @@ it.effect("a viewer is refused the check's and the suggestions' call, and takes 
   story(
     Story.provide(CurrentActor, vic),
     Story.clock(morning),
-    Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "check" })),
+    Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "Check" })),
     Story.rejected(TakeCall.NotPermitted.make({ required: "editor" })),
-    Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "suggest" })),
+    Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "Suggest" })),
     Story.rejected(TakeCall.NotPermitted.make({ required: "editor" })),
     Story.then(prairie),
-    ...calls({ by: vic, n: 1, day: thursday, purpose: "view" }),
+    ...calls({ by: vic, n: 1, day: thursday, purpose: "View" }),
     Story.view(AllowanceToday, prairie, AllowanceTodayState.make({ day: thursday, taken: 1 }))
   )
 )
@@ -150,7 +150,7 @@ it.effect("a member of another organization is refused a call from this one, and
   story(
     Story.provide(CurrentActor, hal),
     Story.clock(morning),
-    Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "view" })),
+    Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "View" })),
     Story.rejected(AllowanceNotFound.make({})),
     Story.then(prairie),
     Story.state(prairie, Fresh.make({})),
@@ -164,7 +164,7 @@ it.effect(
     story(
       Story.provide(CurrentActor, Actor.make({ organizationId: "org_harbor", memberId: "wes", role: "viewer" })),
       Story.clock(morning),
-      Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "check" })),
+      Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "Check" })),
       Story.rejected(TakeCall.NotPermitted.make({ required: "editor" })),
       Story.then(prairie),
       Story.state(prairie, Fresh.make({})),
@@ -176,12 +176,12 @@ it.effect("a full day still checks the role and organization before its quota", 
   story(
     Story.provide(CurrentActor, ana),
     Story.clock(morning),
-    ...calls({ by: ana, n: dailyModelCalls, day: thursday, purpose: "view" }),
+    ...calls({ by: ana, n: dailyModelCalls, day: thursday, purpose: "View" }),
     Story.provide(CurrentActor, vic),
-    Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "check" })),
+    Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "Check" })),
     Story.rejected(TakeCall.NotPermitted.make({ required: "editor" })),
     Story.provide(CurrentActor, hal),
-    Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "view" })),
+    Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "View" })),
     Story.rejected(AllowanceNotFound.make({})),
     Story.then(prairie),
     Story.state(prairie, { day: thursday, taken: dailyModelCalls }),
@@ -195,7 +195,7 @@ it.effect(
     void,
     TakeCall.DayUsedUp | TakeCall.NotPermitted | AllowanceNotFound
   > {
-    const command = TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "view" })
+    const command = TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "View" })
     const attempt = Effect.fnUntraced(function* (
       taken: number
     ): Effect.fn.Return<
@@ -213,7 +213,7 @@ it.effect(
 
     const accepted = yield* attempt(dailyModelCalls - 1)
     expect(accepted).toEqual([
-      CallTaken.Event.make({ organizationId: ana.organizationId, day: friday, by: ana.memberId, purpose: "view" })
+      CallTaken.Event.make({ organizationId: ana.organizationId, day: friday, by: ana.memberId, purpose: "View" })
     ])
     const refused = yield* Effect.result(attempt(dailyModelCalls))
     assertFailure(refused, TakeCall.DayUsedUp.make({ day: friday }))

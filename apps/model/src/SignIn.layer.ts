@@ -59,8 +59,8 @@ const siteSecret = Effect.gen(function* () {
   // Never a secret of this Worker's own making: only the site's reads the site's cookies.
   const choice = yield* Effect.fromResult(resolveAuthSecret({ secret: given, production: true }))
   return yield* AuthSecret.match(choice, {
-    configured: ({ secret }) => Effect.succeed(secret),
-    ephemeral: () =>
+    Configured: ({ secret }) => Effect.succeed(secret),
+    Ephemeral: () =>
       Effect.die(
         Invariant.make({ message: "A secret of the model Worker's own would read no session the site signed." })
       )
@@ -116,7 +116,7 @@ export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
       const context = yield* Effect.context<RuntimeContext>()
       const runtime = Context.pick(RuntimeContext)(context)
       const sessionFailed = (cause: unknown) =>
-        BetterAuthError.make({ operation: BetterAuthOperation.Enum.session, cause })
+        BetterAuthError.make({ operation: BetterAuthOperation.Enum.Session, cause })
       const publicOrigin: BetterAuthShape["publicOrigin"] = O.none()
       const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(
         function* (): Effect.fn.Return<Response> {

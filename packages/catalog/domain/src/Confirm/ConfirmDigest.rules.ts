@@ -10,12 +10,14 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Invariant } from "@inventory/kernel/Invariant"
 
@@ -54,19 +56,19 @@ const withoutItem = <Outcome extends Exclude<RowOutcome, "ready">>(outcome: Outc
   })
 
 class DecisionPictureRow extends S.Opaque<DecisionPictureRow, { readonly brand: unique symbol }>()(
-  withoutItem("decision").annotate({ description: "A reviewed row with the decision outcome in the confirm digest." })
+  withoutItem("Decision").annotate({ description: "A reviewed row with the decision outcome in the confirm digest." })
 ) {}
 
 class CannotPictureRow extends S.Opaque<CannotPictureRow, { readonly brand: unique symbol }>()(
-  withoutItem("cannot").annotate({ description: "A reviewed row with the cannot outcome in the confirm digest." })
+  withoutItem("Cannot").annotate({ description: "A reviewed row with the cannot outcome in the confirm digest." })
 ) {}
 
 class OutPictureRow extends S.Opaque<OutPictureRow, { readonly brand: unique symbol }>()(
-  withoutItem("out").annotate({ description: "A reviewed row with the out outcome in the confirm digest." })
+  withoutItem("Out").annotate({ description: "A reviewed row with the out outcome in the confirm digest." })
 ) {}
 
 class AlreadyPictureRow extends S.Opaque<AlreadyPictureRow, { readonly brand: unique symbol }>()(
-  withoutItem("already").annotate({ description: "A reviewed row with the already outcome in the confirm digest." })
+  withoutItem("Already").annotate({ description: "A reviewed row with the already outcome in the confirm digest." })
 ) {}
 
 /**
@@ -104,7 +106,16 @@ export declare namespace ConfirmPictureRow {
 
 type ConfirmPicture = ReadonlyArray<ConfirmPictureRow>
 const byRow = Order.mapInput(Order.String, (entry: ConfirmPictureRow) => entry.row)
-const encodePicture = S.encodeEffect(ConfirmPictureRow.pipe(S.Array, S.fromJsonString))
+const encodePicture = S.encodeEffect(S.Array(ConfirmPictureRow))
+const encodeJson = S.encodeEffect(S.fromJsonString(S.Unknown))
+
+// Active tabs and staged plans already hold this hash. Keep the exact v1 words
+// at the hash boundary so the same picture keeps the same digest across releases.
+const digestItem = (item: ItemFields.Encoded) => ({
+  ...item,
+  category: categoryWords[item.category],
+  stocking: { ...item.stocking, kind: Str.toLowerCase(item.stocking.kind) }
+})
 const encodeHex = S.encodeEffect(S.Uint8ArrayFromHex)
 
 /**
@@ -161,7 +172,16 @@ export const confirmPicture = (input: {
 export const digestOf = Effect.fn("Confirm.digestOf")(function* (plan: ConfirmPicture): Effect.fn.Return<Digest> {
   // Each stage fails only when our own code is wrong: the picture is ours, and SHA-256 over bytes cannot refuse. No
   // caller can recover, so each is a defect named at its place, never an error a caller is asked to handle.
-  const json = yield* encodePicture(A.sort(plan, byRow)).pipe(
+  const picture = yield* encodePicture(A.sort(plan, byRow)).pipe(
+    ownValue("Confirm.digestOf: the confirm picture could not be encoded")
+  )
+  const legacyPicture = A.map(picture, (row) => ({
+    ...row,
+    outcome: Str.toLowerCase(row.outcome),
+    item: row.item === null ? null : digestItem(row.item),
+    compared: row.compared === null ? null : [row.compared[0], digestItem(row.compared[1])]
+  }))
+  const json = yield* encodeJson(legacyPicture).pipe(
     ownValue("Confirm.digestOf: the confirm picture could not be encoded")
   )
   const bytes = yield* Effect.tryPromise({

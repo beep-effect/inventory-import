@@ -74,7 +74,7 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
             ...pressed(preview),
             revision: preview.revision,
             madeOn: { "row-2": preview.revision },
-            set: { "row-2": decisionFromFlags({ stored: "replace" }) },
+            set: { "row-2": decisionFromFlags({ stored: "Replace" }) },
             clear: []
           })
         })

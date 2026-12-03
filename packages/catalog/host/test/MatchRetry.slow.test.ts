@@ -114,7 +114,7 @@ layer(fixture, { buildPerTest: true })("D1 column match retries", (it) => {
       assertTrue(Exit.isFailure(refused), "the injected driver failure must be refused")
       assertExitFailure(
         refused,
-        Cause.annotate(Cause.fail(StorageUnavailable.make({ during: "write" })), Cause.annotations(refused.cause))
+        Cause.annotate(Cause.fail(StorageUnavailable.make({ during: "Write" })), Cause.annotations(refused.cause))
       )
       expect(MutableRef.get(attempts)).toBe(1)
 

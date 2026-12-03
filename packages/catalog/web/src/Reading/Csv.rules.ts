@@ -57,7 +57,7 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
       ? ` past row ${first.record + 1}: a quote (") there is never closed, so the rest of the file would run into one cell`
       : `: ${result.failure.message}`
     return yield* Effect.fail(
-      fileProblem.unreadable({ fileName: input.fileName, why, todo: "Fix that row in the file and choose it again." })
+      fileProblem.Unreadable({ fileName: input.fileName, why, todo: "Fix that row in the file and choose it again." })
     )
   }
   const read = result.success

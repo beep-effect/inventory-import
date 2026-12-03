@@ -77,7 +77,7 @@ describe("the model's Worker", () => {
             Effect.provideService(HttpClient.HttpClient, client)
           )
           const taken = yield* server.TakeCall(
-            TakeCall.make({ organizationId: dana.organizationId, purpose: "view" }),
+            TakeCall.make({ organizationId: dana.organizationId, purpose: "View" }),
             withCookie
           )
           const read = yield* member.AllowanceToday.get(dana.organizationId, { ...withCookie, atLeast: [taken] })
@@ -110,7 +110,7 @@ describe("the model's Worker", () => {
           )
           // The test session's header names Dana, and the Worker's own session reads no header for who acts.
           const take = yield* server
-            .TakeCall(TakeCall.make({ organizationId: dana.organizationId, purpose: "view" }), as(ana))
+            .TakeCall(TakeCall.make({ organizationId: dana.organizationId, purpose: "View" }), as(ana))
             .pipe(Effect.result)
           assertTrue(Result.isFailure(take))
           expect(take.failure).toBeInstanceOf(NotSignedIn)
@@ -148,11 +148,11 @@ describe("the model's Worker", () => {
             Effect.provideService(HttpClient.HttpClient, client)
           )
           const check = yield* server
-            .TakeCall(TakeCall.make({ organizationId: vic.organizationId, purpose: "check" }), withCookie)
+            .TakeCall(TakeCall.make({ organizationId: vic.organizationId, purpose: "Check" }), withCookie)
             .pipe(Effect.result)
           assertFailure(check, NotPermitted.make({ required: "editor" }))
           const taken = yield* server.TakeCall(
-            TakeCall.make({ organizationId: vic.organizationId, purpose: "view" }),
+            TakeCall.make({ organizationId: vic.organizationId, purpose: "View" }),
             withCookie
           )
           // Only the assistant's call is counted: the refused check took nothing.
@@ -195,7 +195,7 @@ describe("the model's Worker", () => {
             refused,
             NotSignedIn.make({
               reason: "This page was opened for somebody else than is signed in now. Load the page again.",
-              cause: "another member"
+              cause: "AnotherMember"
             })
           )
           const read = yield* member.ImportStatus.get(input.importId, {

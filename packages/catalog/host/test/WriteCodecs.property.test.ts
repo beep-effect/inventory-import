@@ -59,7 +59,7 @@ it.effect("round-trips a journal fact on the seed that found it", () =>
 
 it.effect("round-trips a journal act through kind and JSON", () => act.verifyRoundTripEffect())
 
-it.effect.each(["typed", "acceptedProposal", "appliedByRule"] as const)(
+it.effect.each(["typed", "AcceptedProposal", "AppliedByRule"] as const)(
   "round-trips %s changes with and without a decision name",
   (how) => {
     const only = ChangeInsert.check(S.makeFilter(({ change }) => Change.guards[how](change)))

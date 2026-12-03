@@ -16,13 +16,13 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  *
  * @category models
  */
-export const AllowanceAnswerKind = LiteralKit(["taken", "usedUp", "uncounted"]).annotate({
+export const AllowanceAnswerKind = LiteralKit(["taken", "UsedUp", "Uncounted"]).annotate({
   identifier: "CatalogAllowanceAnswerKind",
   description: "A call was taken, the day's calls are used, or they could not be counted"
 })
 export type AllowanceAnswerKind = typeof AllowanceAnswerKind.Type
 export declare namespace AllowanceAnswerKind {
-  export type Encoded = "taken" | "usedUp" | "uncounted"
+  export type Encoded = "taken" | "UsedUp" | "Uncounted"
 }
 
 class Taken extends S.Opaque<Taken, { readonly brand: unique symbol }>()(
@@ -34,7 +34,7 @@ class Taken extends S.Opaque<Taken, { readonly brand: unique symbol }>()(
 
 class UsedUp extends S.Opaque<UsedUp, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("usedUp"),
+    kind: S.tag("UsedUp"),
     reason: S.String.pipe(
       S.annotateKey({ description: "That the day's calls are used, in the words an answer begins with" })
     )
@@ -43,7 +43,7 @@ class UsedUp extends S.Opaque<UsedUp, { readonly brand: unique symbol }>()(
 
 class Uncounted extends S.Opaque<Uncounted, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("uncounted"),
+    kind: S.tag("Uncounted"),
     reason: S.String.pipe(S.annotateKey({ description: "That the calls could not be counted, as a whole sentence" }))
   }).annotate({
     identifier: "CatalogAllowanceUncounted",
@@ -64,8 +64,8 @@ export type AllowanceAnswer = typeof AllowanceAnswer.Type
 export declare namespace AllowanceAnswer {
   export type Encoded =
     | { readonly kind: "taken" }
-    | { readonly kind: "usedUp"; readonly reason: string }
-    | { readonly kind: "uncounted"; readonly reason: string }
+    | { readonly kind: "UsedUp"; readonly reason: string }
+    | { readonly kind: "Uncounted"; readonly reason: string }
 }
 
 /**

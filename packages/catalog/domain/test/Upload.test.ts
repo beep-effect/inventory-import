@@ -157,7 +157,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("upload endpoints
         .putChunk({ ...request, payload: originalPiece })
         .pipe(as(marcus), Effect.flatMap(Effect.fromResult))
       const done = yield* imports.finishUpload(request).pipe(as(marcus))
-      expect(done).toEqual(Result.fail(fileProblem.incomplete({ fileName: uploadHead.fileName, how: "missing" })))
+      expect(done).toEqual(Result.fail(fileProblem.Incomplete({ fileName: uploadHead.fileName, how: "Missing" })))
       const open = yield* imports.open().pipe(as(marcus))
       expect(A.some(open.views, (view) => view.id === start.id)).toBe(false)
       const state = yield* Ref.get(ref)
@@ -276,7 +276,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto), { buildPerTest: t
       const refused = yield* imports
         .putChunk({ ...request, payload: UploadChunk.make({ ...originalPiece, seq: 1 }) })
         .pipe(as(marcus))
-      expect(refused).toEqual(Result.fail(fileProblem.incomplete({ fileName: uploadHead.fileName, how: "unsent" })))
+      expect(refused).toEqual(Result.fail(fileProblem.Incomplete({ fileName: uploadHead.fileName, how: "Unsent" })))
       yield* imports
         .putChunk({ ...request, payload: originalPiece })
         .pipe(as(marcus), Effect.flatMap(Effect.fromResult))

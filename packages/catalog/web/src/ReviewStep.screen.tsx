@@ -382,7 +382,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
     ...A.map(current.unusedColumns, notImportedColumn)
   ]
   // A file column suggested for a field that still has none: offered, matched only when the person presses it.
-  const columnSuggestions = A.filter(A.filter(view.suggestions, Suggestion.guards.column), (suggestion) =>
+  const columnSuggestions = A.filter(A.filter(view.suggestions, Suggestion.guards.Column), (suggestion) =>
     A.some(current.mapping, (matched) => matched.field === suggestion.field && O.isNone(matchedColumn(matched)))
   )
   // Offered for a row that cannot be imported, and for a heading no field reads while a field has no column.
@@ -406,7 +406,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
             variant="outline"
             size="xs"
             disabled={!canMatch}
-            onClick={() => match({ field: suggestion.field, column: O.some(suggestion.column) })}
+            onClick={() => match({ field: suggestion.field, column: O.some(suggestion.Column) })}
           >
             Use column “{suggestion.heading}” for {fieldLabels[suggestion.field]}
           </Button>

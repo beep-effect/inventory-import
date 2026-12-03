@@ -6,13 +6,15 @@
 
 import * as S from "effect/Schema"
 
+import { patchVocabulary } from "../internal/pascalReviewText.ts"
+
 /**
  * What one act on a group does to each of its rows, as one text: the field it fills and with what, or that the rows
  * are left out. No rule reads inside it.
  *
  * @category models
  */
-export const Patch = S.String.check(S.isMaxLength(10_000)).annotate({
+export const Patch = S.String.pipe(S.decodeTo(S.String.check(S.isMaxLength(10_000)), patchVocabulary)).annotate({
   description: "What one act on a group does to each of its rows, as one text"
 })
 export type Patch = typeof Patch.Type

@@ -42,7 +42,7 @@ const byRule: ChangeRecord.Encoded = {
   fileName: "items_messy.csv",
   rowNumber: 12,
   sku: "SHH-9574",
-  change: { how: "appliedByRule", field: "uom", from: "", to: "EA", basis: "The file says each", confidence: "high" },
+  change: { how: "AppliedByRule", field: "uom", from: "", to: "EA", basis: "The file says each", confidence: "High" },
   decidedByName: null,
   createdAt,
   takenBack: false
@@ -56,13 +56,13 @@ const accepted: ChangeRecord.Encoded = {
   part: 2,
   sku: "SHH-9575",
   change: {
-    how: "acceptedProposal",
+    how: "AcceptedProposal",
     field: "category",
     from: "hardwear",
     to: "Hardware",
-    source: "model",
+    source: "Model",
     basis: "Spelling",
-    confidence: "medium"
+    confidence: "Medium"
   },
   decidedByName: "Dana Whitfield",
   createdAt,
@@ -75,7 +75,7 @@ const typed: ChangeRecord.Encoded = {
   fileName: "items_clean.csv",
   rowNumber: 3,
   sku: "SHH-0001",
-  change: { how: "typed", field: "quantityOnHand", from: "21.5", to: "21" },
+  change: { how: "Typed", field: "quantityOnHand", from: "21.5", to: "21" },
   decidedByName: null,
   createdAt,
   takenBack: false

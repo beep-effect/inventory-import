@@ -25,7 +25,7 @@ export const danaAccount = { userId: "usr_mem_dana", name: dana.name, email: "da
 
 export const danaMembership = MemoryMembership.make({
   member: dana,
-  link: MembershipLink.cases.linked.make({ userId: UserId.make(danaAccount.userId) }),
+  link: MembershipLink.cases.Linked.make({ userId: UserId.make(danaAccount.userId) }),
   joinedAt: O.none()
 })
 

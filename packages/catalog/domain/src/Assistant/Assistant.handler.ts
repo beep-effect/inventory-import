@@ -150,11 +150,11 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
   }
   // One call from the day's allowance, taken before the call is made, so a call that fails still counts.
   const call = yield* allowance.take("view")
-  if (AllowanceAnswer.guards.usedUp(call)) {
+  if (AllowanceAnswer.guards.UsedUp(call)) {
     return answerByRules({ request, why: usedUpSentence(call.reason) })
   }
   // The calls could not be counted: the model is not asked, and the rules answer with the sentence that says so.
-  if (AllowanceAnswer.guards.uncounted(call)) {
+  if (AllowanceAnswer.guards.Uncounted(call)) {
     return answerByRules({ request, why: call.reason })
   }
   const asked = yield* answerer
@@ -189,7 +189,7 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
       organizationId: actor.organizationId,
       actorId: actor.id,
       actorName: actor.name,
-      action: "Asked for a view",
+      action: "AskedForAView",
       detail: `${request.table}: ${n} ${n === 1 ? "change" : "changes"} to the view, answered by ${model}`,
       agent: O.some(viewReader.agent),
       createdAt

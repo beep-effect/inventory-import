@@ -91,8 +91,8 @@ import { makeRegistry, mount } from "../Fixtures.ts"
 const $I = $AccessWebId.create("SignInTest")
 
 const { providerCreate, providerSignIn, providerPreload } = vi.hoisted(() => ({
-  providerCreate: vi.fn<BetterAuthClient["createOrganization"]>(),
-  providerSignIn: vi.fn<BetterAuthClient["signIn"]>(),
+  providerCreate: vi.fn<BetterAuthClient["CreateOrganization"]>(),
+  providerSignIn: vi.fn<BetterAuthClient["SignIn"]>(),
   providerPreload: vi.fn<() => Effect.Effect<void>>()
 }))
 vi.mock("@beep/better-auth/Client", () => ({
@@ -317,17 +317,17 @@ describe("parity with the browser's own check of the sign-up form", () => {
 
 /** What the stand-in for Better Auth's client was asked, in order. */
 const Asked = S.Union([
-  S.Struct({ call: S.tag("signIn"), sent: Credentials }),
-  S.Struct({ call: S.tag("signUp"), sent: NewAccount }),
-  S.Struct({ call: S.tag("createOrganization"), sent: NewOrganization })
+  S.Struct({ call: S.tag("SignIn"), sent: Credentials }),
+  S.Struct({ call: S.tag("SignUp"), sent: NewAccount }),
+  S.Struct({ call: S.tag("CreateOrganization"), sent: NewOrganization })
 ]).pipe(S.toTaggedUnion("call"), $I.annoteSchema("Asked", { description: "A recorded call to Better Auth." }))
 type Asked = typeof Asked.Type
 
 /** How each call of the stand-in answers: done, unless given a refusal (or a defect). */
 interface Answers {
-  readonly signIn: Effect.Effect<void, BetterAuthRefused>
-  readonly signUp: Effect.Effect<void, BetterAuthRefused>
-  readonly createOrganization: Effect.Effect<void, BetterAuthRefused>
+  readonly SignIn: Effect.Effect<void, BetterAuthRefused>
+  readonly SignUp: Effect.Effect<void, BetterAuthRefused>
+  readonly CreateOrganization: Effect.Effect<void, BetterAuthRefused>
 }
 
 /** A refusal as Better Auth's client gives one, with a code when it has one. */
@@ -361,27 +361,27 @@ const page = Effect.fn("SignInTest.page")(function* (
 ): Effect.fn.Return<Page, never, Scope.Scope> {
   const asked: Array<Asked> = []
   const answering: Answers = {
-    signIn: Effect.void,
-    signUp: Effect.void,
-    createOrganization: Effect.void,
+    SignIn: Effect.void,
+    SignUp: Effect.void,
+    CreateOrganization: Effect.void,
     ...answers
   }
   const auth: BetterAuthClient<never> = {
     preload: Effect.void,
     signIn: (sent) =>
       Effect.suspend(() => {
-        asked.push(Asked.cases.signIn.make({ sent }))
+        asked.push(Asked.cases.SignIn.make({ sent }))
         return answering.signIn
       }),
     signUp: (sent) =>
       Effect.suspend(() => {
-        asked.push(Asked.cases.signUp.make({ sent }))
+        asked.push(Asked.cases.SignUp.make({ sent }))
         return answering.signUp
       }),
     signOut: Effect.void,
     createOrganization: (sent) =>
       Effect.suspend(() => {
-        asked.push(Asked.cases.createOrganization.make({ sent }))
+        asked.push(Asked.cases.CreateOrganization.make({ sent }))
         return answering.createOrganization
       }),
     setActiveOrganization: () => Effect.void
@@ -493,7 +493,7 @@ describe("signing in, through a stand-in for Better Auth", () => {
         }
       })
       expect(asked).toEqual([
-        Asked.cases.signIn.make({
+        Asked.cases.SignIn.make({
           sent: Credentials.make({ email: "dana@example-works.test", password: "local-test-password" })
         })
       ])
@@ -506,7 +506,7 @@ describe("signing in, through a stand-in for Better Auth", () => {
     "says a wrong email or password of the form in the app's sentence, on neither box",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const wrong = yield* page({
-        signIn: refusal({
+        SignIn: refusal({
           status: O.some(401),
           code: O.some("INVALID_EMAIL_OR_PASSWORD"),
           sentence: O.some("Invalid email or password")
@@ -526,14 +526,14 @@ describe("signing in, through a stand-in for Better Auth", () => {
     "says too many attempts, and a refusal that brought no answer, in the page's own words",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const limited = yield* signedInWith({
-        opened: yield* page({ signIn: refusal({ status: O.some(429), sentence: O.some("Too many requests") }) }),
+        opened: yield* page({ SignIn: refusal({ status: O.some(429), sentence: O.some("Too many requests") }) }),
         typed: signInTyped({})
       })
       expect(limited.signIn.state.errors).toContainEqual(
         plainSentence("Too many attempts. Wait a minute, then try again.")
       )
       const unanswered = yield* signedInWith({
-        opened: yield* page({ signIn: refusal({ status: O.none(), sentence: O.none() }) }),
+        opened: yield* page({ SignIn: refusal({ status: O.none(), sentence: O.none() }) }),
         typed: signInTyped({})
       })
       expect(unanswered.signIn.state.errors).toContainEqual(
@@ -546,7 +546,7 @@ describe("signing in, through a stand-in for Better Auth", () => {
     "signs in as a test account through the same form's submit, its refusal said under the form shown",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const opened = yield* page({
-        signIn: refusal({
+        SignIn: refusal({
           status: O.some(401),
           code: O.some("INVALID_EMAIL_OR_PASSWORD"),
           sentence: O.some("Invalid email or password")
@@ -563,7 +563,7 @@ describe("signing in, through a stand-in for Better Auth", () => {
         })
       )
       expect(opened.asked).toEqual([
-        Asked.cases.signIn.make({
+        Asked.cases.SignIn.make({
           sent: Credentials.make({ email: "marcus@example-works.test", password: "local-test-password" })
         })
       ])
@@ -599,10 +599,10 @@ describe("signing up, through a stand-in for Better Auth", () => {
         opened: yield* page({}),
         typed: signUpTyped({ name: " Rosa Lindqvist ", email: " rosa@lindqvist-\r\ntools.test " })
       })
-      expect(A.map(asked, (entry) => entry.call)).toEqual(["signUp", "createOrganization"])
+      expect(A.map(asked, (entry) => entry.call)).toEqual(["SignUp", "CreateOrganization"])
       assertSome(
         A.get(asked, 0),
-        Asked.cases.signUp.make({
+        Asked.cases.SignUp.make({
           sent: NewAccount.make({
             name: "Rosa Lindqvist",
             email: "rosa@lindqvist-tools.test",
@@ -610,7 +610,7 @@ describe("signing up, through a stand-in for Better Auth", () => {
           })
         })
       )
-      const organization = O.map(O.filter(A.get(asked, 1), Asked.guards.createOrganization), ({ sent }) => sent)
+      const organization = O.map(O.filter(A.get(asked, 1), Asked.guards.CreateOrganization), ({ sent }) => sent)
       assertSome(
         O.map(organization, (sent) => sent.name),
         "Lindqvist Tools"
@@ -661,14 +661,14 @@ describe("signing up, through a stand-in for Better Auth", () => {
       expected
     }: (typeof fieldRefusals)[number]): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const { signUp, asked, signedIn, focused } = yield* signedUpWith({
-        opened: yield* page({ signUp: refusal({ status: O.some(status), code: O.some(code), sentence }) }),
+        opened: yield* page({ SignUp: refusal({ status: O.some(status), code: O.some(code), sentence }) }),
         typed: signUpTyped({})
       })
       expect(signUp.state.errors).toEqual([])
       expect(signUp.getFieldMeta(field)?.errors).toEqual([expected])
       expect(signUp.getFieldMeta(otherField)?.errors).toEqual([])
       expect(focused).toEqual([field])
-      expect(A.map(asked, (entry) => entry.call)).toEqual(["signUp"])
+      expect(A.map(asked, (entry) => entry.call)).toEqual(["SignUp"])
       expect(signedIn.times).toBe(0)
     })
   )
@@ -727,14 +727,14 @@ describe("signing up, through a stand-in for Better Auth", () => {
       expected
     }: (typeof refusals)[number]): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const { signUp, asked, signedIn, focused } = yield* signedUpWith({
-        opened: yield* page({ signUp: refusal({ status: O.some(status), code, sentence }) }),
+        opened: yield* page({ SignUp: refusal({ status: O.some(status), code, sentence }) }),
         typed: signUpTyped({})
       })
       expect(signUp.state.errors).toContainEqual(plainSentence(expected))
       expect(signUp.getFieldMeta("email")?.errors).toEqual([])
       expect(signUp.getFieldMeta("password")?.errors).toEqual([])
       expect(focused).toEqual([])
-      expect(A.map(asked, (entry) => entry.call)).toEqual(["signUp"])
+      expect(A.map(asked, (entry) => entry.call)).toEqual(["SignUp"])
       expect(signedIn.times).toBe(0)
     })
   )
@@ -757,7 +757,7 @@ describe("signing up, through a stand-in for Better Auth", () => {
       readonly stem: string
     }): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const { asked } = yield* signedUpWith({ opened: yield* page({}), typed: signUpTyped({ organization }) })
-      const created = O.filter(A.get(asked, 1), Asked.guards.createOrganization)
+      const created = O.filter(A.get(asked, 1), Asked.guards.CreateOrganization)
       assertSome(
         O.map(created, ({ sent }) => sent.name),
         organization
@@ -771,7 +771,7 @@ describe("signing up, through a stand-in for Better Auth", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const { signUp, asked, signedIn } = yield* signedUpWith({
         opened: yield* page({
-          createOrganization: refusal({
+          CreateOrganization: refusal({
             status: O.some(400),
             code: O.some("ORGANIZATION_ALREADY_EXISTS"),
             sentence: O.some("Organization already exists")
@@ -779,7 +779,7 @@ describe("signing up, through a stand-in for Better Auth", () => {
         }),
         typed: signUpTyped({})
       })
-      expect(A.map(asked, (entry) => entry.call)).toEqual(["signUp", "createOrganization"])
+      expect(A.map(asked, (entry) => entry.call)).toEqual(["SignUp", "CreateOrganization"])
       expect(signUp.state.errors).toContainEqual(
         plainSentence("An organization with this name already exists. Choose another name.")
       )
@@ -791,21 +791,21 @@ describe("signing up, through a stand-in for Better Auth", () => {
 const drawOn = (registry: AtomRegistry.AtomRegistry) => (screen: React.ReactNode) =>
   ReactDOMServer.renderToStaticMarkup(React.createElement(RegistryContext.Provider, { value: registry }, screen))
 
-const signInFeatures = (signUp: SignUpOffer) =>
+const signInFeatures = (SignUp: SignUpOffer) =>
   SignInFeatures.make({ signUp, pwnedPasswordCheck: false, testAccounts: O.none() })
 
 it.effect.each([
-  { offer: "unknown", features: O.none<SignInFeatures>() },
-  { offer: SignUpOffer.Enum.closed, features: O.some(signInFeatures(SignUpOffer.Enum.closed)) },
-  { offer: SignUpOffer.Enum.invited, features: O.some(signInFeatures(SignUpOffer.Enum.invited)) },
-  { offer: SignUpOffer.Enum.open, features: O.some(signInFeatures(SignUpOffer.Enum.open)) }
+  { offer: "Unknown", features: O.none<SignInFeatures>() },
+  { offer: SignUpOffer.Enum.Closed, features: O.some(signInFeatures(SignUpOffer.Enum.Closed)) },
+  { offer: SignUpOffer.Enum.Invited, features: O.some(signInFeatures(SignUpOffer.Enum.Invited)) },
+  { offer: SignUpOffer.Enum.Open, features: O.some(signInFeatures(SignUpOffer.Enum.Open)) }
 ] as const)(
   "offers account creation according to $offer features",
   Effect.fnUntraced(function* ({
     offer,
     features
   }: {
-    readonly offer: SignUpOffer | "unknown"
+    readonly offer: SignUpOffer | "Unknown"
     readonly features: O.Option<SignInFeatures>
   }): Effect.fn.Return<void, never, Scope.Scope> {
     const registry = yield* makeRegistry()
@@ -819,7 +819,7 @@ it.effect.each([
 
     expect(draw()).toContain(">Sign in</h1>")
     const offered = A.findFirst(button.mock.calls, ([props]) => props.children === "Create an account")
-    if (offer === "unknown" || offer === SignUpOffer.Enum.closed) {
+    if (offer === "Unknown" || offer === SignUpOffer.Enum.Closed) {
       assertNone(offered)
       return
     }
@@ -829,7 +829,7 @@ it.effect.each([
     Reflect.apply(click, undefined, [])
     const account = draw()
     expect(account).toContain(">Create an account</h1>")
-    if (offer === SignUpOffer.Enum.invited) expect(account).toContain("For an email that has been invited.")
+    if (offer === SignUpOffer.Enum.Invited) expect(account).toContain("For an email that has been invited.")
     else expect(account).not.toContain("For an email that has been invited.")
   })
 )
@@ -873,7 +873,7 @@ it.effect(
       })
     ]
     const features = SignInFeatures.make({
-      ...signInFeatures(SignUpOffer.Enum.open),
+      ...signInFeatures(SignUpOffer.Enum.Open),
       testAccounts: TestAccountsOffer.makeOption({ accounts, password })
     })
     const draw = () => drawOn(registry)(React.createElement(SignIn, { features: O.some(features) }))
@@ -980,7 +980,7 @@ it.effect(
       }
       return React.createElement(originalButton, props)
     })
-    const features = O.some(SignInFeatures.make({ signUp: "open", pwnedPasswordCheck: false, testAccounts: O.none() }))
+    const features = O.some(SignInFeatures.make({ SignUp: "open", pwnedPasswordCheck: false, testAccounts: O.none() }))
     const draw = () =>
       ReactDOMServer.renderToStaticMarkup(
         React.createElement(RegistryContext.Provider, { value: registry }, React.createElement(SignIn, { features }))

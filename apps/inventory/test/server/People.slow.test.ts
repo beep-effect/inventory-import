@@ -101,7 +101,7 @@ layer(TypedApp)("people", (it) => {
       const otherRole = { payload: AddPerson.make({ email: AccountEmail.make("sam@example.test"), role: "viewer" }) }
       const refused = yield* client.people.add(otherRole).pipe(dana, Effect.flatMap(Effect.fromResult), Effect.flip)
       expect(refused).toMatchObject({
-        kind: "alreadyMember",
+        kind: "AlreadyMember",
         problem: "Sam Okafor is already in Example Works (test) as an editor.",
         todo: "Change their role in the list instead."
       })
@@ -112,7 +112,7 @@ layer(TypedApp)("people", (it) => {
         .add({ payload: typed })
         .pipe(dana, Effect.flatMap(Effect.fromResult), Effect.flip)
       expect(unknown).toMatchObject({
-        kind: "noAccount",
+        kind: "NoAccount",
         problem: "Nobody has signed up with nobody@example.test yet.",
         todo: "Ask them to create an account, then add them here."
       })

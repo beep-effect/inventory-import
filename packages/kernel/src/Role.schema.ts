@@ -21,6 +21,7 @@ const $I = $KernelId.create("Role")
  *
  * @category schemas
  */
+// literal-case: Better Auth organization role names and concept notations
 export const Role = LiteralKit(["viewer", "editor", "admin"]).pipe(
   $I.annoteSchema("Role", {
     description: "What a member may do: a viewer reads, an editor also writes, an admin also manages people.",

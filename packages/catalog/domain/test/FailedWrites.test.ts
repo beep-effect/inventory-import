@@ -308,7 +308,7 @@ describe("a confirm or take-back that dies on our side", () => {
           .pipe(as(marcus))
         assertTrue(O.isSome(confirmed.result))
         expect(confirmed.result.value.created).toBe(3)
-        const created = A.map(A.filter(confirmed.result.value.rows, RowOutcome.guards.created), (row) => row.sku)
+        const created = A.map(A.filter(confirmed.result.value.rows, RowOutcome.guards.Created), (row) => row.sku)
         expect(created).toEqual(["AAA-0001", "AAA-0002", "AAA-0003"])
         const allBefore = yield* items.list().pipe(as(marcus))
         const storedBefore = A.filter(allBefore, (item) => A.contains(created, item.sku))

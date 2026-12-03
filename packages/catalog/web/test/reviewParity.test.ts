@@ -515,7 +515,7 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
         sku: "ABC-0001",
         name: "One",
         description: O.none(),
-        category: "packaging",
+        category: "Packaging",
         uom: "EA",
         unitCost: cost("1"),
         quantityOnHand: 0,

@@ -60,7 +60,7 @@ it.effect(
           app: inMemoryApp({
             docs: false,
             member: tom,
-            ai: OpenRouterTest.off("noKey", ModelId.make("test/model")),
+            ai: OpenRouterTest.off("NoKey", ModelId.make("test/model")),
             http: network,
             settings
           }).pipe(Layer.merge(time)),

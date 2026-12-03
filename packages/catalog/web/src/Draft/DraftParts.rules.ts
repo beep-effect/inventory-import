@@ -30,9 +30,9 @@ export const partsOf = (change: O.Option<DraftState.RowDecision>): ReadonlyArray
       ...A.map(decision.accepted, (field) => `accept:${field}`),
       ...A.map(decision.reverted, (field) => `undo:${field}`),
       ...StoredChoice.match(decision.stored, {
-        undecided: () => [],
-        keep: () => ["stored:keep"],
-        replace: () => ["stored:replace"]
+        Undecided: () => [],
+        Keep: () => ["stored:keep"],
+        Replace: () => ["stored:replace"]
       }),
       ...(hasKeep(decision) ? ["twin"] : [])
     ]
@@ -51,16 +51,16 @@ export const withParts: {
         accepted: A.filter(decision.accepted, (field) => stays(`accept:${field}`)),
         reverted: A.filter(decision.reverted, (field) => stays(`undo:${field}`)),
         stored: StoredChoice.match(decision.stored, {
-          undecided: () => decision.stored,
-          keep: () => (stays("stored:keep") ? decision.stored : StoredChoice.cases.undecided.make({})),
-          replace: () => (stays("stored:replace") ? decision.stored : StoredChoice.cases.undecided.make({}))
+          Undecided: () => decision.stored,
+          Keep: () => (stays("stored:keep") ? decision.stored : StoredChoice.cases.Undecided.make({})),
+          Replace: () => (stays("stored:replace") ? decision.stored : StoredChoice.cases.Undecided.make({}))
         }),
         place:
           !hasKeep(decision) || stays("twin")
             ? decision.place
-            : RowPlace.guards.leftOut(decision.place)
-              ? RowPlace.cases.leftOut.make({ wasKept: false })
-              : RowPlace.cases.open.make({})
+            : RowPlace.guards.LeftOut(decision.place)
+              ? RowPlace.cases.LeftOut.make({ wasKept: false })
+              : RowPlace.cases.Open.make({})
       })
     )
 )
@@ -71,9 +71,9 @@ export const partsNamed = (taken: ReadonlyArray<StaleAccept>): ((rowId: string) 
   return (rowId) => {
     const named = A.flatMap(O.match(R.get(byRow, rowId), { onNone: A.empty, onSome: identity }), ({ field, kind }) => {
       const parts: Record<TakenBackKind, ReadonlyArray<string>> = {
-        accept: [`accept:${field}`],
-        undo: [`undo:${field}`],
-        stored: ["stored:keep", "stored:replace"],
+        Accept: [`accept:${field}`],
+        Undo: [`undo:${field}`],
+        Stored: ["stored:keep", "stored:replace"],
         twin: ["twin"]
       }
       return parts[kind]

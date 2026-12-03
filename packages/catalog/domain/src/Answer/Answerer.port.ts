@@ -106,14 +106,14 @@ export class Answerer extends Context.Service<Answerer, AnswererShape>()(
 ) {
   /** A twin with no model: `status` is no key, and asking it anyway is the trouble "no key". */
   static readonly off: Layer.Layer<Answerer> = Layer.sync(Answerer, () => {
-    const status: AnswererShape["status"] = "noKey"
+    const status: AnswererShape["status"] = "NoKey"
     const ask: AnswererShape["ask"] = dual<
       AnswererShape["ask"],
       (self: ModelQuestion, schema: AnswerSchema) => Effect.Effect<never, AiUnavailable>
     >(
       2,
       Effect.fnUntraced(function* (): Effect.fn.Return<never, AiUnavailable> {
-        return yield* aiUnavailable({ kind: "noKey", retryable: false })
+        return yield* aiUnavailable({ kind: "NoKey", retryable: false })
       })
     )
     return Answerer.of({ status, ask })
@@ -141,16 +141,16 @@ export class Answerer extends Context.Service<Answerer, AnswererShape>()(
           ): Effect.fn.Return<ModelAnswered<Sc["Type"]>, AiUnavailable> {
             const script = yield* Ref.getAndUpdate(left, (answers) => A.drop(answers, 1))
             const next = O.fromUndefinedOr(script[0])
-            if (O.isNone(next)) return yield* aiUnavailable({ kind: "down", retryable: true })
+            if (O.isNone(next)) return yield* aiUnavailable({ kind: "Down", retryable: true })
             if (ScriptedAnswer.guards.trouble(next.value)) {
               return yield* aiUnavailable({ kind: next.value.trouble, retryable: next.value.retryable })
             }
             const value: Sc["Type"] = yield* S.decodeUnknownEffect(schema)(next.value.value).pipe(
-              Effect.mapError(() => aiUnavailable({ kind: "badAnswer", retryable: true }))
+              Effect.mapError(() => aiUnavailable({ kind: "BadAnswer", retryable: true }))
             )
             const answered: ModelAnswered<Sc["Type"]> = {
               value,
-              answeredBy: AnsweredBy.cases.Model.make({ provider: "openrouter", model: input.model, fallback: false })
+              answeredBy: AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: input.model, fallback: false })
             }
             return answered
           })

@@ -83,13 +83,13 @@ export const choicesAt = (input: {
     (column: O.Option<number>): (field: Field) => MappingChoice
     (field: Field, column: O.Option<number>): MappingChoice
   } = dual(2, (field: Field, column: O.Option<number>): MappingChoice =>
-    MappingChoice.make({ field, column, by: "person", at: since(field, column) })
+    MappingChoice.make({ field, column, by: "Person", at: since(field, column) })
   )
   // Every field that reads a column, as a choice of it; every field set to none, or past the file, as a choice of none.
   const candidates = A.filterMap(fields, (field) =>
     FieldColumn.match(now.columns[field], {
-      column: () => Result.succeed(choiceOf(field, readIn(now, { field, columnCount }))),
-      noneOnPurpose: () => Result.succeed(choiceOf(field, O.none())),
+      Column: () => Result.succeed(choiceOf(field, readIn(now, { field, columnCount }))),
+      NoneOnPurpose: () => Result.succeed(choiceOf(field, O.none())),
       notMatched: () => Result.failVoid
     })
   )
@@ -103,8 +103,8 @@ export const choicesAt = (input: {
   // would read the heading's column where the import's events say none.
   const unmatchedOverHeading = A.filterMap(fields, (field) =>
     FieldColumn.match(now.columns[field], {
-      column: () => Result.failVoid,
-      noneOnPurpose: () => Result.failVoid,
+      Column: () => Result.failVoid,
+      NoneOnPurpose: () => Result.failVoid,
       notMatched: () => (O.isSome(headingGives(field)) ? Result.succeed(choiceOf(field, O.none())) : Result.failVoid)
     })
   )

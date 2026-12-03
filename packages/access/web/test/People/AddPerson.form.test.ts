@@ -159,7 +159,7 @@ describe("parity with the contract's reading of the two boxes", () => {
 describe("each failure of adding a person, where it can be repaired", () => {
   it("puts an email nobody signed up with on the email box, the problem and then what to do", () => {
     const noAccount = AddPersonProblem.make({
-      kind: "noAccount",
+      kind: "NoAccount",
       problem: "Nobody has signed up with nobody@example.test yet.",
       todo: "Ask them to create an account, then add them here."
     })
@@ -172,7 +172,7 @@ describe("each failure of adding a person, where it can be repaired", () => {
 
   it("puts a member who is already there with another role on the email box", () => {
     const alreadyMember = AddPersonProblem.make({
-      kind: "alreadyMember",
+      kind: "AlreadyMember",
       problem: "Sam Okafor is already in Example Works as an editor.",
       todo: "Change their role in the list instead."
     })
@@ -403,7 +403,7 @@ describe("Save, through the people endpoint", () => {
     "puts the endpoint's answer that nobody signed up with the email on the email box, the dialog open",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const problem = AddPersonProblem.make({
-        kind: "noAccount",
+        kind: "NoAccount",
         problem: "Nobody has signed up with nobody@example.test yet.",
         todo: "Ask them to create an account, then add them here."
       })

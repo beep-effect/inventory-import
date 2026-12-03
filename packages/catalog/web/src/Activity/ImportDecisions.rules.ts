@@ -19,7 +19,7 @@ export const proposedBy = (record: ChangeRecord): string => importDecisionSource
 
 /** Who decided the value: the rule that applied it, else the member's name, or the words that say none was recorded. */
 export const decidedBy = (record: ChangeRecord): string =>
-  Change.guards.appliedByRule(record.change)
+  Change.guards.AppliedByRule(record.change)
     ? "Rule"
     : O.match(record.decidedByName, { onNone: () => importWords.notRecorded, onSome: (name) => name })
 

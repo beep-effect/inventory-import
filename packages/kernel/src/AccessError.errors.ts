@@ -25,10 +25,10 @@ const $I = $KernelId.create("AccessError")
  *
  * @category schemas
  */
-export const NotSignedInCause = LiteralKit(["no session", "another member"]).pipe(
+export const NotSignedInCause = LiteralKit(["NoSession", "AnotherMember"]).pipe(
   $I.annoteSchema("NotSignedInCause", {
     description: "Why no member was resolved: no session, or a page opened for another member than the session's.",
-    examples: ["another member"]
+    examples: ["AnotherMember"]
   })
 )
 
@@ -45,12 +45,12 @@ export type NotSignedInCause = typeof NotSignedInCause.Type
  * @category models
  */
 export declare namespace NotSignedInCause {
-  export type Encoded = "no session" | "another member"
+  export type Encoded = "NoSession" | "AnotherMember"
 }
 
 /**
  * No member could be resolved for this request. The reason says what to do, without echoing what was sent; the cause
- * says which case it is, "no session" unless it is made otherwise.
+ * says which case it is, "NoSession" unless it is made otherwise.
  *
  * @category errors
  */
@@ -60,7 +60,7 @@ export class NotSignedIn extends S.TaggedError<NotSignedIn, { readonly brand: un
     reason: Sentence.pipe(S.annotateKey({ description: "What to do next, in words for the person." })),
     cause: NotSignedInCause.pipe(
       S.annotateKey({ description: "Why no member was resolved: no session, or another member's page." }),
-      S.withConstructorDefault(Effect.succeed<NotSignedInCause>("no session"))
+      S.withConstructorDefault(Effect.succeed<NotSignedInCause>("NoSession"))
     )
   },
   $I.annoteError<NotSignedIn>("NotSignedIn", {

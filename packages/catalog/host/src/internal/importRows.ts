@@ -401,10 +401,10 @@ const notImportedPlace = { ...outcomePlace, status: S.tag(outcomeStatuses.Enum.n
 const notImportedColumns = S.Union([
   S.Struct({
     ...notImportedPlace,
-    decidedBy: S.tag(DecidedByKind.Enum.person),
+    decidedBy: S.tag(DecidedByKind.Enum.Person),
     decidedByName: S.OptionFromNullOr(DisplayName)
   }),
-  S.Struct({ ...notImportedPlace, decidedBy: S.tag(DecidedByKind.Enum.nobody), decidedByName: S.Null })
+  S.Struct({ ...notImportedPlace, decidedBy: S.tag(DecidedByKind.Enum.Nobody), decidedByName: S.Null })
 ]).pipe(S.toTaggedUnion("decidedBy"))
 
 /**
@@ -448,14 +448,14 @@ export const OutcomeInsert = outcomeStatuses
             NotImportedOutcome.make({
               ...row,
               decidedBy: notImportedColumns.match(row, {
-                person: ({ decidedByName }): DecidedBy => DecidedBy.cases.person.make({ name: decidedByName }),
-                nobody: (): DecidedBy => DecidedBy.cases.nobody.make({})
+                Person: ({ decidedByName }): DecidedBy => DecidedBy.cases.Person.make({ name: decidedByName }),
+                Nobody: (): DecidedBy => DecidedBy.cases.Nobody.make({})
               })
             }),
           encode: ({ decidedBy, ...row }) =>
             DecidedBy.match(decidedBy, {
-              person: ({ name }) => ({ ...row, decidedBy: DecidedByKind.Enum.person, decidedByName: name }),
-              nobody: () => ({ ...row, decidedBy: DecidedByKind.Enum.nobody, decidedByName: null })
+              Person: ({ name }) => ({ ...row, decidedBy: DecidedByKind.Enum.Person, decidedByName: name }),
+              Nobody: () => ({ ...row, decidedBy: DecidedByKind.Enum.Nobody, decidedByName: null })
             })
         })
       )
@@ -576,8 +576,8 @@ const outcomeWithPart = (row: OutcomeRow): RowOutcome =>
     outcome: row.outcome,
     reason: row.reason,
     decidedBy: O.contains(row.decidedBy, "person")
-      ? DecidedBy.cases.person.make({ name: O.flatMap(row.decidedByName, S.decodeOption(DisplayName)) })
-      : DecidedBy.cases.nobody.make({})
+      ? DecidedBy.cases.Person.make({ name: O.flatMap(row.decidedByName, S.decodeOption(DisplayName)) })
+      : DecidedBy.cases.Nobody.make({})
   })
 
 /** The outcome projection used by SQL, from the same permissive columns as OutcomeRow. */

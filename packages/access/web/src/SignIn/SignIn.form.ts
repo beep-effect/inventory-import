@@ -236,10 +236,10 @@ const refusedBox = S.decodeUnknownOption(RefusedBox)
  */
 const signUpRefusedOf = (refused: BetterAuthRefused): SignInRefused | SignUpFieldRefused =>
   O.contains(refused.status, 429)
-    ? refusedOf("sign-up")(refused)
+    ? refusedOf("SignUp")(refused)
     : O.match(O.flatMap(refused.code, refusedBox), {
-        onNone: () => refusedOf("sign-up")(refused),
-        onSome: (field) => SignUpFieldRefused.make({ field, reason: authSentence({ refused, step: "sign-up" }) })
+        onNone: () => refusedOf("SignUp")(refused),
+        onSome: (field) => SignUpFieldRefused.make({ field, reason: authSentence({ refused, step: "SignUp" }) })
       })
 
 /** Asks who is signed in again, as the page does after any sign-in: the app's first screen follows the answer. */
@@ -262,7 +262,7 @@ export const makeSignInForms = (options: {
   ): Effect.fn.Return<void, SignInRefused | ChunkNotLoaded, AtomRegistry.AtomRegistry> {
     yield* options.auth
       .signIn(SignInForm.toCredentials(fields))
-      .pipe(Effect.catchTag("BetterAuthRefused", flow(refusedOf("sign-in"), Effect.fail)))
+      .pipe(Effect.catchTag("BetterAuthRefused", flow(refusedOf("SignIn"), Effect.fail)))
     yield* options.signedIn
   })
 
@@ -276,7 +276,7 @@ export const makeSignInForms = (options: {
       .pipe(Effect.catchTag("BetterAuthRefused", flow(signUpRefusedOf, Effect.fail)))
     yield* options.auth
       .createOrganization(NewOrganization.make({ name: account.organization, slug }))
-      .pipe(Effect.catchTag("BetterAuthRefused", flow(refusedOf("create-organization"), Effect.fail)))
+      .pipe(Effect.catchTag("BetterAuthRefused", flow(refusedOf("CreateOrganization"), Effect.fail)))
     yield* options.signedIn
   })
 

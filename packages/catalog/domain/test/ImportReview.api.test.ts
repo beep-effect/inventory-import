@@ -125,7 +125,7 @@ const rowsThreeAndFour = '[["row-3","row-4"]]'
 const compared = {
   table: StagedTable.make({
     fileName: "items.csv",
-    kind: "csv",
+    kind: "Csv",
     sheet: O.none(),
     headerRowNumber: 1,
     // The file the column texts are written for: A "Name", B "Cost", C "SKU", D "Unit", E "Tags", F to J headed by
@@ -562,14 +562,14 @@ describe("ImportReview, the review it runs", () => {
       // The unit from column G since the first matching, the tags none on purpose since the second; the fields whose
       // columns their headings give are no choice.
       expect(read.choices).toEqual([
-        MappingChoice.make({ field: "uom", column: O.some(6), by: "person", at: 1 }),
-        MappingChoice.make({ field: "tags", column: O.none(), by: "person", at: 2 })
+        MappingChoice.make({ field: "uom", column: O.some(6), by: "Person", at: 1 }),
+        MappingChoice.make({ field: "tags", column: O.none(), by: "Person", at: 2 })
       ])
       const how = A.map(
         read.mapping,
         (match) => [match.field, match.how, O.map(matchedColumn(match), (column) => column.index)] as const
       )
-      expect(A.filter(how, ([, kind]) => kind !== "none")).toEqual([
+      expect(A.filter(how, ([, kind]) => kind !== "None")).toEqual([
         ["sku", "heading", O.some(2)],
         ["name", "heading", O.some(0)],
         ["uom", "person", O.some(6)],

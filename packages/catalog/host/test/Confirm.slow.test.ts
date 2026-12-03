@@ -42,7 +42,7 @@ const existing = ItemFields.make({
   sku: "MIX-0001",
   name: "Bracket",
   description: O.none(),
-  category: "components",
+  category: "Components",
   uom: "EA",
   unitCost: BigDecimal.fromStringUnsafe("2"),
   quantityOnHand: 4,
@@ -90,19 +90,19 @@ layer(stores)("D1 confirm", (it) => {
         stocking: discontinued("2025-02-26")
       })
       const newItem = ItemId.make("40000000-0000-4000-8000-000000000002")
-      const typed = Change.cases.typed.make({ field: "name", from: "Old mount", to: item.name })
-      const applied = Change.cases.appliedByRule.make({
+      const typed = Change.cases.Typed.make({ field: "name", from: "Old mount", to: item.name })
+      const applied = Change.cases.AppliedByRule.make({
         field: "uom",
         from: "ea",
         to: "EA",
         basis: "Standard spelling",
         confidence: O.none()
       })
-      const proposal = Change.cases.acceptedProposal.make({
+      const proposal = Change.cases.AcceptedProposal.make({
         field: "category",
         from: "parts",
         to: "components",
-        source: "model",
+        source: "Model",
         basis: "Matches the description",
         confidence: O.some("high")
       })
@@ -146,7 +146,7 @@ layer(stores)("D1 confirm", (it) => {
             sku: "MIX-0004",
             name: "Held",
             reason: "Left out",
-            decidedBy: DecidedBy.cases.nobody.make({})
+            decidedBy: DecidedBy.cases.Nobody.make({})
           })
         ]
       }).pipe(Effect.withTracer(tracer))
@@ -212,11 +212,11 @@ layer(stores)("D1 confirm", (it) => {
 
       yield* sql`UPDATE importChange SET source = 'person', basis = NULL, confidence = NULL
         WHERE organizationId = ${organizationId} AND batchId = ${batch} AND field = 'category'`
-      const legacy = Change.cases.acceptedProposal.make({
+      const legacy = Change.cases.AcceptedProposal.make({
         field: "category",
         from: "parts",
         to: "components",
-        source: "rule",
+        source: "Rule",
         basis: "",
         confidence: O.none()
       })
@@ -270,7 +270,7 @@ layer(stores)("D1 confirm", (it) => {
       const draft = yield* startDraft
       const incoming = ItemFields.make({ ...item, name: "Incoming bracket", quantityOnHand: 99 })
       const change = PlannedChange.make({
-        change: Change.cases.typed.make({ field: "name", from: "Bracket draft", to: incoming.name }),
+        change: Change.cases.Typed.make({ field: "name", from: "Bracket draft", to: incoming.name }),
         decidedByName: O.some(editor.name)
       })
       const batch = yield* confirm({
@@ -297,7 +297,7 @@ layer(stores)("D1 confirm", (it) => {
       ).toEqual([[originalId, 1, item]])
       const outcomes = yield* imports.outcomes(draft, org)
       expect(outcomes).toEqual([
-        RowOutcome.cases.already.make({
+        RowOutcome.cases.Already.make({
           rowNumber: 2,
           part: O.none(),
           sku: item.sku,
@@ -369,7 +369,7 @@ layer(stores)("D1 confirm", (it) => {
         item,
         changes: [
           PlannedChange.make({
-            change: Change.cases.typed.make({ field: "name", from: "Sheet name", to: item.name }),
+            change: Change.cases.Typed.make({ field: "name", from: "Sheet name", to: item.name }),
             decidedByName: O.some(editor.name)
           })
         ]

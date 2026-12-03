@@ -20,24 +20,24 @@ export const Text = (max: number) => S.String.check(S.isMaxLength(max))
 /** Order the table by one column. It replaces the order the table had. */
 export class SortChange extends S.Opaque<SortChange, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("sort"),
+    kind: S.tag("Sort"),
     column: ColumnId,
-    direction: S.Literals(["asc", "desc"]).annotateKey({ description: "asc: A to Z, low to high. desc: the reverse" })
+    direction: S.Literals(["Asc", "Desc"]).annotateKey({ description: "asc: A to Z, low to high. Desc: the reverse" })
   }).annotate({ description: "Order the table by one column, replacing the order it had" })
 ) {}
 /** `SortChange` on the wire. */
 export declare namespace SortChange {
   export interface Encoded {
-    readonly kind: "sort"
+    readonly kind: "Sort"
     readonly column: string
-    readonly direction: "asc" | "desc"
+    readonly direction: "Asc" | "Desc"
   }
 }
 
 /** Keep only the rows whose column passes a comparison. It replaces any filter the column had. */
 export class FilterChange extends S.Opaque<FilterChange, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("filter"),
+    kind: S.tag("Filter"),
     column: ColumnId,
     operator: ViewOperator,
     values: S.Array(Text(200)).check(S.isMaxLength(50)).annotateKey({
@@ -49,7 +49,7 @@ export class FilterChange extends S.Opaque<FilterChange, { readonly brand: uniqu
 /** `FilterChange` on the wire. */
 export declare namespace FilterChange {
   export interface Encoded {
-    readonly kind: "filter"
+    readonly kind: "Filter"
     readonly column: string
     readonly operator: ViewOperator.Encoded
     readonly values: ReadonlyArray<string>
@@ -65,7 +65,7 @@ export const maxSearchText = 200
  */
 export class SearchChange extends S.Opaque<SearchChange, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("search"),
+    kind: S.tag("Search"),
     text: Text(maxSearchText).annotateKey({
       description:
         'The words to put in the search box, as the person would type them ("m8 washer"); empty to stop searching'
@@ -75,7 +75,7 @@ export class SearchChange extends S.Opaque<SearchChange, { readonly brand: uniqu
 /** `SearchChange` on the wire. */
 export declare namespace SearchChange {
   export interface Encoded {
-    readonly kind: "search"
+    readonly kind: "Search"
     readonly text: string
   }
 }
@@ -83,14 +83,14 @@ export declare namespace SearchChange {
 /** Show one column the view had hidden. */
 export class ShowChange extends S.Opaque<ShowChange, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("show"),
+    kind: S.tag("Show"),
     column: ColumnId
   }).annotate({ description: "Show one column" })
 ) {}
 /** `ShowChange` on the wire. */
 export declare namespace ShowChange {
   export interface Encoded {
-    readonly kind: "show"
+    readonly kind: "Show"
     readonly column: string
   }
 }
@@ -98,14 +98,14 @@ export declare namespace ShowChange {
 /** Hide one column. A column the table always shows cannot be hidden: `checkCommand` refuses it. */
 export class HideChange extends S.Opaque<HideChange, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("hide"),
+    kind: S.tag("Hide"),
     column: ColumnId
   }).annotate({ description: "Hide one column" })
 ) {}
 /** `HideChange` on the wire. */
 export declare namespace HideChange {
   export interface Encoded {
-    readonly kind: "hide"
+    readonly kind: "Hide"
     readonly column: string
   }
 }
@@ -113,27 +113,27 @@ export declare namespace HideChange {
 /** Put part of the view back as the table opens: its filters, its order, its search, its columns, or all of them. */
 export class ClearChange extends S.Opaque<ClearChange, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("clear"),
-    what: S.Literals(["everything", "filters", "sorting", "search", "columns"])
+    kind: S.tag("Clear"),
+    what: S.Literals(["Everything", "Filters", "Sorting", "Search", "Columns"])
   }).annotate({ description: "Put part of the view back as the table opens" })
 ) {}
 /** `ClearChange` on the wire. */
 export declare namespace ClearChange {
   export interface Encoded {
-    readonly kind: "clear"
-    readonly what: "everything" | "filters" | "sorting" | "search" | "columns"
+    readonly kind: "Clear"
+    readonly what: "Everything" | "Filters" | "Sorting" | "Search" | "Columns"
   }
 }
 
 /** The six changes a view can take. */
-export const ViewChangeKind = LiteralKit(["sort", "filter", "search", "show", "hide", "clear"]).annotate({
+export const ViewChangeKind = LiteralKit(["Sort", "Filter", "Search", "Show", "Hide", "Clear"]).annotate({
   description: "What a change to a view does: sort, filter, search, show a column, hide a column, or clear"
 })
 /** The decoded value of `ViewChangeKind`. */
 export type ViewChangeKind = typeof ViewChangeKind.Type
 /** `ViewChangeKind` on the wire. */
 export declare namespace ViewChangeKind {
-  export type Encoded = "sort" | "filter" | "search" | "show" | "hide" | "clear"
+  export type Encoded = "Sort" | "Filter" | "Search" | "Show" | "Hide" | "Clear"
 }
 
 /**

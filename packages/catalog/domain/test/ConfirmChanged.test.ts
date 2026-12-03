@@ -50,8 +50,8 @@ describe("a Confirm refused for a changed stored item", () => {
       suggestions: [],
       storedItems: fields(stock),
       decisions: {
-        "row-3": decisionFromFlags({ stored: "replace" }),
-        "row-4": decisionFromFlags({ stored: "replace" })
+        "row-3": decisionFromFlags({ stored: "Replace" }),
+        "row-4": decisionFromFlags({ stored: "Replace" })
       }
     }).rows
     assertSome(

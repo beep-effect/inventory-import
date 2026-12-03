@@ -201,7 +201,7 @@ export const DraftStoreD1 = Layer.effect(
         const [rows] = yield* batch([startRow(scope.value)])
         return O.map(A.head(rows), (row) => row.organizationId)
       },
-      storageRefused({ step: "DraftStore.organizationOf", during: "read" })
+      storageRefused({ step: "DraftStore.organizationOf", during: "Read" })
     )
 
     const facts: DraftStoreShape["facts"] = Effect.fn("DraftStore.facts")(
@@ -211,7 +211,7 @@ export const DraftStoreD1 = Layer.effect(
         const rows = yield* findFacts(scope.value)
         return A.map(rows, (row) => row.payload)
       },
-      storageRefused({ step: "DraftStore.facts", during: "read" })
+      storageRefused({ step: "DraftStore.facts", during: "Read" })
     )
 
     const read: DraftStoreShape["read"] = Effect.fn("DraftStore.read")(
@@ -227,7 +227,7 @@ export const DraftStoreD1 = Layer.effect(
           place: O.match(A.head(places), { onNone: () => asStaged, onSome: (place) => place })
         })
       },
-      storageRefused({ step: "DraftStore.read", during: "read" })
+      storageRefused({ step: "DraftStore.read", during: "Read" })
     )
 
     const pendingTable = Effect.fn("DraftStore.pendingTable")(function* (input: {
@@ -300,7 +300,7 @@ export const DraftStoreD1 = Layer.effect(
           suggestions: storedSuggestions
         }
       },
-      storageRefused({ step: "DraftStore.compared", during: "read" })
+      storageRefused({ step: "DraftStore.compared", during: "Read" })
     )
 
     const mySteps: DraftStoreShape["mySteps"] = dual(
@@ -327,7 +327,7 @@ export const DraftStoreD1 = Layer.effect(
           })(undefined)
           return A.map(rows, (row) => row.payload.entry)
         },
-        storageRefused({ step: "DraftStore.mySteps", during: "read" })
+        storageRefused({ step: "DraftStore.mySteps", during: "Read" })
       )
     )
 
@@ -347,7 +347,7 @@ export const DraftStoreD1 = Layer.effect(
           })(undefined)
           return O.flatMap(found, (row) => row.payload.under)
         },
-        storageRefused({ step: "DraftStore.undoLevel", during: "read" })
+        storageRefused({ step: "DraftStore.undoLevel", during: "Read" })
       )
     )
 
@@ -510,7 +510,7 @@ export const DraftStoreD1 = Layer.effect(
       function* (writes: ReadonlyArray<DraftWrite>): Effect.fn.Return<void, D1Error | ScopeError> {
         yield* Effect.forEach(writes, writeOne, { concurrency: 1, discard: true })
       },
-      storageRefused({ step: "DraftStore.write", during: "write" })
+      storageRefused({ step: "DraftStore.write", during: "Write" })
     )
 
     return DraftStore.of({ organizationOf, facts, compared, read, write, mySteps, undoLevel })

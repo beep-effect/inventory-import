@@ -130,18 +130,18 @@ export const rowCame: {
     (sku: string, outcome: "created" | "updated"): RowCame
   } = dual(2, (sku: string, outcome: "created" | "updated"): RowCame =>
     O.match(skipped, {
-      onNone: (): RowCame => ({ outcome, reason: "", decidedBy: DecidedBy.cases.nobody.make({}) }),
+      onNone: (): RowCame => ({ outcome, reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) }),
       onSome: (why): RowCame =>
         ItemWriteSkipReason.match(why, {
           changedSince: (): RowCame => ({
-            outcome: "notImported",
+            outcome: "NotImported",
             reason: changedAfterConfirm(sku),
-            decidedBy: DecidedBy.cases.nobody.make({})
+            decidedBy: DecidedBy.cases.Nobody.make({})
           }),
           alreadyThere: (): RowCame => ({
-            outcome: "already",
+            outcome: "Already",
             reason: alreadyThere,
-            decidedBy: DecidedBy.cases.nobody.make({})
+            decidedBy: DecidedBy.cases.Nobody.make({})
           })
         })
     })
@@ -149,8 +149,8 @@ export const rowCame: {
   return PlannedRow.match(row, {
     update: (one): RowCame => written(one.sku, "updated"),
     ready: (one): RowCame => written(one.sku, "created"),
-    already: (one): RowCame => ({ outcome: "already", reason: one.reason, decidedBy: DecidedBy.cases.nobody.make({}) }),
-    notImported: (one): RowCame => ({ outcome: "notImported", reason: one.reason, decidedBy: one.decidedBy })
+    already: (one): RowCame => ({ outcome: "Already", reason: one.reason, decidedBy: DecidedBy.cases.Nobody.make({}) }),
+    notImported: (one): RowCame => ({ outcome: "NotImported", reason: one.reason, decidedBy: one.decidedBy })
   })
 })
 
@@ -169,8 +169,8 @@ export const countsOf: {
   return BatchCounts.make({
     created: done.created,
     updated: done.updated,
-    already: count("already"),
-    notImported: count("notImported")
+    already: count("Already"),
+    notImported: count("NotImported")
   })
 })
 
@@ -187,7 +187,7 @@ export const importedLine = (input: {
   readonly updated: number
   readonly fileName: string
 }) => ({
-  action: "Imported items" as const,
+  action: "ImportedItems" as const,
   detail: `Created ${input.created} items${input.updated === 0 ? "" : ` and replaced ${input.updated}`} from ${input.fileName}`
 })
 
@@ -217,7 +217,7 @@ export const takenBackLine = (input: {
   readonly kept: number
   readonly fileName: string
 }) => ({
-  action: "Took back an import" as const,
+  action: "TookBackAnImport" as const,
   detail:
     `${input.fileName}: removed ${input.removed} ${input.removed === 1 ? "item" : "items"}`
     + (input.restored === 0
@@ -319,7 +319,7 @@ export const afterWalk: {
   const kept = HashSet.fromIterable(A.map(walk.keptRows, (one) => one.row))
   return HashSet.has(kept, skipKeyOf(row))
     ? BatchOutcome.make({ ...row, reason: keptChangedSince(row.sku) })
-    : (OutcomeKind.is.created(row.outcome) || OutcomeKind.is.updated(row.outcome)) && Str.isEmpty(row.reason)
-      ? BatchOutcome.make({ ...row, outcome: "takenBack", reason: "", decidedBy: DecidedBy.cases.nobody.make({}) })
+    : (OutcomeKind.is.Created(row.outcome) || OutcomeKind.is.Updated(row.outcome)) && Str.isEmpty(row.reason)
+      ? BatchOutcome.make({ ...row, outcome: "TakenBack", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) })
       : row
 })

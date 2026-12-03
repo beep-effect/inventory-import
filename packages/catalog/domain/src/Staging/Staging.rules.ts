@@ -104,7 +104,7 @@ const keptNotes = (notes: SpreadsheetTable["notes"]): StagedTable["notes"] => {
       ? StagedNote.make(
           {
             kind: "notesNotKept",
-            level: "warning",
+            level: "Warning",
             message: `${left} more notes about how the file was read were not kept, ${warningsLeft} of them warnings: look the file over in Excel before importing it.`,
             rows: []
           },
@@ -113,7 +113,7 @@ const keptNotes = (notes: SpreadsheetTable["notes"]): StagedTable["notes"] => {
       : StagedNote.make(
           {
             kind: "notesNotKept",
-            level: "info",
+            level: "Info",
             message: `${left} more notes about how the file was read were not kept.`,
             rows: []
           },

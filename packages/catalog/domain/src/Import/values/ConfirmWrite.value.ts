@@ -49,7 +49,7 @@ const confirmWriteFields = {
     S.annotateKey({ description: "One id per row the plan creates, in the plan's order, made by the handler" })
   ),
   audit: Activity.pipe(
-    S.annotateKey({ description: '"Imported items": its detail is filled in by the batch from what it counted' })
+    S.annotateKey({ description: '"ImportedItems": its detail is filled in by the batch from what it counted' })
   )
 }
 

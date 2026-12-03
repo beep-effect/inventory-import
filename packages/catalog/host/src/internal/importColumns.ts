@@ -101,7 +101,7 @@ export const columnsOf = (
     Request: S.Struct({ ...MatchRequest.fields, ...ItemsGuard.fields }),
     Result: NoRows,
     execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
-        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'Matched a column', ${r.detail}, ${r.at}
+        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'MatchedAColumn', ${r.detail}, ${r.at}
         WHERE EXISTS (SELECT 1 FROM importDraft WHERE organizationId = ${r.org} AND id = ${r.id} AND status = 'open'
           AND revision = ${r.revision} AND choicesJson = ${r.before})
           AND ${itemsAsRead(r.org, r.id, r)}`
@@ -223,7 +223,7 @@ export const columnsOf = (
           Effect.catchTag("MatchContention", () => Effect.succeed("busy" as const))
         )
       },
-      storageRefused({ step: "Imports.matchColumn", during: "write" })
+      storageRefused({ step: "Imports.matchColumn", during: "Write" })
     )
   )
 
@@ -239,7 +239,7 @@ export const columnsOf = (
       > {
         return yield* findCreatedRows(Scope.make({ org: organizationId, id: importId }))
       },
-      storageRefused({ step: "Imports.createdRows", during: "read" })
+      storageRefused({ step: "Imports.createdRows", during: "Read" })
     )
   )
 
@@ -257,7 +257,7 @@ export const columnsOf = (
         })
         return A.flatten(found)
       },
-      storageRefused({ step: "Imports.storedAmong", during: "read" })
+      storageRefused({ step: "Imports.storedAmong", during: "Read" })
     )
   )
 
@@ -270,7 +270,7 @@ export const columnsOf = (
       sql`SELECT COUNT(DISTINCT c.rowNumber || '.' || c.part) AS rows, COUNT(*) AS cells FROM importChange c
           JOIN importOutcome o ON o.organizationId = c.organizationId AND o.importId = c.importId
             AND o.rowNumber = c.rowNumber AND o.part = c.part
-          WHERE c.organizationId = ${org} AND c.importId = ${id} AND c.how = 'applied by a rule'
+          WHERE c.organizationId = ${org} AND c.importId = ${id} AND c.how = 'AppliedByRule'
             AND o.outcome IN ('created', 'updated')
             AND c.batchId = (SELECT b.id FROM importBatch b WHERE b.organizationId = ${org} AND b.importId = ${id}
               ORDER BY b.confirmedAt DESC, b.id DESC LIMIT 1)`

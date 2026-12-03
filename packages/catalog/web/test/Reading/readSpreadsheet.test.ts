@@ -455,7 +455,7 @@ describe("Failures a person can act on", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
       const error = yield* failure(fixture("old-format.xls", "old-format.xls"))
       assertTrue(S.is(FileProblem)(error))
-      expect(error).toMatchObject({ kind: "wrongType", fileName: "old-format.xls" })
+      expect(error).toMatchObject({ kind: "WrongType", fileName: "old-format.xls" })
       expect(error.todo).toContain("save it as")
     })
   )
@@ -467,7 +467,7 @@ describe("Failures a person can act on", () => {
       FileProblem | ChunkNotLoaded | FileMoved | SpreadsheetTable
     > {
       const error = yield* failure(textFile("Dear Sam, thanks for the order, see you soon\nBest, Pat\n", "letter.txt"))
-      expect(error).toMatchObject({ kind: "wrongType", fileName: "letter.txt" })
+      expect(error).toMatchObject({ kind: "WrongType", fileName: "letter.txt" })
       expect(error.problem).toContain("plain text")
       // A real table saved as .txt still reads.
       const table = yield* readSpreadsheet({
@@ -493,7 +493,7 @@ describe("Failures a person can act on", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
       const error = yield* failure(new File([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31])], "stock.csv"))
       expect(error).toMatchObject({
-        kind: "wrongType",
+        kind: "WrongType",
         problem: '"stock.csv" is not a spreadsheet: it is a PDF.',
         todo: "Choose a .csv or .xlsx file."
       })
@@ -533,7 +533,7 @@ describe("Failures a person can act on", () => {
       })
       expect(A.map(table.rows, texts)).toEqual([["Bolt", "5"]])
       const zip = yield* failure(fixture("photos.zip", "photos.zip"))
-      expect(zip).toMatchObject({ kind: "wrongType", problem: expect.stringContaining("a zip archive") })
+      expect(zip).toMatchObject({ kind: "WrongType", problem: expect.stringContaining("a zip archive") })
     })
   )
 
@@ -556,13 +556,13 @@ describe("Failures a person can act on", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
       const error = yield* failure(new File([new Uint8Array(3 * 1024 * 1024 + 1)], "big.xlsx"))
       // 3 MB of zeros is not a workbook; the size guard for .xlsx needs real zip bytes, so check CSV's 10 MB guard.
-      expect(error.kind).toBe("wrongType")
+      expect(error.kind).toBe("WrongType")
       const big = yield* failure(new File([new Uint8Array(10 * 1024 * 1024 + 1)], "big.csv"))
-      expect(big).toMatchObject({ kind: "tooLarge", problem: expect.stringContaining("over 10.0 MB") })
+      expect(big).toMatchObject({ kind: "TooLarge", problem: expect.stringContaining("over 10.0 MB") })
       const zipHead = new Uint8Array(3 * 1024 * 1024 + 1)
       zipHead.set(bytesOf("fixtures/spreadsheet/sheets.xlsx"))
       const workbook = yield* failure(new File([zipHead], "big.xlsx"))
-      expect(workbook).toMatchObject({ kind: "tooLarge", problem: expect.stringContaining("workbooks over 3.0 MB") })
+      expect(workbook).toMatchObject({ kind: "TooLarge", problem: expect.stringContaining("workbooks over 3.0 MB") })
     })
   )
 
@@ -570,7 +570,7 @@ describe("Failures a person can act on", () => {
     "no header row, naming the sheet",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
       const error = yield* failure(fixture("no-header.xlsx", "no-header.xlsx"))
-      expect(error).toMatchObject({ kind: "noHeaderRow", problem: expect.stringContaining('the sheet "Sheet1"') })
+      expect(error).toMatchObject({ kind: "NoHeaderRow", problem: expect.stringContaining('the sheet "Sheet1"') })
     })
   )
 })

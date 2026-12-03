@@ -75,16 +75,16 @@ describe("dayOf", () => {
     Story.make(Usage, { layer: AllowanceTodayAnyone })(
       Story.provide(CurrentActor, ana),
       Story.clock(DateTime.toEpochMillis(lastMinute)),
-      Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "view" })),
+      Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "View" })),
       Story.then(
         Allowance.ref("org_prairie"),
-        CallTaken.Event.make({ organizationId: "org_prairie", day: dayOf(lastMinute), by: "ana", purpose: "view" })
+        CallTaken.Event.make({ organizationId: "org_prairie", day: dayOf(lastMinute), by: "ana", purpose: "View" })
       ),
       Story.clock(DateTime.toEpochMillis(midnight)),
-      Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "view" })),
+      Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "View" })),
       Story.then(
         Allowance.ref("org_prairie"),
-        CallTaken.Event.make({ organizationId: "org_prairie", day: dayOf(midnight), by: "ana", purpose: "view" })
+        CallTaken.Event.make({ organizationId: "org_prairie", day: dayOf(midnight), by: "ana", purpose: "View" })
       )
     )
   )

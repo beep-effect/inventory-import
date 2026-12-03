@@ -187,7 +187,7 @@ describe("people", () => {
         assertFailure(
           other,
           AddPersonProblem.make({
-            kind: "alreadyMember",
+            kind: "AlreadyMember",
             problem: "Sam Okafor is already in Example Works (test) as an editor.",
             todo: "Change their role in the list instead."
           })
@@ -196,7 +196,7 @@ describe("people", () => {
         assertFailure(
           nobody,
           AddPersonProblem.make({
-            kind: "noAccount",
+            kind: "NoAccount",
             problem: "Nobody has signed up with nobody@example.test yet.",
             todo: "Ask them to create an account, then add them here."
           })
@@ -243,7 +243,7 @@ describe("people", () => {
         assertFailure(
           other,
           AddPersonProblem.make({
-            kind: "alreadyMember",
+            kind: "AlreadyMember",
             problem: "Sam Okafor is already in Example Works (test) as a viewer.",
             todo: "Change their role in the list instead."
           })
@@ -368,9 +368,9 @@ describe("people", () => {
             lines: [RoleLine.make({ from: "editor", audit: write(3) })]
           })
         )
-        expect(removed).toEqual(RemoveWrite.cases.removed.make({}))
-        expect(again).toEqual(RemoveWrite.cases.missing.make({}))
-        expect(role).toEqual(RoleWrite.cases.missing.make({}))
+        expect(removed).toEqual(RemoveWrite.cases.Removed.make({}))
+        expect(again).toEqual(RemoveWrite.cases.Missing.make({}))
+        expect(role).toEqual(RoleWrite.cases.Missing.make({}))
         yield* reads(lines.pipe(as(dana)), ["Removed a person: write 1"])
       })
     )
@@ -501,7 +501,7 @@ describe("people", () => {
         const choices = [{ id: "org_northline", name: "Sample Supply Co. (test)" }]
         const removedSession = yield* sessionState({ user, features })
         expect(removedSession).toEqual({
-          status: "no-organization",
+          status: "NoOrganization",
           email: danaAccount.email,
           organizations: choices,
           features
@@ -509,7 +509,7 @@ describe("people", () => {
         const surviving = O.some(signedIn({ ...danaAccount, active: danaAtSupply.member.organizationId }))
         const remainingSession = yield* sessionState({ user: surviving, features })
         expect(remainingSession).toEqual({
-          status: "ready",
+          status: "Ready",
           actor: danaAtSupply.member,
           email: danaAccount.email,
           organizations: choices,
@@ -524,7 +524,7 @@ describe("people", () => {
           MemoryMembership.make({
             ...dana,
             member: Member.make({ ...dana.member, role: "editor" }),
-            link: MembershipLink.cases.removed.make({})
+            link: MembershipLink.cases.Removed.make({})
           })
         )
         const directory = yield* MemberDirectory
@@ -563,7 +563,7 @@ describe("people", () => {
         const state = yield* Ref.get(ref)
         assertSome(
           A.findFirst(state.memberships, (row) => row.member.id === marcus.member.id),
-          MemoryMembership.make({ ...marcus, link: MembershipLink.cases.removed.make({}) })
+          MemoryMembership.make({ ...marcus, link: MembershipLink.cases.Removed.make({}) })
         )
         const actor = yield* actorOf(O.some(signedIn({ ...marcusAccount, active: dana.member.organizationId })))
         expect(actor.id).toBe(added.memberId)
@@ -650,13 +650,13 @@ describe("people", () => {
       Effect.succeed(Account.makeOption({ userId: samAccount.userId, name: samAccount.name }))
     )
     const add: PeopleStoreShape["add"] = Effect.fn("TestPeopleStore.add")(() =>
-      Effect.succeed(AddWrite.cases.alreadyMember.make({ existing: O.none() }))
+      Effect.succeed(AddWrite.cases.AlreadyMember.make({ existing: O.none() }))
     )
     const setRole: PeopleStoreShape["setRole"] = Effect.fn("TestPeopleStore.setRole")(() =>
-      Effect.succeed(RoleWrite.cases.missing.make({}))
+      Effect.succeed(RoleWrite.cases.Missing.make({}))
     )
     const remove: PeopleStoreShape["remove"] = Effect.fn("TestPeopleStore.remove")(() =>
-      Effect.succeed(RemoveWrite.cases.missing.make({}))
+      Effect.succeed(RemoveWrite.cases.Missing.make({}))
     )
     return PeopleStore.of({ list, find, accountByEmail, add, setRole, remove })
   }).pipe(Layer.provideMerge(App))
@@ -687,7 +687,7 @@ describe("people", () => {
         assertFailure(
           result,
           AddPersonProblem.make({
-            kind: "alreadyMember",
+            kind: "AlreadyMember",
             problem: "Sam Okafor is already in Example Works (test).",
             todo: "Change their role in the list instead."
           })

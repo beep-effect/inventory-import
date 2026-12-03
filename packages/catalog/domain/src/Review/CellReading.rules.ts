@@ -24,7 +24,7 @@ import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/value
 import { UnitCost, costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
-import { Category } from "@inventory/catalog-contract/values/Category.value"
+import { categoryFromWord, categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
 
 /**
@@ -109,7 +109,7 @@ export const readDate = (text: string): O.Option<string> => decodeIsoDate(Str.tr
  *
  * @category predicates
  */
-export const isCategory = S.is(Category)
+export const isCategory = (text: string): boolean => O.isSome(categoryFromWord(text))
 /**
  * Whether the text is one of the listed units of measure, exactly as listed.
  *
@@ -413,7 +413,7 @@ export const itemText = (item: ItemFields): Readonly<Record<Field, string>> => (
   sku: item.sku,
   name: item.name,
   description: asCellText(item.description),
-  category: item.category,
+  category: categoryWords[item.category],
   uom: item.uom,
   unitCost: costDigits(item.unitCost),
   quantityOnHand: `${item.quantityOnHand}`,

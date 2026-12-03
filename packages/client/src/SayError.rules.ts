@@ -313,8 +313,8 @@ const worded: {
         said(
           "We could not tell who you are",
           NotSignedInCause.match(refused.cause, {
-            "another member": () => "You are signed in as someone else in this browser. Reload to carry on as them.",
-            "no session": () => "Reload the page. If it happens again, sign in again."
+            AnotherMember: () => "You are signed in as someone else in this browser. Reload to carry on as them.",
+            NoSession: () => "Reload the page. If it happens again, sign in again."
           })
         ),
       Forbidden: () =>

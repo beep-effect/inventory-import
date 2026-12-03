@@ -94,11 +94,11 @@ describe("the model, as the app sees it", () => {
         ])
         const error = yield* ask.pipe(Effect.flip)
         expect(S.is(AiUnavailable)(error)).toBe(true)
-        expect([error.kind, error.retryable, error.reason]).toEqual(["noKey", false, modelSentences.noKey])
+        expect([error.kind, error.retryable, error.reason]).toEqual(["NoKey", false, modelSentences.NoKey])
         const ruled = yield* ask.pipe(answeredByRules(() => ({ greeting: "Hello (from the rules)" })))
         expect(ruled).toEqual({
           value: { greeting: "Hello (from the rules)" },
-          answeredBy: AnsweredBy.cases.Rules.make({ reason: modelSentences.noKey })
+          answeredBy: AnsweredBy.cases.Rules.make({ reason: modelSentences.NoKey })
         })
       })
     )
@@ -149,7 +149,7 @@ describe("the model, as the app sees it", () => {
           "AI is turned off, so the model was not asked. Everything else works without it."
         ])
         const ruled = yield* ask.pipe(answeredByRules(() => ({ greeting: "Hello (from the rules)" })))
-        expect(ruled.answeredBy).toEqual(AnsweredBy.cases.Rules.make({ reason: modelSentences.off }))
+        expect(ruled.answeredBy).toEqual(AnsweredBy.cases.Rules.make({ reason: modelSentences.Off }))
       })
     )
   })
@@ -169,7 +169,7 @@ describe("the model, as the app sees it", () => {
         expect(answer.value.greeting).toBe("Hello from the fallback")
         expect(MutableRef.get(sent)[0]).toContain('"models":["anthropic/claude-haiku-5.5","google/gemini-3.8-flash"]')
         expect(answer.answeredBy).toEqual(
-          AnsweredBy.cases.Model.make({ provider: "openrouter", model: "google/gemini-3.8-flash", fallback: true })
+          AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "google/gemini-3.8-flash", fallback: true })
         )
       })
     )
@@ -180,7 +180,7 @@ describe("the model, as the app sees it", () => {
       "is refused, worded as the refused sentence, not retried",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, AiAnswer<Greeting>, OpenRouter> {
         const error = yield* ask.pipe(Effect.flip)
-        expect([error.kind, error.retryable, error.reason]).toEqual(["refused", false, modelSentences.refused])
+        expect([error.kind, error.retryable, error.reason]).toEqual(["refused", false, modelSentences.Refused])
       })
     )
   })

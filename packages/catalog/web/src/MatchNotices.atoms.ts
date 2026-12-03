@@ -62,10 +62,10 @@ const matchNoticesOf = (input: {
     const by = O.flatMap(change, (change) => R.get(review.namesByChange, String(change)))
     const before = O.map(HashMap.get(matches, part.matching - 1), (entry) => entry.columns[part.field])
     const movedTo = O.flatMap(O.all({ before, match }), ({ before, match }) =>
-      FieldColumn.guards.column(before)
+      FieldColumn.guards.Column(before)
         ? A.findFirst(fields, (field) => {
             const after = match.columns[field]
-            return field !== part.field && FieldColumn.guards.column(after) && after.index === before.index
+            return field !== part.field && FieldColumn.guards.Column(after) && after.index === before.index
           })
         : O.none()
     )
@@ -74,7 +74,7 @@ const matchNoticesOf = (input: {
       by,
       field: part.field,
       matched: movedTo,
-      reads: O.map(match, (entry) => FieldColumn.guards.column(entry.columns[part.field]))
+      reads: O.map(match, (entry) => FieldColumn.guards.Column(entry.columns[part.field]))
     })
     const words = takenPartsSentence({
       lead,

@@ -23,9 +23,9 @@ export function ResultTableText(props: ResultTableTextProps) {
 }
 
 const outcomeTone = {
-  created: "Success",
-  updated: "Success",
-  already: "Neutral",
+  Created: "Success",
+  Updated: "Success",
+  Already: "Neutral",
   notImported: "Danger",
   takenBack: "Outline"
 } as const satisfies Record<OutcomeKind, Tone>

@@ -39,12 +39,12 @@ import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
 
 const typedSku = decisionOf({ edits: { sku: "HB-8" } })
 const typed = (uom: string) => decisionOf({ edits: { uom } })
-const typeUom = (value: string) => Patch.cases.edit.make({ kind: "edit", column: "uom", value })
-const acceptUom = Patch.cases.accept.make({ kind: "accept", column: "uom", lift: false })
-const revertUom = Patch.cases.revert.make({ kind: "revert", column: "uom" })
-const leaveOut = Patch.cases.leaveOut.make({ kind: "leaveOut" })
-const keep = Patch.cases.keep.make({ kind: "keep" })
-const putBack = Patch.cases.putBack.make({ kind: "putBack" })
+const typeUom = (value: string) => Patch.cases.Edit.make({ kind: "Edit", column: "uom", value })
+const acceptUom = Patch.cases.Accept.make({ kind: "Accept", column: "uom", lift: false })
+const revertUom = Patch.cases.Revert.make({ kind: "Revert", column: "uom" })
+const leaveOut = Patch.cases.LeaveOut.make({ kind: "LeaveOut" })
+const keep = Patch.cases.Keep.make({ kind: "Keep" })
+const putBack = Patch.cases.PutBack.make({ kind: "PutBack" })
 const groupOf: {
   (parts: ReadonlyArray<Part>, undoneAt: number): (change: number) => GroupUnit
   (change: number, parts: ReadonlyArray<Part>, undoneAt: number): GroupUnit
@@ -106,8 +106,8 @@ describe("the fold, one example a rule", () => {
       own: {},
       groups: [groupOf(2, [Part.make({ patch: leaveOut, rows: ["row-1", "row-1"] })], 0)]
     })
-    expect(fold(instances)).toEqual({ "row-1": decisionOf({ place: RowPlace.cases.kept.make({}) }) })
-    expect(fold(twice)).toEqual({ "row-1": decisionOf({ place: RowPlace.cases.leftOut.make({ wasKept: false }) }) })
+    expect(fold(instances)).toEqual({ "row-1": decisionOf({ place: RowPlace.cases.Kept.make({}) }) })
+    expect(fold(twice)).toEqual({ "row-1": decisionOf({ place: RowPlace.cases.LeftOut.make({ wasKept: false }) }) })
     expect(patchesOver(twice, "row-1")).toEqual([leaveOut])
   })
 })
@@ -115,7 +115,7 @@ describe("the fold, one example a rule", () => {
 describe("one patch on a row's decision", () => {
   it("an accept is the field's last word: it is no longer among the undone ones, whatever `lift` says", () => {
     const undone = applyPatch(O.none(), revertUom)
-    const lifting = Patch.cases.accept.make({ kind: "accept", column: "uom", lift: true })
+    const lifting = Patch.cases.Accept.make({ kind: "Accept", column: "uom", lift: true })
     expect(undone).toEqual(decisionOf({ reverted: ["uom"] }))
     expect(applyPatch(O.some(undone), acceptUom)).toEqual(decisionOf({ accepted: ["uom"] }))
     expect(applyPatch(O.some(undone), lifting)).toEqual(decisionOf({ accepted: ["uom"] }))
@@ -135,20 +135,20 @@ describe("one patch on a row's decision", () => {
 
   it("a kept row left out remembers the keep, and is kept again when it is put back", () => {
     const out = applyPatch(O.some(applyPatch(O.none(), keep)), leaveOut)
-    expect(out.place).toEqual(RowPlace.cases.leftOut.make({ wasKept: true }))
-    expect(applyPatch(O.some(out), putBack).place).toEqual(RowPlace.cases.kept.make({}))
+    expect(out.place).toEqual(RowPlace.cases.LeftOut.make({ wasKept: true }))
+    expect(applyPatch(O.some(out), putBack).place).toEqual(RowPlace.cases.Kept.make({}))
     expect(applyPatch(O.some(applyPatch(O.none(), leaveOut)), putBack)).toEqual(decisionOf({}))
   })
 
   it("a row put back that was never left out stays where it is", () => {
-    expect(applyPatch(O.some(decisionOf({ place: RowPlace.cases.kept.make({}) })), putBack).place).toEqual(
-      RowPlace.cases.kept.make({})
+    expect(applyPatch(O.some(decisionOf({ place: RowPlace.cases.Kept.make({}) })), putBack).place).toEqual(
+      RowPlace.cases.Kept.make({})
     )
   })
 
   it("the answer for a stored item is held apart from the typed values", () => {
-    const answered = applyPatch(O.some(typedSku), Patch.cases.stored.make({ kind: "stored", choice: "keep" }))
-    expect(answered).toEqual(decisionOf({ edits: { sku: "HB-8" }, stored: StoredChoice.cases.keep.make({}) }))
+    const answered = applyPatch(O.some(typedSku), Patch.cases.Stored.make({ kind: "Stored", choice: "Keep" }))
+    expect(answered).toEqual(decisionOf({ edits: { sku: "HB-8" }, stored: StoredChoice.cases.Keep.make({}) }))
   })
 
   it("a patch that names no field of an item is no patch", () => {
@@ -161,7 +161,7 @@ describe("one patch on a row's decision", () => {
     expect(S.is(Patch)({ kind: "edit", column: "description", value: longest })).toBe(true)
     expect(S.is(Patch)({ kind: "edit", column: "description", value: `${longest}x` })).toBe(false)
     expect(
-      applyPatch(O.none(), Patch.cases.edit.make({ kind: "edit", column: "description", value: longest }))
+      applyPatch(O.none(), Patch.cases.Edit.make({ kind: "Edit", column: "description", value: longest }))
     ).toEqual(decisionOf({ edits: { description: longest } }))
   })
 })

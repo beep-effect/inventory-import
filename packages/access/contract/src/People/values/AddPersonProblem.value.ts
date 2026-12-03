@@ -20,7 +20,7 @@ const $I = $AccessContractId.create("People/People")
  *
  * @category schemas
  */
-export const AddPersonProblemKind = LiteralKit(["noAccount", "alreadyMember"]).pipe(
+export const AddPersonProblemKind = LiteralKit(["NoAccount", "AlreadyMember"]).pipe(
   $I.annoteSchema("AddPersonProblemKind", {
     description: "Nobody has signed up with the email, or they are already a member with another role"
   })
@@ -34,7 +34,7 @@ export const AddPersonProblemKind = LiteralKit(["noAccount", "alreadyMember"]).p
 export type AddPersonProblemKind = typeof AddPersonProblemKind.Type
 /** The encoded value of `AddPersonProblemKind`, written out. */
 export declare namespace AddPersonProblemKind {
-  export type Encoded = "noAccount" | "alreadyMember"
+  export type Encoded = "NoAccount" | "AlreadyMember"
 }
 
 /**

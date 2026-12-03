@@ -41,7 +41,7 @@ it.each([
   [{ part: -1 }, false],
   [{ field: "not-a-field" }, false],
   [{ field: "sku" }, false],
-  [{ how: "acceptedProposal" }, false]
+  [{ how: "AcceptedProposal" }, false]
 ] as const)("reads a change with %j as valid = %s", (fields, valid) => {
   expect(O.isSome(S.decodeUnknownOption(catalogRows.importChangeRow)({ ...rows.importChangeRow, ...fields }))).toBe(
     valid

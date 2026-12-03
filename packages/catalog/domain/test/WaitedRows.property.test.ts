@@ -72,14 +72,14 @@ const item = { category: "packaging", uom: "EA", quantity_on_hand: "10" }
 const runs = MutableRef.make(0)
 
 const picks = {
-  replaceSack: { stored: "replace", edits: { name: "Sack" } },
-  keepSack: { stored: "keep", edits: { name: "Sack" } },
+  replaceSack: { stored: "Replace", edits: { name: "Sack" } },
+  keepSack: { stored: "Keep", edits: { name: "Sack" } },
   sack: { edits: { name: "Sack" } },
   out: { out: true },
   nothing: {},
-  replace: { stored: "replace" },
-  keep: { stored: "keep" },
-  both: { stored: "replace", accepted: ["unitCost"] }
+  replace: { stored: "Replace" },
+  keep: { stored: "Keep" },
+  both: { stored: "Replace", accepted: ["unitCost"] }
 } satisfies Record<string, RowDecisionFlags.Encoded>
 
 const Who = S.Literals(["dana", "marcus"])

@@ -19,6 +19,7 @@ export const itemSortColumns = [
   "createdAt"
 ] as const
 /** A column the Items table can be sorted by. */
+// literal-case: table column ids used in the Items URL
 export const ItemSortColumn = LiteralKit(itemSortColumns).annotate({
   description: "A column the Items table can be sorted by"
 })

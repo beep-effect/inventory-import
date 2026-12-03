@@ -200,7 +200,7 @@ const importWithReplacement = Effect.fn("test.importWithReplacement")(function* 
         ...pressed(second),
         revision: second.revision,
         madeOn: { "row-2": second.revision },
-        set: { "row-2": decisionFromFlags({ stored: "replace" }) },
+        set: { "row-2": decisionFromFlags({ stored: "Replace" }) },
         clear: []
       })
     })

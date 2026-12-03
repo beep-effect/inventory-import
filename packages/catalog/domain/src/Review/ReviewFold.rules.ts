@@ -117,9 +117,9 @@ const without: {
 
 /** The place a row returns to when it is put back: kept when it had been kept, otherwise open. */
 const putBack: (place: RowPlace) => RowPlace = RowPlace.match({
-  open: identity<RowPlace>,
-  kept: identity<RowPlace>,
-  leftOut: (place) => (place.wasKept ? RowPlace.cases.kept.make({}) : RowPlace.cases.open.make({}))
+  Open: identity<RowPlace>,
+  Kept: identity<RowPlace>,
+  LeftOut: (place) => (place.wasKept ? RowPlace.cases.Kept.make({}) : RowPlace.cases.Open.make({}))
 })
 
 /**
@@ -136,11 +136,11 @@ export const applyPatch: {
 } = dual(2, (before: O.Option<RowDecision>, patch: Patch): RowDecision => {
   const d = O.match(before, { onNone: () => nothingDecided, onSome: identity })
   return Patch.match(patch, {
-    accept: ({ column }) =>
+    Accept: ({ column }) =>
       decisionOf({ ...d, reverted: without(d.reverted, column), accepted: [...without(d.accepted, column), column] }),
-    edit: ({ column, value }) => decisionOf({ ...d, edits: { ...d.edits, [column]: value } }),
-    leaveOut: () => decisionOf({ ...d, place: RowPlace.cases.leftOut.make({ wasKept: hasKeep(d) }) }),
-    keep: () => decisionOf({ ...d, place: RowPlace.cases.kept.make({}) }),
+    Edit: ({ column, value }) => decisionOf({ ...d, edits: { ...d.edits, [column]: value } }),
+    leaveOut: () => decisionOf({ ...d, place: RowPlace.cases.LeftOut.make({ wasKept: hasKeep(d) }) }),
+    keep: () => decisionOf({ ...d, place: RowPlace.cases.Kept.make({}) }),
     putBack: () => decisionOf({ ...d, place: putBack(d.place) }),
     revert: ({ column }) =>
       decisionOf({ ...d, reverted: [...without(d.reverted, column), column], accepted: without(d.accepted, column) }),

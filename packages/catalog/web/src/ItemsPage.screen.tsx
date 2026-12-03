@@ -8,7 +8,7 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -31,6 +31,7 @@ import type { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payl
 import { maxSearch, maxSearchWords } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { Category, categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
 import { wordsLeftOut } from "@inventory/catalog-domain/Item/ItemSearch.rules"
 import { answerOf, registryOf } from "@inventory/client/Api.atoms"
@@ -229,56 +230,56 @@ const valuesOf = (listed: Counted) =>
     100
   )
 const itemsCatalog = (facets: Found): ColumnCatalog => [
-  catalogColumn("name", "Name", "text", { sortable: true, hideable: false, filterable: true, values: [] }),
-  catalogColumn("sku", "SKU", "text", { sortable: true, hideable: true, filterable: true, values: [] }),
-  catalogColumn("category", "Category", "select", {
+  catalogColumn("name", "Name", "Text", { sortable: true, hideable: false, filterable: true, values: [] }),
+  catalogColumn("sku", "SKU", "Text", { sortable: true, hideable: true, filterable: true, values: [] }),
+  catalogColumn("category", "Category", "Select", {
     sortable: true,
     hideable: true,
     filterable: true,
-    values: valuesOf(O.map(facets, (found) => found.category))
+    values: A.map(valuesOf(O.map(facets, (found) => found.category)), categoryLabel)
   }),
-  catalogColumn("uom", "UoM", "select", {
+  catalogColumn("uom", "UoM", "Select", {
     sortable: true,
     hideable: true,
     filterable: true,
     values: valuesOf(O.map(facets, (found) => found.uom))
   }),
-  catalogColumn("unitCost", "Unit cost", "number", { sortable: true, hideable: true, filterable: true, values: [] }),
-  catalogColumn("quantityOnHand", "Qty on hand", "number", {
+  catalogColumn("unitCost", "Unit cost", "Number", { sortable: true, hideable: true, filterable: true, values: [] }),
+  catalogColumn("quantityOnHand", "Qty on hand", "Number", {
     sortable: true,
     hideable: true,
     filterable: true,
     values: []
   }),
-  catalogColumn("reorderPoint", "Reorder point", "text", {
+  catalogColumn("reorderPoint", "Reorder point", "Text", {
     sortable: true,
     hideable: true,
     filterable: false,
     values: []
   }),
-  catalogColumn("isActive", "Active", "text", { sortable: false, hideable: true, filterable: false, values: [] }),
-  catalogColumn("lotTracked", "Lot tracked", "text", {
+  catalogColumn("isActive", "Active", "Text", { sortable: false, hideable: true, filterable: false, values: [] }),
+  catalogColumn("lotTracked", "Lot tracked", "Text", {
     sortable: false,
     hideable: true,
     filterable: false,
     values: []
   }),
-  catalogColumn("tags", "Tags", "text", { sortable: false, hideable: true, filterable: false, values: [] }),
-  catalogColumn("firstReceivedOn", "First received", "text", {
+  catalogColumn("tags", "Tags", "Text", { sortable: false, hideable: true, filterable: false, values: [] }),
+  catalogColumn("firstReceivedOn", "First received", "Text", {
     sortable: true,
     hideable: true,
     filterable: false,
     values: []
   }),
-  catalogColumn("discontinuedOn", "Discontinued", "text", {
+  catalogColumn("discontinuedOn", "Discontinued", "Text", {
     sortable: false,
     hideable: true,
     filterable: false,
     values: []
   }),
-  catalogColumn("dimensions", "Dimensions", "text", { sortable: false, hideable: true, filterable: false, values: [] }),
-  catalogColumn("vendors", "Vendors", "text", { sortable: false, hideable: true, filterable: false, values: [] }),
-  catalogColumn("createdAt", "Added", "text", { sortable: true, hideable: true, filterable: false, values: [] })
+  catalogColumn("dimensions", "Dimensions", "Text", { sortable: false, hideable: true, filterable: false, values: [] }),
+  catalogColumn("vendors", "Vendors", "Text", { sortable: false, hideable: true, filterable: false, values: [] }),
+  catalogColumn("createdAt", "Added", "Text", { sortable: true, hideable: true, filterable: false, values: [] })
 ]
 
 const labels: Record<ColumnId, string> = {
@@ -344,6 +345,8 @@ const NameCell = ({ row }: CellProps) => (
     {row.original.name}
   </span>
 )
+const categoryLabel = (value: string): string => (S.is(Category)(value) ? categoryWords[value] : value)
+const CategoryCell = ({ row }: CellProps) => categoryWords[row.original.category]
 const SkuCell = ({ row }: CellProps) => <Code>{row.original.sku}</Code>
 const UnitCostCell = ({ row }: CellProps) => (
   <div className="text-right tabular-nums">{costOf(row.original.unitCost)}</div>
@@ -450,6 +453,7 @@ const buildColumns = (canImport: boolean) => {
     col.accessor("category", {
       id: "category",
       header: SortHeader,
+      cell: CategoryCell,
       meta: { label: labels.category },
       size: widths.category[0]
     }),
@@ -554,10 +558,10 @@ type Found = O.Option<Atom.Success<typeof itemFacets>>
  */
 const itemFacetValues = answerOf(itemFacets)
 
-const options = (listed: Counted) =>
+const options = (listed: Counted, text: (value: string) => string = identity) =>
   A.map(O.match(listed, { onNone: A.empty, onSome: (entries) => entries }), (entry) => ({
-    label: entry.value,
-    value: entry.value,
+    label: text(entry.value),
+    value: text(entry.value),
     count: entry.count
   }))
 // A flag is stored as "true" or "false" and read as Yes or No, as its cells say.
@@ -586,7 +590,12 @@ const withFilterValues: {
     found: Found
   ): ReadonlyArray<(typeof editorColumns)[number]> => {
     const values: Readonly<Record<string, object>> = {
-      category: { options: options(O.map(found, (facets) => facets.category)) },
+      category: {
+        options: options(
+          O.map(found, (facets) => facets.category),
+          categoryLabel
+        )
+      },
       uom: { options: options(O.map(found, (facets) => facets.uom)) },
       isActive: { options: flagOptions(O.map(found, (facets) => facets.isActive)) },
       lotTracked: { options: flagOptions(O.map(found, (facets) => facets.lotTracked)) },
@@ -617,7 +626,10 @@ export const itemColumns = perKey((canImport: boolean) =>
 export const quickFilterOptions = Atom.readable((get) => {
   const found = get(itemFacetValues)
   return {
-    category: options(O.map(found, (facets) => facets.category)),
+    category: options(
+      O.map(found, (facets) => facets.category),
+      categoryLabel
+    ),
     uom: options(O.map(found, (facets) => facets.uom))
   }
 })

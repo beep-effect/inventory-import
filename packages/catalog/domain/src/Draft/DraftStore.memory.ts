@@ -217,7 +217,7 @@ const applied: {
 })
 
 /**
- * The "Matched a column" lines a write names, each kept once by its own key, as D1's `ON CONFLICT DO NOTHING` keeps
+ * The "MatchedAColumn" lines a write names, each kept once by its own key, as D1's `ON CONFLICT DO NOTHING` keeps
  * them: not by the write's mark, so the key alone is what stops a second line.
  */
 const matchedLines: {

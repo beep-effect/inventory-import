@@ -224,7 +224,7 @@ export const memoryDrafts = ({
                     organizationId: org,
                     actorId: actor.id,
                     actorName: actor.name,
-                    action: "Matched a column",
+                    action: "MatchedAColumn",
                     detail: `${detail}${takenBackWords(takenBack)}`,
                     at
                   })

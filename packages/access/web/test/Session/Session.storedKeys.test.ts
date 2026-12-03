@@ -101,12 +101,12 @@ vi.mock("@beep/better-auth/Client", () => ({
         )
       }),
     signOut: Effect.suspend(() => {
-      auth.calls.push("sign-out")
+      auth.calls.push("SignOut")
       return auth.refuseSignOut ? Effect.fail(refused) : Effect.void
     }),
     signIn: (credentials) =>
       Effect.suspend(() => {
-        auth.calls.push("sign-in")
+        auth.calls.push("SignIn")
         auth.credentials.push(credentials)
         return auth.refuseSignIn ? Effect.fail(auth.wrongPassword ? wrongPassword : refused) : Effect.void
       }),
@@ -236,7 +236,7 @@ describe("signed in last time, kept under signed-in in the storage every tab sha
         Effect.map((registry) => registry.get(sessionView)),
         Effect.scoped
       )
-      expect(noOrganization.status).toBe("no-organization")
+      expect(noOrganization.status).toBe("NoOrganization")
       assertSome(noOrganization.email, email)
       assertNone(noOrganization.actor)
       expect(shared).toEqual({ "signed-in": "yes" })
@@ -244,7 +244,7 @@ describe("signed in last time, kept under signed-in in the storage every tab sha
         Effect.map((registry) => registry.get(sessionView)),
         Effect.scoped
       )
-      expect(signedOut.status).toBe("signed-out")
+      expect(signedOut.status).toBe("SignedOut")
       assertNone(signedOut.email)
       assertNone(signedOut.actor)
       expect(shared).toEqual({})
@@ -432,7 +432,7 @@ describe("a browser that refuses every write to its storage", () => {
         Effect.map((registry) => registry.get(sessionView)),
         Effect.scoped
       )
-      expect(signedIn.status).toBe("ready")
+      expect(signedIn.status).toBe("Ready")
       expect(shared).toEqual({})
       const kept = Object.freeze({ "signed-in": "yes" })
       openPage({ shared: kept, tab: Object.freeze({}) })
@@ -440,7 +440,7 @@ describe("a browser that refuses every write to its storage", () => {
         Effect.map((registry) => registry.get(sessionView)),
         Effect.scoped
       )
-      expect(signedOut.status).toBe("signed-out")
+      expect(signedOut.status).toBe("SignedOut")
       expect(kept).toEqual({ "signed-in": "yes" })
     })
   )
@@ -465,7 +465,7 @@ describe("a browser that refuses every write to its storage", () => {
       const tab = Object.freeze({ "signed-out-here": "yes" })
       openPage({ shared, tab })
       yield* signInAs({ email: "dana@example.com", password: "a password" })
-      expect(auth.calls).toEqual(["sign-out", "sign-in"])
+      expect(auth.calls).toEqual(["SignOut", "SignIn"])
       expect(route.exits).toEqual(["/"])
       expect(shared).toEqual({})
       expect(tab).toEqual({ "signed-out-here": "yes" })
@@ -531,16 +531,16 @@ it.effect(
     auth.refuseSignOut = true
     const account = { email: "dana@example.com", password: "a password" }
     yield* signInAs(account)
-    expect(auth.calls).toEqual(["sign-out", "sign-in"])
+    expect(auth.calls).toEqual(["SignOut", "SignIn"])
     assertSome(A.head(auth.credentials), Credentials.make(account))
     expect(route.exits).toEqual(["/"])
     yield* signInWithPassword(account)
-    expect(auth.calls).toEqual(["sign-out", "sign-in", "sign-in"])
+    expect(auth.calls).toEqual(["SignOut", "SignIn", "SignIn"])
     assertSome(A.get(auth.credentials, 1), Credentials.make(account))
   })
 )
 
-it.effect.each(["replacement sign-in", "sign-out"])(
+it.effect.each(["replacement sign-in", "SignOut"])(
   "a refused %s keeps the page and stored keys",
   Effect.fnUntraced(function* (action: string): Effect.fn.Return<void> {
     const shared = { "signed-in": "yes" }
@@ -549,10 +549,10 @@ it.effect.each(["replacement sign-in", "sign-out"])(
     auth.refuseSignIn = true
     auth.refuseSignOut = true
     const result = yield* Effect.result(
-      action === "sign-out" ? signOut : signInAs({ email: "dana@example.com", password: "a password" })
+      action === "SignOut" ? signOut : signInAs({ email: "dana@example.com", password: "a password" })
     )
     assertFailure(result, SessionRefused.make({ reason: unreached }))
-    expect(auth.calls).toEqual(action === "sign-out" ? ["sign-out"] : ["sign-out", "sign-in"])
+    expect(auth.calls).toEqual(action === "SignOut" ? ["SignOut"] : ["SignOut", "SignIn"])
     expect(shared).toEqual({ "signed-in": "yes" })
     expect(tab).toEqual({ "signed-out-here": "yes" })
     expect(route.exits).toEqual([])
@@ -585,7 +585,7 @@ it.effect(
     openPage({ shared, tab })
     auth.refuseSignIn = true
     yield* signInAs({ email: "dana@example.com", password: "a password" })
-    expect(auth.calls).toEqual(["sign-out", "sign-in"])
+    expect(auth.calls).toEqual(["SignOut", "SignIn"])
     expect(R.keys(shared)).toEqual(["inventory:signed-in-changed"])
     expect(shared["inventory:signed-in-changed"]).toMatch(uuidV4)
     expect(tab).toEqual({ "signed-out-here": "yes" })
@@ -832,14 +832,14 @@ it.live(
     server.pending.push(pending)
     registry.refresh(session)
     const shown = registry.get(sessionView)
-    expect(shown.status).toBe("ready")
+    expect(shown.status).toBe("Ready")
     assertSome(shown.actor, dana.actor)
     assertNone(shown.error)
     yield* Deferred.succeed(pending, new Response(null, { status: 500 }))
     const result = yield* Effect.result(settled(registry))
     assertFailure(result, SessionUnreadable.make({}))
     const failed = registry.get(sessionView)
-    expect(failed.status).toBe("ready")
+    expect(failed.status).toBe("Ready")
     assertSome(failed.actor, dana.actor)
     expect(O.isSome(failed.error)).toBe(true)
   })

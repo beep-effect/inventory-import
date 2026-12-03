@@ -127,7 +127,7 @@ export const confirmPlan = (input: {
         changes: A.map(row.changes, (change) =>
           PlannedChange.make({
             change,
-            decidedByName: changeDecidedBy(change) === "person" ? who(row.id) : O.none()
+            decidedByName: changeDecidedBy(change) === "Person" ? who(row.id) : O.none()
           })
         )
       }
@@ -139,8 +139,8 @@ export const confirmPlan = (input: {
       reason: why,
       // A row left out because another was kept holds no decision: whoever decided the kept row left it out.
       decidedBy: ReviewedRow.guards.out(row)
-        ? DecidedBy.cases.person.make({ name: who(leftOutBy(row)) })
-        : DecidedBy.cases.nobody.make({})
+        ? DecidedBy.cases.Person.make({ name: who(leftOutBy(row)) })
+        : DecidedBy.cases.Nobody.make({})
     })
   })
   return ConfirmPlan.make({ draft: input.draft, rows })

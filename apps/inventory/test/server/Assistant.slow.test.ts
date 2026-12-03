@@ -108,7 +108,7 @@ layer(TestApp)("the table assistant with no AI key", (it) => {
 })
 
 // AI turned off (AI_ENABLED=false), with a key or not: the rules answer and say AI is off, never that a key is missing.
-layer(testAppWith(OpenRouterTest.off("disabled", ModelId.make("test/model"))))(
+layer(testAppWith(OpenRouterTest.off("Disabled", ModelId.make("test/model"))))(
   "the table assistant with AI turned off",
   (it) => {
     it.effect(

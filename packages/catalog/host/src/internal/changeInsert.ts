@@ -14,7 +14,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import {
   Change,
   changeFromStored,
-  changeHowWords,
+  ChangeHow,
   changeToStored
 } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ChangeSource } from "@inventory/catalog-contract/Import/values/ChangeSource.value"
@@ -25,18 +25,10 @@ import { RowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
 import type { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { oneItemPart } from "@inventory/catalog-domain/values/PlannedRow.value"
 
-// A change as `importChange`'s columns hold it: the words of `how` are the ones the table has always stored.
-const ChangeDecider = LiteralKit(["person", "rule"]).annotate({
+// A change as `importChange`'s columns hold it: the `how` member is the same case the wire carries.
+const ChangeDecider = LiteralKit(["Person", "Rule"]).annotate({
   identifier: "ChangeDecider",
   description: "Who settled a cell change"
-})
-const ChangeAction = LiteralKit([
-  changeHowWords.acceptedProposal,
-  changeHowWords.typed,
-  changeHowWords.appliedByRule
-]).annotate({
-  identifier: "ChangeAction",
-  description: "The recorded words for how a cell was changed"
 })
 
 export const storedChange = {
@@ -45,7 +37,7 @@ export const storedChange = {
   to: S.String,
   source: ChangeSource,
   decidedBy: ChangeDecider,
-  how: ChangeAction,
+  how: ChangeHow,
   basis: S.OptionFromNullOr(S.String),
   confidence: S.OptionFromNullOr(Confidence)
 }
@@ -108,8 +100,8 @@ export declare namespace ChangeInsert {
     readonly from: string
     readonly to: string
     readonly source: ChangeSource.Encoded
-    readonly decidedBy: "person" | "rule"
-    readonly how: (typeof changeHowWords)[Change["how"]]
+    readonly decidedBy: "Person" | "Rule"
+    readonly how: ChangeHow.Encoded
     readonly basis: string | null
     readonly confidence: Confidence.Encoded | null
   }

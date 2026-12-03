@@ -65,9 +65,9 @@ const pastImport = (status: PastImport["status"]): PastImport =>
     notImported: 45
   })
 
-const imported = pastImport("imported")
-const takenBack = pastImport("takenBack")
-const reopened = pastImport("open")
+const imported = pastImport("Imported")
+const takenBack = pastImport("TakenBack")
+const reopened = pastImport("Open")
 
 /** What a column shows for a row: its search value, its cell as markup and its title, each where it has one. */
 const shown: {

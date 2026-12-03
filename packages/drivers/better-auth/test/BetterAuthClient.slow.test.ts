@@ -18,7 +18,7 @@ import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/Clie
 
 import { authServer, browser } from "./support/browser.ts"
 
-const sessionError = (cause: unknown) => BetterAuthError.make({ operation: "session", cause })
+const sessionError = (cause: unknown) => BetterAuthError.make({ operation: "Session", cause })
 
 const dana = NewAccount.make({ name: "Dana", email: "dana@example-works.test", password: "a-long-password" })
 

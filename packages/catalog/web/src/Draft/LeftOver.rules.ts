@@ -46,15 +46,15 @@ const label = (field: string): string =>
  */
 const decided = (decision: RowDecision): string => {
   const parts = [
-    ...(RowPlace.guards.leftOut(decision.place)
+    ...(RowPlace.guards.LeftOut(decision.place)
       ? ["left out"]
       : hasKeep(decision)
         ? ["kept over the other row with its SKU"]
         : []),
     ...StoredChoice.match(decision.stored, {
-      undecided: (): ReadonlyArray<string> => [],
-      keep: () => ["kept the stored item"],
-      replace: () => ["replaced the stored item"]
+      Undecided: (): ReadonlyArray<string> => [],
+      Keep: () => ["kept the stored item"],
+      Replace: () => ["replaced the stored item"]
     }),
     ...(A.isReadonlyArrayNonEmpty(decision.accepted)
       ? [`accepted the proposal for ${A.join(A.map(decision.accepted, label), ", ")}`]
@@ -368,9 +368,9 @@ export const decidedAgain: {
   (decision: RowDecision, taken: Pick<MatchTakeBack, "field" | "kind">): boolean
 } = dual(2, (decision: RowDecision, taken: Pick<MatchTakeBack, "field" | "kind">): boolean => {
   const again: Record<TakenBackKind, boolean> = {
-    accept: A.contains(decision.accepted, taken.field),
-    undo: A.contains(decision.reverted, taken.field),
-    stored: !StoredChoice.guards.undecided(decision.stored),
+    Accept: A.contains(decision.accepted, taken.field),
+    Undo: A.contains(decision.reverted, taken.field),
+    Stored: !StoredChoice.guards.Undecided(decision.stored),
     twin: hasKeep(decision)
   }
   return again[taken.kind]

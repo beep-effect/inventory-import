@@ -42,7 +42,7 @@ import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import { categories } from "@inventory/catalog-contract/values/Category.value"
+import { categoryFromWord } from "@inventory/catalog-contract/values/Category.value"
 import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 
@@ -573,11 +573,11 @@ export declare namespace RivalStanding {
  * @example standingOf(decisionFromFlags({ accepted: ["uom"] })) // "undecided": an accepted fix is no decision on the row
  */
 export const standingOf = (decision: RowDecision): RivalStanding =>
-  RowPlace.guards.leftOut(decision.place)
+  RowPlace.guards.LeftOut(decision.place)
     ? "leftOut"
     : hasKeep(decision)
       ? "kept"
-      : !R.isEmptyRecord(decision.edits) || !StoredChoice.guards.undecided(decision.stored)
+      : !R.isEmptyRecord(decision.edits) || !StoredChoice.guards.Undecided(decision.stored)
         ? "decided"
         : "undecided"
 
@@ -726,7 +726,7 @@ export const readsAsItem = (values: Readonly<Record<Field, string>>): boolean =>
  */
 const toItem = (values: Readonly<Record<Field, string>>): O.Option<ItemFields> => {
   const blank = (field: Field): boolean => isBlank(values[field])
-  const category = A.findFirst(categories, (candidate) => candidate === values.category)
+  const category = categoryFromWord(values.category)
   const uom = A.findFirst(uoms, (candidate) => candidate === values.uom)
   const cost = readUnitCost(values.unitCost)
   const quantity = blank("quantityOnHand") ? O.some(0) : readCount(values.quantityOnHand)
@@ -896,7 +896,7 @@ export const review = (input: {
         const to = canonical(field, typed.value)
         return {
           value: to,
-          change: to === text ? O.none() : O.some(Change.cases.typed.make({ field, from: text, to }))
+          change: to === text ? O.none() : O.some(Change.cases.Typed.make({ field, from: text, to }))
         }
       }
       if (O.isSome(proposed) && inForce(proposed.value, decision)) {
@@ -905,8 +905,8 @@ export const review = (input: {
         const proposal = { field, from: text, to: p.to, basis: p.basis, confidence: O.some(p.confidence) }
         // In force without an accept only when it is a form-only rule's fix: `inForce` says so.
         const change = accepted
-          ? Change.cases.acceptedProposal.make({ ...proposal, source: p.by })
-          : Change.cases.appliedByRule.make(proposal)
+          ? Change.cases.AcceptedProposal.make({ ...proposal, source: p.by })
+          : Change.cases.AppliedByRule.make(proposal)
         return { value: p.to, change: O.some(change) }
       }
       return { value: text, change: O.none() }
@@ -926,7 +926,7 @@ export const review = (input: {
     // the person's own act on the row (`theirs`, below).
     const stored = O.isSome(storedItem) && O.isSome(item) ? differences(storedItem.value, item.value) : []
     const differs = A.isReadonlyArrayNonEmpty(stored)
-    const replace = differs && StoredChoice.guards.replace(decision.stored)
+    const replace = differs && StoredChoice.guards.Replace(decision.stored)
     // What the person did to this row stands: a row they typed a value on, accepted a proposal on, or chose to
     // replace the stored item with, is not put away as already there because a cell of it does not read. It waits
     // and shows that cell. An accepted proposal counts as a typed value does: the same SKU reached either way gives
@@ -935,12 +935,12 @@ export const review = (input: {
     const theirs =
       !R.isEmptyRecord(decision.edits)
       || A.isReadonlyArrayNonEmpty(decision.accepted)
-      || StoredChoice.guards.replace(decision.stored)
+      || StoredChoice.guards.Replace(decision.stored)
     const already =
       mine
       || (O.isSome(storedItem)
         && isSku(values.sku)
-        && (O.isNone(item) ? !theirs : !differs || StoredChoice.guards.keep(decision.stored)))
+        && (O.isNone(item) ? !theirs : !differs || StoredChoice.guards.Keep(decision.stored)))
     return {
       row,
       decision,
@@ -955,8 +955,8 @@ export const review = (input: {
       replace,
       already,
       mine,
-      keptStored: differs && StoredChoice.guards.keep(decision.stored),
-      out: RowPlace.guards.leftOut(decision.place)
+      keptStored: differs && StoredChoice.guards.Keep(decision.stored),
+      out: RowPlace.guards.LeftOut(decision.place)
     }
   })
 
@@ -977,7 +977,7 @@ export const review = (input: {
     const keeper = entry.out || entry.already ? O.none() : O.map(among.leftOutFor, (rival) => rival.entry)
     const sku = cellValue(entry.values.sku)
     const changed: O.Option<Problem> =
-      entry.differs && StoredChoice.guards.undecided(entry.decision.stored)
+      entry.differs && StoredChoice.guards.Undecided(entry.decision.stored)
         ? Problem.makeOption({
             kind: "changed",
             tone: "decision",
@@ -1090,7 +1090,7 @@ export const review = (input: {
         )
   })
   const byRule = A.map(A.filter(rows, ReviewedRow.isAnyOf(["ready", "decision", "cannot"])), (row) =>
-    A.countBy(row.changes, Change.guards.appliedByRule)
+    A.countBy(row.changes, Change.guards.AppliedByRule)
   )
 
   return Review.make(

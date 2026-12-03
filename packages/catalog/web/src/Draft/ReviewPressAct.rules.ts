@@ -34,15 +34,15 @@ import { QueuedReviewAct } from "./values/QueuedReviewAct.value.ts"
 // is renamed. Only a stored item's answer becomes a patch of its own.
 const modelPatch = (patch: Patch): ModelPatch =>
   Patch.match(patch, {
-    Accept: ({ column, lift }): ModelPatch => ({ kind: "accept", column, lift }),
+    Accept: ({ column, lift }): ModelPatch => ({ kind: "Accept", column, lift }),
     Edit: ({ column, value }): ModelPatch =>
       column === storedChoice && isStoredAnswer(value)
-        ? ModelPatch.cases.stored.make({ kind: "stored", choice: value })
-        : { kind: "edit", column, value },
-    LeaveOut: (): ModelPatch => ({ kind: "leaveOut" }),
-    Keep: (): ModelPatch => ({ kind: "keep" }),
-    PutBack: (): ModelPatch => ({ kind: "putBack" }),
-    Revert: ({ column }): ModelPatch => ({ kind: "revert", column })
+        ? ModelPatch.cases.Stored.make({ kind: "Stored", choice: value })
+        : { kind: "Edit", column, value },
+    LeaveOut: (): ModelPatch => ({ kind: "LeaveOut" }),
+    Keep: (): ModelPatch => ({ kind: "Keep" }),
+    PutBack: (): ModelPatch => ({ kind: "PutBack" }),
+    Revert: ({ column }): ModelPatch => ({ kind: "Revert", column })
   })
 
 /** A press and the exact model place and row the screen had received when the person made it. */

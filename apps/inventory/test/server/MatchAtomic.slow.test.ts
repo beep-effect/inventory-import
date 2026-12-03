@@ -370,7 +370,7 @@ const tableOf: {
 } = dual(2, (lines: ReadonlyArray<Line>, fileName: string): StagedTable =>
   StagedTable.make({
     fileName,
-    kind: "csv",
+    kind: "Csv",
     sheet: O.none(),
     headerRowNumber: 1,
     columns: A.map(A.zip(headings, letters), ([label, letter], index) => StagedColumn.make({ index, letter, label })),
@@ -394,7 +394,7 @@ const item = {
 }
 
 /** A Replace on row 2. */
-const replace = flags({ "row-2": { stored: "replace" } })
+const replace = flags({ "row-2": { stored: "Replace" } })
 
 interface SuggestionPlacement {
   readonly importId: ImportId
@@ -419,13 +419,13 @@ const suggestionStored: {
           storedSuggestion({
             id: SuggestionId.make(ids.suggestion),
             made: {
-              kind: "name",
+              kind: "Name",
               rowId: RowId.make("row-2"),
               rowNumber: 2,
               from: "Brass Hinge",
               to: "Brass Hinge M6",
               by: suggestedByRule,
-              confidence: "low",
+              confidence: "Low",
               basis: "A suggestion stored while the request was worked out"
             }
           })
@@ -715,7 +715,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       const view = yield* upload({ client, table }).pipe(as("mem_marcus"))
       const params = { id: view.id }
       const set = flags({
-        "row-2": { stored: "replace", accepted: ["uom"] },
+        "row-2": { stored: "Replace", accepted: ["uom"] },
         "row-3": { kept: true },
         "row-5": { reverted: ["uom"] }
       })
@@ -729,7 +729,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         {
           after: O.none(),
           before: marcusSaves(store, view.id, {
-            "row-2": { out: true, stored: "replace", accepted: ["uom"] },
+            "row-2": { out: true, stored: "Replace", accepted: ["uom"] },
             "row-3": { out: true, kept: true },
             "row-5": { out: true, reverted: ["uom"] }
           }).pipe(Effect.orDie, O.some)
@@ -816,7 +816,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
           payload: SaveRequest.make({
             over: {},
             madeOn: { "row-3": view.revision },
-            set: flags({ "row-3": { stored: "replace" } }),
+            set: flags({ "row-3": { stored: "Replace" } }),
             clear: []
           })
         })
@@ -837,7 +837,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         .pipe(as("mem_dana"))
       expect(MutableRef.get(sent)).toBe(2)
       expect([R.get(matched.decisions, "row-3"), matched.takenBack]).toEqual([
-        O.some(decisionFromFlags({ stored: "replace" })),
+        O.some(decisionFromFlags({ stored: "Replace" })),
         []
       ])
     })
@@ -995,7 +995,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       yield* around([
         {
           after: O.none(),
-          before: Effect.andThen(theirs, marcusSaves(store, view.id, { "row-2": { stored: "replace" } })).pipe(
+          before: Effect.andThen(theirs, marcusSaves(store, view.id, { "row-2": { stored: "Replace" } })).pipe(
             Effect.orDie,
             O.some
           )
@@ -1558,7 +1558,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         )
       }).pipe(as("mem_marcus"))
       const params = { id: view.id }
-      yield* marcusSaves(store, view.id, { "row-2": { stored: "replace" }, "row-3": { stored: "replace" } })
+      yield* marcusSaves(store, view.id, { "row-2": { stored: "Replace" }, "row-3": { stored: "Replace" } })
       const stock = client.imports
         .commit({
           params: { id: stocking.id },
@@ -1577,8 +1577,8 @@ layer(App)("a match and another person's write that fall into each other", (it) 
           after: O.none(),
           before: O.some(
             stock.pipe(
-              Effect.andThen(marcusSaves(store, view.id, { "row-2": { stored: "keep" } })),
-              Effect.andThen(marcusSaves(store, view.id, { "row-2": { stored: "replace" } })),
+              Effect.andThen(marcusSaves(store, view.id, { "row-2": { stored: "Keep" } })),
+              Effect.andThen(marcusSaves(store, view.id, { "row-2": { stored: "Replace" } })),
               Effect.orDie
             )
           )
@@ -1591,7 +1591,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       expect(MutableRef.get(sent)).toBe(2)
       expect([R.get(matched.decisions, "row-2"), R.get(matched.decisions, "row-3")]).toEqual([
         O.some(decisionFromFlags({})),
-        O.some(decisionFromFlags({ stored: "replace" }))
+        O.some(decisionFromFlags({ stored: "Replace" }))
       ])
       expect(A.map(matched.takenBack, (entry) => [entry.kind, entry.rows])).toEqual([["stored", ["row-2"]]])
     })
@@ -1880,7 +1880,7 @@ layer(App)("a take-back of the import itself between a save's comparison of a ro
       const params = { id: view.id }
       yield* confirmed(view).pipe(as("mem_marcus"))
       const open = yield* client.imports.reopen({ params }).pipe(as("mem_marcus"))
-      const mine = decisionFromFlags({ stored: "replace", edits: { name: "Sack" } })
+      const mine = decisionFromFlags({ stored: "Replace", edits: { name: "Sack" } })
       yield* client.imports
         .decide({
           params,

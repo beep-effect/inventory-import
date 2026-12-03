@@ -213,9 +213,9 @@ export const acceptsWords = (accepts: ReadonlyArray<StaleAccept>): string =>
       const row = rowWords(taken.rowId)
       const field = fieldWords(taken.field)
       const said: Record<TakenBackKind, string> = {
-        accept: `${field} on ${row}`,
-        stored: `the keep-or-replace on ${row} (${field} matched again)`,
-        twin: `the row kept of two on ${row} (${field} matched again)`,
+        Accept: `${field} on ${row}`,
+        Stored: `the keep-or-replace on ${row} (${field} matched again)`,
+        Twin: `the row kept of two on ${row} (${field} matched again)`,
         undo: `the undone fix of ${field} on ${row}`
       }
       return said[taken.kind]
@@ -225,7 +225,7 @@ export const acceptsWords = (accepts: ReadonlyArray<StaleAccept>): string =>
 
 /** True when every decision taken back was an accept: said in the words an accept always had. */
 const onlyAccepts = (accepts: ReadonlyArray<StaleAccept>): boolean =>
-  A.every(accepts, (taken) => TakenBackKind.is.accept(taken.kind))
+  A.every(accepts, (taken) => TakenBackKind.is.Accept(taken.kind))
 
 /** The scope this browser keeps one import's review under, for the person signed in; none while nobody is. */
 const scopeFor: {
@@ -545,7 +545,7 @@ const arrivedFrom: {
     {
       revision: view.revision,
       decisions: view.decisions,
-      open: ImportStatus.is.open(view.status),
+      open: ImportStatus.is.Open(view.status),
       // How many times it was confirmed: one more than the person's waiting rows knew means they outlived one.
       confirms: A.filter(view.history, ImportEvent.guards.Confirmed).length,
       waiting,

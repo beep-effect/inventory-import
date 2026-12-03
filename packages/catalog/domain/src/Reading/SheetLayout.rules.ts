@@ -231,7 +231,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
   )
   if (O.isNone(header)) {
     return yield* Effect.fail(
-      fileProblem.noHeaderRow({
+      fileProblem.NoHeaderRow({
         fileName: input.fileName,
         rows: headerSearchRows,
         sheet: input.sheetName

@@ -18,18 +18,20 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
 
+import { columnsVocabulary } from "../../internal/pascalReviewText.ts"
+
 /**
  * The three things a field's column can be.
  *
  * @category models
  * @since 0.0.0
  */
-export const FieldColumnKind = LiteralKit(["column", "noneOnPurpose", "notMatched"]).annotate({
+export const FieldColumnKind = LiteralKit(["Column", "NoneOnPurpose", "NotMatched"]).annotate({
   description: "column: a file column fills the field. noneOnPurpose: a person chose none. notMatched: none was found"
 })
 export type FieldColumnKind = typeof FieldColumnKind.Type
 export declare namespace FieldColumnKind {
-  export type Encoded = "column" | "noneOnPurpose" | "notMatched"
+  export type Encoded = "Column" | "NoneOnPurpose" | "NotMatched"
 }
 
 /**
@@ -38,7 +40,7 @@ export declare namespace FieldColumnKind {
  */
 export class ColumnAt extends S.Opaque<ColumnAt, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("column"),
+    kind: S.tag("Column"),
     index: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
       S.annotateKey({ description: "The file column's position, from 0" })
     )
@@ -46,7 +48,7 @@ export class ColumnAt extends S.Opaque<ColumnAt, { readonly brand: unique symbol
 ) {}
 export declare namespace ColumnAt {
   export interface Encoded {
-    readonly kind: "column"
+    readonly kind: "Column"
     readonly index: number
   }
 }
@@ -56,11 +58,11 @@ export declare namespace ColumnAt {
  * @since 0.0.0
  */
 export class NoneOnPurpose extends S.Opaque<NoneOnPurpose, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("noneOnPurpose") }).annotate({ description: "A person chose that no column fills the field" })
+  S.Struct({ kind: S.tag("NoneOnPurpose") }).annotate({ description: "A person chose that no column fills the field" })
 ) {}
 export declare namespace NoneOnPurpose {
   export interface Encoded {
-    readonly kind: "noneOnPurpose"
+    readonly kind: "NoneOnPurpose"
   }
 }
 
@@ -69,13 +71,13 @@ export declare namespace NoneOnPurpose {
  * @since 0.0.0
  */
 export class NotMatched extends S.Opaque<NotMatched, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("notMatched") }).annotate({
+  S.Struct({ kind: S.tag("NotMatched") }).annotate({
     description: "No heading names the field and nobody chose a column for it"
   })
 ) {}
 export declare namespace NotMatched {
   export interface Encoded {
-    readonly kind: "notMatched"
+    readonly kind: "NotMatched"
   }
 }
 
@@ -123,7 +125,10 @@ export declare namespace FieldColumns {
  * @category models
  * @since 0.0.0
  */
-export const ColumnsText = S.fromJsonString(FieldColumns).annotate({
+export const ColumnsText = S.String.pipe(
+  S.decodeTo(S.String, columnsVocabulary),
+  S.decodeTo(S.fromJsonString(FieldColumns))
+).annotate({
   description: "What fills each of an item's fields, as the one text an import holds"
 })
 export type ColumnsText = typeof ColumnsText.Type
@@ -132,8 +137,8 @@ export declare namespace ColumnsText {
 }
 
 const ofMatch: (match: ColumnMatch) => FieldColumn = ColumnMatch.match({
-  heading: (byHeading): FieldColumn => ColumnAt.make({ index: byHeading.column.index }),
-  person: (byPerson): FieldColumn =>
+  Heading: (byHeading): FieldColumn => ColumnAt.make({ index: byHeading.column.index }),
+  Person: (byPerson): FieldColumn =>
     O.match(byPerson.column, {
       onNone: (): FieldColumn => NoneOnPurpose.make({}),
       onSome: (column): FieldColumn => ColumnAt.make({ index: column.index })
@@ -146,7 +151,7 @@ const ofMatch: (match: ColumnMatch) => FieldColumn = ColumnMatch.match({
  * and one it leaves out as not matched.
  *
  * @category getters
- * @example fieldColumnsOf(matches).sku // { kind: "column", index: 2 }
+ * @example fieldColumnsOf(matches).sku // { kind: "Column", index: 2 }
  * @since 0.0.0
  */
 export const fieldColumnsOf = (matches: ReadonlyArray<ColumnMatch>): FieldColumns => {
@@ -188,8 +193,8 @@ export const columnRead: {
   (columns: FieldColumns, from: { readonly field: Field; readonly columnCount: number }): O.Option<number>
 } = dual(2, (columns: FieldColumns, from: { readonly field: Field; readonly columnCount: number }): O.Option<number> =>
   FieldColumn.match(columns[from.field], {
-    column: ({ index }) => (index < from.columnCount ? O.some(index) : O.none()),
-    noneOnPurpose: () => O.none(),
+    Column: ({ index }) => (index < from.columnCount ? O.some(index) : O.none()),
+    NoneOnPurpose: () => O.none(),
     notMatched: () => O.none()
   })
 )

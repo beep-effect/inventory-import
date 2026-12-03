@@ -53,14 +53,14 @@ const matchOf: {
   (field: Field, column: FieldColumn, byHand: boolean): ColumnMatch
 } = dual(3, (field: Field, column: FieldColumn, byHand: boolean): ColumnMatch =>
   FieldColumn.match(column, {
-    column: ({ index }) => {
+    Column: ({ index }) => {
       const pick = ColumnPick.make({ index, header: `Column ${index}`, examples: [] })
       return byHand
-        ? ColumnMatch.cases.person.make({ field, column: O.some(pick) })
-        : ColumnMatch.cases.heading.make({ field, column: pick })
+        ? ColumnMatch.cases.Person.make({ field, column: O.some(pick) })
+        : ColumnMatch.cases.Heading.make({ field, column: pick })
     },
-    noneOnPurpose: () => ColumnMatch.cases.person.make({ field, column: O.none() }),
-    notMatched: () => ColumnMatch.cases.none.make({ field })
+    NoneOnPurpose: () => ColumnMatch.cases.Person.make({ field, column: O.none() }),
+    notMatched: () => ColumnMatch.cases.None.make({ field })
   })
 )
 
@@ -114,7 +114,7 @@ it.effect.prop(
     expect(columnsBack).toEqual(columns)
     // A difference in one field is another text.
     const next = sameColumn(columns[field], other)
-      ? FieldColumn.guards.notMatched(other)
+      ? FieldColumn.guards.NotMatched(other)
         ? NoneOnPurpose.make({})
         : NotMatched.make({})
       : other

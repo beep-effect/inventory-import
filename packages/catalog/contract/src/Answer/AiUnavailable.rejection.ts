@@ -18,12 +18,12 @@ import { AiTrouble } from "./values/AiTrouble.value.ts"
  * @example modelSentences.busy // "The model is busy right now. Try again in a minute."
  */
 export const modelSentences: Readonly<Record<ModelTrouble, string>> = {
-  noKey: "No AI key is set up, so the model was not asked. Everything else works without it.",
-  off: "AI is turned off, so the model was not asked. Everything else works without it.",
-  refused: "AI is not available on this copy of the app. Everything else works without it.",
-  busy: "The model is busy right now. Try again in a minute.",
-  badAnswer: "The model answered, but its answer could not be used. Nothing it said was kept; try again.",
-  down: "The model is not answering right now. Try again later."
+  NoKey: "No AI key is set up, so the model was not asked. Everything else works without it.",
+  Off: "AI is turned off, so the model was not asked. Everything else works without it.",
+  Refused: "AI is not available on this copy of the app. Everything else works without it.",
+  Busy: "The model is busy right now. Try again in a minute.",
+  BadAnswer: "The model answered, but its answer could not be used. Nothing it said was kept; try again.",
+  Down: "The model is not answering right now. Try again later."
 }
 
 /**

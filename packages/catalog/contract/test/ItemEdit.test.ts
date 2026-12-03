@@ -18,12 +18,12 @@ import { Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value
 const withoutDescription: Omit<ItemEdit.Encoded, "description"> = {
   revision: 1,
   name: "Steel Coil",
-  category: "raw-materials",
+  category: "RawMaterials",
   uom: "KG",
   unitCost: "15.47",
   quantityOnHand: 1952,
   reorderPoint: null,
-  stocking: Stocking.cases.active.make({}),
+  stocking: Stocking.cases.Active.make({}),
   lotTracked: false,
   firstReceivedOn: null
 }

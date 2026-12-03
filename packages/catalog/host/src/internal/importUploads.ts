@@ -175,7 +175,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
       rows: ReadonlyArray<StagedRow>
     ): Effect.Effect<Result.Result<void, FileProblem>, StorageUnavailable, R> =>
       effect.pipe(
-        storageRefused({ step: "Imports.putChunk", during: "write" }),
+        storageRefused({ step: "Imports.putChunk", during: "Write" }),
         Span.before({ "import.id": upload.id, "upload.seq": seq, "upload.rows": rows.length }),
         Span.outcome(Result.isFailure)
       )
@@ -221,7 +221,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
       )
       // D1 refuses a value over 2 MB. Say so in words before it does.
       if (!fitsOneValue(headJson)) {
-        return Result.fail(fileProblem.tooLong({ fileName: head.fileName, part: "headings" }))
+        return Result.fail(fileProblem.tooLong({ fileName: head.fileName, part: "Headings" }))
       }
       const org = actor.organizationId
       const [, , , started] = yield* batch([
@@ -237,7 +237,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
           at
         }),
         startedUpload({ org, actor: actor.id, key })
-      ]).pipe(storageRefused({ step: "Imports.beginUpload", during: "write" }))
+      ]).pipe(storageRefused({ step: "Imports.beginUpload", during: "Write" }))
       // The batch is one transaction, and its insert leaves a row for the key whichever begin wrote it.
       return yield* O.match(A.head(started), {
         onNone: () =>
@@ -275,7 +275,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
       yield* Span.note({ "upload.chars": json.length })
       yield* Meter.put(uploadPieceChars, {}, json.length)
       if (!fitsOneValue(json)) {
-        return Result.fail(fileProblem.tooLong({ fileName: upload.fileName, part: "cells" }))
+        return Result.fail(fileProblem.tooLong({ fileName: upload.fileName, part: "Cells" }))
       }
       const [elapsed] = yield* run(
         insertChunk({
@@ -304,7 +304,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
       > {
         return yield* findUploadChunks(Scope.make({ org: actor.organizationId, id: upload.id }))
       },
-      storageRefused({ step: "Imports.uploadChunks", during: "read" })
+      storageRefused({ step: "Imports.uploadChunks", during: "Read" })
     )
   )
 
@@ -333,7 +333,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
     }),
     Result: NoRows,
     execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
-        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'Uploaded a file', ${r.detail}, ${r.at}
+        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'UploadedAFile', ${r.detail}, ${r.at}
         WHERE ${stillUploading(r.org, r.actor, r.upload)}`
   })
   const dropUploadChunks = D1.statement({
@@ -371,7 +371,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
         }),
         dropUploadChunks(scope),
         dropUpload(scope)
-      ]).pipe(storageRefused({ step: "Imports.finishUpload", during: "write" }))
+      ]).pipe(storageRefused({ step: "Imports.finishUpload", during: "Write" }))
       // The last statement returns the upload's id only when this batch was the one that finished it.
       return A.isReadonlyArrayNonEmpty(dropped)
     }, finishSpan)
@@ -385,7 +385,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
     ): Effect.fn.Return<boolean, StorageUnavailable> {
       const scope = UploadScope.make({ org: actor.organizationId, actor: actor.id, id })
       const [, dropped] = yield* batch([dropUploadChunks(scope), dropUpload(scope)]).pipe(
-        storageRefused({ step: "Imports.discardUpload", during: "write" })
+        storageRefused({ step: "Imports.discardUpload", during: "Write" })
       )
       return A.isReadonlyArrayNonEmpty(dropped)
     })
