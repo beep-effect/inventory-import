@@ -1,0 +1,21 @@
+/**
+ * What a group of lines above the review asks.
+ *
+ * @packageDocumentation
+ */
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+/**
+ * What a line asks: whose decision stands where somebody decided the row since, or where what is saved is none of the
+ * person's decisions alive and this tab cannot tell who saved it; which tab's; or only to let a refused one go.
+ */
+export const Asked = LiteralKit(["since", "saved", "tabs", "refused"]).annotate({
+  identifier: "Asked",
+  description: "The question a group of decision lines asks"
+})
+/** The decoded value of `Asked`. */
+export type Asked = typeof Asked.Type
+export declare namespace Asked {
+  export type Encoded = "since" | "saved" | "tabs" | "refused"
+}

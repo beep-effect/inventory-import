@@ -1,7 +1,7 @@
 /**
  * What became of the person's unsaved decisions while this tab was away, said in this tab until the person dismisses
  * it: taken up by another tab of theirs (this one was discarded by the browser, closed or not loaded yet), or let go
- * because their import was removed. Kept in this browser beside the kept rows (`Draft.atoms.ts`), one record per member
+ * because their import was removed. Kept in this browser beside the kept rows (`Draft/Draft.atoms.ts`), one record per member
  * and tab, so it is said when that tab loads again and to nobody else.
  *
  * The one thing not to break: a record is written for the tab it is about, under the member whose rows they were, and
@@ -27,7 +27,8 @@ import { apiNow } from "@inventory/client/Api.runtime"
 import { thisTab } from "@inventory/client/Tab.atoms"
 import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
-import type * as DraftState from "../Draft.state.ts"
+import type { MemberRef } from "../Draft/values/MemberRef.value.ts"
+import type { Named } from "../Draft/values/Named.value.ts"
 import { noticesOf } from "./Notices.atoms.ts"
 import { keptFor } from "./Notices.data.ts"
 import { keyOf, newest, withNotice } from "./Notices.rules.ts"
@@ -39,9 +40,9 @@ import { noticesFromText, noticesText } from "./values/NoticesKept.value.ts"
  * `now` is read where the notice is stamped, from the same clock.
  */
 const bounding: {
-  (bound: { readonly of: DraftState.MemberRef; readonly now: DateTime.Utc }): (storage: Storage) => void
-  (storage: Storage, bound: { readonly of: DraftState.MemberRef; readonly now: DateTime.Utc }): void
-} = dual(2, (storage: Storage, bound: { readonly of: DraftState.MemberRef; readonly now: DateTime.Utc }): void => {
+  (bound: { readonly of: MemberRef; readonly now: DateTime.Utc }): (storage: Storage) => void
+  (storage: Storage, bound: { readonly of: MemberRef; readonly now: DateTime.Utc }): void
+} = dual(2, (storage: Storage, bound: { readonly of: MemberRef; readonly now: DateTime.Utc }): void => {
   const { now, of } = bound
   const prefix = progressKey({ organizationId: of.organizationId, memberId: of.id, screen: "notices:" })
   const records: Array<{ readonly key: string; readonly at: number }> = []
@@ -67,7 +68,7 @@ const bounding: {
  */
 const leave = (input: {
   readonly registry: AtomRegistry.AtomRegistry
-  readonly of: DraftState.MemberRef
+  readonly of: MemberRef
   readonly tab: string
   readonly notice: Notice
   readonly now: DateTime.Utc
@@ -95,7 +96,7 @@ interface Of {
 /** For a tab another one took the rows of: said there, by import and row, when that tab loads again. */
 export const leaveTakenUp = (input: {
   readonly registry: AtomRegistry.AtomRegistry
-  readonly of: DraftState.MemberRef
+  readonly of: MemberRef
   readonly tab: string
   readonly from: Of
   readonly rows: ReadonlyArray<string>
@@ -125,10 +126,10 @@ export const leaveTakenUp = (input: {
 /** For this tab, whose rows of an import removed meanwhile were let go: named here, decision by decision. */
 export const leaveRemoved = (input: {
   readonly registry: AtomRegistry.AtomRegistry
-  readonly of: DraftState.MemberRef
+  readonly of: MemberRef
   readonly tab: string
   readonly from: Of
-  readonly named: DraftState.Named
+  readonly named: Named
 }): void => {
   const { from, named, of, registry, tab } = input
   if (R.isEmptyReadonlyRecord(named.rows)) return

@@ -40,6 +40,7 @@ import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEve
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
@@ -68,11 +69,12 @@ import type { UntickedRows } from "@inventory/review/SavedProgress/values/Untick
 import { navigate } from "@inventory/ui/Route.browser"
 
 import { call, callWrite, catalogRuntime } from "./Catalog.runtime.ts"
+import { dismissalsKey } from "./Draft/Dismissals.rules.ts"
+import { draftOf, takeBackDismissalsOf } from "./Draft/Draft.atoms.ts"
+import { step } from "./Draft/Draft.rules.ts"
 import {
   anotherThan,
   claimDraft,
-  dismissalsKey,
-  draftOf,
   keepWaiting,
   keptWaiting,
   letAnothersDraftGo,
@@ -80,23 +82,19 @@ import {
   ownerOf,
   removedHere,
   signedInAs,
-  takeBackDismissals,
   takeUpGoneTabs,
   unreadKept
-} from "./Draft.atoms.ts"
-import { step } from "./Draft.rules.ts"
-import type { RowChanges, StaleAccept } from "./Draft.state.ts"
-import {
-  ConfirmPhase,
-  DraftEffect,
-  DraftEvent,
-  MemberRef,
-  Named,
-  Said,
-  TakenBackAt,
-  changesBetween,
-  notSaved
-} from "./Draft.state.ts"
+} from "./Draft/Draft.runtime.ts"
+import type { RowChanges } from "./Draft/Draft.state.ts"
+import { DraftEffect, DraftEvent, changesBetween, notSaved } from "./Draft/Draft.state.ts"
+import { linesShown, shown } from "./Draft/DraftHolds.rules.ts"
+import { waiting } from "./Draft/DraftSends.rules.ts"
+import { leftOverLines, namedSentence, rowsSentence, takeBackLine } from "./Draft/LeftOver.rules.ts"
+import { ConfirmPhase } from "./Draft/values/ConfirmPhase.value.ts"
+import { MemberRef } from "./Draft/values/MemberRef.value.ts"
+import { Named } from "./Draft/values/Named.value.ts"
+import { Said } from "./Draft/values/Said.value.ts"
+import { TakenBackAt } from "./Draft/values/TakenBackAt.value.ts"
 import { toRegionDecisions, toServerDecisions } from "./ImportReview.rules.ts"
 import {
   changeView,
@@ -107,9 +105,6 @@ import {
   putConfirmed,
   viewWith
 } from "./Imports.atoms.ts"
-import { linesShown, shown } from "./internal/draftHolds.ts"
-import { waiting } from "./internal/draftSends.ts"
-import { leftOverLines, namedWords, rowsWords, takeBackLine } from "./internal/leftOver.ts"
 import { importAddress } from "./internal/route.ts"
 
 // The region and its atom share the exact state object. Keep its wire codec but preserve decoded identity in make.
@@ -374,13 +369,13 @@ const perform = (input: {
           }),
         DecidedSince: ({ rows }) =>
           void toast.error(rows.length === 1 ? "1 row was decided since" : `${rows.length} rows were decided since`, {
-            description: `Someone else or another tab decided ${rowsWords(rows)} while your decision waited, so it was not saved over theirs. The import's review asks you which stands.`
+            description: `Someone else or another tab decided ${rowsSentence(rows)} while your decision waited, so it was not saved over theirs. The import's review asks you which stands.`
           }),
         // Not written, and what is saved may be an earlier decision of the person's as a match left it: not said as
         // somebody else's.
         SavedOtherwise: ({ rows }) =>
           void toast.error(rows.length === 1 ? "1 row was not saved" : `${rows.length} rows were not saved`, {
-            description: `What is saved of ${rowsWords(rows)} is not what you last decided, so your decision was not saved over it. The import's review asks you which stands.`
+            description: `What is saved of ${rowsSentence(rows)} is not what you last decided, so your decision was not saved over it. The import's review asks you which stands.`
           }),
         AcceptsTakenBack: ({ accepts }) =>
           void toast.error(
@@ -408,7 +403,7 @@ const perform = (input: {
             {
               duration: Number.POSITIVE_INFINITY,
               closeButton: true,
-              description: `The import was confirmed, and opened again, before ${one ? "it was" : "they were"} saved, so ${one ? "it was" : "they were"} not sent: ${namedWords(named)}. The review shows the import as it is now.`
+              description: `The import was confirmed, and opened again, before ${one ? "it was" : "they were"} saved, so ${one ? "it was" : "they were"} not sent: ${namedSentence(named)}. The review shows the import as it is now.`
             }
           )
         }
@@ -677,7 +672,7 @@ export const takeBacksNamed = perKey((id: ImportId) =>
   Atom.readable((get): ReadonlyArray<MatchTakeBack> => {
     const dismissed = O.match(dismissedKey(get(member), id), {
       onNone: (): ReadonlyArray<string> => [],
-      onSome: (key) => O.match(get(takeBackDismissals(key)), { onNone: A.empty, onSome: (dismissed) => dismissed })
+      onSome: (key) => O.match(get(takeBackDismissalsOf(key)), { onNone: A.empty, onSome: (dismissed) => dismissed })
     })
     return O.match(viewOf(get, id), {
       onNone: (): ReadonlyArray<MatchTakeBack> => [],
@@ -710,10 +705,10 @@ export const dismissTakeBack = perKey((id: ImportId) =>
   Atom.writable(noValue, (ctx, taken: MatchTakeBack) => {
     O.map(dismissedKey(ctx.get(member), id), (key) =>
       ctx.set(
-        takeBackDismissals(key),
+        takeBackDismissalsOf(key),
         O.some(
           A.dedupe([
-            ...O.match(ctx.get(takeBackDismissals(key)), { onNone: A.empty, onSome: (dismissed) => dismissed }),
+            ...O.match(ctx.get(takeBackDismissalsOf(key)), { onNone: A.empty, onSome: (dismissed) => dismissed }),
             takeBackKey(taken)
           ])
         )

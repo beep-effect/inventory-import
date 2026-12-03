@@ -50,6 +50,16 @@ export const viewsSource = "packages/foundation/ui-system/ui/src/Views.component
 export const noticesFolder = "packages/catalog/web/src/Notices"
 export const keptNoticesSource = "packages/catalog/web/src/Notices/KeptNotices.component.tsx"
 
+/**
+ * Real files rule `state` of `laws block-files` is held to: the draft's files that read its state file whole and nothing
+ * of it by name. The Notices module read it so until its shapes moved to `Draft/values/` (goals/ui-grammar, step 12).
+ */
+export const draftWholeReaders = [
+  "packages/catalog/web/src/Draft/DraftHolds.rules.ts",
+  "packages/catalog/web/src/Draft/DraftParts.rules.ts",
+  "packages/catalog/web/src/Draft/DraftSaves.rules.ts"
+] as const
+
 /** Workspace manifests read when the CLI resolves the real checkout's CI subjects and dependency graph. */
 export const workspaceManifestGlobs = ["apps/**/package.json", "packages/**/package.json"] as const
 
@@ -69,6 +79,9 @@ export const rootSources = [
   { path: reviewPropsSource, folder: false },
   { path: viewsSource, folder: false },
   { path: noticesFolder, folder: true },
+  { path: draftWholeReaders[0], folder: false },
+  { path: draftWholeReaders[1], folder: false },
+  { path: draftWholeReaders[2], folder: false },
   { path: workflowsFolder, folder: true },
   { path: claudeSettingsSource, folder: false },
   { path: SCHEMA_INDEX_DIRECTORY, folder: true }

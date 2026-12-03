@@ -9,34 +9,34 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 
-import { matchWords } from "../../src/internal/leftOver.ts"
+import { matchSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
 
 describe("what a match did to a field", () => {
   it("names whoever matched, when the name was recorded", () => {
     const by = O.some("Marcus")
-    expect(matchWords({ by, field: "sku", matched: O.none(), reads: O.some(true) })).toBe("Marcus matched SKU again")
-    expect(matchWords({ by, field: "sku", matched: O.none(), reads: O.some(false) })).toBe(
+    expect(matchSentence({ by, field: "sku", matched: O.none(), reads: O.some(true) })).toBe("Marcus matched SKU again")
+    expect(matchSentence({ by, field: "sku", matched: O.none(), reads: O.some(false) })).toBe(
       "Marcus cleared the column of SKU"
     )
-    expect(matchWords({ by, field: "sku", matched: O.some("name"), reads: O.some(false) })).toBe(
+    expect(matchSentence({ by, field: "sku", matched: O.some("name"), reads: O.some(false) })).toBe(
       "Marcus gave the column of SKU to Name"
     )
-    expect(matchWords({ by, field: "sku", matched: O.some("name"), reads: O.some(true) })).toBe(
+    expect(matchSentence({ by, field: "sku", matched: O.some("name"), reads: O.some(true) })).toBe(
       "Marcus gave the column of SKU to Name, and SKU now reads another"
     )
   })
 
   it("keeps the same words and drops only the name, when none was recorded", () => {
     const by = O.none()
-    expect(matchWords({ by, field: "sku", matched: O.none(), reads: O.some(true) })).toBe("SKU was matched again")
-    expect(matchWords({ by, field: "sku", matched: O.none(), reads: O.none() })).toBe("SKU was matched again")
-    expect(matchWords({ by, field: "sku", matched: O.none(), reads: O.some(false) })).toBe(
+    expect(matchSentence({ by, field: "sku", matched: O.none(), reads: O.some(true) })).toBe("SKU was matched again")
+    expect(matchSentence({ by, field: "sku", matched: O.none(), reads: O.none() })).toBe("SKU was matched again")
+    expect(matchSentence({ by, field: "sku", matched: O.none(), reads: O.some(false) })).toBe(
       "The column of SKU was cleared"
     )
-    expect(matchWords({ by, field: "sku", matched: O.some("name"), reads: O.some(false) })).toBe(
+    expect(matchSentence({ by, field: "sku", matched: O.some("name"), reads: O.some(false) })).toBe(
       "The column of SKU was given to Name"
     )
-    expect(matchWords({ by, field: "sku", matched: O.some("name"), reads: O.some(true) })).toBe(
+    expect(matchSentence({ by, field: "sku", matched: O.some("name"), reads: O.some(true) })).toBe(
       "The column of SKU was given to Name, and SKU now reads another"
     )
   })
