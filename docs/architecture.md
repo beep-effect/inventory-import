@@ -135,7 +135,7 @@ values inside the item, stored as JSON text and decoded through their Schemas. E
 point at a row of another. A file on its way in sits in `importUpload` and `importUploadChunk` (not drawn) until it is
 whole, and then becomes an `importDraft` with the same id.
 
-**Coming, not built: the tables in Drizzle.** Today every table is hand-written SQL in the fourteen migrations of
+**Tables and migrations.** The original fourteen migrations are SQL in
 `migrations/`, one folder each (`<time>_<name>/migration.sql`, re-housed byte for byte for drizzle-kit), and the hosts query it with hand-written `sql` templates through `@beep/d1`.
 [goals/drizzle](../goals/drizzle/PLAN.md) (Benjamin, 2026-12-03) declares each stored table once, as a Drizzle
 `*.table.ts` in its context's host (catalog's in `catalog-host`, access's and Better Auth's in `access-host`) beside
@@ -144,7 +144,7 @@ migrations after those fourteen, Alchemy still applies them, and the
 stores move to Drizzle's builders through a `@beep/d1/Drizzle` service, every atomic write still one D1 batch. No
 stored name or row changes. The rules, each with the step that builds its check, are in
 [the tables standard](standards/tables.md). So far the versions are pinned in the root catalog (`config-sync:check`
-holds them exact and paired), the migrations are re-housed, and the laws wait for the first table: the kinds `table` and `relations`, a host's
+holds them exact and paired), the migrations are re-housed, and the laws check the kinds `table` and `relations`, a host's
 alone; a host reading another context's `.table.ts` files and nothing else of that host; Drizzle refused outside its
 two drivers, the hosts, the app's `src/server/`, `cli/` and `drizzle.config.ts`, `apps/inventory/test/server/` and
 `apps/model/src/`; and the app's browser code, everything outside its server side (those places and the rest of
@@ -152,8 +152,8 @@ two drivers, the hosts, the app's `src/server/`, `cli/` and `drizzle.config.ts`,
 (`bun run beep laws boundaries`). The driver is there too (step 4): `@beep/d1/Drizzle` over the `D1Client` both Workers
 provide, its bridge that runs a write Drizzle built as a statement of `D1.batch`, `@beep/d1/D1Check`'s reader of a
 refused check's name with `D1.run` and `D1.batch` dying by it as `D1CheckRefused`, and `@beep/d1/DrizzleColumn`'s
-`date` and `bigint` column types. No table file exists yet, and
-no store uses the driver's Drizzle half.
+`date` and `bigint` column types. The access and catalog hosts declare 34 tables. Both Workers use the access tables for Better Auth through the
+Promise-based D1 driver. The app's other stores still use the batch and query interfaces of `@beep/d1`.
 
 ## 2. One row through the import
 
@@ -391,7 +391,7 @@ packages/usage/          The usage context (the day's model calls), as two packa
                         and domain/ (the
                         allowance as a model of `@alchemy.run/domain`: its aggregate, view, Apis, proof, stories and
                         mutants, hosted by apps/model).
-packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d1, better-auth, openrouter, agent-record-ingest). The kernel
+packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d1, better-auth, openrouter, duckdb, agent-record-ingest). The kernel
                         also holds the ERP vocabulary (`Terms.vocab.ts`: the one place a term's facts are written) and
                         the typed helpers a record is marked with (`Terms.rules.ts`, `@inventory/kernel/TermsPointer`).
 packages/ontology/       @inventory/ontology: what is made from the vocabulary and what checks it. The projector and the
@@ -515,7 +515,15 @@ A technique that reads the same in another product fails the test. It goes to a 
 | `packages/foundation/modeling/` | Schemas and helpers that have no behavior at run time. | `@beep/schema`, `@beep/csv`, `@beep/identity-next` |
 | `packages/foundation/browser/` | The browser's APIs, read once and answered as an Option or an Effect, and what every package that runs in the browser shares. | `@beep/browser` |
 | `packages/foundation/capability/` | A technical capability that has behavior at run time. It has no product semantics, it wraps no external engine, and two or more named packages import it. | `@beep/same-origin` |
-| `packages/drivers/` | An external engine, SDK or service. | `@beep/d1`, `@beep/agent-record-ingest` (the R2 ingest Worker) |
+| `packages/drivers/` | An external engine, SDK or service. | `@beep/d1`, `@beep/duckdb` (the Witness tables), `@beep/agent-record-ingest` (the R2 ingest Worker) |
+
+The agent record keeps shared capture evidence under `evidence/` in its private R2 bucket.
+`bun run beep agents rebuild --worker <origin>` reads it through the Worker with the independently revocable
+`AGENT_RECORD_REBUILD` credential. The command stages files in a private temporary directory and publishes the
+generation identifier to `witness/current` after all Parquet partitions have been written. A reader uses
+`witness/<generation>/<table>/date=*/*.parquet` for that generation. Concurrent rebuilds compare the previous
+generation before publishing. To rebuild a local capture directory, pass `--data <folder>` and read its
+`tables/<table>/date=*/*.parquet` files.
 
 The files that say who acts pass the test: `Identity.middleware.ts`, `Actor.context.ts`, `Agent.context.ts` and
 `SessionLookup.port.ts`. They are not an exception ([who acts is kernel language](../explorations/ideal-architecture/decisions/2026-12-01-who-acts-is-kernel-language.md)).

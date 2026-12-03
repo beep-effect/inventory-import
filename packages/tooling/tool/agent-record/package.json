@@ -16,7 +16,8 @@
     "./ClaudeCodeReader": "./src/ClaudeCodeReader.service.ts",
     "./LocalEnrollment": "./src/LocalEnrollment.schema.ts",
     "./Redaction": "./src/Redaction.service.ts",
-    "./AgentRecordTool": "./src/AgentRecordTool.errors.ts"
+    "./AgentRecordTool": "./src/AgentRecordTool.errors.ts",
+    "./ClaudeWitness": "./src/ClaudeWitness.task.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
@@ -29,7 +30,9 @@
     "@beep/agent-record-model": "workspace:*",
     "@beep/cli-help": "workspace:*",
     "@beep/identity": "workspace:*",
+    "@beep/identity-next": "workspace:*",
     "@beep/schema": "workspace:*",
+    "@duckdb/node-api": "catalog:",
     "@effect/platform-bun": "catalog:",
     "effect": "catalog:"
   },

@@ -1,5 +1,7 @@
 # Pattern Catalog
 
+A package not yet swept still uses the old composer.
+
 Use this file to choose the repo-preferred schema pattern for the task.
 
 ## 1. Replace an Exported Pure-Data `interface`
@@ -14,15 +16,14 @@ Preferred replacement:
 
 ```ts
 import * as S from "effect/Schema";
-import { $SchemaId } from "@beep/identity/packages";
-const $I = $SchemaId.create("examples");
+import { $I } from "./internal/identity.ts";
 export class TaskInput extends S.Opaque<TaskInput, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.String,
     title: S.String,
     priority: S.Int,
   }).pipe(
-    $I.annoteSchema("TaskInput", {
+    $I.annotate("TaskInput", {
       description: "Input payload for task creation.",
     })
   )
@@ -35,7 +36,7 @@ Keep the schema value as the source of truth and derive types from it.
 
 Default for plain data:
 
-- `S.Opaque<X, { readonly brand: unique symbol }>()(S.Struct({...}).pipe($I.annoteSchema("X", {...})))`
+- `S.Opaque<X, { readonly brand: unique symbol }>()(S.Struct({...}).pipe($I.annotate("X", {...})))`
   for domain objects and reusable payloads
 - `S.TaggedStruct("X", {...})` as the Opaque source for `_tag` data
 - construct with `X.make(...)`; no `new X(...)`, no `.extend` (spread
@@ -152,9 +153,7 @@ most such lines act on local variables, platform values or parser input that no
 schema produced. Use them as a reading aid in review (`crispen`), never as a
 line-level rule.
 
-A field's description is a key annotation: `S.annotateKey({ description })`
-or `$I.annoteKey("Owner.field", { description })`, never `.annotate(...)`,
-which describes the schema as a whole.
+Use `S.annotateKey({ description })` for a field. The schema's description belongs in `$I.annotate`.
 
 ## 4. Model Absence as `Option`
 
@@ -219,38 +218,37 @@ then enforced when a value is built, when it is decoded and when code reads
 it, with no check to remember.
 
 ```ts
-import { $SchemaId } from "@beep/identity/packages";
+import { $I } from "./internal/identity.ts";
 import { LiteralKit } from "@beep/schema";
 import * as S from "effect/Schema";
 import * as Tuple from "effect/Tuple";
 
-const $I = $SchemaId.create("examples");
 
 const RunState = LiteralKit(["running", "success", "error"]);
 
 class RunRunning extends S.Opaque<RunRunning, { readonly brand: unique symbol }>()(
   S.Struct({
     state: S.tag("running"),
-  }).pipe($I.annoteSchema("RunRunning", { description: "A run that has not finished." }))
+  }).pipe($I.annotate("RunRunning", { description: "A run that has not finished." }))
 ) {}
 
 class RunSuccess extends S.Opaque<RunSuccess, { readonly brand: unique symbol }>()(
   S.Struct({
     state: S.tag("success"),
     output: S.String,
-  }).pipe($I.annoteSchema("RunSuccess", { description: "A finished run and what it produced." }))
+  }).pipe($I.annotate("RunSuccess", { description: "A finished run and what it produced." }))
 ) {}
 
 class RunError extends S.Opaque<RunError, { readonly brand: unique symbol }>()(
   S.Struct({
     state: S.tag("error"),
     error: S.NonEmptyString,
-  }).pipe($I.annoteSchema("RunError", { description: "A failed run and why it failed." }))
+  }).pipe($I.annotate("RunError", { description: "A failed run and why it failed." }))
 ) {}
 
 export const Run = RunState.mapMembers(() => Tuple.make(RunRunning, RunSuccess, RunError)).pipe(
   S.toTaggedUnion("state"),
-  $I.annoteSchema("Run", { description: "One run, in the state it has reached." })
+  $I.annotate("Run", { description: "One run, in the state it has reached." })
 );
 export type Run = typeof Run.Type;
 
@@ -307,12 +305,11 @@ the question code chooses by first on the outside: the one whose answer
 selects a service, a renderer or a table.
 
 ```ts
-import { $SchemaId } from "@beep/identity/packages";
+import { $I } from "./internal/identity.ts";
 import { LiteralKit } from "@beep/schema";
 import * as S from "effect/Schema";
 import * as Tuple from "effect/Tuple";
 
-const $I = $SchemaId.create("examples");
 
 const VideoTargetKind = LiteralKit(["channel", "clip"]);
 const VideoTarget = VideoTargetKind.mapMembers(() =>
@@ -322,7 +319,7 @@ const VideoTarget = VideoTargetKind.mapMembers(() =>
   )
 ).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("VideoTarget", { description: "What a video site link points at." })
+  $I.annotate("VideoTarget", { description: "What a video site link points at." })
 );
 
 const ForumTargetKind = LiteralKit(["board", "thread"]);
@@ -333,7 +330,7 @@ const ForumTarget = ForumTargetKind.mapMembers(() =>
   )
 ).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("ForumTarget", { description: "What a forum link points at." })
+  $I.annotate("ForumTarget", { description: "What a forum link points at." })
 );
 
 const Site = LiteralKit(["video", "forum"]);
@@ -342,19 +339,19 @@ class VideoLink extends S.Opaque<VideoLink, { readonly brand: unique symbol }>()
   S.Struct({
     site: S.tag("video"),
     target: VideoTarget,
-  }).pipe($I.annoteSchema("VideoLink", { description: "A link into the video site." }))
+  }).pipe($I.annotate("VideoLink", { description: "A link into the video site." }))
 ) {}
 
 class ForumLink extends S.Opaque<ForumLink, { readonly brand: unique symbol }>()(
   S.Struct({
     site: S.tag("forum"),
     target: ForumTarget,
-  }).pipe($I.annoteSchema("ForumLink", { description: "A link into the forum." }))
+  }).pipe($I.annotate("ForumLink", { description: "A link into the forum." }))
 ) {}
 
 export const Link = Site.mapMembers(() => Tuple.make(VideoLink, ForumLink)).pipe(
   S.toTaggedUnion("site"),
-  $I.annoteSchema("Link", { description: "A link, by site and then by what it points at." })
+  $I.annotate("Link", { description: "A link, by site and then by what it points at." })
 );
 export type Link = typeof Link.Type;
 
@@ -380,13 +377,12 @@ answer. Factor it back into two unions. The second union is one schema,
 reused as the same field wherever the question applies.
 
 ```ts
-import { $SchemaId } from "@beep/identity/packages";
+import { $I } from "./internal/identity.ts";
 import { LiteralKit } from "@beep/schema";
 import * as A from "effect/Array";
 import * as S from "effect/Schema";
 import * as Tuple from "effect/Tuple";
 
-const $I = $SchemaId.create("examples");
 
 const AccessKind = LiteralKit(["full", "locked"]);
 
@@ -394,18 +390,18 @@ class AccessFull extends S.Opaque<AccessFull, { readonly brand: unique symbol }>
   S.Struct({
     kind: S.tag("full"),
     urls: S.NonEmptyArray(S.NonEmptyString),
-  }).pipe($I.annoteSchema("AccessFull", { description: "Every rendition can be fetched." }))
+  }).pipe($I.annotate("AccessFull", { description: "Every rendition can be fetched." }))
 ) {}
 
 class AccessLocked extends S.Opaque<AccessLocked, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("locked"),
-  }).pipe($I.annoteSchema("AccessLocked", { description: "The item exists and nothing can be fetched." }))
+  }).pipe($I.annotate("AccessLocked", { description: "The item exists and nothing can be fetched." }))
 ) {}
 
 export const Access = AccessKind.mapMembers(() => Tuple.make(AccessFull, AccessLocked)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("Access", { description: "What the viewer may fetch of one item." })
+  $I.annotate("Access", { description: "What the viewer may fetch of one item." })
 );
 export type Access = typeof Access.Type;
 
@@ -415,7 +411,7 @@ class MediaImage extends S.Opaque<MediaImage, { readonly brand: unique symbol }>
   S.Struct({
     kind: S.tag("image"),
     access: Access,
-  }).pipe($I.annoteSchema("MediaImage", { description: "A still image." }))
+  }).pipe($I.annotate("MediaImage", { description: "A still image." }))
 ) {}
 
 class MediaVideo extends S.Opaque<MediaVideo, { readonly brand: unique symbol }>()(
@@ -423,12 +419,12 @@ class MediaVideo extends S.Opaque<MediaVideo, { readonly brand: unique symbol }>
     kind: S.tag("video"),
     access: Access,
     seconds: S.Natural,
-  }).pipe($I.annoteSchema("MediaVideo", { description: "A video and its running time." }))
+  }).pipe($I.annotate("MediaVideo", { description: "A video and its running time." }))
 ) {}
 
 export const Media = MediaKind.mapMembers(() => Tuple.make(MediaImage, MediaVideo)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("Media", { description: "One gallery item: its kind, and separately its access." })
+  $I.annotate("Media", { description: "One gallery item: its kind, and separately its access." })
 );
 export type Media = typeof Media.Type;
 
@@ -476,6 +472,7 @@ of any kind", or "every link to a single post, on any site", do not build a
 second tree: refine the first one with a type guard.
 
 ```ts
+import { $I } from "./internal/identity.ts"
 import * as S from "effect/Schema";
 
 const Locked = S.Struct({ kind: S.tag("locked") });
@@ -490,8 +487,8 @@ type LockedMedia = Media & { readonly access: typeof Locked.Type };
 const isLocked = (media: Media): media is LockedMedia => media.access.kind === "locked";
 
 export const LockedMedia = Media.pipe(
-  S.refine(isLocked, {
-    identifier: "LockedMedia",
+  S.refine(isLocked),
+  $I.annotate("LockedMedia", {
     title: "Locked media",
     description: "A gallery item of any kind whose access is locked.",
   })
@@ -557,12 +554,11 @@ needs no helper wall beside it.
 import * as S from "effect/Schema";
 import * as A from "effect/Array";
 import * as Order from "effect/Order";
-import { $SchemaId } from "@beep/identity/packages";
-const $I = $SchemaId.create("examples");
+import { $I } from "./internal/identity.ts";
 
 export class Rendition extends S.Opaque<Rendition, { readonly brand: unique symbol }>()(
   S.Struct({ url: S.String, width: S.Finite }).pipe(
-    $I.annoteSchema("Rendition", { description: "One stored size of a picture." })
+    $I.annotate("Rendition", { description: "One stored size of a picture." })
   )
 ) {}
 
@@ -570,7 +566,7 @@ const widest = Order.mapInput(Order.Number, (rendition: Rendition) => rendition.
 
 export class Picture extends S.Opaque<Picture, { readonly brand: unique symbol }>()(
   S.Struct({ renditions: S.NonEmptyArray(Rendition) }).pipe(
-    $I.annoteSchema("Picture", { description: "A picture and its stored sizes." })
+    $I.annotate("Picture", { description: "A picture and its stored sizes." })
   )
 ) {
   static readonly largest = (picture: Picture): Rendition => A.max(picture.renditions, widest);
@@ -619,7 +615,6 @@ Before custom checks:
 
 If the check is reusable, include:
 
-- `identifier`
 - `title`
 - `description`
 - user-facing `message`
@@ -656,7 +651,7 @@ If the check is reusable, include:
 - A second union tree that restates the first in another order
   Replace with a typed refinement of the first (section 6a)
 - `.annotate(...)` on a struct field
-  Replace with `S.annotateKey(...)` or `$I.annoteKey(...)`
+  Replace with `S.annotateKey(...)`
 
 ## 11. Review Checklist
 

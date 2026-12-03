@@ -1,12 +1,10 @@
 /**
- * The kernel's identity composer. The vendored `@beep/identity` makes every root under `@beep`, and refuses an
- * `@inventory/...` base, so the kernel's identifiers read `@beep/inventory/kernel/...` (decision "kernel identity").
- * Switch this one line when the kit gains a second root upstream.
+ * The composer's names for the kernel's declarations.
  *
  * @packageDocumentation
  */
 
-import * as Id from "@beep/identity/Id"
+import * as Identity from "@beep/identity-next/Identity"
 
-/** Identity composer for `@inventory/kernel`. */
-export const $KernelId = Id.make("inventory").$InventoryId.compose("kernel").$KernelId
+/** Names the kernel's schemas and services. */
+export const $I = Identity.make("@inventory/kernel")

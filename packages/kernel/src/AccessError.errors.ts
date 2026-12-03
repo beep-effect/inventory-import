@@ -14,9 +14,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Role } from "./Role.schema.ts"
 import { Sentence } from "./Text.schema.ts"
-import { $KernelId } from "./internal/identity.ts"
-
-const $I = $KernelId.create("AccessError")
+import { $I } from "./internal/identity.ts"
 
 /**
  * Why no member was resolved (Benjamin, 2026-11-29, "NotSignedIn keeps its tag and gains a cause"): no session,
@@ -26,7 +24,7 @@ const $I = $KernelId.create("AccessError")
  * @category schemas
  */
 export const NotSignedInCause = LiteralKit(["no session", "another member"]).pipe(
-  $I.annoteSchema("NotSignedInCause", {
+  $I.annotate("NotSignedInCause", {
     description: "Why no member was resolved: no session, or a page opened for another member than the session's.",
     examples: ["another member"]
   })
@@ -54,7 +52,7 @@ export declare namespace NotSignedInCause {
  *
  * @category errors
  */
-export class NotSignedIn extends S.TaggedError<NotSignedIn, { readonly brand: unique symbol }>($I`NotSignedIn`)(
+export class NotSignedIn extends S.TaggedError<NotSignedIn, { readonly brand: unique symbol }>($I.id("NotSignedIn"))(
   "NotSignedIn",
   {
     reason: Sentence.pipe(S.annotateKey({ description: "What to do next, in words for the person." })),
@@ -63,11 +61,11 @@ export class NotSignedIn extends S.TaggedError<NotSignedIn, { readonly brand: un
       S.withConstructorDefault(Effect.succeed<NotSignedInCause>("no session"))
     )
   },
-  $I.annoteError<NotSignedIn>("NotSignedIn", {
+  {
     description:
       "The request has no session, its person is in no organization yet, or its page was opened for another member.",
     httpApiStatus: 401
-  })
+  }
 ) {
   /** A refusal: one Info line naming what was refused and why, with no stack (`docs/standards/errors.md`). */
   override get [ErrorReporter.severity](): LogLevel.Severity {
@@ -98,7 +96,7 @@ export declare namespace NotSignedIn {
  *
  * @category errors
  */
-export class Forbidden extends S.TaggedError<Forbidden, { readonly brand: unique symbol }>($I`Forbidden`)(
+export class Forbidden extends S.TaggedError<Forbidden, { readonly brand: unique symbol }>($I.id("Forbidden"))(
   "Forbidden",
   {
     reason: Sentence.pipe(
@@ -106,10 +104,10 @@ export class Forbidden extends S.TaggedError<Forbidden, { readonly brand: unique
     ),
     required: Role.pipe(S.annotateKey({ description: "The lowest role that may do this." }))
   },
-  $I.annoteError<Forbidden>("Forbidden", {
+  {
     description: "The member's role is too low for this action.",
     httpApiStatus: 403
-  })
+  }
 ) {
   /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
   override get [ErrorReporter.severity](): LogLevel.Severity {
@@ -137,14 +135,14 @@ export declare namespace Forbidden {
  * @category errors
  */
 export class CrossSiteRequest extends S.TaggedError<CrossSiteRequest, { readonly brand: unique symbol }>(
-  $I`CrossSiteRequest`
+  $I.id("CrossSiteRequest")
 )(
   "CrossSiteRequest",
   { reason: Sentence.pipe(S.annotateKey({ description: "What happened and what to do, in words for the person." })) },
-  $I.annoteError<CrossSiteRequest>("CrossSiteRequest", {
+  {
     description: "A write that did not come from this app's own pages.",
     httpApiStatus: 403
-  })
+  }
 ) {
   /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
   override get [ErrorReporter.severity](): LogLevel.Severity {
@@ -172,7 +170,7 @@ export declare namespace CrossSiteRequest {
  * @category errors
  */
 export class TooManyRequests extends S.TaggedError<TooManyRequests, { readonly brand: unique symbol }>(
-  $I`TooManyRequests`
+  $I.id("TooManyRequests")
 )(
   "TooManyRequests",
   {
@@ -180,10 +178,10 @@ export class TooManyRequests extends S.TaggedError<TooManyRequests, { readonly b
       S.annotateKey({ description: "What happened and how long to wait, in words for the person." })
     )
   },
-  $I.annoteError<TooManyRequests>("TooManyRequests", {
+  {
     description: "One address asked too often within a minute.",
     httpApiStatus: 429
-  })
+  }
 ) {
   /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
   override get [ErrorReporter.severity](): LogLevel.Severity {
