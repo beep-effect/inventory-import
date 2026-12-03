@@ -21,6 +21,8 @@ import { pastImports } from "../Import/Imports.atoms.ts"
 import { pastImportColumnList, pastImportRows, pastImportShortColumnList } from "./PastImports.atoms.ts"
 import { pastImportsCaption } from "./PastImports.data.ts"
 
+const importVerb = (older: number) => (older === 1 ? "import is" : "imports are")
+
 /** What the imports list takes: how many older imports it does not list. */
 export type PastImportsProps = { readonly older: number }
 
@@ -39,7 +41,7 @@ export function PastImports({ older }: PastImportsProps) {
       />
       {older === 0 ? null : (
         <p className="px-4 py-2 text-sm text-muted-foreground sm:px-9">
-          {older} older {older === 1 ? "import is" : "imports are"} not listed.
+          {older} older {importVerb(older)} not listed.
         </p>
       )}
     </>
@@ -100,8 +102,7 @@ export function PastImportsShort() {
         onSome: (older) =>
           older === 0 ? null : (
             <p className="px-4 text-sm text-muted-foreground sm:px-9">
-              {wholeNumber.format(older)} older {older === 1 ? "import is" : "imports are"} listed under Activity,
-              Imports.
+              {wholeNumber.format(older)} older {importVerb(older)} listed under Activity, Imports.
             </p>
           )
       })}
