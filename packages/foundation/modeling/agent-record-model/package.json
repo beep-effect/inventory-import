@@ -13,6 +13,7 @@
     "./Common": "./src/Common.schema.ts",
     "./Evidence": "./src/Evidence.schema.ts",
     "./EvidenceStore": "./src/EvidenceStore.ts",
+    "./LocalEnrollment": "./src/LocalEnrollment.schema.ts",
     "./Link": "./src/Link.schema.ts",
     "./Outcome": "./src/Outcome.schema.ts",
     "./Redactor": "./src/Redactor.ts",

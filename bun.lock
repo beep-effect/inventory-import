@@ -910,6 +910,7 @@
         "beep-cli": "./src/bin.main.ts",
       },
       "dependencies": {
+        "@beep/agent-record-model": "workspace:*",
         "@beep/cli-help": "workspace:*",
         "@beep/identity": "workspace:*",
         "@beep/identity-next": "workspace:*",
