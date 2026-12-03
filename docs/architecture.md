@@ -1,5 +1,5 @@
 ---
-type: Architecture Overview
+type: Guide
 title: Architecture in four diagrams
 description: The stored data model, one row through the import, one import through its steps, and how the layers depend on each other, as Mermaid diagrams read from the code.
 tags: [architecture, data-model, import]
