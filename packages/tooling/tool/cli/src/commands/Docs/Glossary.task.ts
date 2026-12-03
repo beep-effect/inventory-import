@@ -27,6 +27,7 @@ import { Corpus } from "./Corpus.service.ts"
 import { TermFrontmatter, isTermFile } from "./DocumentType.schema.ts"
 import type { GlossaryEntry } from "./Glossary.rules.ts"
 import { generatedGlossary, glossaryHeader, glossaryPage, tradeEntries, tradeTermFile } from "./Glossary.rules.ts"
+import { resolveDefinitions } from "./Vocabulary.task.ts"
 
 const page = "docs/glossary.md"
 const receipt = "goals/terms/history/2026-12-03-glossary-sweep.md"
@@ -55,12 +56,12 @@ const problem: {
 const readTerms = Effect.fn("Glossary.readTerms")(function* (): Effect.fn.Return<
   ReadonlyArray<GlossaryEntry>,
   RepoError,
-  Corpus
+  Corpus | Repo
 > {
   const graph = yield* (yield* Corpus).graph
   const unread = A.findFirst(graph.unread, (doc) => Str.startsWith("docs/terms/")(doc.path))
   if (O.isSome(unread)) return yield* problem(unread.value.path, unread.value.reason)
-  const terms: Array<GlossaryEntry> = []
+  const terms: Array<Omit<GlossaryEntry, "description">> = []
   for (const doc of HashMap.values(graph.documents)) {
     if (!isTermFile(doc.path)) continue
     if (!Frontmatter.guards.Mapping(doc.frontmatter)) return yield* problem(doc.path, "expected term frontmatter")
@@ -77,7 +78,7 @@ const readTerms = Effect.fn("Glossary.readTerms")(function* (): Effect.fn.Return
     if (term.broader !== undefined && !A.some(terms, (other) => "terms/" + other.slug === term.broader))
       return yield* problem("docs/terms/" + slug + ".md", "missing broader term " + term.broader)
   }
-  return terms
+  return yield* resolveDefinitions(terms)
 })
 
 const originalOnMain = Effect.fn("Glossary.originalOnMain")(function* (): Effect.fn.Return<

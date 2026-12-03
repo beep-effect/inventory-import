@@ -117,7 +117,9 @@ copied tests included, with no override.
   decision-pointers law.
 - **A generated glossary matches its term files.** Run
   `bun run beep docs glossary --write` after changing a term. The migration command accepts the reviewed
-  hand-written glossary and preserves each entry’s label, definition, section and mistake.
+  hand-written glossary and preserves each entry’s label, definition, section and mistake. A term defines itself
+  with `description` or cites an exact ERP entry name with `vocabulary`. The glossary reads the cited definition from
+  `bun run beep ontology definitions`.
 - **A new decision says who chose** (Benjamin, 2026-12-03,
   `explorations/knowledge-format/decisions/2026-12-03-who-chose-is-fields-on-a-new-decision.md` and
   `2026-12-03-the-who-chose-fields.md`; goals/decisions-frozen, step 2; `docs:check`): a decision file `main` does not

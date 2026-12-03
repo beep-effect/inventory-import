@@ -19,6 +19,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
@@ -104,7 +105,10 @@ const passing: Tree = {
  * `docs commands --write` and `docs map --write`, then `docs check` after `then` wrote its files: whether the check
  * passed and what it printed.
  */
-const runCommand = (command: string) => (then: Readonly<Record<string, string | ((page: string) => string)>>) =>
+type CommandRequest = string | { readonly command: string; readonly writeGlossary: true }
+type FileChanges = Readonly<Record<string, string | ((page: string) => string)>>
+
+const runCommand = (request: CommandRequest) => (then: FileChanges) =>
   inTree(
     passing,
     Effect.gen(function* () {
@@ -143,10 +147,16 @@ const runCommand = (command: string) => (then: Readonly<Record<string, string | 
         },
         { concurrency: 1, discard: true }
       )
+      const command = typeof request === "string" ? request : request.command
+      const writeGlossary = typeof request !== "string" && request.writeGlossary
+      if (writeGlossary) yield* cli(["docs", "glossary", "--write"])
+      const glossary = writeGlossary ? yield* repo.text(repo.join(repo.root, "docs/glossary.md")) : ""
       const mark = yield* consoleMark
-      const passed = yield* Effect.isSuccess(cli(["docs", command]))
+      const result = yield* Effect.result(cli(["docs", command]))
+      const passed = Result.isSuccess(result)
+      const failure = Result.isFailure(result) ? String(result.failure) : ""
       const [outs, errs] = yield* linesSince(mark)
-      return { passed, out: A.map(outs, String), err: A.map(errs, String) }
+      return { passed, failure, glossary, out: A.map(outs, String), err: A.map(errs, String) }
     })
   )
 
@@ -164,6 +174,35 @@ describe("docs check, whole", () => {
     Effect.map(run({ "docs/glossary.md": (page) => page + "Extra.\n" }), ({ passed, err }) => {
       expect(passed).toBe(false)
       expect(A.join(err, "\n")).toContain("docs/glossary.md is stale")
+    })
+  )
+
+  it.effect(
+    "renders a vocabulary definition and refuses an unknown name or a second definition",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunError> {
+      const path = "docs/terms/sample.md"
+      const term = (fields: string) => "---\ntype: Term\ntitle: Sample\nsection: Fixture\n" + fields + "---\n"
+      const ontology = {
+        "packages/ontology/src/bin.main.ts":
+          'console.log(JSON.stringify({ Member: "Definition from the fixture vocabulary." }))'
+      }
+      const good = yield* runCommand({ command: "check", writeGlossary: true })({
+        ...ontology,
+        [path]: term("vocabulary: Member\n")
+      })
+      expect(good.passed).toBe(true)
+      expect(good.glossary).toContain("**[Sample](terms/sample.md)**: Definition from the fixture vocabulary.")
+      const unknown = yield* run({ ...ontology, [path]: term("vocabulary: member\n") })
+      expect(unknown.passed).toBe(false)
+      expect(unknown.failure).toContain(path + " names unknown vocabulary entry member")
+      const duplicate = yield* run({
+        ...ontology,
+        [path]: term("description: Another definition.\nvocabulary: Member\n")
+      })
+      expect(duplicate.passed).toBe(false)
+      expect(A.join(duplicate.err, "\n")).toContain(
+        path + ":6 must carry exactly one of `description` and `vocabulary`"
+      )
     })
   )
 
@@ -271,7 +310,8 @@ describe("docs check, whole", () => {
           "docs/terms/absent.md:6  broader: terms/gone — no such term at docs/terms/gone.md; takes Term"
         )
         expect(err).toContain("docs/terms/wrong.md:6  broader: goals/g — names a Goal; takes Term")
-        for (const key of ["title", "description"]) expect(A.join(err, "\n")).toContain(`is a Term with no \`${key}\``)
+        expect(A.join(err, "\n")).toContain("is a Term with no `title`")
+        expect(A.join(err, "\n")).toContain("must carry exactly one of `description` and `vocabulary`")
       }
     )
   })

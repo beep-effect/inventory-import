@@ -124,6 +124,7 @@ export const TypeFinding = S.TaggedUnion({
     line: lineKey,
     written: S.NonEmptyString.pipe(S.annotateKey({ description: "The `type` the document gives" }))
   },
+  TermDefinition: { file: fileKey, line: lineKey },
   MisplacedTerm: { file: fileKey, line: lineKey },
   UndeclaredKey: {
     file: fileKey,
@@ -178,6 +179,14 @@ export declare namespace TypeFinding {
       readonly file: string
       readonly line: number
       readonly written: string
+    }
+  }
+  export type TermDefinition = Extract<TypeFinding, { readonly _tag: "TermDefinition" }>
+  export namespace TermDefinition {
+    export interface Encoded {
+      readonly _tag: "TermDefinition"
+      readonly file: string
+      readonly line: number
     }
   }
   export type MisplacedTerm = Extract<TypeFinding, { readonly _tag: "MisplacedTerm" }>
@@ -242,6 +251,7 @@ export declare namespace TypeFinding {
     }
   }
   export type Encoded =
+    | TermDefinition.Encoded
     | MisplacedTerm.Encoded
     | UnknownType.Encoded
     | UndeclaredKey.Encoded
@@ -270,6 +280,8 @@ const ticked = (keys: A.NonEmptyReadonlyArray<string>): A.NonEmptyReadonlyArray<
  * @category rendering
  */
 export const typeSentence: (finding: TypeFinding) => Line = TypeFinding.match({
+  TermDefinition: ({ file, line }) =>
+    fail(`${file}:${line} must carry exactly one of \`description\` and \`vocabulary\`.`),
   MisplacedTerm: ({ file, line }) =>
     fail(`${file}:${line} declares a Term. Give it an address of the form docs/terms/<slug>.md.`),
   UnknownType: ({ file, line, written }) =>
@@ -422,7 +434,16 @@ const documentFindings = (input: {
           })
         )
       })
-      return A.appendAll(undeclared, shapes)
+      const findings = A.appendAll(undeclared, shapes)
+      return type === "Term" && R.has(fields, "description") === R.has(fields, "vocabulary")
+        ? A.append(
+            findings,
+            TypeFinding.cases.TermDefinition.make({
+              file,
+              line: lineOf(R.has(fields, "vocabulary") ? "vocabulary" : "type")
+            })
+          )
+        : findings
     }
   })
 }
