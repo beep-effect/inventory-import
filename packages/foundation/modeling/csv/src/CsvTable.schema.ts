@@ -101,6 +101,28 @@ export declare namespace CsvRecord {
 export const isBlankRecord = (record: CsvRecord): boolean => record.length === 1 && Str.isEmpty(record[0])
 
 /**
+ * One row of the header view: the first record's headings as keys, each mapped to that row's cell text, own
+ * properties only (a heading named `__proto__` is data). The decoded side of `Csv.recordsFromString`.
+ *
+ * @category schemas
+ */
+export const CsvHeaderRow = S.Record(S.String, S.String).pipe(
+  $I.annoteSchema("CsvHeaderRow", { description: "One row keyed by the first record's headings" })
+)
+
+/**
+ * Runtime type of {@link CsvHeaderRow}.
+ *
+ * @category models
+ */
+export type CsvHeaderRow = typeof CsvHeaderRow.Type
+
+/** `CsvHeaderRow` on the wire. */
+export declare namespace CsvHeaderRow {
+  export type Encoded = { readonly [heading: string]: string }
+}
+
+/**
  * The records of a CSV file in file order: the canonical decoded side of every codec.
  *
  * **Example** (A table and its width)
