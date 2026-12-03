@@ -12,6 +12,7 @@
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json",
+    "encoded:write": "beep-cli laws encoded --write --package .",
     "lint": "oxlint --quiet src"
   },
   "beep": {

@@ -8,6 +8,7 @@
   "sideEffects": [],
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
+    "encoded:write": "beep-cli laws encoded --write --package .",
     "lint": "oxlint --quiet test",
     "mutants": "beep-cli mutants patches",
     "test": "vitest run"

@@ -4,9 +4,11 @@
  * `export declare namespace X { export type Encoded = … }` or `export interface Encoded { … }`, holds a generated
  * `test/Encoded.types.test.ts` that compares each one with the schema's own encoded type, so one that drifts fails
  * the package's type-check. `laws encoded --write` writes the files and removes one a package no longer needs; git
- * ignores them, and turbo's `//#encoded:write` runs it before every package's type-check and tests, so the
- * type-check is the drift's one gate (goals/merge-conflicts, step 3: a committed file renumbered its imports on every
- * new module, and conflicted). Without `--write` it says which file is missing, stale or not needed.
+ * ignores them, and each package's turbo task `encoded:write` runs `laws encoded --write --package .` before its own
+ * type-check, tests and build, so the type-check is the drift's one gate (goals/merge-conflicts, step 3: a committed
+ * file renumbered its imports on every new module, and conflicted). The task is each package's own, so a package's
+ * hash changes only with its own files (goals/ci-cache, step 7). Without `--write` it says which file is missing,
+ * stale or not needed.
  *
  * What it does not read is what the shapes laws leave out (`shapesLeftOut`), the kit's hashed files among it.
  *
@@ -38,6 +40,12 @@ const $I = $RepoCliId.create("commands/Laws/Encoded.check")
 
 /** The generated file's path in its package. */
 export const encodedTestFile = "test/Encoded.types.test.ts"
+
+/**
+ * Each package's `encoded:write` script: its turbo task, which its check, tests and build wait for (goals/ci-cache,
+ * step 7). `config-sync` writes it into a package that has none.
+ */
+export const encodedWriteScript = "beep-cli laws encoded --write --package ."
 
 /**
  * The drift test as `bun run format` leaves it: the repository's own oxfmt, given the text on its standard input
@@ -104,6 +112,9 @@ export const EncodedFinding = S.TaggedUnion({
   },
   Unlisted: {
     why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
+  },
+  NoPackage: {
+    folder: S.String.pipe(S.annotateKey({ description: "The folder asked for, from the root, that holds no package" }))
   }
 }).pipe($I.annoteSchema("EncodedFinding", { description: "Whether each package's Encoded drift test is current" }))
 
@@ -125,6 +136,7 @@ export declare namespace EncodedFinding {
     | { readonly _tag: "Wrote"; readonly file: string }
     | { readonly _tag: "Stale"; readonly file: string; readonly reason: StaleReason.Encoded }
     | { readonly _tag: "Unlisted"; readonly why: string }
+    | { readonly _tag: "NoPackage"; readonly folder: string }
 }
 
 /**
@@ -140,8 +152,35 @@ export const encodedSentence: (finding: EncodedFinding) => Line = EncodedFinding
   Wrote: ({ file }) => out(`encoded:write wrote ${file}`),
   Stale: ({ file, reason }) =>
     err(`encoded FAIL  ${file}  ${staleWords(reason)}; run bun run beep laws encoded --write`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`)
+  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+  NoPackage: ({ folder }) => err(`encoded FAIL  ${folder} holds no package, so no drift test was checked`)
 })
+
+/**
+ * What one run of `laws encoded` is asked: whether to write, and the one package to look at, or every package.
+ *
+ * @category schemas
+ */
+export class EncodedRun extends S.Opaque<EncodedRun, { readonly brand: unique symbol }>()(
+  S.Struct({
+    write: S.Boolean.pipe(
+      S.annotateKey({ description: "Write each drift test that is missing or stale, and remove one not needed" })
+    ),
+    only: S.Option(S.String).pipe(
+      S.annotateKey({
+        description: "The one package's folder, from where the command is run; none reads every package"
+      })
+    )
+  }).pipe($I.annoteSchema("EncodedRun", { description: "What one run of laws encoded is asked" }))
+) {}
+
+/** The encoded value of `EncodedRun`, written out. */
+export declare namespace EncodedRun {
+  export interface Encoded {
+    readonly write: boolean
+    readonly only: O.Option<string>
+  }
+}
 
 /** One source file's written-out schemas: its path from its package's folder, what the test imports it by. */
 interface Written {
@@ -199,15 +238,18 @@ export const driftTest = (written: ReadonlyArray<Written>): O.Option<string> => 
 const isSource = (file: string): boolean => O.isSome(Str.match(/\.tsx?$/)(file)) && !Str.endsWith(".d.ts")(file)
 
 /**
- * Runs the law over every package git would commit: `write` writes each drift test that is missing or stale and
- * removes one no longer needed.
+ * Runs the law over every package git would commit, or over the one `only` names: `write` writes each drift test that
+ * is missing or stale and removes one no longer needed.
  *
  * @category rules
  */
 export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
-  write: boolean
+  run: EncodedRun
 ): Effect.fn.Return<ReadonlyArray<EncodedFinding>, RepoError, Repo> {
   const repo = yield* Repo
+  const write = run.write
+  // The one package asked for, as a folder from the root.
+  const only = O.map(run.only, (folder) => repo.relative(repo.resolve(folder), repo.root))
   const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
   if (git.code !== 0) {
     const why = yield* readLine(git.stderr)
@@ -219,7 +261,7 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
     entries,
     (file) => !A.some(shapesLeftOut, (path) => Str.startsWith(path)(file)) && !A.contains(hashed, file)
   )
-  const packages = A.sort(
+  const everyPackage = A.sort(
     A.flatMap(tracked, (file) =>
       file === "package.json" || !Str.endsWith("/package.json")(file)
         ? []
@@ -227,9 +269,14 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
     ),
     Order.String
   )
+  if (O.isSome(only) && !A.contains(everyPackage, only.value)) {
+    return [EncodedFinding.cases.NoPackage.make({ folder: only.value })]
+  }
+  // The packages this run writes or checks: the one asked for, or all of them.
+  const packages = O.match(only, { onNone: () => everyPackage, onSome: A.of })
   // A file belongs to the deepest package whose folder holds it.
   const ownerOf = (file: string): O.Option<string> =>
-    A.last(A.filter(packages, (folder) => Str.startsWith(`${folder}/`)(file)))
+    A.last(A.filter(everyPackage, (folder) => Str.startsWith(`${folder}/`)(file)))
   // What each package exports: a test imports an exported file by the package's name (imports.md, IM-4).
   const workspaces = yield* repo.workspaces
   const owners = A.flatMap(workspaces, (workspace) =>

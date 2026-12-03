@@ -362,27 +362,6 @@
       ],
       "outputs": []
     },
-    // Writes each package's drift test of its written-out Encoded types (`beep laws encoded --write`), and removes one
-    // a package no longer needs. Git ignores the files (goals/merge-conflicts, step 3): every package's `check` and
-    // `test` wait for this task, and its outputs are the files, so a replay puts them back. What a package exports
-    // (its package.json) names the import a test writes, and oxfmt orders the imports, so both are inputs.
-    "//#encoded:write": {
-      "inputs": [
-        ".gitignore",
-        ".oxfmtrc.json",
-        "bun.lock",
-        "**/package.json",
-        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
-        "!**/test/Encoded.types.test.ts",
-        "!**/node_modules/**",
-        "!apps/**/{dist,.wrangler,.turbo}/**",
-        "!packages/**/{dist,.turbo}/**",
-        "!.claude/worktrees/**",
-        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "packages/tooling/tool/cli/src/**"
-      ],
-      "outputs": ["{apps,packages}/**/test/Encoded.types.test.ts", "!**/node_modules/**"]
-    },
     // Every prop named on<X> is a function, never an atom (`beep laws event-props`), but in the files its ledger names:
     // every code file under apps/ and packages/ is an input, with its ledger and the law's own source.
     "//#event-props:check": {
@@ -1190,10 +1169,10 @@
     // never part of the result turbo stores and may share. `test/TurboCache.test.ts` of the CLI holds these lines.
     // What the build reads from the environment is in its hash: which of wrangler's environments it builds for, the
     // bundle report's switch, and the mark Alchemy sets when it runs the build itself.
-    // Its `tsc -b` type-checks the tests too, so like `check` it waits for `//#encoded:write`: the drift tests are
-    // git-ignored, and one left by another branch would otherwise be checked as it stands.
+    // Its `tsc -b` type-checks the tests too, so like `check` it waits for the package's `encoded:write`: the drift
+    // test is git-ignored, and one left by another branch would otherwise be checked as it stands.
     "build": {
-      "dependsOn": ["transit", "//#encoded:write"],
+      "dependsOn": ["transit", "encoded:write"],
       "env": ["CLOUDFLARE_ENV", "BUNDLE_REPORT", "ALCHEMY_CLOUDFLARE_VITE_INJECTED"],
       "outputs": ["dist/**", "!dist/**/.dev.vars", "!dist/**/.dev.vars.*", "!dist/**/.env", "!dist/**/.env.*"]
     },
@@ -1201,13 +1180,24 @@
     // A package's check may run the repository's own commands (quality strict, laws exports). Their source, and the
     // kit it is built on, reach the hash through the CLI's own `transit`, and nothing else does it: the root has no
     // dependency on the CLI, which would put its source into every task's hash, a proof's included (goals/ci-speed).
-    // It waits for each package's drift test of its written-out Encoded types (`//#encoded:write`, above), which git
+    // It waits for the package's drift test of its written-out Encoded types (`encoded:write`, below), which git
     // ignores: the type-check of that file is the drift's one gate (goals/merge-conflicts, step 3).
     "check": {
-      "dependsOn": ["transit", "@beep/repo-cli#transit", "//#encoded:write"],
+      "dependsOn": ["transit", "@beep/repo-cli#transit", "encoded:write"],
       "outputs": []
     },
     "dev": { "dependsOn": ["//#patches:installed"], "cache": false, "persistent": true },
+    // Writes the package's drift test of its written-out Encoded types (`beep laws encoded --write --package .`), or
+    // removes it when the package no longer needs one. Git ignores the file (goals/merge-conflicts, step 3); its
+    // `check`, `test` and `build` wait for this task, and its output is the file, so a replay puts it back. The task
+    // is the package's own (goals/ci-cache, step 7): it reads the package's files, including the package.json whose
+    // exports name the test's imports, the formatter's settings that order them, and the CLI that writes it, so a
+    // change elsewhere leaves its hash, and its package's, as they were.
+    "encoded:write": {
+      "dependsOn": ["//#patches:installed", "@beep/repo-cli#transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.oxfmtrc.json", "$TURBO_ROOT$/.gitignore"],
+      "outputs": ["test/Encoded.types.test.ts"]
+    },
     // The nightly's longer search of a whole model (`*.explore.test.ts`, the "explore" project): every short sequence
     // again, then thousands of walks on a seed taken from the day. Never cached: the same files are searched another
     // way each night. Only the nightly workflow runs it.
@@ -1239,9 +1229,9 @@
     // The fast tests. Their limits are the root's (vitest.shared.ts), which every
     // package's vitest.config.ts imports. `PROPERTY_RUNS` gives the longest properties fewer runs on a pull request
     // (vitest.shared.ts), so it is in the hash: a result made at one count is never replayed at the other.
-    // It too waits for `//#encoded:write`, so Vitest never collects a drift test while it is written.
+    // It too waits for the package's `encoded:write`, so Vitest never collects a drift test while it is written.
     "test": {
-      "dependsOn": ["transit", "//#encoded:write"],
+      "dependsOn": ["transit", "encoded:write"],
       "env": ["PROPERTY_RUNS"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
       "outputs": []
