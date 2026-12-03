@@ -54,7 +54,7 @@ import * as UndoRowStep from "./commands/UndoRowStep.command.ts"
  * It reads the import and the row the command names. The row's instance is keyed by the import's id and the row's, as
  * `<importId>/<row>`.
  *
- * @category decisions
+ * @category models
  * @since 0.0.0
  */
 export class Undoing extends Domain.Decision(

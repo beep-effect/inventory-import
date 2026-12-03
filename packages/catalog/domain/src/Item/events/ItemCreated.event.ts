@@ -22,7 +22,7 @@ import { ConfirmKey, Fields, SourcePart, SourceRow, Version } from "../ItemText.
  * `importId`, `confirm`, `row` and `part` are the item's origin, which the table keeps so a result can tell "created
  * by this import" from "was there". `createdBy` is a member's id, never a name.
  *
- * @category events
+ * @category models
  * @since 0.0.0
  */
 export class Event extends Domain.Event(
@@ -48,7 +48,7 @@ export class Event extends Domain.Event(
  * It does not read the state before: `CreateItem` records nothing on a stored item, so only an absent or a removed
  * one reaches it.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const evolve: {

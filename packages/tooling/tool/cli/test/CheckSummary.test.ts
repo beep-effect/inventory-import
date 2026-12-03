@@ -51,7 +51,7 @@ const record: {
 } = dual(3, (tasks: ReadonlyArray<TurboTask>, failed: number, attempted: number): string =>
   S.encodeResult(runJson)(
     TurboRun.make({
-      execution: TurboRunExecution.make({ exitCode: failed > 0 ? 1 : 0, attempted, failed }),
+      execution: TurboRunExecution.make({ exitCode: failed > 0 ? 1 : 0, attempted, failed, command: O.none() }),
       tasks
     })
   ).pipe(Result.getOrThrow)

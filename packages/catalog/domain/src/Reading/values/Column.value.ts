@@ -6,7 +6,11 @@
 
 import * as S from "effect/Schema"
 
-/** A column of the table, named by the header row. Columns are positions; two may share a name. */
+/**
+ * A column of the table, named by the header row. Columns are positions; two may share a name.
+ *
+ * @category models
+ */
 export class Column extends S.Opaque<Column, { readonly brand: unique symbol }>()(
   S.Struct({
     index: S.Int.annotateKey({ description: "Zero-based position among the table's columns." }),
@@ -23,7 +27,6 @@ export class Column extends S.Opaque<Column, { readonly brand: unique symbol }>(
     description: "A column of the table: where it is in the file, its header as found, and a unique label."
   })
 ) {}
-/** `Column` on the wire. */
 export declare namespace Column {
   export interface Encoded {
     readonly index: number

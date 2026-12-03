@@ -19,14 +19,7 @@ export const TakenBackJson = MatchTakeBack.pipe(S.Array, S.fromJsonString).annot
   identifier: "TakenBackJson",
   description: "Decisions taken back by a match, stored as JSON text."
 })
-/**
- * The decoded value of `TakenBackJson`.
- *
- * @category models
- * @since 0.0.0
- */
 export type TakenBackJson = typeof TakenBackJson.Type
-/** `TakenBackJson` as stored: its JSON text. */
 export declare namespace TakenBackJson {
   export type Encoded = string
 }

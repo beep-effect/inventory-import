@@ -15,7 +15,11 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { Upload } from "./values/Upload.value.ts"
 
-/** The hosted staging operation for a validated upload. */
+/**
+ * The hosted staging operation for a validated upload.
+ *
+ * @category services
+ */
 export interface StageUploadShape {
   /** Records staging under the upload id, then waits for the draft and its rows. */
   readonly stage: (input: {
@@ -25,7 +29,11 @@ export interface StageUploadShape {
   }) => Effect.Effect<void, Forbidden | UploadNotFound | StorageUnavailable>
 }
 
-/** The site's client of the catalog staging command. */
+/**
+ * The site's client of the catalog staging command.
+ *
+ * @category services
+ */
 export class StageUpload extends Context.Service<StageUpload, StageUploadShape>()(
   "@inventory/catalog-domain/Import/StageUpload.port/StageUpload"
 ) {}

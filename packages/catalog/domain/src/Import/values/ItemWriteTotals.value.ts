@@ -11,25 +11,30 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RowKey } from "../../values/RowKey.id.ts"
 
-/** Why a planned item write did not change the catalog. */
+/**
+ * Why a planned item write did not change the catalog.
+ *
+ * @category models
+ */
 export const ItemWriteSkipReason = LiteralKit(["changedSince", "alreadyThere"]).annotate({
   description: "The stored item changed, or another import had already created the item"
 })
-/** The skip reason on the event. */
 export type ItemWriteSkipReason = typeof ItemWriteSkipReason.Type
-/** A skip reason on the wire. */
 export declare namespace ItemWriteSkipReason {
   export type Encoded = "changedSince" | "alreadyThere"
 }
 
-/** A planned write whose outcome was different from the confirm's prediction. */
+/**
+ * A planned write whose outcome was different from the confirm's prediction.
+ *
+ * @category models
+ */
 export class ItemWriteSkip extends S.Opaque<ItemWriteSkip, { readonly brand: unique symbol }>()(
   S.Struct({ row: RowKey, why: ItemWriteSkipReason }).annotate({
     description: "A row skipped when a confirmed plan wrote its items"
   })
 ) {}
 
-/** The skipped row and its reason code on the wire. */
 export declare namespace ItemWriteSkip {
   export interface Encoded {
     readonly row: RowKey.Encoded
@@ -37,7 +42,11 @@ export declare namespace ItemWriteSkip {
   }
 }
 
-/** The results required to finish a confirm and account for its changed outcomes. */
+/**
+ * The results required to finish a confirm and account for its changed outcomes.
+ *
+ * @category models
+ */
 export class ItemWriteTotals extends S.Opaque<ItemWriteTotals, { readonly brand: unique symbol }>()(
   S.Struct({
     created: S.Natural.annotateKey({ description: "The number of new items created" }),
@@ -46,7 +55,6 @@ export class ItemWriteTotals extends S.Opaque<ItemWriteTotals, { readonly brand:
   }).annotate({ description: "The actual writes and skipped rows of a confirmed plan" })
 ) {}
 
-/** Item-write completion as stored on the event. */
 export declare namespace ItemWriteTotals {
   export interface Encoded {
     readonly created: number
@@ -55,7 +63,11 @@ export declare namespace ItemWriteTotals {
   }
 }
 
-/** How many planned creates and replacements did not land. */
+/**
+ * How many planned creates and replacements did not land.
+ *
+ * @category getters
+ */
 export const skippedWrites = (input: Pick<ItemWriteTotals, "skipped">) => {
   const alreadyThere = A.filter(input.skipped, (row) => row.why === "alreadyThere").length
   return { alreadyThere, changedSince: input.skipped.length - alreadyThere }

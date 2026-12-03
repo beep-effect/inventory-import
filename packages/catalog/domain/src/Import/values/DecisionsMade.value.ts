@@ -52,12 +52,6 @@ export class DecisionsMade extends S.Opaque<DecisionsMade, { readonly brand: uni
     ).pipe(S.annotateKey({ description: "Every act on a group of the import, in any order" }))
   }).annotate({ description: "Every decision of one import's review, with the matching it was made on" })
 ) {}
-/**
- * The encoded side of `DecisionsMade`: the same fields, each decision and patch encoded.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace DecisionsMade {
   export interface Encoded {
     readonly own: {

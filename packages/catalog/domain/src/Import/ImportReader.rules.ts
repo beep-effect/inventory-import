@@ -22,7 +22,7 @@ import * as ImportState from "./Import.state.ts"
 /**
  * What anybody outside the import's organization reads, and whoever names an import that was never staged.
  *
- * @category rules
+ * @category constructors
  * @since 0.0.0
  */
 export const notThere = ImportNotFound.make({ reason: NoImportThere })
@@ -30,8 +30,8 @@ export const notThere = ImportNotFound.make({ reason: NoImportThere })
 /**
  * The organization an import belongs to: none before a file was staged for it.
  *
+ * @category getters
  * @example organizationOf(stagedState) // O.some("org_prairie")
- * @category rules
  * @since 0.0.0
  */
 export const organizationOf = (state: ImportState.State): O.Option<string> =>
@@ -40,8 +40,8 @@ export const organizationOf = (state: ImportState.State): O.Option<string> =>
 /**
  * Whether the actor may read an import of that organization: the same organization, and still a member of it now.
  *
+ * @category predicates
  * @example mayRead({ organization: O.some("org_prairie"), actor, sessions }) // true for a member of org_prairie
- * @category rules
  * @since 0.0.0
  */
 export const mayRead = Effect.fn("ImportReader.mayRead")(function* (read: {

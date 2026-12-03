@@ -22,12 +22,6 @@ export class DraftStamp extends S.Opaque<DraftStamp, { readonly brand: unique sy
     at: Instant.pipe(S.annotateKey({ description: "When the confirm was recorded" }))
   }).annotate({ identifier: "DraftStamp", description: "Who confirmed an import and when" })
 ) {}
-/**
- * The encoded side of `DraftStamp`: the same fields, the moment as its text.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace DraftStamp {
   export interface Encoded {
     readonly by: string
@@ -46,19 +40,7 @@ export const DraftStampJson = S.fromJsonString(DraftStamp).annotate({
   identifier: "DraftStampJson",
   description: "Who confirmed an import and when, as the one JSON text the import row is read with"
 })
-/**
- * The decoded value of `DraftStampJson`.
- *
- * @category models
- * @since 0.0.0
- */
 export type DraftStampJson = typeof DraftStampJson.Type
-/**
- * `DraftStampJson` stored: its JSON text.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace DraftStampJson {
   export type Encoded = string
 }

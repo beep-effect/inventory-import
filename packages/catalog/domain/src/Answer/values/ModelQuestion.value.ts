@@ -8,10 +8,18 @@
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-/** The longest prompt a model is sent, in characters: the model service refuses a longer one. */
+/**
+ * The longest prompt a model is sent, in characters: the model service refuses a longer one.
+ *
+ * @category constants
+ */
 export const maxModelPrompt = 100_000
 
-/** One question for the model: what it is asked, under what name it is traced, and how long its answer may be. */
+/**
+ * One question for the model: what it is asked, under what name it is traced, and how long its answer may be.
+ *
+ * @category models
+ */
 export class ModelQuestion extends S.Opaque<ModelQuestion, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.check(S.isMinLength(1), S.isMaxLength(40)).pipe(
@@ -28,7 +36,6 @@ export class ModelQuestion extends S.Opaque<ModelQuestion, { readonly brand: uni
     )
   }).annotate({ identifier: "ModelQuestion", description: "One question for the model" })
 ) {}
-/** `ModelQuestion` on the wire. */
 export declare namespace ModelQuestion {
   export interface Encoded {
     readonly name: string

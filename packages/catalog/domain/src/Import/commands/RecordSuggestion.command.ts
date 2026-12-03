@@ -21,7 +21,7 @@ import * as SuggestionRecorded from "../events/SuggestionRecorded.event.ts"
  *
  * It names only the import: the suggestion itself is not recorded, only that one was asked for.
  *
- * @category commands
+ * @category models
  * @since 0.0.0
  */
 export class Command extends Domain.Command(
@@ -40,7 +40,7 @@ export class Command extends Domain.Command(
  * `maxRole` is viewer, in one condition, then `ImportNotFound` for an import never staged or another organization's,
  * then `NotOpen`. The event names the agent that acted for the person, and no agent when the person acted alone.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const decide = Effect.fn("Import.RecordSuggestion")(function* (

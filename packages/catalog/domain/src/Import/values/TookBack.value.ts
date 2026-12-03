@@ -9,14 +9,16 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-/** What a take-back's write did. */
+/**
+ * What a take-back's write did.
+ *
+ * @category models
+ */
 export const TookBackKind = LiteralKit(["tookBack", "nothingInForce"]).annotate({
   identifier: "TookBackKind",
   description: "Confirms were taken back, or none of those named was in force any more"
 })
-/** The decoded value of `TookBackKind`. */
 export type TookBackKind = typeof TookBackKind.Type
-/** `TookBackKind` on the wire. */
 export declare namespace TookBackKind {
   export type Encoded = "tookBack" | "nothingInForce"
 }
@@ -35,14 +37,16 @@ class NothingInForce extends S.Opaque<NothingInForce, { readonly brand: unique s
   })
 ) {}
 
-/** Whether a take-back's write reversed anything. */
+/**
+ * Whether a take-back's write reversed anything.
+ *
+ * @category models
+ */
 export const TookBack = TookBackKind.mapMembers(() => Tuple.make(TakenBack, NothingInForce)).pipe(
   S.annotate({ identifier: "TookBack", description: "Whether a take-back's write reversed anything" }),
   S.toTaggedUnion("kind")
 )
-/** The decoded value of `TookBack`. */
 export type TookBack = typeof TookBack.Type
-/** `TookBack` on the wire. */
 export declare namespace TookBack {
   export type Encoded = { readonly kind: "tookBack" } | { readonly kind: "nothingInForce" }
 }

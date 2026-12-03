@@ -21,12 +21,6 @@ export class DraftUploadActivity extends S.Opaque<DraftUploadActivity, { readonl
     detail: S.String.pipe(S.annotateKey({ description: "The staged file name and row count shown in Activity" }))
   }).annotate({ description: "The Activity line for a staged upload" })
 ) {}
-/**
- * The encoded side of `DraftUploadActivity`: the same fields.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace DraftUploadActivity {
   export interface Encoded {
     readonly kind: "upload"

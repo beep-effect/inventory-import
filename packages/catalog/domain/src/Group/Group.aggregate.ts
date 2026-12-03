@@ -41,7 +41,7 @@ import * as GroupUndone from "./events/GroupUndone.event.ts"
  * record on it (`DecidingGroup` and `UndoingGroup`): an aggregate's rule may read only what its own commands'
  * middleware provides.
  *
- * @category aggregates
+ * @category models
  * @since 0.0.0
  */
 export class Group extends Domain.Aggregate(

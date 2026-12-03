@@ -30,12 +30,6 @@ export class HeldByImport extends S.Opaque<HeldByImport, { readonly brand: uniqu
     })
   }).annotate({ description: "What one import's confirms wrote that a take-back can still reach" })
 ) {}
-/**
- * The encoded side of `HeldByImport`.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace HeldByImport {
   export interface Encoded {
     readonly created: ReadonlyArray<ItemRow.Encoded>

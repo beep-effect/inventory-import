@@ -28,6 +28,7 @@ import { SpreadsheetTable } from "../values/SpreadsheetTable.value.ts"
 // Built unchecked, as the plain objects these were before their schemas became Opaque classes: a value past a bound
 // is not thrown here, and reaches the checks it reached before.
 const unchecked = { disableChecks: true } as const
+/** @category getters */
 export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedTable => {
   const { table } = input
   // Staged before `stagingProblem` reads it, so its bounds are that check's to refuse, in words.
@@ -131,6 +132,7 @@ const isFormatNote = (note: { readonly kind: string }): boolean => NoteKind.is.f
  * the reader asks before anything is sent, the server asks again when an upload begins (before any row arrives) and
  * once more when it finishes, and the words are the same wherever it is refused.
  *
+ * @category getters
  * @example stagingProblem({ fileName: "items.csv", rowCount: 50001, columnCount: 10 })
  * // O.some of the problem '"items.csv" has 50001 rows. Up to 50000 can be imported at a time.'
  */
@@ -154,6 +156,7 @@ export const stagingProblem = (input: {
  * with data); an information Note says how the file was read and stays behind the Activity button. Benjamin's
  * decision "where a reader's warning shows": the rows' outcomes and counts are not changed by a warning.
  *
+ * @category getters
  * @example readerWarnings({ notes: [{ kind: "delimiter", level: "info", message: "Columns are separated by tabs.", rows: [] }] }) // []
  */
 export const readerWarnings = (table: Pick<StagedTable, "notes">): ReadonlyArray<StagedTable["notes"][number]> =>

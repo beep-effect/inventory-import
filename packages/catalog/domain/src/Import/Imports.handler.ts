@@ -364,6 +364,8 @@ const withUnsaved: {
 /**
  * What each endpoint of the imports group does: staging, reading and confirming an import. The ports are resolved once,
  * when the group is built; an endpoint then needs only the actor.
+ *
+ * @category programs
  */
 export const importsEndpoints = Effect.gen(function* () {
   const imports = yield* ImportStore

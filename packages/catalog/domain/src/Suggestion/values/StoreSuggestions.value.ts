@@ -10,7 +10,11 @@ import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Sugges
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Activity } from "@inventory/kernel/Activity"
 
-/** New suggestions for one import and the audit line of the request that made them: stored together or not at all. */
+/**
+ * New suggestions for one import and the audit line of the request that made them: stored together or not at all.
+ *
+ * @category models
+ */
 export class StoreSuggestions extends S.Opaque<StoreSuggestions, { readonly brand: unique symbol }>()(
   S.Struct({
     draft: ImportId,
@@ -20,7 +24,6 @@ export class StoreSuggestions extends S.Opaque<StoreSuggestions, { readonly bran
     audit: Activity.pipe(S.annotateKey({ description: '"Asked for suggestions", written in the same batch' }))
   }).annotate({ identifier: "StoreSuggestions", description: "New suggestions for an import, with their audit line" })
 ) {}
-/** `StoreSuggestions` on the wire. */
 export declare namespace StoreSuggestions {
   export interface Encoded {
     readonly draft: string

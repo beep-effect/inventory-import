@@ -37,7 +37,7 @@ the vendored kit's files.
 
 ## Acceptance
 
-- [ ] The thirteen categories are placed by hand on every export of `packages/catalog/domain`, and the decision
+- [x] The thirteen categories are placed by hand on every export of `packages/catalog/domain`, and the decision
       tests of `getters`, `converting` and `constructors` are rewritten from what was found; a value that had to be
       added or split has its decision file.
 - [ ] `docs/standards/documentation.md` states each rule with its check and is listed in
@@ -72,6 +72,7 @@ prints them. The ones this goal builds on:
 - [@since and @stability wait](../../explorations/documentation/decisions/2026-12-03-since-and-stability-wait-for-a-versioned-package.md)
 - [a category is the role](../../explorations/documentation/decisions/2026-12-03-a-category-is-the-role-and-kind-and-form-are-generated.md)
 - [the category list](../../explorations/documentation/decisions/2026-12-03-the-category-list-is-thirteen-values.md)
+- [the tests of getters, converting and constructors](../../explorations/documentation/decisions/2026-12-03-the-tests-of-getters-converting-and-constructors.md)
 - [one record per shape](../../explorations/documentation/decisions/2026-12-03-a-shape-is-one-record-and-every-export-has-a-category.md)
 - [no provenance, one checked pointer](../../explorations/documentation/decisions/2026-12-03-a-comment-carries-no-provenance-but-one-checked-pointer.md)
 - [no path in a comment](../../explorations/documentation/decisions/2026-12-03-no-path-in-a-comment-code-is-named-or-linked.md)

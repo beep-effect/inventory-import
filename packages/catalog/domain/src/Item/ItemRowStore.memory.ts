@@ -47,7 +47,6 @@ export class ItemRowsState extends S.Opaque<ItemRowsState, { readonly brand: uni
     marks: S.HashSet(WritePlace).pipe(S.withConstructorDefault(Effect.sync(HashSet.empty)))
   }).annotate({ identifier: "ItemRowsState", description: "The item projection's in-memory records and write marks." })
 ) {}
-/** The item projection state on the wire. */
 export declare namespace ItemRowsState {
   export interface Encoded {
     readonly rows: HashMap.HashMap<ItemInstance.Encoded, ItemRow.Encoded>
@@ -115,7 +114,7 @@ const applied: {
 /**
  * One write, made once: a write whose place is marked leaves the state as it is, and any other is made and marked.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const writeOnce: {
@@ -131,7 +130,7 @@ export const writeOnce: {
  * The version each of `items` is on in one organization, read from the rows as the D1 store's `SELECT` reads them:
  * an item with no row of that organization is left out.
  *
- * @category behavior
+ * @category getters
  * @since 0.0.0
  */
 export const versionsIn: {

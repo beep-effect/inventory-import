@@ -33,12 +33,15 @@ import { DateField } from "../values/DateField.value.ts"
 import { RowItem } from "../values/RowItem.value.ts"
 import { RowPart } from "../values/RowPart.value.ts"
 
+/** @category getters */
 export const preferredOf = (vendors: ReadonlyArray<Vendor>): ReadonlyArray<Vendor> =>
   A.filter(vendors, (vendor) => vendor.isPreferred)
 
 /**
  * One value for each field of an item, worked out field by field in the order the screens list them (`fieldLabels` is
  * written in that order, which the contract's `CatalogContract.test.ts` holds).
+ *
+ * @category constructors
  */
 export const ofEachField = <V>(of: (field: Field) => V): Record<Field, V> =>
   R.map(fieldLabels, (_label, field) => of(field))
@@ -53,9 +56,14 @@ class FileRowSchema extends S.Opaque<FileRowSchema, { readonly brand: unique sym
     file: S.Record(Field, S.String)
   }).annotate({ identifier: "FileRow", description: "One item read from the file before decisions." })
 ) {}
+/** @category models */
 export type FileRow = FileRowSchema
 
-/** What the review knows about the file before any decision: the items by field, and counts to quote as evidence. */
+/**
+ * What the review knows about the file before any decision: the items by field, and counts to quote as evidence.
+ *
+ * @category models
+ */
 export type Context = {
   readonly mapping: ReadonlyArray<ColumnMatch>
   readonly rows: ReadonlyArray<FileRow>
@@ -78,6 +86,7 @@ export type Context = {
   readonly suggestions: ReadonlyArray<Suggestion>
 }
 
+/** @category getters */
 export const makeContext = (input: {
   readonly table: StagedTable
   readonly choices: ReadonlyArray<MappingChoice>

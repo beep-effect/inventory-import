@@ -54,7 +54,7 @@ import { TakeBackPreviewRead } from "./values/TakeBackPreviewRead.value.ts"
  * `NotPermitted` is declared and never answered today: every role may read an import, as with `ImportReview`. It is
  * here so that a role rule on this read, if Benjamin makes one, changes no client's contract.
  *
- * @category queries
+ * @category models
  * @since 0.0.0
  */
 export class TakeBackPreview extends Domain.Query(

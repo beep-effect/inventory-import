@@ -52,9 +52,9 @@ const readIn: {
  * field left unmatched where its heading would give it a column reads as a choice of none, so `review` reads none, as
  * the events say; a field unmatched with no heading to give it one is no choice.
  *
+ * @category getters
  * @example choicesAt({ head, columnsAt })
  * // [{ field: "uom", column: O.some(5), by: "person", at: 1 }]
- * @category rules
  * @since 0.0.0
  */
 export const choicesAt = (input: {

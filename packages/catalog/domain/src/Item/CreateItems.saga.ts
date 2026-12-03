@@ -60,7 +60,11 @@ type WriteOutcome = typeof WriteOutcome.Type
 const pieceResult = S.Array(WriteOutcome)
 const byPlace = Order.mapInput(Order.Number, ([place]: readonly [number, unknown]) => place)
 
-/** The work for one confirm, with an execution key scoped by organization and confirm id. */
+/**
+ * The work for one confirm, with an execution key scoped by organization and confirm id.
+ *
+ * @category models
+ */
 export class CreateItems extends Domain.Saga(
   "CreateItems",
   {
@@ -76,7 +80,11 @@ export class CreateItems extends Domain.Saga(
   { description: "Write the accepted confirm's items and mark the import's item writes complete" }
 ) {}
 
-/** Create ready rows and mark completion after their receipts have committed. */
+/**
+ * Create ready rows and mark completion after their receipts have committed.
+ *
+ * @category layers
+ */
 export const CreateItemsLive = CreateItems.toLayer(
   Effect.gen(function* () {
     const imports = yield* Import

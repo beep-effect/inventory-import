@@ -24,7 +24,7 @@ import * as RowState from "../Row.state.ts"
  * It says by whom the row was decided, in which step, as which change of its import, with which flags and on which
  * matching.
  *
- * @category events
+ * @category models
  * @since 0.0.0
  */
 export class Event extends Domain.Event(
@@ -77,7 +77,7 @@ export class Event extends Domain.Event(
  * RowState.guards.Decided(second) && second.under.by // => "ana"
  * ```
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const evolve: {

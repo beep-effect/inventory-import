@@ -10,7 +10,11 @@ import { Below } from "../../values/Below.value.ts"
 import { Level } from "../../values/Level.value.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
 
-/** The level that goes under the restored decision and the history sealed below it. */
+/**
+ * The level that goes under the restored decision and the history sealed below it.
+ *
+ * @category models
+ */
 export class UndoLevel extends S.Opaque<UndoLevel, { readonly brand: unique symbol }>()(
   S.Struct({
     row: RowKey.annotateKey({ description: "The row the step decided" }),
@@ -19,7 +23,6 @@ export class UndoLevel extends S.Opaque<UndoLevel, { readonly brand: unique symb
   }).annotate({ description: "The history to bring to an undo of a row's decision" })
 ) {}
 
-/** The row's undo history on the wire. */
 export declare namespace UndoLevel {
   export interface Encoded {
     readonly row: string

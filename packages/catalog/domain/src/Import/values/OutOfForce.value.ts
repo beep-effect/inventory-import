@@ -32,12 +32,6 @@ export class OutOfForce extends S.Opaque<OutOfForce, { readonly brand: unique sy
     )
   }).annotate({ description: "What the matches of one import put out of force" })
 ) {}
-/**
- * The encoded side of `OutOfForce`: each row's decision and each part, encoded.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace OutOfForce {
   export interface Encoded {
     readonly reads: { readonly [row: string]: RowDecisionFlags.Encoded }

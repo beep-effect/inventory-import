@@ -25,9 +25,9 @@ import { StoredResult } from "./values/StoredResult.value.ts"
  * The Result step's numbers from what is stored: no confirm, a confirm being written with no count, or each count the
  * rows of its outcome.
  *
+ * @category getters
  * @example resultCountsOf(NotConfirmedResult.make({})) // notConfirmed
  *
- * @category rules
  * @since 0.0.0
  */
 export const resultCountsOf = (latest: StoredResult): ResultCounts =>
@@ -58,9 +58,9 @@ const cursorOf = S.decodeUnknownOption(Cursor)
  * next row; `null` on the last page. A cursor this query never handed out reads as past the end: an empty last page,
  * never the rows again from the start.
  *
+ * @category getters
  * @example outcomesPageOf({ rows, after: undefined, take: 2 }) // the first two rows, cursor "2" when there are more
  *
- * @category rules
  * @since 0.0.0
  */
 export const outcomesPageOf = (asked: {
@@ -85,7 +85,7 @@ export const outcomesPageOf = (asked: {
 /**
  * What the result says of one stored outcome: a part of 0 is a row that is one item, which the answer leaves out.
  *
- * @category rules
+ * @category getters
  * @since 0.0.0
  */
 export const rowOutcomeOf = (row: BatchOutcome): RowOutcome =>

@@ -17,7 +17,7 @@ import * as GroupState from "../Group.state.ts"
  *
  * `change` is the change of its import that took the act back.
  *
- * @category events
+ * @category models
  * @since 0.0.0
  */
 export class Event extends Domain.Event(
@@ -59,7 +59,7 @@ export class Event extends Domain.Event(
  * GroupState.guards.Decided(undone) && undone.rows // => '["row-1","row-2"]'
  * ```
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const evolve: {

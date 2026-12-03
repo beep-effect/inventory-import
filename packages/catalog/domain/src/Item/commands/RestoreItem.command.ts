@@ -34,19 +34,7 @@ import * as ItemRestored from "../events/ItemRestored.event.ts"
 export const Outcome = LiteralKit(["Restored", "Kept"]).annotate({
   description: "Whether the restore put the record back, or kept the item as it is"
 })
-/**
- * The decoded value of `Outcome`.
- *
- * @category models
- * @since 0.0.0
- */
 export type Outcome = typeof Outcome.Type
-/**
- * The encoded side of `Outcome`: the same two words.
- *
- * @category models
- * @since 0.0.0
- */
 export declare namespace Outcome {
   export type Encoded = "Restored" | "Kept"
 }
@@ -59,7 +47,7 @@ export declare namespace Outcome {
  * and answers `Kept`, so the take-back names the item and still restores the others. A refusal would be decided again
  * on a resend.
  *
- * @category commands
+ * @category models
  * @since 0.0.0
  */
 export class Command extends Domain.Command(
@@ -91,7 +79,7 @@ export class Command extends Domain.Command(
  * `ItemNotFound` for a key that names another organization than the sender's, or an item another organization
  * holds.
  *
- * @category behavior
+ * @category combinators
  * @since 0.0.0
  */
 export const decide: {
@@ -122,7 +110,7 @@ export const decide: {
 /**
  * What the restore answers, from what it recorded: `Restored`, or `Kept` when it recorded nothing.
  *
- * @category behavior
+ * @category getters
  * @since 0.0.0
  */
 export const reply: {
