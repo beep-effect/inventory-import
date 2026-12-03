@@ -20,7 +20,6 @@ import type { Pending } from "@beep/d1/D1"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
@@ -35,19 +34,11 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 
 import type { ImportStoreKit, ItemsGuard } from "./importKit.ts"
+import { ListName, listCodecs } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
 import { Acting } from "./importRows.ts"
-import { piece } from "./pieces.ts"
 import { storageRefused } from "./storage.ts"
 import { wholeSuggestion } from "./suggestionRows.ts"
-
-const ListName = LiteralKit(["sets", "clears", "keys", "items", "created", "suggestions"]).pipe(
-  S.annotate({
-    identifier: "@beep/inventory/catalog/host/internal/importLists/ListName",
-    description: "Which list of values a save, match or confirm stages for its batch"
-  })
-)
-type ListName = typeof ListName.Type
 
 /** The write lists and their guard, and the members that save, reopen and list. */
 export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "countOpen">) => {
@@ -58,7 +49,6 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
     random,
     now,
     Scope,
-    DecisionEntry,
     ItemRead,
     CreatedRead,
     ItemsGuard,
@@ -103,14 +93,6 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
   //
   // A list given a revision is put only while the draft is at it, before anything in the batch moves it: at another
   // one there is nothing to write from, so nothing of the save is written.
-  const listCodecs = {
-    sets: piece(DecisionEntry),
-    clears: piece(S.String),
-    keys: piece(S.String),
-    items: piece(ItemRead),
-    created: piece(CreatedRead),
-    suggestions: piece(S.String)
-  } satisfies Record<ListName, S.Codec<unknown, string>>
   type ListPiece<Name extends ListName> = (typeof listCodecs)[Name]["Type"]
   const putListOf = <Name extends ListName>(list: Name) => {
     const codec: S.Codec<ListPiece<ListName>, string> = listCodecs[list]
