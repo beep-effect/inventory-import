@@ -31,8 +31,8 @@ import type { ReadProgress } from "./SpreadsheetReader.rules.ts"
 
 const textCell = (text: string): Cell =>
   Str.isEmpty(text)
-    ? Cell.make({ type: "empty", text: "" }, { disableChecks: true })
-    : Cell.make({ type: "text", text }, { disableChecks: true })
+    ? Cell.make({ type: "Empty", text: "" }, { disableChecks: true })
+    : Cell.make({ type: "Text", text }, { disableChecks: true })
 
 /** Reads a CSV the person chose into a table. `bytes` are the whole file. */
 export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
@@ -57,7 +57,7 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
       ? ` past row ${first.record + 1}: a quote (") there is never closed, so the rest of the file would run into one cell`
       : `: ${result.failure.message}`
     return yield* Effect.fail(
-      fileProblem.unreadable({ fileName: input.fileName, why, todo: "Fix that row in the file and choose it again." })
+      fileProblem.Unreadable({ fileName: input.fileName, why, todo: "Fix that row in the file and choose it again." })
     )
   }
   const read = result.success
@@ -68,15 +68,15 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
   }))
   const delimiter = read.delimiter.delimiter
   const encoding =
-    read.source.input === "bytes" && read.source.encoding.encoding === "windows-1252" ? "windows-1252" : "utf-8"
+    read.source.input === "Bytes" && read.source.encoding.encoding === "windows-1252" ? "windows-1252" : "utf-8"
 
   const notes: Array<Note> = [...input.notes]
   if (delimiter !== ",") {
     notes.push(
       Note.make(
         {
-          kind: "delimiter",
-          level: "info",
+          kind: "Delimiter",
+          level: "Info",
           message: `Columns are separated by ${delimiterName(delimiter)}.`,
           rows: []
         },
@@ -92,8 +92,8 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
     notes.push(
       Note.make(
         {
-          kind: "notUtf8",
-          level: "warning",
+          kind: "NotUtf8",
+          level: "Warning",
           message:
             'The file is not UTF-8, so it was read as Windows-1252, the encoding Excel uses for "CSV (Comma delimited)". ' +
             (A.isReadonlyArrayEmpty(rows)
@@ -116,8 +116,8 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
     notes.push(
       Note.make(
         {
-          kind: "strayQuote",
-          level: "warning",
+          kind: "StrayQuote",
+          level: "Warning",
           message: `${Str.replace(/^r/, "R")(describeRows(stray))} ${stray.length === 1 ? "has" : "have"} a quote (") in an odd place; check how ${stray.length === 1 ? "it was" : "they were"} split into columns.`,
           rows: stray
         },

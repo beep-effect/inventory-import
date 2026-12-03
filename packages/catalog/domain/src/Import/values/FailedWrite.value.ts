@@ -16,7 +16,7 @@ import { FailedKind, failedAction } from "./FailedKind.value.ts"
 
 class ConfirmFailed extends S.Opaque<ConfirmFailed, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("confirm"),
+    kind: S.tag("Confirm"),
     draft: ImportId,
     confirms: S.Array(ConfirmId).pipe(
       S.annotateKey({
@@ -25,14 +25,14 @@ class ConfirmFailed extends S.Opaque<ConfirmFailed, { readonly brand: unique sym
       })
     ),
     line: Activity.pipe(
-      S.annotateKey({ description: `"${failedAction.confirm}": its detail is filled in by the store, the file's name` })
+      S.annotateKey({ description: `"${failedAction.Confirm}": its detail is filled in by the store, the file's name` })
     )
   }).annotate({ identifier: "ConfirmFailed", description: "A confirm that died on our side, as its line is written" })
 ) {}
 
 class TakeBackFailed extends S.Opaque<TakeBackFailed, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("takeBack"),
+    kind: S.tag("TakeBack"),
     draft: ImportId,
     takeBack: S.String.check(S.isUUID()).pipe(
       S.annotateKey({
@@ -42,7 +42,7 @@ class TakeBackFailed extends S.Opaque<TakeBackFailed, { readonly brand: unique s
     ),
     line: Activity.pipe(
       S.annotateKey({
-        description: `"${failedAction.takeBack}": its detail is filled in by the store, the file's name`
+        description: `"${failedAction.TakeBack}": its detail is filled in by the store, the file's name`
       })
     )
   }).annotate({
@@ -66,7 +66,7 @@ export type FailedWrite = typeof FailedWrite.Type
 export declare namespace FailedWrite {
   export type Encoded =
     | {
-        readonly kind: "confirm"
+        readonly kind: "Confirm"
         readonly draft: string
         readonly confirms: ReadonlyArray<string>
         readonly line: {
@@ -82,7 +82,7 @@ export declare namespace FailedWrite {
         }
       }
     | {
-        readonly kind: "takeBack"
+        readonly kind: "TakeBack"
         readonly draft: string
         readonly takeBack: string
         readonly line: {

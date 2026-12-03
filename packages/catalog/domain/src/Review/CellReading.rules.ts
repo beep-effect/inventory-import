@@ -29,7 +29,7 @@ import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/value
 import { UnitCost, costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
-import { Category } from "@inventory/catalog-contract/values/Category.value"
+import { categoryFromWord, categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
 
 /**
@@ -114,7 +114,7 @@ export const readDate = (text: string): O.Option<string> => decodeIsoDate(Str.tr
  *
  * @category predicates
  */
-export const isCategory = S.is(Category)
+export const isCategory = (text: string): boolean => O.isSome(categoryFromWord(text))
 /**
  * Whether the text is one of the listed units of measure, exactly as listed.
  *
@@ -143,6 +143,7 @@ const falseWords: ReadonlyArray<string> = ["false", "no", "n", "0", "f"]
  *
  * @category converting
  */
+// literal-case: These strings are the written Boolean data read from a spreadsheet cell.
 export const booleanWord = (text: string): O.Option<"true" | "false"> => {
   const key = Str.toLowerCase(Str.trim(text))
   return A.contains(trueWords, key)
@@ -293,8 +294,8 @@ export const readNumericVendorCost = (token: string): O.Option<UnitCost> => {
 }
 
 export type Read<A> = Data.TaggedEnum<{
-  readonly ok: { readonly value: A }
-  readonly bad: { readonly reason: RowReason }
+  readonly Ok: { readonly value: A }
+  readonly Bad: { readonly reason: RowReason }
 }>
 
 /**
@@ -302,7 +303,7 @@ export type Read<A> = Data.TaggedEnum<{
  *
  * @category models
  */
-export type ReadOk<A> = Data.TaggedEnum.Value<Read<A>, "ok">
+export type ReadOk<A> = Data.TaggedEnum.Value<Read<A>, "Ok">
 
 interface ReadOfAny extends Data.TaggedEnum.WithGenerics<1> {
   readonly taggedEnum: Read<this["A"]>
@@ -316,8 +317,8 @@ interface ReadOfAny extends Data.TaggedEnum.WithGenerics<1> {
 export const Read = Data.taggedEnum<ReadOfAny>()
 
 // Taken out of the enum once: every cell of a file that holds JSON is read through these.
-const { bad: makeBad, ok: makeOk } = Read
-const isOk = Read.$is("ok")
+const { Bad: makeBad, Ok: makeOk } = Read
+const isOk = Read.$is("Ok")
 const ok = <A>(value: A): Read<A> => makeOk({ value })
 const bad = <A>(reason: RowReason): Read<A> => makeBad({ reason })
 
@@ -505,7 +506,7 @@ export const itemText = (item: ItemFields): Readonly<Record<Field, string>> => (
   sku: item.sku,
   name: item.name,
   description: asCellText(item.description),
-  category: item.category,
+  category: categoryWords[item.category],
   uom: item.uom,
   unitCost: costDigits(item.unitCost),
   quantityOnHand: `${item.quantityOnHand}`,
@@ -552,10 +553,10 @@ const monthOf = (word: string): number => {
 const fullYear = (text: string): number => (text.length === 2 ? 2000 + Number(text) : Number(text))
 
 export type DateReadings = Data.TaggedEnum<{
-  readonly none: {}
-  readonly dayFirst: { readonly date: string }
-  readonly monthFirst: { readonly date: string }
-  readonly both: { readonly dayFirst: string; readonly monthFirst: string }
+  readonly None: {}
+  readonly DayFirst: { readonly date: string }
+  readonly MonthFirst: { readonly date: string }
+  readonly Both: { readonly dayFirst: string; readonly monthFirst: string }
 }>
 
 /**
@@ -572,13 +573,13 @@ const readingsOf = (input: {
   O.match(input.dayFirst, {
     onNone: () =>
       O.match(input.monthFirst, {
-        onNone: () => DateReadings.none(),
-        onSome: (date) => DateReadings.monthFirst({ date })
+        onNone: () => DateReadings.None(),
+        onSome: (date) => DateReadings.MonthFirst({ date })
       }),
     onSome: (dayFirst) =>
       O.match(input.monthFirst, {
-        onNone: () => DateReadings.dayFirst({ date: dayFirst }),
-        onSome: (monthFirst) => DateReadings.both({ dayFirst, monthFirst })
+        onNone: () => DateReadings.DayFirst({ date: dayFirst }),
+        onSome: (monthFirst) => DateReadings.Both({ dayFirst, monthFirst })
       })
   })
 
@@ -626,7 +627,7 @@ export const dateReadings = (text: string): DateReadings => {
       monthFirst: O.none()
     })
   }
-  return DateReadings.none()
+  return DateReadings.None()
 }
 
 /**

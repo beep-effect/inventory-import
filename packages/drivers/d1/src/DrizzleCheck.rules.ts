@@ -46,6 +46,7 @@ import { mentionsColumn } from "./internal/sqlText.ts"
 // ---------------------------------------------------------------------------------------------------------------------
 
 /** The lower-case letters a part of a check's name may hold, for the type that checks one. */
+// literal-case: letters allowed in a SQL constraint name.
 const Lower = LiteralKit([
   "a",
   "b",
@@ -77,6 +78,7 @@ const Lower = LiteralKit([
 type Lower = typeof Lower.Type
 type Letter = Lower | Uppercase<Lower>
 /** The digits a part of a check's name may hold after its first letter. */
+// literal-case: digits allowed in a SQL constraint name.
 const Digit = LiteralKit(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"])
 type Digit = typeof Digit.Type
 type LettersAndDigits<T extends string> = T extends ""

@@ -66,6 +66,7 @@ layer(TypedApp)("people", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       void,
+      // literal-case: HttpApi group names.
       SqlClient.SqlClient | TestApiNeeds<"activity" | "people">
     > {
       const client = yield* HttpApiTest.groups(Api, ["people", "activity"])
@@ -120,7 +121,7 @@ layer(TypedApp)("people", (it) => {
         Effect.flatMap((outcome) => outcome.pipe(Effect.fromResult, Effect.flip))
       )
       expect({ ...refused, problem: Redacted.value(refused.problem) }).toMatchObject({
-        kind: "alreadyMember",
+        kind: "AlreadyMember",
         problem: "Sam Okafor is already in Example Works (test) as an editor.",
         todo: "Change their role in the list instead."
       })
@@ -132,7 +133,7 @@ layer(TypedApp)("people", (it) => {
         Effect.flatMap((outcome) => outcome.pipe(Effect.fromResult, Effect.flip))
       )
       expect({ ...unknown, problem: Redacted.value(unknown.problem) }).toMatchObject({
-        kind: "noAccount",
+        kind: "NoAccount",
         problem: "Nobody has signed up with nobody@example.test yet.",
         todo: "Ask them to create an account, then add them here."
       })
@@ -185,9 +186,9 @@ layer(TypedApp)("people", (it) => {
       const trail = yield* client.activity.recent().pipe(samIs)
       expect(A.map(trail, (row) => [row.action, row.detail, row.actorName])).toEqual(
         expect.arrayContaining([
-          ["Added a person", "Sam Okafor as editor", "Dana Whitfield"],
-          ["Changed a role", "Sam Okafor: editor to admin", "Dana Whitfield"],
-          ["Changed a role", "Dana Whitfield: admin to editor", "Dana Whitfield"]
+          ["AddedPerson", "Sam Okafor as editor", "Dana Whitfield"],
+          ["ChangedRole", "Sam Okafor: editor to admin", "Dana Whitfield"],
+          ["ChangedRole", "Dana Whitfield: admin to editor", "Dana Whitfield"]
         ])
       )
     })

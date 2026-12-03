@@ -107,3 +107,5 @@ All in [the packet's decisions](../../explorations/agent-metrics/decisions/), on
   started when Benjamin says.
 
 A step that meets a new question writes it there.
+
+Opened from [the packet brief](../../explorations/agent-metrics/BRIEF.md). The MCP server of briefings and read-only SQL, and a session exported to a viewer. Waits on: `agent-outcomes` 5.

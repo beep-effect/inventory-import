@@ -75,8 +75,8 @@ export function GridBandDetail(props: GridBandDetailProps) {
             <CellValue
               value={cellText(view.cells, column.id)}
               display={(text) => shownWith(column, text, view.cells)}
-              mark={RowView.guards.out(view) ? O.none() : R.get(view.marks, column.id)}
-              accepted={O.contains(decidedOf(view), "accepted")}
+              mark={RowView.guards.Out(view) ? O.none() : R.get(view.marks, column.id)}
+              accepted={O.contains(decidedOf(view), "Accepted")}
               empty={O.match(column.byDefault, {
                 onNone: () => <span className="text-muted-foreground">Not set</span>,
                 onSome: (present) => <GridBandDefault column={column} value={present} cells={view.cells} />
@@ -91,7 +91,7 @@ export function GridBandDetail(props: GridBandDetailProps) {
 
 /** What `GridBandKind` draws: a problem kind's heading. */
 export type GridBandKindProps = {
-  readonly entry: Extract<Entry, { readonly type: "kind" }>
+  readonly entry: Extract<Entry, { readonly type: "Kind" }>
   readonly span: number
   readonly index: number
   readonly actions: GroupActions
@@ -287,8 +287,8 @@ export function GridBandGroup(props: GridBandGroupProps) {
             onSome: () => (
               // A question, marked as the caller says who asks it: the sparkle only for a model.
               <StatusPill
-                tone="outline"
-                icon={O.contains(group.by, "model") ? <SparklesIcon aria-hidden /> : <CircleHelpIcon aria-hidden />}
+                tone="Outline"
+                icon={O.contains(group.by, "Model") ? <SparklesIcon aria-hidden /> : <CircleHelpIcon aria-hidden />}
               >
                 Guess
               </StatusPill>
@@ -313,9 +313,9 @@ export function GridBandGroup(props: GridBandGroupProps) {
                   title={O.match(choices, {
                     onNone: () =>
                       GroupHeading.match(group.heading, {
-                        mixed: () => "Why this change?",
-                        labelled: ({ label }) => `Why ${label}?`,
-                        value: () => `Why ${valueText(group, group.to)}?`
+                        Mixed: () => "Why this change?",
+                        Labelled: ({ label }) => `Why ${label}?`,
+                        Value: () => `Why ${valueText(group, group.to)}?`
                       }),
                     onSome: (present) =>
                       `Why ${A.join(

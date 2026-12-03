@@ -21,8 +21,8 @@ const mediumUnder = 1101
  */
 export const regionLayout: Atom.Atom<Layout> = Atom.readable((get) =>
   get(contentBelowOf(narrowUnder))
-    ? Layout.Enum.narrow
+    ? Layout.Enum.Narrow
     : get(contentBelowOf(mediumUnder))
-      ? Layout.Enum.medium
-      : Layout.Enum.wide
+      ? Layout.Enum.Medium
+      : Layout.Enum.Wide
 )

@@ -59,6 +59,7 @@ class SpawnResult extends S.Opaque<SpawnResult, { readonly brand: unique symbol 
 ) {}
 class ChildProgress extends S.Opaque<ChildProgress, { readonly brand: unique symbol }>()(
   S.Struct({
+    // literal-case: Claude Code writes these transcript progress types.
     type: S.Literals(["workflow_agent", "agent_progress"]),
     agentId: S.NonEmptyString,
     agentType: text,
@@ -67,6 +68,7 @@ class ChildProgress extends S.Opaque<ChildProgress, { readonly brand: unique sym
 ) {}
 class ProgressLine extends S.Opaque<ProgressLine, { readonly brand: unique symbol }>()(
   S.Struct({
+    // literal-case: Claude Code writes this transcript record type.
     type: S.Literal("progress"),
     parentToolUseID: S.NonEmptyString,
     timestamp: S.DateTimeUtcFromString,
@@ -77,6 +79,7 @@ const decodeProgress = S.decodeOption(S.fromJsonString(ProgressLine))
 /** Read a child update separately from the conversation's turns. */
 export const readProgress = (input: string) => decodeProgress(input)
 export type { ProgressLine }
+// literal-case: Claude Code writes these transcript roles.
 const Role = LiteralKit(["user", "assistant", "system"])
 class TranscriptLine extends S.Opaque<TranscriptLine, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -99,9 +102,9 @@ class TranscriptLine extends S.Opaque<TranscriptLine, { readonly brand: unique s
 /** The sender the harness recorded on a transcript line. */
 export const roleOf = (line: TranscriptLine) =>
   Role.match(line.type, {
-    user: () => "person" as const,
-    assistant: () => "agent" as const,
-    system: () => "system" as const
+    user: () => "Person" as const,
+    assistant: () => "Agent" as const,
+    system: () => "System" as const
   })
 /** An assistant message can carry a model call. */
 export const isAssistant = (line: TranscriptLine) => Role.is.assistant(line.type)

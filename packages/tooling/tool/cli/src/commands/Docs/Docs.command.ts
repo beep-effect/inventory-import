@@ -19,6 +19,7 @@ import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
@@ -26,7 +27,8 @@ import * as Flag from "effect/cli/Flag"
 import { helpTreeOf } from "@beep/cli-help/Walk"
 
 import { door, example, examples } from "../../Door.data.ts"
-import { emit, out } from "../../Report.schema.ts"
+import type { Line } from "../../Report.schema.ts"
+import { emit, err, out } from "../../Report.schema.ts"
 import { choiceSentence, choices } from "../Decisions/Choice.check.ts"
 import { decisions, decisionsSentence } from "../Decisions/Decisions.check.ts"
 import { ChoiceFinding, DecisionsFinding } from "../Decisions/Decisions.schema.ts"
@@ -36,7 +38,7 @@ import { corpusCheck, corpusSentence } from "./Corpus.check.ts"
 import { Corpus, CorpusLive } from "./Corpus.service.ts"
 import { DocExtractorLive } from "./DocExtract.service.ts"
 import { docsModel, modelSentence } from "./DocModel.task.ts"
-import { DocumentTypeName } from "./DocumentType.schema.ts"
+import { DocumentIdentifier, DocumentTypeName } from "./DocumentType.schema.ts"
 import { TypeFinding, typeSentence, typesCheck } from "./DocumentTypes.check.ts"
 import { ExamplesRun } from "./Examples.schema.ts"
 import { docsExamples, examplesSentence } from "./Examples.task.ts"
@@ -50,6 +52,7 @@ import { lawRows } from "./Map.rules.ts"
 import type { LawRow } from "./Map.schema.ts"
 import { okfCheck, okfSentence } from "./Okf.check.ts"
 import { docsMigrateOrigins, inheritedOrigins } from "./Origins.task.ts"
+import { docsMigratePacketGoals, docsPacketLinks, packetInverseCheck } from "./PacketGoals.task.ts"
 import { planChanges, planChangesSentence } from "./PlanChanges.check.ts"
 import { planStatus, planStatusSentence } from "./PlanStatus.check.ts"
 import { docsPacket, docsTermLinks, graphQuestions } from "./Questions.task.ts"
@@ -198,8 +201,10 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
             )
           })
         )
+        const inverses = yield* packetInverseCheck()
+        const inverseReport = yield* Effect.result(emit(identity<Line>)(inverses.findings))
+        const types = yield* typesCheck({ origins: inherited, goalLists: inverses.inherited })
         const questions = yield* Effect.result(graphQuestions(true))
-        const types = yield* typesCheck(inherited)
         const unread = [
           ...A.filter(choiceFindings, ChoiceFinding.guards.Unread),
           ...A.map(A.filter(decisionFindings, DecisionsFinding.guards.ConfirmationRefused), ({ file }) => ({
@@ -215,6 +220,7 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
               !A.some(unread, (one) => one.file === finding.file && one.key === finding.key)
           )
         )
+        yield* Effect.fromResult(inverseReport)
         yield* Effect.fromResult(questions)
         yield* Effect.fromResult(links)
         return yield* Effect.fromResult(rest)
@@ -303,18 +309,48 @@ const docsGraphCommand = Command.make("graph", {}, () =>
   example({ does: "Counts the documents, their types and their links, and lists what does not parse or resolve" })
 )
 
+/** List the incoming links defined for an exploration or glossary term. */
 const docsLinksCommand = Command.make(
   "links",
   {
-    identifier: Argument.String("identifier").pipe(Argument.withDescription("A term identifier such as terms/goal"))
+    identifier: Argument.String("identifier").pipe(Argument.withDescription("An exploration or term identifier"))
   },
-  ({ identifier }) => withCorpus(docsTermLinks(identifier))
+  ({ identifier }) => {
+    const key = S.decodeOption(DocumentIdentifier)(identifier)
+    if (O.exists(key, DocumentIdentifier.guards.Term)) return withCorpus(docsTermLinks(identifier))
+    if (O.exists(key, DocumentIdentifier.guards.Exploration))
+      return withCorpus(Effect.flatMap(docsPacketLinks(identifier), emit(identity)))
+    return emit(identity<Line>)([err("docs links: expected explorations/<slug> or terms/<slug>")])
+  }
 ).pipe(
-  Command.withShortDescription("List the documents that point at a glossary term"),
+  Command.withShortDescription("List an exploration’s goals or the documents that point at a glossary term"),
   Command.withDescription(
-    "Print each incoming document use and narrower term once, in path order. Only typed frontmatter links count."
+    "Print goal paths and their current status for an exploration, or unique incoming document uses and narrower terms for a glossary term, in path order."
   ),
-  example({ words: "terms/goal", does: "Lists documents using Goal and terms that name it as broader" })
+  examples([
+    { words: "explorations/ideal-architecture", does: "Lists the goals opened from the architecture exploration" },
+    { words: "terms/goal", does: "Lists documents using Goal and terms that name it as broader" }
+  ])
+)
+
+const migratePacketGoalsCommand = Command.make(
+  "migrate-packet-goals",
+  {
+    write: Flag.Boolean("write").pipe(
+      Flag.withDescription("Move the opening records and replace the packet lists"),
+      Flag.withDefault(false)
+    )
+  },
+  ({ write }) => withCorpus(Effect.flatMap(docsMigratePacketGoals(write), emit(identity)))
+).pipe(
+  Command.withShortDescription("Move exploration goal lists and opening records"),
+  Command.withDescription(
+    "Preview the packet and goal changes. With --write, move the opening facts onto their owning goals before replacing the inverse lists."
+  ),
+  examples([
+    { does: "Preview the packet and specification edits" },
+    { words: "--write", does: "Write the checked migration" }
+  ])
 )
 
 /** Print one goal packet by its checked identifier. */
@@ -486,6 +522,7 @@ export const docsCommand = (root: () => Command.Command.Any) =>
       migrateGlossaryCommand,
       docsMapCommand(root),
       migrateOriginsCommand,
+      migratePacketGoalsCommand,
       docsModelCommand,
       docsPacketCommand,
       docsLinksCommand,

@@ -47,13 +47,13 @@ const $I = $RepoCliId.create("commands/Laws/internal/scriptsCode")
  * @category schemas
  */
 export const ScriptsKind = LiteralKit([
-  "script-file",
-  "scripts-folder",
-  "package-script",
-  "github-script",
-  "inline-eval",
-  "long-run",
-  "root-script"
+  "ScriptFile",
+  "ScriptsFolder",
+  "PackageScript",
+  "GitHubScript",
+  "InlineEval",
+  "LongRun",
+  "RootScript"
 ]).pipe($I.annoteSchema("ScriptsKind", { description: "What kind of place runs a script instead of a command" }))
 
 /**
@@ -70,13 +70,13 @@ export type ScriptsKind = typeof ScriptsKind.Type
  */
 export declare namespace ScriptsKind {
   export type Encoded =
-    | "script-file"
-    | "scripts-folder"
-    | "package-script"
-    | "github-script"
-    | "inline-eval"
-    | "long-run"
-    | "root-script"
+    | "ScriptFile"
+    | "ScriptsFolder"
+    | "PackageScript"
+    | "GitHubScript"
+    | "InlineEval"
+    | "LongRun"
+    | "RootScript"
 }
 
 /**
@@ -103,11 +103,11 @@ export const scriptsFolderName = "scripts"
 /**
  * What kind of script file a path from the root names, if any: its ending first, then a `scripts` folder on its way.
  *
- * @example scriptFileKind("packages/x/scripts/tsconfig.json") // O.some("scripts-folder")
+ * @example scriptFileKind("packages/x/scripts/tsconfig.json") // O.some("ScriptsFolder")
  */
 export const scriptFileKind = (path: string): O.Option<ScriptsKind> => {
-  if (S.is(ScriptFile)(path)) return O.some("script-file")
-  return A.contains(Str.split("/")(path), scriptsFolderName) ? O.some("scripts-folder") : O.none()
+  if (S.is(ScriptFile)(path)) return O.some(ScriptsKind.Enum.ScriptFile)
+  return A.contains(Str.split("/")(path), scriptsFolderName) ? O.some(ScriptsKind.Enum.ScriptsFolder) : O.none()
 }
 
 /** The interpreters a `package.json` line may not start a command with. */
@@ -353,14 +353,14 @@ const placesOfKey = (
 ): ReadonlyArray<WorkflowPlace> => {
   if (key.name === "uses") {
     return /^['"]?actions\/github-script(@|['"\s]|$)/.test(Str.trim(key.value))
-      ? [{ line: key.line, kind: "github-script" }]
+      ? [{ line: key.line, kind: ScriptsKind.Enum.GitHubScript }]
       : []
   }
   if (key.name !== "run") return []
   const long: ReadonlyArray<WorkflowPlace> =
-    key.block && key.body.length > runLinesAllowed ? [{ line: key.line, kind: "long-run" }] : []
+    key.block && key.body.length > runLinesAllowed ? [{ line: key.line, kind: ScriptsKind.Enum.LongRun }] : []
   const inline: ReadonlyArray<WorkflowPlace> = A.some(A.prepend(key.body, key.value), (part) => inlineEval.test(part))
-    ? [{ line: key.line, kind: "inline-eval" }]
+    ? [{ line: key.line, kind: ScriptsKind.Enum.InlineEval }]
     : []
   return A.appendAll(long, inline)
 }
@@ -370,7 +370,7 @@ const placesOfKey = (
  * code for `node`, `bun` or `python`, and a `run:` block of more than {@link runLinesAllowed} lines. A `run:` that is
  * both long and holds inline code is two places, each at the `run:` line.
  *
- * @example workflowPlaces("    - uses: actions/github-script@v7\n") // [{ line: 1, kind: "github-script" }]
+ * @example workflowPlaces("    - uses: actions/github-script@v7\n") // [{ line: 1, kind: "GitHubScript" }]
  */
 export const workflowPlaces = (text: string): ReadonlyArray<WorkflowPlace> => {
   const lines = Str.split("\n")(text)

@@ -82,7 +82,7 @@ describe("the draft's shapes", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const dismiss = LineAction.make({ keep: Keep.cases.Theirs.make({}), label: "Dismiss" })
       const group = LineGroup.make({
-        asked: "refused",
+        asked: "Refused",
         lines: [{ rowId: "row-12", text: "Row 12: x", actions: [dismiss] }],
         all: [
           LinesAction.make({
@@ -93,7 +93,7 @@ describe("the draft's shapes", () => {
       })
       const text = yield* S.encodeEffect(S.fromJsonString(LineGroup))(group)
       expect(text).toBe(
-        '{"asked":"refused","lines":[{"rowId":"row-12","text":"Row 12: x","actions":[{"keep":{"_tag":"Theirs"},"label":"Dismiss"}]}],"all":[{"label":"Dismiss for all 2","picks":[{"rowId":"row-12","keep":{"_tag":"Theirs"}}]}]}'
+        '{"asked":"Refused","lines":[{"rowId":"row-12","text":"Row 12: x","actions":[{"keep":{"_tag":"Theirs"},"label":"Dismiss"}]}],"all":[{"label":"Dismiss for all 2","picks":[{"rowId":"row-12","keep":{"_tag":"Theirs"}}]}]}'
       )
     })
   )
@@ -214,15 +214,15 @@ describe("the draft's shapes", () => {
   })
 
   it.effect(
-    "the queue of review acts keeps an older held act, a refusal, and none, as this browser kept them",
+    "the queue codec keeps a held act without a refusal, a refusal, and none",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const text = S.fromJsonString(StoredReviewQueue)
       const act =
         '{"commandId":"0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61","command":{"_tag":"UndoGroup","importId":"0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60","step":"one-group","undo":2,"opening":1,"seen":3}}'
-      const older = `[{"act":${act},"state":"held"},{"act":${act},"state":"notSaved"}]`
+      const older = `[{"act":${act},"state":"Held"},{"act":${act},"state":"NotSaved"}]`
       const olderAgain = yield* S.decodeEffect(text)(older).pipe(Effect.flatMap(S.encodeEffect(text)))
       expect(olderAgain).toBe(older)
-      const refused = `[{"act":${act},"refusal":{"_tag":"QueuedActRefused","outcome":"Held","rejection":{"_tag":"X"}},"state":"held"}]`
+      const refused = `[{"act":${act},"refusal":{"_tag":"QueuedActRefused","outcome":"Held","rejection":{"_tag":"X"}},"state":"Held"}]`
       const refusedAgain = yield* S.decodeEffect(text)(refused).pipe(Effect.flatMap(S.encodeEffect(text)))
       expect(refusedAgain).toBe(refused)
       const none = yield* S.decodeEffect(text)("null").pipe(Effect.flatMap(S.encodeEffect(text)))

@@ -88,7 +88,7 @@ export const OnlyItsOwnOrganizationTakesACall: Asked = Effect.fn("Allowance.Only
  */
 export const AViewerTakesOnlyTheAssistantsCall: Asked = Effect.fn("Allowance.AViewerTakesOnlyTheAssistantsCall")(
   function* ({ command }) {
-    return (yield* CurrentActor).role !== "viewer" || command.purpose === "view"
+    return (yield* CurrentActor).role !== "viewer" || command.purpose === "View"
   }
 )
 

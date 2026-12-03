@@ -9,7 +9,7 @@ import * as S from "effect/Schema"
 import { StoredChoiceKind } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 
 /** The answers a person gives to a stored item that differs: keep it, or replace it with the file's row. */
-export const StoredAnswer = StoredChoiceKind.pick(["keep", "replace"])
+export const StoredAnswer = StoredChoiceKind.pick(["Keep", "Replace"])
 /** One of the two `StoredAnswer` names. */
 export type StoredAnswer = typeof StoredAnswer.Type
 

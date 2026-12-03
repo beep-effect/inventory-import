@@ -161,8 +161,8 @@ describe("the wire", () => {
       const state = SignedOut.make({ features })
       const wire = yield* S.encodeEffect(SessionState)(state)
       expect(wire).toEqual({
-        status: "signed-out",
-        features: { testAccounts: null, pwnedPasswordCheck: false, signUp: "closed" }
+        status: "SignedOut",
+        features: { testAccounts: null, pwnedPasswordCheck: false, signUp: "Closed" }
       })
       assertNone(actorOfSession(state))
     })
@@ -221,12 +221,12 @@ describe("the session cases", () => {
   const signedInWire = {
     email: "dana@example.test",
     organizations: [{ id: "org_prairie", name: "Example Works" }],
-    features: { ...featuresWire, signUp: "closed" }
+    features: { ...featuresWire, signUp: "Closed" }
   } satisfies Omit<NoOrganization.Encoded, "status">
 
   it("keeps the session discriminants in vocabulary order", () => {
     expect(SessionState.discriminants).toEqual(SessionStatus.literals)
-    expect(SessionState.discriminants).toEqual(["signed-out", "no-organization", "ready"])
+    expect(SessionState.discriminants).toEqual(["SignedOut", "NoOrganization", "Ready"])
   })
 
   it("selects the original member only when the session is ready", () => {
@@ -237,13 +237,13 @@ describe("the session cases", () => {
   })
 
   it.effect("encodes the signed-in session without an actor before choosing an organization", () =>
-    encoding.succeedEffect(noOrganization, { ...signedInWire, status: "no-organization" })
+    encoding.succeedEffect(noOrganization, { ...signedInWire, status: "NoOrganization" })
   )
 
   it.effect("encodes the ready session with its actor", () =>
     encoding.succeedEffect(ready, {
       ...signedInWire,
-      status: "ready",
+      status: "Ready",
       actor: {
         id: "mem_dana",
         name: "Dana Whitfield",
@@ -258,11 +258,11 @@ describe("the session cases", () => {
     "preserves the enabled password check for a signed-out session with open sign-up",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const state = SignedOut.make({
-        features: SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: true, signUp: "open" })
+        features: SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: true, signUp: "Open" })
       })
       const wire = {
-        status: "signed-out",
-        features: { testAccounts: null, pwnedPasswordCheck: true, signUp: "open" }
+        status: "SignedOut",
+        features: { testAccounts: null, pwnedPasswordCheck: true, signUp: "Open" }
       } satisfies SignedOut.Encoded
       yield* new TestSchema.Asserts(SessionState).decoding().succeedEffect(wire, state)
       yield* encoding.succeedEffect(state, wire)
@@ -277,8 +277,8 @@ describe("the session cases", () => {
         features: SignInFeatures.make({ ...features, testAccounts: TestAccountsOffer.makeOption(offer) })
       })
       const wire = {
-        status: "signed-out",
-        features: { ...featuresWire, testAccounts: offer, signUp: "closed" }
+        status: "SignedOut",
+        features: { ...featuresWire, testAccounts: offer, signUp: "Closed" }
       } satisfies SignedOut.Encoded
       yield* new TestSchema.Asserts(SessionState).decoding().succeedEffect(wire, state)
       yield* encoding.succeedEffect(state, wire)
@@ -290,10 +290,10 @@ describe("the sign-up offer", () => {
   const decoding = new TestSchema.Asserts(SignInFeatures).decoding()
 
   it.effect("defaults to closed when an older response omits signUp", () =>
-    decoding.succeedEffect(featuresWire, SignInFeatures.make({ ...features, signUp: "closed" }))
+    decoding.succeedEffect(featuresWire, SignInFeatures.make({ ...features, signUp: "Closed" }))
   )
 
-  it.effect.each(["open", "invited"] satisfies ReadonlyArray<SignUpOffer>)("keeps an explicit %s offer", (signUp) =>
+  it.effect.each(["Open", "Invited"] satisfies ReadonlyArray<SignUpOffer>)("keeps an explicit %s offer", (signUp) =>
     decoding.succeedEffect({ ...featuresWire, signUp }, SignInFeatures.make({ ...features, signUp }))
   )
 })
@@ -382,7 +382,7 @@ describe("required people payload fields", () => {
 describe("why a person could not be added", () => {
   const decoding = new TestSchema.Asserts(AddPersonProblem).decoding()
 
-  it.effect.each(["noAccount", "alreadyMember"] satisfies ReadonlyArray<AddPersonProblemKind>)(
+  it.effect.each(["NoAccount", "AlreadyMember"] satisfies ReadonlyArray<AddPersonProblemKind>)(
     "decodes %s",
     Effect.fnUntraced(function* (kind): Effect.fn.Return<void, S.SchemaError> {
       const problem = AddPersonProblem.make({
@@ -457,7 +457,7 @@ describe("local test account limits", () => {
 
   it.effect("decodes a signed-out session with its test accounts, memberships and shared password", () =>
     session.succeedEffect(
-      { status: "signed-out", features: { ...featuresWire, testAccounts: offerWire } },
+      { status: "SignedOut", features: { ...featuresWire, testAccounts: offerWire } },
       SignedOut.make({
         features: SignInFeatures.make({ ...features, testAccounts: TestAccountsOffer.makeOption(offer) })
       })

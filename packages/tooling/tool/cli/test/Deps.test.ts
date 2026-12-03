@@ -132,13 +132,13 @@ type DepsRun = {
 const run: {
   (
     packages: PackageManager,
-    mode: "write" | "dry-run",
+    mode: "Write" | "DryRun",
     read: ReadonlyArray<string>
   ): (files: Tree) => TreeResult<DepsRun, RepoError, Repo>
   (
     files: Tree,
     packages: PackageManager,
-    mode: "write" | "dry-run",
+    mode: "Write" | "DryRun",
     read: ReadonlyArray<string>
   ): TreeResult<DepsRun, RepoError, Repo>
 } = dual(
@@ -146,7 +146,7 @@ const run: {
   (
     files: Tree,
     packages: PackageManager,
-    mode: "write" | "dry-run",
+    mode: "Write" | "DryRun",
     read: ReadonlyArray<string>
   ): TreeResult<DepsRun, RepoError, Repo> =>
     inTree(
@@ -170,7 +170,7 @@ describe("deps update", () => {
   it.effect(
     "a dry run says what would move and what is held with its reason, and writes nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const result = yield* run(tree(), registry(newest, {}), "dry-run", ["packages/kernel/package.json"])
+      const result = yield* run(tree(), registry(newest, {}), "DryRun", ["packages/kernel/package.json"])
       expect(printed(result.first)).toEqual([
         "out: deps:update  3 package.json files, 6 dependencies: 3 to move, 2 held, 1 not compared (nothing written)",
         "out:   held  @tool/patcher 0.70.0 (newest 0.73.2)",
@@ -192,7 +192,7 @@ describe("deps update", () => {
   it.effect(
     "writes every package.json, installs, brings the documents along, and a second run moves nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const result = yield* run(tree(), registry(newest, {}), "write", [
+      const result = yield* run(tree(), registry(newest, {}), "Write", [
         "packages/kernel/package.json",
         "packages/schema/package.json",
         "package.json",
@@ -234,7 +234,7 @@ describe("deps update", () => {
     "Effect and its packages move to one version or not at all",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const behind = { ...newest, "@effect/vitest": "4.1.4" }
-      const result = yield* run(tree(), registry(behind, {}), "write", ["packages/kernel/package.json"])
+      const result = yield* run(tree(), registry(behind, {}), "Write", ["packages/kernel/package.json"])
       expect(printed(result.first)).toEqual([
         "out: deps:update  3 package.json files, 6 dependencies: 1 moved, 2 held, 1 not compared",
         "out:   held  @tool/patcher 0.70.0 (newest 0.73.2)",
@@ -257,7 +257,7 @@ describe("deps update", () => {
       const result = yield* run(
         tree(['    "left-alone": "2.0.0-beta.3",', '    "unknown-here": "^1.0.0"']),
         registry({ "left-alone": "1.9.0" }, {}),
-        "dry-run",
+        "DryRun",
         []
       )
       expect(printed(result.first)).toEqual([
@@ -278,7 +278,7 @@ describe("deps update", () => {
   it.effect(
     "a registry that answers for nothing is said, and nothing is written",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | ReadonlyArray<DepsFinding>> {
-      const error = yield* inTree(tree(), Effect.flip(depsUpdate("write", registry({}, {}))))
+      const error = yield* inTree(tree(), Effect.flip(depsUpdate("Write", registry({}, {}))))
       expect(error.message).toBe(
         "deps:update could not learn the newest version of any of the 5 dependencies it asked about: `bun info <name> version` answered for none. Is the registry reachable? Nothing was written"
       )
@@ -292,7 +292,7 @@ describe("deps update", () => {
       const result = yield* run(
         { ...tree(), "scratchpad/package.json": scratch, "scratchpad/bun.lock": "the scratchpad's own\n" },
         registry({ ...newest, "left-pad": "1.3.0" }, {}),
-        "write",
+        "Write",
         ["scratchpad/package.json", "scratchpad/bun.lock"]
       )
       expect(A.filter(printed(result.first), Str.includes("left-pad"))).toEqual([])
@@ -327,7 +327,7 @@ describe("deps update", () => {
         Effect.gen(function* () {
           const repo = yield* Repo
           // How the run ended: the install's own failure, or its interruption, never a success.
-          const cause = yield* depsUpdate("write", packages).pipe(Effect.sandbox, Effect.flip)
+          const cause = yield* depsUpdate("Write", packages).pipe(Effect.sandbox, Effect.flip)
           const read = (file: string) => repo.text(repo.join(repo.root, file))
           const kernel = yield* read("packages/kernel/package.json")
           const readme = yield* read("README.md")
@@ -351,7 +351,7 @@ describe("deps update", () => {
         Effect.gen(function* () {
           const repo = yield* Repo
           const report = yield* Effect.map(
-            depsUpdate("write", registry(newest, { installCode: 1 })),
+            depsUpdate("Write", registry(newest, { installCode: 1 })),
             render(depsSentence)
           )
           const lock = yield* repo.exists(repo.join(repo.root, "bun.lock"))
@@ -366,7 +366,7 @@ describe("deps update", () => {
   it.effect(
     "an install that fails puts every file back, the lockfile too, so a second run finds the same moves",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const result = yield* run(tree(), registry(newest, { installCode: 1 }), "write", [
+      const result = yield* run(tree(), registry(newest, { installCode: 1 }), "Write", [
         "packages/kernel/package.json",
         "packages/schema/package.json",
         "README.md"
@@ -494,7 +494,7 @@ describe("deps update", () => {
           "diff --git a/dist/run.js b/dist/run.js"
         ])
       }
-      const result = yield* run(patched, registry(newest, {}), "write", ["packages/kernel/package.json"])
+      const result = yield* run(patched, registry(newest, {}), "Write", ["packages/kernel/package.json"])
       expect(printed(result.first)).toEqual([
         "out: deps:update  3 package.json files, 6 dependencies: 3 to move, 2 held, 1 not compared (nothing written)",
         "out:   held  @tool/patcher 0.70.0 (newest 0.73.2)",
@@ -529,7 +529,7 @@ describe("deps update", () => {
           "diff --git a/dist/run.js b/dist/run.js"
         ])
       }
-      const result = yield* run(unfinished, registry(newest, {}), "write", ["packages/kernel/package.json"])
+      const result = yield* run(unfinished, registry(newest, {}), "Write", ["packages/kernel/package.json"])
       expect(A.last(printed(result.first))).toEqual(
         O.some(
           "err: deps:update STOP  packages/patches/vitest: its patches do not say which package and version they are for (a header with a field missing or empty, or two that disagree), so a dependency they patch could move and be installed unpatched. Nothing was moved. Run `bun run beep patches check`, finish the headers, then run `bun run beep deps update` again"

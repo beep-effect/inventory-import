@@ -384,7 +384,7 @@ export const ImportBatchStoreMemory: Layer.Layer<ImportBatchStore, never, Import
         }
         // A plan id that is not a confirm's id was never staged (a story's own ids): there is nothing to count from,
         // so the batch stays writing and only the mark is written.
-        if (BatchPlan.guards.story(write.plan)) {
+        if (BatchPlan.guards.Story(write.plan)) {
           yield* Ref.update(ref, (now) => once(now, write.place, identity))
           return
         }

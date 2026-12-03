@@ -33,9 +33,7 @@ import { DisplayName } from "@inventory/kernel/Text"
 
 import { AdminCandidate } from "./People/LastAdmin.rules.ts"
 import { Account } from "./People/values/Account.value.ts"
-import { $AccessDomainId } from "./internal/identity.ts"
-
-const $I = $AccessDomainId.create("internal/memory")
+import { $I } from "./internal/identity.ts"
 
 const accountFields = { userId: UserId, name: DisplayName, email: AccountEmail }
 const memoryAccountFields = { ...accountFields, emailKey: EmailToFind.pipe(S.toType) }
@@ -63,7 +61,6 @@ export class MemoryAccount extends S.Opaque<MemoryAccount, { readonly brand: uni
               })
           }).check(
             S.makeFilter(({ email, emailKey }) => Eq.equals(email, emailKey), {
-              identifier: "MemoryAccountEmailKey",
               title: "Matching email lookup key",
               description: "The lookup key is the normalized form of the account's own email",
               expected: "an email key normalized from this account's email"
@@ -72,7 +69,7 @@ export class MemoryAccount extends S.Opaque<MemoryAccount, { readonly brand: uni
           SchemaTransformation.passthrough()
         )
       ),
-    $I.annoteSchema("MemoryAccount", { description: "A sign-in account and its normalized lookup key" })
+    $I.annotate("MemoryAccount", { description: "A sign-in account and its normalized lookup key" })
   )
 ) {
   /** The fields that make up a memory account. */
@@ -103,7 +100,7 @@ export const SeedAccount = MemoryAccount.pipe(
       encode: accountToSeed
     })
   ),
-  $AccessDomainId.create("Access.memory").annoteSchema("SeedAccount", {
+  $I.annotate("SeedAccount", {
     description: "A seeded account, preserving its email and deriving its normalized lookup key"
   })
 )
@@ -119,13 +116,13 @@ export declare namespace SeedAccount {
  * How a membership row stands to a sign-in account: linked to one, not linked to any yet (a seeded member before they
  * sign up), or removed, its link ended and the row kept for the audit trail.
  */
-export const MembershipLink = LiteralKit(["linked", "unlinked", "removed"])
+export const MembershipLink = LiteralKit(["Linked", "Unlinked", "Removed"])
   .toTaggedUnion("state")({
-    linked: { userId: UserId.pipe(S.annotateKey({ description: "The account the membership signs in as" })) },
-    unlinked: {},
-    removed: {}
+    Linked: { userId: UserId.pipe(S.annotateKey({ description: "The account the membership signs in as" })) },
+    Unlinked: {},
+    Removed: {}
   })
-  .pipe($I.annoteSchema("MembershipLink", { description: "How a membership row stands to a sign-in account" }))
+  .pipe($I.annotate("MembershipLink", { description: "How a membership row stands to a sign-in account" }))
 
 /** How a membership row stands to a sign-in account. */
 export type MembershipLink = typeof MembershipLink.Type
@@ -133,9 +130,9 @@ export type MembershipLink = typeof MembershipLink.Type
 /** A membership row's link, written out. */
 export declare namespace MembershipLink {
   export type Encoded =
-    | { readonly state: "linked"; readonly userId: UserId.Encoded }
-    | { readonly state: "unlinked" }
-    | { readonly state: "removed" }
+    | { readonly state: "Linked"; readonly userId: UserId.Encoded }
+    | { readonly state: "Unlinked" }
+    | { readonly state: "Removed" }
 }
 
 /** A membership row, including its account link and joining time when known. */
@@ -144,18 +141,18 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
     member: Member,
     link: MembershipLink,
     joinedAt: S.Option(S.DateTimeUtc)
-  }).pipe($I.annoteSchema("MemoryMembership", { description: "A membership row in the access twin" }))
+  }).pipe($I.annotate("MemoryMembership", { description: "A membership row in the access twin" }))
 ) {
   /** Retains the historical row while ending the account's access. */
   static readonly retire = (row: MemoryMembership): MemoryMembership =>
-    MemoryMembership.make({ ...row, link: MembershipLink.cases.removed.make({}) })
+    MemoryMembership.make({ ...row, link: MembershipLink.cases.Removed.make({}) })
 
   /** The account the membership signs in as, if it is linked to one. */
   static readonly userOf = (row: MemoryMembership): O.Option<UserId> =>
     MembershipLink.match(row.link, {
-      linked: ({ userId }) => O.some(userId),
-      unlinked: () => O.none(),
-      removed: () => O.none()
+      Linked: ({ userId }) => O.some(userId),
+      Unlinked: () => O.none(),
+      Removed: () => O.none()
     })
 
   /** The person the membership is, with the account's current name where it has one, its own name where not. */
@@ -177,7 +174,7 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
     AdminCandidate.make({
       memberId: row.member.id,
       role: row.member.role,
-      linked: MembershipLink.guards.linked(row.link)
+      linked: MembershipLink.guards.Linked(row.link)
     })
 
   /** Updates the role while keeping the membership and its account link. */
@@ -201,7 +198,7 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
   } = dual(
     2,
     (row: MemoryMembership, organization: Member["organizationId"]): boolean =>
-      !MembershipLink.guards.removed(row.link) && row.member.organizationId === organization
+      !MembershipLink.guards.Removed(row.link) && row.member.organizationId === organization
   )
 }
 /** The encoded value of `MemoryMembership`, written out: the membership row as a seed gives it. */
@@ -223,7 +220,7 @@ export class AccessMemoryState extends S.Opaque<AccessMemoryState, { readonly br
     accounts: emptyTable(MemoryAccount),
     memberships: emptyTable(MemoryMembership),
     lines: emptyTable(Activity.pipe(S.toType))
-  }).pipe($I.annoteSchema("AccessMemoryState", { description: "The access tables in memory, initially empty" }))
+  }).pipe($I.annotate("AccessMemoryState", { description: "The access tables in memory, initially empty" }))
 ) {}
 /** The encoded value of `AccessMemoryState`, written out: the tables as a seed gives them, a table left out empty. */
 export declare namespace AccessMemoryState {
@@ -238,7 +235,9 @@ export declare namespace AccessMemoryState {
 export interface AccessMemoryRefShape extends Ref.Ref<AccessMemoryState> {}
 
 /** The shared state of the in-memory twins. */
-export class AccessMemoryRef extends Context.Service<AccessMemoryRef, AccessMemoryRefShape>()($I`AccessMemoryRef`) {
+export class AccessMemoryRef extends Context.Service<AccessMemoryRef, AccessMemoryRefShape>()(
+  $I.id("AccessMemoryRef")
+) {
   /** A fresh state holding `seed`. */
   static readonly layer = (seed: AccessMemoryState) => Layer.effect(AccessMemoryRef, Ref.make(seed))
 }

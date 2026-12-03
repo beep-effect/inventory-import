@@ -116,7 +116,7 @@ layer(TestDatabase)("tenancy in the database", (it) => {
       // Example Works' own rows: an import by its admin, one confirm of it, and one item it created.
       yield* sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount, status,
           createdAt)
-        VALUES ('imp_p', 'org_prairie', 'mem_dana', 'Dana Whitfield', 'items.csv', '{}', 1, 'imported', ${at})`
+        VALUES ('imp_p', 'org_prairie', 'mem_dana', 'Dana Whitfield', 'items.csv', '{}', 1, 'Imported', ${at})`
       yield* sql`INSERT INTO importBatch (id, organizationId, importId, confirmedById, confirmedByName, confirmedAt)
         VALUES ('bat_p', 'org_prairie', 'imp_p', 'mem_dana', 'Dana Whitfield', ${at})`
       const item: {
@@ -127,7 +127,7 @@ layer(TestDatabase)("tenancy in the database", (it) => {
         (id: string, org: string, by: string): Effect.Effect<ReadonlyArray<SqlConnection.Row>, SqlError.SqlError> =>
           sql`INSERT INTO item (id, organizationId, sku, skuKey, name, category, uom, unitCost, importId, batchId,
             sourceRow, createdById, createdBy, createdAt)
-          VALUES (${id}, ${org}, 'XXX-0001', 'XXX-0001', 'Bracket', 'components', 'EA', '1.5', 'imp_p', 'bat_p', 2,
+          VALUES (${id}, ${org}, 'XXX-0001', 'XXX-0001', 'Bracket', 'Components', 'EA', '1.5', 'imp_p', 'bat_p', 2,
             ${by}, 'Someone', ${at})`
       )
 
@@ -135,7 +135,7 @@ layer(TestDatabase)("tenancy in the database", (it) => {
       const errors = [
         yield* refused(
           sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
-            VALUES ('00000000-0000-4000-8000-0000000000aa', 'org_northline', 'mem_dana', 'Dana Whitfield', 'Imported items', '', ${at})`
+            VALUES ('00000000-0000-4000-8000-0000000000aa', 'org_northline', 'mem_dana', 'Dana Whitfield', 'ImportedItems', '', ${at})`
         ),
         yield* refused(
           sql`INSERT INTO importDecision (organizationId, importId, rowId, decisionJson, decidedById, decidedByName,
@@ -145,17 +145,17 @@ layer(TestDatabase)("tenancy in the database", (it) => {
         yield* refused(item("rec_n", "org_northline", "mem_tom")),
         yield* refused(
           sql`INSERT INTO importOutcome (organizationId, importId, rowNumber, sku, name, outcome, reason)
-            VALUES ('org_northline', 'imp_p', 2, 'XXX-0001', 'Bracket', 'created', '')`
+            VALUES ('org_northline', 'imp_p', 2, 'XXX-0001', 'Bracket', 'Created', '')`
         ),
         yield* refused(
           sql`INSERT INTO importChange (organizationId, importId, batchId, rowNumber, sku, field, fromValue, toValue,
               source, decidedBy, how, createdAt)
-            VALUES ('org_northline', 'imp_p', 'bat_p', 2, 'XXX-0001', 'uom', 'ea', 'EA', 'rule', 'person',
-              'accepted a proposal', ${at})`
+            VALUES ('org_northline', 'imp_p', 'bat_p', 2, 'XXX-0001', 'uom', 'ea', 'EA', 'Rule', 'Person',
+              'AcceptedProposal', ${at})`
         ),
         yield* refused(
           sql`INSERT INTO modelCall (id, organizationId, actorId, kind, createdAt)
-            VALUES ('call_n', 'org_northline', 'mem_dana', 'view', ${at})`
+            VALUES ('call_n', 'org_northline', 'mem_dana', 'View', ${at})`
         )
       ]
       for (const error of errors) expect(error).toContain("FOREIGN KEY constraint failed")
@@ -195,10 +195,10 @@ layer(TestDatabase)("tenancy in the database", (it) => {
       const northline = "org_northline"
       yield* sql`INSERT INTO importDraft (organizationId, id, actorId, actorName, fileName, headJson, rowCount, status,
           createdAt)
-        VALUES (${prairie}, ${id}, 'mem_dana', 'Dana Whitfield', 'items.csv', '', 0, 'open', ${at})`
+        VALUES (${prairie}, ${id}, 'mem_dana', 'Dana Whitfield', 'items.csv', '', 0, 'Open', ${at})`
       const fact = (org: string) => sql`INSERT INTO importDraftFact
         (organizationId, importId, kind, stream, seq, position, payload)
-        VALUES (${org}, ${id}, 'fact', ${id}, 1, 0, '{}')`
+        VALUES (${org}, ${id}, 'Fact', ${id}, 1, 0, '{}')`
       const step = (org: string) => sql`INSERT INTO importDecisionHistory
         (organizationId, importId, position, memberId, changeNumber, latestChange, payload)
         VALUES (${org}, ${id}, 0, 'mem_dana', 1, 1, '{}')`

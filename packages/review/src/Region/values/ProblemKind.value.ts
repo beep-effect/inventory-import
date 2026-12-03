@@ -15,7 +15,7 @@ import { $ReviewId } from "../../internal/identity.ts"
 const $I = $ReviewId.create("ReviewRegion")
 
 /** Amber for a choice only the person can make, red for a value that cannot be imported as it is. */
-export const ProblemTone = LiteralKit(["decision", "blocker"]).pipe(
+export const ProblemTone = LiteralKit(["Decision", "Blocker"]).pipe(
   $I.annoteSchema("ProblemTone", {
     description: "Amber for a choice only the person can make, red for a value that cannot be imported as it is."
   })
@@ -25,7 +25,7 @@ export const ProblemTone = LiteralKit(["decision", "blocker"]).pipe(
 export type ProblemTone = typeof ProblemTone.Type
 /** The encoded value of `ProblemTone`, written out. */
 export declare namespace ProblemTone {
-  export type Encoded = "decision" | "blocker"
+  export type Encoded = "Decision" | "Blocker"
 }
 
 /** One reason a row can need the person. `label` is the tag in the Problem column: three words or fewer. */

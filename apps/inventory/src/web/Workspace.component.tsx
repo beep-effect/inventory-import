@@ -57,6 +57,7 @@ import type { AppPage } from "@/components/app/AppSidebar.component"
 import { AppSidebar, appPages } from "@/components/app/AppSidebar.component"
 
 /** The path of one of the workspace's pages: the sidebar's links, and the page and skeleton the workspace draws. */
+// literal-case: the application URL paths.
 const AppPath = LiteralKit(["/", "/items", "/activity", "/people"]).annotate({
   description: "The path of one of the workspace's pages"
 })
@@ -66,6 +67,7 @@ export type AppPath = typeof AppPath.Type
 
 /** The encoded value of `AppPath`, written out. */
 export declare namespace AppPath {
+  // literal-case: the application URL paths.
   export type Encoded = "/" | "/items" | "/activity" | "/people"
 }
 
@@ -78,7 +80,7 @@ const importPageScreen = loadChunk(importPage).pipe(Effect.map((module) => modul
 // A signed-in person most likely lands on the import page: its code is fetched with this chunk, not after it. An
 // import the address names is already on its way (`Preload.browser.ts` asks for its view and rows early).
 if (window.location.pathname === "/") prefetchChunk(importPage)
-const itemsPageScreen = loadChunk(() => import("@inventory/catalog-web/ItemsPage")).pipe(
+const itemsPageScreen = loadChunk(() => import("@inventory/catalog-web/Items/ItemsPage.screen")).pipe(
   Effect.map((module) => module.ItemsPage)
 )
 const activityPageScreen = loadChunk(() => import("@/pages/ActivityPage.screen")).pipe(

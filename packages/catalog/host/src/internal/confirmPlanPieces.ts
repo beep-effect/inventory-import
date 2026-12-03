@@ -15,37 +15,37 @@ import { PlannedChange, PlannedRow } from "@inventory/catalog-domain/values/Plan
 
 import { piece } from "./pieces.ts"
 
-export const PieceKind = LiteralKit(["rows", "replacements"]).annotate({
+export const PieceKind = LiteralKit(["Rows", "Replacements"]).annotate({
   description: "Which ordered list a stored plan piece belongs to"
 })
 export type PieceKind = typeof PieceKind.Type
 export declare namespace PieceKind {
-  export type Encoded = "rows" | "replacements"
+  export type Encoded = "Rows" | "Replacements"
 }
 
 // The plan pieces store each row's optional author in its JSON representation.
 const changes = S.Array(S.Struct({ ...PlannedChange.fields, change: StoredJsonChange }))
 const rowCodec = S.Union([
-  S.Struct({ ...PlannedRow.cases.ready.fields, changes }),
-  S.Struct({ ...PlannedRow.cases.update.fields, changes }),
-  PlannedRow.cases.already,
-  PlannedRow.cases.notImported
+  S.Struct({ ...PlannedRow.cases.Ready.fields, changes }),
+  S.Struct({ ...PlannedRow.cases.Update.fields, changes }),
+  PlannedRow.cases.Already,
+  PlannedRow.cases.NotImported
 ]).pipe(S.toTaggedUnion("status"), S.decodeTo(S.toType(PlannedRow)), S.toCodecJson)
 const replacementCodec = S.revealCodec(StagedReplacement)
 export type PieceSchemas = {
-  readonly [PieceKind.Enum.rows]: typeof rowCodec
-  readonly [PieceKind.Enum.replacements]: typeof replacementCodec
+  readonly [PieceKind.Enum.Rows]: typeof rowCodec
+  readonly [PieceKind.Enum.Replacements]: typeof replacementCodec
 }
 export const pieceSchemas: {
   readonly [K in PieceKind]: S.Codec<PieceSchemas[K]["Type"], PieceSchemas[K]["Encoded"]>
 } = {
-  [PieceKind.Enum.rows]: rowCodec,
-  [PieceKind.Enum.replacements]: replacementCodec
+  [PieceKind.Enum.Rows]: rowCodec,
+  [PieceKind.Enum.Replacements]: replacementCodec
 }
 
 export const piecePayloads: {
   readonly [K in PieceKind]: S.Codec<A.NonEmptyReadonlyArray<PieceSchemas[K]["Type"]>, string>
 } = {
-  rows: piece(pieceSchemas.rows),
-  replacements: piece(pieceSchemas.replacements)
+  Rows: piece(pieceSchemas.Rows),
+  Replacements: piece(pieceSchemas.Replacements)
 }

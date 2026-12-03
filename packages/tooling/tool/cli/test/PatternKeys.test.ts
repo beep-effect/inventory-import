@@ -441,13 +441,13 @@ describe("laws pattern-keys", () => {
       )
       expect(
         readKey({ dir: `${kit}/`, layer: "library", key: "./components/x", target: "./src/components/x.tsx" })
-      ).toEqual(KeyReading.cases.Kept.make({ as: "vendored" }))
+      ).toEqual(KeyReading.cases.Kept.make({ as: "Vendored" }))
       // A null that closes an internal/ folder, at any depth, is kept (Benjamin, 2026-12-03, A1); any other null is not.
       expect(
         readKey({ dir: "packages/foundation/ui-system/form", layer: "library", key: "./internal/*", target: null })
-      ).toEqual(KeyReading.cases.Kept.make({ as: "denied" }))
+      ).toEqual(KeyReading.cases.Kept.make({ as: "Denied" }))
       expect(readKey({ dir: web, layer: "web", key: "./Review/internal/*", target: null })).toEqual(
-        KeyReading.cases.Kept.make({ as: "denied" })
+        KeyReading.cases.Kept.make({ as: "Denied" })
       )
       expect(readKey({ dir: web, layer: "web", key: "./internal/*", target: "./src/internal/*.ts" })).toEqual(
         KeyReading.cases.NotOpened.make({})

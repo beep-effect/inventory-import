@@ -50,8 +50,8 @@ export const importChange = sqliteTable(
     foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
     index("importChange_import").on(t.organizationId, t.importId),
     index("importChange_org").on(t.organizationId, desc(t.createdAt)),
-    check("importChange_source_known", sql`${t.source} IN ('rule', 'model', 'person')`),
-    check("importChange_decidedBy_known", sql`${t.decidedBy} IN ('person', 'rule')`),
-    check("importChange_confidence_known", sql`${t.confidence} IN ('high', 'medium', 'low')`)
+    check("importChange_source_known", sql`${t.source} IN ('Rule', 'Model', 'Person')`),
+    check("importChange_decidedBy_known", sql`${t.decidedBy} IN ('Person', 'Rule')`),
+    check("importChange_confidence_known", sql`${t.confidence} IN ('High', 'Medium', 'Low')`)
   ]
 )

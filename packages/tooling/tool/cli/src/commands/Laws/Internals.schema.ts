@@ -21,6 +21,7 @@ const $I = $RepoCliId.create("commands/Laws/Internals.schema")
  *
  * @category schemas
  */
+// literal-case: typed after `laws internals --rule`, each the name of its check in the standard it reads
 export const InternalsRule = LiteralKit([
   "no-exports",
   "exported-internal",
@@ -72,7 +73,7 @@ export declare namespace InternalsRule {
  *
  * @category schemas
  */
-export const FileClass = LiteralKit(["public", "internal", "test", "vendored", "generated"]).pipe(
+export const FileClass = LiteralKit(["Public", "Internal", "Test", "Vendored", "Generated"]).pipe(
   $I.annoteSchema("FileClass", { description: "What a file is to its package's surface" })
 )
 
@@ -85,8 +86,17 @@ export type FileClass = typeof FileClass.Type
 
 /** The encoded value of `FileClass`, written out. */
 export declare namespace FileClass {
-  export type Encoded = "public" | "internal" | "test" | "vendored" | "generated"
+  export type Encoded = "Public" | "Internal" | "Test" | "Vendored" | "Generated"
 }
+
+/** The word each kind of file is printed as, on its `file` line. */
+const fileClassWords: (is: FileClass) => string = FileClass.match({
+  Public: () => "public",
+  Internal: () => "internal",
+  Test: () => "test",
+  Vendored: () => "vendored",
+  Generated: () => "generated"
+})
 
 /**
  * One place that breaks one rule.
@@ -241,5 +251,5 @@ export const internalsSentence: (finding: InternalsFinding) => Line = InternalsF
     out(
       `workspace  ${workspace.dir}  ${workspace.keys < 0 ? "no exports field" : `${workspace.keys} keys, ${workspace.wild} pattern, ${workspace.denied} null`}, ${classWords(workspace)}`
     ),
-  File: ({ file, is }) => out(`file  ${is}  ${file}`)
+  File: ({ file, is }) => out(`file  ${fileClassWords(is)}  ${file}`)
 })

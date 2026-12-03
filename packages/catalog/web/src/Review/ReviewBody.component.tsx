@@ -248,7 +248,7 @@ export function ReviewBody(props: ReviewBodyProps) {
     ...A.map(current.unusedColumns, notImportedColumn)
   ]
   // A file column suggested for a field that still has none: offered, matched only when the person presses it.
-  const columnSuggestions = A.filter(A.filter(view.suggestions, Suggestion.guards.column), (suggestion) =>
+  const columnSuggestions = A.filter(A.filter(view.suggestions, Suggestion.guards.Column), (suggestion) =>
     A.some(current.mapping, (matched) => matched.field === suggestion.field && O.isNone(matchedColumn(matched)))
   )
   // Offered for a row that cannot be imported, and for a heading no field reads while a field has no column.
@@ -295,11 +295,11 @@ export function ReviewBody(props: ReviewBodyProps) {
     )
   const activity: Activity = Activity.make({
     steps: [
-      ...A.map(table.notes, (note, index) => ({ id: `note-${index}`, by: "read" as const, label: note.message })),
+      ...A.map(table.notes, (note, index) => ({ id: `note-${index}`, by: "Read" as const, label: note.message })),
       // A column of the file no field of an item reads: said here, never stored.
       ...A.map(current.unusedColumns, (column) => ({
         id: `unused-${column.index}`,
-        by: "read" as const,
+        by: "Read" as const,
         label: notImportedColumn(column)
       }))
     ],

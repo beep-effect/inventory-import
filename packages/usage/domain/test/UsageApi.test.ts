@@ -63,8 +63,8 @@ layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (i
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ApiCallError, ApiClients> {
       const server = yield* UsageServerApi.clientInProcess
       const member = yield* UsageMemberApi.clientInProcess
-      const first = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
-      const second = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(vic))
+      const first = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "View" }, as(ana))
+      const second = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "View" }, as(vic))
       const read = yield* member.AllowanceToday.get("org_prairie", { ...as(vic), atLeast: [first, second] })
       expect(read).toMatchObject({ taken: 2 })
       const byEditor = yield* member.AllowanceToday.get("org_prairie", { ...as(ana), atLeast: [first, second] })
@@ -78,7 +78,7 @@ layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (i
       const server = yield* UsageServerApi.clientInProcess
       const member = yield* UsageMemberApi.clientInProcess
       const notSignedIn = NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
-      const take = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }).pipe(Effect.result)
+      const take = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "View" }).pipe(Effect.result)
       assertFailure(take, notSignedIn)
       const read = yield* member.AllowanceToday.get("org_prairie", { atLeast: [] }).pipe(Effect.result)
       assertFailure(read, notSignedIn)
@@ -98,7 +98,7 @@ layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (i
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ApiClients> {
       const server = yield* UsageServerApi.clientInProcess
       const refused = yield* server
-        .TakeCall({ organizationId: "org_prairie", purpose: "check" }, as(vic))
+        .TakeCall({ organizationId: "org_prairie", purpose: "Check" }, as(vic))
         .pipe(Effect.result)
       assertFailure(refused, NotPermitted.make({ required: "editor" }))
     }, Effect.scoped)
@@ -109,9 +109,9 @@ layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (i
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ApiCallError, ApiClients> {
       const server = yield* UsageServerApi.clientInProcess
       const member = yield* UsageMemberApi.clientInProcess
-      const taken = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
+      const taken = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "View" }, as(ana))
       const take = yield* server
-        .TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(hal))
+        .TakeCall({ organizationId: "org_prairie", purpose: "View" }, as(hal))
         .pipe(Effect.result)
       assertFailure(take, AllowanceNotFound.make({}))
       const read = yield* member.AllowanceToday.get("org_prairie", { ...as(hal), atLeast: [taken] }).pipe(Effect.result)
@@ -130,7 +130,7 @@ layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (i
       yield* DateTime.makeUnsafe("2026-11-26T10:00:00.000Z").pipe(DateTime.toEpochMillis, TestClock.setTime)
       const server = yield* UsageServerApi.clientInProcess
       const member = yield* UsageMemberApi.clientInProcess
-      const first = yield* server.TakeCall({ organizationId: ana.organizationId, purpose: "view" }, as(ana))
+      const first = yield* server.TakeCall({ organizationId: ana.organizationId, purpose: "View" }, as(ana))
       yield* member.AllowanceToday.get(vic.organizationId, { ...as(vic), atLeast: [first] })
       const snapshots = yield* member.AllowanceToday.watch(vic.organizationId, as(vic)).pipe(
         Stream.toQueue({ capacity: "unbounded" })
@@ -138,10 +138,10 @@ layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (i
       const initial = yield* Queue.take(snapshots)
       expect(initial.state).toEqual(AllowanceTodayState.make({ day: 20_783, taken: 1 }))
 
-      const harbor = yield* server.TakeCall({ organizationId: hal.organizationId, purpose: "view" }, as(hal))
+      const harbor = yield* server.TakeCall({ organizationId: hal.organizationId, purpose: "View" }, as(hal))
       const harborCount = yield* member.AllowanceToday.get(hal.organizationId, { ...as(hal), atLeast: [harbor] })
       expect(harborCount).toEqual(AllowanceTodayState.make({ day: 20_783, taken: 1 }))
-      yield* server.TakeCall({ organizationId: ana.organizationId, purpose: "view" }, as(ana))
+      yield* server.TakeCall({ organizationId: ana.organizationId, purpose: "View" }, as(ana))
       const update = yield* Queue.take(snapshots)
       expect(update.state).toEqual(AllowanceTodayState.make({ day: 20_783, taken: 2 }))
     }, Effect.scoped)
@@ -153,7 +153,7 @@ layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (i
       const server = yield* UsageServerApi.clientInProcess
       const member = yield* UsageMemberApi.clientInProcess
       const roster = yield* Roster
-      const first = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
+      const first = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "View" }, as(ana))
       const seen = yield* member.AllowanceToday.get("org_prairie", { ...as(vic), atLeast: [first] })
       expect(seen).toMatchObject({ taken: 1 })
       const snapshots = member.AllowanceToday.watch("org_prairie", as(vic))
@@ -173,13 +173,13 @@ layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (i
       // The watch has delivered the count as it is before the member is removed.
       const before = yield* nextSnapshot
       expect(before.state).toEqual(seen)
-      const second = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
+      const second = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "View" }, as(ana))
       const whileAuthorized = yield* member.AllowanceToday.get("org_prairie", { ...as(vic), atLeast: [second] })
       expect(whileAuthorized).toMatchObject({ taken: 2 })
       const update = yield* nextSnapshot
       expect(update.state).toEqual(whileAuthorized)
       yield* roster.remove(vic)
-      yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
+      yield* server.TakeCall({ organizationId: "org_prairie", purpose: "View" }, as(ana))
       const ended = yield* Effect.result(watchEnded)
       assertFailure(ended, AllowanceNotFound.make({}))
       // The change that ended it was never delivered.
@@ -205,12 +205,12 @@ layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (i
       yield* DateTime.makeUnsafe("2026-11-26T23:59:59.999Z").pipe(DateTime.toEpochMillis, TestClock.setTime)
       const server = yield* UsageServerApi.clientInProcess
       const member = yield* UsageMemberApi.clientInProcess
-      const first = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
+      const first = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "View" }, as(ana))
       const before = yield* member.AllowanceToday.get("org_prairie", { ...as(ana), atLeast: [first] })
       expect(before).toEqual(AllowanceTodayState.make({ day: 20_783, taken: 1 }))
 
       yield* TestClock.adjust("1 millis")
-      const second = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
+      const second = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "View" }, as(ana))
       const after = yield* member.AllowanceToday.get("org_prairie", { ...as(ana), atLeast: [second] })
       expect(after).toEqual(AllowanceTodayState.make({ day: 20_784, taken: 1 }))
     }, Effect.scoped)

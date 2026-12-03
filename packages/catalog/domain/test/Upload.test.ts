@@ -92,7 +92,7 @@ describe("pieces", () => {
     expect(check(A.take(pieces, 2))).toEqual(
       O.some(
         expect.objectContaining({
-          kind: "incomplete",
+          kind: "Incomplete",
           problem: 'Part of "items.csv" did not reach the server.',
           todo: "Choose the file again."
         })
@@ -103,7 +103,7 @@ describe("pieces", () => {
     // The second piece carries rows of the first again: the count adds up, the order does not.
     const overlapping = { seq: 1, rows: A.appendAll(A.takeRight(first.rows, 1), A.dropRight(second.rows, 1)) }
     expect(check([first, overlapping, third])).toEqual(
-      O.some(expect.objectContaining({ kind: "incomplete", problem: 'The rows of "items.csv" arrived out of order.' }))
+      O.some(expect.objectContaining({ kind: "Incomplete", problem: 'The rows of "items.csv" arrived out of order.' }))
     )
   })
 })
@@ -157,11 +157,11 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("upload endpoints
         .putChunk({ ...request, payload: originalPiece })
         .pipe(as(marcus), Effect.flatMap(Effect.fromResult))
       const done = yield* imports.finishUpload(request).pipe(as(marcus))
-      expect(done).toEqual(Result.fail(fileProblem.incomplete({ fileName: uploadHead.fileName, how: "missing" })))
+      expect(done).toEqual(Result.fail(fileProblem.Incomplete({ fileName: uploadHead.fileName, how: "Missing" })))
       const open = yield* imports.open().pipe(as(marcus))
       expect(A.some(open.views, (view) => view.id === start.id)).toBe(false)
       const state = yield* Ref.get(ref)
-      expect(A.filter(state.activity, (line) => line.action === "Uploaded a file")).toEqual([])
+      expect(A.filter(state.activity, (line) => line.action === "UploadedAFile")).toEqual([])
     })
   )
 
@@ -197,7 +197,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("upload endpoints
       expect((yield* finish).id).toBe(first.id)
       expect((yield* imports.table(request).pipe(as(marcus))).rows).toEqual(originalRows)
       const state = yield* Ref.get(ref)
-      expect(A.filter(state.activity, (line) => line.action === "Uploaded a file")).toHaveLength(1)
+      expect(A.filter(state.activity, (line) => line.action === "UploadedAFile")).toHaveLength(1)
     })
   )
 
@@ -276,7 +276,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto), { buildPerTest: t
       const refused = yield* imports
         .putChunk({ ...request, payload: UploadChunk.make({ ...originalPiece, seq: 1 }) })
         .pipe(as(marcus))
-      expect(refused).toEqual(Result.fail(fileProblem.incomplete({ fileName: uploadHead.fileName, how: "unsent" })))
+      expect(refused).toEqual(Result.fail(fileProblem.Incomplete({ fileName: uploadHead.fileName, how: "Unsent" })))
       yield* imports
         .putChunk({ ...request, payload: originalPiece })
         .pipe(as(marcus), Effect.flatMap(Effect.fromResult))

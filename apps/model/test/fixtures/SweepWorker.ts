@@ -55,7 +55,7 @@ const makeSweep = Effect.fn("makeSweep")(function* (
     > {
       const attempt = yield* Ref.getAndUpdate(removals, (count) => count + 1)
       if (plan.generation === second.generation && attempt < failures) {
-        return yield* StorageUnavailable.make({ during: "write" })
+        return yield* StorageUnavailable.make({ during: "Write" })
       }
       yield* Ref.update(
         remaining,

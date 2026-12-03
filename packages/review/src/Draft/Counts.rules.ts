@@ -25,11 +25,11 @@ import { RowView } from "./values/RowView.value.ts"
 // ---------------------------------------------------------------------------------------------------------------
 
 /** A value a rule put in force by itself, which the person neither typed nor accepted. */
-const byRule = (mark: CellMark): boolean => CellMark.guards.applied(mark) && AppliedHow.guards.ruled(mark.how)
+const byRule = (mark: CellMark): boolean => CellMark.guards.Applied(mark) && AppliedHow.guards.Ruled(mark.how)
 
 /** A value in force that came from a fix: a rule's own, or one the person accepted. */
 const fromFix = (mark: CellMark): boolean =>
-  CellMark.guards.applied(mark) && AppliedHow.isAnyOf(["accepted", "ruled"])(mark.how)
+  CellMark.guards.Applied(mark) && AppliedHow.isAnyOf(["Accepted", "Ruled"])(mark.how)
 
 /** Needs + cannot + ready + out + stored = total, and the kinds add up to needs. */
 export function count(views: ReadonlyArray<RowView>): Counts {
@@ -42,19 +42,19 @@ export function count(views: ReadonlyArray<RowView>): Counts {
   let applied = 0
   for (const view of views) {
     RowView.match(view, {
-      out: () => {
+      Out: () => {
         out += 1
       },
-      stored: () => {
+      Stored: () => {
         stored += 1
       },
-      ready: () => {
+      Ready: () => {
         ready += 1
       },
-      cannot: () => {
+      Cannot: () => {
         unfixable += 1
       },
-      needs: (view) => {
+      Needs: (view) => {
         if (view.blocked) {
           blocked += 1
           return

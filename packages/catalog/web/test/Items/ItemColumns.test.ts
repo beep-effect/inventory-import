@@ -1,0 +1,149 @@
+/**
+ * The Items table's columns against the filters' answer. A save that changes a category, a unit or a count changes
+ * the answer, and the filters must offer the new values; but every cell, heading and pencil must stay the very same
+ * component, or React would draw each anew and an open row editor would close under the person. The columns are read
+ * as the table reads them: through `applyColumnConfig` with the page's own config, which is what the Filter menu's
+ * controls are given; the two toolbar filters read `quickFilterOptions`.
+ * On the test's clock: the filters' stand-in answers at once, and `settle` lets the answer reach the columns.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
+
+import { vi } from "vitest"
+
+import { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { itemColumnsOf, itemFacets, quickFilterOptions } from "@inventory/catalog-web/Items/ItemColumns.atoms"
+import { itemsTable } from "@inventory/catalog-web/Items/ItemsTable.data"
+import { settle } from "@inventory/client/TestWorld"
+import { applyColumnConfig } from "@inventory/ui/components/data-table/data-table-config"
+import type { UseDataTableProps } from "@inventory/ui/hooks/use-data-table"
+
+import { emptyFacets, registryOnTestClock, registryStart } from "../support/catalog.ts"
+
+// The page's module asks how wide the window is when it is first read, and its toasts want a document: a desk-wide
+// page with no sidebar cookie, and toasts that say nothing.
+vi.hoisted(() => {
+  Object.assign(globalThis, {
+    document: { cookie: "" },
+    window: { innerWidth: 1440, addEventListener: () => undefined, removeEventListener: () => undefined }
+  })
+})
+vi.mock("sonner", () => ({ toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0 }) }))
+
+const listed = (values: ReadonlyArray<readonly [string, number]>) =>
+  A.map(values, ([value, count]) => ({ value, count }))
+
+/** A filters' answer with these categories; the rest is what an empty organization has. */
+const facets: {
+  (cost: readonly [number, number]): (categories: ReadonlyArray<readonly [string, number]>) => ItemFacets
+  (categories: ReadonlyArray<readonly [string, number]>, cost: readonly [number, number]): ItemFacets
+} = dual(2, (categories: ReadonlyArray<readonly [string, number]>, cost: readonly [number, number]): ItemFacets => {
+  const total = A.reduce(categories, 0, (sum, [, count]) => sum + count)
+  if (total === 0) return emptyFacets
+  return ItemFacets.make({
+    ...emptyFacets,
+    total,
+    category: listed(categories),
+    uom: listed([["EA", total]]),
+    isActive: listed([["true", total]]),
+    lotTracked: listed([["false", total]]),
+    unitCost: { min: O.some(cost[0]), max: O.some(cost[1]) },
+    quantityOnHand: { min: O.some(1), max: O.some(1) }
+  })
+})
+
+describe("the Items table's columns", () => {
+  it.effect(
+    "keep every cell and heading when the filters' answer differs, and the filters offer the new values",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      let answer = facets([["Components", 2]], [1.2, 9.6])
+      const registry = yield* registryOnTestClock({
+        ...registryStart,
+        endpoints: { items: { facets: () => Effect.sync(() => answer) } }
+      })
+      registry.mount(itemFacets)
+      registry.mount(itemColumnsOf(true))
+      registry.mount(quickFilterOptions)
+      yield* settle
+      // What the table holds: the page's columns as `useDataTable` takes them.
+      const taken = () => {
+        const columns: UseDataTableProps<StoredItem>["columns"] = registry.get(itemColumnsOf(true))
+        return A.map(columns, (column) => applyColumnConfig(column, itemsTable.columns))
+      }
+      const before = taken()
+      const column = (id: string) => (columns: typeof before) => {
+        const expectedSome1 = A.findFirst(columns, (candidate) => candidate.id === id)
+        assertTrue(O.isSome(expectedSome1), "expected A.findFirst(columns, (candidate) => candidate.id === id)")
+        return expectedSome1.value
+      }
+      expect(registry.get(quickFilterOptions)).toEqual({
+        category: [{ label: "components", value: "components", count: 2 }],
+        uom: [{ label: "EA", value: "EA", count: 2 }]
+      })
+      expect([column("category")(before).enableColumnFilter, column("category")(before).meta?.variant]).toEqual([
+        true,
+        "select"
+      ])
+      expect(column("category")(before).meta).toMatchObject({
+        options: [{ label: "components", value: "components", count: 2 }]
+      })
+      expect(column("unitCost")(before).meta).toMatchObject({ min: 1, max: 10 })
+
+      // Asked again with the same answer: the very same columns.
+      const held = registry.get(itemColumnsOf(true))
+      registry.refresh(itemFacets)
+      yield* settle
+      expect(registry.get(itemColumnsOf(true))).toBe(held)
+
+      // A save moved an item to a new category and raised the highest cost: the filters are asked again.
+      answer = facets(
+        [
+          ["Components", 1],
+          ["Packaging", 1]
+        ],
+        [1.2, 41.5]
+      )
+      registry.refresh(itemFacets)
+      yield* settle
+      const after = taken()
+      expect(registry.get(quickFilterOptions).category).toEqual([
+        { label: "components", value: "components", count: 1 },
+        { label: "packaging", value: "packaging", count: 1 }
+      ])
+      expect(column("category")(after).meta).toMatchObject({
+        options: [
+          { label: "components", value: "components", count: 1 },
+          { label: "packaging", value: "packaging", count: 1 }
+        ]
+      })
+      expect(column("unitCost")(after).meta).toMatchObject({ min: 1, max: 42 })
+      // What a cell is drawn with is the same component in every column, the pencil's too.
+      expect(A.map(after, (now) => now.cell)).toEqual(A.map(before, (was) => was.cell))
+      expect(A.map(after, (now) => now.header)).toEqual(A.map(before, (was) => was.header))
+      expect(column("edit")(after).cell).toBe(column("edit")(before).cell)
+    })
+  )
+
+  it.effect(
+    "a viewer's have no pencil",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const registry = yield* registryOnTestClock({
+        ...registryStart,
+        endpoints: { items: { facets: () => Effect.succeed(facets([], [0, 0])) } }
+      })
+      registry.mount(itemFacets)
+      registry.mount(itemColumnsOf(false))
+      yield* settle
+      expect(A.some(registry.get(itemColumnsOf(false)), (column) => column.id === "edit")).toBe(false)
+    })
+  )
+})

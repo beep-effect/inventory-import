@@ -20,6 +20,7 @@ import {
   PlanHistoryFromStored,
   RecordedPlans,
   UnrecordedPlans,
+  isUnrecordedPlanHistory,
   planToken,
   unrecordedPlanHistory
 } from "@inventory/catalog-domain/Import/values/ConfirmPlanHistory.value"
@@ -38,7 +39,9 @@ import {
   CUT,
   CutBelow,
   NothingBelow,
-  SealedBelow
+  SealedBelow,
+  SealedHistoryText,
+  isCut
 } from "@inventory/catalog-domain/values/Below.value"
 import { HeldChange } from "@inventory/catalog-domain/values/Change.value"
 import { Level, letGo, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
@@ -55,7 +58,7 @@ import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
 
 describe("a row's below text", () => {
   it.effect(
-    "reads nothing, a history let go and a seal, and writes each back as the same text",
+    "reads both history sentinels and writes back the current one",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const level = Level.make({ ...noLevel, change: 4, by: "Dana", step: "row-7", madeOn: 2, label: "Typed" })
       const sealed = seal({ level, below: "" })
@@ -63,20 +66,39 @@ describe("a row's below text", () => {
       const asserts = new TestSchema.Asserts(BelowStateFromText)
       const decoding = asserts.decoding()
       yield* decoding.succeedEffect("", NothingBelow.make({}))
-      yield* decoding.succeedEffect(CUT, CutBelow.make({}))
+      yield* decoding.succeedEffect("cut", CutBelow.make({}))
+      yield* decoding.succeedEffect("Cut", CutBelow.make({}))
+      expect(isCut("cut")).toBe(true)
+      expect(isCut("Cut")).toBe(true)
+      expect(isCut(sealed)).toBe(false)
       yield* decoding.succeedEffect(sealed, SealedBelow.make({ seal: sealed }))
       yield* decoding.succeedEffect(sealedLetGo, SealedBelow.make({ seal: sealedLetGo }))
-      yield* decoding.failEffect("cuts", "Expected a seal, which starts with a number")
+      assertNone(S.decodeOption(BelowStateFromText)("cuts"))
       const encoding = asserts.encoding()
       yield* encoding.succeedEffect(NothingBelow.make({}), "")
-      yield* encoding.succeedEffect(CutBelow.make({}), CUT)
+      yield* encoding.succeedEffect(CutBelow.make({}), "Cut")
       yield* encoding.succeedEffect(SealedBelow.make({ seal: sealed }), sealed)
     })
   )
 
+  it("canonicalizes the old terminal sentinel before the lock reads it and preserves payload text", () => {
+    const history = (below: string): string => seal({ level: noLevel, below: seal({ level: letGo, below }) })
+    const read = S.decodeUnknownOption(SealedHistoryText)
+    expect(read(history("cut"))).toEqual(O.some(history("Cut")))
+    expect(S.encodeOption(SealedHistoryText)(history("cut"))).toEqual(O.some(history("Cut")))
+    expect(read(history("Cut"))).toEqual(O.some(history("Cut")))
+    expect(read(history(""))).toEqual(O.some(history("")))
+    const flags = (text: string): string =>
+      seal({
+        level: Level.make({ ...noLevel, flags: text, flagsSize: text.length }),
+        below: ""
+      })
+    expect(read(flags("cut"))).toEqual(O.some(flags("cut")))
+  })
+
   it("is a union read with its own match", () => {
     new TestSchema.Asserts(BelowState).arbitrary().verifyGeneration()
-    const words = BelowState.match({ nothing: () => "nothing", cut: () => "let go", sealed: ({ seal }) => seal })
+    const words = BelowState.match({ Nothing: () => "nothing", Cut: () => "let go", Sealed: ({ seal }) => seal })
     expect(A.map([NothingBelow.make({}), CutBelow.make({}), SealedBelow.make({ seal: "3:1" })], words)).toEqual([
       "nothing",
       "let go",
@@ -102,8 +124,8 @@ describe("an act's undoneAt", () => {
   it("refuses a negative number and generates only standings it reads", () => {
     assertNone(S.decodeOption(ActStandingFromUndoneAt)(-1))
     new TestSchema.Asserts(ActStanding).arbitrary().verifyGeneration()
-    assertTrue(ActStanding.guards.inForce(InForce.make({})))
-    assertFalse(ActStanding.guards.inForce(Undone.make({ at: 2 })))
+    assertTrue(ActStanding.guards.InForce(InForce.make({})))
+    assertFalse(ActStanding.guards.InForce(Undone.make({ at: 2 })))
   })
 })
 
@@ -138,7 +160,7 @@ describe("what lies under a row's decision", () => {
     assertNone(S.decodeOption(LevelStateFromLevel)({ ...letGo, label: "Typed", labelSize: 5 }))
     assertNone(S.decodeOption(LevelStateFromLevel)({ ...noLevel, change: -2 }))
     new TestSchema.Asserts(LevelState).arbitrary().verifyGeneration()
-    const words = LevelState.match({ none: () => "none", letGo: () => "let go", kept: ({ change }) => `${change}` })
+    const words = LevelState.match({ None: () => "none", LetGo: () => "let go", Kept: ({ change }) => `${change}` })
     expect(A.map([NoLevel.make({}), LetGo.make({}), KeptLevel.make({ ...noLevel, change: 3 })], words)).toEqual([
       "none",
       "let go",
@@ -172,16 +194,26 @@ describe("an import's confirm-plan history", () => {
   const unrecorded = { accepted: unrecordedPlanHistory, fenced: planToken("p-4") }
 
   it.effect(
-    "reads the two texts as recorded or unrecorded plans, and writes back the same two texts",
+    "reads both unknown-history sentinels and writes back the current one",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const asserts = new TestSchema.Asserts(PlanHistoryFromStored)
       const decoding = asserts.decoding()
       yield* decoding.succeedEffect(recorded, RecordedPlans.make({ accepted: ["p-1", "p-2"], fenced: ["p-3"] }))
       yield* decoding.succeedEffect(unrecorded, UnrecordedPlans.make({ fenced: ["p-4"] }))
+      yield* decoding.succeedEffect(
+        { ...unrecorded, accepted: "unrecorded" },
+        UnrecordedPlans.make({ fenced: ["p-4"] })
+      )
+      expect(isUnrecordedPlanHistory("unrecorded")).toBe(true)
+      expect(isUnrecordedPlanHistory("Unrecorded")).toBe(true)
+      expect(isUnrecordedPlanHistory(recorded.accepted)).toBe(false)
       yield* decoding.succeedEffect({ accepted: "", fenced: "" }, RecordedPlans.make({ accepted: [], fenced: [] }))
       const encoding = asserts.encoding()
       yield* encoding.succeedEffect(RecordedPlans.make({ accepted: ["p-1", "p-2"], fenced: ["p-3"] }), recorded)
-      yield* encoding.succeedEffect(UnrecordedPlans.make({ fenced: ["p-4"] }), unrecorded)
+      yield* encoding.succeedEffect(UnrecordedPlans.make({ fenced: ["p-4"] }), {
+        ...unrecorded,
+        accepted: "Unrecorded"
+      })
     })
   )
 

@@ -6,7 +6,7 @@ add one are the review's: `packages/catalog/domain/mutants/README.md`. This page
 
 No proof reads this package: it has no model, only rules, ports, their in-memory twins and the handlers. So no mutant
 names a `proof`; each runs against the eight test files `mutants.json` names in `stories` (every test file of the
-package), only a story can hold it, and each is kept as `expect: "story"`. A failing test of any of the eight is a
+package), only a story can hold it, and each is kept as `expect: "Story"`. A failing test of any of the eight is a
 story in what follows.
 
 `mutants.json` holds 45: 31 remove or loosen a check, 11 give a recorded field or a refusal a wrong value, and 3 make

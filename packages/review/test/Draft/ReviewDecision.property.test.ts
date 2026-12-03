@@ -176,7 +176,7 @@ describe("public review schemas generate valid values (Counts and group acts che
 
 it.prop(
   "group acts tally the rows in their parts",
-  [Arbitrary.schema(Act.cases.group)],
+  [Arbitrary.schema(Act.cases.Group)],
   ([group]) => {
     expect(group.count).toBeGreaterThan(0)
     expect(group.parts.length).toBeGreaterThan(0)
@@ -187,9 +187,9 @@ it.prop(
 )
 
 const groupActInput: Act.Encoded = {
-  type: "group",
+  type: "Group",
   step: "step-1",
-  parts: [{ patch: { kind: "leaveOut" }, rows: ["a", "b"] }],
+  parts: [{ patch: { kind: "LeaveOut" }, rows: ["a", "b"] }],
   label: "2 rows left out",
   count: 2
 }
@@ -209,7 +209,7 @@ it.effect("refuses a group act with no parts", () =>
 it.effect("refuses a group act with a part naming no rows", () =>
   S.decodeEffect(Act)({
     ...groupActInput,
-    parts: [{ patch: { kind: "leaveOut" }, rows: [] }],
+    parts: [{ patch: { kind: "LeaveOut" }, rows: [] }],
     count: 0
   }).pipe(Effect.flip)
 )

@@ -26,7 +26,7 @@ const workbookFormat = WorkbookFormat.fromSheets({
     name: "Items",
     position: 1,
     sheetCount: 1,
-    reason: "onlySheetWithData",
+    reason: "OnlySheetWithData",
     explanation: "The only sheet."
   })
 })
@@ -40,17 +40,17 @@ const table = (pair: Pick<SpreadsheetTable, "kind" | "format">) => ({
   notes: []
 })
 const agrees = (one: SpreadsheetTable): boolean =>
-  Match.valueTags(one.format, { csv: () => FileKind.is.csv(one.kind), xlsx: () => FileKind.is.xlsx(one.kind) })
+  Match.valueTags(one.format, { Csv: () => FileKind.is.Csv(one.kind), Xlsx: () => FileKind.is.Xlsx(one.kind) })
 
 describe("a table's kind and its format", () => {
   it("are a table when they agree, as every reader builds them", () => {
-    expect(isTable(table({ kind: "csv", format: csvFormat }))).toBe(true)
-    expect(isTable(table({ kind: "xlsx", format: workbookFormat }))).toBe(true)
+    expect(isTable(table({ kind: "Csv", format: csvFormat }))).toBe(true)
+    expect(isTable(table({ kind: "Xlsx", format: workbookFormat }))).toBe(true)
   })
 
   it("are refused when a csv table has a workbook format, or an xlsx table a csv format", () => {
-    expect(isTable(table({ kind: "csv", format: workbookFormat }))).toBe(false)
-    expect(isTable(table({ kind: "xlsx", format: csvFormat }))).toBe(false)
+    expect(isTable(table({ kind: "Csv", format: workbookFormat }))).toBe(false)
+    expect(isTable(table({ kind: "Xlsx", format: csvFormat }))).toBe(false)
   })
 
   it.effect(

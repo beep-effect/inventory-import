@@ -167,7 +167,7 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, SqlClient.SqlClien
             )
           yield* batch(A.flatMap(self, (w) => statementsOf(w, organizationId)))
         },
-        storageRefused({ step: "ItemRowStore.write", during: "write" })
+        storageRefused({ step: "ItemRowStore.write", during: "Write" })
       )
     )
 
@@ -186,7 +186,7 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, SqlClient.SqlClien
           )
           return HashMap.fromIterable(A.map(A.flatten(found), (row) => [row.item, row.version] as const))
         },
-        storageRefused({ step: "ItemRowStore.versions", during: "read" })
+        storageRefused({ step: "ItemRowStore.versions", during: "Read" })
       )
     )
 

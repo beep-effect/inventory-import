@@ -243,13 +243,13 @@ const SigningSecret = S.String.check(S.isMinLength(minimumSecretLength)).pipe(
   $I.annoteSchema("SigningSecret", { description: `A secret of ${minimumSecretLength} characters or more` })
 )
 
-const AuthSecretKind = LiteralKit(["configured", "ephemeral"]).pipe(
+const AuthSecretKind = LiteralKit(["Configured", "Ephemeral"]).pipe(
   $I.annoteSchema("AuthSecretKind", { description: "Whether the signing secret is configured or ephemeral" })
 )
 
 class ConfiguredSecret extends S.Opaque<ConfiguredSecret, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag(AuthSecretKind.Enum.configured),
+    kind: S.tag(AuthSecretKind.Enum.Configured),
     secret: S.Redacted(SigningSecret).pipe(
       S.annotateKey({ description: `The configured secret, ${minimumSecretLength} characters or more` })
     )
@@ -257,7 +257,7 @@ class ConfiguredSecret extends S.Opaque<ConfiguredSecret, { readonly brand: uniq
 ) {}
 
 class EphemeralSecret extends S.Opaque<EphemeralSecret, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(AuthSecretKind.Enum.ephemeral) }).pipe(
+  S.Struct({ kind: S.tag(AuthSecretKind.Enum.Ephemeral) }).pipe(
     $I.annoteSchema("EphemeralSecret", {
       description: "Development only: a random secret for this process, so sessions end when it restarts"
     })
@@ -289,19 +289,19 @@ export type AuthSecret = typeof AuthSecret.Type
  */
 export declare namespace AuthSecret {
   /** Sessions are signed with the configured secret. */
-  export type Configured = Extract<AuthSecret, { readonly kind: "configured" }>
+  export type Configured = Extract<AuthSecret, { readonly kind: "Configured" }>
   /** Development only: a random secret for this process. */
-  export type Ephemeral = Extract<AuthSecret, { readonly kind: "ephemeral" }>
+  export type Ephemeral = Extract<AuthSecret, { readonly kind: "Ephemeral" }>
   export type Encoded = Configured.Encoded | Ephemeral.Encoded
   export namespace Configured {
     export interface Encoded {
-      readonly kind: "configured"
+      readonly kind: "Configured"
       readonly secret: Redacted.Redacted<string>
     }
   }
   export namespace Ephemeral {
     export interface Encoded {
-      readonly kind: "ephemeral"
+      readonly kind: "Ephemeral"
     }
   }
 }
@@ -319,7 +319,7 @@ export const resolveAuthSecret = (
   if (O.isSome(configured)) return Result.succeed(configured.value)
   if (settings.production) {
     return Result.fail(
-      BetterAuthConfigError.make({ problem: O.isNone(settings.secret) ? "missingSecret" : "shortSecret" })
+      BetterAuthConfigError.make({ problem: O.isNone(settings.secret) ? "MissingSecret" : "ShortSecret" })
     )
   }
   return Result.succeed(EphemeralSecret.make({}))

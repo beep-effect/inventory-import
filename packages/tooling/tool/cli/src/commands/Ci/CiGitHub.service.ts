@@ -204,6 +204,7 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
     /** Sends a JSON document to a path of GitHub's API. */
     const send = Effect.fn("CiGitHub.send")(function* (call: {
       readonly step: string
+      // literal-case: GitHub REST API's HTTP methods
       readonly method: "PATCH" | "POST"
       readonly path: string
       readonly document: string

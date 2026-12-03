@@ -310,19 +310,19 @@ export const folderOf: (target: PackageTarget) => string = PackageTarget.match({
  * @category rules
  */
 export const runsOf: (target: PackageTarget) => PackageRuns = PackageTarget.match({
-  context: ({ layer }): PackageRuns => (layer === "web" ? "screens" : "node"),
-  drivers: (): PackageRuns => "node",
-  foundation: ({ kind }): PackageRuns => (kind === "browser" ? "browser" : "node"),
-  tooling: (): PackageRuns => "node",
-  "ui-system": (): PackageRuns => "screens"
+  context: ({ layer }): PackageRuns => (layer === "web" ? "Screens" : "Node"),
+  drivers: (): PackageRuns => "Node",
+  foundation: ({ kind }): PackageRuns => (kind === "browser" ? "Browser" : "Node"),
+  tooling: (): PackageRuns => "Node",
+  "ui-system": (): PackageRuns => "Screens"
 })
 
 /**
- * Whether a package has screens, so the app's two stylesheet lists name it: `runsOf` says `screens`.
+ * Whether a package has screens, so the app's two stylesheet lists name it: `runsOf` says `Screens`.
  *
  * @category rules
  */
-export const hasScreens = (target: PackageTarget): boolean => runsOf(target) === "screens"
+export const hasScreens = (target: PackageTarget): boolean => runsOf(target) === "Screens"
 
 /**
  * How many folders down from the root a package sits: `packages/pricing/domain` is 3.

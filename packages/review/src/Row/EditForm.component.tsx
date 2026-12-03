@@ -20,6 +20,7 @@ import { readEdit, tooLong } from "./values/EditText.value.ts"
 export type EditFormProps = {
   readonly label: string
   readonly value: string
+  // literal-case: the installed button's own size words
   readonly size: "sm" | "touch"
   readonly onSave: (value: string) => void
 }

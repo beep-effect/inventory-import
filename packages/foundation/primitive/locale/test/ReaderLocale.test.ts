@@ -35,7 +35,7 @@ layer(FileLocale.asToday)("FileLocale", (it) => {
     "reads a file's cells as today",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, FileLocale> {
       const locale = yield* FileLocale
-      expect(locale.reading).toBe("as-today")
+      expect(locale.reading).toBe("AsToday")
     })
   )
 })

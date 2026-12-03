@@ -12,12 +12,12 @@ import { $ReviewId } from "../../internal/identity.ts"
 const $I = $ReviewId.create("Density")
 
 /** 36 px rows, or 44 px with more air between them. */
-export const Density = LiteralKit(["compact", "comfortable"]).pipe(
+export const Density = LiteralKit(["Compact", "Comfortable"]).pipe(
   $I.annoteSchema("Density", { description: "The table's row height: compact (36 px) or comfortable (44 px)" })
 )
 /** The decoded value of `Density`. */
 export type Density = typeof Density.Type
 /** `Density` as it is stored. */
 export declare namespace Density {
-  export type Encoded = "compact" | "comfortable"
+  export type Encoded = "Compact" | "Comfortable"
 }

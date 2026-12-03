@@ -32,7 +32,12 @@ import {
 } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { SuggestionBy, SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { SuggestionKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionKind.value"
-import { Category, categories } from "@inventory/catalog-contract/values/Category.value"
+import {
+  Category,
+  categories,
+  categoryFromWord,
+  categoryWords
+} from "@inventory/catalog-contract/values/Category.value"
 import { Field, fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 
 import { isCategory } from "../Review/CellReading.rules.ts"
@@ -64,14 +69,14 @@ const has: {
 } = dual(3, (source: SuggestSource, row: ReviewedRow, field: Field): boolean =>
   A.some(
     source.suggestions,
-    (s) => Suggestion.isAnyOf(["name", "category"])(s) && s.rowId === row.id && suggestionField(s) === field
+    (s) => Suggestion.isAnyOf(["Name", "Category"])(s) && s.rowId === row.id && suggestionField(s) === field
   )
 )
 
 const open: {
-  (kind: "missing" | "category", field: Field): (row: ReviewedRow) => boolean
-  (row: ReviewedRow, kind: "missing" | "category", field: Field): boolean
-} = dual(3, (row: ReviewedRow, kind: "missing" | "category", field: Field): boolean =>
+  (kind: "Missing" | "Category", field: Field): (row: ReviewedRow) => boolean
+  (row: ReviewedRow, kind: "Missing" | "Category", field: Field): boolean
+} = dual(3, (row: ReviewedRow, kind: "Missing" | "Category", field: Field): boolean =>
   A.some(
     row.problems,
     (problem) => problem.kind === kind && O.contains(problem.field, field) && O.isNone(problem.proposal)
@@ -131,14 +136,14 @@ export const digest = (source: SuggestSource): SuggestDigest => {
   const rows = source.review.rows
   const nameless = A.filter(
     rows,
-    (row) => open(row, "missing", "name") && !isBlank(row.file.description) && !has(source, row, "name")
+    (row) => open(row, "Missing", "name") && !isBlank(row.file.description) && !has(source, row, "name")
   )
-  const uncategorised = A.filter(rows, (row) => open(row, "category", "category") && !has(source, row, "category"))
+  const uncategorised = A.filter(rows, (row) => open(row, "Category", "category") && !has(source, row, "category"))
   const unmatched = A.filter(
     source.review.mapping,
     (match) =>
       O.isNone(matchedColumn(match))
-      && !A.some(source.suggestions, (s) => Suggestion.guards.column(s) && s.field === match.field)
+      && !A.some(source.suggestions, (s) => Suggestion.guards.Column(s) && s.field === match.field)
   )
   const totals = HashSet.fromIterable(source.review.totalRows)
   const dataRows = A.filter(source.table.rows, (row) => !HashSet.has(totals, row.rowNumber))
@@ -219,21 +224,21 @@ export declare namespace Refused {
 }
 
 class ProposedName extends S.Opaque<ProposedName, { readonly brand: unique symbol }>()(
-  S.Struct(Struct.omit(Suggestion.cases.name.fields, ["id"])).annotate({
+  S.Struct(Struct.omit(Suggestion.cases.Name.fields, ["id"])).annotate({
     identifier: "ProposedName",
     description: "A name suggestion before a storage identity is assigned."
   })
 ) {}
 
 class ProposedCategory extends S.Opaque<ProposedCategory, { readonly brand: unique symbol }>()(
-  S.Struct(Struct.omit(Suggestion.cases.category.fields, ["id"])).annotate({
+  S.Struct(Struct.omit(Suggestion.cases.Category.fields, ["id"])).annotate({
     identifier: "ProposedCategory",
     description: "A category suggestion before a storage identity is assigned."
   })
 ) {}
 
 class ProposedColumn extends S.Opaque<ProposedColumn, { readonly brand: unique symbol }>()(
-  S.Struct(Struct.omit(Suggestion.cases.column.fields, ["id"])).annotate({
+  S.Struct(Struct.omit(Suggestion.cases.Column.fields, ["id"])).annotate({
     identifier: "ProposedColumn",
     description: "A column suggestion before a storage identity is assigned."
   })
@@ -304,11 +309,11 @@ export const guard = (input: {
         )
       }
       const to = name.success
-      if (!suggestionFits({ kind: "name", to, file: row.value.file })) return no(what, "The row has a name.")
+      if (!suggestionFits({ kind: "Name", to, file: row.value.file })) return no(what, "The row has a name.")
       const description = cellValue(row.value.file.description)
       const told = wordsIn(description)
       // Medium only when every word of the name is a word of the description: then it says nothing the file does not.
-      const drawn = SuggestionBy.guards.model(by) && A.every(wordsIn(to), (word) => A.contains(told, word))
+      const drawn = SuggestionBy.guards.Model(by) && A.every(wordsIn(to), (word) => A.contains(told, word))
       return Result.succeed(
         ProposedName.make({
           rowId: row.value.id,
@@ -316,8 +321,8 @@ export const guard = (input: {
           from: row.value.file.name,
           to,
           by,
-          confidence: drawn ? "medium" : "low",
-          basis: (SuggestionBy.guards.rule(by)
+          confidence: drawn ? "Medium" : "Low",
+          basis: (SuggestionBy.guards.Rule(by)
             ? ProposalEvidence.cases.NameFirstWords
             : drawn
               ? ProposalEvidence.cases.NameFromDescription
@@ -331,13 +336,14 @@ export const guard = (input: {
   const cats = A.map(
     A.dedupeWith(input.answer.categories, (a, b) => a.rowNumber === b.rowNumber),
     (entry): Judged => {
-      const what = `Category "${Str.slice(0, 60)(entry.category)}" for row ${entry.rowNumber}`
+      const picked = S.is(Category)(entry.category) ? O.some(entry.category) : categoryFromWord(entry.category)
+      const to = O.match(picked, { onNone: () => entry.category, onSome: (category) => categoryWords[category] })
+      const what = `Category "${Str.slice(0, 60)(to)}" for row ${entry.rowNumber}`
       const row = O.filter(rowOf(entry.rowNumber), (found) =>
         A.some(asked.rowsWithoutCategory, (shown) => shown.rowNumber === found.rowNumber)
       )
       if (O.isNone(row)) return no(what, "It is not a row whose category is off the list.")
-      const to = entry.category
-      if (!S.is(Category)(to) || !suggestionFits({ kind: "category", to, file: row.value.file })) {
+      if (O.isNone(picked) || !suggestionFits({ kind: "Category", to: picked.value, file: row.value.file })) {
         return no(what, `It is not one of the ${categories.length} categories.`)
       }
       // The evidence a person would look at: the other rows whose name starts with the same word, and what they say.
@@ -356,9 +362,9 @@ export const guard = (input: {
           rowId: row.value.id,
           rowNumber: row.value.rowNumber,
           from: row.value.file.category,
-          to: to,
+          to: picked.value,
           by,
-          confidence: kin.length >= 2 && agree * 2 > kin.length ? "medium" : "low",
+          confidence: kin.length >= 2 && agree * 2 > kin.length ? "Medium" : "Low",
           basis:
             O.isNone(first) || A.isReadonlyArrayEmpty(kin)
               ? ProposalEvidence.cases.CategoryNoPeers.make({
@@ -405,7 +411,7 @@ export const guard = (input: {
           column: column.index,
           heading: column.label,
           by,
-          confidence: column.filled * 2 > total ? "medium" : "low",
+          confidence: column.filled * 2 > total ? "Medium" : "Low",
           basis: A.isReadonlyArrayNonEmpty(examples)
             ? ProposalEvidence.cases.ColumnExamples.make({ ...evidence, examples })
             : ProposalEvidence.cases.ColumnEvidence.make(evidence)
@@ -433,10 +439,10 @@ export const suggestLines = (input: {
   readonly by: SuggestionByKind
 }): A.NonEmptyReadonlyArray<SuggestionLine> => {
   const count = (kind: SuggestionKind): number => A.countBy(input.made, NewSuggestion.isAnyOf([kind]))
-  const names = count("name")
-  const categories = count("category")
-  const columns = count("column")
-  const byRules = SuggestionByKind.is.rule(input.by)
+  const names = count("Name")
+  const categories = count("Category")
+  const columns = count("Column")
+  const byRules = SuggestionByKind.is.Rule(input.by)
   const c = SuggestionLine.cases
   const nameLine = byRules ? c.NamesFromDescription : c.Names
   const made: ReadonlyArray<SuggestionLine> = [

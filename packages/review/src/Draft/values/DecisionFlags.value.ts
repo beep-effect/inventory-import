@@ -114,9 +114,9 @@ const placeFromFlags = (flags: Pick<DecisionFlags, "out" | "kept">): RowPlace =>
 
 /** The flags of a decision, every part of it, before the empty ones are left out. */
 export const flagsFromDecision = ({ place, accepted, reverted, edits }: ReviewDecision.Encoded): FlagsParts => ({
-  out: RowPlace.guards.leftOut(place),
+  out: RowPlace.guards.LeftOut(place),
   // Kept now, or left out after a keep: putting it back keeps it.
-  kept: RowPlace.guards.kept(place) || (RowPlace.guards.leftOut(place) && place.wasKept),
+  kept: RowPlace.guards.Kept(place) || (RowPlace.guards.LeftOut(place) && place.wasKept),
   accepted,
   reverted,
   edits

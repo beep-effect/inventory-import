@@ -69,9 +69,9 @@ export type FixGroup = typeof FixGroup.Type
 /** The value a group's heading names: its label, or the value its rows become; none when each row ends in its own. */
 export const headingValue = (group: Pick<FixGroup, "heading" | "to">): O.Option<string> =>
   GroupHeading.match(group.heading, {
-    value: () => O.some(group.to),
-    labelled: ({ label }) => O.some(label),
-    mixed: () => O.none()
+    Value: () => O.some(group.to),
+    Labelled: ({ label }) => O.some(label),
+    Mixed: () => O.none()
   })
 /** `FixGroup` as it is encoded. */
 export declare namespace FixGroup {

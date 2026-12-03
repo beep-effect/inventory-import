@@ -36,7 +36,7 @@ const fenced = (info: string) =>
   )
 
 const places = (source: string): ReadonlyArray<number> =>
-  foundIn(readListed({ file: "packages/x/src/a.ts", source }, unrunExamplesSpec("check").offsets))
+  foundIn(readListed({ file: "packages/x/src/a.ts", source }, unrunExamplesSpec("Check").offsets))
 
 describe("laws unrun-examples", () => {
   it("counts only ts check fences at their opening lines in the service ledger", () => {
@@ -78,7 +78,7 @@ describe("laws unrun-examples", () => {
       const refused = yield* run({ source: fenced("ts check"), ledger: {} })
       expect(refused).toEqual([
         expect.stringContaining("err: unrun-examples:check FAIL"),
-        `err: packages/x/src/a.ts:6  ${unrunExamplesSpec("check").instead}`,
+        `err: packages/x/src/a.ts:6  ${unrunExamplesSpec("Check").instead}`,
         expect.stringContaining("out: unrun-examples:check OK")
       ])
       const listed = yield* run({ source: fenced("ts broken"), ledger: { "packages/x/src/a.ts": 1 } })

@@ -198,9 +198,9 @@ layer(RefusingProxy.layer)("the refusing proxy", (it) => {
       expect(tunnel).toEqual({ established: "HTTP/1.1 200 Connection Established\r\n\r\n", echoed: "ping" })
       const asked = yield* proxy.asked
       expect(asked).toEqual([
-        ProxyAsked.make({ verdict: "refused", host: "pkg.alchemy.run" }),
-        ProxyAsked.make({ verdict: "refused, plain HTTP", host: "http://example.test/" }),
-        ProxyAsked.make({ verdict: "reached", host: "127.0.0.1" })
+        ProxyAsked.make({ verdict: "Refused", host: "pkg.alchemy.run" }),
+        ProxyAsked.make({ verdict: "RefusedPlainHttp", host: "http://example.test/" }),
+        ProxyAsked.make({ verdict: "Reached", host: "127.0.0.1" })
       ])
     }, Effect.scoped)
   )

@@ -289,15 +289,15 @@ describe("a confirm", () => {
           takenBack: 0,
           fixed: { rows: 0, cells: 0 },
           rows: A.map([1, 2, 3], (rowNumber) =>
-            RowOutcome.cases.created.make({ rowNumber, part: O.none(), sku: `SKU-${rowNumber}`, name: "Bolt" })
+            RowOutcome.cases.Created.make({ rowNumber, part: O.none(), sku: `SKU-${rowNumber}`, name: "Bolt" })
           )
         })
       )
       const requiredEntry3 = A.get(t.confirms, 1)
       assertTrue(O.isSome(requiredEntry3), "expected t.confirms[1]")
-      yield* Deferred.succeed(requiredEntry3.value.answer, t.atRevision({ revision: 12, status: "imported", result }))
+      yield* Deferred.succeed(requiredEntry3.value.answer, t.atRevision({ revision: 12, status: "Imported", result }))
       yield* settle
-      expect([t.held().revision, t.held().status]).toEqual([12, "imported"])
+      expect([t.held().revision, t.held().status]).toEqual([12, "Imported"])
       // The draft ends on the confirmed picture: nothing held, nothing left over (every row was in the confirm).
       expect([t.draft().ended, t.draft().leftOver, O.isNone(t.draft().held), t.draft().unsent]).toEqual([
         true,
@@ -396,7 +396,7 @@ describe("a confirm", () => {
       yield* Deferred.succeed(requiredEntry6.value.answer, {
         revision: 11,
         changed: true,
-        notApplied: [StaleAccept.make({ rowId: "row-55", field: "unitCost", kind: "accept" }, { disableChecks: true })],
+        notApplied: [StaleAccept.make({ rowId: "row-55", field: "unitCost", kind: "Accept" }, { disableChecks: true })],
         decidedSince: []
       })
       yield* settle
@@ -429,7 +429,7 @@ describe("a confirm", () => {
       yield* Deferred.fail(
         requiredEntry8.value.answer,
         AcceptsTakenBack.make({
-          accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }]
+          accepts: [{ rowId: "row-55", field: "unitCost", kind: "Accept" }]
         })
       )
       yield* settle
@@ -440,7 +440,7 @@ describe("a confirm", () => {
         O.some({
           read: true,
           apart: 0,
-          accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }],
+          accepts: [{ rowId: "row-55", field: "unitCost", kind: "Accept" }],
           said: O.none()
         }),
         false,
@@ -455,7 +455,7 @@ describe("a confirm", () => {
         O.some({
           read: true,
           apart: 0,
-          accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }],
+          accepts: [{ rowId: "row-55", field: "unitCost", kind: "Accept" }],
           said: O.none()
         }),
         false

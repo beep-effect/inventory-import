@@ -28,13 +28,23 @@ const logging = (settings: Record<string, string>) =>
   )
 
 const InfoLine = S.fromJsonString(
-  S.Struct({ level: S.tag("INFO"), trace_id: S.String, span_id: S.String, message: S.String })
+  S.Struct({
+    // literal-case: Effect's JSON log severity
+    level: S.tag("INFO"),
+    trace_id: S.String,
+    span_id: S.String,
+    message: S.String
+  })
 )
 
 const DefectLine = S.fromJsonString(
   S.Struct({
+    // literal-case: Effect's JSON log severity
     level: S.tag("ERROR"),
-    annotations: S.Struct({ "error.kind": S.tag("defect") }),
+    annotations: S.Struct({
+      // literal-case: the structured log annotation emitted by the observability logger
+      "error.kind": S.tag("defect")
+    }),
     message: S.String
   })
 )

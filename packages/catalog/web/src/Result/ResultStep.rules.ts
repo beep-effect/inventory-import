@@ -37,13 +37,13 @@ export const filterOf = (input: {
   O.match(input.chosen, {
     onSome: (chosen) => chosen,
     onNone: () =>
-      ImportStatus.is.takenBack(input.view.status)
-        ? ResultFilter.Enum.takenBack
+      ImportStatus.is.TakenBack(input.view.status)
+        ? ResultFilter.Enum.TakenBack
         : input.result.notImported > 0
-          ? ResultFilter.Enum.notImported
-          : ResultFilter.Enum.all
+          ? ResultFilter.Enum.NotImported
+          : ResultFilter.Enum.All
   })
 
 /** The rows that belong to the chosen view, in their import order. */
 export const shownRows = (input: { readonly result: ImportResult; readonly filter: ResultFilter }) =>
-  A.filter(input.result.rows, (row) => ResultFilter.is.all(input.filter) || row.outcome === input.filter)
+  A.filter(input.result.rows, (row) => ResultFilter.is.All(input.filter) || row.outcome === input.filter)

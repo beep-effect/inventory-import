@@ -46,19 +46,19 @@ const open: Collector = Collector.make({ url: "https://otel.example.test/otlp", 
 
 /** A binding as a deploy stores it, keeping credentials redacted until decode. */
 const Bound = S.TaggedUnion({
-  secret: { text: S.Redacted(S.String) },
-  plain: { text: S.String }
+  Secret: { text: S.Redacted(S.String) },
+  Plain: { text: S.String }
 })
 type Bound = typeof Bound.Type
 
-const BoundFromScalar = S.Union([S.String, Bound.cases.secret.fields.text]).pipe(
+const BoundFromScalar = S.Union([S.String, Bound.cases.Secret.fields.text]).pipe(
   S.decodeTo(
     Bound,
     SchemaTransformation.transform({
-      decode: (text) => (P.isString(text) ? Bound.cases.plain.make({ text }) : Bound.cases.secret.make({ text })),
+      decode: (text) => (P.isString(text) ? Bound.cases.Plain.make({ text }) : Bound.cases.Secret.make({ text })),
       encode: Bound.match({
-        plain: ({ text }) => text,
-        secret: ({ text }) => text
+        Plain: ({ text }) => text,
+        Secret: ({ text }) => text
       })
     })
   )
@@ -135,7 +135,7 @@ const exportersOf = Effect.fnUntraced(function* (
   return {
     kind: exporters._tag,
     destinations: yield* S.decodeEffect(Destinations)(
-      Bound.match(exporters, { secret: ({ text }) => Redacted.value(text), plain: ({ text }) => text })
+      Bound.match(exporters, { Secret: ({ text }) => Redacted.value(text), Plain: ({ text }) => text })
     )
   }
 })
@@ -148,18 +148,18 @@ describe("the model Worker's exporter", () => {
   it.effect("round-trips scalar bindings", () => bindingAsserts.verifyRoundTripEffect())
 
   it.effect("encodes a plain binding as a string", () =>
-    bindingAsserts.encoding().succeedEffect(Bound.cases.plain.make({ text: "collector" }), "collector")
+    bindingAsserts.encoding().succeedEffect(Bound.cases.Plain.make({ text: "collector" }), "collector")
   )
 
   it.effect("encodes a secret binding as a Redacted string", () => {
     const text = Redacted.make("Basic abc")
-    return bindingAsserts.encoding().succeedEffect(Bound.cases.secret.make({ text }), text)
+    return bindingAsserts.encoding().succeedEffect(Bound.cases.Secret.make({ text }), text)
   })
 
   it.effect("decodes a secret binding without unwrapping its credential", () => {
     const text = Redacted.make("Basic abc")
     return S.decodeEffect(BoundFromScalar)(text).pipe(
-      Effect.map((bound) => expect(bound).toEqual(Bound.cases.secret.make({ text })))
+      Effect.map((bound) => expect(bound).toEqual(Bound.cases.Secret.make({ text })))
     )
   })
 
@@ -202,7 +202,7 @@ describe("the model Worker's exporter", () => {
         Effect.provideService(ModelWorkerCollector, O.some(staging)),
         Effect.flatMap(exportersOf)
       )
-      const expected = { kind: "secret", destinations: toCollector({ authorization: "Basic abc" }) }
+      const expected = { kind: "Secret", destinations: toCollector({ authorization: "Basic abc" }) }
       expect([forStaging, given]).toEqual([expected, expected])
     })
   )
@@ -218,7 +218,7 @@ describe("the model Worker's exporter", () => {
       | S.SchemaError
     > {
       const forOpen = yield* O.some(open).pipe(exporterFor, boundBy, Effect.flatMap(exportersOf))
-      expect(forOpen).toEqual({ kind: "plain", destinations: toCollector({}) })
+      expect(forOpen).toEqual({ kind: "Plain", destinations: toCollector({}) })
     })
   )
 })

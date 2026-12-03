@@ -11,6 +11,7 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** One field of an item that a file column can be matched to. */
+// literal-case: item field and D1 column names
 export const Field = LiteralKit([
   "sku",
   "name",

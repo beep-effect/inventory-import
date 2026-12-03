@@ -6,7 +6,7 @@ are the review's: `packages/catalog/domain/mutants/README.md`. This page says on
 
 No proof reads a contract, so no mutant names one: each runs the three test files `mutants.json` names in `stories`
 alone (`test/AccessContract.test.ts`, `test/AccessGroups.test.ts`, `test/AccessOpenApi.test.ts`), each is kept as
-`expect: "story"`, and only a test can hold it.
+`expect: "Story"`, and only a test can hold it.
 
 `mutants.json` holds 25 mutants:
 

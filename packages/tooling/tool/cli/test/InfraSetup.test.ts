@@ -578,24 +578,24 @@ workstationTests("infra setup: the steps", (it) => {
           Deploy: (step) => `Deploy:${step.target}`
         })
       )
-    expect(tags(["test-stage"])).toEqual(["Cloudflare", "Profile:preview", "StateStore:preview", "Deploy:test-stage"])
+    expect(tags(["test-stage"])).toEqual(["Cloudflare", "Profile:Preview", "StateStore:Preview", "Deploy:TestStage"])
     expect(tags(["test-stage", "staging", "production"])).toEqual([
       "PreviewPassword",
       "Cloudflare",
-      "Profile:preview",
-      "StateStore:preview",
-      "Deploy:test-stage",
-      "Profile:production",
-      "StateStore:production",
+      "Profile:Preview",
+      "StateStore:Preview",
+      "Deploy:TestStage",
+      "Profile:Production",
+      "StateStore:Production",
       "GitHubLogin",
-      "Deploy:repository",
-      "Deploy:production"
+      "Deploy:Repository",
+      "Deploy:Production"
     ])
     expect(tags(["production"])).toEqual([
       "Cloudflare",
-      "Profile:production",
-      "StateStore:production",
-      "Deploy:production"
+      "Profile:Production",
+      "StateStore:Production",
+      "Deploy:Production"
     ])
   })
 
@@ -1735,7 +1735,7 @@ workstationTests("infra setup: what a run says it will do", (it) => {
         expect(at(w, `say: ${index + 1}. ${stepTitle(step)}`)).toBeGreaterThan(-1)
         expect(at(w, `say: Step ${index + 1} of ${steps.length}: ${stepTitle(step)}.`)).toBeGreaterThan(-1)
       })
-      expect(stepTitle(Step.cases.StateStore.make({ role: "preview" }))).toBe(
+      expect(stepTitle(Step.cases.StateStore.make({ role: "Preview" }))).toBe(
         "Alchemy's record of what is deployed, in the previews' account"
       )
     })
@@ -1792,14 +1792,14 @@ workstationTests("infra setup: the dry run", (it) => {
 workstationTests("infra setup: what it reads", (it) => {
   it("a variable of op.env is missing, a reference, or something else", () => {
     const name = "PREVIEW_TEST_ACCOUNT_PASSWORD"
-    expect(referenceState({ text: untouched, name })).toBe("missing")
-    expect(referenceState({ text: `${name}=op://vault/item/password\n`, name })).toBe("reference")
-    expect(referenceState({ text: `  ${name}="op://v/i/section/field"`, name })).toBe("reference")
-    expect(referenceState({ text: `${name}=op://<vault>/<item>/<field>`, name })).toBe("not-a-reference")
-    expect(referenceState({ text: `${name}=hunter2`, name })).toBe("not-a-reference")
-    expect(referenceState({ text: `${name}="op://Vault/An Item/FIELD"`, name })).toBe("reference")
-    expect(referenceState({ text: `${name}=op://Vault/An Item/FIELD`, name })).toBe("not-a-reference")
-    expect(referenceState({ text: `${name}=op://v/i/f\n${name}=hunter2`, name })).toBe("not-a-reference")
+    expect(referenceState({ text: untouched, name })).toBe("Missing")
+    expect(referenceState({ text: `${name}=op://vault/item/password\n`, name })).toBe("Reference")
+    expect(referenceState({ text: `  ${name}="op://v/i/section/field"`, name })).toBe("Reference")
+    expect(referenceState({ text: `${name}=op://<vault>/<item>/<field>`, name })).toBe("NotAReference")
+    expect(referenceState({ text: `${name}=hunter2`, name })).toBe("NotAReference")
+    expect(referenceState({ text: `${name}="op://Vault/An Item/FIELD"`, name })).toBe("Reference")
+    expect(referenceState({ text: `${name}=op://Vault/An Item/FIELD`, name })).toBe("NotAReference")
+    expect(referenceState({ text: `${name}=op://v/i/f\n${name}=hunter2`, name })).toBe("NotAReference")
   })
 
   it("a variable's reference is his own file's when that file has a line for it, as the stacks read them", () => {
@@ -2066,8 +2066,8 @@ workstationTests("infra setup: failures named for what failed", (it) => {
     "op's words are sorted: an app never reached, one that held the call back, a reference refused, or unclear",
     () =>
       Effect.sync(() => {
-        expect(onePasswordFailure(opDownSaid)).toBe("unreachable")
-        expect(onePasswordFailure("[ERROR] x connecting to desktop app: timeout")).toBe("unreachable")
+        expect(onePasswordFailure(opDownSaid)).toBe("Unreachable")
+        expect(onePasswordFailure("[ERROR] x connecting to desktop app: timeout")).toBe("Unreachable")
         for (const said of [
           opHeldSaid,
           "[ERROR] 2026/11/22 10:00:00 You are not currently signed in. Please run `op signin --help` for instructions",
@@ -2077,7 +2077,7 @@ workstationTests("infra setup: failures named for what failed", (it) => {
           "[ERROR] 2026/11/22 10:00:00 the request timed out",
           "[ERROR] 2026/11/22 10:00:00 Timed out waiting for the 1Password app"
         ]) {
-          expect(onePasswordFailure(said)).toBe("held")
+          expect(onePasswordFailure(said)).toBe("Held")
         }
         for (const said of [
           opRefusedSaid,
@@ -2088,61 +2088,61 @@ workstationTests("infra setup: failures named for what failed", (it) => {
           "[ERROR] 2026/11/22 10:00:00 could not read secret: no item matched",
           "[ERROR] 2026/11/22 10:00:00 could not resolve item"
         ]) {
-          expect(onePasswordFailure(said)).toBe("refused")
+          expect(onePasswordFailure(said)).toBe("Refused")
         }
-        expect(onePasswordFailure("[ERROR] 2026/11/22 10:00:00 something else")).toBe("unclear")
+        expect(onePasswordFailure("[ERROR] 2026/11/22 10:00:00 something else")).toBe("Unclear")
         // A name op quotes is not op's words: a held word inside one says nothing about the app.
         expect(
           onePasswordFailure(
             '[ERROR] 2026/11/22 10:00:00 "Cloudflare timeout token" isn\'t an item in the "Vault" vault'
           )
-        ).toBe("refused")
+        ).toBe("Refused")
         expect(onePasswordFailure('[ERROR] 2026/11/22 10:00:00 "Vault is locked" isn\'t a vault in this account')).toBe(
-          "refused"
+          "Refused"
         )
         expect(
           onePasswordFailure(
             "[ERROR] 2026/11/22 10:00:00 could not read secret 'op://Vault/Not signed in/field': no item matched"
           )
-        ).toBe("refused")
-        expect(onePasswordFailure('[ERROR] 2026/11/22 10:00:00 "timed out" item: something else')).toBe("unclear")
+        ).toBe("Refused")
+        expect(onePasswordFailure('[ERROR] 2026/11/22 10:00:00 "timed out" item: something else')).toBe("Unclear")
         // An apostrophe inside a quoted name does not end it: the rest of the name is still not op's words.
         expect(
           onePasswordFailure(
             "[ERROR] 2026/11/22 10:00:00 could not read secret 'op://Benjamin's vault/token is locked/field': no item matched"
           )
-        ).toBe("refused")
+        ).toBe("Refused")
         expect(
           onePasswordFailure(
             '[ERROR] 2026/11/22 10:00:00 "Benjamin\'s timeout token" isn\'t an item in the "Benjamin\'s vault" vault'
           )
-        ).toBe("refused")
+        ).toBe("Refused")
         expect(
           onePasswordFailure(
             "[ERROR] 2026/11/22 10:00:00 could not read secret 'op://Benjamin's vault/i/f': authorization timeout"
           )
-        ).toBe("held")
+        ).toBe("Held")
         // Nor inside a reference, where an apostrophe may be followed by a space.
         expect(
           onePasswordFailure(
             "[ERROR] 2026/11/22 10:00:00 could not read secret 'op://Ops' timeout tokens/i/f': no item matched"
           )
-        ).toBe("refused")
+        ).toBe("Refused")
         expect(
           onePasswordFailure(
             "[ERROR] 2026/11/22 10:00:00 could not read secret 'op://Ops' vault/i/f': authorization timeout"
           )
-        ).toBe("held")
+        ).toBe("Held")
         // An apostrophe and a space inside a double-quoted name do not end it either.
         expect(onePasswordFailure('[ERROR] 2026/11/22 10:00:00 "James\' token" isn\'t an item in the "v" vault')).toBe(
-          "refused"
+          "Refused"
         )
         expect(
           onePasswordFailure('[ERROR] 2026/11/22 10:00:00 "Ops\' timeout token" isn\'t an item in the "v" vault')
-        ).toBe("refused")
+        ).toBe("Refused")
         // Outside a name the held words still count.
-        expect(onePasswordFailure('[ERROR] 2026/11/22 10:00:00 reading "Vault": authorization timeout')).toBe("held")
-        expect(onePasswordFailure("")).toBe("unclear")
+        expect(onePasswordFailure('[ERROR] 2026/11/22 10:00:00 reading "Vault": authorization timeout')).toBe("Held")
+        expect(onePasswordFailure("")).toBe("Unclear")
       })
   )
 

@@ -855,18 +855,18 @@ const isWords: {
   isHandedOn(exported)
     ? `handed on from ${exported.from}`
     : OwnForm.match(exported.form, {
-        function: () => "a function",
-        constant: () => "a literal constant",
-        schema: () => "a schema",
-        hook: () => "a hook",
-        context: () => "a React context",
-        jsx: () => "a value that draws JSX",
-        component: () => "a component",
-        error: () => "a tagged error",
-        value: () =>
+        Function: () => "a function",
+        Constant: () => "a literal constant",
+        Schema: () => "a schema",
+        Hook: () => "a hook",
+        Context: () => "a React context",
+        Jsx: () => "a value that draws JSX",
+        Component: () => "a component",
+        Error: () => "a tagged error",
+        Value: () =>
           UiHolds.matchOrElse(
             holds,
-            { hooks: () => "no use<X> function", components: () => "no component" },
+            { Hooks: () => "no use<X> function", Components: () => "no component" },
             () => "a value"
           )
       })
@@ -878,15 +878,15 @@ const isWords: {
  * a React context beside one to a hook file, JSX and a component to a component file.
  */
 const homesOf: (form: OwnForm) => ReadonlyArray<string> = OwnForm.match({
-  function: () => ["rules"],
-  constant: () => ["data"],
-  schema: () => ["value", "schema"],
-  hook: () => ["hook"],
-  context: () => ["hook"],
-  jsx: () => ["component"],
-  component: () => ["component"],
-  error: () => [],
-  value: () => []
+  Function: () => ["rules"],
+  Constant: () => ["data"],
+  Schema: () => ["value", "schema"],
+  Hook: () => ["hook"],
+  Context: () => ["hook"],
+  Jsx: () => ["component"],
+  Component: () => ["component"],
+  Error: () => [],
+  Value: () => []
 })
 
 /** Whether a layer holds a kind, by the registry. */
@@ -935,7 +935,7 @@ const goesTo: {
       return O.some(
         `a .${ending} file hands on only what its own kind holds: let its readers import it from ${exported.from}`
       )
-    if (OwnForm.is.value(exported.form)) {
+    if (OwnForm.is.Value(exported.form)) {
       const held = A.filter(maybes, ([kind]) => isHeldBy(kind, layer))
       return O.some(
         `move it to the file of the kind it is, beside this file: ${A.join(
@@ -947,9 +947,9 @@ const goesTo: {
     const form = exported.form
     const home = A.findFirst(homesOf(form), isHeldBy(layer))
     return O.map(home, (kind) =>
-      OwnForm.is.function(form) && isHeldBy("browser", layer) && isHeldBy("runtime", layer)
+      OwnForm.is.Function(form) && isHeldBy("browser", layer) && isHeldBy("runtime", layer)
         ? `${to(kind)}, or to the .browser.ts or .runtime.ts beside it when it reaches the browser or works through the registry`
-        : OwnForm.is.jsx(form) && isHeldBy("data", layer)
+        : OwnForm.is.Jsx(form) && isHeldBy("data", layer)
           ? `draw its JSX in named components of ${fileOf(kind)}, and let ${stem}.data.ts name them (a table's cells are named components a data file names)`
           : to(kind)
     )
@@ -987,7 +987,7 @@ export const holdsIn = ({
     O.flatMap(O.filter(endingOf(file), isHeldBy(layer)), (ending) =>
       O.flatMap(R.get(kinds, ending), (kind) =>
         O.map(
-          O.filter(kind.uiHolds, (holds) => holds !== "machine"),
+          O.filter(kind.uiHolds, (holds) => !UiHolds.is.Machine(holds)),
           (holds) => ({ ending, kind, holds })
         )
       )
@@ -1014,7 +1014,7 @@ export const holdsIn = ({
             const names = A.map(exported, (one) => one.name)
             const stem = stemOf(file)
             const shape =
-              holds === "shape" && !A.contains(names, stem)
+              UiHolds.is.Shape(holds) && !A.contains(names, stem)
                 ? [
                     BlockFilesFinding.cases.Unexported.make({
                       file,

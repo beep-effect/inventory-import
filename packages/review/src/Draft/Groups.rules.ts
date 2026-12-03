@@ -39,21 +39,21 @@ export function visible(input: {
 }): ReadonlyArray<RowView> {
   const { views } = input
   return FilterId.match(input.filter, {
-    all: () => views,
-    auto: () => A.filter(views, (view) => RowView.guards.ready(view) && O.contains(view.decided, "auto")),
+    All: () => views,
+    Auto: () => A.filter(views, (view) => RowView.guards.Ready(view) && O.contains(view.decided, "Auto")),
     // A row that must have a value typed first is listed under "cannot", though it still takes answers.
-    cannot: () => A.filter(views, countedCannot),
-    needs: () =>
+    Cannot: () => A.filter(views, countedCannot),
+    Needs: () =>
       A.filter(
         views,
         (view) =>
-          RowView.guards.needs(view) &&
+          RowView.guards.Needs(view) &&
           !view.blocked &&
           (O.isNone(input.kind) || O.contains(input.kind, view.problem.kind))
       ),
-    ready: () => A.filter(views, RowView.guards.ready),
-    out: () => A.filter(views, RowView.guards.out),
-    stored: () => A.filter(views, RowView.guards.stored)
+    Ready: () => A.filter(views, RowView.guards.Ready),
+    Out: () => A.filter(views, RowView.guards.Out),
+    Stored: () => A.filter(views, RowView.guards.Stored)
   })
 }
 
@@ -96,8 +96,8 @@ export const gathered = (input: { readonly fix: Fix; readonly rowId: string; rea
  */
 export const headingOf = (group: Gathered): GroupHeading =>
   O.match(group.fix.label, {
-    onSome: (label): GroupHeading => ({ kind: "labelled", label }),
-    onNone: (): GroupHeading => (group.mixed ? { kind: "mixed" } : { kind: "value" })
+    onSome: (label): GroupHeading => ({ kind: "Labelled", label }),
+    onNone: (): GroupHeading => (group.mixed ? { kind: "Mixed" } : { kind: "Value" })
   })
 
 export const variantsOf = (
@@ -136,7 +136,7 @@ export function waitingGroups(input: {
   const found = MutableHashMap.empty<string, Gathered>()
   for (const view of input.views) {
     // A row that cannot be imported as written is never part of a one-press group.
-    if (!RowView.guards.needs(view) || view.blocked) continue
+    if (!RowView.guards.Needs(view) || view.blocked) continue
     const proposed = Problem.fixOf(view.problem)
     if (O.isNone(proposed) || O.isNone(proposed.value.group)) continue
     if (O.isSome(input.kind) && !O.contains(input.kind, view.problem.kind)) continue

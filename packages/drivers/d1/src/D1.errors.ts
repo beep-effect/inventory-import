@@ -23,7 +23,7 @@ const $I = $D1Id.create("D1Error")
  *
  * @category schemas
  */
-export const D1Stage = LiteralKit(["encode", "execute", "decode"]).pipe(
+export const D1Stage = LiteralKit(["Encode", "Execute", "Decode"]).pipe(
   $I.annoteSchema("D1Stage", { description: "Encoding a request, running SQL, or decoding its rows" })
 )
 
@@ -40,7 +40,7 @@ export type D1Stage = typeof D1Stage.Type
  * @category models
  */
 export declare namespace D1Stage {
-  export type Encoded = "encode" | "execute" | "decode"
+  export type Encoded = "Encode" | "Execute" | "Decode"
 }
 
 /**
@@ -76,7 +76,7 @@ export class D1Error extends S.TaggedError<D1Error, { readonly brand: unique sym
   )
 
   /** Maps an SQL execution failure for which the adapter reports no statement index. */
-  static readonly atExecution = D1Error.during(D1Stage.Enum.execute, 0)
+  static readonly atExecution = D1Error.during(D1Stage.Enum.Execute, 0)
 
   /** Assigns a batch position while preserving the stage and underlying error. */
   static readonly atStatement =
@@ -87,9 +87,9 @@ export class D1Error extends S.TaggedError<D1Error, { readonly brand: unique sym
   /** A short sentence for the log: the stage and the statement's position. */
   override get message(): string {
     return `D1 statement ${this.statement} ${D1Stage.match(this.stage, {
-      encode: () => "could not be encoded from its request",
-      execute: () => "failed in SQL",
-      decode: () => "answered rows its result Schema refuses"
+      Encode: () => "could not be encoded from its request",
+      Execute: () => "failed in SQL",
+      Decode: () => "answered rows its result Schema refuses"
     })}`
   }
 }

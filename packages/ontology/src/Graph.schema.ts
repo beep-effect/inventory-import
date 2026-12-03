@@ -40,21 +40,21 @@ export declare namespace Iri {
   export type Encoded = string
 }
 
-const NodeKind = LiteralKit(["iri", "literal", "text"]).pipe(
+const NodeKind = LiteralKit(["Iri", "Literal", "Text"]).pipe(
   $I.annoteSchema("NodeKind", { description: "An IRI, a typed literal, or language-tagged text" })
 )
 
 /** An object that is a thing: another node of the graph, or a concept. */
 export class IriNode extends S.Opaque<IriNode, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("iri"),
+    kind: S.tag("Iri"),
     iri: Iri.pipe(S.annotateKey({ description: "The thing's IRI" }))
   }).pipe($I.annoteSchema("IriNode", { description: "An object that is a thing" }))
 ) {}
 /** `IriNode` on the wire. */
 export declare namespace IriNode {
   export interface Encoded {
-    readonly kind: "iri"
+    readonly kind: "Iri"
     readonly iri: Iri.Encoded
   }
 }
@@ -62,7 +62,7 @@ export declare namespace IriNode {
 /** An object that is a value: its text and the datatype that says how to read it. */
 export class LiteralNode extends S.Opaque<LiteralNode, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("literal"),
+    kind: S.tag("Literal"),
     value: S.String.check(S.isMaxLength(4000)).pipe(S.annotateKey({ description: "The value as written" })),
     datatype: Iri.pipe(S.annotateKey({ description: "The datatype's IRI" }))
   }).pipe($I.annoteSchema("LiteralNode", { description: "An object that is a value" }))
@@ -70,7 +70,7 @@ export class LiteralNode extends S.Opaque<LiteralNode, { readonly brand: unique 
 /** `LiteralNode` on the wire. */
 export declare namespace LiteralNode {
   export interface Encoded {
-    readonly kind: "literal"
+    readonly kind: "Literal"
     readonly value: string
     readonly datatype: Iri.Encoded
   }
@@ -79,7 +79,7 @@ export declare namespace LiteralNode {
 /** An object that is words for a person: a label or a definition, and the language it is written in. */
 export class TextNode extends S.Opaque<TextNode, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("text"),
+    kind: S.tag("Text"),
     value: S.String.check(S.isMaxLength(4000)).pipe(S.annotateKey({ description: "The words as written" })),
     language: S.String.pipe(
       S.annotateKey({ description: "The language tag in lower case, such as en: decoding lowers one written EN" }),
@@ -90,7 +90,7 @@ export class TextNode extends S.Opaque<TextNode, { readonly brand: unique symbol
 /** `TextNode` on the wire. */
 export declare namespace TextNode {
   export interface Encoded {
-    readonly kind: "text"
+    readonly kind: "Text"
     readonly value: string
     readonly language: string
   }
@@ -124,9 +124,9 @@ export const ObjectNode = NodeKind.mapMembers(() =>
   withStatics((schema) => ({
     objectLine: (object: IriNode | LiteralNode | TextNode): string =>
       schema.match(object, {
-        iri: (node) => `<${node.iri}>`,
-        literal: (node) => `"${quoted(node.value)}"^^<${node.datatype}>`,
-        text: (node) => `"${quoted(node.value)}"@${node.language}`
+        Iri: (node) => `<${node.iri}>`,
+        Literal: (node) => `"${quoted(node.value)}"^^<${node.datatype}>`,
+        Text: (node) => `"${quoted(node.value)}"@${node.language}`
       })
   }))
 )

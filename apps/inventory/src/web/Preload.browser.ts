@@ -48,7 +48,7 @@ const pageCode: {
   (path: string, step: O.Option<ImportStep>): ReadonlyArray<ChunkLoad<unknown>>
 } = dual(2, (path: string, step: O.Option<ImportStep>): ReadonlyArray<ChunkLoad<unknown>> =>
   path === "/items"
-    ? [() => import("@inventory/catalog-web/ItemsPage")]
+    ? [() => import("@inventory/catalog-web/Items/ItemsPage.screen")]
     : path === "/activity"
       ? [() => import("@/pages/ActivityPage.screen")]
       : path === "/people"

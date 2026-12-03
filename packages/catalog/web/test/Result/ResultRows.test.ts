@@ -25,27 +25,27 @@ import { importId, registryOnTestClock, registryStart, viewAt } from "../support
 
 describe("the Result step's rows", () => {
   it("names every filter in its original order", () => {
-    expect(ResultFilter.literals).toEqual(["all", "created", "updated", "already", "notImported", "takenBack"])
+    expect(ResultFilter.literals).toEqual(["All", "Created", "Updated", "Already", "NotImported", "TakenBack"])
   })
 
   it.effect(
     "are worked out once for an answer, however often the import is asked again",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const rows = [
-        RowOutcome.cases.created.make({ rowNumber: 2, part: O.none(), sku: "BOLT", name: "Hex bolt" }),
-        RowOutcome.cases.notImported.make({
+        RowOutcome.cases.Created.make({ rowNumber: 2, part: O.none(), sku: "BOLT", name: "Hex bolt" }),
+        RowOutcome.cases.NotImported.make({
           rowNumber: 3,
           part: O.none(),
           sku: "NUT",
           name: "Hex nut",
           reason: OutcomeReason.cases.AsWritten.make({ text: "Cost is missing." }),
-          decidedBy: DecidedBy.cases.nobody.make({})
+          decidedBy: DecidedBy.cases.Nobody.make({})
         })
       ]
       // What the tab holds of the import: the server answers the very same until something changes.
       const held = viewAt({
         revision: 4,
-        status: "imported",
+        status: "Imported",
         result: O.some(
           ImportResult.make({
             importedBy: "Dana Whitfield",
@@ -90,24 +90,24 @@ describe("the Result step's rows", () => {
       expect(asked).toBe(3)
       expect(registry.get(shownRowsOf(importId))).toBe(first)
       expect(worked).toBe(before)
-      registry.set(chosenFilterOf(importId), O.some("created"))
+      registry.set(chosenFilterOf(importId), O.some("Created"))
       expect(registry.get(shownRowsOf(importId))).toEqual([rows[0]])
     })
   )
   it.effect(
     "shows taken-back rows ahead of left-out rows, and all rows when none were left out",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const takenBack = RowOutcome.cases.takenBack.make({ rowNumber: 2, part: O.none(), sku: "BOLT", name: "Hex bolt" })
-      const notImported = RowOutcome.cases.notImported.make({
+      const takenBack = RowOutcome.cases.TakenBack.make({ rowNumber: 2, part: O.none(), sku: "BOLT", name: "Hex bolt" })
+      const notImported = RowOutcome.cases.NotImported.make({
         rowNumber: 3,
         part: O.none(),
         sku: "NUT",
         name: "Hex nut",
         reason: OutcomeReason.cases.AsWritten.make({ text: "Cost is missing." }),
-        decidedBy: DecidedBy.cases.nobody.make({})
+        decidedBy: DecidedBy.cases.Nobody.make({})
       })
-      const created = RowOutcome.cases.created.make({ rowNumber: 2, part: O.none(), sku: "BOLT", name: "Hex bolt" })
-      const already = RowOutcome.cases.already.make({
+      const created = RowOutcome.cases.Created.make({ rowNumber: 2, part: O.none(), sku: "BOLT", name: "Hex bolt" })
+      const already = RowOutcome.cases.Already.make({
         rowNumber: 3,
         part: O.none(),
         sku: "NUT",
@@ -125,10 +125,10 @@ describe("the Result step's rows", () => {
         fixed: { rows: 0, cells: 0 },
         rows: [takenBack, notImported]
       })
-      const withdrawn = viewAt({ revision: 4, status: "takenBack", result: O.some(result) })
+      const withdrawn = viewAt({ revision: 4, status: "TakenBack", result: O.some(result) })
       const clean = viewAt({
         revision: 5,
-        status: "imported",
+        status: "Imported",
         result: O.some(
           ImportResult.make({
             ...result,

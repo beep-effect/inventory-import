@@ -12,11 +12,8 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import { $AccessDomainId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { SignUpRule } from "./SignUpRule.value.ts"
-
-// The identifiers keep the subject they had in SignUp.rules.ts: the annotations read "Session/SignUp".
-const $I = $AccessDomainId.create("Session/SignUp")
 
 const wordsOf = (setting: string): ReadonlyArray<string> => A.filter(Str.split(/[\s,]+/)(setting), Str.isNonEmpty)
 
@@ -29,13 +26,13 @@ const SignUpWords = S.Trim.pipe(
       encode: (words: ReadonlyArray<string>) => A.join(words, ",")
     })
   ),
-  $I.annoteSchema("SignUpWords", { description: "The sign-up setting's lower-case words" })
+  $I.annotate("SignUpWords", { description: "The sign-up setting's lower-case words" })
 )
 
 const encodeWords = Match.type<SignUpRule.Encoded>().pipe(
   Match.discriminatorsExhaustive("kind")({
-    open: () => Effect.succeed(["open"]),
-    invited: ({ emails }) => Effect.succeed(emails)
+    Open: () => Effect.succeed(["open"]),
+    Invited: ({ emails }) => Effect.succeed(emails)
   })
 )
 
@@ -43,14 +40,15 @@ const SignUpCodec = SignUpWords.pipe(
   S.decodeTo(SignUpRule, {
     decode: SchemaGetter.transform((words): SignUpRule.Encoded =>
       words.length === 1 && words[0] === "open"
-        ? { kind: "open" }
-        : { kind: "invited", emails: words.length === 1 && words[0] === "closed" ? [] : A.dedupe(words) }
+        ? { kind: "Open" }
+        : { kind: "Invited", emails: words.length === 1 && words[0] === "closed" ? [] : A.dedupe(words) }
     ),
     encode: SchemaGetter.transformEffect(encodeWords)
   })
 )
 
 const GeneratedSettingText = S.Union([
+  // literal-case: these are SIGN_UP environment values.
   S.Literals(["open", ""]),
   S.String.check(S.isPattern(/^[a-z]{1,32}@example\.test$/))
 ])
@@ -68,7 +66,7 @@ export const SignUpSetting = SignUpCodec.pipe(
         })
     })
   ),
-  $I.annoteSchema("SignUpSetting", { description: "The SIGN_UP setting decoded into an account admission rule" })
+  $I.annotate("SignUpSetting", { description: "The SIGN_UP setting decoded into an account admission rule" })
 )
 
 /** The decoded value of `SignUpSetting`: a `SignUpRule`. */

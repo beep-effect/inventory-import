@@ -153,11 +153,11 @@ export declare namespace AtomBuildsFinding {
 /** What is wrong with one build, and what to write instead. */
 const insteadOf = (at: { readonly built: string; readonly fault: AtomBuildFault; readonly home: string }): string =>
   AtomBuildFault.match(at.fault, {
-    outside: () =>
+    Outside: () =>
       `\`${at.built}\` builds an atom in a file that is not a .atoms.ts or a .runtime.ts, and a screen, a component or a hook reads atoms and builds none: move it to the module's .atoms.ts and import it here (a factory that makes a kit of atoms goes to the module's .runtime.ts); see ${standard}`,
-    family: () =>
+    Family: () =>
       `\`${at.built}\` keys an atom outside ${at.home}, the package that declares perKey: key it with perKey, which keeps every entry while the page is open; see ${standard}`,
-    "family-outside": () =>
+    FamilyOutside: () =>
       `\`${at.built}\` keys an atom outside ${at.home}, the package that declares perKey, in a file that is not a .atoms.ts or a .runtime.ts: key it with perKey in the module's .atoms.ts and import it here; see ${standard}`
   })
 

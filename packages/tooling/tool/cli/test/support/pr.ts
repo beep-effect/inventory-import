@@ -24,13 +24,13 @@ import type { ClaudeIndex, CodexThreadRow } from "../../src/commands/Pr/Sources.
 import { LookupFailed, PullRequest, T3Thread } from "../../src/commands/Pr/Sources.schema.ts"
 
 /** How a stand-in source answers one lookup: with a value, a failure, or never. */
-export type Answer<A> = { readonly ok: A } | { readonly fails: string } | "hangs"
+export type Answer<A> = { readonly ok: A } | { readonly fails: string } | "Hangs"
 
 const answered: {
   <A>(answer: Answer<A>): (lookup: string) => Effect.Effect<A, LookupFailed>
   <A>(lookup: string, answer: Answer<A>): Effect.Effect<A, LookupFailed>
 } = dual(2, <A>(lookup: string, answer: Answer<A>): Effect.Effect<A, LookupFailed> =>
-  answer === "hangs"
+  answer === "Hangs"
     ? Effect.never
     : "ok" in answer
       ? Effect.succeed(answer.ok)

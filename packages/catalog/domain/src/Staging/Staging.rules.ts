@@ -37,8 +37,8 @@ export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedT
       fileName: table.fileName,
       kind: table.kind,
       sheet: Match.valueTags(table.format, {
-        xlsx: (format) => O.some(format.chosen.name),
-        csv: () => O.none<string>()
+        Xlsx: (format) => O.some(format.chosen.name),
+        Csv: () => O.none<string>()
       }),
       headerRowNumber: table.headerRowNumber,
       columns: A.map(table.columns, (column) =>
@@ -103,8 +103,8 @@ const keptNotes = (notes: SpreadsheetTable["notes"]): StagedTable["notes"] => {
     warningsLeft > 0
       ? StagedNote.make(
           {
-            kind: "notesNotKept",
-            level: "warning",
+            kind: "NotesNotKept",
+            level: "Warning",
             message: `${left} more notes about how the file was read were not kept, ${warningsLeft} of them warnings: look the file over in Excel before importing it.`,
             rows: []
           },
@@ -112,8 +112,8 @@ const keptNotes = (notes: SpreadsheetTable["notes"]): StagedTable["notes"] => {
         )
       : StagedNote.make(
           {
-            kind: "notesNotKept",
-            level: "info",
+            kind: "NotesNotKept",
+            level: "Info",
             message: `${left} more notes about how the file was read were not kept.`,
             rows: []
           },
@@ -122,10 +122,10 @@ const keptNotes = (notes: SpreadsheetTable["notes"]): StagedTable["notes"] => {
   )
 }
 
-const isWarning = (note: { readonly level: "info" | "warning" }): boolean => note.level === "warning"
+const isWarning = (note: { readonly level: "Info" | "Warning" }): boolean => note.level === "Warning"
 
 // The reader writes one of these for each number format Excel shows another way: the notes a file can have most of.
-const isFormatNote = (note: { readonly kind: string }): boolean => NoteKind.is.formatNotShown(note.kind)
+const isFormatNote = (note: { readonly kind: string }): boolean => NoteKind.is.FormatNotShown(note.kind)
 
 /**
  * Why a file cannot be staged, as a `FileProblem` for the person, or none when it can. It takes counts, not rows, so
@@ -157,7 +157,7 @@ export const stagingProblem = (input: {
  * decision "where a reader's warning shows": the rows' outcomes and counts are not changed by a warning.
  *
  * @category getters
- * @example readerWarnings({ notes: [{ kind: "delimiter", level: "info", message: "Columns are separated by tabs.", rows: [] }] }) // []
+ * @example readerWarnings({ notes: [{ kind: "Delimiter", level: "Info", message: "Columns are separated by tabs.", rows: [] }] }) // []
  */
 export const readerWarnings = (table: Pick<StagedTable, "notes">): ReadonlyArray<StagedTable["notes"][number]> =>
   A.filter(table.notes, isWarning)

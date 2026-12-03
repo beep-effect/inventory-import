@@ -26,6 +26,7 @@ import {
   verifyTag
 } from "./Release.task.ts"
 
+// literal-case: typed on the command line (`beep release cut <kind>`), the ReleaseKind words
 const kind = Argument.ChoiceWithValue("kind", [
   ["major", "major"],
   ["minor", "minor"],

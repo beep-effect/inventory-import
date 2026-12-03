@@ -33,9 +33,9 @@ export const ModelAllowanceViaUsage = Layer.effect(
     ): Effect.fn.Return<AllowanceAnswer, never, CurrentActor> {
       const call = yield* gateway.take(purpose)
       return GatewayAnswer.match(call, {
-        taken: () => taken,
-        usedUp: () => usedUp({ reason: usedUpWords, dailyCalls: dailyModelCalls }),
-        uncounted: (unreached) => uncounted(unreached.reason)
+        Taken: () => taken,
+        UsedUp: () => usedUp({ reason: usedUpWords, dailyCalls: dailyModelCalls }),
+        Uncounted: (unreached) => uncounted(unreached.reason)
       })
     })
 

@@ -16,7 +16,7 @@ const rowsNamedInLine = 10
 /**
  * Name a match's affected rows and count, after the words that say what the match did.
  *
- * @example takenPartsSentence({ lead: "Marcus matched SKU again", kind: "stored", count: 2, rows: ["row-4", "row-9"] })
+ * @example takenPartsSentence({ lead: "Marcus matched SKU again", kind: "Stored", count: 2, rows: ["row-4", "row-9"] })
  * // "Marcus matched SKU again: 2 keep-or-replace answers were taken back, on rows 4 and 9."
  */
 export const takenPartsSentence = (taken: {
@@ -27,10 +27,10 @@ export const takenPartsSentence = (taken: {
 }): string => {
   const one = taken.count === 1
   const kinds: Record<TakenBackKind, string> = {
-    accept: one ? "accepted proposal was" : "accepted proposals were",
-    stored: one ? "keep-or-replace answer was" : "keep-or-replace answers were",
-    twin: one ? "row kept over its twin was" : "rows kept over their twins were",
-    undo: one ? "undone fix was" : "undone fixes were"
+    Accept: one ? "accepted proposal was" : "accepted proposals were",
+    Stored: one ? "keep-or-replace answer was" : "keep-or-replace answers were",
+    Twin: one ? "row kept over its twin was" : "rows kept over their twins were",
+    Undo: one ? "undone fix was" : "undone fixes were"
   }
   const numbers = A.map(A.take(taken.rows, rowsNamedInLine), (id) => Str.replace(/^row-/, "")(id))
   const more = taken.count - numbers.length

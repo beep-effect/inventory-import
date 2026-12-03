@@ -82,3 +82,5 @@ and transition files, and each `package.json`'s scripts sorted.
 - [Round six: after #130, the edit hook, `@/` paths, oxfmt pinned](../../explorations/ideal-architecture/DECISIONS.md#2026-11-29--import-organization-round-six-after-130-the-edit-hook--paths-oxfmt-pinned)
 - [Round seven: React whole against the atoms rule, and IM-6's reach](../../explorations/ideal-architecture/DECISIONS.md#2026-11-29--import-organization-round-seven-react-whole-against-the-atoms-rule-and-im-6s-reach)
 - [Formatter options: what oxfmt does beyond import order](../../explorations/ideal-architecture/decisions/2026-11-29-formatter-options-what-oxfmt-does-beyond-import-order.md)
+
+Opened from his rules of 2026-11-29, IM-1 to IM-8. [Opening record](../../explorations/ideal-architecture/DECISIONS.md).

@@ -63,3 +63,5 @@ key), are in [PLAN](PLAN.md), "Current blocker" and "What the applies showed".
 In [the exploration's DECISIONS.md](../../explorations/ideal-architecture/DECISIONS.md): "infra I1" to "infra I9",
 "infra brief", "order of work after xlsx". Closed by [infra closes, with three checks listed as not
 verified](../../explorations/ideal-architecture/decisions/2026-11-29-infra-closes-with-three-checks-not-verified.md) (2026-11-29).
+
+Opened from step 9, [BRIEF-infra.md](../../explorations/ideal-architecture/BRIEF-infra.md).

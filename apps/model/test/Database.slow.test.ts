@@ -99,7 +99,7 @@ describe("the model Worker's D1 client", () => {
         const failed = yield* d1
           .batch([insert(second), insert(Note.make({ id: NoteId.make("one"), body: "Again", writtenAt }))])
           .pipe(Effect.flip)
-        expect(failed.stage).toBe("execute")
+        expect(failed.stage).toBe("Execute")
         const afterKey = yield* all(undefined)
         expect(afterKey).toEqual(before)
         // The second statement is refused by the named check note_body_nonempty: the batch dies naming it.

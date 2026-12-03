@@ -101,6 +101,7 @@ export declare namespace ReferenceFileUnreadable {
 export type OpReferencesFailure = Config.ConfigError | ReferenceFileUnreadable | SecretReferencesError
 
 /** A `secrets` entry that reads this package's `env/op.env`. */
+// literal-case: the existing Alchemy secret provider identity
 export class OpEnvReferences extends Data.TaggedClass("@beep/infra/SecretProvider::OpEnvReferences")<{
   readonly layer: Layer.Layer<never, OpReferencesFailure, Secrets.SecretsServices>
 }> {}

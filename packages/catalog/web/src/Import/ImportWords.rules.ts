@@ -67,7 +67,7 @@ export const heldBackSentence = (input: {
   const one = why.accepts.length === 1
   const taken = A.isReadonlyArrayEmpty(why.accepts)
     ? ""
-    : A.every(why.accepts, (taken) => TakenBackKind.is.accept(taken.kind))
+    : A.every(why.accepts, (taken) => TakenBackKind.is.Accept(taken.kind))
       ? ` A column was matched again after you accepted its proposal, so ${one ? "that accept was" : "those accepts were"} taken back: ${accepts}.`
       : ` A column was matched again after you decided, so ${one ? "that decision was" : "those decisions were"} taken back: ${accepts}.`
   return `Nothing was imported: ${rows}${taken} The review and its totals below show the import as it is now. Check them, then import again.`

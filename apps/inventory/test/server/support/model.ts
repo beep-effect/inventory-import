@@ -146,4 +146,4 @@ export const dyingModel = (defect: unknown): Layer.Layer<OpenRouter> =>
       const status: OpenRouterShape["status"] = off.status
       return OpenRouter.of({ status, generateObject })
     })
-  ).pipe(Layer.provide(OpenRouterTest.off("noKey", ModelId.make("test/model"))))
+  ).pipe(Layer.provide(OpenRouterTest.off("NoKey", ModelId.make("test/model"))))

@@ -36,7 +36,7 @@ const appAs = (member: Member) =>
       http: noNetwork,
       settings: { ...testSettings, LOG_LEVEL: "Info", LOG_FORMAT: "json" },
       member,
-      ai: OpenRouterTest.off("noKey", ModelId.make("test/model"))
+      ai: OpenRouterTest.off("NoKey", ModelId.make("test/model"))
     })
   )
 

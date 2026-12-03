@@ -168,3 +168,5 @@ Round one, 2026-11-29 ("idiom rules, round one" in the decision log). He chose t
 - [2026-11-29 — idiom rules: emptiness tests and module headers](../../explorations/ideal-architecture/DECISIONS.md)
 - [2026-11-29 — idiom rules, round one: which modules need a header, `@since`, comparisons with `""`](../../explorations/ideal-architecture/DECISIONS.md)
 - [2026-11-29 — idiom rules, round two: where I1 is numbered, which files need a header](../../explorations/ideal-architecture/DECISIONS.md)
+
+Opened from his three rules of 2026-11-29. [Opening record](../../explorations/ideal-architecture/DECISIONS.md).

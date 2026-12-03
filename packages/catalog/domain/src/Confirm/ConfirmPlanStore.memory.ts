@@ -48,15 +48,15 @@ const expiryOrder = Order.combineAll([
 
 const storedChanges = S.Array(StoredJsonChange)
 const storedRows = Effect.fn("ConfirmPlanStore.storedRows")(function* (row: PlannedRow): Effect.fn.Return<PlannedRow> {
-  if (PlannedRow.guards.already(row) || PlannedRow.guards.notImported(row)) return row
+  if (PlannedRow.guards.Already(row) || PlannedRow.guards.NotImported(row)) return row
   const changes = yield* S.encodeEffect(storedChanges)(A.map(row.changes, ({ change }) => change)).pipe(
     Effect.flatMap(S.decodeEffect(storedChanges)),
     ownValue("ConfirmPlanStore.stage: the plan's changes did not round-trip through the D1 change codec")
   )
   const saved = A.zipWith(row.changes, changes, (entry, change) => PlannedChange.make({ ...entry, change }))
-  return PlannedRow.guards.ready(row)
-    ? PlannedRow.cases.ready.make({ ...row, changes: saved })
-    : PlannedRow.cases.update.make({ ...row, changes: saved })
+  return PlannedRow.guards.Ready(row)
+    ? PlannedRow.cases.Ready.make({ ...row, changes: saved })
+    : PlannedRow.cases.Update.make({ ...row, changes: saved })
 })
 
 /**

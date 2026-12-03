@@ -7,6 +7,7 @@
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** A column the Items table can be filtered by. */
+// literal-case: table column ids used in the Items URL
 export const ItemFilterColumn = LiteralKit([
   "name",
   "sku",

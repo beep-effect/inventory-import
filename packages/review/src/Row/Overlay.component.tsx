@@ -35,7 +35,9 @@ export type OverlayProps = {
   readonly about: string
   /** Width only (`w-80`): the popover's look is the design system's. */
   readonly children: React.ReactNode | ((close: () => void) => React.ReactNode)
+  // literal-case: the Radix popover's own align words
   readonly align?: "start" | "center" | "end"
+  // literal-case: the Radix popover's own side words
   readonly side?: "top" | "bottom" | "left" | "right"
   readonly className?: string
   readonly open?: boolean
@@ -78,7 +80,7 @@ function OverlayBody(props: OverlayProps) {
   const setByHover = (next: boolean) =>
     setHeld((before) => (before.byHover === next ? before : { ...before, byHover: next }))
   const trigger = React.useRef<HTMLElement>(null)
-  if (Layout.is.narrow(layout)) {
+  if (Layout.is.Narrow(layout)) {
     return (
       <>
         <Slot.Root

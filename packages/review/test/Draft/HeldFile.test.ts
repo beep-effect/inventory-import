@@ -33,7 +33,7 @@ const columns = [
   ReviewColumn.make({ display: identity, id: "name", label: "Name" }),
   ReviewColumn.make({ display: identity, id: "sku", label: "SKU" })
 ]
-const problemKinds = [ProblemKind.make({ id: "unit", label: "Unit", tone: "decision", fixable: false })]
+const problemKinds = [ProblemKind.make({ id: "unit", label: "Unit", tone: "Decision", fixable: false })]
 const held = (row: {
   readonly line: number
   readonly reason: string
@@ -91,7 +91,7 @@ describe("the file of rows not imported", () => {
       column: "name",
       to: "Washer",
       kind: "unit",
-      confidence: O.some("high"),
+      confidence: O.some("High"),
       why: Why.make({ basis: "Seven rows use Washer." })
     })
     const row = ReviewRow.make({
@@ -99,7 +99,7 @@ describe("the file of rows not imported", () => {
       line: 2,
       cells: { name: "Washre", sku: "WSH-1" },
       standing: ReviewRow.standingOf(
-        Problem.makeOption({ kind: "unit", answer: { kind: "fix", column: O.none(), fix: fix } })
+        Problem.makeOption({ kind: "unit", answer: { kind: "Fix", column: O.none(), fix: fix } })
       )
     })
     const csv = heldCsv({

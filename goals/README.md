@@ -35,7 +35,7 @@ A goal is work with a definition of done. Each lives in `goals/<slug>/`:
 
 A goal is created when its exploration graduates (see [explorations](../explorations/README.md)), or when Benjamin
 asks for it by name or a logged decision opens it; such a goal needs no brief, and its SPEC cites the request or the
-decision (ideal-architecture DECISIONS.md, "goals without a brief", 2026-11-29). `from:` holds a document identifier. `goals/<slug>` resolves to the goal’s SPEC and `explorations/<slug>` to the exploration’s README. `from:` names the exploration whose
+decision. The SPEC links to the brief, request or decision that opened it. The packet’s goals are listed with `bun run beep docs links explorations/<slug>` ([decision](../explorations/knowledge-format/decisions/2026-12-03-a-packets-goals-are-a-sentence-and-a-command.md)). `from:` holds a document identifier. `goals/<slug>` resolves to the goal’s SPEC and `explorations/<slug>` to the exploration’s README. `from:` names the exploration whose
 decisions the goal logs. A goal that continues another names it in `carriedFrom:` (for example,
 `carriedFrom: goals/quality`). Plans, histories, research reports and captures omit `from:`. References and notes may name the goal or exploration they describe in `about:`. A goal links to the exploration's research and decisions and never copies them. `rg '^status:' goals` lists where every goal stands;
 git history is the archive.

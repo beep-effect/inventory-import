@@ -30,12 +30,12 @@ it("names the source and each reading when a proposal asks a question", () => {
     proposalSentence(
       Proposal.make({
         field: "sku",
-        kind: "spaces",
+        kind: "Spaces",
         to: "A",
         alternatives: [""],
         labels: [ProposalEvidence.cases.Legacy.make({ text: "Printed code" })],
-        by: "rule",
-        confidence: "low",
+        by: "Rule",
+        confidence: "Low",
         basis: ProposalEvidence.cases.Legacy.make({ text: "As printed" }),
         suggestionId: O.none(),
         group: "sku",

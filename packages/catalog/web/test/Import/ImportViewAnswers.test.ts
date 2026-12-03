@@ -35,7 +35,7 @@ import {
   suggestFixes,
   takeBackImport
 } from "@inventory/catalog-web/Import/Imports.atoms"
-import { itemsPage } from "@inventory/catalog-web/Items.atoms"
+import { itemsPage } from "@inventory/catalog-web/Items/Items.atoms"
 import { settle } from "@inventory/client/TestWorld"
 
 import type { SuggestAnswer } from "../support/catalog.ts"
@@ -50,14 +50,14 @@ vi.hoisted(() => {
   })
 })
 
-const suggestion = Suggestion.cases.name.make({
+const suggestion = Suggestion.cases.Name.make({
   id: SuggestionId.make("00000000-0000-4000-8000-000000000003"),
   rowId: RowId.make("row-3"),
   rowNumber: 3,
   from: "",
   to: "Bolt",
   by: suggestedByRule,
-  confidence: "low",
+  confidence: "Low",
   basis: ProposalEvidence.cases.Legacy.make({ text: "Description names a bolt" })
 })
 
@@ -104,10 +104,10 @@ it.effect(
     // The press names the import's last change the Result step had received (`seen`, from the view's `press`).
     const pressed = viewAt({
       revision: 10,
-      status: "imported",
+      status: "Imported",
       press: O.some(PressPicture.make({ seen: 4, shown: "" }))
     })
-    const after = viewAt({ revision: 11, status: "takenBack" })
+    const after = viewAt({ revision: 11, status: "TakenBack" })
     const answer = yield* Deferred.make<ImportView>()
     const writes: Array<{ readonly id: typeof importId; readonly seen: number; readonly keptAlive: boolean }> = []
     let reads = 0
@@ -160,8 +160,8 @@ it.effect(
 it.effect(
   "keeps the confirmed view until reopening answers and then refreshes both import lists",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-    const confirmed = viewAt({ revision: 10, status: "imported" })
-    const reopened = viewAt({ revision: 11, status: "open", decisions: { "row-1": decisionFromFlags({ out: true }) } })
+    const confirmed = viewAt({ revision: 10, status: "Imported" })
+    const reopened = viewAt({ revision: 11, status: "Open", decisions: { "row-1": decisionFromFlags({ out: true }) } })
     const answer = yield* Deferred.make<ImportView>()
     const asked: Array<{ readonly id: typeof importId; readonly keptAlive: boolean }> = []
     let openReads = 0

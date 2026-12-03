@@ -286,7 +286,7 @@ const makeWorld = (given: {
       keepAct,
       history: O.fromUndefinedOr(given.history),
       problemKinds: Atom.make(given.kinds),
-      ruleFixes: Atom.make<"propose" | "apply">("propose"),
+      ruleFixes: Atom.make<"Propose" | "Apply">("Propose"),
       words: Atom.make({}),
       rowAction: Atom.make(O.none()),
       readOnly,
@@ -438,8 +438,8 @@ describe("the review region's atoms", () => {
   })
 
   it("hands undo and redo to the caller when it keeps the recorded history", () => {
-    const undo = HistoryStep.make({ step: "first", change: 4, label: "First edit", kind: "row", rows: ["row-1"] })
-    const redo = HistoryStep.make({ step: "second", change: 5, label: "Second edit", kind: "group", rows: ["row-2"] })
+    const undo = HistoryStep.make({ step: "first", change: 4, label: "First edit", kind: "Row", rows: ["row-1"] })
+    const redo = HistoryStep.make({ step: "second", change: 5, label: "Second edit", kind: "Group", rows: ["row-2"] })
     const presses: Array<HistoryPress> = []
     const stacks = Atom.make(ReviewHistory.make({ undo: [undo], redo: [redo] }))
     const onPress = Atom.writable(
@@ -451,12 +451,12 @@ describe("the review region's atoms", () => {
     const at = onPage({ ...startWorld, history: { stacks, onPress } })
     const state = at.registry.get(at.region.input.decisions)
 
-    at.regionTable.run(Action.cases.undo.make({}), O.none())
-    at.regionTable.run(Action.cases.redo.make({}), O.none())
+    at.regionTable.run(Action.cases.Undo.make({}), O.none())
+    at.regionTable.run(Action.cases.Redo.make({}), O.none())
 
     expect(presses).toEqual([
-      { direction: "undo", step: undo },
-      { direction: "redo", step: redo }
+      { direction: "Undo", step: undo },
+      { direction: "Redo", step: redo }
     ])
     expect(at.told).toEqual([])
     expect(at.acts).toEqual([])
@@ -469,24 +469,24 @@ describe("the review region's atoms", () => {
     const group = firstGroup(at)
     const start = saved(at.registry.get(at.region.input.decisions))
 
-    at.regionTable.run(Action.cases.acceptGroup.make({ groupId: group.id, except: [] }), O.none())
+    at.regionTable.run(Action.cases.AcceptGroup.make({ groupId: group.id, except: [] }), O.none())
     expect(at.needs()).toBe(before - group.rowIds.length)
     expect(at.told).toHaveLength(1)
     expect(at.registry.get(at.region.input.decisions)).toBe(at.told[0])
 
-    at.regionTable.run(Action.cases.undo.make({}), O.none())
+    at.regionTable.run(Action.cases.Undo.make({}), O.none())
     expect(at.needs()).toBe(before)
     expect(at.told).toHaveLength(2)
     const told = at.told[1]
     assertDefined(told)
     expect(saved(told)).toEqual(start)
 
-    at.regionTable.run(Action.cases.redo.make({}), O.none())
+    at.regionTable.run(Action.cases.Redo.make({}), O.none())
     expect(at.needs()).toBe(before - group.rowIds.length)
     expect(at.told).toHaveLength(3)
 
     // With nothing to bring back, the caller is told nothing.
-    at.regionTable.run(Action.cases.redo.make({}), O.none())
+    at.regionTable.run(Action.cases.Redo.make({}), O.none())
     expect(at.told).toHaveLength(3)
   })
 
@@ -497,7 +497,7 @@ describe("the review region's atoms", () => {
     const stopKeys = at.registry.mount(at.regionTable.keys)
     expect(page.keys).toHaveLength(heard + 1)
 
-    at.regionTable.run(Action.cases.acceptGroup.make({ groupId: group.id, except: [] }), O.none())
+    at.regionTable.run(Action.cases.AcceptGroup.make({ groupId: group.id, except: [] }), O.none())
     expect(at.told).toHaveLength(1)
     const editor = Object.assign(new HTMLElement(), { tagName: "INPUT" })
     const dialog = new HTMLElement()
@@ -529,7 +529,7 @@ describe("the review region's atoms", () => {
     expect(press("z", { ...noModifiers, ctrl: true }, null)).toBe(false)
     expect(press("y", { ...noModifiers, ctrl: true }, null)).toBe(false)
     expect(press("j", noModifiers, null)).toBe(false)
-    at.regionTable.run(Action.cases.undo.make({}), O.none())
+    at.regionTable.run(Action.cases.Undo.make({}), O.none())
     const rowId = group.rowIds[0]
     assertDefined(rowId)
     at.regionTable.actions.leaveOut(rowId)
@@ -555,25 +555,25 @@ describe("the review region's atoms", () => {
         A.filter(at.registry.get(at.region.views), (view) => A.contains(group.rowIds, view.row.id)),
         (view) => view.status
       )
-    at.regionTable.run(Action.cases.acceptGroup.make({ groupId: group.id, except: [] }), O.none())
-    expect(statuses()).toEqual(A.replicate("ready", group.rowIds.length))
+    at.regionTable.run(Action.cases.AcceptGroup.make({ groupId: group.id, except: [] }), O.none())
+    expect(statuses()).toEqual(A.replicate("Ready", group.rowIds.length))
     const toast = A.last(page.toasts)
     assertTrue(O.isSome(toast))
     toast.value.undo()
     expect(at.told).toHaveLength(2)
-    expect(statuses()).toEqual(A.replicate("needs", group.rowIds.length))
+    expect(statuses()).toEqual(A.replicate("Needs", group.rowIds.length))
     passFrames()
   })
 
   it("ignores an older bulk toast while a newer decision is in force", () => {
     const at = onPage(startWorld)
     const group = firstGroup(at)
-    at.regionTable.run(Action.cases.acceptGroup.make({ groupId: group.id, except: [] }), O.none())
+    at.regionTable.run(Action.cases.AcceptGroup.make({ groupId: group.id, except: [] }), O.none())
     const toast = A.last(page.toasts)
     assertTrue(O.isSome(toast))
     const row = A.findFirst(at.rows, (row) => O.isNone(ReviewRow.problemOf(row)) && !A.contains(group.rowIds, row.id))
     assertTrue(O.isSome(row))
-    at.regionTable.run(Action.cases.edit.make({ rowId: row.value.id, column: "name", value: "New name" }), O.none())
+    at.regionTable.run(Action.cases.Edit.make({ rowId: row.value.id, column: "name", value: "New name" }), O.none())
     const before = at.registry.get(at.held)
     expect(O.map(HashMap.get(before.decisions, row.value.id), (decision) => decision.edits.name)).toEqual(
       O.some("New name")
@@ -590,7 +590,7 @@ describe("the review region's atoms", () => {
   })
 
   it("steps to the next problem and back, and enters a folded kind at its last row when stepping backward", () => {
-    const kind = ProblemKind.make({ id: "ask", label: "Ask", tone: "decision", fixable: true })
+    const kind = ProblemKind.make({ id: "ask", label: "Ask", tone: "Decision", fixable: true })
     const rows = A.map(["first", "second", "last"], (id, index) =>
       ReviewRow.make({
         id,
@@ -621,29 +621,29 @@ describe("the review region's atoms", () => {
   })
 
   it("opens on the first fixable blocker, retains the tab after fixing it, and opens ready files on All", () => {
-    const kind = ProblemKind.make({ id: "block", label: "Blocked", tone: "blocker", fixable: true })
+    const kind = ProblemKind.make({ id: "block", label: "Blocked", tone: "Blocker", fixable: true })
     const at = onPage({ kinds: [kind], rows: [] })
-    expect(at.registry.get(at.region.filter)).toBe("needs")
+    expect(at.registry.get(at.region.filter)).toBe("Needs")
     const blocker = ReviewRow.make({
       id: "blocker",
       line: 2,
       cells: { name: "Before", unit: "pcs", cost: "1" },
       standing: ReviewRow.standingOf(
-        Problem.makeOption({ kind: kind.id, answer: { kind: "type", column: "name" }, tone: O.some("blocker") })
+        Problem.makeOption({ kind: kind.id, answer: { kind: "Type", column: "name" }, tone: O.some("Blocker") })
       )
     })
     at.registry.set(at.rowSource, [blocker])
-    expect(at.registry.get(at.region.filter)).toBe("cannot")
+    expect(at.registry.get(at.region.filter)).toBe("Cannot")
     const opening = at.registry.get(at.region.opened)
-    expect(opening).toEqual(O.some({ filter: "cannot", needs: 0, decisions: 0 }))
+    expect(opening).toEqual(O.some({ filter: "Cannot", needs: 0, decisions: 0 }))
     expect(A.map(at.registry.get(at.region.list), (view) => view.row.id)).toEqual(["blocker"])
-    at.regionTable.run(Action.cases.edit.make({ rowId: blocker.id, column: "name", value: "After" }), O.none())
+    at.regionTable.run(Action.cases.Edit.make({ rowId: blocker.id, column: "name", value: "After" }), O.none())
     expect(at.registry.get(at.region.counts)).toMatchObject({ blocked: 0, ready: 1 })
-    expect(at.registry.get(at.region.filter)).toBe("cannot")
+    expect(at.registry.get(at.region.filter)).toBe("Cannot")
     expect(at.registry.get(at.region.opened)).toBe(opening)
     const ready = onPage({ kinds: [], rows: [ReviewRow.make({ id: "ready", line: 2, cells: {} })] })
-    expect(ready.registry.get(ready.region.filter)).toBe("all")
-    expect(ready.registry.get(ready.region.opened)).toEqual(O.some({ filter: "all", needs: 0, decisions: 0 }))
+    expect(ready.registry.get(ready.region.filter)).toBe("All")
+    expect(ready.registry.get(ready.region.opened)).toEqual(O.some({ filter: "All", needs: 0, decisions: 0 }))
     passFrames()
   })
 
@@ -664,7 +664,7 @@ describe("the review region's atoms", () => {
     })
     const at = onPage({ kinds: startWorld.kinds, rows: [...groupRows, standalone] })
     const opening = at.registry.get(at.region.opened)
-    expect(opening).toEqual(O.some({ filter: "needs", needs: 3, decisions: 2 }))
+    expect(opening).toEqual(O.some({ filter: "Needs", needs: 3, decisions: 2 }))
     expect(at.registry.get(at.region.left)).toBe(2)
 
     at.region.change(() => ({ split: HashSet.make("unit:each") }))
@@ -682,10 +682,10 @@ describe("the review region's atoms", () => {
           })
         )
         for (const [pixels, layout] of [
-          [1357, "wide"],
-          [1356, "medium"],
-          [1024, "medium"],
-          [1023, "narrow"]
+          [1357, "Wide"],
+          [1356, "Medium"],
+          [1024, "Medium"],
+          [1023, "Narrow"]
         ] as const) {
           window.innerWidth = pixels
           const registry = yield* Effect.acquireRelease(
@@ -700,7 +700,7 @@ describe("the review region's atoms", () => {
 
   it("does nothing before its section is on the page either", () => {
     const at = world(startWorld)
-    at.regionTable.run(Action.cases.acceptGroup.make({ groupId: firstGroup(at).id, except: [] }), O.none())
+    at.regionTable.run(Action.cases.AcceptGroup.make({ groupId: firstGroup(at).id, except: [] }), O.none())
     const rowId = firstGroup(at).rowIds[0]
     assertDefined(rowId)
     at.regionTable.groupActions.toggle(rowId)
@@ -791,12 +791,12 @@ describe("the review region's atoms", () => {
 
     // Reading again, a tab, a search and a change that changes nothing work nothing out.
     at.region.change(() => ({ search: "bolt" }))
-    at.region.change(() => ({ picked: O.some("all") }))
-    at.region.change(() => ({ picked: O.some("all") }))
+    at.region.change(() => ({ picked: O.some("All") }))
+    at.region.change(() => ({ picked: O.some("All") }))
     expect(at.registry.get(at.region.views)).toBe(first)
     expect(worked).toBe(0)
 
-    at.regionTable.run(Action.cases.acceptGroup.make({ groupId: firstGroup(at).id, except: [] }), O.none())
+    at.regionTable.run(Action.cases.AcceptGroup.make({ groupId: firstGroup(at).id, except: [] }), O.none())
     expect(worked).toBe(1)
   })
 
@@ -808,7 +808,7 @@ describe("the review region's atoms", () => {
     const group = firstGroup(at)
     const before = at.registry.get(at.region.views)
     const decided = at.registry.get(at.region.input.decisions).decisions
-    at.regionTable.run(Action.cases.acceptGroup.make({ groupId: group.id, except: [] }), O.none())
+    at.regionTable.run(Action.cases.AcceptGroup.make({ groupId: group.id, except: [] }), O.none())
     const after = at.registry.get(at.region.views)
     // The rows nobody has decided anything on, not even to hold a rule's fix back as a proposal; a row that shares
     // its SKU with another is read again with every decision, since the other's may settle it.
@@ -837,7 +837,7 @@ describe("the review region's atoms", () => {
 
   it("filters the rows by the facets the person ticked before the table has them, and counts each choice", () => {
     const at = onPage(startWorld)
-    at.region.change(() => ({ picked: O.some("all") }))
+    at.region.change(() => ({ picked: O.some("All") }))
     const all = at.registry.get(at.regionTable.ordered).length
     const facet = at.registry.get(at.region.facets)[0]
     assertDefined(facet)
@@ -911,7 +911,7 @@ describe("the review region's atoms", () => {
     expect(category().picked).toEqual(["bar"])
     expect(at.ordered()).toEqual(["bars"])
 
-    at.regionTable.run(Action.cases.edit.make({ rowId: "bars", column: "category", value: "Welding" }), O.none())
+    at.regionTable.run(Action.cases.Edit.make({ rowId: "bars", column: "category", value: "Welding" }), O.none())
     expect(A.map(category().options, (option) => option.key)).toEqual(["fasteners", "welding"])
     expect(category().picked).toEqual([])
     expect(at.ordered()).toEqual(["bars", "fasteners"])
@@ -921,7 +921,7 @@ describe("the review region's atoms", () => {
     const at = onPage(startWorld)
     // Only the region's table stays: nothing reads the order until the reads below, the first since the change.
     for (const stop of at.release.splice(1)) stop()
-    at.region.change(() => ({ picked: O.some("all") }))
+    at.region.change(() => ({ picked: O.some("All") }))
     const options = at.core.options
     expect(options.data).toBe(at.registry.get(at.region.tableData))
 
@@ -938,7 +938,7 @@ describe("the review region's atoms", () => {
 
   it("shows the rows of each search in turn and restores the list when cleared", () => {
     const at = onPage(startWorld)
-    at.region.change(() => ({ picked: O.some("all") }))
+    at.region.change(() => ({ picked: O.some("All") }))
     const all = at.ordered()
     const nameOf = (id: string) => {
       const row = A.findFirst(at.rows, (row) => row.id === id)
@@ -1010,7 +1010,7 @@ describe("the review region's atoms", () => {
     assertDefined(after)
 
     // Every row of the kind on screen is settled in one step.
-    const mine = A.filter(at.registry.get(at.region.list), (view) => view.status === "needs")
+    const mine = A.filter(at.registry.get(at.region.list), (view) => view.status === "Needs")
     at.regionTable.groupActions.leaveOut(A.map(mine, (view) => view.row.id))
     // The move carries the kind the person was on, not the one the table has moved on to by itself.
     expect(at.registry.get(at.region.nav).wanted).toEqual(O.some(Wanted.Advance({ from: onScreen })))
@@ -1025,7 +1025,7 @@ describe("what a caller that says nothing is taken to say", () => {
   it("lets the person decide, proposes the rules' fixes, and has no check, own answer, words or history", () => {
     const registry = AtomRegistry.make()
     expect(registry.get(deciding)).toBe(false)
-    expect(registry.get(proposes)).toBe("propose")
+    expect(registry.get(proposes)).toBe("Propose")
     expect(registry.get(noRecheck)).toEqual(O.none())
     expect(registry.get(noRowAction)).toEqual(O.none())
     expect(registry.get(noWordsGiven)).toEqual({})
@@ -1043,18 +1043,18 @@ describe("a phone queue's atoms", () => {
     const first = at.registry.get(queue.decisions)[0]
     assertDefined(first)
     const key = Entry.match(first, {
-      group: ({ group }) => `g:${group.id}`,
-      row: ({ view }) => view.row.id,
-      kind: () => "",
-      rest: () => ""
+      Group: ({ group }) => `g:${group.id}`,
+      Row: ({ view }) => view.row.id,
+      Kind: () => "",
+      Rest: () => ""
     })
     // The first card the queue shows has taken no other card's place.
     expect(at.registry.get(queue.card)).toMatchObject({ key, moved: false })
     Entry.match(first, {
-      group: ({ group }) => at.regionTable.groupActions.accept(group.id),
-      row: ({ view }) => at.regionTable.actions.leaveOut(view.row.id),
-      kind: () => undefined,
-      rest: () => undefined
+      Group: ({ group }) => at.regionTable.groupActions.accept(group.id),
+      Row: ({ view }) => at.regionTable.actions.leaveOut(view.row.id),
+      Kind: () => undefined,
+      Rest: () => undefined
     })
     const next = at.registry.get(queue.card)
     expect(next.key).not.toBe(key)
@@ -1079,18 +1079,18 @@ describe("a press handed on as one act", () => {
     const group = eachGroup(at)
     expect(group.rowIds).toHaveLength(9)
 
-    at.regionTable.run(Action.cases.acceptGroup.make({ groupId: group.id, except: [] }), O.none())
+    at.regionTable.run(Action.cases.AcceptGroup.make({ groupId: group.id, except: [] }), O.none())
 
     expect(at.acts).toHaveLength(1)
     const act = at.acts[0]
     assertDefined(act)
-    assertTrue(Act.guards.group(act))
+    assertTrue(Act.guards.Group(act))
     expect(S.is(Step)(act.step)).toBe(true)
     expect(act.count).toBe(9)
     expect(act.label).toBe("9 fixes accepted")
     // One part: every row got the same patch, the proposed unit accepted, with no undone rule fix to put back.
     const parts: ReadonlyArray<ActPart> = [
-      ActPart.make({ patch: { kind: "accept", column: "unit", lift: false }, rows: group.rowIds })
+      ActPart.make({ patch: { kind: "Accept", column: "unit", lift: false }, rows: group.rowIds })
     ]
     expect(act.parts).toEqual(parts)
     // The caller's decisions are the caller's: the region handed the state on and wrote nothing itself.
@@ -1100,16 +1100,16 @@ describe("a press handed on as one act", () => {
   })
 
   it("hands on one group act for the safe rows of a kind and leaves its guess undecided", () => {
-    const kind = ProblemKind.make({ id: "unit", label: "Unit", tone: "decision", fixable: true })
+    const kind = ProblemKind.make({ id: "unit", label: "Unit", tone: "Decision", fixable: true })
     const proposal: {
-      (line: number, column: string, confidence: "high" | "low"): (id: string) => ReviewRow
-      (id: string, line: number, column: string, confidence: "high" | "low"): ReviewRow
-    } = dual(4, (id: string, line: number, column: string, confidence: "high" | "low"): ReviewRow => {
+      (line: number, column: string, confidence: "High" | "Low"): (id: string) => ReviewRow
+      (id: string, line: number, column: string, confidence: "High" | "Low"): ReviewRow
+    } = dual(4, (id: string, line: number, column: string, confidence: "High" | "Low"): ReviewRow => {
       const fix = Fix.make({
         kind: kind.id,
         column,
         to: "after",
-        by: O.some(confidence === "high" ? "rule" : "model"),
+        by: O.some(confidence === "High" ? "Rule" : "Model"),
         confidence: O.some(confidence),
         why: Why.make({ basis: "The fixture offers an answer." })
       })
@@ -1117,32 +1117,32 @@ describe("a press handed on as one act", () => {
         id,
         line,
         cells: { name: id, unit: "before", cost: "before" },
-        applied: confidence === "high" ? [fix] : [],
+        applied: confidence === "High" ? [fix] : [],
         standing: ReviewRow.standingOf(
-          Problem.makeOption({ kind: kind.id, answer: { kind: "fix", column: O.some(column), fix: fix } })
+          Problem.makeOption({ kind: kind.id, answer: { kind: "Fix", column: O.some(column), fix: fix } })
         )
       })
     })
     const at = onPage({
       kinds: [kind],
       rows: [
-        proposal("safe-unit", 2, "unit", "high"),
-        proposal("guess", 3, "unit", "low"),
-        proposal("safe-cost", 4, "cost", "high")
+        proposal("safe-unit", 2, "unit", "High"),
+        proposal("guess", 3, "unit", "Low"),
+        proposal("safe-cost", 4, "cost", "High")
       ]
     })
-    const heading = A.findFirst(at.registry.get(at.grid.entries), Entry.guards.kind)
+    const heading = A.findFirst(at.registry.get(at.grid.entries), Entry.guards.Kind)
     assertTrue(O.isSome(heading))
     expect(heading.value.rowIds).toEqual(["safe-unit", "guess", "safe-cost"])
     expect(heading.value.safe).toEqual(["safe-unit", "safe-cost"])
     at.regionTable.groupActions.acceptRows(heading.value.safe)
     expect(at.acts).toHaveLength(1)
     expect(at.acts[0]).toMatchObject({
-      type: "group",
+      type: "Group",
       count: 2,
       parts: [
-        { patch: { kind: "accept", column: "unit", lift: true }, rows: ["safe-unit"] },
-        { patch: { kind: "accept", column: "cost", lift: true }, rows: ["safe-cost"] }
+        { patch: { kind: "Accept", column: "unit", lift: true }, rows: ["safe-unit"] },
+        { patch: { kind: "Accept", column: "cost", lift: true }, rows: ["safe-cost"] }
       ]
     })
     expect(HashMap.has(at.registry.get(at.held).decisions, "guess")).toBe(false)
@@ -1153,12 +1153,12 @@ describe("a press handed on as one act", () => {
     const row = eachGroup(at).rowIds[0]
     assertDefined(row)
 
-    at.regionTable.run(Action.cases.edit.make({ rowId: row, column: "unit", value: "pcs" }), O.some(row))
+    at.regionTable.run(Action.cases.Edit.make({ rowId: row, column: "unit", value: "pcs" }), O.some(row))
 
     expect(at.acts).toHaveLength(1)
     const act = at.acts[0]
     assertDefined(act)
-    assertTrue(Act.guards.row(act))
+    assertTrue(Act.guards.Row(act))
     expect(act.row).toBe(row)
     expect(act.label).toBe("Value changed")
     expect(act.decision.edits).toEqual({ unit: "pcs" })
@@ -1172,14 +1172,14 @@ describe("a press handed on as one act", () => {
     assertDefined(first)
     assertDefined(second)
 
-    at.regionTable.run(Action.cases.accept.make({ rowIds: [first] }), O.some(first))
-    at.regionTable.run(Action.cases.accept.make({ rowIds: [second] }), O.some(second))
-    expect(A.map(at.acts, (act) => act.type)).toEqual(["row", "row"])
+    at.regionTable.run(Action.cases.Accept.make({ rowIds: [first] }), O.some(first))
+    at.regionTable.run(Action.cases.Accept.make({ rowIds: [second] }), O.some(second))
+    expect(A.map(at.acts, (act) => act.type)).toEqual(["Row", "Row"])
     expect(A.dedupe(A.map(at.acts, (act) => act.step))).toHaveLength(2)
 
-    at.regionTable.run(Action.cases.undo.make({}), O.none())
-    at.regionTable.run(Action.cases.redo.make({}), O.none())
-    at.regionTable.run(Action.cases.putBack.make({ rowId: first }), O.some(first))
+    at.regionTable.run(Action.cases.Undo.make({}), O.none())
+    at.regionTable.run(Action.cases.Redo.make({}), O.none())
+    at.regionTable.run(Action.cases.PutBack.make({ rowId: first }), O.some(first))
     expect(at.acts).toHaveLength(2)
     // The state still went to whoever keeps it: the two accepts, the undo and the redo.
     expect(at.told).toHaveLength(4)
@@ -1237,23 +1237,23 @@ describe("the review grid's atoms", () => {
   }
 
   const leadable = (line: Atom.Type<ReturnType<typeof world>["grid"]["entries"]>[number]) =>
-    Entry.guards.group(line) && !line.applied && O.isNone(choicesOf(line.group))
+    Entry.guards.Group(line) && !line.applied && O.isNone(choicesOf(line.group))
 
   it("keeps the columns' parts while a decision changes no width, so the rows drawn are not drawn again", () => {
     const at = onPage(startWorld)
     at.release.push(at.registry.mount(at.grid.parts), at.registry.mount(at.grid.plan))
     const parts = at.registry.get(at.grid.parts)
     const plan = at.registry.get(at.grid.plan)
-    const row = A.findFirst(at.registry.get(at.region.list), (view) => view.status === "needs")
+    const row = A.findFirst(at.registry.get(at.region.list), (view) => view.status === "Needs")
     assertTrue(O.isSome(row), "expected a present test value")
     at.regionTable.actions.leaveOut(row.value.row.id)
     expect(at.told).toHaveLength(1)
     expect(at.registry.get(at.grid.parts)).toBe(parts)
     expect(at.registry.get(at.grid.plan)).toBe(plan)
-    at.regionTable.run(Action.cases.undo.make({}), O.none())
+    at.regionTable.run(Action.cases.Undo.make({}), O.none())
     expect(at.registry.get(at.grid.parts)).toBe(parts)
     // A new width is a new plan: the table's room changed.
-    at.region.change(() => ({ picked: O.some("all") }))
+    at.region.change(() => ({ picked: O.some("All") }))
     expect(at.registry.get(at.grid.parts)).not.toBe(parts)
   })
 
@@ -1268,7 +1268,7 @@ describe("the review grid's atoms", () => {
     const groupsAt = () => A.filter(lines(), leadable)
     const first = groupsAt()[0]
     assertDefined(first)
-    assertTrue(Entry.guards.group(first), "the fixture has a rule group waiting")
+    assertTrue(Entry.guards.Group(first), "the fixture has a rule group waiting")
     // The first rule group waiting is in view: its accept is the screen's filled button, and Import waits.
     expect(at.registry.get(at.grid.lead)).toEqual(O.some(first.group.id))
     expect(at.registry.get(at.grid.leadInView)).toBe(true)
@@ -1282,7 +1282,7 @@ describe("the review grid's atoms", () => {
       onSome: (seen) => A.take(A.drop(lines(), seen.startIndex), seen.endIndex - seen.startIndex + 1)
     })
     expect(at.registry.get(at.grid.lead)).toEqual(
-      O.map(O.filter(A.findFirst(inView, leadable), Entry.guards.group), (line) => line.group.id)
+      O.map(O.filter(A.findFirst(inView, leadable), Entry.guards.Group), (line) => line.group.id)
     )
     scrollTo(0)
     expect(at.registry.get(at.grid.lead)).toEqual(O.some(first.group.id))
@@ -1294,7 +1294,7 @@ describe("the review grid's atoms", () => {
     expect(lines().length).toBeLessThan(before)
     const next = A.head(groupsAt())
     assertTrue(O.isSome(next), "expected a present test value")
-    expect(at.registry.get(at.grid.lead)).toEqual(O.map(O.filter(next, Entry.guards.group), (line) => line.group.id))
+    expect(at.registry.get(at.grid.lead)).toEqual(O.map(O.filter(next, Entry.guards.Group), (line) => line.group.id))
     expect(virtual.options.count).toBe(lines().length)
 
     // While the confirm step is open its own button is the filled one; someone only looking is offered none.
@@ -1306,7 +1306,7 @@ describe("the review grid's atoms", () => {
     expect(at.registry.get(at.grid.leadInView)).toBe(false)
     at.registry.set(at.readOnly, false)
     // On another tab no heading leads.
-    at.region.change(() => ({ picked: O.some("all") }))
+    at.region.change(() => ({ picked: O.some("All") }))
     expect(at.registry.get(at.grid.lead)).toEqual(O.none())
   })
 
@@ -1319,7 +1319,7 @@ describe("the review grid's atoms", () => {
     assertTrue(O.isSome(found), "expected a present test value")
     const first = found.value
     assertDefined(first)
-    assertTrue(Entry.guards.group(first), "the fixture has a rule group waiting")
+    assertTrue(Entry.guards.Group(first), "the fixture has a rule group waiting")
     const setOptions = vi.spyOn(virtual, "setOptions")
     const before = lines().length
 
@@ -1338,7 +1338,7 @@ describe("the review grid's atoms", () => {
     expect(virtual.options).toBe(options)
     // What is read is of these lines: the lead is the first rule group in view among them, and every line drawn is one.
     const next = A.findFirst(lines(), leadable)
-    expect(at.registry.get(at.grid.lead)).toEqual(O.map(O.filter(next, Entry.guards.group), (line) => line.group.id))
+    expect(at.registry.get(at.grid.lead)).toEqual(O.map(O.filter(next, Entry.guards.Group), (line) => line.group.id))
     expect(drawn.items.length).toBeGreaterThan(0)
     expect(A.every(drawn.items, (item) => item.index < lines().length)).toBe(true)
     setOptions.mockRestore()
@@ -1351,11 +1351,11 @@ describe("the review grid's atoms", () => {
       const parts = at.registry.get(at.grid.parts)
       return A.map([...parts.columns, ...parts.under, ...parts.folded], (column) => column.id)
     }
-    const ready = A.findFirst(at.registry.get(at.region.views), (view) => view.status === "ready")
+    const ready = A.findFirst(at.registry.get(at.region.views), (view) => view.status === "Ready")
     assertTrue(O.isSome(ready), "expected a present test value")
     at.regionTable.actions.leaveOut(ready.value.row.id)
-    at.region.change(() => ({ picked: O.some("out") }))
-    expect(A.map(at.registry.get(at.region.list), (view) => view.status)).toEqual(["out"])
+    at.region.change(() => ({ picked: O.some("Out") }))
+    expect(A.map(at.registry.get(at.region.list), (view) => view.status)).toEqual(["Out"])
     // A row the person left out: the Reason column is there, and "Put back" needs only the quiet width.
     expect(shown()).toContain(reasonColumn.id)
     const quiet = at.registry.get(at.grid.actionsWidth)
@@ -1365,7 +1365,7 @@ describe("the review grid's atoms", () => {
     )
     assertTrue(O.isSome(asks), "expected a present test value")
     at.regionTable.actions.keep(asks.value.row.id)
-    expect(A.map(at.registry.get(at.region.list), (view) => view.status)).toEqual(["out", "out"])
+    expect(A.map(at.registry.get(at.region.list), (view) => view.status)).toEqual(["Out", "Out"])
     expect(A.filter(at.registry.get(at.region.list), (view) => O.isSome(rivalOf(view))).length).toBe(1)
     expect(shown()).toContain(reasonColumn.id)
     expect(at.registry.get(at.grid.actionsWidth)).toBeGreaterThan(quiet)
@@ -1405,7 +1405,7 @@ describe("the review grid's atoms", () => {
     assertDefined(first)
     assertDefined(second)
     const views = at.registry.get(at.region.views)
-    const standalone = A.findFirst(views, (view) => view.status === "ready")
+    const standalone = A.findFirst(views, (view) => view.status === "Ready")
     const firstView = A.findFirst(views, (view) => view.row.id === first)
     const secondView = A.findFirst(views, (view) => view.row.id === second)
     assertTrue(O.isSome(standalone))
@@ -1415,18 +1415,18 @@ describe("the review grid's atoms", () => {
     const [firstKind, nextKind] = kinds
     assertDefined(firstKind)
     assertDefined(nextKind)
-    const heading = Entry.cases.kind.make({ kind: firstKind, rowIds: group.rowIds, safe: [], collapsed: false })
-    const next = Entry.cases.kind.make({ ...heading, kind: nextKind })
+    const heading = Entry.cases.Kind.make({ kind: firstKind, rowIds: group.rowIds, safe: [], collapsed: false })
+    const next = Entry.cases.Kind.make({ ...heading, kind: nextKind })
     const lines = Atom.make<ReadonlyArray<Entry>>([
-      Entry.cases.row.make({ view: standalone.value }),
+      Entry.cases.Row.make({ view: standalone.value }),
       heading,
-      Entry.cases.group.make({ group, applied: false }),
-      Entry.cases.row.make({ view: firstView.value }),
-      Entry.cases.row.make({ view: secondView.value }),
-      Entry.cases.rest.make({ count: 1 }),
-      Entry.cases.row.make({ view: standalone.value }),
+      Entry.cases.Group.make({ group, applied: false }),
+      Entry.cases.Row.make({ view: firstView.value }),
+      Entry.cases.Row.make({ view: secondView.value }),
+      Entry.cases.Rest.make({ count: 1 }),
+      Entry.cases.Row.make({ view: standalone.value }),
       next,
-      Entry.cases.row.make({ view: standalone.value })
+      Entry.cases.Row.make({ view: standalone.value })
     ])
     const grid = at.registry.get(
       gridAtom({
@@ -1465,12 +1465,12 @@ describe("the review grid's atoms", () => {
     const group = firstGroup(at)
     const rowId = group.rowIds[0]
     assertDefined(rowId)
-    const heading = A.findFirstIndex(entries, (entry) => Entry.guards.group(entry) && entry.group.id === group.id)
+    const heading = A.findFirstIndex(entries, (entry) => Entry.guards.Group(entry) && entry.group.id === group.id)
     assertTrue(O.isSome(heading))
     const index = heading.value + 1
     const next = entries[index]
     assertDefined(next)
-    assertTrue(Entry.guards.row(next))
+    assertTrue(Entry.guards.Row(next))
     expect(next.view.row.id).toBe(rowId)
     at.registry.set(at.region.reveal, O.some({ rowId, n: 1 }))
     expect(asked).toEqual([index])

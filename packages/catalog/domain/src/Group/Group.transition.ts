@@ -86,8 +86,8 @@ export const ADecidedGroupStaysDecided: Rule = ({ before, after }) =>
 export const AGroupTakenBackStaysTakenBack: Rule = ({ before, after }) =>
   !GroupState.guards.Decided(before)
   || !GroupState.guards.Decided(after)
-  || ActStanding.guards.inForce(before.standing)
-  || (ActStanding.guards.undone(after.standing) && after.standing.at === before.standing.at)
+  || ActStanding.guards.InForce(before.standing)
+  || (ActStanding.guards.Undone(after.standing) && after.standing.at === before.standing.at)
 
 /**
  * A group an act was decided for keeps its import and its organization: no step between two decided states changes

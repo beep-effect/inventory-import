@@ -34,7 +34,7 @@ const loadedResult = vi.hoisted(() => vi.fn(() => ({ ResultStep: () => "THE RESU
 vi.mock("@inventory/catalog-web/Result/ResultStep.screen", loadedResult)
 // The pages, each by its name: this test is about what is above them.
 vi.mock("@inventory/catalog-web/Import/ImportPage.screen", () => ({ ImportPage: () => "THE IMPORT PAGE" }))
-vi.mock("@inventory/catalog-web/ItemsPage", () => ({ ItemsPage: () => "THE ITEMS PAGE" }))
+vi.mock("@inventory/catalog-web/Items/ItemsPage.screen", () => ({ ItemsPage: () => "THE ITEMS PAGE" }))
 vi.mock("@inventory/access-web/People/PeoplePage.screen", () => ({ PeoplePage: () => "THE PEOPLE PAGE" }))
 vi.mock("@/pages/ActivityPage.screen", () => ({ ActivityPage: () => "THE ACTIVITY PAGE" }))
 
@@ -88,7 +88,7 @@ const load: {
     )
     const registry = yield* openRoot({ rootRegistry: root.rootRegistry, api: Layer.empty })
     yield* settle
-    answerAt(page, 0, signedInAs({ who: "dana", organization: "prairie" }), 200)
+    answerAt(page, 0, signedInAs({ who: "Dana", organization: "Prairie" }), 200)
     yield* AtomRegistry.getResult(registry, session.session, { suspendOnWaiting: true }).pipe(Effect.orDie)
     const drawn = Effect.suspend(() => {
       mounted.length = 0

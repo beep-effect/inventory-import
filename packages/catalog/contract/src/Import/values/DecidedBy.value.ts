@@ -13,7 +13,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { DisplayName } from "@inventory/kernel/Text"
 
 /** Who settled a row that was not imported: a person left it out, or nobody had settled it yet. */
-export const DecidedByKind = LiteralKit(["person", "nobody"]).annotate({
+export const DecidedByKind = LiteralKit(["Person", "Nobody"]).annotate({
   identifier: "DecidedByKind",
   description: "A person left the row out, or nobody had settled it yet"
 })
@@ -21,12 +21,12 @@ export const DecidedByKind = LiteralKit(["person", "nobody"]).annotate({
 export type DecidedByKind = typeof DecidedByKind.Type
 /** The encoded value of `DecidedByKind`, written out. */
 export declare namespace DecidedByKind {
-  export type Encoded = "person" | "nobody"
+  export type Encoded = "Person" | "Nobody"
 }
 
 class DecidedByPerson extends S.Opaque<DecidedByPerson, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("person"),
+    kind: S.tag("Person"),
     name: DisplayName.pipe(
       S.annotateKey({
         description:
@@ -39,7 +39,7 @@ class DecidedByPerson extends S.Opaque<DecidedByPerson, { readonly brand: unique
 ) {}
 
 class DecidedByNobody extends S.Opaque<DecidedByNobody, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("nobody") }).annotate({
+  S.Struct({ kind: S.tag("Nobody") }).annotate({
     identifier: "DecidedByNobody",
     description: "Nobody had settled the row when the import was confirmed"
   })
@@ -53,5 +53,5 @@ export const DecidedBy = DecidedByKind.mapMembers(() => Tuple.make(DecidedByPers
 export type DecidedBy = typeof DecidedBy.Type
 /** `DecidedBy` on the wire. */
 export declare namespace DecidedBy {
-  export type Encoded = { readonly kind: "person"; readonly name?: string } | { readonly kind: "nobody" }
+  export type Encoded = { readonly kind: "Person"; readonly name?: string } | { readonly kind: "Nobody" }
 }

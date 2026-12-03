@@ -50,6 +50,6 @@ export const aboutPath = pathFor<Curie<InvClassVocab>, Curie<InvPropertyVocab>, 
 /**
  * Marks a position that stands for no term, for one of the closed reasons, or that the `party` slice will place.
  *
- * @example noTerm("deferred", "party") // { noTerm: { reason: "deferred", slice: "party" } }
+ * @example noTerm("Deferred", "party") // { noTerm: { reason: "Deferred", slice: "party" } }
  */
 export const noTerm = noTermFor<"party">()

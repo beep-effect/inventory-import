@@ -23,7 +23,7 @@ class ColumnData extends S.Opaque<ColumnData, { readonly brand: unique symbol }>
     width: S.Finite.pipe(
       S.annotateKey({
         description:
-          "The least width in pixels: a `fill` column never shrinks below it (160 when not given); a `fit` column is " +
+          "The least width in pixels: a `Fill` column never shrinks below it (160 when not given); a `Fit` column is " +
           "at least this wide even when its values are shorter. The first column stays in view when the table " +
           "scrolls sideways."
       }),
@@ -31,14 +31,14 @@ class ColumnData extends S.Opaque<ColumnData, { readonly brand: unique symbol }>
       S.withConstructorDefault(Effect.succeedNone)
     ),
     size: ColumnSize.pipe(
-      S.annotateKey({ description: "`fit` (the default) or `fill`: see `ColumnSize`." }),
-      S.withDecodingDefaultTypeKey(Effect.succeed<ColumnSize>("fit")),
-      S.withConstructorDefault(Effect.succeed<ColumnSize>("fit"))
+      S.annotateKey({ description: "`Fit` (the default) or `Fill`: see `ColumnSize`." }),
+      S.withDecodingDefaultTypeKey(Effect.succeed<ColumnSize>("Fit")),
+      S.withConstructorDefault(Effect.succeed<ColumnSize>("Fit"))
     ),
     priority: S.Finite.pipe(
       S.annotateKey({
         description:
-          "Which `fit` column gives way first when the room cannot hold them all: the lowest priority moves into the " +
+          "Which `Fit` column gives way first when the room cannot hold them all: the lowest priority moves into the " +
           "row's detail (and, with `under`, under the record's name) before any value is cut. Higher stays longer; " +
           "ties go from the right. `core` counts as 1, anything else as 0, unless a number is given."
       }),
@@ -71,6 +71,7 @@ class ColumnData extends S.Opaque<ColumnData, { readonly brand: unique symbol }>
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
+    // literal-case: CSS text-align, as the kit's sticky table takes it
     align: S.Literal("right").pipe(
       S.annotateKey({ description: "`right` for numbers; left out, the column is set left." }),
       S.OptionFromOptionalKey,

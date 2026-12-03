@@ -152,7 +152,7 @@
       },
       "Group.AGroupTakenBackStaysTakenBack": {
         "kind": "transition",
-        "source": "({ before, after }) =>\n  !GroupState.guards.Decided(before)\n  || !GroupState.guards.Decided(after)\n  || ActStanding.guards.inForce(before.standing)\n  || (ActStanding.guards.undone(after.standing) && after.standing.at === before.standing.at)"
+        "source": "({ before, after }) =>\n  !GroupState.guards.Decided(before)\n  || !GroupState.guards.Decided(after)\n  || ActStanding.guards.InForce(before.standing)\n  || (ActStanding.guards.Undone(after.standing) && after.standing.at === before.standing.at)"
       },
       "Group.AGroupNeverChangesImportOrOrganization": {
         "kind": "transition",
@@ -384,7 +384,7 @@
       },
       "DecideGroup.InForce": {
         "kind": "transition",
-        "source": "({ after }) =>\n  !GroupState.guards.Decided(after.group) || ActStanding.guards.inForce(after.group.standing)"
+        "source": "({ after }) =>\n  !GroupState.guards.Decided(after.group) || ActStanding.guards.InForce(after.group.standing)"
       },
       "DecideGroup.AsItsSenders": {
         "kind": "transition",
@@ -440,7 +440,7 @@
       },
       "UndoGroup.AGroupIsTakenBackOnce": {
         "kind": "transition",
-        "source": "({ before }) =>\n  GroupState.guards.Decided(before.group) && ActStanding.guards.inForce(before.group.standing)"
+        "source": "({ before }) =>\n  GroupState.guards.Decided(before.group) && ActStanding.guards.InForce(before.group.standing)"
       },
       "UndoGroup.AGroupsUndoDoesNotReachPastAConfirm": {
         "kind": "transition",
@@ -452,7 +452,7 @@
       },
       "UndoGroup.AndTheGroupSaysWhen": {
         "kind": "transition",
-        "source": "({ after }) =>\n  !ImportState.guards.Open(after.life)\n  || !GroupState.guards.Decided(after.group)\n  || (ActStanding.guards.undone(after.group.standing) && after.group.standing.at === after.life.changes)"
+        "source": "({ after }) =>\n  !ImportState.guards.Open(after.life)\n  || !GroupState.guards.Decided(after.group)\n  || (ActStanding.guards.Undone(after.group.standing) && after.group.standing.at === after.life.changes)"
       },
       "UndoGroup.TheImportHoldsItAsItsLastGroupAct": {
         "kind": "transition",
@@ -464,7 +464,7 @@
       },
       "UndoGroup.NobodyUndoesAnotherPersonsGroup": {
         "kind": "transition",
-        "source": "Effect.fn(\"UndoingGroup.NobodyUndoesAnotherPersonsGroup\")(\n  function* ({ before, after }) {\n    if (\n      !GroupState.guards.Decided(before.group)\n      || !GroupState.guards.Decided(after.group)\n      || (ActStanding.guards.inForce(before.group.standing) && ActStanding.guards.inForce(after.group.standing))\n      || (ActStanding.guards.undone(before.group.standing)\n        && ActStanding.guards.undone(after.group.standing)\n        && after.group.standing.at === before.group.standing.at)\n    ) {\n      return true\n    }\n    const actor = yield* CurrentActor\n    return actor.memberId === before.group.by\n  }\n)"
+        "source": "Effect.fn(\"UndoingGroup.NobodyUndoesAnotherPersonsGroup\")(\n  function* ({ before, after }) {\n    if (\n      !GroupState.guards.Decided(before.group)\n      || !GroupState.guards.Decided(after.group)\n      || (ActStanding.guards.InForce(before.group.standing) && ActStanding.guards.InForce(after.group.standing))\n      || (ActStanding.guards.Undone(before.group.standing)\n        && ActStanding.guards.Undone(after.group.standing)\n        && after.group.standing.at === before.group.standing.at)\n    ) {\n      return true\n    }\n    const actor = yield* CurrentActor\n    return actor.memberId === before.group.by\n  }\n)"
       },
       "UndoGroup.OnlyItsOwnOrganizationChangesTheGroup": {
         "kind": "transition",
@@ -480,7 +480,7 @@
       },
       "Catalog.NoRowAndGroupHoldTheSameChange": {
         "kind": "model invariant",
-        "source": "(all) =>\n  everyHeld(all.Row, RowState.guards.Decided, (row) =>\n    everyHeld(\n      all.Group,\n      GroupState.guards.Decided,\n      (group) =>\n        row.importId !== group.importId\n        || (row.change !== group.change\n          && (ActStanding.guards.inForce(group.standing) || row.change !== group.standing.at))\n    )\n  )"
+        "source": "(all) =>\n  everyHeld(all.Row, RowState.guards.Decided, (row) =>\n    everyHeld(\n      all.Group,\n      GroupState.guards.Decided,\n      (group) =>\n        row.importId !== group.importId\n        || (row.change !== group.change\n          && (ActStanding.guards.InForce(group.standing) || row.change !== group.standing.at))\n    )\n  )"
       },
       "Catalog.NoTwoGroupsHoldTheSameChange": {
         "kind": "model invariant",
@@ -488,11 +488,11 @@
       },
       "Catalog.AGroupsChangeIsOneItsImportGave": {
         "kind": "model invariant",
-        "source": "(all) =>\n  everyGroupOfItsImport(\n    all,\n    (group, life) =>\n      group.change >= 1\n      && group.change <= life.changes\n      && (ActStanding.guards.inForce(group.standing) || group.standing.at <= life.changes)\n  )"
+        "source": "(all) =>\n  everyGroupOfItsImport(\n    all,\n    (group, life) =>\n      group.change >= 1\n      && group.change <= life.changes\n      && (ActStanding.guards.InForce(group.standing) || group.standing.at <= life.changes)\n  )"
       },
       "Catalog.AGroupsUndoComesAfterIt": {
         "kind": "model invariant",
-        "source": "(all) =>\n  everyHeld(\n    all.Group,\n    GroupState.guards.Decided,\n    (group) => ActStanding.guards.inForce(group.standing) || group.standing.at > group.change\n  )"
+        "source": "(all) =>\n  everyHeld(\n    all.Group,\n    GroupState.guards.Decided,\n    (group) => ActStanding.guards.InForce(group.standing) || group.standing.at > group.change\n  )"
       },
       "Catalog.TheLastGroupInForceIsInForce": {
         "kind": "model invariant",
@@ -500,7 +500,7 @@
       },
       "Catalog.NoGroupActIsLaterThanTheImportsLast": {
         "kind": "model invariant",
-        "source": "(all) =>\n  everyGroupOfItsImport(\n    all,\n    (group, life) =>\n      group.change <= life.lastGroup\n      && (ActStanding.guards.inForce(group.standing) || group.standing.at <= life.lastGroup)\n  )"
+        "source": "(all) =>\n  everyGroupOfItsImport(\n    all,\n    (group, life) =>\n      group.change <= life.lastGroup\n      && (ActStanding.guards.InForce(group.standing) || group.standing.at <= life.lastGroup)\n  )"
       },
       "Catalog.AnImportCanBeStaged": {
         "kind": "sometimes",

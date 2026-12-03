@@ -70,8 +70,8 @@ const table = stagedTableOf({
 
 const uploaded = {
   by: "ana",
-  kind: "upload",
-  action: "Uploaded a file",
+  kind: "Upload",
+  action: "UploadedAFile",
   detail: "items.csv: 2 rows staged, nothing imported yet"
 }
 
@@ -164,7 +164,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
             id: O.getOrThrow(matchedLineId({ importId, matching: 1 })),
             by: "ana",
             byName: "Ana",
-            action: "Matched a column",
+            action: "MatchedAColumn",
             detail: 'SKU reads column A "Name" in items.csv'
           })
         ])
@@ -301,8 +301,8 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           uploaded,
           {
             by: "ana",
-            kind: "import",
-            action: "Reopened an import",
+            kind: "Import",
+            action: "ReopenedAnImport",
             detail: "items.csv: to review again after it was taken back"
           }
         ])
@@ -314,14 +314,14 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           uploaded,
           {
             by: "ana",
-            kind: "import",
-            action: "Reopened an import",
+            kind: "Import",
+            action: "ReopenedAnImport",
             detail: "items.csv: to review again after it was taken back"
           },
           {
             by: "ana",
-            kind: "import",
-            action: "Removed an import",
+            kind: "Import",
+            action: "RemovedAnImport",
             detail: "items.csv: 2 rows, every item it created had been taken back"
           }
         ])
@@ -368,8 +368,8 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           uploaded,
           {
             by: "ana",
-            kind: "import",
-            action: "Reopened an import",
+            kind: "Import",
+            action: "ReopenedAnImport",
             detail: "items.csv: to fix the rows that were not imported"
           }
         ])
@@ -411,8 +411,8 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           uploaded,
           {
             by: "ana",
-            kind: "import",
-            action: "Removed an import",
+            kind: "Import",
+            action: "RemovedAnImport",
             detail: "items.csv: 2 rows, nothing had been imported"
           }
         ])

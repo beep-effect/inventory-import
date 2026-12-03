@@ -2746,3 +2746,39 @@ Dana also opened the same three-row Review in two tabs. After the second tab imp
 In a separate browser run, Dana took the browser offline and pressed Leave out on Café bolt. The model requests failed with the browser's disconnected error. Pressing Save again while offline left “1 decision is not saved yet” visible alongside the connection warning. After reconnecting and retrying, the notice cleared. Reload still showed one row left out, Dana's name and the Put back button. This was a transport failure. A server refusal while connected was not seen on this walk.
 
 Two independent browser sessions then opened the same row with a missing height. One entered 10 × 20 × 30 cm while offline. The other saved 11 × 20 × 30 cm while connected. On reconnecting, the first browser showed “1 row waits for you.” The line for row 2 displayed both sets of dimensions and offered Use mine and Keep theirs. Pressing Import left the competing row on Review. Pressing Keep theirs cleared the line. After reload, all three rows were ready and row 2 was marked Edited by Dana.
+
+## Pull request I
+
+### I1. The Items table configuration and its display rules
+
+The two remaining catalog display helpers moved from `internal/` to `Items/ItemText.rules.ts` and `Items/DataTable.rules.ts`. Their bodies are unchanged. Review, the Items page, the item editor and the review-honesty test now use the Items rules. The review-honesty test was the last user of the exact `./ItemText` package key. Both defaults exceptions now point to the rules that contain the expressions.
+
+The Items page query and its optimistic result moved to `Items/Items.atoms.ts`. The item editor and three tests follow the moved atoms. The Items page uses the query atoms and imports the table configuration from `Items/ItemsTable.data.ts`. That file constructs both configurations once. The ordinary table sorts by SKU and the searched table keeps the server's relevance order.
+
+The two internal-helper entries left the block-files ledger. The item-text entry left pattern-keys. The old Items atoms entry left module-folders and comment-paths. Its three unchecked constructors followed the renamed file. All six affected laws passed. The catalog web source and test type checks passed. Six focused test files passed all 59 tests. Changing the default page size from 20 to 10 made the pending-filter pagination test write an unexpected `perPage=20` into the address.
+
+Before this move the four Items test files passed all 34 tests, Fallow reported no import cycles, and the production build passed its Worker identity check. The Items page chunk was 51.45 kB, the sort menu 5.98 kB and the filter menu 13.67 kB.
+
+### I2. The Items page and its columns
+
+The Items screen now draws the toolbar, table and cards from the Items folder. The toolbar component still loads Sort and Filter separately. The cell components keep the same references across facet reads. The column rules build the definitions and apply new facet values to column metadata. The column data builds the editor and viewer lists once. A separate layout data file holds widths, labels and construction options so the rules and the already-built lists can import in one direction. The column atoms still use the same request key and keep the facet query unwatched.
+
+The app workspace, route preload and workspace test now use the screen pattern key. The column and address tests use the actual table configuration. The assistant test imports the kept columns from their atom module. The exact ItemsPage key and the itemsTableConfig alias have gone.
+
+The old screen's ledger entries fell by five atom builds, five block-file occurrences, nineteen component names, five fast-refresh occurrences, one exact key and one file outside its module. The three right alignments now use logical end alignment. Quantity, reorder point and page totals use the same default-locale whole-number formatter already used by Upload. Its old formatter entry fell by one. The two plural expressions stayed on the screen. The one unchecked construction option went to the layout data. Four of the five fallback counts went to the column rules and one stayed on the screen. The ledger records name the old file as the source.
+
+Against the same repository base, the production Items page went from 51.46 to 51.26 kB. The sort menu stayed at 5.98 kB and the filter menu at 13.67 kB. The build passed production identity and Fallow found no import cycle. The catalog web source and test type checks and 25 column, address and assistant tests passed. Replacing a cell function while applying new facet values failed the column identity test. Substituting a different screen in the lazy Items route failed two workspace tests. After restoring the code, both column tests and all four workspace tests passed.
+
+### I3. The item editor and its keyed atoms
+
+The editor, edit form, four tests and their imports moved into Items. The edit and conflict helpers now live in the editor rules. EditorState and ItemSave each have a value file. The six per-key editor atom maps retain the item IDs encountered during the page lifetime. The member-scoped saved items and drafts keep their scope. The editor still writes through the existing atoms. The editor machine is scheduled for H3.
+
+The ItemSave regression checks the schema identifier and encoded base, edit, opened and typed fields. Changing its identifier made the test fail. The restored Items suite passed all 37 tests. Fallow found no import cycle. The production identity check passed. The Items chunk was 51.24 kB, Sort 5.98 kB and Filter 13.67 kB. The independent laws review found a retired package key in the architecture guide. The guide now lists the two remaining fixture exports.
+
+### The screen check of pull request I
+
+As Dana, I imported 155 ready items from the messy sample and skipped 45. Items opened on page 1 of 8 at 20 per page. Next and Previous moved between pages 1 and 2. Typing washer found seven matches, with Brass Washer M6 first. Selecting packaging found 28 items. The KG quick filter found 20 of 155, with Oak Rod 1/2in first. A bookmarked 201-character search read “A search can be at most 200 characters; this one has 201.” Clear the search returned to Items.
+
+In View I turned on the remaining columns. Brass Washer M6 showed $26.99, 2,455 BX, rohs and 69 × 27.3 × 45.4 cm. Oak Sanding Disc showed domestic, two vendors including Acme Industrial as preferred, a reorder point of 312 EA and a first-received date of 2024-09-11. After the table assistant hid SKU, a reload kept it hidden. Manual View toggles returned to the fitted layout on reload. Sort opened on SKU ascending and Filter offered Add filter. On a fresh visit to the dev server, Network showed the sort module already requested on the landing page, followed by the Items and filter modules on navigation to Items. Both menus had separate production chunks.
+
+I changed Brass Washer M6 from components to supplies and pressed Save. That dialog closed. With its real update request held in the browser, I opened Oak Sanding Disc and typed “Oak Sanding Disc unsaved”. I released the request. After HTTP 200 and the saving indicator cleared, Brass Washer M6 showed supplies and the second dialog still held the typed name. At 390 pixels the first card showed AAT-7076, supplies, BX, $26.99, 2,455 BX and Edit. Screenshots record the open second editor and the phone cards.

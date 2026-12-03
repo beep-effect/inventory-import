@@ -36,20 +36,20 @@ generates({ name: "MergeInput", schema: MergeInput })
 generates({ name: "MergeVerdict", schema: MergeVerdict })
 generates({ name: "RecheckOutcome", schema: RecheckOutcome })
 
-const redOf = (jobs: ReadonlyArray<CiJob>) => A.filter(jobs, (job) => job.state === "red")
+const redOf = (jobs: ReadonlyArray<CiJob>) => A.filter(jobs, (job) => job.state === "Red")
 
 prop(
   "the gate merges only on a main it may land on, a run all passed, and that run on the main there is now",
   [Arbitrary.schema(MergeInput)],
   ([input]) => {
     const verdict = mergeVerdict(input)
-    if (!MergeVerdict.guards.merge(verdict)) return
-    const mainRed = MainRun.match(input.main, { none: () => [], found: (main) => redOf(main.jobs) })
+    if (!MergeVerdict.guards.Merge(verdict)) return
+    const mainRed = MainRun.match(input.main, { None: () => [], Found: (main) => redOf(main.jobs) })
     expect(A.isReadonlyArrayEmpty(mainRed) || A.some(mainRed, (job) => A.contains(input.mends, job.name))).toBe(true)
-    expect(PrRun.guards.found(input.run)).toBe(true)
-    if (!PrRun.guards.found(input.run)) return
+    expect(PrRun.guards.Found(input.run)).toBe(true)
+    if (!PrRun.guards.Found(input.run)) return
     expect(A.isReadonlyArrayNonEmpty(input.run.jobs)).toBe(true)
-    expect(A.every(input.run.jobs, (job) => job.state === "passed")).toBe(true)
+    expect(A.every(input.run.jobs, (job) => job.state === "Passed")).toBe(true)
     expect(O.contains(input.run.testedMain, input.mainNow)).toBe(true)
   }
 )
@@ -58,8 +58,8 @@ prop(
   "a red job of the pull request's own run is never merged past, nor checked again here",
   [Arbitrary.schema(MergeInput)],
   ([input]) => {
-    if (!PrRun.guards.found(input.run) || A.isReadonlyArrayEmpty(redOf(input.run.jobs))) return
-    expect(MergeVerdict.guards.refuse(mergeVerdict(input))).toBe(true)
+    if (!PrRun.guards.Found(input.run) || A.isReadonlyArrayEmpty(redOf(input.run.jobs))) return
+    expect(MergeVerdict.guards.Refuse(mergeVerdict(input))).toBe(true)
   }
 )
 
@@ -68,9 +68,9 @@ prop(
   [Arbitrary.schema(MergeInput)],
   ([input]) => {
     const verdict = mergeVerdict(input)
-    if (!MergeVerdict.guards.recheck(verdict)) return
+    if (!MergeVerdict.guards.Recheck(verdict)) return
     expect(verdict.to).toBe(input.mainNow)
-    expect(PrRun.guards.found(input.run)).toBe(true)
-    if (PrRun.guards.found(input.run)) expect(verdict.from).toEqual(input.run.testedMain)
+    expect(PrRun.guards.Found(input.run)).toBe(true)
+    if (PrRun.guards.Found(input.run)) expect(verdict.from).toEqual(input.run.testedMain)
   }
 )

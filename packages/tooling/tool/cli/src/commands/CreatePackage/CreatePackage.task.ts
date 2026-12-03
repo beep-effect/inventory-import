@@ -305,7 +305,7 @@ export const createPackage: {
       Failed: ({ output }) => CreatePackageFinding.cases.FormatFailed.make({ output })
     })
 
-    const synced = yield* configSync("write", tools.install)
+    const synced = yield* configSync("Write", tools.install)
     const installedBySync = A.some(synced, SyncFinding.isAnyOf(["Installed", "InstallFailed"]))
     const installed = installedBySync ? [] : [yield* tools.install]
     return A.flatten<ReadonlyArray<ReadonlyArray<CreatePackageFinding>>>([

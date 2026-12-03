@@ -7,7 +7,7 @@
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** The five things a confirm can have done with a row. */
-export const OutcomeKind = LiteralKit(["created", "updated", "already", "notImported", "takenBack"]).annotate({
+export const OutcomeKind = LiteralKit(["Created", "Updated", "Already", "NotImported", "TakenBack"]).annotate({
   identifier: "OutcomeKind",
   description:
     "Created an item, replaced a stored item as the person chose, found the SKU already there, not imported, or taken back: the item it created was removed, or the stored item it replaced was put back as it was"
@@ -16,5 +16,5 @@ export const OutcomeKind = LiteralKit(["created", "updated", "already", "notImpo
 export type OutcomeKind = typeof OutcomeKind.Type
 /** The encoded value of `OutcomeKind`, written out. */
 export declare namespace OutcomeKind {
-  export type Encoded = "created" | "updated" | "already" | "notImported" | "takenBack"
+  export type Encoded = "Created" | "Updated" | "Already" | "NotImported" | "TakenBack"
 }

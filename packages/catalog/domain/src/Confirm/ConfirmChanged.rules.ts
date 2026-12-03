@@ -45,7 +45,7 @@ export const itemsChangedFailure = (input: {
         A.map(
           A.filter(
             input.rows,
-            (row) => row.update || ReviewedRow.guards.already(row) || ReviewedRow.guards.decision(row)
+            (row) => row.update || ReviewedRow.guards.Already(row) || ReviewedRow.guards.Decision(row)
           ),
           storedOf
         )

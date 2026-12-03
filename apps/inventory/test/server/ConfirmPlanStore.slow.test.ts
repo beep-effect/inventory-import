@@ -71,7 +71,7 @@ const largePlan = ({
     plan: ConfirmPlan.make({
       draft,
       rows: A.makeBy(1_000, (index) =>
-        PlannedRow.cases.already.make({
+        PlannedRow.cases.Already.make({
           rowNumber: index + 2,
           part: 0,
           sku: `SKU-${index}`,
@@ -140,7 +140,7 @@ for (const [name, store] of stores) {
           sku: "AAA-0001",
           name: "Oak Crate",
           description: O.none(),
-          category: "packaging",
+          category: "Packaging",
           uom: "EA",
           unitCost: BigDecimal.make(125n, 1),
           quantityOnHand: 10,
@@ -152,7 +152,7 @@ for (const [name, store] of stores) {
           dimensions: O.none(),
           vendors: []
         })
-        const row = PlannedRow.cases.ready.make({
+        const row = PlannedRow.cases.Ready.make({
           rowNumber: 2,
           part: 0,
           sku: item.sku,
@@ -160,12 +160,12 @@ for (const [name, store] of stores) {
           item,
           changes: [
             PlannedChange.make({
-              change: Change.cases.acceptedProposal.make({
+              change: Change.cases.AcceptedProposal.make({
                 field: "name",
                 from: " Oak Crate ",
                 to: "Oak Crate",
-                source: "rule",
-                confidence: O.some("high"),
+                source: "Rule",
+                confidence: O.some("High"),
                 basis: ProposalEvidence.cases.TrimSpaces.make({ cell: " Oak Crate ", rows: 1 })
               }),
               decidedByName: O.some("Stock editor")

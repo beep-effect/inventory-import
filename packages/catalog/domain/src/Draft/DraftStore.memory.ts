@@ -126,7 +126,7 @@ const noFile: DraftCompared = {
 }
 
 /** Where an import nothing was written for stands: as staged. */
-const asStaged = DraftPlace.make({ change: 0, standing: "open" })
+const asStaged = DraftPlace.make({ change: 0, standing: "Open" })
 
 /** The rows of an import, by their key, so a read answers them in one order. */
 const byRow = Order.mapInput(Order.String, (row: DecisionRow): string => row.row)
@@ -202,7 +202,7 @@ const applied: {
     takenBack: HashMap.set(state.takenBack, key, named),
     places: HashMap.set(state.places, key, write.at)
   }
-  if (!DraftWriteKind.guards.removed(write.kind)) return next
+  if (!DraftWriteKind.guards.Removed(write.kind)) return next
   return {
     ...next,
     starts: HashMap.remove(next.starts, key),
@@ -217,7 +217,7 @@ const applied: {
 })
 
 /**
- * The "Matched a column" lines a write names, each kept once by its own key, as D1's `ON CONFLICT DO NOTHING` keeps
+ * The "MatchedAColumn" lines a write names, each kept once by its own key, as D1's `ON CONFLICT DO NOTHING` keeps
  * them: not by the write's mark, so the key alone is what stops a second line.
  */
 const matchedLines: {
@@ -226,7 +226,7 @@ const matchedLines: {
 } = dual(2, (state: DraftRowsState, write: DraftWrite): DraftRowsState => {
   const held = O.match(HashMap.get(state.activity, write.importId), { onNone: A.empty, onSome: identity })
   const fresh = A.reduce(write.matched, A.empty<DraftMatchActivity>(), (kept, line) =>
-    A.some(held, (one) => DraftActivityLine.guards.match(one) && one.id === line.id) ||
+    A.some(held, (one) => DraftActivityLine.guards.Match(one) && one.id === line.id) ||
     A.some(kept, (one) => one.id === line.id)
       ? kept
       : A.append(kept, line)

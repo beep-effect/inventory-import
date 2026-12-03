@@ -1,6 +1,6 @@
 /**
  * A confirm or take-back that dies on our side leaves its audit line, "Import failed, nothing was written" or
- * "Take-back failed, nothing was changed", with the file's name, who tried and the reference (decisions
+ * "TakeBackFailed", with the file's name, who tried and the reference (decisions
  * "failed-confirm-in-activity" and "failed-activity-words" of the observability packet). The one thing not to break:
  * the line is there only when nothing was written, a refusal leaves none, and the person still gets the failure as it
  * was. Over the in-memory twins, with a store whose writes die when a test says; the same on D1 is in the app's
@@ -52,6 +52,7 @@ import type { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
+import { activityActionWord } from "@inventory/kernel/Activity"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { as, confirmPress, fiveLines, marcus, priya, stage, tableOf, takeBackPress } from "./support.ts"
@@ -67,11 +68,11 @@ declare namespace Broken {
 
 /** Where each write dies: before it is stored, after it is stored (its answer lost), or not at all. */
 type Breaks = {
-  readonly commit: "before" | "after" | "no"
-  readonly takeBack: "before" | "no"
+  readonly commit: "Before" | "After" | "No"
+  readonly takeBack: "Before" | "No"
   readonly line: boolean
 }
-const intact: Breaks = { commit: "no", takeBack: "no", line: false }
+const intact: Breaks = { commit: "No", takeBack: "No", line: false }
 const breaks = MutableRef.make<Breaks>(intact)
 const breaking = (next: Partial<Breaks>) => Effect.sync(() => MutableRef.set(breaks, { ...intact, ...next }))
 beforeEach(() => MutableRef.set(breaks, intact))
@@ -111,13 +112,13 @@ const BreakingStore = Layer.effect(
     const commit: ImportStoreShape["commit"] = (write) =>
       Effect.suspend(() => {
         const how = MutableRef.get(breaks).commit
-        if (how === "before") return died("the confirm's write failed")
-        if (how === "after") return Effect.andThen(inner.commit(write), died("the confirm's answer was lost"))
+        if (how === "Before") return died("the confirm's write failed")
+        if (how === "After") return Effect.andThen(inner.commit(write), died("the confirm's answer was lost"))
         return inner.commit(write)
       })
     const takeBack: ImportStoreShape["takeBack"] = (write) =>
       Effect.suspend(() =>
-        MutableRef.get(breaks).takeBack === "before" ? died("the take-back's write failed") : inner.takeBack(write)
+        MutableRef.get(breaks).takeBack === "Before" ? died("the take-back's write failed") : inner.takeBack(write)
       )
     const confirmFailed: ImportStoreShape["confirmFailed"] = inner.confirmFailed
     const failed: ImportStoreShape["failed"] = (write) =>
@@ -161,7 +162,7 @@ const App = Layer.mergeAll(Layer.provideMerge(BreakingStore, catalogMemory), Sec
 const trail = Effect.map(Effect.flatMap(CatalogMemoryRef, Ref.get), (state) => state.activity)
 const failedLines = Effect.map(
   trail,
-  A.filter((line) => Str.includes("failed")(line.action))
+  A.filter((line) => Str.includes("failed")(activityActionWord(line.action)))
 )
 const none = { set: {}, clear: [] }
 /** The defect a failed exit carries, if it is one of ours. */
@@ -191,7 +192,7 @@ describe("a confirm or take-back that dies on our side", () => {
         const items = yield* itemsEndpoints
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
         const params = { id: view.id }
-        yield* breaking({ commit: "before" })
+        yield* breaking({ commit: "Before" })
         const exit = yield* imports
           .commit({
             params,
@@ -205,7 +206,13 @@ describe("a confirm or take-back that dies on our side", () => {
         expect(brokenOf(exit)).toEqual(O.some("the confirm's write failed"))
         const lines = yield* failedLines
         expect(
-          A.map(lines, (line) => [line.action, line.detail, line.actorName, line.actorId, line.organizationId])
+          A.map(lines, (line) => [
+            activityActionWord(line.action),
+            line.detail,
+            line.actorName,
+            line.actorId,
+            line.organizationId
+          ])
         ).toEqual([["Import failed, nothing was written", "five.csv", "Marcus Oyelaran", "mem_marcus", "org_prairie"]])
         // The reference is the request's trace id: 32 hex digits.
         expect(A.map(lines, (line) => O.exists(line.reference, (id) => /^[0-9a-f]{32}$/.test(id)))).toEqual([true])
@@ -226,9 +233,9 @@ describe("a confirm or take-back that dies on our side", () => {
         const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         const imported = yield* Effect.map(
           trail,
-          A.filter((line) => line.action === "Imported items")
+          A.filter((line) => line.action === "ImportedItems")
         )
-        expect([stored.length, still.status, still.revision, imported.length]).toEqual([0, "open", view.revision, 0])
+        expect([stored.length, still.status, still.revision, imported.length]).toEqual([0, "Open", view.revision, 0])
       })
     )
 
@@ -249,7 +256,7 @@ describe("a confirm or take-back that dies on our side", () => {
         const items = yield* itemsEndpoints
         const view = yield* stage(tableOf({ fileName: "after.csv", lines: fiveLines })).pipe(as(marcus))
         const before = yield* failedLines
-        yield* breaking({ commit: "after" })
+        yield* breaking({ commit: "After" })
         const exit = yield* imports
           .commit({
             params: { id: view.id },
@@ -263,7 +270,7 @@ describe("a confirm or take-back that dies on our side", () => {
         expect((yield* failedLines).length).toBe(before.length)
         const imported = yield* Effect.map(
           trail,
-          A.filter((line) => line.action === "Imported items" && Str.includes("after.csv")(line.detail))
+          A.filter((line) => line.action === "ImportedItems" && Str.includes("after.csv")(line.detail))
         )
         expect(imported.length).toBe(1)
         expect((yield* items.list().pipe(as(marcus))).length).toBeGreaterThan(0)
@@ -271,7 +278,7 @@ describe("a confirm or take-back that dies on our side", () => {
     )
 
     it.effect(
-      "a take-back that dies leaves 'Take-back failed, nothing was changed' and changes nothing",
+      "a take-back that dies leaves 'TakeBackFailed' and changes nothing",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | FileProblem
@@ -308,26 +315,26 @@ describe("a confirm or take-back that dies on our side", () => {
           .pipe(as(marcus))
         assertTrue(O.isSome(confirmed.result))
         expect(confirmed.result.value.created).toBe(3)
-        const created = A.map(A.filter(confirmed.result.value.rows, RowOutcome.guards.created), (row) => row.sku)
+        const created = A.map(A.filter(confirmed.result.value.rows, RowOutcome.guards.Created), (row) => row.sku)
         expect(created).toEqual(["AAA-0001", "AAA-0002", "AAA-0003"])
         const allBefore = yield* items.list().pipe(as(marcus))
         const storedBefore = A.filter(allBefore, (item) => A.contains(created, item.sku))
         const itemIds = A.map(storedBefore, (item) => item.id)
         expect(A.dedupe(itemIds)).toHaveLength(3)
         const before = yield* failedLines
-        yield* breaking({ takeBack: "before" })
+        yield* breaking({ takeBack: "Before" })
         const exit = yield* imports.takeBack({ params, payload: takeBackPress() }).pipe(as(marcus), Effect.exit)
         expect(brokenOf(exit)).toEqual(O.some("the take-back's write failed"))
         const after = yield* failedLines
         const added = A.drop(after, before.length)
-        expect(A.map(added, (line) => [line.action, line.detail, line.actorName])).toEqual([
+        expect(A.map(added, (line) => [activityActionWord(line.action), line.detail, line.actorName])).toEqual([
           ["Take-back failed, nothing was changed", "back.csv", "Marcus Oyelaran"]
         ])
         expect(A.map(added, (line) => O.isSome(line.reference))).toEqual([true])
         const allAfter = yield* items.list().pipe(as(marcus))
         const storedAfter = A.filter(allAfter, (item) => A.contains(itemIds, item.id))
         const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
-        expect([storedAfter, still.status]).toEqual([storedBefore, "imported"])
+        expect([storedAfter, still.status]).toEqual([storedBefore, "Imported"])
       })
     )
 
@@ -382,7 +389,7 @@ describe("a confirm or take-back that dies on our side", () => {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "twice.csv", lines: fiveLines })).pipe(as(marcus))
         const before = yield* failedLines
-        yield* breaking({ commit: "before", line: true })
+        yield* breaking({ commit: "Before", line: true })
         const logged = MutableRef.make<ReadonlyArray<Logger.Options<unknown>>>([])
         const logger = Logger.make((entry) => MutableRef.update(logged, (entries) => A.append(entries, entry)))
         const exit = yield* Effect.gen(function* () {

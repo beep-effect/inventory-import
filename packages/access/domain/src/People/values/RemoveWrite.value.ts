@@ -6,18 +6,15 @@
 
 import * as S from "effect/Schema"
 
-import { $AccessDomainId } from "../../internal/identity.ts"
-
-// The identifier keeps the subject it had in PeopleStore.port.ts: the annotation reads "People/PeopleStore".
-const $I = $AccessDomainId.create("People/PeopleStore")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * What a removal wrote: the member removed, nothing because it would leave no admin, or nothing because they are gone.
  *
  * @category schemas
  */
-export const RemoveWrite = S.TaggedUnion({ removed: {}, lastAdmin: {}, missing: {} }).pipe(
-  $I.annoteSchema("RemoveWrite", { description: "What a removal wrote" })
+export const RemoveWrite = S.TaggedUnion({ Removed: {}, LastAdmin: {}, Missing: {} }).pipe(
+  $I.annotate("RemoveWrite", { description: "What a removal wrote" })
 )
 
 /**
@@ -29,24 +26,24 @@ export type RemoveWrite = typeof RemoveWrite.Type
 /** Each case of `RemoveWrite`, and its encoded value written out. */
 export declare namespace RemoveWrite {
   /** The member was removed. */
-  export type removed = Extract<RemoveWrite, { readonly _tag: "removed" }>
+  export type removed = Extract<RemoveWrite, { readonly _tag: "Removed" }>
   export namespace removed {
     export interface Encoded {
-      readonly _tag: "removed"
+      readonly _tag: "Removed"
     }
   }
-  /** Nothing was removed: it would leave no admin. */
-  export type lastAdmin = Extract<RemoveWrite, { readonly _tag: "lastAdmin" }>
+  /** Nothing was Removed: it would leave no admin. */
+  export type lastAdmin = Extract<RemoveWrite, { readonly _tag: "LastAdmin" }>
   export namespace lastAdmin {
     export interface Encoded {
-      readonly _tag: "lastAdmin"
+      readonly _tag: "LastAdmin"
     }
   }
-  /** Nothing was removed: the member is gone. */
-  export type missing = Extract<RemoveWrite, { readonly _tag: "missing" }>
+  /** Nothing was Removed: the member is gone. */
+  export type missing = Extract<RemoveWrite, { readonly _tag: "Missing" }>
   export namespace missing {
     export interface Encoded {
-      readonly _tag: "missing"
+      readonly _tag: "Missing"
     }
   }
   export type Encoded = removed.Encoded | lastAdmin.Encoded | missing.Encoded

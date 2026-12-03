@@ -22,7 +22,7 @@ import { parseTranscript } from "@beep/agent-record/ClaudeWitness"
 
 type Needs = Digest.Digest
 type Fails = S.SchemaError
-const writer = { person: "invented", machine: "sample", account: { kind: "unknown" } } as const
+const writer = { person: "invented", machine: "sample", account: { kind: "Unknown" } } as const
 const lines = [
   '{"type":"user","sessionId":"sample","timestamp":"2031-01-01T23:59:00Z","cwd":"/made/up","message":{"content":"invented"}}',
   '{"type":"assistant","requestedModel":"sample-request","gitBranch":"","timestamp":"2031-01-01T23:59:55Z","message":{"id":"m","model":"sample-model","usage":{"input_tokens":13,"output_tokens":7,"cache_read_input_tokens":3,"cache_creation_input_tokens":5},"content":[{"type":"tool_use","name":"Skill","id":"s","input":{"skill":"made-up"}},{"type":"tool_use","name":"AskUserQuestion","id":"q"},{"type":"tool_use","name":"Agent","id":"a","input":{"subagent_type":"tester"}},{"type":"tool_use","name":"Workflow","id":"w"}]}}',
@@ -44,14 +44,14 @@ const part = Effect.fnUntraced(function* (input: {
   const sha256 = yield* digest.digestHex(Digest.sha256, bytes)
   const segment = yield* S.decodeEffect(Segment)({
     source: {
-      harness: "claude-code",
+      harness: "ClaudeCode",
       repository: "invented/widgets",
       root: "/sample",
-      capture: { kind: "appendOnly" }
+      capture: { kind: "AppendOnly" }
     },
     writer,
     file: input.file,
-    cursor: { kind: "bytes", from: input.from, to: input.from + bytes.length },
+    cursor: { kind: "Bytes", from: input.from, to: input.from + bytes.length },
     sha256,
     size: bytes.length,
     capturedAt: "2031-01-03T00:00:00Z"

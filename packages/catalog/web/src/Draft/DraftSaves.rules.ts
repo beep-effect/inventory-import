@@ -49,7 +49,7 @@ export const failing: {
     onSome: (rows) =>
       DraftState.Stepped.make(
         {
-          draft: { ...landingUnknown(draft, rows), confirm: ConfirmPhase.Enum.idle },
+          draft: { ...landingUnknown(draft, rows), confirm: ConfirmPhase.Enum.Idle },
           effects: [DraftState.DraftEffect.cases.Say.make({ what: said })]
         },
         { disableChecks: true }
@@ -340,7 +340,7 @@ export const answering: {
     ...(typed === draft.typed ? DraftState.none : [DraftState.DraftEffect.cases.Ask.make({})])
   ]
   const next = lined({ ...moved.draft, typed })
-  if (next.confirm !== ConfirmPhase.Enum.waiting)
+  if (next.confirm !== ConfirmPhase.Enum.Waiting)
     return DraftState.thenStep(
       DraftState.thenStep(DraftState.Stepped.make({ draft: next, effects }, { disableChecks: true }), sending),
       (after) => DraftState.only(letGo(after))
@@ -354,7 +354,7 @@ export const answering: {
   if (own || !R.isEmptyReadonlyRecord(next.lines)) {
     return DraftState.thenStep(
       DraftState.thenStep(DraftState.Stepped.make({ draft: next, effects }, { disableChecks: true }), confirming),
-      (after) => (after.confirm === ConfirmPhase.Enum.idle ? sending(after) : DraftState.only(after))
+      (after) => (after.confirm === ConfirmPhase.Enum.Idle ? sending(after) : DraftState.only(after))
     )
   }
   const heldBack = holdingBack(next, { until: revision, accepts: notApplied, said: O.none() })

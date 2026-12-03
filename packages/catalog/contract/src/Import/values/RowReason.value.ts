@@ -28,6 +28,7 @@ export declare namespace RowLocation {
 }
 
 /** The dimensions a cell must give together. */
+// literal-case: length, width and height are JSON dimension field names.
 export const MeasurementKey = S.Literals(["length", "width", "height"]).annotate({
   identifier: "MeasurementKey",
   description: "A dimension that must accompany the other two"

@@ -109,6 +109,7 @@ export declare namespace VersionSpec {
 }
 
 /** What leads a version `bun add` writes: `^`, `~` or nothing. */
+// literal-case: the range marks of a semver version, as npm writes them
 const TypesLead = LiteralKit(["^", "~", ""]).pipe(
   $I.annoteSchema("TypesLead", { description: "What leads a version bun add writes" })
 )
@@ -202,6 +203,7 @@ interface PackageText extends SyncText {
   readonly decoded: VersionedPackage
 }
 
+// literal-case: package.json's own field names
 const blocks = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies", "catalog"] as const
 const nothing = Plan.make({ checked: 0 })
 const inside = (block: FoundBlock) => (found: Found) => found.start > block.start && found.end < block.end

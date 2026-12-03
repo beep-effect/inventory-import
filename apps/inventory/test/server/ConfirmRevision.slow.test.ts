@@ -89,6 +89,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
@@ -129,9 +130,9 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       // Nothing was written: no item, the import open where Dana left it, her decision there and his not.
       expect((yield* client.items.list().pipe(marcus)).length).toBe(0)
       const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
-      expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["open", theirs.revision, ["row-55"]])
+      expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", theirs.revision, ["row-55"]])
       const trail = yield* client.activity.recent().pipe(marcus)
-      expect(A.filter(trail, (line) => line.action === "Imported items")).toEqual([])
+      expect(A.filter(trail, (line) => line.action === "ImportedItems")).toEqual([])
 
       // He has the newer picture now and confirms it: her row and his are both in what is written.
       const confirmed = yield* client.imports
@@ -149,7 +150,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       const resultOption = confirmed.result
       assertTrue(O.isSome(resultOption), "expected result to be present")
       const result = resultOption.value
-      expect([confirmed.status, result.created, result.notImported]).toEqual(["imported", 155, 45])
+      expect([confirmed.status, result.created, result.notImported]).toEqual(["Imported", 155, 45])
       expect(A.sort(R.keys(confirmed.decisions), Order.String)).toEqual(["row-18", "row-55"])
       // One revision on, so the confirmed import is never taken for the open one it was made from.
       expect(confirmed.revision).toBe(still.revision + 1)
@@ -176,6 +177,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       ImportStore | TestApiNeeds<"imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
@@ -212,23 +214,23 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
             organizationId: OrganizationId.make("org_prairie"),
             actorId: MemberId.make("mem_marcus"),
             actorName: "Marcus Oyelaran",
-            action: "Imported items",
+            action: "ImportedItems",
             detail: "",
             agent: O.none(),
             createdAt: at
           })
         })
       const stale = yield* store.commit(write(staged.revision))
-      expect(stale).toEqual({ kind: "moved", revision: moved.revision })
+      expect(stale).toEqual({ kind: "Moved", revision: moved.revision })
       const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
-      expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["open", moved.revision, ["row-2"]])
+      expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", moved.revision, ["row-2"]])
       expect((yield* client.items.list().pipe(marcus)).length).toBe(before)
       // On the revision the draft is at, the same write goes in, the unsent rows with it.
       const written = yield* store.commit(write(moved.revision))
-      expect(written.kind).toBe("confirmed")
+      expect(written.kind).toBe("Confirmed")
       const after = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       expect([after.status, after.revision, R.keys(after.decisions)]).toEqual([
-        "imported",
+        "Imported",
         moved.revision + 1,
         ["row-3"]
       ])
@@ -251,6 +253,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
@@ -301,7 +304,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       expect(batches).toEqual([{ id: taken.payload.commandId, confirmedById: taken.memberId }])
       expect((yield* client.items.list().pipe(marcus)).length).toBe(before + 25)
       const trail = yield* client.activity.recent().pipe(marcus)
-      const lines = A.filter(trail, (line) => line.action === "Imported items" && !A.contains(linesBefore, line.id))
+      const lines = A.filter(trail, (line) => line.action === "ImportedItems" && !A.contains(linesBefore, line.id))
       expect(A.map(lines, (line) => line.actorId)).toEqual([taken.memberId])
     })
   )
@@ -329,6 +332,7 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"imports" | "items"> | Models
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
@@ -382,6 +386,7 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
+      // literal-case: HttpApi group names.
       TestApiNeeds<"imports" | "items"> | Models | SqlClient.SqlClient
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
@@ -399,13 +404,12 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
           .pipe(marcus)
 
       // Confirmed and opened again: the model is past its first change, so the rows can be one behind it.
-      const reopened = Effect.fnUntraced(function* (
-        fileName: string
-      ): Effect.fn.Return<
+      const reopened = Effect.fnUntraced(function* (fileName: string): Effect.fn.Return<
         ImportView,
         | Effect.Error<ReturnType<typeof stage>>
         | Effect.Error<ReturnType<typeof upload>>
         | Effect.Error<ReturnType<typeof confirmOf>>,
+        // literal-case: HttpApi group names.
         TestApiNeeds<"imports" | "items"> | Models
       > {
         const staged = yield* upload({ client, table: yield* stage(new File([clean], fileName)) }).pipe(marcus)
@@ -431,10 +435,10 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       yield* behind(waited.id)
       const pressedWhileBehind = yield* Effect.forkChild(confirmOf(waited))
       const meanwhile = yield* client.imports.get({ query: { row: [] }, params: { id: waited.id } }).pipe(marcus)
-      expect([meanwhile.status, yield* confirms(waited.id)]).toEqual(["open", 1])
+      expect([meanwhile.status, yield* confirms(waited.id)]).toEqual(["Open", 1])
       yield* caughtUp(waited.id)
       const confirmed = yield* answered(pressedWhileBehind)
-      expect([confirmed.status, yield* confirms(waited.id)]).toEqual(["imported", 2])
+      expect([confirmed.status, yield* confirms(waited.id)]).toEqual(["Imported", 2])
 
       // Never caught up: after the server's 10 seconds it is refused as still saving, and nothing is written or recorded.
       const stuck = yield* reopened("items_clean_2.csv")
@@ -443,7 +447,7 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       const refused = yield* answered(pressedWhileStuck)
       expect(S.is(DraftBusy)(refused)).toBe(true)
       const still = yield* client.imports.get({ query: { row: [] }, params: { id: stuck.id } }).pipe(marcus)
-      expect([still.status, yield* confirms(stuck.id)]).toEqual(["open", 1])
+      expect([still.status, yield* confirms(stuck.id)]).toEqual(["Open", 1])
     })
   )
 })

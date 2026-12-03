@@ -62,7 +62,7 @@ export declare namespace AiRoute {
 export class AiStatus extends S.Opaque<AiStatus, { readonly brand: unique symbol }>()(
   S.Struct({
     available: S.Boolean.annotateKey({ description: "False with no key, or with AI_ENABLED=false." }),
-    provider: S.Literals([...AiProvider.literals, "none"]).annotateKey({
+    provider: S.Literals([...AiProvider.literals, "None"]).annotateKey({
       description: "The provider asked first, or none when AI is off."
     }),
     model: S.String.annotateKey({ description: "The model asked first (AI_MODEL), even when AI is off." }),
@@ -82,7 +82,7 @@ export class AiStatus extends S.Opaque<AiStatus, { readonly brand: unique symbol
 export declare namespace AiStatus {
   export interface Encoded {
     readonly available: boolean
-    readonly provider: AiProvider.Encoded | "none"
+    readonly provider: AiProvider.Encoded | "None"
     readonly model: string
     readonly routes: ReadonlyArray<AiRoute.Encoded>
     readonly reason: string

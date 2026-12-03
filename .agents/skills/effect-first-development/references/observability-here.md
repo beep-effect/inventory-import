@@ -373,8 +373,8 @@ export const commit = Effect.fn("Imports.commit")(
   text, a file's name, an error's message, a name or an email.
 - `Span.before` builds its record when the function is called: fine for a count over a plan, not inside a loop over
   rows.
-- `Span.outcome` writes `ok`, `refused`, `defect` or `interrupted`. **Where it sits decides the word**: after
-  `Effect.orDie` a typed failure reads `defect`, which is what the caller gets; before it, `refused`. Put it last.
+- `Span.outcome` writes `Ok`, `Refused`, `Defect` or `Interrupted`. **Where it sits decides the word**: after
+  `Effect.orDie` a typed failure reads `Defect`, which is what the caller gets; before it, `Refused`. Put it last.
 - `error.type` is the failure's name (the last part of a class identifier) or `"defect"`. The span's status stays
   as Effect sets it: Error for a refusal and for a defect alike, which is why charts filter on `app.outcome`.
 - A metric label comes from `MetricLabel`, the subset of keys with bounded values. An organization, import or

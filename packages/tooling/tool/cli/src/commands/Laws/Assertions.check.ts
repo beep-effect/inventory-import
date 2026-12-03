@@ -80,7 +80,7 @@ import {
   standingWords
 } from "./internal/ledger.ts"
 import type { Node } from "./internal/tryCode.ts"
-import { children, isNode, parsedAs } from "./internal/tryCode.ts"
+import { children, isNode, parsedAs, syntaxNodeTypes } from "./internal/tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Assertions.rules")
 
@@ -96,12 +96,12 @@ export const unsafeAssertionsLedger = ledgerShard("unsafe-asserts")
 const UnsafeCount = S.Int.check(S.isGreaterThanOrEqualTo(1))
 
 /** What an approval is: its count alone, or its count with the decision that let it in. */
-const UnsafeApprovalKind = LiteralKit(["counted", "decided"])
+const UnsafeApprovalKind = LiteralKit(["Counted", "Decided"])
 
 /** An approval written as its count alone. */
 class Counted extends S.Opaque<Counted, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("counted").pipe(S.annotateKey({ description: "An approval that is its count alone" })),
+    kind: S.tag("Counted").pipe(S.annotateKey({ description: "An approval that is its count alone" })),
     count: UnsafeCount.pipe(S.annotateKey({ description: "The calls with this reason the file holds" }))
   }).pipe($I.annoteSchema("CountedApproval", { description: "An unsafe-assert approval written as its count" }))
 ) {}
@@ -109,7 +109,7 @@ class Counted extends S.Opaque<Counted, { readonly brand: unique symbol }>()(
 /** An approval with the decision file, from the root, that let it in. */
 class Decided extends S.Opaque<Decided, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("decided").pipe(S.annotateKey({ description: "An approval that names its decision" })),
+    kind: S.tag("Decided").pipe(S.annotateKey({ description: "An approval that names its decision" })),
     count: UnsafeCount.pipe(S.annotateKey({ description: "The calls with this reason the file holds" })),
     decision: S.NonEmptyString.pipe(
       S.annotateKey({ description: "The decision file that let the approval in, from the root" })
@@ -139,7 +139,7 @@ const UnsafeApproval = UnsafeApprovalKind.mapMembers(() =>
       S.decodeTo(
         Counted,
         SchemaTransformation.transform({
-          decode: (count) => ({ kind: "counted", count }),
+          decode: (count) => ({ kind: "Counted", count }),
           encode: (approval) => approval.count
         })
       ),
@@ -149,7 +149,7 @@ const UnsafeApproval = UnsafeApprovalKind.mapMembers(() =>
       S.decodeTo(
         Decided,
         SchemaTransformation.transform({
-          decode: (line) => ({ kind: "decided", count: line.count, decision: line.decision }),
+          decode: (line) => ({ kind: "Decided", count: line.count, decision: line.decision }),
           encode: (approval) => DecidedWritten.make({ count: approval.count, decision: approval.decision })
         })
       ),
@@ -288,13 +288,13 @@ export const unsafeCalls = (input: { readonly file: string; readonly source: str
     )
       return true
     if (
-      node.type === "Literal" &&
+      node.type === syntaxNodeTypes.Literal &&
       isUnsafeModule(node["value"]) &&
       (parent.type === "ImportExpression" ||
         (parent.type === "CallExpression" && isNode(parent["callee"]) && parent["callee"]["name"] === "require"))
     )
       return true
-    if (node.type !== "Identifier") return false
+    if (node.type !== syntaxNodeTypes.Identifier) return false
     const name = node["name"]
     if (!A.some(A.appendAll(names, namespaces), (known) => known === name)) return false
     let ancestor: Node | undefined = parent
@@ -310,7 +310,12 @@ export const unsafeCalls = (input: { readonly file: string; readonly source: str
     }
     if (parent["id"] === node) return false
     if (parent.type === "MemberExpression" && parent["property"] === node && parent["computed"] !== true) return false
-    if (parent.type === "Property" && parent["key"] === node && parent["value"] !== node && parent["computed"] !== true)
+    if (
+      parent.type === syntaxNodeTypes.Property &&
+      parent["key"] === node &&
+      parent["value"] !== node &&
+      parent["computed"] !== true
+    )
       return false
     if (parent.type === "CallExpression" && parent["callee"] === node && A.some(names, (known) => known === name))
       return false
@@ -335,7 +340,7 @@ export const unsafeCalls = (input: { readonly file: string; readonly source: str
   const calls = A.filterMap(nodes, (node) => {
     const callee = node["callee"]
     if (node.type !== "CallExpression" || !isNode(callee)) return Result.failVoid
-    const direct = callee.type === "Identifier" && A.some(names, (name) => name === callee["name"])
+    const direct = callee.type === syntaxNodeTypes.Identifier && A.some(names, (name) => name === callee["name"])
     const object = callee["object"]
     const member =
       callee.type === "MemberExpression" &&
@@ -348,7 +353,7 @@ export const unsafeCalls = (input: { readonly file: string; readonly source: str
     const reason = A.isArray(args) ? args[1] : undefined
     return Result.succeed(
       isNode(reason) &&
-        reason.type === "Literal" &&
+        reason.type === syntaxNodeTypes.Literal &&
         P.isString(reason["value"]) &&
         Str.isNonEmpty(Str.trim(reason["value"]))
         ? UnsafeCall.Literal({ reason: reason["value"] })
@@ -415,7 +420,9 @@ const reachesCastThrough: {
   (node: Node, namespaces: ReadonlyArray<string>): boolean
 } = dual(2, (node: Node, namespaces: ReadonlyArray<string>): boolean => {
   const isNamespace = (value: unknown) =>
-    isNode(value) && value.type === "Identifier" && O.exists(nameOf(value), (name) => A.contains(namespaces, name))
+    isNode(value) &&
+    value.type === syntaxNodeTypes.Identifier &&
+    O.exists(nameOf(value), (name) => A.contains(namespaces, name))
   if (node.type === "MemberExpression") return isNamespace(node["object"]) && isCast(node["property"])
   const id = node["id"]
   return (
@@ -430,9 +437,11 @@ const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSom
 const leftOut = [".agents/", ".codex/", `${scratchpadFolder}/`, "vendor/"]
 
 /** An override that turns the rule off for the files it lists, and nothing else. */
+// literal-case: oxlint's own configuration words (rule levels, options, plugins, globs), as its profile holds them
 class Override extends S.Opaque<Override, { readonly brand: unique symbol }>()(
   S.Struct({
     files: S.Array(S.String).pipe(S.annotateKey({ description: "The files the rule is off for, from the root" })),
+    // literal-case: oxlint configuration value
     rules: S.Struct({ "typescript/consistent-type-assertions": S.Literal("off") }).pipe(
       S.annotateKey({ description: "The rule, off, and no other" })
     )
@@ -443,13 +452,16 @@ class Override extends S.Opaque<Override, { readonly brand: unique symbol }>()(
  * The vendored kit's list: both rules off, since its files are beep-effect's as published (`bun run beep vendor check`) and
  * one of them writes `x!`.
  */
+// literal-case: oxlint's own configuration words (rule levels, options, plugins, globs), as its profile holds them
 class KitOverride extends S.Opaque<KitOverride, { readonly brand: unique symbol }>()(
   S.Struct({
     files: S.Array(S.String).pipe(
       S.annotateKey({ description: "The kit's files the rules are off for, from the root" })
     ),
     rules: S.Struct({
+      // literal-case: oxlint configuration value
       "typescript/consistent-type-assertions": S.Literal("off"),
+      // literal-case: oxlint configuration value
       "typescript/no-non-null-assertion": S.Literal("off")
     }).pipe(S.annotateKey({ description: "The two rules, off, and no other" }))
   })
@@ -460,31 +472,46 @@ class KitOverride extends S.Opaque<KitOverride, { readonly brand: unique symbol 
  * folders not read as written here, and three lists. A path added to `ignorePatterns`, a rule changed or a fourth list
  * would let a file go unread, so any of them refuses the whole.
  */
+// literal-case: oxlint's own configuration words (rule levels, options, plugins, globs), as its profile holds them
 const Profile = jsoncOf(
   S.Struct({
     $schema: S.optionalKey(S.String).pipe(S.annotateKey({ description: "oxlint's own schema, for an editor" })),
+    // literal-case: oxlint configuration value
     plugins: S.Tuple([S.Literal("typescript")]).pipe(S.annotateKey({ description: "The one plugin the rule is in" })),
+    // literal-case: oxlint configuration value
     categories: S.Struct({ correctness: S.Literal("off") }).pipe(
       S.annotateKey({ description: "The rules on by default, off: each package's own lint runs them" })
     ),
     rules: S.Struct({
       "typescript/consistent-type-assertions": S.Tuple([
+        // literal-case: oxlint configuration value
         S.Literal("error"),
+        // literal-case: oxlint configuration value
         S.Struct({ assertionStyle: S.Literal("never") })
       ]),
+      // literal-case: oxlint configuration value
       "typescript/no-non-null-assertion": S.Literal("error")
     }).pipe(
       S.annotateKey({ description: "No `x as T` and no `x!` (Benjamin, 2026-11-26): both errors, no style allowed" })
     ),
     ignorePatterns: S.Tuple([
+      // literal-case: file glob in the oxlint configuration
       S.Literal(".agents/**"),
+      // literal-case: file glob in the oxlint configuration
       S.Literal(".codex/**"),
+      // literal-case: file glob in the oxlint configuration
       S.Literal("scratchpad/**"),
+      // literal-case: file glob in the oxlint configuration
       S.Literal("vendor/**"),
+      // literal-case: file glob in the oxlint configuration
       S.Literal("**/node_modules/**"),
+      // literal-case: file glob in the oxlint configuration
       S.Literal("**/dist/**"),
+      // literal-case: file glob in the oxlint configuration
       S.Literal("**/.wrangler/**"),
+      // literal-case: file glob in the oxlint configuration
       S.Literal("**/.turbo/**"),
+      // literal-case: file glob in the oxlint configuration
       S.Literal(".claude/**")
     ]).pipe(S.annotateKey({ description: "What is not read: what is no source of ours" })),
     overrides: S.Tuple([
@@ -492,6 +519,7 @@ const Profile = jsoncOf(
       Override,
       S.Struct({
         files: S.Tuple([S.Literal(unsafeAssertFile)]),
+        // literal-case: oxlint configuration value
         rules: S.Struct({ "typescript/consistent-type-assertions": S.Literal("off") })
       })
     ]).pipe(
@@ -899,7 +927,7 @@ const decisionStandingOf = Effect.fn("Assertions.decisionStandingOf")(function* 
   readonly reason: string
 }): Effect.fn.Return<DecisionStanding, RepoError, Repo> {
   const repo = yield* Repo
-  if (UnsafeApproval.guards.counted(approval)) return DecisionStanding.Unnamed()
+  if (UnsafeApproval.guards.Counted(approval)) return DecisionStanding.Unnamed()
   const { decision } = approval
   if (!isApprovingDecisionPath(decision)) return DecisionStanding.Outside({ decision })
   const listed = yield* repo.run("git", ["--literal-pathspecs", "ls-files", "-z", "-s", "--", decision], {

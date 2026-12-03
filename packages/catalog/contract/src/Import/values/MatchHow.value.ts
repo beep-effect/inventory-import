@@ -7,7 +7,7 @@
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** The three ways a field's column was settled. */
-export const MatchHow = LiteralKit(["heading", "person", "none"]).annotate({
+export const MatchHow = LiteralKit(["Heading", "Person", "None"]).annotate({
   identifier: "MatchHow",
   description: "Matched by its heading, chosen by a person, or not matched"
 })
@@ -15,5 +15,5 @@ export const MatchHow = LiteralKit(["heading", "person", "none"]).annotate({
 export type MatchHow = typeof MatchHow.Type
 /** The encoded value of `MatchHow`, written out. */
 export declare namespace MatchHow {
-  export type Encoded = "heading" | "person" | "none"
+  export type Encoded = "Heading" | "Person" | "None"
 }

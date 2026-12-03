@@ -1,5 +1,5 @@
 /**
- * The "Matched a column" Activity line `DraftRows` writes for a match, once its place has passed it.
+ * The "MatchedAColumn" Activity line `DraftRows` writes for a match, once its place has passed it.
  *
  * @packageDocumentation
  */
@@ -22,7 +22,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  */
 export class DraftMatchActivity extends S.Opaque<DraftMatchActivity, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("match"),
+    kind: S.tag("Match"),
     id: S.String.check(S.isUUID(4)).pipe(
       S.annotateKey({ description: "The line's key, worked out from the import and the match's matching, as a UUID" })
     ),
@@ -33,7 +33,7 @@ export class DraftMatchActivity extends S.Opaque<DraftMatchActivity, { readonly 
           'Who matched: the name the match recorded at the press; else the member record\'s when written, or "A former member"'
       })
     ),
-    action: LiteralKit(["Matched a column"]).pipe(S.annotateKey({ description: "The title shown in Activity" })),
+    action: LiteralKit(["MatchedAColumn"]).pipe(S.annotateKey({ description: "The title shown in Activity" })),
     detail: S.String.pipe(
       S.annotateKey({ description: "The field, its column and the file, and what the match took back" })
     )
@@ -42,11 +42,11 @@ export class DraftMatchActivity extends S.Opaque<DraftMatchActivity, { readonly 
 
 export declare namespace DraftMatchActivity {
   export interface Encoded {
-    readonly kind: "match"
+    readonly kind: "Match"
     readonly id: string
     readonly by: string
     readonly byName: string
-    readonly action: "Matched a column"
+    readonly action: "MatchedAColumn"
     readonly detail: string
   }
 }

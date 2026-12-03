@@ -58,7 +58,7 @@ const storedAs = (line: Readonly<Record<string, string>>): StoredItem =>
   })
 
 const questionOf = (current: ReturnType<typeof reviewOf>) =>
-  O.getOrThrow(A.findFirst(A.getUnsafe(current.rows, 0).problems, (problem) => problem.kind === "changed")).reason
+  O.getOrThrow(A.findFirst(A.getUnsafe(current.rows, 0).problems, (problem) => problem.kind === "Changed")).reason
 
 it("names one field that differs as Items holds it and as the file has it", () => {
   const file = { SKU: "SHH-9574", Name: "Oak Foam Insert XL", Category: "packaging", Unit: "EA", Cost: "12.33" }

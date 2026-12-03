@@ -33,24 +33,24 @@ describe("an import's result", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SchemaIssue.Issue | ImportResult> {
       const row = { rowNumber: 1, part: O.none<number>(), sku: "AB-3", name: "Bolts" }
       const rows = [
-        RowOutcome.cases.created.make(row),
-        ...A.replicate(RowOutcome.cases.updated.make(row), 2),
+        RowOutcome.cases.Created.make(row),
+        ...A.replicate(RowOutcome.cases.Updated.make(row), 2),
         ...A.replicate(
-          RowOutcome.cases.already.make({
+          RowOutcome.cases.Already.make({
             ...row,
             reason: OutcomeReason.cases.AsWritten.make({ text: "Already in stock" })
           }),
           3
         ),
         ...A.replicate(
-          RowOutcome.cases.notImported.make({
+          RowOutcome.cases.NotImported.make({
             ...row,
             reason: OutcomeReason.cases.AsWritten.make({ text: "Left out" }),
-            decidedBy: DecidedBy.cases.person.make({ name: O.none() })
+            decidedBy: DecidedBy.cases.Person.make({ name: O.none() })
           }),
           4
         ),
-        ...A.replicate(RowOutcome.cases.takenBack.make(row), 5)
+        ...A.replicate(RowOutcome.cases.TakenBack.make(row), 5)
       ]
       const expected = { created: 1, updated: 2, already: 3, notImported: 4, takenBack: 5 }
       expect(resultCounts(rows)).toEqual(expected)

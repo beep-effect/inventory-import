@@ -92,7 +92,7 @@ const readPart = ({ segment, bytes }: TranscriptPart) => {
     unread("segment missing, unreadable or inconsistent with its digest")
     return { rows, entries, progress }
   }
-  if (segment.source.harness !== "claude-code" || !Str.endsWith(".jsonl")(segment.file)) {
+  if (segment.source.harness !== "ClaudeCode" || !Str.endsWith(".jsonl")(segment.file)) {
     unread("unsupported evidence format")
     return { rows, entries, progress }
   }
@@ -154,7 +154,7 @@ const describeSession = ({
 }) => {
   const first = A.headNonEmpty(parts).segment
   const head = A.headNonEmpty(entries)
-  const session = SessionKey.make({ harness: "claude-code", sessionId: keyOf(head) })
+  const session = SessionKey.make({ harness: "ClaudeCode", sessionId: keyOf(head) })
   const startedAt = A.reduce(entries, head.line.timestamp, (earliest, { line }) =>
     DateTime.min(earliest, line.timestamp)
   )

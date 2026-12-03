@@ -1,5 +1,5 @@
 {
-  "counts": ["fallback", "absence", "unwrap", "normalise"],
+  "counts": ["Fallback", "Absence", "Unwrap", "Normalise"],
   "reads": [
     "??",
     "??=",
@@ -139,7 +139,14 @@
     "packages/catalog/web/src/Draft/StoredWaiting.rules.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/Review/ImportReview.rules.ts": [2, 0, 0, 0],
     "packages/catalog/web/src/Import/Imports.atoms.ts": [1, 0, 0, 0],
-    "packages/catalog/web/src/ItemsPage.screen.tsx": [5, 0, 0, 0],
+    "packages/catalog/web/src/Items/ItemsPage.screen.tsx": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/catalog/web/src/ItemsPage.screen.tsx"]
+    },
+    "packages/catalog/web/src/Items/ItemColumns.rules.ts": {
+      "held": [4, 0, 0, 0],
+      "from": ["packages/catalog/web/src/ItemsPage.screen.tsx"]
+    },
     "packages/catalog/web/src/Review/LiveReview.atoms.ts": [4, 0, 0, 0],
     "packages/catalog/web/src/Review/MatchNotices.atoms.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/Match/MatchStep.screen.tsx": [1, 0, 0, 0],

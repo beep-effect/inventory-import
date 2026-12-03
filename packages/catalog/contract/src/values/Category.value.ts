@@ -4,22 +4,36 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import type * as O from "effect/Option"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** A category from the list (`categories`). */
-export const Category = LiteralKit(["raw-materials", "components", "finished-goods", "packaging", "supplies"]).annotate(
-  {
-    description: "The category an item is filed under",
-    examples: ["packaging"]
-  }
-)
+export const Category = LiteralKit(["RawMaterials", "Components", "FinishedGoods", "Packaging", "Supplies"]).annotate({
+  description: "The category an item is filed under",
+  examples: ["Packaging"]
+})
 
 /** The categories an item may be filed under: the list the category column is checked against. */
 export const categories = Category.literals
+
+/** Category words on spreadsheets, in the Items filter URL and on screen. */
+export const categoryWords = {
+  RawMaterials: "raw-materials",
+  Components: "components",
+  FinishedGoods: "finished-goods",
+  Packaging: "packaging",
+  Supplies: "supplies"
+} satisfies Record<Category, string>
+
+/** Read a category exactly as it is listed in a spreadsheet or filter URL. */
+export const categoryFromWord = (word: string): O.Option<Category> =>
+  A.findFirst(categories, (category) => categoryWords[category] === word)
 
 /** The decoded value of `Category`. */
 export type Category = typeof Category.Type
 /** The encoded value of `Category`, written out. */
 export declare namespace Category {
-  export type Encoded = "raw-materials" | "components" | "finished-goods" | "packaging" | "supplies"
+  export type Encoded = "RawMaterials" | "Components" | "FinishedGoods" | "Packaging" | "Supplies"
 }

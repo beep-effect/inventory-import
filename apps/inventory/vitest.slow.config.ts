@@ -44,6 +44,7 @@ const slowFirst = [
  * run before it starts, with the value named.
  */
 const slowShard = Effect.runSync(
+  // literal-case: SLOW_SHARD environment values.
   Config.option(Config.Literals(["1/2", "2/2"], "SLOW_SHARD")).parse(ConfigProvider.fromEnv())
 )
 

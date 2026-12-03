@@ -40,7 +40,7 @@ const good: DimensionsForm.Encoded = { length: "31.2", width: "41.4", height: "2
 
 /** What the reader says of the cell the popover writes from these boxes: before this step, Save's own check. */
 const readerSaid = (boxes: DimensionsForm.Encoded): O.Option<string> =>
-  Read.$match({ ok: () => O.none<string>(), bad: ({ reason }) => O.some(englishReason(reason)) })(
+  Read.$match({ Ok: () => O.none<string>(), Bad: ({ reason }) => O.some(englishReason(reason)) })(
     readDimensions(dimensionsCell(boxes))
   )
 
@@ -60,9 +60,9 @@ describe("the dimensions form against readDimensions, on the same typed boxes", 
     A.forEach(every, (boxes) => {
       const read = readDimensions(dimensionsCell(boxes))
       Result.match(dimensionsForm.read(boxes), {
-        onFailure: () => expect(Read.$is("bad")(read), dimensionsCell(boxes)).toBe(true),
+        onFailure: () => expect(Read.$is("Bad")(read), dimensionsCell(boxes)).toBe(true),
         onSuccess: (sizes) => {
-          expect(read, dimensionsCell(boxes)).toEqual(Read.ok({ value: O.some(sizes) }))
+          expect(read, dimensionsCell(boxes)).toEqual(Read.Ok({ value: O.some(sizes) }))
           // What Save writes is the cell the popover wrote before.
           expect(dimensionsText(sizes)).toBe(dimensionsCell(boxes))
         }
