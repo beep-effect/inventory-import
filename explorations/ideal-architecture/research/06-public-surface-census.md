@@ -36,7 +36,8 @@ repository with `jq` and `rg` alone: every `package.json`, every key into `inter
 files, the nested folders, `identity.ts`, the readers of 9 keys, 8 of the leak rows and 7 of the files said not to
 leak. It agreed with every count of the two tables below. It found four statements here that were wrong, now
 corrected, and things the law did not read: `apps/inventory/cli` and a named key onto an index file, both of which
-the law now reads, and those under "What the law does not read".
+the law now reads, and those under "What the law does not read". A third reader then tried to refute the counts
+behind each open question: it corrected the readers of the 15 keys (PS-2) and widened PS-7 from 4 exports to 11.
 
 ## Every workspace
 
@@ -116,26 +117,26 @@ Who reads each key, counted as files that import it:
 
 | Key | Target | Its own tests | Other packages |
 | --- | --- | ---: | --- |
-| `@inventory/access-host/AuthOptions` | `internal/authOptions.ts` | 4 | `apps/model` 2, `apps/inventory` 4 |
-| `@inventory/access-host/TestAccounts` | `internal/TestAccounts.ts` | 3 | `apps/inventory` 7 |
-| `@inventory/catalog-host/ItemRow` | `internal/itemRow.ts` | 2 | none |
-| `@inventory/catalog-host/AuditLine` | `internal/auditLine.ts` | 1 | none |
-| `@inventory/catalog-host/ImportRows` | `internal/importRows.ts` | 6 | none |
+| `@inventory/access-host/AuthOptions` | `internal/authOptions.ts` | 3 | `apps/model` 2, `apps/inventory` 4 |
+| `@inventory/access-host/TestAccounts` | `internal/TestAccounts.ts` | 2 | `apps/inventory` 7 |
+| `@inventory/catalog-host/ItemRow` | `internal/itemRow.ts` | 1 | none |
+| `@inventory/catalog-host/AuditLine` | `internal/auditLine.ts` | 0 | none |
+| `@inventory/catalog-host/ImportRows` | `internal/importRows.ts` | 5 | none |
 | `@inventory/catalog-host/Pieces` | `internal/pieces.ts` | 2 | none |
 | `@inventory/catalog-web/ImportWords` | `internal/format.tsx` | 3 | none |
 | `@inventory/catalog-web/ItemText` | `internal/itemText.ts` | 1 | none |
-| `@inventory/catalog-web/CellDrafts` | `internal/cellDrafts.ts` | 5 | none |
+| `@inventory/catalog-web/CellDrafts` | `internal/cellDrafts.ts` | 4 | none |
 | `@inventory/catalog-web/Spreadsheet` | `internal/spreadsheet/index.ts` | 4 | `apps/inventory` 1 (a test) |
 | `@inventory/catalog-web/SpreadsheetCsv` | `internal/spreadsheet/csv.ts` | 1 | `apps/inventory` 1 |
 | `@inventory/catalog-web/SpreadsheetXlsx` | `internal/spreadsheet/xlsx.ts` | 1 | `apps/inventory` 1 |
-| `@inventory/catalog-web/TableViewState` | `internal/view.ts` | 5 | none |
-| `@inventory/catalog-web/Route` | `internal/route.ts` | 2 | `apps/inventory` 2 |
+| `@inventory/catalog-web/TableViewState` | `internal/view.ts` | 4 | none |
+| `@inventory/catalog-web/Route` | `internal/route.ts` | 1 | `apps/inventory` 2 |
 | `@inventory/catalog-web/AnsweredByWords` | `internal/answeredBy.ts` | 1 | `apps/inventory` 1 |
 
-Eight keys are read by the package's own tests and by nothing else: the hosts' `./ItemRow`, `./AuditLine`,
-`./ImportRows` and `./Pieces`, and catalog-web's `./ImportWords`, `./ItemText`, `./CellDrafts` and
-`./TableViewState`. The scout counted six and said `./AuditLine` had no reader; it has one, a test of its own
-package, and `./ItemText` and `./CellDrafts` are test-only too. The six host keys are step 6's. The nine of
+Seven keys are read by the package's own tests and by nothing else: catalog-host's `./ItemRow`, `./ImportRows` and
+`./Pieces`, and catalog-web's `./ImportWords`, `./ItemText`, `./CellDrafts` and `./TableViewState`. An eighth,
+catalog-host's `./AuditLine`, is read by nothing, as the scout said. The scout counted six test-only keys;
+`./ItemText` and `./CellDrafts` are test-only too. The six host keys are step 6's. The nine of
 catalog-web move with ui-grammar's step 12.
 
 ### PS-3, a pattern key and `internal/` (0 reached, 11 folders reachable)
@@ -196,6 +197,22 @@ Each was read. A name counts as leaked when an exported declaration's own signat
 | `@beep/csv` | `recordsFromString` (`Csv.ts:494`) | `HeaderRow` of `internal/header.ts` | |
 | `@inventory/catalog-web` | `liveReviewLines` (`LiveReview.atoms.ts:185`), `rowsOf` (`Upload.state.ts:83`), `Entry` (`Conversation.state.ts:47`) | `LineShown`, `ReaderProgress`, `ViewState` | A UI package: these move with ui-grammar's step 12 |
 | `@beep/utils` (vendored) | `PathLookup` (`Struct.ts:127`), and `PathInput` re-exported | `internal/StructPath.ts` | For the upstream note |
+
+A third reader then emitted the declarations of every workspace but the CLI, `apps/inventory` and `patches`, and
+searched the public ones for `internal/`. That finds what the 68 cannot: a type that arrives through an ordinary
+import. Seven more exports, outside the CLI, the UI packages and the vendored ones:
+
+| Package | Export | Internal type it names |
+| --- | --- | --- |
+| `apps/model` | `ModelAddressParts` (`HostedModel.schema.ts:71`), `ServedApis` (`Model.route.ts:30`) | `ApiSegment` of `internal/ApiSegment.schema.ts` |
+| `@inventory/access-domain` | `accessMemory` (`Access.memory.ts:58`), and the `memory` layers of `MemberDirectory.port.ts:79`, `PeopleStore.port.ts:173`, `AuditTrailStore.port.ts:48` | `AccessMemoryRef` of `internal/memory.ts` |
+| `@inventory/catalog-domain` | `CatalogState` (`Catalog.memory.ts:79`) | The eight `Mem…` row types of `internal/memoryRows.ts` |
+
+`AccessSeedInput` above also names `SeedAccount` and `MemoryAccount` of the same file. In all: 11 exports that name
+17 internal types. Some of the types are re-exported by the public file that names them (`ApiSegment`,
+`AccessMemoryRef`, `MemoryAccount`, `MemoryMembership`), so a consumer can name them; each is still declared under
+`internal/`. The emit failed on some declarations of catalog's contract, domain and host (TS2527, TS7056); those
+were read by hand, not exhaustively.
 
 Not leaks, though the import is there: in `access-domain` (`Said`, `AccessMemoryState`), `catalog-domain`
 (`Context`, `FileRow` in `Review.rules.ts`), `catalog-host` (`StorageFailure`), csv (`Step`, `Decoded`, `Prepared`,
@@ -361,13 +378,13 @@ The plan's ten, and the two this census adds. Questions 1 and 10 are answered; q
 | --- | --- | --- | --- |
 | 2 | The check that closes `internal/` to a pattern key: a `null` key for each folder, or a refusal of a kind ending inside `internal/` | 11 folders in 10 packages; 0 files reached today | `catalog-domain`'s `./*.value` would open `src/Review/internal/Row.value.ts` |
 | 3 | Names inside `internal/` | 153 of our 167 internal files are camelCase; 6 that are not are outside the UI packages | `packages/infra/src/internal/Deployment.config.ts` |
-| 4 | Keys that exist for a package's own tests | 8 of the 15 keys into `internal/` (4 in `catalog-host`, 4 in `catalog-web`) | `@inventory/catalog-host/ImportRows`, read by 6 of its own tests |
+| 4 | Keys that exist for a package's own tests | 7 of the 15 keys into `internal/` (3 in `catalog-host`, 4 in `catalog-web`); an eighth, `./AuditLine`, is read by nothing | `@inventory/catalog-host/ImportRows`, read by 5 of its own tests |
 | 5 | `identity.ts` in every package | 16 workspaces have none, 4 of them vendored | `packages/catalog/domain` |
 | 6 | Nested `internal/` | 4 folders, 2 vendored; none beside a file `X.ts` | `catalog-domain`'s `src/Review/internal` (3 files) |
 | 7 | `apps/model`'s keys | 9 keys; 5 read by another workspace, 2 by its own tests only, 1 by nothing | `@inventory/model-app/Models`, read by `apps/inventory` |
 | 8 | What a pattern key leaves public | 99 of 146 files in `@inventory/review`; 214 of 648 over every pattern-key package | `@inventory/review`: 99 files nothing outside it imports |
 | 9 | The kit's self-imports | 254, all in the vendored folders IM-5 exempts | nothing to ask |
-| 11 | New. The check of PS-7: the law grows a type-level reading, or PS-7 is a review question | 4 exports that name 5 internal types, outside the CLI, the UI and the vendored packages; fallow's rule cannot check it | `makeBetterAuthClient` takes `BrowserClient` |
+| 11 | New. The check of PS-7: the law grows a type-level reading, or PS-7 is a review question | 11 exports that name 17 internal types, outside the CLI, the UI and the vendored packages; 7 of the 11 take the type through an ordinary import, which the law's rule does not list; fallow's rule cannot check it | `makeBetterAuthClient` takes `BrowserClient` |
 | 12 | New. Is "what a package does not export lives under `internal/`" a rule outside the UI packages | 286 files: the CLI 223, `catalog-domain` 36, `ontology` 19, 8 others | `packages/drivers/openrouter/src/OpenRouter.metrics.ts` |
 | 13 | New. Does every public export state its type (the other half of Effect's rule), proposed as declined | not measured | — |
 
@@ -388,5 +405,6 @@ That is IM-6's stated exception (a document no package owns, read as text) and n
 ## Not checked
 
 - Imports whose specifier is built from strings at run time.
-- The several hundred value imports from `internal/` in public files, for a type that leaks through a value.
+- A type that leaks through a value import from `internal/`, beyond what the emitted declarations showed: the
+  CLI, `apps/inventory` and the declarations whose emit failed were not read that way.
 - The classes of non-code files (styles, JSON, samples) are by folder only.
