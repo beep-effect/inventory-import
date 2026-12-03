@@ -194,7 +194,9 @@ The other clusters, and the 173 places in none, are in the census files' Cluster
       passes a union of scalars, a `.match` and a `Data.taggedEnum`'s `$match`.
 - [ ] **The ledger is empty and deleted.** `bun run beep laws places unions` prints 0 places, and no
       `ledgers/unions.json` exists.
-- [ ] **No census line is open.** `rg -c '\| open \|' goals/schema-and-unions/census` prints nothing.
+- [ ] **No census line is open.** `rg -cP '\| open \|(?:[^|\\]|\\.)*\|\s*$' goals/schema-and-unions/census` prints
+      nothing: it reads the state cell, the third from the end, so a function named `open` in its own cell is not
+      read as a state.
 - [ ] **Each kept line has its reason**, and Benjamin has seen the list of kept lines.
 - [ ] **Each shared schema has its tests.** Each has a `TestSchema` test with `verifyGeneration`, and decoding and
       encoding cases. A codec that is not lossy has the round trip.
