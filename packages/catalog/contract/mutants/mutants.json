@@ -1,0 +1,579 @@
+{
+  "stories": [
+    "test/AiUnavailable.test.ts",
+    "test/CatalogContract.test.ts",
+    "test/CatalogOpenApi.test.ts",
+    "test/Change.test.ts",
+    "test/ColumnCatalog.test.ts",
+    "test/CountsAddUp.test.ts",
+    "test/DecisionBounds.test.ts",
+    "test/Decision.property.test.ts",
+    "test/FileProblem.test.ts",
+    "test/ImportResult.property.test.ts",
+    "test/ItemEdit.test.ts",
+    "test/ItemFacets.property.test.ts",
+    "test/ItemFields.arbitrary.test.ts",
+    "test/ItemFieldsBounds.test.ts",
+    "test/ItemFieldsOnWrites.test.ts",
+    "test/SharedSchemas.test.ts",
+    "test/Staged.property.test.ts",
+    "test/StoredBytes.test.ts",
+    "test/StoredRecordsRead.test.ts",
+    "test/Suggestion.test.ts"
+  ],
+  "sample": [
+    {
+      "key": "skukey-hyphen-dropped",
+      "why": "field, story: the SKU key drops the hyphen, so SHH-9574 and SHH9574 would be one item; punctuation is kept (Benjamin, 2026-11-29)"
+    },
+    {
+      "key": "cost-units-cents",
+      "why": "field, story: a cost added up in hundredths, not ten-thousandths; a total before Confirm would not match the file"
+    },
+    {
+      "key": "count-fraction",
+      "why": "check, story: a stock number may be a fraction, so 21.5 of an item counted in Each is stored; held by the bounds test this lane added"
+    },
+    {
+      "key": "columns-201",
+      "why": "check, story: a staged file may have 201 columns, one past the limit a person is told; held by the staged-file property"
+    },
+    {
+      "key": "pieces-too-few",
+      "why": "check, story: an upload start with too few pieces for its rows is taken; held by the published route and the property"
+    },
+    {
+      "key": "result-left-out-uncounted",
+      "why": "check, story: a result whose Left out count is not its rows is read; the outcomes would not add up to the file"
+    }
+  ],
+  "mutants": [
+    {
+      "key": "sku-lowercase",
+      "target": "ItemFields",
+      "kind": "check",
+      "file": "src/Item/values/ItemFields.value.ts",
+      "anchors": ["export const skuPattern"],
+      "old": "/^[A-Z]{3}-[0-9]{4}$/",
+      "new": "/^[A-Za-z]{3}-[0-9]{4}$/",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["ItemFieldsBounds: refuse a SKU in lower case, at sku"]
+    },
+    {
+      "key": "name-max",
+      "target": "ItemFields",
+      "kind": "check",
+      "file": "src/Item/values/ItemFields.value.ts",
+      "anchors": ["    name: S.NonEmptyString.check("],
+      "old": "      S.isMaxLength(maxNameLength),\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["ItemFieldsOnWrites: refuses a name longer than 120 characters once …"]
+    },
+    {
+      "key": "name-only-spaces",
+      "target": "ItemFields",
+      "kind": "check",
+      "file": "src/Item/values/ItemFields.value.ts",
+      "anchors": ["    name: S.NonEmptyString.check("],
+      "old": "      S.isPattern(/\\S/, { expected: \"a name with at least one character that is not a space\" })\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["ItemFieldsBounds: refuse a name of only spaces, at name"]
+    },
+    {
+      "key": "tags-unique",
+      "target": "ItemFields",
+      "kind": "check",
+      "file": "src/Item/values/ItemFields.value.ts",
+      "anchors": ["    tags: S.Array(TagAsStored)"],
+      "old": ".check(S.isUnique())",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["ItemFieldsOnWrites: refuse a write of tags with a tag twice"]
+    },
+    {
+      "key": "tags-trim",
+      "target": "ItemFields",
+      "kind": "field",
+      "file": "src/Item/values/ItemFields.value.ts",
+      "anchors": ["const TagAsStored = S.String.pipe("],
+      "old": "  S.decodeTo(S.String, SchemaTransformation.trim()),\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "ItemFieldsOnWrites: read lower case, each once, the empty ones dropped, from an item stored before they were checked"
+      ]
+    },
+    {
+      "key": "tags-lowercase",
+      "target": "ItemFields",
+      "kind": "field",
+      "file": "src/Item/values/ItemFields.value.ts",
+      "anchors": ["const TagAsStored = S.String.pipe("],
+      "old": ",\n  S.decodeTo(S.String, SchemaTransformation.toLowerCase())",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "ItemFieldsOnWrites: read lower case, each once, the empty ones dropped, from an item stored before they were checked"
+      ]
+    },
+    {
+      "key": "tags-empty-kept",
+      "target": "ItemFields",
+      "kind": "field",
+      "file": "src/Item/values/ItemFields.value.ts",
+      "anchors": ["const eachTagOnce = SchemaTransformation.transform({"],
+      "old": "A.dedupe(A.filter(tags, Str.isNonEmpty))",
+      "new": "A.dedupe(tags)",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "ItemFieldsOnWrites: read lower case, each once, the empty ones dropped, from an item stored before they were checked"
+      ]
+    },
+    {
+      "key": "tags-twice-kept",
+      "target": "ItemFields",
+      "kind": "field",
+      "file": "src/Item/values/ItemFields.value.ts",
+      "anchors": ["const eachTagOnce = SchemaTransformation.transform({"],
+      "old": "A.dedupe(A.filter(tags, Str.isNonEmpty))",
+      "new": "A.filter(tags, Str.isNonEmpty)",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "ItemFieldsOnWrites: read lower case, each once, the empty ones dropped, from an item stored before they were checked"
+      ]
+    },
+    {
+      "key": "vendors-four",
+      "target": "ItemFields",
+      "kind": "check",
+      "file": "src/Item/values/ItemFields.value.ts",
+      "anchors": ["    vendors: S.Array(Vendor)"],
+      "old": "S.isMaxLength(3)",
+      "new": "S.isMaxLength(4)",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["ItemFieldsBounds: refuse a fourth vendor, at vendors"]
+    },
+    {
+      "key": "vendors-two-preferred",
+      "target": "ItemFields",
+      "kind": "check",
+      "file": "src/Item/values/ItemFields.value.ts",
+      "anchors": ["export const onePreferredAtMost = S.makeFilter("],
+      "old": "vendor.isPreferred)) <= 1",
+      "new": "vendor.isPreferred)) <= 2",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["ItemFieldsOnWrites: with two preferred are refused where an item is written"]
+    },
+    {
+      "key": "cost-five-decimals",
+      "target": "UnitCost",
+      "kind": "check",
+      "file": "src/Item/values/UnitCost.value.ts",
+      "anchors": ["export const decimalPattern"],
+      "old": "(?:\\.\\d{1,4})?$/",
+      "new": "(?:\\.\\d{1,5})?$/",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["ItemFieldsBounds: refuse a cost with five decimals, at unitCost"]
+    },
+    {
+      "key": "cost-negative",
+      "target": "UnitCost",
+      "kind": "check",
+      "file": "src/Item/values/UnitCost.value.ts",
+      "anchors": ["export const decimalPattern"],
+      "old": "/^\\d{1,12}",
+      "new": "/^-?\\d{1,12}",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["ItemFieldsBounds: refuse a cost below zero, at unitCost"]
+    },
+    {
+      "key": "cost-units-cents",
+      "target": "UnitCost",
+      "kind": "field",
+      "file": "src/Item/values/UnitCost.value.ts",
+      "anchors": ["export const decimalUnits"],
+      "old": "BigDecimal.scale(cost, 4).value",
+      "new": "BigDecimal.scale(cost, 2).value",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "CatalogContract: keeps four fractional digits through integer multiplication and formats whole dollars with cents"
+      ]
+    },
+    {
+      "key": "cost-total-two-decimals",
+      "target": "UnitCost",
+      "kind": "field",
+      "file": "src/Item/values/UnitCost.value.ts",
+      "anchors": ["export const unitsToDecimal"],
+      "old": "/0{1,2}$/",
+      "new": "/0{1,4}$/",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "CatalogContract: keeps four fractional digits through integer multiplication and formats whole dollars with cents"
+      ]
+    },
+    {
+      "key": "count-fraction",
+      "target": "Count",
+      "kind": "check",
+      "file": "src/Item/values/Count.value.ts",
+      "anchors": ["export const Count = "],
+      "old": "S.Int.check(",
+      "new": "S.Number.check(",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["ItemFieldsBounds: refuse a quantity of 21.5, at quantityOnHand"]
+    },
+    {
+      "key": "count-negative",
+      "target": "Count",
+      "kind": "check",
+      "file": "src/Item/values/Count.value.ts",
+      "anchors": ["export const Count = "],
+      "old": "S.isGreaterThanOrEqualTo(0), ",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["ItemFieldsBounds: refuse a quantity below zero, at quantityOnHand"]
+    },
+    {
+      "key": "count-unbounded",
+      "target": "Count",
+      "kind": "check",
+      "file": "src/Item/values/Count.value.ts",
+      "anchors": ["export const Count = "],
+      "old": ", S.isLessThanOrEqualTo(maxCount)",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["ItemFieldsBounds: refuse a reorder point past the largest stock number, at reorderPoint"]
+    },
+    {
+      "key": "dimension-zero",
+      "target": "Dimensions",
+      "kind": "check",
+      "file": "src/Item/values/Dimensions.value.ts",
+      "anchors": ["const Measure = "],
+      "old": "S.isGreaterThan(0)",
+      "new": "S.isGreaterThanOrEqualTo(0)",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["ItemFieldsBounds: refuse a length of zero, at dimensions.length"]
+    },
+    {
+      "key": "date-feb-29-any-year",
+      "target": "IsoDate",
+      "kind": "check",
+      "file": "src/Item/values/IsoDate.value.ts",
+      "anchors": ["export const calendarDayPattern"],
+      "old": "02-(0[1-9]|1[0-9]|2[0-8])",
+      "new": "02-(0[1-9]|1[0-9]|2[0-9])",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "ItemFields.arbitrary: the calendar's pattern accepts a day exactly when the clock's calendar has it, as the import's reading does",
+        "ItemFields.arbitrary: the calendar's pattern has the 29th of February in a century only when it divides by 400, and in every fourth year",
+        "ItemFields.arbitrary: pads valid calendar dates and refuses out-of-range parts"
+      ]
+    },
+    {
+      "key": "date-april-31",
+      "target": "IsoDate",
+      "kind": "check",
+      "file": "src/Item/values/IsoDate.value.ts",
+      "anchors": ["export const calendarDayPattern"],
+      "old": "(0[469]|11)-(0[1-9]|[12][0-9]|30)",
+      "new": "(0[469]|11)-(0[1-9]|[12][0-9]|3[01])",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "ItemFields.arbitrary: the calendar's pattern accepts a day exactly when the clock's calendar has it, as the import's reading does",
+        "ItemFields.arbitrary: a drawn item's dates are days on the calendar"
+      ]
+    },
+    {
+      "key": "date-month-unpadded",
+      "target": "IsoDate",
+      "kind": "field",
+      "file": "src/Item/values/IsoDate.value.ts",
+      "anchors": ["export const isoDate = "],
+      "old": "Str.padStart(2, \"0\")(`${month}`)",
+      "new": "`${month}`",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "ItemFields.arbitrary: the calendar's pattern accepts a day exactly when the clock's calendar has it, as the import's reading does",
+        "ItemFields.arbitrary: the calendar's pattern has the 29th of February in a century only when it divides by 400, and in every fourth year",
+        "ItemFields.arbitrary: pads valid calendar dates and refuses out-of-range parts"
+      ]
+    },
+    {
+      "key": "skukey-case-kept",
+      "target": "skuKey",
+      "kind": "field",
+      "file": "src/Item/SkuKey.rules.ts",
+      "anchors": ["export const skuKey = "],
+      "old": "Str.toUpperCase(Str.replace(/\\s+/g, \"\")(input.sku))",
+      "new": "Str.replace(/\\s+/g, \"\")(input.sku)",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["CatalogContract: ignores casing and whitespace and keeps a hyphen significant"]
+    },
+    {
+      "key": "skukey-spaces-kept",
+      "target": "skuKey",
+      "kind": "field",
+      "file": "src/Item/SkuKey.rules.ts",
+      "anchors": ["export const skuKey = "],
+      "old": "Str.toUpperCase(Str.replace(/\\s+/g, \"\")(input.sku))",
+      "new": "Str.toUpperCase(input.sku)",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["CatalogContract: ignores casing and whitespace and keeps a hyphen significant"]
+    },
+    {
+      "key": "skukey-inner-spaces-kept",
+      "target": "skuKey",
+      "kind": "field",
+      "file": "src/Item/SkuKey.rules.ts",
+      "anchors": ["export const skuKey = "],
+      "old": "/\\s+/g",
+      "new": "/^\\s+|\\s+$/g",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["CatalogContract: ignores casing and whitespace and keeps a hyphen significant"]
+    },
+    {
+      "key": "skukey-hyphen-dropped",
+      "target": "skuKey",
+      "kind": "field",
+      "file": "src/Item/SkuKey.rules.ts",
+      "anchors": ["export const skuKey = "],
+      "old": "/\\s+/g",
+      "new": "/[\\s-]+/g",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["CatalogContract: ignores casing and whitespace and keeps a hyphen significant"]
+    },
+    {
+      "key": "columns-201",
+      "target": "StagedTable",
+      "kind": "check",
+      "file": "src/Staging/values/StagedRow.value.ts",
+      "anchors": ["export const maxColumns"],
+      "old": " = 200",
+      "new": " = 201",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["Staged.property: checks the number and cell bounds inside an upload chunk"]
+    },
+    {
+      "key": "rows-50001",
+      "target": "StagedTable",
+      "kind": "check",
+      "file": "src/Staging/Staged.read.ts",
+      "anchors": ["export const maxStagedRows"],
+      "old": " = 50000",
+      "new": " = 50001",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["Staged.property: accepts the adjacent valid sequence numbers and batch sizes at both bounds"]
+    },
+    {
+      "key": "row-number-zero",
+      "target": "StagedTable",
+      "kind": "check",
+      "file": "src/values/RowNumber.value.ts",
+      "anchors": ["export const RowNumber = "],
+      "old": "minimum: 1, maximum: maxRowNumber",
+      "new": "minimum: 0, maximum: maxRowNumber",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "ImportResult.property: names every row by a row id, its part when it has one",
+        "Staged.property: checks the number and cell bounds inside an upload chunk",
+        "Staged.property: is numbered as Excel numbers it, so its row id names it and reads back its number",
+        "Staged.property: names its heading row and every row of its notes by a number a row id can carry",
+        "StoredRecordsRead: refuses row 0"
+      ]
+    },
+    {
+      "key": "notes-1001",
+      "target": "UploadHead",
+      "kind": "check",
+      "file": "src/Staging/values/UploadHead.value.ts",
+      "anchors": ["export const maxNotes"],
+      "old": " = 1000",
+      "new": " = 1001",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Staged.property: an upload sends at most the most a file may carry: that many is accepted, one more refused",
+        "Staged.property: a file stored with more notes than an upload may send still reads, as the server reads it back"
+      ]
+    },
+    {
+      "key": "head-letter-unchecked",
+      "target": "UploadHead",
+      "kind": "check",
+      "file": "src/Staging/values/UploadHead.value.ts",
+      "anchors": ["const onePerPlace = "],
+      "old": " &&\n  A.every(columns, (column) => columnLetters(column.index) === column.letter)",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["StoredRecordsRead: refuses a letter that is not its place's"]
+    },
+    {
+      "key": "head-note-row-twice",
+      "target": "UploadHead",
+      "kind": "check",
+      "file": "src/Staging/values/UploadHead.value.ts",
+      "anchors": ["const eachNoteNamesARowOnce = S.makeFilter("],
+      "old": "A.dedupe(note.rows).length === note.rows.length",
+      "new": "true",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["StoredRecordsRead: refuses a note naming a row twice"]
+    },
+    {
+      "key": "pieces-empty",
+      "target": "UploadStart",
+      "kind": "check",
+      "file": "src/Staging/Upload.payload.ts",
+      "anchors": ["export const piecesCarry = "],
+      "old": "start.chunkCount <= start.rowCount && ",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Staged.property: is refused when its pieces cannot carry its rows: one piece more than rows, or one fewer than they need",
+        "Staged.property: says which field is wrong when its pieces cannot carry its rows: the number of pieces",
+        "Staged.property: refuses three pieces for two rows, saying why on the number of pieces"
+      ]
+    },
+    {
+      "key": "pieces-too-few",
+      "target": "UploadStart",
+      "kind": "check",
+      "file": "src/Staging/Upload.payload.ts",
+      "anchors": ["export const piecesCarry = "],
+      "old": "Math.ceil(start.rowCount / chunkRows)",
+      "new": "Math.floor(start.rowCount / chunkRows)",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "FileProblem: encode a successful start and staging problems as HTTP 200, and reject too few pieces",
+        "Staged.property: is refused when its pieces cannot carry its rows: one piece more than rows, or one fewer than they need",
+        "Staged.property: refuses two pieces for 1,200 rows, saying why on the number of pieces"
+      ]
+    },
+    {
+      "key": "chunk-empty",
+      "target": "UploadChunk",
+      "kind": "check",
+      "file": "src/Staging/Upload.payload.ts",
+      "anchors": ["export class UploadChunk "],
+      "old": ".check(S.isMinLength(1), S.isMaxLength(chunkRows))",
+      "new": ".check(S.isMaxLength(chunkRows))",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["Staged.property: accepts the adjacent valid sequence numbers and batch sizes at both bounds"]
+    },
+    {
+      "key": "edit-name-untrimmed",
+      "target": "ItemEdit",
+      "kind": "field",
+      "file": "src/Item/Item.read.ts",
+      "anchors": ["export class ItemEdit "],
+      "old": "S.decodeTo(ItemFields.fields.name.check(S.isTrimmed()), SchemaTransformation.trim())",
+      "new": "S.decodeTo(ItemFields.fields.name)",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["ItemFieldsOnWrites: trims the name it is given"]
+    },
+    {
+      "key": "edit-revision-zero",
+      "target": "ItemEdit",
+      "kind": "check",
+      "file": "src/Item/Item.read.ts",
+      "anchors": ["export class ItemEdit "],
+      "old": "S.isGreaterThanOrEqualTo(1)",
+      "new": "S.isGreaterThanOrEqualTo(0)",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["ItemEdit: refuses revision 0 at revision"]
+    },
+    {
+      "key": "result-left-out-uncounted",
+      "target": "ImportResult",
+      "kind": "check",
+      "file": "src/Import/values/ImportResult.value.ts",
+      "anchors": ["const addsUp = "],
+      "old": "    result.notImported === counted.notImported &&\n",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["ImportResult.property: is refused when any one count is off by one from its rows, either way"]
+    },
+    {
+      "key": "result-fixed-unwritten",
+      "target": "ImportResult",
+      "kind": "check",
+      "file": "src/Import/values/ImportResult.value.ts",
+      "anchors": ["const addsUp = "],
+      "old": " &&\n    result.fixed.rows <= result.created + result.updated",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["CountsAddUp: refuses more rows fixed than were written"]
+    },
+    {
+      "key": "delta-set-and-clear",
+      "target": "DecisionDelta",
+      "kind": "check",
+      "file": "src/Import/values/DecisionDelta.value.ts",
+      "anchors": ["export const clearsNoRowItSets = S.makeFilter("],
+      "old": "A.every(delta.clear, (row) => !R.has(delta.set, row))",
+      "new": "true",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Decision.property: a save that clears a row it also sets, or clears one twice, is refused",
+        "Decision.property: a change of decisions that clears a row it also sets, or clears one twice, is refused",
+        "Decision.property: a confirm that clears a row it also sets, or clears one twice, is refused",
+        "Decision.property: a save refuses a row cleared twice or also set",
+        "Decision.property: a change of decisions refuses a row cleared twice or also set",
+        "Decision.property: a confirm refuses a row cleared twice or also set"
+      ]
+    },
+    {
+      "key": "takeback-list-past-total",
+      "target": "TakeBackState",
+      "kind": "check",
+      "file": "src/Import/values/TakeBackState.value.ts",
+      "anchors": ["export const listsWithinTheirTotals = S.makeFilter("],
+      "old": "A.length(state.changed) <= state.changedCount && ",
+      "new": "",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["CountsAddUp: refuses a changed item named with a total of no…"]
+    }
+  ]
+}
