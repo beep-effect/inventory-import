@@ -109,7 +109,7 @@ const storedTextFields: ReadonlyArray<Field> = ["unitCost", "firstReceivedOn", "
  * "00123". Spaces round a value are kept: trimming them is a proposal. A cell holding only spaces reads as empty, so
  * the screen says "Empty" instead of showing nothing.
  *
- * @category getters
+ * @category converting
  * @example reviewText(O.some({ text: "123", shown: O.some("00123") }), "sku") // "00123"
  */
 export const reviewText: {
@@ -184,7 +184,7 @@ export const wordsIn = (text: string): ReadonlyArray<string> =>
  * A name read from a description by rule: its words before " for ", a comma or a full stop, each starting with a
  * capital. None when that leaves nothing or more than a name holds.
  *
- * @category getters
+ * @category converting
  * @example nameFromDescription("Nylon coil for general use.") // O.some("Nylon Coil")
  */
 export const nameFromDescription = (description: string): O.Option<string> => {

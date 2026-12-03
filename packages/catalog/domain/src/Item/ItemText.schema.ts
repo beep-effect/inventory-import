@@ -49,7 +49,7 @@ export declare namespace OrganizationKey {
  * "One item per SKU" holds because the SKU's key is the instance: two commands that name the same organization and
  * the same key reach the same item, and are decided one after the other.
  *
- * @category getters
+ * @category converting
  * @since 0.0.0
  */
 export const itemKeyOf = (item: { readonly organizationId: string; readonly sku: string }): string =>

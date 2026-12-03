@@ -140,12 +140,26 @@ export declare namespace State {
   export type Encoded = Untouched.Encoded | Undecided.Encoded | Decided.Encoded
 }
 /**
- * The guards, the cases and `isAnyOf` of `State`: the file read as a namespace reads as the state does.
+ * The guards of `State`, one per case: the file read as a namespace reads as the state does.
+ *
+ * @category predicates
+ * @since 0.0.0
+ */
+export const guards = State.guards
+/**
+ * The schemas of `State`'s cases, by status.
  *
  * @category models
  * @since 0.0.0
  */
-export const { guards, cases, isAnyOf } = State
+export const cases = State.cases
+/**
+ * Whether a state is any of the cases named.
+ *
+ * @category predicates
+ * @since 0.0.0
+ */
+export const isAnyOf = State.isAnyOf
 
 /**
  * A decision's text with the matching it was made on, as one text: the matching's number ends at the first colon, so

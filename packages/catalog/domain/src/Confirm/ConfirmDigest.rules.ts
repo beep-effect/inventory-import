@@ -156,7 +156,7 @@ export const confirmPicture = (input: {
  * this import are identified by their row id and already-there outcome. Author names and storage timestamps
  * are outside the digest.
  *
- * @category getters
+ * @category converting
  */
 export const digestOf = Effect.fn("Confirm.digestOf")(function* (plan: ConfirmPicture): Effect.fn.Return<Digest> {
   // Each stage fails only when our own code is wrong: the picture is ours, and SHA-256 over bytes cannot refuse. No

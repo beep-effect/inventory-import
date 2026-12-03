@@ -89,7 +89,7 @@ export const answerByRules = (input: { readonly request: ViewRequest; readonly w
 /**
  * The agent that reads table requests. It changes a person's view only, so it never acts above a viewer.
  *
- * @category constants
+ * @category constructors
  */
 export const viewReader = AgentRun.make({ agent: "Table assistant", maxRole: "viewer" })
 

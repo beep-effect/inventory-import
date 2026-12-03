@@ -50,7 +50,7 @@ import {
 import { SuggestionStore } from "./SuggestionStore.port.ts"
 import { StoreSuggestions } from "./values/StoreSuggestions.value.ts"
 import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
-/** @category constants */
+/** @category constructors */
 export const suggester = AgentRun.make({ agent: "Suggestions", maxRole: "editor" })
 
 /**

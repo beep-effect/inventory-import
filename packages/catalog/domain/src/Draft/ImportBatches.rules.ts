@@ -82,7 +82,7 @@ export type WriteTotals = Pick<ItemWriteTotals, "created" | "updated" | "skipped
  * The key the saga that writes a confirm's items names a row by when it skips it (`CreateItems`): the contract's row
  * id, "row-7", or "row-8.2" for the second item of row 8, a part of 0 meaning none.
  *
- * @category getters
+ * @category converting
  * @example skipKeyOf({ rowNumber: 8, part: 2 }) // "row-8.2"
  *
  * @since 0.0.0
@@ -237,7 +237,7 @@ export const takenBackLine = (input: {
  * as a UUID (`nameUuidOf` of `ImportBatches:<stream>:<seq>`), so one event has one line on every store, and the move
  * of these lines to `activity`, which reads every line's id as a UUID, decodes them.
  *
- * @category getters
+ * @category converting
  * @example batchLineId({ stream: "Import/0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55", seq: 4 }) // O.some("xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx")
  *
  * @since 0.0.0

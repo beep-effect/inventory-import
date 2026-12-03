@@ -326,7 +326,7 @@ export declare namespace State {
   export type Encoded = Unstaged.Encoded | Open.Encoded | Imported.Encoded | TakenBack.Encoded | Removed.Encoded
 }
 /**
- * The guards, the cases and `isAnyOf` of `State`, so the file read as a namespace reads as the state does:
+ * The guards of `State`, one per case, so the file read as a namespace reads as the state does:
  * `ImportState.guards.Open(s)`.
  *
  * **Details**
@@ -348,10 +348,24 @@ export declare namespace State {
  * }
  * ```
  *
+ * @category predicates
+ * @since 0.0.0
+ */
+export const guards = State.guards
+/**
+ * The schemas of `State`'s cases, by status.
+ *
  * @category models
  * @since 0.0.0
  */
-export const { guards, cases, isAnyOf } = State
+export const cases = State.cases
+/**
+ * Whether a state is any of the cases named: `ImportState.isAnyOf(["Imported", "TakenBack"])(s)`.
+ *
+ * @category predicates
+ * @since 0.0.0
+ */
+export const isAnyOf = State.isAnyOf
 
 /**
  * **Details**
