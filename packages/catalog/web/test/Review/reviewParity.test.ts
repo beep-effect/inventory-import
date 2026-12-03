@@ -23,14 +23,14 @@ import {
   recheckRow,
   review
 } from "@inventory/catalog-domain/Review/Review.rules"
+import { storedChoice } from "@inventory/catalog-web/Review/ImportReview.data"
 import {
   regionKinds,
-  storedChoice,
   toRegionDecisions,
   toRegionProblem,
   toRegionRows,
   toServerDecisions
-} from "@inventory/catalog-web/ImportReview"
+} from "@inventory/catalog-web/Review/ImportReview.rules"
 import type { Outcome } from "@inventory/review/Draft/Act.rules"
 import { act, changedOf, labelOf } from "@inventory/review/Draft/Act.rules"
 import { result } from "@inventory/review/Draft/Confirm.rules"
@@ -49,12 +49,12 @@ import { Problem } from "@inventory/review/Region/values/Problem.value"
 import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 
-import { cost } from "./support/cost.ts"
-// The server applies the person's decisions with `review` (src/domain); the screen applies them with the review
-// region's own logic (src/web/components/review). These must agree, or the button would say "Import 9 items" and
+import { cost } from "../support/cost.ts"
+// The server applies the person's decisions with `review`; the screen applies them with the review
+// region's own logic. These must agree, or the button would say "Import 9 items" and
 // the server would write a different number. This test drives the region's logic the way the screen does, through
 // the same adapter, and compares the two after every step.
-import { sample, stage } from "./support/files.ts"
+import { sample, stage } from "../support/files.ts"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []

@@ -36,7 +36,7 @@ import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog.
 import { followMatchReviewOf, importMatching, sendColumnMatchOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import { followLiveReview, liveReview } from "@inventory/catalog-web/LiveReview.atoms"
 import { modelColumnMapping, modelColumnPick } from "@inventory/catalog-web/Match/ColumnMatch.rules"
-import { dismissModelMatchNoticeOf, modelMatchNoticesOf } from "@inventory/catalog-web/MatchNotices.atoms"
+import { dismissModelMatchNoticeOf, modelMatchNoticesOf } from "@inventory/catalog-web/Review/MatchNotices.atoms"
 import { makeApi } from "@inventory/client/Call.runtime"
 import { settle } from "@inventory/client/TestWorld"
 

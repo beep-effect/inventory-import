@@ -1,6 +1,6 @@
 /**
  * The vendors popover's form held to `readVendors`, the reader its Save was checked with before it moved onto
- * `@inventory/form` (goals/forms, step 5): on the same typed lines, the form reads exactly when the reader reads the
+ * `@inventory/form`: on the same typed lines, the form reads exactly when the reader reads the
  * cell the popover writes, to the same cell, and when it does not, the reader's sentence is the form's, on the box it
  * is about (`vendors[1].cost`). Then the sentences written out, and the popover's lines on TanStack Form: added, made
  * bad, removed and saved.
@@ -21,14 +21,15 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { FieldApi, FormApi } from "@tanstack/react-form"
 
 import { Read, readVendors } from "@inventory/catalog-domain/Review/CellReading.rules"
-import { VendorDraft, emptyVendor, vendorsCell } from "@inventory/catalog-web/CellDrafts"
+import { vendorsCell } from "@inventory/catalog-web/Review/CellDrafts.rules"
+import { VendorDraft, emptyVendor } from "@inventory/catalog-web/Review/values/VendorDraft.value"
 import type { Problems } from "@inventory/form/values/Problems.value"
 import { noProblems } from "@inventory/form/values/Problems.value"
 
-import type { VendorsValues } from "../src/Vendors.form.ts"
-import { vendorsForm } from "../src/Vendors.form.ts"
-import type { SubmitFailed } from "./support/promised.ts"
-import { submitted } from "./support/promised.ts"
+import type { VendorsValues } from "../../src/Review/Vendors.form.ts"
+import { vendorsForm } from "../../src/Review/Vendors.form.ts"
+import type { SubmitFailed } from "../support/promised.ts"
+import { submitted } from "../support/promised.ts"
 
 const cannotBeRead = "Vendors cannot be read: the cell is cut off or is not a list of vendors."
 

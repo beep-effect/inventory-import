@@ -1,7 +1,5 @@
 {
   "packages/catalog/web/src/ItemEditor.screen.tsx": 1,
   "packages/catalog/web/src/ResultStep.screen.tsx": 1,
-  "packages/catalog/web/src/ReviewStep.screen.tsx": 2,
-  "packages/catalog/web/src/internal/CellForms.tsx": 2,
-  "packages/catalog/web/src/internal/WhyFlagged.tsx": 1
+  "packages/catalog/web/src/ReviewStep.screen.tsx": 2
 }

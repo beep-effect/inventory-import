@@ -26,13 +26,13 @@ import { vi } from "vitest"
 
 import { focusReturned } from "@beep/browser/Focus.browser"
 
-import type { DimensionsDraft } from "@inventory/catalog-web/CellDrafts"
-import { VendorDraft } from "@inventory/catalog-web/CellDrafts"
+import type { DimensionsDraft } from "@inventory/catalog-web/Review/values/DimensionsDraft.value"
+import { VendorDraft } from "@inventory/catalog-web/Review/values/VendorDraft.value"
 import { drawnIn } from "@inventory/form/FormFocus.browser"
 
-import { dimensionsForm } from "../src/Dimensions.form.ts"
-import type { VendorsValues } from "../src/Vendors.form.ts"
-import { vendorsForm } from "../src/Vendors.form.ts"
+import { dimensionsForm } from "../../src/Review/Dimensions.form.ts"
+import type { VendorsValues } from "../../src/Review/Vendors.form.ts"
+import { vendorsForm } from "../../src/Review/Vendors.form.ts"
 /** The boxes of the dimensions popover, as it draws them: Length, Width, Height, then Unit. */
 const dimensionsBoxes = ["length", "width", "height", "unit"] as const
 

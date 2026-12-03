@@ -2,7 +2,7 @@
  * What a dimensions or vendors cell of the file holds, as the fields of the form that fixes it: read from whole JSON,
  * or found piece by piece in a cell that was cut off, so the form opens with what the file says and never empty; and
  * the cell's JSON written back from those fields, as Save writes it. The one thing not to break: nothing here decides
- * a value; the domain's readers check what the form saves (`Dimensions.form.ts`, `Vendors.form.ts`).
+ * a value; the domain's readers check what the form saves (`dimensionsForm`, `vendorsForm`).
  *
  * @packageDocumentation
  */
@@ -17,8 +17,10 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { stringify } from "@inventory/ui/Json.rules"
+
+import { DimensionsDraft } from "./values/DimensionsDraft.value.ts"
+import { VendorDraft, emptyVendor } from "./values/VendorDraft.value.ts"
 
 /** The cell's JSON, or nothing where it is not JSON (a cell cut off): then it is read piece by piece. */
 const parsed = S.decodeUnknownOption(S.fromJsonString(S.Unknown))
@@ -31,35 +33,6 @@ const textOf = (value: unknown): string => (P.isNumber(value) || P.isString(valu
 export const numberOrText = (text: string): number | string => {
   const trimmed = Str.trim(text)
   return Str.isNonEmpty(trimmed) && Number.isFinite(Number(trimmed)) ? Number(trimmed) : trimmed
-}
-
-export class DimensionsDraft extends S.Opaque<DimensionsDraft, { readonly brand: unique symbol }>()(
-  S.Struct({
-    length: S.String.pipe(
-      S.annotateKey({ description: "Length as typed or recovered from the file" }),
-      S.withConstructorDefault(Effect.succeed(""))
-    ),
-    width: S.String.pipe(
-      S.annotateKey({ description: "Width as typed or recovered from the file" }),
-      S.withConstructorDefault(Effect.succeed(""))
-    ),
-    height: S.String.pipe(
-      S.annotateKey({ description: "Height as typed or recovered from the file" }),
-      S.withConstructorDefault(Effect.succeed(""))
-    ),
-    unit: Dimensions.fields.unit.pipe(
-      S.annotateKey({ description: "The dimensions unit, cm or in; old cells naming none were read as cm" }),
-      S.withConstructorDefault(Effect.succeed("cm" as const))
-    )
-  }).annotate({ description: "The form fields recovered from a dimensions cell, including a cell cut short" })
-) {}
-export declare namespace DimensionsDraft {
-  export interface Encoded {
-    readonly length: string
-    readonly width: string
-    readonly height: string
-    readonly unit: "cm" | "in"
-  }
 }
 
 /**
@@ -129,42 +102,6 @@ export const dimensionsDraft = (text: string): DimensionsDraft =>
         })
       )
   })
-
-export class VendorDraft extends S.Opaque<VendorDraft, { readonly brand: unique symbol }>()(
-  S.Struct({
-    name: S.String.pipe(
-      S.annotateKey({ description: "Vendor name in the form" }),
-      S.withConstructorDefault(Effect.succeed(""))
-    ),
-    sku: S.String.pipe(
-      S.annotateKey({ description: "Vendor's SKU in the form" }),
-      S.withConstructorDefault(Effect.succeed(""))
-    ),
-    cost: S.String.pipe(
-      S.annotateKey({ description: "Vendor's price in the form" }),
-      S.withConstructorDefault(Effect.succeed(""))
-    ),
-    lead: S.String.pipe(
-      S.annotateKey({ description: "Lead time in the form" }),
-      S.withConstructorDefault(Effect.succeed(""))
-    ),
-    preferred: S.Boolean.pipe(
-      S.annotateKey({ description: "The file marks this vendor preferred" }),
-      S.withConstructorDefault(Effect.succeed(false))
-    )
-  }).annotate({ description: "A vendor recovered into its complete form, even when its file cell was cut short" })
-) {}
-export declare namespace VendorDraft {
-  export interface Encoded {
-    readonly name: string
-    readonly sku: string
-    readonly cost: string
-    readonly lead: string
-    readonly preferred: boolean
-  }
-}
-
-export const emptyVendor = VendorDraft.make({})
 
 const RecoveredPreferred = S.optionalKey(S.Unknown).pipe(
   S.decodeTo(

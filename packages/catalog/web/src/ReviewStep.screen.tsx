@@ -67,14 +67,6 @@ import { reviewStepWords } from "./Import/ImportWords.data.ts"
 import { heldBackSentence, notImportedColumn } from "./Import/ImportWords.rules.ts"
 import { followMatchReviewOf, suggestFixes } from "./Import/Imports.atoms.ts"
 import {
-  isStoredAnswer,
-  regionColumns,
-  regionKinds,
-  storedChoice,
-  toRegionProblem,
-  toRegionRows
-} from "./ImportReview.rules.ts"
-import {
   dismissLiveReviewRefusal,
   followLiveReview,
   liveReview,
@@ -90,9 +82,15 @@ import {
   settleLiveReview
 } from "./LiveReview.atoms.ts"
 import { useColumnMatch } from "./Match/ColumnMatch.hook.ts"
-import { dismissModelMatchNoticeOf, modelMatchNoticesOf } from "./MatchNotices.atoms.ts"
+import { DimensionsForm } from "./Review/DimensionsForm.component.tsx"
+import { storedChoice } from "./Review/ImportReview.data.ts"
+import { regionColumns, regionKinds, toRegionProblem, toRegionRows } from "./Review/ImportReview.rules.ts"
+import { dismissModelMatchNoticeOf, modelMatchNoticesOf } from "./Review/MatchNotices.atoms.ts"
 import { replacingSentence } from "./Review/ReplacedItems.rules.ts"
 import { ReviewStepSkeleton } from "./Review/ReviewStepSkeleton.component.tsx"
+import { VendorsForm } from "./Review/VendorsForm.component.tsx"
+import { WhyFlagged } from "./Review/WhyFlagged.component.tsx"
+import { isStoredAnswer } from "./Review/values/StoredAnswer.value.ts"
 import {
   ReviewLocal,
   confirmHeldBack,
@@ -114,8 +112,6 @@ import {
   whileCurrent
 } from "./ReviewDraft.atoms.ts"
 import { acceptsWords } from "./ReviewDraft.atoms.ts"
-import { DimensionsForm, VendorsForm } from "./internal/CellForms.tsx"
-import { WhyFlagged } from "./internal/WhyFlagged.tsx"
 
 const whole = new Intl.NumberFormat("en-US")
 

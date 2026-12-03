@@ -1,6 +1,6 @@
 /**
  * The dimensions popover's form held to `readDimensions`, the reader its Save was checked with before it moved onto
- * `@inventory/form` (goals/forms, step 5): on the same typed boxes, the form reads exactly when the reader reads the
+ * `@inventory/form`: on the same typed boxes, the form reads exactly when the reader reads the
  * cell the popover writes, to the same dimensions and the same cell, and when it does not, the reader's sentence is
  * the form's, on the box it is about. Then the sentences written out, and the popover's Save on TanStack Form.
  *
@@ -21,14 +21,14 @@ import { FormApi } from "@tanstack/react-form"
 
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { Read, readDimensions } from "@inventory/catalog-domain/Review/CellReading.rules"
-import { dimensionsCell } from "@inventory/catalog-web/CellDrafts"
+import { dimensionsCell } from "@inventory/catalog-web/Review/CellDrafts.rules"
 import type { Problems } from "@inventory/form/values/Problems.value"
 import { noProblems } from "@inventory/form/values/Problems.value"
 
-import type { DimensionsForm } from "../src/Dimensions.form.ts"
-import { dimensionsForm, dimensionsText } from "../src/Dimensions.form.ts"
-import type { SubmitFailed } from "./support/promised.ts"
-import { submitted } from "./support/promised.ts"
+import type { DimensionsForm } from "../../src/Review/Dimensions.form.ts"
+import { dimensionsForm, dimensionsText } from "../../src/Review/Dimensions.form.ts"
+import type { SubmitFailed } from "../support/promised.ts"
+import { submitted } from "../support/promised.ts"
 
 const cannotBeRead = "Dimensions cannot be read: the cell is cut off or is not length, width, height and unit."
 const notAboveZero = "Dimensions has a measurement that is not above zero."

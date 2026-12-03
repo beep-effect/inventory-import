@@ -13,10 +13,12 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-import type { Proposal, Review } from "@inventory/catalog-domain/Review/Review.rules"
+import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
 import type { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { Code } from "@inventory/ui/Code.component"
+
+import { proposalSentence } from "./WhyFlagged.rules.ts"
 
 /** How many rows the panel lists in full; past it, it says how many more and how to narrow the view. */
 const listed = 100
@@ -27,21 +29,10 @@ const kindLabel = (id: string): string =>
     { onNone: () => id, onSome: (kind) => kind.label }
   )
 
-const proposalWords = (proposal: Proposal): string => {
-  const who = proposal.by === "model" ? "The model" : "A rule"
-  const values = A.map(A.prepend(proposal.alternatives, proposal.to), (value, at) =>
-    O.match(A.get(proposal.labels, at), { onNone: () => value, onSome: (label) => label })
-  )
-  return proposal.confidence === "low"
-    ? `${who} asks: ${A.join(
-        A.map(values, (value) => (Str.isEmpty(value) ? "empty" : value)),
-        " or "
-      )}?`
-    : `${who} proposes ${O.exists(A.head(values), Str.isEmpty) ? "empty" : values[0]} (${proposal.confidence} confidence).`
-}
+export type WhyFlaggedProps = { readonly rows: ReadonlyArray<ReviewRow>; readonly current: Review }
 
 /** Every reason of each flagged row on screen, the rows named, counted by kind first. */
-export function WhyFlagged(props: { readonly rows: ReadonlyArray<ReviewRow>; readonly current: Review }) {
+export function WhyFlagged(props: WhyFlaggedProps) {
   const found = A.getSomes(
     A.map(props.rows, (row) =>
       O.flatMap(
@@ -118,7 +109,7 @@ export function WhyFlagged(props: { readonly rows: ReadonlyArray<ReviewRow>; rea
                     onNone: () => null,
                     onSome: (proposal) => (
                       <span className="block text-muted-foreground">
-                        {proposalWords(proposal)} {proposal.basis}
+                        {proposalSentence(proposal)} {proposal.basis}
                       </span>
                     )
                   })}

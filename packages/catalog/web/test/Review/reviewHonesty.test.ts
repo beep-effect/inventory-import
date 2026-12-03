@@ -15,16 +15,16 @@ import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFie
 import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { firstDecisions, itemsOfRow, noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { costText, countText, totalText } from "@inventory/catalog-domain/Review/ValueText.rules"
-import { vendorsDraft } from "@inventory/catalog-web/CellDrafts"
 import { leftToDecide } from "@inventory/catalog-web/Import/ImportWords.rules"
+import { dimensionsCellText, vendorsCellText, vendorsText } from "@inventory/catalog-web/ItemText"
+import { vendorsDraft } from "@inventory/catalog-web/Review/CellDrafts.rules"
 import {
   reasonShown,
   regionColumns,
   regionKinds,
   toRegionDecisions,
   toRegionRows
-} from "@inventory/catalog-web/ImportReview"
-import { dimensionsCellText, vendorsCellText, vendorsText } from "@inventory/catalog-web/ItemText"
+} from "@inventory/catalog-web/Review/ImportReview.rules"
 import { act, labelOf } from "@inventory/review/Draft/Act.rules"
 import { Primary, confirmLine, heldLine, primary } from "@inventory/review/Draft/Confirm.rules"
 import { count } from "@inventory/review/Draft/Counts.rules"
@@ -47,8 +47,8 @@ import { sourceLead, sourceWordsFor } from "@inventory/ui/ProposalSource.rules"
 // built from this starter: a rule's suggestion called "a guess by the model", a row with no fix that said nothing
 // about why, rows nothing here can fix counted as decisions, an enabled import button that could do nothing, money
 // shown as "31.4", and the same status word kept in two places. A table wider than the screen is the review package's
-// own (`packages/review/test/Grid/ReviewLayout.test.ts`, "the table fits at 1440").
-import { sample, stage } from "./support/files.ts"
+// own layout check.
+import { sample, stage } from "../support/files.ts"
 
 type SampleRows = {
   readonly current: Review

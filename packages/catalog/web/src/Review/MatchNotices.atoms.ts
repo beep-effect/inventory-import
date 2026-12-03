@@ -22,11 +22,11 @@ import type { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBac
 import { member } from "@inventory/client/Member.atoms"
 import { hasRole } from "@inventory/kernel/Role"
 
-import { dismissalsKey } from "./Draft/Dismissals.rules.ts"
-import { takeBackDismissalsOf } from "./Draft/Draft.atoms.ts"
-import { decidedAgain, inFileOrder, matchSentence } from "./Draft/LeftOver.rules.ts"
-import { MemberRef } from "./Draft/values/MemberRef.value.ts"
-import { liveReview } from "./LiveReview.atoms.ts"
+import { dismissalsKey } from "../Draft/Dismissals.rules.ts"
+import { takeBackDismissalsOf } from "../Draft/Draft.atoms.ts"
+import { decidedAgain, inFileOrder, matchSentence } from "../Draft/LeftOver.rules.ts"
+import { MemberRef } from "../Draft/values/MemberRef.value.ts"
+import { liveReview } from "../LiveReview.atoms.ts"
 import { takenPartsSentence } from "./TakeBack.rules.ts"
 
 /** One line per matching, field and kind of decision, until its rows are decided again or the line is dismissed. */

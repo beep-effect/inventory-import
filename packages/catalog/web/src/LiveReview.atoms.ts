@@ -86,7 +86,7 @@ import {
 import { Side } from "./Draft/values/Side.value.ts"
 import { importViewOf } from "./Import/ImportView.atoms.ts"
 import { importReviewOf as liveReview } from "./Import/Imports.atoms.ts"
-import { toRegionDecisions } from "./ImportReview.rules.ts"
+import { toRegionDecisions } from "./Review/ImportReview.rules.ts"
 
 type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
 type ReviewRead = Effect.Success<ReturnType<Client["ImportReview"]>>

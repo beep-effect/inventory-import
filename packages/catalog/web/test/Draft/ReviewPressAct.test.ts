@@ -15,7 +15,7 @@ import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGr
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import { queueReviewPress } from "@inventory/catalog-web/Draft/ReviewPressAct.rules"
 import type { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
-import { storedChoice } from "@inventory/catalog-web/ImportReview"
+import { storedChoice } from "@inventory/catalog-web/Review/ImportReview.data"
 import { RequestId } from "@inventory/kernel/Ids"
 import { Act } from "@inventory/review/Draft/values/Act.value"
 import { ActPart } from "@inventory/review/Draft/values/ActPart.value"

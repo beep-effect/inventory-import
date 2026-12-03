@@ -10,7 +10,6 @@ import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 
 import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
@@ -19,7 +18,7 @@ import { decisionFromFlags, decisionToFlags } from "@inventory/catalog-contract/
 import { hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { decisionOfRow } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import { StoredChoice, StoredChoiceKind } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
+import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import type { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
@@ -43,7 +42,9 @@ import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import type { RowStanding } from "@inventory/review/Region/values/RowStanding.value"
 
-import { dimensionsCellText, tagsCellText, vendorsCellText } from "./internal/itemText.ts"
+import { dimensionsCellText, tagsCellText, vendorsCellText } from "../internal/itemText.ts"
+import { storedChoice, storedWords } from "./ImportReview.data.ts"
+import { StoredAnswer, isStoredAnswer } from "./values/StoredAnswer.value.ts"
 
 /** The problem kinds in the region's shape, in the order their headings show. */
 export const regionKinds: ReadonlyArray<ProblemKind> = A.map(problemKinds, (kind) =>
@@ -86,27 +87,6 @@ const toFix: {
     }
   })
 )
-
-/**
- * The column the region records "keep the stored item" or "replace it" under. It is no field of an item: the region
- * knows a choice only as the person's own value for a column, and the server keeps this one apart from the typed
- * values (`RowDecision.stored`). `toServerDecisions` and `toRegionDecisions` carry it across.
- */
-export const storedChoice = "storedItem"
-
-/** The answers a person gives to a stored item that differs: keep it, or replace it with the file's row. */
-export const StoredAnswer = StoredChoiceKind.pick(["keep", "replace"])
-/** One of the two `StoredAnswer` names. */
-export type StoredAnswer = typeof StoredAnswer.Type
-
-/** Whether a value the region holds under `storedChoice` is a keep-or-replace answer. */
-export const isStoredAnswer = S.is(StoredAnswer)
-
-// Read by any choice's value (`Problem.choices`), so keyed by text; each answer has its words.
-const storedWords: Readonly<Record<string, string>> = {
-  keep: "Keep the stored item",
-  replace: "Replace it with this row"
-} satisfies Record<StoredAnswer, string>
 
 /** The most fields a keep-or-replace button names; the row's question names every one (decision 2026-12-01). */
 const fieldsOnAButton = 3
@@ -241,7 +221,7 @@ export const reasonShown: {
 /**
  * What a row left out for a kept row offers, as the region takes it: the SKU the two share and the kept row as its
  * one rival. The button's words are the review's own for two rows with one SKU (`problemsOf`'s `ask`), which the
- * review no longer hands over once the row is left out; `reviewParity.test.ts` holds the two to the same words.
+ * review no longer hands over once the row is left out.
  *
  * @example leftOutOffer("row-4").rivals // some(["row-4"])
  */

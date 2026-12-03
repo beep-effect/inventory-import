@@ -137,11 +137,11 @@
     "packages/catalog/web/src/Draft/LeftOver.rules.ts": [2, 0, 0, 0],
     "packages/catalog/web/src/Draft/ReviewPressAct.rules.ts": [2, 0, 0, 0],
     "packages/catalog/web/src/Draft/StoredWaiting.rules.ts": [1, 0, 0, 0],
-    "packages/catalog/web/src/ImportReview.rules.ts": [2, 0, 0, 0],
+    "packages/catalog/web/src/Review/ImportReview.rules.ts": [2, 0, 0, 0],
     "packages/catalog/web/src/Import/Imports.atoms.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/ItemsPage.screen.tsx": [5, 0, 0, 0],
     "packages/catalog/web/src/LiveReview.atoms.ts": [4, 0, 0, 0],
-    "packages/catalog/web/src/MatchNotices.atoms.ts": [1, 0, 0, 0],
+    "packages/catalog/web/src/Review/MatchNotices.atoms.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/Match/MatchStep.screen.tsx": [1, 0, 0, 0],
     "packages/catalog/web/src/Notices/Notices.rules.ts": [3, 0, 0, 0],
     "packages/catalog/web/src/Reading/Reader.browser.ts": {
@@ -153,7 +153,10 @@
     "packages/catalog/web/src/ReviewDraft.atoms.ts": [4, 0, 0, 0],
     "packages/catalog/web/src/Upload/Upload.atoms.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/Upload/UploadStep.screen.tsx": [1, 0, 0, 0],
-    "packages/catalog/web/src/internal/WhyFlagged.tsx": [1, 0, 0, 0],
+    "packages/catalog/web/src/Review/WhyFlagged.rules.ts": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/catalog/web/src/internal/WhyFlagged.tsx"]
+    },
     "packages/catalog/web/test/Draft/Draft.state.test.ts": [2, 0, 0, 0],
     "packages/catalog/web/test/Draft/DraftModel.test.ts": [2, 0, 0, 0],
     "packages/catalog/web/test/Draft/KeptRows.test.ts": [4, 0, 0, 0],

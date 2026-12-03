@@ -293,7 +293,7 @@ sign-in secret into `.dev.vars` the first time).
   | --- | --- | --- |
   | Upload | `Upload/UploadStep.screen.tsx` | A .csv or .xlsx read in a worker and sent up in pieces, with progress and Cancel (the upload's atoms, `@inventory/catalog-web/Upload/Upload.atoms`); "Use items_messy.csv" (each sample its own button) and a download link; the open imports with Continue and Remove |
   | Match | `Match/MatchStep.screen.tsx` | Which file column fills which field, by heading, changed by hand; shown when a required field found no column. Review waits until every required field has a column and names the ones left |
-  | Review | `ReviewStep.screen.tsx`, `ImportReview.rules.ts` | The review region (`@inventory/review`, `packages/review`) on the rows: accept a proposal for a row or a group, pick one of two readings, type a value, keep one of two rows, leave a row out, undo and redo; the confirm button says what it will import |
+  | Review | `ReviewStep.screen.tsx`, `Review/ImportReview.rules.ts` | The review region (`@inventory/review`, `packages/review`) on the rows: accept a proposal for a row or a group, pick one of two readings, type a value, keep one of two rows, leave a row out, undo and redo; the confirm button says what it will import |
   | Result | `ResultStep.screen.tsx` | What the confirm did, counted from what is stored, the rows not imported downloadable with their reasons, and the take-back (a changed record is kept and named) |
 
   The server stages the file and runs the same pure `review` (`packages/catalog/domain/src/Review/Review.rules.ts`) at the confirm
@@ -569,7 +569,7 @@ says so (`elsewhere`): a tool's `.command.ts` is a command of the terminal, the 
 request carries. Three endings are refused with the one to write: `.store.ts` and `.gateway.ts` are `.port.ts`, and
 `.hooks.ts` is `.hook.ts`. The kinds `machine`, `controller` and `keys` are gone (decision 34 of
 explorations/module-taxonomy): a screen's state machine is `.state.ts` (`Upload/Upload.state.ts`), a controller's atoms
-`.atoms.ts` (`Upload/Upload.atoms.ts`) and its functions `.rules.ts` (`ImportReview.rules.ts`), a table of keys `.data.ts`
+`.atoms.ts` (`Upload/Upload.atoms.ts`) and its functions `.rules.ts` (`Review/ImportReview.rules.ts`), a table of keys `.data.ts`
 (`Catalog.data.ts`).
 
 **What a UI file holds.** In a UI layer (a slice's web package, the review kit, the client, the kit, the form package

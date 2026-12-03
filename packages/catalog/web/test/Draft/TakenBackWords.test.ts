@@ -35,6 +35,7 @@ import { DraftEvent } from "@inventory/catalog-web/Draft/Draft.state"
 import { takeBackSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
 import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { heldBackSentence } from "@inventory/catalog-web/Import/ImportWords.rules"
+import { takenPartsSentence } from "@inventory/catalog-web/Review/TakeBack.rules"
 import {
   acceptsWords,
   confirmHeldBack,
@@ -44,7 +45,6 @@ import {
   shownDecisions,
   takeBacksNamed
 } from "@inventory/catalog-web/ReviewDraft.atoms"
-import { takenPartsSentence } from "@inventory/catalog-web/TakeBack.rules"
 import { settle, testTime } from "@inventory/client/TestWorld"
 
 import { importNo, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"

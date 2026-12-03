@@ -2349,3 +2349,160 @@ Not seen on screen: "Preparing" with an estimate ("of about"), Cancel pressed mi
 result was not read), the file-not-kept line and "Stopped before it was saved", the sheet chooser of an .xlsx with
 several sheets, the "This file has no items" refusal, a German browser locale, and a build (the step's close looks at
 an upload in a build).
+
+## Pull request F
+
+### F1. Review rules, cell forms and match notices
+
+Paths in the next table are inside `packages/catalog/web`. A reader is a distinct source or test file with an import from the old file or its package key, counted on the base commit.
+
+| Before | After | Readers before |
+| --- | --- | ---: |
+| `src/internal/cellDrafts.ts` | `src/Review/CellDrafts.rules.ts`, `src/Review/values/DimensionsDraft.value.ts`, `src/Review/values/VendorDraft.value.ts` | 7 |
+| `src/Dimensions.form.ts` | `src/Review/Dimensions.form.ts` | 3 |
+| `src/ImportReview.rules.ts` | `src/Review/ImportReview.rules.ts`, `src/Review/ImportReview.data.ts`, `src/Review/values/StoredAnswer.value.ts` | 9 |
+| `src/MatchNotices.atoms.ts` | `src/Review/MatchNotices.atoms.ts` | 2 |
+| `src/TakeBack.rules.ts` | `src/Review/TakeBack.rules.ts` | 3 |
+| `src/Vendors.form.ts` | `src/Review/Vendors.form.ts`, `src/Review/Vendors.rules.ts` | 3 |
+| `src/internal/CellForms.tsx` | `src/Review/VendorsForm.component.tsx`, `src/Review/DimensionsForm.component.tsx`, `src/Review/CellFormActions.component.tsx`, `src/Review/CellForms.rules.ts` | 1 |
+| `src/internal/WhyFlagged.tsx` | `src/Review/WhyFlagged.component.tsx`, `src/Review/WhyFlagged.rules.ts` | 1 |
+| `test/CellFormsFocus.test.ts` | `test/Review/CellFormsFocus.test.ts` | 0 |
+| `test/Dimensions.form.test.ts` | `test/Review/Dimensions.form.test.ts` | 0 |
+| `test/ItemImport.test.ts` | `test/Review/ItemImport.test.ts` | 0 |
+| `test/ReviewRules.test.ts` | `test/Review/ReviewRules.test.ts` | 0 |
+| `test/Vendors.form.test.ts` | `test/Review/Vendors.form.test.ts` | 0 |
+| `test/reviewHonesty.test.ts` | `test/Review/reviewHonesty.test.ts` | 0 |
+| `test/reviewParity.test.ts` | `test/Review/reviewParity.test.ts` | 0 |
+
+The two exact package keys, `./CellDrafts` and `./ImportReview`, closed. All readers use existing patterns or relative imports. The two form definitions remain private. The two new tests in `test/Review/` cover draft defaults, popover actions, field errors and proposal wording. The fold tests already live under Review. The test of the review draft stays with its atoms for F4.
+
+The vendor rules also provide the count check used by the form. Each preceding vendor is a valid placeholder, so the import reader names the same line and box as before. Building those lines from the known index keeps the form’s three-line limit in one place and avoids importing the form from its own rules.
+
+### F1 ledgers
+
+Paths below start in `packages/catalog/web/`. A missing line counts as zero. The WhyFlagged display trims stay with the component. Its one fallback picks a label for a proposal and follows that function into the rules under the defaults split rule. The cell draft trims follow their rules. The old combined component had no trim, so its exact exemption was removed.
+
+| Law | Old file | New file with a line | Before | After |
+| --- | --- | --- | ---: | ---: |
+| block-files | `src/ImportReview.rules.ts` | — | 1 | 0 |
+| block-files | `src/internal/CellForms.tsx` | — | 1 | 0 |
+| block-files | `src/internal/WhyFlagged.tsx` | — | 1 | 0 |
+| block-files | `src/internal/cellDrafts.ts` | — | 1 | 0 |
+| comment-paths | `test/Dimensions.form.test.ts` | — | 1 | 0 |
+| comment-paths | `test/Vendors.form.test.ts` | — | 1 | 0 |
+| comment-paths | `test/reviewHonesty.test.ts` | — | 1 | 0 |
+| comment-paths | `test/reviewParity.test.ts` | — | 2 | 0 |
+| module-folders | `src/Dimensions.form.ts` | — | 1 | 0 |
+| module-folders | `src/ImportReview.rules.ts` | — | 1 | 0 |
+| module-folders | `src/MatchNotices.atoms.ts` | — | 1 | 0 |
+| module-folders | `src/TakeBack.rules.ts` | — | 1 | 0 |
+| module-folders | `src/Vendors.form.ts` | — | 1 | 0 |
+| module-folders | `test/CellFormsFocus.test.ts` | — | 1 | 0 |
+| module-folders | `test/Dimensions.form.test.ts` | — | 1 | 0 |
+| module-folders | `test/ItemImport.test.ts` | — | 1 | 0 |
+| module-folders | `test/ReviewRules.test.ts` | — | 1 | 0 |
+| module-folders | `test/Vendors.form.test.ts` | — | 1 | 0 |
+| module-folders | `test/reviewHonesty.test.ts` | — | 1 | 0 |
+| module-folders | `test/reviewParity.test.ts` | — | 1 | 0 |
+| pattern-keys | `src/ImportReview.rules.ts` | — | 1 | 0 |
+| pattern-keys | `src/internal/cellDrafts.ts` | — | 1 | 0 |
+| props-types | `src/internal/CellForms.tsx` | — | 2 | 0 |
+| props-types | `src/internal/WhyFlagged.tsx` | — | 1 | 0 |
+| provenance | `src/ImportReview.rules.ts` | `src/Review/ImportReview.rules.ts` | 3 | 3 |
+| provenance | `test/CellFormsFocus.test.ts` | `test/Review/CellFormsFocus.test.ts` | 1 | 1 |
+| provenance | `test/Dimensions.form.test.ts` | — | 1 | 0 |
+| provenance | `test/Vendors.form.test.ts` | — | 1 | 0 |
+| test-asserts | `test/ItemImport.test.ts` | `test/Review/ItemImport.test.ts` | 15 | 15 |
+| test-asserts | `test/ReviewRules.test.ts` | `test/Review/ReviewRules.test.ts` | 7 | 7 |
+| test-asserts | `test/Vendors.form.test.ts` | `test/Review/Vendors.form.test.ts` | 1 | 1 |
+| test-asserts | `test/reviewHonesty.test.ts` | `test/Review/reviewHonesty.test.ts` | 4 | 4 |
+| test-asserts | `test/reviewParity.test.ts` | `test/Review/reviewParity.test.ts` | 1 | 1 |
+| unchecked | `src/internal/cellDrafts.ts` | `src/Review/CellDrafts.rules.ts` | 1 | 1 |
+| words | `src/ImportReview.rules.ts` | — | 1 | 0 |
+| words | `src/Vendors.form.ts` | — | 3 | 0 |
+| words | `src/internal/CellForms.tsx` | — | 1 | 0 |
+| words | `src/internal/WhyFlagged.tsx` | — | 1 | 0 |
+| defaults-baseline | `src/ImportReview.rules.ts` | `src/Review/ImportReview.rules.ts` | [2, 0, 0, 0] | [2, 0, 0, 0] |
+| defaults-baseline | `src/MatchNotices.atoms.ts` | `src/Review/MatchNotices.atoms.ts` | [1, 0, 0, 0] | [1, 0, 0, 0] |
+| defaults-baseline | `src/internal/WhyFlagged.tsx` | `src/Review/WhyFlagged.rules.ts` | [1, 0, 0, 0] | [1, 0, 0, 0] |
+
+### F1 checks
+
+Changing the default unit from cm to in failed the draft defaults test. Replacing the Keep label failed all three keep-or-replace button tests. Changing the shared Save label, ignoring a field error’s message and replacing the word “empty” each failed its own popover test. Changing the match notice key, writing width in the length field, withholding a vendor name and reducing the number of named take-back rows each failed a test. The focused tests passed after restoring these changes.
+
+Fallow found no import cycles. The production identity check passed before and after. This part had no browser walk, deployment or live import. The existing fold files, lazy imports, screen prefetch and two import-time atom modules stay in place. F2 owns the Review screen split, F3 the Result screen and F4 the draft and live-review atoms.
+
+### F1 production chunks
+
+Both builds emitted 57 browser and 11 Worker JavaScript files. All sizes below are kB before gzip as Vite reported them. The four lazy modules still have separate browser chunks.
+
+| Environment | Chunk | Before | After |
+| --- | --- | ---: | ---: |
+| Browser | `ActivityPage.screen` | 6.62 | 6.62 |
+| Browser | `Catalog.data` | 11.12 | 11.12 |
+| Browser | `CatalogForms.runtime` | 3.09 | 3.09 |
+| Browser | `ColumnMatch.hook` | 1.61 | 1.61 |
+| Browser | `Csv` | 38.69 | 38.69 |
+| Browser | `Csv.rules` | 27.05 | 27.05 |
+| Browser | `Drawn.rules` | 0.34 | 0.34 |
+| Browser | `HeldCsv.rules` | 0.17 | 0.17 |
+| Browser | `ImportPage.screen` | 82.06 | 82.06 |
+| Browser | `ImportView.atoms` | 42.59 | 42.58 |
+| Browser | `ImportWords.data` | 0.20 | 0.20 |
+| Browser | `ItemsPage.screen` | 51.45 | 51.44 |
+| Browser | `ListTable.component` | 5.26 | 5.26 |
+| Browser | `MatchStep.screen` | 3.38 | 3.38 |
+| Browser | `NotImported.rules` | 0.46 | 0.46 |
+| Browser | `NotSet.component` | 0.15 | 0.15 |
+| Browser | `Optimistic.rules` | 104.36 | 104.37 |
+| Browser | `Otlp.layer` | 15.91 | 15.91 |
+| Browser | `PageHeader.component` | 1.49 | 1.49 |
+| Browser | `PastImports.component` | 3.58 | 3.58 |
+| Browser | `PeoplePage.screen` | 8.62 | 8.62 |
+| Browser | `PhoneDrawer.component` | 31.51 | 31.51 |
+| Browser | `ProposedValue.component` | 4.24 | 4.24 |
+| Browser | `Reader.main` | 245.99 | 245.99 |
+| Browser | `ResultStep.screen` | 10.05 | 10.05 |
+| Browser | `ReviewDraft.atoms` | 48.54 | 48.53 |
+| Browser | `ReviewStep.screen` | 259.13 | 259.11 |
+| Browser | `ReviewStepSkeleton.component` | 1.83 | 1.83 |
+| Browser | `SavedProgress.atoms` | 2.18 | 2.18 |
+| Browser | `SessionDecode.rules` | 0.14 | 0.14 |
+| Browser | `SheetLayout.rules` | 13.60 | 13.60 |
+| Browser | `StatusPill.component` | 5.51 | 5.51 |
+| Browser | `TablePageSkeleton.component` | 0.55 | 0.55 |
+| Browser | `TableSkeleton.component` | 7.40 | 7.40 |
+| Browser | `Views.component` | 0.41 | 0.41 |
+| Browser | `Workspace.component` | 18.71 | 18.71 |
+| Browser | `Xlsx.rules` | 108.11 | 108.11 |
+| Browser | `alert-dialog` | 4.56 | 4.56 |
+| Browser | `badge` | 1.61 | 1.61 |
+| Browser | `browserClient` | 40.66 | 40.66 |
+| Browser | `calendar` | 71.96 | 71.96 |
+| Browser | `data-table` | 31.97 | 31.97 |
+| Browser | `data-table-date-filter` | 2.88 | 2.88 |
+| Browser | `data-table-filter-menu` | 13.67 | 13.67 |
+| Browser | `data-table-records` | 2.13 | 2.13 |
+| Browser | `data-table-slider-filter` | 15.76 | 15.77 |
+| Browser | `data-table-sort-menu` | 5.98 | 5.98 |
+| Browser | `data-table-toolbar` | 9.87 | 9.87 |
+| Browser | `data-table-view-options` | 33.08 | 33.09 |
+| Browser | `dialog` | 2.49 | 2.49 |
+| Browser | `dropdown-menu` | 32.01 | 32.01 |
+| Browser | `index` | 1,415.73 | 1,415.69 |
+| Browser | `itemText` | 1.52 | 1.52 |
+| Browser | `progress` | 2.19 | 2.19 |
+| Browser | `rotate-ccw-clock` | 0.29 | 0.29 |
+| Browser | `sortable` | 56.50 | 56.50 |
+| Browser | `sparkles` | 0.54 | 0.54 |
+| Worker | `bun-sqlite-dialect-C1xgdqho` | 3.15 | 3.15 |
+| Worker | `compiled-query` | 0.44 | 0.44 |
+| Worker | `d1-sqlite-dialect-CFQyWgtB` | 5.26 | 5.26 |
+| Worker | `dist` | 15.65 | 15.65 |
+| Worker | `dist (second)` | 228.43 | 228.43 |
+| Worker | `factory` | 290.28 | 290.28 |
+| Worker | `index` | 6,322.46 | 6,322.46 |
+| Worker | `kysely-adapter` | 0.08 | 0.08 |
+| Worker | `node-sqlite-dialect` | 3.14 | 3.14 |
+| Worker | `sqlite-adapter` | 2.13 | 2.13 |
+| Worker | `sqlite-introspector-DeY-XxNH` | 281.43 | 281.43 |

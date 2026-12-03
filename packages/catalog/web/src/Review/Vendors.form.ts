@@ -17,12 +17,13 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { Read, readVendors } from "@inventory/catalog-domain/Review/CellReading.rules"
 import type { Across } from "@inventory/form/Form.rules"
 import { across } from "@inventory/form/Form.rules"
 
-import { catalogForms } from "./Catalog/CatalogForms.runtime.ts"
-import { VendorDraft, emptyVendor, vendorsCell } from "./internal/cellDrafts.ts"
+import { catalogForms } from "../Catalog/CatalogForms.runtime.ts"
+import { vendorsCell } from "./CellDrafts.rules.ts"
+import { boxSentence, countSentence, nameSentence } from "./Vendors.rules.ts"
+import { VendorDraft, emptyVendor } from "./values/VendorDraft.value.ts"
 
 /** The most vendor lines the popover offers: an item has at most three vendors (`ItemFields`). */
 export const maxVendors = 3
@@ -50,44 +51,11 @@ export declare namespace VendorsForm {
 /** What the vendors popover holds as typed. */
 export type VendorsValues = VendorsForm.Encoded
 
-/** The reader's sentence for the cell these lines write, or none when it reads. */
-const sentenceOf = (lines: ReadonlyArray<VendorDraft.Encoded>): O.Option<string> =>
-  Read.$match({ ok: () => O.none<string>(), bad: ({ message }) => O.some(message) })(readVendors(vendorsCell(lines)))
-
-/** A line that reads: what stands before a line and beside a box, so the reader's sentence is about that box. */
-const readingLine: VendorDraft.Encoded = VendorDraft.make({ name: "Reading", cost: "1" })
-
-/** One line of the popover and its place among the lines, from 0. */
-interface Placed {
-  readonly at: number
-  readonly line: VendorDraft.Encoded
-}
-
-/** The reader's sentence for one line, set in its place after lines that read. */
-const placedSentence = ({ at, line }: Placed): O.Option<string> =>
-  sentenceOf(A.append(A.take(A.replicate(readingLine, maxVendors), at), line))
-
-/** What the reader says of a line's name: "Vendor 2 has no name.", or nothing. */
-const nameSentence = ({ at, line }: Placed): O.Option<string> =>
-  placedSentence({ at, line: { ...readingLine, name: line.name } })
-
-/**
- * What the reader says of a line's cost or lead time, read with the line's own name. A line with no name is said
- * once, on its name: a sentence the box would share with the name is the name's.
- */
-const boxSentence =
-  (key: "cost" | "lead") =>
-  ({ at, line }: Placed): O.Option<string> =>
-    O.filter(
-      placedSentence({ at, line: { ...readingLine, name: line.name, [key]: line[key] } }),
-      (sentence) => !O.contains(nameSentence({ at, line }), sentence)
-    )
-
 /** A rule of the line at `at`, said on its box (`vendors[1].cost`) while that line is in the popover. */
 const lineRule = (rule: {
   readonly at: number
   readonly box: "name" | "cost" | "lead"
-  readonly said: (placed: Placed) => O.Option<string>
+  readonly said: typeof nameSentence
 }): Across<VendorsValues> =>
   across<VendorsValues>()(`vendors[${rule.at}].${rule.box}`, (values) =>
     O.flatMap(A.get(values.vendors, rule.at), (line) => rule.said({ at: rule.at, line }))
@@ -106,7 +74,7 @@ export const vendorsAcross: ReadonlyArray<Across<VendorsValues>> = [
       lineRule({ at, box: "lead", said: boxSentence("lead") })
     ]
   ),
-  across<VendorsValues>()("vendors", (values) => sentenceOf(A.map(values.vendors, () => readingLine)))
+  across<VendorsValues>()("vendors", (values) => countSentence(values.vendors))
 ]
 
 /** The vendors popover's form: its submit gives the cell's JSON, which the popover's `save` writes. */

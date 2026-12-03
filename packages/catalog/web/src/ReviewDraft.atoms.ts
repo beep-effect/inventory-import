@@ -100,7 +100,7 @@ import { importTableOf, importViewOf, importViewShownOf } from "./Import/ImportV
 import { viewWith } from "./Import/ImportView.rules.ts"
 import { importReviewOf } from "./Import/Imports.atoms.ts"
 import { changeView, putConfirmed } from "./Import/Imports.runtime.ts"
-import { toRegionDecisions, toServerDecisions } from "./ImportReview.rules.ts"
+import { toRegionDecisions, toServerDecisions } from "./Review/ImportReview.rules.ts"
 
 // The region and its atom share the exact state object. Keep its wire codec but preserve decoded identity in make.
 const HeldReviewState = ReviewState.pipe(

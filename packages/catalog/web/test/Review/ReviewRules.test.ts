@@ -23,8 +23,8 @@ import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value
 import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 
-import { cost, digits } from "./support/cost.ts"
-import { stage, textFile } from "./support/files.ts"
+import { cost, digits } from "../support/cost.ts"
+import { stage, textFile } from "../support/files.ts"
 
 const head =
   "sku,name,description,category,uom,unit_cost,quantity_on_hand,reorder_point,is_active,lot_tracked,tags,first_received_on,discontinued_on,dimensions,vendors"

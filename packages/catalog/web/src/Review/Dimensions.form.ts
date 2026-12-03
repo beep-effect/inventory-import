@@ -18,9 +18,9 @@ import { Read, readDimensions } from "@inventory/catalog-domain/Review/CellReadi
 import { fieldCodec } from "@inventory/form/Form.rules"
 import { stringify } from "@inventory/ui/Json.rules"
 
-import { catalogForms } from "./Catalog/CatalogForms.runtime.ts"
-import type { DimensionsDraft } from "./internal/cellDrafts.ts"
-import { dimensionsCell } from "./internal/cellDrafts.ts"
+import { catalogForms } from "../Catalog/CatalogForms.runtime.ts"
+import { dimensionsCell } from "./CellDrafts.rules.ts"
+import type { DimensionsDraft } from "./values/DimensionsDraft.value.ts"
 
 /** Dimensions as the cell's JSON text: what Save writes once every box reads. */
 export const dimensionsText = (sizes: Dimensions): string =>
