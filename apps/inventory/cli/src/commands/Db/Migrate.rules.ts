@@ -62,7 +62,9 @@ const quoted = (text: string) => `'${Str.replaceAll("'", "''")(text)}'`
  * The statement that adds to the local ledger, beside each re-housed migration's row under its flat name, a row under
  * its folder's path with the same applied time, and gives back each row it added. Run before wrangler applies
  * anything, it keeps a database made before the re-housing from running 0001 again, and leaves its flat rows in place,
- * so a checkout from before the re-housing still finds each applied (wrangler passes over a row that names no file).
+ * so for a ledger migrated through all fourteen flat files a checkout from before the re-housing still finds each
+ * applied (wrangler passes over a row that names no file). A migration applied later under its folder only gets no
+ * flat row, and that checkout would run it again: open, in goals/drizzle's step 2 history.
  * One statement, so all of it or none is written. It adds a row only where the flat one is there and the folder's is
  * not, so a half-done ledger is completed and a second run adds nothing.
  *

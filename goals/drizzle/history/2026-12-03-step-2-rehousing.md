@@ -26,8 +26,8 @@ from: goals/drizzle
   - `db migrate` first runs one statement through wrangler (`ledgerFolderRows`, from a fixed list in
     `Migrate.rules.ts`) that adds a `d1_migrations` row under each re-housed migration's folder path beside its row
     under the flat name, with that row's `applied_at`, where the folder's row is not there yet (`INSERT … SELECT`
-    over a `VALUES` pair list, `RETURNING name`). It renames nothing, so the configuration from before the
-    re-housing still finds each applied. A database with no ledger yet answers "no such table: d1_migrations", read
+    over a `VALUES` pair list, `RETURNING name`). It renames nothing, so for a ledger migrated through all fourteen
+    flat files the configuration from before the re-housing still finds each applied. A database with no ledger yet answers "no such table: d1_migrations", read
     as nothing to add; any other refusal stops the command before anything is applied. A half-done ledger is
     completed, and a second run adds nothing. Written in the existing `effect/cli` command. As first built it
     renamed the rows instead; see "Revised" below.
@@ -56,7 +56,9 @@ from: goals/drizzle
     applied times, nothing applied, a row of `verification` kept, and then `wrangler d1 migrations list` with the old
     configuration and with the new one both saying "No migrations to apply"); on that database with five folder rows
     already (nine added, both configurations see nothing to apply); on one the earlier build's rename left (nothing
-    added or applied); and a second run of each (nothing added or applied). The app's vitest `slow` project
+    added or applied); on a flat ledger behind the fourteen, made with only 0001 to 0012 (twelve folder rows added,
+    0013 and 0014 applied under their folders only, and the old configuration with all fourteen flat files then
+    lists those two as not applied: the open case below, pinned); and a second run of each (nothing added or applied). The app's vitest `slow` project
     now includes `cli/test/**/*.slow.test.ts`.
   - Fast tests: the folder rows' statement, its reading of wrangler's answer, the order of runs, a refused statement, the
     fixed list against the folders on disk; `auth schema` on folders, a loose file ignored; `D1Test` on a folder
@@ -78,9 +80,14 @@ from: goals/drizzle
 - **`bun run dev`'s own database** (Alchemy local) was not started against the folders by hand. The stack slow test
   (`test/stack/Stack.slow.test.ts`), which deploys the app's stack on Alchemy's local providers from the folders and
   imports through it, passed (7 of 7, 179 s).
-- **A database made fresh after the re-housing, or renamed by the earlier build,** holds folder rows only, so a
-  checkout from before the re-housing would still run 0001 again there. The statement adds folder rows beside flat
-  ones, as decided, and never flat rows beside folder ones; the renamed case is tested to add nothing.
+- **Going back works only for a ledger migrated through all fourteen flat files before the re-housing.** A
+  migration applied under its folder only has no flat row, so a checkout from before the re-housing runs it again:
+  every migration of a database made fresh after the re-housing or renamed by the earlier build, and the ones a
+  ledger from before the re-housing had not reached. A review probed the last with the real wrangler: a flat ledger
+  through 0012, then `db migrate`, then the flat configuration with all fourteen files listed 0013 and 0014 as not
+  applied, and its `migrations apply` failed on `duplicate column name: generation`. The slow test now pins that
+  case. The statement adds folder rows beside flat ones, as decided, and never flat rows beside folder ones; adding
+  a flat row beside each of the fourteen folder rows that has none would close all three cases. That is Benjamin's.
 - **The old configuration seeing nothing after `db migrate`** was read with `wrangler d1 migrations list`, not by
   checking out a commit from before the re-housing and running its `db migrate`.
 - `packages/catalog/host/src/HeldItems.adapter.ts` names `0011_item_rows.sql` in a comment; left, as a host file
@@ -95,8 +102,10 @@ Benjamin answered two questions by dialog after the first build.
 - **The local ledger**: the first build's rename went one way. Once `db migrate` had renamed a local plain-Vite
   ledger, a checkout from before the re-housing (main before this merges, or a branch not rebased onto it) matched
   wrangler's ledger by name, saw `0001_init.sql` as not applied, failed on `table "user" already exists`, and its
-  `db migrate` printed the hint to run `bun run db:reset`, which would delete the local data. He chose "Add rows,
-  both ways work", against the build (the one-way rename was the agent's as-built state)
+  `db migrate` printed the hint to run `bun run db:reset`, which would delete the local data. He was asked "`db migrate`'s rename of the local ledger is one-way: after it, a
+  checkout from before step 2 re-runs 0001 and fails, and its `db:reset` hint would delete local data. What should
+  `db migrate` do?", with the rename as built offered as "Keep the one-way rename", and chose "Add rows, both ways
+  work", against what was built
   ([decision](../../../explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-folder-rows-beside-the-flat-ones.md),
   superseding [the rename](../../../explorations/ideal-architecture/decisions/2026-12-03-db-migrate-renames-the-local-ledgers-rows.md)).
   `ledgerRename` became `ledgerFolderRows`, `renamedRows` and `renamedSentence` became `addedRows` and

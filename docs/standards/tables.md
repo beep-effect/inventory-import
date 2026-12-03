@@ -167,9 +167,12 @@ one commit, so Alchemy's hash of each is unchanged and nothing runs again; the b
 fourteenth folder
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-fourteen-migrations-are-rehoused-byte-for-byte.md)).
 Before it applies anything, `db migrate` adds to a local `d1_migrations` ledger a row under each new path beside the
-flat row it finds, with that row's applied time, and renames nothing, so local data is kept and a checkout from
-before the re-housing still finds each applied under its flat name: wrangler passes over a row that names no file.
-One statement adds them all or none; a half-done ledger is completed, and a second run adds nothing
+flat row it finds, with that row's applied time, and renames nothing, so local data is kept. For a ledger migrated
+through all fourteen flat files before the re-housing, a checkout from before it still finds each applied under its
+flat name: wrangler passes over a row that names no file. A migration applied under its folder only (on a fresh
+ledger, on one the earlier build renamed, or one a ledger behind the fourteen had not reached) has no flat row, and
+that checkout runs it again; that case is open. One statement adds them all or none; a half-done ledger is
+completed, and a second run adds nothing
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-folder-rows-beside-the-flat-ones.md)).
 
 Check: built in step 2. `apps/inventory/test/stack/MigrationsRehoused.slow.test.ts` reads each folder's hash with
@@ -178,8 +181,9 @@ the installed `@alchemy.run/sql` and finds the flat file's, then migrates a data
 each applied row keeps its id, hash and time under its folder's name, nothing runs twice, and a second run changes
 nothing. `apps/inventory/cli/test/MigrateLedger.slow.test.ts` runs `db migrate` with the real wrangler on a fresh
 database, on one wrangler made from the flat files (after it, the configuration from before the re-housing and the one
-after both find nothing to apply), on a half-done ledger, on one the earlier build of step 2 renamed, and a second
-time.
+after both find nothing to apply), on a half-done ledger, on one the earlier build of step 2 renamed, on a flat
+ledger behind the fourteen (the open case: the last two are applied under their folders only, and the configuration
+from before still lists them), and a second time.
 
 ### TB-14. A rebuild is written by hand, on migration 0008's pattern
 

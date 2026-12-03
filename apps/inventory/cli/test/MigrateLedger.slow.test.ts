@@ -4,7 +4,9 @@
  * re-housing it adds a row under each folder's path beside each flat row, with its applied time, applies nothing and
  * keeps the rows the database held, and after it the configuration from before the re-housing and the one after both
  * find nothing to apply; on a ledger with some folder rows already it adds the rest; on a ledger the earlier build of
- * this step renamed it adds nothing; and a second run adds and applies nothing. Each case runs on a copy of the app's wrangler
+ * this step renamed it adds nothing; and a second run adds and applies nothing. On a flat ledger behind the fourteen
+ * (twelve applied) it adds folder rows for the twelve and applies the last two under their folders only, so the
+ * configuration from before the re-housing still sees those two as not applied: a hole left open for Benjamin. Each case runs on a copy of the app's wrangler
  * configuration, migrations and seeds in a folder of its own, with a database folder of its own
  * (`INVENTORY_LOCAL_STATE`), so the app's own `.wrangler` and `.dev.vars` are never touched. The flat database is
  * made as the commit before the re-housing made it: the same configuration without `migrations_pattern`, and each
@@ -95,8 +97,11 @@ const nowTree = (files: Effect.Success<typeof appFiles>): Tree =>
     ...files.seeds
   ])
 
-/** The app as the commit before the re-housing had it: no `migrations_pattern`, and each migration a flat file. */
-const flatTree = (files: Effect.Success<typeof appFiles>): Tree =>
+/**
+ * The app as a commit before the re-housing had it: no `migrations_pattern`, and each migration a flat file, the first
+ * `through` of them (all fourteen unless said).
+ */
+const flatTree = (input: { readonly files: Effect.Success<typeof appFiles>; readonly through?: number }): Tree =>
   R.fromEntries([
     [
       "wrangler.jsonc",
@@ -105,12 +110,15 @@ const flatTree = (files: Effect.Success<typeof appFiles>): Tree =>
         '"migrations_dir": "migrations"'
       )(
         A.join(
-          A.filter(Str.split("\n")(files.wranglerConfig), (line) => !Str.includes('"migrations_pattern"')(line)),
+          A.filter(Str.split("\n")(input.files.wranglerConfig), (line) => !Str.includes('"migrations_pattern"')(line)),
           "\n"
         )
       )
     ],
-    ...A.map(files.migrations, ([folder, sql]) => [`migrations/${flatName(folder)}`, sql] as const)
+    ...A.map(
+      A.take(input.files.migrations, input.through ?? rehousedFolders.length),
+      ([folder, sql]) => [`migrations/${flatName(folder)}`, sql] as const
+    )
   ])
 
 /** The App service on a folder of its own holding `tree`, which runs the installed wrangler. */
@@ -237,7 +245,7 @@ const flatDatabase = Effect.fnUntraced(function* (): Effect.fn.Return<
   Scope.Scope | NodeServices.NodeServices
 > {
   const { files, wrangler, state, now } = yield* started()
-  const flat = yield* appIn({ tree: flatTree(files), wrangler })
+  const flat = yield* appIn({ tree: flatTree({ files }), wrangler })
   const onFlat = wranglerOn({ app: flat, wrangler, state })
   const onNow = wranglerOn({ app: now, wrangler, state })
   yield* onFlat(["migrations", "apply"])
@@ -348,6 +356,37 @@ describe("db migrate on a real local database", () => {
         expect(second.out).toEqual([appliedSentence(0), seededSentence])
         const again = yield* ledger(onNow)
         expect(again).toEqual(after)
+      },
+      Effect.scoped,
+      built(NodeServices.layer)
+    ),
+    240_000
+  )
+
+  it.live(
+    "on a flat ledger behind the fourteen, adds folder rows for the applied ones only and applies the rest under " +
+      "their folders alone, so the configuration from before the re-housing would run those again (open: Benjamin's)",
+    Effect.fnUntraced(
+      function* (): Effect.fn.Return<void, never, Scope.Scope | NodeServices.NodeServices> {
+        const { files, wrangler, state, now } = yield* started()
+        const behind = yield* appIn({ tree: flatTree({ files, through: 12 }), wrangler })
+        const flat = yield* appIn({ tree: flatTree({ files }), wrangler })
+        yield* wranglerOn({ app: behind, wrangler, state })(["migrations", "apply"])
+
+        const first = yield* migrated({ app: now, state })
+        expect(first.out).toEqual([addedSentence(12), appliedSentence(2), seededSentence, secretSentence])
+        expect(first.result).toEqual(Result.succeed(undefined))
+        const after = yield* ledger(wranglerOn({ app: now, wrangler, state }))
+        expect(A.map(after, (row) => row.name)).toEqual([
+          ...A.map(A.take(rehousedFolders, 12), flatName),
+          ...folderPaths
+        ])
+
+        const listed = yield* wranglerOn({ app: flat, wrangler, state })(["migrations", "list"])
+        expect(Str.includes("No migrations to apply")(listed)).toBe(false)
+        expect(A.filter(rehousedFolders, (folder) => Str.includes(flatName(folder))(listed))).toEqual(
+          A.drop(rehousedFolders, 12)
+        )
       },
       Effect.scoped,
       built(NodeServices.layer)

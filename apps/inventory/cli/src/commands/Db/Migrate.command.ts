@@ -71,7 +71,8 @@ export const migrate = Effect.fn("db.migrate")(function* (): Effect.fn.Return<
 
   // A database made before the re-housing has its applied migrations under their flat names: a row under each folder's
   // path is added beside each first, so wrangler finds each applied under its folder and runs none again. The flat rows
-  // stay, so a checkout from before the re-housing finds each applied too. Its rows and data are kept.
+  // stay, so a checkout from before the re-housing finds each it applied too (not those applied after, under their
+  // folders only). Its rows and data are kept.
   const folderRows = yield* wranglerRun(["execute", "--json", "--command", ledgerFolderRows])
   const added = addedRows(folderRows.stdout)
   if (O.isNone(added)) return yield* refused(folderRows)
