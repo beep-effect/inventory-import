@@ -203,7 +203,8 @@ export const Thread: S.Codec<Thread, Thread.Encoded> = $I.annotate(
   { description: "A note and the notes that answer it" }
 )
 
-// 6. A check that takes an annotation record. Names: const, annotation = 2.
+// 6. A check takes a plain record and no name: Effect gives a check's identifier to every schema that ends with it,
+//    so the schema is what is named (`ShelfCode`, above). Names: const = 1.
 
 /**
  * A count is never below zero.
@@ -212,7 +213,7 @@ export const Thread: S.Codec<Thread, Thread.Encoded> = $I.annotate(
  */
 export const notNegative = S.makeFilter(
   (n: number) => n >= 0,
-  $I.named("NotNegative", { description: "A count is never below zero", expected: "a count of zero or more" })
+  { description: "A count is never below zero", expected: "a count of zero or more" }
 )
 
 /**
@@ -222,7 +223,7 @@ export const notNegative = S.makeFilter(
  */
 export const shelfCodeForm = S.isPattern(
   /^[A-Z]{3}-\d+$/,
-  $I.named("ShelfCodeForm", { description: "Three capitals, a hyphen and digits" })
+  { description: "Three capitals, a hyphen and digits" }
 )
 
 /**

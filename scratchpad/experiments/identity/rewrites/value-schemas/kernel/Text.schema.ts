@@ -84,9 +84,7 @@ const isBetweenMoments = S.makeIsBetween({ order: DateTime.Order })
 export const Instant = S.DateTimeUtcFromString.check(
   isBetweenMoments(
     { minimum: earliest, maximum: latest },
-    $I.named("InstantYear", {
-      description: "Between 0000-01-01 and 9999-12-31 in UTC, where ISO text sorts as time"
-    })
+    { description: "Between 0000-01-01 and 9999-12-31 in UTC, where ISO text sorts as time" }
   )
 ).pipe(
   $I.annotate("Instant", { description: "A moment the server recorded, as an ISO 8601 instant in UTC" }),

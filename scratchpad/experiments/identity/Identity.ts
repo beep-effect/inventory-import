@@ -14,117 +14,147 @@
  * class Count extends S.Class<Count, Brand>($I.id("Count"))(fields, { description }) {}
  * class Clock extends Context.Service<Clock, ClockShape>()($I.id("Clock")) {}
  *
- * // annotate: in a plain schema's pipe
+ * // annotate: a plain schema, last in its pipe
  * const Role = LiteralKit(["admin", "viewer"]).pipe($I.annotate("Role", { description }))
  *
- * // named: where a record is taken
- * const even = S.makeFilter(isEven, $I.named("Even", { description }))
+ * // named: the record of a model's block, and of a schema's wire side
  * class Counted extends Domain.Event("Counted", fields, $I.named("Counted", { description })) {}
  * ```
  *
- * What it leaves to the identity law, which reads the literal at each call: that the name equals the class, const,
- * tag or block it names, that a name is given once in a package, that the package name equals `package.json`, and
- * that an `S.Class` or `S.TaggedError` record has a description.
+ * A check (`S.makeFilter`, `S.isPattern`) takes a plain `{ description }` and no name: Effect gives a check's
+ * identifier to every schema that ends with it, so the schema is what is named.
+ *
+ * What it leaves to the identity law, which reads the literal at each call: that a name ends with the name of the
+ * class, const or block it names, that a name is given once in a package, that the package name equals
+ * `package.json`, that `annotate` is the last naming step of its pipe, and that an `S.Class` or `S.TaggedError`
+ * record has a description.
  *
  * @packageDocumentation
  */
-import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import type * as S from "effect/Schema"
-import * as Str from "effect/String"
 
-type Lower =
-  | "a"
-  | "b"
-  | "c"
-  | "d"
-  | "e"
-  | "f"
-  | "g"
-  | "h"
-  | "i"
-  | "j"
-  | "k"
-  | "l"
-  | "m"
-  | "n"
-  | "o"
-  | "p"
-  | "q"
-  | "r"
-  | "s"
-  | "t"
-  | "u"
-  | "v"
-  | "w"
-  | "x"
-  | "y"
-  | "z"
+type Upper =
+  | "A"
+  | "B"
+  | "C"
+  | "D"
+  | "E"
+  | "F"
+  | "G"
+  | "H"
+  | "I"
+  | "J"
+  | "K"
+  | "L"
+  | "M"
+  | "N"
+  | "O"
+  | "P"
+  | "Q"
+  | "R"
+  | "S"
+  | "T"
+  | "U"
+  | "V"
+  | "W"
+  | "X"
+  | "Y"
+  | "Z"
+type Lower = Lowercase<Upper>
 type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
-type NpmCharacter = Lower | Digit | "-" | "." | "_" | "~"
 
-type AllNpm<Text extends string> = Text extends ""
+type AllOf<Text extends string, Allowed extends string> = Text extends ""
   ? true
   : Text extends `${infer First}${infer Rest}`
-    ? First extends NpmCharacter
-      ? AllNpm<Rest>
+    ? First extends Allowed
+      ? AllOf<Rest, Allowed>
       : false
+    : false
+
+// `true` when `T` is a union of two members or more.
+type IsUnion<T, U = T> = T extends unknown ? ([U] extends [T] ? false : true) : never
+
+// `true` when `T` is `string` or a template with a hole (`${string}Id`): a record keyed by it has an index signature,
+// so the empty record fits it, which no record keyed by a written literal allows.
+type IsPattern<T extends string> = {} extends Record<T, 1> ? true : false
+
+// `true` past 214 characters: one character a step, stopping at the 215th, so a very long text is refused for its
+// length before the walk over its characters could reach the compiler's depth limit.
+type LongerThan214<Text extends string, Count extends ReadonlyArray<unknown> = []> = Count["length"] extends 215
+  ? true
+  : Text extends `${string}${infer Rest}`
+    ? LongerThan214<Rest, readonly [...Count, unknown]>
     : false
 
 type NpmPart<Text extends string> = Text extends ""
   ? false
   : Text extends `.${string}` | `_${string}`
     ? false
-    : AllNpm<Text>
+    : AllOf<Text, Lower | Digit | "-" | "." | "_">
 
 /**
  * Why a package name is refused, as the text the compiler prints, or `never` when it is an npm name: `@scope/name`
- * or `name`, in small letters, digits and `- . _ ~`. The identity law compares the literal with `package.json`; the
- * type only refuses what could never be one.
+ * or `name`, one literal of at most 214 characters, in small letters, digits and `- . _`. The identity law compares
+ * the literal with `package.json`; the type only refuses what could never be one.
  *
  * @category models
  */
-export type PackageNameProblem<P extends string> = string extends P
-  ? "identity: the package name is a string literal"
-  : P extends `@${infer Scope}/${infer Rest}`
-    ? NpmPart<Scope> extends true
-      ? NpmPart<Rest> extends true
+export type PackageNameProblem<P extends string> = [IsPattern<P>] extends [true]
+  ? "identity: the package name is written whole as a literal"
+  : true extends IsUnion<P>
+    ? "identity: the package name is one literal, not a union of several"
+    : LongerThan214<P> extends true
+      ? "identity: npm allows at most 214 characters in a package name"
+      : P extends `@${infer Scope}/${infer Rest}`
+        ? NpmPart<Scope> extends true
+          ? NpmPart<Rest> extends true
+            ? never
+            : "identity: the part after the scope is not an npm name (small letters, digits, - . _, no further /)"
+          : "identity: the scope is not an npm name"
+        : NpmPart<P> extends true
+          ? never
+          : "identity: not an npm package name (small letters, digits, - . _; a scope is @scope/name)"
+
+/**
+ * Why a name is refused, as the text the compiler prints, or `never` when it may name a declaration: one string
+ * literal, an ASCII capital and then ASCII letters and digits. That one shape keeps out everything that breaks a
+ * reader of a name: white space of every kind in a log line, `#` and `:` in an OpenAPI component name, `/` and `~`
+ * in a JSON pointer, a dot in a metric label. A union and a template with a hole are refused first, since the law
+ * reads one literal and the type would say several.
+ *
+ * @category models
+ */
+export type NameProblem<N extends string> = [IsPattern<N>] extends [true]
+  ? "identity: a name is written whole as a literal, with no ${...} hole"
+  : true extends IsUnion<N>
+    ? "identity: a name is one literal, not a union of several"
+    : [N] extends [`${Upper}${infer Rest}`]
+      ? AllOf<Rest, Upper | Lower | Digit> extends true
         ? never
-        : "identity: the part after the scope is not an npm name (small letters, digits, - . _ ~, no further /)"
-      : "identity: the scope is not an npm name"
-    : NpmPart<P> extends true
-      ? never
-      : "identity: not an npm package name (small letters, digits, - . _ ~; a scope is @scope/name)"
+        : "identity: a name is ASCII letters and digits after its capital (no space, dot, #, :, ~, / or other sign)"
+      : "identity: a name starts with a capital A to Z"
 
 /**
- * Why a name is refused, as the text the compiler prints, or `never` when it may name a declaration: a string
- * literal, not empty, one segment (the `/` separates the package from the name) and with no white space.
+ * A record no value satisfies, whose one key carries the reason into the compiler's message.
  *
  * @category models
  */
-export type NameProblem<N extends string> = string extends N
-  ? "identity: a name is a string literal"
-  : N extends ""
-    ? "identity: a name is not empty"
-    : N extends `${string}/${string}`
-      ? "identity: a name is one segment, with no /"
-      : N extends `${string} ${string}` | `${string}\n${string}` | `${string}\t${string}`
-        ? "identity: a name holds no white space"
-        : never
+export interface Refused<Problem extends string> {
+  readonly "identity: refused": Problem
+}
 
 /**
- * Nothing when there is no problem; otherwise a record no string satisfies, whose one key carries the reason into
- * the compiler's message.
+ * Nothing when there is no problem; otherwise the refusal.
  *
  * @category models
  */
-export type Refuse<Problem extends string> = [Problem] extends [never]
-  ? unknown
-  : { readonly "identity: refused": Problem }
+export type Refuse<Problem extends string> = [Problem] extends [never] ? unknown : Refused<Problem>
 
 /**
  * A name a package gives one declaration. A factory that hands a caller's name on to a composer types its parameter
- * `Identity.Name<N>`.
+ * `Identity.Name<N>` with a `const N extends string`: a plain `string`, or a name built from the caller's, is
+ * refused by the composer.
  *
  * @category models
  */
@@ -159,11 +189,12 @@ export type Named<P extends string, N extends string, Extras extends Described> 
 
 /**
  * Any record `named` makes, with its literal types forgotten: what a factory takes when its caller names the one
- * thing it builds.
+ * thing it builds. A type alias, not an interface: Effect's and the domain library's makers take a record with an
+ * index signature, which an alias fits and an interface does not.
  *
  * @category models
  */
-export interface Annotation {
+export type Annotation = {
   readonly identifier: Identifier
   readonly description: string
 }
@@ -178,12 +209,49 @@ export type SchemaExtras<Schema extends S.Top> = S.Annotations.Bottom<Schema["Ty
   Described
 
 /**
- * A schema after `annotate`: what Effect's own `annotate` rebuilds, with the schema's statics (a `LiteralKit`'s
- * `Enum` and `is`, a tagged union's `cases` and `match`) kept.
+ * What `named` checks its record against: the keys Effect's annotations of a declaration name (an event's and a
+ * rejection's record reaches their schema) and the keys `@alchemy.run/domain` reads from a block's record. Both are
+ * read with their augmentations, so a key a library adds to them (`httpApiStatus`) is known.
+ *
+ * @category models
+ */
+export type BlockExtras = S.Annotations.Declaration<unknown> & { readonly httpApiCacheControl?: string } & Described
+
+/**
+ * A schema after `annotate`: what Effect's own `annotate` rebuilds, with the schema's statics (a tagged union's
+ * `cases` and `match`, a helper put on with `withStatics`) kept.
  *
  * @category models
  */
 export type Annotated<Schema extends S.Top> = Schema["Rebuild"] & Omit<Schema, keyof Schema["Rebuild"] | keyof S.Top>
+
+// The keys a record type names, without its index signature: Effect's `Annotations` declares `[x: string]: unknown`,
+// so any key at all fits it, and a typo (`desciption`, `exmaples`) is never an excess property.
+type KnownKeys<T> = keyof { [K in keyof T as string extends K ? never : number extends K ? never : K]: T[K] }
+
+// Nothing when every key of `Extras` is one `Target` names; otherwise each stray key must hold a refusal, so the
+// compiler stops at the stray property and prints the reason. A record, not a text: a text would meet the literal
+// the caller wrote and collapse to `never`, and the message would lose its reason.
+type OnlyKnown<Extras, Target> = [Exclude<keyof Extras, KnownKeys<Target>>] extends [never]
+  ? unknown
+  : {
+      readonly [K in Exclude<keyof Extras, KnownKeys<Target>>]: Refused<"identity: not an annotation Effect or the domain library knows (a typo?)">
+    }
+
+// A description is text and is not empty.
+type DescriptionProblem<Extras> = Extras extends { readonly description: "" }
+  ? { readonly description: Refused<"identity: a description is not empty"> }
+  : unknown
+
+// What `annotate` would turn into something else. A class (`S.Class`, `S.TaggedError`: they have `extend` and
+// `fields`) comes back as Effect's rebuilt declaration, no longer a class, and an `S.Opaque` class comes back as its
+// struct, its own `Type` lost. Every Effect schema has a `new` signature and, through `Function`, a `prototype`, so
+// neither tells a class apart.
+type NotAClass<Schema extends S.Top> = Schema extends { readonly extend: unknown; readonly fields: unknown }
+  ? Refused<"identity: a class takes its name from $I.id in S.Class or S.TaggedError">
+  : [Schema["Rebuild"]["Type"]] extends [Schema["Type"]]
+    ? unknown
+    : Refused<"identity: annotate would lose this schema's own Type (an S.Opaque class?): annotate the struct inside">
 
 /**
  * One package's composer. `Composer` with no argument is what a factory that gives several names receives.
@@ -196,54 +264,54 @@ export interface Composer<P extends string = string> {
   /**
    * The identifier `<package>/<name>`, its literal type kept: the identifier argument of `S.Class`, `S.TaggedError`,
    * `S.TaggedClass`, `S.Error`, `Base.extend`, `Context.Service`, `Context.Reference` and a middleware's `Service`.
+   * Never a tagged error's tag, which stays the short name.
    */
   readonly id: <const N extends string>(name: Name<N>) => Identifier<P, N>
   /**
-   * The record `{ ...extras, identifier }`, where a record is taken: a check (`S.makeFilter`, `S.isPattern`) and the
-   * last argument of a `@alchemy.run/domain` block. Written `named("Name", { description })`; the second signature
-   * is the pipeable one every function of two values has.
+   * The record `{ ...extras, identifier }`: the last argument of a `@alchemy.run/domain` block, and a schema's wire
+   * side (`S.annotateEncoded`). Written `named("Name", { description })`; the second signature is the pipeable one
+   * every function of two values has. Never a class's or an error's record, which is a plain `{ description }`,
+   * and never a check's.
    */
   readonly named: {
-    <const N extends string, const Extras extends Described>(name: Name<N>, extras: Extras): Named<P, N, Extras>
-    <const Extras extends Described>(extras: Extras): <const N extends string>(name: Name<N>) => Named<P, N, Extras>
+    <const N extends string, const Extras extends BlockExtras>(
+      name: Name<N>,
+      extras: Extras & OnlyKnown<Extras, BlockExtras> & DescriptionProblem<Extras>
+    ): Named<P, N, Extras>
+    <const Extras extends BlockExtras>(
+      extras: Extras & OnlyKnown<Extras, BlockExtras> & DescriptionProblem<Extras>
+    ): <const N extends string>(name: Name<N>) => Named<P, N, Extras>
   }
   /**
-   * Names a plain schema and keeps its statics, wherever it stands in the pipe:
-   * `schema.pipe($I.annotate("Name", { description }))`. The second signature takes the schema first.
+   * Names a plain schema and keeps its statics: `schema.pipe($I.annotate("Name", { description }))`, the last step
+   * of the pipe but for the steps that keep a name (`S.brand`, a default, `S.annotateKey`, `S.annotateEncoded`,
+   * `withStatics`, `S.toTaggedUnion`); a check after it would drop the name. The second signature takes the schema
+   * first, which a recursive schema needs. A class is refused: it takes its name from `id`.
    */
   readonly annotate: {
-    <Schema extends S.Top, const N extends string>(
+    // `= never`: a call with no schema in sight (a pipeable `annotate` kept in a const) infers nothing for `Schema`,
+    // and the default makes the function it returns refuse every schema, where `S.Top` would take any and forget it.
+    <const N extends string, const Extras extends SchemaExtras<Schema>, Schema extends S.Top = never>(
       name: Name<N>,
-      extras: SchemaExtras<Schema>
-    ): (self: Schema) => Annotated<Schema>
-    <Schema extends S.Top, const N extends string>(
-      self: Schema,
+      extras: Extras & OnlyKnown<Extras, SchemaExtras<Schema>> & DescriptionProblem<Extras>
+    ): (self: Schema & NotAClass<Schema>) => Annotated<Schema>
+    <Schema extends S.Top, const N extends string, const Extras extends SchemaExtras<Schema>>(
+      self: Schema & NotAClass<Schema>,
       name: Name<N>,
-      extras: SchemaExtras<Schema>
+      extras: Extras & OnlyKnown<Extras, SchemaExtras<Schema>> & DescriptionProblem<Extras>
     ): Annotated<Schema>
   }
 }
 
-// What Effect's own schema owns: a rebuilt schema has its own of each, and only the rest is carried over.
-const protocol: ReadonlyArray<PropertyKey> = [
-  "~effect/Schema/Schema",
-  "annotate",
-  "annotateKey",
-  "ast",
-  "check",
-  "make",
-  "makeEffect",
-  "makeOption",
-  "pipe",
-  "rebuild"
-]
-
 const keepStatics = <Schema extends S.Top>(source: Schema, rebuilt: Schema["Rebuild"]): Annotated<Schema> => {
   for (const key of Reflect.ownKeys(source)) {
-    if (A.contains(protocol, key) || Reflect.getOwnPropertyDescriptor(rebuilt, key) !== undefined) continue
+    // A key the rebuilt schema has, its own or from Effect's prototype, is Effect's and is never carried over. That
+    // covers `make`, `makeEffect` and `makeOption`, which Effect caches on a schema at first read and which would
+    // otherwise be the source's, and whatever a later Effect adds to its prototype, with no list here to keep.
+    if (Reflect.has(rebuilt, key)) continue
     const descriptor = Reflect.getOwnPropertyDescriptor(source, key)
-    // `rebuilt` is the object `annotate` has just made and the key is absent from it, so the define is not refused;
-    // were it refused, the static would be missing and the caller's type-check would say so. Nothing throws.
+    // A define is refused only when a schema's own `rebuild` returns an object that takes no new key; the static is
+    // then missing though its type says it is there. No schema kind does that, and nothing here throws.
     if (descriptor !== undefined) Reflect.defineProperty(rebuilt, key, descriptor)
   }
   // The one assertion of the package: the copy above is what makes the statics present, and the type-checker cannot
@@ -267,7 +335,7 @@ export const make = <const P extends string>(packageName: P & Refuse<PackageName
 
   const named: Composer<P>["named"] = dual(
     2,
-    <const N extends string, const Extras extends Described>(name: Name<N>, extras: Extras): Named<P, N, Extras> => ({
+    <const N extends string, const Extras extends BlockExtras>(name: Name<N>, extras: Extras): Named<P, N, Extras> => ({
       ...extras,
       identifier: id(name)
     })
@@ -284,11 +352,3 @@ export const make = <const P extends string>(packageName: P & Refuse<PackageName
 
   return { packageName: root, id, named, annotate }
 }
-
-/**
- * The name at the end of an identifier: `Role` of `@inventory/kernel/Role`. For a log line, a metric label or an
- * OpenAPI component, where the package would be noise.
- *
- * @category getters
- */
-export const nameOf = (identifier: string): string => A.lastNonEmpty(Str.split(identifier, "/"))

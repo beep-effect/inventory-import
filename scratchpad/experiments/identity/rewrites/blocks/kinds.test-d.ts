@@ -31,12 +31,12 @@ export class InlineEvent extends Domain.Event(
 // then called `@inventory/catalog-domain/Spilled`. The identity law reads both literals and refuses it.
 export class Wrong extends Domain.Event("Overflowed", {}, $I.named("Spilled", { description: "d" })) {}
 
-// What the composer loses: the excess-property check. Inline on a Command, the misspelt key below is refused
-// (TS2353, checked on this folder alone); through `named` the record is no fresh literal, so it compiles and the key
-// is carried, read by nobody. The library's readers want `httpApiCacheControl`.
+// A misspelt key is refused through `named` as it is written plainly: the composer checks its record against the
+// keys Effect's declaration annotations and the library's own name.
 export class Misspelt extends Domain.Command(
   "Misspelt",
   { input: { bin: S.String } },
+  // @ts-expect-error not a key the library reads: `httpApiCacheControl` has one l
   $I.named("Misspelt", { description: "d", httpApiCacheControll: "private" })
 ) {}
 

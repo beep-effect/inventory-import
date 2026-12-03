@@ -6,7 +6,6 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 
-import * as Identity from "./Identity.ts"
 import { $I } from "./internal/identity.ts"
 import {
   CheckedCount,
@@ -40,10 +39,8 @@ describe("identity: the composer", () => {
     expect($I.id("Role")).toBe("@inventory/probe/Role")
   })
 
-  it("says which package it names for, and gives a name back from an identifier", () => {
+  it("says which package it names for", () => {
     expect($I.packageName).toBe("@inventory/probe")
-    expect(Identity.nameOf($I.id("Role"))).toBe("Role")
-    expect(Identity.nameOf("Role")).toBe("Role")
   })
 
   it("adds the identifier and nothing else: no title, no key of its own", () => {
@@ -52,12 +49,24 @@ describe("identity: the composer", () => {
   })
 
   it("makes a record with the caller's keys and the identifier", () => {
-    expect($I.named("Role", { description: "d", examples: ["x"] })).toEqual({
+    expect($I.named("Role", { description: "d", httpApiStatus: 409 })).toEqual({
       description: "d",
-      examples: ["x"],
+      httpApiStatus: 409,
       identifier: "@inventory/probe/Role"
     })
     expect($I.named({ description: "d" })("Role")).toEqual({ description: "d", identifier: "@inventory/probe/Role" })
+  })
+
+  it("carries a schema's own statics over, and never one Effect's rebuilt schema has", () => {
+    const source = S.Union([S.TaggedStruct("A", {}), S.TaggedStruct("B", {})]).pipe(S.toTaggedUnion("_tag"))
+    // Effect caches `make` on a schema at first read: without care the annotated schema would get the source's.
+    const sourceMake = source.make
+    const annotated = source.pipe($I.annotate("AOrB", { description: "One of two" }))
+    expect(R.keys(annotated.cases)).toEqual(["A", "B"])
+    expect(annotated.match).toBe(source.match)
+    expect(annotated.make).not.toBe(sourceMake)
+    expect(annotated.ast).not.toBe(source.ast)
+    expect(idOf(annotated)).toBe("@inventory/probe/AOrB")
   })
 
   it("annotates data-first and in a pipe alike", () => {
@@ -150,10 +159,16 @@ describe("identity: the eight scenarios", () => {
     })
   )
 
-  it("6. checks take the record", () => {
-    expect(notNegative.annotations?.identifier).toBe("@inventory/probe/NotNegative")
+  it("6. a check takes a plain record and gives no name", () => {
     expect(notNegative.annotations?.description).toBe("A count is never below zero")
-    expect(shelfCodeForm.annotations?.identifier).toBe("@inventory/probe/ShelfCodeForm")
+    expect(notNegative.annotations?.identifier).toBeUndefined()
+    expect(shelfCodeForm.annotations?.description).toBe("Three capitals, a hyphen and digits")
+    expect(shelfCodeForm.annotations?.identifier).toBeUndefined()
+    // A schema that ends with a check has no name until it is given one: the check gives it none.
+    expect(idOf(S.String.check(shelfCodeForm))).toBeUndefined()
+    expect(idOf(S.String.check(shelfCodeForm).pipe($I.annotate("Code", { description: "A code" })))).toBe(
+      "@inventory/probe/Code"
+    )
     expect(S.is(Counted)(3)).toBe(true)
     expect(S.is(Counted)(-1)).toBe(false)
     expect(S.is(S.String.check(shelfCodeForm))("abc")).toBe(false)

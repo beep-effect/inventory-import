@@ -1,5 +1,5 @@
 /**
- * What the type-checker holds of the chosen design: literal types kept, and each misuse refused. Read by
+ * What the type-checker holds of the design: literal types kept, and each misuse refused with its reason. Read by
  * `bun run scratch:check`, never run.
  */
 import * as Context from "effect/Context"
@@ -9,7 +9,7 @@ import { expectTypeOf } from "vitest"
 
 import * as Identity from "./Identity.ts"
 import { $I } from "./internal/identity.ts"
-import { Shelves, StoreOnly, Verbose, Zone } from "./scenarios.ts"
+import { Count, Shelf, ShelfMissing, Shelves, StoreOnly, Verbose, Zone } from "./scenarios.ts"
 
 // Literal types are kept where Effect keeps them: the identifier, a service's key, the record's identifier.
 expectTypeOf($I.id("Role")).toEqualTypeOf<"@inventory/probe/Role">()
@@ -18,6 +18,7 @@ expectTypeOf(StoreOnly.key).toEqualTypeOf<string>() // HttpApiMiddleware.Service
 expectTypeOf(Verbose.key).toEqualTypeOf<string>() // Context.Reference types its key as `string`: Effect's, not ours
 expectTypeOf($I.named("Role", { description: "d" }).identifier).toEqualTypeOf<"@inventory/probe/Role">()
 expectTypeOf($I.named("Role", { description: "d" }).description).toEqualTypeOf<"d">()
+expectTypeOf($I.packageName).toEqualTypeOf<"@inventory/probe">()
 
 // A schema's statics survive in the type as at run time.
 expectTypeOf(Zone.Enum.cold).toEqualTypeOf<"cold">()
@@ -25,42 +26,101 @@ expectTypeOf(Zone.Enum.cold).toEqualTypeOf<"cold">()
 // The smallest type a factory receives: any package's composer is one.
 expectTypeOf($I).toExtend<Identity.Composer>()
 
-// The composer says which package it names for.
-expectTypeOf($I.packageName).toEqualTypeOf<"@inventory/probe">()
+// A record `named` made is what a factory may take and hand to a block.
+const handedOn: Identity.Annotation = $I.named("Role", { description: "d" })
+expectTypeOf(handedOn.identifier).toEqualTypeOf<`${string}/${string}`>()
 
 // A refusal carries its reason: the compiler prints the sentence, not `never`.
-expectTypeOf<Identity.NameProblem<"">>().toEqualTypeOf<"identity: a name is not empty">()
-expectTypeOf<Identity.NameProblem<"a/b">>().toEqualTypeOf<"identity: a name is one segment, with no /">()
-expectTypeOf<Identity.NameProblem<"a b">>().toEqualTypeOf<"identity: a name holds no white space">()
-expectTypeOf<Identity.NameProblem<string>>().toEqualTypeOf<"identity: a name is a string literal">()
 expectTypeOf<Identity.NameProblem<"Role">>().toEqualTypeOf<never>()
+expectTypeOf<Identity.NameProblem<"Role2">>().toEqualTypeOf<never>()
+expectTypeOf<Identity.NameProblem<"">>().toEqualTypeOf<"identity: a name starts with a capital A to Z">()
+expectTypeOf<Identity.NameProblem<"role">>().toEqualTypeOf<"identity: a name starts with a capital A to Z">()
+expectTypeOf<Identity.NameProblem<"9Lives">>().toEqualTypeOf<"identity: a name starts with a capital A to Z">()
+type AfterCapital = "identity: a name is ASCII letters and digits after its capital (no space, dot, #, :, ~, / or other sign)"
+expectTypeOf<Identity.NameProblem<"Shelf/Count">>().toEqualTypeOf<AfterCapital>()
+expectTypeOf<Identity.NameProblem<"Shelf Count">>().toEqualTypeOf<AfterCapital>()
+expectTypeOf<Identity.NameProblem<"Shelf\rCount">>().toEqualTypeOf<AfterCapital>()
+expectTypeOf<Identity.NameProblem<"Shelf Count">>().toEqualTypeOf<AfterCapital>()
+expectTypeOf<Identity.NameProblem<"Shelf.Count">>().toEqualTypeOf<AfterCapital>()
+expectTypeOf<Identity.NameProblem<"Shelf#1">>().toEqualTypeOf<AfterCapital>()
+expectTypeOf<Identity.NameProblem<"Shelf:Count">>().toEqualTypeOf<AfterCapital>()
+expectTypeOf<Identity.NameProblem<"Shelf_Count">>().toEqualTypeOf<AfterCapital>()
+expectTypeOf<Identity.NameProblem<"A" | "B">>().toEqualTypeOf<"identity: a name is one literal, not a union of several">()
+expectTypeOf<Identity.NameProblem<string>>().toEqualTypeOf<
+  "identity: a name is written whole as a literal, with no ${...} hole"
+>()
+expectTypeOf<Identity.NameProblem<`${string}Id`>>().toEqualTypeOf<
+  "identity: a name is written whole as a literal, with no ${...} hole"
+>()
 expectTypeOf<Identity.PackageNameProblem<"@inventory/probe">>().toEqualTypeOf<never>()
-expectTypeOf<Identity.PackageNameProblem<string>>().toEqualTypeOf<"identity: the package name is a string literal">()
+expectTypeOf<Identity.PackageNameProblem<"@beep/repo-cli">>().toEqualTypeOf<never>()
+expectTypeOf<Identity.PackageNameProblem<string>>().toEqualTypeOf<
+  "identity: the package name is written whole as a literal"
+>()
+expectTypeOf<Identity.PackageNameProblem<"@a/b" | "@c/d">>().toEqualTypeOf<
+  "identity: the package name is one literal, not a union of several"
+>()
 
-// Misuse is refused.
+// A name is refused.
 declare const fromSomewhere: string
+declare const oneOfTwo: "A" | "B"
 // @ts-expect-error a name nobody wrote as a literal
 $I.id(fromSomewhere)
-// @ts-expect-error a package name nobody wrote as a literal
-Identity.make(fromSomewhere)
-// @ts-expect-error a name with white space
-$I.id("Shelf Count")
+// @ts-expect-error a union of two names
+$I.id(oneOfTwo)
 // @ts-expect-error an empty name
 $I.id("")
 // @ts-expect-error a name with a "/"
 $I.id("Shelf/Count")
+// @ts-expect-error a name with white space
+$I.id("Shelf Count")
+// @ts-expect-error a name that starts small
+$I.id("role")
 // @ts-expect-error a name with a "/", in a record
-$I.named("a/b", { description: "d" })
+$I.named("A/b", { description: "d" })
+
+// A record is refused.
 // @ts-expect-error no description
 $I.named("Role", {})
+// @ts-expect-error an empty description
+$I.named("Role", { description: "" })
 // @ts-expect-error an identifier of the caller's own
 $I.named("Role", { description: "d", identifier: "Role" })
+// @ts-expect-error a key nothing reads: a misspelt description beside the real one
+$I.named("Role", { description: "d", desciption: "e" })
 // @ts-expect-error no description on a schema either
 S.String.pipe($I.annotate("Word", {}))
+// @ts-expect-error an empty description on a schema
+S.String.pipe($I.annotate("Word", { description: "" }))
 // @ts-expect-error a description that is not text
 $I.annotate(S.String, "Word", { description: 1 })
 // @ts-expect-error examples of the wrong type for the schema
 $I.annotate(S.String, "Word", { description: "d", examples: [1] })
+// @ts-expect-error a misspelt key, which Effect's own index signature would let through
+$I.annotate(S.String, "Word", { description: "d", exmaples: ["x"] })
+// @ts-expect-error the same in a pipe
+S.String.pipe($I.annotate("Word", { description: "d", exmaples: ["x"] }))
+
+// A class is refused by `annotate`: it takes its name from `id`, and Effect would hand back a schema that is no
+// longer the class.
+// @ts-expect-error an S.Class, data-first
+$I.annotate(Count, "CountAgain", { description: "d" })
+// @ts-expect-error an S.Class, in a pipe
+Count.pipe($I.annotate("CountAgain", { description: "d" }))
+// @ts-expect-error an S.TaggedError
+ShelfMissing.pipe($I.annotate("ShelfMissingAgain", { description: "d" }))
+// @ts-expect-error an S.Opaque class: its own Type would be lost
+Shelf.pipe($I.annotate("ShelfAgain", { description: "d" }))
+
+// A pipeable `annotate` kept in a const, with no schema in sight, fits no schema: it would otherwise take any and
+// forget its type.
+const loose = $I.annotate("Word", { description: "d" })
+// @ts-expect-error no schema was known where `loose` was made
+S.String.pipe(loose)
+
+// A package name is refused.
+// @ts-expect-error a package name nobody wrote as a literal
+Identity.make(fromSomewhere)
 // @ts-expect-error not an npm name: capitals
 Identity.make("@Inventory/probe")
 // @ts-expect-error not an npm name: a space
@@ -73,10 +133,13 @@ Identity.make("@inventory/probe/extra")
 Identity.make("@inventory")
 // @ts-expect-error not an npm name: empty
 Identity.make("")
+// @ts-expect-error npm refuses a tilde in a new name
+Identity.make("a~b")
 
 // Accepted: a bare npm name, and a scoped one with dots and hyphens.
 expectTypeOf(Identity.make("csv").id("Row")).toEqualTypeOf<"csv/Row">()
 expectTypeOf(Identity.make("@beep/repo-cli").id("Drift")).toEqualTypeOf<"@beep/repo-cli/Drift">()
+expectTypeOf(Identity.make("@effect-x/a.b_c").id("Drift")).toEqualTypeOf<"@effect-x/a.b_c/Drift">()
 
 // Context.Service with the composer's key keeps the literal in its class type; the middleware does not.
 interface ProbeShape {
