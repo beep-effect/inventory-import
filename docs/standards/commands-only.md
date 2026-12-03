@@ -68,7 +68,7 @@ refuses four kinds of place:
    `node -e` or `bun -e`.
 3. **Inline script in a workflow** (`.github/workflows/`): a step that uses `actions/github-script`, a `run:` with
    `node -e`, `bun -e` or `python -c`, and a `run:` block of more than 5 lines, blank lines and comments not counted.
-4. **A 18th script in the root `package.json`**: the root keeps 17 names (`beep`, `build`, `check`, `check:changed`,
+4. **An 18th script in the root `package.json`**: the root keeps 17 names (`beep`, `build`, `check`, `check:changed`,
    `check:full`, `config-sync`, `db:make-migrations`, `db:migrate`, `db:reset`, `dev`, `format`, `lint`, `lint:fix`, `prepare`, `start`,
    `test`, `version-sync`), and every other command is reached as `bun run beep <group> <command>`. A new name needs
    my decision first, as [the list is closed by a law](../../explorations/ideal-architecture/decisions/2026-12-03-the-roots-script-list-is-closed-by-a-law.md) says. A package's own

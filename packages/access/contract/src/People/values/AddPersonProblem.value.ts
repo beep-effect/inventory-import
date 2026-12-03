@@ -10,10 +10,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Sentence } from "@inventory/kernel/Text"
 
-import { $AccessContractId } from "../../internal/identity.ts"
-
-// The identifiers keep the subject they had in People.payload.ts: the annotations read "People/People".
-const $I = $AccessContractId.create("People/People")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * The two reasons an add comes to nothing: nobody signed up with the email, or they are already a member.
@@ -21,7 +18,7 @@ const $I = $AccessContractId.create("People/People")
  * @category schemas
  */
 export const AddPersonProblemKind = LiteralKit(["NoAccount", "AlreadyMember"]).pipe(
-  $I.annoteSchema("AddPersonProblemKind", {
+  $I.annotate("AddPersonProblemKind", {
     description: "Nobody has signed up with the email, or they are already a member with another role"
   })
 )
@@ -55,7 +52,7 @@ export class AddPersonProblem extends S.Opaque<AddPersonProblem, { readonly bran
     ),
     todo: Sentence.pipe(S.annotateKey({ description: "What the admin can do instead, in a sentence" }))
   }).pipe(
-    $I.annoteSchema("AddPersonProblem", {
+    $I.annotate("AddPersonProblem", {
       description: "Why a person could not be added, as data the form shows beside the email typed"
     })
   )

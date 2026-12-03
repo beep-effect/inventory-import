@@ -296,10 +296,10 @@ copied tests included, with no override.
     and `ledgers/unrun-examples-broken.json`. Each file's count for each mark can only fall against main.
     Fixing a broken fence gives its file no additional service allowance. The doc-migration goal takes the broken
     count to zero. The empty ledger then refuses every new `ts broken` fence.
-- **Every runnable thing is a command, and the root keeps its sixteen names** (Benjamin, 2026-11-29 and 2026-12-03,
+- **Every runnable thing is a command, and the root keeps its seventeen names** (Benjamin, 2026-11-29 and 2026-12-03,
   explorations/ideal-architecture/decisions/2026-12-03-the-roots-script-list-is-closed-by-a-law.md;
   `scripts:check`, `bun run beep laws scripts`; `docs/standards/commands-only.md`): no script file, no interpreter line
-  in a `package.json`, no inline script in a workflow, and no 17th script in the root `package.json`: every other
+  in a `package.json`, no inline script in a workflow, and no 18th script in the root `package.json`: every other
   command is `bun run beep <group> <command>`. Claude Code's Bash hook answers a removed root name with the command to
   run instead.
 - **Every service and error is accounted for**: a missing Layer shows as a type error in `worker.main.ts`; no `any` or

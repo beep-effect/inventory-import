@@ -298,6 +298,10 @@ describe("the sign-up offer", () => {
   )
 })
 
+it("keeps the access contract identity on the decoded account email", () => {
+  expect(S.resolveAnnotations(AccountEmail)?.identifier).toBe("@inventory/access-contract/AccountEmail")
+})
+
 describe("the email lookup key", () => {
   const codec = new TestSchema.Asserts(EmailToFind)
   const atLimit = `${Str.repeat(241)("a")}@example.test`

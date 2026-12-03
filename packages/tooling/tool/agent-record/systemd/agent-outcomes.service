@@ -1,0 +1,9 @@
+[Unit]
+Description=Record new merge outcomes for enrolled repositories
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/agent-record/outcomes.env
+ExecStart=/usr/bin/env bun --cwd ${AGENT_RECORD_CHECKOUT} run beep agents outcomes
+UMask=0077
