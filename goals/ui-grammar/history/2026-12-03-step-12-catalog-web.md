@@ -1933,3 +1933,35 @@ from the base. All 648 catalog-web tests, 246 app tests and 2,308 tooling tests 
 - The introduction now records all five parts as built and leaves the fresh-database browser walk open.
 - The comment on re-exports gave a retired package key as an example. It now describes how the law handles a key
   that omits the kind. Removing the example paths lowered the file’s comment-paths count from eight to six.
+
+### The screen check of pull request D
+
+Done by the orchestrating session after the review, with `main` merged in. Seen in the headless browser at 1440 px
+on a dev server of this branch (port 5177, plain Vite, a fresh local database).
+
+- The Match step: a copy of the clean sample with its first header changed from `sku` to `Warehouse token`, chosen
+  through "Choose file". The address read `?import=<id>&step=match` and the page "Match columns | unmatched.csv · 14
+  of 15 fields matched | Review 25 rows | Match SKU to a column to review: it is required. | "Warehouse token" is not
+  imported (25 rows have a value)", SKU "Not matched" with "None" chosen. The Match screen's file was asked for from
+  the `Match` folder on that first view.
+- The steps: "Use items_messy.csv" reached Review (`step=review`; Needs a decision 24, Cannot import 21, Ready 155,
+  All 200). The step control Match read "Match columns | items_messy.csv · 15 of 15 fields matched" at `step=match`;
+  Review went back; a refresh kept `step=review` and the four counts.
+- The result: "Import 155, skip 45", then "Import 155 items": `step=result`, "Imported items_messy.csv", Not imported
+  45, Imported 155, Already there 0, All 200; the first row "Oak Cutting Oil | Not imported | SKU YDR-8742 is also on
+  row 10 with different values. Keep one row, or leave one out." A refresh read the same totals.
+- The first screen after it: "Imported before | items_messy.csv | Imported | 155".
+- An import that is not there (`?import=00000000-0000-4000-8000-000000000999&step=review`): "This import is not here
+  any more | Somebody removed it, or it belongs to another organization. ...". An address that names no import
+  (`?import=abc&step=review`): "This import could not be opened | The address does not name an import. Check the
+  link, or choose a file. | Choose a file".
+- No page error. The console's errors were the failed WebSocket of the live read.
+
+Seen, and the same on `main` (8b2dba5e6, same port, its own database, the same presses), on plain Vite, which has no
+Worker for the live read: on the Match step the selects are disabled and "Review 25 rows" and "Review 200 rows" stay
+disabled, even with 15 of 15 fields matched; and the first screen shows no card for the file left at the Match step,
+so there was no "Continue" and no "Remove" to press.
+
+Not seen on screen: a column chosen on the Match step and "By a person", "Continue" and "Remove" on an open import
+(the dialog "Remove <file>?" and "Removed <file>"), "This import could not be read again", "Take back this import",
+phone width, a build.
