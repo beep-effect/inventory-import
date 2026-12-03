@@ -10,6 +10,7 @@
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -51,8 +52,13 @@ export const roleRefused = "Choose a role: viewer, editor or admin."
  */
 const EmailField = S.String.pipe(
   S.withConstructorDefault(Effect.succeed("")),
-  S.decodeTo(S.Trim.check(S.isNonEmpty({ message: emailMissing }).abort())),
-  S.decodeTo(EmailToFind.annotate({ message: emailRefused }))
+  S.decodeTo(
+    S.Trim.check(
+      S.isNonEmpty({ message: emailMissing }).abort(),
+      S.makeFilter((text) => O.isSome(S.decodeOption(EmailToFind)(text)), { message: emailRefused })
+    )
+  ),
+  S.decodeTo(EmailToFind)
 )
 
 /** A role, as the role box chooses it: a value that is no role is said in the contract's sentence. */
@@ -127,6 +133,6 @@ export const addPersonForm = accessForms.make({
   schema: AddPersonForm,
   submit: dual(2, (payload: AddPersonForm, _context: { readonly values: AddPersonForm.Encoded }) => add(payload)),
   refused: {
-    AddPersonProblem: (problem) => [{ path: "email", message: `${problem.problem} ${problem.todo}` }]
+    AddPersonProblem: (problem) => [{ path: "email", message: `${Redacted.value(problem.problem)} ${problem.todo}` }]
   }
 })

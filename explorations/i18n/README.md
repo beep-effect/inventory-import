@@ -29,7 +29,7 @@ Benjamin's request is in [CAPTURE.md](CAPTURE.md). The plan is [BRIEF.md](BRIEF.
 
 ## Open questions
 
-None. The brief is signed (`decisions/2026-12-03-the-brief-matches.md`) and the packet graduated to the goal
+None. The brief is signed (`decisions/2026-12-03-the-i18n-brief-matches.md`) and the packet graduated to the goal
 [`locale-foundations`](../../goals/locale-foundations/SPEC.md), which came from the brief and waits for Benjamin's
 word to start. Deferred questions, each with its reason, are the brief's last section.
 

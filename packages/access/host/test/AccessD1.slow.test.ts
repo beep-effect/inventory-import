@@ -11,6 +11,8 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Headers from "effect/http/Headers"
 import * as SqlClient from "effect/sql/SqlClient"
 
@@ -61,18 +63,18 @@ const dana = MemberId.make("mem_dana")
 const marcus = MemberId.make("mem_marcus")
 const danaUser = UserId.make("usr_dana")
 const marcusUser = UserId.make("usr_marcus")
-const danaEmail = AccountEmail.make("dana@example-works.test")
+const danaEmail = Result.getOrThrow(S.decodeResult(AccountEmail)("dana@example-works.test"))
 const seededDana = Person.make({
   memberId: dana,
   name: "Dana Whitfield",
-  email: AccountEmail.makeOption(danaEmail),
+  email: O.some(danaEmail),
   role: "admin",
   joinedAt: Instant.makeOption(DateTime.makeUnsafe("2026-11-01T00:00:00.000Z"))
 })
 const seededMarcus = Person.make({
   memberId: marcus,
   name: "Marcus Oyelaran",
-  email: AccountEmail.makeOption("marcus@example-works.test"),
+  email: S.decodeOption(AccountEmail)("marcus@example-works.test"),
   role: "editor",
   joinedAt: Instant.makeOption(DateTime.makeUnsafe("2026-11-01T00:00:00.001Z"))
 })
