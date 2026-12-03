@@ -109,6 +109,22 @@ describe("docs check, the decisions", () => {
       ])
     })
   )
+
+  it.effect(
+    "reports a decision file whose frontmatter is never closed as unreadable, and reads no field from its body",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const file = "goals/b/decisions/2026-11-29-unclosed.md"
+      const report = yield* inTree(
+        { [file]: '---\ntype: Decision\ntitle: "One thing"\ndate: 2026-11-29\nstate: answered\n\nAnswer: yes.\n' },
+        checked
+      )
+      expect(printed(report)).toEqual(
+        A.map(["type", "title", "date", "state"], (name) =>
+          expect.stringContaining(`docs:check FAIL  ${file} has no usable '${name}' in its frontmatter.`)
+        )
+      )
+    })
+  )
 })
 
 describe("the decisions' rules", () => {

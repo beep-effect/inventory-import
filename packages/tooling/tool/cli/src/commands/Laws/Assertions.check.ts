@@ -3,22 +3,32 @@
  * the published kit, registry files and the sole unsafeAssert implementation. The first two lists retain their
  * counts in assertions.json; retired own entries are receipts and must hold zero assertions. The helper holds
  * exactly one compiler claim. Each unsafe call has a literal reason counted by file in unsafe-asserts.json, exact
- * against source and held against the base `atBase` selects: an approval at or below its count there
- * passes, and one that is new there or raises its count passes only when its line names an answered decision,
- * `{ "count": n, "decision": "<file>" }`: a file git tracks as a file in a decisions log, the root's, an
- * exploration's or a goal's, whose frontmatter, as git holds it, says `type: Decision` and `state: answered`, and
- * whose text, as git holds it and its HTML comments taken out, names the entry's source file path whole, as the
- * ledger's key writes it (no path character just before it, and no word character, `-`, `/` or `.` and a word
- * character just after it: a file is not named by a longer name that starts with it, nor a path by a longer path
- * that ends with it), and contains its exact reason. Both are read in Unicode's composed form with every run of
+ * against source and held against the base `atBase` selects: an approval at or below its count there passes, and one
+ * that is new there or raises its count passes only when its line names an answered decision,
+ * `{ "count": n, "decision": "<file>" }`, written from the repository's root.
+ *
+ * The decision is a file git's index holds as a file at stage 0 (a link, a folder, a file never added and one still
+ * unmerged are refused, each in its sentence), in a decisions log: the root's, an exploration's or a goal's. Read as
+ * the index holds it, its frontmatter says `type: Decision`, a title, a date and `state: answered`, and its text, each
+ * HTML comment taken out with nothing left in its place, names the entry's source file path whole, as the ledger's
+ * key writes it, and contains its exact reason. A literal `<!--` anywhere, a code span included, hides what follows
+ * it to its `-->` or `--!>`, or to the text's end; `<!-->` and `<!--->` are empty, as HTML reads them. The path stands
+ * whole where no letter, mark or digit of any script, no invisible format character, `_`, `.`, `/` or `-` stands just
+ * before it, and none of those but `.`, nor a `.` before a letter, digit, `_` or format character, stands just after
+ * it: a file is not named by a longer name that starts with it, nor a path by a longer path that ends with it, and a
+ * path inside a Markdown link's target counts as named. Both are read in Unicode's composed form with every run of
  * whitespace, as JavaScript's `\s` reads it (the non-breaking space and U+2028 and U+FEFF among it), as one space;
- * case, punctuation and typographic quotes stay exact. A base with no part anywhere holds no approval, so every
- * entry is new against it. The law does not hold what the decision means, and review does: the reason is matched as
- * contained text, so a shorter reason that is a phrase of the decision's text passes, as does a decision that names
- * the path and the reason while it rejects the claim; the pull request that adds an approval names it with its
- * decision in its body. A `decision` on any other line is not read, nor is that of an entry that only moved with a
- * rename git sees. No comment may silence either assertion rule. `cast` of effect/Function, the same claim made as a
- * call that oxlint does not see, is refused outside the hashed kit.
+ * case, punctuation, typographic quotes and every other invisible character stay exact. A base with no part anywhere
+ * holds no approval, so every entry is new against it.
+ *
+ * The law does not hold what the decision means, and review does: the reason is matched as contained text, so a
+ * shorter reason that is a phrase of the decision's text passes, as does a decision that names the path and the
+ * reason while it rejects the claim; an entry already let in is not judged again, so its `decision` may later name a
+ * superseded or missing file, and a plain count may be rewritten as a record naming any file without being read. The
+ * pull request that adds an approval names it with its decision in its body. A `decision` on any other line is not
+ * read, nor is that of an entry that only moved with a rename git sees. No comment may silence either assertion rule.
+ * `cast` of effect/Function, the same claim made as a call that oxlint does not see, is refused outside the hashed
+ * kit.
  *
  * decision: an-unsafe-assert-approval-names-its-decision
  * decision: an-approvals-decision-names-the-file-and-the-reason
@@ -171,16 +181,17 @@ const isApprovingDecisionPath = S.is(ApprovingDecisionPath)
 
 /**
  * What the decision an approval names says of it, read only for an approval that is new against the base or raises
- * its count there: none named, a file outside a decisions folder, nothing in the tree, something git does not track
- * as a file (untracked, ignored, a folder), a link git tracks, a file that is not a decision, a decision open or
- * superseded, an answered one whose text lacks the entry's path or its reason (`path` and `reason` say which it
- * holds), or an answered one that holds both.
+ * its count there: none named, a file outside a decisions folder, nothing in the tree, something git's index holds no
+ * entry for (never added, or a folder), a file git holds unmerged (a conflict not yet settled), a link git tracks, a
+ * file that is not a decision, a decision open or superseded, an answered one whose text lacks the entry's path or
+ * its reason (`path` and `reason` say which it holds), or an answered one that holds both.
  */
 type DecisionStanding = Data.TaggedEnum<{
   readonly Unnamed: {}
   readonly Outside: { readonly decision: string }
   readonly Missing: { readonly decision: string }
   readonly Untracked: { readonly decision: string }
+  readonly Unmerged: { readonly decision: string }
   readonly Linked: { readonly decision: string }
   readonly NotDecision: { readonly decision: string }
   readonly Unanswered: { readonly decision: string; readonly state: DecisionState }
@@ -811,43 +822,57 @@ const holdsWords: {
   (text: string, phrase: string): boolean
 } = dual(2, (text: string, phrase: string): boolean => Str.includes(collapsedSpace(phrase))(collapsedSpace(text)))
 
-/** A character a path is written with: a letter or digit of ASCII, `_`, `.`, `/` or `-`. */
-const pathCharacterAtEnd = /[A-Za-z0-9_./-]$/u
-
-/** The start of a text that carries a path on: a word character, `-`, `/`, or a `.` before a word character. */
-const pathGoesOn = /^(?:[\w/-]|\.\w)/u
+/**
+ * What, just before a path, makes it part of a longer one: a letter, a mark or a digit of any script, an invisible
+ * format character (a zero-width space, a soft hyphen: the page shows nothing between it and the path), `_`, `.`,
+ * `/` or `-`.
+ */
+const carriesPathOn = String.raw`[\p{L}\p{M}\p{N}\p{Cf}_./-]`
 
 /**
- * Whether `text` names `path` whole somewhere: at an occurrence with no path character just before it (none of
- * A-Z a-z 0-9 _ . / -) and nothing after it that carries the path on (a word character, `-`, `/`, or a `.` before a
- * word character), so a backtick, a quote, a space, a comma, a colon, a sentence's full stop or the text's end may
- * close it, while a file is not named by a longer name that starts with it, nor a path by a longer path that ends
- * with it. Every occurrence is tried, not only the first. Both sides are read as `holdsWords` reads them.
+ * What, just after a path, carries it on: the same characters but `.`, or a `.` before a letter, a digit, `_` or a
+ * format character, so a sentence's full stop closes the path while a longer extension does not.
+ */
+const goesOnAfter = String.raw`[\p{L}\p{M}\p{N}\p{Cf}_/-]|\.[\p{L}\p{N}_\p{Cf}]`
+
+/** A text with each character a regular expression reads as syntax escaped, as the `u` flag allows and no other. */
+const literally = Str.replace(/[\\^$.*+?()[\]{}|/]/gu, "\\$&")
+
+/**
+ * Whether `text` names `path` whole somewhere: at a place with nothing just before it that carries the path on (a
+ * letter, mark or digit of any script, a format character, `_`, `.`, `/` or `-`) and nothing just after it that does
+ * (the same but `.`, or a `.` before a letter, digit, `_` or format character), so a backtick, a quote, a space, a
+ * comma, a colon, a sentence's full stop or the text's end may close it, while a file is not named by a longer name
+ * that starts with it, nor a path by a longer path that ends with it. Every place is tried, places that overlap
+ * included, by one regular expression made from the path as literal text, read once over the text. An empty path
+ * names nothing. Both sides are read as `holdsWords` reads them.
  */
 export const holdsPath: {
   (path: string): (text: string) => boolean
   (text: string, path: string): boolean
 } = dual(2, (text: string, path: string): boolean => {
   const name = collapsedSpace(path)
-  const pieces = Str.split(name)(collapsedSpace(text))
-  // Each piece but the last ends where an occurrence starts: what stands before it and after it decide.
-  return A.some(A.dropRight(pieces, 1), (_, at) => {
-    const before = A.join(A.take(pieces, at + 1), name)
-    const after = A.join(A.drop(pieces, at + 1), name)
-    return !pathCharacterAtEnd.test(before) && !pathGoesOn.test(after)
-  })
+  if (Str.isEmpty(name)) return false
+  const whole = new RegExp(`(?<!${carriesPathOn})${literally(name)}(?!${goesOnAfter})`, "u")
+  return whole.test(collapsedSpace(text))
 })
 
-/** A text with each HTML comment, `<!--` to its `-->` or to the end, taken out: a reader of the page never sees it. */
-const uncommented = Str.replace(/<!--[\s\S]*?(?:-->|$)/gu, " ")
+/**
+ * A text with each HTML comment taken out and nothing left in its place, as a reader of the page sees it: a comment
+ * opens at a literal `<!--` wherever it stands, a code span included, and ends at the first `-->` or `--!>` after it,
+ * or at the text's end; `<!-->` and `<!--->` are empty comments, as HTML reads them. Nothing is put where a comment
+ * was, so two words it stood between are read joined, as the page shows them.
+ */
+const uncommented = Str.replace(/<!--(?:-?>|[\s\S]*?(?:--!?>|$))/gu, "")
 
 /**
- * What the decision `approval` names says of it: the file's place, then the entry git's index holds at that path
- * exactly, its frontmatter, read from that entry with the reader `decisions list` uses, and its text, its HTML comments
- * taken out (`uncommented`), which must name `file` whole (the ledger's key, from the root: the entry's path now;
- * `holdsPath`) and contain `reason` word for word, whitespace and Unicode form apart (`holdsWords`). A decision comes
- * in as git holds it, since CI reads only what is committed: a file never added, one git ignores, a folder or a link
- * is no decision here, even when what it leads to reads as one.
+ * What the decision `approval` names says of it: the file's place, then the stage-0 entry git's index holds at that
+ * path exactly, its frontmatter, read from that entry with the reader `decisions list` uses, and its text, its HTML
+ * comments taken out (`uncommented`), which must name `file` whole (the ledger's key, from the root: the entry's path
+ * now; `holdsPath`) and contain `reason` word for word, whitespace and Unicode form apart (`holdsWords`). A decision
+ * comes in as git's index holds it, since CI reads only what is committed: a file never added, a folder, a link or a
+ * file with only the stages of a conflict is no decision here, even when what the working tree holds reads as one. A
+ * file git ignores counts once it is added by force, since the index then holds it.
  */
 const decisionStandingOf = Effect.fn("Assertions.decisionStandingOf")(function* ({
   approval,
@@ -866,16 +891,22 @@ const decisionStandingOf = Effect.fn("Assertions.decisionStandingOf")(function* 
     cwd: repo.root
   })
   const entries = listed.code === 0 ? yield* readEntries(listed.stdout) : []
-  // Each entry is "<mode> <object> <stage>\t<path>"; a folder's files are listed under it, never at its own path.
-  const entry = A.findFirst(
-    A.map(entries, (one) => Str.split("\t")(one)),
-    (parts) => O.contains(A.get(parts, 1), decision)
-  )
+  // Each entry is "<mode> <object> <stage>\t<path>", split at its first tab, since a path may hold one; a folder's
+  // files are listed under it, never at its own path.
+  const atPath = A.filterMap(entries, (one) => {
+    const tab = Str.indexOf("\t")(one)
+    if (O.isNone(tab) || Str.slice(tab.value + 1)(one) !== decision) return Result.failVoid
+    const [mode = "", object = "", stage = ""] = Str.split(" ")(Str.slice(0, tab.value)(one))
+    return Result.succeed({ mode, object, stage })
+  })
+  // Only a stage-0 entry is the file as git will commit it; stages 1 to 3 are the sides of a conflict not yet settled.
+  const entry = A.findFirst(atPath, (one) => one.stage === "0")
   if (O.isNone(entry)) {
+    if (A.isReadonlyArrayNonEmpty(atPath)) return DecisionStanding.Unmerged({ decision })
     const there = yield* repo.exists(repo.join(repo.root, decision))
     return there ? DecisionStanding.Untracked({ decision }) : DecisionStanding.Missing({ decision })
   }
-  const [mode = "", object = ""] = Str.split(" ")(O.getOrElse(A.head(entry.value), () => ""))
+  const { mode, object } = entry.value
   if (!A.contains(indexFileModes, mode)) return DecisionStanding.Linked({ decision })
   const shown = yield* repo.run("git", ["cat-file", "blob", object], { cwd: repo.root })
   if (shown.code !== 0) return DecisionStanding.Untracked({ decision })
@@ -907,25 +938,35 @@ const approvalRefusal = (input: {
     was === 0 ? "is a new approval against base" : `raises its approval from ${was} to ${count} against base`
   const head = `${file} unsafeAssert reason ${reason} ${change}`
   const write = `A new or raised approval comes in only with Benjamin's answered decision: write it as { "count": ${count}, "decision": "<that decision file, from the root>" }`
+  const asStaged = "the law reads the file as staged, so git add it after an edit"
   return DecisionStanding.$match(input.standing, {
     Answered: () => O.none(),
     Unnamed: () => O.some(`${head} and names no decision. ${write}`),
-    Outside: ({ decision }) =>
-      O.some(
-        `${head} and names ${decision}, which is not in a decisions folder (decisions/, explorations/<packet>/decisions/ or goals/<goal>/decisions/). ${write}`
-      ),
+    Outside: ({ decision }) => {
+      const rooted =
+        Str.startsWith("./")(decision) || Str.startsWith("/")(decision)
+          ? ": write it from the repository's root, with no ./ or leading /"
+          : ""
+      return O.some(
+        `${head} and names ${decision}, which is not in a decisions folder (decisions/, explorations/<packet>/decisions/ or goals/<goal>/decisions/)${rooted}. ${write}`
+      )
+    },
     Missing: ({ decision }) => O.some(`${head} and names ${decision}, which is not in the tree. ${write}`),
     Untracked: ({ decision }) =>
       O.some(
         `${head} and names ${decision}, which is not a file git tracks (a decision comes in committed: git add it). ${write}`
       ),
+    Unmerged: ({ decision }) =>
+      O.some(
+        `${head} and names ${decision}, which git holds unmerged, a conflict not yet settled: settle it and git add it. ${write}`
+      ),
     Linked: ({ decision }) => O.some(`${head} and names ${decision}, which git holds as a link, not a file. ${write}`),
     NotDecision: ({ decision }) =>
       O.some(
-        `${head} and names ${decision}, whose frontmatter is not a decision's (type: Decision, a title, a date and a state). ${write}`
+        `${head} and names ${decision}, whose frontmatter is not a decision's (type: Decision, a title, a date and a state); ${asStaged}. ${write}`
       ),
     Unanswered: ({ decision, state }) =>
-      O.some(`${head} and names ${decision}, whose state is ${state}, not answered. ${write}`),
+      O.some(`${head} and names ${decision}, whose state is ${state}, not answered; ${asStaged}. ${write}`),
     Unbound: ({ decision, path, reason: said }) => {
       const lacks =
         !path && !said
@@ -939,9 +980,11 @@ const approvalRefusal = (input: {
           : path
             ? "the reason, word for word"
             : `the path ${file}`
-      const spacing = said ? "" : " (a line break or an indent there counts as one space)"
+      const reading = said
+        ? "an HTML comment is not read"
+        : "a line break or an indent there counts as one space, and an HTML comment is not read"
       return O.some(
-        `${head} and names ${decision}, answered, whose text ${lacks}. Add to ${decision}: ${add}${spacing}`
+        `${head} and names ${decision}, answered, whose text ${lacks}. Add to ${decision}: ${add} (${reading}); ${asStaged}`
       )
     }
   })

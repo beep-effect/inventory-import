@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as R from "effect/Record"
@@ -149,6 +150,15 @@ const ok = "out: assertions:check OK  the type-assertion ban's lists name 7 file
 const write = (count: number) =>
   `A new or raised approval comes in only with Benjamin's answered decision: write it as { "count": ${count}, "decision": "<that decision file, from the root>" }`
 
+/** What every refusal about a decision's content adds: the law reads the file as git's index holds it. */
+const asStaged = "; the law reads the file as staged, so git add it after an edit"
+
+/** What a refusal for a missing reason adds on how the text is read. */
+const spacing = "(a line break or an indent there counts as one space, and an HTML comment is not read)"
+
+/** What a refusal for a missing path alone adds on how the text is read. */
+const unseen = "(an HTML comment is not read)"
+
 /** A decision file's text, its frontmatter giving `type` and `state`, its body `body`. */
 const decisionText = ({
   body = "The answer.",
@@ -178,6 +188,8 @@ const openDecision = "decisions/2026-12-03-open.md"
 const supersededDecision = "decisions/2026-12-03-superseded.md"
 const outsideDecision = "explorations/x/notes/2026-12-03-answered.md"
 const noteDecision = "decisions/2026-12-03-note.md"
+const untitledDecision = "decisions/2026-12-03-untitled.md"
+const undatedDecision = "decisions/2026-12-03-undated.md"
 
 /** A decision of each standing an approval may name. */
 const decisionFiles: Tree = {
@@ -185,7 +197,9 @@ const decisionFiles: Tree = {
   [openDecision]: decisionText({ type: "Decision", state: "open" }),
   [supersededDecision]: decisionText({ type: "Decision", state: "superseded" }),
   [outsideDecision]: answeredText,
-  [noteDecision]: decisionText({ type: "Note", state: "answered" })
+  [noteDecision]: decisionText({ type: "Note", state: "answered" }),
+  [untitledDecision]: `---\ntype: Decision\ndate: 2026-12-03\nstate: answered\n---\n\n${approving(approvedFiles)}\n`,
+  [undatedDecision]: `---\ntype: Decision\ntitle: "an unsafeAssert approval"\nstate: answered\n---\n\n${approving(approvedFiles)}\n`
 }
 
 /** An entry the binding tests cite decisions for: its file and its reason, longer than a wrapped line's share. */
@@ -264,7 +278,7 @@ describe("laws assertions", () => {
   })
 
   it.effect(
-    "refuses unlisted, nonliteral and stale unsafe reasons and same-change approvals",
+    "refuses unlisted, nonliteral and stale unsafe reasons, and a same-change approval that names no decision",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/x/src/unsafe.ts"
       const call =
@@ -365,13 +379,32 @@ describe("laws assertions", () => {
       const head = "err:   new.ts unsafeAssert reason gap is a new approval against base and names"
       for (const [decision, why] of [
         ["decisions/2026-12-03-missing.md", "which is not in the tree"],
-        [openDecision, "whose state is open, not answered"],
-        [supersededDecision, "whose state is superseded, not answered"],
+        [openDecision, `whose state is open, not answered${asStaged}`],
+        [supersededDecision, `whose state is superseded, not answered${asStaged}`],
         [
           outsideDecision,
           "which is not in a decisions folder (decisions/, explorations/<packet>/decisions/ or goals/<goal>/decisions/)"
         ],
-        [noteDecision, "whose frontmatter is not a decision's (type: Decision, a title, a date and a state)"]
+        [
+          noteDecision,
+          `whose frontmatter is not a decision's (type: Decision, a title, a date and a state)${asStaged}`
+        ],
+        [
+          untitledDecision,
+          `whose frontmatter is not a decision's (type: Decision, a title, a date and a state)${asStaged}`
+        ],
+        [
+          undatedDecision,
+          `whose frontmatter is not a decision's (type: Decision, a title, a date and a state)${asStaged}`
+        ],
+        [
+          `./${answeredDecision}`,
+          "which is not in a decisions folder (decisions/, explorations/<packet>/decisions/ or goals/<goal>/decisions/): write it from the repository's root, with no ./ or leading /"
+        ],
+        [
+          `/${answeredDecision}`,
+          "which is not in a decisions folder (decisions/, explorations/<packet>/decisions/ or goals/<goal>/decisions/): write it from the repository's root, with no ./ or leading /"
+        ]
       ] as const) {
         const said = yield* inTree(
           baseline,
@@ -507,7 +540,7 @@ describe("laws assertions", () => {
       expect(ofGoal).toEqual([ok])
       const neverClosed = yield* inTree(baseline, naming(unclosed))
       expect(neverClosed).toContain(
-        `err:   new.ts unsafeAssert reason gap is a new approval against base and names ${unclosed}, whose frontmatter is not a decision's (type: Decision, a title, a date and a state). ${write(1)}`
+        `err:   new.ts unsafeAssert reason gap is a new approval against base and names ${unclosed}, whose frontmatter is not a decision's (type: Decision, a title, a date and a state)${asStaged}. ${write(1)}`
       )
     })
   )
@@ -550,7 +583,7 @@ describe("laws assertions", () => {
         })
       const open = yield* inTree(baseline, raisedTo(openDecision))
       expect(open).toContain(
-        `err:   a.ts unsafeAssert reason gap raises its approval from 1 to 2 against base and names ${openDecision}, whose state is open, not answered. ${write(2)}`
+        `err:   a.ts unsafeAssert reason gap raises its approval from 1 to 2 against base and names ${openDecision}, whose state is open, not answered${asStaged}. ${write(2)}`
       )
       const answered = yield* inTree(baseline, raisedTo(answeredDecision))
       expect(answered).toEqual([ok])
@@ -573,15 +606,15 @@ describe("laws assertions", () => {
       for (const [decision, sentence] of [
         [
           neitherDecision,
-          `${boundHead} ${neitherDecision}, answered, whose text holds neither the path ${bound} nor the reason. Add to ${neitherDecision}: the path ${bound} and the reason, word for word (a line break or an indent there counts as one space)`
+          `${boundHead} ${neitherDecision}, answered, whose text holds neither the path ${bound} nor the reason. Add to ${neitherDecision}: the path ${bound} and the reason, word for word ${spacing}${asStaged}`
         ],
         [
           pathDecision,
-          `${boundHead} ${pathDecision}, answered, whose text does not hold the reason word for word. Add to ${pathDecision}: the reason, word for word (a line break or an indent there counts as one space)`
+          `${boundHead} ${pathDecision}, answered, whose text does not hold the reason word for word. Add to ${pathDecision}: the reason, word for word ${spacing}${asStaged}`
         ],
         [
           reasonDecision,
-          `${boundHead} ${reasonDecision}, answered, whose text does not hold the path ${bound}. Add to ${reasonDecision}: the path ${bound}`
+          `${boundHead} ${reasonDecision}, answered, whose text does not hold the path ${bound}. Add to ${reasonDecision}: the path ${bound} ${unseen}${asStaged}`
         ]
       ] as const) {
         const said = yield* inTree({ ...boundBaseline, ...decisions }, inRepository(citing(decision)))
@@ -631,7 +664,7 @@ describe("laws assertions", () => {
           inRepository(citing(bothDecision))
         )
         expect(said).toContain(
-          `err:   ${boundHead} ${bothDecision}, answered, whose text does not hold the reason word for word. Add to ${bothDecision}: the reason, word for word (a line break or an indent there counts as one space)`
+          `err:   ${boundHead} ${bothDecision}, answered, whose text does not hold the reason word for word. Add to ${bothDecision}: the reason, word for word ${spacing}${asStaged}`
         )
       }
     })
@@ -653,7 +686,7 @@ describe("laws assertions", () => {
         )
         expect(said).toEqual([
           `err: assertions:check FAIL  the type-assertion ban's lists (${assertionsConfig}) do not hold:`,
-          `err:   ${boundHead} ${bothDecision}, answered, whose text does not hold the path ${bound}. Add to ${bothDecision}: the path ${bound}`
+          `err:   ${boundHead} ${bothDecision}, answered, whose text does not hold the path ${bound}. Add to ${bothDecision}: the path ${bound} ${unseen}${asStaged}`
         ])
       }
       for (const text of [
@@ -700,7 +733,7 @@ describe("laws assertions", () => {
       )
       expect(hidden).toEqual([
         `err: assertions:check FAIL  the type-assertion ban's lists (${assertionsConfig}) do not hold:`,
-        `err:   ${boundHead} ${bothDecision}, answered, whose text holds neither the path ${bound} nor the reason. Add to ${bothDecision}: the path ${bound} and the reason, word for word (a line break or an indent there counts as one space)`
+        `err:   ${boundHead} ${bothDecision}, answered, whose text holds neither the path ${bound} nor the reason. Add to ${bothDecision}: the path ${bound} and the reason, word for word ${spacing}${asStaged}`
       ])
       const honest = yield* inTree(
         {
@@ -739,7 +772,7 @@ describe("laws assertions", () => {
           })
         )
       const refusal = (reason: string) =>
-        `err:   ${bound} unsafeAssert reason ${reason} is a new approval against base and names ${bothDecision}, answered, whose text does not hold the reason word for word. Add to ${bothDecision}: the reason, word for word (a line break or an indent there counts as one space)`
+        `err:   ${bound} unsafeAssert reason ${reason} is a new approval against base and names ${bothDecision}, answered, whose text does not hold the reason word for word. Add to ${bothDecision}: the reason, word for word ${spacing}${asStaged}`
       // A non-breaking space, a line separator and a byte-order mark, each where the reason has a space.
       for (const space of ["\u00A0", "\u2028", "\uFEFF"]) {
         const spaced = yield* decided({
@@ -766,6 +799,12 @@ describe("laws assertions", () => {
       expect(joined).toContain(refusal(boundReason))
       const apart = yield* decided({ reason: "a b", written: "ab" })
       expect(apart).toContain(refusal("a b"))
+      // A zero-width space is no whitespace, and stays in the decision's words.
+      const invisible = yield* decided({
+        reason: boundReason,
+        written: Str.replace("typing gap", "typing \u200Bgap")(boundReason)
+      })
+      expect(invisible).toContain(refusal(boundReason))
     })
   )
 
@@ -784,7 +823,7 @@ describe("laws assertions", () => {
       expect(text).toContain("state: answered")
       const said = yield* inTree({ ...boundBaseline, [own]: text }, inRepository(citing(own)))
       expect(said).toContain(
-        `err:   ${boundHead} ${own}, answered, whose text holds neither the path ${bound} nor the reason. Add to ${own}: the path ${bound} and the reason, word for word (a line break or an indent there counts as one space)`
+        `err:   ${boundHead} ${own}, answered, whose text holds neither the path ${bound} nor the reason. Add to ${own}: the path ${bound} and the reason, word for word ${spacing}${asStaged}`
       )
     })
   )
@@ -812,7 +851,7 @@ describe("laws assertions", () => {
       const third = yield* inTree(baseline, named(["new.ts", "b.ts", "c.ts"]))
       expect(third).toEqual([
         `err: assertions:check FAIL  the type-assertion ban's lists (${assertionsConfig}) do not hold:`,
-        `err:   c.ts unsafeAssert reason gap is a new approval against base and names ${several}, answered, whose text does not hold the path c.ts. Add to ${several}: the path c.ts`
+        `err:   c.ts unsafeAssert reason gap is a new approval against base and names ${several}, answered, whose text does not hold the path c.ts. Add to ${several}: the path c.ts ${unseen}${asStaged}`
       ])
     })
   )
@@ -855,7 +894,7 @@ describe("laws assertions", () => {
         })
       )
       expect(raised).toContain(
-        `err:   ${moved} unsafeAssert reason gap raises its approval from 1 to 2 against base and names ${onlyOld}, answered, whose text does not hold the path ${moved}. Add to ${onlyOld}: the path ${moved}`
+        `err:   ${moved} unsafeAssert reason gap raises its approval from 1 to 2 against base and names ${onlyOld}, answered, whose text does not hold the path ${moved}. Add to ${onlyOld}: the path ${moved} ${unseen}${asStaged}`
       )
     })
   )
@@ -991,6 +1030,164 @@ describe("laws assertions", () => {
       )
       expect(said.lowered).toEqual(["out: 0 files lowered in 0 ledgers"])
       expect(said.part).toBe(part)
+    })
+  )
+
+  it.effect(
+    "takes each HTML comment out with nothing in its place, ends one where HTML does, and hides what an unclosed one opens",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const decided = (body: string) =>
+        inTree(
+          { ...boundBaseline, [bothDecision]: decisionText({ type: "Decision", state: "answered", body }) },
+          inRepository(citing(bothDecision))
+        )
+      const failed = `err: assertions:check FAIL  the type-assertion ban's lists (${assertionsConfig}) do not hold:`
+      const noPath = `err:   ${boundHead} ${bothDecision}, answered, whose text does not hold the path ${bound}. Add to ${bothDecision}: the path ${bound} ${unseen}${asStaged}`
+      const noReason = `err:   ${boundHead} ${bothDecision}, answered, whose text does not hold the reason word for word. Add to ${bothDecision}: the reason, word for word ${spacing}${asStaged}`
+      // The page shows a longer name where the comment was, so the path does not stand whole there.
+      for (const body of [
+        `- Answer: approved for x<!-- -->${bound}, the reason "${boundReason}".`,
+        `- Answer: approved for ${bound}<!-- -->x, the reason "${boundReason}".`,
+        `- Answer: the reason "${boundReason}". <!-- never closed, and then ${bound}`
+      ]) {
+        const said = yield* decided(body)
+        expect(said).toEqual([failed, noPath])
+      }
+      const joined = yield* decided(
+        `- Answer: approved for \`${bound}\`, the reason "${Str.replace("typing gap", "typing<!---->gap")(boundReason)}".`
+      )
+      expect(joined).toEqual([failed, noReason])
+      // A comment on a line of its own leaves the line breaks around it, so the words on either side stay apart; a
+      // comment ends at `--!>` too, and `<!-->` and `<!--->` are empty, as HTML reads them.
+      for (const body of [
+        `- Answer: approved for \`${bound}\`, the reason "${Str.replace("typing gap", "typing\n<!-- a note -->\ngap")(boundReason)}".`,
+        `<!-- a note --!>\n- Answer: approved for \`${bound}\`, the reason "${boundReason}".`,
+        `<!-->\n- Answer: approved for \`${bound}\`, the reason "${boundReason}".`,
+        `<!--->\n- Answer: approved for \`${bound}\`, the reason "${boundReason}".`
+      ]) {
+        const said = yield* decided(body)
+        expect(said).toEqual([ok])
+      }
+    })
+  )
+
+  it("takes a letter, mark or digit of any script, or an invisible format character, beside the path as carrying it on", () => {
+    for (const text of [
+      `é${bound}`,
+      `${bound}é`,
+      `${bound}漢`,
+      `́${bound}`,
+      `٣${bound}`,
+      `${bound}٣`,
+      `​${bound}`,
+      `­${bound}`,
+      `${bound}​`,
+      `${bound}.é`,
+      `${bound}.​x`
+    ])
+      expect(holdsPath(text, bound)).toBe(false)
+    for (const text of [`«${bound}»`, `“${bound}”`, `${bound}。`, `${bound}.`, `${bound}. Next`])
+      expect(holdsPath(text, bound)).toBe(true)
+  })
+
+  it("reads the path as literal text, tries places that overlap, and names nothing with an empty path", () => {
+    const odd = "packages/x/src/[1](x)+.ts"
+    expect(holdsPath(`see ${odd}.`, odd)).toBe(true)
+    expect(holdsPath("see packages/x/src/1x.ts and packages/x/src/1xx.ts", odd)).toBe(false)
+    expect(holdsPath("za a a", "a a")).toBe(true)
+    expect(holdsPath("a text", "")).toBe(false)
+    expect(holdsPath("", "")).toBe(false)
+  })
+
+  it.live(
+    "answers for 50,000 places that do not stand whole in time that grows with the text, not with its square",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const text = Str.repeat(50_000)(`a${bound} `)
+      const started = yield* Clock.currentTimeMillis
+      expect(holdsPath(text, bound)).toBe(false)
+      const ended = yield* Clock.currentTimeMillis
+      // Read once, it takes milliseconds; the bound is far above that, so a loaded machine passes.
+      expect(ended - started).toBeLessThan(2_000)
+    })
+  )
+
+  it.effect(
+    "refuses a decision git holds unmerged, and reads one whose name holds a tab by its whole name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const binding = `- Answer: approved for \`${bound}\`, the reason "${boundReason}".`
+      const commit = (message: string): Step => [
+        "git",
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.test",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "-q",
+        "-m",
+        message
+      ]
+      const conflicted = "decisions/2026-12-03-conflicted.md"
+      // Main holds it answered and binding; the branch opens it again, another branch deletes it, and merging the two
+      // stops on it, so the index holds it at stages 1 and 3 and at no stage 0.
+      const unmerged = yield* inTree(
+        { ...boundBaseline, [conflicted]: decisionText({ type: "Decision", state: "answered", body: binding }) },
+        inRepositoryWith({
+          after: {
+            ...citing(conflicted),
+            [conflicted]: decisionText({ type: "Decision", state: "open", body: binding })
+          },
+          then: [
+            ["git", "add", "--all"],
+            commit("work"),
+            ["git", "checkout", "-q", "-b", "gone", "main"],
+            ["git", "rm", "-q", conflicted],
+            commit("gone"),
+            ["git", "merge", "-q", "work"]
+          ]
+        })
+      )
+      expect(unmerged).toContain(
+        `err:   ${boundHead} ${conflicted}, which git holds unmerged, a conflict not yet settled: settle it and git add it. ${write(1)}`
+      )
+      const tabbed = "decisions/2026-12-03-a\tb.md"
+      const answered = yield* inTree(
+        { ...boundBaseline, [tabbed]: decisionText({ type: "Decision", state: "answered", body: binding }) },
+        inRepository(citing(tabbed))
+      )
+      expect(answered).toEqual([ok])
+      const open = yield* inTree(
+        { ...boundBaseline, [tabbed]: decisionText({ type: "Decision", state: "open", body: binding }) },
+        inRepository(citing(tabbed))
+      )
+      expect(open).toContain(`err:   ${boundHead} ${tabbed}, whose state is open, not answered${asStaged}. ${write(1)}`)
+    })
+  )
+
+  it.effect(
+    "reads the decision as git's index holds it, not as the working file says",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const binding = `- Answer: approved for \`${bound}\`, the reason "${boundReason}".`
+      const staged = "decisions/2026-12-03-staged.md"
+      // Main holds it open; the working file is answered and binding, and was never added.
+      const unadded = yield* inTree(
+        { ...boundBaseline, [staged]: decisionText({ type: "Decision", state: "open", body: binding }) },
+        inRepository({
+          ...citing(staged),
+          [staged]: decisionText({ type: "Decision", state: "answered", body: binding })
+        })
+      )
+      expect(unadded).toEqual([
+        `err: assertions:check FAIL  the type-assertion ban's lists (${assertionsConfig}) do not hold:`,
+        `err:   ${boundHead} ${staged}, whose state is open, not answered${asStaged}. ${write(1)}`
+      ])
+      // Main holds it answered and binding; the working file is open and binds nothing, and was never added.
+      const kept = yield* inTree(
+        { ...boundBaseline, [staged]: decisionText({ type: "Decision", state: "answered", body: binding }) },
+        inRepository({ ...citing(staged), [staged]: decisionText({ type: "Decision", state: "open" }) })
+      )
+      expect(kept).toEqual([ok])
     })
   )
 
