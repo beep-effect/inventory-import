@@ -28,12 +28,15 @@ const $I = $KernelId.create("SameOrigin")
 const ReadMethod = LiteralKit(["GET", "HEAD", "OPTIONS"]).pipe(
   $I.annoteSchema("ReadMethod", { description: "Uppercase request methods allowed for reads" })
 )
+// literal-case: Sec-Fetch-Site header values.
 const OwnFetchSite = LiteralKit(["same-origin", "none"]).pipe(
   $I.annoteSchema("OwnFetchSite", { description: "Sec-Fetch-Site values that allow a write" })
 )
+// literal-case: Sec-Fetch-Site header values.
 const FetchSite = LiteralKit(["same-origin", "same-site", "cross-site", "none"]).pipe(
   $I.annoteSchema("FetchSite", { description: "The Sec-Fetch-Site values a browser sends (Fetch Metadata)" })
 )
+// literal-case: serialized opaque Origin header.
 const OpaqueOrigin = LiteralKit(["null"]).pipe(
   $I.annoteSchema("OpaqueOrigin", {
     description: "The Origin a browser sends for an opaque origin: a sandboxed frame, or a redirect across sites"

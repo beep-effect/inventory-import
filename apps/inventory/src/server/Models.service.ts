@@ -116,10 +116,8 @@ import {
   uncounted,
   usedUp
 } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
-import {
-  type ModelCallPurpose,
-  modelCallPurposeNotation
-} from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
+import type { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
+import { modelCallPurposeNotation } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"

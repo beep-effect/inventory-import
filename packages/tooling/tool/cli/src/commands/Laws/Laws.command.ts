@@ -81,8 +81,8 @@ import {
 import { internals } from "./Internals.check.ts"
 import { InternalsRule, internalsSentence } from "./Internals.schema.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
-import { directionRule, directionSpecFor, formatSpec, messageSpec, pluralSpec } from "./Locale.check.ts"
 import { literalCase, literalCaseSentence } from "./LiteralCase.check.ts"
+import { directionRule, directionSpecFor, formatSpec, messageSpec, pluralSpec } from "./Locale.check.ts"
 import {
   literalAliases,
   literalAliasesSentence,
@@ -1178,8 +1178,8 @@ export const lawsCommand = Command.make("laws").pipe(
     internalsCommand.pipe(withReach("offered to beep-effect")),
     keysCommand.pipe(withReach("offered to the kit")),
     literalAliasesCommand.pipe(withReach("offered to beep-effect")),
-    formatLawCommand.pipe(withReach("own")),
     literalCaseCommand.pipe(withReach("offered to beep-effect")),
+    formatLawCommand.pipe(withReach("own")),
     loggersCommand.pipe(withReach("offered to beep-effect")),
     lowerCommand.pipe(withReach("own")),
     metricsCommand.pipe(withReach("offered to beep-effect")),

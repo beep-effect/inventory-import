@@ -20,10 +20,10 @@ the orchestrator merges the lanes of a wave into the branch before the next wave
 | 3 | Census of every member, by where its word goes ([history](history/2026-12-03-census.md)) | agent | done |
 | 4 | Law `literal-case:check` with its tests and its mark, off `bun run check` until step 8 | agent | done |
 | 5 | Wave A: foundation; ui-system and review; the CLI's laws; the rest of the CLI | agent | done |
-| 6 | Wave B: the stored and sent words (catalog contract, access, usage, kernel, drivers), with the D1 migration and the old words still read from Durable Object and browser storage; ontology, infra, client, `apps/model` | agent | doing |
-| 7 | Wave C: catalog domain, catalog web; wave D: catalog host, `apps/inventory` | agent | doing |
-| 8 | Law on in `bun run check` with no ledger; SF-6's example and the laws' advice in the new words; `bun run check` | agent | todo |
-| 9 | Seen on screen: sign in and sign up; the messy sample through review to the result; Items | agent | todo |
+| 6 | Wave B: the stored and sent words (catalog contract, access, usage, kernel, drivers), with the D1 migration and the old words still read from Durable Object and browser storage; ontology, infra, client, `apps/model` | agent | done |
+| 7 | Wave C: catalog domain, catalog web; wave D: catalog host, `apps/inventory` | agent | done |
+| 8 | Law on in `bun run check` with no ledger; SF-6's example and the laws' advice in the new words; `bun run check` | agent | doing |
+| 9 | Seen on screen: sign in and sign up; the messy sample through review to the result; Items | agent | done |
 | 10 | The trait against TR-5's pass bar, or the reason it was not run | agent | done |
 | 11 | Pull request opened, its body saying what was checked and what was not | agent | todo |
 
@@ -76,3 +76,25 @@ run. Drizzle's read-only check compared the 559 entries in the new snapshot with
 migrated database. In the app's workerd tests, all 23 cases across Imports, ConfirmPlanStore, ImportBatchStore
 and Tenancy passed, including the messy sample and its import history. The in-memory store also accepts the
 existing category filter values used in bookmarks.
+
+
+## Browser comparison on the branch
+
+On a fresh database migrated through 0016, I switched from Sign in to Create an account and back, then chose the
+local Dana Whitfield account. I typed nothing. I chose **Use items_messy.csv**, opened Match, read “15 of 15 fields
+matched” and chose **Review 200 rows**. Review showed 20 fixed values, 24 needing a decision, 21 that could not
+import and 155 ready. **Import 155, skip 45** showed 17 fixed by a rule and 138 unchanged. I chose **Import 155
+items**. The development Durable Object timed out while the import ran. Reloading and signing in again recovered
+the result. Result showed 45 not imported, 155 imported, 0 already there and 200 total. Items showed 155 items
+and the same five SKU and category pairs recorded on main above. Screenshots of both forms, Match, Review,
+confirmation, Result and Items are in `.scratch/shots/`.
+
+## Verification outside the acceptance commands
+
+All 509 mutation specifications applied to their intended source and parsed. The 49 patch selectors matched.
+The unmodified undo proof passed its 342 paths. In two selected undo mutations the real stories detected the fault,
+and the prover reported the expected rules as unproved. Their recorded trials expect a stronger counterexample.
+The same two weaker reports reproduced on unmodified main at `1fc6ed0e7` with the same Alchemy version.
+
+The separate catalog web fold run passed its 13 core tests. Each of three seeded properties completed 16 of
+25 runs before its ten-minute worker timeout. The full fold sample remains unverified.

@@ -166,7 +166,7 @@ it.live("a Confirm whose client leaves still writes every row and records its re
         "import.id": staged.id,
         "import.rows": 200,
         "import.rows.created": 155,
-        "import.result": "confirmed",
+        "import.result": "Confirmed",
         "app.outcome": "Ok"
       })
       const confirmChecked = lastOf({ spans, name: "imports.confirmChecked" })

@@ -120,8 +120,8 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `internals` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line; a report | offered to beep-effect |
 | `keys` | No key-shaped string is in any file git would commit | offered to the kit |
 | `literal-aliases` | Every named set of words is a LiteralKit, never a type alias that is a union of string literals, but in the files listed | offered to beep-effect |
-| `locale-format` | Reader formatting goes through @beep/locale and catalogs are checked against their cases | own |
 | `literal-case` | Every literal member and tag is PascalCase, or its call carries the mark literal-case with why it keeps its spelling | offered to beep-effect |
+| `locale-format` | Reader formatting goes through @beep/locale and catalogs are checked against their cases | own |
 | `loggers` | No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span | offered to beep-effect |
 | `lower` | Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none | own |
 | `metrics` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset | offered to beep-effect |

@@ -147,7 +147,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
           "import.rows.updated": 0,
           "import.rows.already_there": 0,
           "import.rows.not_imported": 45,
-          "import.result": "confirmed",
+          "import.result": "Confirmed",
           "app.outcome": "Ok"
         })
         // The metric counts the same rows by the five words, once the store has written: they add up to 200.
@@ -170,7 +170,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
               "import.rows": 200,
               "import.rows.created": 155,
               "import.rows.not_imported": 45,
-              "import.result": "confirmed"
+              "import.result": "Confirmed"
             }
           ]
         ])
@@ -197,13 +197,13 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
         expect(lastOf("Imports.takeBack")).toMatchObject({
           "import.id": staged.id,
           "import.take_back.confirms": 1,
-          "import.result": "tookBack",
+          "import.result": "TookBack",
           "app.outcome": "Ok"
         })
         expect(linesOf("Imports.takeBack")).toMatchObject([
           [
             "Took back the import",
-            { "import.id": staged.id, "import.take_back.confirms": 1, "import.result": "tookBack" }
+            { "import.id": staged.id, "import.take_back.confirms": 1, "import.result": "TookBack" }
           ]
         ])
         // No line of either holds the file's name.

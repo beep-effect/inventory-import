@@ -15,8 +15,8 @@ import * as ImportState from "../Import.state.ts"
 import {
   ConfirmPlanHistory,
   containsPlanBoundary,
-  planToken,
-  isUnrecordedPlanHistory
+  isUnrecordedPlanHistory,
+  planToken
 } from "../values/ConfirmPlanHistory.value.ts"
 
 /**

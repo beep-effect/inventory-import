@@ -419,8 +419,8 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       const suggestion = yield* newId
       yield* sql`INSERT INTO importSuggestion (organizationId, id, importId, kind, rowId, rowNumber, field,
           fromValue, toValue, madeBy, confidence, basis, askedById, createdAt)
-        VALUES (${org}, ${suggestion}, ${id}, 'name', 'row-2', 2, 'name', '', 'Bracket',
-          'model', 'medium', 'From the file', ${dana}, ${at})`
+        VALUES (${org}, ${suggestion}, ${id}, 'Name', 'row-2', 2, 'name', '', 'Bracket',
+          'Model', 'Medium', 'From the file', ${dana}, ${at})`
       const { start } = scenario(id)
       yield* d1.write([start])
       const own = yield* d1.compared({ importId: id })

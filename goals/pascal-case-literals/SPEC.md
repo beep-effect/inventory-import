@@ -46,15 +46,15 @@ of the work and where it stands are in [PLAN.md](PLAN.md).
 
 ## Acceptance
 
-- [ ] `bun run beep laws literal-case` passes with no ledger, and fails on a fixture member `"sign-in"` (the law's
+- [x] `bun run beep laws literal-case` passes with no ledger, and fails on a fixture member `"sign-in"` (the law's
   own test).
 - [ ] `bun run check` passes on the branch.
 - [ ] The app's tests pass (`bun run test`), with fixtures and snapshots in the new words.
-- [ ] A fresh local database migrated from empty, and one migrated from main's last migration with rows in the old
+- [x] A fresh local database migrated from empty, and one migrated from main's last migration with rows in the old
   words, both hold only the new words (`bun run beep` migration test named in PLAN).
-- [ ] Seen on screen: sign in and sign up switch forms; the messy sample imports through review to the result with
+- [x] Seen on screen: sign in and sign up switch forms; the messy sample imports through review to the result with
   the same counts and words as on `main`; Items lists the imported items with their categories.
-- [ ] The trait `literals-are-pascal-case` is held to TR-5's pass bar, or its result is written in PLAN.
+- [x] The trait `literals-are-pascal-case` is held to TR-5's pass bar, or its result is written in PLAN.
 - [ ] The pull request is open, its body says what was checked and what was not.
 
 ## Decisions

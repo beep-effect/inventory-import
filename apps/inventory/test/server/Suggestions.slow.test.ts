@@ -67,8 +67,8 @@ layer(TypedApp)("suggestions for an import", (it) => {
       expect(
         A.map(first.made, (s) => (s.kind === "Column" ? [] : [s.rowId, s.kind, s.to, s.by.kind, s.confidence]))
       ).toEqual([
-        ["row-7", "name", "Nylon Coil", "Rule", "Low"],
-        ["row-83", "name", "Copper Plate 1/4in", "Rule", "Low"]
+        ["row-7", "Name", "Nylon Coil", "Rule", "Low"],
+        ["row-83", "Name", "Copper Plate 1/4in", "Rule", "Low"]
       ])
       // The same press again: nothing new is asked or stored.
       const second = yield* client.imports.suggest({ params: { id: staged.id } }).pipe(marcus)

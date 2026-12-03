@@ -94,6 +94,7 @@ export class StoredMembershipUnreadable extends S.TaggedError<
   "StoredMembershipUnreadable",
   {
     member: S.Option(S.String).pipe(S.annotateKey({ description: "The member row's id, when it is text" })),
+    // literal-case: Better Auth organization field name.
     column: S.Literal("organizationId").pipe(S.annotateKey({ description: "The column that did not decode" }))
   },
   $I.annoteError<StoredMembershipUnreadable>("StoredMembershipUnreadable", {

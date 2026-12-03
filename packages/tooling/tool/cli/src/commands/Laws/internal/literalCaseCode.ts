@@ -54,7 +54,7 @@ import { Unread, unreadable } from "./budget.ts"
 import { bare } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { children, isNode, nodes, parsedAs, sourceOf } from "./tryCode.ts"
+import { children, isNode, nodes, parsedAs, sourceOf, syntaxNodeTypes } from "./tryCode.ts"
 
 /** One member that is not PascalCase: its line, from 1, the member as written, and the word to write instead. */
 export interface LiteralCasePlace {
@@ -130,7 +130,9 @@ export const isPascalCase = (member: string): boolean =>
   Str.isEmpty(member) || (isPascalWord(member) && pascalWord(member) === member)
 
 const nameOf = (node: unknown): O.Option<string> =>
-  isNode(node) && (node.type === "Identifier" || node.type === "IdentifierName") && P.isString(node["name"])
+  isNode(node) &&
+  (node.type === syntaxNodeTypes.Identifier || node.type === "IdentifierName") &&
+  P.isString(node["name"])
     ? O.some(node["name"])
     : O.none()
 
@@ -138,7 +140,7 @@ const nameOf = (node: unknown): O.Option<string> =>
 const stringAt = (node: unknown): O.Option<{ readonly member: string; readonly at: number }> => {
   const value = bare(node)
   if (!isNode(value)) return O.none()
-  if (value.type === "Literal")
+  if (value.type === syntaxNodeTypes.Literal)
     return O.map(O.liftPredicate(value["value"], P.isString), (member) => ({ member, at: value.start }))
   if (value.type !== "TemplateLiteral" || !A.isReadonlyArrayEmpty(nodes(value["expressions"]))) return O.none()
   return O.flatMap(A.head(nodes(value["quasis"])), (quasi) =>
@@ -221,7 +223,9 @@ const keyed = (call: Node): ReadonlyArray<{ readonly member: string; readonly at
     onSome: (object) =>
       isNode(object) && object.type === "ObjectExpression"
         ? A.filterMap(nodes(object["properties"]), (property) =>
-            property.type === "Property" ? Result.fromOption(keyOf(property), () => undefined) : Result.failVoid
+            property.type === syntaxNodeTypes.Property
+              ? Result.fromOption(keyOf(property), () => undefined)
+              : Result.failVoid
           )
         : []
   })
@@ -232,7 +236,7 @@ const isStatement = (node: Node): boolean =>
 
 /** Whether a node is a property, a class field or a property of a type literal. */
 const isProperty = (node: Node): boolean =>
-  node.type === "Property" || node.type === "PropertyDefinition" || node.type === "TSPropertySignature"
+  node.type === syntaxNodeTypes.Property || node.type === "PropertyDefinition" || node.type === "TSPropertySignature"
 
 /** Whether a node is a function written as an expression: what its body holds is held by nothing outside it. */
 const isFunction = (node: Node): boolean =>

@@ -161,7 +161,9 @@ describe("the usage data schemas", () => {
   it.effect(
     "reads historical call purposes and writes them in the current vocabulary",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const fields = { _tag: "CallTaken", organizationId: ana.organizationId, day: 0, by: ana.memberId }
+      const fields = yield* S.encodeEffect(CallTaken.Event)(
+        CallTaken.Event.make({ organizationId: ana.organizationId, day: 0, by: ana.memberId, purpose: "View" })
+      )
       const decode = S.decodeUnknownEffect(CallTaken.Event)
       const encode = S.encodeEffect(CallTaken.Event)
       // literal-case: these are the three historical event encodings

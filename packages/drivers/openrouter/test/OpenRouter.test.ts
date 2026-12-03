@@ -86,6 +86,7 @@ const refused = () => attemptError(AiError.AuthenticationError.make({ kind: "Inv
 /** A warning as `Logger.consoleStructured` writes it to the console: one object, its annotations as data. */
 class LoggedWarning extends S.Opaque<LoggedWarning, { readonly brand: unique symbol }>()(
   S.Struct({
+    // literal-case: the structured logger level.
     level: S.Literal("WARN").pipe(S.annotateKey({ description: "The level the structured logger names" })),
     message: S.Unknown.pipe(S.annotateKey({ description: "What was logged" })),
     annotations: S.Record(S.String, S.Unknown).pipe(S.annotateKey({ description: "The log's annotations, by key" }))
@@ -95,6 +96,7 @@ class LoggedWarning extends S.Opaque<LoggedWarning, { readonly brand: unique sym
 /** An Info line as `Logger.consoleStructured` writes it: the one line a model call ends with. */
 class LoggedInfo extends S.Opaque<LoggedInfo, { readonly brand: unique symbol }>()(
   S.Struct({
+    // literal-case: the structured logger level.
     level: S.Literal("INFO").pipe(S.annotateKey({ description: "The level the structured logger names" })),
     message: S.Unknown.pipe(S.annotateKey({ description: "What was logged" })),
     annotations: S.Record(S.String, S.Unknown).pipe(S.annotateKey({ description: "The log's annotations, by key" }))

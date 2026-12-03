@@ -563,7 +563,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
           prompt: "sort by name",
           table: "Items",
           columns: [
-            { id: "name", label: "Name", type: "text", sortable: true, hideable: false, operators: [], values: [] }
+            { id: "name", label: "Name", type: "Text", sortable: true, hideable: false, operators: [], values: [] }
           ],
           searchable: false
         }),

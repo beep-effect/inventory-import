@@ -28,7 +28,7 @@
       },
       "Allowance.AViewerTakesOnlyTheAssistantsCall": {
         "kind": "transition",
-        "source": "Effect.fn(\"Allowance.AViewerTakesOnlyTheAssistantsCall\")(function* ({\n        command\n      }) {\n        return (yield* CurrentActor).role !== \"viewer\" || command.purpose === \"view\"\n      })"
+        "source": "Effect.fn(\"Allowance.AViewerTakesOnlyTheAssistantsCall\")(\n  function* ({ command }) {\n    return (yield* CurrentActor).role !== \"viewer\" || command.purpose === \"View\"\n  }\n)"
       },
       "Allowance.EveryCallSaysWhoAndWhatFor": {
         "kind": "transition",

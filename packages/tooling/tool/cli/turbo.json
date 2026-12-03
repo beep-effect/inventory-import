@@ -559,6 +559,19 @@
       ],
       "outputs": []
     },
+    // The law scans source and tests, excluding packages marked as vendored.
+    "literal-case:check": {
+      "inputs": [
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/packages/**/vendor.json",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/{apps,packages}/**/{dist,.wrangler,.turbo}/**",
+        "src/**"
+      ],
+      "outputs": []
+    },
     "locale-format:check": { "cache": false },
     // bun.lock says what every package.json asks for, so a fresh `bun install` changes nothing (`beep deps
     // lockfile`). A copy of the manifests, and the patches and `file:` packages they name, is resolved again from
