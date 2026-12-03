@@ -53,11 +53,11 @@ const regionTone: Record<Problem["tone"], ProblemTone> = {
   blocker: ProblemTone.Enum.Blocker,
   decision: ProblemTone.Enum.Decision
 }
-const regionSource: Record<Proposal["by"], FixSource> = { model: FixSource.Enum.Model, rule: FixSource.Enum.Rule }
+const regionSource: Record<Proposal["by"], FixSource> = { Model: FixSource.Enum.Model, Rule: FixSource.Enum.Rule }
 const regionConfidence: Record<Proposal["confidence"], RegionConfidence> = {
-  high: RegionConfidence.Enum.High,
-  medium: RegionConfidence.Enum.Medium,
-  low: RegionConfidence.Enum.Low
+  High: RegionConfidence.Enum.High,
+  Medium: RegionConfidence.Enum.Medium,
+  Low: RegionConfidence.Enum.Low
 }
 
 /** The problem kinds in the region's shape, in the order their headings show. */
@@ -110,7 +110,7 @@ const toFix: {
 export const storedChoice = "storedItem"
 
 /** The answers a person gives to a stored item that differs: keep it, or replace it with the file's row. */
-export const StoredAnswer = StoredChoiceKind.pick(["keep", "replace"])
+export const StoredAnswer = StoredChoiceKind.pick(["Keep", "Replace"])
 /** One of the two `StoredAnswer` names. */
 export type StoredAnswer = typeof StoredAnswer.Type
 
@@ -119,8 +119,8 @@ export const isStoredAnswer = S.is(StoredAnswer)
 
 // Read by any choice's value (`Problem.choices`), so keyed by text; each answer has its words.
 const storedWords: Readonly<Record<string, string>> = {
-  keep: "Keep the stored item",
-  replace: "Replace it with this row"
+  Keep: "Keep the stored item",
+  Replace: "Replace it with this row"
 } satisfies Record<StoredAnswer, string>
 
 /** The most fields a keep-or-replace button names; the row's question names every one (decision 2026-12-01). */
@@ -148,8 +148,8 @@ const sideNote: {
 
 // The side of the stored item each answer keeps, said on its button.
 const sideOf: Readonly<Record<string, "stored" | "file">> = {
-  keep: "stored",
-  replace: "file"
+  Keep: "stored",
+  Replace: "file"
 } satisfies Record<StoredAnswer, "stored" | "file">
 
 /**
@@ -279,7 +279,7 @@ const toRegionRow: {
     label: O.map(row.part, (part) => rowPlace({ rowNumber: row.rowNumber, label: O.some(part.label) }))
   }
   // Already stored: nothing to decide and nothing written; the region counts it apart under All with its tag.
-  if (ReviewedRow.guards.already(row))
+  if (ReviewedRow.guards.Already(row))
     return ReviewRow.make({ ...where, cells: row.file, standing: { kind: "Stored" } })
   const decided = decisionOfRow(decisions, row.id)
   const accepted = decided.accepted
@@ -329,8 +329,8 @@ const toRegionRow: {
           onSome: (problem): RowStanding => ({
             kind: "Problem",
             problem,
-            blocked: ReviewedRow.isAnyOf(["decision", "cannot"])(row)
-              ? O.some(ReviewedRow.guards.cannot(row))
+            blocked: ReviewedRow.isAnyOf(["Decision", "Cannot"])(row)
+              ? O.some(ReviewedRow.guards.Cannot(row))
               : O.none()
           })
         })
@@ -368,8 +368,8 @@ export const toServerDecision = (decision: ReviewDecision): RowDecision => {
       ...row,
       edits: R.remove(row.edits, storedChoice),
       stored: StoredAnswer.match(answer, {
-        keep: (): StoredChoice => StoredChoice.cases.keep.make({}),
-        replace: (): StoredChoice => StoredChoice.cases.replace.make({})
+        Keep: (): StoredChoice => StoredChoice.cases.Keep.make({}),
+        Replace: (): StoredChoice => StoredChoice.cases.Replace.make({})
       })
     })
   })
@@ -384,7 +384,7 @@ export const toRegionDecisions = (decisions: SavedDecisions): RegionDecisions =>
     const { stored, ...flags } = decisionToFlags(decision)
     return fromFlags(
       DecisionFlags.make(
-        stored === "undecided" ? flags : { ...flags, edits: { ...flags.edits, [storedChoice]: stored } }
+        stored === "Undecided" ? flags : { ...flags, edits: { ...flags.edits, [storedChoice]: stored } }
       )
     )
   })

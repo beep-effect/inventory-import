@@ -101,8 +101,8 @@ export const columnsOf = (
     Request: S.Struct({ ...MatchRequest.fields, ...ItemsGuard.fields }),
     Result: NoRows,
     execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
-        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'Matched a column', ${r.detail}, ${r.at}
-        WHERE EXISTS (SELECT 1 FROM importDraft WHERE organizationId = ${r.org} AND id = ${r.id} AND status = 'open'
+        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'MatchedAColumn', ${r.detail}, ${r.at}
+        WHERE EXISTS (SELECT 1 FROM importDraft WHERE organizationId = ${r.org} AND id = ${r.id} AND status = 'Open'
           AND revision = ${r.revision} AND choicesJson = ${r.before})
           AND ${itemsAsRead(r.org, r.id, r)}`
   })
@@ -121,7 +121,7 @@ export const columnsOf = (
     Result: Ids,
     execute: (r) => sql`UPDATE importDraft SET choicesJson = ${r.choices}, movesJson = ${r.moves},
           takenBackJson = ${r.takenBack}, revision = revision + 1
-        WHERE organizationId = ${r.org} AND id = ${r.id} AND status = 'open' AND revision = ${r.revision}
+        WHERE organizationId = ${r.org} AND id = ${r.id} AND status = 'Open' AND revision = ${r.revision}
           AND choicesJson = ${r.before} AND ${thisMatch(r.org, r.activity)}
         RETURNING id`
   })
@@ -159,7 +159,7 @@ export const columnsOf = (
           MatchContention | S.SchemaError | SqlError.SqlError | D1Error | StorageUnavailable
         > {
           const found = yield* findDraft(Scope.make({ org, id: draft.id }))
-          if (O.isNone(found) || !DraftStatus.is.open(found.value.status)) return "closed" as const
+          if (O.isNone(found) || !DraftStatus.is.Open(found.value.status)) return "closed" as const
           const current = found.value
           const before = yield* S.decodeEffect(ChoicesJson)(current.choicesJson)
           // Choices that are already so are not a change: no audit line and no new revision.
@@ -223,7 +223,7 @@ export const columnsOf = (
           Effect.catchTag("MatchContention", () => Effect.succeed("busy" as const))
         )
       },
-      storageRefused({ step: "Imports.matchColumn", during: "write" })
+      storageRefused({ step: "Imports.matchColumn", during: "Write" })
     )
   )
 
@@ -239,7 +239,7 @@ export const columnsOf = (
       > {
         return yield* findCreatedRows(Scope.make({ org: organizationId, id: importId }))
       },
-      storageRefused({ step: "Imports.createdRows", during: "read" })
+      storageRefused({ step: "Imports.createdRows", during: "Read" })
     )
   )
 
@@ -257,7 +257,7 @@ export const columnsOf = (
         })
         return A.flatten(found)
       },
-      storageRefused({ step: "Imports.storedAmong", during: "read" })
+      storageRefused({ step: "Imports.storedAmong", during: "Read" })
     )
   )
 
@@ -270,8 +270,8 @@ export const columnsOf = (
       sql`SELECT COUNT(DISTINCT c.rowNumber || '.' || c.part) AS rows, COUNT(*) AS cells FROM importChange c
           JOIN importOutcome o ON o.organizationId = c.organizationId AND o.importId = c.importId
             AND o.rowNumber = c.rowNumber AND o.part = c.part
-          WHERE c.organizationId = ${org} AND c.importId = ${id} AND c.how = 'applied by a rule'
-            AND o.outcome IN ('created', 'updated')
+          WHERE c.organizationId = ${org} AND c.importId = ${id} AND c.how = 'AppliedByRule'
+            AND o.outcome IN ('Created', 'Updated')
             AND c.batchId = (SELECT b.id FROM importBatch b WHERE b.organizationId = ${org} AND b.importId = ${id}
               ORDER BY b.confirmedAt DESC, b.id DESC LIMIT 1)`
   })

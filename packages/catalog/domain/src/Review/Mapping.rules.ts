@@ -73,7 +73,7 @@ export const totalRowNumbers = (input: {
 }): ReadonlyArray<number> => {
   const { table, skuColumn } = input
   const noted = A.flatMap(table.notes, (note: StagedNote): ReadonlyArray<number> =>
-    NoteKind.is.totalRow(note.kind) ? note.rows : []
+    NoteKind.is.TotalRow(note.kind) ? note.rows : []
   )
   const noSku = (row: StagedRow): boolean => !O.exists(skuColumn, (index) => O.isSome(filledAt(row, index)))
   return A.map(
@@ -150,9 +150,9 @@ export const matchColumns = (input: {
     picked,
     Picked.$match({
       byPerson: ({ field, column }): ColumnMatch =>
-        ColumnMatch.cases.person.make({ field, column: O.some(pick(column)) }),
-      byHeading: ({ field, column }): ColumnMatch => ColumnMatch.cases.heading.make({ field, column: pick(column) }),
-      unmatched: ({ field }): ColumnMatch => ColumnMatch.cases.none.make({ field })
+        ColumnMatch.cases.Person.make({ field, column: O.some(pick(column)) }),
+      byHeading: ({ field, column }): ColumnMatch => ColumnMatch.cases.Heading.make({ field, column: pick(column) }),
+      unmatched: ({ field }): ColumnMatch => ColumnMatch.cases.None.make({ field })
     })
   )
 }

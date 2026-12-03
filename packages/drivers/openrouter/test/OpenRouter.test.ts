@@ -270,7 +270,7 @@ describe("a scripted model", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const error = yield* failure
           expect(S.is(ModelUnavailable)(error)).toBe(true)
-          expect(error).toMatchObject({ trouble: "busy", retryable: true })
+          expect(error).toMatchObject({ trouble: "Busy", retryable: true })
           expect(calls()).toBe(3)
         })
       )
@@ -291,7 +291,7 @@ describe("a scripted model", () => {
         `gives up as busy after ${attempts} attempt(s)`,
         Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const error = yield* failure
-          expect(error).toMatchObject({ trouble: "busy", retryable: true })
+          expect(error).toMatchObject({ trouble: "Busy", retryable: true })
           expect(run.calls()).toBe(attempts)
         })
       )
@@ -310,7 +310,7 @@ describe("a scripted model", () => {
         "is asked for once, and never again",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const error = yield* failure
-          expect(error).toMatchObject({ trouble: "badAnswer", retryable: false })
+          expect(error).toMatchObject({ trouble: "BadAnswer", retryable: false })
           expect(calls()).toBe(1)
         })
       )
@@ -325,7 +325,7 @@ describe("a scripted model", () => {
         "reports a nonretryable bad answer after one attempt",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const error = yield* failure
-          expect(error).toMatchObject({ trouble: "badAnswer", retryable: false })
+          expect(error).toMatchObject({ trouble: "BadAnswer", retryable: false })
           expect(run.calls()).toBe(1)
         })
       )
@@ -359,7 +359,7 @@ describe("a scripted model", () => {
         "is not tried again",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const error = yield* failure
-          expect(error).toMatchObject({ trouble: "refused", retryable: false })
+          expect(error).toMatchObject({ trouble: "Refused", retryable: false })
           expect(calls()).toBe(1)
         })
       )
@@ -388,7 +388,7 @@ describe("a scripted model", () => {
         "gives up after the policy's retries, as down",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const error = yield* failure
-          expect(error).toMatchObject({ trouble: "down", retryable: true })
+          expect(error).toMatchObject({ trouble: "Down", retryable: true })
           expect(exhausted.calls()).toBe(3)
         })
       )
@@ -406,7 +406,7 @@ describe("a scripted model", () => {
         "stops after one attempt with a nonretryable down failure",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const error = yield* failure
-          expect(error).toMatchObject({ trouble: "down", retryable: false })
+          expect(error).toMatchObject({ trouble: "Down", retryable: false })
           expect(run.calls()).toBe(1)
         })
       )
@@ -469,7 +469,7 @@ describe("a scripted model", () => {
           const completedOnTime = yield* Deferred.isDone(done)
           expect(completedOnTime).toBe(true)
           const error = yield* Fiber.join(fiber)
-          expect(error).toMatchObject({ trouble: "down", retryable: true })
+          expect(error).toMatchObject({ trouble: "Down", retryable: true })
           expect(run.calls()).toBe(1)
         })
       )
@@ -485,8 +485,8 @@ const counted = () => {
 
 describe("AI off", () => {
   for (const [why, trouble] of [
-    ["noKey", "noKey"],
-    ["disabled", "off"]
+    ["NoKey", "NoKey"],
+    ["Disabled", "Off"]
   ] as const) {
     layer(OpenRouterTest.off(why, model))(`scripted off: ${why}`, (it) => {
       it.effect(
@@ -495,7 +495,7 @@ describe("AI off", () => {
           const openRouter = yield* OpenRouter
           const direct = yield* Effect.flip(openRouter.generateObject(prompt, Greeting))
           const piped = yield* Effect.flip(pipe(prompt, openRouter.generateObject(Greeting)))
-          expect(openRouter.status).toMatchObject({ kind: "off", why, model })
+          expect(openRouter.status).toMatchObject({ kind: "Off", why, model })
           expect(direct).toBeInstanceOf(ModelUnavailable)
           expect(piped).toBeInstanceOf(ModelUnavailable)
           expect(direct).toMatchObject({ trouble, retryable: false })
@@ -512,8 +512,8 @@ describe("AI off", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const openRouter = yield* OpenRouter
           const error = yield* failure
-          expect(openRouter.status).toMatchObject({ kind: "off", why: "noKey" })
-          expect(error.trouble).toBe("noKey")
+          expect(openRouter.status).toMatchObject({ kind: "Off", why: "NoKey" })
+          expect(error.trouble).toBe("NoKey")
           expect(MutableRef.get(sent)).toBe(0)
         })
       )
@@ -531,8 +531,8 @@ describe("AI off", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
         const openRouter = yield* OpenRouter
         const error = yield* failure
-        expect(openRouter.status).toMatchObject({ kind: "off", why: "disabled" })
-        expect(error.trouble).toBe("off")
+        expect(openRouter.status).toMatchObject({ kind: "Off", why: "Disabled" })
+        expect(error.trouble).toBe("Off")
         expect(MutableRef.get(sent)).toBe(0)
       })
     )
@@ -546,8 +546,8 @@ describe("AI off", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const openRouter = yield* OpenRouter
           const error = yield* failure
-          expect(openRouter.status).toMatchObject({ kind: "off", why: "disabled" })
-          expect(error.trouble).toBe("off")
+          expect(openRouter.status).toMatchObject({ kind: "Off", why: "Disabled" })
+          expect(error.trouble).toBe("Off")
           expect(MutableRef.get(sent)).toBe(0)
         })
       )
@@ -653,7 +653,7 @@ describe("over OpenRouter's real client", () => {
         const after = yield* measured(settings.model)
         expect(A.zipWith(after, before, (now, then) => now - then)).toEqual([1, 0, 12, 5, 42])
         expect(openRouter.status).toEqual({
-          kind: "on",
+          kind: "On",
           model: "anthropic/claude-haiku-5.5",
           fallbackModels: ["openai/gpt-5.5", "google/gemini-3.8-flash"]
         })
@@ -785,7 +785,7 @@ describe("over OpenRouter's real client", () => {
         "refuses once and keeps the echoed key out of the structured warning",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ModelAnswer<Greeting>, OpenRouter> {
           const error = yield* failure
-          expect(error).toMatchObject({ trouble: "refused", retryable: false })
+          expect(error).toMatchObject({ trouble: "Refused", retryable: false })
           expect(MutableRef.get(refusedCalls)).toBe(1)
           const entries = yield* warnings
           expect(entries).toHaveLength(1)
@@ -839,7 +839,7 @@ describe("over OpenRouter's real client", () => {
         "reports a nonretryable bad answer after one request",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const error = yield* failure
-          expect(error).toMatchObject({ trouble: "badAnswer", retryable: false })
+          expect(error).toMatchObject({ trouble: "BadAnswer", retryable: false })
           expect(MutableRef.get(malformedRequests)).toBe(1)
         })
       )
@@ -847,10 +847,10 @@ describe("over OpenRouter's real client", () => {
   }
 
   for (const [status, trouble, retryable, attempts] of [
-    [402, "refused", false, 1],
-    [429, "busy", true, 3],
-    [400, "down", false, 1],
-    [408, "down", false, 1]
+    [402, "Refused", false, 1],
+    [429, "Busy", true, 3],
+    [400, "Down", false, 1],
+    [408, "Down", false, 1]
   ] as const) {
     const requests = MutableRef.make(0)
     layer(
@@ -898,7 +898,7 @@ describe("over OpenRouter's real client", () => {
       "refuses without retrying quota exhaustion",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
         const error = yield* failure
-        expect(error).toMatchObject({ trouble: "refused", retryable: false })
+        expect(error).toMatchObject({ trouble: "Refused", retryable: false })
         expect(MutableRef.get(quotaRequests)).toBe(1)
       })
     )
@@ -957,7 +957,7 @@ describe("over OpenRouter's real client", () => {
           const completedOnTime = yield* Deferred.isDone(done)
           expect(completedOnTime).toBe(true)
           const error = yield* Fiber.join(fiber)
-          expect(error).toMatchObject({ trouble: "down", retryable: true })
+          expect(error).toMatchObject({ trouble: "Down", retryable: true })
           expect(MutableRef.get(hung.calls)).toBe(1)
           const transportCancelled = yield* Deferred.isDone(hung.interrupted)
           expect(transportCancelled).toBe(true)
@@ -1027,7 +1027,7 @@ describe("the one line a model call ends with", () => {
           const refusedCalls = Meter.read(modelCalls, {
             "gen_ai.request.model": model,
             "app.outcome": "Refused",
-            "error.type": "refused"
+            "error.type": "Refused"
           })
           const before = yield* refusedCalls
           yield* failure
@@ -1037,7 +1037,7 @@ describe("the one line a model call ends with", () => {
           expect(lines).toMatchObject([
             {
               message: "Model did not answer",
-              annotations: { "gen_ai.request.model": model, "error.type": "refused" }
+              annotations: { "gen_ai.request.model": model, "error.type": "Refused" }
             }
           ])
         })

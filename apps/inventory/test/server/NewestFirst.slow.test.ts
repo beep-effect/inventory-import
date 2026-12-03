@@ -48,7 +48,7 @@ const finishDraft = Effect.fnUntraced(function* (
   const store = yield* ImportStore
   const head = StagedHead.make({
     fileName,
-    kind: "csv",
+    kind: "Csv",
     sheet: O.none(),
     headerRowNumber: 1,
     columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })],

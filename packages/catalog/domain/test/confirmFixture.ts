@@ -48,7 +48,7 @@ export const reviewForConfirm = (input: { readonly storedItems: ReadonlyArray<St
     ...noHistory,
     storedItems: A.map(input.storedItems, fieldsOf),
     decisions: {
-      "row-3": decisionFromFlags({ stored: "replace" }),
+      "row-3": decisionFromFlags({ stored: "Replace" }),
       "row-2": decisionFromFlags({ out: input.out })
     }
   })

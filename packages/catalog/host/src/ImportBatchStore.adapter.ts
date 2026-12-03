@@ -348,7 +348,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
             })
           )
         },
-        storageRefused({ step: "ImportBatchStore.staged", during: "write" })
+        storageRefused({ step: "ImportBatchStore.staged", during: "Write" })
       )
 
       const confirmed: ImportBatchStoreShape["confirmed"] = Effect.fn("ImportBatchStore.confirmed")(
@@ -372,7 +372,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
             })
           )
         },
-        storageRefused({ step: "ImportBatchStore.confirmed", during: "write" })
+        storageRefused({ step: "ImportBatchStore.confirmed", during: "Write" })
       )
 
       const written: ImportBatchStoreShape["written"] = Effect.fn("ImportBatchStore.written")(
@@ -444,7 +444,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
             })
           )
         },
-        storageRefused({ step: "ImportBatchStore.written", during: "write" })
+        storageRefused({ step: "ImportBatchStore.written", during: "Write" })
       )
 
       const tookBack: ImportBatchStoreShape["tookBack"] = Effect.fn("ImportBatchStore.tookBack")(
@@ -476,7 +476,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
             })
           )
         },
-        storageRefused({ step: "ImportBatchStore.tookBack", during: "write" })
+        storageRefused({ step: "ImportBatchStore.tookBack", during: "Write" })
       )
 
       const walked: ImportBatchStoreShape["walked"] = Effect.fn("ImportBatchStore.walked")(
@@ -530,7 +530,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
             })
           )
         },
-        storageRefused({ step: "ImportBatchStore.walked", during: "write" })
+        storageRefused({ step: "ImportBatchStore.walked", during: "Write" })
       )
 
       return ImportBatchStore.of({ staged, confirmed, written, tookBack, walked })

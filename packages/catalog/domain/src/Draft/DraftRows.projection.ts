@@ -13,7 +13,7 @@
  * when the place passes it, from the facts made before it, so neither depends on which event came first.
  *
  * What a match took back is read by `outOfForce` (catalog-08), never by a second review: the rows read through it, and
- * the parts it names are its own. Once its place passes a match, its "Matched a column" Activity line is written, in the legacy
+ * the parts it names are its own. Once its place passes a match, its "MatchedAColumn" Activity line is written, in the legacy
  * batch's words, with the name the match recorded at the press and what it took back counted; the line is keyed by the
  * match, so a store handed it twice writes it once. A projection never sends a command, so running it again over the history (a new
  * `version`) acts on nothing but the store.
@@ -275,7 +275,7 @@ const foldAt = (facts: ReadonlyArray<DraftFact>) => {
     opening: HashSet.size(
       HashSet.fromIterable(
         A.map(
-          A.filter(stoodOf(facts), (fact) => fact.standing === "imported"),
+          A.filter(stoodOf(facts), (fact) => fact.standing === "Imported"),
           (fact) => fact.change
         )
       )
@@ -340,7 +340,7 @@ const placeOf = (facts: ReadonlyArray<DraftFact>): number => {
 }
 
 // Where every import stands before anything is said of it.
-const opened: { readonly change: number; readonly standing: DraftStanding } = { change: -1, standing: "open" }
+const opened: { readonly change: number; readonly standing: DraftStanding } = { change: -1, standing: "Open" }
 
 /** Where the import stood at change `at`: the latest standing said by then; open, as staged, before any. */
 const standingAt: {
@@ -369,7 +369,7 @@ const factsOf: {
   return DraftRowsEvent.match(input.event, {
     ImportStaged: (event): ReadonlyArray<DraftFact> => [
       DraftFact.cases.Matched.make({ matching: 0, change: 0, columns: event.columns }),
-      stood(0, "open")
+      stood(0, "Open")
     ],
     ColumnMatched: (event) => [
       DraftFact.cases.Matched.make({
@@ -420,14 +420,14 @@ const factsOf: {
         rows: event.rows
       })
     ],
-    ImportConfirmed: (event) => [counted(event.change), stood(event.change, "imported")],
+    ImportConfirmed: (event) => [counted(event.change), stood(event.change, "Imported")],
     // A take-back of a reopened import leaves it open.
     ImportTakenBack: (event) => [
       counted(event.change),
-      stood(event.change, standingAt(before, event.change - 1) === "imported" ? "takenBack" : "open")
+      stood(event.change, standingAt(before, event.change - 1) === "Imported" ? "TakenBack" : "Open")
     ],
-    ImportReopened: (event) => [counted(event.change), stood(event.change, "open")],
-    ImportRemoved: (event): ReadonlyArray<DraftFact> => [counted(event.change), stood(event.change, "removed")]
+    ImportReopened: (event) => [counted(event.change), stood(event.change, "Open")],
+    ImportRemoved: (event): ReadonlyArray<DraftFact> => [counted(event.change), stood(event.change, "Removed")]
   })
 })
 
@@ -485,7 +485,7 @@ const namedAt = (input: {
   )
 
 /**
- * The "Matched a column" line of a match whose place has passed, with what it took back and who made it: the name the
+ * The "MatchedAColumn" line of a match whose place has passed, with what it took back and who made it: the name the
  * match recorded at the press; for a match that recorded none, the member record's name when the line is written, or
  * "A former member" (Benjamin, 2026-11-30). None for a match recorded before its fact kept who made it, or whose
  * columns, or those before it, do not read: no field can be named.
@@ -601,7 +601,7 @@ export const writesOf = (input: {
                 by: event.by,
                 ...reopenedLine({
                   fileName: fileSays(input.compared).fileName,
-                  takenBack: standingAt(facts, event.change - 1) === "takenBack"
+                  takenBack: standingAt(facts, event.change - 1) === "TakenBack"
                 })
               })
             })
@@ -614,7 +614,7 @@ export const writesOf = (input: {
                     rowCount: fileSays(input.compared).rowCount,
                     imported: A.some(
                       stoodOf(facts),
-                      (fact) => fact.change < event.change && fact.standing === "imported"
+                      (fact) => fact.change < event.change && fact.standing === "Imported"
                     )
                   })
                 })

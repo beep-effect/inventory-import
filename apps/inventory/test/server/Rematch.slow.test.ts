@@ -85,7 +85,7 @@ const tableOf: {
 } = dual(2, (lines: ReadonlyArray<Line>, fileName: string): StagedTable =>
   StagedTable.make({
     fileName,
-    kind: "csv",
+    kind: "Csv",
     sheet: O.none(),
     headerRowNumber: 1,
     columns: A.map(A.zip(headings, letters), ([label, letter], index) => StagedColumn.make({ index, letter, label })),
@@ -316,7 +316,7 @@ layer(TypedApp)("a Replace or Keep-stored across a re-match of the SKU column", 
       const done = yield* scenario({
         before: O.none(),
         rematch: [{ field: "sku", column: column("Alt code") }],
-        set: { "row-2": { stored: "replace" }, "row-3": { stored: "keep" } }
+        set: { "row-2": { stored: "Replace" }, "row-3": { stored: "Keep" } }
       })
       const named = [
         { rowId: "row-2", field: "sku", kind: "stored" },
@@ -370,7 +370,7 @@ layer(TypedApp)("a stored suggestion that never reads as one", (it) => {
       // guard on what the judgement read must not count it either.
       const done = yield* scenario({
         rematch: [{ field: "unitCost", column: column("List cost") }],
-        set: { "row-2": { stored: "replace" }, "row-3": { stored: "replace" } },
+        set: { "row-2": { stored: "Replace" }, "row-3": { stored: "Replace" } },
         before: O.some(brokenSuggestion)
       })
       const named = [{ rowId: "row-3", field: "unitCost", kind: "stored" }]
@@ -449,11 +449,11 @@ layer(TypedApp)("a Replace or Keep-stored across a re-match of another column", 
       const done = yield* scenario({
         before: O.none(),
         rematch: [{ field: "unitCost", column: column("List cost") }],
-        set: { "row-2": { stored: "replace" }, "row-3": { stored: "replace" } }
+        set: { "row-2": { stored: "Replace" }, "row-3": { stored: "Replace" } }
       })
       const named = [{ rowId: "row-3", field: "unitCost", kind: "stored" }]
       expect([done.notApplied, done.refused, done.confirm]).toEqual([named, named, nothingWritten])
-      const after = [O.some(decisionFromFlags({ stored: "replace" })), O.some(decisionFromFlags({}))]
+      const after = [O.some(decisionFromFlags({ stored: "Replace" })), O.some(decisionFromFlags({}))]
       expect(decided(["row-2", "row-3"], done.saved)).toEqual(after)
       expect(decided(["row-2", "row-3"], done.matched)).toEqual(after)
     })
@@ -490,7 +490,7 @@ layer(TypedApp)("a Replace judged after several re-matches of its column", (it) 
         client.imports.match({ params, payload: { field: "unitCost", column: O.some(column(heading)) } }).pipe(dana)
       const once = yield* match("List cost")
       yield* match("Net cost")
-      const replace = flags({ "row-3": { stored: "replace" } })
+      const replace = flags({ "row-3": { stored: "Replace" } })
       // Made while the cost read "unit_cost" (9.00, as "Net cost" reads): the comparison is the same, it stands.
       const before = yield* client.imports
         .decide({
@@ -628,8 +628,8 @@ layer(TypedApp)("what a match took back from the stored decisions", (it) => {
       const { client, matching } = yield* seeded
       const params = { id: matching.id }
       const set = flags({
-        "row-3": { stored: "replace" },
-        "row-2": { stored: "keep" },
+        "row-3": { stored: "Replace" },
+        "row-2": { stored: "Keep" },
         "row-4": { kept: true },
         "row-5": { out: true, kept: true },
         "row-6": { edits: { name: "Hemp Rope 10m" } }
@@ -723,7 +723,7 @@ layer(TypedApp)("a Replace whose row stops reading under the column its field is
           payload: SaveRequest.make({
             over: {},
             madeOn: { "row-2": view.revision },
-            set: flags({ "row-2": { stored: "replace" } }),
+            set: flags({ "row-2": { stored: "Replace" } }),
             clear: []
           })
         })
@@ -770,7 +770,7 @@ layer(TypedApp)("a Replace whose row one match stops reading under two fields at
       )
       const view = yield* upload({ client, table: displaced }).pipe(marcus)
       const params = { id: view.id }
-      const replace = flags({ "row-2": { stored: "replace" } })
+      const replace = flags({ "row-2": { stored: "Replace" } })
       const save = client.imports
         .decide({
           params,
@@ -868,8 +868,8 @@ layer(TypedApp)("a field matched by hand to the column it already reads", (it) =
     > {
       const { client, saving, matching } = yield* seeded
       const set = flags({
-        "row-2": { stored: "replace", accepted: ["unitCost"] },
-        "row-3": { stored: "keep" },
+        "row-2": { stored: "Replace", accepted: ["unitCost"] },
+        "row-3": { stored: "Keep" },
         "row-4": { kept: true },
         "row-5": { out: true },
         "row-6": { reverted: ["uom"] }
@@ -968,8 +968,8 @@ layer(TypedApp)("a field matched to another column and back to the one it read",
           { field: "uom", column: column("uom") }
         ],
         set: {
-          "row-2": { stored: "replace", accepted: ["uom"] },
-          "row-3": { stored: "keep" },
+          "row-2": { stored: "Replace", accepted: ["uom"] },
+          "row-3": { stored: "Keep" },
           "row-4": { kept: true },
           "row-6": { reverted: ["uom"] }
         }
@@ -1027,7 +1027,7 @@ layer(TypedApp)("a Replace or Keep-stored on an import matched before moves were
     > {
       const { client, saving, matching } = yield* seeded
       // Row 2's cost reads 99.00 in every cost column: only not knowing which one it read takes its Replace back.
-      const set = flags({ "row-2": { stored: "replace" }, "row-3": { stored: "keep" } })
+      const set = flags({ "row-2": { stored: "Replace" }, "row-3": { stored: "Keep" } })
       const named = [
         { rowId: "row-2", field: "unitCost", kind: "stored" },
         { rowId: "row-3", field: "unitCost", kind: "stored" }
@@ -1080,7 +1080,7 @@ layer(TypedApp)("a Replace or Keep-stored on an import matched before moves were
           payload: SaveRequest.make({
             over: {},
             madeOn: { "row-2": since.revision },
-            set: flags({ "row-2": { stored: "replace" } }),
+            set: flags({ "row-2": { stored: "Replace" } }),
             clear: []
           })
         })
@@ -1139,7 +1139,7 @@ layer(TypedApp)("a Replace made after a match before moves were kept, and stored
           payload: SaveRequest.make({
             over: {},
             madeOn: { "row-2": long.revision },
-            set: flags({ "row-2": { stored: "replace" } }),
+            set: flags({ "row-2": { stored: "Replace" } }),
             clear: []
           })
         })
@@ -1149,7 +1149,7 @@ layer(TypedApp)("a Replace made after a match before moves were kept, and stored
         .match({ params, payload: { field: "description", column: O.some(column("Pack unit")) } })
         .pipe(dana)
       expect([R.get(other.decisions, "row-2"), other.takenBack]).toEqual([
-        O.some(decisionFromFlags({ stored: "replace" })),
+        O.some(decisionFromFlags({ stored: "Replace" })),
         []
       ])
       // The confirm carries nothing of its own: the stored Replace is imported as made.

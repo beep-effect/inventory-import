@@ -181,13 +181,13 @@ describe("people", () => {
         // A second press is the same add: the person comes back and nothing more is written.
         const again = yield* add("sam@example.test", "editor").pipe(as(dana), Effect.flatMap(Effect.fromResult))
         expect(again).toEqual(sam)
-        yield* reads(lines.pipe(as(dana)), ["Added a person: Sam Okafor as editor"])
+        yield* reads(lines.pipe(as(dana)), ["AddedPerson: Sam Okafor as editor"])
 
         const other = yield* add("sam@example.test", "viewer").pipe(as(dana))
         assertFailure(
           other,
           AddPersonProblem.make({
-            kind: "alreadyMember",
+            kind: "AlreadyMember",
             problem: "Sam Okafor is already in Example Works (test) as an editor.",
             todo: "Change their role in the list instead."
           })
@@ -196,12 +196,12 @@ describe("people", () => {
         assertFailure(
           nobody,
           AddPersonProblem.make({
-            kind: "noAccount",
+            kind: "NoAccount",
             problem: "Nobody has signed up with nobody@example.test yet.",
             todo: "Ask them to create an account, then add them here."
           })
         )
-        yield* reads(lines.pipe(as(dana)), ["Added a person: Sam Okafor as editor"])
+        yield* reads(lines.pipe(as(dana)), ["AddedPerson: Sam Okafor as editor"])
         // The other organization saw none of it.
         yield* reads(lines.pipe(as(elena)), [])
       })
@@ -243,14 +243,14 @@ describe("people", () => {
         assertFailure(
           other,
           AddPersonProblem.make({
-            kind: "alreadyMember",
+            kind: "AlreadyMember",
             problem: "Sam Okafor is already in Example Works (test) as a viewer.",
             todo: "Change their role in the list instead."
           })
         )
         const people = yield* listPeople().pipe(as(dana))
         expect(A.filter(people, (person) => O.contains(person.email, samAccount.email))).toEqual([sam])
-        yield* reads(lines.pipe(as(dana)), ["Added a person: Sam Okafor as viewer"])
+        yield* reads(lines.pipe(as(dana)), ["AddedPerson: Sam Okafor as viewer"])
       })
     )
   })
@@ -304,7 +304,7 @@ describe("people", () => {
           organizationId: dana.member.organizationId,
           actorId: dana.member.id,
           actorName: dana.member.name,
-          action: "Changed a role",
+          action: "ChangedRole",
           detail: `from ${from}`,
           agent: O.none(),
           createdAt: DateTime.makeUnsafe("2026-11-14T00:00:00.000Z")
@@ -331,7 +331,7 @@ describe("people", () => {
         const people = yield* PeopleStore
         yield* people.setRole(toViewer(1))
         yield* people.setRole(toViewer(4))
-        yield* reads(lines.pipe(as(dana)), ["Changed a role: from editor"])
+        yield* reads(lines.pipe(as(dana)), ["ChangedRole: from editor"])
       })
     )
   })
@@ -345,7 +345,7 @@ describe("people", () => {
         organizationId: dana.member.organizationId,
         actorId: dana.member.id,
         actorName: dana.member.name,
-        action: "Removed a person",
+        action: "RemovedPerson",
         detail: `write ${n}`,
         agent: O.none(),
         createdAt: DateTime.makeUnsafe("2026-11-14T00:00:00.000Z")
@@ -368,10 +368,10 @@ describe("people", () => {
             lines: [RoleLine.make({ from: "editor", audit: write(3) })]
           })
         )
-        expect(removed).toEqual(RemoveWrite.cases.removed.make({}))
-        expect(again).toEqual(RemoveWrite.cases.missing.make({}))
-        expect(role).toEqual(RoleWrite.cases.missing.make({}))
-        yield* reads(lines.pipe(as(dana)), ["Removed a person: write 1"])
+        expect(removed).toEqual(RemoveWrite.cases.Removed.make({}))
+        expect(again).toEqual(RemoveWrite.cases.Missing.make({}))
+        expect(role).toEqual(RoleWrite.cases.Missing.make({}))
+        yield* reads(lines.pipe(as(dana)), ["RemovedPerson: write 1"])
       })
     )
   })
@@ -396,7 +396,7 @@ describe("people", () => {
           organizationId: dana.member.organizationId,
           actorId: dana.member.id,
           actorName: dana.member.name,
-          action: "Changed a role",
+          action: "ChangedRole",
           detail: "Marcus Oyelaran: admin to editor",
           agent: O.none(),
           createdAt: DateTime.makeUnsafe("2026-11-14T00:00:00.000Z")
@@ -433,7 +433,7 @@ describe("people", () => {
             reason: "Dana Whitfield is the only admin of Example Works (test). Make someone else an admin first."
           })
         )
-        yield* reads(lines.pipe(as(dana)), ["Changed a role: Marcus Oyelaran: admin to editor"])
+        yield* reads(lines.pipe(as(dana)), ["ChangedRole: Marcus Oyelaran: admin to editor"])
       })
     )
   })
@@ -501,7 +501,7 @@ describe("people", () => {
         const choices = [{ id: "org_northline", name: "Sample Supply Co. (test)" }]
         const removedSession = yield* sessionState({ user, features })
         expect(removedSession).toEqual({
-          status: "no-organization",
+          status: "NoOrganization",
           email: danaAccount.email,
           organizations: choices,
           features
@@ -509,7 +509,7 @@ describe("people", () => {
         const surviving = O.some(signedIn({ ...danaAccount, active: danaAtSupply.member.organizationId }))
         const remainingSession = yield* sessionState({ user: surviving, features })
         expect(remainingSession).toEqual({
-          status: "ready",
+          status: "Ready",
           actor: danaAtSupply.member,
           email: danaAccount.email,
           organizations: choices,
@@ -524,7 +524,7 @@ describe("people", () => {
           MemoryMembership.make({
             ...dana,
             member: Member.make({ ...dana.member, role: "editor" }),
-            link: MembershipLink.cases.removed.make({})
+            link: MembershipLink.cases.Removed.make({})
           })
         )
         const directory = yield* MemberDirectory
@@ -534,10 +534,10 @@ describe("people", () => {
         assertNone(currentMember)
         yield* refusedAs(removePerson(self).pipe(as(marcus)), PersonNotFound)
         yield* reads(lines.pipe(as(marcus)), [
-          "Removed a person: Dana Whitfield (editor)",
-          "Changed a role: Priya Raman: viewer to admin",
-          "Changed a role: Dana Whitfield: admin to editor",
-          "Changed a role: Marcus Oyelaran: editor to admin"
+          "RemovedPerson: Dana Whitfield (editor)",
+          "ChangedRole: Priya Raman: viewer to admin",
+          "ChangedRole: Dana Whitfield: admin to editor",
+          "ChangedRole: Marcus Oyelaran: editor to admin"
         ])
       })
     )
@@ -563,13 +563,13 @@ describe("people", () => {
         const state = yield* Ref.get(ref)
         assertSome(
           A.findFirst(state.memberships, (row) => row.member.id === marcus.member.id),
-          MemoryMembership.make({ ...marcus, link: MembershipLink.cases.removed.make({}) })
+          MemoryMembership.make({ ...marcus, link: MembershipLink.cases.Removed.make({}) })
         )
         const actor = yield* actorOf(O.some(signedIn({ ...marcusAccount, active: dana.member.organizationId })))
         expect(actor.id).toBe(added.memberId)
         yield* reads(lines.pipe(as(dana)), [
-          "Added a person: Marcus Oyelaran as editor",
-          "Removed a person: Marcus Oyelaran (editor)"
+          "AddedPerson: Marcus Oyelaran as editor",
+          "RemovedPerson: Marcus Oyelaran (editor)"
         ])
       })
     )
@@ -629,8 +629,8 @@ describe("people", () => {
           "admin"
         )
         yield* reads(lines.pipe(as(marcus)), [
-          "Removed a person: Dana Whitfield (admin)",
-          "Changed a role: Marcus Oyelaran: editor to admin"
+          "RemovedPerson: Dana Whitfield (admin)",
+          "ChangedRole: Marcus Oyelaran: editor to admin"
         ])
       })
     )
@@ -650,13 +650,13 @@ describe("people", () => {
       Effect.succeed(Account.makeOption({ userId: samAccount.userId, name: samAccount.name }))
     )
     const add: PeopleStoreShape["add"] = Effect.fn("TestPeopleStore.add")(() =>
-      Effect.succeed(AddWrite.cases.alreadyMember.make({ existing: O.none() }))
+      Effect.succeed(AddWrite.cases.AlreadyMember.make({ existing: O.none() }))
     )
     const setRole: PeopleStoreShape["setRole"] = Effect.fn("TestPeopleStore.setRole")(() =>
-      Effect.succeed(RoleWrite.cases.missing.make({}))
+      Effect.succeed(RoleWrite.cases.Missing.make({}))
     )
     const remove: PeopleStoreShape["remove"] = Effect.fn("TestPeopleStore.remove")(() =>
-      Effect.succeed(RemoveWrite.cases.missing.make({}))
+      Effect.succeed(RemoveWrite.cases.Missing.make({}))
     )
     return PeopleStore.of({ list, find, accountByEmail, add, setRole, remove })
   }).pipe(Layer.provideMerge(App))
@@ -687,7 +687,7 @@ describe("people", () => {
         assertFailure(
           result,
           AddPersonProblem.make({
-            kind: "alreadyMember",
+            kind: "AlreadyMember",
             problem: "Sam Okafor is already in Example Works (test).",
             todo: "Change their role in the list instead."
           })

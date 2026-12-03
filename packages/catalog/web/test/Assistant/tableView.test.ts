@@ -46,18 +46,18 @@ const records: ColumnCatalog = [
       ...columnStart,
       id: "name",
       label: "Name",
-      type: "text",
+      type: "Text",
       hideable: false,
       operators: ["iLike", "notILike"]
     })
   ),
-  column(CatalogColumn.make({ ...columnStart, id: "code", label: "Code", type: "text", operators: ["iLike"] })),
+  column(CatalogColumn.make({ ...columnStart, id: "code", label: "Code", type: "Text", operators: ["iLike"] })),
   column(
     CatalogColumn.make({
       ...columnStart,
       id: "unit",
       label: "Unit",
-      type: "select",
+      type: "Select",
       operators: ["inArray", "notInArray"],
       values: ["Each", "Box"]
     })
@@ -67,7 +67,7 @@ const records: ColumnCatalog = [
       ...columnStart,
       id: "price",
       label: "Price",
-      type: "number",
+      type: "Number",
       operators: ["lt", "gt", "isEmpty"]
     })
   ),
@@ -76,7 +76,7 @@ const records: ColumnCatalog = [
       ...columnStart,
       id: "note",
       label: "Note",
-      type: "text",
+      type: "Text",
       sortable: false,
       operators: ["iLike"]
     })
@@ -91,9 +91,9 @@ const before = ViewState.make({
   search: ""
 })
 const changes: ReadonlyArray<ViewChange> = [
-  SortChange.make({ kind: "sort", column: "name", direction: "desc" }),
-  FilterChange.make({ kind: "filter", column: "unit", operator: "inArray", values: ["Box"] }),
-  ShowChange.make({ kind: "show", column: "note" })
+  SortChange.make({ kind: "Sort", column: "name", direction: "Desc" }),
+  FilterChange.make({ kind: "Filter", column: "unit", operator: "inArray", values: ["Box"] }),
+  ShowChange.make({ kind: "Show", column: "note" })
 ]
 
 describe("applying an answer to a table's view", () => {
@@ -129,7 +129,7 @@ describe("applying an answer to a table's view", () => {
   it("clear returns to the view the table opens with, and its undo brings back what was cleared", () => {
     const after = applyAll({
       state: before,
-      changes: [ClearChange.make({ kind: "clear", what: "everything" })],
+      changes: [ClearChange.make({ kind: "Clear", what: "Everything" })],
       columns: records,
       opened
     })
@@ -140,7 +140,7 @@ describe("applying an answer to a table's view", () => {
 
 describe("each change in the past tense", () => {
   const filter = (change: Omit<(typeof FilterChange)["~type.make.in"], "kind">): string =>
-    say(records, FilterChange.make({ kind: "filter", ...change }))
+    say(records, FilterChange.make({ kind: "Filter", ...change }))
 
   it("says every operator in its own words, and the values after it", () => {
     expect([
@@ -175,13 +175,13 @@ describe("each change in the past tense", () => {
   it("says a yes-or-no column's value as Yes or No, a column it does not know by its id, and no value as nothing", () => {
     const active = [
       ...records,
-      column(CatalogColumn.make({ ...columnStart, id: "active", label: "Active", type: "boolean", operators: ["eq"] }))
+      column(CatalogColumn.make({ ...columnStart, id: "active", label: "Active", type: "Boolean", operators: ["eq"] }))
     ]
-    expect(say(active, FilterChange.make({ kind: "filter", column: "active", operator: "eq", values: ["true"] }))).toBe(
+    expect(say(active, FilterChange.make({ kind: "Filter", column: "active", operator: "eq", values: ["true"] }))).toBe(
       "Filtered: Active is Yes"
     )
     expect(
-      say(active, FilterChange.make({ kind: "filter", column: "active", operator: "eq", values: ["false"] }))
+      say(active, FilterChange.make({ kind: "Filter", column: "active", operator: "eq", values: ["false"] }))
     ).toBe("Filtered: Active is No")
     expect(filter({ column: "colour", operator: "eq", values: ["red"] })).toBe("Filtered: colour is red")
     expect(filter({ column: "name", operator: "iLike", values: [] })).toBe("Filtered: Name contains ")
@@ -189,16 +189,16 @@ describe("each change in the past tense", () => {
 
   it("says each order, search, column and clear", () => {
     expect([
-      say(records, SortChange.make({ kind: "sort", column: "name", direction: "asc" })),
-      say(records, SortChange.make({ kind: "sort", column: "price", direction: "desc" })),
-      say(records, SortChange.make({ kind: "sort", column: "price", direction: "asc" })),
-      say(records, SearchChange.make({ kind: "search", text: "" })),
-      say(records, HideChange.make({ kind: "hide", column: "code" })),
-      say(records, ClearChange.make({ kind: "clear", what: "everything" })),
-      say(records, ClearChange.make({ kind: "clear", what: "sorting" })),
-      say(records, ClearChange.make({ kind: "clear", what: "filters" })),
-      say(records, ClearChange.make({ kind: "clear", what: "search" })),
-      say(records, ClearChange.make({ kind: "clear", what: "columns" }))
+      say(records, SortChange.make({ kind: "Sort", column: "name", direction: "Asc" })),
+      say(records, SortChange.make({ kind: "Sort", column: "price", direction: "Desc" })),
+      say(records, SortChange.make({ kind: "Sort", column: "price", direction: "Asc" })),
+      say(records, SearchChange.make({ kind: "Search", text: "" })),
+      say(records, HideChange.make({ kind: "Hide", column: "code" })),
+      say(records, ClearChange.make({ kind: "Clear", what: "Everything" })),
+      say(records, ClearChange.make({ kind: "Clear", what: "Sorting" })),
+      say(records, ClearChange.make({ kind: "Clear", what: "Filters" })),
+      say(records, ClearChange.make({ kind: "Clear", what: "Search" })),
+      say(records, ClearChange.make({ kind: "Clear", what: "Columns" }))
     ]).toEqual([
       "Sorted by Name, A to Z",
       "Sorted by Price, high to low",
@@ -219,8 +219,8 @@ describe("a filter on a column the table does not describe", () => {
     const after = applyAll({
       state: opened,
       changes: [
-        FilterChange.make({ kind: "filter", column: "colour", operator: "eq", values: ["red", "blue"] }),
-        FilterChange.make({ kind: "filter", column: "shade", operator: "isEmpty", values: [] })
+        FilterChange.make({ kind: "Filter", column: "colour", operator: "eq", values: ["red", "blue"] }),
+        FilterChange.make({ kind: "Filter", column: "shade", operator: "isEmpty", values: [] })
       ],
       columns: records,
       opened
@@ -235,7 +235,7 @@ describe("a filter on a column the table does not describe", () => {
 describe("a search the assistant puts in the box", () => {
   it("is listed, and removing it gives the box back what it held before", () => {
     const searching = ViewState.make({ ...before, search: "bracket" })
-    const search: ViewChange = SearchChange.make({ kind: "search", text: "steel brackets" })
+    const search: ViewChange = SearchChange.make({ kind: "Search", text: "steel brackets" })
     const after = applyAll({ state: searching, changes: [search], columns: records, opened })
     expect(after.state.search).toBe("steel brackets")
     expect(say(records, search)).toBe("Searched for “steel brackets”")
@@ -244,28 +244,28 @@ describe("a search the assistant puts in the box", () => {
     expect(revert(after.state, searchPatch)).toEqual(searching)
     const cleared = applyAll({
       state: after.state,
-      changes: [ClearChange.make({ kind: "clear", what: "everything" })],
+      changes: [ClearChange.make({ kind: "Clear", what: "Everything" })],
       columns: records,
       opened
     })
     expect(cleared.state.search).toBe("")
-    expect(overtaken(search, [ClearChange.make({ kind: "clear", what: "search" })])).toBe(true)
+    expect(overtaken(search, [ClearChange.make({ kind: "Clear", what: "Search" })])).toBe(true)
   })
 })
 
 describe("a change a later one overtook", () => {
   it("is overtaken by a later change to the same part of the view, and only by that", () => {
-    const sortByName: ViewChange = SortChange.make({ kind: "sort", column: "name", direction: "asc" })
-    expect(overtaken(sortByName, [SortChange.make({ kind: "sort", column: "code", direction: "desc" })])).toBe(true)
-    expect(overtaken(sortByName, [HideChange.make({ kind: "hide", column: "code" })])).toBe(false)
-    const unit: ViewChange = FilterChange.make({ kind: "filter", column: "unit", operator: "inArray", values: ["Box"] })
+    const sortByName: ViewChange = SortChange.make({ kind: "Sort", column: "name", direction: "Asc" })
+    expect(overtaken(sortByName, [SortChange.make({ kind: "Sort", column: "code", direction: "Desc" })])).toBe(true)
+    expect(overtaken(sortByName, [HideChange.make({ kind: "Hide", column: "code" })])).toBe(false)
+    const unit: ViewChange = FilterChange.make({ kind: "Filter", column: "unit", operator: "inArray", values: ["Box"] })
     expect(
-      overtaken(unit, [FilterChange.make({ kind: "filter", column: "price", operator: "lt", values: ["10"] })])
+      overtaken(unit, [FilterChange.make({ kind: "Filter", column: "price", operator: "lt", values: ["10"] })])
     ).toBe(false)
-    expect(overtaken(unit, [ClearChange.make({ kind: "clear", what: "filters" })])).toBe(true)
+    expect(overtaken(unit, [ClearChange.make({ kind: "Clear", what: "Filters" })])).toBe(true)
     expect(
-      overtaken(ClearChange.make({ kind: "clear", what: "everything" }), [
-        ShowChange.make({ kind: "show", column: "code" })
+      overtaken(ClearChange.make({ kind: "Clear", what: "Everything" }), [
+        ShowChange.make({ kind: "Show", column: "code" })
       ])
     ).toBe(true)
   })
@@ -273,8 +273,8 @@ describe("a change a later one overtook", () => {
 
 describe("taking a change back", () => {
   it("never brings back a change the person removed since", () => {
-    const byName: ViewChange = SortChange.make({ kind: "sort", column: "name", direction: "asc" })
-    const byCode: ViewChange = SortChange.make({ kind: "sort", column: "code", direction: "desc" })
+    const byName: ViewChange = SortChange.make({ kind: "Sort", column: "name", direction: "Asc" })
+    const byCode: ViewChange = SortChange.make({ kind: "Sort", column: "code", direction: "Desc" })
     const first = applyAll({ state: opened, changes: [byName], columns: records, opened })
     const second = applyAll({ state: first.state, changes: [byCode], columns: records, opened })
     const firstPatch = first.patches[0]

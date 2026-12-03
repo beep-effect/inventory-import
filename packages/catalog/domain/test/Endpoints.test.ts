@@ -340,7 +340,7 @@ describe("an import, over the twins", () => {
                 ...confirmPress(),
                 revision: second.revision,
                 madeOn: { "row-2": second.revision },
-                set: { "row-2": decisionFromFlags({ stored: "replace" }) },
+                set: { "row-2": decisionFromFlags({ stored: "Replace" }) },
                 clear: []
               },
               { disableChecks: true }
@@ -536,7 +536,7 @@ describe("an import, over the twins", () => {
           O.flatMap(
             A.findFirst(result.rows, (row) => row.rowNumber === n),
             (row) =>
-              RowOutcome.guards.notImported(row) && DecidedBy.guards.person(row.decidedBy)
+              RowOutcome.guards.NotImported(row) && DecidedBy.guards.Person(row.decidedBy)
                 ? row.decidedBy.name
                 : O.none()
           )
@@ -612,7 +612,7 @@ describe("suggestions, over the twins", () => {
         const ask = imports.suggest({ params }).pipe(as(marcus))
         const first = yield* ask
         expect(first.answeredBy).toEqual(
-          AnsweredBy.cases.Model.make({ provider: "openrouter", model: "twin/model", fallback: false })
+          AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "twin/model", fallback: false })
         )
         expect(first.lines).toEqual(["Suggested 1 name"])
         expect(first.made).toMatchObject([
@@ -659,7 +659,7 @@ describe("suggestions, over the twins", () => {
         const first = yield* imports.suggest({ params }).pipe(as(marcus))
         expect(AnsweredBy.guards.Rules(first.answeredBy)).toBe(true)
         expect(
-          A.map(first.made, (s) => (Suggestion.guards.column(s) ? [] : [s.rowId, s.kind, s.to, s.by.kind]))
+          A.map(first.made, (s) => (Suggestion.guards.Column(s) ? [] : [s.rowId, s.kind, s.to, s.by.kind]))
         ).toEqual([["row-5", "name", "Copper Plate", "rule"]])
         const second = yield* imports.suggest({ params }).pipe(as(marcus))
         expect([second.made.length, second.suggestions.length]).toEqual([0, 1])
@@ -676,7 +676,7 @@ const columns: ColumnCatalog = [
   CatalogColumn.make({
     id: "name",
     label: "Name",
-    type: "text",
+    type: "Text",
     sortable: true,
     hideable: false,
     operators: ["iLike"],
@@ -685,7 +685,7 @@ const columns: ColumnCatalog = [
   CatalogColumn.make({
     id: "unit",
     label: "Unit",
-    type: "select",
+    type: "Select",
     sortable: true,
     hideable: true,
     operators: ["inArray"],
@@ -703,7 +703,7 @@ const wideColumns: ColumnCatalog = [
     CatalogColumn.make({
       id: `extra${i}`,
       label: `Extra ${i}`,
-      type: "select",
+      type: "Select",
       sortable: false,
       hideable: true,
       operators: ["inArray"],
@@ -735,7 +735,7 @@ const Counting = Layer.sync(Answerer, () => {
       const value: Sc["Type"] = yield* S.decodeUnknownEffect(schema)(sortByName).pipe(Effect.orDie)
       const answered: ModelAnswered<Sc["Type"]> = {
         value,
-        answeredBy: AnsweredBy.cases.Model.make({ provider: "openrouter", model: "twin/model", fallback: false })
+        answeredBy: AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "twin/model", fallback: false })
       }
       return answered
     })
@@ -997,7 +997,7 @@ describe("the table assistant, over the twins", () => {
       catalogMemoryWith({
         answerer: Answerer.scripted({
           model: "twin/model",
-          answers: [ScriptedAnswer.cases.trouble.make({ trouble: "busy", retryable: true })]
+          answers: [ScriptedAnswer.cases.trouble.make({ trouble: "Busy", retryable: true })]
         }),
         calls: 1
       })
@@ -1056,7 +1056,7 @@ describe("the table assistant, over the twins", () => {
         Effect.Services<typeof assistantEndpoints>
       > {
         const assistant = yield* assistantEndpoints
-        const answeredBy = AnsweredBy.cases.Model.make({ provider: "openrouter", model: "twin/model", fallback: false })
+        const answeredBy = AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "twin/model", fallback: false })
         for (const reason of [
           "That view has no stock column.",
           "The model found nothing in that request to change in the view."

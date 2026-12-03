@@ -29,6 +29,6 @@ export declare namespace FailedKind {
  * @category constants
  */
 export const failedAction: { readonly [Kind in FailedKind]: string } = {
-  confirm: "Import failed, nothing was written",
-  takeBack: "Take-back failed, nothing was changed"
+  confirm: "ImportFailed",
+  takeBack: "TakeBackFailed"
 }

@@ -118,14 +118,14 @@ const unitCost = 4
 const listCost = 6
 const head = StagedHead.make({
   fileName: "large.csv",
-  kind: "csv",
+  kind: "Csv",
   sheet: O.none(),
   headerRowNumber: 1,
   columns: A.map(A.zip(labels, letters), ([label, letter], index) => StagedColumn.make({ index, letter, label })),
   notes: []
 })
 const choices: ReadonlyArray<MappingChoice> = [
-  MappingChoice.make({ field: "unitCost", column: O.some(listCost), by: "person", at: 1 })
+  MappingChoice.make({ field: "unitCost", column: O.some(listCost), by: "Person", at: 1 })
 ]
 const moves: ReadonlyArray<ColumnMove> = [
   ColumnMove.make({ field: "unitCost", at: 1, was: O.some(unitCost), column: O.some(listCost), knownFrom: O.none() })
@@ -207,7 +207,7 @@ const savedFor = Effect.fn("savedFor")(function* (
   return A.map(found, (row) => [row.n, row.left])
 })
 
-const replace = decisionFromFlags({ stored: "replace" })
+const replace = decisionFromFlags({ stored: "Replace" })
 const out = decisionFromFlags({ out: true })
 
 /** What a judgement of the whole file read: each row's SKU, one stored item, and three created items a row. */
@@ -489,7 +489,7 @@ layer(App)("a save of 50,000 Replaces that waited across a match of their cost",
       const set: Readonly<Record<string, RowDecision>> = R.fromEntries(
         counted(maxStagedRows, (n) => [`row-${n + 2}`, replace] as const)
       )
-      const keep = decisionFromFlags({ stored: "keep" })
+      const keep = decisionFromFlags({ stored: "Keep" })
       const saved = yield* client.imports
         .decide({
           params: { id },
@@ -540,7 +540,7 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
       // reads and checks everything its judgement rests on too.
       const description = 'a "quoted" 木 word'
       const typed = decisionFromFlags({ edits: { description } })
-      const replacing = decisionFromFlags({ stored: "replace", edits: { description } })
+      const replacing = decisionFromFlags({ stored: "Replace", edits: { description } })
       const set: Readonly<Record<string, RowDecision>> = R.fromEntries(
         counted(
           maxStagedRows,

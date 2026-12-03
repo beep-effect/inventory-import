@@ -12,7 +12,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  * (a value must be typed first), left out by the person, or already there. A row with both kinds of problem cannot
  * be imported: offering a fix beside a blocker does not change that.
  */
-export const ReviewOutcome = LiteralKit(["ready", "decision", "cannot", "out", "already"]).annotate({
+export const ReviewOutcome = LiteralKit(["Ready", "Decision", "Cannot", "Out", "Already"]).annotate({
   identifier: "RowOutcome",
   description: "The five outcomes a reviewed row can have."
 })
@@ -20,5 +20,5 @@ export const ReviewOutcome = LiteralKit(["ready", "decision", "cannot", "out", "
 export type ReviewOutcome = typeof ReviewOutcome.Type
 /** A reviewed row's outcome on the wire. */
 export declare namespace ReviewOutcome {
-  export type Encoded = "ready" | "decision" | "cannot" | "out" | "already"
+  export type Encoded = "Ready" | "Decision" | "Cannot" | "Out" | "Already"
 }

@@ -60,7 +60,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       const session = "/api/v1/identity/session"
       const preference = "/api/v1/identity/language"
       expect((yield* person.send(preference, save)).status).toBe(401)
-      expect((yield* person.send(session, read)).json).toMatchObject({ status: "signed-out" })
+      expect((yield* person.send(session, read)).json).toMatchObject({ status: "SignedOut" })
       expect(
         (yield* person.send("/api/auth/sign-up/email", {
           method: "POST",
@@ -69,7 +69,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         })).status
       ).toBe(200)
       const alone = yield* person.send(session, { ...read, extra: { "accept-language": readerTags.spanish } })
-      expect(alone.json).toMatchObject({ status: "no-organization" })
+      expect(alone.json).toMatchObject({ status: "NoOrganization" })
       expect(alone.headers.get("content-language")).toBe(readerTags.spanish)
       expect((yield* person.send(preference, save)).status).toBe(401)
       expect(
@@ -135,7 +135,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       expect(
         (yield* ada.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })).json
       ).toMatchObject({
-        status: "no-organization",
+        status: "NoOrganization",
         email: "ada@example.test",
         organizations: []
       })
@@ -193,7 +193,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       const stranger = browser("10.0.0.20")
       const state = yield* stranger.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })
       expect(state.status).toBe(200)
-      expect(state.json).toMatchObject({ status: "signed-out", features: { pwnedPasswordCheck: false } })
+      expect(state.json).toMatchObject({ status: "SignedOut", features: { pwnedPasswordCheck: false } })
       // Nobody is signed in: the answer has no email, actor or organizations to be null or empty.
       const sent = yield* answerAs(state, S.Record(S.String, S.Unknown))
       expect(A.sort(R.keys(sent), Order.String)).toEqual(["features", "status"])

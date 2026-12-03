@@ -93,7 +93,7 @@ export class UploadHead extends S.Opaque<UploadHead, { readonly brand: unique sy
 export declare namespace UploadHead {
   export interface Encoded {
     readonly fileName: string
-    readonly kind: "csv" | "xlsx"
+    readonly kind: "Csv" | "Xlsx"
     readonly sheet: string | null
     readonly headerRowNumber: number
     readonly columns: ReadonlyArray<StagedColumn.Encoded>

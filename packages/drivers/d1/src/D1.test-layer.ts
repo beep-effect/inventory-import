@@ -230,7 +230,7 @@ const rowsOf = <Row extends S.Constraint>(Row: Row) =>
     statement: Effect.Effect<ReadonlyArray<unknown>, SqlError.SqlError>
   ): Effect.fn.Return<ReadonlyArray<Row["Type"]>, D1Error, Row["DecodingServices"]> {
     const rows = yield* statement.pipe(Effect.mapError(D1Error.atExecution))
-    return yield* S.decodeEffect(S.Array(Row))(rows).pipe(Effect.mapError(D1Error.during("decode", 0)))
+    return yield* S.decodeEffect(S.Array(Row))(rows).pipe(Effect.mapError(D1Error.during("Decode", 0)))
   })
 
 /** The failure of a read that found nothing where SQLite always has something. */
@@ -375,7 +375,7 @@ export class D1Test {
       withoutRowid: withoutRowidWords.test(created)
     }
     return yield* S.decodeUnknownEffect(StoredTable)(read).pipe(
-      Effect.mapBoth({ onSuccess: inOrder, onFailure: D1Error.during("decode", 0) })
+      Effect.mapBoth({ onSuccess: inOrder, onFailure: D1Error.during("Decode", 0) })
     )
   })
 

@@ -7,13 +7,15 @@
 
 import * as S from "effect/Schema"
 
+import { columnsVocabulary } from "../../internal/pascalReviewText.ts"
+
 /**
  * Which column fills each of the fifteen fields, as the one text an encoder writes for it; "none, on purpose" is a
  * value in it. No rule reads inside it: a match is the same as another when its text is.
  *
  * @category models
  */
-export const Columns = S.String.check(S.isMaxLength(10_000)).annotate({
+export const Columns = S.String.pipe(S.decodeTo(S.String.check(S.isMaxLength(10_000)), columnsVocabulary)).annotate({
   description: "Which column fills each field, as one text"
 })
 export type Columns = typeof Columns.Type

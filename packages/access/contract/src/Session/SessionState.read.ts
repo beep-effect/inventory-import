@@ -26,10 +26,9 @@ const $I = $AccessContractId.create("Session/SessionState")
  *
  * @category schemas
  */
-export const SessionStatus = LiteralKit(["signed-out", "no-organization", "ready"]).pipe(
+export const SessionStatus = LiteralKit(["SignedOut", "NoOrganization", "Ready"]).pipe(
   $I.annoteSchema("SessionStatus", {
-    description:
-      "signed-out: nobody. no-organization: signed in, in no organization yet (or not the chosen one). ready."
+    description: "signed-out: nobody. NoOrganization: signed in, in no organization yet (or not the chosen one). ready."
   })
 )
 
@@ -41,7 +40,7 @@ export const SessionStatus = LiteralKit(["signed-out", "no-organization", "ready
 export type SessionStatus = typeof SessionStatus.Type
 /** The encoded value of `SessionStatus`, written out. */
 export declare namespace SessionStatus {
-  export type Encoded = "signed-out" | "no-organization" | "ready"
+  export type Encoded = "SignedOut" | "NoOrganization" | "Ready"
 }
 
 const organizations = S.Array(
@@ -62,7 +61,7 @@ const features = S.suspend(() => SignInFeatures).annotateKey({
  */
 export class SignedOut extends S.Opaque<SignedOut, { readonly brand: unique symbol }>()(
   S.Struct({
-    status: S.tag(SessionStatus.Enum["signed-out"]).pipe(
+    status: S.tag(SessionStatus.Enum.SignedOut).pipe(
       S.annotateKey({ description: "This session's state: nobody is signed in" })
     ),
     features
@@ -74,7 +73,7 @@ export class SignedOut extends S.Opaque<SignedOut, { readonly brand: unique symb
 /** The encoded value of `SignedOut`, written out. */
 export declare namespace SignedOut {
   export interface Encoded {
-    readonly status: "signed-out"
+    readonly status: "SignedOut"
     readonly features: SignInFeatures.Encoded
   }
 }
@@ -86,7 +85,7 @@ export declare namespace SignedOut {
  */
 export class NoOrganization extends S.Opaque<NoOrganization, { readonly brand: unique symbol }>()(
   S.Struct({
-    status: S.tag(SessionStatus.Enum["no-organization"]).pipe(
+    status: S.tag(SessionStatus.Enum.NoOrganization).pipe(
       S.annotateKey({ description: "This session's state: signed in, with no organization to act in" })
     ),
     email,
@@ -102,7 +101,7 @@ export class NoOrganization extends S.Opaque<NoOrganization, { readonly brand: u
 /** The encoded value of `NoOrganization`, written out. */
 export declare namespace NoOrganization {
   export interface Encoded {
-    readonly status: "no-organization"
+    readonly status: "NoOrganization"
     readonly email: AccountEmail.Encoded
     readonly organizations: ReadonlyArray<OrganizationChoice.Encoded>
     readonly features: SignInFeatures.Encoded
@@ -116,7 +115,7 @@ export declare namespace NoOrganization {
  */
 export class Ready extends S.Opaque<Ready, { readonly brand: unique symbol }>()(
   S.Struct({
-    status: S.tag(SessionStatus.Enum.ready).pipe(
+    status: S.tag(SessionStatus.Enum.Ready).pipe(
       S.annotateKey({ description: "This session's state: a member is ready to act" })
     ),
     email,
@@ -133,7 +132,7 @@ export class Ready extends S.Opaque<Ready, { readonly brand: unique symbol }>()(
 /** The encoded value of `Ready`, written out; `actor` is the kernel's `Member` as it is written. */
 export declare namespace Ready {
   export interface Encoded {
-    readonly status: "ready"
+    readonly status: "Ready"
     readonly email: AccountEmail.Encoded
     readonly actor: Member.Encoded
     readonly organizations: ReadonlyArray<OrganizationChoice.Encoded>
@@ -142,9 +141,9 @@ export declare namespace Ready {
 }
 
 const sessionCases = {
-  "signed-out": SignedOut,
-  "no-organization": NoOrganization,
-  ready: Ready
+  SignedOut: SignedOut,
+  NoOrganization: NoOrganization,
+  Ready: Ready
 } satisfies { readonly [Status in SessionStatus]: S.Constraint & { readonly Type: { readonly status: Status } } }
 
 /**
@@ -168,9 +167,9 @@ export const SessionState = SessionStatus.mapMembers(
   }),
   withStatics((schema) => ({
     actorOf: schema.match({
-      "signed-out": O.none<Member>,
-      "no-organization": O.none<Member>,
-      ready: ({ actor }) => O.some(actor)
+      SignedOut: O.none<Member>,
+      NoOrganization: O.none<Member>,
+      Ready: ({ actor }) => O.some(actor)
     })
   }))
 )

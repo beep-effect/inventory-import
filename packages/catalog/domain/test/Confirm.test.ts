@@ -59,21 +59,21 @@ describe("confirmPlan", () => {
       const count = (status: PlannedRow["status"]) => A.filter(plan.rows, PlannedRow.isAnyOf([status])).length
       const reviewed = (status: string) => A.filter(current.rows, (row) => row.status === status).length
       expect(A.map(plan.rows, (row) => row.rowNumber)).toEqual(A.map(current.rows, (row) => row.rowNumber))
-      expect(count("ready") + count("update")).toBe(reviewed("ready"))
-      expect(count("already")).toBe(reviewed("already"))
-      expect(count("notImported")).toBe(reviewed("needs") + reviewed("out"))
+      expect(count("Ready") + count("Update")).toBe(reviewed("ready"))
+      expect(count("Already")).toBe(reviewed("already"))
+      expect(count("NotImported")).toBe(reviewed("needs") + reviewed("out"))
       // A row the person left out says who; a row nobody settled says nobody.
-      const deciders = A.map(A.filter(plan.rows, PlannedRow.guards.notImported), (row) => row.decidedBy)
-      expect(A.filter(deciders, DecidedBy.guards.person).length).toBe(reviewed("out"))
+      const deciders = A.map(A.filter(plan.rows, PlannedRow.guards.NotImported), (row) => row.decidedBy)
+      expect(A.filter(deciders, DecidedBy.guards.Person).length).toBe(reviewed("out"))
       // No author is recorded for any row here, so none is named: the person who confirms never stands in.
-      expect(A.every(A.filter(deciders, DecidedBy.guards.person), (person) => O.isNone(person.name))).toBe(true)
+      expect(A.every(A.filter(deciders, DecidedBy.guards.Person), (person) => O.isNone(person.name))).toBe(true)
       // A row that is written carries an item; nothing else does.
-      expect(A.every(plan.rows, (row) => PlannedRow.isAnyOf(["ready", "update"])(row) === "item" in row)).toBe(true)
+      expect(A.every(plan.rows, (row) => PlannedRow.isAnyOf(["Ready", "Update"])(row) === "item" in row)).toBe(true)
       // The plan is one a store can be handed with an id for each row it creates, and with one id short it is not.
-      const itemIds = A.take(ids, count("ready"))
-      expect(itemIds.length).toBe(count("ready"))
+      const itemIds = A.take(ids, count("Ready"))
+      expect(itemIds.length).toBe(count("Ready"))
       expect(S.is(ConfirmWrite)({ ...rest, plan, itemIds })).toBe(true)
-      expect(S.is(ConfirmWrite)({ ...rest, plan, itemIds: A.drop(itemIds, 1) })).toBe(count("ready") === 0)
+      expect(S.is(ConfirmWrite)({ ...rest, plan, itemIds: A.drop(itemIds, 1) })).toBe(count("Ready") === 0)
     },
     { arbitrary: { runs: 60 } }
   )
@@ -97,7 +97,7 @@ describe("a plan a confirm can be handed", () => {
     "says why for every row it leaves out or skips: no reason is blank, or longer than a store writes",
     [ConfirmPlan],
     ([plan]) => {
-      const said = A.filter(plan.rows, PlannedRow.isAnyOf(["notImported", "already"]))
+      const said = A.filter(plan.rows, PlannedRow.isAnyOf(["NotImported", "Already"]))
       // The store's rule written out by hand, not asked of the plan's schema: the schema drew these plans, so asking
       // it again would hold whatever it said. A reason has a character that is not a space, and at most `maxReason`.
       expect(A.filter(said, (row) => O.isNone(Str.match(/\S/)(row.reason)) || row.reason.length > maxReason)).toEqual(
@@ -134,7 +134,7 @@ describe("a confirm as it is written", () => {
     "is a write only with one id for each row its plan creates",
     [ConfirmWrite, ConfirmPlan, S.Array(ItemId)],
     ([rest, plan, itemIds]) => {
-      const creates = A.filter(plan.rows, PlannedRow.guards.ready)
+      const creates = A.filter(plan.rows, PlannedRow.guards.Ready)
       const accepted = S.is(ConfirmWrite)({ ...rest, plan, itemIds })
       expect(accepted).toBe(itemIds.length === creates.length)
     }

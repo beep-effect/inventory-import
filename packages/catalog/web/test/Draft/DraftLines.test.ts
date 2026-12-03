@@ -44,7 +44,7 @@ const nothing = decisionFromFlags({})
 const accepted = decisionFromFlags({ accepted: ["unitCost"] })
 const acceptedOut = decisionFromFlags({ out: true, accepted: ["unitCost"] })
 const keptAccepted = decisionFromFlags({ kept: true, accepted: ["unitCost"] })
-const notApplied = [StaleAccept.make({ rowId: "a", field: "unitCost", kind: "accept" }, { disableChecks: true })]
+const notApplied = [StaleAccept.make({ rowId: "a", field: "unitCost", kind: "Accept" }, { disableChecks: true })]
 
 /** Events one after another, from a draft: the last draft, and every effect on the way. */
 const play: {

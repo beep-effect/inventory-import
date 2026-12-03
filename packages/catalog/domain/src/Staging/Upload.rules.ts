@@ -87,11 +87,11 @@ export const chunkProblem = (input: {
   readonly chunks: ReadonlyArray<{ readonly seq: number; readonly rows: ReadonlyArray<{ readonly rowNumber: number }> }>
 }): O.Option<FileProblem> => {
   const { fileName, rowCount, chunkCount, chunks } = input
-  const missing = O.some(fileProblem.incomplete({ fileName, how: "missing" }))
+  const missing = O.some(fileProblem.Incomplete({ fileName, how: "Missing" }))
   if (chunks.length !== chunkCount) return missing
   if (!A.every(chunks, (chunk, index) => chunk.seq === index)) return missing
   const rows = A.flatMap(chunks, (chunk) => chunk.rows)
   if (rows.length !== rowCount) return missing
   const rising = A.every(A.zip(rows, A.drop(rows, 1)), ([before, row]) => before.rowNumber < row.rowNumber)
-  return rising ? O.none() : O.some(fileProblem.incomplete({ fileName, how: "order" }))
+  return rising ? O.none() : O.some(fileProblem.Incomplete({ fileName, how: "Order" }))
 }

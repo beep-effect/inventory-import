@@ -304,7 +304,7 @@ export const memoryConfirms = ({
           A.filter(
             state.outcomes,
             (row) =>
-              row.organizationId === organizationId && row.importId === importId && OutcomeKind.is.created(row.outcome)
+              row.organizationId === organizationId && row.importId === importId && OutcomeKind.is.Created(row.outcome)
           ),
           (row) => ({ rowNumber: row.rowNumber, part: row.part })
         )
@@ -409,8 +409,8 @@ export const memoryConfirms = ({
             entry.organizationId === organizationId &&
             entry.importId === importId &&
             O.exists(inForce, (confirm) => confirm.id === entry.confirm) &&
-            changeDecidedBy(entry.change) === "rule" &&
-            Change.guards.appliedByRule(entry.change) &&
+            changeDecidedBy(entry.change) === "Rule" &&
+            Change.guards.AppliedByRule(entry.change) &&
             A.some(
               state.outcomes,
               (row) =>
@@ -418,7 +418,7 @@ export const memoryConfirms = ({
                 row.importId === importId &&
                 row.rowNumber === entry.rowNumber &&
                 row.part === entry.part &&
-                (OutcomeKind.is.created(row.outcome) || OutcomeKind.is.updated(row.outcome))
+                (OutcomeKind.is.Created(row.outcome) || OutcomeKind.is.Updated(row.outcome))
             )
         )
         return {

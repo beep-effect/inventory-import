@@ -53,7 +53,7 @@ describe("the names of the access screens' schemas", () => {
     expect(named(StaleAnotherMember)).toBe("@beep/inventory/access/web/Session/StaleAnotherMember")
     expect(named(StalePage)).toBe("@beep/inventory/access/web/Session/StalePage")
     expect(named(SessionView)).toBe("@beep/inventory/access/web/Session/SessionView")
-    expect(named(SessionView.cases.loading)).toBe("@beep/inventory/access/web/Session/LoadingView")
+    expect(named(SessionView.cases.Loading)).toBe("@beep/inventory/access/web/Session/LoadingView")
     expect(named(SessionUnreadable)).toBe("@beep/inventory/access/web/Session/SessionUnreadable")
     expect(named(SwitchRefused)).toBe("@beep/inventory/access/web/Session/SwitchRefused")
   })
@@ -125,7 +125,7 @@ it("generates valid session views", () => {
 })
 
 it("documents the loading hint and the error independently of the answer", () => {
-  const fields = SessionView.cases.loading.fields
+  const fields = SessionView.cases.Loading.fields
   expect(S.resolveAnnotationsKey(fields.probablySignedOut)?.description).toContain("no record of being signed in")
   expect(S.resolveAnnotationsKey(fields.error)?.description).toContain("last answer retained on screen")
   expect(S.resolveAnnotationsKey(fields.organizations)?.description).toContain("No organizations")
@@ -139,7 +139,7 @@ it("documents the stale reload marker and prior page owner in each case", () => 
 })
 
 const loading = {
-  status: "loading",
+  status: "Loading",
   actor: null,
   email: null,
   features: null,
@@ -151,7 +151,7 @@ const loading = {
 it.effect.each([true, false])(
   "round-trips a complete loading view with the signed-out hint set to %s",
   Effect.fnUntraced(function* (probablySignedOut: boolean): Effect.fn.Return<void> {
-    const view = SessionView.cases.loading.make({ probablySignedOut, error: O.none() })
+    const view = SessionView.cases.Loading.make({ probablySignedOut, error: O.none() })
     const encoded = { ...loading, probablySignedOut }
     const schema = new TestSchema.Asserts(SessionView)
     yield* schema.encoding().succeedEffect(view, encoded)
@@ -186,9 +186,9 @@ const present = <A>(value: A): O.Some<A> => {
 const common = { features: present(features), error: O.none() } as const
 const memberDetails = { ...common, email: present(email), organizations: [] } as const
 const answered = [
-  SessionView.cases["signed-out"].make(common),
-  SessionView.cases["no-organization"].make(memberDetails),
-  SessionView.cases.ready.make({ ...memberDetails, actor: present(actor) })
+  SessionView.cases.SignedOut.make(common),
+  SessionView.cases.NoOrganization.make(memberDetails),
+  SessionView.cases.Ready.make({ ...memberDetails, actor: present(actor) })
 ]
 
 it.effect.each(answered)(
@@ -207,8 +207,8 @@ it.effect.each(answered)(
 )
 
 it.effect.each([
-  SessionView.cases["no-organization"].make(memberDetails),
-  SessionView.cases.ready.make({
+  SessionView.cases.NoOrganization.make(memberDetails),
+  SessionView.cases.Ready.make({
     ...memberDetails,
     actor: present(actor)
   })

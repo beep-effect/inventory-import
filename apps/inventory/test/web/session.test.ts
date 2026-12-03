@@ -240,7 +240,7 @@ describe("the page's start", () => {
     "holds this tab's lock with nobody signed in",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* loadAs({ ...pageStart() }, nobody)
-      expect(t.view().status).toBe("signed-out")
+      expect(t.view().status).toBe("SignedOut")
       expect(A.map(t.page.locks, (name) => A.headNonEmpty(Str.split(name, ":")))).toEqual([
         "inventory-tab",
         "inventory-taking"
@@ -1229,7 +1229,7 @@ const stagedCatalog = Effect.gen(function* () {
   const { catalogModel } = yield* Effect.promise(() => import("@inventory/catalog-web/Catalog.runtime"))
   const server = yield* CatalogServerApi.clientInProcess.pipe(Effect.provideContext(browser.catalogContext))
   const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63")
-  const initial = A.map(fields, (field) => ColumnMatch.cases.none.make({ field }))
+  const initial = A.map(fields, (field) => ColumnMatch.cases.None.make({ field }))
   const encodeColumns = S.encodeEffect(ColumnsText)
   const before = yield* encodeColumns(fieldColumnsOf(initial))
   yield* server.StageImport({ importId, fileName: "items.csv", rows: 3, columns: before }, { consistency: "strong" })
@@ -1240,7 +1240,7 @@ it.live(
   "a Catalog atom records a match and reads it through the member client",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
     const { browser: t, catalogModel, importId, initial, encodeColumns } = yield* stagedCatalog
-    const sku = ColumnMatch.cases.person.make({
+    const sku = ColumnMatch.cases.Person.make({
       field: "sku",
       column: O.some(ColumnPick.make({ index: 0, header: "Item code", examples: ["ABC"] }))
     })

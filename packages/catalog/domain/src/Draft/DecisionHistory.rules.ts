@@ -164,7 +164,7 @@ export const decisionHistoryOf = ({
 
   const { rows, undone, redo, decisions } = A.reduce(inputsOf(facts, through), initial, (replay, act): Replay => {
     if (DraftFact.guards.Stood(act)) {
-      return act.standing === "imported" ? { ...replay, redo: HashMap.empty() } : replay
+      return act.standing === "Imported" ? { ...replay, redo: HashMap.empty() } : replay
     }
     if (DraftFact.guards.Undone(act)) {
       const group = HashMap.get(replay.groups, act.step)

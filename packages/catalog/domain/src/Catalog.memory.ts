@@ -465,7 +465,7 @@ export const ItemStoreMemory: Layer.Layer<ItemStore, never, CatalogMemoryRef> = 
                   organizationId: org,
                   actorId: actor.id,
                   actorName: actor.name,
-                  action: "Edited an item",
+                  action: "EditedAnItem",
                   detail: `${stored.sku} ${change.name}`,
                   at
                 })
@@ -490,9 +490,9 @@ export const SuggestionStoreMemory: Layer.Layer<SuggestionStore, never, CatalogM
     const ref = yield* CatalogMemoryRef
     const where = (suggestion: Suggestion): string =>
       Suggestion.match(suggestion, {
-        column: (column) => `:${column.field}`,
-        name: (cell) => `${cell.rowId}:name`,
-        category: (cell) => `${cell.rowId}:category`
+        Column: (column) => `:${column.field}`,
+        Name: (cell) => `${cell.rowId}:name`,
+        Category: (cell) => `${cell.rowId}:category`
       })
     const list: SuggestionStoreShape["list"] = dual(
       2,

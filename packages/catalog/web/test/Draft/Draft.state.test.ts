@@ -759,7 +759,7 @@ describe("a save that names what it was made on", () => {
 
   it("takes out the accepts the server did not apply, keeps the rest of the row, and says which", () => {
     const sent = step(held, DraftEvent.cases.Decided.make({ changes: { a: O.some(accept) } })).draft
-    const stale = [StaleAccept.make({ rowId: "a", field: "unitCost", kind: "accept" }, { disableChecks: true })]
+    const stale = [StaleAccept.make({ rowId: "a", field: "unitCost", kind: "Accept" }, { disableChecks: true })]
     const answered = step(
       sent,
       DraftEvent.cases.SaveAnswered.make({
@@ -984,7 +984,7 @@ describe("what a save and a confirm name", () => {
         revision: 5,
         changed: true,
         notApplied: [
-          StaleAccept.make({ rowId: "r", field: "unitCost", kind: "accept" as const }, { disableChecks: true })
+          StaleAccept.make({ rowId: "r", field: "unitCost", kind: "Accept" as const }, { disableChecks: true })
         ],
         decidedSince: []
       })
@@ -1084,7 +1084,7 @@ describe("a confirm held back (the line that says nothing was imported)", () => 
       pressed.draft,
       DraftEvent.cases.ConfirmStale.make({
         id: pressed.draft.lastId,
-        accepts: [StaleAccept.make({ rowId: "r", field: "unitCost", kind: "accept" as const }, { disableChecks: true })]
+        accepts: [StaleAccept.make({ rowId: "r", field: "unitCost", kind: "Accept" as const }, { disableChecks: true })]
       })
     )
     // The server checked the revision before the accepts: the screen holds the picture the confirm named, so there is
@@ -1119,7 +1119,7 @@ describe("a confirm held back (the line that says nothing was imported)", () => 
       pressed.draft,
       DraftEvent.cases.ConfirmStale.make({
         id: pressed.draft.lastId,
-        accepts: [StaleAccept.make({ rowId: "r", field: "unitCost", kind: "accept" as const }, { disableChecks: true })]
+        accepts: [StaleAccept.make({ rowId: "r", field: "unitCost", kind: "Accept" as const }, { disableChecks: true })]
       })
     )
     // Sent again at once, without the accept.

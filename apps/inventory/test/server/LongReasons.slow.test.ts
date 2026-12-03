@@ -81,7 +81,7 @@ const columns = A.map(
 const longCategory = Str.repeat(4000)("x")
 const table = StagedTable.make({
   fileName: "long.csv",
-  kind: "csv",
+  kind: "Csv",
   sheet: O.none(),
   headerRowNumber: 1,
   columns,

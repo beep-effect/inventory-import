@@ -165,8 +165,8 @@ describe("what a match took back from the stored decisions", () => {
         > {
           const { imports, view, params } = yield* seeded(reviewed)
           const set = flags({
-            "row-3": { stored: "replace" },
-            "row-2": { stored: "keep" },
+            "row-3": { stored: "Replace" },
+            "row-2": { stored: "Keep" },
             "row-4": { kept: true },
             "row-5": { out: true, kept: true },
             "row-6": { edits: { name: "Hemp Rope 10m" } }
@@ -325,7 +325,7 @@ describe("a Replace across a re-match of another column", () => {
       > {
         // Row 3 differs from its stored item on the name only; its cost reads 3 as stored. "Net cost" says "call".
         const { imports, view, params } = yield* seeded(reviewed)
-        const replace = flags({ "row-3": { stored: "replace" } })
+        const replace = flags({ "row-3": { stored: "Replace" } })
         yield* imports
           .decide({
             params,
@@ -409,7 +409,7 @@ describe("a Replace across a re-match of another column", () => {
               {
                 over: {},
                 madeOn: { "row-2": view.revision },
-                set: flags({ "row-2": { stored: "keep" } }),
+                set: flags({ "row-2": { stored: "Keep" } }),
                 clear: []
               },
               { disableChecks: true }
@@ -446,7 +446,7 @@ describe("a Replace across a re-match of another column", () => {
           [{ ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "4.58", "Net cost": "9.99" }],
           "displaced.csv"
         )
-        const replace = flags({ "row-2": { stored: "replace" } })
+        const replace = flags({ "row-2": { stored: "Replace" } })
         const { imports, view, params } = yield* seeded(table)
         yield* imports
           .decide({
@@ -637,7 +637,7 @@ describe("a draft that keeps changing under a request", () => {
                 {
                   over: {},
                   madeOn: { "row-3": view.revision },
-                  set: flags({ "row-3": { stored: "replace" } }),
+                  set: flags({ "row-3": { stored: "Replace" } }),
                   clear: []
                 },
                 { disableChecks: true }
@@ -937,7 +937,7 @@ describe("what a draft keeps of its matches' take-backs", () => {
       revision,
       by: "Dana Whitfield",
       field: "unitCost",
-      kind: "accept",
+      kind: "Accept",
       count: 1,
       rows: [RowId.make("row-2")],
       matched: O.none(),
@@ -958,11 +958,11 @@ describe("what a draft keeps of its matches' take-backs", () => {
       reads: () => true,
       savedAt: { "row-9": 11, "row-4": 6 },
       notApplied: [
-        StaleAccept.make({ rowId: "row-9", field: "sku", kind: "stored" }, { disableChecks: true }),
-        StaleAccept.make({ rowId: "not-a-row", field: "sku", kind: "stored" }, { disableChecks: true }),
-        StaleAccept.make({ rowId: "row-4", field: "sku", kind: "stored" }, { disableChecks: true }),
+        StaleAccept.make({ rowId: "row-9", field: "sku", kind: "Stored" }, { disableChecks: true }),
+        StaleAccept.make({ rowId: "not-a-row", field: "sku", kind: "Stored" }, { disableChecks: true }),
+        StaleAccept.make({ rowId: "row-4", field: "sku", kind: "Stored" }, { disableChecks: true }),
         // A field and kind with no row the screen can show has no entry at all.
-        StaleAccept.make({ rowId: "row-0", field: "uom", kind: "accept" }, { disableChecks: true })
+        StaleAccept.make({ rowId: "row-0", field: "uom", kind: "Accept" }, { disableChecks: true })
       ]
     })
     expect(A.map(entries, (taken) => [taken.field, taken.kind, taken.count, taken.rows, taken.saved])).toEqual([
@@ -979,7 +979,7 @@ describe("what changes between a judgement of the decisions and its write", () =
     [{ ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "9.00", "Net cost": "3" }],
     "lone.csv"
   )
-  const replace = flags({ "row-2": { stored: "replace" } })
+  const replace = flags({ "row-2": { stored: "Replace" } })
 
   /** What `windowed` hands a test: the endpoints on the windowed store, the import, its match, and the store's tries. */
   type Windowed = {
@@ -1047,13 +1047,13 @@ describe("what changes between a judgement of the decisions and its write", () =
               storedSuggestion({
                 id: SuggestionId.make("00000000-0000-4000-8000-000000000201"),
                 made: {
-                  kind: "name",
+                  kind: "Name",
                   rowId: RowId.make("row-2"),
                   rowNumber: 2,
                   from: "Steel Bolt",
                   to: "Steel Bolt M6",
                   by: suggestedByRule,
-                  confidence: "low",
+                  confidence: "Low",
                   basis: "A suggestion stored while the request was worked out"
                 }
               })
@@ -1133,7 +1133,7 @@ describe("what changes between a judgement of the decisions and its write", () =
           .pipe(as(marcus))
         expect([saved.notApplied, MutableRef.get(tries)]).toEqual([[], 2])
         const after = yield* imports.get({ params }).pipe(as(marcus))
-        expect(R.get(after.decisions, "row-2")).toEqual(O.some(decisionFromFlags({ stored: "replace" })))
+        expect(R.get(after.decisions, "row-2")).toEqual(O.some(decisionFromFlags({ stored: "Replace" })))
       })
     )
   })

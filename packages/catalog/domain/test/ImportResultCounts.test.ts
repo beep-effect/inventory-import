@@ -274,11 +274,11 @@ describe("ImportResultCounts and ImportOutcomes, read after ImportBatches has ru
       expect(A.map(rows, (row) => row.rowNumber)).toEqual([2, 3, 4, 5])
       const tally = (outcome: RowOutcome["outcome"]) => A.countBy(rows, (row) => row.outcome === outcome)
       expect({
-        created: tally("created"),
-        updated: tally("updated"),
-        already: tally("already"),
-        notImported: tally("notImported"),
-        takenBack: tally("takenBack")
+        created: tally("Created"),
+        updated: tally("Updated"),
+        already: tally("Already"),
+        notImported: tally("NotImported"),
+        takenBack: tally("TakenBack")
       }).toEqual({
         created: read.created,
         updated: read.updated,
@@ -382,9 +382,9 @@ describe("the Result step's rules", () => {
         part: O.none(),
         sku: `AAA-000${rowNumber}`,
         name: "Crate",
-        outcome: "created",
+        outcome: "Created",
         reason: "",
-        decidedBy: DecidedBy.cases.nobody.make({})
+        decidedBy: DecidedBy.cases.Nobody.make({})
       })
     )
     const first = outcomesPageOf({ rows, after: undefined, take: 2 })

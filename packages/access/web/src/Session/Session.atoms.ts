@@ -84,7 +84,7 @@ export const switching: Atom.Atom<boolean> = Atom.map(switchingTo, O.isSome)
 
 /** The email of the account signed in, whatever it acts as; none while nobody is. */
 const emailOf = (state: SessionState): O.Option<string> =>
-  SessionState.guards["signed-out"](state) ? O.none() : O.some(state.email)
+  SessionState.guards.SignedOut(state) ? O.none() : O.some(state.email)
 
 /** True when `answer` is the switch the person asked for: the same account, in the organization they chose. */
 const isChosen = (input: {
@@ -108,7 +108,7 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
   }).pipe(
     Effect.flatMap((answer) => {
       const leave = () => {
-        if (SessionState.guards["signed-out"](answer)) rememberEnded(had)
+        if (SessionState.guards.SignedOut(answer)) rememberEnded(had)
         leavePage()
       }
       // A page that is one account's before it has a member (the screen that creates its first organization): anybody
@@ -116,7 +116,7 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
       if (
         O.exists(
           before,
-          (state) => SessionState.guards["no-organization"](state) && !O.contains(emailOf(answer), state.email)
+          (state) => SessionState.guards.NoOrganization(state) && !O.contains(emailOf(answer), state.email)
         )
       ) {
         return Effect.sync(leave).pipe(Effect.andThen(Effect.never))
@@ -136,10 +136,10 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
         leave: () =>
           get.set(
             stalePage,
-            SessionState.guards.ready(answer)
-              ? StalePage.cases["another member"].makeOption({ had })
-              : StalePage.cases["no session"].makeOption({
-                  ended: SessionState.guards["signed-out"](answer),
+            SessionState.guards.Ready(answer)
+              ? StalePage.cases.AnotherMember.makeOption({ had })
+              : StalePage.cases.NoSession.makeOption({
+                  ended: SessionState.guards.SignedOut(answer),
                   had
                 })
           )
@@ -150,11 +150,11 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
         // Ends the switch only once Better Auth has answered it: a read from before then is not its answer.
         get.set(
           switchingTo,
-          O.filter(get.registry.get(switchingTo), (pending) => !SwitchStep.is.answered(pending.step))
+          O.filter(get.registry.get(switchingTo), (pending) => !SwitchStep.is.Answered(pending.step))
         )
         if (get.registry.get(readerLanguage) !== readerTags.preview)
           O.map(language, (tag) => showLanguage({ registry: get.registry, tag }))
-        if (SessionState.guards["signed-out"](answer)) sharedStorage.remove("reader-language")
+        if (SessionState.guards.SignedOut(answer)) sharedStorage.remove("reader-language")
         settled(answer)
       })
     ),
@@ -202,7 +202,7 @@ export const signedInAsked: Atom.Atom<boolean> = Atom.readable(
   (get) =>
     askedOfAnswer(get(session)) ||
     // While the organization left ends its work (`ending`), that work is still written as its member.
-    O.exists(get(switchingTo), (pending) => !SwitchStep.is.ending(pending.step))
+    O.exists(get(switchingTo), (pending) => !SwitchStep.is.Ending(pending.step))
 )
 
 const Some = S.Option(S.Unknown).pipe(
@@ -220,20 +220,20 @@ const some = <A>(value: A): O.Some<A> => {
  * drawn, with whatever is being typed in it.
  */
 export const sessionView: Atom.Atom<SessionView> = Atom.map(session, (result): SessionView => {
-  const shown = O.filter(AsyncResult.value(result), (answer) => !result.waiting || SessionState.guards.ready(answer))
+  const shown = O.filter(AsyncResult.value(result), (answer) => !result.waiting || SessionState.guards.Ready(answer))
   const error = AsyncResult.isFailure(result) && !result.waiting ? failureOf(result.cause) : O.none()
   if (O.isNone(shown)) {
-    return SessionView.cases.loading.make({
+    return SessionView.cases.Loading.make({
       probablySignedOut: !wasSignedIn(),
       error
     })
   }
   return SessionState.match(shown.value, {
-    "signed-out": ({ features }) => SessionView.cases["signed-out"].make({ features: some(features), error }),
-    "no-organization": ({ features, email, organizations }) =>
-      SessionView.cases["no-organization"].make({ features: some(features), email: some(email), organizations, error }),
-    ready: ({ features, email, organizations, actor }) =>
-      SessionView.cases.ready.make({
+    SignedOut: ({ features }) => SessionView.cases.SignedOut.make({ features: some(features), error }),
+    NoOrganization: ({ features, email, organizations }) =>
+      SessionView.cases.NoOrganization.make({ features: some(features), email: some(email), organizations, error }),
+    Ready: ({ features, email, organizations, actor }) =>
+      SessionView.cases.Ready.make({
         features: some(features),
         email: some(email),
         organizations,
@@ -312,7 +312,7 @@ const switchTo = Effect.fnUntraced(function* ({
   readonly registry: AtomRegistry.AtomRegistry
   readonly organizationId: string
 }): Effect.fn.Return<void, SwitchRefused | ChunkNotLoaded> {
-  const attempt = OrganizationSwitch.make({ attempt: SecureRandom.uuidV4Unsafe(), to: organizationId, step: "ending" })
+  const attempt = OrganizationSwitch.make({ attempt: SecureRandom.uuidV4Unsafe(), to: organizationId, step: "Ending" })
   const owned = () => O.exists(registry.get(switchingTo), (now) => now.attempt === attempt.attempt)
   const stepTo = (step: SwitchStep) =>
     Effect.sync(() => {
@@ -320,13 +320,13 @@ const switchTo = Effect.fnUntraced(function* ({
     })
   registry.set(switchingTo, O.some(attempt))
   yield* settledBeforeOwnSwitch(registry).pipe(
-    Effect.andThen(stepTo("asked")),
+    Effect.andThen(stepTo("Asked")),
     Effect.andThen(
       auth
         .setActiveOrganization(organizationId)
         .pipe(
           Effect.catchTag("BetterAuthRefused", (refused) =>
-            Effect.fail(SwitchRefused.make({ reason: authSentence({ refused, step: "switch" }) }))
+            Effect.fail(SwitchRefused.make({ reason: authSentence({ refused, step: "Switch" }) }))
           )
         )
     ),
@@ -336,7 +336,7 @@ const switchTo = Effect.fnUntraced(function* ({
         if (owned()) registry.set(switchingTo, O.none())
       })
     ),
-    Effect.andThen(stepTo("answered"))
+    Effect.andThen(stepTo("Answered"))
   )
   sayChanged()
   registry.refresh(session)

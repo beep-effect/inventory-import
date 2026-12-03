@@ -45,7 +45,7 @@ const tableOf = (lines: ReadonlyArray<ReadonlyArray<string>>): StagedTable =>
   StagedTable.make(
     {
       fileName: "long.csv",
-      kind: "csv",
+      kind: "Csv",
       sheet: O.none(),
       headerRowNumber: 1,
       columns: A.map(headings, (label, index) => StagedColumn.make({ index, letter: "A", label })),

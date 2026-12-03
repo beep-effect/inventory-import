@@ -48,7 +48,7 @@ const lines = [
 /** A file whose first five columns have headings the app knows and whose last five have none. */
 const table = StagedTable.make({
   fileName: "items.csv",
-  kind: "csv",
+  kind: "Csv",
   sheet: O.none(),
   headerRowNumber: 1,
   columns: A.map(labels, (label, index) =>
@@ -76,7 +76,7 @@ const columnsUnder = (choices: ReadonlyArray<MappingChoice>): FieldColumns =>
     ...matchColumns({ table, choices }),
     ...A.flatMap(choices, (choice): ReadonlyArray<ColumnMatch> =>
       O.match(choice.column, {
-        onNone: () => [ColumnMatch.cases.person.make({ field: choice.field, column: O.none() })],
+        onNone: () => [ColumnMatch.cases.Person.make({ field: choice.field, column: O.none() })],
         onSome: () => []
       })
     )
@@ -166,10 +166,10 @@ describe("the choices read back from the columns", () => {
     const skuUnmatched = MatchingColumns.make({
       matching: 1,
       change: 1,
-      columns: fieldColumnsOf([...matchColumns({ table, choices: [] }), ColumnMatch.cases.none.make({ field: "sku" })])
+      columns: fieldColumnsOf([...matchColumns({ table, choices: [] }), ColumnMatch.cases.None.make({ field: "sku" })])
     })
     const derived = choicesAt({ head, columnsAt: [staged, skuUnmatched] })
-    expect(derived).toEqual([MappingChoice.make({ field: "sku", column: O.none(), by: "person", at: 1 })])
+    expect(derived).toEqual([MappingChoice.make({ field: "sku", column: O.none(), by: "Person", at: 1 })])
     expect(readingUnder(derived).columns).toContainEqual(["sku", O.none()])
   })
 })

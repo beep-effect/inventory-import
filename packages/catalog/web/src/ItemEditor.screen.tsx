@@ -13,7 +13,7 @@ import { PencilIcon } from "lucide-react"
 
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
-import { categories } from "@inventory/catalog-contract/values/Category.value"
+import { categories, categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { Code } from "@inventory/ui/Code.component"
 import { NotSet } from "@inventory/ui/NotSet.component"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
@@ -121,7 +121,13 @@ function EditDialog({ base, initial, problems, notice }: OpenEditor) {
           <form.AppField name="name">{(field) => <field.TextField label="Name" />}</form.AppField>
           <div className="grid grid-cols-2 gap-4">
             <form.AppField name="category">
-              {(field) => <field.ChoiceField label="Category" choices={categories} />}
+              {(field) => (
+                <field.ChoiceField
+                  label="Category"
+                  choices={categories}
+                  labelOf={(category) => categoryWords[category]}
+                />
+              )}
             </form.AppField>
             <form.AppField name="uom">
               {(field) => <field.ChoiceField label="Unit of measure" choices={uoms} />}

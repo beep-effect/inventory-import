@@ -52,14 +52,13 @@ export function SignIn(props: SignInProps) {
   const testAccounts = O.flatMap(props.features, (features) => features.testAccounts)
   // Until the features are known nothing is offered that may then be refused.
   const offer = O.match(props.features, {
-    onNone: () => SignUpOffer.Enum.closed,
+    onNone: () => SignUpOffer.Enum.Closed,
     onSome: (features) => features.signUp
   })
 
   const pending = signingIn || signingUp
-  const ownPress =
-    ShownForm.match(current, { "sign-in": () => signingIn, "sign-up": () => signingUp }) && O.isNone(pressed)
-  const shownBoxes = ShownForm.match(current, { "sign-in": () => signInBoxes, "sign-up": () => signUpBoxes })
+  const ownPress = ShownForm.match(current, { SignIn: () => signingIn, SignUp: () => signingUp }) && O.isNone(pressed)
+  const shownBoxes = ShownForm.match(current, { SignIn: () => signInBoxes, SignUp: () => signUpBoxes })
 
   /**
    * To the other form, with the email and password typed here; what the other form held of its own (a name, an
@@ -67,15 +66,15 @@ export function SignIn(props: SignInProps) {
    */
   const switchForm = () => {
     const other = ShownForm.match(current, {
-      "sign-in": () => {
+      SignIn: () => {
         signUpBoxes.setFieldValue("email", signInBoxes.state.values.email)
         signUpBoxes.setFieldValue("password", signInBoxes.state.values.password)
-        return ShownForm.Enum["sign-up"]
+        return ShownForm.Enum.SignUp
       },
-      "sign-up": () => {
+      SignUp: () => {
         signInBoxes.setFieldValue("email", signUpBoxes.state.values.email)
         signInBoxes.setFieldValue("password", signUpBoxes.state.values.password)
-        return ShownForm.Enum["sign-in"]
+        return ShownForm.Enum.SignIn
       }
     })
     sendSignIn(Atom.Reset)
@@ -86,11 +85,11 @@ export function SignIn(props: SignInProps) {
   }
 
   // Offered only where an account can be made: closed, the page is sign-in alone.
-  const switchButton = SignUpOffer.is.closed(offer) ? null : (
+  const switchButton = SignUpOffer.is.Closed(offer) ? null : (
     <Button type="button" variant="ghost" onClick={switchForm}>
       {ShownForm.match(current, {
-        "sign-in": () => "Create an account",
-        "sign-up": () => "I already have an account"
+        SignIn: () => "Create an account",
+        SignUp: () => "I already have an account"
       })}
     </Button>
   )
@@ -105,23 +104,23 @@ export function SignIn(props: SignInProps) {
         <CardHeader>
           <CardTitle>
             <h1 className="text-xl font-semibold tracking-tight">
-              {ShownForm.match(current, { "sign-in": () => "Sign in", "sign-up": () => "Create an account" })}
+              {ShownForm.match(current, { SignIn: () => "Sign in", SignUp: () => "Create an account" })}
             </h1>
           </CardTitle>
           <CardDescription>
             {ShownForm.match(current, {
-              "sign-in": () =>
+              SignIn: () =>
                 SignUpOffer.matchOrElse(
                   offer,
                   {
-                    closed: () => "Use your email and password. New accounts are added by the person who runs this app."
+                    Closed: () => "Use your email and password. New accounts are added by the person who runs this app."
                   },
                   () => "Use your email and password."
                 ),
-              "sign-up": () =>
+              SignUp: () =>
                 SignUpOffer.matchOrElse(
                   offer,
-                  { invited: () => "For an email that has been invited. You will be the admin of a new organization." },
+                  { Invited: () => "For an email that has been invited. You will be the admin of a new organization." },
                   () => "You will be the admin of a new organization."
                 )
             })}
@@ -137,7 +136,7 @@ export function SignIn(props: SignInProps) {
             }}
           >
             {ShownForm.match(current, {
-              "sign-up": () => (
+              SignUp: () => (
                 <signUpBoxes.AppForm>
                   <FieldGroup>
                     <signUpBoxes.AppField name="name">
@@ -188,7 +187,7 @@ export function SignIn(props: SignInProps) {
                   </FieldGroup>
                 </signUpBoxes.AppForm>
               ),
-              "sign-in": () => (
+              SignIn: () => (
                 <signInBoxes.AppForm>
                   <FieldGroup>
                     <signInBoxes.AppField name="email">

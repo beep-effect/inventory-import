@@ -35,11 +35,11 @@ type OutcomeWordText = typeof OutcomeWordText.Type
  * @category converting
  */
 export const outcomeWord: (outcome: ReviewOutcome) => OutcomeWordText = ReviewOutcome.match({
-  ready: (): OutcomeWordText => "ready",
-  decision: (): OutcomeWordText => "needs_a_decision",
-  cannot: (): OutcomeWordText => "cannot_import",
-  out: (): OutcomeWordText => "left_out",
-  already: (): OutcomeWordText => "already_there"
+  Ready: (): OutcomeWordText => "ready",
+  Decision: (): OutcomeWordText => "needs_a_decision",
+  Cannot: (): OutcomeWordText => "cannot_import",
+  Out: (): OutcomeWordText => "left_out",
+  Already: (): OutcomeWordText => "already_there"
 })
 
 /**
@@ -51,11 +51,11 @@ export const OutcomeWord = OutcomeWordText.pipe(
   S.decodeTo(ReviewOutcome, {
     decode: SchemaGetter.transform(
       OutcomeWordText.match({
-        ready: (): ReviewOutcome => "ready",
-        needs_a_decision: (): ReviewOutcome => "decision",
-        cannot_import: (): ReviewOutcome => "cannot",
-        left_out: (): ReviewOutcome => "out",
-        already_there: (): ReviewOutcome => "already"
+        ready: (): ReviewOutcome => "Ready",
+        needs_a_decision: (): ReviewOutcome => "Decision",
+        cannot_import: (): ReviewOutcome => "Cannot",
+        left_out: (): ReviewOutcome => "Out",
+        already_there: (): ReviewOutcome => "Already"
       })
     ),
     encode: SchemaGetter.transform(outcomeWord)

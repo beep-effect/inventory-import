@@ -72,8 +72,8 @@ import {
 // ---------------------------------------------------------------------------------------------------------------
 
 const typedSku = ReviewDecision.make({ edits: { sku: "HB-8" } })
-const typeUom = (value: string) => Patch.cases.edit.make({ kind: "edit", column: "uom", value })
-const acceptUom = Patch.cases.accept.make({ kind: "accept", column: "uom", lift: false })
+const typeUom = (value: string) => Patch.cases.Edit.make({ kind: "Edit", column: "uom", value })
+const acceptUom = Patch.cases.Accept.make({ kind: "Accept", column: "uom", lift: false })
 const groupOf: {
   (parts: ReadonlyArray<Part>, undoneAt: number): (change: number) => GroupUnit
   (change: number, parts: ReadonlyArray<Part>, undoneAt: number): GroupUnit

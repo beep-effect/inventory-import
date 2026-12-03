@@ -28,7 +28,7 @@ import { recordingTracer } from "./support/spans.ts"
 const recording = recordingTracer()
 
 layer(
-  inMemoryHandlers({ member: tom, ai: OpenRouterTest.off("noKey", ModelId.make("test/model")) }).pipe(
+  inMemoryHandlers({ member: tom, ai: OpenRouterTest.off("NoKey", ModelId.make("test/model")) }).pipe(
     Layer.provideMerge(recording.layer)
   )
 )("service spans", (it) => {
@@ -55,7 +55,7 @@ layer(
             CatalogColumn.make({
               id: "name",
               label: "Name",
-              type: "text",
+              type: "Text",
               sortable: true,
               hideable: false,
               operators: [],

@@ -398,7 +398,7 @@ const handlersOn = <E, R, ME, MR>({ ai, around, models }: HandlersOptions<E, R, 
 }
 
 /** No AI key: the state the app must be complete in. */
-const noAi = OpenRouterTest.off("noKey", ModelId.make(testSettings.AI_MODEL))
+const noAi = OpenRouterTest.off("NoKey", ModelId.make(testSettings.AI_MODEL))
 
 /**
  * The handlers on a fresh test database with the real services and the given model (none, unless the test scripts

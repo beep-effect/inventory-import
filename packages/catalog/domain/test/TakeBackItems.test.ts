@@ -145,8 +145,8 @@ const walkedAfter = Effect.fnUntraced(function* (
   const imports = Context.get(model, Import)
   const items = Context.get(model, Item)
   const tick = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
-  const update = yield* A.findFirst(plan.rows, PlannedRow.guards.update).pipe(Effect.fromOption, Effect.orDie)
-  const ready = yield* A.findFirst(plan.rows, PlannedRow.guards.ready).pipe(Effect.fromOption, Effect.orDie)
+  const update = yield* A.findFirst(plan.rows, PlannedRow.guards.Update).pipe(Effect.fromOption, Effect.orDie)
+  const ready = yield* A.findFirst(plan.rows, PlannedRow.guards.Ready).pipe(Effect.fromOption, Effect.orDie)
   const bolt = yield* A.findFirst(confirmStock, (item) => item.sku === update.sku).pipe(Effect.fromOption, Effect.orDie)
   const original = yield* S.encodeEffect(itemText)(fieldsOf(bolt)).pipe(Effect.orDie)
   yield* items
@@ -426,7 +426,7 @@ describe("TakeBackItems, a walk longer than one piece", () => {
       ).pipe(Effect.orDie)
       const imports = Context.get(model, Import)
       const tick = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
-      expect(A.filter(manyPlan.rows, PlannedRow.guards.ready)).toHaveLength(70)
+      expect(A.filter(manyPlan.rows, PlannedRow.guards.Ready)).toHaveLength(70)
       yield* Context.get(model, ConfirmPlanStore).stage({
         organizationId,
         plan: StagedConfirmPlan.make({

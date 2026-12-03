@@ -27,7 +27,7 @@ class Stored extends S.Opaque<Stored, { readonly brand: unique symbol }>()(
     column: S.OptionFromNullOr(S.Int),
     by: SuggestionByKind,
     model: S.OptionFromNullOr(S.String),
-    confidence: Suggestion.cases.column.fields.confidence,
+    confidence: Suggestion.cases.Column.fields.confidence,
     basis: S.String
   }).annotate({ description: "A suggestion as its table holds it: the row id is empty, not null, for a column" })
 ) {}

@@ -6,7 +6,10 @@
  */
 
 /** The words for who proposed a value: a rule, the model or a person. */
-export const importDecisionSourceWords = { rule: "Rule", model: "Model", person: "Person" } as const
+export const importDecisionSourceWords = { Rule: "Rule", Model: "Model", Person: "Person" } as const
+
+/** The confidence words that appear beside a proposal. */
+export const importConfidenceWords = { High: "high", Medium: "medium", Low: "low" } as const
 
 /** What the decisions list is, for its caption and its skeleton. */
 export const importDecisionsCaption = "Values that imports changed, and who decided each"

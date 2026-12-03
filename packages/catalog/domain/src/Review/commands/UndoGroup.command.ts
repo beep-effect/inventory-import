@@ -138,7 +138,7 @@ export const decide: {
     if (
       group.state.by !== actor.memberId ||
       group.state.change !== cmd.undo ||
-      ActStanding.guards.undone(group.state.standing)
+      ActStanding.guards.Undone(group.state.standing)
     ) {
       return yield* NotYourStep.make({})
     }

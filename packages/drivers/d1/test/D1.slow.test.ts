@@ -50,7 +50,7 @@ const Database = D1Test.layer(
  * What a statement of a drawn batch does: a write that answers nothing, a write that answers the id it wrote, or a read
  * of how many of the batch's notes there are so far. Each answers through a result Schema of its own.
  */
-const Step = LiteralKit(["write", "returning", "count"]).pipe(
+const Step = LiteralKit(["Write", "Returning", "Count"]).pipe(
   $I.annoteSchema("Step", { description: "The kind of statement to run at one position in a drawn batch" })
 )
 type Step = typeof Step.Type
@@ -373,18 +373,18 @@ layer(Database)("D1 run and batch", (it) => {
       yield* Effect.gen(function* () {
         const queries = A.map(steps, (step: Step, index) =>
           Step.match(step, {
-            write: () => write(NoteKey.make({ id: idOf(index) })),
-            returning: () => returning(NoteKey.make({ id: idOf(index) })),
-            count: () => count(undefined)
+            Write: () => write(NoteKey.make({ id: idOf(index) })),
+            Returning: () => returning(NoteKey.make({ id: idOf(index) })),
+            Count: () => count(undefined)
           })
         )
         const answers = yield* d1.batch(queries)
         // What each statement answers, from the steps alone: a count sees the writes before it in the batch.
         const expected = A.map(steps, (step: Step, index) =>
           Step.match(step, {
-            write: () => [],
-            returning: () => [{ id: idOf(index) }],
-            count: () => [{ notes: A.countBy(A.take(steps, index), P.not(Step.is.count)) }]
+            Write: () => [],
+            Returning: () => [{ id: idOf(index) }],
+            Count: () => [{ notes: A.countBy(A.take(steps, index), P.not(Step.is.Count)) }]
           })
         )
         expect(answers).toEqual(expected)
@@ -395,7 +395,7 @@ layer(Database)("D1 run and batch", (it) => {
         })
         const stored = yield* read(undefined)
         const expectedIds = A.filterMap(steps, (step, index) =>
-          Step.is.count(step) ? Result.failVoid : Result.succeed(idOf(index))
+          Step.is.Count(step) ? Result.failVoid : Result.succeed(idOf(index))
         )
         expect(A.map(stored, ({ id }) => id)).toEqual(expectedIds)
       }).pipe(Effect.ensuring(Effect.orDie(reset)))

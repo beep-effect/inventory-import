@@ -104,13 +104,13 @@ const problemOf: {
     XlsxFatalFinding.guards.LimitExceeded(finding) &&
     (XlsxLimit.is.InflatedBytes(finding.limit) || XlsxLimit.is.PartBytes(finding.limit))
   ) {
-    return fileProblem.unreadable({
+    return fileProblem.Unreadable({
       fileName,
       why: `: it unpacks to more than ${Math.round(maxWorkbookInflatedBytes / (1024 * 1024))} MB`,
       todo: "Split it into smaller files, or delete sheets and columns that are not needed, and choose it again."
     })
   }
-  return fileProblem.unreadable({ fileName, why: ": it looks damaged or incomplete" })
+  return fileProblem.Unreadable({ fileName, why: ": it looks damaged or incomplete" })
 })
 
 /**
@@ -139,8 +139,8 @@ const unreadableNote: {
 } = dual(2, (unreadable: A.NonEmptyReadonlyArray<string>, unreadableRows: ReadonlyArray<number>): Note =>
   Note.make(
     {
-      kind: "unreadableCells",
-      level: "warning",
+      kind: "UnreadableCells",
+      level: "Warning",
       message: `${plural(unreadable.length, "cell", "cells")} could not be read and ${unreadable.length === 1 ? "was" : "were"} left empty: ${listed(unreadable, 5)}. The file itself holds no usable value there; open it in Excel and retype ${unreadable.length === 1 ? "it" : "them"} if ${unreadable.length === 1 ? "it matters" : "they matter"}.`,
       rows: unreadableRows
     },
@@ -237,8 +237,8 @@ export const readXlsx = Effect.fn("Spreadsheet.readXlsx")(function* (input: {
         notes.push(
           Note.make(
             {
-              kind: "formatNotShown",
-              level: "info",
+              kind: "FormatNotShown",
+              level: "Info",
               message: `${plural(cells, "cell has", "cells have")} the number format ${code}, which is not shown here as Excel shows it; the stored ${cells === 1 ? "value was" : "values were"} read.`,
               rows: []
             },

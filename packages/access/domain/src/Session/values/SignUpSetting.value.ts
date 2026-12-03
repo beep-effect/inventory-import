@@ -36,8 +36,8 @@ const SignUpWords = S.Trim.pipe(
 
 const encodeWords = Match.type<SignUpRule.Encoded>().pipe(
   Match.discriminatorsExhaustive("kind")({
-    open: () => Effect.succeed(["open"]),
-    invited: ({ emails }) =>
+    Open: () => Effect.succeed(["open"]),
+    Invited: ({ emails }) =>
       A.every(
         emails,
         (email) => isInvitationWord(email) && O.exists(S.decodeOption(SignUpWords)(email), A.contains(email))
@@ -51,8 +51,8 @@ const SignUpCodec = SignUpWords.pipe(
   S.decodeTo(SignUpRule, {
     decode: SchemaGetter.transform((words): SignUpRule.Encoded =>
       words.length === 1 && words[0] === "open"
-        ? { kind: "open" }
-        : { kind: "invited", emails: A.dedupe(A.filter(words, isInvitationWord)) }
+        ? { kind: "Open" }
+        : { kind: "Invited", emails: A.dedupe(A.filter(words, isInvitationWord)) }
     ),
     encode: SchemaGetter.transformEffect(encodeWords)
   })

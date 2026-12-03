@@ -137,7 +137,7 @@ export const runIn: {
               R.toEntries(rowsOf(confirm.delta)),
               ([row, value]) => hasAccept(value) && staleOn(world, R.get(confirm.madeOn, row))
             ),
-            ([row]) => StaleAccept.make({ rowId: row, field: "unitCost", kind: "accept" }, { disableChecks: true })
+            ([row]) => StaleAccept.make({ rowId: row, field: "unitCost", kind: "Accept" }, { disableChecks: true })
           )
           // Nothing was written: the rows wait.
           allWaited(world)

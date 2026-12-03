@@ -51,7 +51,7 @@ const app = inMemoryApp({
   http: noNetwork,
   settings: testSettings,
   member: dana,
-  ai: OpenRouterTest.off("noKey", ModelId.make("test/model"))
+  ai: OpenRouterTest.off("NoKey", ModelId.make("test/model"))
 })
 
 /** One recording exporter per request: the spans it was handed, and whether its scope has been closed. */

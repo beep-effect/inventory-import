@@ -238,7 +238,7 @@ export const takes: {
     }
     // A row key of the test's own: not checked.
     if (stale)
-      notApplied.push(StaleAccept.make({ rowId: row, field: "unitCost", kind: "accept" }, { disableChecks: true }))
+      notApplied.push(StaleAccept.make({ rowId: row, field: "unitCost", kind: "Accept" }, { disableChecks: true }))
     replaces(world, { row, value: written, named: names, isLive: A.contains(save.live, row) })
     keeps(world, row, written)
     updateWorld(world, {

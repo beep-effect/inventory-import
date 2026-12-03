@@ -8,13 +8,18 @@ import * as S from "effect/Schema"
 
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 
+import { flagsVocabulary } from "../internal/pascalReviewText.ts"
+
 /**
  * The codec for the row's stored decision flags.
  *
  * @category models
  * @since 0.0.0
  */
-export const FlagsText = S.fromJsonString(RowDecision).annotate({
+export const FlagsText = S.String.pipe(
+  S.decodeTo(S.String, flagsVocabulary),
+  S.decodeTo(S.fromJsonString(RowDecision))
+).annotate({
   description: "A row's decision as flags text"
 })
 

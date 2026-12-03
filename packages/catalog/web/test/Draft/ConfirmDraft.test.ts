@@ -288,13 +288,13 @@ describe("a confirm", () => {
           takenBack: 0,
           fixed: { rows: 0, cells: 0 },
           rows: A.map([1, 2, 3], (rowNumber) =>
-            RowOutcome.cases.created.make({ rowNumber, part: O.none(), sku: `SKU-${rowNumber}`, name: "Bolt" })
+            RowOutcome.cases.Created.make({ rowNumber, part: O.none(), sku: `SKU-${rowNumber}`, name: "Bolt" })
           )
         })
       )
       const requiredEntry3 = A.get(t.confirms, 1)
       assertTrue(O.isSome(requiredEntry3), "expected t.confirms[1]")
-      yield* Deferred.succeed(requiredEntry3.value.answer, t.atRevision({ revision: 12, status: "imported", result }))
+      yield* Deferred.succeed(requiredEntry3.value.answer, t.atRevision({ revision: 12, status: "Imported", result }))
       yield* settle
       expect([t.held().revision, t.held().status]).toEqual([12, "imported"])
       // The draft ends on the confirmed picture: nothing held, nothing left over (every row was in the confirm).
@@ -389,7 +389,7 @@ describe("a confirm", () => {
       yield* Deferred.succeed(requiredEntry6.value.answer, {
         revision: 11,
         changed: true,
-        notApplied: [StaleAccept.make({ rowId: "row-55", field: "unitCost", kind: "accept" }, { disableChecks: true })],
+        notApplied: [StaleAccept.make({ rowId: "row-55", field: "unitCost", kind: "Accept" }, { disableChecks: true })],
         decidedSince: []
       })
       yield* settle
@@ -423,7 +423,7 @@ describe("a confirm", () => {
         requiredEntry8.value.answer,
         AcceptsTakenBack.make({
           reason: "A column was matched again.",
-          accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }]
+          accepts: [{ rowId: "row-55", field: "unitCost", kind: "Accept" }]
         })
       )
       yield* settle

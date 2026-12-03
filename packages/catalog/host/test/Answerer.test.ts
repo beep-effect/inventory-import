@@ -37,7 +37,7 @@ class RouterRecords extends Context.Service<RouterRecords, RouterRecordsShape>()
 const router = Layer.syncContext(() => {
   const requests = MutableRef.make<ReadonlyArray<ModelPrompt>>([])
   const spans = MutableRef.make<ReadonlyArray<Tracer.Span>>([])
-  const status: OpenRouterShape["status"] = ModelStatus.cases.on.make({
+  const status: OpenRouterShape["status"] = ModelStatus.cases.On.make({
     model: ModelId.make("test/first"),
     fallbackModels: [ModelId.make("test/fallback")]
   })
@@ -92,7 +92,7 @@ layer(AnswererOpenRouter.pipe(Layer.provideMerge(router)), { buildPerTest: true 
         const domainPresent = yield* answerer.ask(ModelQuestion.make({ ...fields, ...decoded }), Greeting)
         const expected = {
           value: Greeting.make({ greeting: "Hello" }),
-          answeredBy: AnsweredBy.cases.Model.make({ provider: "openrouter", model: "test/fallback", fallback: true })
+          answeredBy: AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: "test/fallback", fallback: true })
         }
         expect([flatAbsent, domainAbsent, flatPresent, domainPresent]).toEqual([expected, expected, expected, expected])
         expect(MutableRef.get(requests)).toEqual([

@@ -22,19 +22,19 @@ const $I = $AccessDomainId.create("Session/SignUp")
 
 /** Anyone may make an account: development, and a copy whose owner chose it. */
 export class SignUpOpen extends S.Opaque<SignUpOpen, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("open") }).pipe($I.annoteSchema("SignUpOpen", { description: "Anyone may make an account" }))
+  S.Struct({ kind: S.tag("Open") }).pipe($I.annoteSchema("SignUpOpen", { description: "Anyone may make an account" }))
 ) {}
 /** The encoded value of `SignUpOpen`, written out. */
 export declare namespace SignUpOpen {
   export interface Encoded {
-    readonly kind: "open"
+    readonly kind: "Open"
   }
 }
 
 /** Only these emails may make an account. With none named, nobody can: sign-up is closed. */
 export class SignUpInvited extends S.Opaque<SignUpInvited, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("invited"),
+    kind: S.tag("Invited"),
     // Each entry decodes as the key sign-up compares with (edges dropped, case folded), so an entry written in upper
     // case or with spaces still admits the person it names.
     emails: S.Array(
@@ -45,7 +45,7 @@ export class SignUpInvited extends S.Opaque<SignUpInvited, { readonly brand: uni
 /** The encoded value of `SignUpInvited`, written out. */
 export declare namespace SignUpInvited {
   export interface Encoded {
-    readonly kind: "invited"
+    readonly kind: "Invited"
     readonly emails: ReadonlyArray<string>
   }
 }
@@ -55,23 +55,23 @@ export declare namespace SignUpInvited {
  *
  * @category schemas
  */
-export const SignUpRule = LiteralKit(["open", "invited"])
+export const SignUpRule = LiteralKit(["Open", "Invited"])
   .mapMembers(() => Tuple.make(SignUpOpen, SignUpInvited))
   .pipe(
     S.toTaggedUnion("kind"),
     $I.annoteSchema("SignUpRule", { description: "Who may make an account" }),
     withStatics((schema) => ({
       allows: schema.match({
-        open: () => (_email: SignUpEmail) => true,
-        invited:
+        Open: () => (_email: SignUpEmail) => true,
+        Invited:
           ({ emails }) =>
           (email: SignUpEmail) =>
             A.contains(emails, email)
       }),
       offer: schema.match({
-        open: (): SignUpOffer => SignUpOffer.Enum.open,
-        invited: ({ emails }): SignUpOffer =>
-          A.isReadonlyArrayEmpty(emails) ? SignUpOffer.Enum.closed : SignUpOffer.Enum.invited
+        Open: (): SignUpOffer => SignUpOffer.Enum.Open,
+        Invited: ({ emails }): SignUpOffer =>
+          A.isReadonlyArrayEmpty(emails) ? SignUpOffer.Enum.Closed : SignUpOffer.Enum.Invited
       })
     }))
   )

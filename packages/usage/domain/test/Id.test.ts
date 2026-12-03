@@ -61,13 +61,13 @@ const idBoundary = Effect.fnUntraced(function* <T, Encoded extends object>({
 describe("the usage model's ids", () => {
   it("refuses an empty organization id on a command, an event and an actor", () => {
     // A case's own `make` checks its fields: an id it refuses is never built.
-    expect(() => TakeCall.Command.make({ organizationId: "", purpose: "view" })).toThrow()
-    expect(() => CallTaken.Event.make({ organizationId: "", day: 0, by: "ana", purpose: "view" })).toThrow()
+    expect(() => TakeCall.Command.make({ organizationId: "", purpose: "View" })).toThrow()
+    expect(() => CallTaken.Event.make({ organizationId: "", day: 0, by: "ana", purpose: "View" })).toThrow()
     expect(S.is(Actor)({ organizationId: "", memberId: "ana", role: "editor" })).toBe(false)
   })
 
   it("refuses an empty member id", () => {
-    expect(() => CallTaken.Event.make({ organizationId: "org_prairie", day: 0, by: "", purpose: "view" })).toThrow()
+    expect(() => CallTaken.Event.make({ organizationId: "org_prairie", day: 0, by: "", purpose: "View" })).toThrow()
     expect(S.is(Actor)({ organizationId: "org_prairie", memberId: "", role: "editor" })).toBe(false)
   })
 
@@ -80,7 +80,7 @@ describe("the usage model's ids", () => {
         make: (id) =>
           TakeCall.Command.make({
             organizationId: id,
-            purpose: "view"
+            purpose: "View"
           })
       })
     },
@@ -94,7 +94,7 @@ describe("the usage model's ids", () => {
             organizationId: id,
             day: 0,
             by: ana.memberId,
-            purpose: "view"
+            purpose: "View"
           })
       })
     },
@@ -108,7 +108,7 @@ describe("the usage model's ids", () => {
             organizationId: ana.organizationId,
             day: 0,
             by: id,
-            purpose: "view"
+            purpose: "View"
           })
       })
     },

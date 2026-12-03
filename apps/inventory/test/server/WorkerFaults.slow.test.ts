@@ -146,7 +146,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         })
         yield* arm("confirm")
         const refused = yield* client.imports.commit({ params, payload }).pipe(marcus, Effect.exit)
-        expect(Exit.findErrorOption(refused)).toEqual(O.some(StorageUnavailable.make({ during: "write" })))
+        expect(Exit.findErrorOption(refused)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
         const trail = yield* client.activity.recent().pipe(marcus)
         const failed = A.filter(trail, (line) => line.action === "Import failed, nothing was written")
         expect(A.map(failed, (line) => [line.detail, line.actorName])).toEqual([["unreached.csv", "Marcus Oyelaran"]])
@@ -198,7 +198,7 @@ layer(testAppWithOn({ ai: greeting.layer, models: FailingModels }))(
         const refused = yield* client.imports
           .takeBack({ params, payload: takeBackOf(confirmed) })
           .pipe(marcus, Effect.exit)
-        expect(Exit.findErrorOption(refused)).toEqual(O.some(StorageUnavailable.make({ during: "write" })))
+        expect(Exit.findErrorOption(refused)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
         const trail = yield* client.activity.recent().pipe(marcus)
         const failed = A.filter(trail, (line) => line.action === "Take-back failed, nothing was changed")
         expect(A.map(failed, (line) => [line.detail, line.actorName])).toEqual([["kept.csv", "Marcus Oyelaran"]])

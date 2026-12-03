@@ -127,18 +127,18 @@ const assertRequestTrace = Effect.fnUntraced(function* ({
   const count = A.length(namedSpans(recorded, "BetterAuth.handle"))
   const baseline = yield* Effect.tryPromise({
     try: () => direct.handler(request.clone()),
-    catch: (cause) => BetterAuthError.make({ operation: "handle", cause })
+    catch: (cause) => BetterAuthError.make({ operation: "Handle", cause })
   })
   const response = yield* auth.handle(request)
   expect(response.status).toBe(baseline.status)
   expect(response.headers.get("location")).toBe(baseline.headers.get("location"))
   const payload = yield* Effect.tryPromise({
     try: () => response.text(),
-    catch: (cause) => BetterAuthError.make({ operation: "handle", cause })
+    catch: (cause) => BetterAuthError.make({ operation: "Handle", cause })
   })
   const directPayload = yield* Effect.tryPromise({
     try: () => baseline.text(),
-    catch: (cause) => BetterAuthError.make({ operation: "handle", cause })
+    catch: (cause) => BetterAuthError.make({ operation: "Handle", cause })
   })
   expect(payload).toBe(directPayload)
   const span = A.get(namedSpans(recorded, "BetterAuth.handle"), count)
@@ -364,7 +364,7 @@ it.effect(
     assertTrue(!askedForOptions, "A short production secret must stop startup before the host options callback")
     assertTrue(Result.isFailure(built), "The layer must refuse a short production secret")
     expect(built.failure).toBeInstanceOf(BetterAuthConfigError)
-    expect(built.failure).toMatchObject({ problem: "shortSecret" })
+    expect(built.failure).toMatchObject({ problem: "ShortSecret" })
   })
 )
 
@@ -379,7 +379,7 @@ it.effect(
     }))
     // A setup Better Auth cannot start stops the layer: it is not reported built.
     const built = yield* Layer.build(broken).pipe(Effect.scoped, Effect.result)
-    assertFailure(built, BetterAuthError.make({ operation: "start", cause: brokenAdapter }))
+    assertFailure(built, BetterAuthError.make({ operation: "Start", cause: brokenAdapter }))
   })
 )
 
@@ -405,7 +405,7 @@ layer(failingAuth)("auth failures", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Response | S.SchemaError, BetterAuth> {
       const auth = yield* BetterAuth
       const error = yield* Effect.flip(auth.handle(new Request(`${origin}/api/auth/ok`)))
-      expect(error.operation).toBe("handle")
+      expect(error.operation).toBe("Handle")
       expect(error.cause).toBe(syntheticFailure)
       const encoded = yield* S.encodeEffect(BetterAuthError)(error)
       expect(encoded.cause).toMatchObject({ stack: syntheticFailure.stack })
@@ -477,7 +477,7 @@ layer(sessionLookup.pipe(Layer.provideMerge(recording(sessionSpans))))("session 
       const auth = yield* BetterAuth
       const error = yield* Effect.flip(auth.session(new Headers({ "x-test-reject-session": "true" })))
       expect(error).toBeInstanceOf(BetterAuthError)
-      expect(error.operation).toBe("session")
+      expect(error.operation).toBe("Session")
       expect(error.cause).toBe(syntheticFailure)
     })
   )
@@ -489,7 +489,7 @@ layer(sessionLookup.pipe(Layer.provideMerge(recording(sessionSpans))))("session 
       const error = yield* Effect.flip(auth.session(new Headers()))
       const expected = yield* Effect.flip(authSessionOf(malformedSession))
       expect(error).toBeInstanceOf(BetterAuthError)
-      expect(error.operation).toBe("session")
+      expect(error.operation).toBe("Session")
       assertTrue(S.isSchemaError(error.cause), "A malformed session answer should leave its schema error")
       expect(error.cause.issue).toEqual(expected.issue)
     })
@@ -514,13 +514,13 @@ describe("the mounted auth route", () => {
       Effect.fnUntraced(function* ({ handler }): Effect.fn.Return<void, BetterAuthError> {
         const response = yield* Effect.tryPromise({
           try: () => handler(new Request(`${origin}/api/auth/ok`)),
-          catch: (cause) => BetterAuthError.make({ operation: "handle", cause })
+          catch: (cause) => BetterAuthError.make({ operation: "Handle", cause })
         })
         expect(namedSpans(mountedSpans, "BetterAuth.mountRoute")).toHaveLength(1)
         expect(response.status).toBe(503)
         const body = yield* Effect.tryPromise({
           try: () => response.text(),
-          catch: (cause) => BetterAuthError.make({ operation: "handle", cause })
+          catch: (cause) => BetterAuthError.make({ operation: "Handle", cause })
         })
         expect(body).toBe("")
       }),

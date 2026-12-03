@@ -24,6 +24,7 @@ import { $KernelId } from "./internal/identity.ts"
 
 const $I = $KernelId.create("SameOrigin")
 
+// literal-case: HTTP method names
 const ReadMethod = LiteralKit(["GET", "HEAD", "OPTIONS"]).pipe(
   $I.annoteSchema("ReadMethod", { description: "Uppercase request methods allowed for reads" })
 )

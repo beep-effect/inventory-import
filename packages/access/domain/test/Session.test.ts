@@ -52,7 +52,7 @@ const testAccounts = TestAccountsOffer.make({
 const withOffer = SignInFeatures.make({
   testAccounts: O.some(testAccounts),
   pwnedPasswordCheck: true,
-  signUp: "invited"
+  signUp: "Invited"
 })
 
 const firstMembership = MemoryMembership.make({
@@ -69,7 +69,7 @@ layer(accessMemory(seed))("the session", (it) => {
       const refused = yield* O.none().pipe(actorOf, Effect.flip)
       expect(refused).toEqual(NotSignedIn.make({ reason: "Sign in to continue." }))
       const state = yield* sessionState({ user: O.none(), features: withOffer })
-      expect(state).toEqual({ status: "signed-out", features: withOffer })
+      expect(state).toEqual({ status: "SignedOut", features: withOffer })
     })
   )
 
@@ -80,7 +80,7 @@ layer(accessMemory(seed))("the session", (it) => {
       const refused = yield* sam.pipe(actorOf, Effect.flip)
       expect(refused).toEqual(NotSignedIn.make({ reason: "You are signed in but not part of an organization yet." }))
       const state = yield* sessionState({ user: sam, features })
-      expect(state).toEqual({ status: "no-organization", email: "Sam@Example.test", organizations: [], features })
+      expect(state).toEqual({ status: "NoOrganization", email: "Sam@Example.test", organizations: [], features })
       // Not a member of the organization the session names: no access there, and it is said without naming it.
       const elsewhere = yield* O.some(signedIn({ ...marcusAccount, active: elena.member.organizationId })).pipe(
         actorOf,
@@ -126,14 +126,14 @@ layer(accessMemory(orderedSeed))("memberships with different join times", (it) =
       expect(selectedActor).toEqual(dana.member)
 
       const first = yield* sessionState({ user: defaultUser, features: withOffer })
-      assertTrue(SessionState.guards.ready(first))
+      assertTrue(SessionState.guards.Ready(first))
       expect(first.actor).toEqual(firstMembership.member)
       expect(first.email).toBe(danaAccount.email)
       expect(first.organizations).toEqual(choices)
       expect(first.features).toEqual(withOffer)
 
       const chosen = yield* sessionState({ user: selectedUser, features })
-      assertTrue(SessionState.guards.ready(chosen))
+      assertTrue(SessionState.guards.Ready(chosen))
       expect(chosen.actor).toEqual(dana.member)
       expect(chosen.email).toBe(danaAccount.email)
       expect(chosen.organizations).toEqual(choices)

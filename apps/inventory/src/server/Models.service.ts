@@ -449,7 +449,7 @@ export const ModelAllowanceOverUsage = Layer.effect(
       <E, R>(effect: Effect.Effect<AllowanceAnswer, E, R>, purpose: ModelCallPurpose) =>
         effect.pipe(
           Span.before({ "app.ai.purpose": purpose }),
-          Span.outcome<AllowanceAnswer>((answer) => !AllowanceAnswer.guards.taken(answer)),
+          Span.outcome<AllowanceAnswer>((answer) => !AllowanceAnswer.guards.Taken(answer)),
           Effect.scoped
         )
     )
@@ -533,7 +533,7 @@ export const StageUploadOverCatalog = Layer.effect(
           Effect.catchIf(
             S.is(NotFoundOrNotPermitted),
             Effect.fail,
-            workerFailed({ step: "StageUpload.stage", during: "write" })
+            workerFailed({ step: "StageUpload.stage", during: "Write" })
           ),
           Effect.catchTags({
             ImportNotFound: () =>
@@ -675,7 +675,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
         Effect.catchIf(
           S.is(NotFoundOrNotPermitted),
           Effect.fail,
-          workerFailed({ step: "ImportCommands.lastChange", during: "read" })
+          workerFailed({ step: "ImportCommands.lastChange", during: "Read" })
         )
       )
       const held = O.filter(O.fromNullOr(state), ImportState.isAnyOf(["Open", "Imported", "TakenBack"]))
@@ -771,7 +771,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
         Effect.catchIf(
           S.is(ConfirmRefusal),
           Effect.fail,
-          workerFailed({ step: "ImportCommands.confirm", during: "write" })
+          workerFailed({ step: "ImportCommands.confirm", during: "Write" })
         ),
         Effect.tapErrorTag("NotOpen", (refused) =>
           disagreed({ importId, press: commandId, headers, refused, d1: { status: "open" } })
@@ -814,7 +814,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
           Effect.catchIf(
             S.is(TakeBackRefusal),
             Effect.fail,
-            workerFailed({ step: "ImportCommands.takeBack", during: "write" })
+            workerFailed({ step: "ImportCommands.takeBack", during: "Write" })
           ),
           Effect.tapError((refused) =>
             S.is(TakeBackRefusal)(refused) && TakeBackRefusal.isAnyOf(["MoreKeptThanInForce", "NotImported"])(refused)
@@ -845,7 +845,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
           Effect.catchIf(
             S.is(ReopenRefusal),
             Effect.fail,
-            workerFailed({ step: "ImportCommands.reopen", during: "write" })
+            workerFailed({ step: "ImportCommands.reopen", during: "Write" })
           )
         )
       yield* settled({ importId, commits: receipt.commits, headers })
@@ -863,7 +863,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
         Effect.catchIf(
           S.is(RemoveRefusal),
           Effect.fail,
-          workerFailed({ step: "ImportCommands.remove", during: "write" })
+          workerFailed({ step: "ImportCommands.remove", during: "Write" })
         ),
         // The endpoint asked D1 first: it holds the import open, with no confirm standing and no item in force.
         Effect.tapError((refused) =>

@@ -264,7 +264,7 @@ export const localSettingNames = [
  * Alchemy's one dev registry for the whole machine (`~/.local/state/alchemy/registry`), and the newest Worker of a
  * name takes it over. So a linked worktree (`linkedWorktree`, its folder's absolute path) adds a mark of its own: two
  * checkouts never share a name, and one checkout's site never sends its calls to another checkout's model, which
- * would read another database and another secret and refuse every call "no session". The primary clone keeps the
+ * would read another database and another secret and refuse every call "NoSession". The primary clone keeps the
  * plain name, so the data its earlier starts kept is found again.
  *
  * @example localWorkerName({ stage: "dev_ada", worker: "model", linkedWorktree: O.none() }) // "inventory-model-dev-ada"

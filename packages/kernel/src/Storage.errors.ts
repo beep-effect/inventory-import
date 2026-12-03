@@ -22,10 +22,10 @@ const $I = $KernelId.create("Storage")
  *
  * @category schemas
  */
-export const StorageStep = LiteralKit(["read", "write"]).pipe(
+export const StorageStep = LiteralKit(["Read", "Write"]).pipe(
   $I.annoteSchema("StorageStep", {
     description: "What failed: a read (nothing was loaded) or a write (one batch, so nothing was saved)",
-    examples: ["write"]
+    examples: ["Write"]
   })
 )
 
@@ -42,18 +42,18 @@ export type StorageStep = typeof StorageStep.Type
  * @category models
  */
 export declare namespace StorageStep {
-  export type Encoded = "read" | "write"
+  export type Encoded = "Read" | "Write"
 }
 
 /**
  * What the person reads for each step, after the title "The records could not be reached" (`sayError`).
  *
- * @example storageSentence("write") // "Nothing was saved. Try again in a moment."
+ * @example storageSentence("Write") // "Nothing was saved. Try again in a moment."
  */
 export const storageSentence = (step: StorageStep): string =>
   StorageStep.match(step, {
-    read: () => "Nothing could be loaded just now. Try again in a moment.",
-    write: () => "Nothing was saved. Try again in a moment."
+    Read: () => "Nothing could be loaded just now. Try again in a moment.",
+    Write: () => "Nothing was saved. Try again in a moment."
   })
 
 /**
@@ -79,7 +79,7 @@ export class StorageUnavailable extends S.TaggedError<StorageUnavailable, { read
 
   /** Which step failed, on the line the reporter writes. */
   override get [ErrorReporter.attributes](): Readonly<Record<string, unknown>> {
-    return { "app.storage.during": this.during }
+    return { "app.storage.during": StorageStep.match(this.during, { Read: () => "read", Write: () => "write" }) }
   }
 }
 

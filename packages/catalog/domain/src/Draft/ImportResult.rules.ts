@@ -38,11 +38,11 @@ export const resultCountsOf = (latest: StoredResult): ResultCounts =>
       written({
         importedBy,
         importedAt,
-        created: A.countBy(outcomes, RowOutcome.isAnyOf(["created"])),
-        updated: A.countBy(outcomes, RowOutcome.isAnyOf(["updated"])),
-        already: A.countBy(outcomes, RowOutcome.isAnyOf(["already"])),
-        notImported: A.countBy(outcomes, RowOutcome.isAnyOf(["notImported"])),
-        takenBack: A.countBy(outcomes, RowOutcome.isAnyOf(["takenBack"])),
+        created: A.countBy(outcomes, RowOutcome.isAnyOf(["Created"])),
+        updated: A.countBy(outcomes, RowOutcome.isAnyOf(["Updated"])),
+        already: A.countBy(outcomes, RowOutcome.isAnyOf(["Already"])),
+        notImported: A.countBy(outcomes, RowOutcome.isAnyOf(["NotImported"])),
+        takenBack: A.countBy(outcomes, RowOutcome.isAnyOf(["TakenBack"])),
         rows: outcomes.length,
         fixedRows: fixed.rows,
         fixedCells: fixed.cells

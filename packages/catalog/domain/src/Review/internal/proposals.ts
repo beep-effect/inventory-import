@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import {
@@ -15,7 +16,11 @@ import {
   suggestionField as suggestionFieldOf,
   suggestionFits
 } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import { categories } from "@inventory/catalog-contract/values/Category.value"
+import {
+  Category,
+  categories as categoryValues,
+  categoryWords
+} from "@inventory/catalog-contract/values/Category.value"
 import { Field, fieldWords } from "@inventory/catalog-contract/values/Field.value"
 
 import { plural } from "../../Words.rules.ts"
@@ -57,7 +62,7 @@ const quoted = (text: string): string => (Str.isEmpty(text) ? "An empty cell" : 
 const proposal = (parts: Omit<(typeof Proposal)["~type.make.in"], "by" | "suggestionId">): Proposal =>
   Proposal.make({
     ...parts,
-    by: "rule",
+    by: "Rule",
     suggestionId: O.none()
   })
 
@@ -109,8 +114,8 @@ const proposeStored: {
     A.findLast(
       ctx.suggestions,
       // A row's suggestion for this very cell: a column's is offered beside the review, not on a row.
-      (s): s is Exclude<Suggestion, { readonly kind: "column" }> =>
-        Suggestion.isAnyOf(["name", "category"])(s) &&
+      (s): s is Exclude<Suggestion, { readonly kind: "Column" }> =>
+        Suggestion.isAnyOf(["Name", "Category"])(s) &&
         suggestionFieldOf(s) === field &&
         s.rowId === row.id &&
         s.from === row.file[field] &&
@@ -119,8 +124,8 @@ const proposeStored: {
     (s): Proposal =>
       Proposal.make({
         field,
-        kind: Suggestion.guards.name(s) ? "missing" : "category",
-        to: s.to,
+        kind: Suggestion.guards.Name(s) ? "missing" : "category",
+        to: Suggestion.guards.Category(s) && S.is(Category)(s.to) ? categoryWords[s.to] : s.to,
         by: s.by.kind,
         suggestionId: O.some(s.id),
         lossless: false,
@@ -170,7 +175,7 @@ const proposeByRule: {
         kind: ruleKind(field),
         to,
         lossless: true,
-        confidence: "high",
+        confidence: "High",
         basis,
         group:
           isDateField(field) || Field.is.tags(field) || Field.is.unitCost(field)
@@ -190,7 +195,7 @@ const proposeByRule: {
           kind: "sku",
           to: upper,
           lossless: false,
-          confidence: "medium",
+          confidence: "Medium",
           basis: `${said(trimmed)} is ${upper} in capitals, the form a SKU has${also > 0 ? `; ${plural(also, "other row already has", "other rows already have")} ${upper}, so the two would then share it` : ""}.`,
           group: "sku:capitals"
         })
@@ -200,6 +205,7 @@ const proposeByRule: {
   }
   const categoryProposal = (): O.Option<Proposal> => {
     if (isCategory(text)) return O.none()
+    const categories = A.map(categoryValues, (category) => categoryWords[category])
     const near = A.findFirst(categories, (category) => categoryStem(category) === categoryStem(text))
     if (O.isSome(near)) {
       return O.some(
@@ -208,7 +214,7 @@ const proposeByRule: {
           kind: "category",
           to: near.value,
           lossless: false,
-          confidence: "medium",
+          confidence: "Medium",
           basis: `${said(trimmed)} on ${rows} is close to ${near.value}, one of the ${categories.length} categories; ${plural(ctx.countOf(field, near.value), "row says", "rows say")} ${near.value}.`,
           group: `category:${near.value}:near`
         })
@@ -230,7 +236,7 @@ const proposeByRule: {
             kind: "cost",
             to: digits,
             lossless: false,
-            confidence: "low",
+            confidence: "Low",
             basis: `${said(trimmed)} is ${digits} with a comma between thousands or ${asDecimal} with a decimal comma; the file does not say which.`,
             alternatives: [asDecimal],
             group: `unitCost:ask:${trimmed}`
@@ -244,7 +250,7 @@ const proposeByRule: {
             kind: "cost",
             to: digits,
             lossless: false,
-            confidence: "medium",
+            confidence: "Medium",
             basis: `${said(trimmed)} reads as ${named(digits)} with a comma between thousands.`,
             group: "unitCost:thousands"
           })
@@ -260,7 +266,7 @@ const proposeByRule: {
             kind: "cost",
             to: asDecimal,
             lossless: false,
-            confidence: "medium",
+            confidence: "Medium",
             basis: `${said(trimmed)} reads as ${asDecimal} with a decimal comma: a comma between thousands is followed by three digits. ${plural(ctx.pointCosts, "cost", "costs")} of ${ctx.filledOf(field)} in this file write a point.`,
             group: "unitCost:decimal-comma"
           })
@@ -278,7 +284,7 @@ const proposeByRule: {
         kind: "number",
         to: digits,
         lossless: false,
-        confidence: "medium",
+        confidence: "Medium",
         basis: `${said(trimmed)} on ${rows} reads as ${named(digits)} with a comma between thousands: ${fieldWords[field]} is a whole number, so the comma is not a decimal one.`,
         group: `${field}:thousands`
       })
@@ -292,7 +298,7 @@ const proposeByRule: {
         kind: "boolean",
         to: "true",
         lossless: false,
-        confidence: "low",
+        confidence: "Low",
         basis: `${said(trimmed)} on ${rows} is neither true nor false; ${plural(ctx.countOf(field, "true"), "row says", "rows say")} true and ${ctx.countOf(field, "false")} false. Only you know which this is.`,
         alternatives: ["false"],
         group: `${field}:ask:${trimmed}`
@@ -315,7 +321,7 @@ const proposeByRule: {
             kind: "date",
             to: dayFirst,
             lossless: false,
-            confidence: "medium",
+            confidence: "Medium",
             basis: `${plural(byDay, "date in this column can", "dates in this column can")} only be day first (as 13/04), and none can only be month first.`,
             group: `${field}:day-first`
           })
@@ -328,7 +334,7 @@ const proposeByRule: {
             kind: "date",
             to: monthFirst,
             lossless: false,
-            confidence: "medium",
+            confidence: "Medium",
             basis: `${plural(byMonth, "date in this column can", "dates in this column can")} only be month first (as 04/13), and none can only be day first.`,
             group: `${field}:month-first`
           })
@@ -340,7 +346,7 @@ const proposeByRule: {
           kind: "date",
           to: monthFirst,
           lossless: false,
-          confidence: "low",
+          confidence: "Low",
           basis: `${said(trimmed)} is ${monthFirst} with the month first or ${dayFirst} with the day first, and no other date in this column says which.`,
           alternatives: [dayFirst],
           labels: [`${monthFirst} (month first)`, `${dayFirst} (day first)`],
@@ -361,7 +367,7 @@ const proposeByRule: {
         kind: "discontinued",
         to: "false",
         lossless: false,
-        confidence: "low",
+        confidence: "Low",
         basis: `The row is discontinued on ${date} and ${Str.isEmpty(trimmed) ? "says nothing about Active, which means true" : "active"}; a discontinued item is not active. Either it is not active, or it has no discontinued date.`,
         alternatives: [""],
         labels: ["Not active", "No discontinued date"],
@@ -389,7 +395,7 @@ const proposeByRule: {
             kind: "vendors",
             to: head.to,
             lossless: false,
-            confidence: "low",
+            confidence: "Low",
             basis: `${preferred.length} vendors are marked preferred (${A.join(
               A.map(preferred, (vendor) => named(vendor.vendorName)),
               ", "

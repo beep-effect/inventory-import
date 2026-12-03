@@ -39,7 +39,7 @@ const item = ItemFields.make({
   sku: "ABC-0001",
   name: "Oak Shelf",
   description: O.some("Fits 50% offcuts and bracket kits"),
-  category: "components",
+  category: "Components",
   uom: "EA",
   unitCost: BigDecimal.fromStringUnsafe("2"),
   quantityOnHand: 0,
@@ -67,7 +67,7 @@ const catalog = [
     sku: "ABC-0003",
     name: "anchor",
     description: O.none(),
-    category: "supplies",
+    category: "Supplies",
     unitCost: BigDecimal.fromStringUnsafe("10"),
     quantityOnHand: 9,
     reorderPoint: O.none(),
@@ -78,7 +78,7 @@ const catalog = [
     sku: "ABC-0004",
     name: "Steel Frame",
     description: O.some("Oversize"),
-    category: "supplies",
+    category: "Supplies",
     uom: "BX",
     unitCost: BigDecimal.fromStringUnsafe("12"),
     quantityOnHand: 17,
@@ -93,7 +93,7 @@ const fixture = Layer.effectDiscard(
     yield* confirm({
       draft,
       rows: A.map(catalog, (item, idx) =>
-        PlannedRow.cases.ready.make({
+        PlannedRow.cases.Ready.make({
           rowNumber: idx + 2,
           part: 0,
           sku: item.sku,
@@ -394,8 +394,8 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       expect(stored).toEqual({
         total: 4,
         category: [
-          { value: "components", count: 2 },
-          { value: "supplies", count: 2 }
+          { value: "Components", count: 2 },
+          { value: "Supplies", count: 2 }
         ],
         uom: [
           { value: "BX", count: 1 },
@@ -456,7 +456,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       const stored = A.findFirst(final, (item) => item.id === original.id)
       expect(stored).toEqual(O.some(edited))
       const activity = yield* sql`SELECT detail FROM activity WHERE organizationId = ${editor.organizationId}
-       AND action = 'Edited an item'`
+       AND action = 'EditedAnItem'`
       expect(activity).toEqual([{ detail: "ABC-0002 Steel Bracket, checked" }])
     })
   )
@@ -477,7 +477,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
         draft,
         itemIds: [id],
         rows: [
-          PlannedRow.cases.ready.make({
+          PlannedRow.cases.Ready.make({
             rowNumber: 2,
             part: 0,
             sku: fields.sku,
@@ -508,7 +508,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       const after = yield* items.list()
       assertNone(A.findFirst(after, (item) => item.id === id))
       const edits = yield* sql`SELECT detail FROM activity WHERE organizationId = ${editor.organizationId}
-        AND action = 'Edited an item' AND detail LIKE 'ABC-0005 %'`
+        AND action = 'EditedAnItem' AND detail LIKE 'ABC-0005 %'`
       expect(edits).toEqual([])
     })
   )

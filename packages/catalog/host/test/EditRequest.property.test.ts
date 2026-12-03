@@ -27,7 +27,7 @@ const request = {
 const columns = {
   name: "Oak Shelf",
   description: "Fits wall brackets",
-  category: "components",
+  category: "Components",
   uom: "EA",
   unitCost: "2",
   quantityOnHand: 12,

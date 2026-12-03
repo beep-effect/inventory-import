@@ -72,7 +72,7 @@ export const item = sqliteTable(
     check("item_skuKey_matches", sql`${t.skuKey} = ${t.sku}`),
     check(
       "item_category_known",
-      sql`${t.category} IN ('raw-materials', 'components', 'finished-goods', 'packaging', 'supplies')`
+      sql`${t.category} IN ('RawMaterials', 'Components', 'FinishedGoods', 'Packaging', 'Supplies')`
     ),
     check("item_uom_known", sql`${t.uom} IN ('EA', 'BX', 'KG', 'M', 'L')`),
     check(

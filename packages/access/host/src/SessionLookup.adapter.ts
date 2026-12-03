@@ -60,7 +60,7 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
         if (!O.contains(page, Member.key(member))) {
           return yield* NotSignedIn.make({
             reason: "This page was opened for somebody else than is signed in now. Load the page again.",
-            cause: "another member"
+            cause: "AnotherMember"
           })
         }
       }

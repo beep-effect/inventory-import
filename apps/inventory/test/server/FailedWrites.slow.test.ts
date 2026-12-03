@@ -279,7 +279,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
         .commit({ params, payload: confirmOf(staged, staged.revision) })
         .pipe(marcus, Effect.exit)
       // The person still gets the failure: the write's refusal, nothing in its place.
-      expect(refusalOf(exit)).toEqual(O.some(StorageUnavailable.make({ during: "write" })))
+      expect(refusalOf(exit)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
       expect(MutableRef.get(nextBatch)).toEqual(O.none())
       const trail = yield* client.activity.recent().pipe(marcus)
       const failed = A.filter(trail, (line) => line.action === "Import failed, nothing was written")
@@ -381,7 +381,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const itemsBefore = yield* client.items.list().pipe(marcus)
       yield* arm({ at: "takeBack", how: "midway" })
       const exit = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) }).pipe(marcus, Effect.exit)
-      expect(refusalOf(exit)).toEqual(O.some(StorageUnavailable.make({ during: "write" })))
+      expect(refusalOf(exit)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
       const trail = yield* client.activity.recent().pipe(marcus)
       const failed = A.filter(trail, (line) => line.action === "Take-back failed, nothing was changed")
       expect(A.map(failed, (line) => [line.detail, line.actorName, O.isSome(line.reference)])).toEqual([

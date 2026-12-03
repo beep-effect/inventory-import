@@ -129,7 +129,7 @@ layer(TypedApp)("an import of items", (it) => {
       expect(result.fixed).toEqual({ rows: 16, cells: 19 })
       const outcomeOf = (n: number) => A.findFirst(result.rows, (row) => row.rowNumber === n)
       expect(
-        O.map(outcomeOf(18), (row) => (row.outcome === "notImported" ? [row.decidedBy, row.reason] : row))
+        O.map(outcomeOf(18), (row) => (row.outcome === "NotImported" ? [row.decidedBy, row.reason] : row))
       ).toEqual(O.some([{ kind: "nobody" }, 'Unit of measure "bx" is not one of EA, BX, KG, M, L.']))
 
       // What landed, as any member reads it: nested values decoded, the cost as the digits said.
@@ -228,7 +228,7 @@ layer(TypedApp)("an import of items", (it) => {
             ...pressed(third),
             revision: third.revision,
             madeOn: { "row-2": third.revision },
-            set: { "row-2": decisionFromFlags({ stored: "replace" }) },
+            set: { "row-2": decisionFromFlags({ stored: "Replace" }) },
             clear: []
           })
         })

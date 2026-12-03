@@ -125,7 +125,7 @@ const rowsThreeAndFour = '[["row-3","row-4"]]'
 const compared = {
   table: StagedTable.make({
     fileName: "items.csv",
-    kind: "csv",
+    kind: "Csv",
     sheet: O.none(),
     headerRowNumber: 1,
     // The file the column texts are written for: A "Name", B "Cost", C "SKU", D "Unit", E "Tags", F to J headed by
@@ -375,7 +375,7 @@ describe("StageImport through CatalogServerApi", () => {
         const { member, server } = yield* host.clientsAs(sessionAs(ana))
         const receipt = yield* server.StageImport(upload, finish)
         const read = yield* member.ImportReview({ importId }, { atLeast: receipt.commits })
-        expect(read.place).toEqual(DraftPlace.make({ standing: "open", change: 0 }))
+        expect(read.place).toEqual(DraftPlace.make({ standing: "Open", change: 0 }))
         expect(read.fileName).toBe("November stock.csv")
         expect(read.progress.needsAtStart).toBe(3)
         const written = yield* Ref.get(host.written)
@@ -387,7 +387,7 @@ describe("StageImport through CatalogServerApi", () => {
           O.some([
             DraftUploadActivity.make({
               by: ana.memberId,
-              action: "Uploaded a file",
+              action: "UploadedAFile",
               detail: "November stock.csv: 3 rows staged, nothing imported yet"
             })
           ])
@@ -407,7 +407,7 @@ describe("ImportReview, read right after the act it follows", () => {
     > {
       const { asAna, receipt } = yield* staged
       const read = yield* asAna.member.ImportReview({ importId }, { atLeast: receipt.commits })
-      expect(read.place).toEqual(DraftPlace.make({ change: 0, standing: "open" }))
+      expect(read.place).toEqual(DraftPlace.make({ change: 0, standing: "Open" }))
       expect(read.decisions).toEqual([])
       expect(read.takenBack).toEqual([])
       const byHeading = yield* columnsOf(columnsByHeading)
@@ -452,7 +452,7 @@ describe("ImportReview, read right after the act it follows", () => {
       expect(read.decisions).toEqual([
         decisionRow({ row: "row-3", flags: { edits: { name: "Hex bolt M8" } }, holds: 1, by: "ana" })
       ])
-      expect(read.place).toEqual(DraftPlace.make({ change: 1, standing: "open" }))
+      expect(read.place).toEqual(DraftPlace.make({ change: 1, standing: "Open" }))
     }, Effect.scoped)
   )
 
@@ -488,7 +488,7 @@ describe("ImportReview, read right after the act it follows", () => {
         decisionRow({ row: "row-3", flags: { out: true, edits: { name: "Hex bolt M8" } }, holds: 2, by: "ana" }),
         decisionRow({ row: "row-4", flags: { out: true }, holds: 2, by: "ana" })
       ])
-      expect(read.place).toEqual(DraftPlace.make({ change: 2, standing: "open" }))
+      expect(read.place).toEqual(DraftPlace.make({ change: 2, standing: "Open" }))
       expect(read).toMatchObject({
         own: {
           "row-3": { change: 1, madeOn: 0, by: "ana", decision: decisionFromFlags({ edits: { name: "Hex bolt M8" } }) }
@@ -509,7 +509,7 @@ describe("ImportReview, read right after the act it follows", () => {
       ])
       const undo = yield* asAna.member.UndoGroup({ importId, step: "g1", undo: 2, opening: 0, seen: 2 })
       const after = yield* asAna.member.ImportReview({ importId }, { atLeast: undo.commits })
-      expect(after.place).toEqual(DraftPlace.make({ change: 3, standing: "open" }))
+      expect(after.place).toEqual(DraftPlace.make({ change: 3, standing: "Open" }))
       expect(after.groups).toEqual([])
       expect(after.own).toEqual(read.own)
       expect(after.decisions).toEqual([
@@ -541,7 +541,7 @@ describe("ImportReview, read right after the act it follows", () => {
         MatchingColumns.make({ matching: 0, change: 0, columns: byHeading }),
         MatchingColumns.make({ matching: 1, change: 1, columns: byHand })
       ])
-      expect(read.place).toEqual(DraftPlace.make({ change: 1, standing: "open" }))
+      expect(read.place).toEqual(DraftPlace.make({ change: 1, standing: "Open" }))
     }, Effect.scoped)
   )
 })
@@ -562,14 +562,14 @@ describe("ImportReview, the review it runs", () => {
       // The unit from column G since the first matching, the tags none on purpose since the second; the fields whose
       // columns their headings give are no choice.
       expect(read.choices).toEqual([
-        MappingChoice.make({ field: "uom", column: O.some(6), by: "person", at: 1 }),
-        MappingChoice.make({ field: "tags", column: O.none(), by: "person", at: 2 })
+        MappingChoice.make({ field: "uom", column: O.some(6), by: "Person", at: 1 }),
+        MappingChoice.make({ field: "tags", column: O.none(), by: "Person", at: 2 })
       ])
       const how = A.map(
         read.mapping,
         (match) => [match.field, match.how, O.map(matchedColumn(match), (column) => column.index)] as const
       )
-      expect(A.filter(how, ([, kind]) => kind !== "none")).toEqual([
+      expect(A.filter(how, ([, kind]) => kind !== "None")).toEqual([
         ["sku", "heading", O.some(2)],
         ["name", "heading", O.some(0)],
         ["uom", "person", O.some(6)],
@@ -608,7 +608,7 @@ describe("ImportReview, when a fact is past the place", () => {
       }))
       const read = yield* asAna.member.ImportReview({ importId })
       const byHeading = yield* columnsOf(columnsByHeading)
-      expect(read.place).toEqual(DraftPlace.make({ change: 0, standing: "open" }))
+      expect(read.place).toEqual(DraftPlace.make({ change: 0, standing: "Open" }))
       expect(read.columnsAt).toEqual([MatchingColumns.make({ matching: 0, change: 0, columns: byHeading })])
       expect(read).toMatchObject({ own: {}, groups: [] })
     }, Effect.scoped)
@@ -649,7 +649,7 @@ describe("ImportReview, who may read it", () => {
       const { clientsAs, receipt } = yield* staged
       const asPriya = yield* clientsAs(sessionAs(priya))
       const read = yield* asPriya.member.ImportReview({ importId }, { atLeast: receipt.commits })
-      expect(read.place).toEqual(DraftPlace.make({ change: 0, standing: "open" }))
+      expect(read.place).toEqual(DraftPlace.make({ change: 0, standing: "Open" }))
     }, Effect.scoped)
   )
 
@@ -754,7 +754,7 @@ describe("ImportReview, when the rows do not come", () => {
       // Without a receipt, the initial reading uses the committed staging before DraftRows has written it.
       const now = yield* asAna.member.ImportReview({ importId })
       expect(now.fileName).toBe("items.csv")
-      expect(now.place).toEqual(DraftPlace.make({ change: 0, standing: "open" }))
+      expect(now.place).toEqual(DraftPlace.make({ change: 0, standing: "Open" }))
     }, Effect.scoped),
     { timeout: 30_000 }
   )

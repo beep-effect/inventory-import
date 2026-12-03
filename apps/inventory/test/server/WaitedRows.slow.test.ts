@@ -71,7 +71,7 @@ const tableOf: {
 } = dual(2, (lines: ReadonlyArray<Line>, fileName: string): StagedTable =>
   StagedTable.make({
     fileName,
-    kind: "csv",
+    kind: "Csv",
     sheet: O.none(),
     headerRowNumber: 1,
     columns: A.map(A.zip(headings, letters), ([label, letter], index) => StagedColumn.make({ index, letter, label })),
@@ -192,11 +192,11 @@ layer(TypedApp)("a row that waited, set or cleared", (it) => {
       TestApiNeeds<"imports">
     > {
       const { view, marcusSaves, danaSaves, stored } = yield* seeded
-      yield* marcusSaves({ set: { "row-4": { out: true }, "row-3": { stored: "keep" } } })
+      yield* marcusSaves({ set: { "row-4": { out: true }, "row-3": { stored: "Keep" } } })
       // Row 3 is cleared over nothing, row 5 set over nothing; row 2 is a live press beside them.
       const saved = yield* danaSaves({
         on: view.revision,
-        set: { "row-4": { edits: { name: "Rope" } }, "row-5": { out: true }, "row-2": { stored: "keep" } },
+        set: { "row-4": { edits: { name: "Rope" } }, "row-5": { out: true }, "row-2": { stored: "Keep" } },
         clear: ["row-3"],
         over: { "row-4": [O.none()], "row-5": [O.none()], "row-3": [O.none()], "not-a-row": [O.none()] }
       })
@@ -206,13 +206,13 @@ layer(TypedApp)("a row that waited, set or cleared", (it) => {
         notApplied: [],
         decidedSince: [
           { rowId: "row-4", theirs: some({ out: true }) },
-          { rowId: "row-3", theirs: some({ stored: "keep" }) }
+          { rowId: "row-3", theirs: some({ stored: "Keep" }) }
         ]
       })
       const now = yield* stored(["row-2", "row-3", "row-4", "row-5"])
       expect(now).toEqual([
-        some({ stored: "keep" }),
-        some({ stored: "keep" }),
+        some({ stored: "Keep" }),
+        some({ stored: "Keep" }),
         some({ out: true }),
         some({ out: true })
       ])
@@ -268,7 +268,7 @@ layer(TypedApp)("a row that waited, sent again after a lost answer", (it) => {
       yield* marcusSaves({ set: { "row-4": {} } })
       const save: SaveInput = {
         on: view.revision,
-        set: { "row-4": { out: true }, "row-2": { stored: "replace" } },
+        set: { "row-4": { out: true }, "row-2": { stored: "Replace" } },
         clear: ["row-5"],
         over: { "row-4": [O.none()], "row-2": [O.none()], "row-5": [O.some({ out: true })] }
       }
@@ -280,7 +280,7 @@ layer(TypedApp)("a row that waited, sent again after a lost answer", (it) => {
         { revision: first.revision, changed: false, notApplied: [], decidedSince: [] }
       ])
       const now = yield* stored(["row-4", "row-2", "row-5"])
-      expect(now).toEqual([some({ out: true }), some({ stored: "replace" }), O.none()])
+      expect(now).toEqual([some({ out: true }), some({ stored: "Replace" }), O.none()])
     })
   )
 })
@@ -311,7 +311,7 @@ layer(TypedApp)("a row that waited across a match", (it) => {
     > {
       const { marcusSaves, danaSaves, matched, stored } = yield* seeded
       const replaced = yield* marcusSaves({
-        set: { "row-2": { stored: "replace" }, "row-3": { stored: "replace" }, "row-4": { accepted: ["unitCost"] } }
+        set: { "row-2": { stored: "Replace" }, "row-3": { stored: "Replace" }, "row-4": { accepted: ["unitCost"] } }
       })
       yield* matched("unitCost", "Net cost")
       // Row 2 compares the same: its Replace stood until Marcus put it back himself.
@@ -392,9 +392,9 @@ const sackStock = tableOf(
   ],
   "sack-stock.csv"
 )
-const mine = { stored: "replace", edits: { name: "Sack" } } satisfies RowDecisionFlags.Encoded
+const mine = { stored: "Replace", edits: { name: "Sack" } } satisfies RowDecisionFlags.Encoded
 /** A Replace with an accept of the cost: a match of the cost takes the accept in any case, the Replace only on row 2. */
-const both = { stored: "replace", accepted: ["unitCost"] } satisfies RowDecisionFlags.Encoded
+const both = { stored: "Replace", accepted: ["unitCost"] } satisfies RowDecisionFlags.Encoded
 
 /** The sacks staged; `stock` confirms another import that stocks them, and its `takeBack` takes that one back. */
 const seededSacks = Effect.gen(function* () {
@@ -599,7 +599,7 @@ const takenAndStanding = Effect.gen(function* () {
   yield* seeded.danaSaves({ on: seeded.view.revision, set: { "row-2": mine, "row-3": both } })
   yield* seeded.matched()
   const left = yield* seeded.stored(["row-2", "row-3"])
-  expect(left).toEqual([some({ edits: { name: "Sack" } }), some({ stored: "replace" })])
+  expect(left).toEqual([some({ edits: { name: "Sack" } }), some({ stored: "Replace" })])
   const waited: SaveInput = {
     on: seeded.view.revision,
     set: { "row-2": { out: true }, "row-3": { out: true } },
@@ -683,15 +683,15 @@ layer(TypedApp)("a row that waited across a match whose take-backs a confirm let
       const saved = yield* danaSaves(waited)
       expect(named(saved.decidedSince)).toEqual([
         ["row-2", some({ edits: { name: "Sack" } })],
-        ["row-3", some({ stored: "replace" })]
+        ["row-3", some({ stored: "Replace" })]
       ])
       const now = yield* stored(["row-2", "row-3"])
-      expect(now).toEqual([some({ edits: { name: "Sack" } }), some({ stored: "replace" })])
+      expect(now).toEqual([some({ edits: { name: "Sack" } }), some({ stored: "Replace" })])
     })
   )
 })
 
-const keepSack = { stored: "keep", edits: { name: "Sack" } } satisfies RowDecisionFlags.Encoded
+const keepSack = { stored: "Keep", edits: { name: "Sack" } } satisfies RowDecisionFlags.Encoded
 
 layer(TypedApp)("a row that waited across a match that took a colleague's Keep-stored", (it) => {
   it.effect(

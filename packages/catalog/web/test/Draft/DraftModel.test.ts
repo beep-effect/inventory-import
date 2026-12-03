@@ -75,7 +75,7 @@ const dana = Member.make({
 })
 const table = StagedTable.make({
   fileName: "items.csv",
-  kind: "csv",
+  kind: "Csv",
   sheet: O.none(),
   headerRowNumber: 1,
   columns: [{ index: 0, letter: "A", label: "SKU" }],

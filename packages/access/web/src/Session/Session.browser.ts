@@ -199,7 +199,7 @@ export const signInAs = Effect.fn("Session.signInAs")(function* (
     )
   )
   yield* auth.signIn(Credentials.make(account)).pipe(
-    Effect.catchTag("BetterAuthRefused", flow(refusedAs("sign-in-as"), Effect.fail)),
+    Effect.catchTag("BetterAuthRefused", flow(refusedAs("SignInAs"), Effect.fail)),
     Effect.matchEffect({
       onSuccess: () =>
         Effect.sync(() => {
@@ -223,7 +223,7 @@ export const signInAs = Effect.fn("Session.signInAs")(function* (
  * the app's sentence for its code.
  */
 export const signOut: Effect.Effect<void, SessionRefused | ChunkNotLoaded> = auth.signOut.pipe(
-  Effect.catchTag("BetterAuthRefused", flow(refusedAs("sign-out"), Effect.fail)),
+  Effect.catchTag("BetterAuthRefused", flow(refusedAs("SignOut"), Effect.fail)),
   Effect.andThen(Effect.sync(leaveSignedOut))
 )
 

@@ -28,6 +28,8 @@ import { Sort } from "./values/Sort.value.ts"
 import { ViewFilter } from "./values/ViewFilter.value.ts"
 import { ViewState } from "./values/ViewState.value.ts"
 
+const tableFilterVariant = { Text: "text", Number: "number", Boolean: "boolean", Select: "select" } as const
+
 const labelOf: {
   (id: string): (columns: ColumnCatalog) => string
   (columns: ColumnCatalog, id: string): string
@@ -42,7 +44,7 @@ const valueSentence: {
   (values: ReadonlyArray<string>): (column: O.Option<CatalogColumn>) => O.Option<string>
   (column: O.Option<CatalogColumn>, values: ReadonlyArray<string>): O.Option<string>
 } = dual(2, (column: O.Option<CatalogColumn>, values: ReadonlyArray<string>): O.Option<string> => {
-  if (O.exists(column, (column) => ColumnType.is.boolean(column.type)))
+  if (O.exists(column, (column) => ColumnType.is.Boolean(column.type)))
     return O.some(values[0] === "true" ? "Yes" : "No")
   if (values.length > 1) return O.some(`${A.join(A.dropRight(values, 1), ", ")} or ${values[values.length - 1]}`)
   return A.head(values)
@@ -58,18 +60,18 @@ export const describe: {
   (columns: ColumnCatalog, change: ViewChange): string
 } = dual(2, (columns: ColumnCatalog, change: ViewChange): string =>
   ViewChange.match(change, {
-    sort: (change) => {
+    Sort: (change) => {
       const column = A.findFirst(columns, (c) => c.id === change.column)
-      const words = O.exists(column, (column) => ColumnType.is.number(column.type))
-        ? change.direction === "desc"
+      const words = O.exists(column, (column) => ColumnType.is.Number(column.type))
+        ? change.direction === "Desc"
           ? "high to low"
           : "low to high"
-        : change.direction === "desc"
+        : change.direction === "Desc"
           ? "Z to A"
           : "A to Z"
       return `Sorted by ${labelOf(columns, change.column)}, ${words}`
     },
-    filter: (change) => {
+    Filter: (change) => {
       const column = A.findFirst(columns, (c) => c.id === change.column)
       const leading = `Filtered: ${labelOf(columns, change.column)} ${operatorWords[change.operator]}`
       if (ViewOperator.is.isEmpty(change.operator) || ViewOperator.is.isNotEmpty(change.operator)) return leading
@@ -78,13 +80,13 @@ export const describe: {
         onSome: (values) => `${leading} ${values}`
       })
     },
-    search: (change) => (Str.isEmpty(change.text) ? "Stopped searching" : `Searched for “${change.text}”`),
-    hide: (change) => `Hid ${labelOf(columns, change.column)}`,
-    show: (change) => `Showed ${labelOf(columns, change.column)}`,
-    clear: (change) =>
-      change.what === "everything"
+    Search: (change) => (Str.isEmpty(change.text) ? "Stopped searching" : `Searched for “${change.text}”`),
+    Hide: (change) => `Hid ${labelOf(columns, change.column)}`,
+    Show: (change) => `Showed ${labelOf(columns, change.column)}`,
+    Clear: (change) =>
+      change.what === "Everything"
         ? "Cleared the search, the filters, the order and the hidden columns"
-        : change.what === "sorting"
+        : change.what === "Sorting"
           ? "Cleared the order"
           : `Cleared the ${change.what}`
   })
@@ -114,21 +116,21 @@ export const applyChange = (input: {
     })
   }))
   return ViewChange.match(input.change, {
-    sort: (change) => ({
+    Sort: (change) => ({
       state: ViewState.make({
         ...state,
-        sorting: [Sort.make({ id: change.column, desc: change.direction === "desc" })]
+        sorting: [Sort.make({ id: change.column, desc: change.direction === "Desc" })]
       }),
       patch: Patch.make({ sorting: O.some(state.sorting) })
     }),
-    filter: (change) => {
+    Filter: (change) => {
       const column = A.findFirst(columns, (c) => c.id === change.column)
       const initial = ViewFilter.make({ id: change.column, operator: change.operator, filterId: `${change.column}-0` })
       const typed = O.match(column, {
         onNone: () => initial,
-        onSome: (column) => ViewFilter.make({ ...initial, variant: column.type })
+        onSome: (column) => ViewFilter.make({ ...initial, variant: tableFilterVariant[column.type] })
       })
-      const filter = O.exists(column, (column) => ColumnType.is.select(column.type))
+      const filter = O.exists(column, (column) => ColumnType.is.Select(column.type))
         ? ViewFilter.make({ ...typed, value: change.values })
         : O.match(A.head(change.values), {
             onNone: () => typed,
@@ -145,29 +147,29 @@ export const applyChange = (input: {
         })
       }
     },
-    search: (change) => ({
+    Search: (change) => ({
       state: ViewState.make({ ...state, search: change.text }),
       patch: Patch.make({ search: O.some(state.search) })
     }),
-    hide: (change) => visible(change.column, false),
-    show: (change) => visible(change.column, true),
-    clear: (change) => {
-      const all = change.what === "everything"
+    Hide: (change) => visible(change.column, false),
+    Show: (change) => visible(change.column, true),
+    Clear: (change) => {
+      const all = change.what === "Everything"
       return {
         state: ViewState.make({
-          sorting: all || change.what === "sorting" ? [] : state.sorting,
-          filters: all || change.what === "filters" ? [] : state.filters,
-          search: all || change.what === "search" ? "" : state.search,
-          visibility: all || change.what === "columns" ? opened.visibility : state.visibility
+          sorting: all || change.what === "Sorting" ? [] : state.sorting,
+          filters: all || change.what === "Filters" ? [] : state.filters,
+          search: all || change.what === "Search" ? "" : state.search,
+          visibility: all || change.what === "Columns" ? opened.visibility : state.visibility
         }),
         patch: Patch.make({
-          sorting: O.liftPredicate(state.sorting, () => all || change.what === "sorting"),
+          sorting: O.liftPredicate(state.sorting, () => all || change.what === "Sorting"),
           filterRestore:
-            all || change.what === "filters"
+            all || change.what === "Filters"
               ? FilterRestore.cases.All.make({ filters: state.filters })
               : FilterRestore.cases.None.make({}),
-          search: O.liftPredicate(state.search, () => all || change.what === "search"),
-          visibility: O.liftPredicate(state.visibility, () => all || change.what === "columns")
+          search: O.liftPredicate(state.search, () => all || change.what === "Search"),
+          visibility: O.liftPredicate(state.visibility, () => all || change.what === "Columns")
         })
       }
     }
@@ -231,25 +233,25 @@ type Target = Data.TaggedEnum<{
 const Target = Data.taggedEnum<Target>()
 
 const clearTargets: R.ReadonlyRecord<ClearChange["what"], ReadonlyArray<Target>> = {
-  everything: [
+  Everything: [
     Target.Sorting(),
     Target.Filter({ column: O.none() }),
     Target.Search(),
     Target.Column({ column: O.none() })
   ],
-  filters: [Target.Filter({ column: O.none() })],
-  sorting: [Target.Sorting()],
-  search: [Target.Search()],
-  columns: [Target.Column({ column: O.none() })]
+  Filters: [Target.Filter({ column: O.none() })],
+  Sorting: [Target.Sorting()],
+  Search: [Target.Search()],
+  Columns: [Target.Column({ column: O.none() })]
 }
 
 const targets: (change: ViewChange) => ReadonlyArray<Target> = ViewChange.match({
-  sort: () => [Target.Sorting()],
-  filter: (change) => [Target.Filter({ column: O.some(change.column) })],
-  search: () => [Target.Search()],
-  hide: (change) => [Target.Column({ column: O.some(change.column) })],
-  show: (change) => [Target.Column({ column: O.some(change.column) })],
-  clear: (change) => clearTargets[change.what]
+  Sort: () => [Target.Sorting()],
+  Filter: (change) => [Target.Filter({ column: O.some(change.column) })],
+  Search: () => [Target.Search()],
+  Hide: (change) => [Target.Column({ column: O.some(change.column) })],
+  Show: (change) => [Target.Column({ column: O.some(change.column) })],
+  Clear: (change) => clearTargets[change.what]
 })
 
 // Two columns overlap when they are the same, or when either is every column.

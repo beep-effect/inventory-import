@@ -5,14 +5,36 @@
  */
 
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { StoredDecision } from "./StoredDecision.value.ts"
 
-/** Why a row was held, as an older page kept it. */
+const heldKind = <const Current extends string, const Legacy extends string>({
+  current,
+  legacy
+}: {
+  readonly current: Current
+  readonly legacy: Legacy
+}) =>
+  // literal-case: the reader accepts the old browser's stored discriminator
+  S.Union([S.Literal(current), S.Literal(legacy)]).pipe(
+    S.decodeTo(
+      S.tag(current),
+      SchemaTransformation.transform({
+        decode: (_input: Current | Legacy) => current,
+        encode: (_value: Current): Current | Legacy => current
+      })
+    )
+  )
+
+/** Why a row was held, including the vocabulary the older page wrote. */
 export const OlderHold = S.Union([
-  S.Struct({ kind: S.tag("refused"), reason: S.String }),
-  S.Struct({ kind: S.tag("elsewhere"), theirs: StoredDecision }),
-  S.Struct({ kind: S.tag("othertab"), thisTab: StoredDecision.pipe(S.OptionFromOptionalKey) })
+  S.Struct({ kind: heldKind({ current: "Refused", legacy: "refused" }), reason: S.String }),
+  S.Struct({ kind: heldKind({ current: "Elsewhere", legacy: "elsewhere" }), theirs: StoredDecision }),
+  S.Struct({
+    kind: heldKind({ current: "OtherTab", legacy: "othertab" }),
+    thisTab: StoredDecision.pipe(S.OptionFromOptionalKey)
+  })
 ]).pipe(
   S.annotate({ description: "Why one of the person's rows was held, as an older page kept it" }),
   S.toTaggedUnion("kind")
@@ -21,7 +43,7 @@ export const OlderHold = S.Union([
 export type OlderHold = typeof OlderHold.Type
 export declare namespace OlderHold {
   export type Encoded =
-    | { readonly kind: "refused"; readonly reason: string }
-    | { readonly kind: "elsewhere"; readonly theirs: StoredDecision.Encoded }
-    | { readonly kind: "othertab"; readonly thisTab?: StoredDecision.Encoded }
+    | { readonly kind: "Refused" | "refused"; readonly reason: string }
+    | { readonly kind: "Elsewhere" | "elsewhere"; readonly theirs: StoredDecision.Encoded }
+    | { readonly kind: "OtherTab" | "othertab"; readonly thisTab?: StoredDecision.Encoded }
 }

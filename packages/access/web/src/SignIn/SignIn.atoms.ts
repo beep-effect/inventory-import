@@ -32,7 +32,7 @@ import type { ShownForm } from "./values/ShownForm.value.ts"
 export const preloadAuth = Atom.fn((_: void) => withPageContext(auth.preload))
 
 /** Which of the page's two forms is shown. */
-export const shownForm = Atom.make<ShownForm>("sign-in")
+export const shownForm = Atom.make<ShownForm>("SignIn")
 
 /**
  * The test account whose one-click sign-in was pressed last, so its button, and no other, shows that it is working;
@@ -69,7 +69,7 @@ const createFirstOrganization = Effect.fn("SignIn.createOrganization")(function*
   const slug = yield* organizationSlug(name)
   yield* auth
     .createOrganization(NewOrganization.make({ name, slug }))
-    .pipe(Effect.catchTag("BetterAuthRefused", flow(refusedOf("create-organization"), Effect.fail)))
+    .pipe(Effect.catchTag("BetterAuthRefused", flow(refusedOf("CreateOrganization"), Effect.fail)))
   yield* Effect.sync(sent.onCreated)
 })
 

@@ -143,8 +143,8 @@ const typedIn: {
   (column: string, value: string): Patch
 } = dual(2, (column: string, value: string): Patch =>
   column === storedChoice && (value === "keep" || value === "replace")
-    ? Patch.cases.stored.make({ kind: "stored", choice: value })
-    : Patch.cases.edit.make({ kind: "edit", column, value })
+    ? Patch.cases.Stored.make({ kind: "Stored", choice: value === "keep" ? "Keep" : "Replace" })
+    : Patch.cases.Edit.make({ kind: "Edit", column, value })
 )
 
 /** Every staged row starts with no undo recorded; a taken undo replaces both fields together. */
@@ -242,8 +242,8 @@ export const patchesFor = (input: {
         (view) => O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem))
       ),
       (fix) =>
-        Patch.cases.accept.make({
-          kind: "accept",
+        Patch.cases.Accept.make({
+          kind: "Accept",
           column: fix.column,
           lift: A.some(view.row.applied, (applied) => applied.column === fix.column)
         })
@@ -260,7 +260,7 @@ export const patchesFor = (input: {
   }) =>
     A.filter(group.rowIds, (row) => !O.exists(O.fromUndefinedOr(group.except), (excluded) => A.contains(excluded, row)))
   const waiting = waitingGroups({ kind: O.none(), views: input.views })
-  const leaving = Patch.cases.leaveOut.make({ kind: "leaveOut" })
+  const leaving = Patch.cases.LeaveOut.make({ kind: "LeaveOut" })
   const candidates = Action.match(input.action, {
     Undo: (): Unit => A.empty(),
     Redo: (): Unit => A.empty(),
@@ -292,7 +292,7 @@ export const patchesFor = (input: {
         view.status === "Needs"
           ? O.map(
               O.flatMap(openProblem(view), (problem) => problem.rivals),
-              () => Patch.cases.keep.make({ kind: "keep" })
+              () => Patch.cases.Keep.make({ kind: "Keep" })
             )
           : O.none()
       ),
@@ -306,7 +306,7 @@ export const patchesFor = (input: {
           O.filter(decisionOf(rowId), (decision) => isLeftOut(decision.place)),
           () => ({
             row: rowId,
-            patch: Patch.cases.putBack.make({ kind: "putBack" })
+            patch: Patch.cases.PutBack.make({ kind: "PutBack" })
           })
         )
       ),
@@ -318,7 +318,7 @@ export const patchesFor = (input: {
       each([rowId], (view) =>
         O.map(
           O.filter(R.get(view.marks, column), (mark) => !isTypedMark(mark) && view.status !== "Stored"),
-          () => Patch.cases.revert.make({ kind: "revert", column })
+          () => Patch.cases.Revert.make({ kind: "Revert", column })
         )
       ),
     RevertGroup: ({ groupId }) =>
@@ -329,7 +329,7 @@ export const patchesFor = (input: {
           onSome: (group) =>
             A.map(group.rowIds, (row) => ({
               row,
-              patch: Patch.cases.revert.make({ kind: "revert", column: group.column })
+              patch: Patch.cases.Revert.make({ kind: "Revert", column: group.column })
             }))
         }
       )

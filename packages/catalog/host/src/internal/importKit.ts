@@ -81,7 +81,7 @@ class DecisionEntry extends S.Opaque<DecisionEntry, { readonly brand: unique sym
   S.Struct({ rowId: S.String, json: DecisionJson })
 ) {}
 
-export const ListName = LiteralKit(["sets", "clears", "keys", "items", "created", "suggestions"]).pipe(
+export const ListName = LiteralKit(["Sets", "Clears", "Keys", "Items", "Created", "Suggestions"]).pipe(
   S.annotate({
     identifier: "@beep/inventory/catalog/host/internal/importLists/ListName",
     description: "Which list of values a save, match or confirm stages for its batch"
@@ -89,16 +89,16 @@ export const ListName = LiteralKit(["sets", "clears", "keys", "items", "created"
 )
 export type ListName = typeof ListName.Type
 export declare namespace ListName {
-  export type Encoded = "sets" | "clears" | "keys" | "items" | "created" | "suggestions"
+  export type Encoded = "Sets" | "Clears" | "Keys" | "Items" | "Created" | "Suggestions"
 }
 
 export const listCodecs = {
-  sets: piece(DecisionEntry),
-  clears: piece(S.String),
-  keys: piece(S.String),
-  items: piece(ItemRead),
-  created: piece(CreatedRead),
-  suggestions: piece(S.String)
+  Sets: piece(DecisionEntry),
+  Clears: piece(S.String),
+  Keys: piece(S.String),
+  Items: piece(ItemRead),
+  Created: piece(CreatedRead),
+  Suggestions: piece(S.String)
 } satisfies Record<ListName, S.Codec<unknown, string>>
 
 // The pieces the long lists travel in (`pieces.ts`): as many values as a statement reads well, and never more

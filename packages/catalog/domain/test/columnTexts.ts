@@ -23,18 +23,18 @@ const byItsHeading: {
   (index: number): (field: Field) => ColumnMatch
   (field: Field, index: number): ColumnMatch
 } = dual(2, (field: Field, index: number): ColumnMatch =>
-  ColumnMatch.cases.heading.make({ field, column: pick(index) })
+  ColumnMatch.cases.Heading.make({ field, column: pick(index) })
 )
 const byHand: {
   (index: number): (field: Field) => ColumnMatch
   (field: Field, index: number): ColumnMatch
 } = dual(2, (field: Field, index: number): ColumnMatch =>
-  ColumnMatch.cases.person.make({ field, column: O.some(pick(index)) })
+  ColumnMatch.cases.Person.make({ field, column: O.some(pick(index)) })
 )
 
 /** What the file's headings give: five fields a column each, the other ten none found. */
 const headings: ReadonlyArray<ColumnMatch> = [
-  ...A.map(fields, (field) => ColumnMatch.cases.none.make({ field })),
+  ...A.map(fields, (field) => ColumnMatch.cases.None.make({ field })),
   byItsHeading("name", 0),
   byItsHeading("unitCost", 1),
   byItsHeading("sku", 2),
@@ -61,7 +61,7 @@ export const skuInA = textOf(byHand("sku", 0))
 /** The SKU read from column B. */
 export const skuInB = textOf(byHand("sku", 1))
 /** Tags filled by no column, on purpose. */
-export const tagsNone = textOf(ColumnMatch.cases.person.make({ field: "tags", column: O.none() }))
+export const tagsNone = textOf(ColumnMatch.cases.Person.make({ field: "tags", column: O.none() }))
 /** The unit cost read from a column headed "List price". */
 export const unitCostListPrice = textOf(byHand("unitCost", 5))
 /** The unit of measure read from a column headed "Unit". */
@@ -73,5 +73,5 @@ export const uomUnitOfMeasure = textOf(byHand("uom", 8))
 /** The unit of measure read from column G, and tags filled by no column, on purpose. */
 export const uomUnitTagsNone = textOf(
   byHand("uom", 6),
-  ColumnMatch.cases.person.make({ field: "tags", column: O.none() })
+  ColumnMatch.cases.Person.make({ field: "tags", column: O.none() })
 )

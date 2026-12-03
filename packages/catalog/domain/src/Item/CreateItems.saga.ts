@@ -115,7 +115,7 @@ export const CreateItemsLive = CreateItems.toLayer(
       const { rows } = staged.value.plan
       const versions = R.fromEntries(A.map(staged.value.replacements, ({ row, version }) => [row, version] as const))
       const actor = Actor.make({ organizationId, memberId: by, name: "Create items", role: "editor", agent: O.none() })
-      const writes = A.filter(rows, PlannedRow.isAnyOf(["ready", "update"]))
+      const writes = A.filter(rows, PlannedRow.isAnyOf(["Ready", "Update"]))
       type Receipt = Parameters<typeof itemRows.caughtUp>[0]
       type Sent = { readonly outcome: WriteOutcome; readonly receipt: O.Option<Receipt> }
       // One row sent to its item; the wait for its stored row is the piece's, once every row of it is sent.
@@ -143,7 +143,7 @@ export const CreateItemsLive = CreateItems.toLayer(
             importId,
             confirm: confirmId
           }
-          if (PlannedRow.guards.ready(row)) {
+          if (PlannedRow.guards.Ready(row)) {
             const receipt = yield* items.send(
               CreateItem.Command.make({ ...input, row: row.rowNumber, part: row.part }),
               { commandId }
@@ -238,8 +238,8 @@ export const CreateItemsLive = CreateItems.toLayer(
       const skipped = skippedWrites(totals)
       return {
         ...totals,
-        already: A.filter(rows, PlannedRow.guards.already).length + skipped.alreadyThere,
-        notImported: A.filter(rows, PlannedRow.guards.notImported).length + skipped.changedSince
+        already: A.filter(rows, PlannedRow.guards.Already).length + skipped.alreadyThere,
+        notImported: A.filter(rows, PlannedRow.guards.NotImported).length + skipped.changedSince
       }
     })
   })

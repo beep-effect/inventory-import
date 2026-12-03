@@ -17,7 +17,7 @@ export class MappingChoice extends S.Opaque<MappingChoice, { readonly brand: uni
   S.Struct({
     field: Field,
     column: S.Int.pipe(nullAsNone({ description: "The file column's position, from 0; null for none, on purpose" })),
-    by: S.Literals(["person"]).annotateKey({ description: "Who chose it: always a person" }),
+    by: S.Literals(["Person"]).annotateKey({ description: "Who chose it: always a person" }),
     // The key's description sits before the decoding default, so the published document keeps it.
     at: S.Int.annotateKey({
       description:
@@ -33,7 +33,7 @@ export declare namespace MappingChoice {
   export interface Encoded {
     readonly field: Field.Encoded
     readonly column: number | null
-    readonly by: "person"
+    readonly by: "Person"
     readonly at?: number
   }
 }

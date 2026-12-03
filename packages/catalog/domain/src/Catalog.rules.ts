@@ -219,7 +219,7 @@ export const NoRowAndGroupHoldTheSameChange: Invariant<Rows & Groups> = (all) =>
       (group) =>
         row.importId !== group.importId
         || (row.change !== group.change
-          && (ActStanding.guards.inForce(group.standing) || row.change !== group.standing.at))
+          && (ActStanding.guards.InForce(group.standing) || row.change !== group.standing.at))
     )
   )
 
@@ -244,7 +244,7 @@ export const AGroupsChangeIsOneItsImportGave: Invariant<GroupsAndImports> = (all
     (group, life) =>
       group.change >= 1
       && group.change <= life.changes
-      && (ActStanding.guards.inForce(group.standing) || group.standing.at <= life.changes)
+      && (ActStanding.guards.InForce(group.standing) || group.standing.at <= life.changes)
   )
 
 /**
@@ -274,7 +274,7 @@ export const AGroupsUndoComesAfterIt: Invariant<Groups> = (all) =>
   everyHeld(
     all.Group,
     GroupState.guards.Decided,
-    (group) => ActStanding.guards.inForce(group.standing) || group.standing.at > group.change
+    (group) => ActStanding.guards.InForce(group.standing) || group.standing.at > group.change
   )
 
 /**
@@ -306,7 +306,7 @@ export const NoGroupActIsLaterThanTheImportsLast: Invariant<GroupsAndImports> = 
     all,
     (group, life) =>
       group.change <= life.lastGroup
-      && (ActStanding.guards.inForce(group.standing) || group.standing.at <= life.lastGroup)
+      && (ActStanding.guards.InForce(group.standing) || group.standing.at <= life.lastGroup)
   )
 
 // Each command can be taken: some sequence of commands, from a model with nothing in it, records its event. A change

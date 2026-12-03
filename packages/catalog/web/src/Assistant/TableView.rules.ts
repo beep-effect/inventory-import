@@ -95,15 +95,15 @@ export const tableView: {
 /** The requests offered under the prompt: one sort, one filter and one hidden column the table allows, and "Clear". */
 export const suggestionsFor = (columns: ColumnCatalog): ReadonlyArray<string> => [
   ...O.match(
-    A.findFirst(columns, (column) => column.sortable && ColumnType.is.text(column.type)),
+    A.findFirst(columns, (column) => column.sortable && ColumnType.is.Text(column.type)),
     { onNone: A.empty, onSome: (column) => [`Sort by ${column.label}`] }
   ),
   ...O.match(
-    A.findFirst(columns, (column) => ColumnType.is.select(column.type) && A.isReadonlyArrayNonEmpty(column.values)),
+    A.findFirst(columns, (column) => ColumnType.is.Select(column.type) && A.isReadonlyArrayNonEmpty(column.values)),
     { onNone: A.empty, onSome: (column) => [`Only ${column.values[0]}`] }
   ),
   ...O.match(
-    A.findFirst(columns, (column) => column.hideable && ColumnType.is.text(column.type)),
+    A.findFirst(columns, (column) => column.hideable && ColumnType.is.Text(column.type)),
     { onNone: A.empty, onSome: (column) => [`Hide ${column.label}`] }
   ),
   "Clear"

@@ -102,15 +102,15 @@ const olderLine = (input: {
     ...closed
   ]
   return OlderHold.match(held.why, {
-    refused: ({ reason }): Line =>
+    Refused: ({ reason }): Line =>
       Line.make({
         sides: waits ? gone(O.some(reason)) : own({ overtaken: false, refused: O.some(reason) }),
         theirs: O.none()
       }),
-    elsewhere: ({ theirs }) =>
+    Elsewhere: ({ theirs }) =>
       Line.make({ sides: own({ overtaken: true, refused: O.none() }), theirs: O.some(theirs) }),
     // This tab's own waits beside the line, or is saved: what is asked about is the others'.
-    othertab: ({ thisTab }) =>
+    OtherTab: ({ thisTab }) =>
       Line.make({
         sides: O.isNone(thisTab) && A.isReadonlyArrayNonEmpty(closed) ? closed : gone(O.none()),
         theirs: O.none()

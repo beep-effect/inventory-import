@@ -25,12 +25,12 @@ it.effect(
       const rule = yield* S.decodeEffect(SignUpSetting)(setting)
       const opens = setting === "open" || setting === " OPEN "
       expect([setting, mayCreateAccount(rule, email)]).toEqual([setting, opens])
-      expect([setting, signUpOfferOf(rule)]).toEqual([setting, opens ? "open" : "closed"])
+      expect([setting, signUpOfferOf(rule)]).toEqual([setting, opens ? "Open" : "Closed"])
     }
     const mixed = yield* S.decodeEffect(SignUpSetting)("open ada@example.com")
     const stranger = yield* S.decodeEffect(SignUpEmail)("anyone@example.com")
     expect(mayCreateAccount(mixed, stranger)).toBe(false)
-    expect(signUpOfferOf(mixed)).toBe("invited")
+    expect(signUpOfferOf(mixed)).toBe("Invited")
   })
 )
 
@@ -38,7 +38,7 @@ it.effect(
   "admits only named emails after the boundary trims and folds case",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const rule = yield* S.decodeEffect(SignUpSetting)("Ada@Example.com,bo@example.com\n cy@example.com")
-    expect(signUpOfferOf(rule)).toBe("invited")
+    expect(signUpOfferOf(rule)).toBe("Invited")
     for (const text of ["ada@example.com", " ADA@EXAMPLE.COM ", "bo@example.com", "cy@example.com"]) {
       const key = yield* S.decodeEffect(SignUpEmail)(text)
       expect(mayCreateAccount(rule, key)).toBe(true)
@@ -57,10 +57,10 @@ it.effect(
       "\u00a0Ada@Example.com,,\tADA@example.com \n Bo@Example.com\u3000"
     )
     const key = yield* S.decodeEffect(SignUpEmail)("\u3000BO@EXAMPLE.COM\u00a0")
-    expect(rule).toEqual({ kind: "invited", emails: ["ada@example.com", "bo@example.com"] })
+    expect(rule).toEqual({ kind: "Invited", emails: ["ada@example.com", "bo@example.com"] })
     expect(mayCreateAccount(rule, key)).toBe(true)
     const mixed = yield* S.decodeEffect(SignUpSetting)("open,ADA@example.com")
-    expect(signUpOfferOf(mixed)).toBe("invited")
+    expect(signUpOfferOf(mixed)).toBe("Invited")
   })
 )
 
@@ -79,7 +79,7 @@ it.effect(
       emails: [SignUpEmail.make("ada@example.com"), SignUpEmail.make("bo@example.com")]
     })
     yield* setting.decoding().succeedEffect(" OPEN ", open)
-    yield* setting.decoding().succeedEffect("closed", closed)
+    yield* setting.decoding().succeedEffect("Closed", closed)
     yield* setting.decoding().succeedEffect("Ada@Example.com, ADA@example.com BO@example.com", invited)
     yield* setting.encoding().succeedEffect(open, "open")
     yield* setting.encoding().succeedEffect(closed, "")
@@ -99,7 +99,7 @@ it.effect("refuses to encode an invitation as unrestricted sign-up", () =>
 it.effect(
   "an invitation written in upper case or with spaces is read as its key and admits the person it names",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    const rule = yield* S.decodeEffect(SignUpInvited)({ kind: "invited", emails: [" Ada@Example.COM "] })
+    const rule = yield* S.decodeEffect(SignUpInvited)({ kind: "Invited", emails: [" Ada@Example.COM "] })
     expect(rule.emails).toEqual(["ada@example.com"])
     const typed = yield* S.decodeEffect(SignUpEmail)("ada@example.com")
     expect(mayCreateAccount(rule, typed)).toBe(true)

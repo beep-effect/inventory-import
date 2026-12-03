@@ -76,7 +76,7 @@ export const failedOf = (deps: Pick<ImportStoreKit, "sql" | "run" | "Ids">) => {
       })
       return A.isReadonlyArrayNonEmpty(written)
     },
-    storageRefused({ step: "Imports.failed", during: "write" })
+    storageRefused({ step: "Imports.failed", during: "Write" })
   )
 
   // A failed confirm's line carries the press's id as its own (`Imports.handler.ts`, `commit`).
@@ -95,7 +95,7 @@ export const failedOf = (deps: Pick<ImportStoreKit, "sql" | "run" | "Ids">) => {
       const found = yield* run(failedConfirmLine({ org: input.organizationId, confirm: input.confirm }))
       return A.isReadonlyArrayNonEmpty(found)
     },
-    storageRefused({ step: "Imports.confirmFailed", during: "read" })
+    storageRefused({ step: "Imports.confirmFailed", during: "Read" })
   )
 
   return { failed, confirmFailed }

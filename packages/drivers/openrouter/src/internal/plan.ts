@@ -77,7 +77,7 @@ const warningDetail = (reason: AiError.AiError["reason"]): string => {
   return `${reason._tag}: ${reason.message}`
 }
 
-/** One attempt took longer than the policy allows: not retried, worded as "down". */
+/** One attempt took longer than the policy allows: not retried, worded as "Down". */
 class AttemptTimedOut extends S.TaggedError<AttemptTimedOut, { readonly brand: unique symbol }>()(
   "AttemptTimedOut",
   {},
@@ -165,11 +165,11 @@ export const ask = Effect.fnUntraced(
         if (AiError.isAiError(error)) {
           return error.pipe(troubleOf, (trouble) => ModelUnavailable.make(trouble))
         }
-        return ModelUnavailable.make({ trouble: "down", retryable: true })
+        return ModelUnavailable.make({ trouble: "Down", retryable: true })
       }),
       Effect.timeoutOrElse({
         duration: policy.deadline,
-        orElse: () => Effect.fail(ModelUnavailable.make({ trouble: "down", retryable: true }))
+        orElse: () => Effect.fail(ModelUnavailable.make({ trouble: "Down", retryable: true }))
       })
     )
 
@@ -187,7 +187,7 @@ export const ask = Effect.fnUntraced(
       // Totals the provider sent that are not counts are a malformed reply: said as a bad answer, as one that does not
       // fit the caller's schema is (decisions/2026-12-01-when-ai-cannot-answer-the-person-is-told-at-once.md).
       Effect.catchTag("SchemaError", () =>
-        Effect.fail(ModelUnavailable.make({ trouble: "badAnswer", retryable: false }))
+        Effect.fail(ModelUnavailable.make({ trouble: "BadAnswer", retryable: false }))
       )
     )
     return {

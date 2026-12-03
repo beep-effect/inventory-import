@@ -75,7 +75,7 @@ type Screen = {
 // A row's status on the screen in the domain's words, to compare the two: the domain keeps its own words until its kit
 // is renamed.
 // A stored change's words for who proposed it and who decided, in the region's words.
-const regionWord = { rule: "Rule", model: "Model", person: "Person" } as const
+const regionWord = { Rule: "Rule", Model: "Model", Person: "Person" } as const
 const domainStatus = { Needs: "needs", Cannot: "cannot", Ready: "ready", Out: "out", Stored: "already" } as const
 
 const screen: {
@@ -515,7 +515,7 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
         sku: "ABC-0001",
         name: "One",
         description: O.none(),
-        category: "packaging",
+        category: "Packaging",
         uom: "EA",
         unitCost: cost("1"),
         quantityOnHand: 0,
@@ -527,7 +527,7 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
         dimensions: O.none(),
         vendors: []
       })
-      for (const answer of ["keep", "replace"] as const) {
+      for (const answer of ["Keep", "Replace"] as const) {
         const s = screen(table, "apply", [stored])
         const opened = s.agree()
         const view = opened.views[0]
@@ -541,14 +541,14 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
             O.flatMap(openProblem(view), (problem) => Problem.choicesOf(problem)),
             (choices) => A.map(choices, (choice) => choice.value)
           )
-        ).toEqual(O.some(["keep", "replace"]))
+        ).toEqual(O.some(["Keep", "Replace"]))
         s.press({ type: "Edit" as const, rowId: "row-2", column: storedChoice, value: answer })
         // As the server stores it: the one flag, and nothing else said about the row.
         const sent = s.decisions["row-2"]
         expect(sent).toEqual(decisionFromFlags({ stored: answer }))
         const { current } = s.agree()
-        expect(current.rows[0]?.status).toBe(answer === "keep" ? "already" : "ready")
-        expect(current.rows[0]?.update).toBe(answer === "replace")
+        expect(current.rows[0]?.status).toBe(answer === "Keep" ? "already" : "ready")
+        expect(current.rows[0]?.update).toBe(answer === "Replace")
         s.press({ type: "Undo" as const })
         expect(s.agree().current.rows[0]?.status).toBe("needs")
       }

@@ -71,7 +71,7 @@ export const ImportStoreD1 = Layer.effect(
         actor: Member
       ): Effect.fn.Return<O.Option<Upload>, StorageUnavailable> {
         return yield* findUploadRow({ org: actor.organizationId, actor: actor.id, id: self }).pipe(
-          storageRefused({ step: "Imports.findUpload", during: "read" })
+          storageRefused({ step: "Imports.findUpload", during: "Read" })
         )
       })
     )
@@ -89,7 +89,7 @@ export const ImportStoreD1 = Layer.effect(
       ): Effect.fn.Return<{ readonly rows: number; readonly cells: number }, StorageUnavailable> {
         return yield* columns
           .findFixed(Scope.make({ org: organizationId, id: self }))
-          .pipe(storageRefused({ step: "Imports.fixed", during: "read" }))
+          .pipe(storageRefused({ step: "Imports.fixed", during: "Read" }))
       })
     )
     const commit: ImportStoreShape["commit"] = confirming.commit
@@ -111,7 +111,7 @@ export const ImportStoreD1 = Layer.effect(
     const changes: ImportStoreShape["changes"] = Effect.fn("Imports.changes")(function* (
       organizationId: OrganizationId
     ): Effect.fn.Return<ReadonlyArray<ChangeRecord>, StorageUnavailable> {
-      return yield* findChanges(organizationId).pipe(storageRefused({ step: "Imports.changes", during: "read" }))
+      return yield* findChanges(organizationId).pipe(storageRefused({ step: "Imports.changes", during: "Read" }))
     })
     const find: ImportStoreShape["find"] = dual(
       2,
@@ -120,7 +120,7 @@ export const ImportStoreD1 = Layer.effect(
         organizationId: OrganizationId
       ): Effect.fn.Return<O.Option<Draft>, StorageUnavailable> {
         return yield* findDraft(Scope.make({ org: organizationId, id: self })).pipe(
-          storageRefused({ step: "Imports.find", during: "read" })
+          storageRefused({ step: "Imports.find", during: "Read" })
         )
       })
     )
@@ -131,14 +131,14 @@ export const ImportStoreD1 = Layer.effect(
         organizationId: OrganizationId
       ): Effect.fn.Return<ReadonlyArray<RowOutcome>, StorageUnavailable> {
         return yield* findOutcomes(Scope.make({ org: organizationId, id: self })).pipe(
-          storageRefused({ step: "Imports.outcomes", during: "read" })
+          storageRefused({ step: "Imports.outcomes", during: "Read" })
         )
       })
     )
     const items: ImportStoreShape["items"] = Effect.fn("Imports.items")(function* (
       organizationId: OrganizationId
     ): Effect.fn.Return<ReadonlyArray<StoredItem>, StorageUnavailable> {
-      return yield* findItems(organizationId).pipe(storageRefused({ step: "Imports.items", during: "read" }))
+      return yield* findItems(organizationId).pipe(storageRefused({ step: "Imports.items", during: "Read" }))
     })
 
     return ImportStore.of({

@@ -116,9 +116,9 @@ export function MatchStep(props: MatchStepProps) {
       width: 190,
       cell: ({ match: entry }) =>
         ColumnMatch.match(entry, {
-          heading: () => howWords.heading,
-          person: () => howWords.person,
-          none: () => howWords.none
+          Heading: () => howWords.Heading,
+          Person: () => howWords.Person,
+          None: () => howWords.None
         })
     },
     {

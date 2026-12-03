@@ -92,7 +92,7 @@ export const catalogFixtures = {
     headJson:
       '{"fileName":"items.csv","kind":"csv","sheet":null,"headerRowNumber":1,"columns":[{"index":0,"letter":"A","label":"SKU"}],"notes":[]}',
     rowCount: 1,
-    status: "open",
+    status: "Open",
     importedBy: null,
     importedAt: null,
     revision: 0,
@@ -105,7 +105,7 @@ export const catalogFixtures = {
     saves: 0,
     draftUploadJson: null,
     draftChange: 0,
-    draftStanding: "open"
+    draftStanding: "Open"
   },
   importChunk: {
     organizationId: "org_prairie",
@@ -130,16 +130,16 @@ export const catalogFixtures = {
     id,
     organizationId: "org_prairie",
     importId: id,
-    kind: "name",
+    kind: "Name",
     rowId: "row-1",
     rowNumber: 1,
     field: "name",
     fromValue: "fromValue",
     toValue: "toValue",
     columnIndex: null,
-    madeBy: "rule",
+    madeBy: "Rule",
     model: null,
-    confidence: "medium",
+    confidence: "Medium",
     basis: "basis",
     askedById: "mem_marcus",
     createdAt: at
@@ -170,7 +170,7 @@ export const catalogFixtures = {
     part: 0,
     sku: "ABC-0123",
     name: "Washer",
-    outcome: "created",
+    outcome: "Created",
     reason: "",
     decidedBy: null,
     decidedByName: null
@@ -185,10 +185,10 @@ export const catalogFixtures = {
     field: "name",
     fromValue: "fromValue",
     toValue: "toValue",
-    source: "person",
-    decidedBy: "person",
+    source: "Person",
+    decidedBy: "Person",
     decidedByName: null,
-    how: "typed or chose a value",
+    how: "Typed",
     basis: null,
     confidence: null,
     createdAt: at
@@ -197,7 +197,7 @@ export const catalogFixtures = {
     organizationId: "org_prairie",
     importId: id,
     writeId: "writeId",
-    list: "keys",
+    list: "Keys",
     seq: 1,
     piece: '["ABC-0123"]'
   },
@@ -208,7 +208,7 @@ export const catalogFixtures = {
     skuKey: "ABC-0123",
     name: "Washer",
     description: null,
-    category: "components",
+    category: "Components",
     uom: "EA",
     unitCost: "1.25",
     quantityOnHand: 0,
@@ -241,7 +241,7 @@ export const catalogFixtures = {
     sourcePart: 0,
     name: "Washer",
     description: null,
-    category: "components",
+    category: "Components",
     uom: "EA",
     unitCost: "1.25",
     quantityOnHand: 1,
@@ -270,7 +270,7 @@ export const catalogFixtures = {
   importDraftFact: {
     organizationId: "org_prairie",
     importId: id,
-    kind: "fact",
+    kind: "Fact",
     stream: "draft",
     seq: 1,
     position: 1,
@@ -330,7 +330,7 @@ export const catalogFixtures = {
   confirmPlanPiece: {
     organizationId: "org_prairie",
     commandId: id,
-    kind: "replacements",
+    kind: "Replacements",
     position: 1,
     payload: '[{"row":"row-1","itemId":"7c13a2c8-b43c-4cea-b100-b7b6713a90b3","revision":1}]'
   },
@@ -366,9 +366,9 @@ export const catalogFixtures = {
     part: 1,
     sku: "ABC-0123",
     name: "Washer",
-    outcome: "created",
+    outcome: "Created",
     reason: "",
-    decidedBy: '{"kind":"nobody"}'
+    decidedBy: '{"kind":"Nobody"}'
   },
   importChangeRow: {
     organizationId: "org_prairie",
@@ -378,8 +378,8 @@ export const catalogFixtures = {
     part: 1,
     sku: "ABC-0123",
     field: "name",
-    how: "typed",
-    change: '{"how":"typed","from":"old","to":"new","field":"name"}',
+    how: "Typed",
+    change: '{"how":"Typed","from":"old","to":"new","field":"name"}',
     decidedByName: null,
     at: at
   },
@@ -388,7 +388,7 @@ export const catalogFixtures = {
     id,
     actorId: "mem_marcus",
     actorName: "Editor",
-    action: "Imported items",
+    action: "ImportedItems",
     detail: "detail",
     createdAt: at
   }

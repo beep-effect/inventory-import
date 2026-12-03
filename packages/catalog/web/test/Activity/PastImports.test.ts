@@ -55,7 +55,7 @@ const confirmedAt = DateTime.makeUnsafe("2026-11-30T12:00:00Z")
 /** An import of the list, with the status the test reads and an id of its own. */
 const pastImport = (status: PastImport["status"]): PastImport =>
   PastImport.make({
-    id: ImportId.make(`00000000-0000-4000-8000-0000000002${{ imported: "01", takenBack: "02", open: "03" }[status]}`),
+    id: ImportId.make(`00000000-0000-4000-8000-0000000002${{ Imported: "01", TakenBack: "02", Open: "03" }[status]}`),
     fileName: `items_${status}.csv`,
     rowCount: 1200,
     status,
@@ -65,9 +65,9 @@ const pastImport = (status: PastImport["status"]): PastImport =>
     notImported: 45
   })
 
-const imported = pastImport("imported")
-const takenBack = pastImport("takenBack")
-const reopened = pastImport("open")
+const imported = pastImport("Imported")
+const takenBack = pastImport("TakenBack")
+const reopened = pastImport("Open")
 
 /** What a column shows for a row: its search value, its cell as markup and its title, each where it has one. */
 const shown: {
