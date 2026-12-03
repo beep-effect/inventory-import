@@ -46,12 +46,9 @@ export interface StoredCapture {
 }
 
 /** Produce one change set for a store transaction, after resolving all matching senders. */
-const prepareSessionErase = (input: {
+export const selectSession = (input: {
   readonly target: ErasedSession
   readonly captures: ReadonlyArray<StoredCapture>
-  readonly by: Segment["writer"]
-  readonly reason: string
-  readonly erasedAt: DateTime.Utc
 }) => {
   const matching = A.flatMap(input.captures, (capture) => {
     const plan = sessionErasePlan({ target: input.target, segments: capture.manifest.segments })
@@ -77,15 +74,24 @@ const prepareSessionErase = (input: {
       return { manifestKey, retained, blobs }
     }
   )
-  const tombstone = Tombstone.make({
+  return Result.succeed({
+    updates,
     erased: ErasedSession.make({ ...input.target, sender }),
-    reason: input.reason,
-    by: input.by,
-    erasedAt: input.erasedAt,
     objects: A.reduce(updates, 0, (count, update) => count + update.blobs.length + (O.isNone(update.retained) ? 1 : 0))
   })
-  return Result.succeed({ updates, tombstone })
 }
+
+const prepareSessionErase = (
+  input: Parameters<typeof selectSession>[0] & {
+    readonly by: Segment["writer"]
+    readonly reason: string
+    readonly erasedAt: DateTime.Utc
+  }
+) =>
+  Result.map(selectSession(input), ({ updates, erased, objects }) => ({
+    updates,
+    tombstone: Tombstone.make({ erased, objects, by: input.by, reason: input.reason, erasedAt: input.erasedAt })
+  }))
 
 /** The storage transaction receives only keys and replacement manifests belonging to the resolved sender. */
 export type SessionEraseChanges = Result.Result.Success<ReturnType<typeof prepareSessionErase>>

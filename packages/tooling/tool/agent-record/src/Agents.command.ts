@@ -28,6 +28,7 @@ import { CaptureStopped, EnrollmentUnreadable, RebuildStopped } from "./AgentRec
 import { capture, captureSentence } from "./Capture.task.ts"
 import { makeClaudeCodeReader } from "./ClaudeCodeReader.service.ts"
 import { door, example, examples } from "./Door.data.ts"
+import { eraseCommand } from "./Erase.command.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { LocalEnrollmentFromJson } from "./LocalEnrollment.schema.ts"
 import { rebuild } from "./Rebuild.task.ts"
@@ -163,6 +164,7 @@ export const agentsCommand = Command.make("agents").pipe(
       enrollCommand,
       sendCommand,
       rebuildCommand,
+      eraseCommand,
       scheduleCommand,
       helpTreeCommand({ root: (): Command.Command.Any => agentsCommand, door })
     )

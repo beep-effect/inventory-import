@@ -1,0 +1,252 @@
+/**
+ * Exercise the public CLI, an emulated ingest Worker and real Parquet using only invented records.
+ *
+ * @packageDocumentation
+ */
+
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { layer } from "@effect/vitest"
+import { assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+import * as Hex from "effect/encoding/Hex"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import { DuckDBInstance } from "@duckdb/node-api"
+import { Miniflare, convertV4MiniflareOptions } from "miniflare"
+
+import { Tombstone } from "@beep/agent-record-model/Evidence"
+
+import { workerScript } from "./support/Worker.fixture.ts"
+
+const encode = S.encodeEffect(S.fromJsonString(S.Unknown))
+const bytesOf = (text: string) => new TextEncoder().encode(text)
+const digest = (bytes: Uint8Array<ArrayBuffer>) =>
+  Effect.promise(() => crypto.subtle.digest("SHA-256", bytes)).pipe(
+    Effect.map((value) => Hex.encode(new Uint8Array(value)))
+  )
+const fake = () => Hex.encode(crypto.getRandomValues(new Uint8Array(32)))
+
+layer(NodeServices.layer)("erase on private local R2", (it) => {
+  it.effect(
+    "erases a chosen sender and a split UTF-8 secret through the CLI and rebuilds the surviving session",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | PlatformError.PlatformError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const script = yield* workerScript
+      const admin = fake()
+      const erase = fake()
+      const rebuild = fake()
+      const worker = yield* Effect.acquireRelease(
+        Effect.sync(
+          () =>
+            new Miniflare(
+              convertV4MiniflareOptions({
+                modules: [
+                  {
+                    type: "ESModule",
+                    path: "fixture.mjs",
+                    contents: `
+                    import ingest from "./ingest.mjs"
+                    export default {
+                      async fetch(request, env) {
+                        if (request.method === "PUT" && new URL(request.url).pathname === "/rebuild/current" && await env.EVIDENCE.head("fixture/fail-publish")) {
+                          await env.EVIDENCE.delete("fixture/fail-publish")
+                          return new Response(null, {status: 503})
+                        }
+                        return ingest.fetch(request, env)
+                      }
+                    }`
+                  },
+                  { type: "ESModule", path: "ingest.mjs", contents: script }
+                ],
+                compatibilityDate: "2026-11-01",
+                compatibilityFlags: ["nodejs_compat"],
+                r2Buckets: ["EVIDENCE"],
+                bindings: {
+                  AGENT_RECORD_ADMIN: admin,
+                  AGENT_RECORD_ERASE: erase,
+                  AGENT_RECORD_REBUILD: rebuild,
+                  ERASE_PERSON: "operator",
+                  ERASE_MACHINE: "control"
+                }
+              })
+            )
+        ),
+        (mf) => Effect.promise(() => mf.dispose())
+      )
+      const url = (yield* Effect.promise(() => worker.ready)).origin
+      const bucket = yield* Effect.promise(() => worker.getR2Bucket("EVIDENCE"))
+      const keys = (prefix: string) =>
+        Effect.promise(() => bucket.list({ prefix })).pipe(
+          Effect.map((page) => A.map(page.objects, (entry) => entry.key))
+        )
+      for (const token of [admin, rebuild, fake()]) {
+        const reply = yield* Effect.promise(() =>
+          worker.dispatchFetch(`${url}/erase`, { headers: { Authorization: `Bearer ${token}` } })
+        )
+        strictEqual(reply.status, 401)
+      }
+      const run = "2031-01-01T00-00-00-000Z-000001"
+      const capturedAt = "2031-01-01T00:00:00Z"
+      const writer = { person: "invented", machine: "untrusted", account: { kind: "Unknown" } }
+      const source = {
+        harness: "ClaudeCode",
+        repository: "example/project",
+        root: "/invented",
+        capture: { kind: "AppendOnly" }
+      }
+      const line = (id: string) =>
+        bytesOf(`{"type":"user","sessionId":"${id}","timestamp":"${capturedAt}","message":{"content":"invented"}}\n`)
+      const plant = Effect.fnUntraced(function* (input: {
+        readonly machine: string
+        readonly files: ReadonlyArray<{
+          readonly file: string
+          readonly bytes: Uint8Array<ArrayBuffer>
+          readonly from: number
+        }>
+      }): Effect.fn.Return<void, S.SchemaError> {
+        const entries = []
+        const where = `evidence/example/${input.machine}/${run}`
+        for (const file of input.files) {
+          const sha256 = yield* digest(file.bytes)
+          yield* Effect.promise(() => bucket.put(`${where}/segments/${sha256}.seg`, file.bytes))
+          entries.push({
+            source,
+            writer,
+            capturedAt,
+            file: file.file,
+            size: file.bytes.length,
+            sha256,
+            cursor: { kind: "Bytes", from: file.from, to: file.from + file.bytes.length }
+          })
+        }
+        const text = yield* encode({ writer, createdAt: capturedAt, redactions: [], segments: entries })
+        yield* Effect.promise(() => bucket.put(`${where}/manifest.json`, text))
+      })
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const home = yield* fs.makeTempDirectoryScoped()
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+      const cmd = (args: ReadonlyArray<string>) =>
+        ChildProcess.make("bun", ["run", "beep", "agents", ...args], {
+          cwd: path.resolve(import.meta.dirname, "../../../../.."),
+          extendEnv: true,
+          env: { HOME: home, AGENT_RECORD_WORKER: url, AGENT_RECORD_REBUILD: rebuild, AGENT_RECORD_ERASE: erase }
+        })
+      const common = { file: "session.jsonl", bytes: line("session"), from: 0 }
+      const keep = { file: "keep.jsonl", bytes: line("keep"), from: 0 }
+      const secret = "invented-☃-é"
+      const body = bytesOf(`before-${secret}-after`)
+      const cut = bytesOf("before-invented-").length + 1
+      const left = body.subarray(0, cut)
+      const right = body.subarray(cut)
+      yield* plant({ machine: "one", files: [common, keep] })
+      yield* plant({
+        machine: "two",
+        files: [common, { file: "split.jsonl", bytes: left, from: 0 }, { file: "split.jsonl", bytes: right, from: cut }]
+      })
+      yield* spawner.string(cmd(["rebuild"]))
+      const earlier = yield* keys("witness/")
+      assertTrue(earlier.length > 1)
+      const before = yield* keys("evidence/")
+      const ambiguous = yield* spawner.exitCode(cmd(["erase", "--session", "session", "--reason", "fixture cleanup"]))
+      assertTrue(ambiguous !== 0)
+      const stillThere = yield* keys("evidence/")
+      deepStrictEqual(stillThere, before)
+      const noWrites = yield* keys("erase/")
+      deepStrictEqual(noWrites, [])
+      const chosen = cmd([
+        "erase",
+        "--session",
+        "session",
+        "--person",
+        "example",
+        "--machine",
+        "one",
+        "--reason",
+        "fixture cleanup"
+      ])
+      yield* Effect.promise(() => bucket.put("fixture/fail-publish", "once"))
+      const interrupted = yield* spawner.exitCode(chosen)
+      assertTrue(interrupted !== 0)
+      const pendingProof = yield* keys("erase/tombstones/")
+      strictEqual(pendingProof.length, 1)
+      const summary = yield* spawner.string(chosen)
+      assertTrue(Str.includes("Erase complete")(summary))
+      const removed = yield* digest(common.bytes)
+      const afterSession = yield* keys("evidence/")
+      assertTrue(!A.contains(afterSession, `evidence/example/one/${run}/segments/${removed}.seg`))
+      assertTrue(A.contains(afterSession, `evidence/example/two/${run}/segments/${removed}.seg`))
+      const proof = yield* keys("erase/tombstones/")
+      strictEqual(proof.length, 1)
+      const stored = yield* Effect.promise(() => bucket.get(proof[0] ?? "missing"))
+      assertTrue(stored !== null)
+      const tombstone = yield* Effect.promise(() => stored.text()).pipe(
+        Effect.flatMap(S.decodeEffect(S.fromJsonString(Tombstone)))
+      )
+      const onWire = yield* S.encodeEffect(Tombstone)(tombstone)
+      deepStrictEqual(onWire.erased, {
+        kind: "Session",
+        harness: "ClaudeCode",
+        sessionId: "session",
+        sender: { person: "example", machine: "one" }
+      })
+      strictEqual(tombstone.by.person, "operator")
+      const fp = yield* digest(bytesOf(secret))
+      const byFingerprint = yield* spawner.string(
+        cmd([
+          "erase",
+          "--fingerprint",
+          fp,
+          "--byte-length",
+          String(bytesOf(secret).length),
+          "--reason",
+          "synthetic missed redaction"
+        ])
+      )
+      assertTrue(Str.includes("Erase complete")(byFingerprint))
+      const remaining = yield* keys("evidence/")
+      for (const piece of [left, right]) {
+        const hash = yield* digest(piece)
+        assertTrue(!A.contains(remaining, `evidence/example/two/${run}/segments/${hash}.seg`))
+      }
+      const last = yield* keys("witness/")
+      assertTrue(A.every(earlier, (key) => key === "witness/current" || !A.contains(last, key)))
+      const partitions = A.filter(last, (key) => Str.includes("/session/date=")(key))
+      const physical = path.join(home, "*.parquet")
+      for (const [index, part] of partitions.entries()) {
+        const parquet = yield* Effect.promise(() => bucket.get(part))
+        assertTrue(parquet !== null)
+        const data = yield* Effect.promise(() => parquet.arrayBuffer())
+        yield* fs.writeFile(path.join(home, `${index}.parquet`), new Uint8Array(data))
+      }
+      const db = yield* Effect.acquireRelease(
+        Effect.promise(() => DuckDBInstance.create(":memory:")),
+        (db) => Effect.sync(() => db.closeSync())
+      )
+      const connection = yield* Effect.acquireRelease(
+        Effect.promise(() => db.connect()),
+        (conn) => Effect.sync(() => conn.closeSync())
+      )
+      const rows = yield* Effect.promise(() =>
+        connection.runAndReadAll("SELECT session.sessionId, writer.machine FROM read_parquet(?) ORDER BY 1", [physical])
+      )
+      deepStrictEqual(rows.getRows(), [
+        ["keep", "one"],
+        ["session", "two"]
+      ])
+      strictEqual((yield* keys("erase/tombstones/")).length, 2)
+    }),
+    120_000
+  )
+})
