@@ -26,7 +26,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { sharedStorage } from "@beep/browser/Storage.browser"
 import type { LocaleTag } from "@beep/locale/LocaleTag"
-import { Shipped } from "@beep/locale/LocaleTag"
+import { Shipped, readerTags } from "@beep/locale/LocaleTag"
 
 import { SessionState, actorOfSession } from "@inventory/access-contract/Session/SessionState.read"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
@@ -152,7 +152,7 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
           switchingTo,
           O.filter(get.registry.get(switchingTo), (pending) => !SwitchStep.is.answered(pending.step))
         )
-        if (get.registry.get(readerLanguage) !== "en-XA")
+        if (get.registry.get(readerLanguage) !== readerTags.preview)
           O.map(language, (tag) => showLanguage({ registry: get.registry, tag }))
         if (SessionState.guards["signed-out"](answer)) sharedStorage.remove("reader-language")
         settled(answer)
@@ -182,7 +182,7 @@ export const showLanguage = ({
   readonly tag: LocaleTag
 }): void => {
   registry.set(readerLanguage, tag)
-  if (tag !== "en-XA") sharedStorage.write("reader-language", tag)
+  if (tag !== readerTags.preview) sharedStorage.write("reader-language", tag)
   if (P.isNotNullish(globalThis.document?.documentElement)) document.documentElement.lang = tag
 }
 
