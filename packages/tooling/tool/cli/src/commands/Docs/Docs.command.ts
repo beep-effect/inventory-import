@@ -15,6 +15,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Command from "effect/cli/Command"
@@ -38,6 +39,7 @@ import { TypeFinding, typeSentence, typesCheck } from "./DocumentTypes.check.ts"
 import { ExamplesRun } from "./Examples.schema.ts"
 import { docsExamples, examplesSentence } from "./Examples.task.ts"
 import { fieldReport } from "./FieldLinks.check.ts"
+import { docsGlossary, migrateGlossary } from "./Glossary.task.ts"
 import { docsGraph, graphSentence } from "./Graph.task.ts"
 import { helpFindings, helpSentence, helpTargets } from "./Help.check.ts"
 import { lawsPageOrder, lawsPageSentence } from "./LawsPage.check.ts"
@@ -60,6 +62,11 @@ const write = Flag.Boolean("write").pipe(
 
 const writeMap = Flag.Boolean("write").pipe(
   Flag.withDescription("Write docs/map.md when it differs from what the kinds and the standards make"),
+  Flag.withDefault(false)
+)
+
+const writeGlossary = Flag.Boolean("write").pipe(
+  Flag.withDescription("Write the generated glossary page or apply the trade term migration"),
   Flag.withDefault(false)
 )
 
@@ -90,6 +97,26 @@ const lawRowsOf = (root: Command.Command.Any): ReadonlyArray<LawRow> =>
  */
 const withCorpus = <A, E, R>(self: Effect.Effect<A, E, R | Corpus>) =>
   Effect.flatMap(Layer.build(CorpusLive), (corpus) => Effect.provideContext(self, corpus))
+
+const glossaryCommand = Command.make("glossary", { write: writeGlossary }, ({ write }) =>
+  withCorpus(Effect.flatMap(docsGlossary(write), emit(identity)))
+).pipe(
+  Command.withShortDescription("Check or regenerate the glossary from the term files"),
+  Command.withDescription(
+    "Check the generated glossary of working and trade words, including each mistake and both directions of broader relations. Use --write to update the page."
+  ),
+  example({ words: "--write", does: "Regenerate the glossary page" })
+)
+
+const migrateGlossaryCommand = Command.make("migrate-glossary", { write: writeGlossary }, ({ write }) =>
+  withCorpus(Effect.flatMap(migrateGlossary(write), emit(identity)))
+).pipe(
+  Command.withShortDescription("Migrate the 48 trade entries to individual term files"),
+  Command.withDescription(
+    "Preview the trade glossary migration. With --write, create the missing term files and generate the page. An existing term must match the migration exactly."
+  ),
+  example({ words: "--write", does: "Write the reviewed trade terms and generate the glossary" })
+)
 
 /**
  * The page against the three CLIs' help, then whether that help is whole; each CLI is read once.
@@ -141,6 +168,7 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
             Effect.andThen(Effect.flatMap(planStatus(), emit(planStatusSentence))),
             Effect.andThen(Effect.flatMap(planChanges(), emit(planChangesSentence))),
             Effect.andThen(pageAndHelp(root())),
+            Effect.andThen(Effect.flatMap(docsGlossary(false), emit(identity))),
             Effect.andThen(Effect.flatMap(docsMap({ laws: lawRowsOf(root()), write: false }), emit(mapSentence))),
             Effect.andThen(Effect.flatMap(lawsPageOrder(), emit(lawsPageSentence))),
             Effect.andThen(
@@ -377,6 +405,8 @@ export const docsCommand = (root: () => Command.Command.Any) =>
       docsCommandsCommand(root),
       docsExamplesCommand,
       docsGraphCommand,
+      glossaryCommand,
+      migrateGlossaryCommand,
       docsMapCommand(root),
       docsModelCommand,
       docsRetypeCommand
