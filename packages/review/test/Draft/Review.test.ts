@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -519,6 +520,25 @@ describe("one undo step per accept", () => {
     expect(count(views(state)).needs).toBe(42)
     expect(count(views(state)).out).toBe(0)
   })
+
+  it.effect(
+    "a kept row left out and put back is kept again, and its twin is left out for it again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError> {
+      const copy = firstOf("copy")
+      const twin = yield* Effect.fromOption(
+        O.flatMap(
+          O.flatMap(ReviewRow.problemOf(copy), (problem) => problem.rivals),
+          A.head
+        )
+      )
+      const out = after(Action.cases.keep.make({ rowId: copy.id }), Action.cases.leaveOut.make({ rowIds: [copy.id] }))
+      // Leaving the kept row out settles its twin, which goes in.
+      expect([viewOf(out, copy.id).status, viewOf(out, twin).status]).toEqual(["out", "ready"])
+      const back = run(out, Action.cases.putBack.make({ rowId: copy.id })).state
+      expect([viewOf(back, copy.id).status, decidedOf(viewOf(back, copy.id))]).toEqual(["ready", O.some("kept")])
+      expect(viewOf(back, twin).status).toBe("out")
+    })
+  )
 
   it("an action that fits no row adds no step", () => {
     const ready = A.findFirst(rows, (row) => O.isNone(ReviewRow.problemOf(row)))
@@ -1153,6 +1173,21 @@ it("assigns each ready row to its exact confirm-summary bucket and excludes held
     { label: "Fixed by a rule", count: 4 },
     { label: "Unchanged from the file", count: 5 }
   ])
+})
+
+it("the import result marks the row kept over its twin, and no other", () => {
+  const copy = firstOf("copy")
+  const written = result({
+    views: views(after(Action.cases.keep.make({ rowId: copy.id }))),
+    problemKinds,
+    words: defaultReviewWords
+  })
+  expect(
+    A.map(
+      A.filter(written.ready, (row) => row.kept),
+      (row) => row.id
+    )
+  ).toEqual([copy.id])
 })
 
 it("names a row by its supplied label or its decimal line number", () => {
