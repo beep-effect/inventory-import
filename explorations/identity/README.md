@@ -1,0 +1,42 @@
+---
+type: Exploration
+title: Identity
+description: What the identity package looks like when it is designed for one composer per package in internal/identity.ts, every name written once, and its use held by a law across schemas, services and the model's blocks.
+status: active
+stage: shape
+next: the design panel's four candidates in the scratchpad experiment are judged, then round three asks Benjamin which call-site shape the package ships
+goals: []
+---
+
+# Identity
+
+Benjamin asked for the identity package to be redesigned from first principles, with no upstream, to suit how this
+repository uses it: each package keeps its composer in `src/internal/identity.ts`, and the line that builds it reads
+badly today. He also asked that its use be enforced, since schema annotations, `Context.Service` keys and the
+annotations of `@alchemy.run/domain` blocks do not go through it consistently. His words are in
+[CAPTURE.md](CAPTURE.md).
+
+The designs are tried in the scratchpad experiment `scratchpad/experiments/identity/`. Each decision is one file in
+[decisions/](decisions/).
+
+## Research
+
+- [01 How the composer is used](research/01-composer-usage.md)
+- [02 Names written by hand](research/02-unidentified-sites.md)
+- [03 Names and annotations in the model's blocks](research/03-alchemy-domain-naming.md)
+- [04 What an identity string reaches](research/04-stored-and-wire-exposure.md)
+- [05 How a rule is enforced here, and what leaving the vendored copy means](research/05-enforcement-machinery.md)
+- [06 The upstream pattern](research/06-beep-effect-upstream.md)
+- [07 Every Effect API that takes a name](research/07-effect-naming-apis.md)
+
+## Trail
+
+- 2026-12-03: opened. The packet, the capture and the scratchpad experiment; seven research lanes started.
+- 2026-12-03: the seven reports written. Round one answered, each as recommended: an identifier starts with the
+  package's npm name; it is the package and a name with nothing between; every owned workspace has
+  `internal/identity.ts` and a law requires it (this morning's public-surface decision superseded); the RDF half is
+  dropped.
+- 2026-12-03: round two answered, each as recommended: the owned package keeps the name `@beep/identity` and the
+  vendored schema and utils are patched in the sync; every schema class and every exported schema takes its name
+  from the composer; the law lands first and covers a package from the pull request that converts it; a description
+  is required by the type. Four candidate designs started in `scratchpad/experiments/identity/candidates/`.
