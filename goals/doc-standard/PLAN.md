@@ -12,7 +12,7 @@ Status is `todo`, `doing`, `done` or `dropped`. Nothing is built yet.
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
-| 1 | The thirteen categories placed by hand on catalog-domain; the three weak tests rewritten | nothing | todo |
+| 1 | The thirteen categories placed by hand on catalog-domain; the three weak tests rewritten | nothing | done [step 1](history/2026-12-03-step-1-categories.md) |
 | 2 | `docs/standards/documentation.md`, the changed lines of `docs/building.md` and `engineering.md`, the skill | 1 | todo |
 | 3 | The model's schema, and a probe that ts-morph reads this project | nothing | todo |
 | 4 | The extractor's service contract and `bun run beep docs model`: sections, examples, links | 3 | todo |
