@@ -49,6 +49,7 @@ import type { Query } from "@inventory/client/Api.runtime"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
+import { MemberKey } from "@inventory/kernel/Member"
 import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { HostedModelsShape } from "@inventory/model-app/Models"
 import type { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
@@ -99,12 +100,15 @@ interface LoadedPage {
   readonly member: typeof import("@inventory/client/Member.atoms")
   readonly registry: AtomRegistry.AtomRegistry
   readonly onPurpose: ReadonlyArray<string>
-  readonly who: () => string
+  readonly who: () => O.Option<MemberKey>
   readonly asked: () => boolean
   readonly ask: () => void
   readonly view: () => import("@inventory/access-web/Session/values/SessionView.value").SessionView
   readonly pick: (organization: string) => void
 }
+
+/** A member's key as the page holds it, from its text (`mem_dana/org_prairie`). */
+const keyOf = (text: string): O.Option<MemberKey> => O.some(MemberKey.make(text))
 
 /** A page of the app: its modules loaded afresh, its root registry made, and the session asked for the first time. */
 const load = (options: Parameters<typeof openPage>[0]) =>
@@ -216,7 +220,7 @@ describe("the page's start", () => {
     "asks the session once, and again when who is signed in is asked",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
-      expect([t.page.asked.length, t.who(), t.asked()]).toEqual([1, "mem_dana/org_prairie", false])
+      expect([t.page.asked.length, t.who(), t.asked()]).toEqual([1, keyOf("mem_dana/org_prairie"), false])
       t.ask()
       yield* settle
       expect([t.page.asked.length, t.asked()]).toEqual([2, true])
@@ -230,17 +234,17 @@ describe("who is signed in, asked again", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
       const drawn: Array<string> = []
-      const members: Array<string> = []
+      const members: Array<O.Option<MemberKey>> = []
       t.registry.subscribe(t.session.sessionView, (view) => drawn.push(view.status))
       t.registry.subscribe(t.member.member, () => members.push(t.who()))
       t.ask()
       yield* settle
-      expect([t.who(), t.view().status]).toEqual(["mem_dana/org_prairie", "ready"])
+      expect([t.who(), t.view().status]).toEqual([keyOf("mem_dana/org_prairie"), "ready"])
       answerAt(t.page, 1, signedInAs({ who: "dana", organization: "prairie" }), 200)
       yield* settle
-      expect([t.who(), t.asked(), t.page.left]).toEqual(["mem_dana/org_prairie", false, []])
+      expect([t.who(), t.asked(), t.page.left]).toEqual([keyOf("mem_dana/org_prairie"), false, []])
       expect(A.filter(drawn, (status) => status !== "ready")).toEqual([])
-      expect(A.filter(members, (who) => who !== "mem_dana/org_prairie")).toEqual([])
+      expect(A.filter(members, (who) => !O.contains(who, MemberKey.make("mem_dana/org_prairie")))).toEqual([])
     })
   )
 
@@ -254,7 +258,7 @@ describe("who is signed in, asked again", () => {
         inNoOrganization
       ]) {
         const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
-        const members: Array<string> = []
+        const members: Array<O.Option<MemberKey>> = []
         t.registry.subscribe(t.member.member, () => members.push(t.who()))
         t.ask()
         yield* settle
@@ -262,8 +266,8 @@ describe("who is signed in, asked again", () => {
         yield* settle
         // Left on purpose (nothing asks first), and until it has gone: nobody else's, and nothing is sent.
         expect([t.page.left, t.onPurpose]).toEqual([["/"], ["left on purpose"]])
-        expect([t.who(), t.asked(), t.view().status]).toEqual(["mem_dana/org_prairie", true, "ready"])
-        expect(A.filter(members, (who) => who !== "mem_dana/org_prairie")).toEqual([])
+        expect([t.who(), t.asked(), t.view().status]).toEqual([keyOf("mem_dana/org_prairie"), true, "ready"])
+        expect(A.filter(members, (who) => !O.contains(who, MemberKey.make("mem_dana/org_prairie")))).toEqual([])
       }
     })
   )
@@ -290,7 +294,7 @@ describe("who is signed in, asked again", () => {
         const stale = t.registry.get(t.session.stalePage)
         assertTrue(O.isSome(stale))
         // Not left, still Dana's, and nothing is certain: nothing is written as whoever is signed in now.
-        expect([t.page.left, t.who(), t.asked()]).toEqual([[], "mem_dana/org_prairie", true])
+        expect([t.page.left, t.who(), t.asked()]).toEqual([[], keyOf("mem_dana/org_prairie"), true])
         const said = sayError(NotSignedIn.make({ reason: "Not this page's member.", cause: stale.value.cause }), {
           fields: {}
         })
@@ -324,7 +328,7 @@ describe("who is signed in, asked again", () => {
       failAt(t.page, 1)
       yield* settle
       expect([t.who(), t.view().status, t.asked(), O.isNone(t.view().error)]).toEqual([
-        "mem_dana/org_prairie",
+        keyOf("mem_dana/org_prairie"),
         "ready",
         true,
         false
@@ -358,7 +362,7 @@ describe("who is signed in, asked again", () => {
       expect(t.view().status).toBe("loading")
       answerAt(t.page, 1, signedInAs({ who: "marcus", organization: "prairie" }), 200)
       yield* settle
-      expect([t.who(), t.page.left]).toEqual(["mem_marcus/org_prairie", []])
+      expect([t.who(), t.page.left]).toEqual([keyOf("mem_marcus/org_prairie"), []])
     })
   )
 })
@@ -373,7 +377,7 @@ describe("the person's own switch of organization", () => {
       yield* settle
       answerAt(t.page, 1, signedInAs({ who: "dana", organization: "northline" }), 200)
       yield* settle
-      expect([t.who(), t.asked(), t.page.left]).toEqual(["mem_dana/org_northline", false, []])
+      expect([t.who(), t.asked(), t.page.left]).toEqual([keyOf("mem_dana/org_northline"), false, []])
     })
   )
 
@@ -402,7 +406,7 @@ describe("the person's own switch of organization", () => {
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
       t.pick("org_northline")
       yield* settle
-      expect([t.who(), t.asked(), t.page.asked.length]).toEqual(["mem_dana/org_prairie", false, 1])
+      expect([t.who(), t.asked(), t.page.asked.length]).toEqual([keyOf("mem_dana/org_prairie"), false, 1])
     })
   )
 
@@ -414,7 +418,7 @@ describe("the person's own switch of organization", () => {
       yield* settle
       answerAt(t.page, 1, signedInAs({ who: "marcus", organization: "northline" }), 200)
       yield* settle
-      expect([t.who(), t.page.left]).toEqual(["mem_dana/org_prairie", ["/"]])
+      expect([t.who(), t.page.left]).toEqual([keyOf("mem_dana/org_prairie"), ["/"]])
     })
   )
 })
@@ -585,7 +589,7 @@ describe("what is typed, chosen or open", () => {
       answerAt(t.page, 2, signedInAs({ who: "dana", organization: "northline" }), 200)
       yield* settle
       expect([t.who(), A.map(states, (there) => there())]).toEqual([
-        "mem_dana/org_northline",
+        keyOf("mem_dana/org_northline"),
         A.map(states, () => false)
       ])
     })
@@ -799,7 +803,7 @@ describe("somebody else signed in in another tab of the browser", () => {
       expect([t.server.done, t.drawn(), t.registry.get(t.member.memberKey)]).toEqual([
         [],
         "rows of mem_dana/org_prairie",
-        "mem_dana/org_prairie"
+        keyOf("mem_dana/org_prairie")
       ])
     })
   )
@@ -897,13 +901,13 @@ describe("the person's own switch, pressed while who is signed in is already ask
       // The server took the switch before the earlier ask: it answers her, in Northline, before the switch has.
       answerAt(t.page, 1, signedInAs({ who: "dana", organization: "northline" }), 200)
       yield* settle
-      expect([t.page.left, t.who()]).toEqual([[], "mem_dana/org_northline"])
+      expect([t.page.left, t.who()]).toEqual([[], keyOf("mem_dana/org_northline")])
       yield* Deferred.succeed(held, undefined)
       MutableRef.set(auth.hold, O.none())
       yield* settle
       answerAt(t.page, 2, signedInAs({ who: "dana", organization: "northline" }), 200)
       yield* settle
-      expect([t.page.left, t.who(), t.asked()]).toEqual([[], "mem_dana/org_northline", false])
+      expect([t.page.left, t.who(), t.asked()]).toEqual([[], keyOf("mem_dana/org_northline"), false])
     })
   )
 
@@ -978,10 +982,10 @@ describe("a read refused while the person switches organization", () => {
         yield* settle
       })
       yield* go("northline")
-      expect([t.registry.get(t.member.memberKey), t.page.left]).toEqual(["mem_dana/org_northline", []])
+      expect([t.registry.get(t.member.memberKey), t.page.left]).toEqual([keyOf("mem_dana/org_northline"), []])
       const before = t.server.named.length
       yield* go("prairie")
-      expect(t.registry.get(t.member.memberKey)).toBe("mem_dana/org_prairie")
+      expect(t.registry.get(t.member.memberKey)).toEqual(keyOf("mem_dana/org_prairie"))
       expect(A.contains(A.drop(t.server.named, before), "GET for mem_dana/org_prairie")).toBe(true)
       expect([t.drawn(), t.registry.get(t.rows).waiting]).toEqual(["rows of mem_dana/org_prairie", false])
     })
@@ -993,7 +997,7 @@ describe("leaving the page", () => {
     "lets every read the person held go from memory",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* browserWithServer()
-      expect(t.api.heldReadMembers()).toEqual(["mem_dana/org_prairie"])
+      expect(t.api.heldReadMembers()).toEqual([keyOf("mem_dana/org_prairie")])
       t.memberRuntime.askWhoIsSignedIn(t.registry)
       yield* settle
       answerAt(t.page, 1, signedInAs({ who: "marcus", organization: "prairie" }), 200)
@@ -1023,7 +1027,7 @@ describe("the screen that creates a first organization", () => {
       yield* settle
       answerAt(t.page, 1, signedInAs({ who: "dana", organization: "prairie" }), 200)
       yield* settle
-      expect([t.page.left, t.who()]).toEqual([[], "mem_dana/org_prairie"])
+      expect([t.page.left, t.who()]).toEqual([[], keyOf("mem_dana/org_prairie")])
     })
   )
 })

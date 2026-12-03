@@ -29,7 +29,7 @@ import * as TestClock from "effect/testing/TestClock"
 import { forgetReads, heldReadMembers, makeApiAtoms } from "@inventory/client/Api.runtime"
 import { provideMember } from "@inventory/client/Member.runtime"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
+import { Member, MemberKey } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { answersAfter, libraryClockFaked, libraryTimePasses, registryOnTestClock, settle } from "./TestWorld.fixture"
@@ -108,7 +108,7 @@ describe("signing out", () => {
       // what keeps them is the read's own hold, not a node the registry has not swept yet.
       leave()
       yield* libraryTimePasses("150 millis")
-      expect(heldReadMembers()).toContain("mem_dana/org_prairie")
+      expect(heldReadMembers()).toContainEqual(O.some(MemberKey.make("mem_dana/org_prairie")))
       expect(t.heldValues()).toContain("rows of mem_dana in org_prairie")
 
       // She signs out: nothing of hers is held any more, in the held map or the registry. Past the idle sweep again

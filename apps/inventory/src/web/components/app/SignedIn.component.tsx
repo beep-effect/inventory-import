@@ -150,7 +150,12 @@ export function SignedIn(props: { readonly title: string; readonly children: Rea
   // On its way while the sign-in runs; "idle" or "failed" once it has ended or was not wanted.
   const development =
     AsyncResult.isSuccess(signingIn) && !signingIn.waiting ? signingIn.value : DevelopmentSignIn.Enum["signing-in"]
-  if (SessionView.guards.ready(view)) return <React.Fragment key={drawnFor}>{props.children}</React.Fragment>
+  // Drawn anew for each member: keyed by the member's key, and by an empty key while the page has none yet.
+  if (SessionView.guards.ready(view))
+    return O.match(drawnFor, {
+      onNone: () => <React.Fragment key="">{props.children}</React.Fragment>,
+      onSome: (key) => <React.Fragment key={key}>{props.children}</React.Fragment>
+    })
   // Until the answer comes, `features` is none: the test accounts appear with it. A good sign-in asks who is signed in
   // again itself (`refreshSession`, set by the sign-in forms), which this component keeps mounted.
   const signInPage = () => (

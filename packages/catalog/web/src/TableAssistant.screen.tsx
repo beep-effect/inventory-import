@@ -35,6 +35,7 @@ import { registryOf } from "@inventory/client/Api.atoms"
 import { apiNow, press } from "@inventory/client/Api.runtime"
 import { member, memberKey, ofMember } from "@inventory/client/Member.atoms"
 import { sayCause } from "@inventory/client/SayError.rules"
+import { MemberKeyOrEmpty, sameMemberKey } from "@inventory/kernel/Member"
 import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { Button } from "@inventory/ui/components/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@inventory/ui/components/collapsible"
@@ -234,7 +235,7 @@ export const assistantPresent = perKey((table: string) =>
 
 /** Where a request was asked from: who was signed in to which organization, and which drawing of the assistant. */
 class AskedFrom extends S.Opaque<AskedFrom, { readonly brand: unique symbol }>()(
-  S.Struct({ member: S.String, screen: S.Option(AssistantScreen) }).annotate({
+  S.Struct({ member: MemberKeyOrEmpty, screen: S.Option(AssistantScreen) }).annotate({
     identifier: "AskedFrom",
     description: "The member and drawing in effect when the assistant was asked"
   })
@@ -271,7 +272,7 @@ export const stillAsked = (input: {
 }): boolean => {
   const now = askingFrom(input.registry, input.table)
   return (
-    now.member === input.asked.member &&
+    sameMemberKey(now.member, input.asked.member) &&
     O.exists(now.screen, (here) => O.exists(input.asked.screen, (asked) => asked.drawing === here.drawing))
   )
 }

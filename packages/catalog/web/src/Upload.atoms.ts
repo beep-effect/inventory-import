@@ -53,6 +53,8 @@ import { askWhoIsSignedIn, onceSignedInKnown } from "@inventory/client/Member.ru
 import { failureOf, sayError } from "@inventory/client/SayError.rules"
 import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { MemberKey } from "@inventory/kernel/Member"
+import { sameMemberKey } from "@inventory/kernel/Member"
 import { navigate } from "@inventory/ui/Route.browser"
 import { leavingApp } from "@inventory/ui/Route.data"
 
@@ -107,13 +109,13 @@ type UploadError =
  */
 const asStarter = (input: {
   readonly registry: AtomRegistry.AtomRegistry
-  readonly startedAs: string
+  readonly startedAs: O.Option<MemberKey>
 }): (<A, E>(request: Effect.Effect<A, E>) => Effect.Effect<A, E | LeftBehind>) => {
   const { registry, startedAs } = input
   return (request) =>
     onceSignedInKnown(registry).pipe(
       Effect.andThen((): Effect.Effect<void, LeftBehind> =>
-        registry.get(memberKey) === startedAs ? Effect.void : Effect.fail(LeftBehind.make({}))
+        sameMemberKey(registry.get(memberKey), startedAs) ? Effect.void : Effect.fail(LeftBehind.make({}))
       ),
       // An upload runs outside any atom, so nothing else hands its requests the page's registry, and without it the
       // API's client names no member (`ofThisPage`): the server would judge the file as whoever the cookie names.
@@ -192,7 +194,7 @@ interface Running {
   readonly uploadId: O.Option<ImportId>
   readonly onEnd: (end: UploadEnd) => void
   /** Who the upload was started as: it is sent as them alone, and its import is theirs. */
-  readonly startedAs: string
+  readonly startedAs: O.Option<MemberKey>
   /** True once its last request is out (it is being prepared), or it is being cancelled: nothing more to stop. */
   readonly last: boolean
   /** Stops listening for the page being left, and for another organization. */
@@ -278,7 +280,7 @@ const reader = (request: ReadRequest) =>
 interface UploadProgramOptions {
   readonly registry: AtomRegistry.AtomRegistry
   readonly client: Client
-  readonly startedAs: string
+  readonly startedAs: O.Option<MemberKey>
 }
 
 /** Reads `file` in the worker, sends it in chunks as they arrive, and finishes it. Reports each step to the store. */
@@ -435,7 +437,7 @@ const program: {
  */
 const discard = (input: {
   readonly registry: AtomRegistry.AtomRegistry
-  readonly startedAs: string
+  readonly startedAs: O.Option<MemberKey>
   readonly uploadId: O.Option<ImportId>
 }): Effect.Effect<boolean> =>
   call((client) =>
@@ -456,14 +458,14 @@ const arrive = (input: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly file: File
   readonly done: Finished
-  readonly startedAs: string
+  readonly startedAs: O.Option<MemberKey>
   readonly leaving: boolean
 }) => {
   const { registry } = input
   const { view, table, workbook } = input.done
   // The person changed organization (or is changing, and the switch waited for this) while the file was being prepared:
   // the import belongs to the one they left, and is listed there. Nothing of it is put in place or opened.
-  if (input.leaving || registry.get(memberKey) !== input.startedAs) {
+  if (input.leaving || !sameMemberKey(registry.get(memberKey), input.startedAs)) {
     // Said where the person is now, with no way to open it: it is not this organization's to open.
     toast(`${view.fileName} was uploaded for the organization you were in when you chose it. It is listed there.`)
     return
@@ -499,7 +501,7 @@ const start = (input: {
   const running = registry.get(uploadRunning)
   if (O.isSome(running)) {
     // The screen of this organization shows no upload: the one under way is another's, on its last request.
-    if (running.value.startedAs !== registry.get(memberKey)) {
+    if (!sameMemberKey(running.value.startedAs, registry.get(memberKey))) {
       toast(`${running.value.fileName} is still being prepared for the organization you chose it in`, {
         description: `Choose ${file.name} again in a moment.`
       })
@@ -564,7 +566,7 @@ const start = (input: {
   // The person is in another organization from now on: nothing more of it is read or sent. Once it is being prepared,
   // its last request is out, and its answer says where it went (`arrive`).
   const unfollow = registry.subscribe(memberKey, (now) => {
-    if (now === startedAs || O.exists(mine(), (running) => running.last)) return
+    if (sameMemberKey(now, startedAs) || O.exists(mine(), (running) => running.last)) return
     leftBehind()
     catalogRuntime().runFork(Fiber.interrupt(fiber))
   })
@@ -646,7 +648,7 @@ const start = (input: {
     if (S.is(NotSignedIn)(error)) askWhoIsSignedIn(registry)
     // Its own reason, said where the person is next when they are leaving its organization: what the screen holds of
     // it is that organization's, and is let go with it.
-    if (leaving || registry.get(memberKey) !== startedAs) {
+    if (leaving || !sameMemberKey(registry.get(memberKey), startedAs)) {
       void toast.error(`${file.name} was not uploaded`, { description: sayError(error, { fields: {} }).sentence })
     }
     // The file's own problem is said as data: what is wrong with it and what to do.

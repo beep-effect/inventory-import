@@ -33,6 +33,8 @@ import type * as Reactivity from "effect/reactivity/Reactivity"
 
 import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
+import { sameMemberKey } from "@inventory/kernel/Member"
+
 import { apiRuntime, invalidate } from "./Api.runtime.ts"
 import { memberKey } from "./Member.atoms.ts"
 import type { OptimisticChange, Pending, Shown } from "./Optimistic.rules.ts"
@@ -47,7 +49,7 @@ export const shown = <S, E>(read: Atom.Atom<AsyncResult.AsyncResult<S, E>>): Sho
       // Only the changes pressed by whoever is signed in now: one still on its way from the organization the person
       // left is not drawn on the new one's screen.
       const signedIn = get(memberKey)
-      const changes = A.filter(get(pending), (change) => change.member === signedIn)
+      const changes = A.filter(get(pending), (change) => sameMemberKey(change.member, signedIn))
       const value = get(read)
       if (A.isReadonlyArrayEmpty(changes)) return value
       return value.pipe(
@@ -177,7 +179,7 @@ export const optimisticWrite = <Input, A, E, R>(
     // then (the person signed in as another account, or switched organization), the reads on screen are theirs:
     // reading them again here would ask with the new session and keep its answer under the old member.
     const signedIn = registry.get(memberKey)
-    const left = signedIn !== pressedAs
+    const left = !sameMemberKey(signedIn, pressedAs)
     if (left || Exit.isFailure(exit)) {
       // Taken back at once: the other changes still on their way keep showing.
       for (const change of spec.changes) change.takeOff(registry, [press])
@@ -207,7 +209,7 @@ export const optimisticWrite = <Input, A, E, R>(
       // fresh read now holds. Only what was saved for whoever is signed in now is read again: a change saved for
       // somebody who has left is dropped unread.
       const done = registry.get(saved)
-      const mine = A.filter(done, (one) => one.member === signedIn)
+      const mine = A.filter(done, (one) => sameMemberKey(one.member, signedIn))
       const refused = registry.get(refusals)
       registry.set(saved, [])
       registry.set(refusals, 0)

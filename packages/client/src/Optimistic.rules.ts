@@ -8,9 +8,12 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import type * as O from "effect/Option"
 import type * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import type { MemberKey } from "@inventory/kernel/Member"
 
 /**
  * One change on its way to the server, as it shows on a read: which press made it, who was signed in when it was
@@ -18,14 +21,14 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
  */
 export interface Pending<S> {
   readonly press: number
-  readonly member: string
+  readonly member: O.Option<MemberKey>
   readonly apply: (value: S) => S
 }
 
 /** Which press a change is for, and who was signed in when it was pressed. */
 export interface Pressed {
   readonly press: number
-  readonly member: string
+  readonly member: O.Option<MemberKey>
 }
 
 /**

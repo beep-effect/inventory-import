@@ -38,6 +38,7 @@ import { memberKey, whoIsSignedInAsked } from "@inventory/client/Member.atoms"
 import { answersAfter, libraryClockFaked, libraryTimePasses, settle } from "@inventory/client/TestWorld"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { OrganizationId } from "@inventory/kernel/Ids"
+import { MemberKey } from "@inventory/kernel/Member"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import { DraftEvent } from "../src/Draft.state.ts"
@@ -344,7 +345,7 @@ describe("the review while who is signed in is asked again", () => {
       yield* idleSweep
       expect([t.session.left.times, t.registry.get(memberKey), A.length(t.saves), t.commits]).toEqual([
         1,
-        "mem_dana/org_prairie",
+        O.some(MemberKey.make("mem_dana/org_prairie")),
         1,
         []
       ])

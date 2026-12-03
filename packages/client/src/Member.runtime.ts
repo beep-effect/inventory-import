@@ -11,12 +11,12 @@
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { NotSignedIn } from "@inventory/kernel/AccessError"
-import type { Member } from "@inventory/kernel/Member"
+import type { Member, MemberKey } from "@inventory/kernel/Member"
+import { sameMemberKey } from "@inventory/kernel/Member"
 
 import {
   beforeOwnSwitch,
@@ -127,7 +127,7 @@ export const asPressed = <A, E, R>(send: Effect.Effect<A, E, R>): Effect.Effect<
         onNone: () => send,
         onSome: (registry) => {
           const pressedAs = registry.get(memberKey)
-          const stillPressedAs = () => registry.get(memberKey) === pressedAs
+          const stillPressedAs = () => sameMemberKey(registry.get(memberKey), pressedAs)
           const sent = Effect.andThen(onceSignedInKnown(registry), (): Effect.Effect<A, E | NotSentElsewhere, R> =>
             stillPressedAs() ? send : Effect.fail(notSentElsewhere())
           )
@@ -144,12 +144,12 @@ export const onceBackAs = ({
   registry
 }: {
   readonly registry: AtomRegistry.AtomRegistry
-  readonly key: string
+  readonly key: MemberKey
 }): Effect.Effect<void> =>
   Effect.callback<void>((resume) => {
-    if (registry.get(memberKey) === key) return resume(Effect.void)
+    if (O.contains(registry.get(memberKey), key)) return resume(Effect.void)
     const stop = registry.subscribe(memberKey, (now) => {
-      if (now !== key) return
+      if (!O.contains(now, key)) return
       stop()
       resume(Effect.void)
     })
@@ -169,7 +169,7 @@ const asPageMember =
   <EE>(
     elsewhere: (input: {
       readonly registry: AtomRegistry.AtomRegistry
-      readonly key: string
+      readonly key: MemberKey
     }) => Effect.Effect<void, EE>
   ) =>
   <A, E, R>(call: Effect.Effect<A, E, R>): Effect.Effect<A, E | EE, R> =>
@@ -181,14 +181,17 @@ const asPageMember =
           const sentFor = registry.get(memberKey)
           return Effect.catchIf(call, S.is(NotSignedIn), (refused) => {
             askedOnce(registry)
-            if (Str.isEmpty(sentFor)) return Effect.fail(refused)
-            // After what is running now: an ask made while the registry is between two states is taken up first.
-            return Effect.yieldNow.pipe(
-              Effect.andThen(onceSignedInKnown(registry)),
-              Effect.andThen(() =>
-                registry.get(memberKey) === sentFor ? call : Effect.andThen(elsewhere({ registry, key: sentFor }), call)
-              )
-            )
+            return O.match(sentFor, {
+              onNone: () => Effect.fail(refused),
+              // After what is running now: an ask made while the registry is between two states is taken up first.
+              onSome: (key) =>
+                Effect.yieldNow.pipe(
+                  Effect.andThen(onceSignedInKnown(registry)),
+                  Effect.andThen(() =>
+                    O.contains(registry.get(memberKey), key) ? call : Effect.andThen(elsewhere({ registry, key }), call)
+                  )
+                )
+            })
           })
         }
       })
