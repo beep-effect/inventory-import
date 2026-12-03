@@ -165,3 +165,14 @@ export const fieldEdges = (input: {
       : []
   })
 }
+
+/** The reason a field does not resolve, together with its permitted target kinds. */
+export const fieldIssue = (edge: Edge.Field): O.Option<string> => {
+  const target = edge.target
+  if (FieldTarget.guards.Resolved(target)) return O.none()
+  return O.map(
+    A.findFirst(linkFields, (field) => field.name === edge.field),
+    (field) =>
+      `${edge.from}:${edge.line}  ${edge.field}: ${edge.written} — ${target.reason}; takes ${A.join(field.targets, " or ")}`
+  )
+}
